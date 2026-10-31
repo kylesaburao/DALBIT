@@ -4236,7 +4236,8 @@ detail (brief 15 sections 1a item 3, 1c items 10 and 11): no facade glass,
 low glass guards at the edge.
 Plan            studio/context/skygarden_plan.py, the source of truth,
                 prints its checks (overlaps, risers, walkability, drops and
-                guards) and exports SkyGardenPlan (generated).
+                guards, counts, the jeongja route) and exports SkyGardenPlan
+                (generated).
 Layout          The 181 lift lobby (Core.floor, as 150 and 151) opens
                 south onto a stone axis walk; the south half a reflecting
                 pool with a jeongja tea pavilion reached by stepping
@@ -4245,6 +4246,51 @@ Layout          The 181 lift lobby (Core.floor, as 150 and 151) opens
                 observation deck along the whole west edge toward the
                 sunset corridor with 6 telescopes and tower plates; a
                 perimeter walk behind low glass guards.
+Service pad     The service lift's 181 stop (6b2, decision 27): a paved
+                pad (SERVICE_PAD, the walk "service door") over the moss in
+                front of the core's west service door, from the deck's east
+                edge to the core's west face and as wide as the door (8 by
+                6), finished as the other floor walks (Paving tiles), a
+                riser under the deck. The planting is laid as if its ground
+                were moss and the pad clears what stood on it (6 culms), so
+                no other plant moves. A walk target at the door's front
+                (CORE x0 less half a walk, the door's middle) is reached.
+Jeongja route   The tray server's way to the tea table (decision 27):
+                SkyGardenPlan.JEONGJA_ROUTE, read through the pure module
+                ServerStorage.DalbitContext.JeongjaRoute (route, leg, legs,
+                firstScripted, planZ; legs back are the legs in, as
+                B2B.leg). Navmesh legs: the service door's front, the deck
+                by the door and at the garden walk, the garden walk at the
+                axis, the pool landing. Scripted point to point (no walk
+                crosses the water, and the west floor cushion fills the
+                middle 2.4 of the railing's 4-wide entry): each of the 11
+                stepping stones' centres in order, the plinth, the maru's
+                entry (the lane between the cushion and the entry's north
+                end, sidestepping facing north) and the stand at the tea
+                table's north-west corner (the middle of the clear square
+                between the west and north cushions and the railing,
+                facing the table's centre). The plan's check 6 keeps the
+                navmesh points on reached walks and the scripted legs off
+                the railing, posts, table and cushions (nearest 0.37 and
+                0.34; the stand 1.59 from the table's corner). The walk
+                check counts the west cushion and the railing (grown half a
+                grid step) as obstacles: at width 4 the walk reaches the
+                jeongja's entry on the plinth, not inside the railing.
+                Offline test: luau studio/context/tests/jeongjaroute.luau.
+Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
+                item 16): an Attachment TabletPlace on the TeaTable's top,
+                tagged DalbitTabletPlace, with the attributes Place =
+                "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet; the
+                names in Kit.TabletPlaces, which builder2's Kit.Food.Table
+                owns under the same keys), and an ObjectValue Seats naming
+                its Folder SeatList of ObjectValues to the four cushions'
+                Seats (the trench grills' shape); built by
+                SkyGarden.build, not structural. Its CFrame is the
+                tablet foot's centre, Kit.Detail.HOST_TABLET_W in from the
+                table's east edge, turned as its diners face (east, the
+                west cushion's sitter: a grill's TabletAt convention); the
+                food runtime stands FoodModels.tablet there. The PINE CLOUD
+                TEA SET is the menu's (Jeongja only).
 Planting        A Korean garden: pines, maples (green and Context.Finish
                 MapleRed), bamboo, azaleas, moss and rocks.
 Light           30 lights at dusk: bollards, step lights, the jeongja's
@@ -4263,8 +4309,9 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          In MOONLIGHT: 7,073 parts, 30 lights, 16 seats, 2,866
-                structural; its parts are in the Context's 27,088. The
+Counts          In MOONLIGHT (its garden has no service pad or tablet place
+                yet; re-measure after its rebuild): 7,073 parts, 30 lights,
+                16 seats, 2,866 structural; its parts are in the Context's 27,088. The
                 pool's water is Context.Finish.GardenWater (Glass, rgb(34,
                 62, 66), Transparency 0.4, Reflectance 0.2) over a
                 BlackStone basin; its look at night is the user's to judge.

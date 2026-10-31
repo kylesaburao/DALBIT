@@ -100,6 +100,10 @@ assert PERIM_W >= WALK
 # its east edge: a walk's width past the west columns' rings, on the 2-stud grid
 DECK_X1 = math.ceil((COL_INSET + COL_CLEAR + WALK) / 2) * 2
 DECK = (GUARD, GUARD, DECK_X1, PLATE - GUARD)
+# the service door's pad (decision 27: the service lift's 181 stop): paving over the moss between the deck's east edge
+# and the core's west face, as wide as the service door, a riser under the deck
+SERVICE_PAD = (DECK_X1, SVC_DOOR[0], CORE[0], SVC_DOOR[1])
+SERVICE_FRONT = (CORE[0] - WALK / 2, (SVC_DOOR[0] + SVC_DOOR[1]) / 2)   # where a walk's width stands at the door
 DECK_BOARD = 1.0                          # deck board width (30 cm planks); boards run north-south
 DECK_BOARD_T = 0.2                        # board thickness, as a floor finish
 DECK_NOSING = 0.3                         # brass nosing along the step edge: width and height
@@ -168,6 +172,12 @@ LANTERN = dict(w=0.9, h=1.3, cap=0.2, drop=2.2, cord=0.08, inset=1.6)
 CUSHION = dict(s=P["FLOOR_CUSHION"], h=P["FLOOR_CUSHION_H"], gap=0.6)
 # the tea table: a soban's height and top, square, small enough that the cushions round it clear the railing
 TEA = dict(s=4, z=P["SOBAN_Z"], t=P["TABLE_TOP_T"], leg=0.35)
+SIDES = dict(E=(1, 0), W=(-1, 0), N=(0, 1), S=(0, -1))   # the tea table's sides and their plan directions out
+# the jeongja's tablet place (decision 18; interfaces item 16, names in Kit.TabletPlaces): on the tea table's top at
+# the `side` edge, for the food runtime's tablet (FoodModels.tablet), with its menu place and its key, the cushions'
+# Seats its seats; its CFrame the tablet foot's centre turned as the diners it serves face (the grills' TabletAt):
+# here the west cushion's sitter, who faces it across the table from the entry
+TABLET = dict(side="E", place="Jeongja", key="Jeongja_1")
 
 # ---------------------------------------------------------------- terraces (east and north of the core)
 # Three concentric L-shaped terraces hug the core's east and north faces and step up toward it.
@@ -210,6 +220,7 @@ COL_SNAP = 2                              # a column's bed cut reaches a walk or
 WALK_MARGIN = 0.6                         # plants stay this far off a walk or stair
 
 N_MAPLES = 18
+MAPLE_CLEAR = 1.0                         # a maple's trunk keeps this far (and the walks' margin) off a walk
 PAVE_GRID = PAVING / 2                    # garden flags on half the house's paving grid (1.2 m): finer outdoors
 PINES = [  # (x, y, uplit): the feature pines read from the deck: big layered canopies
     (110, 156, True),    # the top terrace's moss garden
@@ -280,10 +291,11 @@ def col_cut(c):
     return tuple(r)
 
 
-def floor_obstacles():
+def floor_obstacles(pad=True):
     """What the floor beds are cut round (not the columns): the deck, the pool, the core, the floor walks, the
-    first terrace and the stairs."""
-    out = [DECK, POOL, CORE] + [w[1] for w in WALKS if w[2] == 0] + terrace_region(TERRACES[0])
+    first terrace and the stairs; without pad, the service pad's ground stays moss (the planting's beds)."""
+    out = [DECK, POOL, CORE] + [w[1] for w in WALKS if w[2] == 0 and (pad or w[1] != SERVICE_PAD)]
+    out += terrace_region(TERRACES[0])
     return out + [s["rect"] for s in STAIRS]
 
 
@@ -342,6 +354,7 @@ def walks():
         ("axis walk", a, 0, "walk"),
         ("east walk", (TERRACES[0]["X"], STAIR_E_Y - STAIR_W / 2, p1 - PERIM_W, STAIR_E_Y + STAIR_W / 2), 0, "walk"),
         ("north walk", (STAIR_N_X - STAIR_W / 2, TERRACES[0]["Y"], STAIR_N_X + STAIR_W / 2, p1 - PERIM_W), 0, "walk"),
+        ("service door", SERVICE_PAD, 0, "walk"),
     ]
     # terrace paths: a leg along each band against the next terrace's wall, joining the two stairs'
     # landings, and each stair's landing across the band
@@ -637,9 +650,9 @@ def pave_pieces():
     return out
 
 
-def floor_beds():
+def floor_beds(pad=True):
     inner = (GUARD, GUARD, PLATE - GUARD, PLATE - GUARD)
-    cuts = floor_obstacles() + [col_cut(c) for c in COLS]
+    cuts = floor_obstacles(pad) + [col_cut(c) for c in COLS]
     return [(r, 0) for r in free_rects(inner, cuts)]
 
 
@@ -688,6 +701,9 @@ def terrace_beds():
 
 
 BEDS = floor_beds() + terrace_beds()
+# The planting is laid on the beds with the service pad's ground counted as moss, then the pad clears what stands on
+# it (planted()): the random draws see the same beds with or without the pad, so it moves no other plant.
+PLANT_BEDS = floor_beds(pad=False) + terrace_beds()
 
 
 def bodies():
@@ -751,7 +767,8 @@ OBST_TRUNK = []                           # (x, y, r) circles placed so far, for
 
 
 def walk_rects_all():
-    rs = [w[1] for w in WALKS] + [s["rect"] for s in STAIRS] + [DECK, POOL, CORE, PLINTH]
+    """What the planting keeps off (the service pad clears its own ground after: PLANT_BEDS)."""
+    rs = [w[1] for w in WALKS if w[1] != SERVICE_PAD] + [s["rect"] for s in STAIRS] + [DECK, POOL, CORE, PLINTH]
     rs += [ch[:4] for ch in CHEEKS]
     rs += [b["rect"] for b in BENCHES]
     return rs
@@ -780,8 +797,8 @@ def clear_of(x, y, rad, others=True, margin=WALK_MARGIN):
 
 
 def bed_at(x, y):
-    """The level of the bed under (x, y), or None."""
-    for r, lv in BEDS:
+    """The level of the planting's bed under (x, y), or None."""
+    for r, lv in PLANT_BEDS:
         if r[0] <= x <= r[2] and r[1] <= y <= r[3]:
             return lv
     return None
@@ -850,7 +867,7 @@ def planting():
                 break
         pines.append(p)
         OBST_TRUNK.append((x, y, 3))
-    beds_garden = [(r, lv) for r, lv in BEDS if zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "garden"
+    beds_garden = [(r, lv) for r, lv in PLANT_BEDS if zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "garden"
                    and min(r[2] - r[0], r[3] - r[1]) >= 3]
     wsum = sum(area(r) for r, _ in beds_garden)
 
@@ -867,7 +884,7 @@ def planting():
     while len(maples) < n_maple and tries < 4000:
         tries += 1
         x, y, lv = sample(beds_garden)
-        if not clear_of(x, y, 1.0):
+        if not clear_of(x, y, MAPLE_CLEAR):
             continue
         if any(math.hypot(x - p["x"], y - p["y"]) < 9 for p in pines + maples):
             continue
@@ -877,7 +894,7 @@ def planting():
         maples.append(m)
         OBST_TRUNK.append((x, y, 2))
     # bamboo: clumps in the north strip and the west lane
-    beds_b = [(r, lv) for r, lv in BEDS if zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "bamboo"
+    beds_b = [(r, lv) for r, lv in PLANT_BEDS if zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "bamboo"
               and min(r[2] - r[0], r[3] - r[1]) >= 2]
     tries = 0
     while len(culms) < BAMBOO["culms"] and tries < 40000:
@@ -902,7 +919,7 @@ def planting():
             if len(culms) >= BAMBOO["culms"]:
                 break
     # azaleas: on the terrace beds and the garden beds' edges
-    beds_all = [(r, lv) for r, lv in BEDS if min(r[2] - r[0], r[3] - r[1]) >= 2.5
+    beds_all = [(r, lv) for r, lv in PLANT_BEDS if min(r[2] - r[0], r[3] - r[1]) >= 2.5
                 and zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "garden"]
     tries = 0
     while len(azaleas) < AZALEA["n"] and tries < 20000:
@@ -916,7 +933,7 @@ def planting():
         azaleas.append([r2(x), r2(y), lv, r2(r), r2(rng.uniform(*AZALEA["h"]))])
         OBST_TRUNK.append((x, y, r))
     # rocks: a cluster in the top terrace's moss garden, the rest in the beds
-    t3 = [(r, lv) for r, lv in BEDS if lv == TERRACES[-1]["level"] and area(r) > 200]
+    t3 = [(r, lv) for r, lv in PLANT_BEDS if lv == TERRACES[-1]["level"] and area(r) > 200]
     tries = 0
     while len(rocks) < ROCK["n"] and tries < 20000:
         tries += 1
@@ -933,7 +950,25 @@ def planting():
     return pines, maples, culms, leaves, azaleas, rocks
 
 
-PINE_LIST, MAPLE_LIST, CULMS, LEAVES, AZALEAS, ROCKS = planting()
+def planted(pines, maples, culms, azaleas, rocks):
+    """The planting less what the service pad clears: each plant whose circle (a maple's trunk's, a culm's, a
+    shrub's or a rock's), with the walks' margin, reaches the pad; and how many of each it cleared."""
+    def off(x, y, rad):
+        return not rect_circle_overlap(SERVICE_PAD, x, y, rad + WALK_MARGIN)
+    assert all(off(p["x"], p["y"], p["r"]) for p in pines), "a feature pine stands on the service pad"
+    kept = dict(maples=[m for m in maples if off(m["x"], m["y"], MAPLE_CLEAR)],
+                culms=[c for c in culms if off(c["x"], c["y"], c["r"])],
+                azaleas=[a for a in azaleas if off(a[0], a[1], a[3])],
+                rocks=[k for k in rocks if off(k[0], k[1], math.hypot(k[3], k[4]) / 2)])
+    laid = dict(maples=maples, culms=culms, azaleas=azaleas, rocks=rocks)
+    return kept, {k: len(laid[k]) - len(v) for k, v in kept.items()}
+
+
+_PLANTS = planting()
+_KEPT, PAD_CLEARED = planted(_PLANTS[0], _PLANTS[1], _PLANTS[2], _PLANTS[4], _PLANTS[5])
+PINE_LIST = _PLANTS[0]
+MAPLE_LIST, CULMS, AZALEAS, ROCKS = _KEPT["maples"], _KEPT["culms"], _KEPT["azaleas"], _KEPT["rocks"]
+LEAVES = [c for c in CULMS if "leaf" in c]
 UPLIGHTS = []
 for p in PINE_LIST:
     if p["uplit"]:
@@ -1055,13 +1090,13 @@ def obstacles_mask():
         m |= in_rect((x - bw, y - bw, x + bw, y + bw))
     for x, y in posts():
         m |= np.hypot(GX - x, GY - y) <= POST_R
-    for seg in railing_runs():
-        for i in range(len(seg) - 1):
-            a, b = seg[i], seg[i + 1]
-            m |= in_rect((min(a[0], b[0]) - RAILING["w"] / 2, min(a[1], b[1]) - RAILING["w"] / 2,
-                          max(a[0], b[0]) + RAILING["w"] / 2, max(a[1], b[1]) + RAILING["w"] / 2))
+    # the railing's rails, grown by half a grid step: thinner than the step, they would fall between its points
+    for b in railing_boxes():
+        m |= in_rect((b[0] - G / 2, b[1] - G / 2, b[2] + G / 2, b[3] + G / 2))
     h = TEA["s"] / 2
     m |= in_rect((PAV[0] - h, PAV[1] - h, PAV[0] + h, PAV[1] + h))
+    # the west floor cushion: it stands in the entry's line, so the walk to the maru meets it
+    m |= in_rect(cushions()["W"])
     return m
 
 
@@ -1076,6 +1111,59 @@ def railing_runs():
     cx, cy = PAV
     g = RAILING["entry"] / 2
     return [[(cx - e, cy + g), (cx - e, cy + e), (cx + e, cy + e), (cx + e, cy - e), (cx - e, cy - e), (cx - e, cy - g)]]
+
+
+def railing_boxes():
+    """The railing's rails as plan rects: each run's centre line, its width across (as SkyGarden.luau builds them)."""
+    out = []
+    for seg in railing_runs():
+        for a, b in zip(seg, seg[1:]):
+            ox, oy = (RAILING["w"] / 2, 0) if a[0] == b[0] else (0, RAILING["w"] / 2)
+            out.append((min(a[0], b[0]) - ox, min(a[1], b[1]) - oy, max(a[0], b[0]) + ox, max(a[1], b[1]) + oy))
+    return out
+
+
+def cushions():
+    """The tea table's four floor cushions (SkyGarden.luau lays them so): side -> rect, a gap off the table's edge."""
+    off = TEA["s"] / 2 + CUSHION["gap"] + CUSHION["s"] / 2
+    h = CUSHION["s"] / 2
+    return {k: (PAV[0] + v[0] * off - h, PAV[1] + v[1] * off - h, PAV[0] + v[0] * off + h, PAV[1] + v[1] * off + h)
+            for k, v in SIDES.items()}
+
+
+def jeongja_route():
+    """The tray server's way from the service door to the jeongja's tea table (decision 27): points
+    dict(name, x, y, level, walk, face). walk is how the leg TO the point goes: True on the navmesh (over the walks and
+    the deck the walkability check keeps reachable), False scripted point to point (the stepping stones onward: no
+    walk crosses the water, and inside the railing the west cushion leaves the entry narrower than a body; as the B2B
+    DJs' gap legs). face is the plan direction the body faces on that leg (absent: the way it goes)."""
+    deck_x = DECK_X1 - WALK / 2            # the deck's east strip, a walk's half width in from its step
+    walk_y = (GARDEN[1] + GARDEN[3]) / 2
+    pts = [dict(name="service door", x=SERVICE_FRONT[0], y=SERVICE_FRONT[1], level=0, walk=True),
+           dict(name="deck by the service door", x=deck_x, y=SERVICE_FRONT[1], level=DECK_RISE, walk=True),
+           dict(name="deck at the garden walk", x=deck_x, y=walk_y, level=DECK_RISE, walk=True),
+           dict(name="garden walk", x=DOOR_MID, y=walk_y, level=0, walk=True),
+           dict(name="pool landing", x=DOOR_MID, y=(LANDING[1] + LANDING[3]) / 2, level=RIM_H, walk=True)]
+    for k, st in enumerate(STONES):
+        pts.append(dict(name=f"stone {k + 1}", x=st["c"][0], y=st["c"][1], level=RIM_H, walk=False))
+    pts.append(dict(name="plinth", x=(PLINTH[0] + MARU[0]) / 2, y=PAV[1], level=PLINTH_Z, walk=False))
+    # the entry: the lane between the west cushion and the entry's north end, at its narrowest (the cushion's west
+    # face, just inside the railing's free end), sidestepping (facing north: a body's depth, not its width, across it)
+    cu = cushions()
+    rail_x = PAV[0] - (MARU_HALF - POST_IN)
+    pts.append(dict(name="maru entry", x=cu["W"][0], y=(cu["W"][3] + PAV[1] + RAILING["entry"] / 2) / 2, level=MARU_Z,
+                    walk=False, face=SIDES["N"]))
+    # the stand: the middle of the clear square at the table's north-west corner, between the west and the north
+    # cushions and the railing's inner faces, facing the table's centre
+    x0, x1 = rail_x + RAILING["w"] / 2, cu["N"][0]
+    y0, y1 = cu["W"][3], PAV[1] + (MARU_HALF - POST_IN) - RAILING["w"] / 2
+    sx, sy = (x0 + x1) / 2, (y0 + y1) / 2
+    d = math.hypot(PAV[0] - sx, PAV[1] - sy)
+    pts.append(dict(name="tea table", x=sx, y=sy, level=MARU_Z, walk=False, face=((PAV[0] - sx) / d, (PAV[1] - sy) / d)))
+    return pts
+
+
+JEONGJA_ROUTE = jeongja_route()
 
 
 def walk_grid():
@@ -1125,6 +1213,14 @@ def clear_masks(blocked, radii):
 
 def idx(x, y):
     return int(round(x / G)), int(round(y / G))
+
+
+def reached_in(seen, x, y, tol=1.5):
+    """Whether the flood reached a grid point within tol of (x, y)."""
+    i0, j0 = idx(x, y)
+    k = int(tol / G)
+    sub = seen[max(0, i0 - k):i0 + k + 1, max(0, j0 - k):j0 + k + 1]
+    return bool(sub.any())
 
 
 def check_walk():
@@ -1177,11 +1273,13 @@ def check_walk():
                 q.append((a, b))
 
     def reached(x, y, tol=1.5):
-        i0, j0 = idx(x, y)
-        k = int(tol / G)
-        sub = seen[max(0, i0 - k):i0 + k + 1, max(0, j0 - k):j0 + k + 1]
-        return bool(sub.any())
-    targets = [("pavilion (maru)", PAV[0] - MARU_HALF + 2, PAV[1])]
+        return reached_in(seen, x, y, tol)
+    # the jeongja at its entry on the plinth: inside the railing the west cushion leaves no 4-wide way (the route's
+    # scripted legs go in: check 6)
+    targets = [("jeongja entry (plinth)", MARU[0] - MIN_WIDTH["pavilion"] / 2, PAV[1])]
+    targets += [("service door", *SERVICE_FRONT)]
+    targets += [(f"jeongja route: {p['name']}", p["x"], p["y"]) for p in JEONGJA_ROUTE
+                if p["walk"] and (p["x"], p["y"]) != SERVICE_FRONT]
     targets += [(f"telescope {k + 1}", s["x"] + SCOPE_SPOT, s["y"]) for k, s in enumerate(SCOPES)]
     for k, t in enumerate(TERRACES):
         for n, r, lv, kind in WALKS:
@@ -1195,8 +1293,9 @@ def check_walk():
     bad = [t for t in targets if not reached(t[1], t[2], *(t[3:] or (1.5,)))]
     for t in bad:
         print(f"    UNREACHABLE {t[0]} at ({t[1]:.1f}, {t[2]:.1f})")
-    ok &= report(not bad, f"from the lift lobby door: the pavilion, {len(SCOPES)} telescopes, every terrace top, "
-                          f"{len(BENCHES)} benches ({len(targets)} targets)")
+    ok &= report(not bad, f"from the lift lobby door: the jeongja's entry, the service door, the jeongja route's walked "
+                          f"points, {len(SCOPES)} telescopes, every terrace top, {len(BENCHES)} benches "
+                          f"({len(targets)} targets)")
     # the full perimeter walk, every 2 studs along its centre line (the deck's strip on the west)
     pts = []
     c0, c1 = GUARD + PERIM_W / 2, PLATE - GUARD - PERIM_W / 2
@@ -1291,10 +1390,60 @@ def check_misc():
     lights = len(BOLLARDS) + len(STAIRS) + 4 + len(UPLIGHTS)
     ok &= report(lights <= 32, f"{lights} lights: {len(BOLLARDS)} bollards, {len(STAIRS)} step lights, 4 lanterns, "
                                f"{len(UPLIGHTS)} uplights")
-    ok &= report(len(MAPLE_LIST) == N_MAPLES and len(CULMS) == BAMBOO["culms"] and len(AZALEAS) == AZALEA["n"]
-                 and len(ROCKS) == ROCK["n"], f"planting placed: {len(PINE_LIST)} pines, {len(MAPLE_LIST)} maples "
-                 f"({sum(m['red'] for m in MAPLE_LIST)} red), {len(CULMS)} culms, {len(AZALEAS)} azaleas, {len(ROCKS)} rocks")
+    c = PAD_CLEARED
+    ok &= report(len(MAPLE_LIST) + c["maples"] == N_MAPLES and len(CULMS) + c["culms"] == BAMBOO["culms"]
+                 and len(AZALEAS) + c["azaleas"] == AZALEA["n"] and len(ROCKS) + c["rocks"] == ROCK["n"],
+                 f"planting placed: {len(PINE_LIST)} pines, {len(MAPLE_LIST)} maples "
+                 f"({sum(m['red'] for m in MAPLE_LIST)} red), {len(CULMS)} culms, {len(AZALEAS)} azaleas, {len(ROCKS)} rocks"
+                 " (the service pad cleared " + (", ".join(f"{v} {k}" for k, v in c.items() if v) or "none") + ")")
     return ok
+
+
+def check_route(seen):
+    print("\n6. the jeongja route (decision 27): navmesh legs on reached walks, scripted legs off the jeongja's furniture")
+    r = JEONGJA_ROUTE
+    ok = report(r[0]["walk"] and (r[0]["x"], r[0]["y"]) == SERVICE_FRONT and r[-1]["name"] == "tea table",
+                f"{len(r)} points from the service door to the tea table: "
+                f"{sum(p['walk'] for p in r) - 1} navmesh legs, {sum(not p['walk'] for p in r)} scripted")
+    first = next(i for i, p in enumerate(r) if not p["walk"])
+    ok &= report(all(not p["walk"] for p in r[first:]) and r[first]["name"] == "stone 1",
+                 "navmesh to the pool landing, scripted from the first stepping stone on")
+    miss = [p["name"] for p in r if p["walk"] and not reached_in(seen, p["x"], p["y"])]
+    ok &= report(not miss, "every navmesh point on a reached walk" + (f" (not: {', '.join(miss)})" if miss else ""))
+    # the scripted legs on the stones: each point on its own stone, the landing's point and the plinth's on theirs
+    on = [point_in_poly((p["x"], p["y"]), stone_poly(st)) for p, st in zip(r[first:], STONES)]
+    on.append(PLINTH[0] < r[first + len(STONES)]["x"] < MARU[0] and in_box(r[first - 1], LANDING))
+    ok &= report(all(on), f"the {len(STONES)} stones' points on their stones, the landing's and the plinth's on theirs")
+    # inside the pavilion: every scripted leg from the plinth on keeps its centre line off the railing, the posts,
+    # the tea table and the cushions; how near it comes
+    box = (PAV[0] - TEA["s"] / 2, PAV[1] - TEA["s"] / 2, PAV[0] + TEA["s"] / 2, PAV[1] + TEA["s"] / 2)
+    things = [("railing", b) for b in railing_boxes()] + [("tea table", box)]
+    things += [(f"{k} cushion", c) for k, c in cushions().items()]
+    legs = []
+    for a, b in zip(r[first + len(STONES):], r[first + len(STONES) + 1:]):
+        seg = [(a["x"], a["y"]), (b["x"], b["y"])]
+        near = [(0.0 if polys_overlap(seg, rect_poly(q)) else poly_dist(seg, rect_poly(q)), n) for n, q in things]
+        near += [(max(0.0, min(seg_dist(c, *seg), seg_dist(c, seg[1], seg[0])) - POST_R), "post") for c in posts()]
+        legs.append((b["name"], min(near)))
+    for n, (d, what) in legs:
+        print(f"    leg to {n}: {d:.2f} from the {what}")
+    ok &= report(all(d > 0 for _, (d, _w) in legs), "the scripted legs inside the pavilion cross no railing, post, "
+                                                    "table or cushion")
+    st = r[-1]
+    clear = min((math.hypot(max(q[0] - st["x"], 0, st["x"] - q[2]), max(q[1] - st["y"], 0, st["y"] - q[3])), n)
+                for n, q in things)
+    ok &= report(clear[0] > 0 and math.hypot(*st["face"]) > 0,
+                 f"the stand at the tea table ({st['x']:.2f}, {st['y']:.2f}) clear of the cushions and the railing, "
+                 f"{clear[0]:.2f} from the {clear[1]} at its nearest, facing the table's centre")
+    return ok
+
+
+def point_in_poly(p, poly):
+    return polys_overlap([p], poly)
+
+
+def in_box(p, r):
+    return r[0] < p["x"] < r[2] and r[1] < p["y"] < r[3]
 
 
 PAV_EAVE_HALF = MARU_HALF - POST_IN + POST_R + EAVE
@@ -1414,6 +1563,10 @@ def svg(seen, ok_cell):
         o.append(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="3" fill="#f2c060" stroke="#7a5a20"/>')
     for x, y in posts():
         o.append(f'<circle cx="{X(x):.1f}" cy="{Y(y):.1f}" r="{POST_R * SC:.1f}" fill="#4b3d33"/>')
+    # the jeongja route: navmesh legs solid, scripted legs dashed
+    for a, b in zip(JEONGJA_ROUTE, JEONGJA_ROUTE[1:]):
+        o.append(f'<line x1="{X(a["x"]):.1f}" y1="{Y(a["y"]):.1f}" x2="{X(b["x"]):.1f}" y2="{Y(b["y"]):.1f}" stroke="#c03070" '
+                 f'stroke-width="1.5"' + ('' if b["walk"] else ' stroke-dasharray="3,2"') + '/>')
     # guard
     o.append(f'<rect x="{X(0) + 1}" y="{Y(PLATE) + 1}" width="{PLATE * SC - 2}" height="{PLATE * SC - 2}" fill="none" '
              f'stroke="#b5925a" stroke-width="2.5"/>')
@@ -1437,7 +1590,8 @@ def svg(seen, ok_cell):
              f"{len(PINE_LIST)} pines, {len(MAPLE_LIST)} maples, {len(CULMS)} bamboo culms,",
              f"{len(AZALEAS)} azaleas, {len(ROCKS)} rocks",
              f"lights: {len(BOLLARDS)} bollards, {len(STAIRS)} step, 4 lanterns, {len(UPLIGHTS)} uplights",
-             "red dots: walk cells not reached (none expected", "off the 8-wide clearance)"]
+             "red dots: walk cells not reached (none expected", "off the 8-wide clearance)",
+             "magenta: the jeongja route from the service door", "(solid navmesh, dashed scripted)"]
     for k, s in enumerate(lines):
         s = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         o.append(f'<text x="{lx}" y="{MARGIN + 20 + k * 20}" font-size="14" font-family="Helvetica">{s}</text>')
@@ -1486,7 +1640,9 @@ def export_luau(path_out):
                       maru_board=MARU_BOARD, posts=[rr(p) for p in posts()], post_r=POST_R, post_h=POST_H,
                       beams=BEAMS, roof=ROOF, rings=ROOF_RINGS, railing=RAILING,
                       rail_run=[rr(p) for p in railing_runs()[0]], lantern=LANTERN, cushion=CUSHION, tea=TEA,
-                      plinth_tile=PAVING / 2),
+                      plinth_tile=PAVING / 2, sides={k: list(v) for k, v in SIDES.items()}, tablet=TABLET),
+        JEONGJA_ROUTE=[{k: (r2(v) if isinstance(v, float) else rr(v) if isinstance(v, tuple) else v)
+                        for k, v in p.items()} for p in JEONGJA_ROUTE],
         SCOPE=SCOPE, AIM=[r2(a) for a in AIM], SCOPES=[rr((s["x"], s["y"])) for s in SCOPES],
         PLATE_PANEL=PLATE_PANEL, PLATES=[dict(x=r2(p["x"]), y=r2(p["y"]), ko=p["ko"], en=p["en"]) for p in PLATES],
         BENCH=BENCH, BENCHES=[dict(rect=rr(b["rect"]), facing=b["facing"], level=b["level"]) for b in BENCHES],
@@ -1509,7 +1665,9 @@ def export_luau(path_out):
              "-- {x0, y0, x1, y1}. COURSES rows: x0, y0, x1, y1, z0, z1, tone; CHEEKS rows: x0, y0, x1, y1, z0, z1;",
              "-- BEDS rows: x0, y0, x1, y1, level; CULMS rows: x, y, base, height, radius, lean x, lean y, leaf size",
              "-- (0: none), leaf yaw; AZALEAS rows: x, y, base, radius, height; ROCKS rows: x, y,",
-             "-- base, sx, sy, height, yaw, wedge. A stair's `low` is the side of its low end.",
+             "-- base, sx, sy, height, yaw, wedge. A stair's `low` is the side of its low end. JEONGJA_ROUTE: the tray",
+             "-- server's points from the service door to the tea table (JeongjaRoute.luau); walk: the leg to the point",
+             "-- goes on the navmesh (true) or scripted (false); face: the plan direction faced on that leg.",
              "return {"]
     lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
     lines.append("}")
@@ -1543,6 +1701,7 @@ def main():
     ok &= good
     ok &= check_drops()
     ok &= check_misc()
+    ok &= check_route(seen)
     est = estimate()
     print("\nparts (method: plan item counts x per-item costs; the offline build count is the real one):")
     for k, v in est.items():
