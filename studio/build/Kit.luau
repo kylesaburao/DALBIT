@@ -8407,7 +8407,11 @@ Kit.Seats = {
 	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
 	-- whose "Seat" parts are plain Parts) has no Seat
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
-	Name = "SitPrompt",         -- the prompt's name in its seat
+	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
+	                            -- prompts by it: SeatClient)
+	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
+	-- seated player sees no sit prompt
+	ClientAttribute = "SitPromptName",
 	ActionText = "Sit",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
