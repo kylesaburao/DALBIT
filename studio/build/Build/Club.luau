@@ -696,12 +696,15 @@ local function gearLayout()
 	return L
 end
 
--- Where Build puts the club DJ's gear: centred on the club console (Plan.DJ_CLUB) on its top (the DJ plinth's top,
--- Plan.Z_LOWER + DJ_PLINTH, and COUNTER_Z up: Build's clubConsole), its row along the console (north) and its far side
--- toward the room (west). Returns x, y, z, yaw for Club.djGear, Club.djGearPoints and Club.djGearBoxes.
+-- Where Build puts the club DJ's gear: on the club console's top (the DJ plinth's top, Plan.Z_LOWER + DJ_PLINTH, and
+-- COUNTER_Z up: Build's clubConsole), centred along the console (Plan.DJ_CLUB), its row along it (north) and its far
+-- side toward the room (west). Its near side stands EQUIP_INSET in from the console's DJ edge (east), as an appliance
+-- does on a work top, so the DJs reach the mixer's knob rows (brief 18 item 52). Returns x, y, z, yaw for
+-- Club.djGear, Club.djGearPoints and Club.djGearBoxes.
 function Club.djGearSite()
 	local c = Plan.DJ_CLUB
-	return (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, Plan.Z_LOWER + Plan.DJ_PLINTH + Plan.COUNTER_Z, SIDE_YAW.N
+	return c[3] - D.EQUIP_INSET - D.DECK_D / 2, (c[2] + c[4]) / 2, Plan.Z_LOWER + Plan.DJ_PLINTH + Plan.COUNTER_Z,
+		SIDE_YAW.N
 end
 
 -- The named points the DJ's hands touch on the gear Club.djGear builds at (x, y, z, yaw), each the top face's

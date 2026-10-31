@@ -5580,7 +5580,7 @@ Kit.ClubLife.HardCycle = {
 	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
 	DjPoint = 3,
 	-- the DJs' gear loops (brief 18 item 52), on their own beats
-	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgStintJog = 4, DjgStintLaptop = 4, DjgPrepJogA = 8, DjgPrepJogB = 8,
+	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgStintJog = 4, DjgStintLaptop = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
 	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
 }
 -- the fastest any animation plays (DanceTempo.rate): a cycle that would run faster at the track's tempo takes the next
