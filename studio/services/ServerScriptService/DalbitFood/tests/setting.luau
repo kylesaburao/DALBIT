@@ -282,9 +282,10 @@ test("table-wide parts never hide with the places; under the centre they do, but
 	eq(t.napkin.Transparency, 1, "the napkin box under a centre entry hides")
 	eq(t.number.Transparency, 0, "the table number stays")
 	eq(t.shot.Transparency, 0, "the shot stays")
-	-- a place's part is never hidden by under alone
-	sit(t, {}, { [t.of[2][1]] = true })
-	eq(t.of[2][1].Transparency, 0, "a place's plate is not table-wide")
+	-- a seat's part a centre entry went over (a 2-top's tight corner) hides too, its seat empty
+	sit(t, {}, { [t.of[2][3]] = true })
+	eq(t.of[2][3].Transparency, 1, "seat 2's cup under the centre")
+	eq(shownCount(t.of[2]), 3, "the rest of seat 2's place stays")
 end)
 
 test("item 41: check, stand, no order: the place drops at once and its seat's empty place comes back", function()
@@ -310,6 +311,127 @@ test("item 41: check, stand, no order: the place drops at once and its seat's em
 	PlaceRules.claim(owners, {}, 0.5, holdOf, nil, checked)
 	sit(t, laid())
 	eq(shownCount(t.of[1]), 4, "stood with no order since: the empty place back at the next pass")
+end)
+
+-- A 2-top as Dining's pairSetting builds it and Setting lays it (brief 22 item 40's fix): the top 4 along x by 5 across
+-- (|x| <= 2, |z| <= 2.5), the grill's circle 1.16 (a small hood's 2.0 * GRILL_R 0.58: its pan 0.96 and the rim 0.2);
+-- the house values Gap 0.06, Pitch 0.2; the centre's sizes from Kit (banchan 0.42, basket 0.35, the tool rest 0.575 by
+-- 0.25 half). The planned places of both seats (Setting.planPlaces: plate, utensils, cup, dish) as laid circles; the
+-- empty places of Props.places at both seats (the plate 1.7 off the axis; the chopsticks and their rest 0.71 along,
+-- the spoon 0.97, the cup 1.35 on the diner's right; the rice bowl 0.95 on the left) as reserved parts.
+local function twoTop(reserveWithGap: boolean)
+	local cfg2 = { Gap = 0.06, RimT = 0.2, Pitch = 0.2 }
+	local onTop = function(x: number, z: number, r: number): boolean
+		return math.abs(x) + r <= 2 and math.abs(z) + r <= 2.5
+	end
+	local L = SettingLayout.new(cfg2, 0, 0, 0.96, 4.3, onTop)
+	for _, c in {
+		{ 0, 1.7, 0.572 }, { 0.845, 1.962, 0.213 }, { 0.845, 1.7, 0.213 }, { 0.845, 1.438, 0.213 },
+		{ -0.72, 1.414, 0.088 }, { -0.762, 2.111, 0.13 }, { -0.762, 1.861, 0.13 },
+		{ 0, -1.7, 0.572 }, { -0.845, -1.962, 0.213 }, { -0.845, -1.7, 0.213 }, { -0.845, -1.438, 0.213 },
+		{ 0.72, -1.414, 0.088 }, { 0.762, -2.111, 0.13 }, { 0.762, -1.861, 0.13 },
+	} do
+		L:take(c[1], c[2], c[3])
+	end
+	-- the empty places: the north seat's diner faces -z, their right hand -x; the south's mirrored
+	local parts = {}
+	for _, sign in { 1, -1 } do
+		local R, c = -sign, sign * 1.7
+		for name, shape in {
+			Plate = { 0, c, 0.55 },
+			ChopstickRest = { R * 0.71, c - sign * 0.48, 1, 0, 0.3, 0.12 },
+			Chopsticks = { R * 0.71, c, 0, 1, 1.2, 0.12 },
+			SpoonBowl = { R * 0.97, c - sign * 0.35, 0.1 },
+			Spoon = { R * 0.97, c + sign * 0.1, 0, 1, 0.7, 0.05 },
+			RiceBowl = { -R * 0.95, c, 0.3 },
+			WaterCup = { R * 1.35, c, 0.18 },
+		} do
+			local tag = (if sign > 0 then "N" else "S") .. name
+			parts[tag] = SettingPieces.circles(shape)
+			if reserveWithGap then
+				L:takeAll(parts[tag])
+			else
+				L:reserve(parts[tag], tag)
+			end
+		end
+	end
+	local function toolShape(px: number, pz: number)
+		-- across the line from the grill, a row of three circles of the rest's half width (Setting.layCentre's)
+		local d = math.sqrt(px * px + pz * pz)
+		local tx, tz = -pz / d, px / d
+		local out = {}
+		for i = 0, 2 do
+			local o = -0.325 + 0.325 * i
+			table.insert(out, { px + tx * o, pz + tz * o, 0.25 })
+		end
+		return out
+	end
+	return L, toolShape, parts
+end
+
+test("a 2-top's centre is complete with the other place still set (empty parts touched, not overlapped)", function()
+	-- as before the fix, the empty places kept Gap clear: the second and third banchan find no room (TestPlace's
+	-- "no room at GrillTable_81.5_200 for Banchan"). The spots (1.4, -1) and (-1.4, 1) are 0.554 from the spoons' bowls
+	-- at (0.97, -1.35) and (-0.97, 1.35): clear of them (0.42 + 0.1) but not by Gap (0.58)
+	local L, toolShape = twoTop(true)
+	L:nearestShape(toolShape)
+	local x, z0 = L:nearest(0.42)
+	near(x, 1.4, "with Gap: the first banchan x")
+	near(z0, 1, "with Gap: the first banchan z")
+	eq((L:nearest(0.42)), nil, "with Gap: the second banchan finds no room")
+	-- the fix: the same table, with or without a diner (both seats' empty parts are reserved either way)
+	local parts
+	L, toolShape, parts = twoTop(false)
+	local z, tags
+	x, z, tags = L:nearestShape(toolShape, true)
+	near(x, -1.4, "tool rest x")
+	near(z, -0.6, "tool rest z")
+	eq(#tags, 0, "tool rest covers nothing")
+	for i, at in { { 1.4, -1 }, { 1.4, 1 }, { -1.4, 1 } } do
+		x, z, tags = L:nearest(0.42, true)
+		near(x, at[1], "banchan " .. i .. " x")
+		near(z, at[2], "banchan " .. i .. " z")
+		eq(#tags, 0, "banchan " .. i .. " covers nothing")
+	end
+	x, z, tags = L:nearest(0.35, true)
+	near(x, 1.6, "basket x")
+	near(z, 0, "basket z")
+	eq(#tags, 0, "the basket covers nothing: every empty part stays shown")
+	-- a delivered item (no over) never lands over an empty part
+	local dx, dz = L:nearest(0.3)
+	for tag, circles in parts do
+		eq(SettingPieces.meets({ { dx, dz, 0.3 } }, circles), false, "a delivered item over " .. tag)
+	end
+end)
+
+test("reserve and over: touching a reserved part is clear; over overlaps one, names it and frees it", function()
+	-- the stand-ins (grill 1, rim 0.2, gap 0.1, pitch 0.5) on a top |x| <= 2.5, |z| <= 0.5: a circle of 0.3 fits only at
+	-- z = 0 and, clear of the grill (1.6 off), only at (2, 0) and (-2, 0), (2, 0) first (angle 0 before pi)
+	local L = SettingLayout.new(cfg, 0, 0, 1, 3, function(x, z, r)
+		return math.abs(x) + r <= 2.5 and math.abs(z) + r <= 0.5
+	end)
+	L:reserve({ { 2, 0.25, 0.1 } }, "east") -- 0.25 from (2, 0): overlaps a 0.3 there
+	L:reserve({ { -2, 0.4, 0.1 } }, "west") -- 0.4 from (-2, 0): touches a 0.3 there
+	eq(L:clear(2, 0, 0.3), false, "overlapping a reserved part is not clear")
+	eq(L:clear(-2, 0, 0.3), true, "touching one is")
+	local x, z, tags = L:nearest(0.3)
+	near(x, -2, "first: the west spot, touching")
+	eq(#tags, 0, "nothing covered")
+	x = L:nearest(0.3)
+	eq(x, nil, "without over: no room")
+	x, z, tags = L:nearest(0.3, true)
+	near(x, 2, "with over: the east spot")
+	near(z, 0, "z")
+	eq(tags[1], "east", "it covers the east part")
+	eq(#tags, 1, "only that")
+	eq(L:clear(2, 0.25, 0.01), false, "the spot is laid now")
+	L = SettingLayout.new(cfg, 0, 0, 1, 3, function(x, z, r)
+		return math.abs(x) + r <= 2.5 and math.abs(z) + r <= 0.5
+	end)
+	L:reserve({ { 2, 0.25, 0.1 } }, "east")
+	L:nearest(0.3, true)
+	L:nearest(0.3, true)
+	eq(L:clear(2.3, 0.45, 0.01), true, "a covered part's circle is no longer kept (only the piece laid over it)")
 end)
 
 test("circles: a disc is one circle; a rectangle is squares along its length, each in its circle", function()
