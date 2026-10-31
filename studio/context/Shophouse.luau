@@ -998,7 +998,7 @@ function Shophouse.hall(parentAt, folder)
 		south = { Plan.CORE_DOOR },
 		service = { face = "north", sv[1], sv[2] },
 		fire = { face = "north", fi[1], fi[2] },
-	}, B.seed)
+	}, B.seed, Kit.Lifts.STREET)
 	local m, flush = Kit.chunk("Hall")
 	local f = frame(hr, "S")
 	local w = H.wall

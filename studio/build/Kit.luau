@@ -99,10 +99,10 @@ Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
 	LobbyFloor = Kit.Palette.BlackStone,      -- the lift cars' floors (LiftBuild): dark stone
 	-- the lift halls' floor (Core.floor, brief 13 item 24): a polished pale stone, the house's warm Stone colour in
-	-- the Marble of its one polished stone (PolishedBlack), so the spots' pools and the doors' light show on it
-	-- against the dark BlackStone walls (the Slate floor took too little of them to read). No Reflectance: a
-	-- windowless hall would mirror the sky's cubemap evenly over the floor, the flat look this floor is to end;
-	-- Marble's own sheen carries the polish
+	-- the Marble of its one polished stone (PolishedBlack), so the spots' pools show on it against the dark stone
+	-- wainscot, the walnut slats and the graphite doors (the Slate floor took too little of them to read). No
+	-- Reflectance: a windowless hall would mirror the sky's cubemap evenly over the floor, the flat look this floor
+	-- is to end; Marble's own sheen carries the polish
 	LiftHallFloor = { Kit.Palette.PolishedBlack[1], Kit.Palette.Stone[2] },
 	LobbyWall = Kit.Palette.BlackStone,
 	LiftDoor = Kit.Palette.Brass,             -- the lifts' brass: car sills, handrails, diffuser rings, bezels
@@ -4970,6 +4970,7 @@ Kit.Lifts = {
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
+	GARDEN = "181",             -- the Sky Garden floor's key
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	                            -- and COPLANAR_SET (LiftBuild.slide)
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
@@ -5286,8 +5287,8 @@ LH.DISC = Kit.Palette.Glow -- the house's diffuser glow (README section 9: Neon 
 -- beam comes down the leaves steeply, under the floor indicator over the head
 LH.DOOR_SET = Plan.LOBBY_H - Plan.LIFT_DOOR_H
 -- the door spot's cone, in the vertical plane through the door's middle (angles from straight down, toward the
--- leaves positive): its edge toward the door meets the leaves at a standing guest's height (AVATAR_H), so the leaves
--- shine where a guest stands, and its far edge meets the floor a door's width (LIFT_DOOR) out from the leaves; its
+-- leaves positive): its edge toward the door meets the leaves at a standing guest's height (AVATAR_H), so the graphite
+-- leaves catch the light where a guest stands, and its far edge meets the floor a door's width (LIFT_DOOR) out from the leaves; its
 -- axis halves the two
 local doorUp = math.atan(LH.DOOR_SET / (LH.MOUNT_Z - Plan.AVATAR_H))
 local doorFar = math.atan((LH.DOOR_SET - Plan.LIFT_DOOR) / LH.MOUNT_Z)
