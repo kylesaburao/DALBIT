@@ -23,6 +23,15 @@ against the `Track` attribute).
   until the drop (a riser). Every list was checked against the 1 s mean timeline and 0.05 s views of the rms. A few
   entries (TechnoPulse 72.80, 76.10, 208.55, 227.70 and Minimal 142.20) were added or moved by hand after that check,
   and the confidence of 8 entries was set by hand.
+- The party set (ECLIPSE's hard techno, `Kit.Sound.Party.Eclipse`) was logged the same way in a second run, its five
+  tracks in parallel (b4), and picked by the same tool and checks (b3). That run stalled at times: TimePosition jumps between
+  two rows by 0.1 to 0.6 s (35 times in the longest log, the same spans in all five) and once by 1.0 s (at 55.4 s),
+  with no rows between; the 0.05 s bins repeat the last level across a jump. No cue lands inside one; Dark Matter's
+  230.65 follows one directly (its note). Hardstyle (its last 2.0 s) and Industrial Heartbeat (its last 0.2 s) fade
+  to rms 0 (below the logger's last digit), and the logs read 0 before the first sound (Hardstyle's first 0.34 s);
+  `pick.py` reads a window's level as at least the rig's own silence level (its header). Entries moved or added by hand there: Gravity Pulse 157.70, Dark Matter 25.85, 170.25 and 192.30,
+  Hardstyle 118.10; the confidence of 3 (Gravity Pulse 42.60, Dark Matter 1.55, Acid Wasteland 25.70) was set low
+  by hand. Each says why in its note.
 - The logger is `tools/log_relay.server.luau` and `tools/log_tracks.client.luau` with `tools/recv.py`; the automatic
   part of the analysis is `tools/pick.py` (its rows, before the hand moves and confidences above).
 - jump = the mean rms over the 2 s after the cue (0.6 s guard) divided by the mean over the 2 s before. For a drop it
@@ -234,6 +243,145 @@ High confidence only (no builds): `"27.45 break, 30.25 drop, 58.10 break, 60.45 
 | 210.75 | drop | high | x1.60 |  |
 | 217.90 | break | high | x0.16 | outro fades to silence |
 
+### EclipseIndustrialHeartbeat
+
+Industrial Heartbeat (Dark Techno) (EclipseIndustrialHeartbeat, length 303.16 s)
+
+All: `"11.35 drop, 14.55 drop, 72.00 break, 84.95 drop, 98.35 break, 99.40 break, 102.95 drop, 117.50 break, 124.60 drop, 149.50 break, 151.60 break, 155.30 drop, 198.60 break, 238.45 break, 241.90 drop, 284.30 build, 285.25 drop, 299.65 break"`
+
+High confidence only (no builds): `"14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop, 241.90 drop, 299.65 break"`
+
+| time | kind | confidence | jump | note |
+|---|---|---|---|---|
+| 11.35 | drop | low | x1.18 | the intro rising, no kick yet |
+| 14.55 | drop | high | x1.44 | the kick comes in after the intro |
+| 72.00 | break | high | x0.67 | kick drops out: a 31 s breakdown |
+| 84.95 | drop | low | x1.27 | a swell inside the breakdown, no kick |
+| 98.35 | break | low | x0.78 | step down before the drop |
+| 99.40 | break | low | x0.79 | second step down before the drop |
+| 102.95 | drop | high | x1.46 |  |
+| 117.50 | break | high | x0.65 | kick drops out: a 7 s breakdown |
+| 124.60 | drop | high | x1.57 |  |
+| 149.50 | break | low | x0.79 | the kick stutters before the break |
+| 151.60 | break | high | x0.48 |  |
+| 155.30 | drop | high | x2.29 |  |
+| 198.60 | break | low | x0.86 | kick drops out (a 43 s breakdown); its pads stay loud, so the step is small |
+| 238.45 | break | low | x0.63 | the dip before the drop |
+| 241.90 | drop | high | x1.69 |  |
+| 284.30 | build | low |  | riser 0.9 s before the drop |
+| 285.25 | drop | low | x1.42 | the full mix back after 7 s of stuttered kick |
+| 299.65 | break | high | x0.11 | outro fades to silence |
+
+### EclipseGravityPulse
+
+Gravity Pulse Through Endless Darkness (EclipseGravityPulse, length 173.77 s)
+
+All: `"6.40 drop, 13.20 drop, 18.70 break, 26.35 drop, 37.15 break, 38.15 break, 39.50 drop, 42.60 drop, 45.50 burst, 49.75 break, 52.75 drop, 64.15 break, 66.10 drop, 76.05 break, 79.40 drop, 120.55 break, 126.00 drop, 132.70 drop, 157.70 break, 159.40 drop"`
+
+High confidence only (no builds): `"18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop"`
+
+| time | kind | confidence | jump | note |
+|---|---|---|---|---|
+| 6.40 | drop | low | x1.39 | intro step up |
+| 13.20 | drop | low | x1.18 | small step up, the kick under it throughout |
+| 18.70 | break | high | x0.57 |  |
+| 26.35 | drop | high | x1.37 |  |
+| 37.15 | break | high | x0.59 | start of a 15 s breakdown of short stabs |
+| 38.15 | break | low | x0.81 | step down inside the breakdown |
+| 39.50 | drop | low | x1.06 | 0.5 s stab inside the breakdown |
+| 42.60 | drop | low | x1.14 | 0.6 s stab inside the breakdown, which carries on after it (set low by hand) |
+| 45.50 | burst | low | x1.22 | 1.8 s loud block; 1.8 s loud block inside the breakdown |
+| 49.75 | break | low | x0.69 | the quiet 3 s before the drop |
+| 52.75 | drop | high | x2.10 |  |
+| 64.15 | break | low | x0.90 | kick drops out for 2 s |
+| 66.10 | drop | low | x1.14 | kick back; a small step |
+| 76.05 | break | high | x0.65 |  |
+| 79.40 | drop | high | x1.76 |  |
+| 120.55 | break | low | x0.81 | kick drops out for 5 s; the pads keep the level up |
+| 126.00 | drop | low | x1.17 | kick back; a small step |
+| 132.70 | drop | low | x1.20 | back after a 0.4 s gap |
+| 157.70 | break | low | x0.75 | the kick drops out 1.7 s before the drop (moved by eye from 156.00, where the level holds) |
+| 159.40 | drop | low | x1.47 | the drop after the 1.7 s gap; a small step |
+
+### EclipseDarkMatter
+
+DARK MATTER Hard Techno (EclipseDarkMatter, length 250.04 s)
+
+All: `"1.55 drop, 4.10 build, 6.70 drop, 13.05 burst, 25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 103.25 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 170.25 drop, 192.30 drop, 203.25 break, 205.05 drop, 228.75 break, 230.65 drop, 238.60 break, 243.10 drop, 248.25 break"`
+
+High confidence only (no builds): `"25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop, 248.25 break"`
+
+| time | kind | confidence | jump | note |
+|---|---|---|---|---|
+| 1.55 | drop | low | x1.82 | the intro fading in from the track's start, not a drop (set low by hand) |
+| 4.10 | build | low |  | riser 2.6 s before the drop |
+| 6.70 | drop | low | x1.44 | intro step up |
+| 13.05 | burst | low | x1.47 | 2.8 s loud block; a stab at 13.05 to 13.35 in the intro, then a mid level |
+| 25.85 | drop | high | x1.89 | the first loud kick hit (moved by eye from 25.95: the refinement's search began after it) |
+| 38.40 | break | high | x0.68 |  |
+| 51.45 | drop | high | x1.53 |  |
+| 73.65 | break | high | x0.40 |  |
+| 77.05 | drop | high | x2.25 |  |
+| 96.05 | break | high | x0.62 |  |
+| 103.25 | break | low | x0.79 | after a 0.3 s stab at 102.65 inside the breakdown |
+| 115.45 | drop | high | x1.55 |  |
+| 137.65 | break | high | x0.53 |  |
+| 141.10 | drop | high | x1.54 |  |
+| 153.65 | break | high | x0.61 | start of a 75 s stretch at mid and then full energy, with the kick |
+| 170.25 | drop | low | x1.36 | step up to the full level, gradual from 166 (placed by eye) |
+| 192.30 | drop | low | x1.54 | the full mix back after 3 s of kick alone, as 205.05 (placed by eye) |
+| 203.25 | break | low | x0.71 | 1.5 s of kick alone |
+| 205.05 | drop | low | x1.52 | the full mix back after the kick alone |
+| 228.75 | break | high | x0.70 | kick drops out (after 4 s at a lower level from 224.35) |
+| 230.65 | drop | high | x1.70 | the log jumps from 230.50 to 230.62 with no rows between, so the first hit is within that 0.13 s |
+| 238.60 | break | low | x0.67 | step down; a rise follows |
+| 243.10 | drop | low | x1.31 | the end of the rise; a small step |
+| 248.25 | break | high | x0.29 | outro fades to silence |
+
+### EclipseAcidWasteland
+
+Industrial Techno : Acid Wasteland (EclipseAcidWasteland, length 194.00 s)
+
+All: `"13.80 drop, 25.70 break, 27.80 drop, 104.65 break, 108.85 break, 114.70 drop, 129.80 break, 131.80 drop, 191.20 break"`
+
+High confidence only (no builds): `"13.80 drop, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 191.20 break"`
+
+| time | kind | confidence | jump | note |
+|---|---|---|---|---|
+| 13.80 | drop | high | x1.79 | the kick comes in after the intro |
+| 25.70 | break | low | x0.81 | a 2 s kick gap in the steady first section; its drop back is small, so the pair stays out (set low by hand) |
+| 27.80 | drop | low | x1.19 | kick back after the 2 s gap |
+| 104.65 | break | high | x0.21 | a 10 s near-silent breakdown |
+| 108.85 | break | low | x0.88 | step down inside the breakdown |
+| 114.70 | drop | high | x6.21 | the kick alone comes back after the breakdown |
+| 129.80 | break | high | x0.49 | a 2 s gap |
+| 131.80 | drop | high | x2.18 | the full mix back after the gap |
+| 191.20 | break | high | x0.32 | outro fades to silence |
+
+### EclipseHardstyle
+
+Hardstyle (EclipseHardstyle, length 127.56 s)
+
+All: `"2.55 drop, 8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 45.55 break, 49.05 drop, 54.45 drop, 78.35 break, 91.05 break, 92.60 drop, 118.10 break"`
+
+High confidence only (no builds): `"8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop, 118.10 break"`
+
+| time | kind | confidence | jump | note |
+|---|---|---|---|---|
+| 2.55 | drop | low | x1.46 | intro: the level settling after the track's first sound at 0.40 |
+| 8.30 | break | high | x0.83 | the quiet 1.6 s before the first drop |
+| 9.90 | drop | high | x3.10 |  |
+| 22.50 | break | high | x0.69 |  |
+| 29.00 | drop | high | x1.24 |  |
+| 41.45 | break | high | x0.48 |  |
+| 45.55 | break | low | x0.78 | step down inside the breakdown |
+| 49.05 | drop | low | x1.07 | small lift inside the breakdown |
+| 54.45 | drop | high | x2.02 | the first loud hit after 0.4 s of near silence |
+| 78.35 | break | high | x0.62 | start of a 13 s half-energy stretch, the kick under it |
+| 91.05 | break | low | x0.87 | the quiet 1.5 s before the drop |
+| 92.60 | drop | high | x2.02 |  |
+| 118.10 | break | high | x0.02 | outro fades to silence; the last loud kick is at 118.05 (moved by eye from 118.70, where the step windows met the fade) |
+
 ## Things to check by ear
 
 - Each track is built of loud kick sections and breakdowns, mostly 4 to 8 s long, so the high-confidence drops and breaks should be
@@ -250,5 +398,15 @@ High confidence only (no builds): `"27.45 break, 30.25 drop, 58.10 break, 60.45 
   few stabs in its first 25 s; Techno Pulse and Minimal start straight in.
 - Outro rows: each track fades to silence in its last 4 to 7 s; the fade's start is marked as a break (low
   confidence where the fade is slow).
+- The party set (hard techno) keeps its kick under most of each track, so its breakdowns are shorter or lower in
+  contrast than the club set's, and many of its steps are small. The least sure, by track: Industrial Heartbeat's
+  198.60 to 241.90 (kick out, pads loud, its break low) and 285.25 (back after a stutter); Gravity Pulse's whole
+  stretch after 79.40 (one long loud part whose dips are all low) and its 37.15 to 52.75 breakdown of stabs; Dark
+  Matter's 153.65 to 228.75 (mid energy, then full, its steps low or placed by eye); Acid Wasteland's 13.80 to 104.65
+  (one steady 91 s section, with only a 2 s kick gap at 25.70, kept out) and its 114.70 drop (the kick alone back,
+  the full mix only at 131.80); Hardstyle's 78.35 to 92.60 (half energy with the kick).
+- Short fills of about 1 s (the kick gone for a beat or two, as Hardstyle 66 and 104) are not marked: the 2 s step
+  windows smooth them away.
 - Track lengths are the AudioPlayer's TimeLength (Dark Techno 367.68, Dark House 304.44, Techno Pulse 300.36, Minimal 219.92,
-  Modern Techno 227.88).
+  Modern Techno 227.88; Industrial Heartbeat 303.16, Gravity Pulse 173.77, Dark Matter 250.04, Acid Wasteland 194.00,
+  Hardstyle 127.56).
