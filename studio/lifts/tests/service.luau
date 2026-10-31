@@ -1,6 +1,7 @@
 -- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau that place it
 -- (Lifts.serviceDoors, Lifts.serviceShaft, Lifts.banks, Lifts.front and Lifts.outward on a door across plan y,
--- Lifts.aboard and Lifts.inShaft on its car) and of studio/lifts/ServiceLift.luau (its tray rack). Run from the repo
+-- Lifts.aboard and Lifts.inShaft on its car, and a rider ticket's spots: Lifts.depth, Lifts.cab and Lifts.board through
+-- each of its doors) and of studio/lifts/ServiceLift.luau (its tray rack). Run from the repo
 -- root:
 --     luau studio/lifts/tests/service.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
@@ -53,8 +54,10 @@ local function config(floors: { string })
 		CarWall = 0.4,
 		CarFront = 1,
 		FrontStep = 3.5,
+		Step = 2,
 		SpotGap = 3,
 		SpotRow = 3,
+		BoardPitch = 1.5,
 		Banks = { "West", "East" },
 		CarName = "Lift",
 		MAIN = "151",
@@ -161,6 +164,54 @@ end)
 test("banks: no service bank while fewer than two of its floors are live", function()
 	local banks = Lifts.banks(PLAN, CFG, { "151", "181" })
 	eq(#banks, 2, "the passenger banks only")
+end)
+
+-- spots as "x,y" with one decimal, in order
+local function spotList(spots): string
+	local out = {}
+	for _, p in spots do
+		table.insert(out, string.format("%.1f,%.1f", p[1], p[2]))
+	end
+	return table.concat(out, " ")
+end
+
+test("depth: the cab through each door, from its door wall's inner face to the opposite wall's", function()
+	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
+	local out, frontIn, backIn = Lifts.depth(doors["151"], s)
+	eq(out, 1, "151: into the car is east")
+	near(frontIn, 47.1, "the west door wall's inner face")
+	near(backIn, 61.5, "the east wall's")
+	out, frontIn, backIn = Lifts.depth(doors["150"], s)
+	eq(out, -1, "150: into the car is south")
+	near(frontIn, 160.9, "the north door wall's inner face")
+	near(backIn, 151.5, "the south wall's")
+end)
+
+test("cab: a rider's spots past each door's line, rows across the door's wall", function()
+	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
+	-- 151, west: 14.4 deep, rows at x 49.1, 52.1, 55.1, 58.1 (a fifth at 61.1 would stand 0.4 from the east wall)
+	eq(spotList(Lifts.cab(doors["151"], s, 4, CFG)), "49.1,153.0 49.1,156.0 49.1,159.0 52.1,156.0", "151: four")
+	eq(#Lifts.cab(doors["151"], s, 13, CFG), 12, "151: four rows of three")
+	-- 150, north: 9.4 deep, rows at y 158.9 and 155.9; across along x, out (-1) turned a quarter: the first is the east
+	eq(spotList(Lifts.cab(doors["150"], s, 4, CFG)), "55.0,158.9 52.0,158.9 49.0,158.9 52.0,155.9", "150: four")
+	eq(#Lifts.cab(doors["150"], s, 8, CFG), 6, "150: two rows of three")
+	for _, key in { "150", "151" } do
+		for _, p in Lifts.cab(doors[key], s, 12, CFG) do
+			if p[1] < s.inner[1] or p[1] > s.inner[3] or p[2] < s.inner[2] or p[2] > s.inner[4] then
+				error(string.format("%s: spot %.1f,%.1f outside the cab", key, p[1], p[2]))
+			end
+		end
+	end
+end)
+
+test("board: through the north door a taken spot moves to the nearest clear grid point", function()
+	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
+	eq(spotList(Lifts.board(doors["150"], s, 2, {}, CFG)), spotList(Lifts.cab(doors["150"], s, 2, CFG)), "nobody aboard")
+	-- a body on the one rider's spot (52, 158.9): the grid's first point 3 clear is 49, 158.9 (55, 158.9 and 52, 155.9
+	-- tie and come later)
+	eq(spotList(Lifts.board(doors["150"], s, 1, { { 52, 158.9 } }, CFG)), "49.0,158.9", "beside the body")
+	-- through the west door the same: the body on 49.1, 156; the grid across 153 to 159 every 1.5
+	eq(spotList(Lifts.board(doors["151"], s, 1, { { 49.1, 156 } }, CFG)), "49.1,153.0", "151: beside the body")
 end)
 
 -- ---------------------------------------------------------------- the tray rack (ServiceLift)
