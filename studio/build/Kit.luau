@@ -5634,24 +5634,20 @@ assert(Kit.Atmosphere.Attributes[Kit.ClubLife.Client.EventAttribute], "Kit.ClubL
 -- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
 -- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth, standing next to
 -- each other (the user: "like they are ready to take over, not spread out evenly"): one at a time is the primary at
--- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; now and then one
--- leans in at the decks from its spot for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure);
+-- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; the next in the
+-- rotation preps on the free gear before its turn (Kit.ClubLife.Gear, below). The schedule is ServerScriptService.DalbitClub.B2B's (pure);
 -- ClubLife runs it.
 Kit.ClubLife.B2B = {
 	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
 	PhraseBeats = Kit.ClubLife.PhraseBeats, -- a phrase, the unit club tracks are built and mixed in
-	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
+	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or after a track
+	                          -- change's mix (B2B.swapAt, Gear.MixPhrases)
 	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
 	                          -- tempo the club plays; every Kit.ClubLife.Tempo is in it (asserted there)
 	NominalBpm = 140,         -- the tempo a track with no published tempo and under two drops in its map is phrased
 	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
 	                          -- own). The event's party list is hard techno, 133 to 151 BPM (Kit.ClubLife.Tempo)
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
-	StintMove = "DjDecks",    -- a stint, leant in at the decks from its waiting spot: hands on the decks, the head
-	                          -- nodding (Hina's own loop)
-	StintGap = { 20, 40 },    -- seconds between the chances one waiting DJ leans in beside the primary
-	StintChance = 0.5,        -- the chance it does at each one
-	StintTime = { 8, 16 },    -- seconds a stint lasts: a few bars' contribution
 	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
 	BodySpan = 4 * Kit.ClubLife.NpcScale,
@@ -5790,7 +5786,6 @@ do
 	local HOURS_A_DAY = 24 -- a cycle is one in-game day
 	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
-	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
 end
 -- The DJs at the gear (brief 18 items 52 to 57): the deck DJ's mix, build, drop and idle sequence and the upcoming
 -- B2B DJ's prep, played on each client (DjGear, its schedule DjPlan's) off the shared clock; the swap after the mix
@@ -5865,12 +5860,11 @@ for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
--- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
+-- DjPrimary, DjHype or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
 -- DjPrimary and nobody else's is
 Kit.ClubLife.Client.DjRole = "DjRole"
 Kit.ClubLife.Client.DjPrimary = "Primary"
 Kit.ClubLife.Client.DjHype = "Hype"
-Kit.ClubLife.Client.DjStint = "Stint"
 Kit.ClubLife.Client.DjLeaving = "Leaving"
 -- each DJ model's attribute DjSlot: where it stands in the booth, "deck" or the waiting spot's side (1 south, 2 north),
 -- or "walking" while it moves; DjNext is true on the upcoming B2B DJ (the next in the rotation), who preps on the free
