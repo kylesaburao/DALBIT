@@ -277,14 +277,16 @@ function MenuData.find(items: { Item }, key: any): Item?
 end
 
 -- Whether `place`'s bar makes `item` (decisions 19 and 24): the place has a bar (V.BarPlaces) and the item is of a class a
--- bar makes (V.BarClasses, the drinks). Everything else ordered there comes from the kitchen.
+-- bar makes (V.BarClasses, the drinks), or the place's bar makes every item on its menu (V.BarAllPlaces, the cart;
+-- answer 19). Everything else ordered there comes from the kitchen.
 function MenuData.barMakes(item: Item, place: string?, V): boolean
 	if place == nil then
 		return false
 	end
 	local _, bars = words(V.BarPlaces)
+	local _, all = words(V.BarAllPlaces or "")
 	local _, classes = words(V.BarClasses)
-	return bars[place] == true and classes[item.class] == true
+	return bars[place] == true and (all[place] == true or classes[item.class] == true)
 end
 
 -- The items of `items` listed under `category` (their own, and the ones that name it in `also`) that may be ordered at
@@ -427,6 +429,28 @@ end
 -- basket is empty (nothing more can be added: ORDER says why).
 function MenuData.held(basket: Basket, open: Open, V): string?
 	return MenuData.full(math.max(MenuData.total(basket), 1), open, V)
+end
+
+-- The panel's unsent basket, kept for the sitting (brief 22 item 35): `basket` is the one the panel fills, `key` the
+-- table it was filled at. Closing the panel (the player left the seat, another panel opened, the prompt pressed again)
+-- keeps it; opening at the same table shows it again, at another table empties it; the meal's end (the server closes the
+-- panel: OpenMenu with nil) empties it. Each changes `basket` in place, so the panel's reference stays good.
+export type Kept = { key: string?, basket: Basket }
+function MenuData.kept(): Kept
+	return { key = nil, basket = {} }
+end
+-- the panel opens at `key`: the kept basket if it was filled there, else an empty one
+function MenuData.keepOpen(kept: Kept, key: string): Basket
+	if kept.key ~= key then
+		table.clear(kept.basket)
+		kept.key = key
+	end
+	return kept.basket
+end
+-- the meal at the kept basket's table is over: nothing kept
+function MenuData.keepEnd(kept: Kept)
+	table.clear(kept.basket)
+	kept.key = nil
 end
 
 return MenuData

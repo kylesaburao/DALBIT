@@ -10,17 +10,23 @@
 -- Remotes.<Eat.RemoteGrill> and ServerStorage.<Eat.ServerFolder>.<Table.MealEvent>. Again on a new Building.
 --
 -- Every Table.Tick:
---   sittings: a grill whose seats have any occupant is sat (Setting.seat lays the plates; again as diners sit); once
---   none has for SittingGrace its sitting ends: Setting.clear, and the table's food and grill pieces go;
+--   sittings: a grill whose seats have any occupant is sat (Setting.seat lays a place per diner, at their first seat
+--   there: a diner who moves seats keeps theirs; CHECK releases it, Setting.release); once
+--   none has for SittingGrace, and no player's place is held there (Setting.held: a player away keeps it for
+--   Kit.Food.Place.Hold), its sitting ends: Setting.clear, and the table's food and grill pieces go;
 --   tablets: one per grill (FoodModels.tablet, attributes GrillKey and Place), at the grill Part's TabletAt CFrame or
 --   else at the table's unseated end, with a ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a
---   player seated at that table;
+--   player whose place is at that table (Setting.assigned, brief 22 item 32; their client alone shows it);
 --   tablet places (Tables.syncPlaces: the tagged Kit.Food.Table.TabletPlaceName Attachments, Tables' header): a tablet
 --   at each place's Attachment (its WorldCFrame), its GrillKey the place's key and its Place the place's menu place,
 --   with the same prompt for a player seated on one of its seats; built again when the Attachment or its place
---   changes, destroyed when it goes. A place's key has no grill and no setting: no sitting, grill act, laying of a
+--   changes, destroyed when it goes; none for an Attachment with T.TabletPlaceTabletAttribute = false. Every seat of a
+--   tablet place also carries its own MENU prompt (the tablet prompt's words and look, tagged T.SeatPromptTag, shown
+--   to its occupant alone by ReplicatedStorage.DalbitFood.SeatMenuClient): its occupant's press opens MENU for the
+--   seat's key. OpenMenu's `where` at a tablet place is hooks.whereOf's (its title and the seat's number); A place's key has no grill and no setting: no sitting, grill act, laying of a
 --   delivered tray, banchan or refill runs for it; its orders, open orders, CHECK, note and meals run as a grill's;
---   meals: a player's sitting at a grill table, from their first sit there to SittingGrace after they last sat there;
+--   meals: a player's sitting at a grill table, from their first sit there to Kit.Food.Place.Hold after they last sat
+--   there (their place's hold; SittingGrace at a tablet place, which holds no place);
 --   when it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a served ticket and a bite
 --   or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops the player's open
 --   tickets and closes their panel;
@@ -159,9 +165,6 @@ local function stateOf(key: string)
 	end
 	return s
 end
-
--- grill key -> its table number, read from the number plate of its empty setting (matchSettings), for the gift list
-local tableNumbers: { [string]: number } = {}
 
 -- a table's folder under a root (Tables, Grills), made with its Centre (the cooking plane's) and Floor; a tablet
 -- place's (no plane) with neither, so each client judges its entries one by one (TableDetail)
@@ -578,27 +581,8 @@ local function buildTablet(key: string, at: CFrame, place: string)
 	built.model.Name = "Tablet_" .. key
 	built.model:SetAttribute(N.Key, key)
 	built.model:SetAttribute(Kit.Food.Menu.PlaceAttribute, place)
-	-- the tablet's note: a line or two of words on its screen (Kit.Food.Models.TabletNote), off until there is one
-	local nv = MODELS.TabletNote
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = nv.Name
-	gui.Face = Enum.NormalId.Top
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = nv.Pps
-	gui.Enabled = false
-	local note = Instance.new("TextLabel")
-	note.BackgroundTransparency = 1
-	note.Font = Kit.Detail.SIGN_FONT
-	note.TextColor3 = nv.Color
-	note.Size = UDim2.new(1, -2 * nv.Margin * nv.Pps, 1, -2 * nv.Margin * nv.Pps)
-	note.Position = UDim2.fromOffset(nv.Margin * nv.Pps, nv.Margin * nv.Pps)
-	note.TextScaled = true
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = nv.Line * nv.Pps
-	cap.Parent = note
-	note.Parent = gui
-	gui.Parent = built.screen
-	s.note, s.noteText = note, nil
+	-- the tablet's note: a line or two of words on its screen (FoodModels.note), off until there is one
+	s.note, s.noteText = FoodModels.note(built.screen), nil
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = T.PromptName
 	prompt.ActionText = T.ActionText
@@ -608,10 +592,12 @@ local function buildTablet(key: string, at: CFrame, place: string)
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = built.tablet
 	prompt.Triggered:Connect(function(player: Player)
-		local seatKey = seatOf(player)
 		local character = player.Character
 		local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if seatKey == key and rootPart
+		-- only the table's diners (item 32: their place is there, seated or away within its hold), or at a tablet place
+		-- (which holds no place) a player seated on its seats; the clients hide it from everyone else (PlaceClient)
+		local mine = if Tables.placeOf(key) then seatOf(player) == key else Setting.assigned(player, key)
+		if mine and rootPart
 			and (rootPart.Position - built.tablet.Position).Magnitude <= T.Distance + T.Reach then
 			MenuServer.showMenu(player, key)
 		end
@@ -629,28 +615,80 @@ local function placeTablet(key: string)
 end
 
 -- the tablet places' tablets (Tables.syncPlaces): one at each place's Attachment (its WorldCFrame), listing its place's
--- menu; built again when its Attachment or place changes, and gone with its place
-local placeTablets: { [string]: { anchor: Attachment, place: string } } = {}
+-- menu, but none where the Attachment says T.TabletPlaceTabletAttribute = false (Tables.hasTablet); built again when
+-- its Attachment, place or that attribute changes, and gone with its place; then the seats' MENU prompts
+local placeTablets: { [string]: { anchor: Attachment, place: string, tablet: boolean } } = {}
+-- every tablet place seat's own MENU prompt (the tablet prompt's words and look, tagged T.SeatPromptTag; SeatMenuClient
+-- shows it to the seat's occupant alone): a press by the seat's occupant opens MENU for the key it was made for while
+-- the seat is still that key's. Seat -> { prompt, key }
+local seatPrompts: { [Seat]: { prompt: ProximityPrompt, key: string } } = {}
+local function seatPrompt(seat: Seat, key: string): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = T.PromptName
+	prompt.ActionText = T.ActionText
+	prompt.ObjectText = T.ObjectText
+	prompt.HoldDuration = T.HoldDuration
+	prompt.MaxActivationDistance = T.Distance
+	prompt.RequiresLineOfSight = false
+	prompt:AddTag(T.SeatPromptTag)
+	prompt.Triggered:Connect(function(player: Player)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and seat.Occupant == humanoid and Tables.ofSeat(seat) == key then
+			MenuServer.showMenu(player, key)
+		end
+	end)
+	prompt.Parent = seat
+	return prompt
+end
+
+local function syncSeatPrompts()
+	local want: { [Seat]: string } = {}
+	for _, key in Tables.places() do
+		for _, seat in Tables.seatsOf(key) do
+			if Tables.ofSeat(seat) == key then
+				want[seat] = key
+			end
+		end
+	end
+	for seat, rec in seatPrompts do
+		if want[seat] ~= rec.key or rec.prompt.Parent ~= seat then
+			rec.prompt:Destroy()
+			seatPrompts[seat] = nil
+		end
+	end
+	for seat, key in want do
+		if not seatPrompts[seat] and seat.Parent then
+			seatPrompts[seat] = { prompt = seatPrompt(seat, key), key = key }
+		end
+	end
+end
+
 local function syncPlaceTablets()
 	Tables.syncPlaces()
 	local live = {}
 	for _, key in Tables.places() do
 		live[key] = true
 		local anchor, place = Tables.anchorOf(key) :: Attachment, Tables.placeOf(key) :: string
+		local tablet = Tables.hasTablet(key)
 		local had = placeTablets[key]
-		if not had or had.anchor ~= anchor or had.place ~= place then
+		if not had or had.anchor ~= anchor or had.place ~= place or had.tablet ~= tablet then
 			local s = state[key]
 			if s and s.tablet then
 				s.tablet:Destroy()
 			end
 			state[key] = nil
-			placeTablets[key] = { anchor = anchor, place = place } -- tried once: a failed build is not retried every pass
-			local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
-			if not ok then
-				warn("Food: the tablet at " .. key .. ": " .. tostring(err))
+			-- tried once: a failed build is not retried every pass
+			placeTablets[key] = { anchor = anchor, place = place, tablet = tablet }
+			if tablet then
+				local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
+				if not ok then
+					warn("Food: the tablet at " .. key .. ": " .. tostring(err))
+				end
 			end
 		end
 	end
+	syncSeatPrompts()
 	for key in placeTablets do
 		if not live[key] then
 			local s = state[key]
@@ -713,8 +751,6 @@ local function matchSettings(building: Instance)
 		for _, p in chunk:GetDescendants() do
 			if p:IsA("BasePart") then
 				table.insert(parts, p)
-			elseif p:IsA("TextLabel") then
-				tableNumbers[key] = tonumber(p.Text) or tableNumbers[key] -- the number plate's digits
 			end
 		end
 		Setting.register(key, parts)
@@ -745,8 +781,11 @@ local function sittings(t: number)
 		if n > 0 then
 			-- every pass while sat: a diner who sat down since gets a plate (it lays only the missing ones)
 			s.sat = true
-			Setting.seat(key)
+			Setting.seat(key, t)
 			s.lastSat = t
+		elseif s.sat and Setting.held(key) then
+			-- a player's place is held while they are away (Kit.Food.Place.Hold): the sitting stays, the table is kept
+			Setting.seat(key, t)
 		elseif s.sat and t - s.lastSat >= T.SittingGrace then
 			s.sat = false
 			Setting.clear(key)
@@ -864,11 +903,11 @@ local function openGifts(player: Player, meal, rows)
 	end
 end
 
--- every grill's { key, seated (the diners on its seats), number }, for the gift lists
+-- every grill's { key, seated (the diners on its seats), number (its plate's: Setting.numberOf) }, for the gift lists
 local function grillRows(): { any }
 	local rows = {}
 	for _, key in Tables.all() do
-		table.insert(rows, { key = key, seated = #occupiedSeats(key), number = tableNumbers[key] })
+		table.insert(rows, { key = key, seated = #occupiedSeats(key), number = Setting.numberOf(key) })
 	end
 	return rows
 end
@@ -883,8 +922,7 @@ local function tabletNotes(says: { [string]: { onItsWay: boolean, checked: boole
 			local text = if lines then table.concat(lines, "\n") else ""
 			if text ~= s.noteText then
 				s.noteText = text
-				s.note.Text = text
-				s.note.Parent.Enabled = lines ~= nil
+				FoodModels.setNote(s.note, lines)
 			end
 		end
 	end
@@ -913,7 +951,8 @@ local function mealsStep(t: number)
 				local say = says[key] or { onItsWay = false, checked = false }
 				say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
 				says[key] = say
-			elseif t - meal.lastAt >= T.SittingGrace then
+			elseif t - meal.lastAt >= (if Tables.placeOf(meal.key) then T.SittingGrace else Kit.Food.Place.Hold) then
+				-- the meal lasts while their place holds (a tablet place holds none)
 				endMeal(player)
 			end
 		end
@@ -949,6 +988,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	lastGrill[player] = nil
 	Setting.equip(player, nil)
+	Setting.leave(player)
 end)
 
 -- the MENU panel's hooks
@@ -977,6 +1017,16 @@ function hooks.placeOf(key: string): string
 	local tablet = s and s.tablet
 	return Tables.placeOf(key) or (tablet and tablet:GetAttribute(Kit.Food.Menu.PlaceAttribute))
 		or Kit.Food.Menu.DefaultPlace
+end
+-- the panel's title row at a tablet place (OpenMenu's where): its own words or its place's, and the player's seat's
+-- number among its seats; nil at a grill (the panel reads the player's Dine there)
+function hooks.whereOf(player: Player, key: string)
+	local place = Tables.placeOf(key)
+	if not place then
+		return nil
+	end
+	local _, seat = seatOf(player)
+	return FoodRules.where(Tables.titleOf(key), place, Tables.seatsOf(key), seat, Kit.Food.Menu)
 end
 -- the open items an order is held to (MenuData.full): counted now, so the player's last order is in them
 function hooks.openOf(player: Player, key: string)
@@ -1010,6 +1060,7 @@ function hooks.onCheck(player: Player, key: string)
 	if not meal.checked then
 		meal.checked = true
 		meal.sent = nil
+		Setting.release(key, player) -- their place is no longer theirs (item 27)
 		clearFinished(key)
 	end
 	if not meal.billed then
@@ -1126,13 +1177,13 @@ local function newBuilding(b: Instance)
 	table.clear(state)
 	table.clear(placeTablets)
 	table.clear(spotCache)
-	table.clear(tableNumbers)
 	Tables.start(b)
 	matchSettings(b)
 	building = b
 end
 
 Setting.start()
+Setting.connect(remotes)
 while true do
 	local ok, err = pcall(function()
 		local b = dalbit:FindFirstChild("Building")

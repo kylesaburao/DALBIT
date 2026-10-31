@@ -47,10 +47,29 @@
 --   FoodRules.finished(level, fill, pieces, levels) -- a delivered dish, glass or plate with nothing left (levels: the
 --                                                -- dish levels, the last the empty one)
 --   FoodRules.tabletNote(onItsWay, checked, M)   -- the lines a table's tablet shows, nil for none
---   FoodRules.tabletPlace(attrs, T, M)           -- a tablet place's { key, place } from its Attachment's attributes
---                                                -- (T: Kit.Food.Table's names; M: Kit.Food.Menu), or nil and why
---                                                -- ("BadPlace": not one of M.Places; "BadKey": not a non-empty string
---                                                -- of at most M.MaxKeyLength characters, the longest MENU accepts)
+--   FoodRules.tabletPlace(attrs, T, M)           -- a tablet place's { key, place, name?, tablet } from its Attachment's
+--                                                -- attributes (T: Kit.Food.Table's names; M: Kit.Food.Menu), or nil
+--                                                -- and why ("BadPlace": not one of M.Places; "BadKey": not a non-empty
+--                                                -- string of at most M.MaxKeyLength characters, the longest MENU
+--                                                -- accepts; "BadName": a T.TabletPlaceTitleAttribute that is not a
+--                                                -- non-empty string of at most M.WhereNameMax characters); tablet is
+--                                                -- false only for T.TabletPlaceTabletAttribute = false
+--   FoodRules.tabletKey(key, places)             -- the key whose tablet serves key's pieces with no top: key itself when
+--                                                -- it has a tablet, else the first by name of the other keys of its
+--                                                -- place that have one, else nil (places: key -> { place, tablet })
+--   FoodRules.where(name, place, seats, seat, M) -- OpenMenu's `where` at a tablet place: { name (its own, else
+--                                                -- M.PlaceNames[place]), seat (the seat's index in seats, or nil) }
+--   FoodRules.handFirst(pieces, A)               -- the index of the first piece with FoodKind "Glass" (A: Kit.Food.
+--                                                -- Detail.Attr), or nil: the one handed to a diner with no top
+--   FoodRules.seatSpots(seat, radii, cast, taken, cfg, topZ?) -> spots, topZ? (SeatServe's rule; cfg Kit.Food.Table.
+--                                                -- SeatTop): seat { x, y, floor (the floor's height under it), lx?, ly?
+--                                                -- (the way its diner faces) }; cast(x, y) -> the height of what a
+--                                                -- straight cast down there meets (the runtime's exclusions done), or
+--                                                -- nil; the top is the nearest cast within Reach at least Min over the
+--                                                -- floor (or topZ when given); each radius gets the nearest lattice
+--                                                -- point (Step apart) whose centre and four footprint edges cast within
+--                                                -- Tol of the top, clear of taken ({ x, y, r }) and of the spots before
+--                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {}
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
 
@@ -171,7 +190,8 @@ function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string 
 	return nil
 end
 
-function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, place: string }?, string?)
+function FoodRules.tabletPlace(attrs: { [string]: any }, T, M):
+	({ key: string, place: string, name: string?, tablet: boolean }?, string?)
 	local place, key = attrs[T.TabletPlaceAttribute], attrs[T.TabletPlaceKeyAttribute]
 	if type(place) ~= "string" or not table.find(string.split(M.Places, ","), place) then
 		return nil, "BadPlace"
@@ -179,7 +199,115 @@ function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, 
 	if type(key) ~= "string" or key == "" or #key > M.MaxKeyLength then
 		return nil, "BadKey"
 	end
-	return { key = key, place = place }, nil
+	local name = T.TabletPlaceTitleAttribute and attrs[T.TabletPlaceTitleAttribute]
+	if name ~= nil and (type(name) ~= "string" or name == "" or (M.WhereNameMax and #name > M.WhereNameMax)) then
+		return nil, "BadName"
+	end
+	local tablet = not (T.TabletPlaceTabletAttribute and attrs[T.TabletPlaceTabletAttribute] == false)
+	return { key = key, place = place, name = name, tablet = tablet }, nil
+end
+
+function FoodRules.tabletKey(key: string, places: { [string]: { place: string, tablet: boolean } }): string?
+	local own = places[key]
+	if not own then
+		return nil
+	end
+	if own.tablet then
+		return key
+	end
+	local best = nil
+	for other, p in places do
+		if p.tablet and p.place == own.place and (best == nil or other < best) then
+			best = other
+		end
+	end
+	return best
+end
+
+function FoodRules.where(name: string?, place: string, seats: { any }, seat: any, M): { name: string, seat: number? }
+	return { name = name or M.PlaceNames[place], seat = table.find(seats, seat) }
+end
+
+function FoodRules.handFirst(pieces, A): number?
+	for i, piece in pieces do
+		if piece.attrs[A.FoodKind] == "Glass" then
+			return i
+		end
+	end
+	return nil
+end
+
+function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> number?, taken, cfg, topZ: number?)
+	-- the casts' points: a Step lattice round the seat within Reach, nearest first, then the one most in front of the
+	-- diner (seat.lx, seat.ly), then by x and y, so the order is the same every time
+	local pts = {}
+	local n = math.floor(cfg.Reach / cfg.Step)
+	for i = -n, n do
+		for j = -n, n do
+			local dx, dy = i * cfg.Step, j * cfg.Step
+			local d = math.sqrt(dx * dx + dy * dy)
+			if d <= cfg.Reach then
+				table.insert(pts, { x = seat.x + dx, y = seat.y + dy, d = d,
+					f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)) })
+			end
+		end
+	end
+	table.sort(pts, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
+		elseif a.f ~= b.f then
+			return a.f < b.f
+		elseif a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.y < b.y
+	end)
+	local heights = {}
+	local function height(x: number, y: number): number?
+		local k = x .. "," .. y
+		if heights[k] == nil then
+			heights[k] = cast(x, y) or false
+		end
+		return heights[k] or nil
+	end
+	if topZ == nil then
+		for _, p in pts do
+			local z = height(p.x, p.y)
+			if z and z - seat.floor >= cfg.Min then
+				topZ = z
+				break
+			end
+		end
+	end
+	if topZ == nil then
+		return {}, nil
+	end
+	local function on(x: number, y: number): boolean
+		local z = height(x, y)
+		return z ~= nil and math.abs(z - (topZ :: number)) <= cfg.Tol
+	end
+	local used = table.clone(taken)
+	local out = {}
+	for i, r in radii do
+		for _, p in pts do
+			if on(p.x, p.y) and on(p.x + r, p.y) and on(p.x - r, p.y) and on(p.x, p.y + r) and on(p.x, p.y - r) then
+				local clear = true
+				for _, t in used do
+					if (p.x - t.x) ^ 2 + (p.y - t.y) ^ 2 < (r + t.r) ^ 2 then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					-- turned to face the seat (a plan yaw of 0 faces +y)
+					out[i] = { x = p.x, y = p.y, z = topZ, yaw = math.deg(math.atan2(-(seat.x - p.x), seat.y - p.y)) }
+					table.insert(used, { x = p.x, y = p.y, r = r })
+					break
+				end
+			end
+		end
+	end
+	return out, topZ
 end
 
 local function sortedKeys(map: { [string]: any }): { string }

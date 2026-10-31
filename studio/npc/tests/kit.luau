@@ -445,7 +445,7 @@ test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their
 	end
 end)
 
-test("every tablet place group's title fits the MENU's title row (Kit.Bars.NameMax), in capitals", function()
+test("every tablet place group's title fits the MENU's title row (Kit.Food.Menu.WhereNameMax), in capitals", function()
 	local groups = { { key = Kit.Cart.Key, name = Kit.Cart.Name } }
 	for _, g in Kit.Cart.Serves do
 		table.insert(groups, g)
@@ -456,7 +456,8 @@ test("every tablet place group's title fits the MENU's title row (Kit.Bars.NameM
 		end
 	end
 	for _, g in groups do
-		truthy(type(g.name) == "string" and #g.name > 0 and #g.name <= Kit.Bars.NameMax, g.key .. ": its title's length")
+		truthy(type(g.name) == "string" and #g.name > 0 and #g.name <= Kit.Food.Menu.WhereNameMax,
+			g.key .. ": its title's length")
 		eq(g.name, string.upper(g.name), g.key .. ": its title in capitals")
 	end
 end)
@@ -644,7 +645,8 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "SlidingAttribute", "FloorProbe",
+		"SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
@@ -690,6 +692,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	} do
 		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
 	end
+	-- NpcWalk.slide marks the body with SlidingAttribute (the food's Setting claims no seat for a sliding diner)
+	eq(type(cfg.SlidingAttribute), "string", "the bench cfg's SlidingAttribute")
 	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
@@ -774,8 +778,9 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
+	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
@@ -801,6 +806,23 @@ test("a walker re-plans before it is stuck; no walk timeout is left", function()
 	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
 	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
 	truthy(N.WalkTimeout == nil and N.Replans == nil, "Kit.Npc still has WalkTimeout or Replans")
+end)
+
+test("a steered target's room refuses the gaps between the hall's vase plinths; its way is checked under their tops", function()
+	local M = N.Manners
+	local P = Kit.Plan
+	local plinths = P.VASE_PLINTHS
+	for i = 2, #plinths do
+		local gap = plinths[i][1] - plinths[i - 1][3]
+		truthy(M.Room > gap, string.format("Room %s fits the gap %s between plinths %d and %d", M.Room, gap, i - 1, i))
+	end
+	local lowest = math.huge
+	for _, h in Kit.Detail.VASE_PLINTH_H do
+		lowest = math.min(lowest, h)
+	end
+	truthy(M.Low < lowest, string.format("Low %s over the lowest plinth top %s", M.Low, lowest))
+	truthy(M.Low > P.STAIR_RISER / 2, "Low under half a riser: a stair's nosings would block it")
+	truthy(M.Room > 2 * M.Body, "Room no wider than a body")
 end)
 
 test("a walker turns for the next waypoint a tick's walk before it would reach it, inside a waypoint's gap", function()
@@ -1058,6 +1080,24 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	end
 	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
 	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
+end)
+
+test("the tablet places' seat prompts, titles and tops; the cart's bar makes everything (brief 23 answer 11)", function()
+	local T, V, Bar = Kit.Food.Table, Kit.Food.Menu, Kit.Food.Kitchen.Bar
+	truthy(T.SeatPromptTag ~= Kit.Seats.Name and T.SeatPromptTag ~= T.TabletPlaceTag, "the seat MENU prompt's own tag")
+	truthy(T.TabletPlaceTitleAttribute ~= T.TabletPlaceAttribute and T.TabletPlaceTabletAttribute ~= T.TabletPlaceKeyAttribute,
+		"the Attachment's attributes are distinct")
+	local plan = require("./.kitcheck/Plan")
+	truthy(T.SeatTop.Min > 0 and T.SeatTop.Min < plan.LOUNGE_TABLE_H, "the hall lounge's low table is a top")
+	truthy(T.SeatTop.Over > 0 and T.SeatTop.Over <= T.SeatTop.Reach and T.SeatTop.Step > 0 and T.SeatTop.Tol > 0,
+		"the top search's numbers")
+	truthy(Bar.All.Cart == true and Bar.Places.Cart == true, "the cart makes everything at its bar")
+	for place in Bar.All do
+		truthy(Bar.Places[place], place .. " is a bar place")
+	end
+	for _, place in string.split(V.Places, ",") do
+		truthy(type(V.PlaceNames[place]) == "string" and #V.PlaceNames[place] <= V.WhereNameMax, place .. "'s words")
+	end
 end)
 
 -- ---------------------------------------------------------------- totals

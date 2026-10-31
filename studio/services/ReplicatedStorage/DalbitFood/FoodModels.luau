@@ -20,7 +20,8 @@
 --   FoodModels.plate / banchan(parent, x, y, z, yaw, food, opts)   FoodModels.setLevel(model, stage)
 --   FoodModels.tray(parent, x, y, z, yaw)                   the walnut tray with its brass edge and corners
 --   FoodModels.tablet(parent, x, y, z, yaw)                 the table tablet; .screen for a SurfaceGui
---   FoodModels.giftCard(parent, x, y, z, yaw, name)         a folded paper tent card reading FROM <NAME> on both faces
+--   FoodModels.note(screen)                                 the tablet's note on its screen; FoodModels.setNote(note, lines)
+--   FoodModels.giftCard(parent, x, y, z, yaw, name)         a folded paper tent card reading FROM over <NAME> on both faces
 --
 -- Every meat part that belongs to a side carries the attributes the client reads (Kit.Food.Models.SideAttribute and
 -- RoleAttribute): FoodSide 1 (the Grill side that is down when the piece is placed) or 2, and FoodRole "tone", "fat",
@@ -36,6 +37,7 @@
 -- studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
+local TextService = game:GetService("TextService")
 
 local DalbitShared = ReplicatedStorage:WaitForChild("DalbitShared")
 local Kit = require(DalbitShared:WaitForChild("Kit"))
@@ -1010,6 +1012,7 @@ end
 -- The table's order tablet (decision 39): a slim slab of the house UI kit's black glass leaning back on a small brass
 -- stand (a foot plate, a lip under its lower edge and a strut behind), with a faint lit screen and three faint menu
 -- rows set in its face. .screen is the lit part, where a SurfaceGui goes. It faces local -y (the diner's side).
+local SCREEN_ROW = "ScreenRow" -- the tablet's faint menu rows' name, by which setNote finds them
 function FoodModels.tablet(parent, x, y, z, yaw)
 	local v = V.Tablet
 	local m = newModel(parent, "Tablet", x, y, z, yaw)
@@ -1039,16 +1042,68 @@ function FoodModels.tablet(parent, x, y, z, yaw)
 	local screen = Kit.boxAt(m, "Screen", 0, 0, 0, sw, sd, v.GlowT, 0, fin("Glow"), props())
 	screen.CFrame = slabCF * CFrame.new(0, (v.T + v.GlowT) / 2, 0)
 	for i = 1, v.Rows do
-		local row = Kit.boxAt(m, "ScreenRow", 0, 0, 0, sw * v.RowW[i], v.RowH, v.GlowT, 0, fin("Glow"), props({ Transparency = v.RowTransparency }))
+		local row = Kit.boxAt(m, SCREEN_ROW, 0, 0, 0, sw * v.RowW[i], v.RowH, v.GlowT, 0, fin("Glow"), props({ Transparency = v.RowTransparency }))
 		row.CFrame = slabCF * CFrame.new(0, (v.T + v.GlowT) / 2 + v.GlowT, -sd / 2 + v.RowGap * i)
 	end
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zLow + v.D * math.sin(alpha), tablet = slab, screen = screen }
 end
 
+-- The tablet's note (Kit.Food.Models.TabletNote): a SurfaceGui on the tablet's screen part (its Top face, the lit face)
+-- with a label for each of Lines lines, one row each in the house sign type at Line high (no scaling), Row tall, Gap
+-- apart, Margin in from the screen's edges; off until FoodModels.setNote gives it lines. Returns the SurfaceGui.
+function FoodModels.note(screen: BasePart): SurfaceGui
+	local v = V.TabletNote
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = v.Name
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = v.Pps
+	gui.Enabled = false
+	for i = 1, v.Lines do
+		local line = Instance.new("TextLabel")
+		line.Name = v.Name .. i
+		line.BackgroundTransparency = 1
+		line.Font = D.SIGN_FONT
+		line.TextColor3 = v.Color
+		line.TextScaled = false
+		line.TextWrapped = false
+		line.TextTruncate = Enum.TextTruncate.AtEnd
+		line.TextSize = v.Line * v.Pps
+		line.TextXAlignment = Enum.TextXAlignment.Center
+		line.AnchorPoint = Vector2.new(0.5, 0)
+		line.Size = UDim2.new(1, -2 * v.Margin * v.Pps, 0, v.Row * v.Pps)
+		line.Parent = gui
+	end
+	gui.Parent = screen
+	return gui
+end
+
+-- Shows `lines` (at most TabletNote.Lines) on the note, the block centred on the screen's height, and hides the screen's
+-- faint menu rows under it (brief 22 item 39: no text over them); nil turns it off and brings the rows back.
+function FoodModels.setNote(gui: SurfaceGui, lines: { string }?)
+	local v = V.TabletNote
+	local n = if lines then #lines else 0
+	local block = n * v.Row + math.max(0, n - 1) * v.Gap
+	for i = 1, v.Lines do
+		local line = gui:FindFirstChild(v.Name .. i) :: TextLabel
+		line.Visible = i <= n
+		line.Text = if lines and i <= n then lines[i] else ""
+		line.Position = UDim2.new(0.5, 0, 0.5, (-block / 2 + (i - 1) * (v.Row + v.Gap)) * v.Pps)
+	end
+	gui.Enabled = n > 0
+	local screen = gui.Parent
+	local tablet = screen and screen.Parent
+	for _, row in if tablet then tablet:GetChildren() else {} do
+		if row.Name == SCREEN_ROW and row:IsA("BasePart") then
+			row.Transparency = if n > 0 then 1 else V.Tablet.RowTransparency
+		end
+	end
+end
+
 -- ----------------------------------------------------------------------------------------- the gift card
 -- A folded paper tent card (6c-design 28): two cream panels meeting at a fold Base apart at their feet, each foot edged
--- in a brass strip, FROM <NAME> in dark lettering (a SurfaceGui, the house sign type as the table numbers') on each
+-- in a brass strip, FROM over <NAME> in dark lettering (a SurfaceGui, the house sign type as the table numbers') on each
 -- panel's outer face so a diner on either side reads it. Its local +x is the way its front faces; yaw turns it.
 function FoodModels.giftCard(parent, x, y, z, yaw, name)
 	local v = V.GiftCard
@@ -1058,7 +1113,13 @@ function FoodModels.giftCard(parent, x, y, z, yaw, name)
 	local half = v.Base / 2
 	local len = math.sqrt(v.H * v.H + half * half) -- a panel's slope length
 	local lean = math.atan2(half, v.H) -- how far a panel tips off vertical
-	local text = string.upper(string.format(v.Format, name))
+	-- FROM over the name, each one row Row tall, Gap apart, the block centred on the face; the name at Text high, or
+	-- smaller when too wide for the face less its margins
+	local text = string.upper(name)
+	local full, room = v.Text * v.Pps, (v.W - 2 * v.Margin) * v.Pps
+	local wide = TextService:GetTextSize(text, full, D.SIGN_FONT, Vector2.new(math.huge, full)).X
+	local nameSize = if wide > room then full * room / wide else full
+	local rowPx, gapPx = v.Row * v.Pps, v.Gap * v.Pps
 	for _, side in { 1, -1 } do
 		-- the panel's centre is a quarter of the base off the fold; its top tips toward the fold
 		local panel = Kit.boxAt(m, "CardPanel", 0, 0, 0, v.T, v.W, len, 0, paper, props())
@@ -1071,14 +1132,21 @@ function FoodModels.giftCard(parent, x, y, z, yaw, name)
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = v.Pps
 		gui.LightInfluence = D.WORDMARK_LIGHT
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Text = text
-		label.Font = D.SIGN_FONT
-		label.TextColor3 = v.Ink[2]
-		label.TextXAlignment = Enum.TextXAlignment.Center
-		Kit.fitLine(label, v.Text * v.Pps, len * v.Pps)
-		label.Parent = gui
+		for i, row in { { words = v.From, size = full }, { words = text, size = nameSize } } do
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Text = row.words
+			label.Font = D.SIGN_FONT
+			label.TextColor3 = v.Ink[2]
+			label.TextXAlignment = Enum.TextXAlignment.Center
+			label.TextScaled = false
+			label.TextWrapped = false
+			label.AnchorPoint = Vector2.new(0.5, 0)
+			label.Position = UDim2.new(0.5, 0, 0.5, -(2 * rowPx + gapPx) / 2 + (i - 1) * (rowPx + gapPx))
+			label.Size = UDim2.fromOffset(room, rowPx)
+			label.TextSize = row.size
+			label.Parent = gui
+		end
 		gui.Parent = panel
 	end
 	seal(m, x, y, z, yaw)

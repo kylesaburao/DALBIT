@@ -580,7 +580,7 @@ test("the ride timer arrives a ride-along tray: the rider still waits to land be
 	eq(main.state, "ToTable")
 end)
 
-test("FoodBus.route: a floor's route gives its waypoints; no route, an empty one or an error gives nil", function()
+test("FoodBus.route: a floor's route gives its waypoints and scripted hops; no route, an empty one or an error gives nil", function()
 	local FoodBus = require("../FoodBus")
 	local from, to = { 0 }, { 9 } -- stand-ins for Vector3s: the bus passes them through
 	eq(FoodBus.route("Garden", "npc", from, to), nil, "no route set")
@@ -596,6 +596,17 @@ test("FoodBus.route: a floor's route gives its waypoints; no route, an empty one
 	eq(asked[1], "npc")
 	eq(asked[3], to)
 	eq(FoodBus.route("Lower", "npc", from, to), nil, "another floor has none")
+	eq(select(2, FoodBus.route("Garden", "npc", from, to)), nil, "no hops: every point walked")
+	FoodBus.setRoute("Garden", function()
+		return { "walk", "stone1", "stone2", "table" }, { [2] = true, [3] = true, [4] = true }
+	end)
+	local stones, hops = FoodBus.route("Garden", "npc", from, to)
+	eq(#(stones :: { any }), 4)
+	eq(hops and hops[2] and hops[4] and not hops[1], true, "the scripted steps pass through")
+	FoodBus.setRoute("Garden", function()
+		return { "w1" }, "not a set"
+	end)
+	eq(select(2, FoodBus.route("Garden", "npc", from, to)), nil, "hops that are no table are none")
 	FoodBus.setRoute("Garden", function()
 		return {}
 	end)
@@ -1031,6 +1042,61 @@ test("the kitchen's rail and lamps leave the bar's tickets out", function()
 	local barTicket = Kitchen.of(k, "pl")[2]
 	eq(barTicket.state, "Plated", "made, waiting for its carry")
 	eq(#Kitchen.lamps(k), 0, "not under the kitchen's lamps")
+end)
+
+-- the cart makes every class on its menu (Kit.Food.Menu.BarAllPlaces: cfg.Bar.All)
+local function allCart()
+	local cfg = table.clone(KCFG)
+	cfg.Bar = table.clone(KCFG.Bar)
+	cfg.Bar.All = { Cart = true }
+	local k, q, w = barCrew()
+	k.cfg = cfg
+	return k, q, w, cfg
+end
+
+test("a bar that makes everything (Bar.All): the whole order is the bar's one ticket, cooked classes made there", function()
+	local k, q, _, cfg = allCart()
+	eq(Kitchen.barMakes(cfg, "Cart", "Stew"), true)
+	eq(Kitchen.barMakes(cfg, "Cart", "Drink"), true)
+	eq(Kitchen.barMakes(cfg, "Grill", "Stew"), false, "not a bar place")
+	local t = Kitchen.order(k, { owner = "pl", key = "Cart_Garden", zone = "Garden", floor = "Lower", place = "Cart",
+		seat = "Lounger3", isPlayer = true, items = { Drink = 2, Plate = 1, Stew = 1 } }, 0)
+	eq(#t, 1, "one ticket, the bar's")
+	local bar = t[1]
+	eq(bar.lane, "Bar:Cart")
+	eq(bar.zone, "Bar:Cart")
+	eq(bar.cooks, false, "no cook stage: the bar makes it")
+	eq(bar.lift, false)
+	eq(bar.items.Stew, 1)
+	eq(bar.job.kind, "Plate")
+	eq(bar.job.duration, 45, "the slowest make: the stew's cook (40) and plate (5)")
+	for _, j in Service.open(q, { Kitchen = true }) do
+		truthy(j.ticket ~= bar.id, "the kitchen never sees it")
+	end
+end)
+
+test("several keys of one place share its bar's lane and bartender", function()
+	local k, q, w = allCart()
+	Kitchen.order(k, { owner = "a", key = "Cart_1", zone = "Terrace", place = "Cart", seat = "Stool1", isPlayer = true,
+		items = { Drink = 1 } }, 0)
+	Kitchen.order(k, { owner = "b", key = "Cart_Garden", zone = "Garden", place = "Cart", seat = "Lounger3",
+		isPlayer = true, items = { Drink = 1 } }, 0)
+	Kitchen.order(k, { owner = "c", key = "Cart_Lounge", zone = "Lounge", place = "Cart", seat = "Sofa2",
+		isPlayer = true, items = { Plate = 1 } }, 0)
+	for _, owner in { "a", "b", "c" } do
+		eq(Kitchen.of(k, owner)[1].lane, "Bar:Cart", owner .. "'s ticket")
+	end
+	local delivered = drive(k, q, w, 0, 200)
+	eq(#delivered, 3, "the one bartender serves all three keys")
+	local keys = {}
+	for _, tray in delivered do
+		keys[tray.key] = tray.seat
+		eq(tray.lane, "Bar:Cart")
+	end
+	eq(keys.Cart_1, "Stool1")
+	eq(keys.Cart_Garden, "Lounger3")
+	eq(keys.Cart_Lounge, "Sofa2")
+	eq(w.pass.state, "AtPost", "the pass stayed idle")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
