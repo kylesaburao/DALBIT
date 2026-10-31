@@ -15,10 +15,16 @@
 --
 --   Seating.stats(groups)                     -- { [zone] = { tables, freeTables, npcTables } }
 --   Seating.required(tables, cfg)             -- free tables a zone of that many tables keeps
---   Seating.choose(groups, venue, size, cfg, rng) -- a free group in venue for a party of size, or nil
+--   Seating.choose(groups, venue, size, cfg, rng, zones) -- a free group in venue for a party of size, or nil; zones
+--                                             -- (nil: any): { [zone] = weight }, the only zones it may take, one of
+--                                             -- those with a fit drawn by weight (a celebrity's lower private room or
+--                                             -- terrace grill, decision 51); the free tables' floor holds in them too
 --   Seating.evictions(groups, cfg)            -- { [zone] = parties to send home } where the floor is broken
 -- Mirror of studio/npc/Seating.luau in the project folder.
 local Seating = {}
+
+-- the shared weighted pick: by instance in the place, by path in the offline tests
+local Machine = require(if script then script.Parent.Machine else "./Machine")
 
 export type Group = { key: any, zone: string, venue: string, capacity: number, free: number, npc: boolean,
 	player: boolean }
@@ -52,18 +58,36 @@ function Seating.required(tables: number, cfg): number
 end
 
 -- The groups that fit best (the least spare seats; cfg.SeatSlack more spare seats still count as a fit, so parties
--- spread over the floor rather than packing the smallest tables), then one of them at random.
-function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng): Group?
+-- spread over the floor rather than packing the smallest tables), then one of them at random. With zones, only their
+-- groups fit, and the zone is drawn first by weight among those with a fit.
+function Seating.choose(groups: { Group }, venue: string, size: number, cfg, rng, zones: { [string]: number }?): Group?
 	local stats = Seating.stats(groups)
-	local fits, best = {}, math.huge
+	local fits = {}
 	for _, g in groups do
-		if g.venue == venue and g.capacity >= size and isFree(g) then
+		if g.venue == venue and g.capacity >= size and isFree(g) and (not zones or (zones[g.zone] or 0) > 0) then
 			local s = stats[g.zone]
 			if s.freeTables - 1 >= Seating.required(s.tables, cfg) then
 				table.insert(fits, g)
-				best = math.min(best, g.capacity - size)
 			end
 		end
+	end
+	if zones and #fits > 0 then
+		local weights = {}
+		for _, g in fits do
+			weights[g.zone] = zones[g.zone]
+		end
+		local zone = Machine.pick(weights, rng)
+		local inZone = {}
+		for _, g in fits do
+			if g.zone == zone then
+				table.insert(inZone, g)
+			end
+		end
+		fits = inZone
+	end
+	local best = math.huge
+	for _, g in fits do
+		best = math.min(best, g.capacity - size)
 	end
 	local pool = {}
 	for _, g in fits do

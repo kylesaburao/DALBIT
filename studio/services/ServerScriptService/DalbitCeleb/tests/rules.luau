@@ -395,6 +395,121 @@ test("kitchen visit: only the chef, about half his visits", function()
 	truthy(n > 150 and n < 250, "about half (" .. n .. "/400)")
 end)
 
+-- ---------------------------------------------------------------- the cast, the table's stands, the night's clock
+local function lookOf(name: string, garments: { string }?)
+	return table.freeze({ name = name, garments = garments and table.freeze(garments) })
+end
+
+local LOOKS = {
+	STARS = { A = lookOf("StarA"), X = lookOf("StarX"), Y = lookOf("StarY"), Z = lookOf("StarZ") },
+	ENTOURAGE = {
+		Guard = { lookOf("G1", { "Earpiece" }), lookOf("G2", { "Earpiece" }) },
+		Manager = { lookOf("M1", { "Tablet" }) },
+		Stylist = { lookOf("S1", { "GarmentBag" }) },
+		Fan = { lookOf("F1"), lookOf("F2", { "Hood" }) },
+		Photographer = { lookOf("P1", { "Camera" }) },
+		Vip = { lookOf("V1"), lookOf("V2") },
+	},
+}
+local CAST_CFG = table.clone(CFG)
+CAST_CFG.Stars = {
+	solo_a = { name = "A", kind = "actor", look = "A" },
+	band_x = { name = "X", kind = "idol", group = "BAND", look = "X" },
+	band_y = { name = "Y", kind = "idol", group = "BAND", look = "Y" },
+	band_z = { name = "Z", kind = "idol", group = "BAND", look = "Z" },
+}
+CAST_CFG.Groups = { BAND = table.clone(CFG.Groups.BAND) }
+CAST_CFG.Groups.BAND.fanProp = "Lightstick"
+
+local function names(list): string
+	local out = {}
+	for _, m in list do
+		table.insert(out, m.look.name .. (if m.guard then "!" else ""))
+	end
+	return table.concat(out, " ")
+end
+
+test("cast: the star, the followers, then the guards; the star's own look; the seated ones first", function()
+	local who = { kind = "Star", act = "solo_a", stars = { "solo_a" }, whole = false }
+	local party = { stars = { "solo_a" }, vips = 0, entourage = { "Guard", "Guard", "Guard", "Manager", "Stylist" },
+		lobby = { "Fan", "Fan", "Fan", "Photographer" }, size = 6 }
+	local c = CelebRules.cast(who, party, LOOKS, CAST_CFG, 6)
+	eq(names(c.members), "StarA M1 S1 G1! G2! G1!", "the order, the guards' looks worn in turn")
+	eq(c.members[1].star, "solo_a", "the star's id")
+	eq(c.members[1].role, "Star", "the star's role")
+	eq(c.seated, 3, "the star and the two followers sit")
+	eq(names(c.lobby), "F1 F2 F1 P1", "the fans' looks in turn, then the photographer")
+	eq(c.lobby[1].look.garments, nil, "a solo star's fans carry nothing")
+end)
+
+test("cast: the whole group sits one table at most; its fans carry the lightstick", function()
+	local who = { kind = "Star", act = "BAND", stars = { "band_x", "band_y", "band_z" }, whole = true }
+	local party = { stars = who.stars, vips = 0, entourage = { "Guard", "Guard", "Guard", "Guard", "Manager", "Manager",
+		"Stylist" }, lobby = { "Fan", "Fan", "Photographer" }, size = 10 }
+	local c = CelebRules.cast(who, party, LOOKS, CAST_CFG, 5)
+	eq(names(c.members), "StarX StarY StarZ M1 M1 S1 G1! G2! G1! G2!", "members")
+	eq(c.seated, 5, "three members and two followers at the table; the stylist stands")
+	eq(table.concat(c.lobby[1].look.garments, ","), "Lightstick", "a fan with no garments gets the lightstick")
+	eq(table.concat(c.lobby[2].look.garments, ","), "Hood,Lightstick", "added to its own")
+	eq(LOOKS.ENTOURAGE.Fan[2].garments[2], nil, "the pool's look is left as it was")
+	eq(c.lobby[3].look.garments[1], "Camera", "the photographer carries no lightstick")
+end)
+
+test("cast: an anonymous VIP party, its VIPs in the VIP looks, no lobby", function()
+	local who = { kind = "Vip", act = "Vip", stars = {} }
+	local party = { stars = {}, vips = 2, entourage = { "Guard" }, lobby = {}, size = 3 }
+	local c = CelebRules.cast(who, party, LOOKS, CAST_CFG, 6)
+	eq(names(c.members), "V1 V2 G1!", "members")
+	eq(c.members[1].star, nil, "no star id")
+	eq(c.seated, 2, "the VIPs sit")
+	eq(#c.lobby, 0, "no lobby")
+end)
+
+test("tableRect: the seats' box inset to the top; seats closer than the inset meet at the middle line", function()
+	-- a six-seat table: three seats each long side, 2 apart, the rows 6 apart
+	local rect = CelebRules.tableRect({ { 0, 0 }, { 2, 0 }, { 4, 0 }, { 0, 6 }, { 2, 6 }, { 4, 6 } }, 1.5)
+	eq(table.concat(rect, ","), "1.5,1.5,2.5,4.5", "inset 1.5 each side")
+	rect = CelebRules.tableRect({ { 0, 0 }, { 2, 0 }, { 0, 6 }, { 2, 6 } }, 1.5)
+	eq(table.concat(rect, ","), "1,1.5,1,4.5", "two seats a side 2 apart: the middle line across")
+end)
+
+test("tableStands: the guards on tableGuards' posts; the seatless followers beyond the first end, facing in", function()
+	local s = CelebRules.tableStands({ 0, 0, 8, 4 }, 2, 2, CFG)
+	eq(#s.guards, 2, "two guards")
+	pt(s.guards[1].at, -4, 2, "the first guard at the west end")
+	eq(#s.extras, 2, "two extras")
+	-- the west end's post a reach further out (x -7), the row across it (y), CFG.Diamond.gap apart
+	pt(s.extras[1].at, -7, 3, "the first extra")
+	pt(s.extras[2].at, -7, 1, "the second extra")
+	pt(s.extras[1].face, 4, 2, "facing the table's middle")
+	eq(#CelebRules.tableStands({ 0, 0, 8, 4 }, 3, 0, CFG).extras, 0, "none without extras")
+end)
+
+test("nightFraction: 0 at dusk to 1 at dawn, across the cycle's end; nil by day", function()
+	-- a 100 s cycle, dark from 60 to 20 (across the wrap): 60 s of night
+	near(CelebRules.nightFraction(60, 100, 60, 20) :: number, 0, "dusk")
+	near(CelebRules.nightFraction(90, 100, 60, 20) :: number, 0.5, "half way")
+	near(CelebRules.nightFraction(10, 100, 60, 20) :: number, 50 / 60, "past the wrap")
+	eq(CelebRules.nightFraction(20, 100, 60, 20), nil, "dawn is day")
+	eq(CelebRules.nightFraction(40, 100, 60, 20), nil, "day")
+	near(CelebRules.nightFraction(30, 100, 20, 60) :: number, 0.25, "a night inside the cycle")
+end)
+
+test("due: each visit once its time in the night has come, never twice", function()
+	local plan = { { at = 0.1, who = "a" }, { at = 0.4, who = "b" } }
+	local fired = {}
+	eq(#CelebRules.due(plan, 0.05, fired), 0, "too early")
+	eq(table.concat(CelebRules.due(plan, 0.5, fired), ","), "1,2", "both due, in order")
+	fired[1] = true
+	eq(table.concat(CelebRules.due(plan, 0.5, fired), ","), "2", "the fired one is not again")
+end)
+
+test("fires: CardGranted on the session's first card only, never on a restore", function()
+	eq(CelebRules.fires(false, nil), true, "first card")
+	eq(CelebRules.fires(true, nil), false, "already had")
+	eq(CelebRules.fires(false, { restore = true }), false, "a restore")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

@@ -131,6 +131,15 @@ local GARMENT_ENTRIES = {
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
 	Harness = { "Harness", "HarnessRing", "HarnessFit" },
 	Chain = { "Chain", "ChainFit" },
+	Earpiece = { "Earpiece", "EarpieceCoil", "EarpieceFit" },
+	Hood = { "Cloth", "Hood", "HoodString", "HoodAglet", "HoodFit" },
+	Headphones = { "Cloth", "Headphones", "HeadphoneCushion", "HeadphoneRing", "HeadphonesFit" },
+	TeamJacket = { "Cloth", "TeamJacket", "TeamStripe", "TeamZip", "TeamJacketFit" },
+	HexMask = { "HexMask", "HexEdge", "HexMaskFit" },
+	Tablet = { "Tablet", "TabletScreen", "TabletFit" },
+	GarmentBag = { "Cloth", "GarmentBag", "GarmentHook", "GarmentBagFit" },
+	Camera = { "Camera", "CameraLens", "CameraGlass", "CameraFlash", "CameraFit" },
+	Lightstick = { "Lightstick", "LightstickHandle", "LightstickCap", "LightstickFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }

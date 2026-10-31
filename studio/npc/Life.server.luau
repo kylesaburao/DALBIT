@@ -85,6 +85,21 @@
 -- While Event is true no club guest sits: a seated one stands and dances, and each dance stint is held till the event
 -- ends, then runs on part-way through a new one.
 --
+-- The celebrity visits (phase 6b2, decisions 48-51, 69, 72): ServerScriptService.DalbitCeleb.Celeb (found on first use;
+-- none where it is absent) keeps the visits and their rules; this script brings each waiting visit in as a party
+-- (Population.starArrival, as soon as its first venue can seat it: a star at a lower private room or a terrace grill,
+-- Seating.choose's zones; never a table kept for players) and gives the runtime a handle on it. Its people are fixed
+-- (the visit's members, with their looks): it counts all of them toward the ceiling but is never a leaver (keep), and
+-- while it waits its size counts as the house's excess, so the party furthest into its stay pays and goes. Its first
+-- `seated` members sit; its bodyguards follow the leader (the first star, or VIP) on their diamond points while it walks
+-- (a Follow want, re-aimed each Tick from Celeb.follow), then stand at the table's posts facing out (Celeb.stands) with
+-- the followers that have no seat; the stars wave at the host desk. Its ECLIPSE leg dances on the VIP floor's spots,
+-- the bodyguards standing on theirs. A visit sent home (the STAFF row) leaves as an early party does. Its fans and its
+-- photographer come up the main lift a visit's lobbyDelay after it as their own party, outside the ceiling and the
+-- leavers as the event's dancers are: the fans on the main lift lobby's gathering spots (claimed, as a leaving
+-- party's), the photographer at its post beside the host desk (Kit.Celeb.PhotoPost), each with its role's excitement
+-- (Kit.Celeb.Work), and they leave when the visit does.
+--
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 --
 -- Walla: each walla zone's Building.Sound.Sound_<zone> gets WallaLevel (0..1) from its seat zones' seated count (5d's
@@ -343,6 +358,26 @@ local function clubberStay(p, now)
 	end
 end
 
+-- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), found on first use; nil where it is absent,
+-- and then no visit comes in
+local celebModule, celebLooked = nil, false
+local function celeb()
+	if not celebLooked then
+		local folder = ServerScriptService:FindFirstChild("DalbitCeleb")
+		local module = folder and folder:FindFirstChild("Celeb")
+		if module and module:IsA("ModuleScript") then
+			celebLooked = true
+			local ok, m = pcall(require, module)
+			if not ok then
+				warn("Life: the celebrity visits: " .. tostring(m))
+			end
+			celebModule = if ok then m else nil
+		end
+	end
+	return celebModule
+end
+local CELEB = Kit.Celeb
+
 -- hand a lift ticket back (the party is out, or gone): ticket.done for an arrival
 local function finishArrival(p)
 	local ticket = p.arrival
@@ -365,6 +400,10 @@ script.Destroying:Connect(function()
 		finishArrival(p)
 		if p.depart then
 			pcall(p.depart.release)
+		end
+		-- a visit's party is gone with the house: the runtime frees its place under Overlap
+		if p.visit and celebModule then
+			pcall(celebModule.gone, p.visit)
 		end
 	end
 	house:Destroy()
@@ -501,6 +540,25 @@ local function place(spec, k, n)
 end
 
 local hostPost = place(POSTS.HostDesk, 1, 1)
+
+-- a visit's fans and photographer (49): their floor, the venue whose guests come up there (their itinerary), the
+-- photographer's post beside the host desk and the way they all face: toward where the star stops for the host's bow
+local LOBBY_FLOOR = CELEB.LobbyFloor
+local LOBBY_VENUE = nil
+do
+	local names = {}
+	for name in C.Venues do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		if not LOBBY_VENUE and C.Venues[name].arrive == LOBBY_FLOOR then
+			LOBBY_VENUE = name
+		end
+	end
+end
+local photoPost = place({ rect = Plan.HOST_DESK, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
+	toward = greetAt, floor = LOBBY_FLOOR }, 1, 1)
 
 -- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting
 local coreMin, coreMax = box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CORE[3], Plan.CORE[4],
@@ -1000,15 +1058,53 @@ local function clubCycle(r, want)
 end
 
 -- ---------------------------------------------------------------- walkers
--- a want: { kind = "Walk" (walkWant), "Seat" ({ seat, force, to }), "Club" or "Stand" (stay where it is: a guest
--- with no spot in its lift, or aboard as the doors close), epoch (the party's walk it belongs to) }; the walker sets
--- done, ok and at (when it ended) on it
+-- a Follow want (a visit's bodyguard while its leader walks, decision 48): { leader (the member it guards), slot (its
+-- place among the guards), final (a Walk want, or nil) }. Each Tick it walks straight to its diamond point off the
+-- leader's feet and heading (Celeb.follow; the leader's own path leads it), until the leader's walk then is over (its
+-- want done or replaced, or the leader gone); then on to final (its stand at the table), else it stops where it is
+local function followWant(r, want)
+	local leader, npc = want.leader, r.npc
+	local cm, visit = celeb(), r.party.visit
+	local leaderWant = leader.want
+	-- unheld and owned by the server, as a dancer's walk is: this walk drives the humanoid itself
+	hold(npc, false)
+	while cm and visit and r.want == want and alive and not r.dead and npc.model.Parent do
+		local lnpc = leader.npc
+		if leader.dead or not lnpc or not lnpc.model.Parent or leader.want ~= leaderWant
+			or (leaderWant and leaderWant.done) then
+			break
+		end
+		local root = lnpc.root
+		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
+		local x, y, z = planOf(feet)
+		local look = root.CFrame.LookVector
+		local pt = cm.follow(visit, want.slot, { x, y }, { look:Dot(EAST), look:Dot(NORTH) })
+		npc.humanoid:MoveTo(Kit.world(pt[1], pt[2], z))
+		animate(npc)
+		task.wait(C.Tick)
+	end
+	npc.humanoid:MoveTo(npc.root.Position)
+	if r.want ~= want then
+		return false
+	end
+	if want.final then
+		return walkWant(r, want.final)
+	end
+	return true
+end
+
+-- a want: { kind = "Walk" (walkWant), "Seat" ({ seat, force, to }), "Club", "Follow" (followWant) or "Stand" (stay
+-- where it is: a guest with no spot in its lift, or aboard as the doors close), epoch (the party's walk it belongs to),
+-- stand (once there it stands in its role's Work: a visit's guard at the table, its fans at the lobby) }; the walker
+-- sets done, ok and at (when it ended) on it
 local function runWant(r, want)
 	if r.npc.humanoid.SeatPart or r.seat then
 		standUp(r)
 	end
 	if want.kind == "Walk" then
 		return walkWant(r, want)
+	elseif want.kind == "Follow" then
+		return followWant(r, want)
 	elseif want.kind == "Seat" then
 		return takeSeat(r, want.seat, want.force, want.to)
 	elseif want.kind == "Club" then
@@ -1041,16 +1137,26 @@ local function walkerLoop(r, idle)
 	end
 end
 
--- a seated guest's activity (Machine.activity) over the sit while its party is seated
+-- a seated guest's activity (Machine.activity) over the sit while its party is seated; a visit's member standing in
+-- its place (a want with stand, done) its role's Work by turns (Kit.Celeb.Work); one with a walk animation
+-- (Kit.Celeb.WalkAnims: the manager's tablet) plays it while up; else none, once a once-off gesture is over
 local function guestIdle(m)
 	local npc, p = m.npc, m.party
+	local w = m.want
 	if npc.humanoid.SeatPart and Machine.seated(p) then
 		if os.clock() >= (m.nextActivity or 0) then
 			local a = Machine.activity(p, C, rng)
 			overlay(npc, a.anim)
 			m.nextActivity = os.clock() + a.duration
 		end
-	elseif npc.overlayName then
+	elseif m.work and w and w.stand and w.done then
+		if os.clock() >= (m.nextActivity or 0) then
+			overlay(npc, Machine.pick(m.work.anims, rng))
+			m.nextActivity = os.clock() + rng:NextNumber(m.work.gap[1], m.work.gap[2])
+		end
+	elseif m.walkAnim and not npc.humanoid.SeatPart then
+		overlay(npc, m.walkAnim)
+	elseif npc.overlayName and not (C.Once[npc.overlayName] and npc.overlay and npc.overlay.IsPlaying) then
 		overlay(npc, nil)
 	end
 	animate(npc)
@@ -1159,10 +1265,36 @@ local function vipWorn()
 	return out
 end
 
+-- a party whose people are given, not drawn (a celebrity visit's, or its fans and photographer: a.lobby), each member
+-- from a.members' { look, role, star, guard, work, walkAnim, post }. A visit's party (a.visit's record itself) counts
+-- a.size toward the ceiling, sits its first a.seated in a.zones, is kept (never a leaver) and dances on the VIP floor
+-- in ECLIPSE; its fans' party counts nowhere (lobby) and goes with its star party (starParty)
+local function newFixedParty(a, now)
+	local p = Machine.new(nextId, if a.lobby then #a.members else a.seated, a.itinerary, now, C)
+	p.members, p.epoch, p.event, p.vip = {}, 0, false, not a.lobby
+	if a.lobby then
+		p.lobby, p.starParty = true, a.starParty
+	else
+		p.size, p.seated, p.zones, p.keep, p.visit = a.size, a.seated, a.zones, true, a
+		p.fansAt = now + a.lobbyDelay
+	end
+	for k, c in a.members do
+		table.insert(p.members, { party = p, look = c.look, name = c.look.name, role = c.role, star = c.star,
+			guard = c.guard == true, work = c.work, walkAnim = c.walkAnim, post = c.post, index = k })
+	end
+	partySet[p] = true
+	table.insert(parties, p)
+	return p
+end
+
 -- a new party in the house's books; event, one of the club event's dancers (its looks EventLooks', the customers'
--- HouseLooks.CUSTOMERS; each pool with its own wear counts, the least-worn look taken: HouseRules.takeLook)
+-- HouseLooks.CUSTOMERS; each pool with its own wear counts, the least-worn look taken: HouseRules.takeLook); a party
+-- with its people given (a.members) is newFixedParty's
 local function newParty(a, now, event)
 	nextId += 1
+	if a.members then
+		return newFixedParty(a, now)
+	end
 	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
 	p.members, p.epoch, p.event, p.vip = {}, 0, event == true, a.vip == true
 	-- the experienced clubbers (Population's clubber parties, and UMBRA's few: Clubbers.umbraClubber per guest) wear
@@ -1248,6 +1380,13 @@ local function removeParty(p, keepGuests)
 	if p.depart then
 		pcall(p.depart.release)
 		p.depart = nil
+	end
+	local cm = p.visit and celeb()
+	if cm then
+		local ok, err = pcall(cm.gone, p.visit)
+		if not ok then
+			warn("Life: party " .. p.id .. "'s visit: " .. tostring(err))
+		end
 	end
 	if not keepGuests then
 		for _, m in p.members do
@@ -1338,6 +1477,172 @@ local function floorOf(p)
 		end
 	end
 	return C.Venues[Machine.venue(p) or p.itinerary[1]].arrive
+end
+
+-- ---------------------------------------------------------------- a celebrity visit's party
+-- its leader: the first member still in it who is no bodyguard (a star, or a VIP)
+local function leaderOf(p)
+	for _, m in p.members do
+		if not m.guard and not m.dead then
+			return m
+		end
+	end
+	return nil
+end
+
+-- a visit's walk: its bodyguards follow the leader on their diamond points (Follow) instead of make's walk, each ending
+-- at final(m) when given; any other party's walk is make's
+local function withGuards(p, make, final)
+	local leader = p.visit and leaderOf(p)
+	if not leader then
+		return make
+	end
+	local slot = 0
+	return function(m, k)
+		if m.guard then
+			slot += 1
+			local f = final and final(m)
+			return { kind = "Follow", leader = leader, slot = slot, final = f, stand = f ~= nil and f.stand }
+		end
+		return make(m, k)
+	end
+end
+
+-- a visit's stands at the table of group (Celeb.stands, decision 48): member index -> a Walk want onto it, facing as
+-- the visit's rules say, ending standing (stand)
+local function standsAt(p, group, venue)
+	local cm = celeb()
+	local out = {}
+	if not cm then
+		return out
+	end
+	local pts = {}
+	for _, seat in group.seats do
+		local x, y = planOf(seat.Position)
+		table.insert(pts, { x, y })
+	end
+	local _, _, z = planOf(group.centre)
+	local floor = HouseRules.floorAt(z, FLOORS)
+	for k, st in cm.stands(p.visit, pts) do
+		out[k] = { kind = "Walk", points = { floorPoint(st.at, floor) }, reach = C.SpotReach, reset = true,
+			face = Kit.world(st.face[1], st.face[2], FLOORS[floor].z), to = venue, stand = true }
+	end
+	return out
+end
+
+-- an animation over the visit's stars (a wave, a toast)
+local function gesture(p, name)
+	for _, m in p.members do
+		if m.star and m.npc and m.npc.model.Parent then
+			overlay(m.npc, name)
+		end
+	end
+end
+
+-- the players seated at group's table or the next one (the nearest other table's), decision 52's toast
+local function playersNear(group)
+	local out = {}
+	if not group then
+		return out
+	end
+	local nearest, best = nil, math.huge
+	for _, g in groups do
+		local d = (g.centre - group.centre).Magnitude
+		if g ~= group and d < best then
+			nearest, best = g, d
+		end
+	end
+	local seats = {}
+	for _, g in { group, nearest } do
+		for _, seat in g.seats do
+			seats[seat] = true
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if h and h.SeatPart and seats[h.SeatPart] then
+			table.insert(out, player)
+		end
+	end
+	return out
+end
+
+-- the visit's party as the runtime sees it (CelebRuntime's handle)
+local function handleFor(p)
+	return {
+		seated = function()
+			return partySet[p] == true and Machine.seated(p) and p.group ~= nil
+		end,
+		walking = function()
+			local st = p.state
+			return partySet[p] == true and (st == "Seek" or st == "ToSeats" or st == "Leave")
+		end,
+		leaderAt = function()
+			local m = leaderOf(p)
+			if not (m and m.npc and m.npc.model.Parent) then
+				return nil
+			end
+			local x, y = planOf(m.npc.root.Position)
+			return { x, y }
+		end,
+		seatPoints = function()
+			if not p.group then
+				return nil
+			end
+			local out = {}
+			for _, seat in p.group.seats do
+				local x, y = planOf(seat.Position)
+				table.insert(out, { x, y })
+			end
+			return out
+		end,
+		tableKey = function()
+			return p.group and p.group.key
+		end,
+		stars = function()
+			local out = {}
+			for _, m in p.members do
+				if m.star and m.npc and m.npc.model.Parent then
+					table.insert(out, { id = m.star, model = m.npc.model })
+				end
+			end
+			return out
+		end,
+		playersNear = function()
+			return playersNear(p.group)
+		end,
+		play = function(name)
+			gesture(p, name)
+		end,
+	}
+end
+
+-- the fans and the photographer once in (49): the fans on the main lift lobby's gathering spots (claimed for the
+-- party, as a leaving party's; it leaves from them), the photographer at its post beside the host desk, all facing
+-- where the star stopped for its bow, then each in its role's Work till the star party goes
+local greetFace = Kit.world(greetAt[1], greetAt[2], FLOORS[LOBBY_FLOOR].z)
+local function lobbyStep(p)
+	if p.standing then
+		return
+	end
+	p.standing = true
+	p.leaveFloor = LOBBY_FLOOR
+	local fans = 0
+	for _, m in p.members do
+		if m.post ~= "Photo" then
+			fans += 1
+		end
+	end
+	local pts = lobbyPoints(p, fans)
+	local i = 0
+	setWants(p, function(m)
+		local at = photoPost.at
+		if m.post ~= "Photo" then
+			i += 1
+			at = pts[i]
+		end
+		return { kind = "Walk", points = { at }, reach = C.SpotReach, reset = true, face = greetFace, stand = true }
+	end)
 end
 
 -- the lift up: build the guests, call a lift when they are ready, open it and set them on its spots; a call that times
@@ -1437,6 +1742,12 @@ local function arriveStep(p, now)
 			return
 		end
 	end
+	if p.lobby then
+		-- the fans skip the host: straight to their places (Seek, lobbyStep)
+		Machine.handle(p, "Arrived", now, C, rng)
+		Machine.handle(p, "Greeted", now, C, rng)
+		return
+	end
 	if not C.Venues[Machine.venue(p)].host then
 		Machine.handle(p, "Arrived", now, C, rng)
 		return
@@ -1444,9 +1755,9 @@ local function arriveStep(p, now)
 	if not p.greetWalk then
 		p.greetWalk = true
 		local pts = standing(greetAt, greetDir, #p.members, POSTS.HostDesk.floor)
-		setWants(p, function(_, k)
+		setWants(p, withGuards(p, function(_, k)
 			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at }
-		end)
+		end))
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
@@ -1501,7 +1812,7 @@ local function seek(p, view, now)
 		Machine.handle(p, "Found", now, C, rng)
 		return
 	end
-	local g = Seating.choose(view, venue, p.size, C, rng)
+	local g = Seating.choose(view, venue, p.seated or p.size, C, rng, p.zones)
 	if not g then
 		Machine.handle(p, "NoSeats", now, C, rng)
 		return
@@ -1516,10 +1827,30 @@ local function seek(p, view, now)
 	local _, y = planOf(group.centre)
 	p.area = HouseRules.area(group.zone, y, C)
 	local seats = SeatGroups.seats(group)
-	setWants(p, function(m, k)
-		m.seatTarget, m.forcedSeat = seats[k], nil
-		return { kind = "Seat", seat = seats[k], to = venue }
-	end)
+	if not p.visit then
+		setWants(p, function(m, k)
+			m.seatTarget, m.forcedSeat = seats[k], nil
+			return { kind = "Seat", seat = seats[k], to = venue }
+		end)
+		Machine.handle(p, "Found", now, C, rng)
+		return
+	end
+	-- a visit: its first seated members who are no bodyguards sit, the rest stand at the table's posts (the bodyguards
+	-- following the leader there first)
+	local stands = standsAt(p, group, venue)
+	local sat = 0
+	local function standWant(m)
+		return stands[m.index] or { kind = "Stand", stand = true }
+	end
+	setWants(p, withGuards(p, function(m)
+		if not m.guard and sat < math.min(p.seated, #seats) then
+			sat += 1
+			m.seatTarget, m.forcedSeat = seats[sat], nil
+			return { kind = "Seat", seat = seats[sat], to = venue }
+		end
+		m.seatTarget = nil
+		return standWant(m)
+	end, standWant))
 	Machine.handle(p, "Found", now, C, rng)
 end
 
@@ -1795,12 +2126,16 @@ local function changed(p, before, now)
 	if before == "Stay" and p.clubVenue then
 		p.regroup, p.regrouping = true, false
 	end
+	if p.state == "Greet" and p.visit then
+		gesture(p, CELEB.ArriveAnim)
+	end
 	if p.state == "Stay" and isClub(Machine.venue(p)) then
 		local venue = Machine.venue(p)
 		p.clubVenue = venue
 		clubberStay(p, now)
-		setWants(p, function()
-			return { kind = "Club" }
+		-- a visit's bodyguards stand on their spots on the VIP floor while the rest dance
+		setWants(p, function(m)
+			return if m.guard then { kind = "Stand", stand = true } else { kind = "Club" }
 		end)
 	elseif p.state ~= "Stay" and not p.regroup then
 		p.clubVenue = nil
@@ -1829,7 +2164,11 @@ local function stepParty(p, view, now)
 		Staff.arrive(host.m, p, p)
 		Machine.tick(p, now, C, rng)
 	elseif before == "Seek" then
-		seek(p, view, now)
+		if p.lobby then
+			lobbyStep(p)
+		else
+			seek(p, view, now)
+		end
 	elseif before == "ToSeats" then
 		toSeatsStep(p, now)
 	elseif before == "Leave" then
@@ -2305,7 +2644,8 @@ local function pass()
 					dancers += 1
 				end
 			end
-		else
+		elseif not p.lobby then
+			-- a visit's fans and photographer count nowhere (49, 69)
 			customers += p.size
 			table.insert(guests, p)
 		end
@@ -2329,7 +2669,27 @@ local function pass()
 		end,
 		scale = crowdScale,
 	}
+	-- the celebrity visits waiting to come in: their sizes count as in (the house thins for them), and the first its
+	-- venue can seat comes in
+	local cm = celeb()
+	local waiting = if cm then cm.waiting() else {}
+	popView.incoming = 0
+	for _, v in waiting do
+		popView.incoming += v.size
+	end
 	popView.leaveScale = Population.settle(pop, crowdScale, popView, C)
+	local visit = Population.starArrival(pop, { visits = waiting, canSeat = function(venue, seated, zones, v)
+		if isClub(venue) then
+			-- the club places every member on a VIP floor spot, the bodyguards too
+			return #freeSpots(VIP) >= v.size
+		end
+		return Seating.choose(view, venue, seated, C, rng, zones) ~= nil
+	end }, now, C)
+	if visit then
+		local vp = newParty(visit, now)
+		cm.entered(visit, handleFor(vp))
+		task.spawn(arriveThread, vp)
+	end
 	local a = Population.arrival(pop, popView, now, C, rng)
 	if a then
 		task.spawn(arriveThread, newParty(a, now))
@@ -2341,6 +2701,21 @@ local function pass()
 	end
 	for _, p in Population.leavers(guests, popView, Seating.evictions(view, C), C) do
 		Machine.handle(p, "Leave", now, C, rng)
+	end
+	-- a visit sent home leaves as an early party does; its fans come up lobbyDelay after it, and go when it does
+	for _, p in table.clone(parties) do
+		local going = p.state == "Leave" or p.state == "Gone"
+		if p.visit and not going and p.visit.home then
+			Machine.handle(p, "Leave", now, C, rng)
+		elseif p.visit and not going and not p.fans and #p.visit.lobby > 0 and now >= p.fansAt then
+			p.fans = newParty({ members = p.visit.lobby, lobby = true, starParty = p, itinerary = { LOBBY_VENUE } }, now)
+			task.spawn(arriveThread, p.fans)
+		elseif p.lobby and not going then
+			local star = p.starParty
+			if not partySet[star] or star.state == "Leave" or star.state == "Gone" then
+				Machine.handle(p, "Leave", now, C, rng)
+			end
+		end
 	end
 	-- the event over: its dancers leave as any club party does (regroup inside the club's door, the lobby, a lift
 	-- down), each once out of its arriving lift

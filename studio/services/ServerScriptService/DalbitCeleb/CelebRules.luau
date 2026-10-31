@@ -10,7 +10,7 @@
 --
 --   CelebRules.KINDS                     -- a who's kinds, the keys of cfg.Who: "Star" and "Vip"
 --   CelebRules.rng(seed, night)          -- a deterministic generator for a night: the same seed and night give the
---                                        -- same draws (Park-Miller, 31 bits)
+--                                        -- same draws (Park-Miller, 31 bits); CelebRules.SEED_MAX the largest seed
 --   CelebRules.acts(cfg)                 -- the named acts, sorted: each star outside a group, and each group
 --   CelebRules.members(group, cfg, rng)  -- who of a group comes (71): the whole line-up cfg.Groups[group].whole of the
 --                                        -- time, else `few` of them at random, in line-up order
@@ -44,6 +44,26 @@
 --   CelebRules.railMembers(setStar, active, cfg) -- the stars in the house of the group setStar's guest set puts on
 --                                        -- the VIP rail (72), in the order found
 --   CelebRules.kitchenVisit(stars, cfg, rng) -- the star among stars who walks into the kitchen this visit (74), or nil
+--   CelebRules.cast(who, party, looks, cfg, partyMax) -- the visit's people (48, 49, 71): { members, seated, lobby }.
+--                                        -- members: { role, star (a star's id, or nil), look, guard } in order: the
+--                                        -- stars (or the VIPs), the followers, then the guards; the first `seated`
+--                                        -- (the stars or VIPs and the followers, at most partyMax: one table) sit,
+--                                        -- the rest stand. lobby: { role, look } for the fans and the photographer.
+--                                        -- looks: CelebLookData (STARS by a star's look key, ENTOURAGE by role), a
+--                                        -- role's looks worn in turn and again past the last; a group's fans also
+--                                        -- carry its fanProp (71's lightsticks)
+--   CelebRules.tableRect(points, inset)  -- a table's top from its seats' plan points: their box, inset each side
+--                                        -- (to its middle line where the seats stand closer than that)
+--   CelebRules.tableStands(rect, guards, extras, cfg) -- where the standing members stand at the table (48):
+--                                        -- { guards = tableGuards', extras = { { at, face } } }: the followers with
+--                                        -- no seat in a row a diamond's reach past the first guard's side, facing
+--                                        -- the table
+--   CelebRules.nightFraction(at, period, dusk, dawn) -- how far into the night the sky's place `at` is, 0..1, or nil
+--                                        -- by day (NightCount's cycle positions)
+--   CelebRules.due(plan, fraction, fired) -- the indices of a night's plan (CelebRules.night's) whose `at` the night
+--                                        -- has reached and that have not been fired (a set of indices), in order
+--   CelebRules.fires(had, opts)          -- whether giving a card fires CardGranted: the first time in the session
+--                                        -- (had false) and not a restore (opts.restore; 6b2 interfaces 9)
 local CelebRules = {}
 
 -- the house's pure rules, shared: by instance in the place, by path in the offline tests
@@ -57,6 +77,7 @@ CelebRules.KINDS = table.freeze({ STAR, VIP })
 
 -- Park-Miller's modulus and multiplier (the minimal standard generator), and a prime folding the night into the seed
 local MODULUS, MULTIPLIER, NIGHT_STRIDE = 2147483647, 48271, 7919
+CelebRules.SEED_MAX = MODULUS - 1 -- seeds 1 to SEED_MAX give rng distinct streams
 
 function CelebRules.rng(seed: number, night: number)
 	local state = (math.floor(seed) + math.floor(night) * NIGHT_STRIDE) % MODULUS
@@ -244,7 +265,8 @@ function CelebRules.formation(centre: { number }, heading: { number }, stars: nu
 	local slots = d.slots[guards]
 	assert(guards == 0 or slots, "CelebRules.formation: no diamond for " .. guards .. " guards")
 	local len = math.sqrt(heading[1] ^ 2 + heading[2] ^ 2)
-	local hx, hy = heading[1] / len, heading[2] / len
+	-- no heading (a body looking straight up or down): north, so the points stay numbers
+	local hx, hy = if len > 1e-9 then heading[1] / len else 0, if len > 1e-9 then heading[2] / len else 1
 	local ax, ay = -hy, hx -- the heading's left
 	local back = { -hx, -hy }
 	-- the stars: the first row at centre, each next row a gap behind
@@ -270,10 +292,14 @@ function CelebRules.formation(centre: { number }, heading: { number }, stars: nu
 	return { stars = starPts, guards = guardPts, followers = followPts }
 end
 
-function CelebRules.tableGuards(rect: { number }, n: number, cfg): { { at: { number }, face: { number } } }
-	-- the ends are the short sides
+-- a table's sides in the order its standers take them: the ends (the short sides) first
+local function sidesOf(rect: { number }): { string }
 	local wide = rect[3] - rect[1] >= rect[4] - rect[2]
-	local sides = if wide then { "W", "E", "S", "N" } else { "S", "N", "W", "E" }
+	return if wide then { "W", "E", "S", "N" } else { "S", "N", "W", "E" }
+end
+
+function CelebRules.tableGuards(rect: { number }, n: number, cfg): { { at: { number }, face: { number } } }
+	local sides = sidesOf(rect)
 	assert(n <= #sides, "CelebRules.tableGuards: a table has " .. #sides .. " sides, not " .. n)
 	local out = {}
 	for i = 1, n do
@@ -346,6 +372,107 @@ function CelebRules.kitchenVisit(stars: { string }, cfg, rng): string?
 		end
 	end
 	return nil
+end
+
+function CelebRules.cast(who, party, looks, cfg, partyMax: number)
+	local turn = {} -- role -> looks of it given so far
+	local function lookFor(role: string)
+		local pool = looks.ENTOURAGE[role]
+		assert(pool and #pool > 0, "CelebRules.cast: no looks for " .. role)
+		turn[role] = (turn[role] or 0) + 1
+		return pool[(turn[role] - 1) % #pool + 1]
+	end
+	local members = {}
+	for _, id in party.stars do
+		local look = looks.STARS[cfg.Stars[id].look]
+		assert(look, "CelebRules.cast: no look for " .. id)
+		table.insert(members, { role = "Star", star = id, look = look, guard = false })
+	end
+	for _ = 1, party.vips do
+		table.insert(members, { role = cfg.Vip.role, look = lookFor(cfg.Vip.role), guard = false })
+	end
+	for _, role in party.entourage do
+		if role ~= cfg.Guard then
+			table.insert(members, { role = role, look = lookFor(role), guard = false })
+		end
+	end
+	local seated = math.min(#members, partyMax)
+	for _, role in party.entourage do
+		if role == cfg.Guard then
+			table.insert(members, { role = role, look = lookFor(role), guard = true })
+		end
+	end
+	local group = cfg.Groups[who.act]
+	local prop = group and group.fanProp
+	local lobby = {}
+	for _, role in party.lobby do
+		local look = lookFor(role)
+		if prop and role == "Fan" then
+			-- the group's fans carry its prop: the look again with the prop's garment added
+			local garments = table.clone(look.garments or {})
+			table.insert(garments, prop)
+			look = table.clone(look)
+			look.garments = garments
+		end
+		table.insert(lobby, { role = role, look = look })
+	end
+	return { members = members, seated = seated, lobby = lobby }
+end
+
+function CelebRules.tableRect(points: { { number } }, inset: number): { number }
+	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+	for _, p in points do
+		x0, y0 = math.min(x0, p[1]), math.min(y0, p[2])
+		x1, y1 = math.max(x1, p[1]), math.max(y1, p[2])
+	end
+	local function shrink(lo: number, hi: number): (number, number)
+		if hi - lo <= 2 * inset then
+			local mid = (lo + hi) / 2
+			return mid, mid
+		end
+		return lo + inset, hi - inset
+	end
+	x0, x1 = shrink(x0, x1)
+	y0, y1 = shrink(y0, y1)
+	return { x0, y0, x1, y1 }
+end
+
+function CelebRules.tableStands(rect: { number }, guards: number, extras: number, cfg)
+	local out = { guards = CelebRules.tableGuards(rect, guards, cfg), extras = {} }
+	if extras <= 0 then
+		return out
+	end
+	local post = HouseRules.post(rect, sidesOf(rect)[1], cfg.TableGap + cfg.Diamond.reach)
+	local at, edge = post.at, post.toward
+	local d = cfg.Diamond
+	local centre = { (rect[1] + rect[3]) / 2, (rect[2] + rect[4]) / 2 }
+	for _, p in HouseRules.spread(at, { at[1] - edge[1], at[2] - edge[2] }, extras, d.gap, d.row) do
+		table.insert(out.extras, { at = p, face = centre })
+	end
+	return out
+end
+
+function CelebRules.nightFraction(at: number, period: number, dusk: number, dawn: number): number?
+	local len = (dawn - dusk) % period
+	local into = (at - dusk) % period
+	if len <= 0 or into >= len then
+		return nil
+	end
+	return into / len
+end
+
+function CelebRules.due(plan: { { at: number, who: any } }, fraction: number, fired: { [number]: boolean }): { number }
+	local out = {}
+	for i, v in plan do
+		if not fired[i] and v.at <= fraction then
+			table.insert(out, i)
+		end
+	end
+	return out
+end
+
+function CelebRules.fires(had: boolean, opts: { restore: boolean? }?): boolean
+	return not had and not (opts and opts.restore)
 end
 
 return CelebRules
