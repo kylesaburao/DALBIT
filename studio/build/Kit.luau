@@ -9385,8 +9385,19 @@ Kit.Food = {
 		-- is named Kit.Grills.Tag
 		SettingPrefix = "TableSetting_",
 		SettingReach = Plan.TABLE_DEPTH, -- a table's depth: a chunk further off belongs to another table
-		-- the empty setting's parts that stay shown while it is hidden: the table number (Props.tableNumber's)
+		-- the empty setting's parts that always stay shown, never a place's: the table number (Props.tableNumber's)
 		KeepVisible = { NumberBase = true, NumberStem = true, NumberPlate = true },
+		-- whose place an empty-setting part is (Setting, SettingPieces.owners; brief 22 item 40): a seat's plate is the
+		-- empty setting's plate (SettingPlate) nearest the seat, and a part belongs to the seat whose plate is nearest its
+		-- centre when that centre lies within PlaceReach of the plate's centre and at most PlaceToward past it toward the
+		-- grill (along the seat-to-plate line); any other part is table-wide. Measured on the builds' settings
+		-- (Props.places, Props.spreadSetting, Dining's pairSetting): a place's own parts lie at most 1.35 from their plate
+		-- (the water cup) and 0.48 toward the grill (the chopstick rest); the nearest table-wide parts are a 4-top's utensil
+		-- box chopsticks 1.57 off (0.71 toward the grill), a 2-top's bud vase 1.625 off on the plate's line, a 4-top's
+		-- end-row shot glass 1.66 off and a 6-top's end rows 0.92 toward the grill. Each value lies between, at least 0.1
+		-- clear of both sides
+		PlaceReach = 1.45,
+		PlaceToward = 0.6,
 		-- the menu's classes as the kitchen's (Kit.Food.Kitchen.Classes): raw meat and sets go as a MeatSet (cut and
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",

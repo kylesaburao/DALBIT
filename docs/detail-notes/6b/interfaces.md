@@ -53,7 +53,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Setting (builder1 builds it, A5; the integration slice ships a stub with these names):
   Setting.register(grillKey, parts) -- the empty setting's parts for that grill (the grill tables' are found by
   the runtime from TableSetting_<x>_<y>; the trench's owner registers each section's parts at build);
-  Setting.seat(grillKey) / Setting.clear(grillKey) -- hide the empty setting and lay the live one, and put it back;
+  Setting.seat(grillKey) / Setting.clear(grillKey) -- lay the live setting, each seat's empty place hidden while a
+  diner's place is laid there (brief 22 item 40), and put it all back;
+  Setting.ordered(player, grillKey) -- the player ordered there: a place re-taken after the CHECK holds again (item 41);
   Setting.plateOf(grillKey, seat) -> the diner's Plate entry (TableItems), or nil;
   Setting.spot(grillKey, r) -> x, y, z, yaw: the plan point and bearing for the next delivered item of footprint
   radius r (FoodModels.footprint(kind)), clear of the places; Setting.clear frees them. The setting owns the table's
