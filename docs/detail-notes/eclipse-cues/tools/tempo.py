@@ -32,8 +32,8 @@ KIT = open(os.path.join(HERE, "../../../../studio/build/Kit.luau")).read()
 LO, HI = map(float, re.search(r"\n\s*TempoRange = \{ ([\d.]+), ([\d.]+) \}", KIT).groups())
 BEATS = int(re.search(r"\n\s*PhraseBeats = (\d+)", KIT).group(1))
 GRID = 0.005        # s: the rms grid (under half the logger's audio block, about 10.7 ms)
-STEP = 0.00005      # s: the candidate beats' spacing (a 0.01 BPM step at the range's fastest is about 0.00002 s;
-                    # the sum's peak is broad, so this finds it to well under that after rounding to 0.01 BPM)
+STEP = 0.00005      # s: the candidate beats' spacing: 60 * STEP / beat^2 BPM, about 0.01 BPM at 120 and 0.02 at 150,
+                    # so the two decimals are the nearest candidate's, at or under the sections' own spread
 MIN_BEATS = 16      # the shortest section measured besides the main one, in beats at the range's fastest
 FOLD_BINS = 40      # phase bins of a fold
 SECONDS = 60        # seconds a minute, for BPM
