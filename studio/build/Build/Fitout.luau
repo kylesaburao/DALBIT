@@ -1827,18 +1827,23 @@ end
 -- LEDGE_EDGE back from the outer edge) with a brass f.trim band BRASS_LINE high on its outer face;
 -- RING_BRACKETS brackets from the column (a plate, an arm and a brace); and a brass f.trim foot rail of n
 -- tubes LEDGE_FOOT_SET out from the column at FOOTREST_Z, on a standoff at each bracket. About 150 parts.
-function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
-	local n = math.max(D.RING_BRACKETS, math.ceil(TURN * rOut / D.RING_SEG))
+-- opts.arc {a0, a1} (brief 21): only the run from plan angle a0 to a1 (degrees anticlockwise from plan east), its
+-- segments and brackets (RING_BRACKETS a turn, at least one) spread over it, its foot rail capped at each end.
+function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f, opts)
+	local arc = opts and opts.arc
+	local th0 = arc and math.rad(arc[1]) or 0
+	local span = arc and math.rad(arc[2] - arc[1]) or TURN
+	local n = math.max(arc and 1 or D.RING_BRACKETS, math.ceil(span * rOut / D.RING_SEG))
 	local t, e = D.LEDGE_T, D.LEDGE_EDGE
 	local zTop = zFloor + Plan.COUNTER_Z
 	local zm, zb = zTop - t / 2, zTop - t
-	local half = TURN / n / 2
+	local half = span / n / 2
 	local L = 2 * rOut * math.sin(half)
 	local function polar(r, th)
 		return cx + r * math.cos(th), cy + r * math.sin(th)
 	end
 	for k = 0, n - 1 do
-		local th = TURN * k / n
+		local th = th0 + span * (k + (arc and 1 / 2 or 0)) / n
 		local yaw = math.deg(th)
 		local x, y = polar((rIn + rOut) / 2, th)
 		Kit.boxAt(m, "RingTop", x, y, (zm + zTop) / 2, rOut - rIn, L, zTop - zm, yaw, f.top)
@@ -1853,13 +1858,20 @@ function Fitout.ledgeRing(m, cx, cy, rIn, rOut, zFloor, f)
 	local zr = zFloor + Plan.FOOTREST_Z - rr
 	local rf = rIn + Plan.LEDGE_FOOT_SET
 	for k = 0, n - 1 do
-		local xa, ya = polar(rf, TURN * k / n)
-		local xb, yb = polar(rf, TURN * (k + 1) / n)
+		local xa, ya = polar(rf, th0 + span * k / n)
+		local xb, yb = polar(rf, th0 + span * (k + 1) / n)
 		Kit.tube(m, "RingRail", xa, ya, zr, xb, yb, zr, rr, f.trim)
 	end
+	if arc then
+		for _, th in { th0, th0 + span } do
+			local x, y = polar(rf, th)
+			Kit.cylinder(m, "RailCap", x, y, zr - rr - D.COLLAR_D, zr + rr + D.COLLAR_D, rr + D.COLLAR_D, f.trim)
+		end
+	end
 	local reach = rOut - rIn - e
-	for k = 0, D.RING_BRACKETS - 1 do
-		local th = TURN * (k + 1 / 2) / D.RING_BRACKETS
+	local brackets = arc and math.max(1, math.round(D.RING_BRACKETS * span / TURN)) or D.RING_BRACKETS
+	for k = 0, brackets - 1 do
+		local th = th0 + span * (k + 1 / 2) / brackets
 		local yaw = math.deg(th)
 		local zLow = zb - reach
 		local x, y = polar(rIn + D.BRACKET_T / 2, th)
@@ -2979,8 +2991,11 @@ end
 -- A byeongpung (A17), a folding screen of BYEONG_PANELS panels standing in a zigzag in rect r against a wall on its
 -- `back` side, on zFloor, BYEONG_H high: the panels' edges alternate between the back and the front of r (inset
 -- half a frame), each panel an f.frame frame BYEONG_FRAME wide and deep from its shared corners (Kit.trimRun) round
--- an f.panel painted panel FABRIC_T thick. About 30 parts.
-function Fitout.byeongpung(m, r, back, zFloor, f)
+-- an f.panel painted panel FABRIC_T thick. About 30 parts. opts.art (brief 21): a painting on the panels' room-side
+-- faces, called once per panel as art(m, plane), plane {origin (world, the face's lower-left corner seen from the
+-- room), u (world unit along the face), n (world unit out of it), width, height, s0, s1 (the panel's share of the
+-- screen's length, 0 to 1, left to right seen from the room)}.
+function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 	local alongX = back == "N" or back == "S"
 	local a0, a1 = alongX and r[1] or r[2], alongX and r[3] or r[4]
 	local fw = D.BYEONG_FRAME
@@ -3007,6 +3022,28 @@ function Fitout.byeongpung(m, r, back, zFloor, f)
 			{ nx, ny, 0 }, fw, fw, f.frame, { closed = true })
 		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2, len - fw, D.FABRIC_T, z1 - z0 - 2 * fw,
 			math.deg(math.atan2(dy, dx)), f.panel)
+		if opts and opts.art then
+			-- the face toward the room (away from the wall), read left to right from there
+			local sx, sy = nx, ny
+			if (alongX and sy or sx) * out < 0 then
+				sx, sy = -sx, -sy
+			end
+			local ux, uy = dx / len, dy / len
+			local pa, pb = { xa, ya }, { xb, yb }
+			if ux * sy - uy * sx > 0 then -- u runs to the right of a viewer facing the face (along -n)
+				ux, uy, pa, pb = -ux, -uy, pb, pa
+			end
+			local w = len - fw
+			local ox = (pa[1] + pb[1]) / 2 - ux * w / 2 + sx * D.FABRIC_T / 2
+			local oy = (pa[2] + pb[2]) / 2 - uy * w / 2 + sy * D.FABRIC_T / 2
+			local reversed = pa[1] ~= xa or pa[2] ~= ya
+			local s0, s1 = i / n, (i + 1) / n
+			opts.art(m, {
+				origin = Kit.world(ox, oy, z0 + fw), u = Kit.world(ux, uy, 0) - Kit.world(0, 0, 0),
+				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = z1 - z0 - 2 * fw,
+				s0 = reversed and 1 - s1 or s0, s1 = reversed and 1 - s0 or s1,
+			})
+		end
 	end
 	return m
 end

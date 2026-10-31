@@ -8353,4 +8353,45 @@ Kit.Light.BarPortal = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Bri
 Kit.Light.BarPlaque = { class = "SurfaceLight", Brightness = 0.4, Range = 3, Angle = 90, Shadows = false }   -- the
                                       -- halo's glow out onto the walkway side
 
+-- the column wraps (COL_BENCH_ARCS, COL_CROSS_BENCHES): a walnut bench on a charcoal kick, a charcoal wool cushion, a
+-- brass line along its front under the cushion, a charcoal back pad on the column; their back plane on the cladding's
+-- face (CLAD_PROUD off the column)
+Kit.Detail.WRAP_CUSHION_T = 0.4       -- the cushion, its top the seat (SEAT_Z)
+Kit.Detail.WRAP_BACK_H = 2            -- the back pad's height over the seat
+Kit.Detail.WRAP_TABLE_RISE = 0.6      -- B2's corner tables: their tops this far over the seat
+-- the hanging scrolls (COL_ART_PANELS, WEST_NOOK_PANEL): a charcoal mount with cream paper inset, walnut rods with
+-- brass caps, hung on two cords from brass ceiling plates CLAD_PROUD + SCROLL_GAP off the column's face; a picture
+-- light on an arm from the column over each
+Kit.Detail.SCROLL_W = 2.6
+Kit.Detail.SCROLL_H = 6.4
+Kit.Detail.SCROLL_Z0 = 5.2            -- its foot over the floor: over a seated head
+Kit.Detail.SCROLL_GAP = 0.15          -- its back off the cladding's face
+Kit.Detail.SCROLL_T = 0.06            -- the mount's thickness
+Kit.Detail.SCROLL_SIDE = 0.2          -- the mount's border beside the paper
+Kit.Detail.SCROLL_TOP = 0.7           -- above it (천)
+Kit.Detail.SCROLL_FOOT = 0.9          -- below it (지)
+Kit.Detail.SCROLL_ROD_R = 0.08        -- the top rod; the foot rod (축) twice it
+Kit.Detail.SCROLL_CORD_R = 0.02
+Kit.Detail.SCROLL_LIGHT_RISE = 0.5    -- the picture light's arm over the scroll's top
+Kit.Finish.ScrollMount = Kit.Palette.CharcoalWool
+Kit.Finish.InkPaper = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }   -- the scrolls' and the art screen's paper:
+                                      -- the cream fabric, opaque
+-- the ink (Build/Ink, Kit.SkyArt's ink steps over the paper)
+Kit.Detail.INK_T = 0.02               -- a stroke's thickness; each layer of a painting lies this much further out
+Kit.Detail.INK_MIN = 0.05             -- a stroke shorter than this is left out
+Kit.Detail.INK_W = 0.1                -- a stroke's width
+Kit.Detail.INK_STEP = 0.16            -- the texture strokes' pitch along a ridge
+Kit.Detail.INK_MARGIN = 0.15          -- the paper kept bare round a painting
+Kit.Detail.INK_MOON_R = 0.35
+Kit.Detail.INK_PINE_H = 1
+Kit.Detail.INK_PINE_TIERS = 4
+Kit.Detail.INK_PINE_SPAN = 0.7        -- a pine's lowest tier of needles, across
+Kit.Detail.INK_SEAL = 0.25            -- the seal's width
+Kit.Detail.SCROLL_CHARS = 4           -- a calligraphy scroll's characters
+Kit.Detail.TEA_LAMP_SET = 1           -- the tea soban's lamp: its centre in from the soban's north end
+Kit.Detail.TEA_TRAY = 2               -- the tea tray, square
+Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, small)
+Kit.Detail.TEAPOT_H = 0.6
+Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before its cushion
+
 return Kit
