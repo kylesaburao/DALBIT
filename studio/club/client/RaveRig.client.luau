@@ -150,8 +150,9 @@ local function build(m)
 	c.lasersModel = lasers
 	-- the cones (ClubRave.cones): each head (by its number, at its tilt pivot) and par (by its lens), mirrored across the
 	-- rig's middle line (world Z through the cones' middle): its partner the cone nearest its mirror image (itself on the
-	-- line), its side (-1 or 1 along Z, 0 on the line), and its place in a half (the side -1 and the line), in order
-	-- round the halo from the DJ's end (east, +X); a side 1 cone takes its partner's place. half: the places in a half
+	-- line), its side (-1 or 1 along Z, 0 on the line), and its places in order round the halo from the DJ's end (east,
+	-- +X): pair, with Kit's Mirror, its place in a half (the side -1 and the line; a side 1 cone takes its partner's),
+	-- and own, without it, its own place round the whole halo (side -1 first). half and count: the places of each
 	c.heads, c.pars = {}, {}
 	local all = {}
 	for _, h in (m:FindFirstChild("Heads") or cs):GetChildren() do
@@ -176,7 +177,7 @@ local function build(m)
 	for _, e in all do
 		centre += e.pos / #all
 	end
-	local ranked = {}
+	local ranked, round = {}, {}
 	for _, e in all do
 		local image = Vector3.new(e.pos.X, e.pos.Y, 2 * centre.Z - e.pos.Z)
 		local best = math.huge
@@ -190,17 +191,25 @@ local function build(m)
 			e.round = math.atan2(math.abs(centre.Z - e.pos.Z), e.pos.X - centre.X)
 			table.insert(ranked, e)
 		end
+		e.around = math.atan2(centre.Z - e.pos.Z, e.pos.X - centre.X) % (2 * math.pi)
+		table.insert(round, e)
 	end
 	table.sort(ranked, function(p, q)
 		return p.round < q.round
 	end)
 	for k, e in ranked do
-		e.place = k
+		e.pair = k
 	end
 	for _, e in all do
-		e.place = e.place or e.partner.place
+		e.pair = e.pair or e.partner.pair
 	end
-	c.half = #ranked
+	table.sort(round, function(p, q)
+		return p.around < q.around
+	end)
+	for k, e in round do
+		e.own = k
+	end
+	c.half, c.count = #ranked, #round
 	-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
@@ -309,20 +318,20 @@ local function djBack()
 	end
 end
 -- the cones this frame, from state: each head's and par's level and colour (white, or the room's accent where the wash
--- takes it) at its place, and each head's aim into the pit's box: across it by u, along it by v toward its own end
--- (its side; the middle line for a cone on it), on the floor or up at Air of the way to its own height. With VipJoin
--- off the VIP heads keep ClubRig's ledge sweep through its half of each VipPeriod. The heads and pars only while Kit's
--- Cones.Enabled; the DJ front light whenever on
+-- takes it) at its place (its pair's with Kit's Mirror, else its own), and each head's aim into the pit's box: across
+-- it by u, along it by v toward its own end (its side; the middle line for a cone on it), on the floor or up at Air of
+-- the way to its own height. With VipJoin off the VIP heads keep ClubRig's ledge sweep through its half of each
+-- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on
 local function cones(on: boolean)
 	local C = P and P.cones
 	if on and cache and C and C.Enabled then
-		ClubRave.cones(state, P, cache.half, cache.fastest)
+		ClubRave.cones(state, P, C.Mirror and cache.half or cache.count, cache.fastest)
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
 		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY
 		local ledge = not C.VipJoin and workspace:GetServerTimeNow() % cache.vipPeriod < cache.vipPeriod / 2
 		for _, e in cache.heads do
-			local k = e.place
+			local k = C.Mirror and e.pair or e.own
 			bus.heads[e.index] = state.coneG[k]
 			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
 			if not C.Aim or e.vip and ledge then
@@ -334,8 +343,9 @@ local function cones(on: boolean)
 			end
 		end
 		for _, e in cache.pars do
-			bus.pars[e.lens] = state.coneG[e.place]
-			bus.parWhite[e.lens] = not (wash and state.coneAccent[e.place])
+			local k = C.Mirror and e.pair or e.own
+			bus.pars[e.lens] = state.coneG[k]
+			bus.parWhite[e.lens] = not (wash and state.coneAccent[k])
 		end
 		bus.shaft = C.Shaft
 		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim

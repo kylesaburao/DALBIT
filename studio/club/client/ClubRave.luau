@@ -28,9 +28,9 @@
 --                               -- the same from ClubRig's loudness detector (a track with no map)
 --   ClubRave.frame(s, P, level, b, beatLen, sec, swell, base, phraseBase)
 --                               -- this frame's state (fills s): the clock, the section, the level's values
---   ClubRave.partition(g, n, key, gmin, gmax)
+--   ClubRave.partition(g, n, key, gmin, gmax, draw)
 --                               -- splits a unit's n beams into runs of gmin..gmax beams (fills g.start, g.size; the
---                               -- split drawn from key), returns how many
+--                               -- split drawn from key, by draw or the hash's low bits), returns how many
 --   ClubRave.lasers(s, P, n)    -- this frame's lasers (fills s's beam arrays for a unit of n beams)
 --   ClubRave.beam(s, i, k, n)   -- laser unit i's beam k of n in state s: how lit (0..1), its yaw (-1..1 of the span
 --                               -- either side of the unit's aim), its tilt (0..1, from LaserRise to LaserTilt) and
@@ -39,12 +39,14 @@
 --   ClubRave.coneLook(s, P)     -- the cones' look now (never a laser look) and its look period
 --   ClubRave.coneGrid(CL, C, beatLen, fastest)
 --                               -- the cones' flash grid: its step in beats, and the steps between a group's flashes
+--   ClubRave.conePeak(s, P, CL)  -- the cones' flash peak now (the level's Peak by the track's energy)
 --   ClubRave.cones(s, P, n, fastest)
---                               -- this frame's cones (fills s's cone arrays for one mirrored half of n places)
+--                               -- this frame's cones (fills s's cone arrays for n places)
 --   ClubRave.dj(s, P), ClubRave.cone(s, P, across)
 --                               -- the DJ front light (its level and accent) and the level it follows
--- The lasers and the cones share the groups (ClubRave.partition), the look schedule (one look list in turn a look
--- period), the density cap and the look names; the room runs LooksAtOnce laser looks and one cone look.
+-- The lasers and the cones share the grouping (ClubRave.partition, each its own group sizes), the look schedule (one
+-- look list in turn a look period), the density cap and the look names; the room runs LooksAtOnce laser looks and one
+-- cone look.
 -- The room's accent (s.accent, Violet or Red, and s.allRed) is decided in ClubRave.frame, the one source RaveRig,
 -- ClubRig's wash (through RaveRig's rig attributes) and HaloShow's loop all follow.
 -- ModuleScript at ReplicatedStorage.DalbitClub.ClubRave. Mirror of studio/club/client/ClubRave.luau in the project folder.
@@ -91,8 +93,9 @@ ClubRave.CAP_MODES = { Rig = true, Cone = true }
 ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true, stabs = true, chase = true }
 -- the cones' values (Kit.ClubLife.Rave.Cones, published as RaveCone_<Name> and RaveCone_<Level>_<Name>)
 ClubRave.CONE_PREFIX = "RaveCone_"
-ClubRave.CONE_SHARED = { "Aim", "Shaft", "Glow", "Open", "Air", "Down", "HitBeats", "GapBeats", "Seed", "CapMode", "VipJoin",
-	"CalmSpeed", "ChaseSteps", "SlamBeats", "RampCurve", "DjAccentBeats", "DjBrightness" }
+ClubRave.CONE_SHARED = { "Mirror", "GroupMin", "GroupMax", "BreakPeak", "SwellPeak", "Aim", "Shaft", "Glow", "Open",
+	"Air", "Down", "HitBeats", "GapBeats", "Seed", "CapMode", "VipJoin", "CalmSpeed", "ChaseSteps", "SlamBeats",
+	"RampCurve", "DjAccentBeats", "DjBrightness" }
 ClubRave.CONE_LEVEL = { "Looks", "LookBars", "Step", "Decay", "Peak", "Density", "Cap", "SweepBeats", "SnapBeats", "Speed",
 	"Fill", "Kick", "ChaseKick", "PulseBeats", "DjFloor" }
 -- the cones' values this frame, from RaveRig to ClubRig's hook on the same client (one table for both): active while
@@ -415,12 +418,14 @@ local function tri(x: number): number
 	return f < 1 / 2 and 4 * f - 1 or 3 - 4 * f
 end
 
+-- draw(key, count, span): a run's size over gmin, 0..span - 1; by default the hash's low bits (the lasers')
 function ClubRave.partition(g: { start: { number }, size: { number } }, n: number, key: number, gmin: number,
-	gmax: number): number
+	gmax: number, draw: ((number, number, number) -> number)?): number
 	local count, at = 0, 1
 	while at <= n do
 		local left = n - at + 1
-		local size = gmin + hash(key, count) % (gmax - gmin + 1)
+		local span = gmax - gmin + 1
+		local size = gmin + (if draw then draw(key, count, span) else hash(key, count) % span)
 		if left <= gmax and (left < gmin * 2 or size >= left) then
 			size = left
 		elseif left - size < gmin then
@@ -555,16 +560,17 @@ function ClubRave.beam(s: { [string]: any }, i: number, k: number, n: number): (
 end
 
 -- ---- the cones (brief 18 items 39 to 42) ----
--- The moving heads (the halo's and its four floods) and the pars. Each cone has a partner mirrored across the rig's
--- middle line (RaveRig pairs them; one on the line is its own), so the rig runs as one half of n places, in order round
--- the halo from the DJ's end (RaveRig ranks them). Each place has its own level, aim and colour, the places in groups
--- of GroupMin..GroupMax (a new split each look) that flash and move as one, groups on their own. The cones run one
--- look a look period (the level's LookBars), the level's Looks in turn, passing over the lasers' look for the period,
--- so the room runs two looks at once. A look's flashes fall on the flash grid (coneGrid): a lit group snaps on to the
--- level's Peak at its step's start and fades to the Glow (the dim glow and faint beam between flashes, a share of
--- full) over Decay beats; an unlit group holds the Glow. At most Cap of the places flash in a step (the groups the
--- step ranks first). Each mapped drop: the cones dark from GapBeats before it, then every group flashes on its first
--- step from the drop, for HitBeats (at least a step), past the cap: the all-cone hit; then the looks again.
+-- The moving heads (the halo's and its four floods) and the pars, as n places in order round the halo from the DJ's end
+-- (RaveRig ranks them): with the cones' Mirror each place a cone and its partner mirrored across the rig's middle line
+-- (one on the line is its own), so the rig runs as one half; without it each cone its own place. Each place has its own
+-- level, aim and colour, the places in groups of the cones' GroupMin..GroupMax (alone or in pairs, a new split each
+-- look) that flash and move as one, groups on their own. The cones run one look a look period (the level's LookBars),
+-- the level's Looks in turn, passing over the lasers' look for the period, so the room runs two looks at once. A look's
+-- flashes fall on the flash grid (coneGrid): a lit group snaps on to the flash peak (conePeak, the level's Peak by the
+-- track's energy) at its step's start and fades to the Glow (the dim glow and faint beam between flashes, a share of
+-- full) over Decay beats; an unlit group holds the Glow. At most Cap of the places flash in a step (the groups the step
+-- ranks first). Each mapped drop: the cones dark from GapBeats before it, then every group flashes on its first step
+-- from the drop, for HitBeats (at least a step), past the cap: the all-cone hit; then the looks again.
 --   stabs      about Density of the groups flash each step; the groups snap to new aims every SnapBeats
 --   alternate  the groups flash a step each in turn; each snaps to a new aim on the step it goes dark
 --   chase      one group flashes a step, in order round the rig; each snaps to a new aim the step after its flash
@@ -636,6 +642,12 @@ function ClubRave.coneGrid(CL, C, beatLen: number, fastest: number): (number, nu
 	return step, every
 end
 
+-- the cones' group sizes: drawn from the hash's high bits (share), since its low bits round off to even for most keys
+-- and an even span (alone or in pairs) would draw the smallest size nearly always
+local function coneDraw(key: number, count: number, span: number): number
+	return math.floor(share(key, count) * span)
+end
+
 -- the arrays a state's cones are written into, made once
 local function coneArrays(s)
 	if not s.coneG then
@@ -664,13 +676,30 @@ local function coneCycle(s, P, CL, C, G, count: number, n: number, look: string,
 			lit += G.size[gi]
 		end
 	end
-	return capGroups({ on = on, size = G.size }, count, lit, math.max(math.round(CL.Cap * n), P.GroupMax),
+	return capGroups({ on = on, size = G.size }, count, lit, math.max(math.round(CL.Cap * n), C.GroupMax),
 		cycle + n * n + C.Seed)
 end
 
--- This frame's cones in state s (fills its cone arrays for one half of n places, each by its place k): coneG (its
--- level, 0..1 of full), coneU, coneV, coneDown (its aim), coneAccent (the room's accent, else white), coneOn (flashing
--- this step); s.coneLook, s.coneLit (the share of the places flashing this cycle), s.coneHit (the all-cone hit).
+-- The cones' flash peak in state s at level values CL: the level's Peak by the track's energy, BreakPeak of it through
+-- a break, rising with the build's progress from there to full on the drop, full through a drop (a peak's too), and
+-- with no map (main) from SwellPeak of it at no swell to full at the swell's crest
+function ClubRave.conePeak(s: { [string]: any }, P: Params, CL): number
+	local C = P.cones
+	local energy = 1
+	if s.section == ClubRave.BREAK then
+		energy = C.BreakPeak
+	elseif s.section == ClubRave.BUILD then
+		energy = C.BreakPeak + (1 - C.BreakPeak) * s.buildProgress
+	elseif s.section == ClubRave.MAIN then
+		energy = C.SwellPeak + (1 - C.SwellPeak) * s.swell
+	end
+	return CL.Peak * energy
+end
+
+-- This frame's cones in state s (fills its cone arrays for n places, each by its place k): coneG (its level, 0..1 of
+-- full), coneU, coneV, coneDown (its aim), coneAccent (the room's accent, else white), coneOn (flashing this step);
+-- s.coneLook, s.conePeak (a flash's peak now), s.coneLit (the share of the places flashing this cycle), s.coneHit (the
+-- all-cone hit).
 -- `fastest` the least time between flashes, in seconds (1 / FlashMaxRate). Nil look at Normal.
 function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: number)
 	coneArrays(s)
@@ -682,7 +711,7 @@ function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: num
 		return
 	end
 	local G, b, seed = s.coneGroups, s.b, C.Seed
-	local count = ClubRave.partition(G, n, period + seed, P.GroupMin, P.GroupMax)
+	local count = ClubRave.partition(G, n, period + seed, C.GroupMin, C.GroupMax, coneDraw)
 	s.coneCount = count
 	local step, every = ClubRave.coneGrid(CL, C, s.beatLen, fastest)
 	local cycleLen = step * every
@@ -709,13 +738,14 @@ function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: num
 		local old = s.coneOld or { start = {}, size = {} }
 		s.coneOld = old
 		lastTurn = {}
-		for gi = 1, ClubRave.partition(old, n, period - 1 + seed, P.GroupMin, P.GroupMax) do
+		for gi = 1, ClubRave.partition(old, n, period - 1 + seed, C.GroupMin, C.GroupMax, coneDraw) do
 			for k = old.start[gi], old.start[gi] + old.size[gi] - 1 do
 				lastTurn[k] = ((gi - 1) % every) * step
 			end
 		end
 	end
-	local glow, rise = C.Glow, CL.Peak - C.Glow
+	s.conePeak = ClubRave.conePeak(s, P, CL)
+	local glow, rise = C.Glow, s.conePeak - C.Glow
 	local P2 = CL.SweepBeats
 	for gi = 1, count do
 		local start, size = G.start[gi], G.size[gi]

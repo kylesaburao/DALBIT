@@ -6069,8 +6069,12 @@ Kit.ClubLife.Rave = {
 	Mix = { White = 0.6, Accent = 0.3, Dark = 0.1, Tolerance = 0.1 },
 	-- the cones (brief 18 items 39 to 42, the user: "I wanted the cone lights to individually flash the light cone itself
 	-- on their own independent control"; README "ECLIPSE rave", ClubRave.cones): the moving heads (the halo's and its
-	-- floods) and the pars at Club, Rave and Event, each with its own level, aim and colour, in mirrored groups (the
-	-- lasers' GroupMin..GroupMax), one look a look period, never the lasers' look. Enabled: whether RaveRig drives them;
+	-- floods) and the pars at Club, Rave and Event, each with its own level, aim and colour, in groups of GroupMin..
+	-- GroupMax cones (alone or in pairs, a new split each look period; item 45), one look a look period, never the
+	-- lasers' look. Mirror: each cone paired with its image across the pit's middle line, the pair one place (the other
+	-- half copies it, mirrored); off, every cone its own place. A flash's peak follows the track's energy, a share of the
+	-- level's Peak: BreakPeak through a break, rising with the build to full on the drop, full through a drop, and with
+	-- no map the swell's from SwellPeak to full. Enabled: whether RaveRig drives them;
 	-- off, the heads and pars run ClubRig's own show with the accent and the floods stay dark and still. Between
 	-- flashes each cone holds the Glow (a share of full: a dim light and a faint beam, never dark); its visible beam at
 	-- Shaft of its level; its cone opened Open of the way from the wash to the burst cone (its angle and its reach). A
@@ -6086,6 +6090,11 @@ Kit.ClubLife.Rave = {
 	-- ChaseKick, PulseBeats), never under DjFloor; its accent only DjAccentBeats from a drop, else white
 	Cones = {
 		Enabled = true,
+		Mirror = false,       -- the cones flash alone or in pairs with no mirroring (the user, item 45)
+		GroupMin = 1,
+		GroupMax = 2,
+		BreakPeak = 0.5,      -- a break's flashes dimmed to this share of the level's Peak; the glow and beams stay
+		SwellPeak = 0.75,     -- with no map the flashes from this share at no swell to full at the swell's crest
 		Aim = false,           -- the cones flash on their own; their aim and motion are ClubRig's own scan (the user: "I was mainly
 		                      -- interested in the flashing"); true aims each group by its look
 		Shaft = 2.5,          -- over 1: a cone's long beam still reads after ClubRig thins it by length
@@ -6104,9 +6113,10 @@ Kit.ClubLife.Rave = {
 		RampCurve = 2,
 		DjAccentBeats = 2,
 		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
-		-- periods); flashes on a grid of Step beats, each snapping on to Peak and fading to the Glow over Decay beats
-		-- (within the beat); Density of the groups a stab fires; at most Cap of the cones flashing in a step; a sweep
-		-- SweepBeats there and back; snaps every SnapBeats; the heads at Speed of ClubRig's pan and tilt speeds
+		-- periods); flashes on a grid of Step beats, each snapping on to Peak (by the track's energy) and fading to the
+		-- Glow over Decay beats (within the beat); Density of the groups a stab fires; at most Cap of the cones
+		-- flashing in a step; a sweep SweepBeats there and back; snaps every SnapBeats; the heads at Speed of ClubRig's
+		-- pan and tilt speeds
 		Levels = {
 			-- calm: half time, fewer and softer stabs, slow sweeps (the user, item 40)
 			Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 1, Density = 0.35,
@@ -6323,6 +6333,11 @@ do
 		"Kit.ClubLife.Rave.Cones: the speeds not calm under Club under Rave under Event, within the caps")
 	assert(type(CN.Enabled) == "boolean" and type(CN.Aim) == "boolean" and type(CN.VipJoin) == "boolean" and (CN.CapMode == "Rig" or CN.CapMode == "Cone"),
 		"Kit.ClubLife.Rave.Cones: Enabled, Aim, VipJoin or CapMode")
+	assert(type(CN.Mirror) == "boolean" and CN.GroupMin % 1 == 0 and CN.GroupMax % 1 == 0 and 1 <= CN.GroupMin
+		and CN.GroupMin <= CN.GroupMax, "Kit.ClubLife.Rave.Cones: Mirror, or GroupMin..GroupMax not whole cones from 1")
+	-- a break's flash under the main sections' least, both over the glow at every level
+	assert(CN.BreakPeak < CN.SwellPeak and CN.SwellPeak <= 1,
+		"Kit.ClubLife.Rave.Cones: BreakPeak not under SwellPeak, or SwellPeak over full")
 	assert(CN.HitBeats >= 1 and CN.HitBeats % 1 == 0 and CN.GapBeats >= 1 and CN.Glow > 0 and CN.Down < 1 / 2,
 		"Kit.ClubLife.Rave.Cones: the hit or gap off whole beats, no glow, or aims mostly down")
 	assert(CL.Club.Step >= CL.Rave.Step and CL.Rave.Step >= CL.Event.Step and CL.Club.Cap < CL.Rave.Cap
@@ -6338,7 +6353,8 @@ do
 		-- every flash, snap and turn on the half-beat grid
 		assert(L.Step * 2 % 1 == 0 and L.SnapBeats * 2 % 1 == 0 and L.SweepBeats % 1 == 0 and L.SweepBeats >= 1,
 			where .. ": a step, snap or sweep off the half-beat grid")
-		assert(L.Peak <= 1 and CN.Glow < L.Peak and L.Cap <= 1, where .. ": Peak over full, under the Glow, or Cap over all")
+		assert(L.Peak <= 1 and CN.Glow < L.Peak * CN.BreakPeak and L.Cap <= 1,
+			where .. ": Peak over full, a break's flash under the Glow, or Cap over all")
 		-- a flash fades into the glow within its beat
 		assert((L.Peak - CN.Glow) * math.exp(-1 / L.Decay) < CN.Glow, where .. ".Decay: a flash outlasts its beat")
 		-- one look besides the lasers' always left
