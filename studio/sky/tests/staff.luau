@@ -162,6 +162,60 @@ test("the event: on keeps what is in force and sets the party; off puts it back"
 	eq((StaffRules.event(false, back, nil, E, party)), nil, "off while off: nothing")
 end)
 
+-- The crowd row's one choice: LOW, NORMAL, BUSY (crowd levels) and EVENT (the event mode), driven through the
+-- server's order (a crowd request through StaffRules.crowd, EVENT through StaffRules.event) on the tests' own state
+test("the crowd row: EVENT from each level, each level from EVENT, one segment lit", function()
+	local E = { sky = "Night", crowd = "Busy" }
+	local party = { Dj = { "ClubA" } }
+	local levels = { "Low", "Normal", "Busy" }
+	local EVENT = "Event"
+	-- the server's order on a world `w`: its state in force and what the event kept
+	local function crowd(w, level)
+		local restore
+		restore, w.kept = StaffRules.crowd(level, w.kept)
+		if restore then
+			w.state = restore
+		else
+			w.state.crowd = level
+		end
+	end
+	local function event(w, on)
+		local target
+		target, w.kept = StaffRules.event(on, w.state, w.kept, E, party)
+		if target then
+			w.state = target
+		end
+	end
+	local function lit(w)
+		return StaffRules.crowdLit(w.state.crowd, w.kept ~= nil, EVENT)
+	end
+	for _, from in levels do
+		local w = { state = { sky = "Golden", crowd = from, lists = { Dj = { "DjA" } }, club = false }, kept = nil }
+		eq(lit(w), from, "at " .. from .. ": its segment lit")
+		event(w, true)
+		eq(lit(w), EVENT, "EVENT from " .. from .. ": EVENT lit")
+		eq(w.state.sky, "Night", "EVENT from " .. from .. ": the night")
+		eq(w.state.crowd, "Busy", "EVENT from " .. from .. ": the full club")
+		eq(w.state.club, true, "EVENT from " .. from .. ": the club's event")
+		event(w, true)
+		eq(lit(w), EVENT, "EVENT again: still EVENT alone")
+		for _, to in levels do
+			local v = { state = w.state, kept = w.kept }
+			crowd(v, to)
+			eq(v.kept, nil, to .. " from EVENT: the event ended")
+			eq(lit(v), to, to .. " from EVENT: " .. to .. " lit, EVENT not")
+			eq(v.state.sky, "Golden", to .. " from EVENT: the sky back")
+			eq(v.state.club, false, to .. " from EVENT: the club's event back")
+			eq(table.concat(v.state.lists.Dj, ","), "DjA", to .. " from EVENT: the music back")
+			eq(v.state.crowd, to, to .. " from EVENT: the level asked for")
+		end
+	end
+	local w = { state = { sky = "Noon", crowd = "Low", lists = { Dj = { "DjA" } }, club = false }, kept = nil }
+	crowd(w, "Busy")
+	eq(w.state.sky, "Noon", "a level while the event is off: the sky as it is")
+	eq(lit(w), "Busy", "a level while the event is off: that level lit")
+end)
+
 -- ---------------------------------------------------------------- Kit's values for the tools
 test("Kit: the staff zones are the hall, HWA and ECLIPSE, each labelled", function()
 	local S = Kit.Sound.Staff
