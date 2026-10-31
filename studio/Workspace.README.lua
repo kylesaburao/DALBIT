@@ -1910,8 +1910,8 @@ walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
 death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
 Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
-Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a Script
-with RunContext Client from studio/first/): from the client's first frame
+Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
+LocalScript from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
@@ -1921,7 +1921,8 @@ LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
 height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
 until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in), at most MaxWait (30 s) from the
+floor round the spawn has streamed in) and the wordmark has held at full
+for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
 start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
