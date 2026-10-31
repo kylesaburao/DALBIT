@@ -86,4 +86,8 @@ builder3: b3's leftovers
 13. builder3 (the director's call): screen_text_test.py's false positives on DjPlan.luau
    (a DJ step's `keep` field read as a HudText keep): narrow the gate's scope so it reads only
    HudText uses, and keep it passing on main.
+14. builder2's lantern (the user, 2026-10-31, rec: "MOON over LIGHT"): the L5 lantern's foot
+   panel sets the English on two lines, "MOON" over "LIGHT", about 1 stud tall, at the
+   wordmark's 50 px per stud and clear of the posts; this lantern only, every other wordmark
+   stays one line.
 ```
