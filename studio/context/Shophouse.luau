@@ -1453,7 +1453,7 @@ function Shophouse.hall(parentAt, folder)
 		south = { Plan.CORE_DOOR },
 		service = { face = "north", sv[1], sv[2] },
 		fire = { face = "north", fi[1], fi[2] },
-	}, B.seed)
+	}, B.seed, Kit.Lifts.STREET)
 	-- the lift lobby's fittings as 150's (Circulation.lobby: the architraves, benches, the console with its flowers,
 	-- the planters, the directory and the floor plate), without its call panels and indicators (the lifts' landing
 	-- has them at G)
