@@ -107,8 +107,8 @@ From the parts slice (decision 25 and 6a-14, builder5's parts agent, branch 6c-p
     exporting its piece and sharing it is the follow-up.
 32. HAND items are held in the left hand: 6b's bites and sips hold food in the right (`Kit.Food.Eat.GripPart`).
 33. HEAD items stay under the title's bottom on a standard R15 (`Title.Offset - Title.Height / 2` over the head's
-    centre, tested), so the CHEF'S TOQUE is a short, puffed one. On a larger head the server raises the title over the
-    highest item worn on the head.
+    centre, tested), so the CHEF'S TOQUE is a short one (a band, a pleated wall and a puffed top, in starched white).
+    On a larger head the server raises the title over the highest item worn on the head.
 34. Each worn slot is one Model, `Profile_<SLOT>`, under the character, rebuilt when its item changes, removed when
     cleared, and built again on CharacterAdded and CharacterAppearanceLoaded (the body parts and their scale are final
     then). A rig part the character lacks wears nothing there until the next publish.
@@ -124,7 +124,9 @@ From the parts slice (decision 25 and 6a-14, builder5's parts agent, branch 6c-p
 38. Colours: Palette entries where one fits; compositions for brass in shadow, mother-of-pearl, moonstone and the soju;
     the item's own colour, with its reason, for red lacquer, copper and titanium. Silks are their Palette colour in
     SmoothPlastic with a faint sheen. UNBROKEN's signal red is unlit (SmoothPlastic) except on the lightstick's head
-    (brief 23 answer 9). The HEXA items reuse HEXA's mask colours and the mask's proportions (builder4's HexMaskFit).
+    (brief 23 answer 9); the lightstick's graphite handle wears a brushed-steel grip sleeve and butt cap. Cut crystal
+    is SmoothPlastic, not Glass: Roblox draws no Glass part behind Glass, and the tumbler's lapping facets show black
+    patches in Glass. The HEXA items reuse HEXA's mask colours and the mask's proportions (builder4's HexMaskFit).
 39. Held items: the brass fan open from its rivet in the fist, down and forward in the plane beside the leg; the
     umbrella furled and carried as a cane, its tip just off the floor; the lightstick held up and forward.
 
@@ -206,8 +208,9 @@ Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE`
   - The slots come from `Catalogue.luau`: every slot but the Played ones and the Title, in Slots order.
     The table flair is the `Catalogue.PartSlots` entries set at a house piece (`house`).
   - Finishes: PolishedBlack floor, Lacquer (black glass) walls, counter and case bodies, Black ceiling, Brass trim,
-    a Walnut table top on a Lacquer frame, CharcoalWool pads, Glow lights; two the Palette composes in
-    `Kit.Profile.Display.Finish`: CaseGlass (the cases) and Mirror.
+    a Walnut table top on a Lacquer frame, Walnut case backs, OatmealLinen riser tops, pads and steps, a Brass cove
+    field, Glow lights; two the Palette composes in `Kit.Profile.Display.Finish`: CaseGlass (the cases) and Mirror (a
+    smoked mirror).
 - The loop: the aisles round the table measure north 6.00 (the HEAD, NECK and PIN vitrines), south 6.00 (the
   counter's corner), east 6.00 (the shopfront glass, the way in's depth) and west 9.85 (the back wall vitrines). The
   door's opening and parked leaves stay clear an aisle deep.
@@ -238,7 +241,7 @@ Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulatio
 
 The user kept the table at 7.39 x 3 (brief 25 answer 7).
 
-## Boutique and vitrine build (brief 25 item 6, offline; the look-check fix after 6c1's Studio captures)
+## Boutique and vitrine build (brief 25 item 6, offline; the look-check fixes after 6c1's Studio captures)
 
 - The boutique (`Shops.BUILD.boutique`, from `DistrictPlan.BOUTIQUE`), black glass and brass (the director's review of
   captures 30 to 34: it read as a black floor in grey plastic walls, the cases barely lit):
@@ -246,28 +249,40 @@ The user kept the table at 7.39 x 3 (brief 25 answer 7).
     panelled by brass reveals (`kinds.boutique.panel`: strips BRASS_LINE_D square proud of the lining about every 4
     studs, skirting to ceiling, each broken where a vitrine, a mirror, the wordmark or the cove covers it).
   - Each wall vitrine is a black-glass plinth on a kick under a glass case (CaseGlass) in a fine brass frame
-    (FRAME_W): the glass front and ends and a black-glass back butting the posts, a black-glass lid and a glow strip
-    in its head. Its slot's sold items (`items`, counted from Catalogue.List by district_plan.py and checked against
-    DisplayRules.slotItems by the boutique test) stand two to a level (`case.per_shelf`) on levels `case.level` apart:
-    the plinth's top and black-glass shelves, each shelf with a glow strip under its front edge. The tallest case
-    (NECK, 7 items on 4 levels) stands on the 0.6 m plinth; every other case is as much shorter and centred on the
-    same middle, so its items stand at eye level (POCKET's single item is a small case on a tall plinth). Each item
-    stands on a riser: a black-glass block under a brass plate.
+    (FRAME_W): the glass front and ends and a walnut back panel (`case.back`) butting the posts, a black-glass lid and
+    a glow strip in its head. Its slot's sold items (`items`, counted from Catalogue.List by district_plan.py and
+    checked against DisplayRules.slotItems by the boutique test) stand two to a level (`case.per_shelf`) on levels
+    `case.level` apart: the plinth's top and black-glass shelves, each shelf with a glow strip under its front edge. A
+    slot in `case.slot_layout` has its own: HAND's three items stand side by side on one level two levels tall, the
+    case as tall as a two-level one, so the furled umbrella (about 1.9 studs) shows near life size where a 1.5-stud
+    level scaled it to half (Shops' caseLayout). The tallest case (NECK, 7 items on 4 levels) stands on the 0.6 m
+    plinth; every other case is as much shorter and centred on the same middle, so its items stand at eye level
+    (POCKET's single item is a small case on a tall plinth). Each item stands on a riser: a black-glass block under a
+    plate in oatmeal linen (`riser.top`).
+  - The grounds (the second look-check: the black cap, the charcoal beret, the black chain, the furled umbrella and the
+    lightstick's handle vanished on black risers in black cases): the back panels walnut (the house's warm wood, the
+    table's top), a mid-dark ground against which a black item reads darker and a white or brass one lighter; the
+    riser tops, the table's pads and its steps the Palette's OatmealLinen (the main floor's upholstery), a light warm
+    ground on which black stands out and brass, darker and more saturated, and the silks still read. The case bodies,
+    lids, shelves and walls stay black lacquer.
   - The long table: a walnut top in a brass edge (Kit.trimRect) on a black-lacquer frame, its glow strip under the rim
-    carrying ShopCase. Each flair group lies on a charcoal wool pad in a brass rim, its items in the grid that gives
-    each the most room (Shops' flairGrid: CUP 2 x 3, TONGS and CHOPSTICKS 1 x 4, PLATE 1 x 3), the rows behind the
-    front one on black-glass steps a riser high each.
-  - Two try-on mirrors in brass frames: Glass material, opaque, the house glass's pale tint, Reflectance 0.6
-    (`Kit.Profile.Display.Finish.Mirror`). A Roblox mirror reflects the sky's cubemap, not the room, so the mirror
-    reads as a bright pale sheet; Foil's crinkle would read as gold leaf, SmoothPlastic with Reflectance as a flat
-    grey panel. The Studio capture decides.
+    carrying ShopCase. Each flair group lies on a linen pad in a brass rim, its items in the grid that gives each the
+    most room (Shops' flairGrid: CUP 2 x 3, TONGS and CHOPSTICKS 1 x 4, PLATE 1 x 3), the rows behind the front one on
+    steps a riser high each, covered in the pad's linen.
+  - Two try-on mirrors in brass frames, smoked: the Palette's Water (opaque dark glass) with Reflectance 0.6
+    (`Kit.Profile.Display.Finish.Mirror`), as the house's other mirrors (ClubMirror, HwaMirror, UmbraMirror). A Roblox
+    mirror reflects only the sky's cubemap, never the room, so in the house glass's pale tint it read as a pale
+    grey-green frosted sheet; over a near-black tint the reflection reads as a smoked mirror's sheen.
   - The clerk's counter (Lacquer) with a brass line and the till; the brass wordmark over the middle back vitrine,
-    lettered in dark stone, under the cove (moved to the back wall, `cove_walls.boutique`).
-  - Lights: 16, 3 shadowed (4, 3 shadowed before): a BoutiqueCase on each vitrine's head glow (BackBar's Brightness, a
-    lamp's Range, unshadowed, so it reaches every level through the shelves), a BoutiqueCaseDown over each vitrine's
-    front (BoutiqueDown unshadowed, so it lights through the lid), two BoutiqueDown over the table (HwaDown's
-    Brightness and pool, shadowed), the table's ShopCase and the back wall's Cove (shadowed).
-  - The build has 335 parts with the fascia (176 before).
+    lettered in dark stone, under the cove (moved to the back wall, `cove_walls.boutique`). The ceiling inside the
+    cove, wall to lip, is lined in brass (`cove_field`, a CoveField plate BRASS_LINE_D thick): the cove's light washes
+    up onto it, where on the black ceiling its wash showed nothing, so the cove reads as a lit brass band along the
+    back wall.
+  - Lights: 16, 3 shadowed: a BoutiqueCase on each vitrine's head glow (BackBar's Brightness, a lamp's Range,
+    unshadowed, so it reaches every level through the shelves), a BoutiqueCaseDown over each vitrine's front
+    (BoutiqueDown unshadowed, so it lights through the lid), two BoutiqueDown over the table (HwaDown's Brightness and
+    pool, shadowed), the table's ShopCase and the back wall's Cove (shadowed).
+  - The build has 334 parts with the fascia.
 - The signs' lettering (the director's rule from builder3's sign audit): `Shops.signText` lays each line in its own
   row with the world-display spacing in Kit.Display's Unit (`Kit.Profile.Display.Sign`: margin 3, pad 2, gap 2 units),
   as LiftBuild.directoryLayout does on display-audit, through `Shops.signLayout`; the fascia at WORDMARK_PPS, the
@@ -275,7 +290,7 @@ The user kept the table at 7.39 x 3 (brief 25 answer 7).
   letters the other shops' boards. A layout shared with LiftBuild would mean a common home for both (for the
   director).
 - Display anchors (`Kit.Profile.Display`):
-  - Each is an empty Attachment on the part it stands on (a riser's brass plate, a pad or a step), upright, looking out
+  - Each is an empty Attachment on the part it stands on (a riser's linen plate, a pad or a step), upright, looking out
     to the viewer.
   - One per sold item of its slot. Each carries Slot and an Index (1..n per slot, top level first, then left to right
     as seen) and a Room (the clear space its item has).
@@ -284,8 +299,12 @@ The user kept the table at 7.39 x 3 (brief 25 answer 7).
   - A dark stone plinth with a pale stone top at the console's height carries a glass case in a brass frame, up to
     the lift door heads.
   - Inside are two pale stone shelves (opaque), a walnut cap and a glow strip carrying `LiftVitrineGlow`.
-  - That light (BackBar's Brightness 2, Range the lift door's height, unshadowed) stands in for the planter's
-    LiftPlanterSpot (brief 25 answer 5); the Building is at 448 lights.
+  - That light stands in for the planter's LiftPlanterSpot (brief 25 answer 5): its Brightness (3, the door spots'),
+    unshadowed, its Range putting the hall's floor (the diffuser's height under it) at the hall spots' REACH of it, so
+    the case throws a pool on the floor round its plinth (at a Range of the door's height the floor sat at the
+    falloff's end and showed none). The Building is at 448 lights.
+  - Its linings on the two wall sides are walnut (LiftHallWalnut, the cap's and the slats'), a ground a black item
+    reads against.
   - Its glass is CaseGlass (SmoothPlastic), so the items' smoked glass and crystal show through it: Roblox draws no
     Glass-material part behind Glass.
   - It has six anchors, Featured1..6, with Index and Room, and a SHOP prompt on its west glass, its ObjectText
@@ -304,6 +323,22 @@ The user kept the table at 7.39 x 3 (brief 25 answer 7).
 - The prompts: MoonHud listens on ProximityPromptService for the prompt tag (published as
   `Kit.MoonPanel.ShopPromptTag`) and calls `ProfileState.openShop(the prompt's Item)`.
 - `streets/tests/looks.luau` counts seven shopkeepers: four women and three men.
-- The joints gate's ACCEPT entry in `joints.luau` for two boutique vitrines' glass fronts at the back-north corner no
-  longer matches anything: the panes now butt the cases' posts, and the boutique's gate passes with 0 accepted. It can
-  go at the record step.
+- The joints gate has no boutique entry: the panes butt the cases' own posts, and the boutique's gate passes with 0
+  accepted (b25-49).
+- The worn items (the second look-check, captures 25 to 34):
+  - The scarf: each tail is one flat bar from inside the knot (the split-off end pieces were the red sliver under the
+    tails: TailLongEnd leaned the other way from TailLong and stood clear of it), longer and wider in the scarf's unit
+    and tilted out off the chest, the short tail in front of the long by more than a tail's thickness. On show a NECK
+    item stands on its slot's brass bust bar (Catalogue.PartSlots.NECK.stand: a neck form inside the band, a shoulder
+    bar as wide as the fold, a post and a foot), built by ProfileParts.display only.
+  - The lightstick: a brushed-steel grip sleeve over the graphite handle from inside the fist to the collar, and a
+    steel butt cap, so the handle reads and the lit head never floats; the head's signal red and its rules stand
+    (b25-37, b25-38).
+  - The crystal tumbler: Crystal in SmoothPlastic (Roblox draws no Glass part behind Glass; the lapping facets showed
+    black patches in Glass).
+  - The crescent pin: its lune and outline in 28 segments, so the inner edge reads as a curve, not a stair.
+  - The black cap: its bill's radius 0.5 of the head's height and its front dipping 0.13, so from the front it shows
+    under the crown against the face.
+  - The chef's toque: starched white SmoothPlastic (Fabric's weave read as knit), a plain band, a pleated wall flaring
+    a little over it and a puffed top overhanging the pleats, its top 0.43 of the head's height over the head (under
+    the title, b25-33).

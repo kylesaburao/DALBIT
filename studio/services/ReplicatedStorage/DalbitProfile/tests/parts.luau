@@ -539,7 +539,10 @@ test("every wearable and flair item builds on show: anchored, still, its base at
 			local parts = m:GetChildren()
 			local built = if kind == "wear" then ProfileParts.wear(rig(), item.id, Kit, Catalogue)
 				else ProfileParts.flair(item.id, Kit, Catalogue)
-			check(#parts == #built:GetChildren(), item.id .. ": not the worn item's parts")
+			-- a wearable on show stands on its slot's stand (Catalogue.PartSlots' `stand`), if any
+			local spec = ProfileParts.spec(Catalogue, item.id)
+			local stand = if kind == "wear" and spec.stand then #ProfileParts.pieces({ pieces = spec.stand }, 1) else 0
+			check(#parts == #built:GetChildren() + stand, item.id .. ": not the worn item's parts and its stand")
 			local pivot = m.WorldPivot.p
 			local lo, hi = math.huge, -math.huge
 			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge

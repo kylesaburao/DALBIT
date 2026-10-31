@@ -37,12 +37,22 @@ Catalogue.Played = { MOVE = true, EMOTE = true }
 -- the item's origin on that part as fractions of its size from its centre (the rig faces -Z, its right is +X, so the
 -- wearer's left is -X); unit, the part's axis whose size is the item's unit, so it scales with the body. A flair slot:
 -- house, the house piece it replaces (Kit.Profile.FlairBase: its foot at the origin, X along it, Y up); unit, that
--- piece's axis whose size is the unit, so the flair matches the house's tableware. An item's spec may override any.
+-- piece's axis whose size is the unit, so the flair matches the house's tableware. An item's spec may override any. A
+-- wearable slot's `stand`: pieces (as an item's, in its unit and frame) that hold its items up on show
+-- (ProfileParts.display), never worn.
 Catalogue.PartSlots = {
 	-- the lapel, high on the wearer's left chest: clear of the pocket square below it
 	PIN = { on = "UpperTorso", anchor = { -0.25, 0.3, -0.5 }, unit = "X" },
-	-- the collar: round the base of the neck on the torso's top
-	NECK = { on = "UpperTorso", anchor = { 0, 0.5, 0 }, unit = "X" },
+	-- the collar: round the base of the neck on the torso's top. On show it stands on a brass bust bar: a neck form
+	-- inside the band (narrower than the band's inside and the chains' rounds), a shoulder bar under it, a post down to
+	-- a foot disc under the tails' ends, so a scarf reads tied round a neck and not as a floating ring; the bar as wide
+	-- as the fold, so the stand never widens the item
+	NECK = { on = "UpperTorso", anchor = { 0, 0.5, 0 }, unit = "X", stand = {
+		{ "cyl", "StandNeck", d = 0.5, h = 0.19, p = { 0, -0.025, 0 }, f = "Brass" },
+		{ "box", "StandBar", s = { 0.66, 0.04, 0.1 }, p = { 0, -0.14, 0 }, f = "Brass" },
+		{ "cyl", "StandPost", d = 0.05, h = 0.18, p = { 0, -0.25, 0 }, f = "Brass" },
+		{ "cyl", "StandFoot", d = 0.3, h = 0.02, p = { 0, -0.35, 0 }, f = "Brass" },
+	} },
 	-- the crown of the head
 	HEAD = { on = "Head", anchor = { 0, 0.5, 0 }, unit = "Y" },
 	-- the face's front at the head's middle
@@ -97,16 +107,18 @@ local function join(...)
 end
 
 -- a silk neckerchief in finish f (unit: the torso's width): a band round the base of the neck, a softer fold under it
--- into the collar, a knot at the front left, two tails of unequal length falling out over the chest
+-- into the collar, a knot at the front left, and two tails of unequal length, each one flat piece from inside the knot
+-- falling out over the chest, wide and long enough to read against dark clothing, the short one in front of the long
+-- by more than a tail's thickness
 local function scarf(f)
 	return { pieces = {
 		{ "ring", "Band", p = { 0, 0.03, 0 }, d = 0.62, h = 0.07, t = 0.03, k = 12, f = f },
 		{ "ring", "Fold", p = { 0, -0.015, 0 }, d = 0.66, h = 0.04, t = 0.025, k = 12, f = f },
 		{ "ball", "Knot", d = 0.08, p = { -0.06, -0.01, -0.33 }, f = f },
-		{ "box", "TailLong", s = { 0.07, 0.2, 0.012 }, p = { -0.08, -0.12, -0.31 }, r = { 8, 0, 10 }, f = f },
-		{ "box", "TailLongEnd", s = { 0.05, 0.05, 0.012 }, p = { -0.1, -0.24, -0.33 }, r = { 8, 0, 18 }, f = f },
-		{ "box", "TailShort", s = { 0.06, 0.15, 0.012 }, p = { -0.02, -0.1, -0.315 }, r = { 8, 0, -12 }, f = f },
-		{ "box", "TailShortEnd", s = { 0.045, 0.04, 0.012 }, p = { -0.003, -0.19, -0.33 }, r = { 8, 0, -20 }, f = f },
+		{ "bar", "TailLong", a = { -0.07, -0.02, -0.335 }, b = { -0.12, -0.34, -0.37 }, w = 0.1, t = 0.015,
+			n = { 0, 0, -1 }, f = f },
+		{ "bar", "TailShort", a = { -0.05, -0.02, -0.352 }, b = { 0.01, -0.26, -0.385 }, w = 0.09, t = 0.015,
+			n = { 0, 0, -1 }, f = f },
 	} }
 end
 
@@ -363,11 +375,12 @@ Catalogue.Parts = {
 		{ "cyl", "Crater", d = 0.014, h = 0.004, p = { 0.016, -0.004, -0.059 }, axis = "Z", f = "BrassShade" },
 		{ "cyl", "Crater", d = 0.01, h = 0.004, p = { -0.004, -0.018, -0.059 }, axis = "Z", f = "BrassShade" },
 	} },
-	-- an ivory enamel crescent, its outline in brass, two brass stars in its hollow
+	-- an ivory enamel crescent, its outline in brass, two brass stars in its hollow; the lune's segments fine enough
+	-- that its inner edge reads as a curve, not a stair, at the vitrine's scale
 	pin_crescent_enamel = { pieces = {
-		{ "arc", "Crescent", p = { 0, 0, -0.048 }, d = 0.12, from = 100, to = 260, k = 14, w = 0.028, t = 0.012,
+		{ "arc", "Crescent", p = { 0, 0, -0.048 }, d = 0.12, from = 100, to = 260, k = 28, w = 0.028, t = 0.012,
 			lune = true, f = "Enamel" },
-		{ "arc", "Outline", p = { 0, 0, -0.044 }, d = 0.13, from = 96, to = 264, k = 14, w = 0.038, t = 0.008,
+		{ "arc", "Outline", p = { 0, 0, -0.044 }, d = 0.13, from = 96, to = 264, k = 28, w = 0.038, t = 0.008,
 			lune = true, f = "Brass" },
 		{ "ball", "Star", d = 0.016, p = { 0.012, 0.022, -0.048 }, f = "Brass" },
 		{ "ball", "Star", d = 0.01, p = { 0.03, -0.004, -0.048 }, f = "Brass" },
@@ -424,20 +437,23 @@ Catalogue.Parts = {
 
 	-- ---------------------------------------------------------------- HEAD (unit: the head's height; y up from its top)
 	-- a black six-panel cap: a band round the head from the brow, a round crown on it (a ball whose equator is the band's
-	-- top and whose lower half the band and the head hide), six seams from the band to a button, and a short curved
-	-- bill at the brow
+	-- top and whose lower half the band and the head hide), six seams from the band to a button, and a curved bill at
+	-- the brow, long and dipping forward enough that from the front it shows under the crown against the face
 	head_black_cap = { pieces = join({
 		{ "cyl", "Band", d = 1.05, h = 0.16, p = { 0, -0.195, 0 }, f = "BlackCloth" },
 		{ "ball", "Crown", d = 1.05, p = { 0, -0.115, 0 }, f = "BlackCloth" },
 		{ "cyl", "Button", d = 0.08, h = 0.03, p = { 0, 0.415, 0 }, f = "BlackCloth" },
-	}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.47, 0.09, 0.06, "BlackCloth")) },
-	-- a chef's toque, short enough for the title over it: a band round the head, a puffed top pleated round its side
+	}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.5, 0.09, 0.13, "BlackCloth")) },
+	-- a short chef's toque in starched white, low enough for the title over it (b25-33): a plain band round the head,
+	-- a wall flaring a little over it with vertical pleats standing proud of it all round, and a puffed top
+	-- overhanging the pleats
 	head_chefs_toque = { pieces = {
-		{ "ring", "Band", p = { 0, -0.08, 0 }, d = 1.07, h = 0.2, t = 0.04, k = 16, f = "ToqueCloth" },
-		{ "lathe", "Puff", p = { 0, 0.02, 0 }, steps = { { 0.1, 1.08 }, { 0.2, 1.14 }, { 0.28, 1.12 }, { 0.34, 1 },
-			{ 0.38, 0.78 }, { 0.4, 0.5 } }, f = "ToqueCloth" },
-		{ "spokes", "Pleat", p = { 0, 0.14, 0 }, from = 0, to = 337.5, k = 16, r0 = 0.54, r1 = 0.585, w = 0.03,
-			t = 0.2, axis = "Y", f = "ToqueCloth" },
+		{ "ring", "Band", p = { 0, -0.09, 0 }, d = 1.07, h = 0.16, t = 0.04, k = 16, f = "ToqueCloth" },
+		{ "lathe", "Wall", p = { 0, -0.01, 0 }, steps = { { 0.3, 1.12 } }, wall = 0.04, k = 16, f = "ToqueCloth" },
+		{ "spokes", "Pleat", p = { 0, 0.14, 0 }, from = 0, to = 337.5, k = 16, r0 = 0.53, r1 = 0.6, w = 0.035,
+			t = 0.3, axis = "Y", f = "ToqueCloth" },
+		{ "lathe", "Puff", p = { 0, 0.29, 0 }, steps = { { 0.05, 1.24 }, { 0.1, 1.12 }, { 0.14, 0.84 } },
+			f = "ToqueCloth" },
 	} },
 	-- a charcoal wool beret, worn tilted to one side, a bound edge and a short stalk on top
 	head_charcoal_beret = { pieces = {
@@ -554,8 +570,9 @@ Catalogue.Parts = {
 		{ "cyl", "Tip", d = 0.035, h = 0.04, p = { 0, -1.58, 0 }, f = "Brass" },
 	} },
 	-- UNBROKEN's lightstick held by its handle's end in the fist, pointing forward and a little up (clear of the forearm
-	-- over the fist): a slim graphite handle, a steel grip ring where it leaves the fist, a steel collar, the signal-red
-	-- glowing head with a rounded top; a wrist loop at its foot under the fist
+	-- over the fist): a slim graphite handle in a brushed-steel grip sleeve from inside the fist to the collar (the part
+	-- of the handle seen, so it reads against dark clothes and grounds and the head never floats), a steel collar, the
+	-- signal-red glowing head with a rounded top; a steel butt cap and a wrist loop at its foot under the fist
 	hand_unbroken_lightstick = { pieces = (function()
 		local grip, tilt = -0.083, math.rad(20) -- the grip a little under the fist's centre; the tilt over level
 		-- a point s along the stick from the grip
@@ -564,7 +581,8 @@ Catalogue.Parts = {
 		end
 		return {
 			{ "rod", "Handle", a = at(-0.12), b = at(0.56), d = 0.1, f = "Graphite" },
-			{ "rod", "GripRing", a = at(0.45), b = at(0.47), d = 0.115, f = "Stainless" },
+			{ "rod", "Grip", a = at(0.3), b = at(0.56), d = 0.115, f = "Stainless" },
+			{ "rod", "Butt", a = at(-0.14), b = at(-0.1), d = 0.115, f = "Stainless" },
 			{ "rod", "Collar", a = at(0.56), b = at(0.6), d = 0.13, f = "Stainless" },
 			{ "rod", "Glow", a = at(0.6), b = at(0.86), d = 0.17, f = "SignalGlow" },
 			{ "ball", "GlowTop", d = 0.17, p = at(0.86), f = "SignalGlow" },

@@ -1042,8 +1042,8 @@ end
 --   corner and where each open side meets a wall; brass rails as square along the open sides' foot and head between
 --   the posts (each member's ends on its neighbours' faces); VITRINE_GLASS glass (Kit.Profile.Display's CaseGlass, so
 --   the items' own glass and crystal show through it) in the frame's middle plane inside
---   each side's frame; a LiftHallBacking lining VITRINE_LINING thick on each wall side (the north one dying into the
---   east one); a walnut cap VITRINE_CAP_H deep over it all, and under the cap, inside the frame's head, a LiftHallGlow
+--   each side's frame; a LiftHallWalnut lining VITRINE_LINING thick on each wall side (the north one dying into the
+--   east one: a mid-dark ground, so a black item reads against it as a white or brass one does); a walnut cap VITRINE_CAP_H deep over it all, and under the cap, inside the frame's head, a LiftHallGlow
 --   diffuser DIFFUSER_T deep with the LiftVitrineGlow light shining down;
 -- - the levels of Kit.Profile.Display.Featured items, evenly from the case's floor to the diffuser: the top, then
 --   LiftHallFloor shelves WALL_SHELF_T thick inside the frame and linings; VITRINE_PER_LEVEL anchors (vitrineAnchor)
@@ -1079,8 +1079,8 @@ local function hallVitrine(m, q, zF)
 	local west = Kit.box(m, "VitrineGlass", x0 + g0, y0 + fw, zFloor + fw, x0 + g1, y1 - fw, zCap - fw, glass)
 	Kit.box(m, "VitrineGlass", x0 + fw, y0 + g0, zFloor + fw, x1 - fw, y0 + g1, zCap - fw, glass)
 	-- the linings on the wall sides, from the posts' inside faces
-	Kit.box(m, "VitrineLining", x1 - lin, y0 + fw, zFloor, x1, y1, zCap, F.LiftHallBacking)
-	Kit.box(m, "VitrineLining", x0 + fw, y1 - lin, zFloor, x1 - lin, y1, zCap, F.LiftHallBacking)
+	Kit.box(m, "VitrineLining", x1 - lin, y0 + fw, zFloor, x1, y1, zCap, F.LiftHallWalnut)
+	Kit.box(m, "VitrineLining", x0 + fw, y1 - lin, zFloor, x1 - lin, y1, zCap, F.LiftHallWalnut)
 	Kit.box(m, "VitrineCap", x0, y0, zCap, x1, y1, z1, F.LiftHallWalnut)
 	-- inside: the frame's inside faces to the linings
 	local ix0, iy0, ix1, iy1 = x0 + fw, y0 + fw, x1 - lin, y1 - lin

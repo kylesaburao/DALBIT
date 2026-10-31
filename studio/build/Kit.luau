@@ -7554,8 +7554,9 @@ LH.BAMBOO = {
 Kit.Finish.LiftHallBamboo = { Kit.Palette.Walnut[1], Kit.Palette.Foliage[2] }
 -- the vitrine (the main lobby's north-east corner, Circulation.lobbyPieces; 6c-design decision 27, brief 25 item 6):
 -- the console's vocabulary under glass. A dark stone plinth on a kick under a pale stone top (the case's floor), and on
--- it a glass case in a fine brass frame on its two open sides (the lobby's west and the south), lined in the walls'
--- matte black against the cladding, under a walnut cap that hides a lit diffuser (Kit.Light.LiftVitrineGlow). The
+-- it a glass case in a fine brass frame on its two open sides (the lobby's west and the south), lined in the slats'
+-- walnut against the cladding (a ground a black item reads on), under a walnut cap that hides a lit diffuser
+-- (Kit.Light.LiftVitrineGlow). The
 -- night's featured items (Kit.Profile.Display.Featured) stand VITRINE_PER_LEVEL to a level on the top and on pale stone
 -- shelves (opaque: Roblox draws nothing transparent behind Glass), the levels evenly up to the diffuser
 LH.VITRINE_Z0 = Kit.Detail.CONSOLE_Z     -- the case's floor over the hall's floor: the console's top, one line along
@@ -7636,12 +7637,14 @@ Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,
 	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
 -- the vitrine's glow (the main lobby's case, Circulation.lobby; the user, brief 25 answer 5: "The case's own light
--- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case: the house's lit
--- back-bar shelves' Brightness (BackBar), unshadowed, so it lights every level through the shelves; its Range the lift
--- door's height, from the diffuser past the case's floor to the hall's floor, so the night's items read out of the dim
--- hall and the case stands in a soft pool
+-- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case: the planter spot's
+-- Brightness (the door spots', an accent out of the dark), unshadowed, so it lights every level through the shelves;
+-- its Range puts the hall's floor, the diffuser's height under it, at REACH of it (as the hall's spots reach their
+-- aims; a Range of the drop alone leaves the floor at the falloff's end, unlit), so the night's items read out of the
+-- dim hall and the case stands in a pool on the floor round its plinth
 Kit.Light.LiftVitrineGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
-	Brightness = Kit.Light.BackBar.Brightness, Range = Plan.LIFT_DOOR_H, Shadows = false }
+	Brightness = Kit.Light.LiftPlanterSpot.Brightness,
+	Range = (LH.VITRINE_Z1 - Kit.Detail.VITRINE_CAP_H - Kit.Detail.DIFFUSER_T) / LH.REACH, Shadows = false }
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
@@ -8074,7 +8077,8 @@ do
 		SilkRoyal = silk(P.RoyalVelvet[2]),
 		SilkSignal = silk(P.LaserRed[2]),
 		ChainBlack = P.Grate,        -- blackened steel
-		ToqueCloth = { M.Fabric, P.Ceramic[2] }, -- the chef's white, in cloth
+		ToqueCloth = P.Ceramic,      -- the chef's starched white: the tableware's white in SmoothPlastic, crisp, where
+		                             -- Fabric's weave reads as a knit cap
 		Wool = P.CharcoalWool,       -- the beret, the headset's cushions
 		VisorEdge = P.UvViolet,      -- the club visor's violet edge: ECLIPSE's violet, lit
 		TintLens = P.SmokedBronze,   -- warm tinted lenses
@@ -8086,10 +8090,14 @@ do
 		                             -- cup reads grey, not black; it keeps the tint's transparency and sheen
 		Celadon = P.Celadon,
 		Ceramic = P.Ceramic,         -- the celadon's white inlay (sanggam)
-		Crystal = { Base = P.Glass, Toward = P.LedWhite, Mix = 0.5, Transparency = 0.45, Reflectance = 0.25 }, -- cut
-		                             -- crystal: the house glass's cool clear brightened toward the cool-white LED (the
+		Crystal = { Base = P.Glass, Toward = P.LedWhite, Mix = 0.5, Material = M.SmoothPlastic, Transparency = 0.45,
+			Reflectance = 0.25 }, -- cut crystal: the house glass's cool clear brightened toward the cool-white LED (the
 		                             -- Palette's Crystal is the chandelier's warm cream), less transparent than the house
-		                             -- glass so a small cut piece keeps its facets, with a crystal's sparkle
+		                             -- glass so a small cut piece keeps its facets, with a crystal's sparkle. In
+		                             -- SmoothPlastic: Roblox draws no Glass part behind Glass, and the tumbler's facet
+		                             -- blocks lap one another and its band of cuts, so in Glass they show black
+		                             -- patches; transparent SmoothPlastic draws every facet, the laps reading as the
+		                             -- cuts' lines
 		Glass = { Base = P.Glass, Transparency = 0.5, Reflectance = 0.2 }, -- the house glass, less transparent, so the
 		                             -- thin walls of a piece this small still show
 		-- the liquid a cup is poured: the house glass's soju (Kit.Food.Models.Finish.SojuLiquid), opaque, since a
@@ -8144,12 +8152,13 @@ Kit.Profile.Display = {
 	-- the boutique's finishes that the Palette composes (Shops' fin reads them by name): CaseGlass, the cases' glass
 	-- (the vitrines' and the 151 lift hall's), SmoothPlastic in the house glass's tint, as clear as low-iron display
 	-- glass: Roblox draws no Glass-material part behind Glass, and the items' smoked glass and crystal must show through
-	-- it; Mirror, the try-on mirrors, Glass material opaque in the house glass's pale tint with a mirror's Reflectance (a
-	-- mirror in Roblox reflects the sky's cubemap, so it reads as a bright pale sheet), where Foil's crinkle would read
-	-- as gold leaf and SmoothPlastic as a flat grey panel
+	-- it; Mirror, the try-on mirrors, a smoked boutique mirror: the Palette's dark still water (opaque dark glass) with
+	-- a mirror's Reflectance. A Roblox mirror reflects only the sky's cubemap, never the room, so in a pale tint it
+	-- reads as a frosted sheet; over a near-black tint the sky's reflection reads as the sheen on smoked glass, dark
+	-- between the brass frames, as the house's other mirrors (ClubMirror, HwaMirror: Water)
 	Finish = {
 		CaseGlass = { Enum.Material.SmoothPlastic, Kit.Palette.Glass[2], Transparency = 0.9, Reflectance = 0.1 },
-		Mirror = { Enum.Material.Glass, Kit.Palette.Glass[2], Reflectance = 0.6 },
+		Mirror = { Kit.Palette.Water[1], Kit.Palette.Water[2], Reflectance = 0.6 },
 	},
 	-- the boutique's lettered signs (the fascia's lit box and the brass wordmark; Shops.signText): the world-display
 	-- spacing (docs/ops/rules.md) in Kit.Display's Unit, px of the sign's SurfaceGui, as the lift directories': margin

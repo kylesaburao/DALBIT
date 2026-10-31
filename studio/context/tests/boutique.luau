@@ -165,7 +165,7 @@ end)
 check("the downlights clear of the ceiling services and the cove", function()
 	local lights, others = {}, {}
 	local SERVICE = { Sprinkler = true, SprinklerHead = true, Detector = true, SpeakerPlate = true, SpeakerGrille = true,
-		DiffuserPlate = true, DiffuserFace = true, DiffuserCore = true, CoveLedge = true, CoveLip = true }
+		DiffuserPlate = true, DiffuserFace = true, DiffuserCore = true, CoveLedge = true, CoveLip = true, CoveField = true }
 	for _, d in methods.GetDescendants(folder) do
 		if d.Name == "DownlightRing" or d.Name == "DownlightGlow" then
 			table.insert(lights, d)

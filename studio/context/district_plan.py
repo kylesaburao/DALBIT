@@ -1743,32 +1743,38 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
     till=_TILL,
     counter_len=_TILL["len"],  # the clerk's counter on the left wall, at the back: one till's length
     margin=1,                  # a wall fitting stands this clear of a corner, the shopfront or the next fitting
-    case=dict(d=1.5, len=4, plinth=2, level=1.5, per_shelf=2, glass="CaseGlass", light="Glow",
+    case=dict(d=1.5, len=4, plinth=2, level=1.5, per_shelf=2, glass="CaseGlass", light="Glow", back="Walnut",
               why="a wall vitrine 1.2 m long and 0.45 m deep: a black-glass plinth under a glass case in a fine brass "
                   "frame, its slot's sold items two to a level on levels 0.45 m apart (the plinth's top and black-glass "
                   "shelves, each with a lit strip under its front edge), a glow strip in the case's head. The "
                   "tallest case (the most levels) stands on a 0.6 m plinth; the others are as much shorter and stand "
                   "on taller plinths, every case centred on the tallest's middle (about eye height), so the items "
-                  "stand at eye level and the small sets in small cases"),
-    riser=dict(h=0.3, share=0.6, why="each item stands on a black-glass riser 0.09 m high with a brass top, 0.6 of its "
-                                     "place's width and depth: a jeweller's block that lifts it off the shelf"),
+                  "stand at eye level and the small sets in small cases. The back panel is walnut (the house's warm "
+                  "wood, the table's top): a mid-dark ground lit by the case, so a black item reads darker than it "
+                  "and a white or brass one lighter, where against black glass a black item vanishes"),
+    riser=dict(h=0.3, share=0.6, top="OatmealLinen",
+               why="each item stands on a black-glass riser 0.09 m high, 0.6 of its place's width and depth: a "
+                   "jeweller's block that lifts it off the shelf, topped in the house's oatmeal linen (the main "
+                   "floor's upholstery), a light warm ground under the case light: black items stand out on it, and "
+                   "brass, darker and more saturated, and the silks' colours still read"),
     items={sl: n for sl, n in _SOLD.items() if sl in _SHOWN},   # each shown slot's sold items: a vitrine's levels
                                                                # and a flair group's rows hold every one
     wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
                                                          # wall right to left, half on each
     table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
                                                            # its left end seen from the door (brief 25 answers 5 and 6)
-    table=dict(w=3, h=plan_scalar("SOBAN_Z"), top="Walnut", frame="Lacquer", pad="CharcoalWool", light="Glow",
+    table=dict(w=3, h=plan_scalar("SOBAN_Z"), top="Walnut", frame="Lacquer", pad="OatmealLinen", light="Glow",
                tray=0.1, inset=0.3, down=2,
                why="one long, low display table 0.9 m wide at a soban's height across the room: a walnut top edged "
-                   "in brass on a black-lacquer frame, the four flair groups in a row on it, each on a charcoal wool "
-                   "pad 0.03 m thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives "
-                   "each the most room, the rows behind the front one on black-glass steps, lit from under its rim and by "
-                   "two ceiling downlights over it"),
+                   "in brass on a black-lacquer frame, the four flair groups in a row on it, each on a linen pad 0.03 m "
+                   "thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives each the "
+                   "most room, the rows behind the front one on steps covered in the pad's linen, lit from under its "
+                   "rim and by two ceiling downlights over it. The pads and steps are the risers' oatmeal linen, so the "
+                   "black stoneware, the lacquer and titanium pieces and the smoked glass read on them as on a riser"),
     mirror=dict(n=2, w=3, t=0.3, h=8, z=0.5, frame=0.2, gap=2,
                 why="full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m "
                     "up, 0.6 m apart, on the left wall in front of the counter"),
-    mirror_finish="Mirror",    # Kit.Profile.Display.Finish.Mirror: a bright, pale reflective glass
+    mirror_finish="Mirror",    # Kit.Profile.Display.Finish.Mirror: a smoked mirror, dark reflective glass
     panel=dict(pitch=4, why="the black-glass walls panelled about every 1.2 m by brass reveals proud of the lining, "
                             "skirting to ceiling, broken by the fittings and the wordmark"),
     sign=dict(w=10, h=2, z=8.75, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall "
@@ -1777,7 +1783,18 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
                                       "across the front between the unit's walls, on the unit ceiling's face and over "
                                       "the glazing's head, its foot 0.6 m under the ceiling (the English line about "
                                       "0.2 m tall) and its top 0.08 m under the plaza's edge; the blade stays"),
+    cove_field="Brass",        # the ceiling inside the back wall's cove, wall to lip: the cove's light washes up onto
+                               # it, where on the black ceiling a wash shows nothing, so the cove reads as a lit brass
+                               # band along the back wall over the wordmark
 )
+_BOUTIQUE_CASE = DETAIL_SHOPS["kinds"]["boutique"]["case"]
+# a slot whose items stand otherwise than per_shelf to a level case.level tall: its own per_shelf and level
+_BOUTIQUE_CASE["slot_layout"] = {
+    "HAND": dict(per_shelf=_SOLD["HAND"], level=2 * _BOUTIQUE_CASE["level"],
+                 why="the held items side by side on one level two levels tall, the case as tall as a two-level one: "
+                     "the furled umbrella, about 0.55 m long, shows near life size, where a 0.45 m level would scale "
+                     "it to half, small and spindly"),
+}
 _KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
 
 
