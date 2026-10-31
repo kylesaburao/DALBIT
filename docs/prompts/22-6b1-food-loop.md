@@ -280,3 +280,15 @@ both rec; 6b2 goes to design1 in brief 23)
     Builder: builder1, with item 27, scripts. Offline tests for the numbering and the hold; one
     TestPlace check with captures of the first-sit label, the switch note, the lit place and the
     way-back disc.
+29. Confirming a seat switch (the user, 2026-10-31: "I don't want a proximity prompt. I want a HUD
+    prompt to confirm a seat switch"). When a player sits in another free seat at their own table
+    during their sitting (say seat 5, their place being seat 3), a small black-glass card shows at
+    the bottom centre of the screen. It sits above the jump-button zone and clear of the
+    top-centre server and event text and the right-edge discs. It reads SWITCH TO SEAT 5? with two
+    buttons, SWITCH and KEEP SEAT 3, in the HUD rules' style and Kit.Display spacing.
+    - SWITCH carries the player's whole place (setting, food, glass, held items' home) to seat 5,
+      which becomes their seat number (item 28's labels and hairline follow).
+    - KEEP SEAT 3 leaves the place where it is, and item 28's YOUR PLACE IS SEAT 3 note shows.
+    - The card closes on a choice, or after 10 s (a named Kit value) as KEEP.
+    No proximity prompt is added; brief 28's hidden Sit prompts stand. Builder: builder1, with
+    items 27-28; the card in the TestPlace check's captures.
