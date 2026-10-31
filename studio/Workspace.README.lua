@@ -3989,7 +3989,8 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
-                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                call panels, no party tickets, only rider tickets: 6a
+                tickets, below) on Service.Floors, 150 and 151
                 (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
                 face and 151's west (Core.floor: unlocked, not structural,
                 on a stainless sill through the wall,
@@ -4030,10 +4031,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
+                A rider ticket (6b2's server riding to 181 with the tray):
+                Lifts.depart(floor, n, timeout, to, Service.Bank), floor
+                and to both service floors, a call on the service bank
+                toward to and the same ticket (holding, aboard, inDoor,
+                release, gone, close, landed, exits), its spots behind
+                the car's door at floor and its exits in front of the
+                door at to, each floor's own face (Lifts.serviceDoors).
+                The trays ride the same car meanwhile; assignedCar never
+                answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
-                the build mock, the service round trip and LiftClient's
+                the build mock, the service round trip, a rider ticket
+                on the service car with a tray, and LiftClient's
                 service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150

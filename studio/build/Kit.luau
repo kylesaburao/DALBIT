@@ -7138,13 +7138,13 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
--- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
--- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
--- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
--- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
--- spans), too little to park a sliding leaf in.
+-- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and
+-- teleport (README section 22); anyone may ride. Runners load trays onto its rack on one floor and servers unload
+-- them on another (ServiceLift). Its landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise
+-- into the wall over the door by DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door
+-- (SVC_LIFT against the doors' spans), too little to park a sliding leaf in.
 Kit.Lifts.Service = {
-	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute; Lifts.depart's bank for a rider)
 	CarName = "ServiceLift",    -- its car's model and state name
 	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
 	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
