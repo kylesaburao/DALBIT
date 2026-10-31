@@ -61,7 +61,7 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
 - EventsHud: the user said yes ("delete and I will reconnect"): delete studio/player/client/EventsHud.client.luau and
   EventsHud.meta.json at 6c1's merge, batched with any other deletes or renames; message the director right before
   merging, and merge only after the director releases MOONLIGHT for 6c.
-- USER_REQUIRED_ACTIONS: the UMBRA FOUND badge id is still to come from the user (Kit.Profile.UmbraBadgeId stays 0).
+- The UMBRA FOUND badge id is in Kit.Profile.UmbraBadgeId (272749317585306, the user's, 2026-10-31).
 
 ## Running (after compaction, 2026-10-31)
 
