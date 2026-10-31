@@ -14,6 +14,7 @@
 --                                           -- in any case, the title's spaces optional
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
+--   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
 --   StaffRules.event(want, state, kept, E, party)
 --                                           -- the event mode: want true (on) or false (off); state what is in force
 --                                           -- ({ sky, crowd, lists = { [zone] = keys }, club }), kept the state the
@@ -26,13 +27,16 @@
 --                                           -- `period` seconds a cycle and the night from `dusk` to `dawn` seconds
 --                                           -- into each: { number (1 the first cycle's), event (number a multiple of
 --                                           -- cadence), dark (dusk <= the place in the cycle < dawn) }
---   StaffRules.refused(attribute, mode, N)  -- N.Reason when a staff request for `attribute` is refused: an event
+--   StaffRules.refused(attribute, mode, N)  -- N.LockReason when a staff request for `attribute` is refused: an event
 --                                           -- night's own event is on (mode.source AUTO) and the attribute is one of
 --                                           -- N.Locks (Kit.Atmosphere.EventNights); nil when it may go ahead
 --   StaffRules.staffEvent(want, mode, state, E, party)
 --                                           -- a staff event request as StaffRules.event, on the event's mode
 --                                           -- ({ kept, source, night }): source STAFF while it is on. Returns what to
 --                                           -- put in force (nil for nothing) and the new mode; nothing while locked.
+--   StaffRules.staffCrowd(level, mode)      -- a staff crowd level on the event's mode: false while locked (nothing
+--                                           -- changes); else true, StaffRules.crowd's state to put in force (nil:
+--                                           -- only the crowd changes) and the new mode
 --   StaffRules.nightEvent(night, mode, state, E, party, cycle)
 --                                           -- the clock's step: at an event night's dusk (dark, its number not yet
 --                                           -- taken) the event goes on as AUTO, through StaffRules.event but with the
@@ -177,6 +181,18 @@ function StaffRules.event(want: boolean, state: State, kept: State?, E: { sky: s
 	return { sky = E.sky, crowd = E.crowd, lists = lists, club = true }, copy(state)
 end
 
+-- A crowd level asked for (the panel's LOW, NORMAL or BUSY, or /crowd): while the event mode is on (kept, what it
+-- saved), it ends it first, so the state to put in force is what it kept with the crowd at `level`, and nothing stays
+-- kept; while it is off, nil (only the crowd changes) and kept as it is.
+function StaffRules.crowd(level: string, kept: State?): (State?, State?)
+	if not kept then
+		return nil, nil
+	end
+	local restore = copy(kept)
+	restore.crowd = level
+	return restore, nil
+end
+
 -- who started the event mode while it is on (the mode's source)
 StaffRules.AUTO, StaffRules.STAFF = "Auto", "Staff"
 local AUTO, STAFF = StaffRules.AUTO, StaffRules.STAFF
@@ -190,9 +206,9 @@ function StaffRules.night(elapsed: number, period: number, dusk: number, dawn: n
 	return { number = number, event = number % cadence == 0, dark = at >= dusk and at < dawn }
 end
 
-function StaffRules.refused(attribute: string, mode: Mode, N: { Locks: { string }, Reason: string }): string?
+function StaffRules.refused(attribute: string, mode: Mode, N: { Locks: { string }, LockReason: string }): string?
 	if mode.source == AUTO and table.find(N.Locks, attribute) then
-		return N.Reason
+		return N.LockReason
 	end
 	return nil
 end
@@ -207,6 +223,17 @@ function StaffRules.staffEvent(want: boolean, mode: Mode, state: State, E: { sky
 		return nil, mode
 	end
 	return target, { kept = kept, source = if kept then STAFF else nil, night = mode.night }
+end
+
+function StaffRules.staffCrowd(level: string, mode: Mode): (boolean, State?, Mode)
+	if mode.source == AUTO then
+		return false, nil, mode -- locked
+	end
+	local restore, kept = StaffRules.crowd(level, mode.kept)
+	if not restore then
+		return true, nil, mode
+	end
+	return true, restore, { kept = kept, source = nil, night = mode.night }
 end
 
 function StaffRules.nightEvent(night: Night, mode: Mode, state: State, E: { sky: string, crowd: string },
