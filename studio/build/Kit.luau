@@ -8329,4 +8329,154 @@ do
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
 
+-- ======== phase 6b2, celebrity visits (brief 23 item 1; docs/detail-notes/6b-design.md decisions 47-58, 62-65,
+-- 69-74): Kit.Celeb, read by ServerScriptService.DalbitCeleb (its pure CelebRules, passed in, never required) ========
+-- The roster is invented: no real person's name or likeness (47). Stars are keyed by stable ids, never display names
+-- (6b2 interfaces 8): 6c's album and CardGranted key on them. Looks are CelebLookData's (by each star's `look` key and
+-- each entourage role's name); the photocards' styles are Cards (by each star's `card` key).
+Kit.Celeb = {
+	-- the stars (47, 56, 64). name: the display name (cards and prompts); kind: what they are famous for (Kinds);
+	-- look: CelebLookData.STARS' key; card: Cards' key; group: the Groups key of an idol's group; role: an idol's part
+	-- in it (64)
+	Stars = {
+		han_seoah = { name = "HAN SEOAH", kind = "actor", look = "HanSeoah", card = "FilmStill" }, -- the film actress
+		oda_ryu = { name = "CHEF ODA RYU", kind = "chef", look = "OdaRyu", card = "Washi",
+			kitchenChance = 0.5 },  -- 74: on about half his visits he plates one dish at the pass
+		glitch_moon = { name = "JAY \"GLITCH\" MOON", kind = "esports", look = "GlitchMoon", card = "Holo" }, -- 56
+		lena_kwon = { name = "LENA KWON", kind = "racer", look = "LenaKwon", card = "Livery" }, -- the hover-racing driver
+		hexa = { name = "HEXA", kind = "dj", look = "Hexa", card = "Flyer",
+			guestSet = { tracks = 2, rail = "UNBROKEN" } }, -- 56, 72: a 2-track guest set in ECLIPSE; with UNBROKEN
+			                    -- in, its members watch from the VIP rail
+		mara_jung = { name = "MARA JUNG", kind = "model", look = "MaraJung", card = "Lookbook" }, -- avant-garde model
+		-- UNBROKEN (55, 64): three Korean members, then two Japanese, as the user's split
+		unbroken_gaeul = { name = "GAEUL", kind = "idol", group = "UNBROKEN", role = "RAPPER", look = "UnbrokenGaeul",
+			card = "Unbroken" },
+		unbroken_ira = { name = "IRA", kind = "idol", group = "UNBROKEN", role = "LEAD VOCAL", look = "UnbrokenIra",
+			card = "Unbroken" },
+		unbroken_haneul = { name = "HANEUL", kind = "idol", group = "UNBROKEN", role = "MAIN VOCAL",
+			look = "UnbrokenHaneul", card = "Unbroken" },
+		unbroken_kaede = { name = "KAEDE", kind = "idol", group = "UNBROKEN", role = "LEADER, MAIN DANCER",
+			look = "UnbrokenKaede", card = "Unbroken" },
+		unbroken_suzu = { name = "SUZU", kind = "idol", group = "UNBROKEN", role = "MAKNAE", look = "UnbrokenSuzu",
+			card = "Unbroken" },
+	},
+	-- what a star can be famous for (47, 56): a star's kind is one of these
+	Kinds = { "actor", "chef", "esports", "racer", "dj", "model", "idol" },
+	-- the idol group (37, 55, 64, 71): its members in their line-up order, colours, fandom and how it visits
+	Groups = {
+		UNBROKEN = {
+			name = "UNBROKEN",
+			members = { "unbroken_kaede", "unbroken_haneul", "unbroken_gaeul", "unbroken_ira", "unbroken_suzu" },
+			graphite = Kit.Palette.BlackStone, -- the group's graphite (37): the Palette's darkest matte grey
+			signal = Kit.Palette.LaserRed,   -- its signal red (37, 66): the Palette's one true red
+			fandom = "STEEL",                -- 37
+			whole = 0.5,                     -- 71: half the time the whole group visits
+			few = { 1, 2 },                  -- 71: otherwise one or two members
+			-- 71: the whole group's bigger entourage, in place of Entourage's
+			entourage = { Bodyguard = { 4, 4 }, Manager = { 2, 2 }, Stylist = { 1, 1 } },
+			fanProp = "Lightstick",          -- 71: their fans wave signal-red lightsticks
+		},
+	},
+	-- a star's entourage (48), each role's count as { min, max }: 2-3 black-suited bodyguards in a diamond, a manager
+	-- with a tablet, a stylist with a garment bag. They count toward Kit.Npc.Cap (69)
+	Entourage = { Bodyguard = { 2, 3 }, Manager = { 1, 1 }, Stylist = { 1, 1 } },
+	Guard = "Bodyguard",                -- the entourage role that takes the diamond and the table's sides (48)
+	-- the roles that follow behind the diamond (48), in their order behind it
+	Followers = { "Manager", "Stylist" },
+	-- the anonymous VIPs (47): generic looks with no identity, no card and no fans; a VIP or two with a bodyguard or
+	-- two, seated anywhere a party sits
+	Vip = { role = "Vip", size = { 1, 2 }, entourage = { Bodyguard = { 1, 2 } } },
+	-- fans and paparazzi (49), each role's count per named visit as { min, max }: 2-4 fans and one photographer, who
+	-- wait at the lobby and the host desk and are never counted in the cap (69)
+	Lobby = { Fan = { 2, 4 }, Photographer = { 1, 1 } },
+	LobbyDelay = 60,                    -- seconds after the star: "a minute after the star" (49)
+	-- the visits (50, 51, 57): a quiet surprise, no banner
+	PerNight = { [1] = 1, [2] = 1 },    -- visits per in-game night, weighted: once or twice at random (51)
+	Window = { 0.05, 0.55 },            -- when in the night (Kit.Atmosphere.Night, as 0..1 of it) a visit arrives:
+	                                    -- after dusk has settled, early enough that its meal plays out in the dark
+	Who = { Star = 2, Vip = 1 },        -- a visit's kind, weighted: named stars most nights, a VIP now and then (51)
+	Overlap = 2,                        -- celebrity parties in the house at once at most (57)
+	-- where they sit (51): a named star at a lower HWA private room or a terrace grill (zones of Kit.Npc.Zones,
+	-- weighted), often going on to ECLIPSE's VIP booths; an anonymous VIP anywhere, as any party (Kit.Npc.Itineraries).
+	-- Neither takes a table the zone keeps free for players (Kit.Npc.FreeTablesFloor; 69)
+	StarZones = { ["Lower.Rooms"] = 1, ["Portal.Terrace"] = 1 },
+	StarItineraries = { Hwa = 2, ["Hwa>Eclipse"] = 3 }, -- "often" ending in ECLIPSE (51): three visits in five
+	VipItineraries = Kit.Npc.Itineraries, -- an anonymous VIP goes where any party goes (51)
+	-- the formation (48): the bodyguards on a diamond round the star (or the group), the followers behind it.
+	-- Slots: which diamond points n bodyguards take, in order (a single guard leads; a pair front and back)
+	Diamond = {
+		reach = Kit.Lifts.SpotGap,      -- studs from the star (or the group's edge) to each point: a body's room
+		gap = Kit.Npc.PartyGap,         -- a group of stars, and the followers, stand as a party does (HouseRules.spread)
+		row = Kit.Npc.PartyRow,
+		slots = {
+			{ "Front" },
+			{ "Front", "Back" },
+			{ "Front", "Left", "Right" },
+			{ "Front", "Left", "Right", "Back" },
+		},
+	},
+	-- at the table while the star eats (48): bodyguards stand off the table's sides, the ends first, then the long
+	-- sides, past the chairs (Plan's chair gap and depth) by half a body's room, facing out
+	TableGap = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH + Kit.Lifts.SpotGap / 2,
+	-- meetings (57, 72): a walking star passing within an aisle of another star's table toasts with it
+	MeetReach = Plan.CLEAR_AISLE,
+	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); its faces are SurfaceGuis
+	Card = {
+		size = { 0.6, 0.9 },            -- studs, width by height: a photocard in the hand (brief 23 item 1)
+		thick = 0.02,                   -- studs: card stock, thin enough to read as paper from the side
+	},
+	-- each card's style (58, 65), by Cards key: colours as Palette entries (a SurfaceGui face takes the entry's
+	-- colour); motif names what the face draws; pending names a colour the design wants that the Palette lacks (the
+	-- Palette is frozen: it waits on the user, and the nearest entry stands in)
+	Cards = {
+		-- 58: matte graphite with a signal-red slash, the UNBROKEN wordmark, the member's name, a silver-ink signature
+		Unbroken = { base = Kit.Palette.BlackStone, accent = Kit.Palette.LaserRed, ink = Kit.Palette.Stainless,
+			motif = "Slash", wordmark = "UNBROKEN" },
+		-- 58: a cream film still: a still framed in sprocket holes, signed in black
+		FilmStill = { base = Kit.Palette.Ceramic, accent = Kit.Palette.Walnut, ink = Kit.Palette.Black,
+			motif = "Sprockets" },
+		-- 58: a holographic player card
+		Holo = { base = Kit.Palette.Black, accent = Kit.Palette.UvViolet, ink = Kit.Palette.LedWhite, motif = "Holo",
+			pending = "a holographic silver-to-violet sheen" },
+		-- 58: a team-livery card
+		Livery = { base = Kit.Palette.Hood, accent = Kit.Palette.Kimchi, ink = Kit.Palette.LedWhite,
+			motif = "Livery", pending = "the racing team's own livery colour" },
+		-- 58: a black rave flyer, the six-sided mask motif (56)
+		Flyer = { base = Kit.Palette.Black, accent = Kit.Palette.LaserRed, ink = Kit.Palette.LedWhite,
+			motif = "Hexagon" },
+		-- 58: a lookbook print: white stock, black type
+		Lookbook = { base = Kit.Palette.Ceramic, accent = Kit.Palette.Charcoal, ink = Kit.Palette.Black,
+			motif = "Lookbook" },
+		-- 65: heavy washi in charcoal, his portrait in chef whites over a hand-inked dish sketch, a brush-ink signature
+		-- and a vermilion hanko seal in the corner
+		Washi = { base = Kit.Palette.Charcoal, accent = Kit.Palette.Ceramic, ink = Kit.Palette.Hood,
+			seal = Kit.Palette.Kimchi, motif = "Washi" },
+	},
+	-- the STAFF panel's VISIT row (70), in order: RANDOM draws a visit as the night's do; a star's or the group's
+	-- chip starts its visit, or sends it home when it is in
+	StaffChips = {
+		{ label = "RANDOM" },
+		{ label = "UNBROKEN", group = "UNBROKEN" },
+		{ label = "SEOAH", star = "han_seoah" },
+		{ label = "ODA RYU", star = "oda_ryu" },
+		{ label = "GLITCH", star = "glitch_moon" },
+		{ label = "LENA", star = "lena_kwon" },
+		{ label = "HEXA", star = "hexa" },
+		{ label = "MARA", star = "mara_jung" },
+	},
+	-- the Part garments the looks wear that Garments does not make yet (63, 6a-14's rule: welded parts where the
+	-- catalogue lacks the piece), each with what it is
+	NewGarments = {
+		Earpiece = "a bodyguard's coiled earpiece: a black bud and a clear coil to the collar",
+		Hood = "a hoodie's hood and kangaroo pocket over a knit, in matte black",
+		Headphones = "over-ear gaming headphones round the neck: a black band and two cups",
+		TeamJacket = "a racing team jacket's front panels and shoulder stripes over a tank",
+		HexMask = "a six-sided faceted mask over the face, matte black with a red edge",
+		Tablet = "a manager's tablet carried in the left hand",
+		GarmentBag = "a stylist's black garment bag over the shoulder",
+		Camera = "a photographer's camera with a flash, held at the chest",
+		Lightstick = "a fan's signal-red lightstick, held up",
+	},
+}
+
 return Kit
