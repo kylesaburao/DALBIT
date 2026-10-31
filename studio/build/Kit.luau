@@ -8875,4 +8875,20 @@ for name in Kit.Celeb.Once do
 	Kit.Npc.Once[name] = true
 end
 
+
+-- ======== phase 6b2, tablet places (docs/detail-notes/6b2/interfaces.md item 16) ========
+-- A tablet place: an Attachment where the food runtime stands a FoodModels.tablet that isn't a grill table's (the
+-- jeongja's tea table, the cart, the bars): its WorldCFrame the tablet foot's centre turned as its diners face (a
+-- grill's TabletAt), its Place a menu place, its Key unique in the house (its orders' key, as a GrillKey), and an
+-- ObjectValue to a Folder of ObjectValues to its Seats (the trench grills' shape). builder2's Kit.Food.Table owns these
+-- names under the same keys; whichever lands second drops the duplicate.
+Kit.TabletPlaces = {
+	TabletPlaceTag = "DalbitTabletPlace", -- CollectionService tag on every tablet place
+	TabletPlaceName = "TabletPlace",     -- the Attachment's name
+	TabletPlaceAttribute = "Place",      -- attribute: its menu place (a Kit.Food.Menu.Places key)
+	KeyAttribute = "Key",                -- attribute: its key, unique in the house
+	Seats = "Seats",                     -- the ObjectValue naming the Folder of its seats (as Kit.Grills.Seats)
+	SeatList = "SeatList",               -- that Folder's name: one ObjectValue per Seat (as Kit.Grills.SeatList)
+}
+
 return Kit
