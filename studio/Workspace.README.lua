@@ -690,7 +690,15 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   with bottles, sparkler bottles, flutes); the lit
                   champagne wall on the partition behind and above them
                   (VIP_CHAMPAGNE_WALL); a decor restroom door in the
-                  partition west of the booths (VIP_RESTROOM_DOOR). This
+                  partition west of the booths (VIP_RESTROOM_DOOR). In the
+                  open floor between the booths and the rail stools, a
+                  small dance spot: the VIP dance inlay (CLUB_VIP_DANCE,
+                  x 178-194, y 105-113), eight 4-stud white LED tiles
+                  (ClubLine, VIP_DANCE_TILE) set flush in the ledge's top
+                  with dark joints, a dancer's spot on each
+                  (CLUB_VIP_DANCE_SPOTS); aisles of at least 6 keep round
+                  it to the booths, the stools and the restroom door.
+                  ClubRig pulses it on the music (section 13). This
                   is a club, not a bar.
 UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   Dense, after a real speakeasy (DECISIONS U1-U17), teal and
@@ -1334,6 +1342,15 @@ ECLIPSE           The one exception to slow and small, inside the club
                   run). The maps
                   hold b4's high-confidence times from
                   docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  The VIP dance inlay's tiles (the VipDance model, through
+                  the script's ObjectValue VipDance) flash to
+                  VipDanceFlash on each drop's and burst's start (cued or
+                  detected), falling away over VipDanceDecay, and between
+                  flashes breathe at VipDanceBase with the swell and the
+                  bass beat; dark under Off, steady under Hold. While the
+                  local player's Setting_ReduceMotion attribute is true
+                  they glow steady at VipDanceStill instead. The values
+                  are Kit.ClubLife.Client's (ReplicatedStorage.ClubLife).
                   The haze puffs drift and turn slowly; the mist drifts the
                   same way, steady. The clock runs on
                   frame time and drifts toward
@@ -2253,7 +2270,10 @@ inside them, props in each zone's Props folder:
              plan's three openings); the sunken lounge (SunkenLounge: its
              floor at -1 and four risers, the EclipseFloor cut round it);
              the VIP ledge (+1, glass rails outside
-             its north, west and east edges, open at x 186-192); perimeter
+             its north, west and east edges, open at x 186-192; its top in
+             four pieces round the dance inlay's hole); the VIP dance inlay
+             (VipDance: a well floor and eight ClubLine DanceTiles flush
+             with the ledge's top, locked; no lights); perimeter
              walls behind the facade along HWA only (none along ECLIPSE and
              UMBRA, open to their tinted glass); the bar-lounge wall and the
              ECLIPSE/UMBRA partition built in halves, one finish per side,

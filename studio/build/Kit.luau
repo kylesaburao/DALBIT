@@ -4866,6 +4866,31 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
 
+-- ECLIPSE's VIP dance inlay (Plan.CLUB_VIP_DANCE; Build.Club.vipDanceFloor builds it, the VIP dance block at the end of
+-- Build.ClubRig pulses it): lit tiles flush in the VIP ledge's top, a dancer's spot on each
+assert(Plan.VIP_DANCE_TILE >= Kit.ClubLife.SpotSpacing,
+	"Plan.VIP_DANCE_TILE: under Kit.ClubLife.SpotSpacing, so dancers on neighbouring tiles would crowd")
+Kit.Detail.VIP_DANCE_T = Kit.Detail.CLUB_LINE      -- a tile's thickness: an LED line's diffuser, so the well under the
+                                                   -- tiles is that shallow
+Kit.Detail.VIP_DANCE_JOINT = Kit.Detail.LED_GAP    -- the dark joint between tiles (half of it round the inlay's edge):
+                                                   -- the LED wall's panel gap
+-- its pulse, run time (ClubRig reads them from ReplicatedStorage.ClubLife, so tuning needs no rebuild): each glow is a
+-- share of a tile's full light, shown as the rig's other LED parts are (Transparency LED_DIM * (1 - glow))
+Kit.ClubLife.Client.VipDanceBase = Kit.Detail.LED_BASE   -- the glow at the set's quiet: the LED walls' rest, subtle
+Kit.ClubLife.Client.VipDanceSwell = 0.1   -- the swell (ClubRig's Swell, 0..1) lifts it by this: a slow breath with the
+                                          -- set, as the halo's glow breathes
+Kit.ClubLife.Client.VipDanceBeat = 0.1    -- each bass beat (ClubRig's Beat pulse, 0..1) adds up to this: a gentle kick
+Kit.ClubLife.Client.VipDanceFlash = 0.7   -- a drop's or a burst's flash: over the LED walls' peak, so the moment reads on
+                                          -- the floor, under full, so the moving heads stay the brightest
+Kit.ClubLife.Client.VipDanceDecay = 60 / Kit.Detail.WASH_BPM   -- seconds: the flash's fall time constant, one beat at
+                                          -- the set's nominal tempo
+Kit.ClubLife.Client.VipDanceStill = Kit.ClubLife.Client.VipDanceBase   -- reduce motion (the player's
+                                          -- Setting_ReduceMotion): a steady glow at the inlay's rest, no pulse
+assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Kit.ClubLife.Client.VipDanceSwell
+	+ Kit.ClubLife.Client.VipDanceBeat, "Kit.ClubLife.Client.VipDanceFlash: no brighter than the inlay's breath")
+assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
+	"Kit.ClubLife.Client.VipDanceFlash: not between the LED walls' peak and full")
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at
