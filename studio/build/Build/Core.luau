@@ -81,7 +81,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 		Walls.wall(lobby, "LobbyWall", w, zBase, zCeil, F.LobbyWall, openings(liftDoors))
 		for _, o in liftDoors do
 			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoorDark,
-				{ leaves = 2, h = Plan.LIFT_DOOR_H })
+				{ leaves = 2, h = Plan.LIFT_DOOR_H, seam = Kit.Lifts.Seam })
 			for _, leaf in pair do
 				liftLeaves[leaf] = true
 			end
