@@ -8954,7 +8954,8 @@ do
 	P.VisitFolder, P.VisitName, P.VisitAttribute = S.folder, S.name, S.visiting
 end
 -- CHEF ODA RYU at the pass (74; 6b2 interfaces 13; CelebRuntime's chef): a star with a kitchenChance, once his party
--- has sat `settle` seconds at a table on the kitchen's floor, walks to the kitchen's door (door: the passage's middle
+-- has sat `settle` seconds at his table (on either floor: from the lower one up the monolithic stair, on the navmesh),
+-- walks to the kitchen's door (door: the passage's middle
 -- in front of it), his bodyguards following and holding there (holds, in the order the guards take them: either side
 -- of the door along the kitchen's east wall, a body's room apart, facing across the passage; one per diamond slot),
 -- goes in to nod at the line (line: the east aisle's middle inside the door, facing the cooking line; nod: 6a's Bow

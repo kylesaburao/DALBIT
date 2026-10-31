@@ -95,9 +95,10 @@ local function spotName(spot): string
 	return "?"
 end
 
--- the house's handle on the chef's party: seated at a table on floor; its walks end when the test says (finish)
+-- the house's handle on the chef's party: seated at a table on floor (the house walks him from any floor: floors logs
+-- the floor each walk starts on); its walks end when the test says (finish)
 local function handle(log: { string }, floor)
-	local h = { seated_ = true, stars_ = { CHEF }, walk = nil, weights = {}, holds = {} }
+	local h = { seated_ = true, stars_ = { CHEF }, walk = nil, weights = {}, holds = {}, at = floor, floors = {} }
 	function h.seated()
 		return h.seated_
 	end
@@ -134,9 +135,9 @@ local function handle(log: { string }, floor)
 	end
 	function h.away(starId, spot, f, holds)
 		eq(starId, CHEF, "the chef walks")
-		if f ~= floor then
-			return false
-		end
+		eq(f, K.floor, "every walk's goal on the kitchen's floor")
+		table.insert(h.floors, h.at)
+		h.at = f
 		table.insert(log, "away:" .. spotName(spot))
 		h.holds[spotName(spot)] = holds
 		h.walk = { there = nil }
@@ -148,6 +149,7 @@ local function handle(log: { string }, floor)
 	end
 	function h.back(starId)
 		eq(starId, CHEF, "the chef goes back")
+		h.at = floor
 		table.insert(log, "back")
 	end
 	-- the walk under way gets there (true) or not (false)
@@ -251,13 +253,27 @@ test("chef: not on his chance he stays seated all visit", function()
 	eq(#k.calls, 0, "never at the pass")
 end)
 
-test("chef: at a table off the kitchen's floor he stays seated", function()
-	local _, v, _, k, at, log = chefVisit({ floor = "Elsewhere" })
-	at(0)
-	at(K.settle)
-	eq(#log, 0, "no walk, no back")
-	eq(v.chef.phase, "Done", "done")
-	eq(#k.calls, 0, "never at the pass")
+test("chef: at a lower-floor table he goes too, on the same chance: up the stair to the door, the pass, back down",
+	function()
+	local lower = Kit.Lifts.LOWER
+	truthy(lower ~= K.floor, "the lower floor is not the kitchen's")
+	local _, v, h, k, at, log = chefVisit({ floor = lower, roll = C.Stars[CHEF].kitchenChance / 2 })
+	k.plate = 6
+	local t = toPass(h, at)
+	truthy(v.chef and v.chef.star == CHEF, "drawn on his chance, wherever he sits")
+	eq(h.floors[1], lower, "up from his table's floor")
+	eq(table.concat(log, " "), "away:door away:line play:Bow away:pass claim pose:Cook:6", "the same trip")
+	eq(h.holds.door, K.holds, "his guards hold at the door")
+	at(t + 6)
+	h.finish()
+	at(t + 7)
+	eq(log[#log], "back", "back down to his seat")
+	eq(h.at, lower, "on his table's floor")
+	local _, w, _, _, at2, log2 = chefVisit({ floor = lower, roll = (1 + C.Stars[CHEF].kitchenChance) / 2 })
+	at2(0)
+	at2(K.settle)
+	eq(w.chef, false, "off his chance he stays seated there too")
+	eq(#log2, 0, "never up")
 end)
 
 test("chef: no Ready plate within the wait: claims each pass, nods, and goes back", function()
