@@ -3,7 +3,8 @@
 --   edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry (UpdraftRules.carry: out, hang,
 --   back) driven by a LinearVelocity on the root, capped at Strength (NetStrength for the net's gust) body weights, its
 --   velocity the curve's plus Gain times the distance off it: a force, so the body is carried, never stopped by a
---   wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point. The carry lets go
+--   wall. A body in the net too far for a gust (Direct) is set down at once on its set-down point, and the client
+--   asks the server (Kit.Updraft.GustRequest) to announce its gust, as the server announces every other. The carry lets go
 --   at its end, with the body just over the floor, or when the body is CarryBreak off the curve (moved by something
 --   else: the server's set-down); a body still past the guard (caught on something) starts another.
 --   The gusts: the server marks every character whose carry starts (the attributes GustAttribute and KindAttribute),
@@ -32,7 +33,12 @@ local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local player = Players.LocalPlayer
 
-task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { K.SoundAsset })
+local request = config:WaitForChild(K.GustRequest)
+
+-- the gust's sound, loaded ahead as an audio instance carrying it (an id alone is asked for as the wrong type)
+local preload = Instance.new("AudioPlayer")
+preload.Asset = K.SoundAsset
+task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { preload })
 
 local function reader(inst: Instance)
 	return function(k: string)
@@ -101,6 +107,7 @@ end
 local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
 	if z.kind == "Direct" then
 		setDown(model, humanoid, root, z)
+		request:FireServer() -- the server announces its gust (no scan saw the body before it was set down)
 		return
 	end
 	local e = z.edge

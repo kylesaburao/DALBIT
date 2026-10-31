@@ -5,9 +5,12 @@
 --   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail and SkyGardenPlan), its LiveAttribute true
 --   while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path under Workspace) is built, checked every
 --   Scan, and a child Configuration per piece. The clients read Kit.Updraft from their own Kit.
---   Gusts: every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does); a root
---   that enters one, with no gust of its own still running, gets a gust: the character's KindAttribute and
---   GustAttribute (the server's time), from which every client plays the sound and the streaks. One per carry.
+--   Gusts: the server alone announces them, through UpdraftRules.announce (one per carry): the character's
+--   KindAttribute and GustAttribute (the server's time), from which every client plays the sound and the streaks.
+--   Every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does) and a root that
+--   enters one is announced; a client that sets itself down directly (before any scan sees it) fires the RemoteEvent
+--   Kit.Updraft.GustRequest under the Configuration and gets a Direct gust the same way; the server's own set-downs
+--   announce theirs.
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
 --   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
 --   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
@@ -88,6 +91,9 @@ local function refresh()
 	end
 end
 refresh()
+local request = Instance.new("RemoteEvent")
+request.Name = U.GustRequest
+request.Parent = config
 config.Parent = folder
 
 -- ---------------------------------------------------------------- gusts and the net
@@ -106,7 +112,16 @@ local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart
 	task.spawn(pcall, p.RequestStreamAroundAsync, p, at)
 end
 
-local state = {} -- player -> { inZone, busyUntil (its gust's end), netSince }
+local state = {} -- player -> { inZone, busyUntil (its gust's end: UpdraftRules.announce), netSince }
+
+local function stateOf(p: Player)
+	local s = state[p]
+	if not s then
+		s = { inZone = false, busyUntil = 0 }
+		state[p] = s
+	end
+	return s
+end
 
 local function scan()
 	refresh()
@@ -119,20 +134,15 @@ local function scan()
 			state[p] = nil
 			continue
 		end
-		local s = state[p]
-		if not s then
-			s = { inZone = false, busyUntil = 0 }
-			state[p] = s
-		end
+		local s = stateOf(p)
 		local x, y, z = toPlan(root.Position)
 		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM, humanoid.HipHeight + root.Size.Y / 2)
 		if not zone then
 			s.inZone, s.netSince = false, nil
 			continue
 		end
-		if not s.inZone and now >= s.busyUntil then
+		if not s.inZone and Rules.announce(s, zone.kind, now, U) then
 			gust(model, zone.kind)
-			s.busyUntil = now + Rules.gust(zone.kind, U).total
 		end
 		s.inZone = true
 		if zone.kind == "Band" then
@@ -143,12 +153,22 @@ local function scan()
 		local grace = if zone.kind == "Direct" then U.NetLatency else U.NetGrace
 		if now - s.netSince >= grace and now >= s.busyUntil + U.NetLatency then
 			stand(p, model, humanoid, root, zone)
-			gust(model, "Direct")
-			s.busyUntil = now + Rules.gust("Direct", U).total
+			if Rules.announce(s, "Direct", now, U) then
+				gust(model, "Direct")
+			end
 			s.netSince = nil
 		end
 	end
 end
+
+-- a client's own Direct set-down: its gust, once per carry like any other
+request.OnServerEvent:Connect(function(p: Player)
+	local model = p.Character
+	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+	if model and humanoid and humanoid.Health > 0 and Rules.announce(stateOf(p), "Direct", os.clock(), U) then
+		gust(model, "Direct")
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(p)
 	state[p] = nil
