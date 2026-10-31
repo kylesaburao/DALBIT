@@ -1071,16 +1071,18 @@ local function gapLegsBut(npc)
 	return out
 end
 local early = {} -- look -> true while EarlyDjs wants it in the club before the event
+local vipDancing, lounging = 0, 0 -- the VIP dancers on the inlay and the early DJs lounging there (EarlyDjs.mayLounge)
 
 -- the lounge: the VIP floor's dance inlay tiles (standing spots no player sits on), any free one, claimed in Claims
--- as the VIP dancers' are; its gestures are Kit.Npc.Anim's LoungeMoves
+-- as the VIP dancers' are, while the inlay holds under C.VipMax (EarlyDjs.mayLounge); its gestures are Kit.Npc.Anim's
+-- LoungeMoves
 local loungeArea = { spots = vipArea.spots, key = vipArea.key, first = nil }
 local VESTIBULE, FRONT = 3, 4 -- B2B.route's points: the lounge is reached from the vestibule and left for the DJ's front
 
 -- A B2B DJ's trip: appear unseen at the service lift; walk to the booth while the event is on, or to the lounge while
 -- it is early (EarlyDjs) and the event not yet on, or out otherwise, turning round at the next route point when that
 -- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back and any stint is over; in the
--- lounge it stands on a claimed VIP spot facing the pit and now and then plays a LoungeMoves gesture; out at the lift
+-- lounge it stands on a claimed VIP spot (one while the inlay is under VipMax) facing the pit and now and then plays a LoungeMoves gesture; out at the lift
 -- it is removed once no player sees it.
 local function trip(look, side)
 	local route = B2B.route(liftFront, side, Plan, B)
@@ -1105,11 +1107,11 @@ local function trip(look, side)
 			table.insert(gestures, t)
 		end
 	end
-	local pos, looping, lounging, nextGesture = 1, false, nil, 0
+	local pos, looping, loungeSpot, nextGesture = 1, false, nil, 0
 	while npc.model.Parent do
 		local want = wanted()
 		local booth = table.find(djs, npc)
-		if lounging then
+		if loungeSpot then
 			if want == "lounge" then
 				if os.clock() >= nextGesture then
 					nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
@@ -1120,8 +1122,9 @@ local function trip(look, side)
 				task.wait(C.Tick)
 			else
 				-- off the lounge: to the DJ's front for the booth, to the vestibule on the way out
-				Claims.release(loungeArea.key(lounging), npc)
-				lounging = nil
+				Claims.release(loungeArea.key(loungeSpot), npc)
+				loungeSpot = nil
+				lounging -= 1
 				pos = if want == "booth" then FRONT else VESTIBULE
 				goLeg(npc, nil, route[pos], true)
 			end
@@ -1147,14 +1150,15 @@ local function trip(look, side)
 			end
 			task.wait(C.Tick)
 		elseif want == "lounge" and pos == VESTIBULE then
-			local spot = freeSpot(npc)
+			local spot = EarlyDjs.mayLounge(vipDancing + lounging, eventOn, C.VipMax) and freeSpot(npc) or nil
 			if spot then
+				-- counted before the walk's yield, so two DJs at the vestibule together take turns
+				loungeSpot, lounging = spot, lounging + 1
 				goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = loungeArea.spots[spot] }, true)
-				lounging = spot
 				npc.root.CFrame = facing(loungeArea.spots[spot], pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
 				nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
 			else
-				task.wait(C.Tick) -- every VIP spot taken: it waits in the vestibule for one
+				task.wait(C.Tick) -- the inlay at VipMax or every VIP spot taken: it waits in the vestibule
 			end
 		else
 			if booth then
@@ -1186,6 +1190,9 @@ local function trip(look, side)
 	local k = table.find(npcs, npc)
 	if k then
 		table.remove(npcs, k)
+	end
+	if loungeSpot then
+		lounging -= 1
 	end
 	Claims.releaseAll(npc)
 	gapLegs[npc] = nil
@@ -1393,6 +1400,7 @@ for _, look in vipLooks do
 		npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
 		enter(npc, danceFacing(vipArea.spots[spot]))
 		learnDances(npc)
+		vipDancing += 1
 		task.spawn(vipLoop, npc)
 	end
 end

@@ -1853,8 +1853,11 @@ does not build them, so the Building snapshot is unchanged.
         before its dusk (EarlyDjs, pure; tests studio/club/tests/
         early.luau), by the same service-lift route, and lounges on a
         free VIP dance tile (claimed in Claims, a standing spot no
-        player sits on), playing Drink or Toast now and then; when the
-        event starts it walks from there to the booth. The countdown is
+        player sits on), playing Drink or Toast now and then; it takes
+        a tile only while the inlay holds under Kit.ClubLife.VipMax (6,
+        the user's 4 to 6 outside events: VIP dancers plus lounging
+        DJs; EarlyDjs.mayLounge), else it waits in the vestibule. When
+        the event starts it walks from there to the booth. The countdown is
         b2's NightCount.untilEvent (ReplicatedStorage.DalbitSky) on
         SkySync's NightCount, HoldAt and CycleStart; missing (no auto
         event nights in the place), early arrivals are off. A staff
