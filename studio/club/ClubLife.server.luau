@@ -1015,39 +1015,38 @@ local function trip(look, side)
 	trips[look] = nil
 end
 
--- The sky's night clock for the early arrivals: NightCount.untilEvent (ReplicatedStorage.DalbitSky.NightCount, b2's)
--- on SkySync's NightCount attribute (Kit.Atmosphere.EventNights.CountAttribute) and the sky's place (HoldAt while held,
--- else the server time since CycleStart, modulo the period), with the period and the night's dusk and dawn from
--- Kit.Atmosphere.Segments and Kit.Atmosphere.Night as the sky server takes them (each segment starts where the ones
--- before it end). Returns the seconds of running sky to the next event night's dusk and whether an auto event runs
--- (EventNights.LockAttribute); nil when any of it is missing (no auto event nights in this place: every event is a
--- walk-in).
+-- The sky's night clock for the early arrivals: NightCount (ReplicatedStorage.DalbitSky.NightCount, b2's), the rule
+-- the sky server reads the cycle by: the period, dusk and dawn from Kit.Atmosphere (NightCount.cycle), the sky's place
+-- from SkySync's HoldAt and CycleStart (NightCount.at) and NightCount.untilEvent on SkySync's NightCount attribute
+-- (Kit.Atmosphere.EventNights.CountAttribute). Returns the seconds of running sky to the next event night's dusk and
+-- whether an auto event runs (EventNights.LockAttribute); nil when any of it is missing (no auto event nights in this
+-- place: every event is a walk-in).
 local function nightClock()
-	local A = Kit.Atmosphere
-	local EN, night = A.EventNights, A.Night
+	local EN = Kit.Atmosphere.EventNights
 	local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
 	local module = sky and sky:FindFirstChild("NightCount")
 	local sync = ReplicatedStorage:FindFirstChild("SkySync")
-	if not (EN and night and EN.CountAttribute and EN.LockAttribute and EN.Cadence and module and sync) then
+	if not (EN and EN.CountAttribute and EN.LockAttribute and EN.Cadence and module and sync) then
 		return nil
 	end
 	local ok, NightCount = pcall(require, module)
-	if not ok or type(NightCount) ~= "table" or type(NightCount.untilEvent) ~= "function" then
+	if not ok or type(NightCount) ~= "table" then
 		return nil
 	end
-	local keyAt, period = {}, 0
-	for _, seg in A.Segments do
-		keyAt[seg.from] = period
-		period += seg.seconds
+	for _, fn in { NightCount.cycle, NightCount.at, NightCount.untilEvent } do
+		if type(fn) ~= "function" then
+			return nil
+		end
 	end
-	local dusk, dawn = keyAt[night.from], keyAt[night.to]
+	local okCycle, period, dusk, dawn = pcall(NightCount.cycle, Kit.Atmosphere)
 	local count, cycleStart = sync:GetAttribute(EN.CountAttribute), sync:GetAttribute("CycleStart")
-	if not (dusk and dawn and period > 0 and type(count) == "number" and type(cycleStart) == "number") then
+	if not (okCycle and type(period) == "number" and period > 0 and type(dusk) == "number" and type(dawn) == "number"
+		and type(count) == "number" and type(cycleStart) == "number") then
 		return nil
 	end
-	local at = sync:GetAttribute("HoldAt") or (workspace:GetServerTimeNow() - cycleStart) % period
-	local ok2, left = pcall(NightCount.untilEvent, count, at, period, dusk, dawn, EN.Cadence)
-	if not ok2 or type(left) ~= "number" then
+	local at = NightCount.at(sync:GetAttribute("HoldAt"), cycleStart, workspace:GetServerTimeNow(), period)
+	local okLeft, left = pcall(NightCount.untilEvent, count, at, period, dusk, dawn, EN.Cadence)
+	if not okLeft or type(left) ~= "number" then
 		return nil
 	end
 	return left, sync:GetAttribute(EN.LockAttribute) == true
