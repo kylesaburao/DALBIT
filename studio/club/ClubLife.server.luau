@@ -31,6 +31,13 @@
 -- dancing and walks back on the navmesh as a plain walk, then dances again. It faces the DJ the whole time (an AlignOrientation, AutoRotate off), so it shuffles across
 -- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
 --
+-- The experienced clubbers (brief 18 item 25): ClubberShare of the Dancers slots (Clubbers.isClubber, so
+-- Clubbers.count of them; within the fixed cast, not extra) wear the dancers' part of ClubberLookData's looks
+-- (Clubbers.partition, ClubberDancerLooks of them; the Life script's clubber guests wear the rest, so no look is
+-- worn twice over); the rest wear the dancer looks. A clubber takes a free pit spot among the ClubberBooth share
+-- nearest the DJ booth (ClubSpots.nearBooth) whenever one is free there, for its first spot and each drift, and never
+-- a VIP spot. It carries npc.clubber, which b1's ClubDance weights its moves by. The cast dances all night already, so no stay rule applies here (the house's
+-- clubber guests' is the Life script's).
 -- The club event (phase 5q): while ServerStorage.<Kit.ClubLife.Event.folder>'s Event attribute is true (the folder
 -- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
 -- is held till the event ends, and nobody goes to sit; then the cycle resumes, each stint running on part-way through
@@ -90,6 +97,7 @@ local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChi
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local ClubDance = require(script.Parent:WaitForChild("ClubDance"))
 local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+local ClubberLookData = require(script.Parent:WaitForChild("ClubberLookData"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
@@ -97,6 +105,7 @@ local Claims = require(DalbitNpcs:WaitForChild("Claims"))
 local HouseRules = require(DalbitNpcs:WaitForChild("HouseRules"))
 local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
+local Clubbers = require(DalbitNpcs:WaitForChild("Clubbers"))
 
 local C = Kit.ClubLife
 local rng = Random.new()
@@ -232,11 +241,14 @@ end)
 
 -- ---------------------------------------------------------------- dancing spots and seats
 -- the two dancing areas, each { spots, key (a spot's key in Claims), first (the spot indices taken before the rest, or
--- nil) }: the pit, spots on a SpotSpacing grid from its centre inside the floor's oval SpotInset in from its edges, and
--- the VIP floor, the dance inlay's tile centres, VipPreferred first (ClubSpots). A dancer dances in its own area
--- (npc.area).
-local pitArea = { spots = ClubSpots.spots(Plan, Kit.world, C), key = ClubSpots.key, first = nil }
-local vipArea = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey, first = C.VipPreferred }
+-- nil), near (the spots a clubber takes first, or nil) }: the pit, spots on a SpotSpacing grid from its centre inside
+-- the floor's oval SpotInset in from its edges, its near the ClubberBooth share nearest the DJ booth
+-- (ClubSpots.nearBooth), and the VIP floor, the dance inlay's tile centres, VipPreferred first (ClubSpots). A dancer
+-- dances in its own area (npc.area).
+local pitArea = { spots = ClubSpots.spots(Plan, Kit.world, C), key = ClubSpots.key, first = nil,
+	near = ClubSpots.nearBooth(Plan, C, C.ClubberBooth) }
+local vipArea = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey, first = C.VipPreferred,
+	near = nil }
 
 -- the ECLIPSE zone's seats, found again whenever Workspace.Dalbit's Building is a new one (a rebuild or a swap), as
 -- the Life script finds its tables again
@@ -262,8 +274,17 @@ local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
 end
 
+-- plan x and y of a world point (Kit.world's axes)
+local ORIGIN = Kit.world(0, 0, 0)
+local EAST, NORTH = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN
+local function planOf(v)
+	local d = v - ORIGIN
+	return d:Dot(EAST), d:Dot(NORTH)
+end
+
 -- reserve a random free spot in npc's area (no player within half a SpotSpacing) for npc; near (a point) limits it to
--- the spots DriftReach from near; without near, a free one of the area's first spots is taken before the rest
+-- the spots DriftReach from near; without near, a free one of the area's first spots is taken before the rest. A
+-- clubber takes one of the area's near spots (by the booth) when one is free, for its first spot and each drift.
 local function freeSpot(npc, near)
 	local area = npc.area
 	local roots, free, firsts = NpcWalk.playerRoots(), {}, {}
@@ -289,6 +310,9 @@ local function freeSpot(npc, near)
 	end
 	if #firsts > 0 then
 		free = firsts
+	end
+	if npc.clubber and area.near then
+		free = Clubbers.prefer(free, area.near)
 	end
 	if #free == 0 then
 		return nil
@@ -470,14 +494,15 @@ local function release(npc)
 end
 
 -- walk to a free spot in its area (TargetTries spots), else (stuck on every try) reset onto one, the reason warned;
--- true when standing on a spot
+-- true when standing on a spot. A walk that finds no path from a pocket narrower than the path agent (a stool's side,
+-- where a dancer steps off its seat) steps out of it once (NpcWalk.roomNear, stepOff) before the next try.
 local function goDance(npc)
 	if npc.humanoid.SeatPart then
 		standUp(npc)
 	end
 	local spots = npc.area.spots
-	local why
-	for _ = 1, C.TargetTries do
+	local why, out = nil, false
+	for try = 1, C.TargetTries do
 		local i = freeSpot(npc)
 		if not i then
 			break
@@ -489,6 +514,14 @@ local function goDance(npc)
 			return true
 		end
 		release(npc)
+		if why == "NoPath" and not out and try < C.TargetTries then
+			out = true
+			local p = NpcWalk.roomNear(npc)
+			if p then
+				NpcWalk.count("stepOuts", npc.group)
+				NpcWalk.stepOff(npc, nil, p)
+			end
+		end
 	end
 	local i = freeSpot(npc)
 	if not i then
@@ -514,6 +547,7 @@ local function goSit(npc)
 	end)
 	-- a random one of the nearest SeatChoice, so dancers spread over the club
 	local tries = 0
+	local from, lastWhy, lastSeat = pos, nil, nil
 	while #candidates > 0 and tries < C.TargetTries do
 		tries += 1
 		local seat = table.remove(candidates, rng:NextInteger(1, math.min(C.SeatChoice, #candidates)))
@@ -524,10 +558,12 @@ local function goSit(npc)
 			local first = if bench then bench.from else seat
 			local points = if bench then bench.points else NpcWalk.approaches(seat, cfg)
 			for k = 1, math.min(#points, C.TargetTries) do
-				if walkTo(npc, points[k], C.SitReach) then
+				local arrived, why = walkTo(npc, points[k], C.SitReach)
+				if arrived then
 					npc.approach = points[k]
 					break
 				end
+				lastWhy, lastSeat = why, seat
 			end
 			-- sat from where it stands: within SitReach of the approach it got to
 			if npc.approach and (flat(npc.root.Position) - flat(npc.approach)).Magnitude <= C.SitReach
@@ -541,9 +577,20 @@ local function goSit(npc)
 				end
 				unseat(npc)
 			end
+			if npc.approach then
+				-- got there but could not sit (taken meanwhile, or the bench's way blocked)
+				lastWhy, lastSeat = "could not sit down", seat
+			end
 			Claims.release(seat, npc)
 			npc.seat, npc.approach = nil, nil
 		end
+	end
+	-- every try failed: said once, in plan coordinates, as goDance does
+	if tries > 0 and lastSeat then
+		local fx, fy = planOf(from)
+		local tx, ty = planOf(lastSeat.Position)
+		warn(string.format("ClubLife: %s could not reach a seat: %s (from %.0f, %.0f to %.0f, %.0f)",
+			tostring(npc.name), tostring(lastWhy), fx, fy, tx, ty))
 	end
 	return false
 end
@@ -1052,16 +1099,18 @@ local function gapLegsBut(npc)
 	return out
 end
 local early = {} -- look -> true while EarlyDjs wants it in the club before the event
+local vipDancing, lounging = 0, 0 -- the VIP dancers on the inlay and the early DJs lounging there (EarlyDjs.mayLounge)
 
 -- the lounge: the VIP floor's dance inlay tiles (standing spots no player sits on), any free one, claimed in Claims
--- as the VIP dancers' are; its gestures are Kit.Npc.Anim's LoungeMoves
+-- as the VIP dancers' are, while the inlay holds under C.VipMax (EarlyDjs.mayLounge); its gestures are Kit.Npc.Anim's
+-- LoungeMoves
 local loungeArea = { spots = vipArea.spots, key = vipArea.key, first = nil }
 local VESTIBULE, FRONT = 3, 4 -- B2B.route's points: the lounge is reached from the vestibule and left for the DJ's front
 
 -- A B2B DJ's trip: appear unseen at the service lift; walk to the booth while the event is on, or to the lounge while
 -- it is early (EarlyDjs) and the event not yet on, or out otherwise, turning round at the next route point when that
 -- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back and any stint is over; in the
--- lounge it stands on a claimed VIP spot facing the pit and now and then plays a LoungeMoves gesture; out at the lift
+-- lounge it stands on a claimed VIP spot (one while the inlay is under VipMax) facing the pit and now and then plays a LoungeMoves gesture; out at the lift
 -- it is removed once no player sees it.
 local function trip(look, side)
 	local route = B2B.route(liftFront, side, Plan, B)
@@ -1086,11 +1135,11 @@ local function trip(look, side)
 			table.insert(gestures, t)
 		end
 	end
-	local pos, looping, lounging, nextGesture = 1, false, nil, 0
+	local pos, looping, loungeSpot, nextGesture = 1, false, nil, 0
 	while npc.model.Parent do
 		local want = wanted()
 		local booth = table.find(djs, npc)
-		if lounging then
+		if loungeSpot then
 			if want == "lounge" then
 				if os.clock() >= nextGesture then
 					nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
@@ -1101,8 +1150,9 @@ local function trip(look, side)
 				task.wait(C.Tick)
 			else
 				-- off the lounge: to the DJ's front for the booth, to the vestibule on the way out
-				Claims.release(loungeArea.key(lounging), npc)
-				lounging = nil
+				Claims.release(loungeArea.key(loungeSpot), npc)
+				loungeSpot = nil
+				lounging -= 1
 				pos = if want == "booth" then FRONT else VESTIBULE
 				goLeg(npc, nil, route[pos], true)
 			end
@@ -1128,14 +1178,15 @@ local function trip(look, side)
 			end
 			task.wait(C.Tick)
 		elseif want == "lounge" and pos == VESTIBULE then
-			local spot = freeSpot(npc)
+			local spot = EarlyDjs.mayLounge(vipDancing + lounging, eventOn, C.VipMax) and freeSpot(npc) or nil
 			if spot then
+				-- counted before the walk's yield, so two DJs at the vestibule together take turns
+				loungeSpot, lounging = spot, lounging + 1
 				goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = loungeArea.spots[spot] }, true)
-				lounging = spot
 				npc.root.CFrame = facing(loungeArea.spots[spot], pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
 				nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
 			else
-				task.wait(C.Tick) -- every VIP spot taken: it waits in the vestibule for one
+				task.wait(C.Tick) -- the inlay at VipMax or every VIP spot taken: it waits in the vestibule
 			end
 		else
 			if booth then
@@ -1143,6 +1194,7 @@ local function trip(look, side)
 				if npc.slot ~= side then
 					side = npc.slot
 					route = B2B.route(liftFront, side, Plan, B)
+					pos = #route -- it stands at the new side's waiting spot, its route's last point
 				end
 				table.remove(djs, booth)
 				if primary > booth then
@@ -1167,6 +1219,9 @@ local function trip(look, side)
 	local k = table.find(npcs, npc)
 	if k then
 		table.remove(npcs, k)
+	end
+	if loungeSpot then
+		lounging -= 1
 	end
 	Claims.releaseAll(npc)
 	gapLegs[npc] = nil
@@ -1295,8 +1350,22 @@ end
 local function presentation(look)
 	return look.head
 end
--- C.Dancers of them, worn again past the pool: women and men keep the pool's share
-local dancerLooks = HouseRules.roster(dancerPool, C.Dancers, presentation, rng)
+-- C.Dancers slots: the clubbers' (Clubbers.isClubber at ClubberShare, so Clubbers.count of them) in the dancers' part
+-- of ClubberLookData's looks (Clubbers.partition, C.ClubberDancerLooks of them; Life's clubber guests wear the rest),
+-- the others in the dancer looks; each pool worn again past its size, women and men keeping its share. The clubbers
+-- are within the fixed cast, so the club's dancer count is the same at every crowd level.
+local clubberPool = Clubbers.partition(ClubberLookData.LOOKS, C.ClubberDancerLooks)
+local clubberSlots = if #clubberPool > 0 then Clubbers.count(C.Dancers, C.ClubberShare) else 0
+local plainLooks = HouseRules.roster(dancerPool, C.Dancers - clubberSlots, presentation, rng)
+local clubberLooks = HouseRules.roster(clubberPool, clubberSlots, presentation, rng)
+local dancerLooks = {}
+for k = 1, C.Dancers do
+	local clubber = clubberSlots > 0 and Clubbers.isClubber(k, C.ClubberShare)
+	local look = table.remove(if clubber then clubberLooks else plainLooks, 1)
+	if look then
+		table.insert(dancerLooks, { look = look, clubber = clubber })
+	end
+end
 
 -- Hina at the deck, the primary; the drop signal; the B2B on the club event's changes
 if hinaLook then
@@ -1313,16 +1382,18 @@ if hinaLook then
 end
 task.spawn(dropLoop)
 
--- shuffle the looks so who starts dancing differs each server; StartDancing of them dance, the rest sit
+-- shuffle the slots so who starts dancing differs each server; StartDancing of them dance, the rest sit
 for i = #dancerLooks, 2, -1 do
 	local j = rng:NextInteger(1, i)
 	dancerLooks[i], dancerLooks[j] = dancerLooks[j], dancerLooks[i]
 end
 local dancingCount = math.round(#dancerLooks * C.StartDancing)
-for k, look in dancerLooks do
-	local npc = spawnNpc(look)
+for k, entry in dancerLooks do
+	local npc = spawnNpc(entry.look)
 	if npc then
 		npc.area = pitArea
+		-- an experienced clubber: by the booth (freeSpot), its moves weighted by it (b1's ClubDance)
+		npc.clubber = entry.clubber
 		-- a dancer with no free spot sits, a sitter with no free seat dances, and one with neither is skipped
 		local spot = k <= dancingCount and freeSpot(npc) or nil
 		local list = spot and {} or freeSeats()
@@ -1374,6 +1445,7 @@ for _, look in vipLooks do
 		npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
 		enter(npc, danceFacing(vipArea.spots[spot]))
 		loadDances(npc)
+		vipDancing += 1
 		task.spawn(vipLoop, npc)
 	end
 end

@@ -5,11 +5,14 @@
 --   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil
---   NpcWalk.walkTo(npc, goal, reach, through, points, keep) -- walk to goal (a floor point); true on arrival within
---                                    -- reach, else false and why ("NoPath", "Stuck", or "Halted": keep() came false);
---                                    -- through: arrive still walking; points: a kept path's waypoints to goal, followed
---                                    -- instead of planning one; keep: asked every update, the walk stops where it is
---                                    -- once it answers false
+--   NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct) -- walk to goal (a floor point); true on arrival
+--                                    -- within reach, else false and why ("NoPath", "Stuck", or "Halted": keep() came
+--                                    -- false); through: arrive still walking; points: a kept path's waypoints to goal,
+--                                    -- followed instead of planning one; keep: asked every update, the walk stops where
+--                                    -- it is once it answers false; direct: with no path, walk straight to goal instead
+--                                    -- of giving up (unplanned)
+--   NpcWalk.unplanned(goal, direct)  -- the waypoints a walk follows when it finds no path: goal alone (walked
+--                                    -- straight) when direct, else nil (it gives up, "NoPath")
 --   NpcWalk.waypoints(cfg, from, to) -- a path's waypoints from from to to, for a caller to keep, or nil when none
 --   NpcWalk.stats                    -- counts since the server started (below), for the Play run
 --   NpcWalk.count(name, group)       -- one more of stats[name], and of stats[name .. "_" .. group] for a group
@@ -18,6 +21,9 @@
 --                                    -- set onto it only when stuck; true when it walked there, else false and why
 --   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
+--   NpcWalk.roomNear(npc)            -- where to step out to when npc stands in a pocket narrower than the path agent
+--                                    -- (a stool's side): the nearest floor point round it with the path agent's room,
+--                                    -- in sight; nil when it has that room where it stands, or none is near (below)
 --   NpcWalk.clear(p, cfg, room)      -- whether a body can stand at p (a floor point): no collidable part but the
 --                                    -- caller's NPCs in a box room wide (StandRoom when nil) from StandStep over the
 --                                    -- floor to AgentHeight
@@ -42,8 +48,9 @@
 -- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
 -- next waypoint once it is within WaypointLookahead of the current one, so it walks through the path's waypoints
 -- without stopping at any; only goal is reached within reach. A walker with no progress (a new waypoint, or ProgressMin
--- closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no path, or no progress for
--- StuckTime (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking; nothing
+-- closer to this one) for BlockedTime re-plans. It gives up only when it is truly stuck: no path (a direct walk walks
+-- straight instead), or no progress for StuckTime (one clock across its re-plans). However long a walk takes, a walker
+-- making progress keeps walking; nothing
 -- here moves an NPC without walking except setOnto, which callers use only after a walk gave up, and slide, which moves
 -- a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it (the dot
 -- product over AvoidCone). It updates every Tick seconds.
@@ -56,14 +63,17 @@
 --
 -- An approach point with room for the path agent (a 2 * AgentRadius box clear, so it is on the navmesh) is preferred to
 -- one with room for a body alone (StandRoom): a walk from a point in a pocket narrower than the agent (a stool's side
--- against a rail) finds no path. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
+-- against a rail) finds no path. A walker that found none from such a pocket steps out of it to roomNear's point
+-- (stepOff), counted as stepOuts, and plans again from there. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
 -- so they are never counted slow.
 --
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
--- short of its goal: stopped mid-walk, by a blocker or a stall), stuck and noPath (walks given up so); each of those
--- four also per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
+-- short of its goal: stopped mid-walk, by a blocker or a stall), stuck and noPath (walks given up so), direct (plans
+-- that found no path and walked straight to the goal instead, a walk's first or a re-plan); each of those five also
+-- per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
 -- "staff"); paths (ComputeAsync calls: a walk's first and each
--- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), raycasts (floorUnder's and floorBy's),
+-- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), stepOuts (steps out of a pocket to
+-- roomNear's point, a caller's), raycasts (floorUnder's, floorBy's and roomNear's),
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
@@ -88,12 +98,14 @@ NpcWalk.stats = {
 	slowTicks = 0,
 	stuck = 0,
 	noPath = 0,
+	direct = 0,
 	paths = 0,
 	pathHits = 0,
 	raycasts = 0,
 	floorHits = 0,
 	overlaps = 0,
 	approaches = 0,
+	stepOuts = 0,
 }
 
 -- every seat's floorBy points, as found
@@ -285,6 +297,40 @@ function NpcWalk.approaches(seat, cfg)
 	return NpcWalk.choose(sides, cfg.StandRings, ring, fit)
 end
 
+-- where to step out to from a pocket narrower than the path agent, where a walk finds no path (a stool's side against
+-- a rail or the next stool): nil when npc has room for the path agent (a 2 * AgentRadius box clear) where it stands, so
+-- the pocket is not why; else the nearest floor point round it with that room, no higher than StandStep over its feet
+-- and nothing tall between, on StandRings rings StandRoom apart from StandRoom out, StandDirs points each
+-- (NpcWalk.choose: the first ring's first with that room), or nil when there is none
+function NpcWalk.roomNear(npc)
+	local cfg = npc.cfg
+	local at = npc.root.Position
+	local feet = at - Vector3.new(0, NpcBody.rootHeight(npc), 0)
+	local wide = 2 * cfg.AgentRadius
+	if NpcWalk.clear(feet, cfg, wide) then
+		return nil
+	end
+	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
+	local function ring(i)
+		local out = {}
+		for k = 0, cfg.StandDirs - 1 do
+			local angle = 2 * math.pi * k / cfg.StandDirs
+			out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (i * cfg.StandRoom)
+		end
+		return out
+	end
+	local function fit(off)
+		local p = NpcWalk.floorUnder(feet + off, cfg.AgentHeight / 2, cfg)
+		if p and p.Y <= feet.Y + cfg.StandStep and NpcWalk.clear(p, cfg, wide)
+			and castFixed(at, p + up - at, cfg, true) == nil
+		then
+			return p, 2
+		end
+		return nil, 0
+	end
+	return NpcWalk.choose({}, cfg.StandRings, ring, fit)[1]
+end
+
 -- step off seat to point, the approach it walked up from (a path got it there, so the next one starts from it), or its
 -- first approach when nil: walked for StandTime; a body that has not got there by then (on the furniture, or still
 -- above the floor there) is set onto it, so the next walk starts on the floor. True when it walked there.
@@ -399,7 +445,18 @@ end
 -- points (a kept path to goal, NpcWalk.waypoints) is followed first instead of a planned path; having no live path, it
 -- is re-planned only by the no-progress rule (BlockedTime), not by a path's Blocked event. keep (optional) is asked
 -- before each plan and every update: once it answers false the walker stops where it stands, false and "Halted".
-function NpcWalk.walkTo(npc, goal, reach, through, points, keep)
+-- direct (the caller's: its way is clear, so a straight walk is safe): a plan that finds no path walks straight to
+-- goal instead (NpcWalk.unplanned; counted as direct), re-issuing MoveTo every update, stepping round players, and
+-- re-planning and giving up by the same progress rules, so a walk that finds a path again follows it and one that
+-- is stuck still gives up after StuckTime.
+function NpcWalk.unplanned(goal, direct)
+	if direct then
+		return { { Position = goal } }
+	end
+	return nil
+end
+
+function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct)
 	local cfg = npc.cfg
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
@@ -413,21 +470,28 @@ function NpcWalk.walkTo(npc, goal, reach, through, points, keep)
 			npc.humanoid:MoveTo(npc.root.Position)
 			return false, "Halted"
 		end
+		-- the path whose Blocked event counts: one planned here, not a kept or a straight walk
+		local planned = nil
 		if points then
 			NpcWalk.stats.pathHits += 1
 		else
 			path = path or NpcWalk.newPath(cfg)
 			NpcWalk.stats.paths += 1
 			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
-			if not ok or path.Status ~= Enum.PathStatus.Success then
-				NpcWalk.count("noPath", npc.group)
-				npc.humanoid:MoveTo(npc.root.Position)
-				return false, "NoPath"
+			if ok and path.Status == Enum.PathStatus.Success then
+				points, planned = path:GetWaypoints(), path
+			else
+				points = NpcWalk.unplanned(goal, direct)
+				if not points then
+					NpcWalk.count("noPath", npc.group)
+					npc.humanoid:MoveTo(npc.root.Position)
+					return false, "NoPath"
+				end
+				NpcWalk.count("direct", npc.group)
 			end
-			points = path:GetWaypoints()
 		end
 		local index, blocked = math.min(2, #points), false
-		local conn = path and path.Blocked:Connect(function(at)
+		local conn = planned and planned.Blocked:Connect(function(at)
 			if at >= index then
 				blocked = true
 			end

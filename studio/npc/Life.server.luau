@@ -43,6 +43,15 @@
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
 -- each dances there facing the DJ, sits at a free ECLIPSE seat now and then (not during the club event), and dances
 -- again, until the stay ends; the party then regroups inside the club's door before it goes on.
+-- The experienced clubbers (brief 18 item 25; Clubbers): Population's clubber parties (Kit.Npc.ClubberShare of the
+-- club-bound parties) come for ECLIPSE alone, wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
+-- ClubLooks.build) and take free pit spots among those nearest the DJ booth first (ClubSpots.nearBooth,
+-- ClubberBooth). Their stay in the club runs through the night: at night (the sky's night, NightCount's rule on the
+-- shared clock read from ReplicatedStorage.SkySync) it ends no sooner than the night does (Clubbers.stay), and they
+-- then leave as any club party does. A guest of a party whose itinerary starts at UMBRA wears a clubber look at
+-- ClubberUmbra.chance (clubbers skip dinner: a party that dines at HWA first never wears one). The guests wear only
+-- the guests' part of the looks (Clubbers.partition; ClubLife's clubber dancers wear the other). Every clubber's body
+-- carries npc.clubber, which b1's ClubDance weights the moves by.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
@@ -104,6 +113,7 @@ local NpcLooks = require(DalbitNpcs:WaitForChild("NpcLooks"))
 local HouseLooks = require(DalbitNpcs:WaitForChild("HouseLooks"))
 local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 local HouseRules = require(DalbitNpcs:WaitForChild("HouseRules"))
+local Clubbers = require(DalbitNpcs:WaitForChild("Clubbers"))
 local Lifts = require(ServerScriptService:WaitForChild("DalbitLifts"):WaitForChild("Lifts"))
 
 local C = Kit.Npc
@@ -205,6 +215,7 @@ local q = Service.new()
 local pop = Population.new(os.clock())
 local nextId = 0
 local lookUses = {} -- customer look index -> how many NPCs wear it now (HouseRules.takeLook)
+local clubberUses = {} -- the same for the clubbers' looks
 local eventUses = {} -- event look index -> how many event dancers wear it now
 local held = {} -- swing door -> true while this script holds it open
 local visitOpen, visitGroup = {}, {} -- the tables a player sits at (HouseRules.visits), and each visit key's group
@@ -270,6 +281,66 @@ local function eventLookList()
 		eventLooks = if ok and looks then looks.LOOKS else {}
 	end
 	return eventLooks
+end
+
+-- the experienced clubbers' looks the house's clubber guests wear (ServerScriptService.DalbitClub.ClubberLookData,
+-- built by its ClubLooks.build): the guests' part of them (Clubbers.partition, past the C.ClubberDancerLooks
+-- ClubLife's clubber dancers wear), found on first use; none where they are absent, and the guests then wear the
+-- customers' looks
+local clubberLooks, clubberBuild = nil, nil
+local function clubberLookList()
+	if clubberLooks == nil then
+		local club = ServerScriptService:FindFirstChild("DalbitClub")
+		local data = club and club:FindFirstChild("ClubberLookData")
+		local looks = club and club:FindFirstChild("ClubLooks")
+		local ok, d, l = false, nil, nil
+		if data and looks then
+			ok, d = pcall(require, data)
+			if ok then
+				ok, l = pcall(require, looks)
+			end
+		end
+		clubberLooks = {}
+		if ok and d and l then
+			local _, guests = Clubbers.partition(d.LOOKS, C.ClubberDancerLooks)
+			clubberLooks = guests
+		end
+		clubberBuild = if ok and l then l.build else nil
+	end
+	return clubberLooks
+end
+
+-- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
+-- and then it is never night
+local nightCount, nightCountLooked = nil, false
+local function nightRule()
+	if not nightCountLooked then
+		local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
+		local module = sky and sky:FindFirstChild("NightCount")
+		if module then
+			nightCountLooked = true
+			local ok, m = pcall(require, module)
+			nightCount = if ok then m else nil
+		end
+	end
+	return nightCount
+end
+
+-- the seconds left of the sky's night now (Clubbers.nightLeft, by ReplicatedStorage.SkySync's clock attributes); nil
+-- by day, or with no sky running
+local function nightLeft()
+	local sync = ReplicatedStorage:FindFirstChild("SkySync")
+	if not sync then
+		return nil
+	end
+	return Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
+end
+
+-- a clubber party in the club stays through the night: its stay's deadline at least the night's end (Clubbers.stay)
+local function clubberStay(p, now)
+	if p.clubber and p.deadline then
+		p.deadline = now + Clubbers.stay(p.deadline - now, nightLeft())
+	end
 end
 
 -- hand a lift ticket back (the party is out, or gone): ticket.done for an arrival
@@ -436,11 +507,12 @@ local coreMin, coreMax = box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CO
 	FLOORS[MAIN].z + Plan.LOBBY_H)
 
 -- ---------------------------------------------------------------- bodies and animation
--- a body for look (a plain one named name when nil), counted in NpcWalk.stats under group ("house" or "staff")
-local function makeBody(look, name, group)
+-- a body for look (a plain one named name when nil; built by build, HouseLooks.build when nil), counted in
+-- NpcWalk.stats under group ("house" or "staff")
+local function makeBody(look, name, group, build)
 	local npc, err
 	if look then
-		npc, err = NpcBody.spawn(look, HouseLooks.build, cfg)
+		npc, err = NpcBody.spawn(look, build or HouseLooks.build, cfg)
 	else
 		npc, err = NpcBody.spawn({ name = name }, function(l)
 			return NpcLooks.plain(l.name)
@@ -766,6 +838,15 @@ local function freeSpots(set)
 	return out
 end
 
+-- take one of free (removed from it) at random; a clubber's from those nearest the booth (PIT_NEAR) when one is free
+local PIT_NEAR = ClubSpots.nearBooth(Plan, C, C.ClubberBooth)
+local function takeSpot(free, clubber)
+	local choices = if clubber then Clubbers.prefer(free, PIT_NEAR) else free
+	local i = choices[rng:NextInteger(1, #choices)]
+	table.remove(free, table.find(free, i) :: number)
+	return i
+end
+
 local function releaseSpot(r)
 	if r.spot then
 		Claims.release(spotSet(r.party).key(r.spot), r.party)
@@ -1022,11 +1103,13 @@ end
 
 -- a guest's thread: build, wait for its place (the lift's or its seat's), enter, then walk its wants
 local function guestMain(m)
-	local npc = makeBody(m.look, m.name, "house")
+	local npc = makeBody(m.look, m.name, "house", if m.clubber then clubberBuild else nil)
 	if not npc then
 		m.failed = true
 		return
 	end
+	-- a clubber's moves are weighted by it (b1's ClubDance)
+	npc.clubber = m.clubber == true
 	if m.dead or not alive then
 		npc.model:Destroy()
 		return
@@ -1082,6 +1165,11 @@ local function newParty(a, now, event)
 	nextId += 1
 	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
 	p.members, p.epoch, p.event, p.vip = {}, 0, event == true, a.vip == true
+	-- the experienced clubbers (Population's clubber parties, and UMBRA's few: Clubbers.umbraClubber per guest) wear
+	-- the guests' part of ClubberLookData's looks, with their own wear counts
+	local clubberPool = if event then {} else clubberLookList()
+	p.clubber = a.clubber == true and #clubberPool > 0
+	local clubberNear = {}
 	local pool = if event then eventLookList() else HouseLooks.CUSTOMERS
 	local uses = if event then eventUses else lookUses
 	-- the looks of this pool worn in the party's first venue now: a look worn again goes to another venue while one is
@@ -1104,7 +1192,27 @@ local function newParty(a, now, event)
 			end
 		end
 	end
+	if #clubberPool > 0 then
+		for _, other in parties do
+			if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
+				for _, m in other.members do
+					if m.lookIndex and m.lookUse == clubberUses and not m.dead then
+						clubberNear[m.lookIndex] = 1
+					end
+				end
+			end
+		end
+	end
 	for i = 1, a.size do
+		if #clubberPool > 0 and (p.clubber or Clubbers.umbraClubber(a.itinerary, rng:NextNumber(), C.ClubberUmbra)) then
+			local k = HouseRules.takeLook(#clubberPool, clubberUses, rng, clubberNear) :: number
+			clubberUses[k] = (clubberUses[k] or 0) + 1
+			clubberNear[k] = 1
+			local look = clubberPool[k]
+			table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = clubberUses, clubber = true,
+				name = look.name })
+			continue
+		end
 		local k = HouseRules.takeLook(#pool, pick, rng, near)
 		if k then
 			uses[k] = (uses[k] or 0) + 1
@@ -1384,7 +1492,7 @@ local function seek(p, view, now)
 			return
 		end
 		setWants(p, function(m)
-			local i = table.remove(free, rng:NextInteger(1, #free))
+			local i = takeSpot(free, m.clubber and set == PIT)
 			Claims.claim(set.key(i), p)
 			m.spot = i
 			return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
@@ -1690,6 +1798,7 @@ local function changed(p, before, now)
 	if p.state == "Stay" and isClub(Machine.venue(p)) then
 		local venue = Machine.venue(p)
 		p.clubVenue = venue
+		clubberStay(p, now)
 		setWants(p, function()
 			return { kind = "Club" }
 		end)
@@ -1768,7 +1877,7 @@ local function warm(now)
 				local free = freeSpots()
 				if #free >= #p.members then
 					for _, m in p.members do
-						local i = table.remove(free, rng:NextInteger(1, #free))
+						local i = takeSpot(free, m.clubber)
 						Claims.claim(ClubSpots.key(i), p)
 						m.spot, m.at = i, venue
 						m.enterAt = facing(spots[i], djAt)
@@ -1802,6 +1911,7 @@ local function warm(now)
 				p.entered, p.seen = true, p.state
 				if isClub(venue) then
 					p.clubVenue = venue
+					clubberStay(p, now)
 					setWants(p, function()
 						return { kind = "Club" }
 					end)

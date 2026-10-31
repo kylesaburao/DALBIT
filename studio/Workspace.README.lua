@@ -1712,7 +1712,7 @@ does not build them, so the Building snapshot is unchanged.
         publishes the client values, spawns and runs the NPCs. ClubLooks
         (ModuleScript): the 16 pit dancers, Hina and the two B2B DJs
         (Yena, Riku), built by NpcLooks,
-        their Part garments (the harness) by Garments. EventLooks
+        their Part garments (the harness, the chain) by Garments. EventLooks
         (ModuleScript): the 12 event looks, worn by the VIP floor's
         dancers and the event's extras. Both read ClubLookData
         (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
@@ -1722,12 +1722,26 @@ does not build them, so the Building snapshot is unchanged.
         ClubDance (ModuleScript): which move each dancer plays, its crowd
         moments, pairs and glowsticks ("Dance draw", below); offline tests
         studio/club/tests/dance.luau.
+        ClubberLookData
+        (ModuleScript, pure data): the 15 experienced clubbers (brief 18
+        item 25; 10 women, 5 men), dark underground looks, all black,
+        leather, leggings, minis and combat boots, worn through
+        ClubLooks.build; each look flags its accents: chain (the Chain
+        Part garment, a fine steel neck chain and pendant) on 5, cap
+        (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
+        of the 10 women; every hair is black (no brown or auburn).
+        Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        The looks split in two (Clubbers.partition): ClubLife's clubber
+        dancers wear the first Kit.ClubLife.ClubberDancerLooks (one per
+        clubber slot, each gender its share), Life's clubber guests and
+        UMBRA's few the rest, so a dancer and a guest are never twins.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
         once), NpcLooks (a look to a character: HumanoidDescription and
-        restPose), Claims (who holds which seat or pit spot) and ClubSpots
-        (the pit's dancing spots).
+        restPose), Claims (who holds which seat or pit spot), ClubSpots
+        (the pit's dancing spots) and Clubbers (the experienced clubbers'
+        rules, below).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, the DJs' drop
         moves) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
@@ -1762,11 +1776,27 @@ does not build them, so the Building snapshot is unchanged.
         a player ahead; a blocked walker re-plans; only a truly stuck one
         (no path, or no progress for StuckTime) picks another seat or spot,
         and one stuck on every try is set onto its goal (the last resort,
-        the reason warned). A walker making progress is never set onto
+        the reason warned). A dancer that finds no path to the pit from a
+        pocket narrower than the path agent (a stool's side) steps out of
+        it once to the nearest place with room (NpcWalk.roomNear) and
+        tries again. A walker making progress is never set onto
         anything. The primary DJ (Hina outside the event) rotates the DJ
         loops and reactions at the console; each DJ model carries DjRole
         (Primary, Hype, Stint, or Leaving for a B2B DJ on its way out).
         The dancers are a fixed cast at every crowd level.
+  Clubbers     the experienced clubbers (brief 18 item 25): dark
+        underground looks (ClubberLookData, built by ClubLooks), about
+        Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
+        upscale looks: that share of the Dancers slots (an even spread,
+        Clubbers.isClubber; within the cast, not extra; in the dancers'
+        part of the looks) and of the house's club-bound parties (Life;
+        in the guests' part). They take free pit spots
+        among the ClubberBooth share nearest the DJ booth first
+        (ClubSpots.nearBooth), never the VIP tiles; the house's clubbers
+        stay through the night (to dawn by the sky's own night rule,
+        NightCount over Kit.Atmosphere.Night). Each carries npc.clubber, which b1's
+        ClubDance weights toward the hard moves. Clubbers (DalbitNpcs,
+        pure) holds their rules.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
         dance on the VIP dance inlay all the time and never sit: its
         eight tile centres (CLUB_VIP_DANCE_SPOTS; Kit.ClubLife.VipFloor
@@ -1861,8 +1891,11 @@ does not build them, so the Building snapshot is unchanged.
         before its dusk (EarlyDjs, pure; tests studio/club/tests/
         early.luau), by the same service-lift route, and lounges on a
         free VIP dance tile (claimed in Claims, a standing spot no
-        player sits on), playing Drink or Toast now and then; when the
-        event starts it walks from there to the booth. The countdown is
+        player sits on), playing Drink or Toast now and then; it takes
+        a tile only while the inlay holds under Kit.ClubLife.VipMax (6,
+        the user's 4 to 6 outside events: VIP dancers plus lounging
+        DJs; EarlyDjs.mayLounge), else it waits in the vestibule. When
+        the event starts it walks from there to the booth. The countdown is
         b2's NightCount.untilEvent (ReplicatedStorage.DalbitSky) on
         SkySync's NightCount, HoldAt and CycleStart; missing (no auto
         event nights in the place), early arrivals are off. A staff
@@ -1960,7 +1993,15 @@ like ECLIPSE LIFE's, not building geometry.
         rules. HouseLooks (ModuleScript): the customers' pool (56
         polished evening looks, no sneakers or daytime pieces: the house's
         parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
-        shape; a missing look is built plain.
+        shape; a missing look is built plain. Clubber parties
+        (Kit.Npc.ClubberShare of the club-bound parties, Population) come
+        for ECLIPSE alone in the clubbers' looks and, at night, stay till
+        dawn on the sky's clock (SkySync), then leave as any club party;
+        a guest of a party whose itinerary starts at UMBRA wears a
+        clubber look at Kit.Npc.ClubberUmbra.chance (UMBRA's few; Kit
+        derives it from ClubberUmbra.design and the itinerary weights, so
+        they number as on every route through UMBRA).
+        Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
@@ -3562,7 +3603,20 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 A piece that gives up sets the body onto its end on the
                 leg's centre line, where it walks the rest of that
                 crossing; the warning gives the plan points (from, to,
-                where it stood).
+                where it stood). On a direct leg (StreetRoute.direct: the
+                plan's free width, WALK.routes[].free from district_plan
+                .py's walk_free, at least 2 x (Kit.Npc.AgentRadius +
+                StandRoom): the decks, the bridges, the wide footways) a
+                piece that finds no path walks straight to its end
+                instead (NpcWalk.walkTo's direct, counted as
+                direct_street); it is reset only when stuck for
+                StuckTime (DECISIONS 6a-34).
+                The night's clubbers: the walkers
+                Clubbers.isClubber picks at Kit.ClubLife.
+                ClubberStreetShare wear the clubbers' looks and take
+                bodies only from blue hour to dawn (NightCount's
+                night, on SkySync's clock); at dawn one keeps its body till it
+                streams out of view.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung
