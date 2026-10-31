@@ -43,6 +43,9 @@
 --   HostRules.book(bookings, who, room, rooms) -- true, or false and why: "NoRoom" (not a room), "Booked" (someone has
 --                                       -- it), "HaveOne" (one booking per player); books it on true
 --   HostRules.release(bookings, who)    -- frees who's booking (RELEASE, or leaving the server); its room, or nil
+--   HostRules.plateLine(wide, room, line, minLine) -- a door plate's name (DECISIONS b29-plates-4): wide, its width at
+--                                       -- line high; room, the width the plate gives it: the line it is set at (line
+--                                       -- when it fits, else shrunk to fit, not under minLine) and whether it is cut
 -- Mirror of studio/npc/HostRules.luau in the project folder.
 local HostRules = {}
 
@@ -217,6 +220,14 @@ function HostRules.release(bookings: { [string]: any }, who: any): string?
 		bookings[room] = nil
 	end
 	return room
+end
+
+function HostRules.plateLine(wide: number, room: number, line: number, minLine: number): (number, boolean)
+	if wide <= room then
+		return line, false
+	end
+	local size = math.max(minLine, line * room / wide)
+	return size, wide * size / line > room
 end
 
 return HostRules

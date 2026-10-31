@@ -233,6 +233,15 @@ test("release: RELEASE or leaving frees the room for anyone, and the player may 
 	same({ HostRules.book(b, "A", "North2", ROOMS) }, { true }, "A books another")
 end)
 
+test("door plate: a name that fits keeps the line; a wider one shrinks to fit; past the minimum it is cut", function()
+	-- line 12, minimum 9 (three quarters), room 100: a 90-wide name fits at 12
+	same({ HostRules.plateLine(90, 100, 12, 9) }, { 12, false }, "fits")
+	-- 120 wide at 12: shrinks to 12 * 100 / 120 = 10 (over 9), now exactly 100 wide: not cut
+	same({ HostRules.plateLine(120, 100, 12, 9) }, { 10, false }, "shrunk")
+	-- 200 wide at 12: 6 would fit but the minimum is 9, 150 wide at 9: cut
+	same({ HostRules.plateLine(200, 100, 12, 9) }, { 9, true }, "cut")
+end)
+
 -- ---------------------------------------------------------------- the NPC side and the Sit prompts
 local PLACE = {}
 local function seat()
