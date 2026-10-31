@@ -11,9 +11,7 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-| What | For | Where | Ids go to |
-|---|---|---|---|
-| Upload 10 shop dances and emotes (on main since e1813c5), in this order: Tutting, Waacking, ShuffleKick, HeelTurn, SteelStomp, HardstyleKick, FingerHeart, CapFlick, DeepBow, CheersToAll. Contact sheets: `docs/detail-notes/6c/anim-sheets/` | 6c (brief 25) | MOONLIGHT's `ServerStorage.DalbitAnims.Shop` | builder5 (send the director each name and id) |
+Nothing right now.
 
 ## Coming (not ready yet)
 
@@ -57,3 +55,18 @@ Celeb (2026-10-31; ids sent to builder4).
 | GuardScan | 108809290126081 |
 | PaparazziShoot | 94570867093003 |
 | FanCheer | 102610367243829 |
+
+Shop (2026-10-31; ids sent to builder5).
+
+| Animation | Id |
+|---|---|
+| Tutting | 71231238959226 |
+| Waacking | 139178943368208 |
+| ShuffleKick | 115470848718728 |
+| HeelTurn | 81597278917072 |
+| SteelStomp | 75372414344303 |
+| HardstyleKick | 102176882371922 |
+| FingerHeart | 87586670568866 |
+| CapFlick | 81533317656630 |
+| DeepBow | 73706683992360 |
+| CheersToAll | 136276114883198 |
