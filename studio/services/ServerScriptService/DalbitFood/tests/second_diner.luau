@@ -4,8 +4,8 @@
 -- (no Player, so Eat treats it as an NPC diner) on a free seat at the player's table, puts a glass in its hand through
 -- the live Eat (ServerStorage.DalbitFood.EatCall: a command-bar require is not the game's), gives the player a glass
 -- too when they hold none, and, with START_TOAST, starts the toast from the player as their ToastKey would.
--- The glasses come from the live setting (Workspace.DalbitFood/Tables/<key>, FoodKind Glass); where it has no free
--- one, a soju glass is built (FoodModels.sojuGlass) on the table between the seat and the grill.
+-- The glasses are TableItems entries (Workspace.DalbitFood/Tables/<key> and Settings/<key>, FoodKind Glass); where the
+-- table has no free one, a SojuGlass entry is laid on the table between the seat and the grill.
 --
 -- What the run should observe (the checklist):
 --  1. The output prints the table key, "SecondDiner" seated, and both diners' HeldKind = Glass. The dummy's glass
@@ -24,11 +24,12 @@ local START_TOAST = false -- true: start the toast from the player now (the serv
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage.DalbitBuild.Kit)
-local V = Kit.Food.Eat
+local TableItems = require(ReplicatedStorage.DalbitFood.TableItems)
+local V, A = Kit.Food.Eat, Kit.Food.Detail.Attr
 local call = ServerStorage:WaitForChild(V.ServerFolder):WaitForChild(V.CallName) :: BindableFunction
 
 local player = Players:GetPlayers()[1]
@@ -61,37 +62,34 @@ end
 local dummyHumanoid = dummy:FindFirstChildOfClass("Humanoid") :: Humanoid
 print("second_diner: SecondDiner seated:", dummyHumanoid.SeatPart ~= nil)
 
--- a free glass at the table nearest the diner, or one built on the table in front of them
-local function tableFolder(): Folder
+-- a free glass entry at the table nearest the diner, or one laid on the table in front of them
+local function root(name: string): Folder
 	local food = workspace:FindFirstChild(V.WorkspaceFolder)
 	if not food then
 		food = Instance.new("Folder")
 		food.Name = V.WorkspaceFolder
 		food.Parent = workspace
 	end
-	local tables = food:FindFirstChild(V.TablesFolder)
-	if not tables then
-		tables = Instance.new("Folder")
-		tables.Name = V.TablesFolder
-		tables.Parent = food
+	local f = food:FindFirstChild(name)
+	if not f then
+		f = Instance.new("Folder")
+		f.Name = name
+		f.Parent = food
 	end
-	local mine = tables:FindFirstChild(key)
-	if not mine then
-		mine = Instance.new("Folder")
-		mine.Name = key
-		mine.Parent = tables
-	end
-	return mine
+	return f
 end
 
-local function glassFor(diner: Model): Model
-	local root = diner:FindFirstChild("HumanoidRootPart") :: BasePart
+local function glassFor(diner: Model): Instance
+	local rootPart = diner:FindFirstChild("HumanoidRootPart") :: BasePart
 	local best, bestD = nil, V.Reach
-	for _, d in tableFolder():GetDescendants() do
-		if d:IsA("Model") and d:GetAttribute(V.KindAttribute) == "Glass" and d.Name ~= V.HeldName then
-			local dist = (d:GetPivot().Position - root.Position).Magnitude
-			if dist < bestD then
-				best, bestD = d, dist
+	for _, name in { V.TablesFolder, Kit.Food.Table.SettingsFolder } do
+		for _, entry in TableItems.entries(root(name):FindFirstChild(key)) do
+			local at = entry:GetAttribute(A.Pivot)
+			if entry:GetAttribute(A.FoodKind) == "Glass" and entry:GetAttribute(A.Held) ~= true and typeof(at) == "CFrame" then
+				local dist = (at.Position - rootPart.Position).Magnitude
+				if dist < bestD then
+					best, bestD = entry, dist
+				end
 			end
 		end
 	end
@@ -105,17 +103,12 @@ local function glassFor(diner: Model): Model
 		end
 	end
 	assert(grill, "second_diner: no grill Part for " .. key)
-	local FoodModels = require(ServerScriptService.DalbitFood.FoodModels)
-	local built = FoodModels.sojuGlass(tableFolder(), 0, 0, 0, 0)
-	local m = built.model
 	local seatAt = (diner:FindFirstChildOfClass("Humanoid") :: Humanoid).SeatPart.Position
 	local top = grill.Position.Y + grill.Size.Y / 2
 	local mid = seatAt:Lerp(grill.Position, 0.5)
-	m:PivotTo(CFrame.new(mid.X, top, mid.Z))
-	m:SetAttribute(V.KindAttribute, "Glass")
-	m:SetAttribute(V.ItemAttribute, "SOJU")
-	m:SetAttribute(V.FillAttribute, 1)
-	return m
+	local f = TableItems.table(root(V.TablesFolder), key, grill.Position)
+	return TableItems.add(f, "SojuGlass", CFrame.new(mid.X, top, mid.Z),
+		{ [A.FoodKind] = "Glass", [A.FoodItem] = "SOJU", [A.Fill] = 1 })
 end
 
 local function give(diner: Model)

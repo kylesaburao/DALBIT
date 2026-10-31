@@ -652,6 +652,21 @@ end
 -- "flicker", the ember bed and its light carry Kit.Motion.FlickerTag; true also gives a smoke ParticleEmitter "Smoke"
 -- (the default texture, off as built, tagged Kit.Motion.SmokeTag) rising off the ember bed's top into a hood ("flicker"
 -- alone: a terrace grill, under a downdraft vent). The client motion script flickers them and runs the smoke.
+-- The floor of the pit a grill's pan stands in (the pan's foot is COPLANAR_SET over it): what stands under the top
+-- (a gas cabinet, a pedestal) is cut away to here inside the grill's radius, so nothing meets the pan or the ember
+-- bed's faces (brief 22 item 20: the cabinet's top met the ember's).
+local function grillPit(g)
+	return g.zTop - D.EMBER_PIT - D.EMBER_T - D.PAN_T - D.COPLANAR_SET
+end
+
+-- The base under a grill's top, minus the grill's pit (grillPit): `body` (an unparented part) cut by a cylinder of
+-- the grill's radius from the pit's floor up through the top's underside.
+local function aroundPit(m, name, body, g, finish)
+	local o = D.CSG_OVERRUN
+	return Kit.subtract(m, name, body, { Kit.cylinder(nil, "Cut", g.cx, g.cy, grillPit(g), g.zU + o, g.grillR, finish) },
+		finish)
+end
+
 local function grill(m, g, motion)
 	local cx, cy, grillR, rIn, size = g.cx, g.cy, g.grillR, g.rIn, g.size
 	local ux, uy = g.along[1], g.along[2]
@@ -740,14 +755,14 @@ local function detailTable(m, g, zFloor, f)
 	-- the gas cabinet on its kick, as the pedestal's footprint: a (along the axis) by c (across)
 	local a, c = Plan.PEDESTAL_W / 2, D.PEDESTAL_D / 2
 	local zk = zFloor + D.KICK_H
-	local function box(name, a0, a1, c0, c1, z0, z1, finish, opts)
-		-- a box from a0 to a1 along the table's axis and c0 to c1 across it
+	local function box(name, a0, a1, c0, c1, z0, z1, finish, opts, loose)
+		-- a box from a0 to a1 along the table's axis and c0 to c1 across it (loose: not parented, for a CSG body)
 		local x0, y0 = cx + ux * a0 + uy * c0, cy + uy * a0 + ux * c0
 		local x1, y1 = cx + ux * a1 + uy * c1, cy + uy * a1 + ux * c1
-		return Kit.box(m, name, x0, y0, z0, x1, y1, z1, finish, opts)
+		return Kit.box(if loose then nil else m, name, x0, y0, z0, x1, y1, z1, finish, opts)
 	end
 	local k = D.KICK_D
-	box("Cabinet", -a, a, -c, c, zk, zU, f.cabinet)
+	aroundPit(m, "Cabinet", box("Cabinet", -a, a, -c, c, zk, zU, f.cabinet, nil, true), g, f.cabinet)
 	box("CabinetKick", -a + k, a - k, -c + k, c - k, zFloor, zk, f.trim)
 	local sw = D.SEAM_W
 	box("CabinetDoor", a, a + D.DOOR_T, -c + sw, c - sw, zk + sw, zU - sw, f.cabinet)
@@ -823,7 +838,8 @@ function Furniture.grillTable(folder, name, cx, cy, zFloor, opts)
 			Kit.boxAt(nil, "Top", cx, cy, (zU + zTop) / 2, sx, sy, Plan.TABLE_TOP_T, 0, P.BlackStone),
 			{ Kit.cylinder(nil, "Cut", cx, cy, zU - o, zTop + o, grillR, P.BlackStone) }, P.BlackStone)
 		sx, sy = size(Plan.PEDESTAL_W, D.PEDESTAL_D)
-		Kit.boxAt(m, "Pedestal", cx, cy, (zFloor + zU) / 2, sx, sy, zU - zFloor, 0, P.BlackStone)
+		aroundPit(m, "Pedestal", Kit.boxAt(nil, "Pedestal", cx, cy, (zFloor + zU) / 2, sx, sy, zU - zFloor, 0, P.BlackStone),
+			g, P.BlackStone)
 	end
 	grill(m, g, opts.motion)
 	-- chairs (or the caller's seats) at the places along both long sides

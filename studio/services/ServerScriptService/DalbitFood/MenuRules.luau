@@ -1,7 +1,8 @@
 -- What the server accepts from the MENU panel's remotes (phase 6b1; Kit.Food.Menu): pure Luau on plain values, driven by
 -- the offline tests (studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau). Nothing a client sends is trusted:
--- a table's key must be a short string, a basket must name known items with whole counts inside the limits and the
--- table's place, and each player's orders, refills and checks are rate-limited.
+-- a table's key must be a short string, a basket must name known items with whole counts inside the limits, the
+-- table's place and what the player has unlocked (an item's `unlock` names a player attribute that must be true; see
+-- MenuData), and each player's orders, checks and gifts are rate-limited.
 -- It needs no game access and requires nothing: MenuRules.new takes ReplicatedStorage.DalbitFood.MenuData (`data`), the
 -- item list the server publishes (`items`) and `V`, Kit.Food.Menu's values by name (MaxPerItem, MaxLines, MaxPerOrder,
 -- MaxKeyLength, the <Kind>Gap seconds, States).
@@ -17,6 +18,7 @@ MenuRules.Reason = {
 	TooMany = "TooMany", -- more of one item than MaxPerItem, or more items than MaxPerOrder
 	TooManyLines = "TooManyLines", -- more different items than MaxLines
 	WrongPlace = "WrongPlace", -- an item that is not served at the table's place
+	Locked = "Locked", -- an item whose unlock attribute the player does not have (or no attribute reader was given)
 	BadOrders = "BadOrders", -- an orders list that is not { id, items, state } entries
 }
 local Reason = MenuRules.Reason
@@ -27,7 +29,8 @@ export type Limiter = {
 }
 export type Rules = {
 	tableKey: (key: any) -> (string?, string?),
-	basket: (basket: any, place: string?) -> ({ [string]: number }?, string?),
+	basket: (basket: any, place: string?, attribute: ((name: string) -> any)?) -> ({ [string]: number }?, string?),
+	unlocked: (item: any, attribute: ((name: string) -> any)?) -> boolean,
 	orders: (list: any) -> ({ any }?, string?),
 	limiter: () -> Limiter,
 }
@@ -53,10 +56,16 @@ function MenuRules.new(data, items: { any }, V): Rules
 		return key, nil
 	end
 
+	-- Whether `item` is open to the player whose attributes `attribute` reads (name -> value): it has no `unlock`, or
+	-- that attribute is true. Without a reader only an item with no lock is open, so a caller that forgets it is refused
+	-- rather than let through.
+	rules.unlocked = data.unlocked
+
 	-- A basket as sent, as a clean copy, or nil and why: known items with whole counts (MenuData.basket), something in
-	-- it, no item over MaxPerItem, no more than MaxLines different items and MaxPerOrder in all, and, when `place` is
-	-- given, every item served there.
-	function rules.basket(basket: any, place: string?): ({ [string]: number }?, string?)
+	-- it, no item over MaxPerItem, no more than MaxLines different items and MaxPerOrder in all, when `place` is
+	-- given every item served there, and every item (and its category's tab) unlocked for the player `attribute` reads
+	-- (Locked otherwise).
+	function rules.basket(basket: any, place: string?, attribute: ((name: string) -> any)?): ({ [string]: number }?, string?)
 		local clean, reason = data.basket(items, basket)
 		if not clean then
 			return nil, reason
@@ -71,8 +80,13 @@ function MenuRules.new(data, items: { any }, V): Rules
 			if count > V.MaxPerItem then
 				return nil, Reason.TooMany
 			end
-			if place ~= nil and not table.find(data.find(items, key).places, place) then
+			local item = data.find(items, key)
+			if place ~= nil and not table.find(item.places, place) then
 				return nil, Reason.WrongPlace
+			end
+			local tab = data.tabs[item.category]
+			if not rules.unlocked(item, attribute) or (tab ~= nil and not rules.unlocked(tab, attribute)) then
+				return nil, Reason.Locked
 			end
 		end
 		if data.total(clean) > V.MaxPerOrder then
@@ -102,7 +116,7 @@ function MenuRules.new(data, items: { any }, V): Rules
 	end
 
 	-- A rate limiter, one per server: allow(player, kind, now) is true (and counts) when `now` is at least V[kind .. "Gap"]
-	-- seconds after the player's last allowed request of that kind ("Order", "Refill" or "Check"), false otherwise;
+	-- seconds after the player's last allowed request of that kind ("Order", "Check" or "Gift"), false otherwise;
 	-- forget(player) drops the player's record (leaving). A refused request does not move the player's last.
 	function rules.limiter(): Limiter
 		local last = {} -- player -> kind -> now

@@ -1,0 +1,39 @@
+# 29: 6c2 social, party seating and private-room booking
+
+6c-design.md decisions 32-33 (the user's interview with design1, 2026-10-31), split off brief 25's
+6c2 so it runs in parallel with builder5's 6c1 (the director's call, 2026-10-31). Builder: builder1
+(TestPlace, port 34874). Directed by `k-bbq-roblox-93`. builder5 keeps the rest of 6c2 (time
+clocks, WORK panel, uniforms, role jobs, DECKS, idle clock-out, the player host's tablet).
+
+```text
+You are builder1 (director: k-bbq-roblox-93). Read docs/HANDOFF.md, docs/BUILDER.md, docs/ops/rules.md,
+6c-design.md (32-33 in full, and 14 for the player host), 6b-design.md's celebrity parties (51) and
+the README's 6a host, Life, Claims, tablet and private-room (LS12 occupancy glow) sections.
+
+1. Party seating (32): players in the same Roblox party, or friends arriving together (within a
+   short window, a named Kit value), get a TABLE FOR N prompt at the host desk. The NPC host leads
+   them to a free table of the right size, held from NPC parties through Claims while they are on
+   the way and seated. When a player host is on shift (builder5's 6c2), the request appears on
+   the host tablet for them to pick a table instead. Agree that hook with builder5. The table's
+   tablet takes the group's orders as one table (builder2's FoodBus; agree any hook with
+   builder2). JOIN MY TABLE on a seated player's own table panel invites a named player. The
+   invitee gets a prompt, and accepting walks them to the table's free seat (or the host leads
+   them).
+2. Private-room booking (33): the host desk tablet lists the 4 lower private rooms and the soban
+   room as FREE or BOOKED, with BOOK and RELEASE. Booking:
+   - puts the player's display name on a brass door plate at each room's door;
+   - lights the room's screens warm (LS12's occupancy glow);
+   - keeps NPC parties out through Claims; celebrity parties skip booked rooms.
+   It lasts while the booker is in the server, until they leave or press RELEASE. There is no
+   lock, so anyone can walk in. One booking per player.
+3. The door plates are new Build parts (Kit.Palette brass, LabelFont text on a SurfaceGui
+   following the world-display spacing rule in rules.md). Place them by the rooms' doors through
+   the plan, send the director a crop before building, and hold the Build change for a MOONLIGHT
+   turn. The rest is scripts.
+Rules: as brief 25's (standing yes within 32-33; keep it fun, no player restrictions; HUD rules;
+screen text English only, door plates bilingual where they carry words other than the name; no
+middle dot). Lean: offline tests for the claim and booking rules, one multi-player Play run in
+TestPlace with scripted participants (a party of 3 seated together, a booking with its plate and
+glow, a release, an NPC party kept out), few captures to the director, F9 clean, part cap. Scripts
+merge to main when checked; DECISIONS, README, report.
+```
