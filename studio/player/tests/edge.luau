@@ -1,8 +1,51 @@
--- Offline tests for the right-edge discs' places (the pure module studio/player/client/EdgeSlot.luau). Run from the
--- repo root:
---     luau studio/player/tests/edge.luau
+-- Offline tests for the right-edge discs' places (the pure module studio/player/client/EdgeSlot.luau), on Kit's own
+-- values: Kit.Display.EdgeButtons, Kit.ClubLife.Client's spacing and scale clamp and Kit.Atmosphere.Panel.EdgeName
+-- (the STAFF disc, the one only some players have). Plan.luau and Kit.luau are passed in as source text and loaded in
+-- a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
+--     luau studio/player/tests/edge.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
+
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r, g, b)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
 
 local passed, failed = 0, {}
 
@@ -29,14 +72,11 @@ local function near(a: number, b: number, what: string)
 	end
 end
 
--- Kit.ClubLife.Client's spacing and scale clamp and Kit.Display.EdgeButtons as published: copied because the luau
--- command line can't load Kit (it touches Roblox at load; studio/npc/tests/kit.luau's header says why). Keep them
--- equal to Kit.
-local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
-local EDGE = "Staff,Emote,Settings,Photo"
-local STAFF = "Staff" -- the one disc only some players have
--- A longer list than the house's, so the overflow is proven past a second column.
-local LONG = "Staff,Emote,Settings,Photo,Fifth,Sixth,Seventh,Eighth,Ninth"
+local P = Kit.ClubLife.Client
+local EDGE: string = Kit.Display.EdgeButtons
+local STAFF: string = Kit.Atmosphere.Panel.EdgeName
+-- A longer list than the house's (its own and five more), so the overflow is proven past a second column.
+local LONG = EDGE .. ",Fifth,Sixth,Seventh,Eighth,Ninth"
 -- The screens: width and height (the viewport, which sets the HUD scale), and the topbar's inset over them (Roblox's,
 -- not a Kit value): desktops, a tablet, landscape phones and a portrait phone.
 local TOPBAR = 58
@@ -104,12 +144,14 @@ local function check(order: string, staff: boolean, w: number, viewH: number)
 end
 
 test("index: a disc's place among the discs this player has", function()
-	truthy(EdgeSlot.index(EDGE, "Settings", { [STAFF] = true }) == 3, "staff: third")
-	truthy(EdgeSlot.index(EDGE, "Settings", { [STAFF] = false }) == 2, "everyone else: second")
-	truthy(EdgeSlot.index(EDGE, "Photo", {}) == 4, "a disc not named in has counts")
-	truthy(EdgeSlot.index(EDGE, STAFF, { [STAFF] = false }) == 1, "a disc's own place, had or not")
-	truthy(EdgeSlot.index(EDGE, "Gear", {}) == nil, "a name not in the list")
-	truthy(EdgeSlot.place(EDGE, "Gear", {}, 1000, 1, P) == nil, "no place for a name not in the list")
+	local order = "A,B,C,D" -- the tests' own list
+	truthy(EdgeSlot.index(order, "C", { A = true }) == 3, "every disc before it had: third")
+	truthy(EdgeSlot.index(order, "C", { A = false }) == 2, "one lacked: second")
+	truthy(EdgeSlot.index(order, "D", {}) == 4, "a disc not named in has counts")
+	truthy(EdgeSlot.index(order, "A", { A = false }) == 1, "a disc's own place, had or not")
+	truthy(EdgeSlot.index(order, "E", {}) == nil, "a name not in the list")
+	truthy(EdgeSlot.place(order, "E", {}, 1000, 1, P) == nil, "no place for a name not in the list")
+	truthy(table.find(string.split(EDGE, ","), STAFF), "the STAFF disc is in Kit.Display.EdgeButtons")
 end)
 
 test("every disc on screen, clear of the others, in order: house list, staff and not", function()
@@ -150,10 +192,10 @@ test("a landscape phone: the overflow goes one column in, from the top down", fu
 		near(d.slot.inset, P.ScreenMargin * s + (if second then pitch else 0), d.name .. "'s column")
 	end
 	near(discs[rows + 1].slot.rise, rows * pitch, "the first overflow beside the edge column's top")
-	-- without STAFF, the emote disc takes the first place
+	-- without STAFF, the next disc takes the first place
 	local plain = placeAll(EDGE, false, 844, 390)
-	truthy(plain[1].name == "Emote", "the emote disc first for everyone else")
-	near(plain[1].slot.rise, pitch, "one step up")
+	truthy(plain[1].name ~= STAFF, "no STAFF disc for everyone else")
+	near(plain[1].slot.rise, pitch, "the first disc one step up")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
