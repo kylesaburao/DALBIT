@@ -100,3 +100,6 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   6c2. The director holds the seams for Sound, ClubLife and builder2 in its handoff (65740a0e). When 6c2 is on main,
   send builder2 the main sha (Food reads payload[Kit.Work.Bar.LookKey]). builder1 sends 29b's sha; HostDesk's names
   are unchanged, a request now expires (the panel re-reads on Changed), and freeTables offers a booker's room tables.
+- 6c1 done offline and in Studio (origin/6c1-builder5 at 1f6562f3; TestPlace5 at 97f6f9bf). The look round is closed:
+  the open list of seven went to the user through the director, and nothing is fixed unless the user asks. Waiting for
+  the director to release the MOONLIGHT turn (after builder4 and builder1), then follow moonlight-turn.md.
