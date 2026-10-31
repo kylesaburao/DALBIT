@@ -2,7 +2,9 @@
 -- for. Each builds into a Model it adds to `parent`, standing on z at plan (x, y) turned by plan yaw (degrees, as
 -- Kit.boxAt takes it; the piece's length along it), and returns { model, z } (z its top). The Model's pivot is its
 -- foot at (x, y, z) turned by yaw, so PivotTo moves it as a unit (a flair piece takes its CFrame). Every part is decor
--- (no collision, touch or shadow) and anchored. Sizes and finishes: Kit.Food.Setting.Pieces and .Finish.
+-- (no collision, touch or shadow) and anchored. Sizes and finishes: Kit.Food.Setting.Pieces and .Finish. Shared by the
+-- server (Setting's layout reads half) and the clients (SettingRecipes builds from it); Kit from
+-- ReplicatedStorage.DalbitShared.
 --
 --   SettingModels.utensils(parent, x, y, z, yaw)   chopsticks and a spoon side by side on a rest, their tips toward
 --                                                  yaw, the spoon on the left of them seen from the handles; returns
@@ -13,10 +15,11 @@
 --                                                  (a Model)
 --   SettingModels.basket(parent, x, y, z, yaw, seed)  the lettuce basket
 --   SettingModels.half(kind)                       a piece's half length and half width on the table (for layout)
--- Mirror of studio/services/ServerScriptService/DalbitFood/SettingModels.luau in the project folder.
-local ServerStorage = game:GetService("ServerStorage")
+-- ModuleScript at ReplicatedStorage.DalbitFood.SettingModels. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/SettingModels.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Kit = require(ServerStorage.DalbitBuild.Kit)
+local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 
 local SettingModels = {}
 
