@@ -26,7 +26,8 @@
 --                                        -- (roles), size }; size (stars, VIPs and entourage) is what counts in the cap,
 --                                        -- the lobby's fans and photographer never do
 --   CelebRules.route(who, cfg, rng)      -- where it goes (51): { itinerary, zones } (zones: weighted Kit.Npc.Zones
---                                        -- keys for a star's table; nil for a VIP, who sits anywhere)
+--                                        -- keys for a star's table; nil for a VIP, who sits anywhere); a party with
+--                                        -- a guest set's star (setStar) draws only the itineraries with the club in
 --   CelebRules.formation(centre, heading, stars, guards, followers, cfg) -- the walking formation (48):
 --                                        -- { stars = { point }, guards = { { slot, at } }, followers = { point } }:
 --                                        -- the stars at centre (a group in rows behind it), the guards on the diamond's
@@ -261,7 +262,20 @@ function CelebRules.route(who, cfg, rng)
 	if who.kind == VIP then
 		return { itinerary = string.split(Machine.pick(cfg.VipItineraries, rng), ">"), zones = nil }
 	end
-	return { itinerary = string.split(Machine.pick(cfg.StarItineraries, rng), ">"), zones = cfg.StarZones }
+	-- a party with a guest set's star always goes on to the club (56: HEXA plays a set there on every visit): only
+	-- the itineraries with the club's venue (cfg.GuestSet.venue), at their own weights
+	local pool = cfg.StarItineraries
+	if CelebRules.setStar(who.stars, cfg) then
+		local club = {}
+		for itinerary, w in pool do
+			if table.find(string.split(itinerary, ">"), cfg.GuestSet.venue) then
+				club[itinerary] = w
+			end
+		end
+		assert(next(club), "CelebRules.route: no star itinerary reaches the club for a guest set")
+		pool = club
+	end
+	return { itinerary = string.split(Machine.pick(pool, rng), ">"), zones = cfg.StarZones }
 end
 
 function CelebRules.formation(centre: { number }, heading: { number }, stars: number, guards: number, followers: number,

@@ -235,6 +235,19 @@ test("where they go: Kit.Npc's zones and venues; Who's kinds are CelebRules'", f
 	check(C.Overlap >= 2, "two parties may overlap (57)")
 end)
 
+test("HEXA's guest set (56): every visit's itinerary reaches the club's venue", function()
+	local rng = CelebRules.rng(56, 1)
+	for star, s in C.Stars do
+		if s.guestSet then
+			for _ = 1, 50 do
+				local r = CelebRules.route({ kind = "Star", act = star, stars = { star } }, C, rng)
+				check(table.find(r.itinerary, C.GuestSet.venue), star .. ": an itinerary without "
+					.. C.GuestSet.venue .. ": " .. table.concat(r.itinerary, ">"))
+			end
+		end
+	end
+end)
+
 -- a colour as Kit's offline stub makes it (Color3: { R, G, B } in 0..1)
 local function isColour(v): boolean
 	return type(v) == "table" and type(v.R) == "number" and type(v.G) == "number" and type(v.B) == "number"

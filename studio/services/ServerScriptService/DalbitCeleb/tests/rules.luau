@@ -106,6 +106,7 @@ local CFG = {
 	TableGap = 4,
 	MeetReach = 6,
 	Sidestep = { reach = 6, step = 1.5, clear = 3 },
+	GuestSet = { venue = "Eclipse" },
 }
 
 local function count(list: { string }, value: string): number
@@ -284,6 +285,18 @@ test("route: a star's itinerary and table zones; a VIP's anywhere", function()
 	r = CelebRules.route({ kind = "Vip", act = "Vip", stars = {} }, CFG, fixed(0.99))
 	eq(table.concat(r.itinerary, ">"), "Umbra", "the VIP's itinerary")
 	eq(r.zones, nil, "anywhere")
+end)
+
+test("route: a guest set's star goes on to the club on every draw; the others keep their odds", function()
+	for _, u in { 0, 0.25, 0.5, 0.75, 0.99 } do
+		local r = CelebRules.route({ kind = "Star", act = "solo_c", stars = { "solo_c" } }, CFG, fixed(u))
+		eq(table.concat(r.itinerary, ">"), "Hwa>Eclipse", "the DJ at draw " .. u)
+		eq(r.zones, CFG.StarZones, "the DJ's table zones at draw " .. u)
+	end
+	eq(table.concat(CelebRules.route({ kind = "Star", act = "solo_a", stars = { "solo_a" } }, CFG, fixed(0)).itinerary,
+		">"), "Hwa", "another star's low draw stays in HWA")
+	local mixed = CelebRules.route({ kind = "Star", act = "duo", stars = { "solo_a", "solo_c" } }, CFG, fixed(0))
+	eq(table.concat(mixed.itinerary, ">"), "Hwa>Eclipse", "a party with the DJ in it goes on to the club")
 end)
 
 -- ---------------------------------------------------------------- the formation and the table
