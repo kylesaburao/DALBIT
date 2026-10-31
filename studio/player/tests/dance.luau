@@ -720,6 +720,66 @@ test("a dance with no beat while hyped in the club: the slider's speed, never lo
 	eq(dance.reading(NO_BEAT), 1.5, "the slider reads its value")
 end)
 
+-- a track whose animation arrives after `after` waits of `step` seconds each: its Length 0 until then
+local function arriving(track, after: number, step: number, length: number): () -> number
+	local waits = 0
+	return function()
+		waits += 1
+		if waits >= after then
+			track.Length = length
+		end
+		return step
+	end
+end
+
+test("loaded: waits for the animation's Length, at most its bound", function()
+	local track = { Length = 0 }
+	eq(DancePlay.loaded(track, 5, arriving(track, 3, 0.1, 3.4)), true, "arrives within the bound")
+	eq(track.Length, 3.4, "the whole emote's length")
+	local late = { Length = 0 }
+	local waits = 0
+	eq(DancePlay.loaded(late, 1, function()
+		waits += 1
+		return 0.25
+	end), false, "never arrives")
+	eq(waits, 4, "waited the bound, no more")
+	eq(DancePlay.loaded({ Length = 2 }, 5, function()
+		error("a loaded track waits")
+	end), true, "already loaded: no wait")
+end)
+
+test("follow places a dance again once its animation has loaded; not after stop", function()
+	local e = stage(false, {})
+	e.track.Length = 0
+	e.env.loadWait = 5
+	e.env.wait = arriving(e.track, 2, 0.1, 2)
+	local later
+	e.env.spawn = function(fn)
+		later = fn
+	end
+	local handle = DancePlay.new(e.env).follow(e.track, "Jumpstyle", { startedAt = 200 })
+	eq(e.track.TimePosition, 0, "no length yet: the loop's start")
+	later()
+	eq(e.track.TimePosition, 1, "loaded: five seconds in on a two second loop")
+	local f = stage(false, {})
+	f.track.Length = 0
+	f.env.loadWait = 5
+	f.env.wait = arriving(f.track, 2, 0.1, 2)
+	f.env.spawn = function(fn)
+		later = fn
+	end
+	DancePlay.new(f.env).follow(f.track, "Jumpstyle", { startedAt = 200 }).stop()
+	later()
+	eq(f.track.TimePosition, 0, "stopped first: left alone")
+	local g = stage(false, {})
+	g.env.spawn = function()
+		error("a loaded track waits")
+	end
+	DancePlay.new(g.env).follow(g.track, "Jumpstyle", { startedAt = 200 })
+	eq(g.track.TimePosition, 1, "already loaded: placed once")
+	handle.stop()
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

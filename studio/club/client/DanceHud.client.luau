@@ -5,12 +5,12 @@
 -- left out), the shop's dances among them on their style's tab after the tab's own (Catalogue.Style: CLUB or HARD;
 -- decision 25, brief 25 answer 4), each listed whether the player owns it or not: one the player may not use
 -- (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet) shows dimmed (the
--- unavailable look below) with its price under its name (MOON 300), random mode passes it over, and a tap on it opens
--- the MOON panel's SHOP at that item (ProfileState.openShop; the MOON panel's opening closes this one); the chips
--- redraw on each State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever
--- the tab: a RANDOM chip for random mode (a random uploaded anim dance, then a
--- different one every RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or
--- anything that stops a dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
+-- unavailable look below) with its price after its name on one row (TUTTING MOON 300), random mode passes it over, and
+-- a tap on it opens the MOON panel's SHOP at that item (ProfileState.openShop; the MOON panel's opening closes this
+-- one); the chips redraw on each State (ProfileState.changed), and a dance the player can no longer use stops. Under
+-- the tabs, whatever the tab: a RANDOM chip for random mode (a random uploaded anim dance, then a different one every
+-- RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or anything that stops a
+-- dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
 -- dance plays, or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player
 -- attribute Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving) and a speed slider
 -- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below). Below them the tab's dances scroll, and in ECLIPSE a camera-shake slider
@@ -46,11 +46,12 @@
 -- by Kit.Display.EdgePresence; DANCE is always present), re-placed when the screen or a disc's presence changes; its
 -- panel opens to its left, centred on it as far as the screen's margins allow. One edge panel is open at a time
 -- (EdgeSlot.panel), and it has no close button: its disc toggles it.
--- Spacing is the house spacing system's (Kit.Display, in steps of Unit): PanelPadding inside the panel,
--- SectionGap between its sections (an LED rule at the middle of some), RowGap between chips and rows;
--- layouts (UIListLayout, UIGridLayout, UIPadding) place everything, the chips are as wide as the longest name plus
--- ChipPaddingX each side, in MoveColumns. The panel is as tall as its content, up to the screen's height inside
--- ScreenMargin; beyond that the tab's dances scroll under the tabs, the toggles and the speed slider, which stay.
+-- Spacing is the house spacing system's (Kit.Display, in steps of Unit): PanelPadding inside the panel, SectionGap
+-- between its sections (an LED rule at the middle of some), RowGap between chips and rows; layouts (UIListLayout,
+-- UIGridLayout, UIPadding) place everything, the chips are as wide as the longest name (a shop dance's name, RowGap and
+-- its price) plus ChipPaddingX each side, in MoveColumns. The panel is as tall as its content, up to the screen's
+-- height inside ScreenMargin; beyond that the tab's dances scroll under the tabs, the toggles and the speed slider,
+-- which stay.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
 -- them), the club box included; the dances and the pair's names are ReplicatedStorage.DalbitPlayer.Emotes'
@@ -74,6 +75,7 @@ local HudText = require(playerFolder:WaitForChild("HudText"))
 local DancePlay = require(playerFolder:WaitForChild("DancePlay"))
 local EmotePages = require(playerFolder:WaitForChild("EmotePages"))
 local ProfileState = require(playerFolder:WaitForChild("ProfileState"))
+local MoonRules = require(playerFolder:WaitForChild("MoonRules"))
 local DanceTempo = require(script.Parent:WaitForChild("DanceTempo"))
 local emotes = playerFolder:WaitForChild("Emotes") -- Kit.Emotes, published
 local function cfg(name: string): any
@@ -221,19 +223,24 @@ toggleList.Parent = toggle
 local toggleEn = label(toggle, "Dance", UDim2.new(), "Primary")
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 
--- The chips' width: the longest dance name (or RANDOM, GLOWSTICKS) as shown at ChipTextSize plus ChipPaddingX each
--- side, rounded up to the Unit, over every tab, so the panel keeps its width from tab to tab; the panel's content is
--- MoveColumns of them with RowGap between.
+-- The chips' width: the longest dance name (or RANDOM, GLOWSTICKS) as shown at ChipTextSize, or a shop dance's name,
+-- RowGap and its price at LabelTextSize on one row (MoonRules.pricedWidth), plus ChipPaddingX each side, rounded up
+-- to the Unit, over every tab, so the panel keeps its width from tab to tab; the panel's content is MoveColumns of
+-- them with RowGap between.
 local columns: number = cfg("MoveColumns")
 local unit: number = cfg("Unit")
-local chipW = math.max(HudText.width(RANDOM_LABEL, "Chip"), HudText.width(STICKS_LABEL, "Chip"))
+local CHIP = { ChipPaddingX = chipPadX, Unit = unit, RowGap = rowGap } -- MoonRules' chip sizing, in this HUD's values
+local textW = math.max(HudText.width(RANDOM_LABEL, "Chip"), HudText.width(STICKS_LABEL, "Chip"))
+local pricedW = 0
 for _, slice in SLICES do
-	chipW = math.max(chipW, HudText.width(slice.name, "Chip"))
+	local nameW = HudText.width(slice.name, "Chip")
+	textW = math.max(textW, nameW)
 	if slice.price then
-		chipW = math.max(chipW, HudText.width(ProfileState.price(slice.price), "Label"))
+		pricedW = math.max(pricedW,
+			MoonRules.pricedWidth(nameW, HudText.width(ProfileState.price(slice.price), "Label"), CHIP))
 	end
 end
-chipW = math.ceil((chipW + chipPadX * 2) / unit) * unit
+local chipW = math.max(MoonRules.chipWidth(textW, CHIP), pricedW)
 -- and wide enough that the tab row's pills (each its longest name plus ChipPaddingX each side) fit across the content
 local tabW = 0
 for _, tab in TABS do
@@ -541,9 +548,12 @@ for i, tab in TABS do
 	tabGrids[i] = g
 	for j, slice in tab.slices do
 		if slice.item then
-			-- a shop dance: its name over its price (shown while dimmed), the two centred together by a list
+			-- a shop dance: its name, then RowGap and its smaller price on the same row (the price shown while dimmed),
+			-- the two centred together by a list
 			local b, s = pill(g, "", UDim2.new())
 			local lines = Instance.new("UIListLayout")
+			lines.FillDirection = Enum.FillDirection.Horizontal
+			lines.Padding = UDim.new(0, rowGap)
 			lines.HorizontalAlignment = Enum.HorizontalAlignment.Center
 			lines.VerticalAlignment = Enum.VerticalAlignment.Center
 			lines.SortOrder = Enum.SortOrder.LayoutOrder
@@ -717,6 +727,7 @@ local dance = DancePlay.new({
 	speedDefault = cfg("SliderDefault"),
 	tempoPrefix = emotes:GetAttribute("TempoPrefix"),
 	cuePrefix = emotes:GetAttribute("CueMapPrefix"),
+	loadWait = emotes:GetAttribute("LoadWait"),
 })
 
 -- the name a slice's dance plays under (DancePlay's): the pair's partner half when mirror, an anim dance's key, or a
