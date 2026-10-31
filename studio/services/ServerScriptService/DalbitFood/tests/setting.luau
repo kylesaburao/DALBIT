@@ -105,6 +105,23 @@ test("onTop is asked only of points clear of the circles, once per point and rad
 	eq(calls(), 12, "second search")
 end)
 
+test("nearestShape: the first grid point where every circle of the shape fits, all taken", function()
+	local onTop = table_(3, 2)
+	local L = SettingLayout.new(cfg, 0, 0, 1, 4, onTop)
+	-- a pair along z, 1 apart, r 0.3: at (x, z) the circles (x, z - 0.5) and (x, z + 0.5). Each must be 1.6 off the
+	-- centre and |z| + 0.5 + 0.3 <= 2. The nearest grid points by distance: (+-1.5, +-1) etc. at 1.80 fail (a circle at
+	-- z 1.5 or 0.5 off with x 1.5 is 1.58 off; at z +-1.5 the outer circle reaches 2.3). (2, 0) and (-2, 0) at 2.0:
+	-- circles (2, +-0.5) are 2.06 off and |0.5| + 0.3 <= 2: fit. By angle (2, 0) (0) beats (-2, 0) (pi); (0, +-2) fail
+	local function pair(x: number, z: number)
+		return { { x, z - 0.5, 0.3 }, { x, z + 0.5, 0.3 } }
+	end
+	local x, z = L:nearestShape(pair)
+	near(x, 2, "x")
+	near(z, 0, "z")
+	eq(#L:taken(), 3, "the grill and the two circles")
+	eq(L:clear(2, 0.5, 0.3), false, "taken")
+end)
+
 test("Setting without a game: no plate for an unknown table; equip with no sittings", function()
 	eq(Setting.plateOf("Nowhere", {}), nil, "plateOf")
 	local p = {}

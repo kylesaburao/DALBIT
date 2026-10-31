@@ -9,7 +9,7 @@
 --                                                  also .chopsticks and .spoon (Models in it, each its own pivot)
 --   SettingModels.dish(parent, x, y, z, yaw)       the two-well dipping dish, its wells along yaw: sesame oil and
 --                                                  salt, then ssamjang
---   SettingModels.tools(parent, x, y, z, yaw)      the tongs and scissors on their rest, along yaw; .tongs (a Model)
+--   SettingModels.tools(parent, x, y, z, yaw)      the tongs and scissors on their walnut rest, along yaw; .tongs (a Model)
 --   SettingModels.basket(parent, x, y, z, yaw, seed)  the lettuce basket
 --   SettingModels.half(kind)                       a piece's half length and half width on the table (for layout)
 -- Mirror of studio/services/ServerScriptService/DalbitFood/SettingModels.luau in the project folder.
@@ -281,7 +281,7 @@ function SettingModels.tools(parent: Instance, x, y, z, yaw)
 	local r = V.ToolRest
 	local m = newModel(parent, "ToolRest", x, y, z, yaw)
 	local f = frameOf(x, y, z, yaw)
-	box(m, "Tray", f, 0, r.T / 2, 0, r.L, r.T, r.W, fin("Stainless"))
+	box(m, "Tray", f, 0, r.T / 2, 0, r.L, r.T, r.W, fin("Tray"))
 	for _, e in { -1, 1 } do
 		box(m, "TrayLip", f, 0, r.T + r.Lip / 2, e * (r.W / 2 - r.LipW / 2), r.L, r.Lip, r.LipW, fin("Stainless"))
 		box(m, "TrayLip", f, e * (r.L / 2 - r.LipW / 2), r.T + r.Lip / 2, 0, r.LipW, r.Lip, r.W - 2 * r.LipW,

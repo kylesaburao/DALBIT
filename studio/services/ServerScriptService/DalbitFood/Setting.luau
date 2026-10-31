@@ -309,12 +309,14 @@ local function placePieces(p: Vector3, f: Vector3, right: Vector3, side: number)
 	return pieces
 end
 
--- every circle of a place's pieces
-local function circlesOf(pieces): { { number } }
+-- every circle of a place's pieces (but the plate's, with butPlate)
+local function circlesOf(pieces, butPlate: boolean?): { { number } }
 	local all = {}
 	for _, name in ORDER do
-		for _, c in pieces[name].circles do
-			table.insert(all, c)
+		if not (butPlate and name == "Plate") then
+			for _, c in pieces[name].circles do
+				table.insert(all, c)
+			end
 		end
 	end
 	return all
@@ -344,9 +346,11 @@ local function planPlaces(s: State, key: string, centre: Vector3)
 		f = Vector3.new(f.X, 0, f.Z).Unit
 		local right = f:Cross(Vector3.yAxis)
 		local chosen = nil
+		-- the plate keeps the empty setting's spot (it may overhang the top's border strip), tested for clearance only
+		local plateR = m.FoodModels.footprint("Plate")
 		for i, side in { 1, -1 } do
 			local pieces = placePieces(p, f, right, side)
-			if s.layout:fitsAll(circlesOf(pieces)) then
+			if s.layout:clear(p.X, p.Z, plateR) and s.layout:fitsAll(circlesOf(pieces, true)) then
 				chosen = pieces
 				chosen.fit = FIT[i]
 				break
@@ -424,14 +428,33 @@ local function layCentre(s: State, key: string, layout)
 		local px, py, pz = planOf(s, v)
 		return px, py, pz, bearing(v - centre)
 	end
+	-- the tool rest lies across the line from the grill (its length tangent to the grill): a row of circles its half
+	-- width across, along it
 	local tl, tw = m.SettingModels.half("Tools")
-	local x, y, z, yaw = spotFor(math.sqrt(tl * tl + tw * tw), "ToolRest")
-	if x then
-		-- the rest lies across the line from the grill (its length tangent to the grill)
-		local built = m.SettingModels.tools(folder, x, y, z, (yaw :: number) + 90)
+	local tx, tz = layout:nearestShape(function(px: number, pz: number)
+		local out = {}
+		local d = Vector3.new(px, 0, pz) - Vector3.new(centre.X, 0, centre.Z)
+		if d.Magnitude < tw then
+			return { { px, pz, tl } } -- at the centre: no tangent (the grill's clearance rules it out)
+		end
+		local t = d.Unit:Cross(Vector3.yAxis)
+		local n = math.max(1, math.ceil((tl - tw) / tw))
+		for i = 0, n do
+			local q = Vector3.new(px, 0, pz) + t * (-(tl - tw) + 2 * (tl - tw) * i / n)
+			table.insert(out, { q.X, q.Z, tw })
+		end
+		return out
+	end)
+	if tx then
+		local v = Vector3.new(tx, s.top, tz)
+		local x, y, z = planOf(s, v)
+		local built = m.SettingModels.tools(folder, x, y, z, bearing(v - centre) + 90)
 		laid.ToolRest = built.model
 		laid.Tongs = built.tongs
+	else
+		table.insert(missing, "ToolRest")
 	end
+	local x, y, z, yaw
 	local n = cfg.Banchan
 	if m.Tables.size(key) == m.Kit.Grills.Communal.Size then
 		n = math.ceil(#m.Tables.seatsOf(key) * cfg.TrenchBanchan / cfg.TrenchStools)

@@ -8,9 +8,12 @@
 --       of everything, its rim RimT wide past it: cfg.RimT); reach: how far from the centre spots are looked for;
 --       onTop(x, z, r) -> boolean: the circle lies whole on the table top (the caller's rays; cached here per point)
 --   layout:fits(x, z, r) -> boolean           clear of every circle laid and of the grill, and on the top
+--   layout:clear(x, z, r) -> boolean          clear of them only (a spot already known to be on the top)
 --   layout:take(x, z, r)                      lays a circle (whether or not it fits)
 --   layout:nearest(r) -> x?, z?               the free grid point nearest the grill where a circle of r fits, taken;
 --                                             nil when none does
+--   layout:nearestShape(shape) -> x?, z?      the same for a piece of several circles: shape(x, z) -> { {x, z, r} } at
+--                                             a grid point, every circle fitting; taken
 --   layout:fitsAll(circles) -> boolean       every circle { x, z, r } fits among those laid (one piece's may overlap)
 --   layout:takeAll(circles)                   lays them
 --   layout:taken() -> { {x, z, r} }           the circles laid, in order (the grill's first)
@@ -60,7 +63,7 @@ function SettingLayout.new(cfg, cx: number, cz: number, panR: number, reach: num
 	return self
 end
 
-local function clear(self: Layout, x: number, z: number, r: number): boolean
+function SettingLayout.clear(self: Layout, x: number, z: number, r: number): boolean
 	local gap = self.cfg.Gap
 	for _, c in self.circles do
 		local dx, dz = x - c[1], z - c[2]
@@ -89,7 +92,7 @@ local function topAt(self: Layout, i: number, r: number): boolean
 end
 
 function SettingLayout.fits(self: Layout, x: number, z: number, r: number): boolean
-	return clear(self, x, z, r) and self.onTop(x, z, r)
+	return self:clear(x, z, r) and self.onTop(x, z, r)
 end
 
 function SettingLayout.take(self: Layout, x: number, z: number, r: number)
@@ -98,8 +101,26 @@ end
 
 function SettingLayout.nearest(self: Layout, r: number): (number?, number?)
 	for i, g in self.grid do
-		if clear(self, g[1], g[2], r) and topAt(self, i, r) then
+		if self:clear(g[1], g[2], r) and topAt(self, i, r) then
 			self:take(g[1], g[2], r)
+			return g[1], g[2]
+		end
+	end
+	return nil, nil
+end
+
+function SettingLayout.nearestShape(self: Layout, shape: (number, number) -> { Circle }): (number?, number?)
+	for _, g in self.grid do
+		local circles = shape(g[1], g[2])
+		local ok = true
+		for _, c in circles do
+			if not self:clear(c[1], c[2], c[3]) then
+				ok = false
+				break
+			end
+		end
+		if ok and self:fitsAll(circles) then
+			self:takeAll(circles)
 			return g[1], g[2]
 		end
 	end
