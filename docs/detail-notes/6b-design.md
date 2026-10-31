@@ -245,3 +245,45 @@ entourage". All of it is 6b2 (54), with the autograph saving in 6c.
 Open (builder proposes, the user approves): the named stars' names and looks (and UNBROKEN's
 five members); the photocard's design; how the visit's NPCs fit 6a's population cap and seat
 reserve; the STAFF panel chip's wording.
+
+## Addendum 3: decisions 55-63, the remaining open items (design1, 2026-10-31)
+
+The user chose to settle "All of it now".
+
+55. UNBROKEN's line-up mirrors LE SSERAFIM's split, three Korean and two Japanese (the user:
+    "Same Korea-Japanese split as LE SSERAFIM. Propose"): GAEUL, IRA, HANEUL (Korean) and
+    KAEDE, SUZU (Japanese), against rec (SEORA, JIAN, HAYUL, AOI, NAGI). Roles: the builder
+    proposes. No real idols' names, and none is Hina.
+56. The named roster, all invented (the user: "Add a DJ and a model", beyond the rec of four):
+    HAN SEOAH (film actress); CHEF ODA RYU (2100 star chef, may visit the kitchen); JAY
+    "GLITCH" MOON (esports champion, hoodie and headphones); LENA KWON (hover-racing driver,
+    team jacket); HEXA (a masked hardstyle DJ with a six-sided mask motif, who plays a guest set
+    in ECLIPSE when visiting; the user rejected KILN, "change the name", and picked HEXA over
+    rec RAVAGE); MARA JUNG (avant-garde streetwear model); plus UNBROKEN.
+57. Visits can overlap: two celebrity parties at once, who might toast each other. Against rec
+    (one at a time). Staff can still trigger visits (50).
+58. Photocards carry no Moonlight branding (the user: "Propose a design which doesn't bind to the
+    MOONLIGHT concept. The kpop group are their own entity"); each star's own card (rec, the
+    second proposal): UNBROKEN a matte graphite card with a signal-red slash, the UNBROKEN
+    wordmark, the member's name and a silver-ink signature, one per member; HAN SEOAH a cream
+    film still; GLITCH MOON a holographic player card; LENA KWON a team-livery card; HEXA a black
+    rave flyer; MARA JUNG a lookbook print; CHEF ODA RYU in his own style (the builder
+    proposes). Replaces the rejected Moonlight-branded proposal.
+59. The terrace pojangmacha cart (29) stands at the south end, just inside the south lounger
+    group, its back to the planters, facing the loungers and the view, visible from the sliding
+    opening; plan checks keep the lanes clear. Rec.
+60. The service car (26, 27): a stainless freight car (brushed stainless walls, quilted padding
+    blankets on hooks, a ribbed floor, a stainless trolley rack for trays, a caged light, a
+    simple stainless panel whose buttons read the lift system's floor keys 150, 151, 181);
+    doors on its west face (the kitchen on 151) and north face (the communal counter on 150);
+    181's door face worked out from the garden lobby; plain stainless doors with STAFF ONLY
+    signs kept outside. Rec.
+61. The service lift's footprint is SVC_LIFT {46,151,62,162}, about 16 x 11 in the core, doors
+    SVC_DOOR_MAIN (west face, y 152-160) and SVC_DOOR_LOWER (north face, x 48-56); both are
+    structurally locked today, so the car needs the lock change (26) and a check that the space
+    behind the doors is clear.
+62. (from 52) The autograph is per star, so UNBROKEN gives five collectible cards.
+63. Celebrity looks go through the outfit look-check like every NPC; HEXA's mask and the racer's
+    team jacket are parts welded on where the catalogue lacks them (6a-14's rule).
+
+Left for the builder to propose: UNBROKEN's members' roles and CHEF ODA RYU's card style.
