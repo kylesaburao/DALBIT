@@ -2,3 +2,4 @@
 __pycache__/
 *.pyc
 studio/npc/tests/.kitcheck/
+studio/player/tests/.kitcheck/

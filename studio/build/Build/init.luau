@@ -107,7 +107,7 @@ function Build.slice(root)
 	local cy = Plan.CABANA_Y[1]
 	Build.Furniture.cabana(portalFolder, "Cabana_" .. Plan.CABANA_X .. "_" .. cy, Plan.CABANA_X, cy, zSlab, Plan.Z_MAIN,
 		zLawn, { "W", "E" })
-	Build.Facade.portalEnd(portalFolder, "SouthEnd", Plan.INT_X, S.x1, S.y0, 1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
+	Build.Facade.portalEnd(portalFolder, "SouthEnd", Plan.INT_X, S.x1, S.y0, 1, zSlab, Plan.Z_MAIN)
 	Build.Raft.soffit(portalFolder, "Soffit", portal, Plan.Z_SOFFIT)
 
 	local lighting = folder("Lighting")
@@ -394,8 +394,8 @@ function Systems.Portal(f)
 	Surfaces.lawn(f, "LawnBed", rect(L), zSlab, zLawn, {})
 	cabana(f, Plan.CABANA_Y[1])
 	terraceGrill(f, Plan.TERRACE_Y[1])
-	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
-	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN, Plan.Z_SOFFIT)
+	Facade.portalEnd(f, "SouthEnd", x0, x1, 0, 1, zSlab, Plan.Z_MAIN)
+	Facade.portalEnd(f, "NorthEnd", x0, x1, PLATE, -1, zSlab, Plan.Z_MAIN)
 	Build.Raft.soffit(f, "Soffit", { x0, 0, x1, PLATE }, Plan.Z_SOFFIT)
 end
 

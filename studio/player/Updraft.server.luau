@@ -1,0 +1,166 @@
+-- The updraft (brief 30, README section 32), on the server. It publishes the fall edges and Kit.Updraft for the
+-- clients, announces every carry's gust, and keeps the net.
+--   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with NetBottom (the
+--   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over) and one
+--   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail and SkyGardenPlan), its LiveAttribute true
+--   while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path under Workspace) is built, checked every
+--   Scan, and a child Configuration per piece. The clients read Kit.Updraft from their own Kit.
+--   Gusts: every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does); a root
+--   that enters one, with no gust of its own still running, gets a gust: the character's KindAttribute and
+--   GustAttribute (the server's time), from which every client plays the sound and the streaks. One per carry.
+--   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
+--   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
+--   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
+--   Direct gust. A scan that errors is warned once per message and the next scan runs.
+-- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Updraft. Mirror of studio/player/Updraft.server.luau
+-- in the project folder.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local context = ServerStorage:WaitForChild("DalbitContext")
+local SkyGardenPlan = require(context:WaitForChild("SkyGardenPlan"))
+local DistrictPlan = require(context:WaitForChild("DistrictPlan"))
+local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
+local Rules = require(folder:WaitForChild("UpdraftRules"))
+local U = Kit.Updraft
+
+local ORIGIN = Kit.world(0, 0, 0)
+local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
+local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
+local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U)
+
+local function toPlan(v: Vector3): (number, number, number)
+	local d = v - ORIGIN
+	return d:Dot(EAST), d:Dot(NORTH), d:Dot(UP)
+end
+
+-- ---------------------------------------------------------------- publish
+local old = folder:FindFirstChild(U.Config)
+if old then
+	old:Destroy()
+end
+local config = Instance.new("Configuration")
+config.Name = U.Config
+config:SetAttribute("NetBottom", NET_BOTTOM)
+local edgeConfigs = {}
+for _, e in edges do
+	local c = Instance.new("Configuration")
+	c.Name = e.name
+	for _, k in Rules.STRINGS do
+		c:SetAttribute(k, e[k])
+	end
+	for _, k in Rules.NUMBERS do
+		c:SetAttribute(k, e[k])
+	end
+	for i, q in e.pieces do
+		local pc = Instance.new("Configuration")
+		pc.Name = "Piece" .. i
+		for _, k in Rules.PIECE do
+			pc:SetAttribute(k, q[k])
+		end
+		pc.Parent = c
+	end
+	c.Parent = config
+	edgeConfigs[e] = c
+end
+
+-- whether the model at `path` (names under Workspace, dot-separated) is there
+local function built(path: string): boolean
+	local inst: Instance? = workspace
+	for _, name in string.split(path, ".") do
+		inst = (inst :: Instance):FindFirstChild(name)
+		if not inst then
+			return false
+		end
+	end
+	return true
+end
+
+local function refresh()
+	for _, e in edges do
+		local live = built(U[e.owner])
+		if live ~= e.live then
+			e.live = live
+			edgeConfigs[e]:SetAttribute(U.LiveAttribute, live)
+		end
+	end
+end
+refresh()
+config.Parent = folder
+
+-- ---------------------------------------------------------------- gusts and the net
+local function gust(model: Model, kind: string)
+	model:SetAttribute(U.KindAttribute, kind)
+	model:SetAttribute(U.GustAttribute, workspace:GetServerTimeNow())
+end
+
+-- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct)
+local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart, z)
+	local e = z.edge
+	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh + humanoid.HipHeight + root.Size.Y / 2))
+	local inward = Kit.world(Rules.vecPlan(e, 0, -1, 0)) - ORIGIN
+	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
+	root.AssemblyLinearVelocity = Vector3.zero
+	task.spawn(pcall, p.RequestStreamAroundAsync, p, at)
+end
+
+local state = {} -- player -> { inZone, busyUntil (its gust's end), netSince }
+
+local function scan()
+	refresh()
+	local now = os.clock()
+	for _, p in Players:GetPlayers() do
+		local model = p.Character
+		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+		local root = humanoid and humanoid.RootPart
+		if not (model and humanoid and root) or humanoid.Health <= 0 then
+			state[p] = nil
+			continue
+		end
+		local s = state[p]
+		if not s then
+			s = { inZone = false, busyUntil = 0 }
+			state[p] = s
+		end
+		local x, y, z = toPlan(root.Position)
+		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM, humanoid.HipHeight + root.Size.Y / 2)
+		if not zone then
+			s.inZone, s.netSince = false, nil
+			continue
+		end
+		if not s.inZone and now >= s.busyUntil then
+			gust(model, zone.kind)
+			s.busyUntil = now + Rules.gust(zone.kind, U).total
+		end
+		s.inZone = true
+		if zone.kind == "Band" then
+			s.netSince = nil
+			continue
+		end
+		s.netSince = s.netSince or now
+		local grace = if zone.kind == "Direct" then U.NetLatency else U.NetGrace
+		if now - s.netSince >= grace and now >= s.busyUntil + U.NetLatency then
+			stand(p, model, humanoid, root, zone)
+			gust(model, "Direct")
+			s.busyUntil = now + Rules.gust("Direct", U).total
+			s.netSince = nil
+		end
+	end
+end
+
+Players.PlayerRemoving:Connect(function(p)
+	state[p] = nil
+end)
+
+local warned = {}
+while true do
+	task.wait(U.Scan)
+	local ok, err = pcall(scan)
+	local msg = tostring(err)
+	if not ok and not warned[msg] then
+		warned[msg] = true
+		warn("Updraft scan: " .. msg)
+	end
+end
