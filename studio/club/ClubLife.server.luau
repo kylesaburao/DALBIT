@@ -133,10 +133,9 @@ local crowd = Instance.new("Folder")
 crowd.Name = "DalbitCrowd"
 crowd.Parent = workspace
 
--- the modules' values: Kit.ClubLife's, with the path agent's height and the floor raycast ignoring the crowd and the
+-- the modules' values: Kit.ClubLife's, with the floor raycast ignoring the crowd and the
 -- house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists)
 local cfg = table.clone(C)
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { crowd }
 local function excludeHouse(child)
 	if child.Name == "DalbitHouse" and child:IsA("Folder") then

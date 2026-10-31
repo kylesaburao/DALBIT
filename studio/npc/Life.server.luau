@@ -167,10 +167,9 @@ stats.Name = C.StatsFolder
 stats.Parent = ServerStorage
 NpcWalk.publish(stats, C.StatsTick)
 
--- the modules' values: Kit.Npc's, with the path agent's height and the floor raycast ignoring the NPCs (the house's and
+-- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
 local cfg = table.clone(C)
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { house }
 local narrowCfg = table.clone(cfg)
 narrowCfg.AgentRadius = C.AgentRadiusUmbra

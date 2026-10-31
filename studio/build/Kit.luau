@@ -4737,6 +4737,7 @@ Kit.ClubLife = {
 	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
@@ -5012,16 +5013,16 @@ Kit.Emotes = {
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
-	-- emote: one of Roblox's default emote names, played by Humanoid:PlayEmote (the Animate script's own: it ends on
-	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
+	-- (the StringValue of that name; looped as loop says, as the anim ones). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
 		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
 		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
-		{ group = "Gestures", name = "Wave", emote = "wave" },
-		{ group = "Gestures", name = "Point", emote = "point" },
-		{ group = "Gestures", name = "Cheer", emote = "cheer" },
-		{ group = "Gestures", name = "Laugh", emote = "laugh" },
+		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+		{ group = "Gestures", name = "Point", emote = "point", loop = false },
+		{ group = "Gestures", name = "Cheer", emote = "cheer", loop = false },
+		{ group = "Gestures", name = "Laugh", emote = "laugh", loop = false },
 		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
 		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
 		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
@@ -5030,9 +5031,9 @@ Kit.Emotes = {
 		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
 		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
 		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
-		{ group = "Classic", name = "Dance", emote = "dance" },
-		{ group = "Classic", name = "Dance 2", emote = "dance2" },
-		{ group = "Classic", name = "Dance 3", emote = "dance3" },
+		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
+		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
+		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
 	},
 }
 
@@ -5929,6 +5930,7 @@ Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
