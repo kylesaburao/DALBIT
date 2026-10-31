@@ -3,9 +3,13 @@
 --
 -- A group is one table's seats (a grill table, a private room's table, a run of counter or bar stools, an UMBRA
 -- cluster or booth), described as
---   { key = any, zone = string, venue = string, capacity = number, free = number, npc = boolean, player = boolean }
--- free: its seats with no occupant and no NPC claim; npc: an NPC party holds it; player: a player sits at it or
--- stands next to it. A free table is one nobody holds or uses: free == capacity, not npc, not player.
+--   { key = any, zone = string, venue = string, capacity = number, free = number, kept = number?, npc = boolean,
+--     player = boolean }
+-- free: its seats with no occupant and no claim; kept: its empty seats a player hold reserves (a booked room, a table
+-- held for a party on its way: SeatGroups.view); npc: an NPC party holds it; player: a player sits at it or stands
+-- next to it. A free table is one nobody holds or uses: free == capacity, not npc, not player. A reserved table nobody
+-- sits at (free + kept == capacity) is taken to an NPC party, which picks another table, but counts as free for the
+-- seat reserve: a reservation never uses up the zone's floor nor sends a party home (brief 29 answer 5, the user).
 --
 -- The seat reserve (the user's round 1, rec): players always find a table. Every zone keeps cfg.FreeTablesFloor
 -- tables free (or all of them, in a zone that small), so an NPC party takes a table only when one more stays free
@@ -13,19 +17,24 @@
 -- (Population.customersMax). When players sit at a zone's free tables, Seating.evictions names the zones where NPC
 -- parties should leave early to give tables back.
 --
---   Seating.stats(groups)                     -- { [zone] = { tables, freeTables, npcTables } }
+--   Seating.stats(groups)                     -- { [zone] = { tables, freeTables (free for the reserve), npcTables } }
 --   Seating.required(tables, cfg)             -- free tables a zone of that many tables keeps
 --   Seating.choose(groups, venue, size, cfg, rng) -- a free group in venue for a party of size, or nil
 --   Seating.evictions(groups, cfg)            -- { [zone] = parties to send home } where the floor is broken
 -- Mirror of studio/npc/Seating.luau in the project folder.
 local Seating = {}
 
-export type Group = { key: any, zone: string, venue: string, capacity: number, free: number, npc: boolean,
-	player: boolean }
+export type Group = { key: any, zone: string, venue: string, capacity: number, free: number, kept: number?,
+	npc: boolean, player: boolean }
 export type Stat = { tables: number, freeTables: number, npcTables: number }
 
 local function isFree(g: Group): boolean
 	return g.free >= g.capacity and not g.npc and not g.player
+end
+
+-- free but for a reservation nobody sits at: what the seat reserve counts
+local function unsat(g: Group): boolean
+	return g.free + (g.kept or 0) >= g.capacity and not g.npc
 end
 
 function Seating.stats(groups: { Group }): { [string]: Stat }
@@ -37,7 +46,7 @@ function Seating.stats(groups: { Group }): { [string]: Stat }
 			out[g.zone] = s
 		end
 		s.tables += 1
-		if isFree(g) then
+		if unsat(g) and not g.player then
 			s.freeTables += 1
 		end
 		if g.npc then
@@ -82,7 +91,7 @@ end
 function Seating.evictions(groups: { Group }, cfg): { [string]: number }
 	local free = {}
 	for _, g in groups do
-		if g.free >= g.capacity and not g.npc then
+		if unsat(g) then
 			free[g.zone] = (free[g.zone] or 0) + 1
 		end
 	end

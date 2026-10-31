@@ -329,7 +329,7 @@ local function groupOf(key, x, s)
 	return { key = key, zone = "Lower.Rooms", venue = "Hwa", seats = s, capacity = #s, centre = { X = x, Y = 0, Z = 0 } }
 end
 
-test("NPC side: a player-held table is taken (free 0) and no NPC party's, so Seating.choose skips it", function()
+test("NPC side: a reserved table is taken to NPC parties, which pick another; it never uses up the reserve", function()
 	-- three 2-tops in one zone, FreeTablesFloor 2: with all three free an NPC party may take one (3 - 1 >= 2)
 	local a, b, c = { seat(), seat() }, { seat(), seat() }, { seat(), seat() }
 	local groups = { groupOf("A", 0, a), groupOf("B", 20, b), groupOf("C", 40, c) }
@@ -342,22 +342,36 @@ test("NPC side: a player-held table is taken (free 0) and no NPC party's, so Sea
 	-- the control: all three free, an NPC party of 2 is given a table (3 - 1 = 2 free stay, the floor)
 	local v = SeatGroups.view(groups, {}, isParty, CFG)
 	truthy(Seating.choose(v, "Hwa", 2, CFG, pick) ~= nil, "all free: a table for the NPC party")
+	-- A held for a party on its way (nobody seated): taken to NPCs (free 0, kept 2, no NPC party's)
 	local hold = HostRules.hold("Party", {})
 	for _, s in a do
 		Claims.claim(s, hold)
 	end
 	v = SeatGroups.view(groups, {}, isParty, CFG)
 	eq(v[1].free, 0, "A's seats held")
+	eq(v[1].kept, 2, "both kept for players")
 	eq(v[1].npc, false, "not an NPC party's")
-	-- A held: 2 free tables left, and taking one would leave 1 < 2: no NPC party is seated in the zone
-	eq(Seating.choose(v, "Hwa", 2, CFG, pick), nil, "NPC parties keep out")
-	-- the held table counts as a taken table for the reserve, as a sat one does: with an NPC party at B the zone has
-	-- one free table (C) for a floor of 2, so one NPC party is asked to leave (Seating.evictions)
+	-- A still counts free for the reserve (3 free, floor 2): an NPC party of 2 is seated, at B or C, never A
+	local g = Seating.choose(v, "Hwa", 2, CFG, pick)
+	truthy(g ~= nil and g.key ~= "A", "the NPC party picks another table")
+	-- an NPC party at B, C free, A held: the reserve counts A and C (2, the floor): nobody is sent home
 	local party = { party = true }
 	Claims.claim(b[1], party)
 	Claims.claim(b[2], party)
 	v = SeatGroups.view(groups, {}, isParty, CFG)
-	eq(Seating.evictions(v, CFG)["Lower.Rooms"], 1, "a hold evicts as a sat table does")
+	eq(Seating.evictions(v, CFG)["Lower.Rooms"], nil, "a fresh hold evicts nobody")
+	-- a player sat at C counts as today: the reserve has A alone (1 for a floor of 2), so B's party is asked to leave
+	c[1].Occupant = { Parent = "PlayerCharacter" }
+	v = SeatGroups.view(groups, {}, isParty, CFG)
+	eq(Seating.evictions(v, CFG)["Lower.Rooms"], 1, "a sat player table still evicts")
+	-- C empty again: nobody sent home; then a player sat at the held table A makes it a sat table: the reserve has C
+	-- alone (1 for 2), so B's party is asked to leave
+	c[1].Occupant = nil
+	v = SeatGroups.view(groups, {}, isParty, CFG)
+	eq(Seating.evictions(v, CFG)["Lower.Rooms"], nil, "C empty again")
+	a[1].Occupant = { Parent = "PlayerCharacter" }
+	v = SeatGroups.view(groups, {}, isParty, CFG)
+	eq(Seating.evictions(v, CFG)["Lower.Rooms"], 1, "the held table sat: counted as sat")
 end)
 
 test("Sit prompts: a player hold leaves the seat's Sit shown to everyone; an NPC's claim hides it", function()
