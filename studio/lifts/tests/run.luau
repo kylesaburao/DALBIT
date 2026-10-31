@@ -114,8 +114,10 @@ for _, a in FLOORS do
 		end
 	end
 end
-local CFG = { floors = FLOORS, ride = rideFn, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20 }
-local CFG_TABLE = { floors = FLOORS, ride = RIDE_TABLE, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20 }
+local CFG = { floors = FLOORS, ride = rideFn, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20,
+	arrivalLoadMax = 10 }
+local CFG_TABLE = { floors = FLOORS, ride = RIDE_TABLE, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20,
+	arrivalLoadMax = 10 }
 local STOP = CFG.doorTime + CFG.dwell + CFG.doorTime
 
 local function bank(ids: { string }, homes: { [string]: string }?, cfg: any?)
@@ -807,6 +809,55 @@ test("rider keep: two riders, two floors; no keep while a call is left, the keep
 	same(lines(ofKind(d:step(60), "Strand")), { "Strand A t=39.25 G" }, "set out at G at the keep's end")
 end)
 
+-- ---------------------------------------------------------------- the arrival load (brief 18 item 44a)
+test("arrival load: the doors stay shut till the destination has loaded for the riders; the keep counts from the opening", function()
+	local d = bank({ "A" }, { A = "151" })
+	d:aboard("A", true, 0)
+	d:car("A", "181", 0)
+	d:loading("A", true, 0) -- the runtime at RideStart: a player aboard, their streaming not done
+	same(lines(d:step(5.9)), { "RideStart A t=0 151>181 d=3.75", "RideEnd A t=3.75 181" }, "landed, doors shut")
+	local st = d:state("A")
+	truthy(st.loading and st.doors == "Closed" and not st.riding and st.floor == "181", "loading at 181")
+	d:loading("A", false, 6) -- every rider's streaming completed
+	same(lines(d:step(8)), {
+		"DoorsOpening A t=6 181 from=0 d=2",
+		"CarCallServed A t=6 181",
+		"DoorsOpen A t=8 181",
+	}, "loaded: the doors open")
+	eq(d:state("A").loading, false, "no longer loading")
+	truthy(d:state("A").kept, "the rider keep from the opening")
+	same(lines(ofKind(d:step(60), "Strand")), { "Strand A t=" .. (8 + CFG.strandTimeout) .. " 181" },
+		"StrandTimeout from the doors' opening, not the landing")
+end)
+
+test("arrival load: at most arrivalLoadMax; loaded during the ride, no wait", function()
+	local d = bank({ "A" }, { A = "151" })
+	d:car("A", "181", 0)
+	d:loading("A", true, 0)
+	same(lines(ofKind(d:step(30), "DoorsOpening")), { "DoorsOpening A t=" .. (3.75 + CFG.arrivalLoadMax) .. " 181 from=0 d=2" },
+		"never loaded: the doors open at the cap")
+	local e = bank({ "A" }, { A = "151" })
+	e:car("A", "181", 0)
+	e:loading("A", true, 0)
+	e:loading("A", false, 2) -- done before the ride's end
+	same(lines(ofKind(e:step(30), "DoorsOpening")), { "DoorsOpening A t=3.75 181 from=0 d=2" }, "opens at the ride's end")
+	-- a landing car is the cheapest for a hall call at its floor: it is about to open there
+	local f = bank({ "A", "B" }, { A = "151", B = "150" })
+	f:car("A", "181", 0)
+	f:loading("A", true, 0)
+	f:step(13)
+	f:hall("181", 13) -- A opens there in 0.75 s; B would ride 5.5 s
+	same(lines(f:step(13)), {}, "B does not ride: A, landing at 181, takes the call")
+	same(lines(f:step(30)), {
+		"DoorsOpening A t=13.75 181 from=0 d=2",
+		"CarCallServed A t=13.75 181",
+		"HallServed A t=13.75 181",
+		"DoorsOpen A t=15.75 181",
+		"DoorsClosing A t=21.75 181 from=1 d=2",
+		"DoorsClosed A t=23.75 181",
+	}, "served as it opens")
+end)
+
 test("ride durations match cfg.ride for all 12 ordered pairs, function and table forms", function()
 	local n = 0
 	for _, cfg in { CFG, CFG_TABLE } do
@@ -851,7 +902,7 @@ local function soak(seed: number, busy: number)
 	end
 	-- a stop with every hold and reopen, then at most up and down once over every floor, with the call's wait for a free
 	-- car and the ride in progress
-	local perStop = STOP + EXT * (CFG.dwell + 2 * CFG.doorTime)
+	local perStop = STOP + CFG.arrivalLoadMax + EXT * (CFG.dwell + 2 * CFG.doorTime)
 	-- and every car kept for a player at once: the call waits out a keep
 	local bound = HOLD + CFG.strandTimeout + perStop + rmax + 2 * (F - 1) * rmax + 2 * F * perStop
 
@@ -983,6 +1034,9 @@ local function soak(seed: number, busy: number)
 				end
 				if rng:NextNumber() < 0.01 then
 					d:aboard(id, rng:NextNumber() < 0.5, now)
+				end
+				if rng:NextNumber() < 0.02 then
+					d:loading(id, rng:NextNumber() < 0.5, now)
 				end
 			end
 			if rng:NextNumber() < 0.01 then

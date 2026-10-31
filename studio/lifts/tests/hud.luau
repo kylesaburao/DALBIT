@@ -108,6 +108,8 @@ local PHONE = { width = 844, view = 390 }
 local DESKTOP = { width = 1920, view = 1080 }
 local FLOORS = 4
 local NUMBER_W, NAME_W = 28, 90
+-- the loading word (Kit.Lifts.Hud.LoadingText) at ChipTextSize: NAME_W's width a letter ("SKY GARDEN", 10 letters)
+local LOADING_W = math.ceil(#HUD.LoadingText * NAME_W / #"SKY GARDEN")
 
 local function at(screen)
 	return LiftGui.place(screen.view, screen.view - TOPBAR, screen.width, FLOORS, NUMBER_W, NAME_W, HUD, D)
@@ -212,6 +214,9 @@ local function boxes(screen, where: string)
 	inside(box(figure.x, figure.y, figure.w, 0), box(chipPad, 0, l.gridW - 2 * chipPad, chipH), 0, where .. " figure")
 	truthy(figure.x + figure.w <= arrowCell.x + EPS, where .. " the figure clear of the arrow")
 	truthy(D.TitleTextSize < chipH, where .. " the figure's text under the title's height")
+	-- the loading word in the figure's place at ChipTextSize (LiftClient), estimated as NAME_W's width a letter
+	truthy(LOADING_W <= figure.w, string.format("%s %s (about %d) fits the figure's %d", where, HUD.LoadingText,
+		LOADING_W, figure.w))
 	inside(arrowCell, titleRow, 0, where .. " the arrow's cell in the title")
 	truthy(chipPad > 0, "ChipPaddingX clears the title's ends")
 	-- the floor buttons: one size, RowGap apart, inside the grid; their labels ChipPaddingX in, clear of each other
