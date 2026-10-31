@@ -491,3 +491,17 @@ both rec; 6b2 goes to design1 in brief 23)
       a piece (10 to 30% of NPC parties).
     - A bar drink carried to a grill table stays in your hand when you sit, and can be put down at an
       empty drink spot.
+    - Spills: the first two in a meal are just wiped up by a server. The 3rd costs 5 MOON ("-5 MOON
+      SPILL"), once per meal, never below 0.
+    - Fill speed: a shot glass in about 1 s, a beer glass in about 2 s. Holding about 0.5 s past full
+      spills.
+    - Glasses: every place's empty setting has its own shot glass beside the water cup. A beer order
+      brings beer glasses with the bottle, and the table's 2 extra shot glasses stay for guests.
+    - Somaek: a shot of soju poured into a beer glass makes a somaek, slightly paler, drunk like beer.
+    - Portions: shot 1 sip, beer glass 3, a swig from the soju bottle uses 1 shot. Rice bowl 5 bites,
+      stew pot 8 spoonfuls for the table, a banchan dish 6 pieces. A grill piece or a wrap is 1 bite.
+    - Water: a steel water bottle on every table, poured like any bottle. When it empties, a server
+      comes by to replace it. Its other uses are being asked.
+    - Toast: you raise what you're holding. Glasses clink in the middle, and everyone who raised a drink
+      sips after the clink. A diner with no drink raises an empty hand.
+    - No teaching hints; the glow is enough.
