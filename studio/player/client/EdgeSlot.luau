@@ -1,6 +1,6 @@
 -- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 29), shared by every
 -- disc's client (the settings gear, Settings; the STAFF disc, SkyPanel; the dance disc, DanceHud; the emote disc,
--- EmoteWheel; the photo disc, PhotoCamera; the EVENTS disc, EventsHud) and driven by the offline tests
+-- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera) and driven by the offline tests
 -- (studio/player/tests/edge.luau).
 -- Which discs are present is the module's too: Kit.Display.EdgePresence names the discs that come and go and the
 -- LocalPlayer attribute true while each is shown (STAFF for staff); every other disc in EdgeButtons (DANCE among them)
