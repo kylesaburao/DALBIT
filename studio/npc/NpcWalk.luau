@@ -21,6 +21,9 @@
 --                                    -- set onto it only when stuck; true when it walked there, else false and why
 --   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
+--   NpcWalk.roomNear(npc)            -- where to step out to when npc stands in a pocket narrower than the path agent
+--                                    -- (a stool's side): the nearest floor point round it with the path agent's room,
+--                                    -- in sight; nil when it has that room where it stands, or none is near (below)
 --   NpcWalk.clear(p, cfg, room)      -- whether a body can stand at p (a floor point): no collidable part but the
 --                                    -- caller's NPCs in a box room wide (StandRoom when nil) from StandStep over the
 --                                    -- floor to AgentHeight
@@ -60,7 +63,8 @@
 --
 -- An approach point with room for the path agent (a 2 * AgentRadius box clear, so it is on the navmesh) is preferred to
 -- one with room for a body alone (StandRoom): a walk from a point in a pocket narrower than the agent (a stool's side
--- against a rail) finds no path. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
+-- against a rail) finds no path. A walker that found none from such a pocket steps out of it to roomNear's point
+-- (stepOff), counted as stepOuts, and plans again from there. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
 -- so they are never counted slow.
 --
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
@@ -68,7 +72,8 @@
 -- that found no path and walked straight to the goal instead, a walk's first or a re-plan); each of those five also
 -- per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
 -- "staff"); paths (ComputeAsync calls: a walk's first and each
--- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), raycasts (floorUnder's and floorBy's),
+-- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), stepOuts (steps out of a pocket to
+-- roomNear's point, a caller's), raycasts (floorUnder's, floorBy's and roomNear's),
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
@@ -100,6 +105,7 @@ NpcWalk.stats = {
 	floorHits = 0,
 	overlaps = 0,
 	approaches = 0,
+	stepOuts = 0,
 }
 
 -- every seat's floorBy points, as found
@@ -289,6 +295,40 @@ function NpcWalk.approaches(seat, cfg)
 		return out
 	end
 	return NpcWalk.choose(sides, cfg.StandRings, ring, fit)
+end
+
+-- where to step out to from a pocket narrower than the path agent, where a walk finds no path (a stool's side against
+-- a rail or the next stool): nil when npc has room for the path agent (a 2 * AgentRadius box clear) where it stands, so
+-- the pocket is not why; else the nearest floor point round it with that room, no higher than StandStep over its feet
+-- and nothing tall between, on StandRings rings StandRoom apart from StandRoom out, StandDirs points each
+-- (NpcWalk.choose: the first ring's first with that room), or nil when there is none
+function NpcWalk.roomNear(npc)
+	local cfg = npc.cfg
+	local at = npc.root.Position
+	local feet = at - Vector3.new(0, NpcBody.rootHeight(npc), 0)
+	local wide = 2 * cfg.AgentRadius
+	if NpcWalk.clear(feet, cfg, wide) then
+		return nil
+	end
+	local up = Vector3.new(0, cfg.AgentHeight / 2, 0)
+	local function ring(i)
+		local out = {}
+		for k = 0, cfg.StandDirs - 1 do
+			local angle = 2 * math.pi * k / cfg.StandDirs
+			out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (i * cfg.StandRoom)
+		end
+		return out
+	end
+	local function fit(off)
+		local p = NpcWalk.floorUnder(feet + off, cfg.AgentHeight / 2, cfg)
+		if p and p.Y <= feet.Y + cfg.StandStep and NpcWalk.clear(p, cfg, wide)
+			and castFixed(at, p + up - at, cfg, true) == nil
+		then
+			return p, 2
+		end
+		return nil, 0
+	end
+	return NpcWalk.choose({}, cfg.StandRings, ring, fit)[1]
 end
 
 -- step off seat to point, the approach it walked up from (a path got it there, so the next one starts from it), or its
