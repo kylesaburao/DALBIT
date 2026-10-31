@@ -1129,9 +1129,12 @@ Kit.Atmosphere.Interiors = {
 	EaseS = 1,              -- seconds a change of zone takes: an eye adjusting through a doorway, not a cut
 	Entries = {
 		-- the lift halls (Core.floor) and the lift cabs (LiftBuild): their spots' pools and shadows carry the light. A
-		-- third of the ambient leaves the floor between the pools dark but walkable under the hall's faint fill; the
-		-- floor's exposure is kept (raising it would lift the pools with the dark between them)
-		LiftHall = { AmbientScale = 0.3, Exposure = 0 },
+		-- quarter of the ambient (the walnut walls and ceiling take more of it than dark stone) leaves the floor
+		-- between the pools dark but walkable under the glowing slots' faint fill and the end wall's hanji; the
+		-- floor's exposure is kept (raising it would lift the pools with the dark between them). The cab uses the
+		-- halls' entry: it opens onto them, so a rider sees the hall as a guest in it does, and its own LiftCar light
+		-- (Kit.Display.Led, 1.5) keeps it bright inside
+		LiftHall = { AmbientScale = 0.25, Exposure = 0 },
 	},
 }
 -- each entry's own key as its `name`, so callers pass the entry table and never type the string

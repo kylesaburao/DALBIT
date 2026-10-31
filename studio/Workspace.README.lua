@@ -159,17 +159,32 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   over its middle (5c3-31), a planter with a clipped shrub;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
-                  exit sign (section 15). Lit dramatic and dim (brief 13
-                  item 23, Kit.LiftHall; every lift hall, G, 150, 151 and
-                  181, the same way): mostly dark under a dim fill from
-                  the ceiling (the Kit's darkest floor value) and an
-                  interior zone that darkens the ambient (section 9,
+                  exit sign (section 15). Korean modern (brief 15 item
+                  27, Kit.LiftHall, Core.floor; every lift hall, G, 150,
+                  151 and 181): a dark stone wainscot to knee height
+                  (WAINSCOT_H, the planters' height) with walnut slats
+                  over it to the ceiling, HWA's slatted screens' section
+                  and pitch, flush with the wainscot's face; the lift
+                  doors in their architraves, their displays and the call
+                  panels set into the slats in dark reveals (REVEAL);
+                  the core's concrete face behind its slats on a matte
+                  black backing. A walnut slat ceiling of deep battens
+                  along the hall, four of its slots glowing (Glow) with
+                  the hall's fill. On the end wall over the console a
+                  walnut-framed backlit hanji panel, and on the
+                  MoonFloors (150, 151, 181; G's concourse has its own
+                  moon) a lit moon disc in a walnut ring above the floor
+                  number. Lit dramatic and dim (brief 13 items 23, 24):
+                  mostly dark under the slots' faint fill (the Kit's
+                  darkest floor value shared among them) and an interior
+                  zone that darkens the ambient (section 9,
                   "Interiors"), on a polished pale stone floor, with
                   tight warm spots, shadowed, each in a small glowing
-                  downlight disc on the ceiling: one on each lift door
-                  and the floor in front of it, one on the floor number,
-                  one on the vase and one on each planter. The exit sign glows on its own (Neon), and
-                  LiftBuild's call panels and displays are lit.
+                  downlight disc under the ceiling slats: one on each
+                  lift door and the floor in front of it, one on the
+                  floor number, one on the vase and one on each planter.
+                  The exit sign glows on its own (Neon), and LiftBuild's
+                  call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
                   end of an A7 table on slim legs, on a rug. Over the
@@ -863,9 +878,13 @@ user's approval; built-in Material, Color3 RGB):
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
-BlackStone walls with graphite lift doors and a LiftHallFloor floor (the Stone
-colour in Marble, no Reflectance: a polished pale stone that shows the spots'
-pools; brief 13 item 24); the lift cars' floors LobbyFloor (BlackStone); lower HWA board-formed Charcoal walls,
+LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
+the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
+Marble, no Reflectance: a polished pale stone that shows the spots' pools;
+brief 13 item 24), the end wall's hanji (Hanji) in a walnut frame with the
+LiftHallMoon disc, LiftHallBacking (PanelBack) behind the slats on the core's
+concrete face, LiftHallGlow (Glow) in the ceiling slots (brief 15 item 27); the
+lift cars' floors LobbyFloor (BlackStone); lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
 (UmbraCeiling), Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
 private rooms Walnut; kitchen wall, counter wall and back upstand Stainless;
@@ -966,9 +985,11 @@ Rule             All architectural light is hidden: coves, wall washers,
                   (below); in UMBRA only, its chandeliers, sconces, fringed
                   lamps and fireplace (U2);
                   in ECLIPSE only, its light rig and table pucks; in the
-                  lift halls, the small Glow downlight disc round each
-                  spot (Kit.LiftHall), so a guest sees where each pool
-                  comes from. One warm
+                  lift halls (Kit.LiftHall), the small Glow downlight disc
+                  round each spot, so a guest sees where each pool comes
+                  from, the glowing ceiling slots, the backlit hanji panel
+                  and its moon (LiftHallMoon: the Glow's Neon in the Oak
+                  colour, brighter than the hanji, never white). One warm
                   colour temperature everywhere except inside ECLIPSE
                   (below).
 Mood by zone      Main floor bright and open; lower floor dark and intimate;
@@ -1056,8 +1077,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   and embers (EmberLight PointLight 1.2 / 8, fire colour) on
                   every grill table; oak-raft downlights (0.3 / 25); the
                   portal soffit lines; the lift halls (Kit.LiftHall, all
-                  shadowed: the ceiling's fill LiftHallFill SurfaceLight
-                  0.12 / 24, the darkest floor value; a LiftDoorSpot
+                  shadowed: the fill LiftHallFill SurfaceLight on each of
+                  the four glowing ceiling slots, 0.03 / 24, the darkest
+                  floor value 0.12 shared among them; the end wall's
+                  hanji panel's Panel light and its moon's Moon light; a LiftDoorSpot
                   SpotLight at a grill hood's 3 on each lift door, its
                   cone from the leaves at a standing guest's height to
                   the floor a door's width out; LiftSignSpot, LiftVaseSpot
@@ -1164,7 +1187,7 @@ Interiors         (brief 13 item 24, the user's yes to a local per-zone
                   its Exposure is added to the exposure, on top of the
                   hour, the floor's exposure and the rain; where zones
                   overlap the darkest entry holds; every change eases
-                  over EaseS (1 s). Entries: LiftHall (AmbientScale 0.3,
+                  over EaseS (1 s). Entries: LiftHall (AmbientScale 0.25,
                   Exposure 0), on every lift hall (Core.floor's
                   LiftHallZone, floor to ceiling over the ceiling's
                   footprint) and every lift cab (LiftBuild's Cab, riding
