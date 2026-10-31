@@ -3484,8 +3484,10 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then
-                the east), each an Atomic model at its shaft, its floor
-                flush with the landing: stainless walls, ceiling and
+                the east), each a Persistent model (every client always
+                has every car, so a rider's cab is there wherever the
+                server moves it) at its shaft, its floor flush with the
+                landing: stainless walls, ceiling and
                 door leaves on a stone floor, a brass handrail, a Glow
                 diffuser with the LiftCar light, the operating panel, and
                 the Cab (an invisible region: inside; a LiftHall interior
@@ -3548,8 +3550,11 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 Door times SlideTime; Dwell open; someone in the doorway
                 (root outside the Cab: a rider at the cab's front edge
                 does not count) keeps them open and reopens closing ones,
-                at most ReopenLimit times a closing. A player may hold
-                them so; an NPC never past its party's boarding hold:
+                at most ReopenLimit times a closing, and each body
+                DoorHoldMax (30 s) at most from stepping into the
+                doorway; then it stops counting until it leaves and
+                comes back, and the doors close as their dwell allows
+                (nobody is pushed). A player may hold them so; an NPC never past its party's boarding hold:
                 as it ends, a guest in the doorway is set onto its car
                 spot if aboard, else its lobby point (5o-45). Each
                 car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
@@ -3569,9 +3574,37 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
                 server streams every rider's destination in
-                (RequestStreamAroundAsync); then the car and everyone in
-                its Cab move by PivotTo to the destination, the chime
-                sounds and the doors open. Everyone inside rides together.
+                (RequestStreamAroundAsync); then the car and everyone
+                aboard move by PivotTo to the destination and the chime
+                sounds. The doors stay shut (Dispatch's Landing; the HUD
+                reads LOADING) until every rider's streaming request has
+                completed, Kit.Lifts.ArrivalLoadMax (10 s) at most, then
+                open. Everyone aboard rides together: a player aboard as
+                the ride started whom the server no longer sees aboard at
+                its end (a lagging client's stale position) is set at
+                their place in the cab as it started.
+Aboard          A player any part of whom is in the car's Cab, or whose
+                root is over the cab's floor within AboardReach (the
+                cab's height: mid-jump); an NPC by its root in the Cab
+                (Lifts.aboard). Aboard counts for the carry, the
+                streaming, the LiftCar attribute, the HUD's requests,
+                the rider keep and the void net. No jump locks.
+Rider keep      A car whose doors open at the end of a ride with a player
+                still aboard and no car call left keeps them open for
+                them (its strips pulse): no hall call (its assigned ones
+                go to the bank's other cars) and no NPC ticket, until
+                they step out, a rider's floor or close request (the car
+                goes on with everyone aboard, as before), or
+                Kit.Lifts.StrandTimeout (20 s) from the opening: then
+                every player still aboard is set out in front of the
+                car's doors, facing into the hall (Lifts.front), and the
+                car is free. A player riding on to a floor still called
+                is never kept for.
+Void net        Every Scan, a player whose root is in a shaft's footprint
+                and not within AboardReach over that shaft's car's floor
+                is set back in the cab that carried them while it stands
+                at that floor, else in front of that shaft's door on the
+                nearest live floor.
 HUD             A panel ScreenMargin in from the screen's left
                 (Kit.Lifts.Hud.Side), centred in the usable height
                 (under the topbar's inset), shown only while the
@@ -3588,6 +3621,8 @@ HUD             A panel ScreenMargin in from the screen's left
                 (its ring RingLit, its labels Primary; the rest a dim
                 ring and Secondary labels); door open and close (a bar
                 with a chevron each side pointing out or in), Secondary.
+                While the car is Loading the title reads LOADING
+                (Hud.LoadingText, at ChipTextSize) in the floor's place.
                 Every floor button is ChipHeight tall and as wide as the
                 widest number and name with ChipPaddingX each side, RowGap
                 between buttons, SectionGap between the title, the floors
@@ -3622,7 +3657,7 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -3888,7 +3923,9 @@ Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 -2040: two floor modules under the ground, under the
                 district's lowest part (district_plan.py check F), so a
                 player at the street is never removed (Build5o.settings
-                wrote -2040 in MOONLIGHT).
+                wrote -2040 in MOONLIGHT). A player in a lift shaft's
+                void is set out on the nearest live floor first (section
+                22, Void net).
 
 
 26. THE REACH BAND (phase 5o)
