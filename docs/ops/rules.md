@@ -81,7 +81,8 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   on furniture, counters and tables. Build no anti-climb or anti-jump
   measures; barriers only where the plan needs them (envelope, edges, room
   and back-of-house access such as the kitchen's west upstand); ask the
-  director before any other restriction (README §17).
+  director before any other restriction (README §17). A fall edge gets the
+  updraft (README §32, `Kit.Updraft`), never an invisible wall (brief 30).
 - **No middle dot in the game** (the user, 2026-10-29: "remove "·" from
   everywhere in the game, and document to not add it ever again"): no sign,
   label, UI text or script string in the place uses U+00B7. Use a space or a
