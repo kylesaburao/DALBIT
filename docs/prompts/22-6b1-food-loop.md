@@ -147,3 +147,9 @@ both rec; 6b2 goes to design1 in brief 23)
    alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
    fallback, then stop.
 ```
+13. 6c hooks (agreed by builder2 and builder5, within 6c-design 28; the director accepts the small
+    scope addition):
+    - Table flair: Setting.equip(player, slots) and Setting.flairBuilder(slot, fn); builder1 builds them in A5.
+    - Gift orders: builder2 owns the menu's SEND chip, the ticket and the FROM <NAME> card, in the B3
+      panel pass. 6c owns the rule through FoodBus.setGiftRule; gifts stay off until the rule is
+      registered, and a GiftDelivered event goes to 6c.
