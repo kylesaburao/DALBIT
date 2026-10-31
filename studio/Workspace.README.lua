@@ -186,8 +186,8 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   and on the
                   MoonFloors (150, 151, 181; G's concourse has its own
                   moon) the moon jar (Build/Moon, Kit.Moon.LiftHall, 64
-                  cells, about 435 parts; section 5) in a walnut ring
-                  above the floor number, its upper base disc carrying
+                  cells, about 437 parts; section 5) in its stainless
+                  bezel above the floor number, its upper base disc carrying
                   the hall's Moon light. Lit dramatic and dim (brief 13
                   items 23, 24): mostly dark under the slots' faint fill
                   (the Kit's darkest floor value shared among them) and an interior
@@ -230,10 +230,12 @@ Core south face   From the wall datum to two bands under the soffit, a
                   hanji field: the translucent cream
                   hanji in an oak grid of 6 x 3 cells across the core's 48,
                   lit from behind by glow sheets. In it, on the entry axis
-                  over the core door, the moon (the user, item 23.3): a
-                  round disc 16 across, its foot on the rafts' line 24
-                  above the main floor and its top 40 above it: a moon
-                  jar (Build/Moon, below) on a dark mount, its Moon light
+                  over the core door, the moon (the user, item 23.3) in
+                  its 16-square bay, centred 32 above the main floor (its
+                  bay's foot on the rafts' line 24): a moon jar
+                  (Build/Moon, below) in its bezel, sized (MOON_R, about
+                  7.47) so the bezel stops MOON_CLEAR inside the bay's
+                  oak members, on a dark mount, its Moon light
                   shining from its face like the light shaft's (section
                   8's third round form); no glass in front of it. The
                   four grid cells it covers are one bay, dark behind the
@@ -259,11 +261,22 @@ The moon          Build/Moon.build(parent, centre, radius, facing, front,
                   Lower, off centre by a percent or two of the radius),
                   each in its plan tone, the lower COPLANAR_SET inside
                   the upper at both ends; their round rims are the
-                  gently lopsided edge. Tiles: greedy rectangles of one
-                  tone over the cells wholly inside a half, all faces in
-                  one plane. A plan is a number of cells across, so a
-                  moon's part count is its plan's at any radius: 32
-                  cells 184 parts, 48 313, 64 435, 96 1,058. The hall's
+                  gently lopsided edge. Round it, the bezel (brief 15
+                  item 35): a slim mounting ring in the lift doors' dark
+                  brushed stainless (Kit.Finish.MoonBezel), a disc round
+                  each half Kit.Moon.BezelW (half the lift architrave)
+                  wider, so its width is even round the lopsided
+                  outline; its face Kit.Moon.BezelD behind the bases'
+                  faces, its back as far in front of theirs, no two of
+                  the four discs on one plane. A caller sizes the moon
+                  by Kit.Moon.radius(extent), the radius whose bezel
+                  reaches extent (Kit.Moon.reach). Tiles: greedy
+                  rectangles of one tone over the cells wholly inside a
+                  half, all faces in one plane. A plan is a number of
+                  cells across, so a moon's part count is its plan's at
+                  any radius: 32 cells 186 parts, 48 315, 64 437, 96
+                  1,060 (the bases and the bezel's two discs
+                  included). The hall's
                   moon uses Kit.Moon.Hall (96 cells), the lift halls'
                   Kit.Moon.LiftHall (64). Neon (the section 9
                   exception), each tone times its use's Scale;
@@ -1020,10 +1033,10 @@ turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
 (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
 tables and stools that echo the halo's rings and the corona overhead, and the
 drink-ledge rings round its columns. The third recorded exception is the
-hall's moon (the user, items 23.3 and 33): a round disc 16 across on the core's
-south face, from 24 to 40 above the main floor, a glowing moon jar (Build/Moon,
-section 5) whose two halves make its outline gently lopsided, as a hand-thrown
-jar's; the brand is moonlight, and a round form over the entrance is the one
+hall's moon (the user, items 23.3, 33 and 35): a round form in a 16-square bay
+on the core's south face, from 24 to 40 above the main floor, a glowing moon jar
+(Build/Moon, section 5) in a slim stainless bezel, whose two halves make its
+outline gently lopsided, as a hand-thrown jar's; the brand is moonlight, and a round form over the entrance is the one
 place on the main floor a curve earns. The stair's
 landing pendant echoes it in opal globes (balls). The rest of the building
 stays square.
@@ -2535,7 +2548,7 @@ inside them, props in each zone's Props folder:
              hangers, G2), the kitchen's east wall (12 high) with its door
              leaf open flat against it; no Furniture folder (the slice's
              two tables build in Main/Dining). Zones (parts, offline): Hall
-             2,043 + Props 400 (host desk and wordmarks, DJ, channels with
+             2,045 + Props 400 (host desk and wordmarks, DJ, channels with
              cubes, standing tables, the waiting lounge, meat fridge,
              coffee bar, living and wine walls, head planters, vase
              plinths, seokdeung, the hanji field and moon, the hanji

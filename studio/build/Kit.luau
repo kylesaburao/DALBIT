@@ -2361,7 +2361,7 @@ Kit.Moon = {
 -- shows the plan's colours as they are, lit by the caller's light
 Kit.Moon.Material = Enum.Material.Neon
 -- per use: the plan (Cells, a Kit.Moon.Cells entry) and the Neon colour scale (Scale; a Play look calibrates it)
-Kit.Moon.Hall = { Cells = 96, Scale = 0.5 }      -- the main hall's moon and G's (Hall.moonField), 16 across
+Kit.Moon.Hall = { Cells = 96, Scale = 0.5 }      -- the main hall's moon and G's (Hall.moonField), in its 16 bay
 Kit.Moon.LiftHall = { Cells = 64, Scale = 0.45 } -- the lift halls' (Core.floor's moonDisc): their ambient zone is
                                                  -- dimmer (ambient times 0.25), so a touch under the hall's
 -- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
@@ -2969,6 +2969,28 @@ Kit.Finish.LiftDoorDark = { M.Metal, rgb(62, 64, 67) }
 Kit.Finish.LiftDoorSeam = Kit.Palette.Hood          -- the reveal between a lift door's leaves (Kit.Lifts.Seam): matte
                                                     -- black, darker than the leaves, so it reads as a shadow line
 Kit.Finish.LiftFrame = Kit.Finish.LiftDoorDark      -- the lift doors' architraves: the leaves' graphite, one dark portal
+-- The moons' bezel (brief 15 item 35; Build/Moon builds it round every moon): a slim mounting ring in the lift doors'
+-- dark brushed stainless, following the jar's lopsided outline (a disc round each half, BezelW past it), its face
+-- BezelD behind the jar's base discs' faces
+Kit.Finish.MoonBezel = Kit.Finish.LiftFrame
+Kit.Moon.BezelW = Kit.Detail.LIFT_FRAME_W / 2 -- half the lift doors' architrave: slim on the lift halls' small moons
+Kit.Moon.BezelD = 2 * Kit.Detail.COPLANAR_SET -- past the lower base disc's face (COPLANAR_SET behind the upper's)
+-- A moon's outer reach from its centre at radius R (the farthest point of its halves' discs, and the bezel round
+-- them), and the radius R whose reach is `extent`: the size a caller fits a moon and its bezel into a frame or bay by.
+local MOON_REACH = 0
+for _, h in { Kit.Moon.Upper, Kit.Moon.Lower } do
+	MOON_REACH = math.max(MOON_REACH, math.sqrt(h[1] * h[1] + h[2] * h[2]) + h[3])
+end
+function Kit.Moon.reach(R)
+	return R * MOON_REACH + Kit.Moon.BezelW
+end
+function Kit.Moon.radius(extent)
+	return (extent - Kit.Moon.BezelW) / MOON_REACH
+end
+-- the hall's moon (and G's, Hall.moonField): its bezel MOON_CLEAR inside the oak members round its bay (the grid lines
+-- at the moon's square, MOON_D)
+Kit.Detail.MOON_CLEAR = Kit.Detail.HANJI_W -- a grid member's width clear, as the lift halls' MOON_GAP
+Kit.Detail.MOON_R = Kit.Moon.radius(Kit.Detail.MOON_D / 2 - Kit.Detail.HANJI_W / 2 - Kit.Detail.MOON_CLEAR)
 Kit.Finish.LiftHeadInfill = Kit.Finish.LobbyWall    -- the lobby wall over each landing door's head (Core.floor)
 -- the lift doors' held strips (Kit.Lifts.HeldStrip): Neon, dark at rest (black Neon gives no glow), pulsed to amber,
 -- the one warm warning light on the doors (the user's, 2026-10-30)
@@ -5744,8 +5766,7 @@ LH.CEIL_D = 2 * LH.SLAT_W               -- the ceiling slats' depth under the sl
 LH.GLOW_SLOTS = 4                       -- ceiling slots that glow, evenly across the hall: a few soft lines
 LH.FRAME_W = 2 * Kit.Detail.HANJI_W     -- the hanji panel's walnut frame members: twice the main floor's hanji grid
                                         -- members, a border that stands apart from the slats beside it
-LH.MOON_RING = Kit.Detail.HANJI_W       -- the moon's walnut ring round its disc: a hanji grid member's width
-LH.MOON_GAP = Kit.Detail.HANJI_W        -- the moon's ring clear of the frame and of the floor number under it
+LH.MOON_GAP = Kit.Detail.HANJI_W        -- the moon's bezel clear of the frame and of the floor number under it
 -- the end wall's hanji panel over the floor, from the console's top to the ceiling slats' underside
 LH.PANEL_Z0 = Kit.Detail.CONSOLE_Z
 LH.PANEL_Z1 = Plan.LOBBY_H - LH.CEIL_D
@@ -5754,13 +5775,14 @@ LH.PANEL_Z1 = Plan.LOBBY_H - LH.CEIL_D
 LH.PLATE_TOP = Kit.Detail.WORDMARK_CORE_Z + Kit.Detail.FLOOR_SIGN_LINE * Kit.Detail.SIGN_LEADING
 	+ Kit.Detail.SIGN_MARGIN
 -- The end wall's moon disc on a panel spanning plan a0..a1 along the back wall: its centre along the wall and its
--- height over the floor, and its radius (without its ring): as large as fits inside the panel's frame (FRAME_W) and
--- over the floor number plate (PLATE_TOP), MOON_GAP clear of both, its ring (MOON_RING) included. The one source for
--- the disc's size and place (Core.floor, and any moon constructor that draws it).
+-- height over the floor, and its radius (Moon.build's, without its bezel): as large as fits inside the panel's frame
+-- (FRAME_W) and over the floor number plate (PLATE_TOP), MOON_GAP clear of both, its bezel included
+-- (Kit.Moon.radius). The one source for the disc's size and place (Core.floor, and any moon constructor that draws
+-- it).
 function LH.moon(a0, a1)
 	local w, g = LH.FRAME_W, LH.MOON_GAP
 	local lo, hi = math.max(LH.PANEL_Z0 + w, LH.PLATE_TOP) + g, LH.PANEL_Z1 - w - g
-	local r = math.min((a1 - a0) / 2 - w - g, (hi - lo) / 2) - LH.MOON_RING
+	local r = Kit.Moon.radius(math.min((a1 - a0) / 2 - w - g, (hi - lo) / 2))
 	assert(r > 0, "Kit.LiftHall.moon: no room for the moon on the end wall")
 	return (a0 + a1) / 2, (lo + hi) / 2, r
 end
@@ -5773,9 +5795,9 @@ LH.Console = { [Kit.Lifts.STREET] = LH.CONSOLE_LOWER, [Kit.Lifts.LOWER] = LH.CON
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
 LH.MoonFloors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }
--- the hall's shared finishes (Kit.Finish.LiftHall*): walnut for every slat, frame and ring; dark stone for the
+-- the hall's shared finishes (Kit.Finish.LiftHall*): walnut for every slat and frame; dark stone for the
 -- wainscot; the floor's pale stone (LiftHallFloor) for stone accents
-Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, the panel's frame, the moon's ring
+Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, the panel's frame
 Kit.Finish.LiftHallStone = Kit.Palette.BlackStone    -- the wainscot: the walls' own dark stone
 Kit.Finish.LiftHallBacking = Kit.Finish.PanelBack    -- behind the wall slats: matte black, so the slats read
 Kit.Finish.LiftHallGlow = Kit.Palette.Glow           -- the glowing ceiling slots and the hanji panel's backlight
