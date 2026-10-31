@@ -5191,7 +5191,9 @@ Kit.ClubLife = {
 		Club = { Club = 0.7, Arms = 0.2, Hard = 0.1 },
 	},
 	PhraseBeats = 32,           -- a phrase: 8 bars of 4/4, the unit club tracks are built in
-	DropBoost = 1,              -- phrases after each drop in which the hard share rises (the user: one phrase)
+	DropBoost = 1,              -- phrases after each drop in which the hard share rises (the user: one phrase), on a
+	                            -- hard track or in the event only (DanceTempo.hyped, the modes table): a club track's
+	                            -- drop on a normal night lifts nothing
 	DropLift = 0.2,             -- the hard share's rise then, the other sets scaled down to make room: a hard track's
 	                            -- 70% becomes 90%, a club track's 10% becomes 30%
 	ClubberHard = 2,            -- an experienced clubber (brief 18 item 25, about a third of the crowd) weighs the

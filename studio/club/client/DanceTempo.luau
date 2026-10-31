@@ -20,9 +20,10 @@
 --                                               -- speed rule's multiple that keeps a move's beats on the track's
 --   DanceTempo.lock(name, bpm, target)          -- speed(name, bpm) * snap(target): the tempo-synced speed times the
 --                                               -- beat-locked multiple nearest target
+--   DanceTempo.hyped(eventOn, key)              -- whether the club is at its hype: the event on, or track key in the
+--                                               -- club's hard set (the speed's rule and the drop lift's, ClubDance)
 --   DanceTempo.hype(eventOn, key)               -- the speed target every dancer plays at (brief 18 item 28):
---                                               -- Kit.ClubLife.HardSpeed while the event is on or track key is in the
---                                               -- club's hard set, else 1; lock(name, bpm, hype(...)) is a dance's speed
+--                                               -- Kit.ClubLife.HardSpeed while hyped, else 1; lock(name, bpm, hype(...)) is a dance's speed
 --                                               -- (the crowd's, the DJs' and the players' in ECLIPSE, a player's slider
 --                                               -- times it)
 --   DanceTempo.use(deps)                        -- offline only (the tests): { beats = DanceBeats, cues = ClubCues,
@@ -153,12 +154,12 @@ function DanceTempo.lock(name: string, bpm: number?, target: number): number
 	return DanceTempo.speed(name, bpm) * DanceTempo.snap(target)
 end
 
+function DanceTempo.hyped(eventOn: boolean, key: string?): boolean
+	return eventOn or (key ~= nil and table.find(get().hard, key) ~= nil)
+end
+
 function DanceTempo.hype(eventOn: boolean, key: string?): number
-	local d = get()
-	if eventOn or (key ~= nil and table.find(d.hard, key) ~= nil) then
-		return d.hardSpeed
-	end
-	return 1
+	return if DanceTempo.hyped(eventOn, key) then get().hardSpeed else 1
 end
 
 return DanceTempo
