@@ -97,7 +97,13 @@ Kit.Palette = {
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
-	LobbyFloor = Kit.Palette.BlackStone,      -- lift lobby: dark stone, brass lift doors
+	LobbyFloor = Kit.Palette.BlackStone,      -- the lift cars' floors (LiftBuild): dark stone
+	-- the lift halls' floor (Core.floor, brief 13 item 24): a polished pale stone, the house's warm Stone colour in
+	-- the Marble of its one polished stone (PolishedBlack), so the spots' pools and the brass doors' light show on it
+	-- against the dark BlackStone walls (the Slate floor took too little of them to read). No Reflectance: a
+	-- windowless hall would mirror the sky's cubemap evenly over the floor, the flat look this floor is to end;
+	-- Marble's own sheen carries the polish
+	LiftHallFloor = { Kit.Palette.PolishedBlack[1], Kit.Palette.Stone[2] },
 	LobbyWall = Kit.Palette.BlackStone,
 	LiftDoor = Kit.Palette.Brass,
 	CoreDoor = Kit.Palette.Brass,
@@ -726,8 +732,8 @@ end
 -- Keys: per keyframe, its ClockTime and every value that moves, grouped by the instance that carries it (the
 -- Lighting service itself, or Lighting's child of that class) under its property names; every key has the same
 -- groups and properties. Golden is today's frozen look (README section 9) exactly. Held at every hour, so not here:
--- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14), Bloom, ColorCorrection's Contrast,
--- Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
+-- Ambient (the interiors' and the lower floor's tuning, LS2 and LS14; inside an interior zone SkyCycle scales it
+-- with OutdoorAmbient, Interiors below), Bloom, ColorCorrection's Contrast, Saturation and Tint, ShadowSoftness, EnvironmentSpecularScale, the moon's angular size, LightingStyle and
 -- GeographicLatitude.
 -- The light itself (the Lighting test at latitude 37.5, DECISIONS 5d-21 to 5d-24): the sun sets at ClockTime 18.00,
 -- bearing 256 degrees, and its direct light is gone by 17.95; there is no directional light from about 18.0 to
@@ -1108,6 +1114,38 @@ do
 	Kit.Atmosphere.Panel.Keys = table.concat(Kit.Atmosphere.Jumps, ",")                 -- the day's order
 	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
+end
+
+-- Interior ambient zones (brief 13 item 24): the frozen Ambient and OutdoorAmbient light every surface evenly, even
+-- in a windowless room, so a room lit by its own spots reads flat. Inside a zone each client darkens them on top of
+-- the day's look: SkyCycle multiplies both by its entry's AmbientScale and adds its Exposure to
+-- ExposureCompensation, so the cycle still shapes the result at every hour, and rain and cues still work. A zone is
+-- a hidden part tagged Tag (Kit.interior) naming its entry in its Attribute; the test point is the camera, inside
+-- the part's oriented box. Where zones overlap, the darkest entry (the lowest AmbientScale) holds. Going in or out,
+-- or from one entry to another, eases over EaseS. Published on SkySync as the Interiors Configuration.
+Kit.Atmosphere.Interiors = {
+	Tag = "DalbitInterior", -- the CollectionService tag on every zone part
+	Attribute = "Interior", -- a zone part's attribute: the name of its entry in Entries
+	EaseS = 1,              -- seconds a change of zone takes: an eye adjusting through a doorway, not a cut
+	Entries = {
+		-- the lift halls (Core.floor) and the lift cabs (LiftBuild): their spots' pools and shadows carry the light. A
+		-- third of the ambient leaves the floor between the pools dark but walkable under the hall's faint fill; the
+		-- floor's exposure is kept (raising it would lift the pools with the dark between them)
+		LiftHall = { AmbientScale = 0.3, Exposure = 0 },
+	},
+}
+-- each entry's own key as its `name`, so callers pass the entry table and never type the string
+for name, entry in Kit.Atmosphere.Interiors.Entries do
+	entry.name = name
+end
+
+-- Tag part as an interior zone (Kit.Atmosphere.Interiors) of `entry`, one of Interiors.Entries. Returns part.
+function Kit.interior(part, entry)
+	local I = Kit.Atmosphere.Interiors
+	assert(I.Entries[entry.name] == entry, "Kit.interior: the entry isn't one of Kit.Atmosphere.Interiors.Entries")
+	part:SetAttribute(I.Attribute, entry.name)
+	game:GetService("CollectionService"):AddTag(part, I.Tag)
+	return part
 end
 
 -- Detailing that the plan does not dimension. One entry per value.
@@ -5153,25 +5191,41 @@ end
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
 	Color = Kit.Display.Led }
 
--- The lift halls (G, 150, 151 and 181; brief 13 item 23): dramatic and dim. A dim fill from the ceiling slab keeps
--- the floor walkable (Core.floor); tight warm spots, shadows on, pick out each lift door and the floor in front of it
--- (Core.floor, so every hall), and the floor number plate, the console's vase and the planters (Circulation.lobby,
--- 150 and 151). The exit sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a
--- hidden carrier on the ceiling (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
--- (LOBBY_H, DOOR_H, LIFT_DOOR and the pieces' sizes).
+-- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24): dramatic and dim. A faint fill from the ceiling slab
+-- keeps the floor walkable (Core.floor), the hall darkens the ambient as an interior zone (Kit.Atmosphere.Interiors
+-- LiftHall) and its floor is a polished pale stone (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots,
+-- shadows on, pick out each lift door and the floor in front of it (Core.floor, so every hall), and the floor number
+-- plate, the console's vase and the planters (Circulation.lobby, 150 and 151). The exit sign and the call buttons glow
+-- on their own (Neon) and take no light. Each spot hangs from a hidden carrier on the ceiling inside a visible
+-- downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry (LOBBY_H, DOOR_H,
+-- LIFT_DOOR, AVATAR_H and the pieces' sizes).
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
--- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness under the frozen Lighting's ambient), so
--- the floor between the spots' pools reads dark but walkable and the pools and shadows carry the hall's light
+-- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness), so the floor between the spots' pools
+-- reads dark but walkable and the pools and shadows carry the hall's light
 LH.DARKEST_FLOOR = 0.12
--- a spot's target lies this fraction of its Range away: a SpotLight fades to nothing at its Range, so a target at
--- four fifths of it still gets a pool that reads (an HWA downlight meets its floor at the same fraction)
-LH.REACH = 0.8
+-- a spot's target lies this fraction of its Range away: a SpotLight's light falls off toward nothing at its Range,
+-- so at half of it the target sits in the beam's bright core, not in the tail
+LH.REACH = 0.5
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling's underside
 LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
+-- the downlight disc round each spot's carrier, flush under the ceiling: the house's hidden downlight's size
+-- (DOWNLIGHT across) and its lit diffuser's depth (DIFFUSER_T), so a guest sees where each pool comes from
+LH.DISC_D = Kit.Detail.DOWNLIGHT
+LH.DISC_H = Kit.Detail.DIFFUSER_T
+LH.DISC = Kit.Palette.Glow -- the house's diffuser glow (README section 9: Neon only at low value)
 -- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
--- beam comes down the leaves steeply, under the floor indicator over the head, onto the floor at their foot
+-- beam comes down the leaves steeply, under the floor indicator over the head
 LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+-- the door spot's cone, in the vertical plane through the door's middle (angles from straight down, toward the
+-- leaves positive): its edge toward the door meets the leaves at a standing guest's height (AVATAR_H), so the brass
+-- shines where a guest stands, and its far edge meets the floor a door's width (LIFT_DOOR) out from the leaves; its
+-- axis halves the two
+local doorUp = math.atan(LH.DOOR_SET / (LH.MOUNT_Z - Plan.AVATAR_H))
+local doorFar = math.atan((LH.DOOR_SET - Plan.LIFT_DOOR) / LH.MOUNT_Z)
+local doorAxis = (doorUp + doorFar) / 2
+-- the door spot's aim: the floor point under its axis, this far out from the leaves' hall face
+LH.DOOR_AIM = LH.DOOR_SET - LH.MOUNT_Z * math.tan(doorAxis)
 -- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
 -- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
 LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
@@ -5179,23 +5233,21 @@ LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
 local function cone(width, dist)
 	return math.deg(2 * math.atan(width / 2 / dist))
 end
-local doorReach = math.sqrt(LH.DOOR_SET ^ 2 + LH.MOUNT_Z ^ 2) -- a door spot to the door's foot
+local doorReach = LH.MOUNT_Z / math.cos(doorAxis) -- a door spot to its aim on the floor
 local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
 local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top
--- the fill (one per hall, the ceiling slab's): the darkest floor value, so it never evens the floor out; Range 24, the tested reach for this ceiling,
--- puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves it black; shadows on, so
--- the benches and planters ground themselves
+-- the fill (one per hall, the ceiling slab's): the darkest floor value, so it never evens the floor out; Range 24, the
+-- tested reach for this ceiling, puts the floor (LOBBY_H down) well inside the falloff, where a Range of LOBBY_H leaves
+-- it black; shadows on, so the benches and planters ground themselves
 Kit.Light.LiftHallFill = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = LH.DARKEST_FLOOR,
 	Range = 24 }
--- the door spot (one per lift door), aimed at the door's foot on the leaves' face (Front, its carrier turned to look
--- there): Brightness 2, the hall's brightest, as the doors are what a guest looks for, and under a grill hood's
--- (HoodLight), the house's brightest pools; Angle opens the cone's outer edge to a door's width (LIFT_DOOR) out from
--- the leaves on the floor, so each door throws a pool on the floor in front of it as well as up its leaves, with dark
--- between the doors' pools; Range puts the foot at REACH of it
-local doorTilt = math.atan(LH.DOOR_SET / LH.MOUNT_Z) -- the beam's axis from straight down, toward the leaves
-Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = 2,
-	Range = doorReach / LH.REACH,
-	Angle = 2 * math.deg(doorTilt + math.atan((Plan.LIFT_DOOR - LH.DOOR_SET) / LH.MOUNT_Z)) }
+-- the door spot (one per lift door), aimed at DOOR_AIM on the floor in front of the door (Front, its carrier turned
+-- to look there): a grill hood's Brightness (HoodLight), the house's brightest pools, as the doors are what a guest
+-- looks for; Angle is the cone between the leaves at AVATAR_H and the floor LIFT_DOOR out, so each door throws a pool
+-- a door wide on the floor in front of it and lights its leaves' lower half, with dark between the doors' pools;
+-- Range puts the aim at REACH of it
+Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.HoodLight.Brightness,
+	Range = doorReach / LH.REACH, Angle = math.deg(doorUp - doorFar) }
 -- the sign spot on the floor number plate (Front, aimed at its middle): the door spots' Brightness, so the plaque
 -- stands out of the dim hall; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
 Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.LiftDoorSpot.Brightness,
@@ -5214,13 +5266,21 @@ Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
--- square to the world (its Face is Bottom: straight down, a line CFrame.lookAt cannot turn to). Returns the carrier.
+-- square to the world (its Face is Bottom: straight down, a line CFrame.lookAt cannot turn to). Round it, flush under
+-- the ceiling (the carrier's top), a LiftDownlight disc (DISC_D across, DISC_H deep, in DISC) shows the fixture: a
+-- fitting, no collision, touch or query, and no shadow, as the carrier's light shines from inside it. Returns the
+-- carrier.
 function LH.spot(m, kind, from, to)
 	local t = Kit.Detail.CARRIER_T
 	local c = Kit.boxAt(m, kind, 0, 0, 0, t, t, t, 0, Kit.Palette.Invisible, { decor = true, CastShadow = false })
 	c.CFrame = to and CFrame.lookAt(from, to) or CFrame.new(from)
 	c.CanQuery = false
 	Kit.light(c, kind)
+	-- the plan point and height of `from` (Kit.world's mapping undone), the disc's top on the ceiling
+	local zTop = from.Y - Kit.Y0 + t / 2
+	local disc = Kit.cylinder(m, "LiftDownlight", from.X, -from.Z, zTop - LH.DISC_H, zTop, LH.DISC_D / 2, LH.DISC,
+		{ decor = true, CastShadow = false })
+	disc.CanQuery = false
 	return c
 end
 
