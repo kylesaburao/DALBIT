@@ -356,7 +356,8 @@ end
 
 -- Dance on npc.spot for duration (held while the club event is on; when it ends the stint runs on part-way through a
 -- new one, so the dancers leave the floor one at a time), facing the DJ: the move changes every MoveChange seconds; every DriftGap seconds it
--- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. A drift or
+-- drifts to a free spot DriftReach away; pushed SpotReach off its spot, it shuffles back after SettleTime. While
+-- ClubDance holds it in a crowd moment or a Jumpstyle pair (clubDance:held) it neither drifts nor shuffles. A drift or
 -- shuffle ends on arrival within SpotReach; one that has not got there by DriftTimeout, or a dancer pushed further
 -- than WalkBackReach off its spot (off the floor's reach), walks back.
 local function dance(npc, duration)
@@ -402,6 +403,12 @@ local function dance(npc, duration)
 				nextDrift = driftGap()
 			else
 				h:MoveTo(goal)
+			end
+		elseif clubDance:held(npc) then
+			-- a moment or pair holds it where it stands until released; a drift falling due waits a fresh gap
+			offSince = nil
+			if now >= nextDrift then
+				nextDrift = driftGap()
 			end
 		elseif now >= nextDrift then
 			local i = freeSpot(npc, goal)

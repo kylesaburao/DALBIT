@@ -432,6 +432,28 @@ test("a pair leaving its place ends for both, and they face as they did", functi
 	truthy(a.rot == "dj", "the one in place turns back")
 end)
 
+test("held: a pair's two dancers and a moment's are held until released; the rest never", function()
+	local w = world()
+	local list = floor(w, 3)
+	truthy(not w.crowd:held(npc(0)), "an npc ClubDance never played is held")
+	w.crowd:pair()
+	local paired, free = {}, {}
+	for _, d in list do
+		table.insert(if d.club.busy == "pair" then paired else free, d)
+	end
+	truthy(#paired == 2 and #free == 1, "the pair formed")
+	truthy(w.crowd:held(paired[1]) and w.crowd:held(paired[2]), "a pair's dancer not held")
+	truthy(not w.crowd:held(free[1]), "a free dancer held")
+	w.now += CL.PairBeats * 60 / BPM[w.key]
+	w.crowd:tick()
+	truthy(not w.crowd:held(paired[1]) and not w.crowd:held(paired[2]), "held after the pair ended")
+	w.event = true
+	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+	for _, d in list do
+		truthy(w.crowd:held(d) == (d.club.busy == "moment"), "held is not the moment")
+	end
+end)
+
 test("the glowsticks: held while StickMove plays, gone when the move changes or stops", function()
 	local w = world()
 	local d = npc(0)
