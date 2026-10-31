@@ -21,6 +21,11 @@
 --   Seating.required(tables, cfg)             -- free tables a zone of that many tables keeps
 --   Seating.choose(groups, venue, size, cfg, rng) -- a free group in venue for a party of size, or nil
 --   Seating.evictions(groups, cfg)            -- { [zone] = parties to send home } where the floor is broken
+--   Seating.taken(seats, party, isMember)     -- whether a party's chosen table was taken on its way (brief 29 answer
+--                                             -- 7, the user: no party is tied to a table till it sits): seats are
+--                                             -- { occupant, owner } (Seat.Occupant, its Claims owner); taken when a seat
+--                                             -- is claimed by anyone but the party (a player hold, a booking) or sat on
+--                                             -- by anyone isMember(occupant) does not know (a player)
 -- Mirror of studio/npc/Seating.luau in the project folder.
 local Seating = {}
 
@@ -103,6 +108,15 @@ function Seating.evictions(groups: { Group }, cfg): { [string]: number }
 		end
 	end
 	return out
+end
+
+function Seating.taken(seats: { { occupant: any, owner: any } }, party: any, isMember: (any) -> boolean): boolean
+	for _, s in seats do
+		if (s.owner ~= nil and s.owner ~= party) or (s.occupant ~= nil and not isMember(s.occupant)) then
+			return true
+		end
+	end
+	return false
 end
 
 return Seating

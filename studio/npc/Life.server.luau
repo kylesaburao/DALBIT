@@ -1989,6 +1989,25 @@ local function seek(p, view, now)
 end
 
 local function toSeatsStep(p, now)
+	-- the table taken on the way (a player sat on one of its seats, or a player hold or booking claimed one): the party
+	-- picks again (Seek, no try spent; NoSeats there moves it on), never failing or being set onto a taken seat
+	if p.group then
+		local mine, seats = {}, {}
+		for _, m in p.members do
+			if m.npc then
+				mine[m.npc.humanoid] = true
+			end
+		end
+		for _, s in p.group.seats do
+			table.insert(seats, { occupant = s.Occupant, owner = Claims.owner(s) })
+		end
+		if Seating.taken(seats, p, function(h)
+			return mine[h] == true
+		end) then
+			Machine.handle(p, "Taken", now, C, rng)
+			return
+		end
+	end
 	local v = verdict(p, now, C.RegroupWait)
 	if not v then
 		return
