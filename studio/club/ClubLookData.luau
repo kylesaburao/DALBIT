@@ -440,7 +440,7 @@ ClubLookData.B2B_LOOKS = table.freeze({
 	look(FEMALE_BUILD, {
 		name = "Yena",
 		role = DJ,
-		skin = SKIN.TAN,
+		skin = SKIN.HONEY,
 		scales = scales(0.97, 0.75, 0.97, 0.8, 0.2),
 		face = ITEMS.CLASSIC_FEMALE_FACE,
 		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_TANK, ITEMS.STRIPED_BUSINESS_COAT },
@@ -448,7 +448,7 @@ ClubLookData.B2B_LOOKS = table.freeze({
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
 		intent = "A DJ: charcoal pinstripe blazer over a black tank and sleek black leggings, black combat boots, "
-			.. "black headphones; wavy black middle-part hair; tan skin",
+			.. "black headphones; wavy black middle-part hair; honey skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Riku",

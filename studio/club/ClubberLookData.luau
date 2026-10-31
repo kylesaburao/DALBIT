@@ -325,9 +325,9 @@ ClubberLookData.LOOKS = table.freeze({
 		scales = scales(0.93, 0.73, 0.96, 0.8, 0.25),
 		face = ITEMS.CLASSIC_FEMALE_FACE,
 		layered = { ITEMS.BLACK_CHECK_MINI, ITEMS.BLACK_TSHIRT },
-		hair = ITEMS.WAVY_MIDDLE_PART_BLACK,
+		hair = ITEMS.BLACK_MESSY_BUN,
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "Black tee over a charcoal check mini, bare legs, black combat boots; wavy black hair; honey skin",
+		intent = "Black tee over a charcoal check mini, bare legs, black combat boots; black messy bun; honey skin",
 	}),
 	look(MALE_BUILD, {
 		name = "Taemin",
