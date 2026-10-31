@@ -186,3 +186,18 @@ both rec; 6b2 goes to design1 in brief 23)
       first in its category, orderable only where banchan are laid (grill tables and the trench).
       Ordering it runs the same refill job.
     - GYERAN-JJIM comes in the ttukbaegi pot (Stew).
+20. The grill well (the user, 2026-10-31; capture docs/detail-captures/22-grill-ember-zfight.png: "z-fighting in
+    the grill red section, with I assume a black piece underneath. It was there before but I would
+    like it to be fixed. I would also like the red to be glowing"):
+    - Z-fighting: the red bed under the grate fights a dark part on the same plane. Find both parts.
+      They may be the Building's grill (Furniture) and a runtime DalbitGrill part, or two Building
+      parts. Fix it at the owner so only one face shows (a set-down, not a nudge), and add the case to
+      the joints/coplanar gate if that gate missed it.
+    - Glow (the user's yes to change the frozen Palette here): the ember bed glows a hot orange-red
+      instead of a dull red. Kit.Palette.Ember (Neon) brightens to rgb(200, 72, 28), which is
+      Ember's one source, so it also covers the trench and any other ember. Keep the existing
+      EmberLight and its flicker. One close capture to the director, so the user can judge the glow;
+      tune it only if they ask.
+    Owner: builder2 finds the cause during its MOONLIGHT check. A script or runtime fix lands in its
+    merge. A Building fix (Furniture.grill) rides on builder1's turn 4, which rebuilds the dining
+    zones; zones builder1 doesn't rebuild get their own short turn.
