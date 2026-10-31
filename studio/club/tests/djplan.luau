@@ -185,6 +185,43 @@ test("the deck plan: the drop action outranks the mix; a build rides the filter 
 	eq(DjPlan.idle(1000 + 16.05 + 32 + 1, 1000, 16.05, BPM, CFG), "DjgPhonesUp", "the third: headphones")
 end)
 
+-- DjGear's plan across a track change: TrackStart and NextStart (the AudioPlayer's) and DjOnAir (ClubLife's, a Tick
+-- later on the server) may reach a client in either order; the mixes remembered by NextStart hold the PLAY
+test("a track change holds the PLAY whichever of the start and DjOnAir arrives first", function()
+	local SEEK = 0.25
+	local function client()
+		local mixes = {}
+		return function(start, nextStart, djOnAir, now)
+			local onAir = DjPlan.onAirFor(mixes, start, djOnAir, SEEK)
+			local into = DjPlan.intoFor(mixes, nextStart, onAir, PLAYERS)
+			if not (mixes[1] and mixes[1].start == nextStart) then
+				table.insert(mixes, 1, { into = into, start = nextStart })
+			end
+			local steps = DjPlan.deck({
+				nextStart = nextStart, trackStart = start, mixEnd = start + 16, onAir = onAir, into = into,
+				players = PLAYERS, key = "MusicEclipse", cues = {}, times = TIMES, cfg = CFG,
+			})
+			local s = DjPlan.at(steps, now)
+			return s and (s.name .. "@" .. s.start)
+		end
+	end
+	local T, L = 1300, 300
+	local playing = "DjgPlayB@" .. (T - 0.7)
+	-- the start first, then DjOnAir
+	local c = client()
+	eq(c(1000, T, "A", T - 0.5), playing, "before the start")
+	eq(c(T, T + L, "A", T + 0.1), playing, "TrackStart in, DjOnAir stale")
+	eq(c(T, T + L, "B", T + 0.2), playing, "DjOnAir in")
+	-- DjOnAir first, then the start
+	c = client()
+	eq(c(1000, T, "A", T - 0.5), playing, "before the start")
+	eq(c(1000, T, "B", T + 0.1), playing, "DjOnAir in, TrackStart stale")
+	eq(c(T, T + L, "B", T + 0.2), playing, "TrackStart in")
+	-- the next mix plays into A
+	local after = c(T, T + L, "B", T + L - 0.5)
+	eq(after, "DjgPlayA@" .. (T + L - 0.7), "the next mix into the other player")
+end)
+
 -- the control a prep animation holds
 local PREP_CONTROL = {
 	DjgPrepJogA = "A",

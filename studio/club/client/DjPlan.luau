@@ -26,7 +26,14 @@
 --   DjPlan.idle(now, trackStart, downbeat, bpm, cfg) -- the idle loop between mixes: cfg.idleCycle's entry for the
 --                                       -- phrase now is in (cfg.phraseBeats beats from the first downbeat)
 --   DjPlan.deck(s)                      -- every step of the deck DJ's plan, from s: nextStart, trackStart, mixEnd,
---                                       -- onAir, key, cues (ClubCues.parse's), times, cfg; nil fields leave their part out
+--                                       -- onAir, into (the next mix's player, DjPlan.intoFor), key, cues (ClubCues.parse's), times, cfg; nil fields leave their part out
+--   DjPlan.onAirFor(mixes, trackStart, onAir, tolerance) -- the player on air for a plan: the one a mix played into
+--                                       -- (mixes: { { into, start } }, remembered from the plans made with each
+--                                       -- NextStart) once the track that started then is playing (its TrackStart
+--                                       -- within tolerance of it), so the plan holds across a change before DjOnAir
+--                                       -- (another instance, a Tick later) catches up; else onAir
+--   DjPlan.intoFor(mixes, nextStart, onAir, players) -- the player the next mix plays into: the one remembered for
+--                                       -- this NextStart (mixes, as onAirFor's), else the player not on air
 --   DjPlan.at(steps, now)               -- the step to show at now (the highest priority among those covering now,
 --                                       -- the earliest start on a tie) and the seconds into it, or nil
 --   DjPlan.late(step, elapsed, cfg)     -- whether a one-shot first reached `elapsed` seconds in is skipped: past its
@@ -246,6 +253,7 @@ export type DeckState = {
 	trackStart: number?,
 	mixEnd: number?,
 	onAir: string,
+	into: string?,
 	players: { string },
 	key: string?,
 	cues: { { t: number, kind: string, peak: boolean? } },
@@ -269,9 +277,9 @@ function DjPlan.deck(s: DeckState): { Step }
 		add(before)
 		add(DjPlan.blend(from + s.cfg.stepGap, s.mixEnd, intoAir, s.times, s.cfg))
 	end
-	-- the next mix, its PLAY on nextStart, into the player not on air
+	-- the next mix, its PLAY on nextStart, into s.into (the player not on air when not given)
 	if s.nextStart then
-		add(DjPlan.mix(s.nextStart, DjPlan.other(s.players, s.onAir), s.times, s.cfg))
+		add(DjPlan.mix(s.nextStart, s.into or DjPlan.other(s.players, s.onAir), s.times, s.cfg))
 	end
 	if s.trackStart and s.key then
 		add(DjPlan.builds(s.cues, s.trackStart, s.times))
@@ -286,6 +294,26 @@ function DjPlan.deck(s: DeckState): { Step }
 		end
 	end
 	return out
+end
+
+export type Mixed = { into: string, start: number }
+
+function DjPlan.onAirFor(mixes: { Mixed }, trackStart: number?, onAir: string, tolerance: number): string
+	for _, mixed in mixes do
+		if trackStart and math.abs(trackStart - mixed.start) <= tolerance then
+			return mixed.into
+		end
+	end
+	return onAir
+end
+
+function DjPlan.intoFor(mixes: { Mixed }, nextStart: number?, onAir: string, players: { string }): string
+	for _, mixed in mixes do
+		if nextStart and mixed.start == nextStart then
+			return mixed.into
+		end
+	end
+	return DjPlan.other(players, onAir)
 end
 
 function DjPlan.at(steps: { Step }, now: number): (Step?, number)

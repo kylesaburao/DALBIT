@@ -197,23 +197,36 @@ local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Mus
 	return true
 end
 
--- the deck DJ's plan, made again when its inputs change
-local planKey, plan = nil, {}
+-- the deck DJ's plan, made again when its inputs change; the player on air is the one the last mix played into once
+-- its track has started (DjPlan.onAirFor), so a change holds its PLAY whichever of TrackStart and DjOnAir arrives first
+local planKey, plan, planTrack = nil, {}, nil
+local mixes: { DjPlan.Mixed } = {} -- the latest mixes first
+local MIXES_KEPT = 2 -- the mix into the playing track and the one coming
 local function deckPlan(m: Music?): { DjPlan.Step }
 	if not m or m.paused then
 		return {}
 	end
-	local onAir, mixEnd = a("DjOnAir"), a("DjMixEnd")
-	local key = table.concat({ m.key or "", tostring(m.start), tostring(m.nextStart), tostring(onAir),
+	local onAir = DjPlan.onAirFor(mixes, m.start, a("DjOnAir"), a("SeekJump"))
+	local into = DjPlan.intoFor(mixes, m.nextStart, onAir, PLAYERS)
+	local mixEnd = a("DjMixEnd")
+	local key = table.concat({ m.key or "", tostring(m.start), tostring(m.nextStart), onAir, into,
 		tostring(mixEnd) }, "|")
 	if key ~= planKey then
 		planKey = key
-		table.clear(skipped)
+		if m.key ~= planTrack then
+			planTrack = m.key
+			table.clear(skipped) -- a step's key carries its start, so the skips of one track never match another's
+		end
+		if m.nextStart and not (mixes[1] and mixes[1].start == m.nextStart) then
+			table.insert(mixes, 1, { into = into, start = m.nextStart })
+			mixes[MIXES_KEPT + 1] = nil
+		end
 		plan = DjPlan.deck({
 			nextStart = m.nextStart,
 			trackStart = m.start,
 			mixEnd = if type(mixEnd) == "number" then mixEnd else nil,
 			onAir = onAir,
+			into = into,
 			players = PLAYERS,
 			key = m.key,
 			cues = m.cues,
@@ -277,7 +290,7 @@ RunService.Heartbeat:Connect(function()
 		end
 		local name = DjPlan.prep({
 			side = nextDj:GetAttribute(a("DjSlot")),
-			onAir = a("DjOnAir"),
+			onAir = DjPlan.onAirFor(mixes, m and m.start, a("DjOnAir"), a("SeekJump")),
 			players = PLAYERS,
 			deckSteps = steps,
 			drops = drops,
