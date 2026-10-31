@@ -7,7 +7,7 @@
 --   NpcBody.rootHeight(npc)          -- the root's height over the feet
 --   NpcBody.own(npc)                 -- the server owns the root's physics (skipped while anchored)
 --   NpcBody.hold(npc, anchored)      -- anchor or free the root, then own it
---   NpcBody.facing(feet, toward)     -- a CFrame at feet, upright, looking toward a point
+--   NpcBody.facing(feet, toward)     -- a CFrame at feet, upright, looking toward a point (unturned straight over it)
 --   NpcBody.unseat(npc)              -- off any seat, seating disabled again
 --   NpcBody.sitDown(npc, seat)       -- seat it in seat, the only time seating is enabled
 --   NpcBody.loadTrack(animator, id, priority, looped) -- a loaded track, or nil (id nil or 0, or it fails to load)
@@ -142,6 +142,10 @@ end
 
 function NpcBody.facing(feet, toward)
 	local t = Vector3.new(toward.X, feet.Y, toward.Z)
+	-- toward straight above or below feet gives no way to look (lookAt from a point to itself is NaN): unturned
+	if t == feet then
+		return CFrame.new(feet)
+	end
 	return CFrame.lookAt(feet, t)
 end
 
