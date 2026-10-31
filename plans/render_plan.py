@@ -205,7 +205,9 @@ Z_RAFT = Z_MAIN + 24
 Z_SOFFIT = Z_MAIN + 48
 Z_DECK_TOP = Z_SOFFIT + 12
 AVATAR_H = 5.5
-DOOR_H = 10                                 # every door and sliding opening
+DOOR_H = 10                                 # every door and sliding opening but the lifts'
+LIFT_DOOR_H = 8.5                           # the lift doors' openings and leaves, landing and car: lower than
+                                            # the house's doors, a lift's proportion
 KITCHEN_WALL_H = DOOR_H + 2                  # kitchen east wall: a door plus a 2-stud head
 Z_LANDING = (Z_MAIN + Z_LOWER) // 2         # stair landing, halfway between the floors
 STAIR_RISER = 1

@@ -348,7 +348,7 @@ function Circulation.runs(level)
 				"LiftFrame",
 				F.LiftFrame,
 				nil,
-				uFrame("y", o[1], o[2], side[1], side[2], zF, zF + Plan.DOOR_H, D.LIFT_FRAME_W, D.LIFT_FRAME_D)
+				uFrame("y", o[1], o[2], side[1], side[2], zF, zF + Plan.LIFT_DOOR_H, D.LIFT_FRAME_W, D.LIFT_FRAME_D)
 			)
 		end
 	end

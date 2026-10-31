@@ -12,6 +12,10 @@
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
 -- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
 -- the Korean and English names of that floor (the destination's during a ride) on one line below.
+-- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
+-- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
+-- car's HeldAttribute is set: in the car, and at a landing (LiftFloor) only while the car stands at that floor; else
+-- it stays HeldOff. Client-side colour only, so nothing replicates.
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel at the screen's edge Kit.Lifts.Hud.Side
 -- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
 -- the title, the current floor and the dot-drawn arrow, which marches in the car's direction while it
@@ -105,6 +109,7 @@ end
 -- ---------------------------------------------------------------- tagged parts
 local leaves = {} -- leaf -> the CFrame it was first seen at
 local displays = {} -- display part -> true
+local strips = {} -- held strip member -> true
 local callPanels = {} -- call panel part -> true
 
 local function watch(tag: string, set, value: (Instance) -> any)
@@ -131,6 +136,28 @@ end)
 watch(cfg("CallTag"), callPanels, function()
 	return true
 end)
+watch(cfg("HeldTag"), strips, function()
+	return true
+end)
+
+-- the held strips: each pulses while its car is held (and, at a landing, stands there), else HeldOff
+local HELD, HELD_PULSE = cfg("HeldAttribute"), cfg("HeldPulse")
+local HELD_OFF, HELD_LIT = cfg("HeldOff"), cfg("HeldLit")
+local function held(t: number)
+	local glow = HELD_OFF:Lerp(HELD_LIT, (1 - math.cos(2 * math.pi * t / HELD_PULSE)) / 2)
+	for strip in strips do
+		local s = cars:FindFirstChild(strip:GetAttribute("LiftCar") or "")
+		local on = s ~= nil and s:GetAttribute(HELD) == true
+		local floor = strip:GetAttribute("LiftFloor")
+		if on and floor and (s:GetAttribute("Floor") ~= floor or s:GetAttribute("Riding")) then
+			on = false
+		end
+		local colour = if on then glow else HELD_OFF
+		if strip.Color ~= colour then
+			strip.Color = colour
+		end
+	end
+end
 
 local function doors(t: number)
 	for leaf, first in leaves do
@@ -589,5 +616,6 @@ RunService.RenderStepped:Connect(function()
 	local t = workspace:GetServerTimeNow()
 	doors(t)
 	boards(t)
+	held(t)
 	hud(t)
 end)
