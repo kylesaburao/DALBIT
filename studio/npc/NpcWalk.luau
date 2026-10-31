@@ -27,7 +27,8 @@
 --   NpcWalk.stepOff(npc, seat, point) -- off seat to its first approach (point, the one it walked up from, when it has
 --                                    -- none): walked for StandTime, else set onto it
 --   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
---                                    -- seated all the way, and sit in to; true when seated there
+--                                    -- seated all the way, and sit in to; true when seated there, false at once if it
+--                                    -- leaves from on the way (a player jumping off; npc may be any { humanoid, cfg })
 --
 -- Walking uses PathfindingService (AgentRadius, AgentHeight and WaypointSpacing, no jumping). The walker heads for the
 -- next waypoint once it is within WaypointLookahead of the current one, so it walks through the path's waypoints
@@ -253,7 +254,9 @@ function NpcWalk.stepOff(npc, seat, point): boolean
 end
 
 -- Slide a sitter on seat from along its bench to seat to (facing the same way, SeatGroups.bench) over SlideTime: its
--- seat weld's seat side eased across, so it stays seated the whole way, then sat in to there. True when seated in to.
+-- seat weld's seat side eased across, so it stays seated the whole way, then sat in to there. True when seated in to;
+-- a sitter that leaves from on the way (its weld gone: a player jumping off) ends the slide there, false, and is not
+-- sat in to.
 function NpcWalk.slide(npc, from, to): boolean
 	local weld = from:FindFirstChild("SeatWeld")
 	if npc.humanoid.SeatPart ~= from or not weld then
@@ -264,6 +267,9 @@ function NpcWalk.slide(npc, from, to): boolean
 	local shift = from.CFrame:PointToObjectSpace(to.Position)
 	local t0 = os.clock()
 	while true do
+		if npc.humanoid.SeatPart ~= from or weld.Parent == nil then
+			return false
+		end
 		local u = math.min((os.clock() - t0) / npc.cfg.SlideTime, 1)
 		weld[key] = CFrame.new(shift * (1 - math.cos(math.pi * u)) / 2) * base
 		if u >= 1 then

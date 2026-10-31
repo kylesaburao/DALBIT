@@ -94,6 +94,9 @@ local PLAN = {
 	VESTIBULE = { 146, 156, 164, 184 },
 	SECURITY_PODIUM = { 149, 159, 153, 162 },
 	COAT_CHECK = { 148, 178, 160, 181 },
+	VIP_RISE = 1,
+	CLUB_VIP_DANCE_SPOTS = { { 180, 107 }, { 184, 107 }, { 188, 107 }, { 192, 107 }, { 180, 111 }, { 184, 111 },
+		{ 188, 111 }, { 192, 111 } },
 }
 
 -- standing places checked against the plan: a 1.2x body reaches about this far from its middle
@@ -593,6 +596,18 @@ test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", fun
 	same({ spots[8] }, "(187,146)", "the second column starts six rows south")
 	same({ spots[85] }, "(207,182)", "the last: the east column's northmost")
 	eq(ClubSpots.key(12), "Pit:12")
+end)
+
+test("ClubSpots: the VIP floor's 8 spots, the dance inlay's tile centres in Plan's order, on the ledge", function()
+	local spots = ClubSpots.vipSpots(PLAN, function(x, y, z)
+		return { x, y, z }
+	end)
+	eq(#spots, 8, "the VIP floor's spots")
+	same(spots, "(180,107) (184,107) (188,107) (192,107) (180,111) (184,111) (188,111) (192,111)", "Plan's order")
+	for i, p in spots do
+		eq(p[3], 1, "spot " .. i .. " on the ledge, VIP_RISE up")
+	end
+	eq(ClubSpots.vipKey(7), "Vip:7")
 end)
 
 -- ---------------------------------------------------------------- totals
