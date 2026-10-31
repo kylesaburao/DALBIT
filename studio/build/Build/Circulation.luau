@@ -112,12 +112,13 @@ local function liftDoors()
 end
 
 -- The lift lobby's floor pieces on a level (render_plan's _lobby_pieces): { { name, rect, face (approach side or
--- nil) } }: a bench on each side wall between the south and middle lift doors, the console on the back wall,
--- the planters in its corners.
+-- nil) } }: a bench on each side wall on the bank's last pier (between its middle and north lift doors, clear of
+-- the call panel LiftBuild centres on its first), the console on the back wall, the planters in its corners.
 function Circulation.lobbyPieces(level)
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local jamb = (Plan.LIFT_SIZE - Plan.LIFT_DOOR) / 2
-	local a0, a1 = ly0 + Plan.LIFT_SIZE - jamb, ly0 + Plan.LIFT_PITCH + jamb -- the wall between the south and middle
+	local pier = ly0 + (Plan.LIFTS_PER_BANK - 2) * Plan.LIFT_PITCH -- the bank's middle shaft's south side
+	local a0, a1 = pier + Plan.LIFT_SIZE - jamb, pier + Plan.LIFT_PITCH + jamb -- the wall between the middle and north
 	local mid, bl = (a0 + a1) / 2, (a1 - a0) - 1 -- half a stud of wall either side (render_plan's)
 	local out = {
 		{ name = "bench", rect = { lx0, mid - bl / 2, lx0 + Plan.LOBBY_BENCH_D, mid + bl / 2 }, face = "E" },

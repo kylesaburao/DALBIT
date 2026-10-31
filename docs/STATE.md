@@ -7,18 +7,17 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 50,559 parts, 415 lights (252 shadowed), 5,881
-  structural (all locked), 0 unanchored, 650 seats, built from main 8c5a28a
-  (5c3 to item 32, 5d, 6a, 5o's unlocked lift leaves, the ECLIPSE cue reader, the lift
-  halls' lighting and the lobby LiftHardware removed); `studio/snapshots/building.sums`
-  51556 / 62610833.
+- **Building** `Workspace.Dalbit.Building`: 51,072 parts, 425 lights, 6,252 structural (all
+  locked), 0 unanchored, built from main 471bc68 (round 3: the Korean modern lift halls with their
+  interior zone and furniture, gate-5q-all's lift doors, seams and held strips, the VIP dance inlay);
+  `studio/snapshots/building.sums` 52079 / 368074320.
 - **Context** `Workspace.DalbitContext`: 20,015 parts without the Sky Garden
   (0 lights, 19,879 structural), 27,088 with it (22,745 structural, all
   locked; 4,343 not structural, none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 69,914 parts, 422 lights, 56,859
   structural (all locked), 13,055 not structural (none locked), 78 seats, 2
   scripts, 63 audio players.
-- **Whole place**: 147,590 of the 250,000 cap (2026-10-30).
+- **Whole place**: 155,350 of the 250,000 cap (2026-10-30, with the 5g ceiling).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,
@@ -72,17 +71,18 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
-### 5g item 1, the Sky Garden's lit ceiling art (b2): built offline
+### 5g item 1, the Sky Garden's lit ceiling art (b2): live in DALBIT
 
 Brief `docs/prompts/16-sky-garden-ceiling-art.md`; DECISIONS "5g" 5g-a to
-5g-m; research `docs/detail-notes/5g/ink-research.md`; README §1, §9, §17,
-§24 and §27; branch `5g-ceiling`, not yet in DALBIT. A Korean ink landscape
+5g-n; research `docs/detail-notes/5g/ink-research.md`; README §1, §9, §17,
+§24 and §27; in DALBIT from main 14dc965 (2026-10-30). A Korean ink landscape
 (Jeong Seon's Geumgang jeondo as a medallion, painted straight onto the
 soffit) as a mosaic of 1-stud tiles under the Sky Garden's deck at floor 181,
 in `Workspace.DalbitContext.SkyGarden.SkyCeiling`: 7,685 tiles, 72 seams, 8
 brass frame lines, 8 column collars and 9 hidden spill lights, 7,782 parts in
 all (14 Atomic sub-models). The one exception to README section 1's no-neon
-rule, for this ceiling only: SmoothPlastic by day, Neon at night, woken by
+rule, for this ceiling only: SmoothPlastic by day, Neon at night (a cool
+white panel, the user's digital art installation), woken by
 the client script `SkyCeilingGlow` at the garden lanterns' hour, the paper
 drifting on the sky clock, dimmer and softer in rain. Plan:
 `studio/context/skyceiling_plan.py` writes `SkyCeilingPlan.luau`; the
@@ -90,9 +90,46 @@ constructor is `SkyCeiling.luau`, called last by `SkyGarden.build`; the
 values are `Kit.SkyArt`. Offline gates: `studio/gates/tests/skyceiling_test.py`
 ALL PASS and the garden's joints and coplanar gate 0 offenders, 0 overlaps.
 The garden's own lights ease to `Kit.SkyArt.GardenDim` of their built
-Brightness while the ceiling glows (brief 16 §1a item 12). Open: the place
-run (Build5o.garden, then the swap) and its Play looks; the list is in
-DECISIONS "Open for the place run (5g ceiling)".
+Brightness while the ceiling glows (brief 16 §1a item 12). The place run:
+the Sky Garden 14,861 parts (SkyCeiling 7,782), the place 155,350 of the
+250,000 cap; TestPlace2's Studio gate joints 0 offenders and coplanar 0 on
+SkyCeiling, its Play looks at noon and 21:00 the user's OK. Open: DECISIONS
+"Open for the place run (5g ceiling)".
+
+### 5g, ground-level polish (b1): built offline, place run open
+
+Brief `docs/prompts/17-ground-polish.md`; DECISIONS "5g" 5g-1 to 5g-21; README
+§17 item 7, §23 and §25; the record `docs/detail-notes/5g-ground/notes.md`
+and the survey beside it; branch `5g-ground`. The district's ground level to
+HWA's finish: the street pieces from one `StreetKit` (bronze lamps and
+seokdeung accents, benches, bins, bollards, planters, the house tree, maples,
+café sets, bikes, boards, crates, pots, carts), paving joints on the house's
+grid, the plaza with the moon ring standing in the pool west of the axis (its reflection
+built under GardenWater), the market as a pojangmacha alley under strings of
+bulbs, the decks' trim, soffit glow and wayfinding, the near towers' base
+course, every shopfront's dark ceiling with one recessed strip, sill, shade
+pocket and one of six front rooms, the pavilions' benches, planters and
+directories, the six shops' coves, services and splashbacks, the G hall as a
+busy concourse and G's lift lobby fittings. Every solid footprint keeps
+`WALK_CLEAR` off the walkers' legs (`check_walk_clear`).
+
+- **Offline (the mock, `5g-ground` 192ae3a)**: District 70,087 to **94,258**
+  (+24,171); Context **+2,057** (the base course in `Context.stack`); the
+  Building and the Sky Garden unchanged from main (byte-identical dumps).
+  District lights 428 to **472** (+44). Projected live about **173,818** of
+  the 250,000 cap: DALBIT's 147,590 at 5o plus the district's 24,171 and the
+  Context's 2,057, before b2's ceiling art.
+- **Gates offline**: `district_plan.py` 47 PASS, 0 FAIL; the district's
+  joints and coplanar gate 0 and 0 (93,404 parts gated; the 5o baseline's 16
+  offenders fixed); the Sky Garden's 0 and 0; `tests/district.luau` ALL PASS;
+  `joints_shell_test` 35 PASS, 0 FAIL.
+- TODO(b1): TestPlace2's build counts per root (District, Context, Sky Garden).
+- TODO(b1): the locks gate on DalbitDistrict and DalbitContext.
+- TODO(b1): the Play walk (one Sonnet run).
+- TODO(b1): the captures and their paths.
+- TODO(b1): DALBIT's live counts per root and the whole place against the cap.
+- Open: the Studio looks in DECISIONS "Open for the place run (5g)"; 5g-4
+  (G's lift hall without its moon) lands with b3's hall-zone.
 
 ### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 

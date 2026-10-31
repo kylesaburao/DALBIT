@@ -158,6 +158,9 @@ Core door         South face on the entry axis (x = 68). West of the door
 Lift lobby        Graphite architraves round the lift doors (the call panels and
                   displays at them are LiftBuild's); two walnut benches
                   facing across the lobby (slats on dark stone plinths),
+                  on each lift wall's last pier (between the middle and
+                  north doors, under the west wall's directory board),
+                  clear of the call panel on the first pier,
                   a walnut-slat console with a pale stone top and a white
                   moon jar on its middle under the floor number, a walnut
                   planter with a pale stone lip and bamboo in each back
@@ -227,11 +230,47 @@ Core south face   From the wall datum to two bands under the soffit, a
                   lit from behind by glow sheets. In it, on the entry axis
                   over the core door, the moon (the user, item 23.3): a
                   round disc 16 across, its foot on the rafts' line 24
-                  above the main floor and its top 40 above it, its cream
-                  core (Kit.Finish.Moon) with faint maria on a dark mount
-                  behind a glass skin, lit from inside like the light shaft
-                  (section 8's third round form). The four grid cells it
-                  covers are one bay, dark behind the moon.
+                  above the main floor and its top 40 above it: a moon
+                  jar (Build/Moon, below) on a dark mount, its Moon light
+                  shining from its face like the light shaft's (section
+                  8's third round form); no glass in front of it. The
+                  four grid cells it covers are one bay, dark behind the
+                  moon.
+The moon          Build/Moon.build(parent, centre, radius, facing, front,
+                  use), the one constructor for every moon (the hall's and
+                  G's through Hall.moonField; the lift halls'): a Joseon
+                  white porcelain moon jar (dalhangari) seen face on and
+                  glowing, the user's Korean interpretation of the moon
+                  (brief 15 item 33). studio/build/moon_plan.py paints it
+                  and quantizes it into MoonPlan (generated; its checks
+                  print PASS), every value in Kit.Moon: a milky glaze
+                  drifting between milk-white and ivory, cool grey-blue
+                  where it pools toward the foot, a faint apricot kiln
+                  blush and a warm stain (colours sampled from museum
+                  photographs, named in the generator's header), a
+                  faint crackle one tone darker (on the 96-cell plan
+                  only: coarser plans read it as cobbles), a faint join
+                  round the belly, and the maria as soft shadows about
+                  two tones under the glaze (NASA's LROC map, heavily
+                  blurred: no craters, no rays); 8 tones. The outline is
+                  two base discs, the jar's halves (Kit.Moon.Upper and
+                  Lower, off centre by a percent or two of the radius),
+                  each in its plan tone, the lower COPLANAR_SET inside
+                  the upper at both ends; their round rims are the
+                  gently lopsided edge. Tiles: greedy rectangles of one
+                  tone over the cells wholly inside a half, all faces in
+                  one plane. A plan is a number of cells across, so a
+                  moon's part count is its plan's at any radius: 32
+                  cells 184 parts, 48 313, 64 435, 96 1,058. The hall's
+                  moon uses Kit.Moon.Hall (96 cells), the lift halls'
+                  Kit.Moon.LiftHall (64). Neon (the section 9
+                  exception), each tone times its use's Scale;
+                  Kit.Moon.Material SmoothPlastic shows the tones as they
+                  are. No collision, touch or shadow; unlocked, art with
+                  a light. The joints gate exempts the tiles from the
+                  pairing (a mosaic, not runs) and keeps their faces in
+                  the coplanar check; studio/gates/tests/moon_test.py
+                  builds every plan offline.
 Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   entry axis, 24 in front of the core door. Two water
                   channels (x 32-36 and 100-104) flank the stair and run
@@ -940,7 +979,8 @@ SmoothPlastic (a dark brown glaze); Banchan, Sauces and Stew the food tones.
 Main floor and portal (phase 5c3; each names an existing entry unless said):
 MainSeat OatmealLinen (main-floor chairs, stools, booths, banquettes, cushions,
 the lounge's and waiting lounge's sofas); Vase Celadon (the hall's vases, the
-2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core.
+2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core
+(no part takes it: the moon is in MoonPlan's TONES, in Neon).
 Dining: DiningFrame Walnut, DiningPiping CognacLeather, DiningTrim Brass,
 DiningJoinery Oak (the tenon ends), DiningWear the OatmealLinen's Fabric in the
 Concrete colour (a composition, as ShaftCore: the A6 sit-zones a shade darker),
@@ -978,10 +1018,11 @@ turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
 (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
 tables and stools that echo the halo's rings and the corona overhead, and the
 drink-ledge rings round its columns. The third recorded exception is the
-hall's moon (the user, item 23.3): a round disc 16 across on the core's south
-face, from 24 to 40 above the main floor, in Kit.Finish.Moon, backlit through a
-glass skin like the light shaft; the brand is moonlight, and a true circle over
-the entrance is the one place on the main floor a curve earns. The stair's
+hall's moon (the user, items 23.3 and 33): a round disc 16 across on the core's
+south face, from 24 to 40 above the main floor, a glowing moon jar (Build/Moon,
+section 5) whose two halves make its outline gently lopsided, as a hand-thrown
+jar's; the brand is moonlight, and a round form over the entrance is the one
+place on the main floor a curve earns. The stair's
 landing pendant echoes it in opal globes (balls). The rest of the building
 stays square.
 
@@ -1086,9 +1127,12 @@ Neon              The only self-lit material. Use it only recessed and at low
                   exceptions are ECLIPSE's exposed LED (the halo's glow
                   lines, the corona, its LED lines, panels, lenses and
                   pucks), UMBRA's chandelier cores, the terrace's
-                  string-light bulbs and heater Embers (above), and the Sky
+                  string-light bulbs and heater Embers (above), the Sky
                   Garden's ceiling art, its paper, pale inks and colours
-                  Neon at night only (section 27). The stair's
+                  Neon at night only (section 27), and the moons
+                  (Build/Moon, section 5: the hall's, G's and the lift
+                  halls'), Neon at a calibrated scale of their tones
+                  (Kit.Moon), a steady soft glow. The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -1702,7 +1746,7 @@ does not build them, so the Building snapshot is unchanged.
         player attribute ClubShakeScale) scales the camera shake. Its disc
         DANCE shows only in the club, at its place among the edge discs
         (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
-        by EdgeSlot, section 28), the panel opening to its left; every word
+        by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
         DanceShown is true, so the discs above it count it only then.
@@ -1781,7 +1825,12 @@ like ECLIPSE LIFE's, not building geometry.
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
         player already seated moves. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
-        NpcWalk.slide when the way is clear, else sat directly. The player
+        NpcWalk.slide when the way is clear, else sat directly (a seat
+        whose bench lookup fails is warned about once and sat directly). A
+        seat whose prompt point is within CallClear (the lift call
+        prompt's Kit.Lifts.CallDistance) of a lift call panel (tagged
+        Kit.Lifts.CallTag, panels built later included) shows no prompt and
+        refuses a press, so E there always calls the lift. The player
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
@@ -1836,7 +1885,7 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
 (above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 28)
+EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -1913,8 +1962,8 @@ walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
 death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
 Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
-Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a Script
-with RunContext Client from studio/first/): from the client's first frame
+Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
+LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
@@ -1924,7 +1973,8 @@ LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
 height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
 until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in), at most MaxWait (30 s) from the
+floor round the spawn has streamed in) and the wordmark has held at full
+for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
 start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
@@ -2318,19 +2368,29 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
                   building values, the plan -> world mapping, Kit.Palette
                   and the part helpers from DalbitBuild's Kit and Plan,
                   read-only, and its own finishes from Context.Finish.
+     BuildRoot    names the DalbitBuild every Edit-time constructor here
+                  builds with: the DalbitBuild beside this DalbitContext
+                  (in ServerStorage the live one; in a folder holding
+                  clones of both, the clone), else
+                  ServerStorage.DalbitBuild. Every constructor requires
+                  the kit through it.
      TaxiMotion   the client motion Script template (section 13).
      The ground district (section 23): DistrictPlan (generated by
-     district_plan.py), District, Shophouse, Shops, Traffic, CarModel,
+     district_plan.py), District, Shophouse, Shops, StreetKit (the one
+     constructor of each street piece), Traffic, CarModel,
      DistrictSound, and the client Script templates CarMotion and
      StreetSound. The Sky Garden (section 24): SkyGardenPlan (generated by
      skygarden_plan.py), SkyGarden, SkyGardenSound; its ceiling art
      (section 27): SkyCeilingPlan (generated by skyceiling_plan.py),
-     SkyCeiling and the client Script template SkyCeilingGlow. Build5o,
+     SkyCeiling and the client Script template SkyCeilingGlow.
+     maple_plan.py generates the house's Korean maple for both plans
+     (each loads it with runpy) and Context.maple draws it. Build5o,
      the place build (below).
    Rebuild: Build5o (a ModuleScript run only from execute_luau, never at
    server start) builds the context, the district and the Sky Garden
-   unparented from fresh clones of DalbitContext, yielding after every
-   chunk, and swaps each into the place a chunk per write, the live one
+   unparented from a fresh tree (a temp Folder holding clones of
+   DalbitBuild and DalbitContext, so BuildRoot resolves the cloned kit),
+   yielding after every chunk, and swaps each into the place a chunk per write, the live one
    to ServerStorage as <root>_Pre5o; Build5o.settings sets
    Workspace.FallenPartsDestroyHeight (section 25). The 5o place run
    takes no snapshot rows or .sums for the context, the district or the
@@ -2349,8 +2409,12 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
    SkyRead and RainLevel; sections 9, 13, 15), the house UI kit
    (ServerScriptService.DalbitDisplay Display) and ReplicatedFirst (studio/
-   first/: the loading screen, section 15) to their mirrors, and nothing
-   else (never the building). The director serves it from the main checkout,
+   first/: the loading screen, section 15) to their mirrors. Every other
+   service a script could go into is pre-mapped to an empty directory
+   under studio/services/ (docs/ops/rojo.md), so a new feature only adds a
+   directory and never needs a project change or a serve restart. Every
+   node ignores unknown instances and sets no property, so Lighting,
+   SoundService and the rest keep their values; never the building. The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
    by merging into main. Rojo never deletes an instance it does not map. The
@@ -2469,7 +2533,7 @@ inside them, props in each zone's Props folder:
              hangers, G2), the kitchen's east wall (12 high) with its door
              leaf open flat against it; no Furniture folder (the slice's
              two tables build in Main/Dining). Zones (parts, offline): Hall
-             991 + Props 400 (host desk and wordmarks, DJ, channels with
+             2,043 + Props 400 (host desk and wordmarks, DJ, channels with
              cubes, standing tables, the waiting lounge, meat fridge,
              coffee bar, living and wine walls, head planters, vase
              plinths, seokdeung, the hanji field and moon, the hanji
@@ -2621,7 +2685,7 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
 or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
 Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
-the player settings, their store, panel and Mixer: section 28; Shift Lock is off,
+the player settings, their store, panel and Mixer: section 29; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
 wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
 ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
@@ -2752,7 +2816,7 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   - Ambient's new effects in Play: the smoke, the ripples, the flicker and
     sway, the fans; the grill smoke keeps the default texture (the steam
     uses the engine's smoke texture, item 25) and may read as sparkles;
-  - the moon's glow through its skin, and ECLIPSE's north glass lines' L1
+  - the moon jar's Neon glow (Kit.Moon's Scale), and ECLIPSE's north glass lines' L1
     corner (the "different depth" in the user's capture);
   - for the pathfinding gate, hold the four restroom doors open (HoldOpen)
     with the other swing doors;
@@ -2947,7 +3011,8 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 InvertFade; DECISIONS 5o-39). Every landing also has
                 the hall's directory board (phase 5q, DECISIONS 5q-b4-4),
                 on the west bank's wall between its middle and north doors
-                (a wall bare of the call panel, the bench and the console):
+                (bare of the call panel and the console; the bench under
+                it, the board's foot clear over the seat):
                 the displays' black glass in a brass bezel with a lit
                 screen, 달빛 DALBIT over a row per live floor, the highest
                 first: its key, its Korean and English names and its
@@ -3043,38 +3108,111 @@ Gates           The offline tests (studio/lifts/tests/run.luau,
                 docs/context-captures/5o/hud_dalbit.jpg.
 
 
-23. THE GROUND DISTRICT (phase 5o)
-----------------------------------
+23. THE GROUND DISTRICT (phases 5o and 5g)
+------------------------------------------
 The city round the towers' feet at GROUND_Z (-2000): the full ring, about
 1,300 x 1,400 studs, dense and busy (brief 15 sections 1a to 1c), in the
 quiet-future language of section 1: built-in materials, original names, no
 brands, signs mostly unlit (brass letters, painted panels, fabric banners;
 about one shop in four a warm backlit box at Kit.Glow), no neon, colour or
-motion.
+motion. Its ground level is finished to HWA's vocabulary (brief 17): built
+pieces in two or three finishes with brass lines, joints on the house's
+tile grid, hidden light.
 Plan            studio/context/district_plan.py, the source of truth, prints
                 its checks (footprints, setbacks, walkability, walkers,
-                traffic, clearances, the ground, the car kit, the keepers,
-                the fall height) and exports DistrictPlan (generated; about
-                270 KB). Heights are above the street; world Y = GROUND_Z
-                + z. Plan in docs/context-captures/district/.
+                traffic, clearances, the ground, the places, the car kit,
+                the keepers, the fall height, the street pieces) and
+                exports DistrictPlan (generated). Heights are above the
+                street; world Y = GROUND_Z + z. Plan in
+                docs/context-captures/district/.
 Streets         11 original streets (Dalbit-daero, the 76-wide boulevard
                 south of Dalbit's plaza, and ten ro and gil), lanes 11
                 wide, granite curbs with 24-radius fillets and flush
                 aprons, crosswalks, medians.
-Levels          The street (0); a sunken market (-14) with its shopfronts
-                and a tea shop; a deck and bridges at +24 (a bus 11 plus 6
-                clear, a 3-stud sign band and 4 of structure) linking every
-                near tower's base, with stairs and four escalators.
+Paving          Joints on the house's 8-stud tile grid (0.1 wide, README
+                section 7), every second line a 1-stud band of the darker
+                Paving, run from the lobby axis and the tower's south face;
+                the plaza's and the sidewalks' joints are one helper
+                (District's pavingLine), cut round pits, stairs, the pool
+                and the pavilions.
+Levels          The street (0); a sunken market (-14); a deck and bridges
+                at +24 (a bus 11 plus 6 clear, a 3-stud sign band and 4 of
+                structure) linking every near tower's base, with stairs and
+                four escalators.
+Plaza           Dalbit's plaza south of the G hall: the paving with a brass
+                line on the lobby axis (LOBBY_AXIS, a clear straight walk
+                from the boulevard to the doors) and the 달빛 DALBIT
+                wordmark inlaid in it just south of the canopy, upright to
+                people walking north; six long dark-stone benches facing the pool
+                and the axis; a dark-stone wayfinding totem with a brass
+                cap and lettering by the transit stop.
+Moon pool       The reflecting pool west of the axis (x -10 to 30, y -124
+                to -56) with a brass rim line: a brass moon ring 18 across
+                stands in it on the pool's own north-south centre line on
+                a dark-stone plinth, facing the boulevard, a glow line on
+                its inner face; stepping stones behind it, two seokdeung
+                on the walks beside it, four clusters of lotus pads. Its
+                reflection is built: a mirrored ring and plinth under the
+                water in a BlackStone basin, seen through
+                Context.Finish.GardenWater; the water slab collides.
+Market          The sunken market is a pojangmacha street-food alley:
+                canvas tent stalls in the existing fabric tones, low tables
+                and stools filling the pit, brass on the coping, joints in
+                the pit's paving; nine strings of warm bulbs from guard to
+                guard over it (three lights a string) are its one visible
+                light. Its fronts are small restaurants and food counters.
+Decks           Edge beams with a recessed brass line, brass rings on the
+                columns, guard posts, paving bands, mats at the stair
+                heads, recessed glow strips in the soffits over the
+                sidewalks, brass-on-dark-stone signs at the stair heads and
+                bridge ends; benches and planters on the deck where its 12
+                clear width stays beside them.
 Buildings       Shophouse rows on the streets and alleys, back buildings,
                 edge frontage on the ring's outer side, the market's
                 fronts; the near towers' street lobby pavilions (E on its
                 west face); Dalbit's G lobby hall (section 25) in the own
-                tower's podium (one Persistent model).
+                tower's podium (one Persistent model). The near towers
+                stand on a base course (Context.stack): a dark kick, two
+                courses of dark-stone panels on the facade's member grid
+                (the upper staggered), a recessed brass line and a
+                slab-edge cap, stopping at the pavilions.
+Shopfronts      Every front room behind the glass has a Charcoal ceiling
+                with one recessed warm glow strip (no Light), a dark-stone
+                sill, a bronze shade pocket in the head reveal, a
+                threshold and door pulls, and one of six interiors in turn
+                (shelves, counter, tables, cafe, salon, tailor). The fronts
+                with cafe sets on the pavement (DistrictPlan.GROUND.street
+                .cafes, 27, the plan's list) are cafes and food shops by
+                name. A blank end wall closing a walkway's axis has a
+                glass band, sill and mullions per upper storey. Blade
+                signs' arms clear every storey's string course.
+Pavilions       Each near tower's street lobby pavilion: planters with
+                trees either side of the doors, a two-seat bench, a
+                directory plate on the back wall (the tower's name over
+                LIFTS, SKY LOBBY, PARKING), a door mat.
 Shops           Six enterable interiors: a convenience store, a tea shop,
                 a noodle bar, a flower shop, a bookshop and a phone
                 repair, each with a keeper's spot behind its counter
-                (DistrictPlan.KEEPERS, for 5o-peds' shopkeepers); the
-                other shopfronts glazed and lit inside, not enterable.
+                (DistrictPlan.KEEPERS, for 5o-peds' shopkeepers), a lit
+                cove, ceiling services on a grid (sprinklers, detectors,
+                speakers, diffusers), a tiled splashback or slats behind
+                the counter, a door mat and goods two packs a cell; the
+                noodle bar's hood matte black (Palette.Hood). The other
+                shopfronts glazed and lit inside, not enterable.
+G hall          The concourse in HWA's language: walnut panelling with
+                skirting and crown up to the brass line, coves and ceiling
+                services in the coffers, stone slab paving with a dark-
+                stone runner edged in brass from the lift lobby to the
+                doors (a clear aisle a stride either side), a door mat;
+                water channels under the main hall's with stepping cubes
+                and seokdeung; six planted trees, the two by the lounges
+                maples; two lounge groups; a coffee counter with three
+                stools and a painted menu (north-west alcove); a newsstand
+                with a magazine wall and a stand of papers (north-east
+                alcove); the concierge desk's props; the backlit hanji
+                moon on the lift core's south face. G's lift lobby has
+                Circulation.lobby's fittings (Block_DALBIT.CoreG
+                .LobbyFittings) and the floor plate 거리 STREET.
 Signals         Every corner signalled: a 60 s cycle, phases A and B for
                 cars and a scramble P for walkers (walk 12, the green
                 walker flashing 6, all-red); lamps tagged and lit on the
@@ -3093,11 +3231,26 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 looks (5o-peds and 5q, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
                 mirroring DALBIT's StreamingTargetRadius) plus a margin of
-                a player. The street walk had no falls.
-Furniture       Street lamps (StreetLamp, on from blue hour: Kit
-                dayNight), benches with Seats, trees, bollards, the
-                transit stop, the pool, signals' poles; uprights at street
-                level collide.
+                a player. They walk each leg of WALK.routes straight, so
+                every solid footprint (the street pieces, the places'
+                pieces, every deck column) keeps WALK_CLEAR
+                (Kit.ClubLife.AgentRadius, 2) off every leg on its level
+                and off the G hall door's exit line: district_plan.py's
+                check_walk_clear.
+Furniture       StreetKit (studio/context/StreetKit.luau) builds every
+                street piece; the plan places them: 361 slim bronze street
+                lamps with a flush hidden-light head and 21 seokdeung
+                lanterns on stone pedestals (Hall.seokdeung) on the plaza,
+                the G forecourt and the boulevard, one light each
+                (StreetLamp, on from blue hour: Kit dayNight); slatted
+                benches with Seats, bins, bollards, planters, the house
+                tree in framed grates along the streets, Korean maples
+                (Context.maple, MapleRed) in troughs and on the
+                boulevard's medians; street life where a walker's width
+                stays beside it: cafe sets, bike racks with bikes, A-frame
+                menu boards, produce crates, potted plants, delivery
+                carts. The transit stop, signals' poles; uprights at
+                street level collide.
 Sound           DistrictSound: traffic and walla cells and a crossing per
                 signalled node; StreetSound (RunContext Client) the cars'
                 hum and the walk beeps (section 14).
@@ -3107,15 +3260,16 @@ Streaming       Workspace.DalbitDistrict: one Atomic model per block, edge
                 the podium Persistent; chunks of at most about 1,000 parts.
 Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
-                shells); furniture, lamps, signal lenses, light boxes,
-                open leaves and cars not.
-Counts          In DALBIT: 69,914 parts, 422 lights, 56,859 structural
-                (all locked), 13,055 not structural (none locked), 78
-                seats, 2 scripts, 63 audio players; the locks gate passes.
+                shells, tree grates); furniture, lamps, signal lenses,
+                light boxes, open leaves and cars not.
+Counts          Offline (the mock): 94,258 parts, 472 lights; the base
+                course's 2,057 are the Context's.
+                TODO(b1): DALBIT's district parts, lights, structural,
+                seats and audio players, and the locks gate.
                 No snapshot rows or .sums for the district. Captures:
-                docs/context-captures/5o/5o-street-E-pavilion.jpg and
-                5o-G-entrance-inside.jpg (Dalbit's G entrance, one clear
-                24-stud opening, DECISIONS 5o-31).
+                TODO(b1): the 5g captures' paths.
+                Dalbit's G entrance is one clear 24-stud opening
+                (DECISIONS 5o-31).
 
 
 24. THE SKY GARDEN (phase 5o)
@@ -3170,7 +3324,8 @@ Kit.Lifts.Floors, with the displays' and the HUD's names (brief 15 section
                         grand G lobby hall: double height (OWN.lobby_floors),
                         both lift banks (CoreG), a dark-stone and brass
                         concierge desk with the 달빛 DALBIT wordmark, a glass
-                        front onto the stone plaza, an entrance canopy.
+                        front onto the stone plaza, an entrance canopy;
+                        a busy concourse (section 23, G hall).
                         Lobby: DalbitDistrict.Block_DALBIT.CoreG.LiftLobby.
   150  아래층 LOWER       HWA lower, UMBRA and ECLIPSE (Plan.Z_LOWER).
                         Lobby: the Building's Core.CoreLower.LiftLobby.
@@ -3294,10 +3449,79 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
-                on the whole garden offline. Not yet built in DALBIT.
+                on the whole garden offline; in DALBIT from main 14dc965.
+
+28. PHOTO MODE (phase 5q; docs/prompts/18-qol.md item 4)
+--------------------------------------------------------
+A free camera for shots, every screen UI hidden. Values in Kit.PhotoMode.
+Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
+              ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode, one
+              attribute each). ReplicatedStorage.DalbitPlayer: PhotoCamera
+              (RunContext Client: the disc, the overlay, the camera) and
+              PhotoRules (pure Luau: the sphere clamp, the steps, the look,
+              the tap and the restore bookkeeping). Offline tests:
+              studio/player/tests/photo.luau.
+On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
+              the right-edge discs (Kit.Display.EdgeButtons, placed by
+              EdgeSlot), counting STAFF only for staff and DANCE only
+              while it shows (the LocalPlayer's DanceShown, in the club). Off: P again, the overlay's EXIT, a death, a
+              respawn, boarding a lift (LiftCar set; it can't start in a
+              car), or another script taking the camera (its CameraType
+              changed) or a new CurrentCamera. In a lift car the disc
+              stays in place dimmed (label and ring at the house HUDs'
+              DisabledTransparency, 0.8) and takes no press until the
+              player leaves the car.
+Hidden        Every ScreenGui in PlayerGui that was on, but its own and
+              Keep's (TeleportFade, clear but for a fade; TouchGui, whose
+              thumbstick flies the camera on a phone), and every core UI
+              type; the proximity prompts (ProximityPromptService). A
+              ScreenGui its owner turns on meanwhile is turned off again
+              each frame and counted with them. The dance HUD reads the
+              LocalPlayer's PhotoMode attribute (ClubLife's PhotoAttribute)
+              and leaves its ScreenGui alone while it is set. In-world
+              BillboardGuis and SurfaceGuis stay: they are the scene.
+Restored      Exactly what was recorded: those ScreenGuis on, each core UI
+              type as it was, the prompts, the mouse's behaviour and
+              pointer, the root's Anchored, the jump, then the camera's
+              FieldOfView, Focus, CFrame, CameraSubject and CameraType (last).
+              Not the camera when another script took it; not its subject
+              and view when the subject has left the game (a respawn).
+Character     Still: its HumanoidRootPart anchored locally (the client
+              owns its character, so everyone sees it hold; its Anchored
+              put back exactly) and the Humanoid's Jumping state off,
+              which also hides the touch jump button.
+Camera        Scriptable, set each frame at RenderPriority.Camera +
+              RenderAfter (2), after the lift rumble and ECLIPSE's shake
+              (+1), so a shot holds still. It starts where the camera was,
+              at its FieldOfView clamped to 20..90. It flies level along the
+              Humanoid's MoveDirection (whatever control system runs: WASD,
+              a gamepad's left stick, the touch thumbstick, each relative
+              to this camera; it holds while the root is anchored) at 8
+              studs/s (Z and X, or the overlay, step it by 2 over 2..24);
+              E and Q (a gamepad's R1 and L1, the touch UP and
+              DOWN) fly straight up and down. A drag on empty screen (mouse,
+              either button, or one finger) or a right stick turns it, the
+              rates scaled by the FieldOfView, the pitch within 80 degrees.
+              The wheel or the overlay steps the FieldOfView by 5. It stays
+              within 40 studs (Radius) of the HumanoidRootPart, read each
+              frame. No collision.
+Overlay       The house UI kit (Kit.Display, English only). One plate of
+              black glass (Glass at PlateTransparency 0.05, near opaque;
+              its GlassEdge line at 0.3 on all four sides, square) 16 px
+              (ScreenMargin) under the top middle, holding the controls row
+              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
+              Ring at 0.2) over the keyboard's or the touch screen's hint;
+              on touch UP over DOWN on a plate of their own at the bottom
+              right. Every text, the hint's too, is LabelFont in full Led
+              (transparency 0, keys at rest too) at 24 px at the
+              ReferenceHeight (16.8 on a phone at MinScale), each letter
+              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
+              48 px tall. A tap or click on empty screen hides or shows the
+              overlay for a clean shot; the mouse pointer shows only with it.
+              The text values move to Kit.Display's text roles when those land.
 ]==]
 
-28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
 Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
 in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
