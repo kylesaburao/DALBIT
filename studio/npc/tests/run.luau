@@ -505,6 +505,37 @@ test("Seating: keeps the floor of free tables per zone", function()
 	eq(Seating.evictions(g, CFG).Dining, 1, "a player sat at one: one NPC party gives its table back")
 end)
 
+test("Seating: a room's two free tables fit as one for a party past either (pairs); least lets a big table do", function()
+	-- four 4-tops in Rooms (two in room A, one each in B and C) and a 6-seat terrace grill
+	local g = groups({ { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 },
+		{ "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 } })
+	g[1].room, g[2].room, g[3].room, g[4].room = "A", "A", "B", "C"
+	local rooms = { Rooms = 1 }
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms), nil, "no one table holds 7")
+	local c = Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true })
+	truthy(c and c.pair, "a pair")
+	eq(c.pair[1], g[1], "room A's first table")
+	eq(c.pair[2], g[2], "and its second")
+	eq(c.capacity, 8, "their seats together")
+	eq(c.zone, "Rooms", "their zone")
+	g[2].npc, g[2].free = true, 0
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil, "room A half taken: no pair (B and C differ)")
+	g[2].npc, g[2].free, g[2].kept = false, 0, 4
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil,
+		"room A's second table held for players: never half a pair")
+	g[2].free, g[2].kept = 4, nil
+	g[3].free, g[3].kept = 0, 4
+	truthy(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }).pair,
+		"room B held for players, nobody sat: it counts toward the floor, so room A's pair still fits")
+	g[3].free, g[3].kept = 4, nil
+	g[3].player = true
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil,
+		"two free left after the pair would break the floor of 2")
+	local t = Seating.choose(g, "Hwa", 7, CFG, RNG, { Terrace = 1 }, { pairs = true, least = 6 })
+	eq(t.capacity, 6, "a 6-seat grill holds the least that must sit")
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, { Terrace = 1 }, { pairs = true }), nil, "without least it does not")
+end)
+
 test("Seating: a small zone keeps all its tables free", function()
 	local g = groups({ { "Room", "Hwa", 4 } })
 	eq(Seating.required(1, CFG), 1)
@@ -769,6 +800,94 @@ test("Population: leavers by zone first, then the excess, furthest into the stay
 	eq(out[1].id, 2, "excess: furthest into the stay first")
 	eq(out[2].id, 1, "until the excess is covered")
 	eq(#out, 2, "2 + 4 guests cover 4 over")
+end)
+
+test("Population: a celebrity visit's party is never a leaver; the party furthest into its stay pays and goes", function()
+	local function party(id, size, state, since, keep)
+		return { id = id, size = size, state = state, since = since, early = false, keep = keep }
+	end
+	-- the visit (6 counted: a star, three guards, two followers) came in over a full house
+	local star = party(1, 6, "Stay", 10, true)
+	local ps = { star, party(2, 4, "Stay", 50), party(3, 2, "Order", 20), party(4, 4, "Stay", 80) }
+	local view = { players = 0, customers = CFG.Cap + 6, seats = 400 }
+	local out = Population.leavers(ps, view, {}, CFG)
+	eq(#out, 2, "6 over: 4 + 4 guests cover it")
+	eq(out[1].id, 2, "the party furthest into its stay first, though the visit's is further")
+	eq(out[2].id, 4, "then the next in Stay")
+	for _, p in out do
+		truthy(not p.keep, "the visit's party is never chosen")
+	end
+	eq(#Population.leavers({ star }, view, {}, CFG), 0, "the visit alone over the cap: no leaver")
+end)
+
+test("Population: a waiting visit's size counts as excess, so the house thins before it comes in", function()
+	local function party(id, size, since)
+		return { id = id, size = size, state = "Stay", since = since, early = false }
+	end
+	local ps = { party(1, 2, 30), party(2, 4, 10) }
+	local view = { players = 0, customers = CFG.Cap, seats = 400, incoming = 0 }
+	eq(#Population.leavers(ps, view, {}, CFG), 0, "at the cap, nothing waiting: nobody goes")
+	view.incoming = 3
+	local out = Population.leavers(ps, view, {}, CFG)
+	eq(#out, 1, "3 waiting: one party covers it")
+	eq(out[1].id, 2, "the one furthest into its stay")
+	-- arrivals leave the waiting visit's room: none while the house plus the visit is at the cap
+	local state = Population.new(0)
+	local arrivalView = { players = 0, customers = CFG.Cap - 3, seats = 400, incoming = 3, canSeat = function()
+		return true
+	end }
+	eq(Population.arrival(state, arrivalView, 0, CFG, rngOf(3)), nil, "no arrival into the visit's room")
+	arrivalView.incoming = 0
+	truthy(Population.arrival(state, arrivalView, CFG.RetryGap, CFG, rngOf(3)) ~= nil, "without it, a party comes")
+end)
+
+test("Population: starArrival takes the first waiting visit that can be seated, without waiting for room", function()
+	local state = Population.new(0)
+	local a = { seated = 3, itinerary = { "Hwa" }, zones = { Rooms = 1 } }
+	local b = { seated = 2, itinerary = { "Hwa", "Eclipse" } }
+	local asked = {}
+	local view = { visits = { a, b }, canSeat = function(venue, seated, zones)
+		table.insert(asked, venue .. ":" .. seated .. ":" .. (if zones then "zones" else "any"))
+		return seated == 2
+	end }
+	eq(Population.starArrival(state, view, 0, CFG), b, "a has no table in its zones; b comes in")
+	eq(table.concat(asked, " "), "Hwa:3:zones Hwa:2:any", "each asked for its seated members in its zones")
+	view.canSeat = function()
+		return false
+	end
+	eq(Population.starArrival(state, view, 1, CFG), nil, "no table for either")
+	eq(state.nextStar, 1 + CFG.RetryGap, "tried again RetryGap on")
+	view.canSeat = function()
+		return true
+	end
+	eq(Population.starArrival(state, view, CFG.RetryGap, CFG), nil, "not before")
+	eq(Population.starArrival(state, view, 1 + CFG.RetryGap, CFG), a, "then the first")
+	eq(Population.starArrival(state, { visits = {}, canSeat = view.canSeat }, 99, CFG), nil, "none waiting")
+end)
+
+test("Seating: a celebrity's zones: only their tables, the floor of free tables kept, the zone drawn by weight", function()
+	local g = groups({
+		{ "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 },
+		{ "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 },
+		{ "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 },
+	})
+	local zones = { Rooms = 1, Terrace = 1 }
+	local seen = {}
+	for _ = 1, 60 do
+		local c = Seating.choose(g, "Hwa", 3, CFG, RNG, zones)
+		truthy(c and (c.zone == "Rooms" or c.zone == "Terrace"), "never Dining")
+		seen[c.zone] = true
+	end
+	truthy(seen.Rooms and seen.Terrace, "both zones drawn")
+	-- a zone at its floor of free tables: the other zone only
+	g[5].npc, g[5].free = true, 0
+	for _ = 1, 20 do
+		eq(Seating.choose(g, "Hwa", 3, CFG, RNG, zones).zone, "Terrace", "Rooms keeps its two free tables")
+	end
+	g[8].npc, g[8].free = true, 0
+	eq(Seating.choose(g, "Hwa", 3, CFG, RNG, zones), nil, "both at their floor: no seat-reserve table is taken")
+	truthy(Seating.choose(g, "Hwa", 3, CFG, RNG) ~= nil, "without zones Dining still seats a party")
+	eq(Seating.choose(g, "Hwa", 3, CFG, RNG, { Rooms = 0, Dining = 1 }).zone, "Dining", "a zero weight is no zone")
 end)
 
 -- ---------------------------------------------------------------- Staff

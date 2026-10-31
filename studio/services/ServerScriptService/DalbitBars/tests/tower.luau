@@ -1,0 +1,177 @@
+-- Offline tests for the champagne tower's runner (Tower, phase 6b2, decisions 34, 73) with the real Kit.Bars.Tower and
+-- a world of stand-ins: seats, their occupants, a clock, and logs of what is built, prompted, given, poured, toasted and
+-- removed. Run from the repo root with studio/services/ServerScriptService/DalbitBars/tests/run.sh. It prints one line per
+-- test and ends with the totals; it exits with an error when a test fails.
+local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+local Tower = require("../Tower")
+
+local TW = Kit.Bars.Tower
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- ---------------------------------------------------------------- the world
+-- a booth "VIP" with four seats, a seat "Elsewhere" with no booth; players are tables with a character
+local function world()
+	local w = { t = 0, occupants = {}, built = {}, removed = {}, given = {}, toasts = {}, pours = {}, prompts = {},
+		refuse = {} }
+	local booth = { "s1", "s2", "s3", "s4" }
+	function w.now()
+		return w.t
+	end
+	function w.boothOf(seat)
+		if table.find(booth, seat) then
+			return { id = "VIP", at = "table centre", seats = booth }
+		end
+		return nil
+	end
+	function w.keyOf(_seat)
+		return "Eclipse_1"
+	end
+	function w.build(at)
+		local tower = { at = at, n = #w.built + 1 }
+		table.insert(w.built, tower)
+		return tower
+	end
+	function w.prompt(tower, owner, onPress)
+		w.prompts[tower] = { owner = owner, press = onPress }
+	end
+	function w.remove(tower)
+		table.insert(w.removed, tower)
+	end
+	function w.occupant(seat)
+		return w.occupants[seat]
+	end
+	function w.characterOf(player)
+		return player.character
+	end
+	function w.give(character)
+		if w.refuse[character] then
+			return false
+		end
+		table.insert(w.given, character)
+		return true
+	end
+	function w.poured(tower, n)
+		table.insert(w.pours, { tower = tower, n = n })
+	end
+	function w.toast(origin, members, opts)
+		table.insert(w.toasts, { origin = origin, members = members, opts = opts })
+		return {}
+	end
+	return w
+end
+
+local function player(name: string)
+	return { name = name, character = { name = name .. "'s character" } }
+end
+
+-- ---------------------------------------------------------------- tests
+test("deliver: the tower at the seat's booth, its POUR prompt for the orderer; none where the seat has no booth", function()
+	local w = world()
+	local r = Tower.new(TW, w)
+	local ana = player("Ana")
+	eq(r.deliver("s2", ana), "VIP", "the booth's id")
+	eq(#w.built, 1, "one tower built")
+	eq(w.built[1].at, "table centre", "at the booth's place")
+	eq(w.prompts[w.built[1]].owner, ana, "the prompt is the orderer's")
+	eq(r.towers.VIP.key, "Eclipse_1", "the seat's table key")
+	eq(r.deliver("Elsewhere", ana), nil, "no booth, no tower")
+	eq(#w.built, 1, "nothing more built")
+end)
+
+test("pour: by the orderer only, once; a coupe to each seated member and the orderer; their toast, kind Tower", function()
+	local w = world()
+	local r = Tower.new(TW, w)
+	local ana, ben = player("Ana"), player("Ben")
+	r.deliver("s1", ana)
+	w.occupants.s1 = ana.character
+	w.occupants.s3 = "NPC Kim"
+	w.occupants.s4 = ben.character
+	local ok, why = r.pour("VIP", ben)
+	eq(ok, false, "Ben did not order it")
+	eq(why, "notOwner", "why")
+	eq(#w.given, 0, "nothing given")
+	-- the prompt's press is the pour
+	w.prompts[w.built[1]].press(ana)
+	eq(#w.given, 3, "three coupes: the seated, the orderer once")
+	eq(#w.toasts, 1, "one toast")
+	local t = w.toasts[1]
+	eq(t.origin, ana.character, "from the orderer")
+	eq(#t.members, 3, "with everyone holding a coupe")
+	eq(t.opts.kind, TW.Kind, "kind")
+	eq(t.opts.key, "Eclipse_1", "key")
+	eq(w.pours[1].n, 3, "three coupes off the tower")
+	eq((r.pour("VIP", ana)), false, "a second pour")
+	eq(#w.toasts, 1, "still one toast")
+end)
+
+test("pour: one whose hand will not take a coupe is left out; with nobody to toast there is no pour", function()
+	local w = world()
+	local r = Tower.new(TW, w)
+	local ana = player("Ana")
+	r.deliver("s1", ana)
+	w.occupants.s2 = "NPC Lee"
+	w.refuse["NPC Lee"] = true
+	w.refuse[ana.character] = true
+	local ok, why = r.pour("VIP", ana)
+	eq(ok, false, "no pour")
+	eq(why, "nobody", "why")
+	eq(r.towers.VIP.poured, false, "still to pour")
+	w.refuse[ana.character] = nil
+	eq((r.pour("VIP", ana)), true, "the orderer alone")
+	eq(#w.toasts[1].members, 1, "one member")
+end)
+
+test("sweep: the tower goes once its seats have stood empty for Clear; a new one replaces the booth's", function()
+	local w = world()
+	local r = Tower.new(TW, w)
+	local ana = player("Ana")
+	r.deliver("s1", ana)
+	w.occupants.s1 = ana.character
+	w.t = 100
+	r.sweep()
+	eq(#w.removed, 0, "seated")
+	w.occupants.s1 = nil
+	r.sweep()
+	w.t += TW.Clear / 2
+	r.sweep()
+	eq(#w.removed, 0, "empty, not yet Clear")
+	w.occupants.s2 = "NPC Kim"
+	r.sweep()
+	w.occupants.s2 = nil
+	w.t += TW.Clear / 2
+	r.sweep()
+	eq(#w.removed, 0, "a sitter reset the wait")
+	w.t += TW.Clear
+	r.sweep()
+	eq(#w.removed, 1, "gone")
+	eq(r.towers.VIP, nil, "forgotten")
+	r.deliver("s1", ana)
+	r.deliver("s2", ana)
+	eq(#w.removed, 2, "the first replaced")
+	eq(#w.built, 3, "three built in all")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end

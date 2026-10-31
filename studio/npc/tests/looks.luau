@@ -68,13 +68,15 @@ local ROSTER = {
 	EclipseStaff = 4, -- the service bar's two bartenders, the coat check, the VIP host
 	EclipseSecurity = 1,
 	HallDj = 1,
+	CartBar = 1, -- the terrace drinks cart's bartender (brief 23 item 2)
 }
 
 -- the uniforms whose looks vary their clothes: ECLIPSE's staff, all in black, in a black tee, knit or shirt
 local VARIED = { EclipseStaff = true }
 
 -- each uniform's Part garments (the user's round 2 and round 4, Q14)
-local UNIFORM_GARMENTS = { HwaFront = "Apron", Kitchen = "ChefFront", UmbraBar = "Waistcoat" }
+local UNIFORM_GARMENTS =
+	{ HwaFront = "Apron", Kitchen = "ChefFront", UmbraBar = "Waistcoat", CartBar = "ShortApron,Towel,Headband" }
 
 -- the pools' sizes and their women (two women to each man in ECLIPSE's pools, the 2:1 of 6e's crowd)
 local CUSTOMERS, CUSTOMER_WOMEN = 56, 30
@@ -456,7 +458,8 @@ test("the clubbers' accents at their shares: chain a third, cap a quarter, very 
 end)
 
 -- each uniform's looks: the roster's staff in it wear them in order, and again past the last (HouseRules.staffLooks)
-local POOL = { HwaHost = 1, HwaFront = 7, Kitchen = 3, UmbraBar = 1, EclipseStaff = 3, EclipseSecurity = 1, HallDj = 1 }
+local POOL = { HwaHost = 1, HwaFront = 7, Kitchen = 3, UmbraBar = 1, EclipseStaff = 3, EclipseSecurity = 1, HallDj = 1,
+	CartBar = 1 }
 
 test("every roster uniform has its looks, at most one per staff in it, and no uniform is extra", function()
 	for key, n in ROSTER do
@@ -491,7 +494,7 @@ test("a uniform's looks share its clothes and shoes (but ECLIPSE's) and differ i
 	end
 end)
 
-test("the uniforms' garments: the apron, the chef front, the waistcoat, and none elsewhere", function()
+test("the uniforms' garments: the apron, the chef front, the waistcoat, the cart's three, and none elsewhere", function()
 	for key, pool in HouseLookData.STAFF do
 		for i, l in pool do
 			eq(table.concat(l.garments, ","), UNIFORM_GARMENTS[key] or "", `{key} {i} {l.name}'s garments`)
@@ -505,7 +508,8 @@ test("every garment a look names is one of Garments' kinds", function()
 		table.insert(kinds, kind)
 	end
 	table.sort(kinds)
-	eq(table.concat(kinds, ","), "Apron,Chain,ChefFront,Harness,Waistcoat", "Garments.KINDS")
+	eq(table.concat(kinds, ","), "Apron,Camera,Chain,ChefFront,Earpiece,GarmentBag,Harness,Headband,Headphones,HexMask,"
+		.. "Hood,Lightstick,ShortApron,Tablet,TeamJacket,Towel,Waistcoat", "Garments.KINDS")
 	for _, e in allLooks() do
 		for _, g in e.look.garments do
 			check(Garments.KINDS[g], `{e.where}: no garment {g}`)

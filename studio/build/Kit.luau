@@ -84,8 +84,11 @@ Kit.Palette = {
 	                                                   -- (brief 21 item 11, the user): warm dark bronze, the lit back-bar and
 	                                                   -- the people inside still showing through
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
-	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
-	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
+	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE's: the rave's red, its energy accent (lasers, washes,
+	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35).
+	                                                    -- One exception outside ECLIPSE: UNBROKEN's signal red
+	                                                    -- (Kit.Celeb.SignalRed: the fans' lightsticks, the LIGHTSTICK
+	                                                    -- SODA's stirrer, the members' accents; brief 23 answer 9)
 	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
 	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
@@ -222,7 +225,7 @@ Kit.Finish.Books = {
 -- check, in turn.
 Kit.Finish.ClubBottles = { Kit.Palette.SojuGlass, Kit.Palette.BrownGlass, Kit.Palette.Crystal }
 Kit.Finish.Coats = { Kit.Palette.Charcoal, Kit.Palette.Bark, Kit.Palette.Oxblood, Kit.Palette.BlackStone, Kit.Palette.Hood }
--- The full banchan spread's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
+-- The banchan's foods in turn (kimchi, spinach, bean sprouts, braised potato), the sauce trio's sauces
 -- (gochujang, ssamjang, sesame oil and salt) and the dolsot's stew: colour from food (section 7).
 Kit.Finish.Banchan = { Kit.Palette.Kimchi, Kit.Palette.Greens, Kit.Palette.Ceramic, Kit.Palette.Bark }
 Kit.Finish.Sauces = { Kit.Palette.Kimchi, Kit.Palette.Bark, Kit.Palette.Oak }
@@ -1335,8 +1338,9 @@ Kit.Atmosphere.Rain = {
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
 	commands = { sky = "/sky", rain = "/rain", tp = "/tp", music = "/music", crowd = "/crowd", banner = "/banner",
-		event = "/event" },                          -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
-	                                                 -- "/crowd busy", "/banner Doors at nine", "/event" and so on
+		event = "/event", visit = "/visit" },        -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
+	                                                 -- "/crowd busy", "/banner Doors at nine", "/event", "/visit seoah"
+	                                                 -- and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
@@ -1725,7 +1729,6 @@ Kit.Detail = {
 	SHAKER_CAP_H = 0.2,     -- cap height
 	TUMBLER_R = 0.2,        -- glass tumbler radius
 	TUMBLER_H = 0.35,       -- tumbler height
-	TRENCH_SLICES = 8,      -- meat slices spread along the communal trench's grate, beef and pork in turn
 	BOOKS = 7,              -- books in a run on each bookcase level, from alternate ends
 	BOOK_W = 0.3,           -- book thickness along the shelf
 	BOOK_D = 0.8,           -- book depth into the shelf: inside the shelf's depth in front of the back panel
@@ -3076,6 +3079,82 @@ Kit.Finish.TerraceThrow = Kit.Palette.CharcoalWool
 Kit.Finish.Sacking = Kit.Finish.MainSeat        -- the rice sacks: a woven oatmeal
 Kit.Finish.Ripple = Kit.Palette.Water           -- the ripple sheets: the water's own glass (made nearly clear)
 Kit.Finish.Herbs = { Kit.Palette.Greens, Kit.Palette.Foliage, Kit.Palette.Lawn } -- the herb box's clumps, in turn
+-- the terrace drinks cart (phase 6b2, brief 23 item 2; docs/detail-notes/6b-design.md decisions 25, 29, 59): a 2100
+-- pojangmacha stall in brass and black under a warm canopy on Plan's CART_* footprint (Service.cart): a black counter
+-- with a black-stone top in a brass edge over two glass-front fridges (soju, makgeolli) at its ends, tea urns and a
+-- broth pot on its back half, the order tablet's place at its north end, a gabled black frame on brass shoes under an
+-- oatmeal canopy with a hidden warm light, and counter stools on the guest side
+do
+	local d = Kit.Detail
+	d.CART_FRAME_IN = 0.1      -- the canopy frame's outer faces in from the plan's footprint: off the planter's face
+	d.CART_POST = 0.25         -- the gables' square section (posts and rafters)
+	d.CART_RAIL = 0.16         -- the rails' square section between the gables (eaves, ridge pole): lighter than the
+	                           -- gables, each ending on a gable's inner face at its turn
+	d.CART_HEADROOM = 2        -- the eaves' underside over a standing head (Plan.AVATAR_H)
+	d.CART_RISE = 1.8          -- the ridge over the eaves: a low gable, as a street stall's tent
+	d.CART_CANOPY_OVER = 0.6   -- the canopy past the frame along its slope at the eaves, and past the gables
+	d.CART_VALANCE_H = 0.6     -- the valance hanging under each eave's edge
+	d.CART_COLLAR_Z = 1.2      -- each post's brass collar over the floor: about a stool's footrest
+	d.CART_COLLAR_H = 0.15     -- its height
+	d.CART_OVERHANG = 1        -- the counter top past the body on the guest (west) side: knee room at the stools
+	d.CART_TOP_T = 0.2         -- the counter top's thickness, its brass edge's height
+	d.CART_EDGE = 0.12         -- the brass edge's width round the top
+	d.CART_TOP_OVER = 0.1      -- the top's lip past the body and the fridges at the ends and the back
+	d.CART_FRIDGE_D = 1.8      -- each end fridge's depth along the counter
+	d.CART_FRIDGE_BASE = 0.6   -- its solid base over its kick (a vitrine's, lower): two tiers of bottles fit under the top
+	d.CART_FRIDGE_SHELVES = 1  -- its shelves: bottles on the base and on the shelf
+	d.CART_FRIDGE_ROWS = 2     -- rows of bottles on each tier, front and back
+	d.CART_WARE = 3            -- pieces in a row on the counter's back half: a tea urn, the broth pot, a tea urn
+	d.CART_URN_R = 0.4         -- a tea urn's body radius
+	d.CART_URN_H = 1.1         -- its body's height
+	d.CART_URN_FOOT = 0.12     -- its brass foot ring's height (a little wider than the body)
+	d.CART_URN_LID_H = 0.12    -- its black lid's height
+	d.CART_URN_KNOB = 0.12     -- the lid's brass knob: side and height
+	d.CART_TAP_L = 0.3         -- the tap's spout out from the body, toward the guests
+	d.CART_TAP_W = 0.08        -- its section
+	d.CART_TAP_Z = 0.3         -- its height over the urn's foot
+	d.CART_DRIP_W = 0.4        -- the drip tray under the tap: across
+	d.CART_DRIP_T = 0.05       -- its thickness
+	d.CART_POT_R = 0.55        -- the broth pot's radius
+	d.CART_POT_H = 0.6         -- its height
+	d.CART_POT_BAND = 0.05     -- its brass band's height, the band its own height under the rim
+	d.CART_BROTH_T = 0.03      -- the broth's surface: a thin disc on the pot, a collar's width inside its rim
+	d.CART_LADLE_R = 0.03      -- the ladle's handle radius
+	d.CART_LADLE_L = 0.5       -- the ladle handle's run toward the back, from the pot's middle (it leans out over the rim)
+	d.CART_LADLE_RISE = 0.6    -- its top over the broth
+	d.CART_TABLET_PAD = 0.04   -- the brass pad under the tablet's stand, inlaid on the top (its slot)
+	d.CART_LIGHT_DROP = 0.3    -- the canopy light's hidden carrier under the ridge pole
+	d.CART_GLASSES = 4         -- upturned glasses on the tray at the south end of the guest side
+	d.CART_GLASS_TRAY = 1.2    -- that tray's side
+end
+-- the cart's hidden warm light under the canopy's ridge: a lantern's glow on the fabric and the counter, the reach of
+-- the stall; no shadows (behind fabric, as the terrace's others)
+Kit.Light.CartCanopy = { class = "PointLight", Brightness = 0.8, Range = 12, Shadows = false }
+Kit.Finish.CartBody = Kit.Palette.Hood          -- the stall's body, fridge cases and frame: matte black
+Kit.Finish.CartTrim = Kit.Palette.Brass         -- its brass: the counter's edge, foot rail, shoes, collars, urns
+Kit.Finish.CartTop = Kit.Palette.BlackStone     -- the counter top: the dark stone
+Kit.Finish.CartCanopy = Kit.Palette.OatmealLinen -- the canopy and valance: the warm oatmeal, opaque, lit from below
+Kit.Finish.CartSeat = Kit.Palette.CharcoalWool  -- the stools' cushions: the terrace throws' charcoal wool
+Kit.Finish.CartBroth = { Kit.Palette.Ceramic[1], Kit.Palette.Oak[2] } -- the broth: a pale gold, as Onggi composes
+-- the cart's names: its chunk (SeatGroups leaves its stools to players: Kit.Npc.Unseated), and its tablet place's
+-- menu place, key and title (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16)
+Kit.Cart = {
+	Model = "DrinksCart",
+	Place = "Cart",
+	Key = "Cart_1",
+	Name = "DRINKS CART", -- the MENU's title row (README's "the terrace drinks cart")
+}
+-- the seats that order at the cart (decisions 29, 68; brief 23 answer 11: one menu, each group its own TABLE), each a
+-- Building zone ("<System>.<Zone>") and, where only some of its seats count, a pattern the Seat's outermost Model under
+-- the zone matches. Home: the cart's own stools in the terrace zone that builds the cart, Key's tablet place (on the
+-- cart). Serves: the groups its bartender walks drinks to, each its own tablet place with no tablet (key, title): the
+-- wind portal's loungers (not the benches) and the hall lounge. Build.placeSeats names their seats;
+-- Kit.Npc.Errands.CartDrinks walks to Serves
+Kit.Cart.Home = { zone = "Portal.Terrace", holder = "^" .. Kit.Cart.Model .. "$" }
+Kit.Cart.Serves = {
+	{ key = "Cart_Garden", name = "WIND PORTAL", zone = "Portal.Garden", holder = "^Lounger_" }, -- README's "Wind portal"
+	{ key = "Cart_Lounge", name = "HALL LOUNGE", zone = "Main.Lounge" },                       -- decision 25's "hall lounge"
+}
 -- (section end: Build/Service)
 -- ======================================================================================================
 
@@ -5077,6 +5156,43 @@ function Kit.chunk(name)
 	end
 end
 
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
+-- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
+-- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key, name, tablet)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
+	if tablet == false then
+		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
+	end
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
+
+-- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
+function Kit.tabletSeat(list, seat, name)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = name
+	ref.Value = seat
+	ref.Parent = list
+	return ref
+end
+
 -- A sign's line of lettering that fits its plate: `label` (a TextLabel on a PixelsPerStud SurfaceGui) fills row `row`
 -- of `rows` (default 1 of 1) less a margin all round equal to the design's own margin above and below the text,
 -- (rowPx - textPx) / 2, so the sides keep it too. The text stays `textPx` high where the string fits and shrinks
@@ -5953,6 +6069,59 @@ do
 	local HOURS_A_DAY = 24 -- a cycle is one in-game day
 	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
+end
+-- A visiting DJ's guest set (6b2, docs/detail-notes/6b-design.md decisions 56 and 72; brief 23 answer 8): HEXA, in on a
+-- celebrity visit, plays Kit.Celeb.Stars.hexa.guestSet.tracks tracks at the deck (ServerScriptService.DalbitClub's
+-- GuestSet, ClubLife runs it); with the rail group (guestSet.rail, UNBROKEN) visiting too, its members watch from the
+-- VIP rail. The set's length and the rail group are the star's (Kit.Celeb); the club's own values are here.
+Kit.ClubLife.GuestSet = {
+	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
+	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
+	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
+	RailKey = "Rail:",        -- a rail spot's key in Claims: this with the spot's index
+}
+do
+	-- the hand-over point (Front, plan x, y on the lower floor): the B2B DJs' route's last navmesh point (B2B.route's,
+	-- the DJ front's x at the gap's y), where the house's walk brings the guest's own body and the club's scripted legs
+	-- take it on into the booth, and where the club gives it back
+	local B = Kit.ClubLife.B2B
+	local front
+	for _, target in Plan.TARGETS do
+		if target.name == "club DJ (front)" then
+			front = target.points[1]
+		end
+	end
+	assert(front, "Kit.ClubLife.GuestSet: no Plan target club DJ (front)")
+	Kit.ClubLife.GuestSet.Front = { front[1], B.GapY }
+end
+do
+	local G, C = Kit.ClubLife.GuestSet, Kit.ClubLife
+	-- the rail spots (plan x, y, on the VIP ledge): the rail group's members stand behind the VIP rail tables' stools
+	-- (Plan.VIP_RAIL_TABLE, against the rail's north run), one between each pair of a table's stools, a body's room
+	-- (Room, half a SpotSpacing) behind the stools' approaches (ApproachGap past their edge), so the stools stay free
+	-- to sit on; they look over the stools and the rail to the booth
+	G.Room = C.SpotSpacing / 2
+	local y = Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF - C.ApproachGap - G.Room
+	G.Rail = {}
+	for i, t in Plan.VIP_RAIL_TABLE do
+		local xs = Plan.VIP_RAIL_STOOLS[i]
+		for j = 2, #xs do
+			local x = (xs[j - 1] + xs[j]) / 2
+			assert(x > t[1] and x < t[3], "Kit.ClubLife.GuestSet.Rail: a spot off its table's run")
+			table.insert(G.Rail, { x, y })
+		end
+	end
+	-- each spot on the ledge, clear of the dance inlay's dancers (a tile's centre plus a body's room) and of the host
+	-- stand by a body's room
+	local ledge, inlay, stand = Plan.VIP_LEDGE, Plan.CLUB_VIP_DANCE, Plan.VIP_HOST_STAND
+	for i, p in G.Rail do
+		assert(p[1] - G.Room >= ledge[1] and p[1] + G.Room <= ledge[3] and p[2] - G.Room >= ledge[2],
+			"Kit.ClubLife.GuestSet.Rail: spot " .. i .. " off the VIP ledge")
+		assert(p[2] - G.Room >= inlay[4], "Kit.ClubLife.GuestSet.Rail: spot " .. i .. " on the dance inlay")
+		local dx = math.max(stand[1] - p[1], 0, p[1] - stand[3])
+		local dy = math.max(stand[2] - p[2], 0, p[2] - stand[4])
+		assert(math.sqrt(dx * dx + dy * dy) >= G.Room, "Kit.ClubLife.GuestSet.Rail: spot " .. i .. " at the host stand")
+	end
 end
 -- The DJs at the gear (brief 18 items 52 to 57): the deck DJ's mix, build, drop and idle sequence and the upcoming
 -- B2B DJ's prep, played on each client (DjGear, its schedule DjPlan's) off the shared clock; the swap after the mix
@@ -7215,10 +7384,10 @@ Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 Kit.Lifts.Service = {
 	Bank = "Service",           -- its bank's name (the car state's Bank attribute; Lifts.depart's bank for a rider)
 	CarName = "ServiceLift",    -- its car's model and state name
-	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
-	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
-	                            -- west face as the main floor's). Core.floor opens the service door on these floors
-	                            -- only; on the others it stays fixed cladding
+	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }, -- the floors it stops at, lowest first: the lower
+	                            -- floor's communal counter side, the main floor's kitchen and the Sky Garden (decision
+	                            -- 27: the jeongja's trays), its door on the west face as the main floor's. Core.floor
+	                            -- opens the service door on these floors only; on the others it stays fixed cladding
 	DoorName = "ServiceLiftDoor", -- each floor's landing leaves (Core.floor), found by Lifts in the core's Doors model
 	Doors = { north = Plan.SVC_DOOR_LOWER, west = Plan.SVC_DOOR_MAIN }, -- each core face's service door span
 	DoorH = Plan.DOOR_H,        -- the door's height: Walls.door's leaves (Core.floor) and the car's openings
@@ -7234,6 +7403,11 @@ Kit.Lifts.Service = {
 			casing = Kit.Detail.SKIRTING_D + Kit.Detail.CASING_PROUD },
 		                            -- on architecture's panelling past its skirting, the panel south of the door
 		                            -- (its staff plate is north)
+
+		[Kit.Lifts.GARDEN] = { face = "west", side = -1, clad = 0, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.CASING_PROUD }, -- the bare core wall over the moss bed and the service pad
+		                            -- (skygarden_plan.py's SERVICE_PAD), the panel south of the door, away from the
+		                            -- core's north-west corner
 	},
 	CallGap = 0.3,              -- the call panel's edge from the door's trim along the wall: a hand's width
 	RackSlots = 4,              -- tray places on the car's trolley rack: two shelves of two (Rack)
@@ -8355,6 +8529,9 @@ Kit.Npc = {
 		{ folder = "Main.Furniture", name = "^GrillTable_", zone = "Main.Dining" },
 		{ folder = "Portal", name = "^TerraceGrill_", zone = "Portal.Terrace" },
 	},
+	-- holders (by name) in a seat zone whose seats take no customers: the terrace drinks cart's stools are the players'
+	-- (and its bartender's guests'), not an NPC party's table (SeatGroups.unseated)
+	Unseated = { "^" .. Kit.Cart.Model .. "$" },
 	BarRun = 2,                 -- stools per bar group: couples at a bar; a run's odd stool is a single's
 	CommunalRun = 2,            -- stool pairs (one each side, facing) per communal counter group: two facing two
 	PlayerNear = 6,             -- studs (flat) from a table's centre where a standing player holds it: about a six-seat
@@ -8467,8 +8644,11 @@ Kit.Npc = {
 			look = "HwaFront" },
 		{ name = "ServerTerrace", role = "Server", post = "Station", zones = { "Portal.Terrace", "EastWing.Dining" },
 			pickup = "Pass", look = "HwaFront" },
+		-- the floater also brings the check at the drinks cart's places (Kit.Cart.Place: its stools, the wind portal's
+		-- loungers and the hall lounge's sofas, seats in no seat group, so their area is their place: Life's
+		-- Food.orderAt); the cart's bartender carries their drinks
 		{ name = "ServerFloater", role = "Server", post = "Station",
-			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
+			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining", Kit.Cart.Place }, pickup = "Pass",
 			runner = true, look = "HwaFront" },
 		-- the lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
 		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
@@ -8480,7 +8660,9 @@ Kit.Npc = {
 		{ name = "CookA", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
 		{ name = "CookB", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
 		{ name = "PassCook", role = "Pass", post = "Pass", work = "Pass", look = "Kitchen" },
-		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
+		-- the lower bars' bartenders (6a) make and carry their bar's lane (decision 24; zones set after Kit.Food below,
+		-- from Kit.Bars.Places) from their pickup at the counter's end (Life's PICKUPS)
+		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", pickup = "GlassBar", work = "Bar", look = "HwaFront" },
 		-- HWA front of house's second staff, after the first seven so those keep their looks: a server each for the
 		-- main dining room and the east wing (the main floor's most seats), a third lower server and a second glass
 		-- bartender, each wearing a look from the other floor (HouseRules.staffLooks)
@@ -8491,21 +8673,32 @@ Kit.Npc = {
 		{ name = "ServerLowerC", role = "Server", post = "ServiceLift",
 			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
 			pickup = "ServiceLift", look = "HwaFront" },
-		{ name = "GlassBartenderB", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
-		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", work = "Bar", look = "UmbraBar" },
-		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "GlassBartenderB", role = "Bartender", post = "GlassBar", pickup = "GlassBar", work = "Bar",
+			look = "HwaFront" },
+		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", pickup = "UmbraBar", work = "Bar",
+			look = "UmbraBar" },
+		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", pickup = "ServiceBar", work = "Bar",
+			look = "EclipseStaff" },
 		{ name = "HallDj", role = "Dj", post = "HallDj", work = "Dj", look = "HallDj" },
 		{ name = "CoatCheck", role = "CoatCheck", post = "CoatCheck", work = "Watch", look = "EclipseStaff" },
 		{ name = "Security", role = "Security", post = "Podium", work = "Watch", look = "EclipseSecurity" },
 		{ name = "VipHost", role = "VipHost", post = "VipStand", work = "Watch", look = "EclipseStaff" },
 		-- ECLIPSE's second bartender, after its first three staff so those keep their looks; it wears the look of one
 		-- who stands at another post (HouseRules.staffLooks)
-		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", pickup = "ServiceBar", work = "Bar",
+			look = "EclipseStaff" },
 		-- the fourth lower-floor server (the user, brief 22 item 12), last so every earlier look is kept; it wears the
-		-- HwaFront look that staff furthest from the service lift wear (HouseRules.staffLooks)
+		-- HwaFront look that staff furthest from the service lift wear (HouseRules.staffLooks). It alone covers ECLIPSE's
+		-- tables (Lower.Eclipse: a player's check there, a player's kitchen plates, a seated player's visit; ECLIPSE's
+		-- drinks are its bartenders' lane, and its NPCs order nothing)
 		{ name = "ServerLowerD", role = "Server", post = "ServiceLift",
-			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
+			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra",
+				"Lower.Eclipse" },
 			pickup = "ServiceLift", look = "HwaFront" },
+		-- the terrace drinks cart's bartender (phase 6b2, decision 68), behind the cart: HWA front of house's black with
+		-- a short charcoal apron, a white towel over one shoulder and a headband. It makes and carries its bar's lane's
+		-- tickets (zones: the cart's bar lane, set after Kit.Food below) from the cart's pickup
+		{ name = "CartBartender", role = "Bartender", post = "Cart", pickup = "Cart", work = "Cart", look = "CartBar" },
 	},
 	-- posted staff's work: weighted animations (a name with no id, such as Idle, is standing still) and seconds between
 	-- picks; rotate: never the same twice running; whole: played whole-body as the action (Hina's DJ loops, as ClubLife)
@@ -8516,6 +8709,10 @@ Kit.Npc = {
 		Watch = { anims = { Idle = 3, Tablet = 1 }, gap = { 6, 15 } },   -- the door staff stand, with a tablet now and then
 		Dj = { anims = { DjDecks = 1, DjHeadphone = 1, DjHandsUp = 1 }, gap = Kit.ClubLife.DjLoopTime, rotate = true,
 			whole = true },
+		-- the cart's bartender (decision 44's set): pours most, ladles the broth and wipes the counter, never the same
+		-- twice running, a little brisker than the bars; its errand (Errands.CartDrinks) is off
+		Cart = { anims = { CartPour = 2, CartLadle = 1, CartWipe = 1 }, gap = { 10, 20 }, rotate = true,
+			errand = "CartDrinks" },
 	},
 	-- the club's customers (ECLIPSE, with ClubLife's dancers): a stay of Venues.Eclipse dances and sits by turns
 	ClubDanceTime = { 60, 150 }, -- seconds a guest dances before it may sit: a stay holds one to three stints
@@ -8559,6 +8756,28 @@ Kit.Npc = {
 			Ring = 0.12,      -- the ring's width
 		},
 		Chain = Kit.Palette.Stainless, -- the experienced clubbers' neck chain and its pendant: brushed steel
+		-- the cart bartender's pieces (phase 6b2, decision 68): the short apron (the long apron's charcoal, cut at
+		-- ShortApronFit.Length of the waist-to-knee drop: mid-thigh), the towel over the left shoulder and the headband,
+		-- both the Palette's white
+		Towel = Kit.Palette.Ceramic,
+		Headband = Kit.Palette.Ceramic,
+		ShortApronFit = { Length = 0.5 },
+		-- the towel on UpperTorso: widths of its width, lengths of its height
+		TowelFit = {
+			X = 0.28,         -- its centre left of the middle: on the shoulder's top, off the neck
+			Width = 0.24,     -- a folded hand towel's width
+			Front = 0.5,      -- hanging down the chest
+			Back = 0.4,       -- and a little shorter down the back
+			Thick = 2,        -- in cloth thicknesses: a folded towel, thicker than a garment
+		},
+		-- the headband round Head: its centre height off Head's centre, of its height; its band's height of Head's
+		-- height; its ring's radius past Head's half-width, of that half-width; the ring's sides
+		HeadbandFit = {
+			Y = 0.18,         -- across the forehead, over the brows
+			Height = 0.14,
+			Radius = 1.04,    -- just round the head's widest point
+			Sides = 10,       -- a ring of flat segments: reads round at a glance
+		},
 		-- the chain's fit (Garments.chain), as fractions of UpperTorso: heights from its bottom, widths of its width,
 		-- depths of its depth
 		ChainFit = {
@@ -8571,12 +8790,153 @@ Kit.Npc = {
 			Links = 3,        -- links each side of the V, alternately flat and on edge
 			Pendant = 0.07,   -- the pendant disc's width
 		},
+		-- the celebrity visits' garments (phase 6b2, decisions 48, 49, 56, 63, 71; CelebLookData's looks): each kind's
+		-- colours as Palette entries, then its fit as fractions of the rig part it hangs from (widths of its width (X),
+		-- heights of its height (Y), depths of its depth (Z); angles in radians). The lightstick's glow is set below
+		-- Kit.Celeb, from its signal red
+		Earpiece = Kit.Palette.Hood,       -- the bodyguards' earpiece bud: matte black
+		EarpieceCoil = Kit.Palette.Glass,  -- its coiled tube to the collar: clear
+		-- on Head (the bud) and from it to UpperTorso's collar (the tube)
+		EarpieceFit = {
+			Bud = 0.16,       -- the bud's size, of Head's width: a small ball in the ear
+			EarY = -0.05,     -- the ear's height off Head's centre, of its height: a little below the middle
+			Coil = 0.035,     -- the tube's thickness, of Head's width
+			Segments = 5,     -- the tube's segments, alternately off the straight run so it reads as a coil
+			Wiggle = 0.04,    -- each segment's end off the straight run, of Head's width
+			CollarX = 0.32,   -- where the tube meets the collar, right of the centre, of UpperTorso's width
+			CollarZ = 0.2,    -- behind the centre, of UpperTorso's depth: down the back of the neck
+		},
+		Hood = Kit.Palette.Hood,           -- the gamer's hood and pocket: matte black (the look's knit is black)
+		HoodString = Kit.Palette.Ceramic,  -- the drawstrings: white, so they read on the black
+		HoodAglet = Kit.Palette.Stainless, -- the strings' metal tips
+		-- the folded hood behind the neck and the kangaroo pocket, on UpperTorso
+		HoodFit = {
+			Width = 0.66,     -- the folded hood across the shoulders
+			Drop = 0.42,      -- down the back from the collar
+			Bulk = 0.26,      -- how far its fold stands off the back
+			Lean = math.rad(14), -- its top leans out from the back, as a hood's fold falls
+			Rim = 0.1,        -- the rim round the neck: its thickness, of the width
+			RimX = 0.26,      -- the rim's sides each side of the centre: round the neck's base
+			Standoff = 0.08,  -- every piece off the knit under it, of the depth
+			String = 0.03,    -- the drawstrings' thickness, of the width
+			StringX = 0.1,    -- each side of the centre
+			StringDrop = 0.32, -- down the chest from the collar
+			Aglet = 1.6,      -- a tip's thickness, of the string's; its length twice that
+			PocketWidth = 0.66, -- the pocket's width
+			PocketTop = 0.34, -- its top's height from UpperTorso's bottom: over the belly
+			PocketLip = 0.14, -- each slanted opening's width at the pocket's sides
+		},
+		Headphones = Kit.Palette.Hood,     -- the over-ear gaming headphones: matte black band and cups
+		HeadphoneCushion = Kit.Palette.CharcoalWool, -- the ear cushions: dark fabric
+		HeadphoneRing = Kit.Palette.Stainless, -- the cups' outer rings: brushed steel
+		-- round the neck on UpperTorso: the band behind the neck, the cups resting on the collarbones, facing out
+		HeadphonesFit = {
+			Band = 0.07,      -- the band's width and thickness, of the width
+			Collar = 0.96,    -- the band's height from the bottom: on the shoulders' top
+			NeckX = 0.25,     -- the band's sides each side of the centre: round the neck
+			Standoff = 0.05,  -- off the knit, of the depth
+			Cup = 0.26,       -- a cup's diameter, of the width
+			CupDepth = 0.45,  -- its depth, of its diameter
+			CupX = 0.24,      -- each cup's centre each side of the centre
+			CupY = 0.84,      -- its height from the bottom: on the collarbone
+			Cushion = 1.06,   -- the cushion's diameter, of the cup's: a soft ring proud of it
+			CushionDepth = 0.3, -- of the cup's diameter
+			Ring = 0.7,       -- the outer ring's diameter, of the cup's
+		},
+		TeamJacket = Kit.Palette.Hood,     -- the racing team jacket: matte black
+		TeamStripe = Kit.Palette.Ceramic,  -- its shoulder and sleeve stripes: white
+		TeamZip = Kit.Palette.Stainless,   -- the open zip's teeth
+		-- on UpperTorso (the body, the collar, the shoulder stripes) and each arm part (the sleeves and their stripes)
+		TeamJacketFit = {
+			Opening = 0.2,    -- the open front's width, of the width: the white tank shows between the panels
+			Standoff = 0.08,  -- off the body or the arm, of its depth
+			Drop = 0.6,       -- the hem below UpperTorso's bottom, of LowerTorso's height: a short jacket
+			Collar = 0.14,    -- the stand collar's height, of the height
+			CollarX = 0.28,   -- the collar's sides each side of the centre
+			Stripe = 0.16,    -- a stripe's width, of the width (on an arm, of the arm's)
+			StripeX = 0.38,   -- the shoulder stripes each side of the centre, along the shoulder's top
+			Zip = 0.025,      -- a zip's width
+		},
+		HexMask = Kit.Palette.Hood,        -- HEXA's six-sided mask (56, 63): matte black facets
+		HexEdge = Kit.Palette.Kimchi,      -- its edge: the Palette's red outside ECLIPSE (LaserRed is ECLIPSE's, and
+		                                   -- UNBROKEN's signal red only)
+		-- on Head, over the face: six facets from a raised centre to the hexagon's corners, and the edge round them
+		HexMaskFit = {
+			Radius = 0.5,     -- the hexagon's corner radius, of Head's width: the whole face
+			Rise = 0.14,      -- the centre's rise off the corners' plane, of the width: the facets' slope
+			Standoff = 0.05,  -- the corners' plane in front of Head's front, of its depth
+			Thick = 0.03,     -- a facet's thickness, of the width
+			Edge = 0.05,      -- the edge's width, of the width
+			Y = 0.08,         -- the centre above Head's centre, of its height: over the eyes
+		},
+		Tablet = Kit.Palette.Hood,         -- the manager's tablet: a matte black case
+		TabletScreen = Kit.Palette.EclipseGlass, -- its screen: dark tinted glass
+		-- in LeftHand: up along the forearm on the hand's outer side, the screen facing out; sizes of UpperTorso's
+		-- width, so it reads the same on any hand
+		TabletFit = {
+			Width = 0.55,     -- across (along the hand's depth)
+			Height = 0.75,    -- tall (up the forearm)
+			Thick = 0.04,
+			Bezel = 0.05,     -- the screen's inset from the case's edge
+			Grip = 0.3,       -- how much of its height is below the hand's centre: the bottom edge in the grip
+		},
+		GarmentBag = Kit.Palette.Hood,     -- the stylist's garment bag: matte black
+		GarmentHook = Kit.Palette.Stainless, -- its hanger hook and zip
+		-- on UpperTorso: hung from the right shoulder down the back, its strap over the shoulder to the chest
+		GarmentBagFit = {
+			Width = 0.72,     -- across the back
+			Length = 2.1,     -- of the height: from the shoulder to the knee
+			Bulk = 0.16,      -- its thickness (the clothes in it), of the depth
+			Standoff = 0.1,   -- off the back, of the depth
+			Lean = math.rad(6), -- the hem out from the back, as a bag hangs off the shoulder blades
+			X = 0.12,         -- right of the centre
+			Top = 1.04,       -- its top's height from the bottom: just over the shoulder
+			Hook = 0.035,     -- the hanger hook's thickness, of the width
+			HookRise = 0.12,  -- its rise over the bag's top, of the height
+			Zip = 0.03,       -- the zip down the middle, of the width
+			Strap = 0.07,     -- the shoulder strap's width, of the width
+			Fold = 0.45,      -- the fold across the bag, of its length from the top
+		},
+		Camera = Kit.Palette.Hood,         -- the photographer's camera body: matte black
+		CameraLens = Kit.Palette.Black,    -- the lens barrel
+		CameraGlass = Kit.Palette.Glass,   -- the lens's front element
+		CameraFlash = Kit.Palette.Ceramic, -- the flash's diffuser: white
+		-- at the chest on UpperTorso, the lens facing out, the flash on top, a strap round the neck
+		CameraFit = {
+			Width = 0.46,     -- the body across
+			Height = 0.26,    -- of the height
+			Depth = 0.32,     -- of the depth
+			Y = 0.55,         -- its centre's height from the bottom: mid-chest
+			Standoff = 0.1,   -- its back off the chest, of the depth
+			Lens = 0.22,      -- the lens's diameter, of the width
+			LensLength = 0.5, -- of the depth
+			LensX = 0.08,     -- right of the body's centre, of the width
+			FlashWidth = 0.18, -- of the width
+			FlashHeight = 0.12, -- of the height
+			Strap = 0.05,     -- the neck strap's width, of the width
+			StrapX = 0.22,    -- its ends each side of the centre, of the width
+		},
+		LightstickHandle = Kit.Palette.Hood, -- the fans' lightstick handle: matte black
+		LightstickCap = Kit.Palette.Stainless, -- the collar between the handle and the glow
+		-- in RightHand: the handle in the fist, the glowing head beyond it; sizes of the hand's height
+		LightstickFit = {
+			Handle = 0.45,    -- the handle's diameter
+			HandleLength = 2.2,
+			Head = 1.3,       -- the glowing head's diameter
+			HeadLength = 1.6,
+			Cap = 0.65,       -- the collar's diameter
+			CapLength = 0.25,
+			Tilt = math.rad(65), -- the stick forward of straight down, out of the fist: up when the arm is raised
+		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
 		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
+-- the drinks cart's bartender's post (Plan.CART_BAR_POST) stands CART_BAR_STAND off the counter: the work top stand
+assert(math.abs(Plan.CART_BAR_STAND - Kit.Npc.CounterGap) < 1e-9,
+	"Plan.CART_BAR_STAND: not Kit.Npc.CounterGap (render_plan.py has no Kit: keep the two the same)")
 
 -- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
 -- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
@@ -8809,6 +9169,23 @@ for name, id in Kit.ClubLife.Anim do
 		Kit.Npc.Anim[name] = id
 	end
 end
+-- a posted worker's errands (Kit.Npc.Work's errand): after a pick of its work, at chance, it walks from its pickup
+-- (a key of the Life script's pickups) with its carry animation over the walk to a seat in one of targets (picked
+-- evenly, then a seat in it at random: zone, a path under the Building, and holder, a pattern its outermost Model
+-- under the zone must match), stands stay seconds there and walks back to its post.
+-- CartDrinks (decision 68): a walk with a tray from the cart's pickup to a seat it serves (Kit.Cart.Serves) and back,
+-- not tied to any order. Off: the cart's bar lane (Kit.Food.Kitchen.Bar, the CartBartender's zone) carries every
+-- order from the cart's seats to the seat it came from, so an errand would only be a second, empty tray
+Kit.Npc.Errands = {
+	CartDrinks = {
+		on = false,
+		chance = 0.25,          -- about one pick in four: a walk out every minute or so, the cart never long empty
+		pickup = "Cart",
+		carry = "CarryTray",
+		stay = Kit.Npc.ActTime.Carry, -- a tray set down, as a server's
+		targets = Kit.Cart.Serves,
+	},
+}
 -- a server passes over a job it could not reach for this long, leaving it to the others, so one unreachable table
 -- does not hold the newer jobs back (seconds)
 Kit.Npc.JobCooldown = 30
@@ -9864,8 +10241,19 @@ Kit.Food = {
 		-- is named Kit.Grills.Tag
 		SettingPrefix = "TableSetting_",
 		SettingReach = Plan.TABLE_DEPTH, -- a table's depth: a chunk further off belongs to another table
-		-- the empty setting's parts that stay shown while it is hidden: the table number (Props.tableNumber's)
+		-- the empty setting's parts that always stay shown, never a place's: the table number (Props.tableNumber's)
 		KeepVisible = { NumberBase = true, NumberStem = true, NumberPlate = true },
+		-- whose place an empty-setting part is (Setting, SettingPieces.owners; brief 22 item 40): a seat's plate is the
+		-- empty setting's plate (SettingPlate) nearest the seat, and a part belongs to the seat whose plate is nearest its
+		-- centre when that centre lies within PlaceReach of the plate's centre and at most PlaceToward past it toward the
+		-- grill (along the seat-to-plate line); any other part is table-wide. Measured on the builds' settings
+		-- (Props.places, Props.spreadSetting, Dining's pairSetting): a place's own parts lie at most 1.35 from their plate
+		-- (the water cup) and 0.48 toward the grill (the chopstick rest); the nearest table-wide parts are a 4-top's utensil
+		-- box chopsticks 1.57 off (0.71 toward the grill), a 2-top's bud vase 1.625 off on the plate's line, a 4-top's
+		-- end-row shot glass 1.66 off and a 6-top's end rows 0.92 toward the grill. Each value lies between, at least 0.1
+		-- clear of both sides
+		PlaceReach = 1.45,
+		PlaceToward = 0.6,
 		-- the menu's classes as the kitchen's (Kit.Food.Kitchen.Classes): raw meat and sets go as a MeatSet (cut and
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",
@@ -9986,8 +10374,9 @@ Kit.Food = {
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
 		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
-		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
-		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide", the least; a longer text widens it
+		LabelHeight = 0.45,         -- studs: the text's row (a chip's height of the spacing system, as its design px);
+		                            -- the label adds the card's PanelPadding round it at the same scale
 		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
 		LabelFadeIn = 0.3,          -- seconds
 		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
@@ -10011,6 +10400,7 @@ Kit.Food = {
 		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
 		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
 		SwitchText = "SWITCH",
+		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
 		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
@@ -10099,6 +10489,12 @@ Kit.Food = {
 	},
 }
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- the cart's bartender covers the cart's bar lane (Kit.Food.Kitchen.Bar: Prefix .. the cart's menu place)
+for _, e in Kit.Npc.Staff do
+	if e.post == "Cart" and e.role == Kit.Food.Kitchen.Bar.Role then
+		e.zones = { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }
+	end
+end
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
@@ -10481,6 +10877,564 @@ Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, s
 Kit.Detail.TEAPOT_H = 0.6
 Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before its cushion
 
+-- The lower private rooms (Plan's NORTH_ROOMS and WEST_ROOMS), for Seating's room pairs (a whole celebrity group's two
+-- tables, brief 23 b3): the zone their tables are in, and each room's key and plan rect, a north room from its front
+-- (NORTH_ROOM_Y) to the plate's north edge, a west room from the plate's west edge to its front (WEST_ROOM_X). Life
+-- gives each table in the zone the room whose rect holds its centre (HouseRules.roomAt)
+do
+	local rooms = {}
+	for i, r in Plan.NORTH_ROOMS do
+		table.insert(rooms, { key = "N" .. i, rect = { r[1], Plan.NORTH_ROOM_Y, r[2], Plan.PLATE } })
+	end
+	for i, r in Plan.WEST_ROOMS do
+		table.insert(rooms, { key = "W" .. i, rect = { 0, r[1], Plan.WEST_ROOM_X, r[2] } })
+	end
+	Kit.Npc.PrivateRooms = { zone = "Lower.Rooms", rooms = rooms }
+	assert(Kit.Npc.Zones[Kit.Npc.PrivateRooms.zone], "Kit.Npc.PrivateRooms.zone: not a seat zone")
+end
+
+-- ======== phase 6b2, celebrity visits (brief 23 item 1; docs/detail-notes/6b-design.md decisions 47-58, 62-65,
+-- 69-74): Kit.Celeb, read by ServerScriptService.DalbitCeleb (its pure CelebRules, passed in, never required) ========
+-- The roster is invented: no real person's name or likeness (47). Stars are keyed by stable ids, never display names
+-- (6b2 interfaces 8): 6c's album and CardGranted key on them. Looks are CelebLookData's (by each star's `look` key and
+-- each entourage role's name); the photocards' styles are CardStyles (by each star's `card` key).
+Kit.Celeb = {
+	-- the stars (47, 56, 64). name: the display name (cards and prompts); kind: what they are famous for (Kinds);
+	-- look: CelebLookData.STARS' key; card: CardStyles' key; sign: the signature on the card, in their own hand (its
+	-- case kept: a card in the world, not screen UI); group: the Groups key of an idol's group; role: an idol's part
+	-- in it (64)
+	Stars = {
+		han_seoah = { name = "HAN SEOAH", kind = "actor", look = "HanSeoah", card = "FilmStill", sign = "Seoah" },
+		oda_ryu = { name = "CHEF ODA RYU", kind = "chef", look = "OdaRyu", card = "Washi", sign = "Oda Ryu",
+			kitchenChance = 0.5 },  -- 74: on about half his visits he plates one dish at the pass
+		glitch_moon = { name = "JAY \"GLITCH\" MOON", kind = "esports", look = "GlitchMoon", card = "Holo",
+			sign = "Glitch" }, -- 56
+		lena_kwon = { name = "LENA KWON", kind = "racer", look = "LenaKwon", card = "Livery", sign = "Lena K" },
+		hexa = { name = "HEXA", kind = "dj", look = "Hexa", card = "Flyer", sign = "hexa",
+			guestSet = { tracks = 2, rail = "UNBROKEN" } }, -- 56, 72: a 2-track guest set in ECLIPSE; with UNBROKEN
+			                    -- in, its members watch from the VIP rail
+		mara_jung = { name = "MARA JUNG", kind = "model", look = "MaraJung", card = "Lookbook", sign = "Mara" },
+		-- UNBROKEN (55, 64): three Korean members, then two Japanese, as the user's split
+		unbroken_gaeul = { name = "GAEUL", kind = "idol", group = "UNBROKEN", role = "RAPPER", look = "UnbrokenGaeul",
+			card = "Unbroken", sign = "Gaeul" },
+		unbroken_ira = { name = "IRA", kind = "idol", group = "UNBROKEN", role = "LEAD VOCAL", look = "UnbrokenIra",
+			card = "Unbroken", sign = "Ira" },
+		unbroken_haneul = { name = "HANEUL", kind = "idol", group = "UNBROKEN", role = "MAIN VOCAL",
+			look = "UnbrokenHaneul", card = "Unbroken", sign = "Haneul" },
+		unbroken_kaede = { name = "KAEDE", kind = "idol", group = "UNBROKEN", role = "LEADER, MAIN DANCER",
+			look = "UnbrokenKaede", card = "Unbroken", sign = "Kaede" },
+		unbroken_suzu = { name = "SUZU", kind = "idol", group = "UNBROKEN", role = "MAKNAE", look = "UnbrokenSuzu",
+			card = "Unbroken", sign = "Suzu" },
+	},
+	-- what a star can be famous for (47, 56): a star's kind is one of these
+	Kinds = { "actor", "chef", "esports", "racer", "dj", "model", "idol" },
+	-- the idol group (37, 55, 64, 71): its members in their line-up order, colours, fandom and how it visits
+	Groups = {
+		UNBROKEN = {
+			name = "UNBROKEN",
+			members = { "unbroken_kaede", "unbroken_haneul", "unbroken_gaeul", "unbroken_ira", "unbroken_suzu" },
+			graphite = Kit.Palette.BlackStone, -- the group's graphite (37): the Palette's darkest matte grey
+			signal = Kit.Palette.LaserRed,   -- its signal red (37, 66): ECLIPSE's LaserRed, the user's one exception
+			                                 -- outside ECLIPSE (brief 23 answer 9): the fans' lightsticks, the LIGHTSTICK
+			                                 -- SODA's stirrer and the members' accents read it here, and nothing else
+			fandom = "STEEL",                -- 37
+			whole = 0.5,                     -- 71: half the time the whole group visits
+			few = { 1, 2 },                  -- 71: otherwise one or two members
+			-- 71: the whole group's bigger entourage, in place of Entourage's
+			entourage = { Bodyguard = { 4, 4 }, Manager = { 2, 2 }, Stylist = { 1, 1 } },
+			fanProp = "Lightstick",          -- 71: their fans wave signal-red lightsticks
+			-- the whole group's table (brief 23 b3): the members and these entourage roles sit (the stylist and the
+			-- bodyguards stand), at a lower private room's two tables taken together (Seating.choose's pairs) or one
+			-- table holding at least Kit.Npc.PartyMax (a terrace grill), the rest standing there
+			sitRoles = { Manager = true },
+			roomPair = true,
+		},
+	},
+	-- a star's entourage (48), each role's count as { min, max }: 2-3 black-suited bodyguards in a diamond, a manager
+	-- with a tablet, a stylist with a garment bag. They count toward Kit.Npc.Cap (69)
+	Entourage = { Bodyguard = { 2, 3 }, Manager = { 1, 1 }, Stylist = { 1, 1 } },
+	Guard = "Bodyguard",                -- the entourage role that takes the diamond and the table's sides (48)
+	-- the roles that follow behind the diamond (48), in their order behind it
+	Followers = { "Manager", "Stylist" },
+	-- the anonymous VIPs (47): generic looks with no identity, no card and no fans; a VIP or two with a bodyguard or
+	-- two, seated anywhere a party sits
+	Vip = { role = "Vip", size = { 1, 2 }, entourage = { Bodyguard = { 1, 2 } } },
+	-- fans and paparazzi (49), each role's count per named visit as { min, max }: 2-4 fans and one photographer, who
+	-- wait at the lobby and the host desk and are never counted in the cap (69)
+	Lobby = { Fan = { 2, 4 }, Photographer = { 1, 1 } },
+	LobbyDelay = 60,                    -- seconds after the star: "a minute after the star" (49)
+	-- the visits (50, 51, 57): a quiet surprise, no banner
+	PerNight = { [1] = 1, [2] = 1 },    -- visits per in-game night, weighted: once or twice at random (51)
+	Window = { 0.05, 0.55 },            -- when in the night (Kit.Atmosphere.Night, as 0..1 of it) a visit arrives:
+	                                    -- after dusk has settled, early enough that its meal plays out in the dark
+	Who = { Star = 2, Vip = 1 },        -- a visit's kind, weighted: named stars most nights, a VIP now and then (51)
+	Overlap = 2,                        -- celebrity parties in the house at once at most (57)
+	-- where they sit (51): a named star at a lower HWA private room or a terrace grill (zones of Kit.Npc.Zones,
+	-- weighted), often going on to ECLIPSE's VIP booths; an anonymous VIP anywhere, as any party (Kit.Npc.Itineraries).
+	-- Neither takes a table the zone keeps free for players (Kit.Npc.FreeTablesFloor; 69)
+	StarZones = { ["Lower.Rooms"] = 1, ["Portal.Terrace"] = 1 },
+	StarItineraries = { Hwa = 2, ["Hwa>Eclipse"] = 3 }, -- "often" ending in ECLIPSE (51): three visits in five
+	VipItineraries = Kit.Npc.Itineraries, -- an anonymous VIP goes where any party goes (51)
+	-- the formation (48): the bodyguards on a diamond round the star (or the group), the followers behind it.
+	-- Slots: which diamond points n bodyguards take, in order (a single guard leads; a pair front and back)
+	Diamond = {
+		reach = Kit.Lifts.SpotGap,      -- studs from the star (or the group's edge) to each point: a body's room
+		gap = Kit.Npc.PartyGap,         -- a group of stars, and the followers, stand as a party does (HouseRules.spread)
+		row = Kit.Npc.PartyRow,
+		slots = {
+			{ "Front" },
+			{ "Front", "Back" },
+			{ "Front", "Left", "Right" },
+			{ "Front", "Left", "Right", "Back" },
+		},
+	},
+	-- at the table while the star eats (48): bodyguards stand off the table's sides, the ends first, then the long
+	-- sides, past the chairs (Plan's chair gap and depth) by half a body's room, facing out
+	TableGap = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH + Kit.Lifts.SpotGap / 2,
+	-- meetings (57, 72): a walking star passing within an aisle of another star's table toasts with it
+	MeetReach = Plan.CLEAR_AISLE,
+	-- the photocard (53, 58, 62, 65): one per star, held for the session (6c saves it); a thin Part whose two faces are
+	-- SurfaceGuis drawn by DalbitCeleb.CelebCard from CardStyles (frames, gradients and built-in fonts, no images)
+	Card = {
+		size = { 0.6, 0.9 },            -- studs, width by height: a photocard in the hand (brief 23 item 1)
+		thick = 0.02,                   -- studs: card stock, thin enough to read as paper from the side
+		canvas = 400,                   -- px across a face's width (its height in proportion): sharp at arm's length
+		                                -- in photo mode, light enough for a card per player
+		-- the hand that holds it: R15's right hand (R6's right arm) and its grip attachment, the card's top edge in the
+		-- fingers (down: a share of the card's height below the grip) and its face a hair in front of the palm (out,
+		-- studs), so the card hangs from the fingers facing out of the hand
+		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", down = 0.5, out = 0.1 },
+		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
+		                                -- card's subject, room under it for the name and the signature
+	},
+	-- each card's art (58, 65), by CardStyles key: the cards' own colours as plain Color3 (brief 23 answer 10: the
+	-- card art keeps its own colours, outside the frozen Palette; nothing but the cards reads them), each with why;
+	-- a Palette colour where the card shares the house's (the Palette entry's colour); motif names what the face draws.
+	-- fonts: Enum.Font names, built in (title: the name and wordmark; body: the small lines; sign: the signature);
+	-- tag: the small line on the front under the name (nil: the star's role, an idol's); back: the back's lines under
+	-- its big title (the star's name; an idol card's wordmark). No card names Moonlight (brief 23 item 1)
+	CardStyles = {
+		-- 58: matte graphite with a signal-red slash, the UNBROKEN wordmark, the member's name, a silver-ink signature
+		Unbroken = {
+			base = Kit.Palette.BlackStone[2],  -- the group's matte graphite
+			accent = rgb(214, 20, 44),         -- the printed slash: the signal red as ink on matte stock, not a glow
+			violet = rgb(96, 58, 168),         -- the wordmark's foil underline: UNBROKEN's second colour
+			ink = Kit.Palette.Stainless[2],    -- the silver-ink signature, the wordmark and the type
+			motif = "Slash", wordmark = "UNBROKEN",
+			fonts = { title = "Michroma", body = "GothamMedium", sign = "Kalam" },
+			back = { "FANDOM STEEL", "OFFICIAL PHOTOCARD" },
+		},
+		-- 58: a cream film still: a still framed in sprocket holes, signed in black
+		FilmStill = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Walnut[2], ink = Kit.Palette.Black[2],
+			motif = "Sprockets",
+			fonts = { title = "Garamond", body = "SpecialElite", sign = "IndieFlower" },
+			tag = "SCENE 12  TAKE 3", back = { "A FILM STILL", "35MM  24 FRAMES" } },
+		-- 58: a holographic player card: black stock under a silver-to-violet sheen, its stops in order across the card
+		Holo = {
+			base = Kit.Palette.Black[2],       -- the card stock
+			sheen = {                          -- the holographic foil, a gradient's stops left to right
+				rgb(214, 220, 228),            -- cool silver
+				rgb(170, 196, 236),            -- an ice-blue shift
+				rgb(150, 120, 226),            -- lavender
+				rgb(110, 56, 196),             -- deep violet
+			},
+			sheenAlpha = 0.55,                 -- the foil's transparency over the stock: a sheen, the portrait under it
+			ink = Kit.Palette.LedWhite[2],     -- the white type
+			motif = "Holo",
+			fonts = { title = "Sarpanch", body = "RobotoMono", sign = "PermanentMarker" },
+			tag = "PRO PLAYER  SEASON 2100", back = { "APM 412", "WINS 1,204", "RANK 1" },
+		},
+		-- 58: a team-livery card: the hover-racing team's own livery
+		Livery = {
+			base = rgb(16, 28, 54),            -- the team's deep navy
+			accent = rgb(255, 122, 24),        -- its signal orange stripe, the colour of LENA KWON's car
+			ink = rgb(244, 244, 240),          -- the livery's white numbers and type
+			motif = "Livery", number = "07",   -- her car's number, on the stripe
+			fonts = { title = "Oswald", body = "TitilliumWeb", sign = "Kalam" },
+			tag = "HOVER RACING", back = { "CAR 07", "SEOUL SKYWAY GRAND PRIX" },
+		},
+		-- 58: a black rave flyer, the six-sided mask motif (56)
+		Flyer = { base = Kit.Palette.Black[2], accent = Kit.Palette.LaserRed[2], ink = Kit.Palette.LedWhite[2],
+			motif = "Hexagon",
+			fonts = { title = "GothamBlack", body = "Michroma", sign = "PermanentMarker" },
+			tag = "GUEST SET  ALL NIGHT", back = { "B2B  2 TRACKS", "NO PHOTOS ON THE FLOOR" } },
+		-- 58: a lookbook print: white stock, black type
+		Lookbook = { base = Kit.Palette.Ceramic[2], accent = Kit.Palette.Charcoal[2], ink = Kit.Palette.Black[2],
+			motif = "Lookbook",
+			fonts = { title = "Bodoni", body = "JosefinSans", sign = "IndieFlower" },
+			tag = "LOOK 01", back = { "LOOKBOOK 2100", "SEOUL  PARIS  TOKYO" } },
+		-- 65: heavy washi in charcoal, his portrait in chef whites over a hand-inked dish sketch, a brush-ink signature
+		-- and a vermilion hanko seal in the corner
+		Washi = {
+			base = Kit.Palette.Charcoal[2],    -- the charcoal washi
+			accent = Kit.Palette.Ceramic[2],   -- the chef whites and the sketch's paper
+			ink = Kit.Palette.Hood[2],         -- the brush ink, on the sketch's paper
+			seal = rgb(206, 52, 36),           -- the hanko's vermilion seal paste
+			mark = "龍",                       -- the seal's character: his given name, ryu (dragon)
+			motif = "Washi",
+			fonts = { title = "Merriweather", body = "Merriweather", sign = "PermanentMarker" },
+			tag = "OMAKASE", back = { "SEASONAL KAISEKI", "KYOTO  SEOUL" },
+		},
+	},
+	-- the STAFF panel's VISIT row (70), in order: RANDOM draws a visit as the night's do; a star's or the group's
+	-- chip starts its visit, or sends it home when it is in
+	StaffChips = {
+		{ label = "RANDOM" },
+		{ label = "UNBROKEN", group = "UNBROKEN" },
+		{ label = "SEOAH", star = "han_seoah" },
+		{ label = "ODA RYU", star = "oda_ryu" },
+		{ label = "GLITCH", star = "glitch_moon" },
+		{ label = "LENA", star = "lena_kwon" },
+		{ label = "HEXA", star = "hexa" },
+		{ label = "MARA", star = "mara_jung" },
+	},
+	-- the 6b2 animations (studio/anim/out/Celeb; brief 23 answer 8's set of ten), their ids from the user's upload
+	-- (USER_REQUIRED_ACTIONS.md on main, 0b9b58e). They join Kit.Npc.Anim below, one source with the 6a set; an id of 0
+	-- is skipped there, for any added before its upload
+	Anim = {
+		StarWave = 86989254378405,        -- a star's wave back to the room
+		GuardScan = 108809290126081,      -- a bodyguard's slow look round, hands clasped
+		PaparazziShoot = 94570867093003,  -- the photographer's camera up, a burst of shots
+		FanCheer = 102610367243829,       -- a fan's cheer, the lightstick up
+		PhotoPose = 104807991825243,      -- a star's pose for a photo (stage b3's prompt)
+		AutographSign = 113283349740883,  -- a star signing a card (stage b3's prompt)
+		-- the terrace cart's bartender (decision 44) and a drink in hand while dancing (22): later stages'
+		CartPour = 89673473474434,
+		CartLadle = 85347343839333,
+		CartWipe = 73575867050503,
+		GlassHold = 139380522162708,
+	},
+	Once = { StarWave = true, PaparazziShoot = true, PhotoPose = true, AutographSign = true }, -- played once per pick
+	-- what each visiting role plays where it stands (the house's Kit.Npc.Work shape: weighted animations, a name with no
+	-- id such as Idle standing still, seconds between picks): the bodyguards at the table, the fans and the photographer
+	-- at the lobby (49: flashes and excited gestures)
+	Work = {
+		Bodyguard = { anims = { GuardScan = 1, Idle = 2 }, gap = { 6, 15 } },
+		Fan = { anims = { FanCheer = 2, Idle = 1 }, gap = { 4, 10 } },
+		Photographer = { anims = { PaparazziShoot = 2, Idle = 1 }, gap = { 3, 8 } },
+	},
+	WalkAnims = { Manager = "Tablet" }, -- a role's animation over its walk: the manager reads the tablet (6a's Tablet)
+	ArriveAnim = "StarWave",            -- a star's gesture as its party stops in front of the host
+	ToastAnim = "Toast",                -- the meeting's toast (57, 72): 6a's Toast, through builder2's Toast when there
+	-- the table (48): its top found from its seats' middles, inset by a chair's gap and half its depth (the seats'
+	-- centres stand that far off the top's edge), for TableGap's posts
+	SeatInset = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2,
+	-- the photographer's post beside the host desk (49): its east side, off the core door's route to the hall, half an
+	-- aisle out, facing the core door the star came out of
+	PhotoPost = { side = "E", gap = Plan.CLEAR_AISLE / 2 },
+	LobbyFloor = Kit.Lifts.MAIN,        -- the fans' floor: the main lift lobby by the host desk (49)
+	-- the runtime (ServerScriptService.DalbitCeleb.Celeb): ServerStorage.<Folder> holds the CardGranted BindableEvent
+	-- (6b2 interfaces 9); a session's card is the player attribute CardPrefix .. star id
+	Folder = "DalbitCeleb",
+	CardGranted = "CardGranted",
+	ToastedWith = "ToastedWith",        -- fired (player, starId) for each player in a toast a star takes part in (11)
+	CardPrefix = "Card_",
+	Tick = 1,                           -- seconds between the scheduler's and the meetings' passes
+	-- builder2's held item (6b2 interfaces 6): the character's attributes and its welded model's name; HeldKind Card
+	-- for a photocard
+	Held = { item = "HeldItem", kind = "HeldKind", sip = "SipAt", model = "Held", card = "Card" },
+	-- builder2's modules (6b2 interfaces 5, 6; docs/detail-notes/6b/interfaces.md on b2-food), each under
+	-- ServerScriptService.<folder> and found when it is there: toast (Toast.start; the visits play ToastAnim themselves
+	-- where it is not), tables (the grill registry: Tables.ofSeat(seat) -> the table's GrillKey; the seat group's key
+	-- where it is absent) and eat (the held item's owner: Eat.drop(character) puts a held glass, bottle or food back
+	-- before a card takes the hand; the held model is dropped where it is absent)
+	Food = { folder = "DalbitFood", toast = "Toast", tables = "Tables", eat = "Eat" },
+	-- the players' prompts on a visiting star (52), one ProximityPrompt each with its own key, so they never fight
+	-- each other, the seats', doors' and lifts' E (Kit.Seats) or the held item's keys (Kit.Food.Eat's DropKey and
+	-- ToastKey: a PHOTO with the autographed card in hand must not put it back): WAVE (the star waves back), PHOTO (the star holds
+	-- its pose PhotoHold seconds for the player's photo mode), AUTOGRAPH (the star signs: the player's card, given and
+	-- put in the hand) and TOAST (only for a player seated at the star's table or the next, checked on the press;
+	-- shown while the star's party is seated). Each: its word, its keyboard and gamepad keys (Enum.KeyCode names) and
+	-- the star's animation
+	Prompts = {
+		order = { "Wave", "Photo", "Autograph", "Toast" },
+		Wave = { text = "WAVE", key = "F", pad = "ButtonX", anim = "StarWave" },
+		Photo = { text = "PHOTO", key = "V", pad = "ButtonY", anim = "PhotoPose" },
+		Autograph = { text = "AUTOGRAPH", key = "G", pad = "ButtonB", anim = "AutographSign" },
+		Toast = { text = "TOAST", key = "H", pad = "ButtonR1", anim = "Toast" },
+		Name = "StarPrompt_",           -- each prompt's name: this and its action
+		PointName = "StarPromptPoint",  -- the Attachment in the star's root that holds them
+		-- the four share the Attachment, where Roblox draws prompts over one another, so each stands in a column centred
+		-- on it, in order's order Stack px apart along UIOffset's Y (CelebPrompts.rise), TOAST at the end so the column
+		-- keeps no hole while it is hidden: a default prompt's height and a RowGap. 72 px is Roblox's default prompt
+		-- frame's height, which no Kit value carries (the prompts keep the default look, DECISIONS 5q-b4-2)
+		Stack = 72 + Kit.Display.RowGap,
+		Height = Kit.Seats.PromptHeight, -- studs above the root: about the chest, as a seat's
+		Distance = Kit.Seats.Distance,  -- studs from the player: a step across a table, as a seat's
+		-- TOAST reaches the next table: across the star's table and its chairs, an aisle, and the next table and its
+		ToastDistance = 2 * (Plan.TABLE_DEPTH + Plan.CHAIR_GAP + Plan.CHAIR_DEPTH) + Plan.CLEAR_AISLE,
+		HoldDuration = Kit.Seats.HoldDuration, -- a press
+		LineOfSight = false,            -- a person, not furniture: the star's own body would block the line
+		Gap = 2,                        -- seconds between one player's presses on one star (a press sooner is
+		                                -- ignored): a wave or a toast plays out before the next
+		Reach = Kit.Seats.Reach,        -- studs the server allows past a prompt's distance on a press
+	},
+	PhotoHold = 8,                      -- seconds the star replays PhotoPose for a player's photo: time to frame a shot
+	-- the bodyguards' playful step into the way (52): a guard standing at the table, a player within reach of it,
+	-- takes a short sidestep towards the player's line to the star, plays GuardScan, holds, and steps back. Never
+	-- closer than clear to the player, so it never blocks or pushes; gap seconds before that guard does it again
+	Sidestep = {
+		reach = 2 * Kit.Lifts.SpotGap,  -- studs from the guard: about two bodies' room, as the player comes up
+		step = Kit.Lifts.SpotGap / 2,   -- studs: half a body's room, a lean into the way rather than a wall
+		clear = Kit.Lifts.SpotGap,      -- studs it always leaves between itself and the player
+		hold = 2,                       -- seconds it stands there, scanning, before it steps back
+		gap = 12,                       -- seconds before the same guard steps again: playful, not every pass
+		anim = "GuardScan",
+	},
+	-- the visits in, for the STAFF panel's VISIT chips (70): ReplicatedStorage.<folder>.<name> (a Configuration the
+	-- Celeb runtime makes) carries `visiting`, the chip keys of the acts in (a star's id or a group's key), comma-joined
+	State = { folder = "DalbitCeleb", name = "State", visiting = "Visiting" },
+	Random = "RANDOM",                  -- the VISIT row's draw chip's key and /visit's word for it
+}
+-- The STAFF panel's VISIT row (70; SkyPanel, published on SkySync's Panel with the rest): RANDOM then a chip per
+-- named act in StaffChips' order, each with its key (Kit.Celeb.Random, a group's key or a star's id) and label, and
+-- where the acts in are kept (Kit.Celeb.State), so the visiting acts' chips light
+do
+	local P, keys, labels = Kit.Atmosphere.Panel, {}, {}
+	for _, chip in Kit.Celeb.StaffChips do
+		table.insert(keys, chip.star or chip.group or Kit.Celeb.Random)
+		table.insert(labels, chip.label)
+	end
+	P.VisitKeys, P.VisitLabels = table.concat(keys, ","), table.concat(labels, ",")
+	local S = Kit.Celeb.State
+	P.VisitFolder, P.VisitName, P.VisitAttribute = S.folder, S.name, S.visiting
+end
+-- CHEF ODA RYU at the pass (74; 6b2 interfaces 13; CelebRuntime's chef): a star with a kitchenChance, once his party
+-- has sat `settle` seconds at his table (on either floor: from the lower one up the monolithic stair, on the navmesh),
+-- walks to the kitchen's door (door: the passage's middle
+-- in front of it), his bodyguards following and holding there (holds, in the order the guards take them: either side
+-- of the door along the kitchen's east wall, a body's room apart, facing across the passage; one per diamond slot),
+-- goes in to nod at the line (line: the east aisle's middle inside the door, facing the cooking line; nod: 6a's Bow
+-- played at `weight`, a small nod, given `hold` seconds), then to the pass (pass: its kitchen side in the east aisle,
+-- clear of the pass cook's post at its middle and of the door's parked leaf, facing it). There builder2's
+-- Kitchen.claimPlate gives him his table's oldest Ready plate, tried each pass for up to `wait` seconds; he plates it
+-- (plateAnim, 6a's Cook, for the ticket's plate seconds), or nods with none, and walks back out by the door to his
+-- seat. modules: builder2's FoodBus, Kitchen and Service under ServerScriptService.<folder> (6b2 interfaces 13)
+do
+	local K, D, gap = Plan.KITCHEN, Plan.KITCHEN_DOOR, Kit.Lifts.SpotGap
+	local wall = K[3]                                    -- the east wall's passage face
+	local aisle = (Plan.KITCHEN_ISLAND[3] + K[3] - Plan.ROOM_WALL) / 2 -- the east aisle's middle: island to wall
+	local across = Plan.CORE[1]                          -- the passage's far side, the core's west face
+	local doorY = (D[1] + D[2]) / 2
+	local holds = {}
+	for i = 1, #Kit.Celeb.Diamond.slots do
+		-- south of the door, then north, each pair a body's room further out along the wall
+		local out = (math.ceil(i / 2) - 0.5) * gap
+		local y = if i % 2 == 1 then D[1] - out else D[2] + out
+		table.insert(holds, { at = { wall + gap / 2, y }, face = { across, y } })
+	end
+	Kit.Celeb.Kitchen = {
+		floor = Kit.Lifts.MAIN,
+		settle = 30,                -- seconds his party sits before he gets up: settled, its order taken
+		wait = 60,                  -- seconds at the pass for a Ready plate of his table's before he nods and goes back
+		door = { at = { (wall + across) / 2, doorY } },
+		holds = holds,
+		line = { at = { aisle, doorY }, face = { Plan.KITCHEN_WEST[3], doorY } },
+		pass = { at = { aisle, Plan.KITCHEN_PASS[2] - Kit.Npc.CounterGap }, face = { aisle, Plan.KITCHEN_PASS[4] } },
+		nod = { anim = "Bow", weight = 0.5, hold = 2 },
+		plateAnim = "Cook",
+		modules = { folder = "DalbitNpcs", bus = "FoodBus", kitchen = "Kitchen", service = "Service" },
+	}
+end
+-- HEXA's guest set from the house's side (6b2 interfaces 15; ServerScriptService.DalbitClub's GuestSet plays it): the
+-- set star's own body walks from its party's ECLIPSE leg to the club's hand-over point (front, on floor) and the club
+-- takes it from there; the rail group's members walk to the rail spots (rail: { at, face } facing the deck, claimed
+-- in Claims as railKey .. i) and play moves every gap seconds. The club's values, Kit.ClubLife's
+do
+	local G, B = Kit.ClubLife.GuestSet, Kit.ClubLife.B2B
+	local club
+	for name, v in Kit.Npc.Venues do
+		if v.club then
+			assert(club == nil, "Kit.Celeb.GuestSet: more than one club venue")
+			club = name
+		end
+	end
+	local rail = {}
+	for i, p in G.Rail do
+		rail[i] = { at = p, face = B.Deck }
+	end
+	Kit.Celeb.GuestSet = {
+		front = { at = G.Front },
+		floor = Kit.Lifts.LOWER,
+		venue = club, -- the club's venue (Kit.Npc.Venues): the walks to the rail hold its doors
+		rail = rail,
+		railKey = G.RailKey,
+		moves = G.RailMoves,
+		gap = G.RailGap,
+	}
+end
+-- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
+-- members' accents read (brief 23 answer 9), so one change switches them all
+Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal
+Kit.Npc.Garments.Lightstick = Kit.Celeb.SignalRed -- the lightstick's glowing head
+-- the celebrity animations beside the 6a set, one source of their ids
+for name, id in Kit.Celeb.Anim do
+	if Kit.Npc.Anim[name] == nil then
+		Kit.Npc.Anim[name] = id
+	end
+end
+for name in Kit.Celeb.Once do
+	Kit.Npc.Once[name] = true
+end
+
+
+-- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========
+-- The runtime is ServerScriptService.DalbitBars (Bars, BarRules, BarModels; its client TowerClient), its offline tests
+-- studio/services/ServerScriptService/DalbitBars/tests.
+do
+	local P, D = Kit.Palette, Kit.Detail
+	Kit.Bars = {
+		-- the three lower bars (decision 24): each its menu place (a Kit.Food.Menu.Places entry), its bartenders' post
+		-- (Kit.Npc.Staff's post: Life's POSTS along the counter, and its PICKUPS at `pickup`, where a made drink leaves
+		-- the bar, facing the counter), and its groups (brief 23 answer 11: one menu, each group its own TABLE), each a
+		-- tablet place: its key (unique among the grills and places), its MENU title (name) and the lower floor's
+		-- Building zones whose seats are its. The first group's tablet stands on the counter (Build's lowerBar, in its
+		-- first zone); a group with tablet = false has none (Build.placeSeats). The glass bar's stools and its bar
+		-- lounge, UMBRA, ECLIPSE (the club and its VIP booths). The titles are the README's and the directory's names
+		Folder = "DalbitBars", -- Workspace.<Folder> holds the towers
+		System = "Lower",      -- the Building's system (folder) whose zones the bars' zones are
+		Places = {
+			{ place = "GlassBar", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP, groups = {
+				{ key = "GlassBar_1", name = "GLASS BAR", zones = { "Bar" } },
+				{ key = "GlassBar_Lounge", name = "BAR LOUNGE", zones = { "BarLounge" }, tablet = false },
+			} },
+			{ place = "Umbra", post = "UmbraBar", pickup = Plan.UMBRA_BAR_PICKUP, groups = {
+				{ key = "Umbra_1", name = "UMBRA", zones = { "Umbra" } },
+			} },
+			{ place = "Eclipse", post = "ServiceBar", pickup = Plan.SERVICE_BAR_PICKUP, groups = {
+				{ key = "Eclipse_1", name = "ECLIPSE", zones = { "Eclipse" } },
+			} },
+		},
+		-- a delivered tray at a tablet place's seat (decision 19; Food lays nothing for a place's key): what it lays is
+		-- builder2's FoodRules.layPieces (the grill tables' rule), as TableItems entries under
+		-- Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them
+		Lay = {
+			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
+			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
+			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
+			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
+			-- width apart, clear of what is there. The items with no place there (a seat with no such top: a lounger, a
+			-- sofa) go to builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
+			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
+			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
+			Step = 0.25,                          -- a quarter stud: finer than any top's edge
+			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
+		},
+		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
+		-- Attachment PlaceName at its top's centre, built with the booth) as a pyramid of coupes on a tray; the guest
+		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
+		-- seated in the booth and the orderer, and starts the group toast with them (builder2's Toast.start, kind Kind,
+		-- key the seat's table key), whose ToastDone 6c pays on. Nowhere with a PlaceName, it stands at the seat's place
+		-- (Lay) and pours for everyone seated within Kit.Food.Eat.Reach of it. It goes once its seats have stood empty
+		-- for Clear seconds, or a new one comes to the same booth
+		Tower = {
+			Item = "ChampagneTower",       -- the menu item (MenuData's key)
+			Kind = "Tower",                -- ToastDone's kind for its pour (6b2 interfaces 5)
+			PlaceName = "TowerAt",         -- the Attachment on a VIP booth table's top
+			Tiers = 4,                     -- a square pyramid four coupes a side at its foot: 16, 9, 4, 1, thirty coupes
+			Gap = 0.01,                    -- between two coupes' rims in a tier, so their faces never meet
+			Clear = Kit.Food.Table.SittingGrace, -- a table's sitting ends this long after its last diner stands
+			Tick = Kit.Food.Table.Tick,
+			-- the tray under it: a black club tray (ClubFurniture) with a brass rim (ClubTrim), Margin past the foot
+			-- tier's corners
+			Tray = { T = D.COPLANAR_SET * 4, Rim = D.COPLANAR_SET * 2, Margin = 0.1 },
+			Prompt = {
+				Name = "PourPrompt", ActionText = "POUR", ObjectText = "CHAMPAGNE TOWER",
+				HoldDuration = Kit.Food.Table.HoldDuration, Distance = Kit.Food.Table.Distance,
+				-- its keys (Enum.KeyCode names): off the booth tablet's MENU and the seats' E, which Roblox would show
+				-- in its place (one prompt per key at a time), and off the held item's and the stars' keys
+				key = "C", pad = "ButtonL1",
+				Tag = "DalbitPourPrompt",  -- TowerClient hides a tagged prompt from everyone but its OwnerAttribute
+				OwnerAttribute = "PourFor", -- the orderer's UserId
+				-- it stands on an Attachment (PointName, in the tray) Height over the top coupe's rim, as a seat's over
+				-- its seat, so its frame sits over the tower and every tier stays in sight
+				PointName = "PourPromptPoint",
+				Height = Kit.Seats.PromptHeight,
+			},
+		},
+		-- a coupe (decision 40: glasses by drink), in the tower and in the hand: a wide shallow bowl of house glass on a
+		-- slim stem over a round foot, the champagne an opaque pale gold in it (a transparent part vanishes behind
+		-- Glass): the brass's gold most of the way to the tableware's cream
+		Coupe = {
+			BowlR = D.TUMBLER_R * 1.1, -- a little wider than the tumbler: a coupe's broad saucer
+			BowlH = 0.07,              -- shallow
+			Wall = 0.012,              -- the champagne is this much smaller in radius than the bowl (the shot glass's)
+			Fill = 0.8,                -- the champagne's depth as a fraction of the bowl's
+			StemR = 0.015, StemH = 0.2,
+			FootR = D.TUMBLER_R * 0.7, FootH = 0.012,
+			Finish = {
+				Glass = Kit.Food.Models.Finish.Glass,
+				Champagne = { Base = P.Brass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
+				Tray = Kit.Finish.ClubFurniture, Rim = Kit.Finish.ClubTrim,
+			},
+		},
+		HeldKind = "Glass", -- HeldKind on a hand holding the tower's coupe (Kit.Food.Eat's glass kind); its HeldItem is Tower.Item
+		-- a drink in hand while dancing in ECLIPSE (decision 22; ReplicatedStorage.DalbitClub.GlassHold): over a dance,
+		-- while HeldKind is HeldKind, the uploaded GlassHold arm override, looped above the dance's Action priority,
+		-- faded in and out as the emotes are; the players' (DanceHud) and the club's NPC dancers' (ClubLife)
+		GlassHold = { Anim = Kit.Celeb.Anim.GlassHold, Priority = "Action2", Fade = Kit.Emotes.FadeTime },
+	}
+	local B = Kit.Bars
+	-- the bars' bartenders cover their bar's lane (Kit.Food.Kitchen.Bar: Prefix .. the bar's menu place)
+	for _, bar in B.Places do
+		for _, e in Kit.Npc.Staff do
+			if e.post == bar.post and e.role == Kit.Food.Kitchen.Bar.Role then
+				e.zones = { Kit.Food.Kitchen.Bar.Prefix .. bar.place }
+			end
+		end
+	end
+	local places = {}
+	for name in string.gmatch(Kit.Food.Menu.Places, "[^,]+") do
+		places[name] = true
+	end
+	local bars = {}
+	for name in string.gmatch(Kit.Food.Menu.BarPlaces, "[^,]+") do
+		bars[name] = true
+	end
+	for _, bar in B.Places do
+		assert(places[bar.place] and bars[bar.place], "Kit.Bars: " .. bar.place .. " is no bar's menu place")
+	end
+	-- every tablet place's key once, and its title within Kit.Food.Menu.WhereNameMax: the bars' groups, the cart's, and the jeongja's (the
+	-- Sky Garden floor's own English name, Kit.Lifts.Floors' GARDEN entry, present where the context is)
+	local keys = {}
+	local function title(key, name)
+		assert(not keys[key], "Kit: the tablet place key " .. key .. " twice")
+		assert(type(name) == "string" and #name <= Kit.Food.Menu.WhereNameMax and not string.find(name, "\u{00B7}"),
+			"Kit: " .. key .. "'s title is not a name of at most Kit.Food.Menu.WhereNameMax characters without a middle dot")
+		keys[key] = true
+	end
+	for _, bar in B.Places do
+		assert(bar.groups[1].tablet ~= false, "Kit.Bars: " .. bar.place .. "'s first group has no tablet")
+		for _, g in bar.groups do
+			title(g.key, g.name)
+		end
+	end
+	title(Kit.Cart.Key, Kit.Cart.Name)
+	for _, g in Kit.Cart.Serves do
+		title(g.key, g.name)
+	end
+	local garden = Kit.Lifts.Floors[Kit.Lifts.GARDEN]
+	if garden then
+		assert(#garden.en <= Kit.Food.Menu.WhereNameMax,
+			"Kit: the Sky Garden's name, the jeongja's title, is over Kit.Food.Menu.WhereNameMax")
+	end
+	assert(B.Coupe.Wall < B.Coupe.BowlR and B.Coupe.StemR < B.Coupe.FootR, "Kit.Bars.Coupe: its parts nest")
+	for name, f in B.Coupe.Finish do
+		assert(type(f) == "table", "Kit.Bars.Coupe.Finish." .. name .. ": no finish")
+	end
+	-- 6b2's prompt keys stay apart from one another and from the keys already in a player's hand: "E" is Roblox's
+	-- default ProximityPrompt key, which the seats, doors, lifts and tablets keep (no Kit value carries it)
+	local taken = { E = "the default prompt", [Kit.Food.Eat.DropKey] = "Eat's DropKey",
+		[Kit.Food.Eat.ToastKey] = "Eat's ToastKey" }
+	local function claim(key, who)
+		assert(taken[key] == nil, who .. ": key " .. key .. " is also " .. tostring(taken[key]))
+		taken[key] = who
+	end
+	for _, action in Kit.Celeb.Prompts.order do
+		claim(Kit.Celeb.Prompts[action].key, "Kit.Celeb.Prompts." .. action)
+	end
+	claim(B.Tower.Prompt.key, "Kit.Bars.Tower.Prompt")
+end
 
 -- ======================================================================================================
 -- Party seating and private-room booking (brief 29; 6c-design decisions 32-33, the user's): the host desk's TABLE FOR N
@@ -10492,7 +11446,7 @@ Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before i
 -- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
 -- a door plate's readable minimum line for a long name (one line, shrunk to this, then cut): three quarters of the
 -- plates' SIGN_LINE, still read from the corridor (the user accepted the share, DECISIONS b29-plates-4); the one source
--- the plates' build and HostDesk read
+-- HostDesk reads (the plates' build writes no lettering)
 Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
 Kit.Party = {
 	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)

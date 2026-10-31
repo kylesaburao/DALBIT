@@ -327,6 +327,36 @@ test("the event ending mid-handover: Hina takes the deck, nobody else is primary
 	eq(table.concat(B2B.eventOff({ 1, D }, D), ","), "deck,1", "one B2B DJ left")
 end)
 
+-- the guest set (GuestSet): a guest DJ (HEXA) at the deck is primary, event or not; Hina stays index 1 throughout
+test("a guest DJ: primary while it holds the deck, event or not; without one the rules are Hina's", function()
+	eq(B2B.primaryFor(false, 1, 2, 2), 2, "off the event: the guest at the deck, not Hina")
+	eq(B2B.primaryFor(true, 2, 3, 3), 3, "in the event: the guest, not the schedule's")
+	eq(B2B.primaryFor(false, 2, 2, nil), 1, "no guest: Hina off the event")
+	eq(B2B.primaryFor(true, 2, 3, nil), 2, "no guest: the schedule's in it")
+	eq(pcall(B2B.primaryFor, false, 1, 2, 1), false, "Hina is never a guest")
+	eq(pcall(B2B.primaryFor, false, 1, 2, 3), false, "a guest is in the booth")
+end)
+
+test("a guest DJ: upcoming until it has the deck, then who it hands back to", function()
+	eq(B2B.upcoming(false, 1, 2, 2), 2, "off the event, Hina at the deck: the guest preps")
+	eq(B2B.upcoming(false, 2, 2, 2), 1, "off the event, the guest at the deck: Hina takes it back")
+	eq(B2B.upcoming(true, 2, 3, 3), 3, "in the event, a B2B DJ at the deck: the guest is next")
+	eq(B2B.upcoming(true, 3, 3, 3), 1, "in the event, the guest at the deck: the next in the rotation")
+	eq(B2B.upcoming(true, 2, 3, 2), 3, "the guest in a middle index: the one after it")
+	eq(B2B.upcoming(false, 1, 2, nil), nil, "no guest: none off the event")
+	eq(B2B.upcoming(true, 1, 3, nil), 2, "no guest: the rotation's in it")
+end)
+
+test("the event ending mid-set: the guest keeps the deck; otherwise Hina takes it as ever", function()
+	local D = "deck"
+	-- Hina, Yena, HEXA: HEXA at the deck, Hina south, Yena north
+	eq(table.concat(B2B.eventOff({ 1, 2, D }, D, 3), ","), "1,2,deck", "the guest at the deck keeps it")
+	-- HEXA (index 3) on its waiting spot, Yena at the deck: Hina takes the deck, Yena the spot she left
+	eq(table.concat(B2B.eventOff({ 2, D, 1 }, D, 3), ","), "deck,2,1", "the guest off the deck: Hina's rule")
+	eq(table.concat(B2B.eventOff({ 1, D }, D, 1), ","), "deck,1", "keep is never Hina")
+	eq(table.concat(B2B.eventOff({ 1, D }, D, nil), ","), "deck,1", "no guest: unchanged rule")
+end)
+
 test("the gap: its legs, and two DJs arriving together take it in turn", function()
 	local south, north = B2B.route({ 52, 167 }, 1, PLAN, BOOTH), B2B.route({ 52, 167 }, 2, PLAN, BOOTH)
 	eq(B2B.inGap(south, 4, 5), false, "the walk to the last navmesh point")

@@ -474,10 +474,11 @@ Dining zones      Each under an oak raft, laid out from Plan's DINING_*
                   and B3 in the north rafts, C1-C3 in the east wing) with a
                   square cut-out 2 clear of the column face, an oak fascia
                   and a recessed brass line. 45 grill places in all,
-                  numbered (L2) and each set with the full banchan spread
-                  (item 7), a bud vase on the 2-tops; with the terrace's
-                  six and the lower floor's they are section 11's grill
-                  tables.
+                  numbered 1 to 45 (L2) and each set with the full setting
+                  (item 7; no food or drink, item 36), a bud vase on the
+                  2-tops; with the terrace's six (numbered on, 46 to 51) and
+                  the lower floor's (52 to 64, section 6) they are section
+                  11's grill tables.
 Wind portal       Open-air passage x 144-200, open at the north and south
                   ends, wind moving through, oak-slat soffit with recessed
                   linear lights above. Entered through a 14-wide sliding
@@ -507,7 +508,35 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   facing out to the open ends; an oak lean rail on the
                   inside of each end's balustrade and two telescopes
                   against it (TELESCOPES). The open ends get a glass
-                  balustrade plus an invisible wall up to the soffit.
+                  balustrade, nothing over it: the updraft carries a
+                  player who jumps it back inside (section 32).
+                  The terrace drinks cart (phase 6b2, decisions 25, 29,
+                  59; Plan CART_*, x 179.9-191, y 36-46): just north of
+                  the south bench, an aisle off it, its back to the
+                  planters, facing west to the loungers and the view; a
+                  2100 pojangmacha stall in brass and black. A black
+                  counter (CART_COUNTER, 4 deep) under a black-stone top
+                  in a brass edge, a brass line and foot rail on its guest
+                  face, with a glass-front fridge under each end of the
+                  top (soju north, toward the door; makgeolli south), two
+                  tiers of bottles in two rows behind the glass; two
+                  brass tea urns with taps and a steaming broth pot with
+                  its ladle on the top's back half; the order tablet's
+                  place at the top's north end on the guest edge (a brass
+                  pad and the TabletPlace Attachment: tagged
+                  DalbitTabletPlace, Place "Cart", Key "Cart_1", Name
+                  "DRINKS CART", turned as the stools' sitters face, its
+                  SeatList the stools' Seats, named by Build.placeSeats;
+                  Kit.Food.Table, Kit.Cart); a gabled
+                  black frame on brass shoes with brass collars, the
+                  eaves CART_HEADROOM over a standing head, under an
+                  oatmeal canopy with valances and a hidden warm light
+                  under its ridge (CartCanopy); two counter stools in
+                  charcoal wool on the guest side, standing off the
+                  counter (CART_STOOL_X), the players' (the NPC parties
+                  leave them: Kit.Npc.Unseated). Behind the counter, in
+                  the 3-wide strip against the planters (CART_STRIP), the
+                  cart's bartender (HOUSE LIFE).
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118), under one
                   continuous oak raft (x 204-236, y 4-236) that wraps
@@ -591,8 +620,8 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (TabletAt, on the south edge); each setting piece carries
                   SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
-                  room fronts). A place at every stool and the shared
-                  spread between them, beef and pork along the grate.
+                  room fronts). A place at every stool; no food or drink
+                  on the counter or the grate (item 36).
 Bar lounge        East of the stair: seven horseshoe booths (LOUNGE_GROUPS,
                   brief 20), six south of the centre column in two columns
                   and one north of it, each open toward its nearest route
@@ -645,7 +674,7 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   folding screens behind the west tables and the soban
                   (BYEONGPUNG), coat racks (ROOM_COAT_RACKS) and art (on
                   the north rooms' west walls); walnut panelling on the
-                  back walls. A full setting with a dolsot on every table.
+                  back walls. A full setting on every table.
                   Each furnished room has one hidden downlight by its
                   table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
                   dim warm fill, item 25), its hoods still the brightest
@@ -654,10 +683,31 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   column. North rooms 1-4 and the soban room can be booked
                   at the host desk (brief 29; section 14, HOUSE LIFE, "Host
                   desk"): a booked room's screens glow warm and its door
-                  plate carries the booker's name.
+                  plates carry the booker's name. The door plates
+                  (Rooms.DoorPlates, DECISIONS b29-plates-2 and -5): six
+                  blank brass house plates (SignPlate, a one-line sign
+                  plate's height, SIGN_T thick, decor) over the spans of
+                  NORTH_DOOR_PLATES and WEST_DOOR_PLATES, centred PLAQUE_Z
+                  up, each tagged DalbitDoorPlate with Room = its
+                  Kit.Party.Rooms id. North room 1's is on the wall stub
+                  east of its opening, on the wall's corridor face; the
+                  others (north rooms 2 and 3, north room 4 at each
+                  doorway, the soban room) are in the plane of the screen
+                  frame's corridor face, over a panel, their jamb end at
+                  the stile by the walk-in gap.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
+Table numbers     Brief 22 item 33 (the user: "Number them"): every lower
+                  grill place with a number plate (the full spread's, L2)
+                  carries its digits (Dining.numberPlate), running on from
+                  the terrace's, 52 to 64, in plan order (init's
+                  lowerNumbers): the open floor's tables south to north,
+                  then the private rooms along their fronts from the
+                  south-west, the west rooms' places south to north (the
+                  soban in its room's place) and the north rooms' west to
+                  east. The communal trench's sections have no number
+                  plate and no number.
 HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
                   salt-brick wall and cuts) and the soju fridge
                   (SOJU_FRIDGE) on the core's south face west of the core
@@ -970,6 +1020,12 @@ Colour            No painted accent colours. Colour comes only from fire,
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
+                  LaserRed, ECLIPSE's rave red, is also UNBROKEN's signal
+                  red, and only that, outside ECLIPSE (the fans'
+                  lightsticks, the LIGHTSTICK SODA stirrer and the members'
+                  accents; the user, brief 23 answer 9), through
+                  Kit.Celeb.SignalRed. The photocards' art keeps its own
+                  colours (Kit.Celeb.CardStyles; brief 23 answer 10).
                   SealRed (the user, brief 21 item 18) is another, on the
                   calligraphy scrolls' seals only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
@@ -1103,7 +1159,10 @@ opaque cream, Seokdeung Concrete, RugLine CharcoalWool, LivingWall and
 WineBottles in turn. Portal: TerraceThrow CharcoalWool (the blankets: cream
 would vanish on the oatmeal), LawnSeat the opaque cream with LawnPiping
 MainSeat, LawnTop Oak, CabanaFanFrame Oak, Ripple Water (made nearly clear),
-Herbs in turn. Restrooms and lobbies: RestroomBlock, Stall and Vanity
+Herbs in turn. The drinks cart (6b2): CartBody Hood (the body, fridge cases and
+frame), CartTrim Brass, CartTop BlackStone, CartCanopy OatmealLinen (opaque),
+CartSeat CharcoalWool, CartBroth the Oak colour in the Ceramic's SmoothPlastic
+(as Onggi composes); its bottles BarSoju and Ceramic. Restrooms and lobbies: RestroomBlock, Stall and Vanity
 BlackStone, RestroomLining and Basin Stone, RestroomDoor Walnut,
 RestroomMirror Water, Wc Ceramic, LobbyBench and LobbyConsole Walnut,
 SignPlate Brass with SignText BlackStone, ExitText Ceramic. Stair: CapRail
@@ -1177,7 +1236,10 @@ Terrace           The one place outdoors with exposed light (the user, item
                   their own but one real light over the grill (StringLight).
                   Each patio heater glows as Embers behind a grille under a
                   reflector cap, with one fire-coloured light (PatioHeater)
-                  that flickers (section 13). Both cast no shadows.
+                  that flickers (section 13). Both cast no shadows. The
+                  drinks cart's canopy hides one warm light under its
+                  ridge (CartCanopy, a PointLight on a hidden carrier, no
+                  shadows) and each of its fridges a CaseGlow.
 ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   DECISIONS "ECLIPSE detail" 6, 10b, 14, 15, 17): a colour
                   wash driven by the music, one saturated colour at a time,
@@ -1293,8 +1355,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   (CaseGlow), the seokdeung (Seokdeung, half an ember
                   light), the stair pendant (StairGlobe, two), the pass's
                   heat lamps (HeatLamp), the terrace's strings and heaters
-                  (StringLight, PatioHeater) and the cabana lanterns
-                  (CabanaLantern); and in each furnished HWA private room
+                  (StringLight, PatioHeater), the cabana lanterns
+                  (CabanaLantern) and the drinks cart's canopy light
+                  (CartCanopy, 6b2); and in each furnished HWA private room
                   one hidden RoomDown (item 25: half a HwaDown's
                   brightness, a 90 deg cone, a dim warm fill under the
                   hoods). Every light phase 5c3 adds casts no shadow; the
@@ -1427,13 +1490,14 @@ Main floor        12 x 6 dark stone top (Basalt / Slate), one central grill,
                   platform two 6-seat sobans, low tables at SOBAN_Z with
                   their grills and hoods, floor cushions round them. 45
                   main-floor grill places in all, each with the detailed
-                  table and hood, the full spread and its number (L2).
+                  table and hood, the full setting and its number (L2).
 Portal            Same table, long axis north-south, with a freestanding
                   horizontal vent along its axis instead of a hood.
 Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
                   The soban on west room 2's platform is a low table with a
                   grill, its top's underside SOBAN_Z above the platform,
-                  with four floor cushions round it (A16).
+                  with four floor cushions round it (A16). Each carries its
+                  number (section 6, Table numbers).
 Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
@@ -1486,7 +1550,9 @@ floor's chairs and detailed tables, every other chair with a charcoal wool
 throw (TerraceThrow). Portal cabanas: oak frames with cream fabric that sways
 in the wind, dressed with floor cushions, a low table and a fan. Portal ends:
 oak loungers with cream cushions piped in oatmeal, umbrellas between them,
-long dark-stone benches, lean rails and telescopes.
+long dark-stone benches, lean rails and telescopes. The terrace drinks cart
+(6b2): two counter stools (Furniture.stool "counter") in charcoal wool on
+black frames with brass sabots, no backs, at its counter's guest side.
 
 
 13. MOTION
@@ -1540,7 +1606,7 @@ Ambient           The shared client motion script (DECISIONS 5c2-2):
                   top, all easing in over EmberEase s with a random phase per
                   grill; unsat, or with the player's Setting_ReduceMotion on
                   (Kit.Motion.ReduceMotion), it holds a steady glow;
-                  each dolsot's and stockpot's steam ParticleEmitter (the
+                  each stockpot's steam ParticleEmitter (the
                   engine's smoke texture, SteamTexture, item 25) runs with
                   the Steam values. A piece's plan position sets its
                   phase. The server's pieces stay at
@@ -2102,6 +2168,8 @@ does not build them, so the Building snapshot is unchanged.
         sleek black, tailored, statement jackets and a few harnesses,
         two women to each man, nothing daytime. B2B (ModuleScript, pure):
         the B2B schedule (below); offline tests studio/club/tests/b2b.luau.
+        GuestSet (ModuleScript, pure): a visiting DJ's guest set ("Guest
+        set", below); offline tests studio/club/tests/guest.luau.
         ClubDance (ModuleScript): which move each dancer plays, its crowd
         moments, pairs and glowsticks ("Dance draw", below); offline tests
         studio/club/tests/dance.luau.
@@ -2194,7 +2262,10 @@ does not build them, so the Building snapshot is unchanged.
         first; claimed, drifted between and walked back to as the pit's
         are. During the club event VipEventDancers more come and take
         the free tiles, so the event fills all eight. The aisles round
-        the inlay carry the walk to the booths and the stools.
+        the inlay carry the walk to the booths and the stools. During a
+        guest set with UNBROKEN visiting, its own members (Life's) stand
+        at the VIP rail ("Guest set", below): five rail spots behind the
+        rail tables' stools, off the inlay.
   Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
         mode sets it) and EventDancers (the event-only dancers alive,
         Life's count). While Event is true every dancer and club guest
@@ -2276,7 +2347,9 @@ does not build them, so the Building snapshot is unchanged.
         The south booth monitor overhangs the console's end toward the
         gap (clear of the sidestep by 0.12), so the sidestep stays on the
         gap's line to the lane before turning up the booth: the booth is
-        unchanged. Outside the event Hina is the DJ alone.
+        unchanged. Outside the event Hina is the DJ alone, but for a
+        guest set ("Guest set", below), which also holds the rotation
+        while the guest has the booth.
   DJ gear      The DJs use their gear in time with the music (brief 18
         items 52 to 57), in every mode, on each client (DjGear, a
         client Script; its schedule DjPlan, pure, offline tests
@@ -2357,6 +2430,51 @@ does not build them, so the Building snapshot is unchanged.
         event can't be foreseen: both walk in. A dark event night with
         no auto event running (SkySync EventLocked false) sends an early
         DJ home.
+  Guest set    A visiting DJ plays a guest set (6b2, decisions 56 and
+        72; brief 23 answer 8) with its own body, one body per star
+        (6b2 interfaces 15): HEXA, on a celebrity visit, plays
+        Kit.Celeb.Stars.hexa.guestSet.tracks (2) tracks. Once its
+        party stays in its ECLIPSE leg, the celebrity runtime
+        (DalbitCeleb's CelebRuntime, through Celeb's adapter, a no-op
+        where DalbitClub is absent) has Life walk HEXA on the navmesh
+        to the hand-over point (Kit.ClubLife.GuestSet.Front: the B2B
+        route's last navmesh point at the DJ front, x 218.5) and lend
+        its body to the club there (GuestSet.start(body, starKey,
+        opts)); Life then leaves the body alone and holds its party's
+        stay. ClubLife takes it on in Workspace.DalbitCrowd (so DjGear
+        sees it) through the scripted gap legs to a free waiting spot.
+        In the event the booth's three spots are full: it takes the
+        spot of the next B2B DJ due (GuestSet.replaced: never Hina,
+        never the deck's holder), who walks out for the set and back
+        in after it; a B2B DJ due in while the guest has the booth
+        (the event starting mid-set) stays out the same way, so the
+        booth never holds a fourth. On its spot the guest takes the
+        deck at once (a handover; Hina hypes on a waiting spot) and
+        the rotation holds (DjHandoverAt none); it mixes in two new
+        tracks (its own CueClock's track changes) and hands back at
+        the second one's swap (B2B.swapAt, GuestSet.handBack): to Hina
+        outside the event, to the next in the rotation in it.
+        B2B.primaryFor, upcoming and eventOff take the guest's index:
+        it is primary at the deck, event or not (outside the event
+        Hina is primary every tick but then); the event ending mid-set
+        leaves it the deck. Then it walks back out to the hand-over
+        point and is given back (unanchored, its DJ attributes
+        cleared, back in Life's folder; GuestSet.showing(starKey)
+        false), and ServerStorage.DalbitClub.GuestSetEnded
+        (Kit.ClubLife.GuestSet.Ended, a BindableEvent) fires (starKey,
+        played); HEXA rejoins its party's dancing, or its leave. Sent
+        home mid-set (GuestSet.stop), the deck is handed back at once
+        and the body walks out to the hand-over point and leaves with
+        its party. With UNBROKEN visiting (Kit.Celeb's guestSet.rail)
+        and its party staying at its table or in the club, Life walks
+        its members on the navmesh, while the club has HEXA, to
+        claimed rail spots (Kit.ClubLife.GuestSet.Rail, Claims
+        "Rail:<i>", Kit.Celeb.GuestSet): one between each pair of the
+        rail tables' stools, a body's room behind their approaches (y
+        116.4; x 170, 174, 178, 182 and 200.5), facing the deck,
+        playing FanCheer or StarWave (RailMoves) every LoungeGap
+        seconds; they walk back to their party when the set ends.
+        ClubLife spawns no body for a visiting star.
   Drop signal  ServerStorage.DalbitClub.Drop (Kit.ClubLife.DropSignal), a
         BindableEvent only ClubLife fires: once per cue entry of the
         playing ECLIPSE track's map as its time passes, with { track,
@@ -2504,7 +2622,33 @@ like ECLIPSE LIFE's, not building geometry.
         kitchen pass or the lower service lift, and visit a player who
         sits at a free table. Club guests dance and sit among the dancers.
         Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
-        their posts. Walks into or out of UMBRA and ECLIPSE hold their
+        their posts. The terrace drinks cart's bartender (phase 6b2,
+        decisions 44, 68; Kit.Npc.Staff CartBartender, look CartBar: HWA
+        front of house's black knit and trousers under a short charcoal
+        apron, a white towel over the left shoulder and a white
+        headband, Garments ShortApron, Towel and Headband) stands behind
+        the cart (post Cart: Plan.CART_BAR_POST, CART_BAR_STAND off the
+        counter's east side, plan (188.9, 41), facing west) pouring, ladling and wiping
+        (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
+        running), and works the cart's bar lane, Bar:Cart (6b2
+        interfaces item 17): the drinks ordered at the cart's places
+        (menu place Cart) are made at the cart and carried from its
+        pickup (Plan.CART_BAR_PICKUP: the work strip's north end, half
+        an aisle out, plan (189.5, 49)) to the seat each came from. The
+        cart's places, each its own table on the one menu (brief 23
+        answer 11; Kit.Cart): Cart_1 "DRINKS CART", its two stools,
+        with the tablet; Cart_Garden "WIND PORTAL", the wind portal's
+        loungers (Portal.Garden, Lounger_ models, not the benches), and
+        Cart_Lounge "HALL LOUNGE", the hall lounge (Main.Lounge), each
+        a tablet place with no tablet (Tablet false: its seats' MENU
+        prompts are the way in), its Attachment on a seat at the
+        group's centre on the floor. Build.placeSeats names all their
+        seats and builds the two without a tablet. A cart order whose items the
+        bar does not make goes the kitchen's way, which needs a server
+        covering the seat's table: none covers these seats, so such an
+        order is refused. Kit.Npc.Errands.CartDrinks (a tray walked to
+        a random seat of Serves, not tied to an order) is off. The
+        cart's stools take no NPC party (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
         stuck (no path, tried again at gaps doubling from BlockedTime,
         or no progress, for StuckTime; one that finds no path from a
@@ -2567,7 +2711,7 @@ like ECLIPSE LIFE's, not building geometry.
         curb spots) walk without manners.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
-  Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
+  Values   Kit.Npc (every tunable, the roster, the errands, the animation ids) and
         Kit.Lifts (the floors, slide time, open and board holds, spots);
         posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
@@ -2599,6 +2743,161 @@ like ECLIPSE LIFE's, not building geometry.
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
+  Celebrity visits (phase 6b2, docs/detail-notes/6b-design.md 47-58,
+        62-65, 69-74)   ServerScriptService.DalbitCeleb: Celeb (ModuleScript,
+        the one runtime: the visits in and waiting, the STAFF VISIT row's
+        Celeb.visit and Celeb.sendHome, the session's photocards
+        Celeb.grant and Celeb.hold, the stars' prompts Celeb.interact),
+        CelebPass (Script: each Kit.Celeb.Tick the night's quiet visits,
+        once or twice a night at random on the sky's NightCount, the
+        meetings' toasts and the prompts, and the acts in published as
+        ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
+        chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
+        CelebCard (the photocards), CelebHeld (the card in the hand) and
+        CelebPrompts.
+        ServerStorage.DalbitCeleb: CardGranted and ToastedWith
+        (BindableEvents, (player, starId)).
+        Life brings a waiting visit in as a party of fixed people: a star
+        (or UNBROKEN's members, or an anonymous VIP) with 2-4 black-suited
+        bodyguards, a manager and a stylist; it counts toward the ceiling,
+        is never a leaver, and the house thins (the party furthest into
+        its stay pays and goes) to make room. A star sits only at a lower
+        private room or a terrace grill, never a table kept for players.
+        The whole UNBROKEN (5 members, 4 guards, 2 managers, a stylist)
+        seats its members and managers at a private room's two tables
+        together (north room 4, west rooms 3 and 4: 8 seats; Seating's
+        room pairs, Kit.Npc.PrivateRooms) or at a terrace grill (6 seats),
+        the rest standing. The bodyguards walk on a diamond round the
+        leader and stand at the table's ends and sides facing out, and
+        step playfully into a nearing player's way (half a body, GuardScan,
+        two seconds, back; never nearer than a body's room: Kit.Celeb
+        .Sidestep); the stars wave at the host desk; an ECLIPSE leg dances
+        on the VIP floor. A minute after the star leaves its lift its 2-4
+        fans (UNBROKEN's with signal-red lightsticks) and a photographer
+        come up the main lift, outside the ceiling, and wait on the main
+        lift lobby's gathering spots and beside the host desk till the
+        star leaves. Two stars in: one walking past the other's table
+        toasts with it (builder2's Toast when there, at that table's
+        GrillKey), the players seated there or at the next table joining
+        (ToastedWith). HEXA's ECLIPSE leg brings his guest set with his
+        own body ("Guest set" under ECLIPSE): the runtime walks him to
+        the DJ front and lends him to the club (Life's handle: inClub,
+        away, lend, back; no prompts on him meanwhile, his party's stay
+        held), and walks UNBROKEN's members in the house to the VIP rail
+        and back; each star is one body.
+        CHEF ODA RYU in the kitchen (74): on half his visits
+        (kitchenChance, wherever he sits), once his party has sat 30 s at
+        its table, he gets up and walks on the navmesh to the kitchen's
+        door in the passage (from a lower private room up the monolithic
+        stair: NPCs cross floors at agent radius 5 or less, section 19),
+        his bodyguards following and holding either side of it along the
+        kitchen's east wall; in through the door to nod at the line (6a's
+        Bow at half weight) from the east aisle, then to the pass's
+        kitchen side in the east aisle (clear of the pass cook and the
+        door's parked leaf). There each CelebPass tick he claims his
+        table's oldest Ready plate (builder2's Kitchen.claimPlate on
+        FoodBus.kitchen, taker Chef:oda_ryu; the ticket shows CHEF'S
+        PLATE) for up to 60 s: with one he plates it (6a's Cook) for the
+        ticket's plate seconds and finishes it (Service.finish; the tray
+        goes out as any plate), with none he nods; then out by the door
+        and back to his seat the same way, his guards to their table
+        posts. His party
+        moving on or leaving, the visit sent home or his body gone ends
+        it where it is, a claimed plate given back (Kitchen.unclaim); a
+        walk that does not get there sends him back to his seat. Life's
+        handle walks him (away, arrived, back). Values in Kit.Celeb
+        .Kitchen (the stand points from Plan's KITCHEN, KITCHEN_DOOR,
+        KITCHEN_ISLAND, KITCHEN_PASS and CORE).
+        Prompts (52): each star in the house carries four ProximityPrompts
+        on its own keys (never the seats' E): WAVE (F, gamepad X: it
+        waves back), PHOTO (R, Y: it holds its pose 8 s for photo mode),
+        AUTOGRAPH (G, B: it signs; the player's card is granted, firing
+        CardGranted once per player and star a session, and put in the
+        hand) and TOAST (T, R1; shown while its party is seated, taken
+        only from a player seated at its table or the next: builder2's
+        Toast at the table's GrillKey, ToastedWith per star). A player's
+        presses on one star are 2 s apart at least. The four share one
+        Attachment on the star's root, so they stand in a column on the
+        screen, Prompts.Stack px apart through their UIOffset, TOAST at
+        its end (CelebPrompts.rise). Kit.Celeb.Prompts.
+        Photocards (53, 58, 62, 65): a 0.6 x 0.9 card, both faces
+        SurfaceGuis in frames, gradients and built-in fonts (CelebCard
+        from Kit.Celeb.CardStyles): UNBROKEN graphite with a signal-red
+        slash, the wordmark, the member's name and role and a silver-ink
+        signature; HAN SEOAH a cream film still in sprocket holes; GLITCH
+        MOON a holographic player card; LENA KWON the team's navy and
+        orange livery with her number; HEXA a black flyer with a red
+        hexagon; MARA JUNG a lookbook print; CHEF ODA RYU charcoal washi,
+        his portrait in chef whites over an inked plate, a brush signature
+        across the plate's foot and a vermilion hanko. Every line of type
+        keeps the card's margin and stands clear of the other type and the
+        motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
+        in the right hand as the Model "Held" (HeldItem the star id,
+        HeldKind Card), known by its own reference since builder2's Eat
+        names its held model Held too; what the hand held first goes (a
+        glass, bottle or food back through builder2's Eat.drop), and the
+        card, only it, goes when the hand takes something else. Values in Kit.Celeb (the roster, the
+        animations, CardStyles, Prompts, Sidestep) and the garments' in
+        Kit.Npc.Garments.
+  Bar tablets and the champagne tower (phase 6b2, decisions 19, 22, 24,
+        34, 73)   Each lower bar has a tablet place on its counter top
+        (Build's lowerBar at barTabletAt, Kit.tabletPlace: the middle
+        of the counter, TabletInset in from the front, turned as the
+        stools' sitters face; a counter prop never stands on a tablet
+        place's footprint, the square of the tablet's width round it:
+        Props.offTablet drops one that would, so UMBRA's middle stool
+        has no tumbler, and the cart's ware keeps off its place at
+        cartLayout's tabletAt): GlassBar_1 "GLASS BAR" (the glass bar's stools, 7
+        seats), Umbra_1 "UMBRA" (82), Eclipse_1 "ECLIPSE" (ECLIPSE
+        and its VIP booths, 72); and GlassBar_Lounge "BAR LOUNGE" (the
+        bar lounge, 35), a tablet place with no tablet (Tablet false)
+        at its seats' centre on the floor: each group its own table on
+        its bar's one menu (brief 23 answer 11; the titles, Name, are
+        Kit.Bars.Places' groups'). Build.placeSeats names every Seat of
+        a group's zones in its seat Folder after each of those zones
+        builds, so a rebuild of either keeps it whole. The bars' 6a
+        bartenders (GlassBartender and B, UmbraBartender, ClubBartender
+        and B) work their bar's lane (zones Bar:<Place>), make at their
+        counter posts and fetch from their bar's pickup (Plan
+        GLASS_BAR_PICKUP (47, 14) and UMBRA_BAR_PICKUP (167, 72), half
+        an aisle past the counter's west end; SERVICE_BAR_PICKUP (152,
+        197), half an aisle inside the strip's south end; each a plan
+        walk target). ServerScriptService.DalbitBars.Bars lays a
+        delivered tray for any tablet place's key (bars, cart, jeongja)
+        at its seat (the tray's seat, else the owner's SeatPart): the
+        pieces of builder2's FoodRules.layPieces (the grill tables'
+        rule; an item with no rule warned), TableItems entries with a
+        Seed under Workspace.DalbitFood/Tables/<key> (a folder with no
+        Centre, so each entry is judged near or far by its own Pivot)
+        naming their seat, spaced by FoodModels.footprint on the top in
+        front of the seat (a downward cast past non-colliding parts and
+        bodies: the highest surface above the seat's top within a
+        table's depth); the pieces with no place there go to
+        builder2's ServerScriptService.DalbitFood.SeatServe.lay (the
+        nearest top within reach, the first glass handed to the diner,
+        the rest at the place's tablet); an NPC party's tray (no seat)
+        is not laid. A CHECK at a tablet place is brought by a Server
+        covering its area (the seat group's zone, else its place):
+        ServerFloater covers the cart's places (Kit.Cart.Place) and
+        ServerLowerD covers ECLIPSE (Lower.Eclipse). The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
+        booth's table (the TowerAt Attachment): thirty coupes in four
+        square tiers on a black tray with a brass rim (BarModels), with
+        a POUR prompt its orderer alone sees (ReplicatedStorage
+        .DalbitBars.TowerClient), on an Attachment in the tray a seat
+        prompt's height over the top coupe. The pour puts a coupe in the right hand
+        of everyone seated in the booth and the orderer (HeldItem
+        ChampagneTower, HeldKind Glass, the Held model by reference
+        through CelebHeld), takes that many coupes off the top and
+        starts builder2's toast with them (kind Tower, key Eclipse_1);
+        the tower goes when its booth has stood empty for SittingGrace.
+        A coupe goes on the put-back key, when the hand takes something
+        else or with the character. Dancing with a glass in the hand in
+        ECLIPSE (DanceHud for players, ClubLife for its dancers) plays
+        the uploaded GlassHold arm override at Action2 over the dance
+        (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars;
+        offline tests studio/services/ServerScriptService/DalbitBars/
+        tests/run.sh and studio/club/tests/glasshold.luau, the places and
+        their seats in build_mock_test.
   Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
         A player hold: a table held for players is claimed in Claims by an
         owner HostRules marks as one; NPC parties (and celebrities,
@@ -2786,8 +3085,9 @@ car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
-Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4): four more sections
-in the panel's list, between RAIN and TELEPORT, every word English. MUSIC
+Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
+five more sections in the panel's list, between RAIN and TELEPORT, every
+word English. MUSIC
 HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
 paused), then a chip per track of the zone's list in force, by its short
 title (Kit.trackTitle: the library name without its credit), the playing
@@ -2814,12 +3114,21 @@ a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
 that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
-("Event", On; /event also Off) and ("Banner", text), through the same request as
-the sky's: staff only, 0.5 s apart, values read by
-ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
+("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
+through the same request as the sky's: staff only, 0.5 s apart, values
+read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
-title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
-("/event" alone flips it).
+title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
+("/event" alone flips it) and /visit <chip or key> (seoah, oda ryu,
+han_seoah, random; any case).
+VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM,
+UNBROKEN, SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA, three to a row
+(Kit.Celeb.StaffChips, published as the Panel's VisitKeys and
+VisitLabels). A chip starts that act's visit (RANDOM draws one not in),
+up to two celebrity parties in at once; an act's chip is lit while it
+is in or on its way (ReplicatedStorage.DalbitCeleb.State's Visiting),
+and pressing a lit chip sends it home. The server hands the key to the
+celebrity runtime (ServerScriptService.DalbitCeleb.Celeb.visit).
 Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
 a night each time the sky goes from day to night (the Blue key): the cycle
 running into it, a staff jump into it, or a hold's release into it. A hold
@@ -3100,8 +3409,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   glass-only option) from bayRuns (its runs, pure), with
                   mainLines and lowerLines (the facade lines), glassLine
                   (any openings, jambs, head, transom, parked panels, both
-                  ends, stacked panels), portalEnd (balustrade + invisible
-                  wall, either end), balustrade (shoe + glass on a straight
+                  ends, stacked panels), portalEnd (the balustrade, either
+                  end), balustrade (shoe + glass on a straight
                   run), balustradeRun (shoe + glass through corner points,
                   Kit.run; balustradeRuns, pure)
        Surfaces   tileField (any grid; holes), boards, sheet, lawn, minus
@@ -3185,9 +3494,11 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   boxes for the offline test
        Service    the kitchen's H2-H6 pieces, the terrace (heater,
                   lightString, blanket), garden (lounger, umbrella, pine,
-                  herbs, telescope, leanRail), gameTable, cabanaDressing and
+                  herbs, telescope, leanRail), gameTable, cabanaDressing,
+                  the drinks cart (cart and cartLayout, phase 6b2) and
                   the channels' ripples; Service.Runs, its runs as plain
-                  data for the offline test
+                  data for the offline test (the cart's frame, canopy,
+                  valances and counter edge among them)
        Circulation  the restroom pairs (restrooms), the lift lobbies
                   (lobby), the stair's cap rail, nosings, pendant and plates
                   (stair) and the main floor's signs (signs); the pure
@@ -3496,7 +3807,7 @@ inside them, props in each zone's Props folder:
              plinths, seokdeung, the hanji field and moon, the hanji
              lantern; DJ gear, the desk top, the fridge's trays, the
              coffee bar's kit, wine bottles, lotus, vases), Lounge 60,
-             Dining 11,568 + Props 3,109 (core-side and north rafts; the
+             Dining 10,244 + Props 1,785 (core-side and north rafts; the
              grill places west of the portal with their chairs, booths,
              the banquette, the platform with its sobans, the hall's
              window ledges, three stations; settings, numbers, station
@@ -3514,15 +3825,20 @@ inside them, props in each zone's Props folder:
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
-             and its ember light); balustrade plus invisible wall at both
-             open ends; the oak-slat soffit for the full length. Zones
-             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
-             six heaters, six light strings; settings on all six), Lawn 340
+             and its ember light); the balustrade at both open ends (no
+             wall over it: the updraft, section 32); the oak-slat soffit
+             for the full length. Zones (offline): Terrace 2,546 + Props
+             430 (five more terrace grills, six heaters, six light
+             strings, the drinks cart's 156 parts (its body and canopy
+             frame structural; its fridges, fittings, stools and lights
+             not) with its 2 stools' Seats and 3 lights; settings on all
+             six, the cart's bottles, glasses, napkin and utensil boxes),
+             Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
              loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade). Zone (offline): Dining 6,890 + Props 1,205 (the wing
+             facade). Zone (offline): Dining 6,426 + Props 741 (the wing
              raft round C1-C3, the banquette and its eight 6-tops, eight
              2-tops, the window bar, the station; settings, numbers, station
              ware).
@@ -3551,15 +3867,15 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1615 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 336
              (counter, ember trench, the duct with its louvres, 42 stools;
-             places, the shared spread, meat), BarLounge 973 + Props 77
+             places), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
-             menus), Rooms 3696 + Props 981 (the private rooms' grill
+             menus), Rooms 3696 + Props 541 (the private rooms' grill
              tables with hoods and the seating response, Korean chairs,
              kumiko screens, sideboards, byeongpung, coat racks, art, the
              platform with its soban and cushions; full settings), HwaOpen
-             518 + Props 172 (the two open-floor tables; settings), Nook
+             518 + Props 92 (the two open-floor tables; settings), Nook
              262 + Props 65 (wing chairs, side table, floor lamp, rug,
              glass case, plant group, bench, picture light, jamb glow
              lines), HwaExtras 473 + Props 417 (the inlay, aging cabinet,
@@ -3739,8 +4055,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The private rooms read very dark in Play: each is lit by its hoods alone
   (no downlights, by design). More light there is a Lighting or Kit.Light
   change, the user's call.
-- The dolsot steam uses the default ParticleEmitter texture; the user judges
-  it in Play.
+- The stockpots' steam uses the default ParticleEmitter texture; the user
+  judges it in Play.
 - Not yet looked at closely (phase 5c2's step agents asked for these): the
   club lounge chair at 24 parts (UMBRA), the double stiles
   where a panelled field starts above a sideboard or byeongpung, the candle
@@ -3776,8 +4092,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   - the kitchen door's parked leaf (x 34.8-35.2, y 160-168) against
     KITCHEN_PASS (6, 164, 36, 168): kitchenLayout stops the pass at the
     leaf; confirm it in the place;
-  - the terrace vents' clearance over the full spread (the soju bottles and
-    the dolsot; the vent's underside 3.0 against the table top 2.6);
+  - the terrace vents' clearance over the full setting (the vent's
+    underside 3.0 against the table top 2.6);
   - Ambient's new effects in Play: the smoke, the ripples, the flicker and
     sway, the fans; the grill smoke keeps the default texture (the steam
     uses the engine's smoke texture, item 25) and may read as sparkles;
@@ -4184,18 +4500,20 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
                 call panels, no party tickets, only rider tickets: 6a
-                tickets, below) on Service.Floors, 150 and 151
-                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
-                face and 151's west (Core.floor: unlocked, not structural,
-                on a stainless sill through the wall,
-                in a stainless casing; locked cladding on G and 181), and the
+                tickets, below) on Service.Floors, 150, 151 and 181. Its
+                doors: ServiceLiftDoor on 150's north face and on 151's
+                and 181's west (Core.floor: unlocked, not structural, on a
+                stainless sill through the wall, in a stainless casing;
+                locked cladding on G), and the
                 car's stainless gate in each door wall; both rise into the
                 wall over the door (no room beside them to slide). Inside: a
                 ribbed floor, a bumper rail, a caged light, a stainless panel
-                (150, 151, open, close), a trolley rack (RackSlots 4) and
-                quilted blankets on pegs. A call panel beside each door (150
-                east of it, 151 on the panelling south of it); the staff
-                plate at 151 beside the door, north. The HUD shows the car's
+                (150, 151, 181, open, close), a trolley rack (RackSlots 4)
+                and quilted blankets on pegs. A call panel beside each door
+                (150 east of it, 151 on the panelling south of it, 181 on
+                the bare wall south of it, over the moss bed beside the
+                service pad); the staff plate at 151 beside the door,
+                north. 151, a middle floor, has up and down calls. The HUD shows the car's
                 own floors (its state's Floors). The stationary ride,
                 streaming, settle (a tray or rider aboard: SettleHold),
                 aboard, rider keep and void net as the passenger
@@ -4479,7 +4797,8 @@ detail (brief 15 sections 1a item 3, 1c items 10 and 11): no facade glass,
 low glass guards at the edge (and the updraft past them, section 32).
 Plan            studio/context/skygarden_plan.py, the source of truth,
                 prints its checks (overlaps, risers, walkability, drops and
-                guards) and exports SkyGardenPlan (generated).
+                guards, counts, the jeongja route) and exports SkyGardenPlan
+                (generated).
 Layout          The 181 lift lobby (Core.floor, as 150 and 151) opens
                 south onto a stone axis walk; the south half a reflecting
                 pool with a jeongja tea pavilion reached by stepping
@@ -4488,6 +4807,63 @@ Layout          The 181 lift lobby (Core.floor, as 150 and 151) opens
                 observation deck along the whole west edge toward the
                 sunset corridor with 6 telescopes and tower plates; a
                 perimeter walk behind low glass guards.
+Service pad     The service lift's 181 stop (6b2, decision 27): a paved
+                pad (SERVICE_PAD, the walk "service door") over the moss in
+                front of the core's west service door, from the deck's east
+                edge to the core's west face and as wide as the door (8 by
+                6), finished as the other floor walks (Paving tiles), a
+                riser under the deck. The planting is laid as if its ground
+                were moss and the pad clears what stood on it (6 culms), so
+                no other plant moves. A walk target at the door's front
+                (CORE x0 less half a walk, the door's middle) is reached.
+Jeongja route   The tray server's way to the tea table (decision 27):
+                SkyGardenPlan.JEONGJA_ROUTE, read through the pure module
+                ServerStorage.DalbitContext.JeongjaRoute (route, leg, legs,
+                firstScripted, planZ, path; legs back are the legs in, as
+                B2B.leg). ServerScriptService.DalbitBars.Bars gives it as
+                FoodBus.setRoute(Kit.Lifts.GARDEN): a server's walk on 181
+                from off the pavilion's plinth to on it (the ride-along
+                server from the landing to Jeongja_1) follows
+                JeongjaRoute.path (the route from its nearest navmesh
+                point, then the walk's goal; the way back reversed) as
+                bare feet-height points with hops, the points whose leg is
+                scripted: Life's Food.followRoute steps onto each hop and
+                walks the runs between them; any other walk there is
+                pathfinding's. Navmesh legs: the service door's front, the deck
+                by the door and at the garden walk, the garden walk at the
+                axis, the pool landing. Scripted point to point (no walk
+                crosses the water, and the west floor cushion fills the
+                middle 2.4 of the railing's 4-wide entry): each of the 11
+                stepping stones' centres in order, the plinth, the maru's
+                entry (the lane between the cushion and the entry's north
+                end, sidestepping facing north) and the stand at the tea
+                table's north-west corner (the middle of the clear square
+                between the west and north cushions and the railing,
+                facing the table's centre). The plan's check 6 keeps the
+                navmesh points on reached walks and the scripted legs off
+                the railing, posts, table and cushions (nearest 0.37 and
+                0.34; the stand 1.59 from the table's corner). The walk
+                check counts the west cushion and the railing (grown half a
+                grid step) as obstacles: at width 4 the walk reaches the
+                jeongja's entry on the plinth, not inside the railing.
+                Offline test: luau studio/context/tests/jeongjaroute.luau.
+Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
+                item 16): an Attachment TabletPlace on the TeaTable's top,
+                tagged DalbitTabletPlace, with the attributes Place =
+                "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet) and
+                Name, the MENU title, "SKY GARDEN" (Kit.Lifts.Floors' 181
+                entry's English name; the
+                names in Kit.Food.Table, read by builder2's runtime,
+                Tables.syncPlaces), and an ObjectValue Seats naming
+                its Folder SeatList of ObjectValues to the four cushions'
+                Seats (the trench grills' shape); built by
+                SkyGarden.build, not structural. Its CFrame is the
+                tablet foot's centre, Kit.Detail.HOST_TABLET_W in from the
+                table's east edge, turned as the east cushion's sitter
+                faces (west, across the table: a grill's TabletAt
+                convention), so the food runtime's FoodModels.tablet there
+                tips its screen back toward that sitter. The PINE CLOUD
+                TEA SET is the menu's (Jeongja only).
 Planting        A Korean garden: pines, maples (green and Context.Finish
                 MapleRed), bamboo, azaleas, moss and rocks.
 Light           30 lights at dusk: bollards, step lights, the jeongja's
@@ -4506,8 +4882,9 @@ Model           Workspace.DalbitContext.SkyGarden, its sub-models Atomic;
                 the pool, stepping stones and the jeongja's structure;
                 telescopes, plates, benches, lanterns, cushions, the tea
                 table, lights, plants and rocks not.
-Counts          In MOONLIGHT: 7,073 parts, 30 lights, 16 seats, 2,866
-                structural; its parts are in the Context's 27,088. The
+Counts          In MOONLIGHT (its garden has no service pad or tablet place
+                yet; re-measure after its rebuild): 7,073 parts, 30 lights,
+                16 seats, 2,866 structural; its parts are in the Context's 27,088. The
                 pool's water is Context.Finish.GardenWater (Glass, rgb(34,
                 62, 66), Transparency 0.4, Reflectance 0.2) over a
                 BlackStone basin; its look at night is the user's to judge.
@@ -5049,9 +5426,26 @@ Detail       The server holds a table's setting and food as data: TableItems
              60), simple farther off (a disc, a part a dish, a slab a meat
              piece, no cutlery); a near grill piece gets its meat on the
              slab. A held glass or bottle is a server copy in the hand.
-Setting      While a grill table is sat its empty setting (TableSetting
-             chunks; the trench's and the west soban's SettingOf parts) is
-             hidden, never destroyed, the number plate kept, and the live
+Setting      An unsat grill table's empty setting (TableSetting chunks; the
+             trench's and the west soban's SettingOf parts) holds its
+             cutlery set and no food or drink (brief 22 item 36): at each
+             place a plate, chopsticks on their rest, a spoon, a rice bowl
+             and a water cup, empty; at a grill table's ends the table
+             number, the napkin and utensil boxes, two empty shot glasses,
+             the call button and the menu card (a 2-top: a bud vase, the
+             number and the call button; the trench: its places alone).
+             While the table is sat, only a seat whose diner's place is
+             laid hides its empty place (brief 22 item 40, Setting,
+             SettingPieces): the empty setting is split per table into
+             each seat's place (a part whose centre lies within
+             Kit.Food.Table.PlaceReach of the seat's plate, at most
+             PlaceToward past it toward the grill) and table-wide parts.
+             A seat's parts hide (never destroyed) while a place is laid
+             there and come back exactly when it ends; the other seats keep
+             their empty places. Table-wide parts (shot glasses, napkin and
+             utensil boxes, call button, menu card, bud vase, the number
+             plate) stay, but for one under the grill or a centre entry,
+             hidden till the sitting ends (never the number plate). The live
              setting is laid (Setting, Kit.Food.Setting) as TableItems
              entries under Workspace.DalbitFood/Settings/<key>: at each
              diner's seat a Plate where the empty setting had one, the
@@ -5062,7 +5456,12 @@ Setting      While a grill table is sat its empty setting (TableSetting
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
              and the border band 0.04 under it), else to its other side, else
-             it is left out. Setting.spot gives each delivered item the
+             it is left out. Every seat's empty parts are reserved before
+             the centre is laid, the shown table-wide parts after it (each
+             part's footprint in circles: touched, never overlapped), so
+             nothing is laid on a shown empty part; a centre piece with no
+             room otherwise (a 2-top's corners) goes over them, and the
+             parts it covers hide till the sitting ends (never a plate). Setting.spot gives each delivered item the
              nearest free spot, a ring past the rim when none is free. The
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
@@ -5074,7 +5473,11 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              they pay the CHECK, leave the server, or are off the table for
              Place.Hold (3 min), and the
              table stays sat (its meal too) while it holds; an NPC's for
-             SittingGrace. A bench slide claims no seat on the way (the body
+             SittingGrace. A player still seated after the CHECK takes the
+             seat again as a checked place, which ends the moment they stand
+             (no hold) until they order again (item 41, Setting.ordered). A
+             place no one holds and no one sits at ends: its entries go and
+             the seat's empty place shows again. A bench slide claims no seat on the way (the body
              carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
              from the seat nearest the number plate (the northmost at a
              table with none). A dining player's Folder Players.<name>.Dine
@@ -5264,9 +5667,8 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
               streaks).
-Build         The portal ends' invisible walls (PortalEndInvisibleWall,
-              Facade.portalEnd) come out in a held Build change (branch
-              30-builder1, brief 30) at a MOONLIGHT turn; until then they
-              stand over the portal's balustrades. The zones are script-made
-              and the Sky Garden is unchanged.
+Build         Facade.portalEnd builds the balustrade's shoe and glass, with
+              nothing over them. The zones are script-made and the Sky Garden
+              has no parts for them. The live Portal is rebuilt from this kit
+              at builder1's MOONLIGHT turn (brief 30).
 ]==]

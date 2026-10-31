@@ -4,7 +4,7 @@
 -- another). Runners and servers stand outside the car (stand) and hand the tray across; nobody needs to ride.
 --
 -- The contract (agreed with builder2, brief 22 item 7):
---   floors are Kit.Lifts.Floors keys the service lift stops at (Kit.Lifts.Service.Floors: "150", "151"; 6b2 adds
+--   floors are Kit.Lifts.Floors keys the service lift stops at (Kit.Lifts.Service.Floors: "150", "151" and
 --   "181"); ticketId is the kitchen's ticket key, one tray a ticket.
 --   ServiceLift.stand(floor): CFrame                where a runner or server stands to load or unload at floor: on the
 --                                                   floor, Kit.Npc.AisleGap out of the service door's middle (on 150

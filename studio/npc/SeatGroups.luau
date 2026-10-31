@@ -5,7 +5,8 @@
 -- a seat the floor ray looks for its group's centre) and PlayerNear; for benches, ApproachGap, SitReach and StandRoom.
 --
 -- Where: every Seat in a zone of cfg.Zones (Building.<System>.<Zone>, with its venue), and the tables of cfg.Strays
--- (built outside any zone) in their neighbours' zone. A seat's holder is its outermost Model under the zone folder
+-- (built outside any zone) in their neighbours' zone; a holder whose name matches a pattern of cfg.Unseated takes no
+-- customers (the terrace cart's stools: SeatGroups.unseated). A seat's holder is its outermost Model under the zone folder
 -- (a stray table is its own). By the holder's name (the Build's, studio/build/Build.luau):
 --   a stool run (BarStools, UmbraBarStools, ServiceBarStools): ordered along the run, cfg.BarRun stools a group,
 --     a short last run (the odd stool) its own group;
@@ -21,13 +22,17 @@
 --
 --   SeatGroups.scan(building, cfg)             -- { Group } in a stable order, every zone's
 --       Group = { key, zone, venue, seats = { Seat }, capacity, centre = Vector3 (its seats' middle, on the floor) }
---   SeatGroups.view(groups, players, isParty, cfg) -- { Seating.Group } for Seating, each with group = its Group:
+--   SeatGroups.view(groups, players, isParty, cfg) -- { Seating.Group } for Seating, each with group = its Group and
+--       its room (the Group's room, which the runtime sets: the private room it stands in, or nil):
 --       free: its seats with no Occupant, not Disabled and free in Claims; kept: its seats with no Occupant, not
 --       Disabled and held by a player hold (HostRules.isPlayerHold: a table reserved for players, brief 29), taken to an
 --       NPC party but not to the seat reserve (Seating's header); npc: a seat whose Claims owner is an NPC party's
 --       (isParty(owner); every owner when isParty is nil); player: a seat a player's character sits on, or a player's
 --       HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
 --   SeatGroups.seats(group)                    -- its seats in seating order (along a run, round a table)
+--   SeatGroups.join(a, b)                      -- two tables taken as one (a room's pair, Seating.choose's pairs): a
+--       Group with both tables' seats (a's then b's, each in its order), their capacity, a's key and zone, its centre
+--       between theirs, and tables = { a, b }
 --
 -- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg, extra)[1], NpcWalk.approaches passed
 -- in) is not near it (within its longest half-side + ApproachGap + SitReach, flat), such as a booth seat closed by the
@@ -44,6 +49,8 @@
 --       points (from's approaches) }
 --   SeatGroups.approaches(seat, cfg, approaches) -- seat's approaches, with its opening's when it ends a curved bench
 --   SeatGroups.clear(bench, humanoid)          -- no one but humanoid sits on its path
+--   SeatGroups.unseated(name, patterns)  -- whether a holder named name matches one of patterns (nil: none), so its
+--                                        -- seats are left to players
 -- Pure, on plain numbers (a point is { x, y }):
 --   SeatGroups.chunk(n, size)          -- 1..n in contiguous runs of size; the last run holds the remainder
 --   SeatGroups.order(values)           -- the indices of values, smallest value first (ties by index)
@@ -365,6 +372,15 @@ local function floorY(seats, holders, cfg): number
 	return floor or low
 end
 
+function SeatGroups.unseated(name: string, patterns: { string }?): boolean
+	for _, p in patterns or {} do
+		if string.match(name, p) then
+			return true
+		end
+	end
+	return false
+end
+
 function SeatGroups.scan(building, cfg): { any }
 	local groups, keys = {}, {}
 	local function add(key: string, zone: string, seats, holders)
@@ -424,7 +440,9 @@ function SeatGroups.scan(building, cfg): { any }
 					end
 					node = node.Parent
 				end
-				hold(holder, seat)
+				if not SeatGroups.unseated(holder.Name, cfg.Unseated) then
+					hold(holder, seat)
+				end
 			end
 		end
 		for _, stray in cfg.Strays do
@@ -571,6 +589,7 @@ function SeatGroups.view(groups: { any }, players: { any }, isParty: ((any) -> b
 			kept = kept,
 			npc = npc,
 			player = player,
+			room = g.room,
 			group = g,
 		})
 	end
@@ -579,6 +598,15 @@ end
 
 function SeatGroups.seats(group): { any }
 	return table.clone(group.seats)
+end
+
+function SeatGroups.join(a, b)
+	local seats = table.clone(a.seats)
+	for _, s in b.seats do
+		table.insert(seats, s)
+	end
+	return { key = a.key, zone = a.zone, venue = a.venue, seats = seats, capacity = a.capacity + b.capacity,
+		centre = (a.centre + b.centre) / 2, room = a.room, tables = { a, b } }
 end
 
 -- whether a seat's first approach (points[1]) is near it: within its longest half-side + ApproachGap + SitReach

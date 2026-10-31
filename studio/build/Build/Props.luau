@@ -55,6 +55,48 @@ local function alternate(i)
 end
 Props.alternate = alternate
 
+-- A box's eight corners, as signs of its half-size
+local CORNERS = {}
+for _, sx in { -1, 1 } do
+	for _, sy in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			table.insert(CORNERS, Vector3.new(sx, sy, sz))
+		end
+	end
+end
+
+-- A counter prop never stands on a tablet place's footprint: item(scratch) builds one prop into a scratch Model, whose
+-- pieces move into m unless a part of it reaches into the footprint of the tablet place `at` (its world CFrame, or nil
+-- for a counter with none). The footprint is the square of the tablet's slab width (Kit.Food.Models.Tablet.W) centred
+-- on the place in its own frame: it holds the tablet's foot and its leaning slab (build_mock_test checks the runtime's
+-- built tablet against every part). Returns whether the prop was kept.
+function Props.offTablet(m, at, item)
+	local scratch = Instance.new("Model")
+	item(scratch)
+	local h = Kit.Food.Models.Tablet.W / 2
+	local clear = true
+	for _, d in (at and scratch:GetDescendants() or {}) do
+		if d:IsA("BasePart") then
+			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, c in CORNERS do
+				local q = at:PointToObjectSpace(d.CFrame * (d.Size / 2 * c))
+				x0, x1, z0, z1 = math.min(x0, q.X), math.max(x1, q.X), math.min(z0, q.Z), math.max(z1, q.Z)
+			end
+			if x0 < h and x1 > -h and z0 < h and z1 > -h then
+				clear = false
+				break
+			end
+		end
+	end
+	if clear then
+		for _, piece in scratch:GetChildren() do
+			piece.Parent = m
+		end
+	end
+	scratch:Destroy()
+	return clear
+end
+
 -- ---------------------------------------------------------------- primitives
 -- Cylinder of radius r and height h.
 function Props.disc(m, name, x, y, z, r, h, finish)
@@ -556,8 +598,8 @@ local function yawOf(dx, dy)
 	return math.deg(math.atan2(dy, dx))
 end
 
--- n items each {w (its width across the table), build(a, c)} built side by side across the table at a, SETTING_GAP
--- apart, the row centred on the table's axis.
+-- n items each {w (its width across the table), build(a, c)?} side by side across the table at a, SETTING_GAP
+-- apart, the row centred on the table's axis; an item with no build is an empty slot w wide.
 local function rowAcross(a, items)
 	local total = (#items - 1) * D.SETTING_GAP
 	for _, it in items do
@@ -565,7 +607,9 @@ local function rowAcross(a, items)
 	end
 	local c = -total / 2
 	for _, it in items do
-		it[2](a, c + it[1] / 2)
+		if it[2] then
+			it[2](a, c + it[1] / 2)
+		end
 		c += it[1] + D.SETTING_GAP
 	end
 end
@@ -623,12 +667,13 @@ function Props.places(m, g)
 	return m
 end
 
--- The full banchan spread of a grill table with geometry g, at points a along its axis from its centre and c across
--- it: its places (Props.places); at each end of the grill four banchan (a dish and its food, Kit.Finish.Banchan in
--- turn) in two rows from BANCHAN_CLEAR beyond the rim. Between neighbouring places on a side, by the grill's well,
--- in turn: the meat platter with the tongs and scissors on it, the dolsot. Across the high end: two shot glasses round
--- the soju bottle, the ssam basket, the napkin box, the table number; across the low end: the utensil box, the sauce
--- trio, the call button, the menu card facing the table. About 86 parts on a 4-seat table.
+-- The full setting of a grill table with geometry g (an empty table: its cutlery set, no food or drink; the diners'
+-- centre and their orders bring those), at points a along its axis from its centre and c across it: its places
+-- (Props.places). Across each end, past a banchan pair's room beyond the grill's rim (BANCHAN_CLEAR, two rows of
+-- BANCHAN_R dishes BANCHAN_GAP apart: the space by the grill kept clear), a row: across the high end two empty shot
+-- glasses either side of an empty slot a soju bottle wide, an empty slot the ssam basket's width, the napkin box and the
+-- table number (the empty slots keep the number where seat 1 is counted from, Kit.Food.Table.NumberPlate); across the
+-- low end the utensil box, an empty slot the sauce trio's width, the call button and the menu card facing the table.
 function Props.spreadSetting(m, g)
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
 	local z = g.zTop
@@ -636,70 +681,20 @@ function Props.spreadSetting(m, g)
 		return cx + ux * a + uy * c, cy + uy * a + ux * c
 	end
 	local alongYaw = ux ~= 0 and 0 or 90
-	local acrossYaw = ux ~= 0 and 90 or 0
 	Props.places(m, g)
-	local bySide = { [1] = {}, [-1] = {} }
-	for _, p in g.places do
-		table.insert(bySide[p.sign], p.a)
-	end
-	-- the banchan, four at each end of the grill
-	local a1 = g.grillR + D.BANCHAN_CLEAR + D.BANCHAN_R
-	local pitch = 2 * D.BANCHAN_R + D.BANCHAN_GAP
-	local cb = D.BANCHAN_R + D.BANCHAN_GAP / 2
-	local foods, k = Kit.Finish.Banchan, 0
-	for _, s in { -1, 1 } do
-		for _, a in { a1, a1 + pitch } do
-			for _, c in { -cb, cb } do
-				k += 1
-				local x, y = at(s * a, c)
-				local zd = Props.disc(m, "Banchan", x, y, z, D.BANCHAN_R, D.BANCHAN_H / 2, P.Ceramic)
-				Props.disc(m, "BanchanFood", x, y, zd, D.BANCHAN_R - D.FOOT_INSET, D.BANCHAN_H / 2, foods[(k - 1) % #foods + 1])
-			end
-		end
-	end
-	-- between the places on each side, by the grill's well
-	local wh = g.grillR + D.GRILL_WELL_MARGIN
-	local turn = 0
-	for _, sign in { 1, -1 } do
-		local as = bySide[sign]
-		table.sort(as)
-		for i = 1, #as - 1 do
-			local a = (as[i] + as[i + 1]) / 2
-			turn += 1
-			if turn % 2 == 1 then
-				local x, y = at(a, sign * (wh + D.PLATTER_W / 2))
-				local top = Props.meatPlatter(m, x, y, z, alongYaw)
-				local tx, ty = at(a - D.PLATTER_L / 2 / 2, sign * (wh + D.PLATTER_W / 2))
-				Props.tongs(m, tx, ty, top, acrossYaw)
-				tx, ty = at(a + D.PLATTER_L / 2 / 2, sign * (wh + D.PLATTER_W / 2))
-				Props.scissors(m, tx, ty, top, acrossYaw)
-			else
-				local x, y = at(a, sign * (wh + D.TRIVET / 2))
-				Props.dolsot(m, x, y, z)
-			end
-		end
-	end
-	-- the ends past the banchan
-	local a2 = a1 + pitch + D.BANCHAN_R
+	-- the ends past the banchan pair's room
+	local a2 = g.grillR + D.BANCHAN_CLEAR + 4 * D.BANCHAN_R + D.BANCHAN_GAP
 	local ae = (a2 + g.length / 2) / 2
 	local faceIn = yawOf(-ux, -uy)
+	local function shot(a, c)
+		local x, y = at(a, c)
+		Props.disc(m, "Shot", x, y, z, D.SHOT_R, D.SHOT_H, P.Glass)
+	end
 	rowAcross(ae, {
-		{ 2 * D.SHOT_R, function(a, c)
-			local x, y = at(a, c)
-			Props.disc(m, "Shot", x, y, z, D.SHOT_R, D.SHOT_H, P.Glass)
-		end },
-		{ 2 * D.BOTTLE_R, function(a, c)
-			local x, y = at(a, c)
-			Props.bottle(m, x, y, z, P.SojuGlass)
-		end },
-		{ 2 * D.SHOT_R, function(a, c)
-			local x, y = at(a, c)
-			Props.disc(m, "Shot", x, y, z, D.SHOT_R, D.SHOT_H, P.Glass)
-		end },
-		{ 2 * D.BASKET_R, function(a, c)
-			local x, y = at(a, c)
-			Props.ssam(m, x, y, z)
-		end },
+		{ 2 * D.SHOT_R, shot },
+		{ 2 * D.BOTTLE_R },
+		{ 2 * D.SHOT_R, shot },
+		{ 2 * D.BASKET_R },
 		{ D.NAPKIN_W, function(a, c)
 			local x, y = at(a, c)
 			Props.napkinBox(m, x, y, z, alongYaw)
@@ -714,10 +709,7 @@ function Props.spreadSetting(m, g)
 			local x, y = at(a, c)
 			Props.utensilBox(m, x, y, z, alongYaw)
 		end },
-		{ (#Kit.Finish.Sauces - 1) * D.SAUCE_PITCH + 2 * D.SAUCE_R, function(a, c)
-			local x, y = at(a, c)
-			Props.sauceTrio(m, x, y, z, acrossYaw)
-		end },
+		{ (#Kit.Finish.Sauces - 1) * D.SAUCE_PITCH + 2 * D.SAUCE_R },
 		{ 2 * D.CALL_R, function(a, c)
 			local x, y = at(a, c)
 			Props.callButton(m, x, y, z)
@@ -732,10 +724,8 @@ end
 
 -- The setting of a grill table with geometry g (Build.Furniture.tableGeometry): at each place a
 -- plate PLATE_EDGE in from the long edge in front of the seat, and the chopsticks across the
--- table CHOPSTICK_GAP beside the plate on the diner's right; on the centreline three banchan,
--- one on the low side of the grill and two on its high side, the nearest BANCHAN_CLEAR beyond
--- the rim (clear of a terrace vent's posts, and under the vent).
--- opts.spread (phase 5c2; B1, B4, B6, B7, B8): the full spread (spreadSetting below) instead.
+-- table CHOPSTICK_GAP beside the plate on the diner's right.
+-- opts.spread (phase 5c2; B1, B4, B6, B7, B8): the full setting (spreadSetting above) instead.
 function Props.tableSetting(m, g, opts)
 	if opts and opts.spread then
 		return Props.spreadSetting(m, g)
@@ -752,11 +742,6 @@ function Props.tableSetting(m, g, opts)
 		Props.plate(m, px, py, z)
 		local b = p.sign * right * beside
 		Props.chopsticks(m, px + ux * b, py + uy * b, z, yaw)
-	end
-	local a = g.grillR + D.BANCHAN_CLEAR + D.BANCHAN_R
-	local pitch = 2 * D.BANCHAN_R + D.BANCHAN_GAP
-	for _, d in { { -a, P.Kimchi }, { a, P.Greens }, { a + pitch, P.Ceramic } } do
-		Props.banchan(m, cx + ux * d[1], cy + uy * d[1], z, d[2])
 	end
 	return m
 end

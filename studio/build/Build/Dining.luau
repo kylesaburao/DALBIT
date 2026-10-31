@@ -19,8 +19,8 @@ end
 local PROP = { decor = true, CastShadow = false }
 
 -- The main floor's grill tables (item 7, the very rich tier), shared with the terrace's: the Korean modern chair's
--- finishes (Furniture.chair f), the detailed table's (Furniture.grillTable opts.detail) and the full spread
--- (Props.tableSetting opts: B1, B4, B6-B8, L2).
+-- finishes (Furniture.chair f), the detailed table's (Furniture.grillTable opts.detail) and the full setting, an empty
+-- table's cutlery set (Props.tableSetting opts: B1, B4, B6-B8, L2).
 Dining.CHAIR = {
 	frame = F.DiningFrame,
 	seat = F.MainSeat,
@@ -118,7 +118,7 @@ function Dining.places()
 	return out
 end
 
--- How many main-floor grill places carry a number (the terrace's continue after them).
+-- How many main-floor grill places carry a number (the terrace's continue after them, then the lower floor's).
 function Dining.placeCount()
 	return #Dining.places()
 end
@@ -512,11 +512,10 @@ function Dining.numberPlate(m, n)
 	end
 end
 
--- The setting of a 2-top with geometry g (B1, B4-B8, B10, L2): its places (Props.places: plate, chopsticks on a rest,
--- spoon, rice bowl, water cup); in the corner past each diner's rice bowl (Props.placeReach), half way to the top's
--- end, on the plate line: the bud vase with the soju bottle beside it (the high side's diner), the table number with
--- the call button beside it (the low side's); one banchan on the axis at each end, centred between the grill's rim
--- and the top's end.
+-- The setting of a 2-top with geometry g (B1, B4-B8, B10, L2), an empty table's (no food or drink: the diners' centre
+-- and their orders bring those): its places (Props.places: plate, chopsticks on a rest, spoon, rice bowl, water cup);
+-- in the corner past each diner's rice bowl (Props.placeReach), half way to the top's end, on the plate line: the bud
+-- vase (the high side's diner), the table number with the call button beside it (the low side's).
 local function pairSetting(m, g)
 	local Props = sibling("Props")
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
@@ -536,25 +535,11 @@ local function pairSetting(m, g)
 		local x, y = at(a, c)
 		if p.sign > 0 then
 			Dining.budVase(m, x, y, z)
-			x, y = at(a, c - p.sign * (D.VASE_R + D.SETTING_GAP + D.BOTTLE_R))
-			Props.bottle(m, x, y, z, P.SojuGlass)
 		else
 			Props.tableNumber(m, x, y, z, alongYaw)
 			x, y = at(a, c - p.sign * (D.NUMBER_BASE_R + D.SETTING_GAP + D.CALL_R))
 			Props.callButton(m, x, y, z)
 		end
-	end
-	-- a banchan at each end on the axis, between the grill's rim and the top's end
-	local ab = (g.grillR + g.length / 2) / 2
-	assert(
-		D.BANCHAN_R <= (g.length / 2 - g.grillR) / 2,
-		"Dining: a 2-top's banchan would overhang its grill or its end"
-	)
-	local foods = Kit.Finish.Banchan
-	for i, s in { -1, 1 } do
-		local x, y = at(s * ab, 0)
-		local zd = Props.disc(m, "Banchan", x, y, z, D.BANCHAN_R, D.BANCHAN_H / 2, P.Ceramic)
-		Props.disc(m, "BanchanFood", x, y, zd, D.BANCHAN_R - D.FOOT_INSET, D.BANCHAN_H / 2, foods[(i - 1) % #foods + 1])
 	end
 	return m
 end
@@ -672,7 +657,7 @@ local function stationWare(folder, r, zFloor)
 	flush(folder)
 end
 
--- One dining zone's props (wing as Dining.zone): on every grill place its setting (the full spread, Dining.SETTING; a
+-- One dining zone's props (wing as Dining.zone): on every grill place its setting (the full setting, Dining.SETTING; a
 -- 2-top's pairSetting; a soban's on its platform) with its table number's digits, and each service station's
 -- tableware.
 function Dining.props(folder, wing)

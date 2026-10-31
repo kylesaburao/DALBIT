@@ -56,6 +56,8 @@
 --       the level is the zone's seated count over cfg.WallaFull of its seats, at most 1 (0 with no seats)
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
 --       started, ended (lists of keys, sorted); open (a set) is updated to sitting
+--   HouseRules.roomAt(point, rooms)    -- the key of the first of rooms ({ { key, rect = { x0, y0, x1, y1 } } }) whose
+--       rect holds point (edges included), else nil: the private room a table stands in
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
 --   HouseRules.floorNear(z, floors, band) -- floorAt's key when height z is within band of that floor, else nil (a body
 --       off every floor: fallen out of the house)
@@ -87,6 +89,15 @@
 --   HouseRules.pickOther(weights, current, rng) -- a weighted pick that is not current when anything else has weight
 --   HouseRules.warm(party, now, cfg, rng) -- a party whose seats are claimed, moved by the machine's own events to its
 --       stay, with what is left of it drawn between cfg.StartMin (or the whole stay, if shorter) and the whole stay
+--   HouseRules.rejoin(mine, seated, clubStay) -- a celebrity's star (or member) walked away from its party, or lent to
+--       the club, coming back: "Party" when its want is no longer that walk's (mine false: its party gave it a newer
+--       one, which it carries out), else "Seat" (its party seated with a seat for it), "Club" (its party staying in
+--       the club: it dances again) or "Stand"
+--   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
+--       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
+--   HouseRules.fansOf(spec)            -- a party whose people are given (Life's Visit.newFixedParty): the star party
+--       a fans' and photographer's spec goes with (its starParty), or nil for a celebrity visit's own party. The visit's
+--       record (CelebRuntime's) carries lobby, its fans' members, so the kind is never read from lobby
 -- Mirror of studio/npc/HouseRules.luau in the project folder.
 local HouseRules = {}
 
@@ -579,6 +590,32 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 		return nil
 	end
 	return if aboard then "Cab" else "Lobby"
+end
+
+function HouseRules.fansOf(spec): any?
+	return spec.starParty
+end
+
+function HouseRules.ahead(post: { number }): { number }
+	local yaw = math.rad(post[3])
+	return { post[1] - math.sin(yaw), post[2] + math.cos(yaw) }
+end
+
+function HouseRules.rejoin(mine: boolean, seated: boolean, clubStay: boolean): string
+	if not mine then
+		return "Party"
+	end
+	return if seated then "Seat" elseif clubStay then "Club" else "Stand"
+end
+
+function HouseRules.roomAt(point: { number }, rooms: { { key: any, rect: { number } } }): any?
+	for _, room in rooms do
+		local r = room.rect
+		if point[1] >= r[1] and point[1] <= r[3] and point[2] >= r[2] and point[2] <= r[4] then
+			return room.key
+		end
+	end
+	return nil
 end
 
 return HouseRules
