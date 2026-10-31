@@ -121,3 +121,12 @@ Design questions go to the director as numbered questions with a recommendation.
    - left and right laser units always share a colour.
    Per level, **red everywhere, toned** (against rec): Club tracks get a little red in the washes only (the accent alternating violet and red by phrase, the halo staying white as item 30); Hard tracks white with red as the main accent; Event violet-led with red taking over on drops and peaks. Reduce motion keeps the calm show. By b3, folded into rave before it merges; record the Palette entry in DECISIONS.
 36. The player's dance speed slider (the user, 2026-10-30: "when a dance is selected, the speed slider only seems to show 0.5x or 1.0x"; rec): outside ECLIPSE the slider is smooth over its full range; in ECLIPSE it steps through every on-beat speed the move allows (0.5x, 1x, 1.5x, and 2x where the move reads well). Refines item 33 for players. By b1.
+37. Human timing on the synchronized jumps (the user, 2026-10-30: "Put the synchronized jump around a tight normal distribution tailing AFTER the beat; it's more realistic that not everyone is literally perfect timing and all synchronized together but they generally are accurate to the song"): each NPC's crowd-moment jump (and the hype DJs' drop jumps) starts at the beat plus a per-jump delay from a tight one-sided distribution, never early, most within about 30-80 ms, a thin tail to a cap of about 150-200 ms; the shape, scale and cap in Kit; seeded so the server and clients agree. By b1.
+38. The cone and flood lights on the music (the user, 2026-10-30: "the Eclipse club cone/flood light cones themselves are also synchronized to music, along with providing general fill"), all as rec:
+   - a beat pulse: each cone kicks brighter on the beat and eases back to the fill;
+   - a chase: cones light one after another across the rig on the beat, mirrored left and right;
+   - drop hits: a blackout on the gap beat, then every cone slams on at the drop; builds ramp into it;
+   - (not chosen: moving sweeps);
+   - a fill graded by level: Club high (the dancers clearly lit), Hard medium, Event lower but never dark; the DJs always lit enough to read against the LED wall;
+   - colour follows the room's accent rules (white plus violet or red, changing on phrases and drops).
+   Reduce motion keeps a steady fill; the flash cap holds. By b3, in RaveRig/ClubRig like the washes.
