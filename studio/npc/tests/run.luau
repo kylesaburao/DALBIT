@@ -1211,8 +1211,8 @@ local function evening(PLAYER_ORDERERS: number, fullLoad: boolean)
 	local kitchen = Kitchen.new(q, KCFG)
 	local LOWER = { Rooms = true, Communal = true, Umbra = true } -- the lower floor's zones: their trays ride the lift
 	local parties, tableOf, nextId = {}, {}, 0
-	-- staff through Staff: three servers on the main floor's dining, three on the lower floor's zones, two cooks and
-	-- the pass in the kitchen, and the host; a walk takes STAFF_WALK
+	-- staff through Staff, as the roster has them: six servers on the main floor's dining, four on the lower floor's
+	-- zones, two cooks and the pass in the kitchen, and the host; a walk takes STAFF_WALK
 	local STAFF_WALK, KITCHEN_WALK = 10, 4 -- the cooks and the pass walk a few studs to the service lift beside the kitchen
 	local servers, serverWalk = {}, {}
 	for i = 1, 6 do
@@ -1221,7 +1221,7 @@ local function evening(PLAYER_ORDERERS: number, fullLoad: boolean)
 		table.insert(servers, Staff.new(i, "Server", if i <= 2 then { Dining = true, Kitchen = true } else { Dining = true },
 			0, nil, KCFG.CarryTrays))
 	end
-	for i = 1, 3 do
+	for i = 1, 4 do
 		table.insert(servers, Staff.new(10 + i, "Server", { Rooms = true, Communal = true, Umbra = true }, 0, nil,
 			KCFG.CarryTrays))
 	end
@@ -1456,7 +1456,7 @@ local function evening(PLAYER_ORDERERS: number, fullLoad: boolean)
 		.. "fallbacks %d", trays, lifted, median(meatAges), median(fastAges), worstNpcTicket, worstPlayerTicket,
 		oldestLive, longestRail, mostHeld, foodTimedOut))
 	truthy(worstOver <= cfg.PayWait + 2 * WALK, "over the ceiling for longer than a bill and a walk: " .. worstOver)
-	truthy(events > (fullLoad and 5 or 10) * timedOut, "the servers, not the timers, serve nearly every party")
+	truthy(events > 10 * timedOut, "the servers, not the timers, serve nearly every party")
 	truthy(worstStuck <= 1, "a party took longer than its bound")
 	truthy(maxCustomers >= 30, "the house fills to the 30s: " .. maxCustomers)
 	truthy(worstFloorGap > 0, "the players broke a floor, so the mending was tested")
@@ -1470,10 +1470,10 @@ local function evening(PLAYER_ORDERERS: number, fullLoad: boolean)
 	truthy(median(meatAges) >= 45 and median(meatAges) <= 150, "cooked tickets about a minute or two: " .. median(meatAges))
 	truthy(median(fastAges) < median(meatAges) and median(fastAges) <= 90, "drinks and banchan fast: " .. median(fastAges))
 	if fullLoad then
-		-- every player table ordering: the players' trays always go first, so now and then an NPC party's wait runs to
-		-- its fallback (a few of the evening's parties at most), but the rail does not grow: it stays within a few
-		-- tickets' worth (growth without bound reached over a hundred)
-		truthy(foodTimedOut * 20 <= gone, "more than one party in twenty waited for the fallback: " .. foodTimedOut)
+		-- every player table ordering: the players' trays always go first, yet with four lower servers no NPC party
+		-- waits for the fallback, and the rail stays within a few tickets' worth (growth without bound reached
+		-- over a hundred)
+		truthy(foodTimedOut == 0, "a party waited for the Wait fallback: " .. foodTimedOut)
 		truthy(longestRail <= 30, "the rail grew: " .. longestRail)
 	else
 		truthy(foodTimedOut == 0, "a party waited for the Wait fallback: " .. foodTimedOut)
