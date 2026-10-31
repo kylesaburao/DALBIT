@@ -1,12 +1,14 @@
 -- Offline tests of the lift halls' waiting spots (brief 24 item 6) on the real Plan, Kit and Circulation: in every
 -- lift hall (G, 150, 151, 181) HouseRules.liftHall reads what the build lays out there and HouseRules.lobbySpots
 -- (Kit.Npc.Waiting) gives each lift door its spots. Checked: every door has spots; they spread along the hall about
--- Waiting.Gap apart (never closer); each stands Waiting.Back from its door wall, faces its own door's middle and is
--- nearest that door along the wall; none stands within Waiting.Clear of a call panel's span, a piece in the hall (the
--- benches, console, planters, the spawn pad), the staff teleport's landing or the hall's end walls, nor in the middle
--- walking line (the core door's span); every spot lies in Kit.Npc.Waiting.Zones; and a piece added to a hall (a
--- vitrine) takes the spots near it away. Plan, Kit, Circulation and Stair are passed in as source text and loaded in a shim environment (as
--- studio/gates/tests/circulation_joints_test.luau's). Run from the repo root:
+-- Waiting.Gap apart (never closer); each stands Waiting.Back from its door wall (a bench's depth plus Clear where
+-- the hall has benches between its doors), beside the door openings and inside none of their spans, faces its own
+-- door's middle and is nearest that door along the wall; none stands within Waiting.Clear of a call panel's span, a
+-- piece in the hall (the benches, console, planters, the spawn pad), the staff teleport's landing or the hall's end
+-- walls, nor in the middle walking line (the core door's span); every spot lies in Kit.Npc.Waiting.Zones with its
+-- clearance; and a piece added to a hall (a vitrine) takes the spots near it away. Plan, Kit, Circulation and Stair
+-- are passed in as source text and loaded in a shim environment (as studio/gates/tests/circulation_joints_test.luau's).
+-- Run from the repo root:
 --   luau studio/npc/tests/waiting.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
 --     "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
 -- A fifth argument "plot" also prints each spot as a SPOT line (floor, door, x, y, toward x, toward y) and each
@@ -138,13 +140,25 @@ for _, key in halls do
 		check(pitch >= W.Gap - EPS and pitch < W.Gap * 1.5, string.format("%s wall %d: neighbours %.2f apart", key, inward,
 			pitch))
 	end
+	-- the row's step back: Back, or a bench's depth plus Clear on the halls whose layout has benches on the door walls'
+	-- piers (Circulation.lobbyPieces' benches, LOBBY_BENCH_D deep)
+	local expectBack = if Kit.LiftHall.Console[key] then math.max(W.Back, Plan.LOBBY_BENCH_D + W.Clear) else W.Back
 	for _, e in all do
 		local p, d, s = e.s.at, e.d, e.s
 		local tag = string.format("%s door %d spot %d (%.2f, %.2f)", key, e.door, e.k, p[1], p[2])
 		-- a step back from its door wall, facing its own door's middle, which is the nearest along the wall
 		local u, v = p[1], p[2]
 		local back = (u - d.face) * d.inward
-		check(math.abs(back - W.Back) < EPS, tag .. string.format(": %.2f back from the door wall", back))
+		check(math.abs(back - expectBack) < EPS, tag .. string.format(": %.2f back from the door wall (%.2f)", back,
+			expectBack))
+		-- beside the openings: no spot's centre inside a door opening's span on its wall (the riders' exit lanes)
+		local besideOk = true
+		for _, o in doors do
+			if o.inward == d.inward and v > o.a0 + EPS and v < o.a1 - EPS then
+				besideOk = false
+			end
+		end
+		check(besideOk, tag .. ": beside the openings, in none")
 		check(dist(s.toward, Lifts.at(d, d.face, d.mid)) < EPS, tag .. ": faces its door's middle")
 		local nearest = true
 		for _, o in doors do
@@ -176,9 +190,9 @@ for _, key in halls do
 		-- inside a waiting zone
 		local zoned = false
 		for _, z in W.Zones do
-			zoned = zoned or within(p, z)
+			zoned = zoned or within({ p[1] - W.Clear, p[2] }, z) and within({ p[1] + W.Clear, p[2] }, z)
 		end
-		check(zoned, tag .. ": in Kit.Npc.Waiting.Zones")
+		check(zoned, tag .. ": in Kit.Npc.Waiting.Zones with its clearance")
 	end
 	-- a piece added to the hall (a vitrine in a corner) takes the spots near it away and leaves the rest
 	local extra = { hall.rect[3] - W.Back, hall.rect[4] - W.Back, hall.rect[3], hall.rect[4] }

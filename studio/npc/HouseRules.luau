@@ -27,15 +27,17 @@
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
 --       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
 --       Lifts.doors', so door i is car i's), its spots on the first row first, nearest the door's middle first. On
---       each wall that has doors, rows a step back from it (cfg.Back from its face, each next row cfg.Gap further in)
+--       each wall that has doors, rows a step back from it (cfg.Back from its face, or a piece's depth plus cfg.Clear
+--       when deeper: a piece standing against the wall between its outermost doors; each next row cfg.Gap further in)
 --       while the row stays out of the hall's middle walking line (hall.lane: the span across the hall its entry door
---       takes, { u0, u1 } along the doors' normal) and short of the hall's middle. Along a row, the stretches within
+--       takes, { u0, u1 } along the doors' normal) and short of the hall's middle. Along a row, the door openings' spans
+--       (their exit lanes: the spots stand beside each opening, angled in to its middle) and the stretches within
 --       cfg.Clear of a piece standing in the hall (hall.pieces: plan rects) or of a call panel's span along its own
 --       wall (hall.panels: { axis, face, inward, a0, a1 }, as a door) are left out; each stretch between them, cfg.Clear
 --       in from the end walls, holds as many spots cfg.Gap apart as fit (and cfg.Gap from the last spot before it),
---       centred in it. Each spot belongs to the nearest door along its wall and faces that door's middle (toward). hall: { rect (the
---       hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces, panels }; cfg:
---       Kit.Npc.Waiting.
+--       centred in it. Each spot belongs to the nearest door along its wall and faces that door's middle (toward).
+--       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
+--       panels }; cfg: Kit.Npc.Waiting.
 --   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: n { door, k } picks of
 --       byDoor (lobbySpots'), together. Round door (an index: its assigned car's), else round the door with room for
 --       all n (free(door, k) true) nearest from (a plan point: the party; nil for any), else the one with the most
@@ -219,15 +221,34 @@ function HouseRules.lobbySpots(hall, cfg): { { toward: { number }, spots: { { at
 			v0, v1, u0, u1 = r[2], r[4], r[1], r[3]
 		end
 		local middle = (u0 + u1) / 2
+		-- the row's step back: cfg.Back, or further when a piece stands against this wall between its outermost
+		-- doors (a bench on a pier, where the spots beside the openings stand): that piece's depth plus Clear
+		local first, last = math.huge, -math.huge
+		for _, e in wall do
+			first, last = math.min(first, e.a0), math.max(last, e.a1)
+		end
+		local back = cfg.Back
+		for _, q in hall.pieces do
+			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
+			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
+			local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
+			if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
+				back = math.max(back, far + cfg.Clear)
+			end
+		end
 		local row = 0
 		while true do
-			local u = d.face + d.inward * (cfg.Back + row * cfg.Gap)
+			local u = d.face + d.inward * (back + row * cfg.Gap)
 			if (u > hall.lane[1] and u < hall.lane[2]) or (u - middle) * d.inward >= 0 then
 				break
 			end
-			-- the stretches of the row left out (open spans along v): within Clear of a call panel's span on this wall,
-			-- or of a piece
+			-- the stretches of the row left out (open spans along v): a door opening's span on this wall (its exit lane:
+			-- the spots stand beside it), within Clear of a call panel's span on this wall, or of a piece
 			local cut = {}
+			for _, e in wall do
+				table.insert(cut, { e.a0, e.a1 })
+			end
 			for _, panel in hall.panels do
 				if sameWall(panel, d) then
 					table.insert(cut, { panel.a0 - cfg.Clear, panel.a1 + cfg.Clear })
