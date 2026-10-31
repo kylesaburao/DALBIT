@@ -85,4 +85,9 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    the lit back-bar and the people inside still show, but the walls read as dark bronze panels
    matching HWA's walnut and brass. This is the user's yes to change that glass's Finish (or add
    a Palette entry if no existing one fits); record it in DECISIONS. Built with the decor.
+12. The glass bar's door (the user: "Also add an accent around the door frame, because it's
+   easy to miss"; then, rec: "Lit brass frame"): a brass portal frame round the double door
+   (x 48-60), a thin warm LED line in its inner reveal, and a small backlit BAR plaque above
+   (no middle dot in its text), standing out against the smoked-bronze glass. The frame's
+   members meet flush (joints rule). Built with item 11.
 ```
