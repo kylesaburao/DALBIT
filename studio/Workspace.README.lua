@@ -690,7 +690,15 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   with bottles, sparkler bottles, flutes); the lit
                   champagne wall on the partition behind and above them
                   (VIP_CHAMPAGNE_WALL); a decor restroom door in the
-                  partition west of the booths (VIP_RESTROOM_DOOR). This
+                  partition west of the booths (VIP_RESTROOM_DOOR). In the
+                  open floor between the booths and the rail stools, a
+                  small dance spot: the VIP dance inlay (CLUB_VIP_DANCE,
+                  x 178-194, y 105-113), eight 4-stud white LED tiles
+                  (ClubLine, VIP_DANCE_TILE) set flush in the ledge's top
+                  with dark joints, a dancer's spot on each
+                  (CLUB_VIP_DANCE_SPOTS); aisles of at least 6 keep round
+                  it to the booths, the stools and the restroom door.
+                  ClubRig pulses it on the music (section 13). This
                   is a club, not a bar.
 UMBRA (speakeasy) Bottom third, south of the partition (x 146-237, y 3-80).
                   Dense, after a real speakeasy (DECISIONS U1-U17), teal and
@@ -1334,6 +1342,15 @@ ECLIPSE           The one exception to slow and small, inside the club
                   run). The maps
                   hold b4's high-confidence times from
                   docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  The VIP dance inlay's tiles (the VipDance model, through
+                  the script's ObjectValue VipDance) flash to
+                  VipDanceFlash on each drop's and burst's start (cued or
+                  detected), falling away over VipDanceDecay, and between
+                  flashes breathe at VipDanceBase with the swell and the
+                  bass beat; dark under Off, steady under Hold. While the
+                  local player's Setting_ReduceMotion attribute is true
+                  they glow steady at VipDanceStill instead. The values
+                  are Kit.ClubLife.Client's (ReplicatedStorage.ClubLife).
                   The haze puffs drift and turn slowly; the mist drifts the
                   same way, steady. The clock runs on
                   frame time and drifts toward
@@ -1683,6 +1700,18 @@ ExitSign) over the core door and the far sides of the sliding openings and by
 the fire stair; and each grill place's number
 (L2). ECLIPSE is named in English only (the user, item 23.7, against rec);
 nothing names UMBRA.
+House UI kit (the user, 2026-10-30; docs/ops/rules.md "Screen UI"): every
+screen UI and the lifts' digital displays take their look from Kit.Display,
+published by ServerScriptService.DalbitDisplay.Display as attributes of
+ReplicatedStorage.DalbitDisplay: black glass (Palette.Water's colour) at
+GlassTransparency with a faint LED edge, cool-white LED text and lit rings
+(Palette.LedWhite's colour), unlit text at LedDim, flush black-glass buttons
+with a thin ring (RingWidth px) that lights on the selected, queued or active
+option; digits in the dot font (Press Start 2P, Latin only), words and
+Korean in the label font (the sign type's family, GothamSSm Medium); the
+direction arrow and the door symbols drawn as dot bitmaps (Arrow, DoorOpen,
+DoorClose), the arrow stepping ArrowTravel of its height each ArrowPeriod
+while its car moves. Each UI keeps its own sizes in its own Kit block.
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -1690,9 +1719,11 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in ECLIPSE directly above the
-dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in
+ECLIPSE directly above the dance disc) and opens the panel to its left, in
+the house UI kit's look (Kit.Display: a black-glass disc and panel, every
+word in LED in the label font, flush chips with thin rings) and the dance
+HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
 AUTO in one row; TELEPORT, a chip per lift floor lowest first, three to a
@@ -1704,7 +1735,8 @@ beyond that, so on a phone TIME shows and RAIN and TELEPORT scroll up. A
 time chip jumps to that time and holds it; CYCLE returns to the automatic
 20-minute day on the shared clock, where it stands now. TIME's heading
 shows the held time's name, or Cycle; the chips of the cues in force are
-lit violet, read from SkySync's Cue and RainCue. A tap fires
+lit (the ring and label full LED), read from SkySync's Cue and RainCue; the
+disc's ring lights while the panel is open. A tap fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue) or ("Teleport", a floor key); the server drops any request that isn't
 a known cue or floor, comes within 0.5 s of the same player's last, or
@@ -2144,7 +2176,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    root maps the module and Script templates of ServerStorage.DalbitBuild
    and ServerStorage.DalbitContext, this README, the lifts
    (ServerScriptService.DalbitLifts: Lifts, Dispatch, LiftBuild,
-   LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble; section 22), the
+   LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble, LiftGui;
+   section 22), the house UI kit's publisher (ServerScriptService.
+   DalbitDisplay Display; section 15), the
    ECLIPSE and house life scripts, the shared NPC modules
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
@@ -2312,7 +2346,10 @@ inside them, props in each zone's Props folder:
              plan's three openings); the sunken lounge (SunkenLounge: its
              floor at -1 and four risers, the EclipseFloor cut round it);
              the VIP ledge (+1, glass rails outside
-             its north, west and east edges, open at x 186-192); perimeter
+             its north, west and east edges, open at x 186-192; its top in
+             four pieces round the dance inlay's hole); the VIP dance inlay
+             (VipDance: a well floor and eight ClubLine DanceTiles flush
+             with the ledge's top, locked; no lights); perimeter
              walls behind the facade along HWA only (none along ECLIPSE and
              UMBRA, open to their tinted glass); the bar-lounge wall and the
              ECLIPSE/UMBRA partition built in halves, one finish per side,
@@ -2415,13 +2452,17 @@ section 9), SoundService (acoustic simulation on, DefaultListenerLocation
 Character); the runtime scripts Rojo maps: ServerScriptService.DalbitSound
 and ReplicatedStorage.DalbitSound (section 14), ServerScriptService.DalbitSky
 and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
-DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
-a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
-published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
+DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
+or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
+Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
+the player settings, their store, panel and Mixer: section 27; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
-wheel, EmoteWheel with Wheel and the server's Emotes, section 15), and the ECLIPSE life
-scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
-and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
+wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
+ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
+house UI kit, as an attribute of ReplicatedStorage.DalbitDisplay), and the
+ECLIPSE life scripts (section 14); at run time the servers make
+ReplicatedStorage.SoundSync, ReplicatedStorage.SkySync and
+ReplicatedStorage.DalbitDisplay. ServerStorage also holds the 5c1 backups,
 deleted under docs/prompts/10-preview-publish.md after the director's review:
 Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669),
 Building_5c1Furniture (13286 / 591439003), Building_5c1Waves
@@ -2691,9 +2732,12 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 displays), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
-                camera rumble while riding) and Rumble (the rumble's pure
+                camera rumble while riding), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
-                settle). Values in Kit.Lifts.
+                settle) and LiftGui (the HUD's pure layout and the dot
+                arrow's march; tested offline by studio/lifts/tests/
+                hud.luau). Values in Kit.Lifts; the HUD's look in
+                Kit.Display.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then
@@ -2755,19 +2799,29 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
-                Side), centred in the usable height (under the topbar's
-                inset) and 0.45 of it tall, shown only while the player's
-                attribute LiftCar names a car: the current floor and arrow,
-                a button per floor (number, Korean over English, lit while
-                called; one column, the highest first), door open and
-                close. Under Hud.SmallBelow (420 px of usable height: a
-                phone) the small layout: the floors in 2 columns, 0.55 of
-                the height, 0.35 up from the bottom (clear of the
-                thumbstick's ring), a floor button about 31 px tall at 324
-                px of height. Re-chosen while the HUD is open. Buttons fire
-                LiftRequest; the server honours it only from inside that
-                car. Sized in shares of the screen.
+HUD             A panel at the screen's left (Kit.Lifts.Hud.Side),
+                centred in the usable height (under the topbar's inset)
+                and 0.45 of it tall, shown only while the player's
+                attribute LiftCar names a car, in the house UI kit's look
+                (Kit.Display, section 15): black glass with a faint LED
+                edge; the current floor in the dot font (Press Start 2P)
+                and the dot-drawn arrow, which steps two dot rows a second
+                in the car's direction while it rides, every arrow in step
+                on the shared clock, and stands still otherwise; a flush
+                black-glass button per floor (its number in the dot font,
+                Korean over English in the label font; one column, the
+                highest first), lit while called (its ring and labels full
+                LED; the rest a dim ring and dim labels); door open and
+                close, their symbols in the arrow's dots. Under
+                Hud.SmallBelow (420 px of usable height: a phone) the small
+                layout: the floors in 2 columns, 0.55 of the height, 0.35
+                up from the bottom (clear of the thumbstick's ring): at 324
+                px a panel 178 x 196 px, a floor button 30.8 x 87 px (on
+                the desktop at 600 px, 270 x 148.5 and 31.9 x 136.6),
+                computed offline, not yet measured in Studio. Re-chosen
+                while the HUD is open. Buttons fire LiftRequest; the server
+                honours it only from inside that car. Sized in shares of
+                the screen.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
@@ -2945,4 +2999,70 @@ about 36.7 above the street) gets CanCollide on (Context's reach; CanTouch
 and CastShadow unchanged). A part spanning the band (a tower's lowest glass
 mass) collides over its whole height, as the facade's face. JunctionAbove's
 decks and columns collide too (the Sky Garden stands on them).
+
+27. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+-------------------------------------------------------------
+Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
+in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
+Scripts       ServerScriptService.DalbitPlayer: Sprint publishes
+              ReplicatedStorage.DalbitPlayer.Config (Kit.Player) with its
+              child Settings (Kit.Settings.Client) and Settings.Groups (the
+              Mixer's groups by asset id); Settings keeps the store and the
+              RemoteEvent ReplicatedStorage.DalbitPlayer.SettingsChange.
+              ReplicatedStorage.DalbitPlayer: Settings (the gear and panel),
+              Mixer (the volumes), Sprint (with the touch disc), and the
+              modules SettingsRules (checks, store format, slider and
+              layout arithmetic) and MixerGraph (the fader insertion).
+              Offline tests: studio/player/tests/settings.luau.
+Store         The DataStore DalbitSettings, key u<UserId>, the value
+              { v = 1, music, ambience, effects, reduceMotion }. Loaded on
+              joining (GetAsync, one retry 2 s later) into the player
+              attributes Setting_Music, Setting_Ambience, Setting_Effects and
+              Setting_ReduceMotion. A failed load (Studio without API
+              access too) gives the defaults (every volume 1, reduce motion
+              off) with one warning, and nothing is saved that session.
+              Saved by UpdateAsync 10 s after a player's last change, on
+              leaving and at shutdown.
+Changes       SettingsChange (name, value): a known name, its type, a
+              volume clamped to 0..1 and on its step; at most one applied
+              each 0.25 s per player (a faster one waits for the gap, the
+              latest wins). The panel applies a change locally at once (the
+              attribute on the LocalPlayer) and sends it at that rate,
+              always ending on its last value.
+Panel         A gear disc in the house UI kit's look (Kit.Display: black
+              glass, a ring lit while open, the gear in LED dots) on the
+              right edge at its step among the edge discs the player has
+              (Kit.Display.EdgeButtons, upward from the dance disc's spot:
+              three steps for staff, two for everyone else), in the dance
+              HUD's form and scale; on a screen too short for its step (a
+              staff phone) one column further in at the top. The panel
+              opens to its left: SETTINGS, three sliders (drag or tap, LED
+              fill, percent in the LED digits) and the REDUCE MOTION chip
+              (lit while on); it scrolls when the screen is shorter than it.
+Volume        The Mixer, on each client: every Wire into an AudioEmitter
+              or AudioDeviceOutput gets its source's group fader (a local
+              AudioFader, one per source) between them, the Wire re-pointed
+              locally (a client's change to a replicated Wire never
+              replicates) and the source wired into the fader. The fader is
+              last in the chain, after Playlists' track volumes, MusicRooms,
+              the walla, rain and sizzle faders, and ClubRig's analyzer
+              stays on the set's player. Groups: the playlist players
+              (tagged DalbitMusic) and tracks are Music; anything in a
+              model with a Humanoid (characters' sounds, NPC footsteps) and
+              the sizzle, kitchen, lift dings, doors and the cars' hum and
+              chime are Effects; the rest (walla, rain, wind, water, the
+              street, the garden, the taxis) Ambience. Voice chat and the
+              listener are left alone. Legacy Sounds go in a local
+              SoundGroup at the Effects volume. It follows instances as they
+              stream in or are made on the client.
+Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
+              ClubRig flashes nothing: the heads hold their wash through
+              drops and under Strobe, the strobes stay dark (under Strobe a
+              steady glow at ClubLife's CalmFlash, 0.15), the lasers and
+              head beams rise over LaserFade and BeamEase, and a drop
+              crossfades the wash's colour instead of cutting it.
+Touch sprint  On a touch screen whose last input was a touch, a RUN disc
+              left of Roblox's jump button (0.7 of its size, 0.2 of it
+              apart; Roblox's small-screen spot when there is no jump
+              button) toggles sprint as Shift does; a respawn turns it off.
 ]==]

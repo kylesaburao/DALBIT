@@ -1518,3 +1518,26 @@ The user's answer on the emote wheel (§1, item 4): "a radial menu of the 6a and
 ### VIP dancing floor (b4, made while building, reported to the director)
 
 - **5q-b4-5 the VIP dancing floor** (the user, through the director). ECLIPSE's VIP ledge's open floor, between the booths and the rail stools, is a small dancing platform: `Kit.ClubLife.VipDancers` (5, the user's 4 to 6) ClubLife dancers dance there all the time and never sit, and the club event adds `VipEventDancers` (3) event-only dancers, filled before the pit's, by lift with the rest. They are ClubLife's dancers' kind: claimed spots (`Vip:` keys in Claims), pushable, drifting between the floor's spots and walking back when displaced, the same gait; each dancer keeps to its own area, the pit or the VIP floor. Looks: `EventLooks` (placeholders until the rave and clubbing picks). The spots (`ClubSpots.vipSpots`) are on the `SpotSpacing` grid over `Kit.ClubLife.VipFloor`, derived from Plan: plan x 168 to 204 (`VIP_LEDGE` 166 to 206 less `SpotInset`), y 101.5 to 116.4 (the booths' open fronts at `VIP_BOOTH_Y + BOOTH` = 98, and the rail stools at `VIP_RAIL_STOOL_Y` 121 less `STOOL_HALF`, each kept `ApproachGap` plus half a `SpotSpacing` clear), skipping the columns inside `VipLane` (x 184 to 194: `VIP_GAP` 186 to 192 widened by half a `SpotSpacing`, the players' walk in from the rail's gap): 32 spots, rows y 101.5, 105.5, 109.5 and 113.5 by columns x 168, 172, 176, 180, 184, 196, 200 and 204. At run time any spot within `VipClear` (half a `SpotSpacing`) of a VIP ledge seat's approach (`NpcWalk.approaches`) is dropped. `VipFloor` is the one value to swap for b3's lit floor inlay.
+
+## VIP dance inlay (2026-10-30, b3, brief 18 §5 item 8)
+
+The user's choice: a lit floor inlay in the VIP ledge's middle standing area for 4 to 6 of b4's ClubLife dancers,
+pulsing on the cue map. Branch `vip-floor`, offline; it waits for a rebuild slot.
+
+- **Extent** (vip-1): `CLUB_VIP_DANCE` (178, 105, 194, 113), 16 x 8, on the ledge's centre line (between the VIP
+  speaker pair) and halfway from the booth fronts (y 98) to the rail stools (y 119.9), on whole studs; the ledge is
+  one EclipseFloor sheet with no tile joints, so whole studs are its grid. Four by two 4-stud tiles
+  (`VIP_DANCE_TILE`, asserted at least ClubLife's `SpotSpacing`), a dancer's spot on each tile's centre
+  (`CLUB_VIP_DANCE_SPOTS`, eight, so a crowd of 4 to 6 has free spots to drift to). Registered as an item (its
+  dancers block the way), so the walk check proves the aisles round it: 7.0 to the booths, 6.9 to the stools, 12
+  to each side rail (the restroom door's way).
+- **Build** (vip-2): the ledge's top is cut round the hole (`Surfaces.minus`, four Ledge pieces); the `VipDance`
+  model fills it with a well floor (EclipseFloor) up to `VIP_DANCE_T` (CLUB_LINE) under the top and eight ClubLine
+  `DanceTile`s flush with it, `VIP_DANCE_JOINT` (LED_GAP) apart, built at LED_DIM, collidable, no lights. Locks:
+  structural (a floor people walk on, as the pit's nosings with their steps); ClubRig still sets their
+  Transparency. No joint-gate exemption: tiles are level plates, not members.
+- **Pulse** (vip-3): a self-contained block at the end of ClubRig reading the club signal it already publishes
+  (Drop, Burst, Swell, Beat), so the cue map and the detector fallback both drive it; values in
+  `Kit.ClubLife.Client` (`VipDance*`), tunable without a rebuild. Reduce motion reads the player attribute that
+  `ClubLife`'s `ReduceMotion` names (Kit.Settings), as the rest of the rig does, and holds a steady
+  `VipDanceStill` glow.
