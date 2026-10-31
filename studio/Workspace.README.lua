@@ -1232,6 +1232,11 @@ Staff cues        The place's owner and the members of group 802018614
                   over 20 s and holds it; Cycle eases back to the
                   automatic day on the shared clock, which is set once
                   at the server's start (DECISIONS 5d-31).
+Event nights      Every third night of a server's clock (nights 3, 6,
+                  9 ..., counted from its start; Kit.Atmosphere.EventNights)
+                  is an event night, from dusk (the Blue key, ClockTime
+                  18.45) to dawn (the Dawn key, 5.55): Kit.Atmosphere.Night,
+                  the rain's night too. See section 15 (DECISIONS 5q-en).
 
 
 10. GREENERY
@@ -1896,6 +1901,25 @@ ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
 ("/event" alone flips it).
+Event nights (DECISIONS 5q-en): every third night of the server's clock
+(Kit.Atmosphere.EventNights.Cadence; night numbers from 1, counted from the
+server's CycleStart, so each server counts its own) the event mode goes on
+by itself at dusk, the Blue key, through the same StaffRules.event as the
+EVENT chip, except that the sky cue stays as it is (the cycle is already at
+night, so the night's rain and moon carry on), and every player's Banner
+shows EventNights.Banner. At that night's dawn, the Dawn key, it ends and
+puts back what it kept; the sky stays on the cue in force, but a hold at
+Night goes back to Cycle so the day comes. While it runs it is locked:
+SkySync's EventLocked (Kit EventNights.LockAttribute) is true and the server
+refuses the Event and Crowd requests (the EVENT chip, /event, the CROWD
+levels, /crowd); the Panel carries EventLock (the attribute's name) and
+EventLockReason ("EVENT NIGHT: LOCKED UNTIL DAWN") for the CROWD row. A
+staff event already on at an event night's dusk is taken over (the party
+put back in force, what it kept kept) and ends at that dawn; one started
+on any other night runs until staff end it, past dawn. The count runs on
+the clock beneath a staff hold and whatever staff do. The server steps it
+every EventNights.tick (1 s); the rules are StaffRules.night, nightEvent,
+staffEvent and refused (offline tests studio/sky/tests/nights.luau).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
