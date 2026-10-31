@@ -1355,24 +1355,33 @@ Kit.Atmosphere.Banner = {
 -- off, it puts back what it kept. `on` and `off` are the request's values ("/event" alone flips it)
 Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 
--- Event nights (phase 5q, brief 18 §5 items 12 and 15): every Cadence-th night of the server's clock (night numbers
--- from 1, counted from CycleStart, so nights 3, 6, 9 ...) is an event night. At its dusk (Kit.Atmosphere.Night's
--- `from`) the server turns the event mode on itself, through StaffRules.event as a staff event, but leaving the sky
--- cue as it is (the cycle is already at night), and every player's Banner shows `Banner`; at its dawn (`to`) the
--- event ends and puts back what it kept. While it runs it is locked: the server refuses the requests named in Locks
--- (the event toggle and the crowd level) from staff, and sets SkySync's LockAttribute true for the STAFF panel's CROWD
--- row, which shows LockReason (both published on the Panel under the same names). A staff event already on
--- at an event night's dusk is taken over and ends at that dawn; one started on another night runs until staff end
--- it. The count runs on whatever staff do. The server checks the clock every `tick` seconds.
+-- Event nights (phase 5q, brief 18 §5 items 12, 15 and 22): every Cadence-th night of the server's count (nights 3,
+-- 6, 9 ...) is an event night. Nights follow the sky (ReplicatedStorage.DalbitSky.NightCount): one is counted each
+-- time the sky goes from day to night (Kit.Atmosphere.Night's `from`), by the cycle or a staff jump; a hold stops the
+-- count. At an event night's dusk the server turns the event mode on itself, through StaffRules.event as a staff
+-- event, but leaving the sky cue as it is, and every player's Banner shows `Banner`; when the sky leaves that night
+-- (its dawn, or a jump into the day) the event ends and puts back what it kept. While it runs it is locked: the server
+-- refuses the requests named in Locks (the event toggle and the crowd level) from staff, and sets SkySync's
+-- LockAttribute true for the STAFF panel's CROWD row, which shows LockReason (both published on the Panel under the
+-- same names). A staff event already on at an event night's dusk is taken over and ends with that night; one started
+-- on another night runs until staff end it. SkySync's CountAttribute and DarkAttribute carry the count and whether
+-- the sky is dark, for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every `tick`
+-- seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
 	Banner = "EVENT NIGHT at DALBIT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
+	CountAttribute = "NightCount",                   -- SkySync's: the nights the sky has passed into
+	DarkAttribute = "NightDark",                     -- SkySync's: true while the sky is in the night
 	LockAttribute = "EventLocked",                   -- SkySync's: true while an event night's own event runs
 	LockReason = "EVENT NIGHT: LOCKED UNTIL DAWN",   -- why the CROWD row is refused while locked: one line at the
 	                                                 -- panel's width (it is measured into it)
 	Locks = { "Crowd", "Event" },                    -- the staff requests refused while locked
 	tick = 1,                                        -- seconds between the server's checks of the clock
 }
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.CountAttribute] =
+	"the nights since the server's start: one counted each time the sky goes from day to night (NightCount)"
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.DarkAttribute] =
+	"true while the sky is in the night (Kit.Atmosphere.Night's from key up to its to key); else false"
 Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.LockAttribute] =
 	"true while an event night's own event runs (Kit.Atmosphere.EventNights): the CROWD row is locked; else false"
 Kit.Atmosphere.Panel.LockAttribute = Kit.Atmosphere.EventNights.LockAttribute
