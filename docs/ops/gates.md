@@ -226,6 +226,19 @@ In the repo, run from the repo root:
 - `luau studio/lifts/tests/rumble.luau`: the ride's camera rumble (5 passed:
   zero outside the ride, bounded, continuous at 60 Hz, a far ride stronger
   than the hop, the jolt and the settle in place).
+- `luau studio/lifts/tests/service.luau` (brief 22 B1): the service lift's pure
+  parts, its doors, car, banks and tray rack (10 passed).
+- `python3 studio/lifts/tests/liftbuild.py`: the lifts built on build_mock_test's
+  mock (the passenger cars, the service car and their landings), the service
+  car's checks and `studio/gates/joints.luau` on `Workspace.DalbitLifts`, the
+  service car's gates shut and raised (8 passed).
+- `python3 studio/lifts/tests/runtime.py`: `Lifts.start` and `ServiceLift` on the
+  mock, no players: the service lift's round trip (load at 151, ride, Arrived
+  and unload at 150) and a passenger hall call; then `LiftClient` on the same
+  world for one local player: the service doors rising only where the car
+  stands open (landing leaves by LiftFloor, car gates by LiftServes, halfway
+  through an opening, shut while riding) and the HUD's floor buttons from the
+  car's Floors (29 passed).
 - `python3 studio/gates/tests/skyceiling_test.py` (phase 5g): the Sky
   Garden's ceiling art on build_mock_test's mock, through SkyGarden.build's
   hook and on a bare garden: a tile per SkyCeilingPlan rectangle, every

@@ -19,23 +19,31 @@
 -- completed for every player aboard. A ride that ends at a stop while its car is loading lands with its doors shut
 -- until loading turns false or cfg.arrivalLoadMax passes, then opens as any arrival.
 --
--- Stops. A car's stops are its car calls (the HUD's floor buttons) and the hall calls assigned to it. Collective
--- control: a car serves every stop ahead in its direction, then reverses; with no stops it is idle. A ride goes from
--- stop to stop, so a ride from the first floor to the last with a stop between rides to the stop, dwells, and rides
--- on. A stop between a ride's ends, added during the ride, is behind the ride's destination: it is served after the
--- car reverses.
+-- Stops. A car's stops are its car calls (the HUD's floor buttons) and the hall calls locked to it (below), each at a
+-- floor. Collective control by direction routes the car: going one way, it rides to the nearest floor ahead with a
+-- car call or a hall call that way; with none, to the farthest floor ahead with a hall call the other way (it turns
+-- there, so the calls against its way are met on the way back); with nothing ahead, it reverses and does the same the
+-- other way. A car with no direction takes the way of its nearer stop (by ride time, the upper on a tie); with no
+-- stops it is idle. A ride goes from stop to stop, so a ride from the first floor to the last with a stop between
+-- rides to the stop, dwells, and rides on. A stop between a ride's ends, added during the ride, is behind the ride's
+-- destination: it is served after the car reverses.
 --
--- A ride ends with the doors opening only if its destination is still a stop: when another car of the bank opens at a
--- floor and clears its hall call, the cars assigned that call lose the stop, and one riding there ends the ride shut
--- and idle (or on to its next stop).
+-- Serving is by floor, not by way: whenever a car's doors begin to open at a floor (a ride's end, an idle car at its
+-- own stop), it serves every stop of its own there, its car call and its hall calls of either way (one HallServed
+-- each). A car that answers a hall call with nothing further in its own direction takes the call's way. Only a car
+-- clears its own stops, so a ride's destination is always still a stop when the ride ends.
 --
--- Hall calls. One button per bank, with no direction. It lights a lamp (lit) that stays lit until a car of the bank
--- opens at that floor (HallServed). A car of the bank already open there (or opening or closing, not reserved) serves
--- the call at once, its dwell restarted. Otherwise the call goes to the cheapest car that is not reserved: the
--- estimated seconds until the car starts opening its doors at that floor, simulated through its stops with its
--- direction (each stop it serves first costs doorTime + dwell + doorTime, plus the ride to the next; a floor behind
--- it costs the reversal). An idle car costs its ride time, 0 if it is already there. Ties go to the lower car index.
--- With every car reserved the call waits unassigned and is assigned as soon as a car is released.
+-- Hall calls. A call panel's button per way (dir 1 up, -1 down; a floor offers no up on the top floor and no down on
+-- the bottom). A call lights its lamp (lit, lamp) till it is served. A car of the bank already open at the floor (or
+-- opening or closing; not reserved, not kept) takes a new call at once, the first such by index: assigned and served
+-- in the same input, its dwell restarted or its closing doors reopened. Otherwise the call is locked to the cheapest
+-- car that is neither reserved nor kept: the estimated seconds until the car starts opening its doors at that floor,
+-- simulated through its stops by the same routing (each stop it serves first costs doorTime + dwell + doorTime, plus
+-- the ride to the next; a call behind it, or against its way, costs the trip round). An idle car costs its ride time,
+-- 0 if it is already there. Ties go to the lower car index. A locked call is never reassigned: another car opening at
+-- the floor does not serve it, and only its car does, as its doors begin to open there. A second call the same way
+-- while the lamp is lit joins it (nothing changes). With every car reserved or kept the call waits unassigned (lamp
+-- "") and is locked to a car as soon as one is free.
 --
 -- Reserving. summon (6a's arrive) takes an idle, empty car with nothing to serve, moves it to a floor with its doors
 -- closed, and reserves it until release: a reserved car takes no hall calls, leaves only for its own car calls (6a's
@@ -50,15 +58,18 @@
 -- of the open doors restarts only the cut dwell (min(cfg.dwell, cfg.doorTime)), never shortening the dwell running.
 --
 -- The rider keep. A car whose doors open fully at the end of a ride with a player aboard (aboard: the runtime's Scan)
--- and no car call left keeps its doors open for them, cfg.strandTimeout s from that moment at most: it takes no hall
--- call (its assigned ones go back to the bank), and the runtime gives it no NPC ticket (state's kept). The keep ends
+-- and no car call or locked hall call left keeps its doors open for them, cfg.strandTimeout s from that moment at
+-- most: it takes no hall call, and the runtime gives it no NPC ticket (state's kept). A car with a locked hall call
+-- never begins a keep (the rider rides on, as with a floor still called), so a kept car holds none. The keep ends
 -- when no player is aboard (they stepped out: the doors close as their dwell allows), on a rider's request (overrule,
 -- a car call, doorClose: the car goes on with everyone aboard), or at its time with a player still aboard: then a
 -- Strand event, the runtime sets them out in the lift hall, and the doors close. A player riding on to a floor still
 -- called is never kept for: the car stops, dwells and goes on.
 --
 --   Dispatch.new(cfg, carIds, homeFloors)  -- carIds: the cars' ids in index order; homeFloors[id]: its floor key
---   Dispatch.hall(d, floor, now)           -- the bank's call button
+--   Dispatch.hall(d, floor, dir, now)      -- the bank's call button for way dir (1 up, -1 down; one the floor
+--                                          -- offers, else an error); returns the car it is locked to or served by
+--                                          -- at once, "" while unassigned
 --   Dispatch.car(d, id, floor, now)        -- the HUD's floor button (the car's own floor: reopens or holds the doors)
 --   Dispatch.doorOpen(d, id, now)          -- the HUD's open button: opens a closed car, holds or reopens the doors
 --   Dispatch.doorClose(d, id, now)         -- the HUD's close button: cuts the dwell down to cfg.doorTime
@@ -77,7 +88,9 @@
 --   Dispatch.overrule(d, id, now)          -- a rider's request: every hold ends, and none is taken till the doors shut
 --   Dispatch.step(d, now)                  -- advances every car to now; returns the events since the last call
 --   Dispatch.state(d, id)                  -- the car's display values (see State)
---   Dispatch.lit(d, floor)                 -- whether the floor's hall lamp is lit
+--   Dispatch.lamp(d, floor, dir)           -- the floor's hall call that way: its car's id, "" while lit and
+--                                          -- unassigned, nil when not lit
+--   Dispatch.lit(d, floor, dir?)           -- whether the floor's hall lamp that way (with no dir, either) is lit
 -- Every input also advances the cars to its now first, so the events carry the exact time t they happened at. An idle
 -- car leaves (or opens) on the step at or after the input, so inputs made at one instant are all counted first.
 --
@@ -99,7 +112,8 @@
 --   RideStart    { from, to, t0, duration, dir }  the ride begins; t0 is its start time
 --   RideEnd      { at }                      the ride is over: move the car and its riders to the floor `at`
 --   CarCallServed { floor }                  the car opened at a floor its HUD had lit
---   HallServed   { floor }                   the hall lamp at floor goes out (car opened there, or served it at once)
+--   HallServed   { floor, dir }              the hall lamp at floor for way dir goes out (its car began to open there,
+--                                            or a car standing open there took it at once)
 --   Strand       { floor }                   the rider keep ran out with a player aboard: set them out in floor's hall
 local Dispatch = {}
 Dispatch.__index = Dispatch
@@ -145,6 +159,8 @@ Dispatch.EVENTS = table.freeze({
 
 -- the rider keep's key among a car's holds
 local KEEP = table.freeze({})
+-- the hall calls' ways, up first (the order calls are placed and served in)
+local WAYS = table.freeze({ 1, -1 })
 
 local DOORS = table.freeze({
 	Idle = "Closed", Riding = "Closed", Landing = "Closed", Opening = "Opening", Open = "Open", Closing = "Closing",
@@ -167,7 +183,9 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 		index = {}, -- floor key -> position in floors
 		cars = {}, -- in carIds order
 		byId = {},
-		lamps = {}, -- floor position -> index of the car it is assigned to, or 0 unassigned; absent when not lit
+		-- the hall lamps by way (1 up, -1 down): floor position -> index of the car the call is locked to, or 0
+		-- unassigned; absent when not lit
+		halls = { [1] = {}, [-1] = {} },
 		out = {}, -- events since the last step
 		t = nil, -- the time the cars have been advanced to
 	}, Dispatch)
@@ -245,41 +263,107 @@ function Dispatch._emit(self, kind: string, car, fields)
 	table.insert(self.out, e)
 end
 
--- the car's stops as a set of floor positions: its car calls and the hall calls assigned to it
-function Dispatch._stopsOf(self, car): { [number]: boolean }
-	local stops = table.clone(car.calls)
-	for i, n in self.lamps do
-		if n == car.n then
-			stops[i] = true
-		end
-	end
-	return stops
-end
-
--- the stop a car at pos going dir takes next: the nearest ahead, else the nearest behind (the reversal); a car with no
--- direction takes the nearer by ride time, the upper on a tie. Returns a floor position, or nil with no stops.
-function Dispatch._nextStop(self, pos: number, dir: number, stops: { [number]: boolean }): number?
-	local function nearest(way: number): number?
-		local last = if way > 0 then #self.floors else 1
-		for i = pos + way, last, way do
-			if stops[i] then
-				return i
+-- the car's stops: { calls (its car calls), halls = { [way] = its locked hall calls that way } }, each a set of floor
+-- positions (copies: an estimate may change them)
+function Dispatch._stopsOf(self, car)
+	local halls = { [1] = {}, [-1] = {} }
+	for _, way in WAYS do
+		for i, n in self.halls[way] do
+			if n == car.n then
+				halls[way][i] = true
 			end
 		end
-		return nil
 	end
-	local up, down = nearest(1), nearest(-1)
-	if dir > 0 then
-		return up or down
-	elseif dir < 0 then
-		return down or up
-	elseif up and down then
-		return if self:_rideBetween(pos, up) <= self:_rideBetween(pos, down) then up else down
-	end
-	return up or down
+	return { calls = table.clone(car.calls), halls = halls }
 end
 
--- a car with nothing left to serve forgets its direction, so its next stop is the nearer one
+-- whether stops has one at floor position i (a car call, or a hall call either way)
+local function stopAt(stops, i: number): boolean
+	return stops.calls[i] or stops.halls[1][i] or stops.halls[-1][i] or false
+end
+
+-- whether stops has any stop at all
+local function anyStop(stops): boolean
+	return next(stops.calls) ~= nil or next(stops.halls[1]) ~= nil or next(stops.halls[-1]) ~= nil
+end
+
+-- whether stops has a stop beyond floor position pos going way
+function Dispatch._ahead(self, stops, pos: number, way: number): boolean
+	local last = if way > 0 then #self.floors else 1
+	for i = pos + way, last, way do
+		if stopAt(stops, i) then
+			return true
+		end
+	end
+	return false
+end
+
+-- the direction a car going dir takes on answering a hall call that way at pos: the call's, when it has nothing
+-- further its own way (or no way), else its own
+function Dispatch._turn(self, stops, pos: number, dir: number, way: number): number
+	if dir == 0 or not self:_ahead(stops, pos, dir) then
+		return way
+	end
+	return dir
+end
+
+-- the stop a car at pos going dir rides to next (collective control by direction): the nearest floor ahead with a car
+-- call or a hall call its way, else the farthest ahead with a hall call against it (it turns there), else the same
+-- behind it (the reversal). A car with no direction takes the way of its nearer stop by ride time, the upper on a tie.
+-- Returns a floor position, or nil with no stops away from pos.
+function Dispatch._nextStop(self, pos: number, dir: number, stops): number?
+	local function scan(way: number): number?
+		local last = if way > 0 then #self.floors else 1
+		local far = nil
+		for i = pos + way, last, way do
+			if stops.calls[i] or stops.halls[way][i] then
+				return i
+			elseif stops.halls[-way][i] then
+				far = i
+			end
+		end
+		return far
+	end
+	if dir == 0 then
+		local function nearest(way: number): number?
+			local last = if way > 0 then #self.floors else 1
+			for i = pos + way, last, way do
+				if stopAt(stops, i) then
+					return i
+				end
+			end
+			return nil
+		end
+		local up, down = nearest(1), nearest(-1)
+		if up and down then
+			dir = if self:_rideBetween(pos, up) <= self:_rideBetween(pos, down) then 1 else -1
+		elseif up or down then
+			dir = if up then 1 else -1
+		else
+			return nil
+		end
+	end
+	return scan(dir) or scan(-dir)
+end
+
+-- whether a hall call either way is locked to the car
+function Dispatch._holdsHall(self, car): boolean
+	for _, way in WAYS do
+		for _, n in self.halls[way] do
+			if n == car.n then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- whether the car has anything to serve: a car call or a locked hall call
+function Dispatch._busy(self, car): boolean
+	return next(car.calls) ~= nil or self:_holdsHall(car)
+end
+
+-- a car with no stop away from its floor forgets its direction, so its next stop is the nearer one
 function Dispatch._rest(self, car)
 	if self:_nextStop(car.idx, car.dir, self:_stopsOf(car)) == nil then
 		car.dir = 0
@@ -308,64 +392,63 @@ function Dispatch._kept(self, car): boolean
 	return untilT ~= nil and untilT > self.t
 end
 
--- the rider keep begins, if it applies: the car has opened fully at a ride's end with a player aboard, no car call is
--- left and no rider has overruled; it lasts till cfg.strandTimeout after the doors opened, and the hall calls assigned
--- to the car go back to the bank
+-- the rider keep begins, if it applies: the car has opened fully at a ride's end with a player aboard, no car call or
+-- locked hall call is left and no rider has overruled; it lasts till cfg.strandTimeout after the doors opened
 function Dispatch._keep(self, car)
 	local untilT = car.openedAt + self.cfg.strandTimeout
-	if car.state ~= "Open" or not car.arrived or not car.players or car.go or next(car.calls) ~= nil
+	if car.state ~= "Open" or not car.arrived or not car.players or car.go or self:_busy(car)
 		or car.holds[KEEP] ~= nil or untilT <= self.t then
 		return
 	end
 	car.holds[KEEP] = untilT
-	for i, n in self.lamps do
-		if n == car.n then
-			self.lamps[i] = 0
-		end
-	end
 end
 
--- seconds until the car would start opening its doors at floor position f, with f as one more of its stops
-function Dispatch._eta(self, car, f: number): number
+-- seconds until the car would start opening its doors at floor position f, with a hall call there way locked to it:
+-- the machine's own routing and serving, simulated through its stops
+function Dispatch._eta(self, car, f: number, way: number): number
 	local stops = self:_stopsOf(car)
-	stops[f] = true
-	local pos, dir, t = car.idx, car.dir, 0 -- the car's position and direction when its doors start to open there, at t
+	stops.halls[way][f] = true
+	-- the car's position and direction, the time t it next can act there, and whether its doors open there at t
+	local pos, dir, t, opens = car.idx, car.dir, 0, false
 	local state = car.state
-	if state == "Riding" then
-		pos, t = car.ride.to, car.deadline - self.t
-	elseif state == "Landing" then
-		t = car.deadline - self.t
-	end
-	if pos == f then
-		return t
-	end
-	-- t is now the time it can leave pos (an open or opening car's doors stay open to its last hold's end)
 	local hold = self:_holdEnd(car) or -math.huge
-	if state == "Riding" or state == "Landing" then
-		t += self:_stopTime()
+	if state == "Riding" then
+		pos, t, opens = car.ride.to, car.deadline - self.t, true
+	elseif state == "Landing" then
+		t, opens = car.deadline - self.t, true
 	elseif state == "Idle" then
-		if stops[pos] then
+		opens = stopAt(stops, pos)
+	else
+		-- the doors are already open there (an open or opening car's stay open to its last hold's end): t is when they
+		-- are shut again, and they reopen only for a stop there
+		if state == "Opening" then
+			t = math.max(car.deadline + self.cfg.dwell, hold) - self.t + self.cfg.doorTime
+		elseif state == "Open" then
+			t = math.max(car.deadline, hold) - self.t + self.cfg.doorTime
+		else
+			t = car.deadline - self.t
+		end
+		opens = stopAt(stops, pos)
+	end
+	while true do
+		if opens then
+			if pos == f then
+				return t
+			end
+			-- it serves every stop of its own there
+			stops.calls[pos] = nil
+			for _, w in WAYS do
+				if stops.halls[w][pos] then
+					stops.halls[w][pos] = nil
+					dir = self:_turn(stops, pos, dir, w)
+				end
+			end
 			t += self:_stopTime()
 		end
-	elseif state == "Opening" then
-		t += math.max(car.deadline + self.cfg.dwell, hold) - self.t + self.cfg.doorTime
-	elseif state == "Open" then
-		t += math.max(car.deadline, hold) - self.t + self.cfg.doorTime
-	else
-		t += car.deadline - self.t
-	end
-	stops[pos] = nil
-	while true do
 		local target = self:_nextStop(pos, dir, stops)
 		assert(target, "Dispatch: an estimate lost its stop")
 		t += self:_rideBetween(pos, target)
-		if target == f then
-			return t
-		end
-		stops[target] = nil
-		t += self:_stopTime()
-		dir = sign(target - pos)
-		pos = target
+		dir, pos, opens = sign(target - pos), target, true
 	end
 end
 
@@ -385,16 +468,27 @@ function Dispatch._reopen(self, car)
 	car.reopened = true
 end
 
--- the car has opened at its floor: its car call there is served, and the bank's hall lamp goes out
+-- the hall call way at the car's floor is served by it: the lamp goes out, and the car takes the call's way when it has
+-- nothing further its own way
+function Dispatch._answer(self, car, way: number)
+	local i = car.idx
+	self.halls[way][i] = nil
+	self:_emit("HallServed", car, { floor = self.floors[i], dir = way })
+	car.dir = self:_turn(self:_stopsOf(car), i, car.dir, way)
+end
+
+-- the car's doors begin to open at its floor: it serves every stop of its own there, its car call and its locked hall
+-- calls either way (up first)
 function Dispatch._serve(self, car)
 	local i = car.idx
 	if car.calls[i] then
 		car.calls[i] = nil
 		self:_emit("CarCallServed", car, { floor = self.floors[i] })
 	end
-	if self.lamps[i] ~= nil then
-		self.lamps[i] = nil
-		self:_emit("HallServed", car, { floor = self.floors[i] })
+	for _, way in WAYS do
+		if self.halls[way][i] == car.n then
+			self:_answer(car, way)
+		end
 	end
 end
 
@@ -411,7 +505,7 @@ end
 -- an idle car with something to serve acts: it opens at its own floor if that is a stop, else rides to the next stop
 function Dispatch._depart(self, car)
 	local stops = self:_stopsOf(car)
-	if stops[car.idx] then
+	if stopAt(stops, car.idx) then
 		self:_beginOpening(car, 0)
 		self:_serve(car)
 	else
@@ -458,25 +552,18 @@ function Dispatch._fire(self, car)
 	end
 end
 
--- the car at the end of a ride (or of its landing): it opens if its floor is still a stop, once loaded; else it is
--- idle or goes on
+-- the car at the end of a ride (or of its landing): it opens there once loaded. Only a car clears its own stops, so
+-- the floor it rode to is still one of them.
 function Dispatch._land(self, car)
-	if self:_stopsOf(car)[car.idx] then
-		if car.pending and car.state == "Riding" then
-			-- the riders' destination is still loading: the doors stay shut, cfg.arrivalLoadMax at most
-			car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
-		else
-			car.pending = false
-			car.arrived = true
-			self:_beginOpening(car, 0)
-			self:_serve(car)
-		end
+	assert(stopAt(self:_stopsOf(car), car.idx), "Dispatch: a ride ended at a floor that is not its car's stop")
+	if car.pending and car.state == "Riding" then
+		-- the riders' destination is still loading: the doors stay shut, cfg.arrivalLoadMax at most
+		car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
 	else
-		-- nothing left to serve here (another car opened at this floor and cleared its hall call): the doors stay
-		-- shut and the car is idle, or goes on to its next stop
 		car.pending = false
-		car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
-		self:_rest(car)
+		car.arrived = true
+		self:_beginOpening(car, 0)
+		self:_serve(car)
 	end
 end
 
@@ -487,7 +574,7 @@ function Dispatch._due(self, car): number
 		return math.huge
 	end
 	if car.state == "Idle" then
-		return if next(self:_stopsOf(car)) ~= nil then self.t else math.huge
+		return if self:_busy(car) then self.t else math.huge
 	end
 	if car.state == "Open" then
 		return math.max(car.deadline, self:_holdEnd(car) or car.deadline)
@@ -495,8 +582,9 @@ function Dispatch._due(self, car): number
 	return car.deadline
 end
 
--- serve the lit hall call at floor position f now, or hand it to the cheapest car; true when it was served at once
-function Dispatch._placeHall(self, f: number): boolean
+-- the unassigned hall call at floor position f, way: served at once by a car standing there with its doors not shut,
+-- else locked to the cheapest car (or left unassigned with none free). Returns the car's id, or "" when unassigned.
+function Dispatch._placeHall(self, f: number, way: number): string
 	for _, car in self.cars do
 		if not car.reserved and not self:_kept(car) and car.idx == f
 			and (car.state == "Open" or car.state == "Opening" or car.state == "Closing") then
@@ -505,29 +593,30 @@ function Dispatch._placeHall(self, f: number): boolean
 			elseif car.state == "Closing" then
 				self:_reopen(car)
 			end
-			self.lamps[f] = nil
-			self:_emit("HallServed", car, { floor = self.floors[f] })
-			return true
+			self:_answer(car, way)
+			return car.id
 		end
 	end
 	local best, cost = nil, math.huge
 	for _, car in self.cars do
 		if not car.reserved and not self:_kept(car) then
-			local c = self:_eta(car, f)
+			local c = self:_eta(car, f, way)
 			if c < cost then
 				best, cost = car, c
 			end
 		end
 	end
-	self.lamps[f] = if best then best.n else 0
-	return false
+	self.halls[way][f] = if best then best.n else 0
+	return if best then best.id else ""
 end
 
 -- every unassigned hall call looks again for a car
 function Dispatch._assignHalls(self)
-	for f = 1, #self.floors do
-		if self.lamps[f] == 0 then
-			self:_placeHall(f)
+	for _, way in WAYS do
+		for f = 1, #self.floors do
+			if self.halls[way][f] == 0 then
+				self:_placeHall(f, way)
+			end
 		end
 	end
 end
@@ -570,14 +659,22 @@ function Dispatch.step(self, now: number): { Event }
 	return events
 end
 
-function Dispatch.hall(self, floor: string, now: number)
+-- the way dir at floor position f, checked: 1 or -1, and one the floor's panel offers
+function Dispatch._way(self, f: number, dir: number): number
+	assert(dir == 1 or dir == -1, "Dispatch: a hall call's way is 1 or -1, not " .. tostring(dir))
+	assert(if dir > 0 then f < #self.floors else f > 1,
+		"Dispatch: floor " .. self.floors[f] .. " has no hall call " .. (if dir > 0 then "up" else "down"))
+	return dir
+end
+
+function Dispatch.hall(self, floor: string, dir: number, now: number): string
 	local f = self:_floor(floor)
+	local way = self:_way(f, dir)
 	self:_settle(now)
-	if self.lamps[f] == nil then
-		self.lamps[f] = 0
-		self:_placeHall(f)
-	end
+	local n = self.halls[way][f]
+	local id = if n == nil then self:_placeHall(f, way) elseif n == 0 then "" else self.cars[n].id
 	self:_settle(now)
+	return id
 end
 
 function Dispatch.car(self, id: string, floor: string, now: number)
@@ -657,7 +754,7 @@ function Dispatch.summon(self, floor: string, now: number): string?
 	self:_settle(now)
 	local best, cost = nil, math.huge
 	for _, car in self.cars do
-		if car.state == "Idle" and not car.reserved and not car.occupied and next(self:_stopsOf(car)) == nil then
+		if car.state == "Idle" and not car.reserved and not car.occupied and not self:_busy(car) then
 			local c = if car.idx == f then 0 else self:_rideBetween(car.idx, f)
 			if c < cost then
 				best, cost = car, c
@@ -759,8 +856,21 @@ end
 
 -- ---------------------------------------------------------------- outputs
 
-function Dispatch.lit(self, floor: string): boolean
-	return self.lamps[self:_floor(floor)] ~= nil
+function Dispatch.lamp(self, floor: string, dir: number): string?
+	assert(dir == 1 or dir == -1, "Dispatch: a hall call's way is 1 or -1, not " .. tostring(dir))
+	local n = self.halls[dir][self:_floor(floor)]
+	if n == nil then
+		return nil
+	end
+	return if n == 0 then "" else self.cars[n].id
+end
+
+function Dispatch.lit(self, floor: string, dir: number?): boolean
+	if dir then
+		return self:lamp(floor, dir) ~= nil
+	end
+	local f = self:_floor(floor)
+	return self.halls[1][f] ~= nil or self.halls[-1][f] ~= nil
 end
 
 function Dispatch.state(self, id: string): State

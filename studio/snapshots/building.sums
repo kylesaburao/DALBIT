@@ -1,4 +1,4 @@
-Core count 1546 checksum 209789805
+Core count 1554 checksum 226915960
 EastWing count 150 checksum 333893848
 EastWing/Dining count 5727 checksum 385259841
 EastWing/Dining/Props count 1205 checksum 827505689
@@ -32,14 +32,14 @@ Lower/Rooms/Props count 981 checksum 34731653
 Lower/Umbra count 3485 checksum 940187053
 Lower/Umbra/Props count 1192 checksum 103812294
 Main count 577 checksum 614118857
-Main/Architecture count 948 checksum 504231309
+Main/Architecture count 944 checksum 991580886
 Main/Dining count 8526 checksum 207018434
 Main/Dining/Props count 3109 checksum 446477148
 Main/Hall count 1661 checksum 302835303
 Main/Hall/Props count 400 checksum 43631528
 Main/Kitchen count 307 checksum 500633571
 Main/Kitchen/Props count 180 checksum 541434430
-Main/Lobby count 105 checksum 596477852
+Main/Lobby count 105 checksum 433731765
 Main/Lounge count 61 checksum 11381775
 Main/Restrooms count 173 checksum 874651898
 Main/Stair count 54 checksum 86000864
@@ -53,4 +53,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 422725877
 Structure count 443 checksum 967227558
-(total) count 57723 checksum 389112639
+(total) count 57727 checksum 810544423
