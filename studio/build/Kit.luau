@@ -5701,8 +5701,8 @@ LH.REACH = 0.5
 -- ---- the hall's walls, ceiling and moon (brief 15 item 27, Korean modern; Core.floor): a dark stone wainscot to knee
 -- height and walnut slats on a dark backing above it to the ceiling, the lift doors, their displays and call panels
 -- set into the slats in reveals; a walnut slat ceiling with a few glowing slots carrying the hall's fill; on the end
--- wall (the back wall, facing the core door) a framed backlit hanji panel over the console, with a moon disc in a
--- walnut ring on the MoonFloors
+-- wall (the back wall, facing the core door) a framed backlit hanji panel over the console, with the moon (Build/Moon's
+-- moon jar, Kit.Moon.LiftHall) in a walnut ring on the MoonFloors
 LH.WAINSCOT_H = Kit.Detail.HWA_PLANTER_H -- the wainscot's top over the floor: about a guest's knee, and the planters'
                                          -- height, so the planters stand against stone
 LH.SLAT_W = Kit.Detail.SLAT_W           -- a wall or ceiling slat's width: HWA's slatted screens'
