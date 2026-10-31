@@ -2,6 +2,11 @@
 -- for plan coordinates). Do not edit; change render_plan.py and re-export.
 -- Units: studs. Plan frame: x east, y north, z above the lower finished floor.
 return {
+	A1_BENCH_A0 = -45,
+	A1_LOUNGE_CHAIRS = {{38.5, 10, 180}, {38.5, 17.0, 180}},
+	A1_LOUNGE_LAMP = {39.7, 19.3, 40.5, 20.1},
+	A1_LOUNGE_SIDES = {{39.3, 13.5}},
+	A1_LOUNGE_TABLES = {},
 	AGING_CABINET = {45, 113, 53, 116},
 	AGING_CABINET_D = 3,
 	AGING_CABINET_L = 8,
@@ -847,6 +852,8 @@ return {
 		{ level = "lower", name = "west nook reading chair", points = {{8.5, 127.5}}, width = 6 },
 		{ level = "lower", name = "west nook reading chair", points = {{31.700000000000003, 127.5}}, width = 6 },
 		{ level = "lower", name = "west nook library shelving", points = {{20.1, 108.5}}, width = 6 },
+		{ level = "lower", name = "A1 lounge chair", points = {{33.5, 10}}, width = 6 },
+		{ level = "lower", name = "A1 lounge chair", points = {{33.5, 17.0}}, width = 6 },
 		{ level = "lower", name = "aging cabinet", points = {{49.0, 110.0}}, width = 6 },
 		{ level = "lower", name = "soju fridge", points = {{57.0, 111.0}}, width = 6 },
 		{ level = "lower", name = "kimchi fridge", points = {{39.0, 120.0}}, width = 6 },
