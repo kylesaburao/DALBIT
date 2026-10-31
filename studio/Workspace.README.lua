@@ -452,10 +452,11 @@ Dining zones      Each under an oak raft, laid out from Plan's DINING_*
                   and B3 in the north rafts, C1-C3 in the east wing) with a
                   square cut-out 2 clear of the column face, an oak fascia
                   and a recessed brass line. 45 grill places in all,
-                  numbered (L2) and each set with the full banchan spread
-                  (item 7), a bud vase on the 2-tops; with the terrace's
-                  six and the lower floor's they are section 11's grill
-                  tables.
+                  numbered 1 to 45 (L2) and each set with the full setting
+                  (item 7; no food or drink, item 36), a bud vase on the
+                  2-tops; with the terrace's six (numbered on, 46 to 51) and
+                  the lower floor's (52 to 64, section 6) they are section
+                  11's grill tables.
 Wind portal       Open-air passage x 144-200, open at the north and south
                   ends, wind moving through, oak-slat soffit with recessed
                   linear lights above. Entered through a 14-wide sliding
@@ -485,7 +486,8 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   facing out to the open ends; an oak lean rail on the
                   inside of each end's balustrade and two telescopes
                   against it (TELESCOPES). The open ends get a glass
-                  balustrade plus an invisible wall up to the soffit.
+                  balustrade, nothing over it: the updraft carries a
+                  player who jumps it back inside (section 32).
                   The terrace drinks cart (phase 6b2, decisions 25, 29,
                   59; Plan CART_*, x 179.9-191, y 36-46): just north of
                   the south bench, an aisle off it, its back to the
@@ -596,8 +598,8 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (TabletAt, on the south edge); each setting piece carries
                   SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
-                  room fronts). A place at every stool and the shared
-                  spread between them, beef and pork along the grate.
+                  room fronts). A place at every stool; no food or drink
+                  on the counter or the grate (item 36).
 Bar lounge        East of the stair: seven horseshoe booths (LOUNGE_GROUPS,
                   brief 20), six south of the centre column in two columns
                   and one north of it, each open toward its nearest route
@@ -650,7 +652,7 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   folding screens behind the west tables and the soban
                   (BYEONGPUNG), coat racks (ROOM_COAT_RACKS) and art (on
                   the north rooms' west walls); walnut panelling on the
-                  back walls. A full setting with a dolsot on every table.
+                  back walls. A full setting on every table.
                   Each furnished room has one hidden downlight by its
                   table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
                   dim warm fill, item 25), its hoods still the brightest
@@ -659,10 +661,31 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   column. North rooms 1-4 and the soban room can be booked
                   at the host desk (brief 29; section 14, HOUSE LIFE, "Host
                   desk"): a booked room's screens glow warm and its door
-                  plate carries the booker's name.
+                  plates carry the booker's name. The door plates
+                  (Rooms.DoorPlates, DECISIONS b29-plates-2 and -5): six
+                  blank brass house plates (SignPlate, a one-line sign
+                  plate's height, SIGN_T thick, decor) over the spans of
+                  NORTH_DOOR_PLATES and WEST_DOOR_PLATES, centred PLAQUE_Z
+                  up, each tagged DalbitDoorPlate with Room = its
+                  Kit.Party.Rooms id. North room 1's is on the wall stub
+                  east of its opening, on the wall's corridor face; the
+                  others (north rooms 2 and 3, north room 4 at each
+                  doorway, the soban room) are in the plane of the screen
+                  frame's corridor face, over a panel, their jamb end at
+                  the stile by the walk-in gap.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
+Table numbers     Brief 22 item 33 (the user: "Number them"): every lower
+                  grill place with a number plate (the full spread's, L2)
+                  carries its digits (Dining.numberPlate), running on from
+                  the terrace's, 52 to 64, in plan order (init's
+                  lowerNumbers): the open floor's tables south to north,
+                  then the private rooms along their fronts from the
+                  south-west, the west rooms' places south to north (the
+                  soban in its room's place) and the north rooms' west to
+                  east. The communal trench's sections have no number
+                  plate and no number.
 HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
                   salt-brick wall and cuts) and the soju fridge
                   (SOJU_FRIDGE) on the core's south face west of the core
@@ -1442,13 +1465,14 @@ Main floor        12 x 6 dark stone top (Basalt / Slate), one central grill,
                   platform two 6-seat sobans, low tables at SOBAN_Z with
                   their grills and hoods, floor cushions round them. 45
                   main-floor grill places in all, each with the detailed
-                  table and hood, the full spread and its number (L2).
+                  table and hood, the full setting and its number (L2).
 Portal            Same table, long axis north-south, with a freestanding
                   horizontal vent along its axis instead of a hood.
 Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
                   The soban on west room 2's platform is a low table with a
                   grill, its top's underside SOBAN_Z above the platform,
-                  with four floor cushions round it (A16).
+                  with four floor cushions round it (A16). Each carries its
+                  number (section 6, Table numbers).
 Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
@@ -1557,7 +1581,7 @@ Ambient           The shared client motion script (DECISIONS 5c2-2):
                   top, all easing in over EmberEase s with a random phase per
                   grill; unsat, or with the player's Setting_ReduceMotion on
                   (Kit.Motion.ReduceMotion), it holds a steady glow;
-                  each dolsot's and stockpot's steam ParticleEmitter (the
+                  each stockpot's steam ParticleEmitter (the
                   engine's smoke texture, SteamTexture, item 25) runs with
                   the Steam values. A piece's plan position sets its
                   phase. The server's pieces stay at
@@ -2012,6 +2036,10 @@ Air taxis: TaxiMotion makes each craft's hum (an AudioPlayer and an emitter,
 near 40, far 500) on each client from the Taxis model's Hum attributes
 (Kit.Sound.TaxiHum, written by Context.taxis: two takes of one drone, the
 craft taking them in turn; section 20).
+The updraft's gust (brief 30): each client plays the portal's Gusts as a
+one-shot at a character the updraft carries, an AudioPlayer in its root wired
+to an emitter there, rising in and fading out over the carry, once per carry;
+a character's sound, so in the Effects group (section 32).
 Doors (DECISIONS 5d-17): Walls.swing gives each swing door an emitter on its
 leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
 which DoorSwing plays on every swing after its silent closing at run start:
@@ -2865,8 +2893,8 @@ like ECLIPSE LIFE's, not building geometry.
         Player attribute LedTable); a table on the host's floor, the host
         leads them to (to the first seat's approach, LeadPause there, back
         to its post; no bow while away), one on the other floor they walk
-        to; either way their clients mark it YOUR TABLE until their place
-        is there. A request waits RequestTimeout (180 s) for a table, then
+        to; either way their clients mark it YOUR TABLE (LabelLift over
+        the table top, always on top) until their place is there. A request waits RequestTimeout (180 s) for a table, then
         is dropped (a player host's picker or not). The hold judges each
         member alone: one who left, sat elsewhere, finished their place
         there (the check, the place's hold away) or never sat within
@@ -2900,7 +2928,8 @@ like ECLIPSE LIFE's, not building geometry.
         (parts tagged DalbitDoorPlate with Room = North1-4 or West2, one
         line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
         to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
-        room; no plate, no name) and lights
+        room, washed by the host desk wordmark's washer while booked;
+        no plate, no name) and lights
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
@@ -3350,8 +3379,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   glass-only option) from bayRuns (its runs, pure), with
                   mainLines and lowerLines (the facade lines), glassLine
                   (any openings, jambs, head, transom, parked panels, both
-                  ends, stacked panels), portalEnd (balustrade + invisible
-                  wall, either end), balustrade (shoe + glass on a straight
+                  ends, stacked panels), portalEnd (the balustrade, either
+                  end), balustrade (shoe + glass on a straight
                   run), balustradeRun (shoe + glass through corner points,
                   Kit.run; balustradeRuns, pure)
        Surfaces   tileField (any grid; holes), boards, sheet, lawn, minus
@@ -3557,7 +3586,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    anti-climb or anti-jump measures. Barriers go only where the plan needs
    them: the envelope, the edges, and access to rooms and back-of-house (such
    as the kitchen's west upstand). Ask the director before building any
-   other restriction.
+   other restriction. The one jump-prevention measure is the updraft at the
+   fall edges (section 32): a wind, not a wall.
 7. The context (sections 16, 20) is built by its own kit,
    ServerStorage.DalbitContext, mirrored byte-for-byte in studio/context/:
      ContextPlan  generated by studio/context/context_plan.py; never edited
@@ -3747,7 +3777,7 @@ inside them, props in each zone's Props folder:
              plinths, seokdeung, the hanji field and moon, the hanji
              lantern; DJ gear, the desk top, the fridge's trays, the
              coffee bar's kit, wine bottles, lotus, vases), Lounge 60,
-             Dining 11,568 + Props 3,109 (core-side and north rafts; the
+             Dining 10,244 + Props 1,785 (core-side and north rafts; the
              grill places west of the portal with their chairs, booths,
              the banquette, the platform with its sobans, the hall's
              window ledges, three stations; settings, numbers, station
@@ -3765,19 +3795,20 @@ inside them, props in each zone's Props folder:
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
-             and its ember light); balustrade plus invisible wall at both
-             open ends; the oak-slat soffit for the full length. Zones
-             (offline): Terrace 2,916 + Props 742 (five more terrace grills,
-             six heaters, six light strings, the drinks cart's 156 parts
-             (its body and canopy frame structural; its fridges, fittings,
-             stools and lights not) with its 2 stools' Seats and 3 lights;
-             settings on all six, the cart's 24 bottles, glasses, napkin and
-             utensil boxes), Lawn 340
+             and its ember light); the balustrade at both open ends (no
+             wall over it: the updraft, section 32); the oak-slat soffit
+             for the full length. Zones (offline): Terrace 2,546 + Props
+             430 (five more terrace grills, six heaters, six light
+             strings, the drinks cart's 156 parts (its body and canopy
+             frame structural; its fridges, fittings, stools and lights
+             not) with its 2 stools' Seats and 3 lights; settings on all
+             six, the cart's bottles, glasses, napkin and utensil boxes),
+             Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
              loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade). Zone (offline): Dining 6,890 + Props 1,205 (the wing
+             facade). Zone (offline): Dining 6,426 + Props 741 (the wing
              raft round C1-C3, the banquette and its eight 6-tops, eight
              2-tops, the window bar, the station; settings, numbers, station
              ware).
@@ -3806,15 +3837,15 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1615 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 336
              (counter, ember trench, the duct with its louvres, 42 stools;
-             places, the shared spread, meat), BarLounge 973 + Props 77
+             places), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
-             menus), Rooms 3696 + Props 981 (the private rooms' grill
+             menus), Rooms 3696 + Props 541 (the private rooms' grill
              tables with hoods and the seating response, Korean chairs,
              kumiko screens, sideboards, byeongpung, coat racks, art, the
              platform with its soban and cushions; full settings), HwaOpen
-             518 + Props 172 (the two open-floor tables; settings), Nook
+             518 + Props 92 (the two open-floor tables; settings), Nook
              262 + Props 65 (wing chairs, side table, floor lamp, rug,
              glass case, plant group, bench, picture light, jamb glow
              lines), HwaExtras 473 + Props 417 (the inlay, aging cabinet,
@@ -3994,8 +4025,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The private rooms read very dark in Play: each is lit by its hoods alone
   (no downlights, by design). More light there is a Lighting or Kit.Light
   change, the user's call.
-- The dolsot steam uses the default ParticleEmitter texture; the user judges
-  it in Play.
+- The stockpots' steam uses the default ParticleEmitter texture; the user
+  judges it in Play.
 - Not yet looked at closely (phase 5c2's step agents asked for these): the
   club lounge chair at 24 parts (UMBRA), the double stiles
   where a panelled field starts above a sideboard or byeongpung, the candle
@@ -4031,8 +4062,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   - the kitchen door's parked leaf (x 34.8-35.2, y 160-168) against
     KITCHEN_PASS (6, 164, 36, 168): kitchenLayout stops the pass at the
     leaf; confirm it in the place;
-  - the terrace vents' clearance over the full spread (the soju bottles and
-    the dolsot; the vent's underside 3.0 against the table top 2.6);
+  - the terrace vents' clearance over the full setting (the vent's
+    underside 3.0 against the table top 2.6);
   - Ambient's new effects in Play: the smoke, the ripples, the flicker and
     sway, the fans; the grill smoke keeps the default texture (the steam
     uses the engine's smoke texture, item 25) and may read as sparkles;
@@ -4707,7 +4738,7 @@ Counts          In MOONLIGHT (main 2c2773c): 103,260 parts, 484 lights,
 -----------------------------
 JunctionAbove at floor 181 is an open-air garden and observatory at high
 detail (brief 15 sections 1a item 3, 1c items 10 and 11): no facade glass,
-low glass guards at the edge.
+low glass guards at the edge (and the updraft past them, section 32).
 Plan            studio/context/skygarden_plan.py, the source of truth,
                 prints its checks (overlaps, risers, walkability, drops and
                 guards, counts, the jeongja route) and exports SkyGardenPlan
@@ -4832,7 +4863,8 @@ Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 player at the street is never removed (Build5o.settings
                 wrote -2040 in MOONLIGHT). A player in a lift shaft's
                 void is set out on the nearest live floor first (section
-                22, Void net).
+                22, Void net), and one who falls from a fall edge is carried
+                back by the updraft's net long before (section 32).
 
 
 26. THE REACH BAND (phase 5o)
@@ -5105,7 +5137,8 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
               crossfades the wash's colour instead of cutting it. The
-              EVENTS disc's ring holds lit instead of breathing.
+              EVENTS disc's ring holds lit instead of breathing. The
+              updraft draws no streaks (its gust still sounds; section 32).
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
@@ -5205,9 +5238,26 @@ Detail       The server holds a table's setting and food as data: TableItems
              60), simple farther off (a disc, a part a dish, a slab a meat
              piece, no cutlery); a near grill piece gets its meat on the
              slab. A held glass or bottle is a server copy in the hand.
-Setting      While a grill table is sat its empty setting (TableSetting
-             chunks; the trench's and the west soban's SettingOf parts) is
-             hidden, never destroyed, the number plate kept, and the live
+Setting      An unsat grill table's empty setting (TableSetting chunks; the
+             trench's and the west soban's SettingOf parts) holds its
+             cutlery set and no food or drink (brief 22 item 36): at each
+             place a plate, chopsticks on their rest, a spoon, a rice bowl
+             and a water cup, empty; at a grill table's ends the table
+             number, the napkin and utensil boxes, two empty shot glasses,
+             the call button and the menu card (a 2-top: a bud vase, the
+             number and the call button; the trench: its places alone).
+             While the table is sat, only a seat whose diner's place is
+             laid hides its empty place (brief 22 item 40, Setting,
+             SettingPieces): the empty setting is split per table into
+             each seat's place (a part whose centre lies within
+             Kit.Food.Table.PlaceReach of the seat's plate, at most
+             PlaceToward past it toward the grill) and table-wide parts.
+             A seat's parts hide (never destroyed) while a place is laid
+             there and come back exactly when it ends; the other seats keep
+             their empty places. Table-wide parts (shot glasses, napkin and
+             utensil boxes, call button, menu card, bud vase, the number
+             plate) stay, but for one under the grill or a centre entry,
+             hidden till the sitting ends (never the number plate). The live
              setting is laid (Setting, Kit.Food.Setting) as TableItems
              entries under Workspace.DalbitFood/Settings/<key>: at each
              diner's seat a Plate where the empty setting had one, the
@@ -5218,7 +5268,12 @@ Setting      While a grill table is sat its empty setting (TableSetting
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
              and the border band 0.04 under it), else to its other side, else
-             it is left out. Setting.spot gives each delivered item the
+             it is left out. Every seat's empty parts are reserved before
+             the centre is laid, the shown table-wide parts after it (each
+             part's footprint in circles: touched, never overlapped), so
+             nothing is laid on a shown empty part; a centre piece with no
+             room otherwise (a 2-top's corners) goes over them, and the
+             parts it covers hide till the sitting ends (never a plate). Setting.spot gives each delivered item the
              nearest free spot, a ring past the rim when none is free. The
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
@@ -5230,7 +5285,11 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              they pay the CHECK, leave the server, or are off the table for
              Place.Hold (3 min), and the
              table stays sat (its meal too) while it holds; an NPC's for
-             SittingGrace. A bench slide claims no seat on the way (the body
+             SittingGrace. A player still seated after the CHECK takes the
+             seat again as a checked place, which ends the moment they stand
+             (no hold) until they order again (item 41, Setting.ordered). A
+             place no one holds and no one sits at ends: its entries go and
+             the seat's empty place shows again. A bench slide claims no seat on the way (the body
              carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
              from the seat nearest the number plate (the northmost at a
              table with none). A dining player's Folder Players.<name>.Dine
@@ -5325,4 +5384,103 @@ Eating       Seated, a click picks up food with chopsticks, a glass or a
 Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
              served ticket and a bite), GiftDelivered, ToastDone, EatCall
              (the command bar's bridge to Eat in Play).
+
+32. THE UPDRAFT (brief 30; docs/prompts/30-updraft-edges.md)
+------------------------------------------------------------
+A wind up-draft carries a player who jumps or falls off a fall edge back onto
+the floor inside its guard (the user, 2026-10-31: "an invisible force like
+wind strongly acts on the player and carries and pushes them back on to the
+safe standing area"). It is the building's one jump-prevention measure: no
+invisible walls; the balustrades and guards stand as built.
+Edges         UpdraftRules.edges, from Plan, Kit.Detail and SkyGardenPlan (no
+              coordinates typed). PortalSouth and PortalNorth: the main
+              floor's portal ends (Facade.portalEnd: the balustrade
+              BALUSTRADE_INSET in from the plate edge, between the glass lines
+              INT_X and PORTAL_X1, on Z_MAIN, open to the soffit; the lean
+              rail on its inside). SkyGardenSouth, SkyGardenNorth,
+              SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
+              ring (SkyGardenPlan.GUARD round its rect), open to the garden's
+              ceiling, on the garden's floor, with the deck's span along a
+              side a step DECK.rise up (UpdraftRules.floorAt). Each edge
+              carries its pieces (UpdraftRules.pieces): the furniture in its
+              sweep, the portal's telescopes and the deck's telescopes and
+              plates (the loungers stand clear of it). Not fall edges: the
+              lower floor under the portal (glazed: Facade.lowerLines'
+              LowerSouthPortal and LowerNorthPortal), the stair void (it lands
+              on the lower floor), the lift shafts (section 22, Void net), the
+              district's deck and sunken market (guarded; a fall lands on the
+              street).
+Zones         In an edge's terms (along it, out past its guard's centre line,
+              up from its floor). The band: from BodyHalf past the guard's
+              outer face (a player on the rail top is left alone) out to
+              BandOut, along the opening and BandSide past its ends, from
+              NetDepth under the floor up to the opening's head. The net: from
+              NetDepth under the floor down to where a body's feet are at the
+              highest head the street reaches (DistrictPlan GROUND_Z + REACH:
+              no one on the street or its deck, even on a prop a body tall, is
+              netted), out and along to NetOut. Pure tests on the root's
+              position, no parts. A band beats a net; among several zones, the
+              nearest set-down point wins. An edge is live while its owner is
+              built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
+              OwnerSkyGarden, Workspace.DalbitContext.SkyGarden).
+Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
+              its own player (the client owns its character): a root entering
+              a band starts the carry (UpdraftRules.carry), a LinearVelocity
+              on the root toward the curve's point (its velocity plus Gain
+              times the distance off it), capped at Strength body weights: a
+              force, so holding forward can't beat it and the body visibly
+              leaves the edge. Out: the outward run braked to rest over
+              OutTime (a walking jump about 5.3 past the line, a sprinting one
+              to OutMax), lifting Lift over the entry and clear of the edge's
+              clearTop (the guard or a taller piece: the telescopes) by Clear.
+              Hang: HangTime. Back: over BackTime to ReturnInset inside the
+              line, SetSide in from the opening's ends, at the nearest spot
+              along the edge where a body stands clear of every piece by
+              BodyHalf (UpdraftRules.returnPoint); moving along onto it at its
+              height until it is past the guard's inner pieces (the lean
+              rail), then down to SetDrop over standing height on the floor
+              there, where it lets go. About 2 s in all. A body still past the
+              guard at the end starts another; a body CarryBreak off the curve
+              (moved by something else) is let go.
+Net           A root in the net within GustReach of its set-down point gets
+              the stronger gust (NetStrength; its rise at NetSpeed, from
+              OutTime to NetRiseMax, standing off the slab's edge within
+              NetOutShare of it; NetHang; the same back); further out it is
+              set down at once, standing, facing in. The server script
+              ServerScriptService.DalbitPlayer.Updraft, every Scan, sets down
+              any player still in the net NetGrace after reaching it
+              (NetLatency for one too far for a gust) and NetLatency past the
+              end of its gust's carry, the same way; a scan that errors is
+              warned once per message and the next one runs.
+Gusts         The server alone announces each gust, once per carry
+              (UpdraftRules.announce): the character attributes UpdraftKind
+              (Band, Net or Direct) and UpdraftGust (the server's time), for a
+              root its scan sees enter a zone, for each set-down it makes, and
+              for a client's own Direct set-down, which the client reports
+              through the RemoteEvent Kit.Updraft.GustRequest under
+              UpdraftConfig. Every client then plays the gust at that
+              character: its sound, Kit.Sound.Assets.Gusts (the portal's city
+              gusts, preloaded) as a one-shot, an AudioPlayer in the root
+              wired to an emitter there (InverseTapered, SoundNear to
+              SoundFar), swelling over the rise with its pitch from
+              SoundPitchFrom to SoundPitchTo and fading over the set-down, a
+              character's sound so the Mixer's Effects (section 29); and its
+              streaks, StreakRate thin parts a second in the UI's cool white
+              (Kit.Display.Led, SmoothPlastic, in the local Workspace folder
+              UpdraftStreaks), rising StreakSpeed round the body for
+              StreakLife, faint (StreakTransparency at most), none with the
+              viewer's REDUCE MOTION on (the sound stays).
+Values        Kit.Updraft; the client reads it from its copy of Kit
+              (ReplicatedStorage.DalbitShared.Kit). The server publishes
+              ReplicatedStorage.DalbitPlayer.UpdraftConfig
+              (Kit.Updraft.Config): NetBottom, and one Configuration per edge
+              with its fields, Live and a Configuration per piece. Offline
+              tests: studio/player/tests/updraft.sh (the edges and pieces, the
+              zones, the set-down points clear of every piece, the carry's
+              peaks, clearances and continuity, the sound's envelope, the
+              streaks).
+Build         Facade.portalEnd builds the balustrade's shoe and glass, with
+              nothing over them. The zones are script-made and the Sky Garden
+              has no parts for them. The live Portal is rebuilt from this kit
+              at builder1's MOONLIGHT turn (brief 30).
 ]==]

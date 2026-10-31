@@ -491,3 +491,160 @@ both rec; 6b2 goes to design1 in brief 23)
       a piece (10 to 30% of NPC parties).
     - A bar drink carried to a grill table stays in your hand when you sit, and can be put down at an
       empty drink spot.
+    - Spills: the first two in a meal are just wiped up by a server. The 3rd costs 5 MOON ("-5 MOON
+      SPILL"), once per meal, never below 0.
+    - Fill speed: a shot glass in about 1 s, a beer glass in about 2 s. Holding about 0.5 s past full
+      spills.
+    - Glasses: every place's empty setting has its own shot glass beside the water cup. A beer order
+      brings beer glasses with the bottle, and the table's 2 extra shot glasses stay for guests.
+    - Somaek: a shot of soju poured into a beer glass makes a somaek, slightly paler, drunk like beer.
+    - Portions: shot 1 sip, beer glass 3, a swig from the soju bottle uses 1 shot. Rice bowl 5 bites,
+      stew pot 8 spoonfuls for the table, a banchan dish 6 pieces. A grill piece or a wrap is 1 bite.
+    - Water: a steel water bottle on every table, poured like any bottle. When it empties, a server
+      comes by to replace it. Its other uses are being asked.
+    - Toast: you raise what you're holding. Glasses clink in the middle, and everyone who raised a drink
+      sips after the clink. A diner with no drink raises an empty hand.
+    - No teaching hints; the glow is enough.
+    - Water's other uses: putting out a flare-up; thinning the stew (a splash brings it back and adds 2
+      spoonfuls); a chaser, where a water sip within about 5 s of a soju shot plays a small relief
+      animation (an exhale and a head shake).
+    - Flare-ups: only fatty meats (pork belly, jowl, galbi), about once every 2 min of grilling. Flames
+      show over that spot and pieces there burn twice as fast. Water puts it out, or it dies down after
+      about 10 s.
+    - Stew boils down on its burner, losing a spoonful a minute. When it runs dry the pot scorches dark,
+      a server takes it away, and it can be reordered.
+    - Grill sides: kimchi (a piece from the banchan), garlic and king oyster mushrooms can be grilled.
+    - Garlic and king oyster mushrooms are both GRILL menu items: a dish of sliced garlic, and a plate of
+      6 mushroom slices. Kimchi comes from the banchan.
+    - Sides cook faster with no flip: kimchi and garlic in about 15 s; mushrooms flip like meat. All
+      burn if left. They don't count toward CHEF.
+    - Plates are open: any diner can take from any plate, and the grill and shared dishes are open too.
+    - A cooked piece can be eaten straight off the grill; the plate is optional.
+    - Standing up leaves the grill running: pieces keep cooking and can burn while you're away, and
+      tablemates can tend them.
+    - Doneness shows by look and sound only. The top starts raw pink and gets browned edges; a flip shows
+      the browned side; cooked is golden on both sides; burnt is black with a smoke wisp. The sizzle
+      softens when a side is done. No bars or numbers.
+    - The hand plays everywhere food is served: lounge low tables, bar counters and the carts' seats use
+      it for drinks and snacks (pick, eat, drink, pour, put down; no grill there).
+    - Plates and desserts are shared, eaten like banchan, with the utensil chosen by dish: noodles and
+      tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
+    - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
+      rescued and finished counts for them.
+    - A small scrap dish on every table takes burnt pieces and lettuce stems, and a server empties it.
+    - Drinking has a tipsy effect (the user). Its details are being asked. A note for the maturity label,
+      which the user handles (design decision 35): showing drinking with an effect is alcohol
+      consumption, which the questionnaire asks about.
+    - Tipsy look, all of: rosy cheeks (seen by everyone), a wobbly walk, occasional hiccups (a sound and
+      a small shoulder hop), a gentle sway of your own camera, and a screen overlay and distortion. The
+      camera sway and the overlay are off under REDUCE MOTION.
+    - Tipsy level (the user's words): "3 shots, fades in 3 minutes. This should be treated more like a
+      state machine that compounds faster the more a player drinks." Every 3 soju shots raise a level
+      (a beer or somaek counts as 2 shots). Each level makes the effects stronger, and the more you've
+      drunk, the faster the next level comes. Each 3 min without a drink lowers a level. Details of
+      the levels are being asked.
+    - Only alcoholic drinks count (soju, beer, somaek, alcoholic cocktails). Non-alcoholic drinks and
+      water never count.
+    - Tipsy levels, adding up, never beyond 4:
+      1. TIPSY: rosy cheeks.
+      2. MERRY: adds hiccups and a slight camera sway.
+      3. WOBBLY: adds a wobbly walk and a soft blurred edge on the screen.
+      4. SPINNING: everything stronger, plus a gentle swirl distortion.
+    - Compounding: level 1 takes 3 shots, level 2 two more, level 3 two more, level 4 one more. Drinks
+      within 30 s of each other count 1.5 each, so a fast round hits harder.
+    - Others see only the look (cheeks, walk, hiccups). There's no label or icon, and the screen effects
+      are only your own.
+    - Level 4 adds nothing more. No falling, passing out or being sent home; it just fades.
+    - NPC diners who drink alcohol can reach every tipsy level, the wobbly walk included (the user,
+      against the recommendation to keep NPC paths clean). Their walking and lift rides must still
+      arrive.
+    Hand, pickup and hinting round (the user, 2026-10-31):
+    - Click once to pick up and click again to place. Nothing is held down while you move.
+    - Aim help: the hand snaps to the nearest pickable item within a small radius of the cursor, and that
+      item glows, so a near-miss picks the one you meant.
+    - To let go, right-click (the item returns to where it came from), or place it on any valid spot.
+      Right-drag still turns the camera.
+    - Over the table the mouse cursor hides and your hand and utensil are the cursor. The arrow comes
+      back over any menu or button.
+    - The hand hovers just above whatever is under it (table, plate, grill). It lifts over bowls and
+      bottles without clipping through them, and dips briefly to pick or place.
+    - It reaches the cursor in about 0.1 s with a slight ease. The arm bends from the shoulder and the body
+      leans for far reaches.
+    - The right hand reaches by default, with a LEFT-HANDED switch in SETTINGS.
+    - While you hold something, every valid spot glows faintly. The one under your hand glows brighter,
+      with a faint ghost of the item where it will land.
+    - The glow is a thin warm brass outline with no fill, brighter on the one under your hand. It fades
+      in over about 0.15 s and then holds steady, with no pulse.
+    - With nothing in hand, only the item your hand would pick (after the snap) glows. The table never
+      lights up all at once.
+    - Glows and ghosts are only yours. Others see just your hand moving.
+    - Core motion, confirmed by the user: moving the mouse moves the arm, and the hand with its chopsticks,
+      tongs, spoon or glass follows the mouse over the table, all the time while you're seated.
+    - Overlaps: the topmost piece under the hand is picked first, and the outline shows which one before
+      you click.
+    - Eating target: while you hold food or a drink, your own head gets the outline when the hand is near
+      it. Moving the hand up to the table's near edge also counts as near your mouth.
+    - Phone: tap your own character to eat; the tap area covers the head and upper body.
+    - A missed grab, when a tablemate took the piece a moment earlier: your chopsticks snap shut on air with
+      a tiny click. No message.
+    - With the mouse off the table, the hand follows to the table's edge and waits there, holding what it
+      has. It picks up again as soon as the mouse is back over the table.
+    - With the mouse over a menu, the tablet or a HUD button, the hand freezes where it was and the normal
+      arrow shows. Clicks go to the UI, never the table.
+    - Animations are permitted for the actions (the user, 2026-10-31): for example the hiccup hop, the chaser
+      relief, the scissors cut, the tipsy walk and the NPC routine, uploaded by the user. The hand's movement
+      itself is an IK arm following the mouse, not an animation.
+
+44. **Order by tapping a device on the table, with no prompts (the user, 2026-10-31; part of 6b3).** "Transition
+    away from proximity prompt for food ordering (tablet), to a device on the table (in all zones) which can
+    be clicked/tapped for ordering. It carries a similar glow effect in the physical world."
+    - It replaces both prompts: the TABLET prompt at grill tables and the seat MENU prompt at lounges, bars
+      and carts. Every place you can order has a device, and clicking or tapping it opens the one MENU.
+    - The device is the grill tables' tablet, standing on a small brass stand where there's no grill
+      table: one per lounge table, one per two bar seats, one on each cart counter, one on each lounger's
+      side table.
+    - Glow: while you can use it, its screen glows softly (seen only by you). With the hand or mouse over
+      it, it gets the same thin warm brass outline as food.
+    - Who can use a seated table's device: a diner with a place at that table. At a free table, clicking it
+      takes you a place first, the same as sitting. Diners of other tables see no glow.
+    - Standing tables (the 4 in the main hall by the DJ, which have no seats) are open and shared, with no
+      places. Anyone within about 4 studs of the table's edge can click its tablet and order. The food is set
+      on the table for whoever is there. The hand switches on for anyone standing still within reach, and
+      walking switches it off (food goes back, a drink stays in hand). A server clears the table after 3 min
+      with nobody near. The menu is everything except GRILL and SETS. Limits: YOU 24 as usual, TABLE 24.
+    - With something in hand, clicking the tablet makes your free fingers tap the screen with a small reach.
+      The MENU opens, and what you hold stays in your hand.
+    - The tablet's screen shows the table number over MENU (for example TABLE 12 over MENU), then ON ITS WAY
+      while an order is coming and THANK YOU after CHECK. Everyone nearby can read it.
+    - Coverage (the user): every seating and standing area gets devices, including the long horizontal side
+      tables, the lounges and every other area. The seated-or-standing rule is open: ECLIPSE's high tables
+      don't all have stools ("don't assume"), so I'm taking an inventory of every surface before proposing
+      a rule.
+    - **Table classes (the user, 2026-10-31).** Every surface where people eat or drink is one of two
+      classes. The user's words: "Bookable, Grill/Lounge (the semicircle table)" and "Open area seating, not
+      bookable, standing tables with no seats". Named Assigned and Open here, so "book" stays for private
+      rooms (names confirmed by the user).
+      - **Assigned** (grill tables, the semicircle lounge tables): "they require you to be a member to
+        order." Only a member (a diner with a place at that table, or a member of the party leading it) can
+        use its ordering device. Places, holds, the switch card and party seating apply.
+      - **Open** (open-area seating, side tables, standing tables): "anyone can access the ordering device."
+        No places. Anyone within reach can order, the food is shared, and a server clears it after 3 min with
+        nobody near.
+      - Which class each surface is (the user's answers on the inventory of every surface, 2026-10-31):
+        - **Assigned:** every grill table: main dining (27), east wing (16), terrace (6), the platform
+          sobans (2), the private rooms (10 tables and the soban room), HWA open (2) and the communal
+          counter's 11 grill sections. Also the bar lounge's 7 semicircle horseshoe booths.
+        - **Open:** the 3 bar counters (glass bar, UMBRA, ECLIPSE's service bar; a tablet per 2 stools);
+          the window ledges with stools (a tablet every few stools); all of UMBRA (8 clusters, 6 banquette
+          tables, 3 booths); all of ECLIPSE (6 stool high tables, 3 standing tops, 8 banquette tables, 2
+          sunken-lounge coffee tables, 2 VIP rail counters, 2 VIP booths); the cabanas, the lawn game
+          table and the tea soban; the hall's 4 standing tables, the waiting lounge, the main lounge and
+          the nook and HWA side tables and low tables.
+        - **Bare ledges and rails with no seats** (ECLIPSE pit ledges, wall ledges and column rings, the
+          garden lean rails, HWA's column-wrap and cross ledges) get no device. You can set a carried
+          drink or plate down on them, and you order at a nearby tablet or bar.
+        - Inventory facts: Plan.luau and studio/build/Build/init.luau; the subagent's table, from the
+          director's session, 2026-10-31. Today only the grill kinds carry tablets (Kit.Food.Table.Kinds),
+          and builder4's 23-builder4 adds the TabletPlace anchors for bars and loungers.
+        - The loungers, the drinks cart and the pavilion on the water (builder4's 6b2) are Open too (the
+          user).

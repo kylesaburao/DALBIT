@@ -10,10 +10,15 @@
 --   layout:fits(x, z, r) -> boolean           clear of every circle laid and of the grill, and on the top
 --   layout:clear(x, z, r) -> boolean          clear of them only (a spot already known to be on the top)
 --   layout:take(x, z, r)                      lays a circle (whether or not it fits)
---   layout:nearest(r) -> x?, z?               the free grid point nearest the grill where a circle of r fits, taken;
---                                             nil when none does
---   layout:nearestShape(shape) -> x?, z?      the same for a piece of several circles: shape(x, z) -> { {x, z, r} } at
---                                             a grid point, every circle fitting; taken
+--   layout:reserve(circles, tag)              keeps circles of something already standing on the top (an empty
+--                                             setting's part, tag): a piece may touch them but not overlap them (no
+--                                             Gap to them), unless it is laid over them (nearest's over)
+--   layout:nearest(r, over?) -> x?, z?, tags  the free grid point nearest the grill where a circle of r fits, taken;
+--                                             nil when none does. With over, when none does, the nearest clear of the
+--                                             laid circles alone: tags are those of the reserved circles it overlaps,
+--                                             no longer kept (their parts are to hide)
+--   layout:nearestShape(shape, over?) -> x?, z?, tags   the same for a piece of several circles: shape(x, z) ->
+--                                             { {x, z, r} } at a grid point, every circle fitting; taken
 --   layout:fitsAll(circles) -> boolean       every circle { x, z, r } fits among those laid (one piece's may overlap)
 --   layout:takeAll(circles)                   lays them
 --   layout:taken() -> { {x, z, r} }           the circles laid, in order (the grill's first)
@@ -26,6 +31,7 @@ export type Layout = typeof(setmetatable(
 	{} :: {
 		cfg: any,
 		circles: { Circle },
+		reserved: { { any } },
 		grid: { Circle },
 		onTop: (number, number, number) -> boolean,
 		tops: { [number]: { [number]: boolean } },
@@ -39,6 +45,7 @@ function SettingLayout.new(cfg, cx: number, cz: number, panR: number, reach: num
 		cfg = cfg,
 		-- the grill: its pan and the rim past it
 		circles = { { cx, cz, panR + cfg.RimT } },
+		reserved = {},
 		grid = {},
 		onTop = onTop,
 		tops = {},
@@ -63,7 +70,8 @@ function SettingLayout.new(cfg, cx: number, cz: number, panR: number, reach: num
 	return self
 end
 
-function SettingLayout.clear(self: Layout, x: number, z: number, r: number): boolean
+-- clear of the laid circles by Gap, and (but `over`) overlapping no reserved circle
+local function free(self: Layout, x: number, z: number, r: number, over: boolean?): boolean
 	local gap = self.cfg.Gap
 	for _, c in self.circles do
 		local dx, dz = x - c[1], z - c[2]
@@ -72,7 +80,47 @@ function SettingLayout.clear(self: Layout, x: number, z: number, r: number): boo
 			return false
 		end
 	end
+	if not over then
+		for _, c in self.reserved do
+			local dx, dz = x - c[1], z - c[2]
+			local need = r + c[3]
+			if dx * dx + dz * dz < need * need then
+				return false
+			end
+		end
+	end
 	return true
+end
+
+function SettingLayout.clear(self: Layout, x: number, z: number, r: number): boolean
+	return free(self, x, z, r)
+end
+
+function SettingLayout.reserve(self: Layout, circles: { Circle }, tag: any)
+	for _, c in circles do
+		table.insert(self.reserved, { c[1], c[2], c[3], tag })
+	end
+end
+
+-- the tags of the reserved circles the circles overlap, those reserved circles dropped
+local function cover(self: Layout, circles: { Circle }): { any }
+	local tags, seen = {}, {}
+	for _, c in circles do
+		for _, q in self.reserved do
+			local dx, dz = c[1] - q[1], c[2] - q[2]
+			local need = c[3] + q[3]
+			if dx * dx + dz * dz < need * need and not seen[q[4]] then
+				seen[q[4]] = true
+				table.insert(tags, q[4])
+			end
+		end
+	end
+	for i = #self.reserved, 1, -1 do
+		if seen[self.reserved[i][4]] then
+			table.remove(self.reserved, i)
+		end
+	end
+	return tags
 end
 
 -- onTop for a grid point, cached by the point's index and r
@@ -99,32 +147,53 @@ function SettingLayout.take(self: Layout, x: number, z: number, r: number)
 	table.insert(self.circles, { x, z, r })
 end
 
-function SettingLayout.nearest(self: Layout, r: number): (number?, number?)
-	for i, g in self.grid do
-		if self:clear(g[1], g[2], r) and topAt(self, i, r) then
-			self:take(g[1], g[2], r)
-			return g[1], g[2]
-		end
-	end
-	return nil, nil
-end
-
-function SettingLayout.nearestShape(self: Layout, shape: (number, number) -> { Circle }): (number?, number?)
-	for _, g in self.grid do
-		local circles = shape(g[1], g[2])
-		local ok = true
-		for _, c in circles do
-			if not self:clear(c[1], c[2], c[3]) then
-				ok = false
-				break
+function SettingLayout.nearest(self: Layout, r: number, over: boolean?): (number?, number?, { any })
+	for _, lenient in { false, over == true } do
+		for i, g in self.grid do
+			if free(self, g[1], g[2], r, lenient) and topAt(self, i, r) then
+				local tags = if lenient then cover(self, { { g[1], g[2], r } }) else {}
+				self:take(g[1], g[2], r)
+				return g[1], g[2], tags
 			end
 		end
-		if ok and self:fitsAll(circles) then
-			self:takeAll(circles)
-			return g[1], g[2]
+		if not over then
+			break
 		end
 	end
-	return nil, nil
+	return nil, nil, {}
+end
+
+function SettingLayout.nearestShape(self: Layout, shape: (number, number) -> { Circle },
+	over: boolean?): (number?, number?, { any })
+	for _, lenient in { false, over == true } do
+		for _, g in self.grid do
+			local circles = shape(g[1], g[2])
+			local ok = true
+			for _, c in circles do
+				if not free(self, c[1], c[2], c[3], lenient) then
+					ok = false
+					break
+				end
+			end
+			if ok then
+				for _, c in circles do
+					if not self.onTop(c[1], c[2], c[3]) then
+						ok = false
+						break
+					end
+				end
+			end
+			if ok then
+				local tags = if lenient then cover(self, circles) else {}
+				self:takeAll(circles)
+				return g[1], g[2], tags
+			end
+		end
+		if not over then
+			break
+		end
+	end
+	return nil, nil, {}
 end
 
 function SettingLayout.fitsAll(self: Layout, circles: { Circle }): boolean

@@ -53,7 +53,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Setting (builder1 builds it, A5; the integration slice ships a stub with these names):
   Setting.register(grillKey, parts) -- the empty setting's parts for that grill (the grill tables' are found by
   the runtime from TableSetting_<x>_<y>; the trench's owner registers each section's parts at build);
-  Setting.seat(grillKey) / Setting.clear(grillKey) -- hide the empty setting and lay the live one, and put it back;
+  Setting.seat(grillKey) / Setting.clear(grillKey) -- lay the live setting, each seat's empty place hidden while a
+  diner's place is laid there (brief 22 item 40), and put it all back;
+  Setting.ordered(player, grillKey) -- the player ordered there: a place re-taken after the CHECK holds again (item 41);
   Setting.plateOf(grillKey, seat) -> the diner's Plate entry (TableItems), or nil;
   Setting.spot(grillKey, r) -> x, y, z, yaw: the plan point and bearing for the next delivered item of footprint
   radius r (FoodModels.footprint(kind)), clear of the places; Setting.clear frees them. The setting owns the table's
@@ -83,6 +85,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
     FoodRules.footprintOf; its banchan dropped where the new table has dishes); then Setting.clear and the food
     cleared at the old table. Otherwise the shared things stay and clear as usual.
   - an entry moves by TableItems.set(Pivot) at a Setting.spot of the new table and a reparent to Tables/<toKey>.
+  - the panel: MenuServer.follow(player, fromKey, toKey) sends OpenMenu (toKey, place, where, fromKey); a panel open at
+    fromKey goes on at toKey and the kept basket moves (MenuData.keepMove); a closed panel stays closed.
 - One place ending while the table stays sat (brief 22 items 40(b) and 41; builder1's 40-builder1, landing with item 36's
   Build): Setting.onEnded(fn(diner, key, seat)) clears the pieces on that diner's plate (a taken piece's entry names
   its Seat, TableItems.seat). Setting.ordered(player, key), from Food's hooks.onOrder, makes a place re-taken after a
@@ -98,8 +102,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   tray comes off the same way. Kitchen's ride timer stays the fallback. A ride-along tray (Jobs, "Riding along") is
   loaded only once its rider is aboard the service car (or riding without it), and comes off at the landing as its
   rider leaves the car for the table.
-- MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, placeOf, onOrder, onCheck,
-  onGift, onOpen, openOf} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.showOrders(player, key, list,
+- MenuServer (ModuleScript; Menu.server only requires it): MenuServer.hooks {mayOrderAt, mayCheckAt, placeOf, onOrder,
+  onCheck, onGift, onOpen, openOf} (Food sets them), MenuServer.showMenu(player, key?), MenuServer.follow(player, from,
+  to), MenuServer.showOrders(player, key, list,
   checked, open), .items. hooks.openOf(player, key) -> Open? (below); nil holds no caps.
 - Open items and the order caps (brief 22 item 30; MenuData.caps, full, held, open; MenuRules.basket's `open`):
   Open = { player, table, seated }, whole numbers. An item is open from its order until its tray is delivered: it
@@ -430,7 +435,9 @@ Jeongja_1 (SKY GARDEN), each with a tablet. The bar lane, bill, toast and detail
   seat (the seat's index in the key's seats, or nil) }; nil at a grill key.
 - MENU: hooks.placeOf(key) is the place's own Place (a grill's: its tablet's, else DefaultPlace), so the panel lists
   that place's menu (MenuData's places) and the Order remote holds the basket to it; mayOrderAt holds an order to a
-  player seated on one of its seats. REFILL BANCHAN is served only where banchan are laid (MenuData's places).
+  player seated on one of its seats; mayCheckAt lets a CHECK through also from a player whose place is there
+  (Setting.assigned: a CHECK the server takes just after its diner stood), and onCheck brings it to their place's
+  seat then. REFILL BANCHAN is served only where banchan are laid (MenuData's places).
 - Nothing grill-specific runs for a place's key: no sitting (Setting.seat or clear), grill act, NPC grilling, laying
   of a delivered tray, banchan or refill.
 - A seat with no top of 6b2's own (a lounger, a sofa): 6b2 calls ServerScriptService.DalbitFood.SeatServe.lay(key, seat,
