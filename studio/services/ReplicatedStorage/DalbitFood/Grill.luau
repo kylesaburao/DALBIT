@@ -21,6 +21,9 @@
 --   Grill.place(grill, cut, cls, now)         -- a new raw piece, side 1 down; piece, or nil and "full" at capacity
 --   Grill.flip(grill, id, now)                -- turns the piece over (the other side cooks); the piece, or nil if absent
 --   Grill.take(grill, id, now)                -- removes the piece, frozen as of now, and returns it; nil if absent
+--   Grill.adopt(grill, piece, now)            -- a piece taken from another grill cooks on here (brief 22 item 38: a
+--                                             -- table's grill pieces follow its last diner): a new id, its sides'
+--                                             -- seconds kept, the down side cooking from now; nil and "full" at capacity
 --   Grill.find(grill, id)                     -- the piece, or nil
 --   Grill.full(grill)                         -- true when no more pieces fit
 --   Grill.times(cls, cfg)                     -- { browning, done, burnt }: the seconds a side reaches each stage
@@ -151,6 +154,24 @@ function Grill.take(grill: GrillRecord, id: number, now: number): Piece?
 		end
 	end
 	return nil
+end
+
+function Grill.adopt(grill: GrillRecord, piece: Piece, now: number): (Piece?, string?)
+	if Grill.full(grill) then
+		return nil, "full"
+	end
+	local adopted: Piece = {
+		id = grill.nextId,
+		cut = piece.cut,
+		cls = piece.cls,
+		down = piece.down,
+		downAt = now,
+		secs = { piece.secs[1], piece.secs[2] },
+		frozen = false,
+	}
+	grill.nextId += 1
+	table.insert(grill.pieces, adopted)
+	return adopted
 end
 
 -- ---------------------------------------------------------------- reading a piece
