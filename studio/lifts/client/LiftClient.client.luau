@@ -16,8 +16,8 @@
 -- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
 -- the title, the current floor and the dot-drawn arrow, which marches in the car's direction while it
 -- rides and stands still otherwise (ReplicatedStorage.DalbitLifts.LiftGui.arrowAt, on the shared clock); a button per
--- floor (highest first, in FloorColumns columns filled row by row: its number, its Korean name over
--- its English one), every text in Kit.Display's LabelFont, and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
+-- floor (highest first, in FloorColumns columns filled row by row: its number and its English
+-- name), every text in Kit.Display's LabelFont, and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
 -- the arrow's dots). Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels full Led), the rest at rest (the ring
 -- Ring, the labels LedDim). The title and the door row span the panel. The buttons fire LiftRequest (car, "Floor",
@@ -373,13 +373,12 @@ for i, key in FLOORS do
 	-- highest first, as on a lift's panel: slot 1 is the highest
 	local slot = #FLOORS - i + 1
 	local b, r = button("Floor_" .. key, slot, 1, 0)
-	local ko, en = names(key)
+	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	local labels = {
 		text(b, "Number", WORDS, 0, share, 0, 1),
-		text(b, "Ko", WORDS, share, 1 - share, 0, 1 / 2),
-		text(b, "En", WORDS, share, 1 - share, 1 / 2, 1 / 2),
+		text(b, "En", WORDS, share, 1 - share, 0, 1),
 	}
-	labels[1].Text, labels[2].Text, labels[3].Text = key, ko, en
+	labels[1].Text, labels[2].Text = key, en
 	for _, label in labels do
 		label.TextTransparency = LED_DIM
 	end
