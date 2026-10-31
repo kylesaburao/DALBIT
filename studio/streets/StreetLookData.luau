@@ -1,16 +1,17 @@
--- The street pedestrians' looks as data (phase 5o): 24 outdoor looks for the ground district at dusk, in NpcLooks' Look
+-- The street pedestrians' looks as data (phases 5o and 5q): 32 outdoor looks for the ground district at dusk, in NpcLooks' Look
 -- shape (skin, the six body scales and Roblox-made catalogue items, each id beside its catalogue name), with a pair of
 -- layered shoes and each look's intent: its intended appearance in one line, what its captures are judged against.
 -- Pure data, shaped as HouseLookData is: no Roblox API but Color3 for the skins (a plain { R, G, B } stand-in off
 -- Roblox), so the offline tests load it. The street's script wears it on characters through NpcLooks.
 --
---   StreetLookData.PEDESTRIANS  -- { Look }: 12 women, then 12 men
+--   StreetLookData.PEDESTRIANS  -- { Look }: 12 women, then 12 men (5o's city mix), then 4 women and 4 men out for
+--                               -- the night (5q)
 --   StreetLookData.SHOPKEEPERS  -- { [kind] = Look }: the keeper of each enterable shop, by its DistrictPlan SHOPS kind;
 --                               -- each look's role is its kind. Plain working clothes; the apron is a Part garment
 --                               -- (the house's Garments kind), since no Roblox-made apron exists.
 --
 -- The mix: people heading home from work (trench coats, blazers), students and casual walkers (hoodies, parkas, denim
--- and flannel), a few people out for the evening (leather jackets) and two older people. The palette is black, charcoal,
+-- and flannel), people out for the evening (leather jackets; 5q's eight night-out looks) and two older people. The palette is black, charcoal,
 -- navy, camel, olive, cream and denim, with a few accents. Items: any Roblox-made catalogue item that is free or off
 -- sale, never an upload or a third party's; no logos, no costumes. Shoes are a shoe bundle's two layered assets. Bags are
 -- Back accessories, hats are Hat accessories, glasses are Face accessories. No two looks here, in HouseLookData or in
@@ -124,6 +125,7 @@ local ITEMS = table.freeze({
 	-- Layered clothing: jackets and coats.
 	BUSINESS_COAT_GRAY = item(8516638468, "Business Coat - Gray", "Jacket"), -- dark grey olive
 	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", "Jacket"),
+	COLLARED_LEATHER_JACKET_WHITE = item(7192546798, "Collared Leather Jacket - White", "Jacket"),
 	DENIM_JACKET_LIGHT_WASH = item(8516609675, "Denim Jacket - Light Wash", "Jacket"),
 	HOODED_JACKET_GRAY = item(8516620262, "Hooded Jacket - Gray", "Jacket"), -- a dark grey hooded field jacket
 	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
@@ -133,6 +135,7 @@ local ITEMS = table.freeze({
 	PARKA_BROWN = item(8648397446, "Parka - Brown", "Jacket"), -- with a small orange hood lining
 	TRENCH_COAT_BEIGE = item(7192532009, "Trench Coat - Beige", "Jacket"),
 	TRENCH_COAT_WHITE = item(8648380153, "Trench Coat - White", "Jacket"),
+	TRENCH_COAT_RED = item(7192535654, "Trench Coat - Red", "Jacket"),
 	ZIP_HOODIE_BLACK = item(7192553841, "Zip Hoodie - Black", "Jacket"),
 	-- Layered clothing: trousers.
 	CARGO_PANTS_BROWN = item(6984740059, "Cargo Pants - Brown", "Pants"),
@@ -173,6 +176,12 @@ local SHOES = table.freeze({
 		item(9538147267, "Flats - Beige - Left", "LeftShoe"),
 		item(9538149777, "Flats - Beige - Right", "RightShoe")
 	),
+	-- bundle 913, Dress Shoes - B&W: black and white spectators
+	DRESS_BW = shoes(
+		item(8044838872, "Dress Shoes - B&W - Left", "LeftShoe"),
+		item(8044840214, "Dress Shoes - B&W - Right", "RightShoe")
+	),
+
 	-- bundle 896, Sneakers - White
 	SNEAKERS_WHITE = shoes(
 		item(9482987287, "Sneakers - White - Left", "LeftShoe"),
@@ -306,8 +315,10 @@ local function look(build, spec)
 	})
 end
 
--- The pedestrians: 12 women, then 12 men. Layers are innermost first. Shoes: flats or dress shoes with the smart
--- looks, sneakers, canvas shoes, high tops or boots with the casual ones.
+-- The pedestrians: 12 women, then 12 men, then the night-out looks (4 women, then 4 men; the user, 2026-10-30: the
+-- street stays a city mix with some night-out looks). Layers are innermost first. Shoes: flats or dress shoes with the
+-- smart looks, sneakers, canvas shoes, high tops or boots with the casual ones, combat boots with the night-out
+-- minis. The k-th walker wears the k-th look, so the night-out looks walk the later routes.
 StreetLookData.PEDESTRIANS = table.freeze({
 	look(FEMALE_BUILD, {
 		name = "Sua",
@@ -581,6 +592,94 @@ StreetLookData.PEDESTRIANS = table.freeze({
 		shoes = SHOES.WORK_BOOTS_BLACK,
 		intent = "Commuter: cream trench over a black knit and brown cargo trousers; full black afro; a tan canvas "
 			.. "backpack with two straps; black work boots; ebony skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Seorin",
+		skin = SKIN.WARM_BEIGE,
+		scales = scales(0.94, 0.73, FEMALE_SHAPE),
+		face = ITEMS.JOYFUL_SMILE,
+		layered = { ITEMS.SKIRT_JEAN_BLACK, ITEMS.TANK_TOP_RED, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.MEDIUM_MIDDLE_PART_BROWN,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Night out: black leather jacket over a burgundy tank and a black denim mini; brown medium hair; "
+			.. "black combat boots; warm beige skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Dayeon",
+		skin = SKIN.LIGHT_BEIGE,
+		scales = scales(0.96, 0.75, FEMALE_SHAPE),
+		face = ITEMS.SMILING_GIRL,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_BLACK, ITEMS.TRENCH_COAT_RED },
+		hair = ITEMS.STRAIGHT_BANGS_BLACK,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Night out: long red trench over a black knit and black trousers; long black hair with bangs; "
+			.. "black flats; light beige skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Hyosun",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(0.93, 0.72, FEMALE_SHAPE),
+		face = ITEMS.CLASSIC_FEMALE_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.COLLARED_LEATHER_JACKET_WHITE },
+		hair = ITEMS.HAIR_FEMALE_003_BLACK,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Night out: white collared leather biker jacket over a black tee and black trousers; long sleek black "
+			.. "hair; black combat boots; light neutral skin",
+	}),
+	look(FEMALE_BUILD, {
+		name = "Bella",
+		skin = SKIN.TAN,
+		scales = scales(0.95, 0.75, FEMALE_SHAPE),
+		face = ITEMS.KATE_FACE_86487722,
+		layered = { ITEMS.CHIFFON_SKIRT_BLACK, ITEMS.TIE_FRONT_TOP_WHITE, ITEMS.BUSINESS_COAT_GRAY },
+		hair = ITEMS.WAVY_MIDDLE_PART_RED,
+		shoes = SHOES.FLATS_BLACK,
+		intent = "Night out: dark grey blazer over a white tie-front top and a long black chiffon skirt; wavy auburn "
+			.. "hair; black flats; tan skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Kangmin",
+		skin = SKIN.LIGHT_WARM,
+		scales = scales(1.01, 0.86, MALE_SHAPE),
+		face = ITEMS.MAN_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.LEATHER_JACKET_BLACK },
+		hair = ITEMS.SHORT_AND_SLEEK_BLACK,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Night out: black leather jacket over a near-black shirt and black trousers; short sleek black hair; "
+			.. "black dress shoes; light warm skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Felix",
+		skin = SKIN.PORCELAIN,
+		scales = scales(1.02, 0.85, MALE_SHAPE),
+		face = ITEMS.MAX_FACE,
+		layered = { ITEMS.PANTS_TARTAN_GREY, ITEMS.KNIT_SWEATER_BLACK, ITEMS.LEATHER_JACKET_BROWN },
+		hair = ITEMS.SURFER_BROWN,
+		shoes = SHOES.DRESS_BROWN,
+		intent = "Night out: brown leather jacket over a black knit and charcoal tartan trousers; wavy brown hair; "
+			.. "brown dress shoes; porcelain skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Yongjun",
+		skin = SKIN.LIGHT_NEUTRAL,
+		scales = scales(1.0, 0.87, MALE_SHAPE),
+		face = ITEMS.CHILL,
+		layered = { ITEMS.MOTORCYCLE_PANTS_BLACK, ITEMS.BASIC_T_SHIRT_BLACK, ITEMS.COLLARED_LEATHER_JACKET_BROWN },
+		hair = ITEMS.SHORT_FRINGE_BROWN,
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "Night out: brown collared leather biker jacket over a black tee and slim black trousers; brown short "
+			.. "fringe; black military boots; light neutral skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Andre",
+		skin = SKIN.BROWN,
+		scales = scales(1.03, 0.88, MALE_SHAPE),
+		face = ITEMS.SMILE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_STRIPED_BLUE, ITEMS.BUSINESS_COAT_GRAY },
+		hair = ITEMS.CURLY_FADE_BROWN,
+		shoes = SHOES.DRESS_BW,
+		intent = "Night out: dark grey blazer over a blue pinstripe shirt and black trousers; brown curly fade; black "
+			.. "and white spectator shoes; brown skin",
 	}),
 })
 

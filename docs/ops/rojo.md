@@ -33,7 +33,8 @@ never start, stop or repoint Rojo.
   `studio/npc` are `ServerScriptService.DalbitClub`, `.DalbitLifts`,
   `.DalbitSound`, `.DalbitPlayer`, `.DalbitSky` and `.DalbitNpcs`, and
   each one's `client/` subdirectory is the `ReplicatedStorage` folder of
-  the same name.
+  the same name. `studio/first` is `ReplicatedFirst` itself (the loading
+  screen, `Loading.client.luau`); a new file there syncs live like any other.
   `Workspace.README` comes from `studio/readme/README.server.lua`, a symlink
   to the mirror `studio/Workspace.README.lua`. Never the building.
 - **New script files sync live.** Drop a file into a mapped directory and
@@ -129,3 +130,5 @@ connection ends when Studio closes or `rojo serve` stops.
 ## The test places' project files
 
 Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (a new top-level mapping; a new, moved or renamed script file in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. Tell the director whenever your change edits the project file, before you rely on it. The same holds for DALBIT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
+
+- Only the director moves a test-place checkout, and it stops and restarts that place's serve in the same step: switching a checkout under a live `rojo serve` can crash it (change_processor NotFound when a watched file vanishes), which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.

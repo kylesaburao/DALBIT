@@ -11,17 +11,20 @@
 -- Displays. Every display tagged DisplayTag (over each landing door and in each car) shows its car's floor (during a
 -- ride the number runs from the start floor's to the destination's, by the floors' numbers: G counts as GroundN and
 -- shows G), its direction arrow (Kit.Display's dot-drawn arrow, marching the way the car goes while it rides), and
--- the Korean and English names of that floor (the destination's during a ride) on one line below.
+-- the Korean and English names of that floor (the destination's during a ride) on one line below. While its car's
+-- doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display (LiftFloor)
+-- whose car stands at its floor, and the car's own, fade (Kit.Display.InvertFade) to the inverted look: the Field
+-- solid InvertField, the words and dots InvertInk; back to black glass and Led as the doors start to close.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
 -- car's HeldAttribute is set: in the car, and at a landing (LiftFloor) only while the car stands at that floor; else
 -- it stays HeldOff. Client-side colour only, so nothing replicates.
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel at the screen's edge Kit.Lifts.Hud.Side
 -- names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass with a faint LED edge;
--- the title, the current floor in the dot font and the dot-drawn arrow, which marches in the car's direction while it
+-- the title, the current floor and the dot-drawn arrow, which marches in the car's direction while it
 -- rides and stands still otherwise (ReplicatedStorage.DalbitLifts.LiftGui.arrowAt, on the shared clock); a button per
--- floor (highest first, in FloorColumns columns filled row by row: its number in the dot font, its Korean name over
--- its English one in the label font), and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
+-- floor (highest first, in FloorColumns columns filled row by row: its number and its English
+-- name), every text in Kit.Display's LabelFont, and door open and door close (Kit.Display's DoorOpen and DoorClose symbols, in
 -- the arrow's dots). Every button is flush black glass with a ring;
 -- a floor that is one of the car's calls is lit (its ring RingLit, its labels full Led), the rest at rest (the ring
 -- Ring, the labels LedDim). The title and the door row span the panel. The buttons fire LiftRequest (car, "Floor",
@@ -44,6 +47,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local folder = script.Parent
 local config = folder:WaitForChild("Config")
@@ -199,11 +203,60 @@ local function march(s: Instance, t: number): (number, number)
 	return dir, row / ARROW_BOX
 end
 
+-- the inverted look (Kit.Display's InvertField and InvertInk, faded over InvertFade) in the door states
+-- Kit.Lifts.InvertStates
+local INVERT_STATES = {}
+for _, state in string.split(cfg("InvertStates"), ",") do
+	INVERT_STATES[state] = true
+end
+local INK, INVERT_INK = look:GetAttribute("Led"), look:GetAttribute("InvertInk")
+local FADE = TweenInfo.new(look:GetAttribute("InvertFade"))
+local inverted = setmetatable({}, { __mode = "k" }) -- display part -> whether it shows the inverted look
+
+-- whether display plate (of car state s) takes the inverted look: its car's doors in an InvertStates state, and over a
+-- landing door (LiftFloor) only while the car stands at that floor
+local function invertOf(plate: BasePart, s: Instance): boolean
+	local floor = plate:GetAttribute("LiftFloor")
+	if floor and (s:GetAttribute("Floor") ~= floor or s:GetAttribute("Riding")) then
+		return false
+	end
+	return INVERT_STATES[s:GetAttribute("DoorState")] == true
+end
+
+-- display gui to the inverted look or back: its Field solid or clear, its words and dots in InvertInk or Led; faded,
+-- or at once on a display first seen (streamed in)
+local function invert(gui: SurfaceGui, on: boolean, fade: boolean)
+	local function set(o: Instance, props)
+		if fade then
+			TweenService:Create(o, FADE, props):Play()
+		else
+			for k, v in props do
+				(o :: any)[k] = v
+			end
+		end
+	end
+	local ink = if on then INVERT_INK else INK
+	for _, o in gui:GetDescendants() do
+		if o.Name == "Field" and o:IsA("Frame") then
+			set(o, { BackgroundTransparency = if on then 0 else 1 })
+		elseif o:IsA("TextLabel") then
+			set(o, { TextColor3 = ink })
+		elseif o:IsA("Frame") then
+			set(o, { BackgroundColor3 = ink })
+		end
+	end
+end
+
 local function boards(t: number)
 	for plate in displays do
 		local s = cars:FindFirstChild(plate:GetAttribute("LiftCar") or "")
 		local gui = plate:FindFirstChildOfClass("SurfaceGui")
 		if s and gui then
+			local on = invertOf(plate, s)
+			if inverted[plate] ~= on then
+				invert(gui, on, inverted[plate] ~= nil)
+				inverted[plate] = on
+			end
 			local text, floor = shown(s, t)
 			local ko, en = names(floor)
 			setText(gui:FindFirstChild("Number"), text)
@@ -231,8 +284,7 @@ local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 local LED, LED_DIM = kit("Led"), kit("LedDim")
-local DOTS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- digits
-local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- the floors' names
+local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- all the lift text
 local RING_WIDTH = kit("RingWidth")
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
@@ -306,7 +358,7 @@ local function button(name: string, order: number, w: number, x: number): (TextB
 	b.BackgroundTransparency = kit("ButtonTransparency")
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = false
-	b.FontFace = WORDS
+	b.FontFace = FACE
 	b.TextScaled = true
 	b.TextColor3 = LED
 	b.TextTransparency = LED_DIM
@@ -322,7 +374,7 @@ title.LayoutOrder = 0
 title.BackgroundTransparency = 1
 title.Parent = panel
 local split = cfg("TitleSplit")
-local titleFloor = text(title, "Floor", DOTS, 0, split, 0, 1)
+local titleFloor = text(title, "Floor", FACE, 0, split, 0, 1)
 
 -- A frame named `name` in `parent`, filling it, of a dot symbol's lit dots (LiftGui.dots: rows, columns, lit), each
 -- a Led square at `transparency`; flipped top to bottom when `flip`.
@@ -401,13 +453,12 @@ for i, key in FLOORS do
 	-- highest first, as on a lift's panel: slot 1 is the highest
 	local slot = #FLOORS - i + 1
 	local b, r = button("Floor_" .. key, slot, 1, 0)
-	local ko, en = names(key)
+	local _, en = names(key) -- screen UI is English only (docs/ops/rules.md "Screen UI")
 	local labels = {
-		text(b, "Number", DOTS, 0, share, 0, 1),
-		text(b, "Ko", WORDS, share, 1 - share, 0, 1 / 2),
-		text(b, "En", WORDS, share, 1 - share, 1 / 2, 1 / 2),
+		text(b, "Number", FACE, 0, share, 0, 1),
+		text(b, "En", FACE, share, 1 - share, 0, 1),
 	}
-	labels[1].Text, labels[2].Text, labels[3].Text = key, ko, en
+	labels[1].Text, labels[2].Text = key, en
 	for _, label in labels do
 		label.TextTransparency = LED_DIM
 	end

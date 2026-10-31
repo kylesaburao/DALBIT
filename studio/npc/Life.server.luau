@@ -167,10 +167,9 @@ stats.Name = C.StatsFolder
 stats.Parent = ServerStorage
 NpcWalk.publish(stats, C.StatsTick)
 
--- the modules' values: Kit.Npc's, with the path agent's height and the floor raycast ignoring the NPCs (the house's and
+-- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
 local cfg = table.clone(C)
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { house }
 local narrowCfg = table.clone(cfg)
 narrowCfg.AgentRadius = C.AgentRadiusUmbra
@@ -989,6 +988,22 @@ local function guestThread(m)
 	end
 end
 
+-- the event looks (indices in EventLooks.LOOKS) ClubLife's VIP dancers wear now: look index -> how many (they set
+-- Kit.Npc.VipLookAttribute on their models; read at each new party, as they may spawn after this script starts)
+local function vipWorn()
+	local out = {}
+	local crowd = workspace:FindFirstChild(C.CrowdFolder)
+	if crowd then
+		for _, model in crowd:GetChildren() do
+			local k = model:GetAttribute(C.VipLookAttribute)
+			if type(k) == "number" then
+				out[k] = (out[k] or 0) + 1
+			end
+		end
+	end
+	return out
+end
+
 -- a new party in the house's books; event, one of the club event's dancers (its looks EventLooks', the customers'
 -- HouseLooks.CUSTOMERS; each pool with its own wear counts, the least-worn look taken: HouseRules.takeLook)
 local function newParty(a, now, event)
@@ -1000,6 +1015,14 @@ local function newParty(a, now, event)
 	-- the looks of this pool worn in the party's first venue now: a look worn again goes to another venue while one is
 	-- left
 	local near = {}
+	-- an event dancer counts ClubLife's VIP dancers' looks as worn, and a VIP party also as near (the same floor)
+	local worn = if event then vipWorn() else {}
+	local pick = if next(worn) then HouseRules.addWorn(uses, worn) else uses
+	if p.vip then
+		for k in worn do
+			near[k] = 1
+		end
+	end
 	for _, other in parties do
 		if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
 			for _, m in other.members do
@@ -1010,9 +1033,12 @@ local function newParty(a, now, event)
 		end
 	end
 	for i = 1, a.size do
-		local k = HouseRules.takeLook(#pool, uses, rng, near)
+		local k = HouseRules.takeLook(#pool, pick, rng, near)
 		if k then
 			uses[k] = (uses[k] or 0) + 1
+			if pick ~= uses then
+				pick[k] = (pick[k] or 0) + 1
+			end
 			near[k] = 1
 		end
 		local look = k and pool[k]
@@ -1929,7 +1955,7 @@ local function pass()
 			return
 		end
 	end
-	cfg.FloorExclude[2] = workspace:FindFirstChild("DalbitCrowd")
+	cfg.FloorExclude[2] = workspace:FindFirstChild(C.CrowdFolder)
 	local players = Players:GetPlayers()
 	local view = SeatGroups.view(groups, players, isParty, C)
 	-- the customers and the club event's dancers, kept apart: the event's are outside the ceiling and the leavers

@@ -3,18 +3,20 @@
 -- DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and Groups as JSON).
 -- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
 -- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
--- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its Korean and English names
--- are LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
+-- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name
+-- is LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
 -- with their text at full Led. One group of at most MaxSlices slices shows at a time; the hub, which shows the group's
--- name and its place in the order (Font, the dot-matrix digits), steps to the next. A press or tap anywhere in a
+-- name and its place in the order (LabelFont), steps to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
 -- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
 -- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
 -- (below the staff disc for staff), sized and scaled with the viewport as the dance HUD's; lit while the wheel is open.
--- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id) is
--- loaded once and played at Priority, looped as the List says; a default emote goes through Humanoid:PlayEmote and the
--- track it starts is caught from the Animator, so it ends the same way. One emote at a time. It ends when the character's
+-- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
+-- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
+-- skipped when there is none) is loaded once and played at Priority, looped as the List says, so every emote ends the
+-- same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the default ones are not played by it).
+-- One emote at a time. It ends when the character's
 -- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
@@ -29,6 +31,7 @@ local folder = script.Parent
 local emotes = folder:WaitForChild("Emotes")
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local Wheel = require(folder:WaitForChild("Wheel"))
+local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -61,7 +64,6 @@ end
 -- ---------------------------------------------------------------- the look (Kit.Display)
 local LED, LED_DIM = look("Led"), look("LedDim")
 local LABEL_FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
-local DOT_FONT = Font.new(look("Font"), Enum.FontWeight[look("FontWeight")])
 local RING_WIDTH = look("RingWidth")
 local LABEL_PAD = cfg("LabelPad")
 
@@ -95,7 +97,8 @@ local function text(parent: Instance, font: Font, y: number, h: number, x: numbe
 end
 
 -- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
--- through to the wheel), a Ring, and its two name lines starting top of its height. lit() rings it in RingLit.
+-- through to the wheel), a Ring, and its one name line, LabelShare of its height, starting top of its height. lit() rings
+-- it in RingLit.
 type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
 local function chip(class: string, face: Color3, faceTransparency: number, top: number): Chip
 	local disc = Instance.new(class)
@@ -107,13 +110,12 @@ local function chip(class: string, face: Color3, faceTransparency: number, top: 
 		disc.AutoButtonColor = false
 	end
 	round(disc)
-	local ko = text(disc, LABEL_FONT, top, cfg("LabelKoShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
-	local en = text(disc, LABEL_FONT, top + cfg("LabelKoShare"), cfg("LabelEnShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
-	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { ko, en } }
+	local name = text(disc, LABEL_FONT, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
+	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { name } }
 end
 
-local function names(c: Chip, ko: string, en: string)
-	c.texts[1].Text, c.texts[2].Text = ko, en
+local function setName(c: Chip, name: string)
+	c.texts[1].Text = name
 end
 
 local function lit(c: Chip, on: boolean)
@@ -165,23 +167,26 @@ local function place(c: Chip, share: number, dx: number, dy: number, ring: numbe
 	c.disc.Parent = disc
 end
 
+-- a lone name line is centred in its chip
+local CENTRED = (1 - cfg("LabelShare")) / 2
+
 local chips: { Chip } = {}
 for i = 1, cfg("MaxSlices") do
-	local c = chip("Frame", look("Button"), look("ButtonTransparency"), (1 - cfg("LabelKoShare") - cfg("LabelEnShare")) / 2)
+	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
 	c.disc.ZIndex = 2
 	lit(c, false)
 	chips[i] = c
 end
 
--- the hub: the group's names over its place in the order
-local hubTop = cfg("HubTop")
+-- the hub: the group's name over its place in the order, the two lines centred together
+local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
 local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
 hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
-	DOT_FONT,
-	hubTop + cfg("LabelKoShare") + cfg("LabelEnShare") + cfg("HubPageGap"),
+	LABEL_FONT,
+	hubTop + cfg("LabelShare") + cfg("HubPageGap"),
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
 	1 - 2 * cfg("HubPagePad")
@@ -190,36 +195,43 @@ place(hub, cfg("HubShare"), 0, 0, 0)
 lit(hub, false)
 
 -- the on-screen button
-local button = chip("TextButton", look("Glass"), look("GlassTransparency"), (1 - cfg("LabelKoShare") - cfg("LabelEnShare")) / 2)
+local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED)
 button.disc.Name = "Button"
 button.disc.AnchorPoint = Vector2.new(1, 0.5)
 button.disc.ZIndex = 3
-names(button, cfg("ButtonKo"), cfg("ButtonEn"))
+setName(button, cfg("ButtonLabel"))
 lit(button, false)
 button.disc.Parent = gui
 
--- the button's place among the right-edge discs: its position in Kit.Display.EdgeButtons among the discs this player has,
--- that many steps above the dance disc's spot (only the staff disc comes and goes: the Player attribute StaffAttribute, as the sky panel's), re-placed when that
--- changes and when the viewport does
-local EDGE = string.split(look("EdgeButtons"), ",")
+-- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
+-- discs this player has (the staff disc comes and goes with the Player attribute StaffAttribute, as the sky panel's,
+-- and the dance disc below it with DanceShown, set by the dance HUD), on the screen under the topbar's inset at the HUD
+-- scale; re-placed when either changes and when the viewport does
+local EDGE = look("EdgeButtons")
 local STAFF = cfg("StaffAttribute")
+local DANCE, DANCE_SHOWN = cfg("EdgeDance"), cfg("DanceShown")
+local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
-	local size, step = cfg("ButtonSize") * s, (cfg("ButtonSize") + cfg("ButtonGap")) * s
-	local slot = Wheel.slot(EDGE, "Emote", { Staff = player:GetAttribute(STAFF) == true })
+	local has = { Staff = player:GetAttribute(STAFF) == true, [DANCE] = player:GetAttribute(DANCE_SHOWN) == true }
+	local slot = EdgeSlot.place(EDGE, "Emote", has, gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
-	button.disc.Size = UDim2.fromOffset(size, size)
-	button.disc.Position = UDim2.new(1, -cfg("ScreenMargin") * s, 0.5, -(slot or 0) * step)
+	if slot then
+		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
+		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	end
 end
-rescale()
 player:GetAttributeChangedSignal(STAFF):Connect(rescale)
+player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(rescale)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 end
 
 gui.Parent = player:WaitForChild("PlayerGui")
+rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing
 local PRIORITY = Enum.AnimationPriority[cfg("Priority")]
@@ -238,7 +250,7 @@ local current: AnimationTrack? = nil -- its track
 local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local root: BasePart? = nil
-local tracks: { [number]: AnimationTrack } = {} -- the custom emotes loaded on this character, by animation id
+local tracks: { [string]: AnimationTrack } = {} -- the emotes loaded on this character, by AnimationId
 local connections = {}
 
 local function refresh()
@@ -256,58 +268,72 @@ local function stopEmote()
 	refresh()
 end
 
--- the track a custom emote plays on, loaded on first use
-local function customTrack(slice, loader: Animator): AnimationTrack
-	local track = tracks[slice.id]
-	if not track then
+-- the Animation a slice plays: a custom emote's (a Kit.Npc.Anim id), or a default emote's, one of the Animation children
+-- of the StringValue named for it in the character's Animate script (none, or no Animate script: nil)
+local function animationOf(slice, character: Model): Animation?
+	if slice.id then
 		local animation = Instance.new("Animation")
 		animation.AnimationId = "rbxassetid://" .. slice.id
+		return animation
+	end
+	local animate = character:FindFirstChild("Animate")
+	local entry = animate and animate:FindFirstChild(slice.emote)
+	local options = {}
+	if entry then
+		for _, child in entry:GetChildren() do
+			if child:IsA("Animation") then
+				table.insert(options, child)
+			end
+		end
+	end
+	return options[math.random(#options)]
+end
+
+-- the track a slice plays on, loaded on first use (once per animation id) and looped as the List says
+local function trackOf(slice, character: Model, loader: Animator): AnimationTrack?
+	local animation = animationOf(slice, character)
+	if not animation then
+		return nil
+	end
+	local track = tracks[animation.AnimationId]
+	if not track then
 		track = loader:LoadAnimation(animation)
 		track.Priority = PRIORITY
-		tracks[slice.id] = track
+		tracks[animation.AnimationId] = track
 	end
 	track.Looped = slice.loop
 	return track
 end
 
--- a default emote, played by the Humanoid, and the track the Animator reports for it within the frame
-local function defaultTrack(name: string, who: Humanoid, loader: Animator): AnimationTrack?
-	local caught: AnimationTrack? = nil
-	local connection = loader.AnimationPlayed:Connect(function(track)
-		caught = caught or track
-	end)
-	local ok = who:PlayEmote(name)
-	RunService.Heartbeat:Wait()
-	connection:Disconnect()
-	return if ok then caught else nil
-end
+local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
 
 local function play(slice)
 	stopEmote()
 	local who, loader = humanoid, animator
-	if not who or not loader then
+	local character = who and who.Parent
+	-- no emote while seated, jumping, falling or dead: the states that end one
+	if not who or not loader or not character or STOP_STATES[who:GetState()] then
 		return
 	end
-	local track
-	if slice.id then
-		track = customTrack(slice, loader)
-		track:Play(FADE)
-	else
-		track = defaultTrack(slice.emote, who, loader)
+	local token = {}
+	latest = token
+	local track = trackOf(slice, character, loader)
+	if not track or latest ~= token or humanoid ~= who then
+		return
 	end
-	if track then
-		current, playing = track, slice
-		track.Stopped:Once(function()
-			if current == track then
-				current, playing = nil, nil
-				refresh()
-			end
-		end)
-		refresh()
-	end
+	track:Play(FADE)
+	current, playing = track, slice
+	track.Stopped:Once(function()
+		if current == track then
+			current, playing = nil, nil
+			refresh()
+		end
+	end)
+	refresh()
 end
 
 local function unbind()
+	latest = nil
 	stopEmote()
 	for _, c in connections do
 		c:Disconnect()
@@ -343,7 +369,7 @@ end
 local function showPage()
 	page = pages[pageIndex]
 	local n = #page.slices
-	names(hub, page.group.ko, page.group.en)
+	setName(hub, page.group.name)
 	hubPage.Text = pageIndex .. "/" .. #pages
 	for i, c in chips do
 		local slice = page.slices[i]
@@ -351,7 +377,7 @@ local function showPage()
 		if slice then
 			local dx, dy = Wheel.direction(i, n)
 			place(c, cfg("ChipShare"), dx, dy, cfg("RingShare"))
-			names(c, slice.ko, slice.en)
+			setName(c, slice.name)
 		end
 	end
 	hovered = nil
@@ -365,6 +391,19 @@ local function setOpen(open: boolean)
 	if open then
 		showPage()
 	end
+end
+
+-- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
+local function onHub(position: Vector3): boolean
+	local d = hub.disc
+	local centre = d.AbsolutePosition + d.AbsoluteSize / 2
+	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= d.AbsoluteSize.X / 2
+end
+
+local function onButton(position: Vector3): boolean
+	local d = button.disc
+	local at, size = d.AbsolutePosition, d.AbsoluteSize
+	return position.X >= at.X and position.X <= at.X + size.X and position.Y >= at.Y and position.Y <= at.Y + size.Y
 end
 
 -- the slice under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset)
@@ -388,6 +427,10 @@ end)
 sheet.InputBegan:Connect(function(input)
 	local kind = input.UserInputType
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+		return
+	end
+	-- the hub and the open button take their own presses (a page step; a toggle): the sheet, behind them, leaves them be
+	if onHub(input.Position) or onButton(input.Position) then
 		return
 	end
 	local i = sliceAt(input.Position)
