@@ -5,6 +5,7 @@
 --
 -- A key is anything that names one place: a Seat instance, or a string such as "Pit:12" for a pit spot. An owner is
 -- the NPC's record (any table). A player sitting on a seat is not a claim: callers check Seat.Occupant themselves.
+-- SeatPrompts (sit on any seat, phase 5q) only reads it: a seat any owner holds shows no "Sit" prompt.
 --
 --   Claims.claim(key, owner)   -- true when owner now holds key (it was free or already owner's); false when another
 --                              -- owner holds it

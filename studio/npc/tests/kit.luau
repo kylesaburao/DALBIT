@@ -477,6 +477,18 @@ test("a walker turns for the next waypoint a tick's walk before it would reach i
 		tostring(CL.WaypointLookahead), tostring(CL.WaypointSpacing)))
 end)
 
+-- ---------------------------------------------------------------- sit on any seat (5q)
+test("Kit.Seats: the Building is a root; the prompt reaches past a seat's edge; the slide's body folders are named", function()
+	local S = Kit.Seats
+	truthy(S ~= nil, "no Kit.Seats")
+	truthy(table.find(S.Roots, "Dalbit.Building") ~= nil, "Kit.Seats.Roots has no Dalbit.Building")
+	truthy(S.Distance > N.ApproachGap + N.SitReach, string.format("Distance %s within ApproachGap + SitReach",
+		tostring(S.Distance)))
+	truthy(S.Reach >= 0 and S.Tick > 0 and S.HoldDuration >= 0, "Reach, Tick or HoldDuration out of range")
+	truthy(type(S.ActionText) == "string" and not string.find(S.ActionText, "\u{00B7}"), "ActionText")
+	truthy(table.find(S.BodyFolders, Kit.Streets.Folder) ~= nil, "BodyFolders lacks the street's folder")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
