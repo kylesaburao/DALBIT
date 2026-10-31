@@ -2775,9 +2775,13 @@ like ECLIPSE LIFE's, not building geometry.
         Kit.Npc.Garments.
   Bar tablets and the champagne tower (phase 6b2, decisions 19, 22, 24,
         34, 73)   Each lower bar has a tablet place on its counter top
-        (Build's lowerBar, Kit.tabletPlace: the middle of the counter,
-        TabletInset in from the front, turned as the stools' sitters
-        face): GlassBar_1 "GLASS BAR" (the glass bar's stools, 7
+        (Build's lowerBar at barTabletAt, Kit.tabletPlace: the middle
+        of the counter, TabletInset in from the front, turned as the
+        stools' sitters face; a counter prop never stands on a tablet
+        place's footprint, the square of the tablet's width round it:
+        Props.offTablet drops one that would, so UMBRA's middle stool
+        has no tumbler, and the cart's ware keeps off its place at
+        cartLayout's tabletAt): GlassBar_1 "GLASS BAR" (the glass bar's stools, 7
         seats), Umbra_1 "UMBRA" (82), Eclipse_1 "ECLIPSE" (ECLIPSE
         and its VIP booths, 72); and GlassBar_Lounge "BAR LOUNGE" (the
         bar lounge, 35), a tablet place with no tablet (Tablet false)
