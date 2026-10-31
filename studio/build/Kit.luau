@@ -5218,14 +5218,15 @@ end
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
 	Color = Kit.Display.Led }
 
--- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24): dramatic and dim. A faint fill from the ceiling slab
--- keeps the floor walkable (Core.floor), the hall darkens the ambient as an interior zone (Kit.Atmosphere.Interiors
--- LiftHall) and its floor is a polished pale stone (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots,
--- shadows on, pick out each lift door and the floor in front of it (Core.floor, so every hall), and the floor number
--- plate, the console's vase and the planters (Circulation.lobby, 150 and 151). The exit sign and the call buttons glow
--- on their own (Neon) and take no light. Each spot hangs from a hidden carrier on the ceiling inside a visible
--- downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry (LOBBY_H,
--- LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
+-- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
+-- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
+-- darkens the ambient as an interior zone (Kit.Atmosphere.Interiors LiftHall) and its floor is a polished pale stone
+-- (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots, shadows on, pick out each lift door and the floor
+-- in front of it (Core.floor, so every hall), and the floor number plate, the console's vase and the planters
+-- (Circulation.lobby). The end wall's hanji panel and moon glow on their own lights; the exit sign and the call
+-- buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the ceiling slats
+-- inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
+-- (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
 -- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness), so the floor between the spots' pools
@@ -5244,15 +5245,19 @@ LH.WAINSCOT_H = Kit.Detail.HWA_PLANTER_H -- the wainscot's top over the floor: a
 LH.SLAT_W = Kit.Detail.SLAT_W           -- a wall or ceiling slat's width: HWA's slatted screens'
 LH.SLAT_D = Kit.Detail.SLAT_T           -- its depth off the backing (or the ceiling): the screens' slat depth
 LH.SLAT_PITCH = Kit.Detail.SLAT_PITCH   -- slats about this far apart: the screens' pitch
-LH.BACK_T = Kit.Detail.PANELLING_D / 2  -- the dark backing behind the wall slats: the house panelling's
+LH.BACK_T = Kit.Detail.PANELLING_D / 2  -- the wall slats' stand off the wall face: the house panelling's backing,
+                                        -- built where the wall is pale (the core's concrete south face)
 LH.CLAD_D = LH.BACK_T + LH.SLAT_D       -- the wall cladding's depth off the wall face; the wainscot stands as deep,
                                         -- its face flush with the slats'
 LH.REVEAL = Kit.Detail.RECESS           -- the dark reveal between the slats and what is set into them
-LH.CEIL_D = LH.SLAT_D                   -- the ceiling slats' depth under the slab: the hall's ceiling line
+LH.CEIL_D = 2 * LH.SLAT_W               -- the ceiling slats' depth under the slab (the hall's ceiling line): deep
+                                        -- battens, twice their width, their own section apart from the wall slats'
+                                        -- (the walls' slats die into them, not one run turning)
 LH.GLOW_SLOTS = 4                       -- ceiling slots that glow, evenly across the hall: a few soft lines
-LH.FRAME_W = Kit.Detail.HANJI_W         -- the hanji panel's walnut frame members: the main floor's hanji grid's
-LH.MOON_RING = LH.FRAME_W               -- the moon's walnut ring round its disc: as wide as the frame
-LH.MOON_GAP = LH.FRAME_W                -- the moon's ring clear of the frame and of the floor number under it
+LH.FRAME_W = 2 * Kit.Detail.HANJI_W     -- the hanji panel's walnut frame members: twice the main floor's hanji grid
+                                        -- members, a border that stands apart from the slats beside it
+LH.MOON_RING = Kit.Detail.HANJI_W       -- the moon's walnut ring round its disc: a hanji grid member's width
+LH.MOON_GAP = Kit.Detail.HANJI_W        -- the moon's ring clear of the frame and of the floor number under it
 -- the floors (Kit.Lifts.Floors keys) whose end wall shows the moon; the others keep the plain backlit hanji panel
 -- (the user, brief 15 item 28: G's concourse already has its moon)
 LH.MoonFloors = { "150", "151", "181" }
