@@ -172,6 +172,29 @@ test("the same past a second column: a longer list", function()
 	truthy(discs[#discs].slot.column >= 3, "667x375 needs a third column")
 end)
 
+-- EdgeButtons' first disc stands lowest in every layout (the settings gear, by its order in Kit: the user wants it at
+-- the bottom of the column)
+test("the list's first disc is the lowest on every screen, staff and not, past any overflow", function()
+	local gear = string.split(EDGE, ",")[1]
+	for _, screen in SCREENS do
+		for _, staff in { true, false } do
+			local discs = placeAll(EDGE, staff, screen[1], screen[2])
+			local mine
+			for _, d in discs do
+				if d.name == gear then
+					mine = d
+				end
+			end
+			truthy(mine ~= nil, "the gear placed at " .. screen[1])
+			for _, d in discs do
+				if d ~= mine then
+					truthy(d.bottom <= mine.bottom, d.name .. " not below the gear at " .. screen[1] .. "x" .. screen[2])
+				end
+			end
+		end
+	end
+end)
+
 test("one column where the screen allows it: the rule's own place (desktops and a tablet, without STAFF)", function()
 	for _, screen in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } } do
 		local discs, _, s = placeAll(EDGE, false, screen[1], screen[2])
