@@ -4716,6 +4716,9 @@ Kit.ClubLife = {
 	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
 	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
+	-- the VIP floor (phase 5q, the user): a small dancing platform on the VIP ledge's open floor (VipFloor, set below)
+	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
+	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -4850,6 +4853,21 @@ Kit.ClubLife = {
 }
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
+-- the VIP floor's spot centres (ClubSpots.vipSpots), a plan rect: the VIP ledge's open floor between the booths' open
+-- (north) fronts and the rail stools, each side kept an ApproachGap (where a body stands to sit) and half a SpotSpacing
+-- (a dancer's room) clear, and SpotInset in from the ledge's west and east rails. b3's lit floor inlay replaces it.
+Kit.ClubLife.VipFloor = {
+	Plan.VIP_LEDGE[1] + Kit.ClubLife.SpotInset,
+	Plan.VIP_BOOTH_Y + Plan.BOOTH + Kit.ClubLife.ApproachGap + Kit.ClubLife.SpotSpacing / 2,
+	Plan.VIP_LEDGE[3] - Kit.ClubLife.SpotInset,
+	Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF - Kit.ClubLife.ApproachGap - Kit.ClubLife.SpotSpacing / 2,
+}
+-- the players' walk kept clear of VIP spots: the ledge's gap in the rail (VIP_GAP), carried straight across the floor
+-- to the booths, widened by half a SpotSpacing each side (plan x)
+Kit.ClubLife.VipLane = { Plan.VIP_GAP[1] - Kit.ClubLife.SpotSpacing / 2, Plan.VIP_GAP[2] + Kit.ClubLife.SpotSpacing / 2 }
+-- a VIP spot this near (studs, across the floor) a seat's approach point (NpcWalk.approaches) is not used: half a
+-- SpotSpacing, a dancer's room, so nobody dances where a guest steps up to sit
+Kit.ClubLife.VipClear = Kit.ClubLife.SpotSpacing / 2
 -- the HUD's random DANCE mode changes move as often as the club's dancers do (MoveChange, seconds)
 Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
@@ -5653,6 +5671,10 @@ Kit.Npc.Event = Kit.ClubLife.Event
 Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
 Kit.Npc.EventGap = Kit.ClubLife.EventGap
 Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
+Kit.Npc.VipEventDancers = Kit.ClubLife.VipEventDancers
+Kit.Npc.VipFloor = Kit.ClubLife.VipFloor
+Kit.Npc.VipLane = Kit.ClubLife.VipLane
+Kit.Npc.VipClear = Kit.ClubLife.VipClear
 -- the club's animations (the dances, Hina's DJ loops) by reference, beside the 6a set
 for name, id in Kit.ClubLife.Anim do
 	if Kit.Npc.Anim[name] == nil then

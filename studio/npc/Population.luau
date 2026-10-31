@@ -12,16 +12,18 @@
 -- itinerary from cfg.Itineraries ("Hwa>Umbra": HWA, then UMBRA); one that can't be seated in its first venue now is
 -- tried again after cfg.RetryGap. At server start the house fills at once (warm), each party placed part-way
 -- through its stay by the runtime, so the evening is already going.
--- The club event's dancers (phase 5q): while the event is on, parties of eventItinerary arrive cfg.EventGap apart
--- until cfg.EventDancers are in or on their way; they are outside the customers and the leavers (the runtime keeps
--- them apart), and leave when the event ends.
+-- The club event's dancers (phase 5q): while the event is on, parties of EventItinerary arrive cfg.EventGap apart
+-- until cfg.VipEventDancers are in or on their way to the VIP floor and cfg.EventDancers to the pit (the VIP floor's
+-- first); they are outside the customers and the leavers (the runtime keeps them apart), and leave when the event
+-- ends.
 --
 --   Population.new(now)                         -- the controller's state
 --   Population.crowdScale(level, cfg)           -- a crowd level's factor; unknown or missing -> the default level's
 --   Population.customersMax(players, seats, cfg, scale) -- the customer ceiling at scale (default 1)
 --   Population.settle(state, scale, view, cfg)  -- the leavers' scale after a level change (the view's leaveScale)
---   Population.eventArrival(state, view, now, cfg, rng) -- the next event party { size, itinerary } or nil
---       view = { event (on), extras (event guests in or on their way), canSeat }
+--   Population.eventArrival(state, view, now, cfg, rng) -- the next event party { size, itinerary, vip } or nil
+--       view = { event (on), extras, vipExtras (the pit's and the VIP floor's event guests in or on their way),
+--                canSeat = function(venue, size, vip) -> boolean }
 --   Population.itinerary(key)                   -- "Hwa>Umbra" -> { "Hwa", "Umbra" }
 --   Population.arrival(state, view, now, cfg, rng, warm) -- the next party { size, itinerary } or nil
 --       view = { players, customers, seats, canSeat = function(venue, size) -> boolean, scale, leaveScale }
@@ -46,8 +48,9 @@ export type View = {
 }
 export type EventView = {
 	event: boolean, -- the club event is on
-	extras: number, -- its guests in the house or on their way (every event party not Gone, by size)
-	canSeat: (string, number) -> boolean,
+	extras: number, -- its pit guests in the house or on their way (every staying event party's, by size)
+	vipExtras: number, -- its VIP floor guests, the same way
+	canSeat: (string, number, boolean) -> boolean, -- room in the venue for size; vip: on the VIP floor
 }
 
 function Population.new(now: number): State
@@ -117,21 +120,25 @@ function Population.arrival(state: State, view: View, now: number, cfg, rng, war
 	return { size = size, itinerary = itinerary }
 end
 
--- The next event party, or nil (the event off, not time yet, EventDancers already in or on their way, or no room in
--- the club for it): a size from cfg.PartySizes that fits the dancers still wanted, cfg.EventGap after the last.
+-- The next event party, or nil (the event off, not time yet, every dancer wanted already in or on their way, or no
+-- room for one): for the VIP floor while it wants dancers and has room, else for the pit; a size from cfg.PartySizes
+-- that fits the dancers still wanted there, cfg.EventGap after the last.
 function Population.eventArrival(state: State, view: EventView, now: number, cfg, rng): { size: number,
-	itinerary: { string } }?
+	itinerary: { string }, vip: boolean }?
 	if not view.event or now < state.nextEvent then
 		return nil
 	end
-	local size = sizeFor(cfg.EventDancers - view.extras, cfg, rng)
 	local itinerary = Population.itinerary(cfg.EventItinerary)
-	if not size or not view.canSeat(itinerary[1], size) then
-		state.nextEvent = now + cfg.RetryGap
-		return nil
+	for _, vip in { true, false } do
+		local wanted = if vip then cfg.VipEventDancers - view.vipExtras else cfg.EventDancers - view.extras
+		local size = sizeFor(wanted, cfg, rng)
+		if size and view.canSeat(itinerary[1], size, vip) then
+			state.nextEvent = now + rng:NextNumber(cfg.EventGap[1], cfg.EventGap[2])
+			return { size = size, itinerary = itinerary, vip = vip }
+		end
 	end
-	state.nextEvent = now + rng:NextNumber(cfg.EventGap[1], cfg.EventGap[2])
-	return { size = size, itinerary = itinerary }
+	state.nextEvent = now + cfg.RetryGap
+	return nil
 end
 
 -- The parties to send home early: first in each zone Seating.evictions names, as many as it names, those furthest
