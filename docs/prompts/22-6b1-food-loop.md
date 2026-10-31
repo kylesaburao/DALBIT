@@ -422,3 +422,12 @@ both rec; 6b2 goes to design1 in brief 23)
     - **Drinks are exempt:** a drink you're holding stays in your hand when you stand, as today. You can
       walk around with it and dance with it in ECLIPSE (design decision 22).
     Owner when assigned: builder2 (Eat, FoodModels), with builder1 for the place's spots.
+    Interview answers (the user, 2026-10-31):
+    - Hint: an item in your reach glows faintly while the mouse is over it. On a phone a tap works,
+      with no glow.
+    - Everyone sees it: other players see the item in your hand, each bite or sip, and the dish
+      emptying.
+    - Empties go back to their spot on the table, and a server clears them on the next visit. A refill
+      is ordered from the menu.
+    - What comes into your hand from a shared dish (banchan, stew, grill meat): open, the user will
+      discuss.
