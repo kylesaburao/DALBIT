@@ -1,6 +1,6 @@
--- The MENU panel (phase 6b1, decisions 3 and 38; README section 15 "House UI kit"): where a diner at a grill table picks
+-- The MENU panel (phase 6b1, decisions 3, 38, 41 and 67; README section 15 "House UI kit"): where a diner at a table picks
 -- what to order, on each client, in the lift HUD's language.
--- It opens when the server sends OpenMenu with a table's key (the tablet's prompt at the table; ServerScriptService.
+-- It opens when the server sends OpenMenu with a table's key and place (the tablet's prompt at the table; ServerScriptService.
 -- DalbitFood.Menu) and closes when the server sends it nil (the player stood up or walked away), when another edge
 -- panel opens (it is one of the edge panels of which one is open at a time: EdgeSlot.panel, by Kit.Display.
 -- EdgeOpenAttribute, under its own name, Kit.Food.Menu's EdgeSelf), and when the server sends the key it is open at
@@ -8,14 +8,23 @@
 -- clear of the column of discs (SettingsRules.panel, as if a disc stood in the column's place) within the screen's
 -- margins and the topbar's inset (IgnoreGuiInset false).
 -- One glass plate in the Panel plate role (HudText.plate), PanelPadding inside, its sections SectionGap apart:
---   the title MENU and the category chips (GRILL, SETS, PLATES, DRINKS, DESSERTS, SIGNATURE: Kit.Food.Menu's
---   Categories, ChipColumns to a row, the chosen one lit);
---   a scrolling list of the chosen category's items for the table's place (MenuData.list): a row has the item's glyph (a
---   vector shape per category for now: rotated Frames with UICorner, never an icon), its name over its English line
---   in the Secondary text role, and a count between a - chip (while the count is above none) and a + chip;
---   the ORDER bar: ORDER with the basket's count (it sends the basket and empties it; Disabled while empty), REFILL
---   BANCHAN and CHECK (each lit for FlashSeconds after a press);
---   YOUR ORDERS: a line per open order the server has sent (Orders): its items, and its state SENT, COOKING or ON ITS WAY.
+--   the title MENU, and the SEND chip at its right while gift orders are on (the server's Gifts);
+--   the category chips (Kit.Food.Menu's Categories, ChipColumns to a row, the chosen one lit): a chip is shown only while
+--   its tab has something to list for this table's place and this player (MenuData.tabShown), so a gated tab (AFTER DARK,
+--   MenuData.tabs) appears and goes with its player attribute (the local player's GetAttributeChangedSignal);
+--   a scrolling list of the chosen category's items (MenuData.visible): a row has the item's glyph (MenuData.glyphs: a
+--   vector shape drawn from rotated Frames with UICorner, never an icon), its name over its English line in the Secondary
+--   text role, its tag (a small ringed wordmark, the K-pop items' UNBROKEN) after the name, and a count between a - chip
+--   (while the count is above none) and a + chip;
+--   the ORDER bar: ORDER with the basket's count (it sends the basket and empties it; Disabled while empty) and CHECK (lit
+--   for FlashSeconds after a press; Disabled once the check was asked for). A free refill is an item in the PLATES list;
+--   YOUR ORDERS: a line per open order the server has sent (Orders): its items, and its state SENT, COOKING, CHEF'S PLATE
+--   or ON ITS WAY; a line whose state just changed is lit for FlashSeconds, so a ticket that jumps the rail reads at
+--   once; once the check was asked for, THANK YOU and 0 WON lead the list.
+-- SEND (a gift order, 6c-design 28): the chip turns the list into a pick of one item (each row a PICK chip in place of its
+-- count), then of one of the tables the server lists (a TABLE row with its seated count and a SEND chip); the server's
+-- GiftResult shows GIFT SENT or why not in the title for NoteSeconds. The chip, lit, cancels. The gift goes over Gift as the
+-- table's key and the item's key; the server holds it to the same rules as an order.
 -- The basket is held to Kit.Food.Menu's limits here as it is on the server (MaxPerItem, MaxLines, MaxPerOrder); the server
 -- checks again. Every text is made through HudText (LabelFont, capitals, a role and size); a chip's ring through
 -- HudText.ring in the ring roles. Sizes are px at ReferenceHeight under a UIScale of the HUD scale.
@@ -49,13 +58,23 @@ local V = setmetatable({}, {
 		return cfg(name)
 	end,
 })
+-- the local player's attributes by name: what an item's or a tab's `unlock` is read against
+local function attribute(name: string): any
+	return player:GetAttribute(name)
+end
 
 local items: { MenuData.Item } = HttpService:JSONDecode(cfg(cfg("ItemsAttribute")))
 local categories = MenuData.categories(V)
-local PLACE: string = cfg("DefaultPlace") -- the place the table's menu lists
 local EDGE_OPEN: string, PRESENCE: string, SELF: string = look("EdgeOpenAttribute"), look("EdgePresence"), cfg("EdgeSelf")
 local stateList = string.split(cfg("States"), ",")
 local MAX_ITEM, MAX_LINES, MAX_ORDER = cfg("MaxPerItem"), cfg("MaxLines"), cfg("MaxPerOrder")
+local OpenMenu = remotes:WaitForChild(cfg("RemoteOpen")) :: RemoteEvent
+local Order = remotes:WaitForChild(cfg("RemoteOrder")) :: RemoteEvent
+local Check = remotes:WaitForChild(cfg("RemoteCheck")) :: RemoteEvent
+local Orders = remotes:WaitForChild(cfg("RemoteOrders")) :: RemoteEvent
+local Gifts = remotes:WaitForChild(cfg("RemoteGifts")) :: RemoteEvent
+local Gift = remotes:WaitForChild(cfg("RemoteGift")) :: RemoteEvent
+local GiftResult = remotes:WaitForChild(cfg("RemoteGiftResult")) :: RemoteEvent
 
 -- ---------------------------------------------------------------- the look (Kit.Display, Kit.Food.Menu)
 local RING_WIDTH: number = look("RingWidth")
@@ -67,6 +86,7 @@ local rowH: number, nameH: number, glyphSize: number = cfg("RowHeight"), cfg("Na
 local countW: number, ordersH: number = cfg("CountWidth"), cfg("OrdersHeight")
 local panelW: number = cfg("PanelWidth")
 local innerW = panelW - 2 * panelPad
+local rowW = innerW - rowGap -- a list's width less the scroll bar's margin: a row's parts fit in it
 local buttonColor, buttonAlpha = look("Button"), look("ButtonTransparency")
 local glyphColor, glyphAlpha = look("Led"), look("LedDim") -- a glyph is drawn at rest, as a Secondary text
 local glyphWeight: number = cfg("GlyphWeight")
@@ -130,6 +150,14 @@ local function label(parent: Instance, text: string, size: string, role: string,
 	t.TextTruncate = Enum.TextTruncate.AtEnd
 	return t
 end
+-- every row, line and note in a scrolling list (not its layout or padding)
+local function clearList(s: ScrollingFrame)
+	for _, child in s:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
 
 -- A chip: a flush pill button with a thin ring (the settings panel's), in one of three states: "Rest" (Secondary text,
 -- Rest ring), "Lit" (Primary, Lit ring: the chosen option) or "Disabled" (Disabled text and ring: nothing to do now).
@@ -161,44 +189,65 @@ local function chipWidth(...: string): number
 end
 
 -- ---------------------------------------------------------------- the glyphs
--- A vector shape per category, drawn in a GlyphSize box from Frames. Each part is { x, y (its centre), w, h (its size),
--- both shares of the box }, rot (degrees), round (UICorner's share of its shorter side; 0.5 a pill or a circle) and ring
--- (an outline GlyphWeight wide instead of a solid). `bar` is GlyphWeight's share of the box. The per-item glyphs replace
--- these. The shapes are named by Kit.Food.Menu's category words; a category without one gets the plain square.
+-- A vector shape per name of MenuData.glyphs, drawn in a GlyphSize box from Frames. Each part is { x, y (its centre), w, h
+-- (its size), both shares of the box }, rot (degrees), round (UICorner's share of its shorter side; 0.5 a pill or a
+-- circle) and ring (an outline GlyphWeight wide instead of a solid). `bar` is GlyphWeight's share of the box. The crescent
+-- is two rings offset so they meet at one side (Frames cannot cut a moon out of a disc). A name without a shape gets the
+-- plain square.
 local bar = glyphWeight / glyphSize
 local SQUARE = { { x = 0.5, y = 0.5, w = 0.6, h = 0.6, round = 0.2, ring = true } }
 local GLYPHS: { [string]: { any } } = {
-	GRILL = { -- a grate: three bars
+	grate = { -- three bars
 		{ x = 0.5, y = 0.2, w = 1, h = bar, round = 0.5 },
 		{ x = 0.5, y = 0.5, w = 1, h = bar, round = 0.5 },
 		{ x = 0.5, y = 0.8, w = 1, h = bar, round = 0.5 },
 	},
-	SETS = { -- two squares, one over the other
-		{ x = 0.38, y = 0.38, w = 0.6, h = 0.6, round = 0.2, ring = true },
-		{ x = 0.62, y = 0.62, w = 0.6, h = 0.6, round = 0.2, ring = true },
+	board = { -- a serving board: a rounded slab with its hanging hole
+		{ x = 0.5, y = 0.5, w = 0.95, h = 0.62, round = 0.25, ring = true },
+		{ x = 0.2, y = 0.5, w = 0.14, h = 0.14, round = 0.5, ring = true },
 	},
-	PLATES = { -- a plate: a rim and a well
+	plate = { -- a plate: a rim and a well
 		{ x = 0.5, y = 0.5, w = 0.95, h = 0.95, round = 0.5, ring = true },
 		{ x = 0.5, y = 0.5, w = 0.5, h = 0.5, round = 0.5, ring = true },
 	},
-	DRINKS = { -- a glass and its straw
+	glass = { -- a glass and its straw
 		{ x = 0.4, y = 0.58, w = 0.5, h = 0.8, round = 0.2, ring = true },
 		{ x = 0.72, y = 0.3, w = bar, h = 0.55, round = 0.5, rot = 25 },
 	},
-	DESSERTS = { -- a scoop: a diamond on a rest
+	scoop = { -- a scoop: a diamond on a rest
 		{ x = 0.5, y = 0.4, w = 0.55, h = 0.55, round = 0.15, rot = 45 },
 		{ x = 0.5, y = 0.92, w = 0.5, h = bar, round = 0.5 },
 	},
-	SIGNATURE = { -- a star: two squares, one turned
-		{ x = 0.5, y = 0.5, w = 0.6, h = 0.6, round = 0.15 },
-		{ x = 0.5, y = 0.5, w = 0.6, h = 0.6, round = 0.15, rot = 45 },
+	crescent = { -- a moon: a ring and a smaller one inside it, shifted away from the horn side
+		{ x = 0.5, y = 0.5, w = 0.9, h = 0.9, round = 0.5, ring = true },
+		{ x = 0.64, y = 0.44, w = 0.7, h = 0.7, round = 0.5, ring = true },
+	},
+	bottle = { -- a soju bottle: a round-shouldered body, a neck and a cap
+		{ x = 0.5, y = 0.68, w = 0.46, h = 0.58, round = 0.3, ring = true },
+		{ x = 0.5, y = 0.28, w = 0.2, h = 0.34, round = 0.2, ring = true },
+		{ x = 0.5, y = 0.06, w = 0.28, h = bar, round = 0.5 },
+	},
+	coupe = { -- a champagne coupe: a shallow bowl, a stem and a foot
+		{ x = 0.5, y = 0.3, w = 0.9, h = 0.44, round = 0.5, ring = true },
+		{ x = 0.5, y = 0.66, w = bar, h = 0.4, round = 0.5 },
+		{ x = 0.5, y = 0.93, w = 0.5, h = bar, round = 0.5 },
+	},
+	lightstick = { -- a fan's lightstick: a lit head on a handle and its guard
+		{ x = 0.5, y = 0.2, w = 0.5, h = 0.5, round = 0.5, ring = true },
+		{ x = 0.5, y = 0.5, w = 0.5, h = bar, round = 0.5 },
+		{ x = 0.5, y = 0.76, w = 0.16, h = 0.46, round = 0.5 },
+	},
+	pot = { -- a ttukbaegi: a wide bowl under its lid and knob
+		{ x = 0.5, y = 0.62, w = 0.85, h = 0.5, round = 0.4, ring = true },
+		{ x = 0.5, y = 0.34, w = 0.95, h = bar, round = 0.5 },
+		{ x = 0.5, y = 0.22, w = 0.16, h = 0.16, round = 0.5 },
 	},
 }
-local function glyph(parent: Instance, category: string)
+local function glyph(parent: Instance, name: string)
 	local box = frame(parent, UDim2.fromOffset(glyphSize, glyphSize), "Glyph")
 	box.AnchorPoint = Vector2.new(0, 0.5)
 	box.Position = UDim2.fromScale(0, 0.5)
-	for _, part in GLYPHS[category] or SQUARE do
+	for _, part in GLYPHS[name] or SQUARE do
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Position = UDim2.fromScale(part.x, part.y)
@@ -220,6 +269,14 @@ local function glyph(parent: Instance, category: string)
 		corner(f, UDim.new(part.round, 0))
 		f.Parent = box
 	end
+end
+-- a small ringed wordmark (an item's tag), as wide as its text and RowGap either side
+local function tagMark(parent: Instance, text: string): Frame
+	local f = frame(parent, UDim2.fromOffset(HudText.width(text, "Label") + 2 * rowGap, labelH), "Tag")
+	corner(f, ROUND)
+	HudText.ring(f, "Rest")
+	label(f, text, "Label", "Secondary", Enum.TextXAlignment.Center)
+	return f
 end
 
 -- ---------------------------------------------------------------- the GUI
@@ -245,22 +302,28 @@ local body = frame(panel, UDim2.fromScale(1, 1), "Body")
 padding(body, panelPad, panelPad, panelPad, panelPad)
 vertical(body, sectionGap)
 
--- the title and the category chips
-local chipRows = math.ceil(#categories / cfg("ChipColumns"))
-local gridH = chipRows * chipH + (chipRows - 1) * rowGap
-local headH = labelH + rowGap + gridH
-local head = frame(body, UDim2.new(1, 0, 0, headH), "Head")
+-- the title row (the title, and the SEND chip at its right) and the category chips: the chips' rows follow how many are
+-- shown (refreshTabs)
+local chipCols: number = cfg("ChipColumns")
+local head = frame(body, UDim2.new(1, 0, 0, chipH + rowGap + chipH), "Head")
 head.LayoutOrder = 1
 vertical(head, rowGap)
-label(frame(head, UDim2.new(1, 0, 0, labelH), "Title"), cfg("Title"), "Label", "Primary").Parent.LayoutOrder = 1
-local grid = frame(head, UDim2.new(1, 0, 0, gridH), "Categories")
+local titleRow = frame(head, UDim2.new(1, 0, 0, chipH), "Title")
+titleRow.LayoutOrder = 1
+local titleText = label(titleRow, cfg("Title"), "Label", "Primary")
+local sendW = chipWidth(cfg("SendText"))
+local sendChip = chip(titleRow, cfg("SendText"), UDim2.fromOffset(sendW, chipH))
+sendChip.button.AnchorPoint = Vector2.new(1, 0)
+sendChip.button.Position = UDim2.fromScale(1, 0)
+sendChip.button.Visible = false
+local grid = frame(head, UDim2.new(1, 0, 0, chipH), "Categories")
 grid.LayoutOrder = 2
 do
 	local cells = Instance.new("UIGridLayout")
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
-	cells.FillDirectionMaxCells = cfg("ChipColumns")
+	cells.FillDirectionMaxCells = chipCols
 	cells.CellPadding = UDim2.fromOffset(rowGap, rowGap)
-	cells.CellSize = UDim2.fromOffset((innerW - (cfg("ChipColumns") - 1) * rowGap) / cfg("ChipColumns"), chipH)
+	cells.CellSize = UDim2.fromOffset((innerW - (chipCols - 1) * rowGap) / chipCols, chipH)
 	cells.Parent = grid
 end
 
@@ -268,7 +331,7 @@ end
 local list = scroller(body, "Items")
 list.LayoutOrder = 2
 
--- the ORDER bar: ORDER takes the width REFILL BANCHAN and CHECK leave
+-- the ORDER bar: ORDER takes the width CHECK leaves
 local barFrame = frame(body, UDim2.new(1, 0, 0, chipH), "Bar")
 barFrame.LayoutOrder = 3
 do
@@ -278,12 +341,10 @@ do
 	l.Padding = UDim.new(0, rowGap)
 	l.Parent = barFrame
 end
-local refillW, checkW = chipWidth(cfg("RefillText")), chipWidth(cfg("CheckText"))
-local orderW = innerW - refillW - checkW - 2 * rowGap
-local orderChip = chip(barFrame, string.format(cfg("OrderFormat"), 0), UDim2.fromOffset(orderW, chipH))
-local refillChip = chip(barFrame, cfg("RefillText"), UDim2.fromOffset(refillW, chipH))
+local checkW = chipWidth(cfg("CheckText"))
+local orderChip = chip(barFrame, string.format(cfg("OrderFormat"), 0), UDim2.fromOffset(innerW - checkW - rowGap, chipH))
 local checkChip = chip(barFrame, cfg("CheckText"), UDim2.fromOffset(checkW, chipH))
-orderChip.button.LayoutOrder, refillChip.button.LayoutOrder, checkChip.button.LayoutOrder = 1, 2, 3
+orderChip.button.LayoutOrder, checkChip.button.LayoutOrder = 1, 2
 
 -- YOUR ORDERS
 local ordersBox = frame(body, UDim2.new(1, 0, 0, labelH + rowGap + ordersH), "Orders")
@@ -301,13 +362,28 @@ end
 stateW = math.ceil(stateW / unit) * unit
 
 -- ---------------------------------------------------------------- the state
-local tableKey: string? = nil -- the table the panel is open at
-local category: string = categories[1] -- the chosen category
+-- mode: "Order" (the list is the menu), "GiftItem" (pick the gift's item) or "GiftTable" (pick its table)
+local S = {
+	tableKey = nil :: string?, -- the table the panel is open at
+	place = cfg("DefaultPlace") :: string, -- the place that table serves: its items are the ones listed
+	category = categories[1] :: string, -- the chosen category
+	mode = "Order",
+	giftItem = nil :: string?, -- the item picked for a gift
+	giftsOn = false, -- whether the server has gift orders on
+	targets = {} :: { { key: string, name: string, seated: number } }, -- the tables a gift may go to
+	note = nil :: string?, -- a message holding the title (a gift's result)
+	noteToken = 0, -- counts notes: an older note's timer does not clear a newer one
+}
 local basket: MenuData.Basket = {}
 local ordersAt: { [string]: { any } } = {} -- table key -> its open orders as last sent
+local checkedAt: { [string]: boolean } = {} -- table key -> whether its check was asked for
+local lastState: { [number]: string } = {} -- order id -> the state last shown, to light a change
 
-local rowViews: { [string]: { row: Frame, count: TextLabel, minus: Chip, plus: Chip } } = {}
+local rowViews: { [string]: { count: TextLabel, minus: Chip, plus: Chip, group: Frame, pick: Chip } } = {}
 local categoryChips: { [string]: Chip } = {}
+local headHeight = chipH + rowGap + chipH -- the head's height now (the chips' rows)
+local render: () -> () -- the whole panel made again for the state (below)
+local place: () -> () -- the panel's size and the list's (below)
 
 -- Whether one more of the item `key` fits the basket's limits.
 local function canAdd(key: string): boolean
@@ -323,6 +399,8 @@ local function refreshRows()
 		view.minus.button.Visible = n > 0
 		view.minus.set("Rest")
 		view.plus.set(if canAdd(key) then "Rest" else "Disabled")
+		view.group.Visible = S.mode == "Order"
+		view.pick.button.Visible = S.mode == "GiftItem"
 	end
 end
 
@@ -330,6 +408,40 @@ local function refreshBar()
 	local n = MenuData.total(basket)
 	HudText.text(orderChip.button, string.format(cfg("OrderFormat"), n))
 	orderChip.set(if n > 0 then "Lit" else "Disabled")
+	checkChip.set(if S.tableKey and checkedAt[S.tableKey] then "Disabled" else "Rest")
+end
+
+-- the title: a held note, else the mode's words; the SEND chip while gift orders are on, lit while a gift is being picked
+local function refreshTitle()
+	local words = S.note
+	if not words then
+		if S.mode == "GiftItem" then
+			words = cfg("GiftTitleItem")
+		elseif S.mode == "GiftTable" then
+			local item = if S.giftItem then MenuData.find(items, S.giftItem) else nil
+			words = string.format(cfg("GiftTitleTable"), if item then item.name else "")
+		else
+			words = cfg("Title")
+		end
+	end
+	HudText.text(titleText, words :: string)
+	sendChip.button.Visible = S.giftsOn
+	sendChip.set(if S.mode == "Order" then "Rest" else "Lit")
+	titleText.Size = UDim2.new(1, if S.giftsOn then -(sendW + rowGap) else 0, 1, 0)
+end
+
+-- a note in the title for NoteSeconds
+local function holdNote(words: string)
+	S.noteToken += 1
+	local token = S.noteToken
+	S.note = words
+	refreshTitle()
+	task.delay(cfg("NoteSeconds"), function()
+		if S.noteToken == token then
+			S.note = nil
+			refreshTitle()
+		end
+	end)
 end
 
 local function change(key: string, by: number)
@@ -346,8 +458,8 @@ end
 local function row(item: MenuData.Item, order: number)
 	local f = frame(list, UDim2.new(1, 0, 0, rowH), "Row")
 	f.LayoutOrder = order
-	glyph(f, item.category)
-	-- the - and + chips and the count, at the right
+	glyph(f, item.glyph)
+	-- the - and + chips and the count, at the right; while a gift's item is picked a PICK chip stands in their place
 	local groupW = 2 * chipH + countW + 2 * rowGap
 	local group = frame(f, UDim2.fromOffset(groupW, chipH), "Count")
 	group.AnchorPoint = Vector2.new(1, 0.5)
@@ -366,71 +478,158 @@ local function row(item: MenuData.Item, order: number)
 	plus.button.Activated:Connect(function()
 		change(item.key, 1)
 	end)
-	-- its name over its English line, between the glyph and the chips
+	local pick = chip(f, cfg("GiftPickText"), UDim2.fromOffset(groupW, chipH))
+	pick.button.AnchorPoint = Vector2.new(1, 0.5)
+	pick.button.Position = UDim2.fromScale(1, 0.5)
+	pick.button.Activated:Connect(function()
+		S.giftItem, S.mode = item.key, "GiftTable"
+		render()
+	end)
+	-- its name over its English line, between the glyph and the chips; the tag follows the name
 	local taken = glyphSize + rowGap
-	local text = frame(f, UDim2.new(1, -(taken + groupW + rowGap), 0, nameH + labelH), "Text")
+	local textW = rowW - taken - groupW - rowGap
+	local text = frame(f, UDim2.new(0, textW, 0, nameH + labelH), "Text")
 	text.AnchorPoint = Vector2.new(0, 0.5)
 	text.Position = UDim2.new(0, taken, 0.5, 0)
 	vertical(text, 0)
-	label(frame(text, UDim2.new(1, 0, 0, nameH), "Name"), item.name, "Chip", "Primary").Parent.LayoutOrder = 1
+	local nameLine = frame(text, UDim2.new(1, 0, 0, nameH), "Name")
+	nameLine.LayoutOrder = 1
+	local tag = if item.tag then tagMark(nameLine, item.tag) else nil
+	local tagW = if tag then tag.Size.X.Offset + rowGap else 0
+	local name = label(nameLine, item.name, "Chip", "Primary")
+	name.Size = UDim2.fromOffset(math.min(HudText.width(item.name, "Chip"), textW - tagW), nameH)
+	if tag then
+		tag.AnchorPoint = Vector2.new(0, 0.5)
+		tag.Position = UDim2.new(0, name.Size.X.Offset + rowGap, 0.5, 0)
+	end
 	label(frame(text, UDim2.new(1, 0, 0, labelH), "English"), item.english, "Label", "Secondary").Parent.LayoutOrder = 2
-	rowViews[item.key] = { row = f, count = count, minus = minus, plus = plus }
+	rowViews[item.key] = { count = count, minus = minus, plus = plus, group = group, pick = pick }
 end
 
--- the chosen category's rows
-local function showCategory(name: string)
-	category = name
-	for other, c in categoryChips do
-		c.set(if other == name then "Lit" else "Rest")
-	end
-	for _, view in rowViews do
-		view.row:Destroy()
-	end
-	table.clear(rowViews)
-	for _, child in list:GetChildren() do
-		if child:IsA("TextLabel") then
-			child:Destroy()
+-- one table's row in a gift's list: its name over how many sit there, and a SEND chip
+local function targetRow(target: { key: string, name: string, seated: number }, order: number)
+	local f = frame(list, UDim2.new(1, 0, 0, rowH), "Table")
+	f.LayoutOrder = order
+	local toW = chipWidth(cfg("GiftToText"))
+	local to = chip(f, cfg("GiftToText"), UDim2.fromOffset(toW, chipH))
+	to.button.AnchorPoint = Vector2.new(1, 0.5)
+	to.button.Position = UDim2.fromScale(1, 0.5)
+	to.button.Activated:Connect(function()
+		if S.giftItem then
+			Gift:FireServer(target.key, S.giftItem)
 		end
+		S.mode, S.giftItem = "Order", nil
+		render()
+	end)
+	local text = frame(f, UDim2.new(0, rowW - toW - rowGap, 0, nameH + labelH), "Text")
+	text.AnchorPoint = Vector2.new(0, 0.5)
+	text.Position = UDim2.fromScale(0, 0.5)
+	vertical(text, 0)
+	label(frame(text, UDim2.new(1, 0, 0, nameH), "Name"), target.name, "Chip", "Primary").Parent.LayoutOrder = 1
+	label(frame(text, UDim2.new(1, 0, 0, labelH), "Seated"), string.format(cfg("SeatedFormat"), target.seated), "Label",
+		"Secondary").Parent.LayoutOrder = 2
+end
+
+-- the chosen category's rows, or the tables of a gift
+local function showList()
+	clearList(list)
+	table.clear(rowViews)
+	local function none(words: string)
+		local t = HudText.new("TextLabel", list, { text = words, size = "Label", role = "Secondary" })
+		t.Size = UDim2.new(1, 0, 0, labelH)
+		t.TextXAlignment = Enum.TextXAlignment.Left
 	end
-	local shown = MenuData.list(items, name, PLACE)
-	for i, item in shown do
-		row(item, i)
-	end
-	if #shown == 0 then
-		local none = HudText.new("TextLabel", list, { text = cfg("NoItems"), size = "Label", role = "Secondary" })
-		none.Size = UDim2.new(1, 0, 0, labelH)
-		none.TextXAlignment = Enum.TextXAlignment.Left
+	if S.mode == "GiftTable" then
+		for i, target in S.targets do
+			targetRow(target, i)
+		end
+		if #S.targets == 0 then
+			none(cfg("GiftNoTables"))
+		end
+	else
+		local shown = MenuData.visible(items, S.category, S.place, attribute)
+		for i, item in shown do
+			row(item, i)
+		end
+		if #shown == 0 then
+			none(cfg("NoItems"))
+		end
 	end
 	list.CanvasPosition = Vector2.zero
 	refreshRows()
+end
+
+-- Shows the category chips of the tabs that have something to list here for this player (MenuData.tabShown), in rows of
+-- ChipColumns (a short last row stands to the left); the chosen category moves to the first shown when its tab goes. The
+-- head's height follows the rows, and the list takes the rest (place).
+local function refreshTabs()
+	local shownCount, first = 0, nil
+	for _, name in categories do
+		local shown = MenuData.tabShown(items, name, S.place, attribute)
+		categoryChips[name].button.Visible = shown
+		if shown then
+			shownCount += 1
+			first = first or name
+		end
+	end
+	if first and not MenuData.tabShown(items, S.category, S.place, attribute) then
+		S.category = first
+	end
+	for name, c in categoryChips do
+		c.set(if name == S.category then "Lit" else "Rest")
+	end
+	local rows = math.max(1, math.ceil(shownCount / chipCols))
+	local gridH = rows * chipH + (rows - 1) * rowGap
+	grid.Size = UDim2.new(1, 0, 0, gridH)
+	headHeight = chipH + rowGap + gridH
+	head.Size = UDim2.new(1, 0, 0, headHeight)
+	place()
+end
+
+function render()
+	refreshTabs()
+	refreshTitle()
+	showList()
+	refreshBar()
 end
 
 for i, name in categories do
 	local c = chip(grid, name, UDim2.new())
 	c.button.LayoutOrder = i
 	c.button.Activated:Connect(function()
-		showCategory(name)
+		S.category = name
+		if S.mode == "GiftTable" then
+			S.mode = "GiftItem"
+		end
+		render()
 	end)
 	categoryChips[name] = c
 end
 
--- The open orders of the table the panel is open at: a line each, its items then its state.
+-- The open orders of the table the panel is open at: the check's words if it was asked for, then a line each, its items
+-- then its state; a line whose state just changed is lit for FlashSeconds.
 local function showOrders()
-	for _, child in orderList:GetChildren() do
-		if child:IsA("Frame") or child:IsA("TextLabel") then
-			child:Destroy()
-		end
-	end
-	local open = if tableKey then ordersAt[tableKey] else nil
-	if not open or #open == 0 then
-		local none = HudText.new("TextLabel", orderList, { text = cfg("NoOrders"), size = "Label", role = "Secondary" })
-		none.Size = UDim2.new(1, 0, 0, labelH)
-		none.TextXAlignment = Enum.TextXAlignment.Left
-		return
-	end
-	for i, entry in open do
+	clearList(orderList)
+	local key = S.tableKey
+	local open = if key then ordersAt[key] else nil
+	local lines = 0
+	-- a line of words with a state word at its right; returns the words' label
+	local function say(text: string, state: string): TextLabel
+		lines += 1
 		local line = frame(orderList, UDim2.new(1, 0, 0, labelH), "Order")
-		line.LayoutOrder = i
+		line.LayoutOrder = lines
+		local words = label(line, text, "Label", "Secondary")
+		words.Size = UDim2.new(1, -(stateW + rowGap), 1, 0)
+		local st = label(line, state, "Label", "Primary", Enum.TextXAlignment.Right)
+		st.Size = UDim2.new(0, stateW, 1, 0)
+		st.AnchorPoint = Vector2.new(1, 0)
+		st.Position = UDim2.fromScale(1, 0)
+		return words
+	end
+	if key and checkedAt[key] then
+		HudText.role(say(cfg("CheckThanks"), cfg("CheckTotal")), "Primary")
+	end
+	for _, entry in open or {} do
 		-- the items in the menu's order, "2 X NAME, 1 X NAME"
 		local parts = {}
 		for _, item in items do
@@ -439,19 +638,28 @@ local function showOrders()
 				table.insert(parts, string.format(cfg("OrderLineFormat"), n, item.name))
 			end
 		end
-		local words = label(line, table.concat(parts, cfg("OrderLineSeparator")), "Label", "Secondary")
-		words.Size = UDim2.new(1, -(stateW + rowGap), 1, 0)
-		local state = label(line, cfg("State" .. entry.state) or "", "Label", "Primary", Enum.TextXAlignment.Right)
-		state.Size = UDim2.new(0, stateW, 1, 0)
-		state.AnchorPoint = Vector2.new(1, 0)
-		state.Position = UDim2.fromScale(1, 0)
+		local words = say(table.concat(parts, cfg("OrderLineSeparator")), cfg("State" .. entry.state) or "")
+		if lastState[entry.id] ~= nil and lastState[entry.id] ~= entry.state then
+			HudText.role(words, "Primary")
+			task.delay(cfg("FlashSeconds"), function()
+				if words.Parent then
+					HudText.role(words, "Secondary")
+				end
+			end)
+		end
+		lastState[entry.id] = entry.state
+	end
+	if lines == 0 then
+		local none = HudText.new("TextLabel", orderList, { text = cfg("NoOrders"), size = "Label", role = "Secondary" })
+		none.Size = UDim2.new(1, 0, 0, labelH)
+		none.TextXAlignment = Enum.TextXAlignment.Left
 	end
 end
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
 -- ---------------------------------------------------------------- the layout
-local function place()
+function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else cfg("ReferenceHeight"), V)
@@ -463,7 +671,7 @@ local function place()
 	panel.Size = UDim2.fromOffset(panelW, h / s)
 	scale.Scale = s
 	-- the list takes what the other sections leave
-	local fixed = 2 * panelPad + headH + chipH + labelH + rowGap + ordersH + 3 * sectionGap
+	local fixed = 2 * panelPad + headHeight + chipH + labelH + rowGap + ordersH + 3 * sectionGap
 	list.Size = UDim2.new(1, 0, 0, math.max(rowH, h / s - fixed))
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
@@ -477,79 +685,114 @@ end
 workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
 watchCamera()
 
+-- ---------------------------------------------------------------- unlocks
+-- a tab or an item shows only while its player attribute is true: the chips and the list are made again when one changes
+do
+	local watched: { [string]: boolean } = {}
+	local function watch(name: string?)
+		if name and not watched[name] then
+			watched[name] = true
+			player:GetAttributeChangedSignal(name):Connect(function()
+				if panel.Visible then
+					render()
+				end
+			end)
+		end
+	end
+	for _, item in items do
+		watch(item.unlock)
+	end
+	for _, tab in MenuData.tabs do
+		watch(tab.unlock)
+	end
+end
+
 -- ---------------------------------------------------------------- open and close
 local function showPanel(on: boolean)
 	panel.Visible = on
 	if on then
-		showCategory(category)
-		refreshBar()
+		render()
 		showOrders()
 	else
-		tableKey = nil
+		S.tableKey, S.mode, S.giftItem, S.note = nil, "Order", nil, nil
 		table.clear(basket)
 	end
 end
 -- the one edge panel open at a time (EdgeSlot.panel): another panel opening closes it
 local edge = EdgeSlot.panel(player, EDGE_OPEN, PRESENCE, SELF, showPanel)
 
-local function open(key: string)
+local function open(key: string, tablePlace: any)
 	table.clear(basket)
-	tableKey = key
+	S.tableKey, S.mode, S.giftItem, S.note = key, "Order", nil, nil
+	S.place = if type(tablePlace) == "string" then tablePlace else cfg("DefaultPlace")
 	if edge.isOpen() then
-		showCategory(category)
-		refreshBar()
+		render()
 		showOrders()
 	else
 		edge.open()
 	end
 end
 
-local OpenMenu = remotes:WaitForChild(cfg("RemoteOpen")) :: RemoteEvent
-local Order = remotes:WaitForChild(cfg("RemoteOrder")) :: RemoteEvent
-local Refill = remotes:WaitForChild(cfg("RemoteRefill")) :: RemoteEvent
-local Check = remotes:WaitForChild(cfg("RemoteCheck")) :: RemoteEvent
-local Orders = remotes:WaitForChild(cfg("RemoteOrders")) :: RemoteEvent
-
 -- a key opens the panel at that table (the same key again closes it); nil or anything else closes it
-OpenMenu.OnClientEvent:Connect(function(key: any)
-	if type(key) ~= "string" or (edge.isOpen() and key == tableKey) then
+OpenMenu.OnClientEvent:Connect(function(key: any, tablePlace: any)
+	if type(key) ~= "string" or (edge.isOpen() and key == S.tableKey) then
 		edge.close()
 	else
-		open(key)
+		open(key, tablePlace)
 	end
 end)
 
-Orders.OnClientEvent:Connect(function(key: any, list: any)
-	if type(key) == "string" and type(list) == "table" then
-		ordersAt[key] = list
-		if key == tableKey then
+Orders.OnClientEvent:Connect(function(key: any, orders: any, checked: any)
+	if type(key) == "string" and type(orders) == "table" then
+		ordersAt[key] = orders
+		checkedAt[key] = checked == true
+		if key == S.tableKey then
 			showOrders()
+			refreshBar()
 		end
 	end
 end)
 
--- ---------------------------------------------------------------- the bar
+-- whether gift orders are on and the tables to send to; a gift being picked ends when they go off
+Gifts.OnClientEvent:Connect(function(on: any, targets: any)
+	S.giftsOn = on == true
+	S.targets = if type(targets) == "table" then targets else {}
+	if not S.giftsOn and S.mode ~= "Order" then
+		S.mode, S.giftItem = "Order", nil
+	end
+	if panel.Visible then
+		render()
+	end
+end)
+
+-- a gift's result: GIFT SENT, or the reason's words (GiftWord<Reason>), else GIFT REFUSED
+GiftResult.OnClientEvent:Connect(function(sent: any, reason: any)
+	local words = if sent == true then cfg("GiftSent") else (if type(reason) == "string" then cfg("GiftWord" .. reason) else nil)
+	holdNote(words or cfg("GiftRefused"))
+end)
+
+-- ---------------------------------------------------------------- the bar and SEND
 orderChip.button.Activated:Connect(function()
-	if tableKey and next(basket) ~= nil then
-		Order:FireServer(tableKey, table.clone(basket))
+	if S.tableKey and next(basket) ~= nil then
+		Order:FireServer(S.tableKey, table.clone(basket))
 		table.clear(basket)
 		refreshRows()
 		refreshBar()
 	end
 end)
 
--- REFILL BANCHAN and CHECK: sent to the server, lit for FlashSeconds
-local function request(c: Chip, remote: RemoteEvent)
-	c.button.Activated:Connect(function()
-		if not tableKey then
-			return
-		end
-		remote:FireServer(tableKey)
-		c.set("Lit")
-		task.delay(cfg("FlashSeconds"), function()
-			c.set("Rest")
-		end)
-	end)
-end
-request(refillChip, Refill)
-request(checkChip, Check)
+-- CHECK: sent to the server, lit for FlashSeconds, then Disabled once the server says it was asked for
+checkChip.button.Activated:Connect(function()
+	if not S.tableKey or checkedAt[S.tableKey] then
+		return
+	end
+	Check:FireServer(S.tableKey)
+	checkChip.set("Lit")
+	task.delay(cfg("FlashSeconds"), refreshBar)
+end)
+
+-- SEND: starts picking a gift's item; lit, it cancels
+sendChip.button.Activated:Connect(function()
+	S.mode, S.giftItem, S.note = if S.mode == "Order" then "GiftItem" else "Order", nil, nil
+	render()
+end)
