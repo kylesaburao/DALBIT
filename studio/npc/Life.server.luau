@@ -568,6 +568,11 @@ if Plan.CART_BAR_POST and Plan.CART_BAR_PICKUP then
 	POSTS.Cart = { at = post, toward = HouseRules.ahead(post), floor = MAIN }
 	PICKUPS.Cart = { at = Plan.CART_BAR_PICKUP, toward = post, floor = MAIN }
 end
+-- the lower bars' pickups (6b2, Kit.Bars.Places): at the counter's end, facing the counter, on its post's floor
+for _, bar in Kit.Bars.Places do
+	local r = POSTS[bar.post].rect
+	PICKUPS[bar.post] = { at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
+end
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
 -- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
