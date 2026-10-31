@@ -5437,6 +5437,21 @@ do
 		back = ledFace - (B.Back + depth / 2),
 		turn = inward * ((entryWait[2] - inward * span / 2) - (B.TurnY + inward * turn)),
 	}
+	-- the haze machines on the club floor in front of the speaker stacks (Plan.CLUB_HAZE_FLOOR, within the body's
+	-- reach of their centre: half its length and its nozzle): the walk's last navmesh point, in front of the gap's west
+	-- mouth on the DJ's front's line, keeps the path agent's radius off each
+	local front
+	for _, target in Plan.TARGETS do
+		if target.name == "club DJ (front)" then
+			front = target.points[1]
+		end
+	end
+	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
+	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
+	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
+		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
+			- Kit.ClubLife.AgentRadius
+	end
 	for side, gap in B.Clearance do
 		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
 	end
