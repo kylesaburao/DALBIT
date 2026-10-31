@@ -18,7 +18,8 @@
 --       gap south of that face, rows stepping on south, away from the core
 --   HouseRules.lobbySpots(plan, gap, perRow, keepOut, liftSpots, clearance) -- the places leaving parties gather on
 --       before they call a lift: rows across the lift lobby's middle, gap apart, the first gap in from its north end
---       (away from the door it is entered by), each next gap further south, the last gap clear of its south end. The
+--       (away from the door it is entered by) and clearance clear of the console against that end (LOBBY_CONSOLE_D
+--       deep), whichever is further, each next gap further south, the last gap clear of its south end. The
 --       columns (at most perRow, gap apart, centred) lie in the lobby's clear band: across the lobby, clearance in from
 --       the innermost of liftSpots (plan points where riders stand at the lift doors, Lifts.front's) on each side of its
 --       middle. A spot within gap of keepOut (a plan rect { x0, y0, x1, y1 }: the spawn pad; nil for none) is left out.
@@ -161,7 +162,7 @@ function HouseRules.lobbySpots(plan, gap: number, perRow: number, keepOut: { num
 	end
 	local cols = math.min(perRow, math.floor((hi - lo) / gap) + 1)
 	local centre = (lo + hi) / 2
-	local y = l[4] - gap
+	local y = l[4] - math.max(gap, plan.LOBBY_CONSOLE_D + clearance)
 	while y >= l[2] + gap do
 		for col = 0, cols - 1 do
 			local x = centre + (col - (cols - 1) / 2) * gap
@@ -410,7 +411,7 @@ function HouseRules.pickOther(weights: { [any]: number }, current: any, rng): an
 end
 
 function HouseRules.warm(party, now: number, cfg, rng)
-	for _, event in { "Arrived", "Greeted", "Found", "Arrived", "Served", "Served" } do
+	for _, event in { "Arrived", "Greeted", "Found", "Arrived", "OrderTaken", "Served" } do
 		Machine.handle(party, event, now, cfg, rng)
 	end
 	assert(party.state == "Stay", "HouseRules.warm: the party did not reach its stay (" .. party.state .. ")")

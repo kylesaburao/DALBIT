@@ -6,10 +6,11 @@
 -- The luau CLI has no file IO and the kit's sources outgrow the command line, so a driver bundles them with this file:
 -- run from the repo root:
 --   python3 studio/gates/tests/build_mock_test.py
--- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau, keyed
--- by their paths under studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the
--- parts per system folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights
--- per light name, and Build.slice's; errors on any constructor failure.
+-- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau,
+-- SeatGroups.luau and Claims.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
+-- totals (parts, lights, shadowed lights), the parts per system folder and per zone and Props folder, the audio
+-- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, and
+-- Build.slice's; errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
@@ -222,12 +223,15 @@ local function proxy(path)
 	})
 end
 local Enum = proxy("Enum")
--- Color3 with ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
+-- Color3 with Lerp, and ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
 local Color3Methods = { __index = { ToHex = function(c)
 	local function channel(v)
 		return math.floor(math.clamp(v, 0, 1) * 255 + 0.5)
 	end
 	return string.format("%02x%02x%02x", channel(c.R), channel(c.G), channel(c.B))
+end, Lerp = function(a, b, t)
+	return setmetatable({ R = a.R + (b.R - a.R) * t, G = a.G + (b.G - a.G) * t, B = a.B + (b.B - a.B) * t,
+		__kind = "Color3" }, getmetatable(a))
 end } }
 local Color3 = {
 	new = function(r, g, b)
@@ -594,6 +598,14 @@ for _, path in paths do
 	end
 end
 
+-- the NPCs' seat grouping the Build reads for the communal counter's grill sections: ServerScriptService.DalbitNpcs's
+-- SeatGroups beside its Claims
+local npcs = new("Folder")
+npcs.Name = "DalbitNpcs"
+npcs.Parent = methods.GetService(game, "ServerScriptService")
+module("Claims", "../npc/Claims.luau", npcs)
+local seatGroups = module("SeatGroups", "../npc/SeatGroups.luau", npcs)
+
 -- ---------------------------------------------------------------- the build and its counts
 local Build = requireModule(build)
 local failures = {}
@@ -718,6 +730,121 @@ else
 	if bad > 0 or #spots == 0 then
 		table.insert(failures, string.format("pit spots: %d of %d off the pit floor's top", bad, #spots))
 	end
+end
+
+-- the communal trench's grill sections (6b1, brief 22 item 7; Kit.Grills): one invisible grill Part (no collisions,
+-- touches or queries) per NPC seat group at the counter (SeatGroups.rows over the built Stools_ rows, as
+-- SeatGroups.scan groups them), keyed west to east, its top the grate's; its Seats folder that group's Seats, so every
+-- communal Seat is in exactly one section; its TabletAt a CFrame in its span, south of the trench; every SettingOf in
+-- the zone names a section, each section having some; and every part of the zone's props carries one
+do
+	local G = Kit.Grills
+	local SeatGroups = requireModule(seatGroups)
+	local zone = methods.FindFirstChild(methods.FindFirstChild(root, "Lower"), "Communal")
+	local function fail(what)
+		table.insert(failures, "communal grills: " .. what)
+	end
+	local grills, byKey, rows, grateTop = {}, {}, {}, nil
+	for _, d in methods.GetDescendants(zone) do
+		if methods.HasTag(d, G.Tag) then
+			table.insert(grills, d)
+			local key = d:GetAttribute(G.Key)
+			if byKey[key] then
+				fail("key " .. tostring(key) .. " twice")
+			end
+			byKey[key] = d
+		elseif d.Name == "GrateBar" then
+			grateTop = d.CFrame.Y + d.Size.Y / 2
+		end
+	end
+	for _, c in methods.GetChildren(zone) do
+		if string.match(c.Name, "^Stools_") then
+			table.insert(rows, c)
+		end
+	end
+	table.sort(rows, function(a, b)
+		return a.Name < b.Name
+	end)
+	local positions, seatsOf, inGrill = {}, {}, {}
+	for r, row in rows do
+		positions[r], seatsOf[r] = {}, {}
+		for _, d in methods.GetDescendants(row) do
+			if d.ClassName == "Seat" then
+				table.insert(seatsOf[r], d)
+				table.insert(positions[r], d.Position.X)
+				inGrill[d] = 0
+			end
+		end
+	end
+	local groups = SeatGroups.rows(positions, Kit.Npc.CommunalRun)
+	if #grills ~= #groups or #groups == 0 then
+		fail(string.format("%d grills for %d seat groups", #grills, #groups))
+	end
+	for k, group in groups do
+		local grill = byKey[G.Communal.Key .. k]
+		if not grill then
+			fail("no grill " .. G.Communal.Key .. k)
+			continue
+		end
+		local want, got = {}, 0
+		for _, ri in group do
+			want[seatsOf[ri[1]][ri[2]]] = true
+		end
+		local ref = methods.FindFirstChild(grill, G.Seats)
+		for _, v in (ref and ref.Value and methods.GetChildren(ref.Value) or {}) do
+			got += 1
+			if not want[v.Value] then
+				fail(grill.Name .. " holds a seat outside its group")
+			end
+			inGrill[v.Value] = (inGrill[v.Value] or 0) + 1
+		end
+		if got ~= #group then
+			fail(string.format("%s holds %d seats, its group %d", grill.Name, got, #group))
+		end
+		if grill.Transparency ~= 1 or grill.CanCollide or grill.CanTouch or grill.CanQuery ~= false
+			or not grill.Anchored or grill:GetAttribute(G.Size) ~= G.Communal.Size then
+			fail(grill.Name .. " is not an anchored invisible trench grill without collisions, touches or queries")
+		end
+		local top = grill.CFrame.Y + grill.Size.Y / 2
+		if not grateTop or math.abs(top - grateTop) > 1e-6 then
+			fail(string.format("%s's top %.3f, the grate's %s", grill.Name, top, tostring(grateTop)))
+		end
+		local at = grill:GetAttribute(G.TabletAt)
+		local c, h = grill.CFrame.Position, grill.Size / 2
+		if typeOf(at) ~= "CFrame" or math.abs(at.X - c.X) > h.X or at.Z <= c.Z + h.Z then
+			fail(grill.Name .. "'s TabletAt is not a CFrame in its span south of the trench")
+		end
+	end
+	local seats = 0
+	for seat, n in inGrill do
+		seats += 1
+		if n ~= 1 then
+			fail(string.format("%s in %d grills", seat:GetFullName(), n))
+		end
+	end
+	local settings, pieces = {}, 0
+	for _, d in methods.GetDescendants(zone) do
+		local key = d:GetAttribute(G.SettingOf)
+		if key ~= nil then
+			pieces += 1
+			settings[key] = (settings[key] or 0) + 1
+			if not byKey[key] then
+				fail(d.Name .. "'s SettingOf " .. tostring(key) .. " names no grill")
+			end
+		end
+	end
+	for key in byKey do
+		if not settings[key] then
+			fail(key .. " has no empty setting")
+		end
+	end
+	local props = methods.FindFirstChild(zone, "Props")
+	for _, d in (props and methods.GetDescendants(props) or {}) do
+		if BASEPART[d.ClassName] and d:GetAttribute(G.SettingOf) == nil then
+			fail(d.Name .. " in the Props has no SettingOf")
+		end
+	end
+	print(string.format("Communal grills: %d sections over %d seats, %d setting pieces", #grills, seats, pieces))
 end
 
 local slice = new("Folder")

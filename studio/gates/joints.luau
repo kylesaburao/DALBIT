@@ -95,6 +95,8 @@ local ACCEPT = {
 		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
 	{ "Envelope%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.Glass$",
 		"facade glass from the finished floor against glass down to the slab: the 0.1 is in the floor (DECISIONS 5j-30)" },
+	{ "AgingCabinet%.VitrineGlass$", "SojuFridge%.VitrineGlass$",
+		"two lit cases side by side a piece gap apart on the core's south face: two pieces, not one glass run (DECISIONS b21-8)" },
 	{ "Booth_%d+%.CapRail$", "Booth_%d+%.CapRail$",
 		"booths side by side: each back's cap rail overhangs CAP_OVER over the shared line (DECISIONS 5j-31)" },
 	{ "Duct%.DuctSide$", "Duct%.DuctEnd$",
