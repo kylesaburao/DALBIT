@@ -2,7 +2,7 @@
 -- the offline tests (studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau). Nothing a client sends is trusted:
 -- a table's key must be a short string, a basket must name known items with whole counts inside the limits, the
 -- table's place and what the player has unlocked (an item's `unlock` names a player attribute that must be true; see
--- MenuData), and each player's orders, refills and checks are rate-limited.
+-- MenuData), and each player's orders, checks and gifts are rate-limited.
 -- It needs no game access and requires nothing: MenuRules.new takes ReplicatedStorage.DalbitFood.MenuData (`data`), the
 -- item list the server publishes (`items`) and `V`, Kit.Food.Menu's values by name (MaxPerItem, MaxLines, MaxPerOrder,
 -- MaxKeyLength, the <Kind>Gap seconds, States).
@@ -116,7 +116,7 @@ function MenuRules.new(data, items: { any }, V): Rules
 	end
 
 	-- A rate limiter, one per server: allow(player, kind, now) is true (and counts) when `now` is at least V[kind .. "Gap"]
-	-- seconds after the player's last allowed request of that kind ("Order", "Refill" or "Check"), false otherwise;
+	-- seconds after the player's last allowed request of that kind ("Order", "Check" or "Gift"), false otherwise;
 	-- forget(player) drops the player's record (leaving). A refused request does not move the player's last.
 	function rules.limiter(): Limiter
 		local last = {} -- player -> kind -> now
