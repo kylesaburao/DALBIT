@@ -266,7 +266,9 @@ local Context = { Plan = ContextPlan, Finish = setmetatable({}, {
 		return { "Material", { R = 0, G = 0, B = 0 } }
 	end,
 }) }
-local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan }
+-- BuildRoot as it resolves here: this harness's DalbitContext has no parent, so its fallback, ServerStorage.DalbitBuild
+local modules = { Context = Context, DistrictPlan = DistrictPlan, Kit = Kit, SkyGardenPlan = SkyGardenPlan,
+	BuildRoot = services.ServerStorage.DalbitBuild }
 local streetSound = new("Script")
 streetSound.Name = "StreetSound"
 local parent = setmetatable({ StreetSound = streetSound }, {

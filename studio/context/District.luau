@@ -9,7 +9,8 @@
 -- walkable and fixed chunks are structural (Kit.structural), the furniture, lamps and lenses are not.
 -- Mirror of studio/context/District.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
 
