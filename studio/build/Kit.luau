@@ -241,14 +241,10 @@ Kit.Display = {
 	Led = Kit.Palette.LedWhite[2],        -- the LED colour of text, digits, arrows and lit rings: the user's cool white
 	LedDim = 0.5,                         -- transparency over Led of unlit text (a button at rest): reads as off beside
 	                                      -- a lit one and stays legible on the glass
-	Font = "rbxasset://fonts/families/PressStart2P.json", -- the 3D displays' digits and arrow only (never screen UI):
-	                                      -- Press Start 2P (Enum.Font.Arcade's family), square dots on one grid, so
-	                                      -- digits read as a dot-matrix LED and the dot-drawn Arrow shares their look;
-	                                      -- Latin only, so words that need Hangul go in LabelFont
-	FontWeight = "Regular",               -- Press Start 2P's one weight
-	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- words and headings: the family of the house's sign
-	                                      -- type (Kit.Detail.SIGN_FONT, Enum.Font.GothamMedium), clean beside the dots;
-	                                      -- named as a family because an Enum.Font can't be rebuilt from an attribute
+	LabelFont = "rbxasset://fonts/families/GothamSSm.json", -- the one face of every screen and display text, words
+	                                      -- and digits: the family of the house's sign type (Kit.Detail.SIGN_FONT,
+	                                      -- Enum.Font.GothamMedium); named as a family because an Enum.Font can't be
+	                                      -- rebuilt from an attribute
 	LabelFontWeight = "Medium",           -- SIGN_FONT's weight
 	Glass = Kit.Palette.Water[2],         -- a panel's black glass: the house's dark smoked glass
 	GlassTransparency = 0.15,             -- nearly opaque: a hint of the scene behind, LED text still crisp on it
@@ -6086,7 +6082,7 @@ Kit.Emotes = {
 	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
 	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
 	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubPageGap = 0.02,          -- the hub's page line (Kit.Display.Font digits, "1/3") stands this share of its height
+	HubPageGap = 0.02,          -- the hub's page line ("1/3", through HudText) stands this share of its height
 	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
 	HubPagePad = 0.28,          -- and this share of its width in from each side
 	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
