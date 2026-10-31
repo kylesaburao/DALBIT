@@ -83,6 +83,7 @@
 -- script shares, so the house's NPCs and the dancers never head for the same one.
 -- Mirror of studio/club/ClubLife.server.luau in the project folder.
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -1119,12 +1120,17 @@ local function routeFeet(p)
 	return p.feet or Kit.world(p.x, p.y, if p.walk then zL else zDj)
 end
 
--- no player's head has a clear line to a body standing at feet (the characters and the NPCs don't block it)
+-- no player's head has a clear line to a body standing at feet (the characters, the NPCs and the lift doors don't
+-- block it: every lift door leaf, a landing's or a car's, moves only on the clients, so the server's stay shut while
+-- a player may see through them open, as from the service car standing open at the lower floor)
 local sightParams = RaycastParams.new()
 sightParams.FilterType = Enum.RaycastFilterType.Exclude
 local function unseen(feet)
 	local chest = feet + Vector3.new(0, C.AgentHeight / 2, 0)
 	local ignore = table.clone(cfg.FloorExclude) -- the crowd and the house's NPCs
+	for _, leaf in CollectionService:GetTagged(Kit.Lifts.LeafTag) do
+		table.insert(ignore, leaf)
+	end
 	for _, plr in Players:GetPlayers() do
 		if plr.Character then
 			table.insert(ignore, plr.Character)

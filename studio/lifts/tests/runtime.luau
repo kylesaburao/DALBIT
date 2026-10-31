@@ -1,0 +1,323 @@
+-- Offline run of the lifts' runtime (studio/lifts/Lifts.luau's Lifts.start, Dispatch and LiftBuild) and of
+-- studio/lifts/ServiceLift.luau on build_mock_test's mock: the Building built with the real Kit and Plan under
+-- Workspace.Dalbit, the services the runtime touches stubbed (no players; a Heartbeat stepped on a simulated server
+-- clock; BindableEvent, RemoteEvent and ProximityPrompt as plain signals; GetPartBoundsInBox empty), then the service
+-- lift's round trip: its state attributes and landing leaves, ServiceLift.stand, a load refused while the car is shut
+-- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; and a passenger hall call answered.
+-- Run from the repo root:
+--     python3 studio/lifts/tests/runtime.py
+-- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
+-- car stands open, and the HUD's floor buttons from the car's Floors.
+-- Prints one line per check and errors on the first failure. It does not cover the server's players (aboard, the void
+-- net), streaming, the rumble or the HUD's layout: that is the Play run's.
+local ctx, SRC = ...
+local env, methods, requireModule, kit, root = ctx.env, ctx.methods, ctx.requireModule, ctx.kit, ctx.root
+local srcs = assert(loadstring(SRC))()
+local game, workspace = env.game, env.workspace
+local function signal()
+	local fns = {}
+	return { Connect = function(_, f) table.insert(fns, f); return { Disconnect = function() end } end,
+		fire = function(...) for _, f in fns do f(...) end end }
+end
+local clock = 0 -- the simulated server clock (GetServerTimeNow)
+methods.GetServerTimeNow = function() return clock end
+methods.GetPartBoundsInBox = function() return {} end
+methods.Play = function() end
+methods.Stop = function() end
+local heartbeat = signal()
+local tags = {}
+local CS = { AddTag = function(_, inst, tag) inst.__tags[tag] = true; tags[tag] = (tags[tag] or 0) + 1 end }
+local PlayersS = { GetPlayers = function() return {} end, GetPlayerFromCharacter = function() return nil end }
+local RunServiceS = { Heartbeat = heartbeat }
+local gameProxy = { GetService = function(_, n)
+	if n == "CollectionService" then return CS elseif n == "Players" then return PlayersS
+	elseif n == "RunService" then return RunServiceS end
+	return methods.GetService(game, n)
+end }
+local prompts = {}
+local realNew = env.Instance.new
+local InstanceProxy = { new = function(cls, parent)
+	if cls == "BindableEvent" then
+		local s = signal()
+		return { Event = s, Fire = function(_, ...) s.fire(...) end }
+	elseif cls == "RemoteEvent" then
+		return { Name = "", OnServerEvent = signal() }
+	elseif cls == "ProximityPrompt" then
+		local p = { Triggered = signal() }
+		table.insert(prompts, p)
+		return p
+	end
+	return realNew(cls, parent)
+end }
+-- the scripts' folder: script.Parent:WaitForChild(name) -> a marker the custom require loads
+local loaded = {}
+local folder = { WaitForChild = function(_, name) return { __module = name } end }
+local function req(m)
+	if type(m) == "table" and m.__module then
+		local name = m.__module
+		if loaded[name] == nil then
+			local f = assert(loadstring(srcs[name], name))
+			setfenv(f, setmetatable({ script = { Parent = folder }, game = gameProxy, Instance = InstanceProxy,
+				require = req, OverlapParams = { new = function() return {} end } }, { __index = env }))
+			loaded[name] = f()
+		end
+		return loaded[name]
+	end
+	return requireModule(m)
+end
+-- the Building at Workspace.Dalbit.Building
+local dalbit = realNew("Folder"); dalbit.Name = "Dalbit"; dalbit.Parent = workspace
+root.Parent = dalbit
+local Kit = requireModule(kit.Kit)
+local L, S = Kit.Lifts, Kit.Lifts.Service
+local Lifts = req({ __module = "Lifts" })
+Lifts.start()
+local function step(seconds)
+	local t1 = clock + seconds
+	while clock < t1 do
+		clock += L.Scan / 2
+		heartbeat.fire()
+	end
+end
+local function check(cond, what) print((cond and "PASS  " or "FAIL  ") .. what); if not cond then error(what) end end
+local rs = methods.GetService(game, "ReplicatedStorage")
+local cars = rs.DalbitLifts.Cars
+local st = cars.ServiceLift
+check(st:GetAttribute("Bank") == "Service" and st:GetAttribute("Floors") == "150,151", "service car state: Bank, Floors")
+check(cars.Lift1:GetAttribute("Floors") == "150,151", "passenger car Floors: every live floor")
+step(0.1)
+check(st:GetAttribute("Floor") == "151" and st:GetAttribute("DoorState") == "Closed", "starts shut at 151")
+-- the landing leaves
+local function leaves(core)
+	local out = {}
+	for _, p in methods.GetChildren(root.Core[core].Doors) do
+		if p.Name == S.DoorName then table.insert(out, p) end
+	end
+	return out
+end
+for _, pair in { { "CoreLower", "150" }, { "CoreMain", "151" } } do
+	local ls = leaves(pair[1])
+	local ok = #ls == 2
+	for _, leaf in ls do
+		local sl = leaf:GetAttribute("LiftSlide")
+		ok = ok and leaf:GetAttribute("LiftCar") == "ServiceLift" and leaf:GetAttribute("LiftFloor") == pair[2]
+			and leaf.__tags[L.LeafTag] and math.abs(sl.Y - (S.DoorH + Kit.Detail.COPLANAR_SET)) < 1e-9 and sl.X == 0
+	end
+	check(ok, pair[2] .. ": its two landing leaves tagged, rising")
+end
+-- the rack slots' world CFrames (the mock's Attachment has none)
+local svcModel = workspace.DalbitLifts.ServiceLift
+for _, d in methods.GetDescendants(svcModel) do
+	if d.Name == "RackSlot" then d.__props.WorldCFrame = d.Parent.CFrame * env.CFrame.new(d.Position) end
+end
+local SL = req({ __module = "ServiceLift" })
+local s150, s151 = SL.stand("150"), SL.stand("151")
+local lower = Kit.Plan.SVC_DOOR_LOWER
+check(math.abs(s150.Position.X - (lower[1] + lower[2]) / 2) < 1e-9
+	and math.abs(-s150.Position.Z - Kit.Plan.CORE[4] - Kit.Npc.AisleGap) < 1e-9 and s150.LookVector.Z > 0,
+	"stand 150: the lower servers' pickup, AisleGap out of the door's middle, facing it")
+local main = Kit.Plan.SVC_DOOR_MAIN
+check(math.abs(-s151.Position.Z - (main[1] + main[2]) / 2) < 1e-9
+	and math.abs(s151.Position.X - Kit.Plan.CORE[1] + Kit.Npc.AisleGap) < 1e-9 and s151.LookVector.X > 0,
+	"stand 151: AisleGap out of the west door's middle, facing it")
+local function tray(name)
+	local m = realNew("Model"); m.Name = name
+	local p = realNew("Part"); p.Name = "Base"; p.Size = env.Vector3.new(2, 0.2, 1.4); p.CFrame = env.CFrame.new(0, 50, 0); p.Parent = m
+	m.PrimaryPart = p
+	return m
+end
+local arrivedLog = {}
+SL.Arrived:Connect(function(t, f) table.insert(arrivedLog, t .. "@" .. f) end)
+check(SL.rackFree("151") == 0, "rackFree 0 while shut")
+local t1 = tray("T1")
+check(SL.load("151", "150", t1, "t1") == false, "load refused while shut (calls the car)")
+-- the car comes to 151 and opens
+step(2 * L.SlideTime)
+check(SL.rackFree("151") == S.RackSlots, "rackFree 4 with the doors open at 151")
+local mainLeaf = leaves("CoreMain")[1]
+check(mainLeaf.CanCollide == false and leaves("CoreLower")[1].CanCollide ~= false, "151's leaves stop colliding, 150's do not")
+check(SL.load("151", "150", t1, "t1") == true, "load t1")
+check(t1.Parent == svcModel, "the tray rides under the car")
+check(SL.load("151", "150", tray("T1b"), "t1") == false, "a ticket loads once")
+check(SL.unload("t1") == nil, "no unload at 151: the tray rides to 150")
+-- the doors close after their dwell, the car rides to 150 and opens, the doors close again
+step(2 * L.Dwell + L.RideNear + 4 * L.SlideTime)
+check(table.find(arrivedLog, "t1@150") ~= nil, "Arrived t1 at 150")
+local got = SL.unload("t1")
+-- shut again by now: the failed unload calls the doors open again
+if got == nil then
+	step(2 * L.SlideTime)
+	got = SL.unload("t1")
+end
+check(got == t1 and t1.Parent == nil, "unload t1 at 150")
+check(SL.rackFree("150") == S.RackSlots or st:GetAttribute("DoorState") ~= "Open", "the rack free again")
+-- a passenger hall call still works: the first prompt is the West bank's at 150
+prompts[1].Triggered.fire({ GetAttribute = function() return nil end })
+step(L.Dwell + L.RideNear + 2 * L.SlideTime)
+local any = false
+for _, c in methods.GetChildren(cars) do
+	if c.Name ~= "ServiceLift" and c:GetAttribute("Floor") == "150" then any = true end
+end
+check(any, "a West car answered the 150 call")
+
+-- ---------------------------------------------------------------- the client
+-- LiftClient (studio/lifts/client) on the same mock, over the server's built world and state: one local player, a
+-- RenderStepped fired by hand on the same clock, CollectionService's tags as AddTag set them, and stand-ins for what
+-- is not the lifts' (HudText: the words as given, a width of one unit a character; DalbitDisplay: Kit.Display's values
+-- by name). The car state's attributes are set here as the server sets them, so each case is exact.
+local renderStepped = signal()
+local function noop() end
+local function getTagged(tag)
+	local out = {}
+	for _, d in methods.GetDescendants(workspace) do
+		if rawget(d, "__tags")[tag] then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+local player = realNew("Player")
+player.Name = "Rider"
+local playerGui = realNew("Folder"); playerGui.Name = "PlayerGui"; playerGui.Parent = player
+player.__props.CharacterAdded = signal()
+player.__props.CharacterRemoving = signal()
+local look = { GetAttribute = function(_, name) return Kit.Display[name] end }
+local clientServices = {
+	CollectionService = { GetTagged = function(_, tag) return getTagged(tag) end,
+		GetInstanceAddedSignal = function() return signal() end, GetInstanceRemovedSignal = function() return signal() end },
+	Players = { LocalPlayer = player },
+	RunService = { RenderStepped = renderStepped, BindToRenderStep = noop, UnbindFromRenderStep = noop },
+	TweenService = { Create = function() return { Play = noop, Cancel = noop } end },
+	ReplicatedStorage = { WaitForChild = function(_, name)
+		if name == "DalbitPlayer" then
+			return { WaitForChild = function() return { __module = "HudText" } end }
+		elseif name == "DalbitDisplay" then
+			return look
+		end
+		return methods.WaitForChild(rs, name)
+	end },
+}
+local clientGame = { GetService = function(_, n) return clientServices[n] or methods.GetService(game, n) end }
+local function clientNew(cls, parent)
+	local o = realNew(cls, parent)
+	if cls == "TextButton" then
+		o.__props.Activated = signal()
+	elseif cls == "ScreenGui" then
+		o.__props.AbsoluteSize = env.Vector2.new(1280, 720) -- a laptop screen: any size lays out
+	end
+	return o
+end
+local HudText = {
+	new = function(cls, parent, opts)
+		local o = clientNew(cls, parent)
+		o.Text = opts and opts.text or ""
+		return o
+	end,
+	text = function(label, text) label.Text = text end,
+	width = function(text) return #text end,
+	role = noop,
+}
+local clientFolder = { WaitForChild = function(_, name)
+	if name == "LiftGui" or name == "Rumble" then
+		return { __module = name }
+	elseif name == "LiftRequest" then -- the server's is a plain signal here (InstanceProxy)
+		return { FireServer = noop }
+	end
+	return methods.WaitForChild(rs.DalbitLifts, name)
+end }
+local clientLoaded = {}
+local function clientReq(m)
+	if m.__module == "HudText" then
+		return HudText
+	end
+	local name = m.__module
+	if clientLoaded[name] == nil then
+		local f = assert(loadstring(srcs[name], name))
+		setfenv(f, setmetatable({ script = { Parent = clientFolder } }, { __index = env }))
+		clientLoaded[name] = f()
+	end
+	return clientLoaded[name]
+end
+local client = assert(loadstring(srcs.LiftClient, "LiftClient"))
+setfenv(client, setmetatable({ script = { Parent = clientFolder }, game = clientGame,
+	Instance = { new = clientNew }, require = clientReq }, { __index = env }))
+client()
+local function frame()
+	renderStepped.fire()
+end
+local function near(a, b) return (a - b).Magnitude < 1e-6 end
+
+-- the service doors: every landing leaf from where it was first seen, every car gate from its Cab's CFrame times
+-- LiftShut, each raised by LiftSlide times the open fraction where its floor is the car's
+local landing = { ["150"] = leaves("CoreLower"), ["151"] = leaves("CoreMain") }
+local firstSeen = {}
+for _, ls in landing do
+	for _, leaf in ls do firstSeen[leaf] = leaf.CFrame.p end
+end
+local gates = {}
+for _, d in methods.GetDescendants(svcModel) do
+	if d:GetAttribute("LiftServes") then table.insert(gates, d) end
+end
+check(#gates > 0, "the service car's gates carry LiftServes")
+local cab = svcModel.PrimaryPart
+local function gateAt(g, f)
+	return near(g.CFrame.p, (cab.CFrame * g:GetAttribute("LiftShut")).p + g:GetAttribute("LiftSlide") * f)
+end
+local function doorsAt(floor, fLanding, fGates, what)
+	local ok = true
+	for key, ls in landing do
+		for _, leaf in ls do
+			local f = if key == floor then fLanding else 0
+			ok = ok and near(leaf.CFrame.p, firstSeen[leaf] + leaf:GetAttribute("LiftSlide") * f)
+		end
+	end
+	for _, g in gates do
+		local f = if string.find("," .. g:GetAttribute("LiftServes") .. ",", "," .. floor .. ",", 1, true) then fGates else 0
+		ok = ok and gateAt(g, f)
+	end
+	check(ok, what)
+end
+local function stateAt(floor, doorState, riding)
+	st:SetAttribute("Floor", floor)
+	st:SetAttribute("DoorState", doorState)
+	st:SetAttribute("Riding", riding)
+	st:SetAttribute("Dir", 0)
+	frame()
+end
+for _, floor in S.Floors do
+	stateAt(floor, "Open", nil)
+	doorsAt(floor, 1, 1, "client: open at " .. floor .. ", its landing leaves and its gate risen, the rest shut")
+end
+stateAt("150", "Closed", nil)
+doorsAt("150", 0, 0, "client: every service door shut while the car stands shut")
+st:SetAttribute("DoorFrom", 0)
+st:SetAttribute("DoorT0", clock)
+st:SetAttribute("DoorDuration", L.SlideTime)
+clock += L.SlideTime / 2
+stateAt("150", "Opening", nil)
+doorsAt("150", 0.5, 0.5, "client: halfway up halfway through the opening")
+stateAt("150", "Open", true)
+doorsAt("150", 0, 0, "client: none open while the car rides")
+-- the HUD: hidden off the cars; in one, a button per floor the car serves (its state's Floors), highest first
+local hudGui = playerGui.LiftHud
+local floorsFrame = hudGui.Panel.Floors
+local function shownFloors()
+	local out = {}
+	for _, key in string.split(rs.DalbitLifts.Config:GetAttribute("Floors"), ",") do
+		if floorsFrame["Floor_" .. key].Visible then table.insert(out, key) end
+	end
+	return table.concat(out, ",")
+end
+stateAt("151", "Open", nil)
+check(hudGui.Enabled == false, "client: no HUD off the cars")
+player:SetAttribute(L.PlayerAttribute, "ServiceLift")
+frame()
+check(hudGui.Enabled == true and shownFloors() == st:GetAttribute("Floors"), "client: the service car's HUD shows its floors")
+st:SetAttribute("Floors", "151")
+frame()
+check(shownFloors() == "151", "client: re-laid when the car's floors change (only 151)")
+st:SetAttribute("Floors", table.concat(S.Floors, ","))
+player:SetAttribute(L.PlayerAttribute, nil)
+frame()
+check(hudGui.Enabled == false, "client: the HUD hides when the player leaves the car")
+print("ALL PASS")

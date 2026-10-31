@@ -521,8 +521,8 @@ local function walls(S)
 			panelled(S, p)
 		end
 	end
-	-- the casings: the core door's on the bare south face; the service lift's and the kitchen door's on panelled
-	-- faces, standing past the skirting
+	-- the casings: the core door's on the bare south face; the kitchen door's on a panelled face, standing past the
+	-- skirting (the service lift's door has Core's, on every floor it stops at)
 	casing(
 		S,
 		"CoreDoorCasing",
@@ -532,7 +532,6 @@ local function walls(S)
 		D.CASING_PROUD,
 		"ArchTrim"
 	)
-	casing(S, "ServiceLiftCasing", core[3], svc[1], svc[2], D.SKIRTING_D + D.CASING_PROUD, "ServiceCasing")
 	casing(S, "KitchenDoorCasing", kitchen[2], kd[1], kd[2], D.SKIRTING_D + D.CASING_PROUD, "ArchTrim")
 	-- the crown: a closed ring round the core's outer faces under the soffit
 	local o = D.CROWN_D / 2
@@ -679,7 +678,8 @@ end
 
 -- I9: a brass strip THRESHOLD_T on the tiles across each opening, as deep as what it passes through: the core
 -- door's wall, the kitchen door's wall, the sliding openings' jambs (on their glass lines); and flush with the floor
--- from the wall's face to the leaf in the closed service-lift and fire doors, where the floor stops in the opening.
+-- from the wall's face to the leaf in the closed fire door, where the floor stops in the opening (the service lift's
+-- door has Core's stainless sill through the wall instead).
 local function thresholds(S)
 	local C, zM = Plan.CORE, Plan.Z_MAIN
 	local zOn, zIn = { zM, zM + D.THRESHOLD_T }, { zM - D.FINISH_T, zM }
@@ -695,8 +695,6 @@ local function thresholds(S)
 	local h = D.MULLION_D / 2
 	strip("Threshold_Portal", "y", Plan.INT_X - h, Plan.INT_X + h, Plan.PORTAL_DOOR[1], Plan.PORTAL_DOOR[2], zOn)
 	strip("Threshold_Wing", "y", Plan.PORTAL_X1 - h, Plan.PORTAL_X1 + h, Plan.WING_DOOR[1], Plan.WING_DOOR[2], zOn)
-	local reveal = Plan.CORE_WALL / 2 - D.LEAF_T / 2
-	strip("Threshold_ServiceLift", "y", C[1], C[1] + reveal, Plan.SVC_DOOR_MAIN[1], Plan.SVC_DOOR_MAIN[2], zIn)
 	local fire = Plan.LOBBY_WALL / 2 - D.LEAF_T / 2
 	strip(
 		"Threshold_FireDoor",

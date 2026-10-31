@@ -212,7 +212,8 @@ end
 -- Grill place p (a table or a booth) on zFloor, as Furniture.grillTable with the main floor's opts: its chaired sides'
 -- Korean modern chairs (A1; on a 2-top the two armchairs, A2), the bench sides' Seats moved in from their holders
 -- (`seats`, seatedBy's), the detailed table (A7-A10), the detailed hood from the raft, the grill's ember flicker and
--- smoke (K1), the seating response; with p.booster, a child booster (A2) on its first chair's seat cushion.
+-- smoke (K1), the seating response; with p.booster, a child booster (A2) on its first chair's seat cushion, its Seat
+-- that place's one Seat (the chair's seat a plain part).
 local function grillPlace(folder, p, zFloor, seats)
 	local Furniture = sibling("Furniture")
 	local kind = p.seats == 2 and "korean_arm" or "korean"
@@ -229,6 +230,7 @@ local function grillPlace(folder, p, zFloor, seats)
 			boosted = true
 			local first = true
 			sides[s] = function(m, label, x, y, yaw)
+				-- the booster stands on the first chair: its Seat is that place's one Seat, the chair's seat a plain part
 				Furniture.chair(
 					m,
 					"Chair_" .. label,
@@ -240,7 +242,8 @@ local function grillPlace(folder, p, zFloor, seats)
 					zTop,
 					nil,
 					kind,
-					Dining.CHAIR
+					Dining.CHAIR,
+					{ seat = not first }
 				)
 				if first then
 					first = false

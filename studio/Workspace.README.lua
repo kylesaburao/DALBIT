@@ -1524,7 +1524,8 @@ Main floor        Ambient also moves the main floor's and the portal's
                   embers into its hood (Furniture.grill's motion option;
                   the terrace grills, under their downdraft vents, have
                   none); flicker on those grills' embers and ember lights,
-                  the terrace grills' too, the patio heaters, the cabana
+                  the terrace grills' too, the communal ember trench's
+                  bed and TrenchEmber light, the patio heaters, the cabana
                   lanterns and the seokdeung; sway on the hall's planter
                   trees and ferns, every third clump of the living wall,
                   the portal's trough trees and pines and the herb box's
@@ -3761,11 +3762,13 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 ------------------------------------------------------
 The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
 banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift stays kitchen-only between Moonlight's floors.
+lift (brief 22 B1) is a third bank of the same machinery: one stainless
+freight car serving 150 and 151; anyone may ride (Service lift, below).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
-                displays), LiftServer (calls Lifts.start).
+                displays), ServiceLift (the kitchen's trays on the
+                service car), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
@@ -3938,6 +3941,25 @@ Staff teleport  Staff also reach every floor's lift lobby, just outside
                 or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
+Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
+                SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
+                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
+                face and 151's west (Core.floor: unlocked, not structural,
+                on a stainless sill through the wall,
+                in a stainless casing; locked cladding on G and 181), and the
+                car's stainless gate in each door wall; both rise into the
+                wall over the door (no room beside them to slide). Inside: a
+                ribbed floor, a bumper rail, a caged light, a stainless panel
+                (150, 151, open, close), a trolley rack (RackSlots 4) and
+                quilted blankets on pegs. A call panel beside each door (150
+                east of it, 151 on the panelling south of it); the staff
+                plate at 151 beside the door, north. The HUD shows the car's
+                own floors (its state's Floors). The stationary ride,
+                streaming, aboard, rider keep and void net as the passenger
+                cars'. Trays: ServiceLift (stand, load, Arrived, unload,
+                rackFree, call): a tray welded to a rack slot rides under the
+                car; load calls the car to its floor when it is not open there.
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -3956,7 +3978,10 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau;
+                liftbuild.py and runtime.py: the lifts built and run on
+                the build mock, the service round trip and LiftClient's
+                service doors and HUD floors). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
