@@ -339,3 +339,17 @@ both rec; 6b2 goes to design1 in brief 23)
     bar tablets, lounge seats, the cart). Reopening goes through the tablet or seat prompt as
     usual, and an unsent order basket is kept for that sitting. Builder: builder2, scripts, in
     the commit already in flight.
+36. An empty table holds only the cutlery set (the user, 2026-10-31: "the default unseated table
+    state of a table should not contain food like meat, or drinks. It should only have the base
+    cutlery"; answer "Cutlery set only"). An unseated table shows, per place, its place mat, an
+    empty plate, chopsticks and spoon on their rest, and an empty glass, plus the table's number
+    plate and its unlit grill. There are no raw meat plates, soju or drink bottles, banchan or any
+    other food or drink. Those come only with diners (A5's centre at a sitting) or orders. This
+    covers every table kind (grill tables, trench sections, sobans, terrace grills, rooms) in the
+    built empty settings, any 5c table dressing props, and TableDetail's far recipes. Builder:
+    builder1: find every source, fix the scripts, and hold any Build part removal for its next
+    MOONLIGHT turn (with item 33 and brief 30), diffed against live.
+37. Answers on item 35 and brief 26 (the user, 2026-10-31, all as recommended): unsent menu
+    picks are kept until the meal ends. On the lift displays, the small text stays as it is (it
+    reads at the door; the directory board serves the lobby), and the arrow keeps its slot on a
+    standing car so the row never shifts.
