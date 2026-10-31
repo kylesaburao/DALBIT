@@ -245,3 +245,38 @@ value)` (DECKS: `"Next", key`, `"Skip"`, `"Crossfade", seconds`, `"Pad", name`, 
   host = { open = bool, pending = { { id, party, size, tables = { key } } } } | nil, -- the HOST panel
   deck = { zone, track, start, length, list = { key }, next, crossfade, pads = { [name] = untilTime } } | nil }
 ```
+
+## As built (offline, 2026-10-31)
+
+Differences from the contract above, and what the build settled:
+- Request adds `("Ready")` (WorkState sends it once it hears State and has Request; the server sends the State whole,
+  as it does on a respawn) and `("Close", "Work" | "Host" | "Mix" | nil)`. The gap between a player's requests is
+  keyed on the verb, plus the second argument for Do and Deck, plus the value for a Deck Pad or Crossfade.
+- State adds a top-level `line` (the idle CLOCKED OUT, FULL, NO ONE WAITING, an Assign's refusal); PASS tickets carry
+  `dish`; `host.pending[].tables` are `{ key, number? }`; `deck` adds `title`, `titles`, `paused` and `hypeAt`.
+- Offer `at` points are world points. Stations are BaseParts found by name, the nearest to the kitchen's centre;
+  the TicketRail anchors COOK and the PASS card.
+- One prompt per clock reads CLOCK IN for everyone; the HUD relabels it WORK locally while the player is on shift.
+- A names chip with no NPC to give is refused (FULL); with no house running, the first free name is taken.
+- Cover takes only a job some roster entry could take but only held entries can (`WorkRules.stalled`), finished by
+  the house after its act time.
+- RUN takes and finishes a Lift job in one press; MIX with no lane job opens free mixing, which counts nothing.
+- The DJ headset is worn only while the player's own HEAD slot is empty (no clipping); the player's item wins.
+- Decks counts tracksPlayed itself (a NEXT that plays); SKIP with a NEXT queued plays it. FILTER and ECHO are local
+  AudioFilter and AudioEcho effects spliced after the zone's player on each client (no studio/sound edit); RISER makes
+  no sound yet. HYPE sets SoundSync's `Hype_<zone>`, which shakes the camera of players in ECLIPSE (not with reduce
+  motion).
+
+Seams for other owners, found in the build (each for the director):
+1. Profile (6c1, builder5): Profile's PlayerRemoving drops the player's state before the deferred Shift ClockOut
+   arrives, so a leaving player's SHIFT can be lost. Rec: Profile applies `ProfileRules.clockOut` for the player
+   before dropping its state.
+2. Food (builder2): read `payload[Kit.Work.Bar.LookKey]` (Off, Cloudy) to tint a player-mixed drink at the table.
+3. Sound (b3): `Playlists.queue(zone, key)` so NEXT plays exactly at the natural end (a pick now cuts about
+   `Kit.Work.Decks.NextLead` off the outgoing track); MusicSync reading `Crossfade_<zone>` (question 4).
+4. ClubLife: move Hina aside while `PlayerDj` is set (question 6); the crowd's cheer on `Hype_<zone>`; the club
+   shake's `ClubShakeScale` is a literal in two club scripts, not a Kit value, so HYPE's shake can't follow DanceHud's
+   slider.
+5. Life: `Kit.Work.Posts` repeats the rects of Life's local POSTS for the host desk and the bars; a
+   `StaffBus.postOf(name)` filled by Life would make Life the one owner.
+6. Table numbers come from `Setting.numberOf` (main's 6e06bcae, not on this branch): nil until main is merged.
