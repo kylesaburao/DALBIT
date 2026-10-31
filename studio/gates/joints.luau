@@ -164,11 +164,6 @@ local ACCEPT_COPLANAR = {
 	{ "%.Top$", "Props%.TableTop_%d+%.Card$", "a menu card (prop) on a table (DECISIONS 5j-47)" },
 	{ "Platform%.PlatformNosing$", "Platform%.PlatformRiser$", "platform nosing over its riser (DECISIONS 5j-47)" },
 	{ "%.LampCollar$", "%.LampStem$", "lamp collar at its stem's top (DECISIONS 5j-47)" },
-	-- shown, each held until its Build fix deploys (the fix takes its row off)
-	{ "Guards%.WestFlightOuter$", "MainSlab%.Slab$",
-		"SHOWS, held: the west flight's outer guard in the main slab's edge face (DECISIONS j0-5)" },
-	{ "Guards%.WestFlightOuter$", "Ceilings%.CeilingHwa$",
-		"SHOWS, held: the west flight's outer guard in the HWA ceiling's edge face (DECISIONS j0-5)" },
 }
 -- One-finish overlaps in an untextured material are accepted by rule: Roblox draws these materials with no texture,
 -- so two faces of one colour in one plane render the same pixel whichever wins (DECISIONS 5j-42). Textured
