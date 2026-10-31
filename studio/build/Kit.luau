@@ -5113,6 +5113,8 @@ Kit.Lifts = {
 	                            -- doors are held open (an NPC party's hold, a reopen, open past the dwell), false once
 	                            -- they start to close
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
+	CallDistance = 10,          -- studs from the player to a call panel's prompt (its MaxActivationDistance, the
+	                            -- ProximityPrompt default); Kit.Seats.CallClear keeps sit prompts out of its reach
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
 	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
@@ -6091,5 +6093,9 @@ Kit.Seats = {
 	-- the way does not hide a bench's open end
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
+-- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
+-- sit prompt, so the lift call always wins its key (E): a player can be in reach of both prompts only when the two
+-- points are at most a seat prompt's Distance plus the call prompt's CallDistance apart (SeatPrompt.nearCall)
+Kit.Seats.CallClear = Kit.Seats.Distance + Kit.Lifts.CallDistance
 
 return Kit
