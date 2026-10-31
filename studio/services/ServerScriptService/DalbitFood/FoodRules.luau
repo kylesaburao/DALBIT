@@ -70,6 +70,22 @@
 --                                                -- point (Step apart) whose centre and four footprint edges cast within
 --                                                -- Tol of the top, clear of taken ({ x, y, r }) and of the spots before
 --                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {}
+-- Moving a place to another table (brief 22 item 38; Food's Setting.onMoved handler applies these):
+--   FoodRules.shared(info, oldHeld)              -- whether the old table's shared things follow the mover: Setting's
+--                                                -- info.shared (the old table left with nobody seated, the new one with
+--                                                -- nobody else) and no other player's place still held at the old table
+--                                                -- (oldHeld: Setting.held after the move), so an away diner's place stays
+--   FoodRules.personal(attrs, userId, items, T, A) -- whether a table entry (its attributes) is the mover's own: laid
+--                                                -- from their order (A.Owner is their UserId) and of a T.PersonalClasses
+--                                                -- kitchen class (its FoodItem's menu class through T.KitchenClass)
+--   FoodRules.ticketMove(ticket, mover, shared, T) -> "all" | "split" | nil, classes?: what of an open ticket at the old
+--                                                -- table goes to the new one: on shared every player's or gift's ticket
+--                                                -- (isPlayer) whole; else only the mover's own, whole when every class
+--                                                -- it holds is personal, split (classes: its personal ones) when some
+--                                                -- are, nil when none are; an NPC party's never
+--   FoodRules.footprintOf(attrs, T, A)           -- kind, cutKind?, count?: a laid entry's FoodModels.footprint arguments
+--                                                -- (its Recipe; a MeatPlate's cut by its Class, T.PlatePieces), as
+--                                                -- layPieces gives them, for Setting.spot at the new table
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
 
@@ -393,6 +409,52 @@ function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [st
 		end
 	end
 	return pieces, refill, unknown
+end
+
+function FoodRules.shared(info: { shared: boolean? }?, oldHeld: boolean): boolean
+	return info ~= nil and info.shared == true and not oldHeld
+end
+
+function FoodRules.personal(attrs: { [string]: any }, userId: number, items, T, A): boolean
+	if attrs[A.Owner] ~= userId then
+		return false
+	end
+	local item = itemOf(items, attrs[A.FoodItem])
+	return item ~= nil and T.PersonalClasses[T.KitchenClass[item.class]] == true
+end
+
+function FoodRules.ticketMove(ticket: { owner: any, items: { [string]: number }, isPlayer: boolean? }, mover: any,
+	shared: boolean, T): (string?, { [string]: number }?)
+	if not ticket.isPlayer then
+		return nil, nil
+	end
+	if shared then
+		return "all", nil
+	end
+	if ticket.owner ~= mover then
+		return nil, nil
+	end
+	local mine, other = {}, false
+	for class, n in ticket.items do
+		if T.PersonalClasses[class] then
+			mine[class] = n
+		else
+			other = true
+		end
+	end
+	if next(mine) == nil then
+		return nil, nil
+	end
+	return if other then "split" else "all", if other then mine else nil
+end
+
+function FoodRules.footprintOf(attrs: { [string]: any }, T, A): (string, string?, number?)
+	local kind = attrs[A.Recipe]
+	local cutKind = T.CutKind[attrs[A.Class]]
+	if cutKind then
+		return kind, cutKind, T.PlatePieces -- the stone plate is built for a full plate, whatever is left on it
+	end
+	return kind, nil, nil
 end
 
 function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }

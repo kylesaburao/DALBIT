@@ -16,6 +16,11 @@
 --                                   -- covers the seat's table, and the bar does not make it all)
 --   FoodBus.bill(seat)              -- a player's CHECK: a server brings the check to that seat's table (a Bill job at
 --                                   -- Kit.Npc.Priority.Bill, above every other job); false where no server covers it
+--   FoodBus.move(ticket, classes?, key, seat, place) -- a player's open ticket going to another table (brief 22 item
+--                                   -- 38): classes ({ [kitchen class] = n }) split off it first (Kitchen.split; nil
+--                                   -- moves it whole), then re-keyed to key and seat with the area and floor an order
+--                                   -- there gets (Kitchen.rekey), its Carry walking there (a server already walking it
+--                                   -- turns); returns the moved ticket, or nil when it stays
 -- and fires:
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
 --                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is

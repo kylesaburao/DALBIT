@@ -715,6 +715,11 @@ test("a party that leaves drops its tickets and jobs; a worker holding one lets 
 	Kitchen.drop(k, "p2")
 	eq(#Kitchen.of(k, "p3"), 1)
 	eq(#q.jobs, 1)
+	-- with a key, only the owner's tickets at that table go (a meal ending leaves its orders at another table)
+	meat(k, "p3", "T4", 62)
+	Kitchen.drop(k, "p3", "T3")
+	eq(#Kitchen.of(k, "p3"), 1, "the T4 ticket stays")
+	eq(Kitchen.of(k, "p3")[1].key, "T4")
 end)
 
 test("a party's state-change drop in Service does not touch its tickets' jobs", function()
@@ -1097,6 +1102,85 @@ test("several keys of one place share its bar's lane and bartender", function()
 	eq(keys.Cart_Garden, "Lounger3")
 	eq(keys.Cart_Lounge, "Sofa2")
 	eq(w.pass.state, "AtPost", "the pass stayed idle")
+end)
+
+-- ---------------------------------------------------------------- moving a place (brief 22 item 38)
+test("split: the drinks of a fast ticket become their own ticket and batch at the pass; the banchan stay", function()
+	local k, q = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2, Banchan = 1 } }, 0)[1]
+	local n = Kitchen.split(k, t, { Drink = 2 }, 1) :: any
+	truthy(n and n ~= t, "a new ticket")
+	eq(n.items.Drink, 2)
+	eq(n.items.Banchan, nil)
+	eq(t.items.Banchan, 1)
+	eq(t.items.Drink, nil)
+	eq(n.plateTime, 2, "the drink's own plate time")
+	eq(t.plateTime, 3, "the banchan's")
+	truthy(n.batch ~= t.batch, "a batch of its own")
+	eq(n.state, "Ready")
+	eq(n.owner, "p1")
+	eq(n.key, "T1")
+	eq(#q.jobs, 2, "a Plate job each")
+	eq(Kitchen.split(k, t, { Drink = 1 }, 1), nil, "no drinks left to split")
+	eq(Kitchen.split(k, t, { Banchan = 1 }, 1), t, "all of it: the ticket itself")
+end)
+
+test("rekey: a ticket goes to another table; its Carry walks to the new zone, and its tray is laid there", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Rooms", seat = "S1", items = { Drink = 1 } }, 0)[1]
+	truthy(Kitchen.rekey(k, t, { key = "T2", seat = "S2", zone = "Dining" }, 1), "moved")
+	eq(t.key, "T2")
+	eq(t.seat, "S2")
+	eq(t.zone, "Dining")
+	eq(k.batches[1].key, "T2", "the batch follows its only ticket")
+	local delivered = drive(k, q, w, 0, 60)
+	eq(#delivered, 1, "the main server (Dining) carried it")
+	eq(delivered[1].key, "T2")
+	eq(delivered[1].seat, "S2")
+end)
+
+test("rekey: a Carry already taken keeps its taker and age; only its zone moves", function()
+	local k, q, w = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	for now = 0, 60 do
+		drive(k, q, w, now, now)
+		if t.state == "Carried" then
+			break
+		end
+	end
+	eq(t.state, "Carried")
+	local job = t.job :: any
+	local posted = job.posted
+	truthy(Kitchen.rekey(k, t, { key = "T2", seat = "S2", zone = "Bar2" }, 70), "moved")
+	eq(t.job, job, "the same job")
+	eq(job.zone, "Bar2")
+	eq(job.staff, "main", "its taker kept")
+	eq(job.posted, posted, "its age kept")
+end)
+
+test("rekey to another floor: before plating the ticket takes the new floor's ride; a plated tray is refused", function()
+	local k = crew()
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { MeatSet = 1 } }, 0)[1]
+	eq(t.stage, "cook")
+	truthy(Kitchen.rekey(k, t, { key = "R1", seat = "S", zone = "Rooms", floor = "Lower" }, 1), "moved on the line")
+	eq(t.floor, "Lower")
+	eq(t.lift, true, "it rides the service lift now")
+	local k2, q2, w2 = crew()
+	local u = Kitchen.order(k2, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	drive(k2, q2, { pass = w2.pass }, 0, 10)
+	eq(u.state, "Plated")
+	eq(Kitchen.rekey(k2, u, { key = "R1", seat = "S", zone = "Rooms", floor = "Lower" }, 11), false, "plated: refused")
+	eq(u.key, "T1", "unchanged")
+	eq(u.lift, false)
+end)
+
+test("rekey: the batch keeps its table while another of its tickets stays there", function()
+	local k = crew()
+	local ts = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1, MeatSet = 1 } }, 0)
+	eq(#ts, 2)
+	truthy(Kitchen.rekey(k, ts[1], { key = "T2", seat = "S2", zone = "Dining" }, 1), "moved")
+	eq(k.batches[1].key, "T1")
+	eq(Kitchen.openOrders(k, "T1"), 1)
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
