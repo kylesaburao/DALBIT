@@ -117,6 +117,7 @@ never start, stop or repoint Rojo.
 | 34875 | the testplace3 worktree (detached at the user's commit) | TestPlace3, placeId `115358272845375` |
 | 34874 | the testplace worktree (detached at the user's commit) | TestPlace, placeId `135283198056591` |
 | 34876 | the testplace4 worktree (detached at main) | TestPlace4, placeId `132261704591630` |
+| 34877 | the testplace5 worktree (detached at main) | TestPlace5, placeId `87187194299516` |
 
 MOONLIGHT is on 34872 (main) only. The scratch places are described in
 [studio-mcp.md](studio-mcp.md).

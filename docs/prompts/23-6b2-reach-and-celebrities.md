@@ -51,4 +51,16 @@ Rules
   tests), few captures (paths to the director), F9 clean, part cap.
 - Record in DECISIONS (source: 6b-design.md and this brief), README current, report
   (docs/ops/merge-and-record.md, "The report").
+
+Answers to builder4's proposals (2026-10-31, on 23-builder4's interfaces.md)
+7. The cart's spot (the user, rec): just north of the bench, x 179.9-191, y 36-46, back to the
+   planters, facing west (decision 59's literal spot would narrow the telescope way to 4.4).
+8. The director's calls, all as builder4 recommended: the Celeb animations merge to main early
+   once their import check passes (as brief 22 item 8); the 10-animation set (CartPour,
+   CartLadle, CartWipe, GlassHold, StarWave, AutographSign, PhotoPose, GuardScan,
+   PaparazziShoot, FanCheer; reusing 6a's Tablet, Toast and Bow); the 181 pad and scripted
+   stepping-stone legs; HEXA's guest set (2 tracks; in the event, HEXA takes the next B2B DJ's
+   slot; UNBROKEN at the VIP rail); thinning a party for a star through the early-leaver rule;
+   the follow-rule diamond; fans and the photographer at the lobby's gathering spots and the
+   host desk; the photocard as a held card with SurfaceGui faces; the build order (a)-(e).
 ```
