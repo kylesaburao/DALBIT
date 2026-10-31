@@ -4720,7 +4720,7 @@ function PropZones.Lower.HwaDecor(f)
 	flush(f)
 end
 
--- Private rooms: the full setting (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
+-- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
 -- picture (F5) ROOM_ART_W wide at the middle of each room's side wall over the seated heads: a north room's west
 -- wall, a west room's south wall; none in the restroom room.
 function PropZones.Lower.Rooms(f)
@@ -4752,7 +4752,7 @@ function PropZones.Lower.Rooms(f)
 	end
 end
 
--- HWA lower's open floor: the full setting on both tables.
+-- HWA lower's open floor: the full spread on both tables.
 function PropZones.Lower.HwaOpen(f)
 	settings(f, Tables.hwaOpen(), false, zL, ROOM_SEATS, { spread = true })
 end
