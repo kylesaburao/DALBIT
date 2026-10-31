@@ -709,3 +709,67 @@ RunService.RenderStepped:Connect(function(dt)
 	rig:SetAttribute("Burst", burst)
 	rig:SetAttribute("Drop", drops)
 end)
+
+-- ---- VIP dance inlay (begin) ----
+-- The VIP dance inlay's tiles (the DanceTile parts of the model the ObjectValue VipDance names; they stream in with
+-- the lower floor, so they may not be here yet) pulse on the club signal the handler above sets on the rig: each
+-- drop's start (Drop counting up) flashes them to VipDanceFlash at once, and each burst's start (Burst turning on)
+-- CueLead seconds later, so a burst cue's flash lands on its time and a mapped drop's early rise (its burst starts
+-- CueLead ahead) gives way to the drop's own flash on its time; at most FlashMaxRate flashes a second, each
+-- falling away over VipDanceDecay seconds (exponentially); between flashes they
+-- breathe at VipDanceBase, lifted by VipDanceSwell of the swell (Swell) and VipDanceBeat of the bass beat (Beat). The
+-- track's cue map and the loudness detector both act through that signal, so on a track with no map the detector's
+-- drops and peaks flash them. Under the cue "Off" they are dark, under "Hold" steady at the top of their breath. While
+-- the local player's Setting_ReduceMotion attribute is true they glow steady at VipDanceStill instead of pulsing. A
+-- glow g shows as Transparency Dim * (1 - g), as the rig's other LED parts. The values come from
+-- ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as built.
+do
+	local danceRef = script:FindFirstChild("VipDance")
+	-- the flash (0..1), this block's clock, its last flash (clock), the Drop count and Burst it last saw, and when a
+	-- burst's start is due to flash (clock; nil for none)
+	local danceFlash, danceClock, danceLastFlash, danceDrops, danceBurst = 0, 0, -math.huge, nil, nil
+	local dancePending = nil
+	RunService.RenderStepped:Connect(function(dt)
+		danceClock += dt
+		local floor = danceRef and danceRef.Value
+		local life = ReplicatedStorage:FindFirstChild("ClubLife")
+		if not (floor and life and life:GetAttribute("VipDanceBase")) then
+			return
+		end
+		local dropCount, bursting = rig:GetAttribute("Drop") or 0, rig:GetAttribute("Burst") == true
+		local dropStarts = danceDrops ~= nil and dropCount > danceDrops
+		if danceBurst == false and bursting and not dropStarts then
+			dancePending = danceClock + (life:GetAttribute("CueLead") or 0)
+		end
+		if dropStarts or (dancePending and danceClock >= dancePending) then
+			dancePending = nil
+			if danceClock - danceLastFlash >= flashGap then
+				danceFlash, danceLastFlash = 1, danceClock
+			end
+		end
+		danceDrops, danceBurst = dropCount, bursting
+		danceFlash *= math.exp(-dt / life:GetAttribute("VipDanceDecay"))
+		local cue = rig:GetAttribute("Cue") or "Music"
+		local player = Players.LocalPlayer
+		local still = player ~= nil and player:GetAttribute("Setting_ReduceMotion") == true
+		local base, swellShare, beatShare =
+			life:GetAttribute("VipDanceBase"), life:GetAttribute("VipDanceSwell"), life:GetAttribute("VipDanceBeat")
+		local danceGlow
+		if cue == "Off" then
+			danceGlow = 0
+		elseif still then
+			danceGlow = life:GetAttribute("VipDanceStill")
+		elseif cue == "Hold" then
+			danceGlow = base + swellShare + beatShare
+		else
+			local breath = base + swellShare * (rig:GetAttribute("Swell") or 0) + beatShare * (rig:GetAttribute("Beat") or 0)
+			danceGlow = breath + (life:GetAttribute("VipDanceFlash") - breath) * danceFlash
+		end
+		for _, p in floor:GetChildren() do
+			if p:IsA("BasePart") and p.Name == "DanceTile" then
+				p.Transparency = dim * (1 - danceGlow)
+			end
+		end
+	end)
+end
+-- ---- VIP dance inlay (end) ----
