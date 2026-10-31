@@ -7260,10 +7260,10 @@ Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 Kit.Lifts.Service = {
 	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
 	CarName = "ServiceLift",    -- its car's model and state name
-	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
-	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
-	                            -- west face as the main floor's). Core.floor opens the service door on these floors
-	                            -- only; on the others it stays fixed cladding
+	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN, Kit.Lifts.GARDEN }, -- the floors it stops at, lowest first: the lower
+	                            -- floor's communal counter side, the main floor's kitchen and the Sky Garden (decision
+	                            -- 27: the jeongja's trays), its door on the west face as the main floor's. Core.floor
+	                            -- opens the service door on these floors only; on the others it stays fixed cladding
 	DoorName = "ServiceLiftDoor", -- each floor's landing leaves (Core.floor), found by Lifts in the core's Doors model
 	Doors = { north = Plan.SVC_DOOR_LOWER, west = Plan.SVC_DOOR_MAIN }, -- each core face's service door span
 	DoorH = Plan.DOOR_H,        -- the door's height: Walls.door's leaves (Core.floor) and the car's openings
@@ -7279,6 +7279,11 @@ Kit.Lifts.Service = {
 			casing = Kit.Detail.SKIRTING_D + Kit.Detail.CASING_PROUD },
 		                            -- on architecture's panelling past its skirting, the panel south of the door
 		                            -- (its staff plate is north)
+
+		[Kit.Lifts.GARDEN] = { face = "west", side = -1, clad = 0, trim = Kit.Detail.CASING_W,
+			casing = Kit.Detail.CASING_PROUD }, -- the bare core wall over the moss bed and the service pad
+		                            -- (skygarden_plan.py's SERVICE_PAD), the panel south of the door, away from the
+		                            -- core's north-west corner
 	},
 	CallGap = 0.3,              -- the call panel's edge from the door's trim along the wall: a hand's width
 	RackSlots = 4,              -- tray places on the car's trolley rack: two shelves of two (Rack)

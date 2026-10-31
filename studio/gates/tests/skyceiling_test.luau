@@ -124,6 +124,49 @@ do
 		TP.TabletPlaceSeats, KitM.Grills.SeatList, nSides, n))
 end
 
+-- 4. the service lift's 181 stop (decision 27; Kit.Lifts.Service.Floors and Landings[GARDEN]): Core181's service door
+-- on the core's west face, its span the service landing's (Service.Doors), opens there: the sill under its two leaves
+-- and the stainless casing round the opening, its front the landing's casing depth off the bare wall
+do
+	local S, key = KitM.Lifts.Service, KitM.Lifts.GARDEN
+	local landing, span = S.Landings[key], S.Doors.west
+	check(table.find(S.Floors, key) ~= nil and landing ~= nil and landing.face == "west",
+		"Kit.Lifts.Service stops at " .. key .. ", its landing on the core's west face")
+	check(span ~= nil and span[1] == SG.CORE181.service[1] and span[2] == SG.CORE181.service[2],
+		"the west service door's span is the garden's (SkyGardenPlan.CORE181.service)")
+	local core = okGarden and methods.FindFirstChild(garden, "Core181", true)
+	local sills, leaves, casing, casingBad = 0, 0, 0, 0
+	local front = Plan.CORE[1] - landing.casing -- the casing's front: west of the core's west face
+	for _, p in (core and methods.GetDescendants(core) or {}) do
+		if BASEPART[p.ClassName] then
+			if p.Name == "ServiceLiftSill" then
+				sills += 1
+			elseif p.Name == S.DoorName then
+				leaves += 1
+			elseif string.sub(p.Name, 1, #"ServiceLiftCasing") == "ServiceLiftCasing" then
+				casing += 1
+				-- its westmost corner: the front face
+				local west = math.huge
+				for _, sx in { -1, 1 } do
+					for _, sy in { -1, 1 } do
+						for _, sz in { -1, 1 } do
+							local x = toPlan((p.CFrame * CFrame.new(sx * p.Size.X / 2, sy * p.Size.Y / 2,
+								sz * p.Size.Z / 2)).Position)
+							west = math.min(west, x)
+						end
+					end
+				end
+				if math.abs(west - front) > D.JOINT then
+					casingBad += 1
+				end
+			end
+		end
+	end
+	check(sills == 1 and leaves == 2 and casing >= 3 and casingBad == 0, string.format(
+		"Core181's service door opens: %d sill, %d leaves, %d casing members (%d with a front off %.2f)",
+		sills, leaves, casing, casingBad, front))
+end
+
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}
 for _, r in SC.ROLES do
 	roles[r] = true
