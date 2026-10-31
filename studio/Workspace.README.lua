@@ -2083,7 +2083,11 @@ does not build them, so the Building snapshot is unchanged.
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
         kind's Moment move (Jump on a hard track, HandsUpWave on a club one)
-        together for MomentBeats, then return to their moves. Pairs: at
+        together for MomentBeats, each starting its own lag after the
+        beat (ClubDance.lag: Kit.ClubLife.MomentLag's lognormal, median
+        50 ms, 5-95% about 28-89 ms, capped at 180 ms, never early, seeded
+        from the drop and the dancer; the lock holds it there; the hype
+        DJs' drop Jump starts by it too), then return to their moves. Pairs: at
         PairRate a minute (more in the event) two free dancers standing
         PairRange apart face each other and play Jumpstyle and its mirror
         from one start for PairBeats; a drift or a push ends it. Glowsticks
@@ -2113,7 +2117,7 @@ does not build them, so the Building snapshot is unchanged.
         original eight and Roblox's three default dances, Classic 1 to 3);
         under them, whatever the tab, RANDOM (random dances, changing as
         often as the NPCs do), the GLOWSTICKS toggle and the speed slider
-        stay put while the open tab's dances scroll below on a short
+        (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
         Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
         club box) the dances follow the music, the disc's rim breathes
@@ -2420,18 +2424,23 @@ as JSON).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
-(DanceTempo, brief 18 item 33): in ECLIPSE on a normal night's club track at
-DanceTempo.rate (the playing track's Tempo_<key> bpm) times the panel's speed
-slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
-(DanceTempo.position); while the event is on (SkySync's Event on the clients) or a
-hard-set track plays (HardTracks) the slider picks a beat cycle instead
-(DanceTempo.scale: half time, the move's HardCycle in the middle, or double time
-for a double-time move only, so a move on its own beats never goes frantic; each
-kept when whole beats within MaxRate; the speed label reads it), started on
-the beat at it and phase-locked every LockTick; elsewhere at the dance's base
-tempo times the slider. Roblox's default dances (dance, dance2, dance3) have no
-beat data, so they play at the slider's speed everywhere, with no beat start, no
-lock and no bounce. Each client reports the dance it plays
+(DanceTempo, brief 18 item 33): in ECLIPSE the panel's speed slider (the
+player attribute Kit.Emotes.SpeedAttribute) steps through the on-beat steps the
+move offers (DanceTempo.scales: Kit.ClubLife.SliderSteps 0.5x, 1x, 1.5x and,
+for a double-time move only (HardCycle under its own beats), DoubleStep 2x, its
+HardCycle; each a multiple of the move's own beats at the playing track's
+Tempo_<key> bpm, DanceTempo.speed, kept within MaxRate where its loop's start
+lands back on the beat grid, in whole bars from a bar up; a slow move offers
+0.5x, 1x and 1.5x, a double-time one all four), on club tracks and hard tracks
+alike, one notch per step, the label showing the step ("1.5×"). Untouched (the
+attribute unset) it sits at the default notch: while the event is on (SkySync's
+Event on the clients) or a hard-set track plays (HardTracks) a double-time
+move's HardCycle (2x), as the crowd dances it, else 1x. The dance starts on the
+beat at its step (DanceTempo.position) and, while hyped, is phase-locked every
+LockTick. Elsewhere the slider is smooth from SliderMin to SliderMax (0.5x to
+2x) and the dance plays at its base tempo times the slider's value. Roblox's
+default dances (dance, dance2, dance3) have no beat data, so they play at the
+slider's value everywhere, with no beat start, no lock and no bounce. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration; an anim dance only) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
 glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
