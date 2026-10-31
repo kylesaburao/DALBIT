@@ -840,6 +840,66 @@ test("the stint's draw: about StickShare of the dancers, more in the event, more
 	eq(stickShare(djs, DRAWS, { role = "hype", clubber = true }), 0, "hype DJs' share")
 end)
 
+test("stickSwitch: a rise takes (b - a) / (1 - a) of those without, a fall keeps b / a of the holders", function()
+	local n, e, k = CL.StickShare.normal, CL.StickShare.event, CL.StickClubber
+	near(ClubDance.stickSwitch(CL, false, true, false, false), (e - n) / (1 - n), "the event starts, no sticks")
+	near(ClubDance.stickSwitch(CL, true, false, false, true), 1 - n / e, "the event ends, holding")
+	near(ClubDance.stickSwitch(CL, false, true, true, false), (e * k - n * k) / (1 - n * k), "a clubber, the event starts")
+	near(ClubDance.stickSwitch(CL, true, false, true, true), 1 - n / e, "a clubber, the event ends")
+	eq(ClubDance.stickSwitch(CL, false, true, false, true), 0, "a holder as the event starts")
+	eq(ClubDance.stickSwitch(CL, true, false, false, false), 0, "no sticks as the event ends")
+	eq(ClubDance.stickSwitch(CL, true, true, false, false), 0, "no change of mode")
+end)
+
+-- the share of the stints in w (n dancers) once a tick has seen the event mode set to event, and whether every holder
+-- before it still holds (event on) or every holder after it held before (event off)
+local function switchTo(w, n: number, event: boolean): (number, boolean)
+	local before = {}
+	for _, d in w.crowd.npcs do
+		before[d] = d.club.sticks ~= nil
+	end
+	w.event = event
+	w.crowd:tick()
+	local kept = true
+	for _, d in w.crowd.npcs do
+		local now = d.club.sticks ~= nil
+		if (event and before[d] and not now) or (not event and now and not before[d]) then
+			kept = false
+		end
+	end
+	return w.sticksOn / n, kept
+end
+
+test("the event mode changing mid-stint: the share goes to the event's as it starts and back as it ends", function()
+	local DRAWS = 4000
+	local SPREAD = 4 * math.sqrt(0.25 / DRAWS) -- four standard deviations of a share drawn DRAWS times, at its widest
+	for _, clubber in { false, true } do
+		local scale = if clubber then CL.StickClubber else 1
+		local who = if clubber then "clubbers: " else "dancers: "
+		local w = world()
+		stickShare(w, DRAWS, { clubber = clubber })
+		local on, kept = switchTo(w, DRAWS, true)
+		truthy(math.abs(on - CL.StickShare.event * scale) < SPREAD, who .. "the share as the event starts " .. on)
+		truthy(kept, who .. "a holder put its sticks down as the event started")
+		local off, keptOff = switchTo(w, DRAWS, false)
+		truthy(math.abs(off - CL.StickShare.normal * scale) < SPREAD, who .. "the share as the event ends " .. off)
+		truthy(keptOff, who .. "a dancer took sticks up as the event ended")
+	end
+	-- stints drawn in the event are not drawn again by the tick that sees it
+	local w = world()
+	w.event = true
+	local held = stickShare(w, DRAWS) * DRAWS
+	w.crowd:tick()
+	eq(w.sticksOn, held, "a tick in the mode of the draw")
+	-- a hype DJ never holds them, whichever way the mode goes
+	local djs = world()
+	stickShare(djs, DRAWS, { role = "hype", clubber = true })
+	switchTo(djs, DRAWS, true)
+	eq(djs.sticksOn, 0, "hype DJs as the event starts")
+	switchTo(djs, DRAWS, false)
+	eq(djs.sticksOn, 0, "hype DJs as the event ends")
+end)
+
 -- stints for d until one draws the sticks
 local function drawSticks(w, d)
 	local TRIES = 1000 -- far past any share's run of misses

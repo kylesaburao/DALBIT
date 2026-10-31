@@ -10,7 +10,8 @@
 --                             -- (studio/club/tests/dance.luau) drive it:
 --     crowd:play(npc)         -- npc's next move, drawn and played on the beat (ClubLife's danceTrack)
 --     crowd:cue(cue)          -- one cue of the drop signal, { track, kind, time, peak }
---     crowd:tick()            -- ends moments and pairs that are over, and now and then starts a pair
+--     crowd:tick()            -- ends moments and pairs that are over, now and then starts a pair, and re-draws the
+--                             -- sticks of the dancers in a stint when the event mode has changed since their draw
 --     crowd:lock()            -- every dancer's playing move set to its rate, and while hyped phase-locked to the
 --                             -- track's beat (DanceTempo.steer); start() runs it every LockTick
 --     crowd:stint(npc)        -- a dancing stint starts (ClubLife's dance): npc may pick the sticks up for it
@@ -24,6 +25,8 @@
 --                             -- rest scaled to make room) for a clubber
 --   ClubDance.momentCount(C, n, rng) -- how many of n free dancers join a moment
 --   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
+--   ClubDance.stickSwitch(C, from, to, clubber, holding) -- the chance a dancer in a stint takes the sticks up (or,
+--                             -- holding, puts them down) as the event mode changes from one to the other
 --   ClubDance.sticks(character) -- a Neon stick welded in each hand; returns the function that removes them
 --
 -- The draw: a dancer's kind of track is Hard on a key of ECLIPSE's Kit.Sound.Party list and Club otherwise; a hype DJ
@@ -49,7 +52,9 @@
 -- A moment or pair holds its move against the move changes; once its move is stopped (the stint ends, a walk back) it
 -- is over. Glowsticks: gear over whatever move plays. As a stint starts a crowd dancer picks them up at StickShare
 -- (the event's while it is on, a normal night's otherwise; StickClubber times that for a clubber) and holds them till
--- the stint ends; a hype DJ never does.
+-- the stint ends; a hype DJ never does. When the event mode changes mid-stint the next tick draws again, at
+-- stickSwitch's chance: as the event starts some dancers without sticks take them up, as it ends some holders put them
+-- down, so the share in the stints running is the new mode's at once.
 --
 -- env: C (Kit.ClubLife), hard (the hard track keys), tempo (DanceTempo), rng (NextNumber, NextInteger), clock ()
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
@@ -384,6 +389,7 @@ function Crowd:tick()
 	local now = env.clock()
 	local dt = now - (self.last or now)
 	self.last = now
+	local event = env.eventOn()
 	for i = #self.npcs, 1, -1 do
 		local npc = self.npcs[i]
 		local s = npc.club
@@ -398,9 +404,12 @@ function Crowd:tick()
 			elseif s.busy == PAIR and (env.moving(npc) or self:offAt(npc) > C.SpotReach) then
 				self:release(npc, true)
 			end
+			if s.stint and s.stickEvent ~= event then
+				self:restick(npc, event)
+			end
 		end
 	end
-	local rate = if env.eventOn() then C.PairRate.event else C.PairRate.normal
+	local rate = if event then C.PairRate.event else C.PairRate.normal
 	if env.rng:NextNumber() < rate * dt / SECONDS_A_MINUTE then
 		self:pair()
 	end
@@ -426,7 +435,19 @@ function ClubDance.stickChance(C, event: boolean, clubber: boolean): number
 	return if clubber then share * C.StickClubber else share
 end
 
--- a stint starts: npc (no hype DJ) picks the sticks up at its chance, for the whole stint
+-- the chance a dancer in a stint, its sticks drawn in mode from (true: the event), takes them up (or, holding, puts them
+-- down) as the mode changes to to, so the share of the stints becomes stickChance's for to: a rise from a to b takes
+-- (b - a) / (1 - a) of those without, a fall keeps b / a of the holders
+function ClubDance.stickSwitch(C, from: boolean, to: boolean, clubber: boolean, holding: boolean): number
+	local a, b = ClubDance.stickChance(C, from, clubber), ClubDance.stickChance(C, to, clubber)
+	if holding then
+		return if b < a then 1 - b / a else 0
+	end
+	return if b > a then math.min((b - a) / (1 - a), 1) else 0
+end
+
+-- a stint starts: npc (no hype DJ) picks the sticks up at its chance, for the whole stint (re-drawn as the event mode
+-- changes: restick)
 function Crowd:stint(npc)
 	local s = self:state(npc)
 	self:rest(npc)
@@ -434,17 +455,38 @@ function Crowd:stint(npc)
 		return
 	end
 	local env = self.env
-	if env.rng:NextNumber() < ClubDance.stickChance(env.C, env.eventOn(), npc.clubber == true) then
+	local event = env.eventOn()
+	s.stint, s.stickEvent = true, event
+	if env.rng:NextNumber() < ClubDance.stickChance(env.C, event, npc.clubber == true) then
 		s.sticks = env.sticks(npc)
 	end
+end
+
+-- the event mode is now event, not the one npc's sticks were drawn in: it takes them up or puts them down at
+-- stickSwitch's chance
+function Crowd:restick(npc, event: boolean)
+	local s, env = npc.club, self.env
+	local holding = s.sticks ~= nil
+	if env.rng:NextNumber() < ClubDance.stickSwitch(env.C, s.stickEvent, event, npc.clubber == true, holding) then
+		if holding then
+			s.sticks()
+			s.sticks = nil
+		else
+			s.sticks = env.sticks(npc)
+		end
+	end
+	s.stickEvent = event
 end
 
 -- the stint is over: npc's sticks go
 function Crowd:rest(npc)
 	local s = npc.club
-	if s and s.sticks then
-		s.sticks()
-		s.sticks = nil
+	if s then
+		s.stint = nil
+		if s.sticks then
+			s.sticks()
+			s.sticks = nil
+		end
 	end
 end
 
