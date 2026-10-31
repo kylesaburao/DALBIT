@@ -49,6 +49,11 @@
 --                                   -- isPlayer, items, payload, born, lift, times, complete } }, complete true for an order's last tray
 --                                   -- (send a party its Served then). Call it every step. Its second result is the
 --                                   -- tickets whose load into the car it saw end this call
+--   Kitchen.claimPlate(k, key, taker, now) -- a guest of the house plates at the pass (6b2's chef, decision 74): takes
+--                                   -- the Plate job of the oldest Ready ticket for the table key, as the pass would,
+--                                   -- for taker, and marks the ticket chefPlate; the ticket, or nil when none is Ready.
+--                                   -- The taker finishes it with Service.finish (update moves it on as any plate)
+--   Kitchen.unclaim(k, t)           -- a claimed plate given back to the pass, unmarked
 --   Kitchen.drop(k, owner)          -- removes the owner's tickets and their jobs (the party left or went on)
 --   Kitchen.rail(k)                 -- the tickets still on the rail (Held to Plating), in the order they will be taken:
 --                                   -- those a worker has first, then a player's tickets, then oldest
@@ -67,7 +72,7 @@ export type Ticket = {
 	id: number, batch: number, owner: any, key: any, zone: string, floor: string?, isPlayer: boolean, priority: number,
 	items: { [string]: number }, cooks: boolean, lift: boolean, payload: any, state: string, born: number,
 	times: { [string]: number }, stage: string, job: Service.Job?, arriveAt: number?, cookTime: number?,
-	plateTime: number,
+	plateTime: number, chefPlate: boolean?,
 }
 type Batch = { id: number, owner: any, key: any, released: boolean, open: number }
 export type Kitchen = { q: Service.Queue, cfg: any, tickets: { Ticket }, batches: { Batch }, nextTicket: number,
@@ -323,6 +328,33 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 		t.state = stateOf(t)
 	end
 	return delivered, loaded
+end
+
+function Kitchen.claimPlate(k: Kitchen, key: any, taker: any, now: number): Ticket?
+	local byJob = {}
+	for _, t in k.tickets do
+		if t.key == key and t.stage == "plate" and t.job then
+			byJob[t.job] = t
+		end
+	end
+	local job = Service.take(k.q, taker, { [k.cfg.Zone] = true }, now, function(j)
+		return byJob[j] == nil
+	end)
+	local t = job and byJob[job]
+	if not t then
+		return nil
+	end
+	t.chefPlate = true
+	t.state = stateOf(t)
+	return t
+end
+
+function Kitchen.unclaim(k: Kitchen, t: Ticket)
+	if t.job and not t.job.done and t.job.staff ~= nil then
+		Service.giveBack(k.q, t.job.staff)
+	end
+	t.chefPlate = nil
+	t.state = stateOf(t)
 end
 
 function Kitchen.drop(k: Kitchen, owner: any)

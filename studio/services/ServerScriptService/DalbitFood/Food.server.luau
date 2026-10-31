@@ -782,7 +782,7 @@ local function openOrders(player: Player, meal)
 		for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
 			local payload = ticket.payload
 			if ticket.key == meal.key and type(payload) == "table" and type(payload.basket) == "table" then
-				local word = FoodRules.stateWord(ticket.state, T)
+				local word = FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
 				if word then
 					table.insert(list, { id = ticket.id, items = FoodRules.basketOf(payload.basket, menuItems, ticket.items, T),
 						state = word })
