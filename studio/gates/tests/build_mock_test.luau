@@ -661,6 +661,36 @@ for _, n in names do
 	print(string.format("  %-28s %4d lights %4d shadowed", n, byName[n][1], byName[n][2]))
 end
 
+-- the dance pit's dancing spots (ClubSpots, as ClubLife and Life make them) stand on the built pit floor: each at the
+-- top of the DancePit's Floor and inside it, so a walk's goal there is a floor point, not one inside the slab
+local Plan = requireModule(methods.FindFirstChild(kit, "Plan"))
+local Kit = requireModule(methods.FindFirstChild(kit, "Kit"))
+local ClubSpots = requireModule(module("ClubSpots", "../npc/ClubSpots.luau", new("Folder")))
+local pitFloor
+for _, d in methods.GetDescendants(root) do
+	if d.Name == "DancePit" then
+		pitFloor = methods.FindFirstChild(d, "Floor")
+		break
+	end
+end
+if not pitFloor then
+	table.insert(failures, "pit spots: no DancePit Floor in the Building")
+else
+	local c, s = pitFloor.CFrame.Position, pitFloor.Size
+	local top = c.Y + s.Y / 2
+	local spots = ClubSpots.spots(Plan, Kit.world, Kit.ClubLife)
+	local bad = 0
+	for _, p in spots do
+		if math.abs(p.Y - top) > 1e-6 or math.abs(p.X - c.X) > s.X / 2 or math.abs(p.Z - c.Z) > s.Z / 2 then
+			bad += 1
+		end
+	end
+	print(string.format("Pit spots: %d on the pit floor's top (%.2f), %d off it", #spots - bad, top, bad))
+	if bad > 0 or #spots == 0 then
+		table.insert(failures, string.format("pit spots: %d of %d off the pit floor's top", bad, #spots))
+	end
+end
+
 local slice = new("Folder")
 slice.Name = "Slice"
 local okSlice, errSlice = xpcall(Build.slice, debug.traceback, slice)

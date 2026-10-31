@@ -1,6 +1,6 @@
 -- Offline tests for the street's looks (phases 5o and 5q): StreetLookData's 32 pedestrians and 6 shopkeepers, checked
--- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData). Run from the
--- repo root:
+-- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData and the
+-- experienced clubbers' ClubberLookData). Run from the repo root:
 --     luau studio/streets/tests/looks.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. NpcLooks touches
 -- Roblox at load, so what this checks against it is typed here as the tests' own, by hand from those files: the kinds
@@ -9,6 +9,7 @@
 -- looks are skipped with a printed note. The logo list is the looks tests' shared one (studio/npc/tests/lookrules.luau).
 local StreetLookData = require("../StreetLookData")
 local ClubLookData = require("../../club/ClubLookData")
+local ClubberLookData = require("../../club/ClubberLookData")
 local LookRules = require("../../npc/tests/lookrules")
 
 local okHouse, HouseLookData = pcall(function()
@@ -67,7 +68,7 @@ local BODY_PARTS = { "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" } -- 
 local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
 
 -- Garments.KINDS (the house's Part garments), typed here because Garments is not in this checkout
-local GARMENT_KINDS = { Apron = true, ChefFront = true, Harness = true, Waistcoat = true }
+local GARMENT_KINDS = { Apron = true, Chain = true, ChefFront = true, Harness = true, Waistcoat = true }
 
 -- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
 local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop" }
@@ -99,9 +100,10 @@ local CITY_WOMEN, CITY_MEN, NIGHT_WOMEN, NIGHT_MEN = 12, 12, 4, 4
 -- catalogue thumbnails of each pair, which are byte-identical.
 local SAME_FACE_ART = LookRules.SAME_FACE
 
--- ECLIPSE's looks (ClubLookData: the pit dancers, Hina and the event's looks): name, face id, hair id, skin
+-- ECLIPSE's looks (ClubLookData: the pit dancers, Hina, the B2B DJs and the event's looks; ClubberLookData: the
+-- experienced clubbers): name, face id, hair id, skin
 local CLUB = {}
-for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+for _, pool in { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
 	for _, l in pool do
 		local c = l.skin
 		table.insert(CLUB, {

@@ -6,12 +6,14 @@
 --
 --   ClubLookData.DANCER, .DJ, .EVENT  -- the roles: a pit dancer, the DJ (Hina), an event or VIP floor dancer
 --   ClubLookData.LOOKS                -- { Look }: the 16 pit dancers (11 women, then 5 men), then Hina, the DJ
+--   ClubLookData.B2B_LOOKS            -- { Look }: the two DJs who join Hina in the booth for the club event's B2B
+--                                     -- (role DJ; Kit.ClubLife.B2B), in the rotation's order after her
 --   ClubLookData.EVENT_LOOKS          -- { Look }: the 12 event looks (8 women, then 4 men), role EVENT, worn by the VIP
 --                                     -- floor's dancers (ClubLife) and the club event's extras (Life)
 --
 -- The direction (the user, 2026-10-30, "Upscale Nightlife"): an upscale club set, never daytime: sleek black, tailored
 -- cuts, statement jackets (white leather, a red trench, pinstripe), a few leather harnesses (the Harness Part garment);
--- no hoodies, bucket hats, cargo, sneakers, brands or logos. Hina keeps her approved look (6e), the one with headphones.
+-- no hoodies, bucket hats, cargo, sneakers, brands or logos. Hina keeps her approved look (6e); the DJs, and only they, wear headphones.
 -- Each pool keeps two women to each man, and every look of a presentation wears one head (the classic Woman or Man
 -- Head), which HouseRules.roster splits the pool by. The approved 6e looks keep classic pants (Black Slacks under a
 -- skirt reads as dark tights); a look with layered shoes has none, since a classic pants texture paints its own shoes.
@@ -429,6 +431,37 @@ ClubLookData.LOOKS = table.freeze({
 		accessories = { ITEMS.BLACK_HEADPHONES },
 		intent = "The DJ: black hooded jacket over a black tee and black trousers, black headphones; long straight "
 			.. "black hair; light warm skin",
+	}),
+})
+
+-- The B2B DJs (brief 18 item 14): with Hina, three DJs sharing the booth through the club event, each a different
+-- upscale-nightlife take, each in black headphones like hers.
+ClubLookData.B2B_LOOKS = table.freeze({
+	look(FEMALE_BUILD, {
+		name = "Yena",
+		role = DJ,
+		skin = SKIN.HONEY,
+		scales = scales(0.97, 0.75, 0.97, 0.8, 0.2),
+		face = ITEMS.CLASSIC_FEMALE_FACE,
+		layered = { ITEMS.BLACK_WETSUIT_PANTS, ITEMS.BLACK_TANK, ITEMS.STRIPED_BUSINESS_COAT },
+		hair = ITEMS.WAVY_MIDDLE_PART_BLACK,
+		accessories = { ITEMS.BLACK_HEADPHONES },
+		shoes = SHOES.MILITARY_BOOTS_BLACK,
+		intent = "A DJ: charcoal pinstripe blazer over a black tank and sleek black leggings, black combat boots, "
+			.. "black headphones; wavy black middle-part hair; honey skin",
+	}),
+	look(MALE_BUILD, {
+		name = "Riku",
+		role = DJ,
+		skin = SKIN.TAN,
+		scales = scales(1.02, 0.86, 1, 0.4, 0.15),
+		face = ITEMS.MAN_FACE,
+		layered = { ITEMS.BLACK_SLIM_TROUSERS, ITEMS.BLACK_KNIT_SWEATER, ITEMS.BLACK_LEATHER_JACKET },
+		hair = ITEMS.SHORT_SLEEK_BROWN,
+		accessories = { ITEMS.BLACK_HEADPHONES, ITEMS.THICK_RIMMED_GLASSES },
+		shoes = SHOES.DRESS_BLACK,
+		intent = "A DJ: black leather jacket over a black knit and slim black trousers, black dress shoes, black "
+			.. "headphones and thick-rimmed glasses; short sleek brown hair; tan skin",
 	}),
 })
 

@@ -10,7 +10,8 @@
 -- MOTION.overhang[1] x len behind the front; the rear axle trails it (a tractrix at
 -- wheelbase len x (1 - both overhangs)); the body lies along the axles.
 -- Walkers: at a crossing (consecutive waypoints across a road), wait for the P walk; start
--- only while walk + flash left >= crossing length / WALK.speed.
+-- only while walk + flash left >= crossing length / WALK.speed. A route's free[k] is its leg k's
+-- (point k to the next) free width: the least room across it, square to it (walk_free).
 return {
 	GROUND_Z = -2000.0,
 	LEVELS = {
@@ -2321,27 +2322,35 @@ return {
 		routes = {{
 			name = "Dalbit plaza and market",
 			pts = {{68.0, -3.0, "street"}, {68.0, -20.0, "street"}, {170.0, -20.0, "street"}, {170.0, -38.0, "street"}, {170.0, -40.0, "street"}, {170.0, -68.0, "sunken"}, {170.0, -84.0, "sunken"}, {218.0, -84.0, "sunken"}, {218.0, -104.0, "sunken"}, {218.0, -106.0, "sunken"}, {218.0, -134.0, "street"}, {218.0, -140.0, "street"}, {68.0, -140.0, "street"}, {68.0, -20.0, "street"}},
+			free = {32.0, 25.0, 32.0, 0.0, 0.0, 0.0, 9.6, 8.6, 0.0, 0.0, 0.0, 19.8, 21.6, 32.0},
 		}, {
 			name = "West blocks circuit",
 			pts = {{283.5, -155.0, "street"}, {-35.0, -155.0, "street"}, {-35.0, -145.0, "street"}, {-65.0, -145.0, "street"}, {-65.0, -154.0, "street"}, {-397.0, -154.0, "street"}, {-397.0, 402.0, "street"}, {-65.0, 402.0, "street"}, {-65.0, 391.0, "street"}, {-35.0, 391.0, "street"}, {-35.0, 402.0, "street"}, {237.0, 402.0, "street"}, {253.0, 404.6, "street"}, {269.0, 402.0, "street"}, {283.5, 402.0, "street"}},
+			free = {6.0, 20.4, 32.0, 20.0, 7.8, 6.2, 5.17, 20.0, 32.0, 20.0, 5.17, 19.04, 19.04, 18.4, 5.38},
 		}, {
 			name = "Deck south: SE and SW bases",
 			pts = {{269.0, -8.0, "street"}, {269.0, -12.0, "street"}, {269.0, -60.0, "deck"}, {251.0, -64.0, "deck"}, {251.0, -278.0, "deck"}, {348.0, -278.0, "deck"}, {348.0, -385.3, "deck"}, {348.0, -278.0, "deck"}, {-137.0, -278.0, "deck"}, {-153.0, -294.0, "deck"}, {-153.0, -451.0, "deck"}, {-153.0, -294.0, "deck"}, {-137.0, -278.0, "deck"}, {251.0, -278.0, "deck"}, {251.0, -64.0, "deck"}, {269.0, -60.0, "deck"}, {269.0, -12.0, "street"}},
+			free = {0.0, 0.0, 16.0, 12.8, 19.9, 14.8, 14.8, 12.3, 20.1, 14.8, 14.8, 20.1, 12.3, 12.8, 16.0, 0.0, 0.0},
 		}, {
 			name = "Deck east: the Jade Pagoda",
 			pts = {{269.0, -8.0, "street"}, {269.0, -12.0, "street"}, {269.0, -60.0, "deck"}, {268.0, -72.0, "deck"}, {666.3, -72.0, "deck"}, {643.0, -72.0, "deck"}, {643.0, -64.0, "deck"}, {643.0, -16.0, "street"}, {643.0, 20.0, "street"}, {615.0, 20.0, "street"}, {615.0, -145.0, "street"}, {585.0, -145.0, "street"}, {585.0, -154.0, "street"}, {341.0, -154.0, "street"}, {341.0, -145.0, "street"}, {283.0, -145.0, "street"}, {283.0, -154.0, "street"}, {68.0, -154.0, "street"}, {68.0, -6.0, "street"}, {269.0, -6.0, "street"}},
+			free = {0.0, 0.0, 6.42, 14.8, 14.8, 12.8, 0.0, 0.0, 32.0, 18.2, 32.0, 20.0, 7.5, 32.0, 20.4, 32.0, 12.5, 19.4, 22.0, 32.0},
 		}, {
 			name = "Deck north: NW and NE-a",
 			pts = {{269.0, -8.0, "street"}, {269.0, -12.0, "street"}, {269.0, -60.0, "deck"}, {253.0, -60.0, "deck"}, {253.0, 470.0, "deck"}, {266.0, 567.0, "deck"}, {-158.18, 567.0, "deck"}, {266.0, 567.0, "deck"}, {266.0, 548.0, "deck"}, {401.2, 548.0, "deck"}, {266.0, 548.0, "deck"}, {253.0, 470.0, "deck"}, {253.0, -60.0, "deck"}, {269.0, -60.0, "deck"}, {269.0, -12.0, "street"}},
+			free = {0.0, 0.0, 0.0, 12.8, 27.1, 14.8, 14.8, 32.0, 14.8, 14.8, 27.15, 12.8, 0.0, 0.0, 0.0},
 		}, {
 			name = "Avenue-east circuit",
 			pts = {{490.0, 490.0, "street"}, {490.0, 458.0, "street"}, {351.0, 458.0, "street"}, {351.0, 402.0, "street"}, {341.0, 402.0, "street"}, {341.0, -67.5, "street"}, {585.0, -67.5, "street"}, {585.0, 402.0, "street"}, {351.0, 402.0, "street"}, {351.0, 458.0, "street"}},
+			free = {32.0, 18.07, 32.0, 18.4, 7.17, 6.5, 6.2, 5.17, 32.0, 22.33},
 		}, {
 			name = "Boulevard north",
 			pts = {{664.8, 20.0, "street"}, {615.0, 20.0, "street"}, {615.0, -145.0, "street"}, {585.0, -145.0, "street"}, {585.0, -154.0, "street"}, {341.0, -154.0, "street"}, {341.0, -145.0, "street"}, {283.0, -145.0, "street"}, {283.0, -154.0, "street"}, {68.0, -154.0, "street"}, {283.0, -154.0, "street"}, {283.0, -145.0, "street"}, {341.0, -145.0, "street"}, {341.0, -154.0, "street"}, {585.0, -154.0, "street"}, {585.0, -145.0, "street"}, {615.0, -145.0, "street"}, {615.0, 20.0, "street"}},
+			free = {26.0, 18.2, 32.0, 20.0, 7.5, 32.0, 20.4, 32.0, 12.5, 12.5, 32.0, 20.4, 32.0, 7.5, 20.0, 32.0, 18.2, 26.0},
 		}, {
 			name = "Boulevard crossing: SW",
 			pts = {{-210.0, -407.0, "street"}, {-210.0, -246.0, "street"}, {-78.0, -246.0, "street"}, {-78.0, -154.0, "street"}, {-65.0, -154.0, "street"}, {-65.0, -145.0, "street"}, {-35.0, -145.0, "street"}, {-35.0, -154.0, "street"}, {68.0, -154.0, "street"}, {-35.0, -154.0, "street"}, {-35.0, -145.0, "street"}, {-65.0, -145.0, "street"}, {-65.0, -154.0, "street"}, {-78.0, -154.0, "street"}, {-78.0, -246.0, "street"}, {-210.0, -246.0, "street"}},
+			free = {26.0, 10.37, 20.4, 19.4, 20.0, 32.0, 20.4, 6.0, 6.0, 20.4, 32.0, 20.0, 19.4, 20.4, 10.37, 26.0},
 		}},
 	},
 	GROUND = {

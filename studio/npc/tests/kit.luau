@@ -60,6 +60,8 @@ script = { Parent = { Plan = "./Plan" } }
 
 local HouseLookData = require("../HouseLookData")
 local ClubLookData = require("../../club/ClubLookData")
+local ClubberLookData = require("../../club/ClubberLookData")
+local Clubbers = require("../Clubbers")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 local SeatPrompt = require("../SeatPrompt")
@@ -127,6 +129,7 @@ local GARMENT_ENTRIES = {
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
 	Harness = { "Harness", "HarnessRing", "HarnessFit" },
+	Chain = { "Chain", "ChainFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -397,8 +400,98 @@ test("the look pools cover their wearers at the Normal crowd: no twins among the
 	truthy(#ClubLookData.EVENT_LOOKS >= CL.VipDancers, `{#ClubLookData.EVENT_LOOKS} event looks for VipDancers {CL.VipDancers}`)
 end)
 
-test("every garment in ClubLookData's looks is a Garments kind", function()
-	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+test("Kit.Npc.Garments.ChainFit has every fraction Garments.chain reads, the point under the collar", function()
+	local fit = N.Garments.ChainFit
+	for _, key in { "Link", "Thick", "Standoff", "NeckX", "Collar", "Point", "Pendant" } do
+		truthy(type(fit[key]) == "number" and fit[key] > 0, "Kit.Npc.Garments.ChainFit." .. key)
+	end
+	truthy(fit.Collar <= 1 and fit.Point < fit.Collar, "ChainFit: the V's point under the collar, inside the part")
+	truthy(fit.Links >= 1 and fit.Links == math.floor(fit.Links), "ChainFit.Links: a whole number of links")
+end)
+
+test("the clubber looks cover their share of the pit: no twins among Kit.ClubLife.ClubberShare of Dancers", function()
+	truthy(type(CL.ClubberShare) == "number" and CL.ClubberShare > 0 and CL.ClubberShare < 1,
+		`Kit.ClubLife.ClubberShare {CL.ClubberShare}: a share of the crowd`)
+	local wearers = Clubbers.count(CL.Dancers, CL.ClubberShare)
+	truthy(#ClubberLookData.LOOKS >= wearers, `{#ClubberLookData.LOOKS} clubber looks for {wearers} clubbers`)
+end)
+
+-- how many of a list of clubber looks are women's
+local function women(looks): number
+	local n = 0
+	for _, l in looks do
+		n += if l.gender == ClubberLookData.FEMALE then 1 else 0
+	end
+	return n
+end
+
+test("the clubber looks split between ClubLife's dancers and Life's guests: none in both, each covered, 2:1 kept", function()
+	local k = CL.ClubberDancerLooks
+	local slots = Clubbers.count(CL.Dancers, CL.ClubberShare)
+	eq(k, slots, "Kit.ClubLife.ClubberDancerLooks: one look per clubber dancer slot")
+	eq(N.ClubberDancerLooks, k, "Kit.Npc.ClubberDancerLooks, the Life script's copy")
+	local looks = ClubberLookData.LOOKS
+	local dancers, guests = Clubbers.partition(looks, k)
+	eq(#dancers, slots, "the dancers' looks: one for each clubber dancer, none worn twice")
+	eq(#dancers + #guests, #looks, "every look in one part")
+	local inDancers = {}
+	for _, l in dancers do
+		inDancers[l] = true
+	end
+	for _, l in guests do
+		truthy(not inDancers[l], `{l.name} is in both parts`)
+	end
+	-- a whole clubber party of the largest size wears no twins
+	local largest = 0
+	for size in N.PartySizes do
+		largest = math.max(largest, size)
+	end
+	truthy(#guests >= largest, `{#guests} guest looks for a party of {largest}`)
+	-- the pool's women's share kept in both parts, within one look; each part with women and men
+	local share = women(looks) / #looks
+	for name, part in { dancers = dancers, guests = guests } do
+		local w = women(part)
+		truthy(math.abs(w - share * #part) <= 1, `{name}: {w} women of {#part}, for a share of {share}`)
+		truthy(w > 0 and w < #part, `{name}: both women and men`)
+	end
+end)
+
+test("clubbers skip dinner: a route on which UMBRA's clubber chance applies takes in only UMBRA and the club", function()
+	local umbra = N.ClubberUmbra
+	local some = false
+	for key in N.Itineraries do
+		local route = string.split(key, ">")
+		if Clubbers.umbraClubber(route, 0, umbra) then
+			some = true
+			for _, venue in route do
+				truthy(venue == umbra.venue or N.Venues[venue].club,
+					`{key}: a clubber look at {venue}, which is neither {umbra.venue} nor a club`)
+			end
+		end
+	end
+	truthy(some, "no itinerary on which UMBRA's clubbers can come")
+end)
+
+test("UMBRA's clubber chance keeps the designed count: on the routes that start there, as on every route through it", function()
+	local umbra = N.ClubberUmbra
+	local takesIn, startsAt = 0, 0
+	for key, weight in N.Itineraries do
+		local route = string.split(key, ">")
+		if table.find(route, umbra.venue) then
+			takesIn += weight
+		end
+		if Clubbers.umbraClubber(route, 0, umbra) then
+			startsAt += weight
+		end
+	end
+	truthy(startsAt > 0, "no itinerary on which UMBRA's clubbers can come")
+	truthy(math.abs(umbra.chance * startsAt - umbra.design * takesIn) < 1e-9,
+		`chance {umbra.chance} on weight {startsAt}: expected {umbra.design} on weight {takesIn}`)
+	truthy(umbra.chance >= umbra.design and umbra.chance <= 1, `chance {umbra.chance}: from design {umbra.design}, at most 1`)
+end)
+
+test("every garment in ClubLookData's and ClubberLookData's looks is a Garments kind", function()
+	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS, ClubberLookData.LOOKS } do
 		for _, look in pool do
 			for _, kind in look.garments do
 				truthy(Garments.KINDS[kind], look.name .. " wears garment '" .. tostring(kind) .. "', not in Garments.KINDS")
@@ -689,6 +782,32 @@ test("the emote wheel's stop states and priority are real names, and its button 
 	eq(E.ButtonSize, CL.Client.ButtonSize, "ButtonSize")
 	eq(E.ButtonGap, CL.Client.ButtonGap, "ButtonGap")
 	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")
+end)
+
+test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every body clear of the booth", function()
+	local B = Kit.ClubLife.B2B
+	eq(#ClubLookData.B2B_LOOKS, B.Djs - 1, "B2B looks")
+	for _, l in ClubLookData.B2B_LOOKS do
+		eq(l.role, ClubLookData.DJ, l.name .. "'s role")
+	end
+	truthy(Kit.ClubLife.Anim[B.DropMove] ~= 0, "the drop move has an id")
+	truthy(Kit.ClubLife.Anim[B.StintMove] ~= 0, "the stint move has an id")
+	for side, gap in B.Clearance do
+		truthy(gap >= 0, "overlaps the booth's " .. side)
+	end
+	eq(#B.Wait, B.Djs - 1, "a waiting spot per DJ beside the primary")
+	for _, w in B.Wait do
+		truthy(math.abs(math.abs(w[2] - B.Deck[2]) - B.BodySpan) < 1e-9, "waiting shoulder to shoulder with the primary")
+	end
+	truthy(B.Wait[B.EntrySide] ~= nil, "the entry side is a waiting spot's side")
+	truthy(B.HandoverPhrases >= 1 and B.PhraseBeats > 0, "the phrase and the handover count")
+	truthy(B.TempoRange[2] == 2 * B.TempoRange[1], "the tempo range is one octave")
+	truthy(B.NominalBpm >= B.TempoRange[1] and B.NominalBpm < B.TempoRange[2], "the nominal tempo is in the range")
+	for _, name in B.LoungeMoves do
+		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "lounge move " .. name .. " has an id in Kit.Npc.Anim")
+	end
+	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
+	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
 end)
 
 -- ---------------------------------------------------------------- totals
