@@ -927,6 +927,21 @@ test("Clubbers.stay: a clubber stays through the night, never less than the usua
 	eq(Clubbers.stay(400, 30), 400, "near dawn: the usual stay still")
 end)
 
+test("lobbyPlaces: each fan at its lobby spot's point (not the { at, face } record), the photographer at its post",
+	function()
+	-- the points stand for world points (Life passes Vector3s): planOf is given one of these, never a record
+	local a, b, c, photo = { "A" }, { "B" }, { "C" }, { "Photo post" }
+	local spots = { { at = a, face = {} }, { at = b, face = {} }, { at = c, face = {} } }
+	local places = HouseRules.lobbyPlaces({ "Lobby", "Photo", "Lobby", "Lobby" }, spots, photo)
+	eq(places[1], a, "the first fan")
+	eq(places[2], photo, "the photographer, wherever it stands in the party")
+	eq(places[3], b, "the second fan")
+	eq(places[4], c, "the third fan")
+	eq(#places, 4, "a place each")
+	local ok = pcall(HouseRules.lobbyPlaces, { "Lobby", "Lobby" }, { spots[1] }, photo)
+	eq(ok, false, "a fan with no spot is an error, not a nil place")
+end)
+
 -- ---------------------------------------------------------------- totals
 test("roomAt: the private room whose rect holds the point, edges included; nil outside every room", function()
 	local rooms = { { key = "N4", rect = { 94, 204, 144, 240 } }, { key = "W3", rect = { 0, 136, 36, 166 } } }

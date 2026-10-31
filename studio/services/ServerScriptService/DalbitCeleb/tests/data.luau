@@ -1,11 +1,14 @@
 -- Offline cross-reference tests for the celebrity visits' data (phase 6b2): Kit.Celeb in the real Kit against
--- CelebLookData, CelebRules, Kit.Npc and Kit.Palette; CelebLookData against HouseLookData's catalogue items and skins,
--- Garments' kinds and every other look pool (no twins); and no U+00B7 in either. Run from the repo root with
+-- CelebLookData, CelebRules, Kit.Npc, Kit.Palette and Plan (the photographer's post); CelebLookData against
+-- HouseLookData's catalogue items and skins, Garments' kinds and every other look pool (no twins); and no U+00B7 in
+-- either. Run from the repo root with
 -- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh, which first makes the stubbed Kit copy this file loads
 -- (studio/npc/tests/kit.sh's step one; studio/npc/tests/kit.luau's header says why Kit needs it offline).
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+local Plan = require("../../../../npc/tests/.kitcheck/Plan")
 local CelebLookData = require("../CelebLookData")
+local HouseRules = require("../../../../npc/HouseRules")
 local CelebRules = require("../CelebRules")
 local CelebPrompts = require("../CelebPrompts")
 local HouseLookData = require("../../../../npc/HouseLookData")
@@ -263,6 +266,36 @@ test("HEXA's guest set (56): every visit's itinerary reaches the club's venue", 
 			end
 		end
 	end
+end)
+
+test("the photographer's post (49): clear of the host desk, its neighbours and the desk's approach", function()
+	local P = Plan
+	local pp = C.PhotoPost
+	local at = HouseRules.post(pp.rect, pp.side, pp.gap).at
+	-- a path agent's room round it (Life's place looks for a clear box of 2 * AgentRadius there)
+	local room = Kit.Npc.AgentRadius
+	local function gap(r)
+		local dx = math.max(r[1] - at[1], 0, at[1] - r[3])
+		local dy = math.max(r[2] - at[2], 0, at[2] - r[4])
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	for _, name in { "HOST_DESK", "MEAT_FRIDGE", "CORE" } do
+		check(gap(P[name]) >= room, string.format("the post (%.1f, %.1f) is within the agent's room of %s", at[1],
+			at[2], name))
+	end
+	check(pp.gap >= room, "the post stands nearer its side than the agent's room")
+	-- off the core door's lane to the hall and the host desk's primary approach (Plan.TARGETS' "host desk")
+	check(at[1] - room > P.CORE_DOOR[2] or at[1] + room < P.CORE_DOOR[1], "the post stands in the core door's lane")
+	local desk
+	for _, t in P.TARGETS do
+		if t.level == "main" and t.name == "host desk" then
+			desk = t
+		end
+	end
+	check(desk, "no Plan target host desk")
+	local d = desk.points[1]
+	check(math.abs(at[1] - d[1]) - room >= desk.width / 2 or math.abs(at[2] - d[2]) - room >= desk.width / 2,
+		"the post stands on the host desk's approach")
 end)
 
 -- a colour as Kit's offline stub makes it (Color3: { R, G, B } in 0..1)
