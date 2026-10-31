@@ -11,7 +11,7 @@ design is in the place's `Workspace.README` (sections cited as §).
   locked), 50,380 not structural (none locked), 0 unanchored; brief 21 (main 1bb23c9) swapped in Lower's
   GlassBar (smoked bronze), HwaExtras (the moved aging cabinet and soju fridge), HwaDetail (the glass bar's
   portal) and the new HwaDecor (DECISIONS b21-1 to b21-12), the rest as before;
-  `studio/snapshots/building.sums` 57712 / 659635073.
+  `studio/snapshots/building.sums` 57712 / 293417370.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
