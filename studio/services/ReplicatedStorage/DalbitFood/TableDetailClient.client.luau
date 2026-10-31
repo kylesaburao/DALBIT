@@ -13,6 +13,9 @@
 -- (LocalTransparencyModifier); a far one's show the slab. Every model carries TableKey and ItemId (the entry's name, a
 -- slab's name), and TableDetail.live maps it back (entryOf, slabOf; pieces maps a slab to its meat) for FoodClient's
 -- clicks and colours.
+-- Flair: a build notes the flair slots its recipe asked for with the entry's FlairId (TableDetail.worn); when 6c
+-- registers a slot's builder later (TableDetail.flair, after the first scan), every entry whose build asked for that
+-- slot is built again, so it wears the flair (a Cup on a glass, a Plate on a plate, the setting's slots alike).
 -- The recipes: FoodRecipes', and builder1's SettingRecipes when ReplicatedStorage.DalbitFood has it.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.TableDetailClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TableDetailClient.client.luau in the project folder.
@@ -66,7 +69,7 @@ local perEntry: { [string]: boolean } = {}
 local lastAt: Vector3?, lastFloor: string? = nil, nil
 
 -- ---------------------------------------------------------------- entries
--- entry -> { entry, key, id, model, dirty, full, pivot, unit }
+-- entry -> { entry, key, id, model, dirty, full, pivot, unit, slots (the flair slots its build asked for) }
 local records: { [Instance]: any } = {}
 local nextId = 0
 
@@ -119,7 +122,9 @@ local function build(rec)
 	if not fn then
 		return
 	end
+	TableDetail.worn() -- clear: what this build asks for is its own
 	local ok, model = pcall(fn, ownFolder(rec.key), attrs, entry)
+	rec.slots = TableDetail.worn()
 	if not ok then
 		warn("TableDetail: " .. tostring(attrs[A.Recipe]) .. " at " .. rec.key .. ": " .. tostring(model))
 	elseif typeof(model) == "Instance" then
@@ -140,6 +145,15 @@ local function later(rec)
 		end)
 	end
 end
+
+-- a flair slot's builder registered (6c's, maybe after these were built): every entry whose build asked for it again
+TableDetail.onFlair(function(slot: string)
+	for _, rec in records do
+		if rec.slots and rec.slots[slot] then
+			later(rec)
+		end
+	end
+end)
 
 local function changed(rec, name: string)
 	local model = rec.model

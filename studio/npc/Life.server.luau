@@ -751,7 +751,9 @@ local function alone(opts)
 end
 
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
--- says so, along path (a route's waypoints to goal, FoodBus.route) instead of a planned one when given; true on
+-- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of Food.followRoute's)
+-- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
+-- feet first, as a planned path's start, and goal last); true on
 -- arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is tried again after
 -- HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be rebuilding round
 -- a door or a car that moved. Its caller sets it onto its place once after that, where it does. A walker already there
@@ -773,10 +775,20 @@ local function go(r, goal, reach, to, keep, opts, path)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
+	local waypoints = nil
+	if path then
+		waypoints = { { Position = npc.root.Position - Vector3.new(0, rootHeight(npc), 0) } }
+		for _, p in path do
+			table.insert(waypoints, { Position = p })
+		end
+		if path[#path] ~= goal then
+			table.insert(waypoints, { Position = goal })
+		end
+	end
 	local since, tries, out = os.clock(), 0, false
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, path, keep, nil, opts)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, nil, opts)
 		tries += 1
 		opts = alone(opts)
 		if not ok or arrived or why ~= "NoPath" then
@@ -968,16 +980,58 @@ end
 -- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
 -- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
 -- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
--- waypoints to the first point: FoodBus.route), manners (false: an exact move, NpcWalk.walkTo's), party (the party's
--- walk handle, setWants')
+-- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: Food.followRoute),
+-- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants')
+-- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
+-- (go, along the run's points), each hop point stepped onto (NpcWalk.setOnto, facing the way it goes) after the time a
+-- stroll takes there (C.WalkSpeed); true at its end, else false and why as go's (a walk that failed, or "Halted" once
+-- keep() says no)
+function Food.followRoute(r, points, hops, keep)
+	local run = {}
+	local function walkRun()
+		if #run == 0 then
+			return true, nil
+		end
+		local goal = run[#run]
+		local ok, why = go(r, goal, C.SpotReach, nil, keep, nil, if #run > 1 then table.clone(run) else nil)
+		table.clear(run)
+		return ok, why
+	end
+	for i, p in points do
+		if hops[i] then
+			local ok, why = walkRun()
+			if not ok then
+				return false, why
+			end
+			local npc = r.npc
+			local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+			local d = (flat(p) - flat(feet)).Magnitude
+			task.wait(d / C.WalkSpeed)
+			if keep and not keep() then
+				return false, "Halted"
+			end
+			NpcWalk.setOnto(npc, p, if d > 1e-3 then facing(feet, p).Rotation else nil)
+		else
+			table.insert(run, p)
+		end
+	end
+	return walkRun()
+end
+
 local function walkWant(r, want)
 	local ok, why = false, nil
 	local keep = if want.halt then function()
 		return r.want == (want.parent or want)
 	end else nil
 	local opts = walkOpts(want)
-	for k = 1, math.min(#want.points, C.TargetTries) do
-		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then want.path else nil)
+	local path = want.path
+	if path and want.hops and next(want.hops) then
+		-- a route with scripted steps is followed first; the walk goes on from its end to the first point
+		ok, why = Food.followRoute(r, path, want.hops, keep)
+		path = nil
+	end
+	for k = 1, if why == "Halted" then 0 else math.min(#want.points, C.TargetTries) do
+		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
 		if ok or why == "Halted" then
 			break
 		end
@@ -1205,8 +1259,9 @@ function Food.ride(r, want)
 	end
 	if want.home and from then
 		local landing = Food.landing(from)
+		local path, hops = FoodBus.route(from, r.npc, r.npc.root.Position, landing)
 		walkWant(r, { kind = "Walk", points = { landing }, reach = C.SpotReach, reset = true, what = "Landing",
-			halt = true, parent = want, path = FoodBus.route(from, r.npc, r.npc.root.Position, landing) })
+			halt = true, parent = want, path = path, hops = hops })
 	end
 	if not keep() then
 		return false
@@ -2457,9 +2512,13 @@ local function serverWant(s, goal)
 	-- on a floor with a route (FoodBus.setRoute) the walk follows it; off its post's floor (a rider) a walk that gives
 	-- up is set onto its first point, so a ridden tray is always served
 	local here = Food.floorAt(s.npc.root.Position)
+	local path, hops = nil, nil
+	if points[1] then
+		path, hops = FoodBus.route(here, s.npc, s.npc.root.Position, points[1])
+	end
 	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
 		face = group and group.centre, what = "Table", halt = true, reset = here ~= postFloor or nil,
-		path = points[1] and FoodBus.route(here, s.npc, s.npc.root.Position, points[1]) }
+		path = path, hops = hops }
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting

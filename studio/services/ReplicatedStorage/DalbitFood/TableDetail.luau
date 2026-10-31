@@ -13,11 +13,19 @@
 --                                                            did, else the entry is rebuilt (a simple one always is)
 --       attrs are TableItems.read(entry): Pivot (a CFrame), Seed, Food, FlairId and the rest
 --   TableDetail.recipe(recipe) -> the definition, or nil
---   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate, Tongs)
+--   TableDetail.flair(slot, fn(itemId, attrs) -> Model?)     6c's flair builder for a slot (Chopsticks, Cup, Plate, Tongs);
+--                                                            then tells every onFlair listener the slot, so a builder
+--                                                            registered after the first scan reaches the pieces built
+--                                                            before it
+--   TableDetail.onFlair(cb(slot)) -> remove()                 a listener for flair registrations (TableDetailClient's:
+--                                                            it rebuilds the live entries that asked for that slot)
 --   TableDetail.flairFor(slot) -> fn?                        that builder
 --   TableDetail.wear(slot, id, attrs) -> Model?             flair id (an entry's FlairId) built by the slot's builder:
 --                                                            anchored, decor, unparented; nil without an id or a
---                                                            builder, or when the builder fails or gives no Model
+--                                                            builder, or when the builder fails or gives no Model.
+--                                                            A call with an id notes its slot, builder or not
+--   TableDetail.worn() -> { [slot] = true }                  the slots wear was called for with an id since the last
+--                                                            call, then cleared: a client reads it round each build
 --   TableDetail.near(wasNear, sameFloor, distance, cfg) -> boolean   one decision (cfg: Radius, Hysteresis)
 --   TableDetail.scan(units, at, floor, near, cfg) -> near', changed   every unit's: units { [id] = { centre, floor } }
 --       (centre and at anything with X, Y, Z; a unit is a table judged as one, by its key, or one entry of a table
@@ -25,13 +33,15 @@
 --       the set now, changed the ids that moved, sorted
 --   TableDetail.live                                          one client's models, shared by its scripts:
 --       entryOf [model] = entry; slabOf [model] = slab; pieces [slab] = the near meat model on it
--- Pure Luau at require (no Roblox API but in wear), so the offline tests drive it. ModuleScript at
+-- Pure Luau at require (no Roblox API but in wear, and warn where it exists), so the offline tests drive it. ModuleScript at
 -- ReplicatedStorage.DalbitFood.TableDetail. Mirror of studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau in
 -- the project folder.
 local TableDetail = {}
 
 local recipes: { [string]: any } = {}
 local flairs: { [string]: any } = {}
+local flairListeners: { (string) -> () } = {}
+local asked: { [string]: boolean } = {}
 
 function TableDetail.define(recipe: string, def)
 	assert(type(def) == "table" and type(def.full) == "function", "TableDetail.define: " .. tostring(recipe) .. " has no full")
@@ -44,6 +54,28 @@ end
 
 function TableDetail.flair(slot: string, fn)
 	flairs[slot] = fn
+	for _, cb in table.clone(flairListeners) do
+		local ok, err = pcall(cb, slot)
+		if not ok then
+			(warn or print)("TableDetail: a flair listener for " .. slot .. ": " .. tostring(err)) -- print offline
+		end
+	end
+end
+
+function TableDetail.onFlair(cb: (string) -> ()): () -> ()
+	table.insert(flairListeners, cb)
+	return function()
+		local i = table.find(flairListeners, cb)
+		if i then
+			table.remove(flairListeners, i)
+		end
+	end
+end
+
+function TableDetail.worn(): { [string]: boolean }
+	local out = asked
+	asked = {}
+	return out
 end
 
 function TableDetail.flairFor(slot: string)
@@ -52,6 +84,9 @@ end
 
 function TableDetail.wear(slot: string, id: any, attrs): Model?
 	local build = flairs[slot]
+	if id ~= nil then
+		asked[slot] = true
+	end
 	if id == nil or not build then
 		return nil
 	end

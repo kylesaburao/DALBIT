@@ -41,11 +41,14 @@
 -- the delivered models GiftFrom and GiftName and fires ServerStorage.DalbitFood.GiftDelivered (fromUserId, toTableKey,
 -- itemKey, recipients: the Players seated there).
 -- Routes (6b2's, builder4): FoodBus.setRoute(floor, fn) gives a floor (a Kit.Lifts floor key, e.g. Kit.Lifts.GARDEN) a
--- route fn(npc, from: Vector3, to: Vector3) -> { Vector3 }? : the waypoints a server walks from from to to there, in
--- order (followed instead of a planned path; to itself is the walk's goal), or nil for the normal pathfinding. fn nil
+-- route fn(npc, from: Vector3, to: Vector3) -> { Vector3 }?, hops? : the waypoints a server goes by from from to to
+-- there, in order, as bare feet-height Vector3s (Life makes them the walker's waypoints; followed instead of a planned
+-- path; to itself is the walk's goal), or nil for the normal
+-- pathfinding; hops, a set { [index] = true } of the waypoints reached by a scripted step (not on the navmesh: a
+-- stepping stone), the server set onto each after a stroll's time (Life's Food.followRoute), the others walked. fn nil
 -- clears it. On a floor with a route, a server's walk to a table and its walk back to the service lift's landing ask it
--- first (Life). FoodBus.route(floor, npc, from, to) is that ask: fn's waypoints, or nil (no route, nil, an empty list
--- or an error, warned)
+-- first (Life). FoodBus.route(floor, npc, from, to) is that ask: fn's waypoints and hops (a table, else nil), or nil (no
+-- route, nil, an empty list or an error, warned)
 -- Mirror of studio/npc/FoodBus.luau in the project folder.
 local FoodBus = {}
 
@@ -58,18 +61,21 @@ function FoodBus.setRoute(floor: string, fn)
 	FoodBus.routes[floor] = fn
 end
 
-function FoodBus.route(floor: string?, npc: any, from: Vector3, to: Vector3): { Vector3 }?
+function FoodBus.route(floor: string?, npc: any, from: Vector3, to: Vector3): ({ Vector3 }?, { [number]: boolean }?)
 	local fn = floor and FoodBus.routes[floor]
 	if not fn then
-		return nil
+		return nil, nil
 	end
-	local ok, points = pcall(fn, npc, from, to)
+	local ok, points, hops = pcall(fn, npc, from, to)
 	if not ok then
 		local say = warn or print -- offline (the tests) there is no warn
 		say("FoodBus: the route on " .. tostring(floor) .. ": " .. tostring(points))
-		return nil
+		return nil, nil
 	end
-	return if type(points) == "table" and #points > 0 then points else nil
+	if type(points) ~= "table" or #points == 0 then
+		return nil, nil
+	end
+	return points, if type(hops) == "table" then hops else nil
 end
 
 function FoodBus.setGiftRule(fn)

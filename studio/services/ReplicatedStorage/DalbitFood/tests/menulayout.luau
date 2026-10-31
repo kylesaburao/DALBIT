@@ -1,0 +1,544 @@
+-- Offline test of the MENU panel's layout (the pure module studio/services/ReplicatedStorage/DalbitFood/MenuLayout.luau,
+-- which MenuPanel draws from) and of the food's world text (Kit.Food.Models' TabletNote and GiftCard), against the house
+-- spacing rules (docs/ops/rules.md, "Screen UI": one base unit, nothing touching an edge; world displays one row, a
+-- margin inside the frame, padding and gaps from the same unit). On Kit's own values (Kit.Food.Menu, Kit.Display), at a
+-- landscape phone (844 x 390) and a desktop (1920 x 1080): every text one row and inside its box with the longest real
+-- words (MenuData's names, English lines and tags, Kit.Food.Menu's words, the counters at their widest), every box a
+-- gap of the spacing system from its neighbours and the panel's edge, the panel clear of the edge discs, the item list
+-- whole rows and the open orders' window whole lines. Plan.luau and Kit.luau are passed in as source text and loaded in
+-- a shim environment (as menu.luau's). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The title row's
+-- TABLE | SEAT label needs Kit.Food.Place's formats: without them its test prints SKIP.
+local MenuData = require("../MenuData")
+local MenuLayout = require("../MenuLayout")
+local SettingsRules = require("../../../../player/client/SettingsRules")
+
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+-- a colour with the methods Kit's other sections call while loading
+local function colour(r, g, b)
+	return { R = r, G = g, B = b, Lerp = function(self)
+		return self
+	end }
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return colour(r / 255, g / 255, b / 255)
+			end,
+			new = colour,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
+local V, D = Kit.Food.Menu, Kit.Display
+local PLACE = Kit.Food.Place -- the title row's formats; absent until builder1's places reach this branch
+
+-- ---------------------------------------------------------------- harness
+local passed, failed, skipped = 0, {}, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function skip(name: string, why: string)
+	table.insert(skipped, name)
+	print("SKIP  " .. name .. ": " .. why)
+end
+
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local EPS = 1e-9
+
+-- a 1-D span [a, b] `gap` or more clear of [c, d] (either side)
+local function apart(a: number, b: number, c: number, d: number, gap: number, what: string)
+	if not (b + gap <= c + EPS or d + gap <= a + EPS) then
+		error(string.format("%s: [%.2f, %.2f] and [%.2f, %.2f] not %.2f apart", what, a, b, c, d, gap), 2)
+	end
+end
+
+-- a 1-D span [a, b] inside [lo, hi] with `clear` at each end
+local function within(a: number, b: number, lo: number, hi: number, clear: number, what: string)
+	if not (a >= lo + clear - EPS and b <= hi - clear + EPS) then
+		error(string.format("%s: [%.2f, %.2f] not %.2f inside [%.2f, %.2f]", what, a, b, clear, lo, hi), 2)
+	end
+end
+
+-- ---------------------------------------------------------------- text widths
+-- The client measures with TextService (HudText.width: LabelFont, GothamSSm Medium, in capitals). Offline: MEASURED,
+-- widths read in Studio with TextService:GetTextBoundsAsync on that face (TestPlace2, 2026-10-31), used as they are;
+-- any other text is the sum of LETTERS, per-character advances of the same face at the measured sizes (Montserrat
+-- Medium's proportions, the closest face on disk, scaled per size so its alphabet, digits and punctuation match the
+-- measured runs), times 1 + SLACK. FIXTURE_AT: the text sizes (Kit.Display's names) the widths were read at; a Kit size
+-- that differs scales them.
+local FIXTURE_AT = { Chip = 14, Label = 12 }
+local MEASURED = {
+	Chip = {
+		["CULTIVATED WAGYU FLIGHT"] = 173.5, ["DALBIT CHAMPAGNE TOWER"] = 177.5, ["MIDNIGHT NAENGMYEON"] = 157.5,
+		["UMBRA OLD FASHIONED"] = 153.5, ["BLACKOUT CHOCOLATE"] = 148, ["STAGE CORN DOGS"] = 118.5,
+		["LIGHTSTICK SODA"] = 109.5, ["10 / 10"] = 35, ["CHECK"] = 43, ["JOIN"] = 29, ["SEND"] = 35, ["PICK"] = 29,
+		["WAIT FOR DELIVERY"] = 125, ["TABLE FULL"] = 73, ["ORDER 24"] = 62.5, ["AFTER DARK"] = 77.5, ["SIGNATURE"] = 71,
+		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 221.5, ["0123456789"] = 71, ["'-,/:"] = 17.5,
+	},
+	Label = {
+		["STACKED COUPES FOR THE BOOTH"] = 190.5, ["SHARING BOARD, CUTS AND SSAM"] = 187,
+		["BOURBON, JUJUBE, BLACK SUGAR"] = 187, ["MELTING DOME, WARM CARAMEL"] = 182, ["UNBROKEN"] = 63.5,
+		["TABLE 144 / 144"] = 82.5, ["CHEF'S PLATE"] = 75, ["NO TABLE SEATED TO SEND TO"] = 167.5,
+		["ABCDEFGHIJKLMNOPQRSTUVWXYZ"] = 193, ["0123456789"] = 61.5, ["'-,/:|"] = 18.5,
+	},
+}
+local LETTERS = {
+	Chip = {
+		["A"] = 8.64, ["B"] = 8.93, ["C"] = 8.53, ["D"] = 9.75, ["E"] = 7.91, ["F"] = 7.49, ["G"] = 9.11, ["H"] = 9.58,
+		["I"] = 3.66, ["J"] = 6.05, ["K"] = 8.48, ["L"] = 7.01, ["M"] = 11.27, ["N"] = 9.58, ["O"] = 9.91, ["P"] = 8.52,
+		["Q"] = 9.91, ["R"] = 8.58, ["S"] = 7.33, ["T"] = 6.93, ["U"] = 9.33, ["V"] = 8.4, ["W"] = 13.29, ["X"] = 7.94,
+		["Y"] = 7.63, ["Z"] = 7.75, ["0"] = 8.02, ["1"] = 4.45, ["2"] = 6.91, ["3"] = 6.88, ["4"] = 8.05, ["5"] = 6.91,
+		["6"] = 7.42, ["7"] = 7.19, ["8"] = 7.75, ["9"] = 7.42, ["'"] = 2.63, ["-"] = 4.79, [","] = 2.84, ["/"] = 4.4,
+		[":"] = 2.84, ["|"] = 3.74, ["."] = 2.84, ["&"] = 8.58, ["("] = 4.22, [")"] = 4.23, ["+"] = 7.28, ["!"] = 3.35,
+		["?"] = 7.17, ["%"] = 10.55, [" "] = 2.71,
+	},
+	Label = {
+		["A"] = 7.53, ["B"] = 7.78, ["C"] = 7.43, ["D"] = 8.49, ["E"] = 6.89, ["F"] = 6.53, ["G"] = 7.94, ["H"] = 8.35,
+		["I"] = 3.19, ["J"] = 5.27, ["K"] = 7.39, ["L"] = 6.11, ["M"] = 9.82, ["N"] = 8.35, ["O"] = 8.64, ["P"] = 7.42,
+		["Q"] = 8.64, ["R"] = 7.47, ["S"] = 6.38, ["T"] = 6.03, ["U"] = 8.13, ["V"] = 7.32, ["W"] = 11.58, ["X"] = 6.92,
+		["Y"] = 6.65, ["Z"] = 6.75, ["0"] = 6.95, ["1"] = 3.86, ["2"] = 5.98, ["3"] = 5.96, ["4"] = 6.97, ["5"] = 5.98,
+		["6"] = 6.43, ["7"] = 6.23, ["8"] = 6.71, ["9"] = 6.43, ["'"] = 2.29, ["-"] = 4.17, [","] = 2.47, ["/"] = 3.84,
+		[":"] = 2.47, ["|"] = 3.26, ["."] = 2.47, ["&"] = 7.47, ["("] = 3.67, [")"] = 3.68, ["+"] = 6.34, ["!"] = 2.92,
+		["?"] = 6.24, ["%"] = 9.18, [" "] = 3.02,
+	},
+}
+-- the estimate's allowance: its worst miss on MEASURED is about 1.2% (the test below holds it under SLACK)
+local SLACK = 0.02
+
+local function sum(text: string, size: string): number
+	local w = 0
+	for _, code in utf8.codes(text) do
+		local c = utf8.char(code)
+		w += assert(LETTERS[size][c], "no width for " .. c)
+	end
+	return w
+end
+-- `text`'s width at Kit's ChipTextSize or LabelTextSize, in capitals (HudText.width's)
+local function measure(text: string, size: string): number
+	local up = string.upper(text)
+	local px = D[size .. "TextSize"]
+	local w = MEASURED[size][up] or sum(up, size) * (1 + SLACK)
+	return w * px / FIXTURE_AT[size]
+end
+-- a number of `digits` digits in the widest digit (a counter at its widest)
+local function widest(digits: number, size: string): string
+	local best, bestW = "0", 0
+	for d = 0, 9 do
+		local w = LETTERS[size][tostring(d)]
+		if w > bestW then
+			best, bestW = tostring(d), w
+		end
+	end
+	return string.rep(best, digits)
+end
+
+test("the width estimate: within SLACK of every measured run", function()
+	for size, runs in MEASURED do
+		for text, w in runs do
+			local est = sum(text, size)
+			truthy(math.abs(est - w) <= SLACK * w, string.format("%s at %s: estimate %.1f, measured %.1f", text, size, est,
+				w))
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- the screens
+-- the viewport (which sets the scale) and the topbar's inset over it (Roblox's, not a Kit value; the panel's GUI does
+-- not ignore it), as studio/lifts/tests/hud.luau's
+local TOPBAR = 58
+local PHONE = { name = "844 x 390", width = 844, view = 390 }
+local DESKTOP = { name = "1920 x 1080", width = 1920, view = 1080 }
+local SCREENS = { PHONE, DESKTOP }
+
+local L = MenuLayout.new(V, measure)
+local chipPad, gap, chipH = V.ChipPaddingX, V.RowGap, V.ChipHeight
+
+-- the most category chips any place shows (every unlock held)
+local function mostTabs(): number
+	local most = 0
+	local function held()
+		return true
+	end
+	for _, place in string.split(V.Places, ",") do
+		local n = 0
+		for _, name in MenuData.categories(V) do
+			if MenuData.tabShown(MenuData.items, name, place, held) then
+				n += 1
+			end
+		end
+		most = math.max(most, n)
+	end
+	return most
+end
+local MOST_TABS = mostTabs()
+
+-- The panel on `screen` with `tabs` chips: its scale, its box in screen px (x, y, w, h), its height in GUI units, its
+-- list's height and rows, whether the chips scroll, the head's height, and the disc column's left edge (px).
+local function at(screen, tabs: number)
+	local s = SettingsRules.scale(screen.view, V)
+	local sw, sh = screen.width, screen.view - TOPBAR
+	local contentH, listH, rows, scroll, headH = MenuLayout.fit(L, V, tabs, sh / s - 2 * V.ScreenMargin)
+	local discRight = sw - V.ScreenMargin * s
+	local right, top, h = SettingsRules.panel(discRight, sh / 2, V.ButtonSize * s, contentH * s, sh, s, V)
+	return {
+		s = s, sw = sw, sh = sh, x = right - V.PanelWidth * s, y = top, w = V.PanelWidth * s, h = h,
+		contentH = contentH, listH = listH, rows = rows, scroll = scroll, headH = headH,
+		discLeft = discRight - V.ButtonSize * s,
+	}
+end
+
+-- ---------------------------------------------------------------- the grid
+test("Kit.Food.Menu: every size on the Unit grid, the chips whole Units, the orders' window whole lines", function()
+	for _, name in { "PanelWidth", "RowHeight", "NameHeight", "GlyphSize", "OrdersHeight" } do
+		eq(V[name] % D.Unit, 0, name .. " on the grid")
+	end
+	eq(L.cellW % D.Unit, 0, "a category chip's width")
+	eq(V.OrdersHeight, V.OrdersLines * V.LabelHeight + (V.OrdersLines - 1) * V.RowGap, "OrdersHeight: whole lines")
+	for _, name in Kit.DisplaySpacing do
+		eq(V[name], D[name], name .. " copied from Kit.Display")
+	end
+	truthy(V.ChipTextSize <= V.NameHeight and V.LabelTextSize <= V.LabelHeight, "a text inside its line's height")
+	truthy(V.LabelHeight <= V.NameHeight, "a tag inside the name's line")
+end)
+
+-- ---------------------------------------------------------------- the panel on the screen
+for _, screen in SCREENS do
+	test(screen.name .. ": the panel inside the margins, ButtonGap clear of the edge discs, the list whole rows", function()
+		for tabs = 1, MOST_TABS do
+			local a = at(screen, tabs)
+			local what = string.format("%s, %d chips:", screen.name, tabs)
+			truthy(a.contentH * a.s <= a.sh - 2 * V.ScreenMargin * a.s + EPS,
+				string.format("%s the panel (%.1f px) inside the screen's margins (%.1f px)", what, a.contentH * a.s,
+					a.sh - 2 * V.ScreenMargin * a.s))
+			within(a.y, a.y + a.h, 0, a.sh, V.ScreenMargin * a.s, what .. " the panel's height on the screen")
+			within(a.x, a.x + a.w, 0, a.sw, V.ScreenMargin * a.s, what .. " the panel's width on the screen")
+			apart(a.x, a.x + a.w, a.discLeft, a.sw - V.ScreenMargin * a.s, V.ButtonGap * a.s, what .. " panel and discs")
+			eq(a.listH, L.list(a.rows), what .. " the list whole rows")
+			truthy(a.rows >= 1 and a.rows <= V.ListRows, what .. " one to ListRows rows")
+			eq(a.contentH % D.Unit, 0, what .. " the panel's height on the grid")
+			truthy(a.rows >= V.MinListRows, string.format("%s %d item rows, under MinListRows", what, a.rows))
+			print(string.format("      %s scale %.2f, panel %.1f x %.1f px, %d item rows, chips %s", what, a.s, a.w, a.h,
+				a.rows, if a.scroll then "in one scrolling row" else "in their grid"))
+		end
+	end)
+end
+
+test("1920 x 1080: the list shows ListRows whole rows, the chips in their grid", function()
+	local a = at(DESKTOP, MOST_TABS)
+	eq(a.rows, V.ListRows, "rows")
+	eq(a.scroll, false, "a tall screen keeps the grid")
+end)
+
+test("844 x 390: the chips in one scrolling row of the grid's chips, RowGap apart, once the grid would cost a row", function()
+	local a = at(PHONE, MOST_TABS)
+	eq(a.scroll, true, "the phone's chips scroll")
+	eq(select(2, L.head(MOST_TABS, true)), a.headH, "the head: the title row and one row of chips")
+	eq(L.chipsW(MOST_TABS), MOST_TABS * L.cellW + (MOST_TABS - 1) * gap, "the row's width: the grid's chips RowGap apart")
+	truthy(L.chipsW(MOST_TABS) > L.innerW, "it runs past the panel: it scrolls")
+	-- a grid of one row is the scrolling row's height: no switch is needed
+	eq(select(4, MenuLayout.fit(L, V, V.ChipColumns, PHONE.view)), false, "one row of chips keeps the grid")
+end)
+
+-- the sections down the panel (GUI units): each SectionGap from the next, PanelPadding from the panel's edges
+test("both screens: the sections PanelPadding inside the panel and SectionGap apart", function()
+	for _, screen in SCREENS do
+		local a = at(screen, MOST_TABS)
+		local spans, y = {}, V.PanelPadding
+		for _, h in { a.headH, a.listH, L.barH, L.ordersBoxH } do
+			table.insert(spans, { y, y + h })
+			y += h + V.SectionGap
+		end
+		for i, sp in spans do
+			within(sp[1], sp[2], 0, a.contentH, V.PanelPadding, screen.name .. " section " .. i)
+			if i > 1 then
+				apart(spans[i - 1][1], spans[i - 1][2], sp[1], sp[2], V.SectionGap, screen.name .. " sections " .. i)
+			end
+		end
+		eq(spans[#spans][2] + V.PanelPadding, a.contentH, screen.name .. " the panel ends PanelPadding under its last")
+	end
+end)
+
+-- ---------------------------------------------------------------- the head
+-- a text `w` wide inside a chip `chipW` wide, ChipPaddingX in from its ends
+local function inChip(w: number, chipW: number, what: string)
+	truthy(w <= chipW - 2 * chipPad + EPS, string.format("%s: %.1f in a chip of %.1f less ChipPaddingX", what, w, chipW))
+end
+
+test("the category chips: every word one row inside its chip", function()
+	for _, name in MenuData.categories(V) do
+		inChip(measure(name, "Chip"), L.cellW, name)
+	end
+	eq(L.cellW * V.ChipColumns + (V.ChipColumns - 1) * gap, L.innerW, "ChipColumns chips RowGap apart fill the width")
+end)
+
+test("the title row: MENU, the gift titles and notes inside the title, clear of SEND", function()
+	inChip(measure(V.SendText, "Chip"), L.sendW, "SEND")
+	local longest = ""
+	for _, item in MenuData.items do
+		if measure(item.name, "Label") > measure(longest, "Label") then
+			longest = item.name
+		end
+	end
+	local words = { V.Title, V.GiftTitleItem, string.format(V.GiftTitleTable, longest), V.GiftSent, V.GiftRefused }
+	for k, w in V do
+		if type(k) == "string" and string.sub(k, 1, 8) == "GiftWord" then
+			table.insert(words, w)
+		end
+	end
+	for _, giftsOn in { false, true } do
+		local titleW, _, right = L.title(giftsOn, nil)
+		for _, text in words do
+			truthy(measure(text, "Label") <= titleW + EPS, string.format("%s (%.1f) in the title (%.1f)", text,
+				measure(text, "Label"), titleW))
+		end
+		if giftsOn then
+			apart(0, titleW, L.innerW - L.sendW, L.innerW, gap, "the title and SEND")
+			eq(right, L.sendW + gap, "SEND's inset")
+		end
+	end
+end)
+
+if PLACE then
+	test("the title row: MENU, TABLE | SEAT (a WhereNameMax name) and SEND one row, RowGap apart", function()
+		-- a WhereNameMax name in the letters of a real one, and a two-digit seat in the widest digit
+		local seed = "SKY GARDEN LOUNGE "
+		local name = string.sub(string.rep(seed, math.ceil(V.WhereNameMax / #seed)), 1, V.WhereNameMax)
+		local seat = tonumber(widest(2, "Label")) :: number
+		for _, where in { MenuLayout.where(PLACE, name, seat) :: string, MenuLayout.where(PLACE, "", seat) :: string,
+			MenuLayout.where(PLACE, name, nil) :: string } do
+			for _, giftsOn in { false, true } do
+				local titleW, whereW, right = L.title(giftsOn, where)
+				local what = string.format("%s%s:", where, if giftsOn then " with SEND" else "")
+				truthy(measure(where, "Label") <= whereW + EPS, what .. " in its box")
+				truthy(measure(V.Title, "Label") <= titleW + EPS, string.format("%s %s (%.1f) in the title (%.1f)",
+					what, V.Title, measure(V.Title, "Label"), titleW))
+				local whereX = L.innerW - right - whereW
+				within(whereX, whereX + whereW, 0, L.innerW, 0, what .. " the label in the row")
+				apart(0, titleW, whereX, whereX + whereW, gap, what .. " the title and the label")
+				if giftsOn then
+					apart(whereX, whereX + whereW, L.innerW - L.sendW, L.innerW, gap, what .. " the label and SEND")
+				end
+			end
+		end
+		eq(MenuLayout.where(PLACE, nil, nil), nil, "no name, no seat: no label")
+	end)
+else
+	skip("the title row's TABLE | SEAT label", "Kit.Food.Place is not in this Kit (builder1's places, on main)")
+end
+
+-- ---------------------------------------------------------------- the item rows
+test("the item rows: glyph, name over English line, tag and the count's chips one row each, RowGap apart", function()
+	-- across: the glyph, the text, the count's group, each RowGap from the next, inside the list's row
+	local glyph, text, group = { 0, V.GlyphSize }, { L.textX, L.textX + L.textW }, { L.rowW - L.groupW, L.rowW }
+	apart(glyph[1], glyph[2], text[1], text[2], gap, "the glyph and the text")
+	apart(text[1], text[2], group[1], group[2], gap, "the text and the count")
+	within(group[1], group[2], 0, L.rowW, 0, "the count in the row")
+	-- down: each centred in RowHeight, inside it
+	for _, h in { V.GlyphSize, V.NameHeight + V.LabelHeight, chipH } do
+		truthy(h <= V.RowHeight, "a part inside the row's height")
+	end
+	-- inside the group: -, the count, +, RowGap apart; their words inside them
+	local minus, count, plus = { 0, chipH }, { chipH + gap, chipH + gap + L.countW }, { L.groupW - chipH, L.groupW }
+	apart(minus[1], minus[2], count[1], count[2], gap, "- and the count")
+	apart(count[1], count[2], plus[1], plus[2], gap, "the count and +")
+	truthy(measure(string.format(V.CountFormat, V.MaxPerItem, V.MaxPerItem), "Chip") <= L.countW + EPS, "10 / 10")
+	inChip(measure(V.MinusText, "Chip"), chipH, "-")
+	inChip(measure(V.PlusText, "Chip"), chipH, "+")
+	inChip(measure(V.GiftPickText, "Chip"), L.groupW, "PICK")
+	-- every item: its name whole (no cut) with its tag RowGap after it, inside the text's width; its English line too
+	for _, item in MenuData.items do
+		local nameW, tagX = L.name(item.name, item.tag)
+		local full = measure(item.name, "Chip")
+		truthy(full <= nameW + EPS, string.format("%s (%.1f) cut to %.1f", item.name, full, nameW))
+		if item.tag then
+			local tagW = L.tagW(item.tag)
+			eq(tagX, nameW + gap, item.name .. ": its tag RowGap after the name")
+			truthy(tagX + tagW <= L.textW + EPS, string.format("%s: its tag ends at %.1f past %.1f", item.name,
+				tagX + tagW, L.textW))
+			truthy(measure(item.tag, "Label") + 2 * gap <= tagW + EPS, item.tag .. ": RowGap inside its ring")
+		end
+		local english = measure(item.english, "Label")
+		truthy(english <= L.textW + EPS, string.format("%s's English (%.1f) past the text's %.1f", item.name, english,
+			L.textW))
+	end
+	print(string.format("      the text column %.1f", L.textW))
+end)
+
+test("the gift table rows and the list's notes: one row each, clear of the SEND chip", function()
+	inChip(measure(V.GiftToText, "Chip"), L.toW, "a table's SEND")
+	apart(0, L.targetW, L.rowW - L.toW, L.rowW, gap, "a table's words and its SEND")
+	truthy(measure(string.format(V.TableFormat, widest(3, "Chip")), "Chip") <= L.targetW, "a table's name")
+	truthy(measure(string.format(V.SeatedFormat, tonumber(widest(2, "Label"))), "Label") <= L.targetW, "its seated count")
+	for _, words in { V.GiftNoTables, V.NoItems } do
+		truthy(measure(words, "Label") <= L.rowW, words .. " in the list")
+	end
+end)
+
+-- ---------------------------------------------------------------- the order bar and YOUR ORDERS
+test("the counters: YOU and TABLE at their widest, one row each, RowGap apart", function()
+	local you = string.format(V.OpenPlayerFormat, V.MaxOpenPerPlayer, V.MaxOpenPerPlayer)
+	local three = tonumber(widest(3, "Label"))
+	local tableW = string.format(V.OpenTableFormat, three, three)
+	for _, text in { you, tableW } do
+		truthy(measure(text, "Label") <= L.counterW + EPS, string.format("%s (%.1f) in %.1f", text, measure(text,
+			"Label"), L.counterW))
+	end
+	eq(2 * L.counterW + gap, L.innerW, "the two halves RowGap apart across the bar")
+end)
+
+test("ORDER, CHECK and JOIN: one row each, RowGap apart, filling the bar; ORDER whole Units", function()
+	for _, join in { false, true } do
+		local orderW = L.orderW(join)
+		local total = orderW + gap + L.buttonW + (if join then gap + L.buttonW else 0)
+		eq(total, L.innerW, "the bar's width" .. (if join then " with JOIN" else ""))
+		eq(orderW % D.Unit, 0, "ORDER's width on the grid")
+		for _, words in { string.format(V.OrderFormat, V.MaxPerOrder), V.HeldWordPlayerFull, V.HeldWordTableFull } do
+			inChip(measure(words, "Chip"), orderW, words .. (if join then " beside JOIN" else ""))
+		end
+	end
+	inChip(measure(V.CheckText, "Chip"), L.buttonW, "CHECK")
+	inChip(measure(V.JoinText, "Chip"), L.buttonW, "JOIN")
+end)
+
+test("an open order's line: its first item, then +N MORE for its other kinds", function()
+	eq(MenuLayout.orderLine(V, {}), "", "no items")
+	local one = { count = 2, name = "SOJU" }
+	eq(MenuLayout.orderLine(V, { one }), string.format(V.OrderLineFormat, 2, "SOJU"), "one kind")
+	eq(MenuLayout.orderLine(V, { one, one, one }), string.format(V.OrderLineFormat, 2, "SOJU") .. V.OrderLineSeparator
+		.. string.format(V.MoreFormat, 2), "three kinds")
+end)
+
+test("YOUR ORDERS: the heading, the words and the state one row each, the state RowGap from the words", function()
+	truthy(measure(V.OrdersHeading, "Label") <= L.innerW, "the heading")
+	truthy(measure(V.NoOrders, "Label") <= L.rowW, "NO OPEN ORDERS")
+	local states = {}
+	for _, state in string.split(V.States, ",") do
+		if state ~= V.StepState then
+			table.insert(states, V["State" .. state])
+		end
+	end
+	for _, step in string.split(V.Steps, ",") do
+		table.insert(states, V["Step" .. step])
+	end
+	table.insert(states, V.CheckTotal)
+	for _, word in states do
+		truthy(measure(word, "Label") <= L.stateW + EPS, word .. " in the state's column")
+	end
+	local wordsW = L.rowW - L.stateW - gap
+	truthy(measure(V.CheckThanks, "Label") <= wordsW, "THANK YOU in the words' column")
+	-- the longest first item at MaxPerItem, and +9 MORE: one row beside the state
+	local longest = ""
+	for _, item in MenuData.items do
+		if measure(item.name, "Label") > measure(longest, "Label") then
+			longest = item.name
+		end
+	end
+	local more = tonumber(widest(1, "Label")) :: number
+	local line = string.format(V.OrderLineFormat, V.MaxPerItem, longest) .. V.OrderLineSeparator
+		.. string.format(V.MoreFormat, more)
+	truthy(measure(line, "Label") <= wordsW + EPS, string.format("%s (%.1f) in the words' %.1f", line,
+		measure(line, "Label"), wordsW))
+	apart(0, wordsW, L.rowW - L.stateW, L.rowW, gap, "the words and the state")
+	eq(L.ordersBoxH, V.LabelHeight + gap + V.OrdersLines * V.LabelHeight + (V.OrdersLines - 1) * gap,
+		"the heading over OrdersLines whole lines")
+end)
+
+-- ---------------------------------------------------------------- the world text
+-- A world display's words (Kit.Food.Models) in studs: their width at LabelTextSize times the display's Px (studs a
+-- spacing px), the estimate's face standing in for the house sign type (Kit.Detail.SIGN_FONT, Gotham Medium)
+local M = Kit.Food.Models
+
+test("the tablet's note: each line one row, Margin inside the screen, the lines Gap apart", function()
+	local n, t = M.TabletNote, M.Tablet
+	local screenW, screenH = t.W - 2 * t.Bezel, t.D - 2 * t.Bezel
+	eq(n.Px, n.Line / D.LabelTextSize, "Px: the spacing system at the note's text size")
+	eq(n.Margin, D.PanelPadding * n.Px, "the margin: PanelPadding")
+	eq(n.Gap, D.RowGap * n.Px, "the gap: RowGap")
+	truthy(n.Line <= n.Row, "a line's text inside its row")
+	truthy(n.Lines * n.Row + (n.Lines - 1) * n.Gap + 2 * n.Margin <= screenH + EPS, "the lines inside the screen's height")
+	for _, words in { V.TabletOnItsWay, V.CheckThanks, V.CheckTotal } do
+		local w = measure(words, "Label") / D.LabelTextSize * n.Line
+		truthy(w <= screenW - 2 * n.Margin + EPS, string.format("%s (%.3f studs) in the screen's %.3f less its margins",
+			words, w, screenW))
+	end
+	print(string.format("      screen %.2f x %.2f studs, margin %.3f, row %.3f, gap %.3f", screenW, screenH, n.Margin,
+		n.Row, n.Gap))
+end)
+
+test("the gift card: FROM over a 20-character name, each one row, Gap apart, Margin inside a face", function()
+	local g = M.GiftCard
+	local face = math.sqrt(g.H * g.H + (g.Base / 2) ^ 2)
+	eq(g.Margin, D.PanelPadding * g.Px, "the margin: PanelPadding")
+	eq(g.Gap, D.RowGap * g.Px, "the gap: RowGap")
+	truthy(g.Text <= g.Row and 2 * g.Row + g.Gap + 2 * g.Margin <= face + EPS, "the rows and margins inside a face")
+	truthy(g.Margin >= g.Trim.H, "the rows clear of the brass strip")
+	local room = g.W - 2 * g.Margin
+	local function studs(words: string): number
+		return measure(words, "Label") / D.LabelTextSize * g.Text
+	end
+	truthy(studs(g.From) <= room + EPS, "FROM at full size")
+	-- the longest Roblox display name, 20 characters, in letters of every width (the alphabet's first 20), at full size
+	local name = string.sub("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 1, 20)
+	truthy(studs(name) <= room + EPS, string.format("%s (%.3f studs) in the face's %.3f less margins", name,
+		studs(name), room))
+	-- only past that a name is set smaller, one row: twenty of the widest letter
+	local widestName = string.rep("W", 20)
+	print(string.format("      a face %.3f wide less margins: %s %.3f at full size; %s set at %.0f%%", room, name,
+		studs(name), widestName, 100 * math.min(1, room / studs(widestName))))
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed, %d skipped", passed, #failed, #skipped))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
+print("ALL PASS")

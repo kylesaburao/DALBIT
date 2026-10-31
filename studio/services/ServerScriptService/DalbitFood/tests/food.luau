@@ -584,6 +584,180 @@ test("Kit: the tablet place's names are strings; its tag and key are not a grill
 	end
 end)
 
+-- builder4's tablet places (6b2, origin/23-builder4): Key, Place, Name, seats, whether it builds a tablet
+local PLACES6B2 = {
+	{ "Cart_1", "Cart", "DRINKS CART", 2, true },
+	{ "Cart_Garden", "Cart", "WIND PORTAL", 10, false },
+	{ "Cart_Lounge", "Cart", "HALL LOUNGE", 8, false },
+	{ "GlassBar_1", "GlassBar", "GLASS BAR", 7, true },
+	{ "GlassBar_Lounge", "GlassBar", "BAR LOUNGE", 35, false },
+	{ "Umbra_1", "Umbra", "UMBRA", 82, true },
+	{ "Eclipse_1", "Eclipse", "ECLIPSE", 72, true },
+	{ "Jeongja_1", "Jeongja", "SKY GARDEN", 4, true },
+}
+
+test("tabletPlace with 6b2's Attachments: Name and Tablet read; a long or empty Name refused; Tablet only false turns it off", function()
+	local K, M = Kit.Food.Table, Kit.Food.Menu
+	for _, p in PLACES6B2 do
+		local attrs = { [K.TabletPlaceAttribute] = p[2], [K.TabletPlaceKeyAttribute] = p[1],
+			[K.TabletPlaceTitleAttribute] = p[3] }
+		if not p[5] then
+			attrs[K.TabletPlaceTabletAttribute] = false
+		end
+		local r, why = FoodRules.tabletPlace(attrs, K, M)
+		eq(why, nil, p[1])
+		eq(r and r.name, p[3], p[1] .. "'s name")
+		eq(r and r.tablet, p[5], p[1] .. "'s tablet")
+	end
+	local base = { [K.TabletPlaceAttribute] = "Cart", [K.TabletPlaceKeyAttribute] = "Cart_1" }
+	local r = FoodRules.tabletPlace(base, K, M) :: any
+	eq(r.name, nil, "no Name: the place's words are the panel's")
+	eq(r.tablet, true, "no Tablet attribute: a tablet")
+	local long = table.clone(base)
+	long[K.TabletPlaceTitleAttribute] = string.rep("W", M.WhereNameMax + 1)
+	eq(select(2, FoodRules.tabletPlace(long, K, M)), "BadName", "longer than WhereNameMax")
+	long[K.TabletPlaceTitleAttribute] = string.rep("W", M.WhereNameMax)
+	truthy(FoodRules.tabletPlace(long, K, M), "WhereNameMax is enough")
+	long[K.TabletPlaceTitleAttribute] = ""
+	eq(select(2, FoodRules.tabletPlace(long, K, M)), "BadName", "an empty Name")
+	local on = table.clone(base)
+	on[K.TabletPlaceTabletAttribute] = true
+	eq((FoodRules.tabletPlace(on, K, M) :: any).tablet, true, "Tablet = true")
+end)
+
+test("tabletKey with 6b2's keys: a key without a tablet takes its place's one; none of its place: nil", function()
+	local places = {}
+	for _, p in PLACES6B2 do
+		places[p[1]] = { place = p[2], tablet = p[5] }
+	end
+	eq(FoodRules.tabletKey("Cart_Garden", places), "Cart_1", "the wind portal's loungers: the cart's tablet")
+	eq(FoodRules.tabletKey("Cart_Lounge", places), "Cart_1", "the hall lounge: the cart's tablet")
+	eq(FoodRules.tabletKey("Cart_1", places), "Cart_1", "its own")
+	eq(FoodRules.tabletKey("GlassBar_Lounge", places), "GlassBar_1", "the bar lounge: the glass bar's tablet")
+	eq(FoodRules.tabletKey("Jeongja_1", places), "Jeongja_1")
+	eq(FoodRules.tabletKey("Nowhere", places), nil, "not a place")
+	places.Cart_1 = nil
+	eq(FoodRules.tabletKey("Cart_Garden", places), nil, "no cart tablet at all")
+	places.Cart_2 = { place = "Cart", tablet = true }
+	places.Cart_0 = { place = "Cart", tablet = true }
+	eq(FoodRules.tabletKey("Cart_Lounge", places), "Cart_0", "two tablets of the place: the first by name")
+end)
+
+test("Tables with 6b2's keys: title, tablet and the same place's tablet key; several keys of one place stand apart", function()
+	Tables.configure(T, GRILL, NAMES, MENU)
+	Tables.reset()
+	local list, seatsOf = {}, {}
+	for _, p in PLACES6B2 do
+		local seats = {}
+		for i = 1, p[4] do
+			seats[i] = { Name = p[1] .. "_Seat" .. i }
+		end
+		seatsOf[p[1]] = seats
+		table.insert(list, { key = p[1], place = p[2], anchor = { Name = "TabletPlace" }, seats = seats, name = p[3],
+			tablet = p[5] })
+	end
+	eq(show(Tables.setPlaces(list)), "", "nothing refused")
+	for _, p in PLACES6B2 do
+		eq(Tables.titleOf(p[1]), p[3], p[1] .. "'s title")
+		eq(Tables.hasTablet(p[1]), p[5], p[1] .. "'s tablet")
+		eq(Tables.placeOf(p[1]), p[2], p[1] .. "'s place")
+		eq(#Tables.seatsOf(p[1]), p[4], p[1] .. "'s seats")
+		eq(Tables.ofSeat(seatsOf[p[1]][p[4]]), p[1], p[1] .. "'s last seat")
+	end
+	eq(Tables.tabletKeyOf("Cart_Garden"), "Cart_1")
+	eq(Tables.tabletKeyOf("GlassBar_Lounge"), "GlassBar_1")
+	eq(Tables.hasTablet("GrillTable_1_1"), false, "no such place")
+end)
+
+test("where: the place's own Name, else its place's words; the seat's number among its seats, nil off them", function()
+	local M = Kit.Food.Menu
+	local a, b, c = {}, {}, {}
+	local w = FoodRules.where("WIND PORTAL", "Cart", { a, b, c }, c, M)
+	eq(w.name, "WIND PORTAL")
+	eq(w.seat, 3)
+	w = FoodRules.where(nil, "GlassBar", { a, b }, a, M)
+	eq(w.name, M.PlaceNames.GlassBar, "the place's words")
+	eq(w.seat, 1)
+	eq(FoodRules.where(nil, "Cart", { a }, nil, M).seat, nil, "not on one of its seats")
+end)
+
+test("handFirst: the first glass of the pieces, nil without one", function()
+	local A = Kit.Food.Detail.Attr
+	local function piece(kind)
+		return { recipe = "X", attrs = { [A.FoodKind] = kind } }
+	end
+	eq(FoodRules.handFirst({ piece("Bottle"), piece("Glass"), piece("Glass") }, A), 2)
+	eq(FoodRules.handFirst({ piece("Plate") }, A), nil)
+	eq(FoodRules.handFirst({}, A), nil)
+end)
+
+-- a stand-in world for seatSpots: tops as plan rectangles { x0, y0, x1, y1, z }, the floor at 0 elsewhere
+local function world(tops)
+	return function(x, y)
+		local best = 0
+		for _, t in tops do
+			if x >= t[1] and x <= t[3] and y >= t[2] and y <= t[4] then
+				best = math.max(best, t[5])
+			end
+		end
+		return best
+	end
+end
+
+test("seatSpots: the hall lounge's low table within reach takes the pieces; never the floor", function()
+	local cfg = Kit.Food.Table.SeatTop
+	-- a sofa seat at the origin facing +x; the low table's near edge three studs off, Plan.LOUNGE_TABLE_H high
+	local h = modules.Plan.LOUNGE_TABLE_H
+	local cast = world({ { 3, -5, 8, 5, h } })
+	local spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0, lx = 1, ly = 0 }, { 0.3, 0.3, 0.5 }, cast, {}, cfg)
+	eq(top, h, "the low table's top")
+	eq(#spots, 3, "every piece placed")
+	for i, at in spots do
+		truthy(at.x >= 3 + 0.3 and at.z == h, "piece " .. i .. " wholly on the table")
+		truthy(math.sqrt(at.x ^ 2 + at.y ^ 2) <= cfg.Reach, "within reach")
+	end
+	for i = 1, #spots do
+		for j = i + 1, #spots do
+			truthy((spots[i].x - spots[j].x) ^ 2 + (spots[i].y - spots[j].y) ^ 2 >= 0.3 ^ 2, "apart")
+		end
+	end
+	eq(spots[1].x, 4, "the nearest lattice point whose footprint is on the top")
+end)
+
+test("seatSpots: a lounger with nothing but the floor and a low base round it has no top", function()
+	local cfg = Kit.Food.Table.SeatTop
+	local cast = world({ { 2, -0.5, 3, 0.5, cfg.Min / 2 } }) -- an umbrella's base, under Min
+	local spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3 }, cast, {}, cfg)
+	eq(top, nil)
+	eq(#spots, 0)
+	-- a top beyond reach is none either
+	spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3 }, world({ { cfg.Reach + 1, -1, cfg.Reach + 4, 1, 3 } }), {}, cfg)
+	eq(top, nil, "out of reach")
+end)
+
+test("seatSpots at a tablet (topZ given): round the tablet's foot, clear of it and of what stands there; a full top leaves the rest", function()
+	local cfg = Kit.Food.Table.SeatTop
+	local counter = world({ { -3, -1, 3, 1, 3.5 } }) -- a six by two counter top at 3.5
+	local taken = { { x = 0, y = 0, r = 0.5 } } -- the tablet
+	local spots = FoodRules.seatSpots({ x = 0, y = 0, floor = 3.5 - cfg.Min }, { 0.3, 0.3 }, counter, taken, cfg, 3.5)
+	eq(#spots, 2)
+	for _, at in spots do
+		truthy(at.x ^ 2 + at.y ^ 2 >= 0.8 ^ 2, "clear of the tablet")
+		eq(at.z, 3.5)
+	end
+	local many = {}
+	for i = 1, 40 do
+		many[i] = 0.4
+	end
+	local some = FoodRules.seatSpots({ x = 0, y = 0, floor = 3.5 - cfg.Min }, many, counter, taken, cfg, 3.5)
+	local n = 0
+	for _ in some do
+		n += 1
+	end
+	truthy(n > 0 and n < 40, "the counter holds some, the rest have no spot (" .. n .. ")")
+	eq(some[40], nil, "the last has none")
+end)
+
 test("Kit: the gift, check and tablet words are capitals with no middle dot; the remotes are distinct; the card's text fits", function()
 	local K = Kit.Food.Menu
 	for name, value in K do
@@ -602,8 +776,8 @@ test("Kit: the gift, check and tablet words are capitals with no middle dot; the
 		end
 	end
 	truthy(K.GiftGap > 0 and K.GiftMaxTargets > 0, "the gift limits")
-	truthy(string.find(Kit.Food.Models.GiftCard.Format, "%%s"), "the card's format takes a name")
-	local cardWords = string.gsub(Kit.Food.Models.GiftCard.Format, "%%%a", "")
+	local cardWords = Kit.Food.Models.GiftCard.From
+	truthy(type(cardWords) == "string" and cardWords ~= "", "the card's FROM row has words")
 	truthy(cardWords == string.upper(cardWords), "the card's words are capitals")
 	-- every state has a word, but the step state, whose word is the order's step's (Step<step>)
 	for _, state in string.split(K.States, ",") do
