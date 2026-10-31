@@ -10,22 +10,29 @@
 --                                    -- a kept path's waypoints to goal, followed instead of planning one
 --   NpcWalk.waypoints(cfg, from, to) -- a path's waypoints from from to to, for a caller to keep, or nil when none
 --   NpcWalk.stats                    -- counts since the server started (below), for the Play run
+--   NpcWalk.count(name, group)       -- one more of stats[name], and of stats[name .. "_" .. group] for a group
 --   NpcWalk.publish(folder, period)  -- write stats onto folder's attributes every period seconds while it is parented
 --   NpcWalk.walkBack(npc, goal, reach, face) -- walk back to a spot as a plain walk (a dancer pushed off its spot),
 --                                    -- set onto it only when stuck; true when it walked there, else false and why
 --   NpcWalk.setOnto(npc, goal, face) -- the reset: set onto goal (a floor point) facing face (a rotation), or as it is
 --   NpcWalk.floorUnder(p, above, cfg) -- the floor under a point (cfg.FloorExclude ignored, a Seat not a floor), or nil
---   NpcWalk.clear(p, cfg)            -- whether a body can stand at p (a floor point): no collidable part but the caller's
---                                    -- NPCs in a StandRoom-wide box from StandStep over the floor to AgentHeight
+--   NpcWalk.clear(p, cfg, room)      -- whether a body can stand at p (a floor point): no collidable part but the
+--                                    -- caller's NPCs in a box room wide (StandRoom when nil) from StandStep over the
+--                                    -- floor to AgentHeight
 --   NpcWalk.floorBy(seat, off, cfg)  -- the floor point off (a flat offset) from seat where a body could stand to reach
 --                                    -- it: below the seat's bottom, the way to the seat open; or nil. Found once per
 --                                    -- seat, offset and cfg against the fixed geometry alone (below)
 --   NpcWalk.approaches(seat, cfg)    -- where a body stands to take seat or after getting up from it: floorBy points
 --                                    -- with room for a body (clear), past its front, either side and its back, else the
---                                    -- nearest on rings round it; empty when there is none. Its floorBy points are
---                                    -- kept; the room for a body is checked on every call
---   NpcWalk.stepOff(npc, seat, point) -- off seat to its first approach (point, the one it walked up from, when it has
---                                    -- none): walked for StandTime, else set onto it
+--                                    -- nearest on rings round it, those with room for the path agent first (below);
+--                                    -- empty when there is none. Its floorBy points are kept; the room is checked on
+--                                    -- every call
+--   NpcWalk.choose(sides, rings, ring, fit) -- approaches' choice, pure: fit(c) is a candidate's point and its room (2
+--                                    -- the path agent's, 1 a body's, 0 none); the sides' points with room, the path
+--                                    -- agent's first, else the first ring's (ring(i), i = 1 to rings) with any, its
+--                                    -- first with the path agent's room or else its first with a body's
+--   NpcWalk.stepOff(npc, seat, point) -- off seat to point, the approach it walked up from (its first approach when
+--                                    -- nil): walked for StandTime, else set onto it
 --   NpcWalk.slide(npc, from, to)     -- seated on from: slide along the bench to to (SeatGroups.bench) over SlideTime,
 --                                    -- seated all the way, and sit in to; true when seated there
 --
@@ -44,8 +51,15 @@
 -- cfg.FloorExclude, every player's character and any other body (a model with a Humanoid: another script's NPCs) they
 -- meet, so nothing that moves is kept. Bodies are checked live, by clear, each time.
 --
+-- An approach point with room for the path agent (a 2 * AgentRadius box clear, so it is on the navmesh) is preferred to
+-- one with room for a body alone (StandRoom): a walk from a point in a pocket narrower than the agent (a stool's side
+-- against a rail) finds no path. Waits that are meant (a curb, a lift lobby, a dancer's drift) happen outside walkTo,
+-- so they are never counted slow.
+--
 -- stats: walkTicks (walk updates) and slowTicks (those of them, after a path's first, with the walker under MovingSpeed
--- short of its goal: stopped mid-walk, by a blocker or a stall); paths (ComputeAsync calls: a walk's first and each
+-- short of its goal: stopped mid-walk, by a blocker or a stall), stuck and noPath (walks given up so); each of those
+-- four also per group, as <name>_<group>, for a body whose spawner set npc.group ("street", "club", "house" or
+-- "staff"); paths (ComputeAsync calls: a walk's first and each
 -- re-plan, and waypoints'), pathHits (walks begun on a kept path instead), raycasts (floorUnder's and floorBy's),
 -- floorHits (floorBy calls answered from what was kept), overlaps (clear's box queries) and approaches (calls).
 --
@@ -56,18 +70,21 @@
 -- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes), and
 -- NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
-local PathfindingService = game:GetService("PathfindingService")
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+-- outside Roblox (the offline tests) there are no services: only the pure parts (count, choose) run there
+local PathfindingService = if game then game:GetService("PathfindingService") else nil
+local Players = if game then game:GetService("Players") else nil
+local RunService = if game then game:GetService("RunService") else nil
 
-local NpcBody = require(script.Parent:WaitForChild("NpcBody"))
-local SeatMemo = require(script.Parent:WaitForChild("SeatMemo"))
+local NpcBody = require(if script then script.Parent:WaitForChild("NpcBody") else "./NpcBody")
+local SeatMemo = require(if script then script.Parent:WaitForChild("SeatMemo") else "./SeatMemo")
 
 local NpcWalk = {}
 
 NpcWalk.stats = {
 	walkTicks = 0,
 	slowTicks = 0,
+	stuck = 0,
+	noPath = 0,
 	paths = 0,
 	pathHits = 0,
 	raycasts = 0,
@@ -78,6 +95,15 @@ NpcWalk.stats = {
 
 -- every seat's floorBy points, as found
 local nearby = SeatMemo.new()
+
+function NpcWalk.count(name: string, group: string?)
+	local stats = NpcWalk.stats
+	stats[name] += 1
+	if group then
+		local key = name .. "_" .. group
+		stats[key] = (stats[key] or 0) + 1
+	end
+end
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
@@ -148,7 +174,8 @@ local function castFixed(from, dir, cfg, respectCanCollide)
 	end
 end
 
-function NpcWalk.clear(p, cfg): boolean
+function NpcWalk.clear(p, cfg, room: number?): boolean
+	room = room or cfg.StandRoom
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = cfg.FloorExclude
@@ -156,7 +183,7 @@ function NpcWalk.clear(p, cfg): boolean
 	local h = cfg.AgentHeight - cfg.StandStep
 	local box = CFrame.new(p + Vector3.new(0, cfg.StandStep + h / 2, 0))
 	NpcWalk.stats.overlaps += 1
-	return #workspace:GetPartBoundsInBox(box, Vector3.new(cfg.StandRoom, h, cfg.StandRoom), params) == 0
+	return #workspace:GetPartBoundsInBox(box, Vector3.new(room, h, room), params) == 0
 end
 
 -- whether nothing tall (a wall, glass, a column) stands between seat and p (a floor point), at the height of a standing
@@ -187,51 +214,80 @@ function NpcWalk.floorBy(seat, off, cfg)
 	return p
 end
 
+function NpcWalk.choose(sides, rings: number, ring, fit)
+	local roomy, tight = {}, {}
+	for _, c in sides do
+		local p, room = fit(c)
+		if room == 2 then
+			table.insert(roomy, p)
+		elseif room == 1 then
+			table.insert(tight, p)
+		end
+	end
+	if #roomy + #tight > 0 then
+		table.move(tight, 1, #tight, #roomy + 1, roomy)
+		return roomy
+	end
+	for i = 1, rings do
+		local first = nil
+		for _, c in ring(i) do
+			local p, room = fit(c)
+			if room == 2 then
+				return { p }
+			elseif room == 1 and not first then
+				first = p
+			end
+		end
+		if first then
+			return { first }
+		end
+	end
+	return {}
+end
+
 -- where a body stands to take a seat, or to step off it: the floorBy points where a body fits (NpcWalk.clear),
 -- ApproachGap past its front edge (its LookVector, the way a sitter faces), either side and its back, in that order (a
--- front under a table, a side against the next chair or a back against the bench's own back has no room); with none
--- of those, the nearest on the rings round it (StandRings of them, the first ApproachGap past its longest half-side, each
--- next StandRoom further out, StandDirs points each: a seat inside a bench or booth is reached from its open end).
--- Empty when there is none.
+-- front under a table, a side against the next chair or a back against the bench's own back has no room), those with
+-- room for the path agent (a 2 * AgentRadius box) first; with none of those, the nearest ring round it with one
+-- (StandRings of them, the first ApproachGap past its longest half-side, each next StandRoom further out, StandDirs
+-- points each: a seat inside a bench or booth is reached from its open end), its first point with room for the path
+-- agent, else its first with room for a body (NpcWalk.choose). Empty when there is none.
 function NpcWalk.approaches(seat, cfg)
 	NpcWalk.stats.approaches += 1
 	local cf, size = seat.CFrame, seat.Size
-	local out = {}
-	local function try(off)
+	local wide = 2 * cfg.AgentRadius
+	local function fit(off)
 		local p = NpcWalk.floorBy(seat, off, cfg)
-		if p and NpcWalk.clear(p, cfg) then
-			table.insert(out, p)
-			return true
+		if not p or not NpcWalk.clear(p, cfg) then
+			return nil, 0
 		end
-		return false
+		return p, if NpcWalk.clear(p, cfg, wide) then 2 else 1
 	end
+	local sides = {}
 	for _, q in { { cf.LookVector, size.Z }, { cf.RightVector, size.X }, { -cf.RightVector, size.X }, { -cf.LookVector, size.Z } } do
 		local dir = flat(q[1])
 		if dir.Magnitude > 0 then
-			try(dir.Unit * (q[2] / 2 + cfg.ApproachGap))
+			table.insert(sides, dir.Unit * (q[2] / 2 + cfg.ApproachGap))
 		end
-	end
-	if #out > 0 then
-		return out
 	end
 	local reach = math.max(size.X, size.Z) / 2 + cfg.ApproachGap
-	for ring = 0, cfg.StandRings - 1 do
+	local function ring(i)
+		local out = {}
 		for k = 0, cfg.StandDirs - 1 do
 			local angle = 2 * math.pi * k / cfg.StandDirs
-			if try(Vector3.new(math.cos(angle), 0, math.sin(angle)) * (reach + ring * cfg.StandRoom)) then
-				return out
-			end
+			out[k + 1] = Vector3.new(math.cos(angle), 0, math.sin(angle)) * (reach + (i - 1) * cfg.StandRoom)
 		end
+		return out
 	end
-	return out
+	return NpcWalk.choose(sides, cfg.StandRings, ring, fit)
 end
 
--- step off seat to its first approach (point, the floor point it was taken from, when it has none): walked for
--- StandTime; a body that has not got there by then (on the furniture, or still above the floor there) is set onto it,
--- so the next walk starts on the floor. True when it walked there.
+-- step off seat to point, the approach it walked up from (a path got it there, so the next one starts from it), or its
+-- first approach when nil: walked for StandTime; a body that has not got there by then (on the furniture, or still
+-- above the floor there) is set onto it, so the next walk starts on the floor. True when it walked there.
 function NpcWalk.stepOff(npc, seat, point): boolean
 	local cfg = npc.cfg
-	point = NpcWalk.approaches(seat, cfg)[1] or point
+	point = point or NpcWalk.approaches(seat, cfg)[1]
 	local level = point.Y + NpcBody.rootHeight(npc)
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
@@ -351,6 +407,7 @@ function NpcWalk.walkTo(npc, goal, reach, through, points)
 			NpcWalk.stats.paths += 1
 			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
 			if not ok or path.Status ~= Enum.PathStatus.Success then
+				NpcWalk.count("noPath", npc.group)
 				npc.humanoid:MoveTo(npc.root.Position)
 				return false, "NoPath"
 			end
@@ -370,10 +427,9 @@ function NpcWalk.walkTo(npc, goal, reach, through, points)
 				arrived = true
 				break
 			end
-			local stats = NpcWalk.stats
-			stats.walkTicks += 1
+			NpcWalk.count("walkTicks", npc.group)
 			if not first and flat(npc.root.AssemblyLinearVelocity).Magnitude < cfg.MovingSpeed then
-				stats.slowTicks += 1
+				NpcWalk.count("slowTicks", npc.group)
 			end
 			first = false
 			-- the next waypoint once within WaypointLookahead of this one (several at a tight corner); the last one only
@@ -398,6 +454,7 @@ function NpcWalk.walkTo(npc, goal, reach, through, points)
 				if conn then
 					conn:Disconnect()
 				end
+				NpcWalk.count("stuck", npc.group)
 				npc.humanoid:MoveTo(npc.root.Position)
 				return false, "Stuck"
 			end
