@@ -4867,9 +4867,8 @@ Values        Kit.Updraft; the client reads it from its copy of Kit
               zones, the set-down points clear of every piece, the carry's
               peaks, clearances and continuity, the sound's envelope, the
               streaks).
-Build         Facade.portalEnd builds the balustrade only: the two
-              PortalEndInvisibleWall parts are gone from the kit (Portal 2
-              parts fewer, the slice 1). The live Portal keeps them until a
-              MOONLIGHT turn rebuilds it from this kit (brief 30, builder1);
-              the zones are script-made and the Sky Garden is unchanged.
+Build         Facade.portalEnd builds the balustrade's shoe and glass, with
+              nothing over them. The zones are script-made and the Sky Garden
+              has no parts for them. The live Portal is rebuilt from this kit
+              at builder1's MOONLIGHT turn (brief 30).
 ]==]

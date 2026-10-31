@@ -2475,9 +2475,9 @@ def main_plan(v):
     L(CABANA_X, 75, "CABANA", size=7.5, fill=WALNUT, weight=700, spacing=1)
     L(TERRACE_X, 199, "TERRACE GRILLS", size=8, weight=700, spacing=1, rotate=-90)
     L((INT_X + PORTAL_X1) / 2, 97, "← sliding openings →", size=7.5, fill=GLASS, weight=700, spacing=0.5)
-    L((INT_X + PORTAL_X1) / 2, 4.6, "glass balustrade + invisible wall", size=7, fill=GLASS, weight=700,
+    L((INT_X + PORTAL_X1) / 2, 4.6, "glass balustrade + updraft", size=7, fill=GLASS, weight=700,
       spacing=0.3)
-    L((INT_X + PORTAL_X1) / 2, PLATE - 4.6, "glass balustrade + invisible wall", size=7, fill=GLASS,
+    L((INT_X + PORTAL_X1) / 2, PLATE - 4.6, "glass balustrade + updraft", size=7, fill=GLASS,
       weight=700, spacing=0.3)
     L(175, 33, "GARDEN LOUNGE", size=9, weight=700, spacing=2)
     L(233, 120, "EAST WING · GLASS DINING PAVILION", size=11, weight=700, spacing=2.5, rotate=-90)
@@ -3446,7 +3446,7 @@ def notes(x, y):
         ("ARRIVAL", "Spawn lift lobby → hall → monolithic stair on the axis → split water channels → DJ, back to the façade"),
         ("DINING", "Main-floor grill tables seat 6 (12 × 6 stone top, one grill + hood) · lower private rooms seat 4"),
         ("AXIS", "Entrance axis on the core centreline, between grid A and B, so the view runs clear of grid-B columns"),
-        ("PORTAL", f"Open-air passage {PORTAL_X1 - INT_X} wide · 14-wide sliding openings in from the hall and on into the wing · open ends: glass balustrade + invisible wall"),
+        ("PORTAL", f"Open-air passage {PORTAL_X1 - INT_X} wide · 14-wide sliding openings in from the hall and on into the wing · open ends: glass balustrade, the updraft past it"),
         ("LOWER", "Glass bar south of the stair (walk under the landing) · communal grill · private rooms (4) · club: 2-stage door → sunken dance pit, DJ at the façade wall (top ⅔) · UMBRA speakeasy (bottom ⅓): hidden doors from the bar lounge and from ECLIPSE"),
         ("CLEARANCE", f"Primary routes ≥ {CLEAR_PRIMARY} · aisles ≥ {CLEAR_AISLE} · furniture and room walls ≥ {CLEAR_COLUMN} from every column · every seat/door reachable (flood-fill)"),
         ("UNITS", f"Studs · avatar-adjusted scale (avatar ≈ {AVATAR_H}) · 4-stud planning grid"),
