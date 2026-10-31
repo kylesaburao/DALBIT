@@ -656,6 +656,16 @@ function SkyGarden.build(folder)
 			warn("SkyGarden.build: SkyGardenSound did not load: " .. tostring(mod))
 		end
 	end
+	-- the lit ceiling art under the soffit (phase 5g), when its module is present (a module that fails to load warns)
+	local ceiling = script.Parent:FindFirstChild("SkyCeiling")
+	if ceiling then
+		local ok, mod = pcall(require, ceiling)
+		if ok then
+			mod.build(garden)
+		else
+			warn("SkyGarden.build: SkyCeiling did not load: " .. tostring(mod))
+		end
+	end
 	return garden
 end
 

@@ -217,6 +217,11 @@ In the repo, run from the repo root:
 - `luau studio/lifts/tests/rumble.luau`: the ride's camera rumble (5 passed:
   zero outside the ride, bounded, continuous at 60 Hz, a far ride stronger
   than the hop, the jolt and the settle in place).
+- `python3 studio/gates/tests/skyceiling_test.py` (phase 5g): the Sky
+  Garden's ceiling art on build_mock_test's mock, through SkyGarden.build's
+  hook and on a bare garden: a tile per SkyCeilingPlan rectangle, every
+  tile's top at SkyGardenPlan.CEIL, none over a cut-out, another tile or the
+  plate's edge, sub-models at most CHUNK and Atomic; ends `ALL PASS`.
 
 In session scratchpads (not kept: the scratchpad goes with its session).
 **Proposed**: move each into the repo as a test with its runner, the context

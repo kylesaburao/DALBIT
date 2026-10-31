@@ -1,0 +1,185 @@
+-- Offline build of the Sky Garden's ceiling art (phase 5g: SkyCeiling.build) on build_mock_test's Roblox mock. Not
+-- runnable alone: the driver studio/gates/tests/skyceiling_test.py appends it to the mock (build_mock_test.luau up to
+-- its build) with the sources of studio/build and studio/context. Run from the repo root:
+--   python3 studio/gates/tests/skyceiling_test.py
+-- It builds SkyGarden.build (the garden with its ceiling, through SkyGarden's optional hook) and SkyCeiling.build on
+-- a bare stand-in garden, and checks: the hook built a SkyCeiling model; the tiles are one per SkyCeilingPlan
+-- rectangle, the seams one per SEAMS row, the collars one per column and the spill lights one per SPILL point; every
+-- tile's top face lies at SkyGardenPlan.CEIL (the Deck slab's underside) and it is SKY_TILE_T thick; every tile and
+-- seam is built in Kit.SkyArt.DayMaterial (the unlit painting; the client turns the night's Neon); no tile overlaps
+-- a cut-out (the core's rect, or a column with its brass ring, Plan.COL_R + ContextPlan's junction ring_out), nor
+-- another tile, nor leaves the plate; every sub-model holds at most about SkyGardenPlan.CHUNK parts and streams
+-- Atomic. Prints the counts, then "ALL PASS" or the failures; errors on a failure.
+
+-- the context kit: ServerStorage.DalbitContext from studio/context (ModuleScripts, and Scripts for the .client
+-- templates, which are cloned, never run)
+local ctx = new("Folder")
+ctx.Name = "DalbitContext"
+ctx.Parent = ss
+do
+	local list = {}
+	for path in SOURCES do
+		table.insert(list, path)
+	end
+	table.sort(list)
+	for _, path in list do
+		local base, kind = string.match(path, "^context/([%w]+)%.?(%a*)%.luau$")
+		if base then
+			module(base, path, ctx, (kind == "server" or kind == "client") and "Script" or "ModuleScript")
+		end
+	end
+end
+
+local KitM = requireModule(kit.Kit)
+local Plan = KitM.Plan
+local SG = requireModule(ctx.SkyGardenPlan)
+local SC = requireModule(ctx.SkyCeilingPlan)
+local CP = requireModule(ctx.ContextPlan)
+local SkyCeiling = requireModule(ctx.SkyCeiling)
+local D = KitM.Detail
+local failures = {}
+local function check(ok, label)
+	print(string.format("  %s  %s", ok and "PASS" or "FAIL", label))
+	if not ok then
+		table.insert(failures, label)
+	end
+end
+
+-- 1. the garden builds its ceiling through SkyGarden's hook
+local folder = new("Folder")
+folder.Name = "DalbitContext"
+folder.Parent = workspace
+local okGarden, garden = xpcall(requireModule(ctx.SkyGarden).build, debug.traceback, folder)
+if not okGarden then
+	print("ERR SkyGarden.build: " .. tostring(garden))
+end
+local hooked = okGarden and methods.FindFirstChild(garden, "SkyCeiling")
+check(hooked ~= nil and hooked.ClassName == "Model", "SkyGarden.build built the SkyCeiling model (the hook)")
+
+-- 2. the ceiling on a bare garden
+local bare = new("Model")
+bare.Name = "SkyGarden"
+bare.Parent = workspace
+local okCeiling, ceiling = xpcall(SkyCeiling.build, debug.traceback, bare)
+check(okCeiling, "SkyCeiling.build ran" .. (okCeiling and "" or ": " .. tostring(ceiling)))
+if not okCeiling then
+	error("skyceiling_test: " .. #failures .. " failure(s)")
+end
+
+-- plan <- world: Kit.world's axes
+local o = KitM.world(0, 0, 0)
+local ex, ey, ez = KitM.world(1, 0, 0) - o, KitM.world(0, 1, 0) - o, KitM.world(0, 0, 1) - o
+local function toPlan(v)
+	local d = v - o
+	return V3.Dot(d, ex), V3.Dot(d, ey), V3.Dot(d, ez)
+end
+
+local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}
+for _, r in SC.ROLES do
+	roles[r] = true
+end
+local tol = D.JOINT_TOL / 10
+local topBad, thickBad, cutBad, plateBad, matBad = 0, 0, 0, 0, 0
+local cover = {}
+local overlapBad = 0
+local colCut = Plan.COL_R + CP.DETAIL.junction.ring_out
+local lights = 0
+for _, p in methods.GetDescendants(ceiling) do
+	if BASEPART[p.ClassName] then
+		if (roles[p.Name] or p.Name == "Seam") and p.Material ~= KitM.SkyArt.DayMaterial then
+			matBad += 1
+		end
+		if roles[p.Name] then
+			counts.tile += 1
+			local cx, cy, cz = toPlan(p.CFrame.p)
+			-- Kit.box: Size X along plan x, Y vertical, Z along plan y
+			local hx, hy, hz = p.Size.X / 2, p.Size.Z / 2, p.Size.Y / 2
+			if math.abs(cz + hz - SG.CEIL) > tol then
+				topBad += 1
+			end
+			if math.abs(2 * hz - D.SKY_TILE_T) > tol then
+				thickBad += 1
+			end
+			local x0, y0, x1, y1 = cx - hx, cy - hy, cx + hx, cy + hy
+			if x0 < -tol or y0 < -tol or x1 > Plan.PLATE + tol or y1 > Plan.PLATE + tol then
+				plateBad += 1
+			end
+			local c = SC.CORE
+			local hit = x0 < c[3] - tol and x1 > c[1] + tol and y0 < c[4] - tol and y1 > c[2] + tol
+			for _, col in Plan.COLS do
+				local dx = math.max(x0 - col[1], 0, col[1] - x1)
+				local dy = math.max(y0 - col[2], 0, col[2] - y1)
+				hit = hit or math.sqrt(dx * dx + dy * dy) < colCut - tol
+			end
+			if hit then
+				cutBad += 1
+			end
+			-- each tile's cells (SC.TILE studs) once
+			for i = math.round(x0 / SC.TILE), math.round(x1 / SC.TILE) - 1 do
+				for j = math.round(y0 / SC.TILE), math.round(y1 / SC.TILE) - 1 do
+					local k = i .. "," .. j
+					if cover[k] then
+						overlapBad += 1
+					end
+					cover[k] = true
+				end
+			end
+		elseif counts[p.Name] then
+			counts[p.Name] += 1
+		else
+			counts.other += 1
+		end
+	elseif LIGHT[p.ClassName] then
+		lights += 1
+	end
+end
+local chunkBad, atomicBad, chunks = 0, 0, 0
+for _, m in methods.GetChildren(ceiling) do
+	if m.ClassName == "Model" then
+		chunks += 1
+		local n = 0
+		for _, d in methods.GetDescendants(m) do
+			if BASEPART[d.ClassName] then
+				n += 1
+			end
+		end
+		if n > SG.CHUNK then
+			chunkBad += 1
+		end
+		if m.ModelStreamingMode ~= Enum.ModelStreamingMode.Atomic then
+			atomicBad += 1
+		end
+	end
+end
+local glow = methods.FindFirstChild(ceiling, "SkyCeilingGlow")
+
+print(string.format("SkyCeiling: %d tiles, %d seams, %d frame lines, %d collars, %d spill carriers, %d lights, "
+	.. "%d other; %d sub-models", counts.tile, counts.Seam, counts.BrassLine, counts.Collar, counts.Spill, lights,
+	counts.other, chunks))
+check(counts.tile == #SC.RECTS, string.format("tiles %d = the plan's rectangles %d", counts.tile, #SC.RECTS))
+check(counts.Seam == #SC.SEAMS, string.format("seams %d = the plan's seam rows %d", counts.Seam, #SC.SEAMS))
+check(counts.Collar == #Plan.COLS, string.format("collars %d = the columns %d", counts.Collar, #Plan.COLS))
+check(counts.Spill == #SC.SPILL and lights == #SC.SPILL,
+	string.format("spill carriers %d and lights %d = the plan's points %d", counts.Spill, lights, #SC.SPILL))
+check(counts.other == 0, "no part outside the tiles, seams, frame, collars and spill")
+check(topBad == 0, string.format("every tile's top face at SkyGardenPlan.CEIL %g (%d off)", SG.CEIL, topBad))
+check(thickBad == 0, string.format("every tile Kit.Detail.SKY_TILE_T %g thick (%d off)", D.SKY_TILE_T, thickBad))
+check(matBad == 0, string.format("every tile and seam built in Kit.SkyArt.DayMaterial (%d not)", matBad))
+check(cutBad == 0,
+	string.format("no tile overlaps a cut-out (the core, or a column within %g) (%d do)", colCut, cutBad))
+check(overlapBad == 0, string.format("no two tiles overlap (%d cells twice)", overlapBad))
+check(plateBad == 0, string.format("every tile on the plate (%d off)", plateBad))
+check(chunkBad == 0 and atomicBad == 0, string.format("%d sub-models, each at most SkyGardenPlan.CHUNK %d parts "
+	.. "(%d over) and Atomic (%d not)", chunks, SG.CHUNK, chunkBad, atomicBad))
+check(glow ~= nil and glow.ClassName == "Script" and glow.Enabled == true,
+	"the SkyCeilingGlow client script, enabled, in the model")
+check(ceiling:GetAttribute("NightGain") == KitM.SkyArt.NightGain and ceiling:GetAttribute("Tag") == KitM.SkyArt.Tag
+	and ceiling:GetAttribute("NightScale") == KitM.SkyArt.NightScale
+	and ceiling:GetAttribute("HaloScale") == KitM.SkyArt.HaloScale
+	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, ",")
+	and ceiling:GetAttribute("GardenLights") == table.concat(KitM.SkyArt.GardenLights, ","),
+	"Kit.SkyArt's values on the model as attributes")
+if #failures > 0 then
+	error("skyceiling_test: " .. #failures .. " failure(s)")
+end
+print("ALL PASS")
