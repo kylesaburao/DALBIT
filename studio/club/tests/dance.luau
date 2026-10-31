@@ -378,29 +378,47 @@ test("the lock: 10 simulated minutes at each track's BPM, every loop's error und
 	print(string.format("      the lock's worst settled error: %.4f s (LockTolerance %.3f)", worst, CL.LockTolerance))
 end)
 
-test("the slider's beat cycles: its middle is the HardCycle, half and double time where whole and within MaxRate", function()
+test("the slider's beat cycles: its middle is the HardCycle, half time where whole, double time for double-time moves only", function()
 	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
 	local hardstyle = CL.Tempo.EclipseHardstyle
-	-- a slow move: half time, its cycle and double time (4 beats in 2: within MaxRate)
+	-- a slow move keeps its own beats: half time and its cycle, never double time (it would be whole and within MaxRate)
 	local s = DanceTempo.scales("Liquid", hardstyle)
-	eq(table.concat(s, ","), "0.5,1,2", "Liquid's multiples")
+	eq(table.concat(s, ","), "0.5,1", "Liquid's multiples")
+	truthy(DanceTempo.rate("Liquid", hardstyle, true, 2) <= CL.MaxRate, "Liquid's double time is within MaxRate")
 	eq(DanceTempo.scale("Liquid", hardstyle, 1), 1, "the middle")
 	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMin), 0.5, "the bottom")
-	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMax), 2, "the top")
-	eq(DanceTempo.scale("Liquid", hardstyle, 0.8), 1, "0.8 snaps to the cycle")
-	eq(DanceTempo.scale("Liquid", hardstyle, 1.5), 2, "1.5 snaps to double")
-	eq(DanceTempo.scale("Liquid", hardstyle, math.sqrt(2)), 2, "the tie between 1 and 2, the larger")
+	eq(DanceTempo.scale("Liquid", hardstyle, CL.Client.SliderMax), 1, "the top: its cycle")
+	eq(DanceTempo.scale("Liquid", hardstyle, 0.6), 0.5, "0.6 snaps to half time")
+	eq(DanceTempo.scale("Liquid", hardstyle, math.sqrt(0.5)), 1, "the tie between 0.5 and 1, the larger")
 	-- a double-time move: double again would be a half-beat cycle past MaxRate, so its top is its cycle
 	eq(table.concat(DanceTempo.scales("Hakken", hardstyle), ","), "0.5,1", "Hakken's multiples")
 	eq(DanceTempo.scale("Hakken", hardstyle, CL.Client.SliderMax), 1, "Hakken's top")
 	for key, bpm in CL.Tempo do
-		for name in DanceBeats do
+		for name, beat in DanceBeats do
+			local own = CL.HardCycle[name] >= beat.beats
 			for _, m in DanceTempo.scales(name, bpm) do
 				truthy(DanceTempo.rate(name, bpm, true, m) <= CL.MaxRate, name .. " x" .. m .. " at " .. key)
 				truthy(whole(beatsOf(name, bpm, true, m)), name .. " x" .. m .. " at " .. key .. ": not whole beats")
+				truthy(not own or m <= 1, name .. " x" .. m .. " at " .. key .. ": faster than its own beats")
 			end
 		end
 	end
+end)
+
+test("double time on the slider: a double-time move offers half, its cycle and double; the same loop on its own beats no double", function()
+	-- Slow and Quick, the same 2 s loop of 4 beats: Slow on its own beats, Quick in double time (2 beats); at 120 BPM
+	-- Quick's double time is one beat at a rate of 4, within a MaxRate of 4
+	local beats = {
+		Slow = { period = 2, beats = 4, phase = 0, airborne = false },
+		Quick = { period = 2, beats = 4, phase = 0, airborne = false },
+	}
+	useTempo(beats, FOLD, { Slow = 4, Quick = 2 }, { maxRate = 4 })
+	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1,2", "Quick's multiples")
+	eq(DanceTempo.scale("Quick", 120, 2), 2, "Quick's top: double time")
+	eq(table.concat(DanceTempo.scales("Slow", 120), ","), "0.5,1", "Slow's multiples")
+	eq(DanceTempo.scale("Slow", 120, 2), 1, "Slow's top: its cycle")
+	useTempo(beats, FOLD, { Slow = 4, Quick = 2 }, { maxRate = 3 })
+	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1", "Quick's double time past MaxRate: dropped")
 end)
 
 test("the bounce: deepest on the beat, easing in before and out after, zero for an airborne move", function()

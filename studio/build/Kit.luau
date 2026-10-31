@@ -5502,7 +5502,8 @@ assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not
 -- set, Kit.Sound.Party's list for SoundZone) every club animation, the crowd's, the DJs' and the players' in ECLIPSE,
 -- runs one loop in HardCycle[name] of the track's beats (DanceTempo.rate): its own beats (DanceBeats; whole-beat, one
 -- authored beat a track beat) or half of them (double time) for the footwork and pumps that read well fast. The slow,
--- arm, showy and airborne moves and the DJs' own animations keep their own beats, so they never go frantic. A cycle is
+-- arm, showy and airborne moves and the DJs' own animations keep their own beats, so they never go frantic, and a
+-- player's slider offers them half time and their cycle but no double time (DanceTempo.scales). A cycle is
 -- whole beats (no half-beat cycle) and, from BarBeats up, whole bars; studio/club/tests/dance.luau checks every entry
 -- against DanceBeats (beats or beats / 2), which Kit cannot read
 Kit.ClubLife.HardCycle = {

@@ -16,7 +16,10 @@
 --                                  -- DanceTempo.scale; 1 when nil); 1 for no dance or no bpm
 --   DanceTempo.scales(name, bpm)   -- the hyped beat-cycle multiples a player's slider picks from, ascending: half
 --                                  -- time, the cycle and double time (STEPS), each kept when its cycle is whole beats
---                                  -- (whole bars from BarBeats up) and its rate within MaxRate; { 1 } for no dance
+--                                  -- (whole bars from BarBeats up) and its rate within MaxRate; double time only for
+--                                  -- a double-time move (HardCycle under its own beats): one that keeps its own beats
+--                                  -- never goes frantic for a player either, so it offers half time and its cycle;
+--                                  -- { 1 } for no dance
 --   DanceTempo.scale(name, bpm, slider) -- the multiple of scales nearest the slider's value (by ratio, the larger on a
 --                                  -- tie), so the slider's middle (1) is the HardCycle
 --   DanceTempo.position(name, bpm, seconds, downbeat, hyped, scale?) -- the TimePosition (authored seconds of the loop)
@@ -171,11 +174,13 @@ function DanceTempo.scales(name: string, bpm: number?): { number }
 	if not cycle then
 		return { 1 }
 	end
+	local b = d.beats[name]
+	local double = (d.cycles[name] or b.beats) < b.beats -- a double-time move: the only kind offered faster than its cycle
 	local out = {}
 	for _, s in STEPS do
 		local c = cycle / s
 		local whole = c % 1 == 0 and (c < d.bar or c % d.bar == 0)
-		if whole and DanceTempo.rate(name, bpm, true, s) <= d.maxRate then
+		if (s <= 1 or double) and whole and DanceTempo.rate(name, bpm, true, s) <= d.maxRate then
 			table.insert(out, s)
 		end
 	end
