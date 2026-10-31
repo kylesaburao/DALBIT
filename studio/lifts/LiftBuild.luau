@@ -560,9 +560,15 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 	screen:SetAttribute("LiftFloor", floor)
 	CollectionService:AddTag(screen, L.CallLedTag)
 	local gui = ledGui(screen, faceOut(axis, out), led.pps)
-	local a = led.arrowH * led.h / #ways -- the arrow's height, studs
+	-- a row per way the panel offers, each as tall as a two-way window's (a share of the window per way of L.Ways), so
+	-- every LED's arrow and digit are one size; a one-way window's row stands centred
+	local rows = 0
+	for _ in L.Ways do
+		rows += 1
+	end
+	local a = led.arrowH * led.h / rows -- the arrow's height, studs
 	for k, way in ways do
-		local row = frame(gui, L.Ways[way], 0, (k - 1) / #ways, 1, 1 / #ways)
+		local row = frame(gui, L.Ways[way], 0, (1 - #ways / rows) / 2 + (k - 1) / rows, 1, 1 / rows)
 		row:SetAttribute("Hall", L.hallName(bank, floor, way))
 		local tri = LiftGui.triangle(a, way, UI)
 		local aw = tri.w / ledW
