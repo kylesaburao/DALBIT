@@ -452,6 +452,12 @@ TELESCOPE_X = tuple(LOUNGER_X[-1] + k * (LOUNGER_X[1] - LOUNGER_X[0]) for k in (
                                             # loungers' pitch, against the lean rail
 TELESCOPES = tuple((x, round(y, 2)) for x in TELESCOPE_X
                    for y in (BALUSTRADE_INSET + LEAN_D + PEDESTAL_W / 2, PLATE - BALUSTRADE_INSET - LEAN_D - PEDESTAL_W / 2))
+CART_Y = (BENCH_ROWS[0][1] + CLEAR_AISLE, PLANTER_Y[1][0])   # the terrace drinks cart's y range: an aisle off the south
+                                            # bench to the planter break
+CART_STRIP = (PLANTER_X[0] - 3, CART_Y[0], PLANTER_X[0], CART_Y[1])   # bartender work strip, 3 wide against the planters
+CART_COUNTER = (CART_STRIP[0] - 4, CART_Y[0], CART_STRIP[0], CART_Y[1])   # counter, 4 deep, its long axis north-south
+CART_STOOL_X = CART_COUNTER[0] - BAR_STOOL_SET   # stool centres (x), standing off the counter's west face
+CART_RECT = (CART_STOOL_X - STOOL_HALF, CART_Y[0], PLANTER_X[0], CART_Y[1])   # whole footprint: stools, counter, strip
 PINE_BAYS = tuple(i for i, b in enumerate(PLANTER_BAYS) if b[3] == PLANTER_Y[1][1] or b[1] == PLANTER_Y[2][0])
                                             # J4: the two trough bays flanking the openings' break take pines
                                             # (0-based indices into PLANTER_BAYS; Luau bay i + 1)
@@ -536,6 +542,17 @@ def extras_main(v):
         out.append(v.rect(x - h, y - h, x + h, y + h, fill=BRASS, stroke=INK, stroke_width=0.8))
         reg("main", "telescope", x - h, y - h, x + h, y + h)
         target("main", "telescope", [(x, y + (h + CLEAR_AISLE / 2) * (1 if y < PLATE / 2 else -1))])
+    cs, cc = CART_STRIP, CART_COUNTER
+    out.append(v.rect(*cs, fill=LIGHT, opacity="0.45", stroke=INK, stroke_width=0.6))
+    out.append(v.rect(*cc, fill=WALNUT, stroke=INK, stroke_width=1))
+    out.append(v.line(cc[0] + 0.4, cc[1], cc[0] + 0.4, cc[3], stroke="#f4f6f8", stroke_width=1.2))
+    for y in pitch_row(CART_Y[0], CART_Y[1], STOOL_PITCH):
+        out.append(v.rect(CART_STOOL_X - STOOL_HALF, y - STOOL_HALF, CART_STOOL_X + STOOL_HALF, y + STOOL_HALF,
+                          fill="#8a7560", stroke=INK, stroke_width=0.6))
+    reg("main", "drinks cart", *CART_RECT)
+    target("main", "drinks cart", [front_point(CART_RECT, "W")])
+    L((cc[0] + cc[2]) / 2, (CART_Y[0] + CART_Y[1]) / 2, "drinks cart", size=7, weight=700, fill=PAPER, spacing=0.5,
+      rotate=-90, halo=False)
     for i in PINE_BAYS:
         b = PLANTER_BAYS[i]
         out.append(v.circle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1.2, fill="#3f5a33"))
@@ -549,7 +566,7 @@ def extras_report():
     """The 5c3 extras' measured clearances: each piece's nearest registered neighbour on its floor (the script has
     no furniture-to-furniture check), and the named pairs that bind them."""
     mine = ("meat display fridge", "waiting lounge", "coffee bar", "wine wall", "hall planter", "vase plinth",
-            "channel lantern", "kitchen pantry rack", "patio heater", "lawn game table", "lean rail", "telescope")
+            "channel lantern", "kitchen pantry rack", "patio heater", "lawn game table", "lean rail", "telescope", "drinks cart")
     items = [o for o in OBST if o[0] == "main"]
     print("extras: nearest free-standing neighbour (walls, glass, water and the core with its contents left out)")
     seen = set()
@@ -612,6 +629,13 @@ def extras_report():
         if lng:
             pairs.append(("telescopes ↔ loungers", min(rect_gap(t, q) for t in tel for q in lng), CLEAR_AISLE))
             pairs.append(("loungers ↔ lean rail", min(rect_gap(r, q) for r in LEAN_RAILS for q in lng), CLEAR_AISLE))
+    if "CART_RECT" in globals():
+        def cart_gap(names):
+            return min(rect_gap(CART_RECT, q[3:]) for q in items if q[1] in names)
+        pairs.append(("drinks cart ↔ bench", cart_gap(("bench",)), CLEAR_AISLE))
+        pairs.append(("drinks cart ↔ planters", cart_gap(("planter",)), 0))
+        pairs.append(("drinks cart ↔ cabana", cart_gap(("cabana",)), CLEAR_AISLE))
+        pairs.append(("drinks cart ↔ loungers", cart_gap(("loungers",)), CLEAR_AISLE))
     for label, g, need in pairs:
         print(f"  {'ok ' if g >= need - 1e-6 else 'LOW'} {g:5.1f} (need {need:2})  {label}")
 # --- end 5c3 ---
