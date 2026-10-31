@@ -4494,19 +4494,13 @@ local function settingOf(m, key, build)
 	scratch:Destroy()
 end
 
--- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup);
--- in the free span between neighbouring places on a side (communalGap), the shared spread side by side along the
--- counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn) and the sauce trio across the
--- counter, then the ssam basket and the tongs across it; beef and pork slices in turn along the trench's grate, either
--- side of its centreline. Every piece is its grill section's empty setting (settingOf, communalSections): a place its
--- stool's section's; a span's spread, whole, the section of the stool west of it; a slice the section whose span along
--- the trench holds its centre.
+-- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup),
+-- an empty counter's cutlery set (no food or drink: the diners' centre and their orders bring those). Every place is
+-- its stool's grill section's empty setting (settingOf, communalSections).
 function PropZones.Lower.Communal(f)
 	local C = communal()
 	local c, z = C.counter, C.zTop
 	local sections, of = communalSections(C)
-	local foods = F.Banchan
-	local k = 0
 	for r, row in C.rows do
 		local m, flush = Kit.chunk("Settings_" .. row.side)
 		local sign = row.sign
@@ -4519,61 +4513,8 @@ function PropZones.Lower.Communal(f)
 				Props.places(into, g)
 			end)
 		end
-		local py = g.cy + sign * (g.depth / 2 - D.PLATE_EDGE - D.PLATE_R)
-		for i = 1, #row.stools - 1 do
-			local lo, hi = communalGap(row, i)
-			local items
-			if Props.alternate(i) < 0 then
-				k += 1
-				local food = foods[(k - 1) % #foods + 1]
-				items = {
-					{ 2 * D.BANCHAN_R, function(into, x)
-						Props.banchan(into, x, py, z, food)
-					end },
-					{ 2 * D.SAUCE_R, function(into, x)
-						Props.sauceTrio(into, x, py, z, 90)
-					end },
-				}
-			else
-				items = {
-					{ 2 * D.BASKET_R, function(into, x)
-						Props.ssam(into, x, py, z)
-					end },
-					{ D.TONGS_W, function(into, x)
-						Props.tongs(into, x, py, z, 90)
-					end },
-				}
-			end
-			local w = (#items - 1) * D.SETTING_GAP
-			for _, it in items do
-				w += it[1]
-			end
-			settingOf(m, sections[of[r][i]].key, function(into)
-				local x = (lo + hi - w) / 2
-				for _, it in items do
-					it[2](into, x + it[1] / 2)
-					x += it[1] + D.SETTING_GAP
-				end
-			end)
-		end
 		flush(f)
 	end
-	local m, flush = Kit.chunk("TrenchSlices")
-	local t = C.trench
-	local mid, q = (t[2] + t[4]) / 2, (t[4] - t[2]) / 2 / 2 -- half way from the centreline to the rim
-	for i, x in Props.spread(t[1], t[3], D.TRENCH_SLICES) do
-		local s = Props.alternate(i)
-		local key
-		for _, section in sections do
-			if x >= section.x0 and x < section.x1 then
-				key = section.key
-			end
-		end
-		settingOf(m, assert(key, "PropZones.Lower.Communal: a trench slice outside every grill section"), function(into)
-			Props.slice(into, x, mid + s * q, C.zGrate, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
-		end)
-	end
-	flush(f)
 end
 
 -- A tea light (B9) in HWA lower: a brass holder, a cream candle, a warm glow for its flame.
@@ -4779,7 +4720,7 @@ function PropZones.Lower.HwaDecor(f)
 	flush(f)
 end
 
--- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
+-- Private rooms: the full setting (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
 -- picture (F5) ROOM_ART_W wide at the middle of each room's side wall over the seated heads: a north room's west
 -- wall, a west room's south wall; none in the restroom room.
 function PropZones.Lower.Rooms(f)
@@ -4811,7 +4752,7 @@ function PropZones.Lower.Rooms(f)
 	end
 end
 
--- HWA lower's open floor: the full spread on both tables.
+-- HWA lower's open floor: the full setting on both tables.
 function PropZones.Lower.HwaOpen(f)
 	settings(f, Tables.hwaOpen(), false, zL, ROOM_SEATS, { spread = true })
 end
