@@ -2759,8 +2759,12 @@ like ECLIPSE LIFE's, not building geometry.
         naming their seat, spaced by FoodModels.footprint on the top in
         front of the seat (a downward cast past non-colliding parts and
         bodies: the highest surface above the seat's top within a
-        table's depth), else beside the place's tablet; an NPC party's
-        tray (no seat) is not laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
+        table's depth); with no top there, on the nearest top within
+        Kit.Food.Eat.Reach (the seat's own Model is no top); else
+        beside the place's tablet, a group with no tablet (Tablet
+        false) at its place's first key with one (Cart_Garden and
+        Cart_Lounge at Cart_1's, GlassBar_Lounge at GlassBar_1's); an
+        NPC party's tray (no seat) is not laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
         booth's table (the TowerAt Attachment): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage

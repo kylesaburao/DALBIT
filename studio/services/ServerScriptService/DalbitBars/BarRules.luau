@@ -18,6 +18,15 @@
 --       item's width (2 r), at most at the run's middle; the first of L.Slots places side by side (0, +w, -w, +2w, ...,
 --       w the item's width) that is on the same top and clear of everything in `taken` ({ x, y, r }, which grows with
 --       each place given); false where none is. yaw: the seat's facing (Kit.yaw's degrees, a FACE_* yaw)
+--   BarRules.nearest(seat, cast, reach, L) -> lx, ly or nil
+--       where a seat with no top in front of it eats: the way (a unit plan vector) from the seat to the nearest point
+--       within `reach` (Kit.Food.Eat.Reach) whose first surface down is above the seat's top, looked for on rings every
+--       L.Step out, points about L.Step apart round each; nil when there is none. spots with the seat turned that way
+--       and L's Reach as `reach` lays on that top
+--   BarRules.tabletKey(key, places) -> key or nil
+--       whose tablet a tray for `key` is laid beside when its seat has no top within reach: places { [key] = { place,
+--       tablet } } (tablet false for a group with no tablet, Kit.Food.Table.TabletPlaceTabletAttribute); its own key
+--       when it has a tablet, else the first key (by name) of the same place that has one (Cart_Garden: Cart_1)
 --   BarRules.beside(at, radii, taken, L) -> { { x, y, z, yaw } | false }
 --       the fallback where a seat has no top: places beside a tablet place's tablet, at { x, y, z (the counter's top),
 --       lx, ly (the way its diners face) }, one, two, ... item widths either side along the counter (L.Slots tries),
@@ -99,6 +108,46 @@ function BarRules.spots(seat, radii: { number }, cast, taken, L)
 		end
 	end
 	return out
+end
+
+function BarRules.nearest(seat, cast, reach: number, L): (number?, number?)
+	local rings = math.floor(reach / L.Step + EPS)
+	for k = 1, rings do
+		local d = k * L.Step
+		local n = math.max(1, math.ceil(2 * math.pi * d / L.Step))
+		local best, bx, by = nil, nil, nil
+		for i = 0, n - 1 do
+			local a = 2 * math.pi * i / n
+			local ux, uy = math.cos(a), math.sin(a)
+			local z = cast(seat.x + ux * d, seat.y + uy * d)
+			-- the ring's highest top, so a table edge beats a seat's arm at the same distance
+			if z and z > seat.z + EPS and (best == nil or z > best + EPS) then
+				best, bx, by = z, ux, uy
+			end
+		end
+		if best then
+			return bx, by
+		end
+	end
+	return nil, nil
+end
+
+function BarRules.tabletKey(key: string, places): string?
+	local own = places[key]
+	if not own then
+		return nil
+	end
+	if own.tablet ~= false then
+		return key
+	end
+	local keys = {}
+	for k, p in places do
+		if p.place == own.place and p.tablet ~= false then
+			table.insert(keys, k)
+		end
+	end
+	table.sort(keys)
+	return keys[1]
 end
 
 function BarRules.beside(at, radii: { number }, taken, L)

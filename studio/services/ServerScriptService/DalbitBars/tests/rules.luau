@@ -179,6 +179,43 @@ test("spots: a seat with no top gets false; beside the tablet then, clear of the
 	end
 end)
 
+test("nearest: a seat with no top in front eats at the nearest top within reach, not one past it", function()
+	local E = Kit.Food.Eat
+	-- a lounger facing north, its seat top SEAT_Z; a low side table east of it, a taller counter farther west
+	local seat = { x = 0, y = 0, z = Plan.SEAT_Z, lx = 0, ly = 1 }
+	local side = { 1, -0.5, 2, 0.5, Plan.LOUNGE_TABLE_H }
+	local far = { -E.Reach - 2, -1, -E.Reach - 1, 1, Plan.COUNTER_Z }
+	local cast = caster({ side, far }, seat.z + L.Over)
+	eq(BarRules.top(seat, cast, L), nil, "no top in front")
+	local lx, ly = BarRules.nearest(seat, cast, E.Reach, L)
+	truthy(lx and lx > 0.9, "toward the side table, east")
+	near(lx * lx + ly * ly, 1, "a unit way")
+	local turned, wide = table.clone(seat), table.clone(L)
+	turned.lx, turned.ly, wide.Reach = lx, ly, E.Reach
+	local spot = BarRules.spots(turned, { 0.2 }, cast, {}, wide)[1]
+	truthy(spot, "a place on the side table")
+	near(spot.z, Plan.LOUNGE_TABLE_H, "on its top")
+	truthy(spot.x >= side[1] and spot.x <= side[3], "within it")
+	eq(BarRules.nearest(seat, caster({ far }, seat.z + L.Over), E.Reach, L), nil, "nothing within reach: none")
+end)
+
+test("tabletKey: a group with a tablet uses its own; one without uses its place's first with one", function()
+	local places = {
+		Cart_1 = { place = "Cart", tablet = true },
+		Cart_Garden = { place = "Cart", tablet = false },
+		Cart_Lounge = { place = "Cart", tablet = false },
+		GlassBar_1 = { place = "GlassBar", tablet = true },
+		GlassBar_Lounge = { place = "GlassBar", tablet = false },
+		Lonely = { place = "Umbra", tablet = false },
+	}
+	eq(BarRules.tabletKey("Cart_1", places), "Cart_1", "its own")
+	eq(BarRules.tabletKey("Cart_Garden", places), "Cart_1", "the cart's")
+	eq(BarRules.tabletKey("Cart_Lounge", places), "Cart_1", "the cart's")
+	eq(BarRules.tabletKey("GlassBar_Lounge", places), "GlassBar_1", "the glass bar's, not the cart's")
+	eq(BarRules.tabletKey("Lonely", places), nil, "no tablet in its place")
+	eq(BarRules.tabletKey("Nowhere", places), nil, "not a place")
+end)
+
 test("yaw: a facing's plan yaw is the build's FACE_* convention", function()
 	near(BarRules.yawOf(0, 1), Plan.FACE_N, "north")
 	near(BarRules.yawOf(-1, 0), Plan.FACE_W, "west")

@@ -5,8 +5,10 @@
 -- rule of what a tray lays; its attrs and a Seed) a TableItems entry under Workspace.DalbitFood/Tables/<key> (a folder
 -- with no Centre and no Floor, TableItems.table's, so each client judges every entry by its own Pivot) at a place
 -- BarRules.spots finds on the top in front of the seat (a ray cast straight down, past everything that does not collide
--- and every character), spaced by FoodModels.footprint, each entry naming its seat; where the seat has no top, beside
--- the place's tablet (BarRules.beside). So Eat's pick, sip, pour and toast reach them as they do a grill table's. An item
+-- and every character), spaced by FoodModels.footprint, each entry naming its seat; where the seat has no top in front
+-- of it, on the nearest top within Kit.Food.Eat.Reach (BarRules.nearest); failing that, beside its place's tablet
+-- (BarRules.beside): its own, or for a group with no tablet (TabletPlaceTabletAttribute false, its Attachment only a
+-- mark on the floor) the tablet of its place's first key that has one (BarRules.tabletKey: Cart_Garden at Cart_1's). So Eat's pick, sip, pour and toast reach them as they do a grill table's. An item
 -- with no laying rule is warned about, as Food does. An NPC party's tray (no seat, no owner) is not laid.
 -- The DALBIT CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
@@ -30,7 +32,7 @@ local BarModels = require(here:WaitForChild("BarModels"))
 local Tower = require(here:WaitForChild("Tower"))
 local CelebHeld = require(ServerScriptService:WaitForChild("DalbitCeleb"):WaitForChild("CelebHeld"))
 
-local B, E = Kit.Bars, Kit.Food.Eat
+local B, E, T = Kit.Bars, Kit.Food.Eat, Kit.Food.Table
 local L, TW = B.Lay, B.Tower
 local A = Kit.Food.Detail.Attr
 
@@ -137,9 +139,12 @@ local function besideOf(anchor: Attachment)
 		{ x = x, y = y, r = Kit.Food.Models.Tablet.W / 2 }
 end
 
--- what already stands on the table, as taken room
-local function takenOf(folder: Instance)
-	local out = {}
+-- what already stands on the table, as taken room (added to `out` when given)
+local function takenOf(folder: Instance?, out: { any }?)
+	out = out or {}
+	if not folder then
+		return out :: { any }
+	end
 	for _, entry in TableItems.entries(folder) do
 		local at, recipe = entry:GetAttribute(A.Pivot), entry:GetAttribute(A.Recipe)
 		if typeof(at) == "CFrame" then
@@ -158,6 +163,17 @@ local SEEDS = 1e6
 -- layPieces' pick (an NPC party's meat cut): a party's tray has no seat and no owner, so it is never laid here
 local function pick(): string
 	error("Bars: an NPC party's tray is not laid at a seat")
+end
+
+-- every tablet place's place and whether it has a tablet, for BarRules.tabletKey
+local function placesNow()
+	local out = {}
+	for _, k in Tables.places() do
+		local anchor = Tables.anchorOf(k)
+		out[k] = { place = Tables.placeOf(k),
+			tablet = not (anchor and anchor:GetAttribute(T.TabletPlaceTabletAttribute) == false) }
+	end
+	return out
 end
 
 -- ---------------------------------------------------------------- the tower
@@ -258,15 +274,16 @@ local towers = Tower.new(TW, {
 })
 
 -- ---------------------------------------------------------------- delivery
+-- lays a tray at its seat; the seat and the entries laid (in layPieces' order), or nil when it lays nothing
 local function lay(tray)
 	local key = tray.key
 	local anchor = type(key) == "string" and Tables.placeOf(key) and Tables.anchorOf(key)
 	if not anchor then
-		return
+		return nil, nil
 	end
 	local seat = seatFor(tray, key)
 	if not seat then
-		return
+		return nil, nil
 	end
 	local rest, nTowers = BarRules.trayOf(tray, TW.Item)
 	if nTowers > 0 and typeof(tray.owner) == "Instance" and tray.owner:IsA("Player") then
@@ -277,7 +294,7 @@ local function lay(tray)
 		warn("Bars: no laying rule for " .. table.concat(unknown, ", ") .. " at " .. key)
 	end
 	if #pieces == 0 then
-		return
+		return seat, {}
 	end
 	local folder = TableItems.table(tablesRoot, key, nil)
 	local radii = {}
@@ -287,10 +304,37 @@ local function lay(tray)
 	local taken = takenOf(folder)
 	local s, cast = seatOf(seat)
 	local spots = BarRules.spots(s, radii, cast, taken, L)
-	local at, room = besideOf(anchor)
-	table.insert(taken, room)
+	-- no top in front of the seat (a lounger): the nearest top within the diner's reach
+	if not BarRules.top(s, cast, L) then
+		-- the seat's own furniture (its Model: a lounger's frame and back, a sofa's arms) is no top
+		local own = seat.Parent
+		if own and own:IsA("Model") then
+			local skip = castParams.FilterDescendantsInstances
+			table.insert(skip, own)
+			castParams.FilterDescendantsInstances = skip
+		end
+		local lx, ly = BarRules.nearest(s, cast, E.Reach, L)
+		if lx then
+			local turned, far = table.clone(s), table.clone(L)
+			turned.lx, turned.ly, far.Reach = lx, ly, E.Reach
+			spots = BarRules.spots(turned, radii, cast, taken, far)
+		end
+	end
+	-- what finds no place there goes beside the place's tablet
+	local tabletKey = BarRules.tabletKey(key, placesNow())
+	local tablet = tabletKey and Tables.anchorOf(tabletKey)
+	local at = nil
+	if tablet then
+		local room
+		at, room = besideOf(tablet)
+		table.insert(taken, room)
+		if tabletKey ~= key then
+			takenOf(tablesRoot:FindFirstChild(tabletKey), taken)
+		end
+	end
+	local laid = {}
 	for i, piece in pieces do
-		local spot = spots[i] or BarRules.beside(at, { radii[i] }, taken, L)[1]
+		local spot = spots[i] or (at and BarRules.beside(at, { radii[i] }, taken, L)[1])
 		if spot then
 			local attrs = { [A.Seed] = rng:NextInteger(1, SEEDS) }
 			for k, v in piece.attrs do
@@ -298,8 +342,12 @@ local function lay(tray)
 			end
 			local entry = TableItems.add(folder, piece.recipe, TableItems.pivot(spot.x, spot.y, spot.z, spot.yaw), attrs)
 			TableItems.seat(entry, seat)
+			table.insert(laid, entry)
+		else
+			warn("Bars: no place for " .. piece.recipe .. " at " .. seat:GetFullName())
 		end
 	end
+	return seat, laid
 end
 
 FoodBus.Delivered.Event:Connect(function(tray)
