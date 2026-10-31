@@ -104,3 +104,13 @@ against them in its offline tests.
    and Key; its tickets go to the Kitchen with that key, at the maker lane Bar:<Place> where
    6b2's lanes exist, else Kitchen; delivering to a bar seat is 6b2's. The jeongja's is on TeaTable
    (23-builder4-garden 6659576); the cart's on the cart; the three bars' next.
+17. Bar lanes (builder2, building on b2-food after its item 22 slice): MenuData marks what a
+   place's bar makes (the Cart: all its drinks); a ticket from a tablet whose Place has a bar
+   goes to lane "Bar:<Place>": a Plate job (the make; no cook or lift stage), then a Carry,
+   both in zone "Bar:<Place>", players first. Kit.Npc.JobRoles gains Bartender (Plate,
+   Carry). 6b2 owns the Kit.Npc.Staff entry: role "Bartender", zones { "Bar:Cart" }, post
+   "Cart", pickup "Cart". The points live in Plan through render_plan.py: CART_BAR_POST
+   (x, y, face) and CART_BAR_PICKUP (x, y), read by Life's POSTS.Cart and PICKUPS.Cart; the
+   same for the three lower bars. A bar ticket's Carry walks to its TabletPlace's Seats, and
+   6b2's runtime lays the drink at the seat on FoodBus.Delivered (the tray's key is the
+   TabletPlace Key). When builder2 says the lane is in, Kit.Npc.Errands.CartDrinks.on goes off.
