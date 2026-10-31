@@ -1,0 +1,64 @@
+# 24: NPC NoPath warnings (a small fix while 6c's design runs)
+
+Found by builder3's brief 20 Play run (DECISIONS b20-5) and builder2's item 16 run. Builder:
+builder5, while it waits for the 6c brief. Directed by `k-bbq-roblox-93` (the director's call;
+bugs may be fixed without a new user question).
+
+```text
+You are builder5 (director: k-bbq-roblox-93). Read docs/BUILDER.md's process rules and the
+README's NPC sections (6a, Life, lifts) if you haven't.
+
+1. Clubber parties (Amara, Mina, Sohee) whose Life warm start places them inside a lift car at
+   about world (54, 4, -146) get NoPath from there; pathing from the lobby to the pit works.
+   Find why a warm start lands in a car, and fix it so warm-started parties start somewhere
+   pathable (or path out of the car).
+2. NoPath set-ontos for ServerNorth (the kitchen) and two main-floor guests, and "Taehyun set
+   onto its place: NoPath (at Hwa)" from builder2's run. Find the cause of each; fix the clear
+   bugs; report any that need a layout change instead of fixing them.
+Time-boxed. Offline tests where the code has them; one short Play run in TestPlace5 (the
+user does no manual tests). Merge to main only scripts, with no Building change, then tell
+the director: they reach MOONLIGHT through Rojo, and builder1 holds MOONLIGHT's Building for
+brief 21 meanwhile, which scripts don't disturb. Record in DECISIONS, report as usual.
+Stop and switch when the 6c brief arrives if this isn't finished; note where you are.
+```
+
+3. (The user, 2026-10-31, seen in MOONLIGHT; capture docs/detail-captures/24-hwa-stair-railing.png.) On the
+   main staircase down to HWA, a line of NPCs presses against the stair's west railing, on the
+   side facing the horseshoe booths (brief 20). They look like they are walking straight at a
+   booth or table beyond the railing, or toward UMBRA, rather than down the stairs. Find the cause
+   (a NoPath fallback walking straight, a stale waypoint, or a seat target across the railing) and
+   fix it in scripts. If it needs a layout change, report it with a plan position instead.
+   Include it in the brief 24 Play run.
+
+4. (The user, 2026-10-31, seen in MOONLIGHT; capture docs/detail-captures/24-main-plinths.png.) On
+   the main floor by the passenger lift, NPCs often get stuck on the row of dark plinths with
+   celadon vases along the stair well's railing, wedged between or behind them. Likely the
+   same class as item 3: a route along the well edge, or toward the stair down to HWA, runs
+   through gaps between the plinths that are narrower than the path agent, or the plinths are
+   missing from the path costs. Fix it in scripts if you can (path agent size, costs, modifiers or
+   a waypoint). If the plinths or their gaps must move, report it as a layout item with plan
+   positions; the director queues it. Include it in the brief 24 Play run.
+
+5. NPC walking manners (the user, 2026-10-31: "NPCs should try to route to avoid each other, and to
+   buffer against walls ... walk on the left/right ... like car traffic"; both answers as the
+   director recommended). A light steering layer over Roblox pathfinding, used by every walking
+   NPC (Life, ClubLife and staff):
+   - Keep right: in aisles, halls and on stairs, NPCs drift to their own right of the path's
+     centreline, so opposing streams pass left shoulder to left shoulder and form two lanes. This
+     follows Seoul's keep-right walking.
+   - Wall buffer: paths keep about 2 studs off walls, furniture and railings. Use a wider agent
+     radius and/or path costs near edges, whichever passes the narrowest routes in render_plan's
+     walkability (6-stud clearances). Named constants in Kit.Npc.
+   - Avoidance: walkers sidestep and slow for one another, and never push. Groups walk as a
+     loose cluster and open a gap for oncoming walkers. Seated, queued and working NPCs stand
+     still and are avoided like furniture.
+   - It must not slow the food loop measurably (no Wait fallbacks at full load) or strand
+     anyone: on a blocked sidestep, fall back to the plain path.
+   This also covers items 3 and 4's class. Offline tests for the lane and sidestep rules; check it in
+   the same Play run with a crowd (a full Evening).
+   Exception (the user: "Obvious walking exception for crowded locations like clubbing
+   (ECLIPSE)"): inside ECLIPSE (the club zone, including its dance floor, bars and rails), there is
+   no keep-right and no wide wall buffer. NPCs pack close and brush past each other, as in a
+   club crowd, and ClubLife's own placement and movement rules govern there. Avoidance shrinks to
+   not overlapping bodies. The manners switch on again at the club's exits. Other packed
+   spots, like the lobby gathering rows and the bar queues, use the same crowd mode.
