@@ -452,13 +452,26 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
-		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
+		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
 		eq(N[name], CL[name], "Kit.Npc." .. name)
+	end
+end)
+
+test("the house's club guests dance Kit.ClubLife.Dances in order but the crowd's own (ClubOnly)", function()
+	local expected = {}
+	for _, name in CL.Dances do
+		if not table.find(CL.ClubOnly, name) then
+			table.insert(expected, name)
+		end
+	end
+	eq(table.concat(N.Dances, ","), table.concat(expected, ","), "Kit.Npc.Dances")
+	for _, name in { CL.StickMove, CL.PairMove, CL.PairPartner } do
+		truthy(not table.find(N.Dances, name), "Kit.Npc.Dances holds the crowd's own " .. name)
 	end
 end)
 

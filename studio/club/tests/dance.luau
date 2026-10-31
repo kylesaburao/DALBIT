@@ -1,0 +1,455 @@
+-- Offline tests for ECLIPSE's dancing: DanceTempo (studio/club/client/DanceTempo.luau) and ClubDance's controller
+-- (studio/club/ClubDance.luau) against the real Kit.ClubLife. Run from the repo root, after the Kit copy is built:
+--     sh studio/npc/tests/kit.sh && luau studio/club/tests/dance.luau
+-- kit.sh writes studio/npc/tests/.kitcheck/Kit.luau (the current Kit with its Roblox stubs; see that test's header),
+-- which this test requires. It prints one line per test and ends with the totals; it exits with an error when a test
+-- fails.
+-- DanceTempo's tests use their own beats and fold (Kit's shape, not its numbers), so a Kit tune doesn't move the
+-- hand-worked answers; the controller's use Kit.ClubLife's values, the placeholder or generated DanceBeats, tempos of
+-- their own (Kit.ClubLife.Tempo is b3's) and fakes for the npcs, the music and the clock. A seeded math.random stands
+-- in for Roblox's Random. Not covered: ClubDance.start's wiring in the place and ClubDance.sticks' parts.
+local Kit = require("../../npc/tests/.kitcheck/Kit")
+local DanceTempo = require("../client/DanceTempo")
+local ClubDance = require("../ClubDance")
+local DanceBeats = require("../client/DanceBeats")
+local ClubCues = require("../client/ClubCues")
+local Transport = require("../../sound/client/Transport")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local CLOSE = 1e-9 -- float rounding
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > CLOSE then
+		error(string.format("%s: expected %.6f, got %.6f", what, expected, actual), 2)
+	end
+end
+
+local now = 0
+local function useTempo(beats, fold)
+	DanceTempo.use({
+		beats = beats,
+		cues = ClubCues,
+		transport = Transport,
+		fold = fold,
+		now = function()
+			return now
+		end,
+	})
+end
+
+-- ---------------------------------------------------------------- DanceTempo
+-- one loop of 2 s holding 4 beats (120 BPM), its hit a quarter second in; an octave fold of the tests' own
+local HIT = { Hit = { period = 2, beats = 4, phase = 0.25 } }
+local FOLD = { 0.75, 1.5 }
+
+test("speed: bpm over the base tempo, halved or doubled into the fold; 1 without a tempo or an entry", function()
+	useTempo(HIT, FOLD)
+	near(DanceTempo.base("Hit") :: number, 120, "base")
+	near(DanceTempo.speed("Hit", 120), 1, "on tempo")
+	near(DanceTempo.speed("Hit", 150), 1.25, "150 BPM")
+	near(DanceTempo.speed("Hit", 300), 1.25, "300 BPM folds to half time")
+	near(DanceTempo.speed("Hit", 60), 1, "60 BPM folds to double time")
+	near(DanceTempo.speed("Hit", 45), 0.75, "45 BPM doubles once, onto the fold's floor")
+	near(DanceTempo.speed("Hit", nil), 1, "no tempo")
+	near(DanceTempo.speed("Nope", 150), 1, "no entry")
+	truthy(DanceTempo.base("Nope") == nil, "no entry has no base")
+end)
+
+test("speed with Kit's fold: every tempo lands in it at a power of two off bpm / base", function()
+	local fold = Kit.ClubLife.TempoFold
+	useTempo(HIT, fold)
+	for bpm = 40, 240, 7 do
+		local s = DanceTempo.speed("Hit", bpm)
+		truthy(s >= fold[1] and s <= fold[2], bpm .. " BPM: " .. s .. " outside the fold")
+		local k = math.log(s / (bpm / 120), 2)
+		near(k, math.round(k), bpm .. " BPM: a power of two")
+	end
+end)
+
+test("offset: the hit on the track's beat grid, hand-worked", function()
+	useTempo(HIT, FOLD)
+	-- 150 BPM: speed 1.25, a track beat 0.4 s. At 10 s with the downbeat at 1.5 s, 8.5 s is 21.25 beats in, a quarter
+	-- beat past one. The loop has run 8.5 * 1.25 = 10.625 authored seconds past its hit: 0.25 + 10.625 = 10.875, mod 2
+	-- = 0.875, which is 1.25 authored beats (of 0.5 s) past the hit: the same quarter beat past one
+	near(DanceTempo.offset("Hit", 150, 10, 1.5), 0.875, "mid-track")
+	near(DanceTempo.offset("Hit", 150, 1.5, 1.5), 0.25, "on the downbeat the hit plays")
+	-- before the downbeat: -0.5 * 1.25 + 0.25 = -0.375, mod 2 = 1.625
+	near(DanceTempo.offset("Hit", 150, 1, 1.5), 1.625, "before the downbeat")
+	-- 300 BPM folds to 1.25 too: a 0.2 s beat, 42.5 of them, half a beat past one; 0.875 is 1.25 authored beats past
+	-- the hit, a half time beat (two track beats) a quarter of the way in: half a track beat
+	near(DanceTempo.offset("Hit", 300, 10, 1.5), 0.875, "half time")
+	near(DanceTempo.offset("Nope", 150, 10, 1.5), 0, "no entry")
+end)
+
+test("track: key and seconds from Track, TrackStart and PausedAt", function()
+	useTempo(HIT, FOLD)
+	local attrs = {}
+	local player = {
+		GetAttribute = function(_, name)
+			return attrs[name]
+		end,
+	}
+	now = 112.5
+	local key, seconds = DanceTempo.track(player :: any)
+	truthy(key == nil and seconds == nil, "no track")
+	attrs.Track = "A"
+	key, seconds = DanceTempo.track(player :: any)
+	truthy(key == "A" and seconds == nil, "a track with no start")
+	attrs.TrackStart = 100
+	key, seconds = DanceTempo.track(player :: any)
+	truthy(key == "A", "the key")
+	near(seconds :: number, 12.5, "playing: now - TrackStart")
+	attrs.PausedAt = 30
+	key, seconds = DanceTempo.track(player :: any)
+	near(seconds :: number, 30, "paused: PausedAt")
+end)
+
+test("downbeat: the map's first cue, its start with none", function()
+	useTempo(HIT, FOLD)
+	near(DanceTempo.downbeat("5.5 break, 2.25 drop, 9 burst"), 2.25, "first cue")
+	near(DanceTempo.downbeat(""), 0, "empty map")
+	near(DanceTempo.downbeat(nil), 0, "no map")
+end)
+
+-- ---------------------------------------------------------------- the controller
+local CL = Kit.ClubLife
+local HARD_KEY, CLUB_KEY = Kit.Sound.Party.Eclipse[1], Kit.Sound.Playlists.Eclipse[1]
+local BPM = { [HARD_KEY] = 150, [CLUB_KEY] = 125 }
+
+math.randomseed(1)
+local rng = {
+	NextNumber = function(_, a: number?, b: number?): number
+		local lo, hi = a or 0, b or 1
+		return lo + (hi - lo) * math.random()
+	end,
+	NextInteger = function(_, a: number, b: number): number
+		return math.random(a, b)
+	end,
+}
+
+-- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock; every npc
+-- stands at its x, z
+local function world()
+	local C = table.clone(CL)
+	C.Tempo = BPM
+	local w = { key = CLUB_KEY, seconds = 30, event = false, now = 0, sticksOn = 0 }
+	useTempo(DanceBeats, CL.TempoFold)
+	w.crowd = ClubDance.new({
+		C = C,
+		hard = Kit.Sound.Party.Eclipse,
+		tempo = DanceTempo,
+		rng = rng,
+		clock = function()
+			return w.now
+		end,
+		music = function()
+			return w.key, w.seconds
+		end,
+		eventOn = function()
+			return w.event
+		end,
+		setAction = function(npc, t)
+			npc.action = t
+		end,
+		load = function(_, name)
+			return { name = name, AdjustSpeed = function() end, TimePosition = 0 }
+		end,
+		flat = function(npc)
+			return npc.x, npc.z
+		end,
+		moving = function()
+			return false
+		end,
+		facing = function(npc)
+			return npc.rot
+		end,
+		setFacing = function(npc, r)
+			npc.rot = r
+		end,
+		toward = function(_, other)
+			return other
+		end,
+		sticks = function()
+			w.sticksOn += 1
+			return function()
+				w.sticksOn -= 1
+			end
+		end,
+	})
+	return w
+end
+
+-- an npc with every move loaded (the pair's partner too, once asked for), at x on a line
+local function npc(x: number, extra: { [string]: any }?)
+	local n = { x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
+	for _, name in CL.Dances do
+		n.dances[name] = {
+			name = name,
+			AdjustSpeed = function(self, s)
+				self.speed = s
+			end,
+			TimePosition = 0,
+		}
+	end
+	for k, v in extra or {} do
+		n[k] = v
+	end
+	return n
+end
+
+local function setOf(name: string): string
+	for set, list in CL.Moves do
+		if table.find(list, name) then
+			return set
+		end
+	end
+	error("no set for " .. name)
+end
+
+-- each set's share of n draws by one npc
+local function shares(w, who, n: number)
+	local counts = {}
+	for _ = 1, n do
+		w.crowd:play(who)
+		local set = setOf(who.club.name)
+		counts[set] = (counts[set] or 0) + 1
+	end
+	for set, c in counts do
+		counts[set] = c / n
+	end
+	return counts
+end
+
+local DRAWS = 20000
+local SIGMAS = 4 -- a share within this many standard errors of its expected value
+local function within(got: { [string]: number }, expected: { [string]: number }, what: string)
+	for _, set in CL.MoveOrder do
+		local p, g = expected[set] or 0, got[set] or 0
+		local tolerance = SIGMAS * math.sqrt(p * (1 - p) / DRAWS)
+		truthy(math.abs(g - p) <= tolerance,
+			string.format("%s: %s drawn %.4f, expected %.4f within %.4f", what, set, g, p, tolerance))
+	end
+end
+
+test("the mix: each set's share of many draws is Kit.ClubLife.Mix's, on a hard and a club track", function()
+	local w = world()
+	w.key = HARD_KEY
+	within(shares(w, npc(0), DRAWS), CL.Mix.Hard, "hard track")
+	w.key = CLUB_KEY
+	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "club track")
+end)
+
+test("the mix after a drop: the hard share lifted by DropLift for DropBoost phrases, then back", function()
+	local w = world()
+	w.key = CLUB_KEY
+	w.crowd:cue({ track = CLUB_KEY, kind = "drop", time = w.seconds, peak = false })
+	local boosted = ClubDance.weights(CL, "Club", true, false)
+	near(boosted.Hard, CL.Mix.Club.Hard + CL.DropLift, "lifted hard share")
+	within(shares(w, npc(0), DRAWS), boosted, "boosted")
+	w.now += CL.DropBoost * CL.PhraseBeats * 60 / BPM[CLUB_KEY]
+	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "after the boost")
+end)
+
+test("hype DJs draw Mix.Hype: hard and arm moves only", function()
+	local w = world()
+	within(shares(w, npc(0, { role = "Hype" }), DRAWS), CL.Mix.Hype, "hype")
+end)
+
+test("clubbers draw more hard moves on a club track, at ClubberHard times the weight, renormalised", function()
+	local w = world()
+	w.key = CLUB_KEY
+	local clubber = shares(w, npc(0, { clubber = true }), DRAWS)
+	local other = shares(w, npc(0), DRAWS)
+	truthy(clubber.Hard > other.Hard, "a clubber draws more hard moves")
+	local expected = ClubDance.weights(CL, "Club", false, true)
+	near(expected.Hard / expected.Club, CL.ClubberHard * CL.Mix.Club.Hard / CL.Mix.Club.Club, "hard over club")
+	within(clubber, expected, "clubber")
+end)
+
+test("every move plays at DanceTempo's speed and offset for the track", function()
+	local w = world()
+	w.key, w.seconds = HARD_KEY, 47.3
+	local n = npc(0)
+	for _ = 1, 50 do
+		w.crowd:play(n)
+		local name, t = n.club.name, n.action
+		near(t.speed, DanceTempo.speed(name, BPM[HARD_KEY]), name .. " speed")
+		near(t.TimePosition, DanceTempo.offset(name, BPM[HARD_KEY], w.seconds, DanceTempo.downbeat(CL.Cues[HARD_KEY])),
+			name .. " offset")
+	end
+end)
+
+-- n dancers PairGap apart on a line, each dancing (clubbers where given), not hype DJs
+local function floor(w, n: number, clubbers: number?)
+	local list = {}
+	for i = 1, n do
+		local d = npc(i * CL.PairGap, { clubber = i <= (clubbers or 0) })
+		w.crowd:play(d)
+		table.insert(list, d)
+	end
+	return list
+end
+
+local function inMoment(list)
+	local out = {}
+	for _, d in list do
+		if d.club.busy == "moment" then
+			table.insert(out, d)
+		end
+	end
+	return out
+end
+
+test("a moment takes a share in MomentShare of the free dancers, and every peak has one in the event", function()
+	local N, TRIALS = 12, 200
+	for _ = 1, TRIALS do
+		local w = world()
+		w.event = true
+		local list = floor(w, N)
+		w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+		local k = #inMoment(list)
+		truthy(k >= 1, "a peak in the event had no moment")
+		truthy(k >= math.round(CL.MomentShare[1] * N) and k <= math.round(CL.MomentShare[2] * N),
+			"moment of " .. k .. " of " .. N)
+		local name = CL.Moment[if table.find(Kit.Sound.Party.Eclipse, w.key) then "Hard" else "Club"]
+		for _, d in inMoment(list) do
+			truthy(d.action == d.dances[name], "a moment dancer plays " .. name)
+		end
+	end
+end)
+
+test("outside the event a peak has a moment at about MomentChance; a drop that is no peak, never", function()
+	local TRIALS, fired = 2000, 0
+	for _ = 1, TRIALS do
+		local w = world()
+		local list = floor(w, 4)
+		w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = false })
+		truthy(#inMoment(list) == 0, "a drop with no peak had a moment")
+		w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+		if #inMoment(list) > 0 then
+			fired += 1
+		end
+	end
+	local p = CL.MomentChance
+	local tolerance = SIGMAS * math.sqrt(p * (1 - p) / TRIALS)
+	truthy(math.abs(fired / TRIALS - p) <= tolerance, string.format("fired %.3f, expected %.3f", fired / TRIALS, p))
+end)
+
+test("every clubber is in every moment; the share is drawn over the rest", function()
+	local N, CLUBBERS = 12, 4
+	for _ = 1, 100 do
+		local w = world()
+		w.event = true
+		local list = floor(w, N, CLUBBERS)
+		w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+		local others = 0
+		for _, d in list do
+			if d.clubber then
+				truthy(d.club.busy == "moment", "a clubber left out of a moment")
+			elseif d.club.busy == "moment" then
+				others += 1
+			end
+		end
+		truthy(others >= math.round(CL.MomentShare[1] * (N - CLUBBERS)) and others <= N - CLUBBERS,
+			"moment of " .. others .. " of the " .. N - CLUBBERS .. " others")
+	end
+end)
+
+test("a moment ends after MomentBeats beats, back to each dancer's move on the beat", function()
+	local w = world()
+	w.event = true
+	local list = floor(w, 6)
+	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+	-- each dancer's move: drawn again at the drop (the boost), before the moment
+	local moment, before = inMoment(list), {}
+	for _, d in list do
+		before[d] = d.club.name
+	end
+	w.now += CL.MomentBeats * 60 / BPM[w.key]
+	w.crowd:tick()
+	for _, d in moment do
+		truthy(d.club.busy == nil, "still in the moment")
+		truthy(d.action == d.dances[before[d]], "not back to its move")
+	end
+end)
+
+test("pairs never take a dancer in a moment; a pair faces each other and plays PairMove and PairPartner", function()
+	local paired = 0
+	for _ = 1, 100 do
+		local w = world()
+		w.event = true
+		local list = floor(w, 12)
+		w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+		local moment = {}
+		for _, d in inMoment(list) do
+			moment[d] = true
+		end
+		for _ = 1, #list do
+			w.crowd:pair()
+		end
+		for _, d in list do
+			if d.club.busy == "pair" then
+				paired += 1
+				truthy(not moment[d], "a pair took a dancer in a moment")
+				local p = d.club.partner
+				truthy(p and p.club.partner == d, "partners")
+				truthy(d.rot == p, "faces its partner")
+				local names = { [d.action.name] = true, [p.action.name] = true }
+				truthy(names[CL.PairMove] and names[CL.PairPartner], "PairMove and PairPartner")
+				near(d.action.TimePosition, p.action.TimePosition, "one start")
+			end
+		end
+	end
+	truthy(paired > 0, "no pair formed in any trial")
+end)
+
+test("a pair leaving its place ends for both, and they face as they did", function()
+	local w = world()
+	local list = floor(w, 2)
+	w.crowd:pair()
+	local a, b = list[1], list[2]
+	truthy(a.club.busy == "pair" and b.club.busy == "pair", "the pair formed")
+	b.x += CL.SpotReach * 2
+	w.crowd:tick()
+	truthy(a.club.busy == nil and b.club.busy == nil, "still paired")
+	truthy(a.rot == "dj", "the one in place turns back")
+end)
+
+test("the glowsticks: held while StickMove plays, gone when the move changes or stops", function()
+	local w = world()
+	local d = npc(0)
+	w.crowd:play(d)
+	w.crowd:perform(d, CL.StickMove)
+	truthy(w.sticksOn == 1, "sticks with " .. CL.StickMove)
+	w.crowd:perform(d, CL.StickMove)
+	truthy(w.sticksOn == 1, "one pair of sticks only")
+	w.crowd:perform(d, CL.Moment.Hard)
+	truthy(w.sticksOn == 0, "sticks after the move changed")
+	w.crowd:perform(d, CL.StickMove)
+	d.action = nil -- the stint ended (ClubLife's setAction(npc, nil))
+	w.crowd:tick()
+	truthy(w.sticksOn == 0, "sticks after the dance stopped")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("FAILED: " .. table.concat(failed, ", "))
+end
+print("ALL PASS")
