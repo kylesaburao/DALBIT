@@ -1,13 +1,14 @@
 -- The ECLIPSE crowd's looks (phases 6e and 5q) and the code that turns a look into a character. Server only. The looks
 -- are ClubLookData's (pure data, beside this module): the 16 pit dancers and Hina, the DJ, the only look with
--- headphones; the club event's looks are EventLooks', worn through build here.
+-- headphones; the club event's looks are EventLooks', and the experienced clubbers' ClubberLookData's (pure data,
+-- beside this module), both worn through build here.
 --
 --   ClubLooks.LOOKS                  -- the 16 pit dancers (role "Dancer"), then Hina (role "Dj")
 --   ClubLooks.describe(look)         -- the look's HumanoidDescription
 --   ClubLooks.build(look)            -- a fresh R15 character named look.name, unparented, at rest pose, dressed in
---                                    -- the look's Part garments (Garments.dress with Kit.Npc.Garments); yields while
---                                    -- the engine loads the catalogue assets. It has no Animate script: the caller
---                                    -- animates it.
+--                                    -- the look's Part garments (Garments.dress with Kit.Npc.Garments: a harness, a
+--                                    -- clubber's chain); yields while the engine loads the catalogue assets. It has
+--                                    -- no Animate script: the caller animates it.
 --
 -- describe and build are NpcLooks' (ServerScriptService.DalbitNpcs, shared with the house's looks) with the crowd's
 -- torso colour: Players:CreateHumanoidModelFromDescription, R15, settled into its rest pose, no name shown over anyone.
@@ -29,7 +30,8 @@ local ClubLooks = {}
 export type Item = NpcLooks.Item
 export type Scales = NpcLooks.Scales
 export type Body = NpcLooks.Body
-export type Look = NpcLooks.Look -- its role: ClubLooks.DANCER or ClubLooks.DJ (EventLooks' EVENT)
+export type Look = NpcLooks.Look -- its role: ClubLooks.DANCER or ClubLooks.DJ (EventLooks' EVENT, ClubberLookData's
+-- CLUBBER)
 
 ClubLooks.DANCER = ClubLookData.DANCER
 ClubLooks.DJ = ClubLookData.DJ
