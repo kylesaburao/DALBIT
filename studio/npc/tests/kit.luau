@@ -940,7 +940,8 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	for _, name in B.LoungeMoves do
 		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "lounge move " .. name .. " has an id in Kit.Npc.Anim")
 	end
-	-- the DJ gear set (DjGearTimes' names): each uploaded, its id no other animation's
+	-- the DJ gear set (DjGearTimes' names): each uploaded but Kit.ClubLife.Gear.OffGear's (skipped while 0), its id
+	-- no other animation's
 	local owner = {}
 	for _, anims in { Kit.ClubLife.Anim, Kit.Npc.Anim } do
 		for name, id in anims do
@@ -951,7 +952,9 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 		end
 	end
 	for name in DjGearTimes do
-		truthy((Kit.ClubLife.Anim[name] or 0) ~= 0, "gear animation " .. name .. " has an id in Kit.ClubLife.Anim")
+		truthy(Kit.ClubLife.Anim[name] ~= nil, "gear animation " .. name .. " has a Kit.ClubLife.Anim key")
+		truthy(Kit.ClubLife.Anim[name] ~= 0 or table.find(Kit.ClubLife.Gear.OffGear, name) ~= nil,
+			"gear animation " .. name .. " has an id in Kit.ClubLife.Anim")
 	end
 	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
 	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")

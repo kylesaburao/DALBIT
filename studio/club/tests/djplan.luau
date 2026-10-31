@@ -58,6 +58,11 @@ local TIMES = {
 	DjgPrepLaptop = { length = 4, loop = true },
 	DjgPrepPhonesS = { length = 4, loop = true },
 	DjgPrepPhonesN = { length = 4, loop = true },
+	DjgPoint = { length = 2, loop = true, beats = 4 },
+	DjgWave = { length = 2, loop = true, beats = 4 },
+	DjgHandsUp = { length = 2, loop = false },
+	DjgGroove = { length = 2, loop = true, beats = 4 },
+	DjgSway = { length = 2, loop = true, beats = 4 },
 }
 for _, p in { "A", "B" } do
 	TIMES["DjgMixCue" .. p] = { length = 1, hit = 0.5, loop = false }
@@ -231,7 +236,17 @@ end
 local SHARE_TOL = 0.05 -- the shares' tolerance over TRACKS tracks (the free deck's slots end on their last step, a
                        -- little under a whole slot, and the dig and track ends cut slots short)
 local TRACKS = 60
-test("the idle: each entry's share near its weight's, the ride under Kit's RideShare, club and hyped", function()
+-- the stem tuning's share (Kit.ClubLife.Gear.Tuning's entries) of a share table
+local function tuning(shares: { [string]: number }): number
+	local sum = 0
+	for _, name in Kit.ClubLife.Gear.Tuning do
+		sum += shares[name] or 0
+	end
+	return sum
+end
+
+test("the idle: each entry's share near its weight's, the ride under RideShare, the tuning under GearShare", function()
+	local tuned = {}
 	for _, hyped in { false, true } do
 		local time, total = {}, 0
 		for i = 1, TRACKS do
@@ -257,10 +272,22 @@ test("the idle: each entry's share near its weight's, the ride under Kit's RideS
 		truthy(want.DjgRide < Kit.ClubLife.Gear.RideShare, "the ride's expected share over RideShare")
 		truthy(expected(hyped, DjPlan.FREE_DECK).DjgRide < Kit.ClubLife.Gear.RideShare,
 			"with company, the ride over RideShare")
+		local shares = {}
+		for name, t in time do
+			shares[name] = t / total
+		end
+		local G = Kit.ClubLife.Gear
+		tuned[hyped] = tuning(shares)
+		print(string.format("      tuning %.2f (%.2f), with company %.2f, under GearShare %.2f", tuned[hyped], tuning(want),
+			tuning(expected(hyped, DjPlan.FREE_DECK)), G.GearShare))
+		truthy(tuned[hyped] < G.GearShare, "the tuning over GearShare")
+		truthy(tuning(want) < G.GearShare, "the tuning's expected share over GearShare")
+		truthy(tuning(expected(hyped, DjPlan.FREE_DECK)) < G.GearShare, "with company, the tuning over GearShare")
 		if hyped then
 			truthy(time.HandsUpWave / total > want.DjgFilter, "hyped leans to the hands up")
 		end
 	end
+	truthy(tuned[true] < tuned[false], "hyped leans further off the gear than club")
 end)
 
 test("the idle: no entry twice in a row; the chain covers the track; the same seed, the same plan", function()

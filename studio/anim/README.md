@@ -7,8 +7,9 @@ Priority **Action**, so the character's default animations play underneath.
 - **The ECLIPSE set** (23, phase 6e and brief 18 item 16): 18 dances shared by the club's
   NPCs and the player's dance picker, the hard and club moves among them, and Hina's DJ set.
   They key the whole body.
-- **The DJ gear set** (27, brief 18 item 52, in `out/DJ`): the ECLIPSE DJs working the booth's
-  gear, their hands landing on the real controls. They key the whole body.
+- **The DJ gear set** (32, brief 18 item 52, in `out/DJ`): the ECLIPSE DJs working the booth's
+  gear, their hands landing on the real controls, and the deck DJ's hype moves and dances off the
+  gear at the same spot. They key the whole body.
 - **The restaurant NPC set** (11, phase 6a): seated customers at a grill table and standing
   staff. They key only the upper body (some only the head and arms, or one arm), so Roblox's
   default sit, idle and walk keep driving the legs and the Root: a seated guest's legs stay
@@ -68,7 +69,8 @@ is the second its fingertip lands on its control: the client starts it at the ev
 B ones are their exact mirror (the deck spot stands on the gear's centre line). The deck one-shots
 start and end with the fingertips hovering over the platters. The loops have beats for the club's
 tempo rule (`DanceBeats.luau`, `Kit.ClubLife.HardCycle`, and `BounceSkip`: no bounce with the hands
-on the gear); `studio/club/client/DjGearTimes.luau` has every one's length, hit, loop and beats.
+on the gear or resting on the console's top; each loop dips on its own beats);
+`studio/club/client/DjGearTimes.luau` has every one's length, hit, loop and beats.
 The mixer's HIGH knob row is beyond the arms' reach and unused.
 
 | File | Spot | Loop | Length | Hit | What it is |
@@ -100,12 +102,18 @@ The mixer's HIGH knob row is beyond the arms' reach and unused.
 | `DjgPrepLaptop.rbxmx` | Wait2 | yes, 4 beats | 2 s |  | browsing the laptop: trackpad scrolls and a tap |
 | `DjgPrepPhonesS.rbxmx` | Wait1 | yes, 4 beats | 2 s |  | a cup to the ear, the other hand on the console |
 | `DjgPrepPhonesN.rbxmx` | Wait2 | yes, 4 beats | 2 s |  | a cup to the ear, the other arm loose |
+| `DjgPoint.rbxmx` | Deck | yes, 4 beats | 2 s |  | off the gear: the right arm points out over the console to the crowd, jabbing up on each beat; the left hand rests on the console's top |
+| `DjgWave.rbxmx` | Deck | yes, 4 beats | 2 s |  | off the gear: the right arm raised high, waving out and in on the beats; the left hand rests on the console's top |
+| `DjgHandsUp.rbxmx` | Deck | no | 2 s | none | off the gear: the post-drop celebration (ClubShake plays it once after the drop action), both hands up in a V, three pumps, back over the decks |
+| `DjgGroove.rbxmx` | Deck | yes, 4 beats | 2 s |  | a deck dance: a bounce and nod on each beat, the shoulders rocking; both hands rest on the console's top, off every control |
+| `DjgSway.rbxmx` | Deck | yes, 4 beats | 2 s |  | a deck dance: the weight to one side for two beats and the other for two, a shoulder roll, the forearms loosely up |
 
 Their checks, on top of the ECLIPSE set's: each contact's fingertip (the wrist plus twice `HAND`)
 within `Kit.ClubLife.Gear.TouchTol` of its control's point (a B animation against player B's own
 points); a hand holding a cup to the ear within `EAR_REACH` of it; each one-shot's hit on a contact
-keyframe; DjgLoad's step equal to `LoadShift`; and along the whole path the forearms and hands out of
-the console's and the gear's boxes and the torso and head out of them. The one-shots are listed in
+keyframe (DjgHandsUp, in build_anims' `HITLESS`, touches no gear and has none); DjgLoad's step equal to
+`LoadShift`; and along the whole path the forearms and hands out of the console's and the gear's boxes
+and the torso and head out of them (a hand resting on the console's top stands on it). The one-shots are listed in
 `Kit.ClubLife.GearOnce` (no tempo cycle) and the loops' beats match `HardCycle`; build_anims checks both.
 
 ## The restaurant NPC set
@@ -191,9 +199,10 @@ from the account or group that owns MOONLIGHT. The files reach the place through
 `default.project.json` maps `ServerStorage.DalbitAnims` to `studio/anim/out`, so every `.rbxmx`
 committed there and merged to main appears in MOONLIGHT as a KeyframeSequence under
 **ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` becomes a Folder of the same name there (the brief
-18 item 16 dances are in `out/Hardstyle`, the DJ gear set in `out/DJ`). The DJ gear set is waiting
-to be uploaded (its ids are 0 in Kit); every other file is uploaded, its id in Kit (below). For a new
-animation, or one whose data changed:
+18 item 16 dances are in `out/Hardstyle`, the DJ gear set in `out/DJ`). The DJ gear set's off-gear five (`Kit.ClubLife.Gear.OffGear`) are
+waiting to be uploaded (their ids are 0 in Kit; until then the idle leaves them out and ClubShake plays
+DjHandsUp); every other file is uploaded, its id in Kit (below). For a new animation, or one whose data
+changed:
 
 1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its
    **Hardstyle** folder; the DJ gear set: its **DJ** folder) and right-click the KeyframeSequence.

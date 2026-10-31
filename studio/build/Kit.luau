@@ -5144,7 +5144,8 @@ Kit.ClubLife = {
 		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
-		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
+		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop until
+		                               -- DjgHandsUp is uploaded)
 		DjPoint = 134957542423636,     -- Hina: points at the crowd (once)
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 		-- brief 18 item 52's gear animations (studio/anim/out/DJ; studio/club/client/DjGearTimes.luau has their
@@ -5176,6 +5177,13 @@ Kit.ClubLife = {
 		DjgPrepLaptop = 88523581746599,
 		DjgPrepPhonesS = 119579109991996,
 		DjgPrepPhonesN = 119274865420682,
+		-- off the gear at the deck spot: the hype moves (DjgHandsUp ClubShake's after each drop action) and the deck
+		-- dances; 0 until uploaded (studio/anim/out/DJ)
+		DjgPoint = 0,
+		DjgWave = 0,
+		DjgHandsUp = 0,
+		DjgGroove = 0,
+		DjgSway = 0,
 	},
 	-- the crowd (ClubLife, on the server)
 	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
@@ -5586,6 +5594,7 @@ Kit.ClubLife.HardCycle = {
 	-- the DJs' gear loops (brief 18 item 52), on their own beats
 	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
 	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
+	DjgPoint = 4, DjgWave = 4, DjgGroove = 4, DjgSway = 4,
 }
 -- the fastest any animation plays (DanceTempo.rate): a cycle that would run faster at the track's tempo takes the next
 -- longer one (twice the beats). Double time of the fold's top: a move goes double only at a tempo a normal night would
@@ -5621,14 +5630,16 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
--- no bounce for the DJs' deck loops: their hands work the decks, and the root's dip would sink them into the deck top
+-- no bounce for the DJs' deck loops: their hands work the decks or rest on the console's top, and the root's dip would
+-- sink them into it; each gear loop dips on the beat itself (studio/anim/build_anims.py checks every gear loop is here)
 Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
-	"DjgPrepJogB", "DjgPrepLaptop", "DjgPrepPhonesS", "DjgPrepPhonesN" }
--- the DJs' gear one-shots (brief 18 item 52), each timed to its event (DjGearTimes' hit), not to the tempo: no
--- HardCycle and no DanceBeats entry; studio/anim/build_anims.py checks this list against the one-shots it builds
+	"DjgPrepJogB", "DjgPrepLaptop", "DjgPrepPhonesS", "DjgPrepPhonesN", "DjgPoint", "DjgWave", "DjgGroove", "DjgSway" }
+-- the DJs' gear one-shots (brief 18 item 52), each timed to its event (DjGearTimes' hit; DjgHandsUp, touching no gear,
+-- has none: ClubShake starts it as the drop action ends), not to the tempo: no HardCycle and no DanceBeats entry;
+-- studio/anim/build_anims.py checks this list against the one-shots it builds
 Kit.ClubLife.GearOnce = { "DjgLoad", "DjgMixCueA", "DjgMixCueB", "DjgJogFindA", "DjgJogFindB", "DjgCueA", "DjgCueB",
 	"DjgPlayA", "DjgPlayB", "DjgNudgeA", "DjgNudgeB", "DjgFaderA", "DjgFaderB", "DjgEqSwapA", "DjgEqSwapB", "DjgDropBass",
-	"DjgDropSlamA", "DjgDropSlamB", "DjgDropFilter" }
+	"DjgDropSlamA", "DjgDropSlamB", "DjgDropFilter", "DjgHandsUp" }
 do
 	local CL = Kit.ClubLife
 	for _, name in CL.GearOnce do
@@ -5865,19 +5876,32 @@ do
 	G.PhonesHold = 2
 	-- the deck DJ's idle between the mix, builds and drops (DjPlan.idle): a chain of these entries, each drawn by its
 	-- weight (club on a club track, hyped on a hard track or in the event: DanceTempo.hyped), never the one before,
-	-- for a length drawn from its beats range in whole bars (BarBeats), each change on a bar line. On the gear: the
-	-- knob ride (a minority, under RideShare), a filter sweep, a headphone check, and the free deck's prep (DjgJogFind:
-	-- JogFind and CUE in turn on the player not on air, as a DJ cues the next track; never PLAY). Off the gear,
-	-- HandsUpWave: its hands stay over the console all through (0.9 rig studs clear of the console and the gear at
-	-- the deck spot, by build_anims' gear boxes); DjPoint, DjWave and DjHandsUp hold a hand in the DECKS pose of the
-	-- old spot, which reaches 0.1 to 0.3 into the console's top here (dj-9's dip), so none of them is an entry
+	-- for a length drawn from its beats range in whole bars (BarBeats), each change on a bar line. On the gear (the
+	-- stem tuning, Tuning, together under GearShare): the knob ride (a minority, under RideShare), a filter sweep, a
+	-- headphone check, and the free deck's prep (DjgJogFind: JogFind and CUE in turn on the player not on air, as a DJ
+	-- cues the next track; never PLAY). Off the gear, the rest: the dances (the deck's DjgGroove and DjgSway, and
+	-- HandsUpWave, whose hands stay over the console all through) and the hype moves (DjgPoint, DjgWave), all authored
+	-- for the deck spot, each leaning further to hyped tracks than the gear. DjGear leaves out an entry whose Anim id
+	-- is 0, so the draw is over what is uploaded
 	G.Idle = {
-		DjgRide = { club = 2, hyped = 2, beats = { 8, 16 } },
-		DjgFilter = { club = 4, hyped = 2, beats = { 8, 16 } },
-		DjgPhonesUp = { club = 3, hyped = 2, beats = { 8, 16 } },
-		DjgJogFind = { club = 3, hyped = 2, beats = { 8, 16 } },
+		DjgRide = { club = 1, hyped = 1, beats = { 8, 16 } },
+		DjgFilter = { club = 2, hyped = 1, beats = { 8, 16 } },
+		DjgPhonesUp = { club = 1, hyped = 1, beats = { 8, 16 } },
+		DjgJogFind = { club = 2, hyped = 1, beats = { 8, 16 } },
 		HandsUpWave = { club = 1, hyped = 4, beats = { 16, 32 } },
+		DjgGroove = { club = 4, hyped = 2, beats = { 8, 16 } },
+		DjgSway = { club = 4, hyped = 2, beats = { 8, 16 } },
+		DjgPoint = { club = 1, hyped = 3, beats = { 8, 16 } },
+		DjgWave = { club = 1, hyped = 3, beats = { 8, 16 } },
 	}
+	-- the stem tuning: the Idle entries on the gear, and their most share of the idle's time over a track, club and
+	-- hyped (the user: "Idle DJ still samples from the stem tuning alot"); studio/club/tests/djplan.luau checks the
+	-- drawn chain against it with every entry uploaded
+	G.Tuning = { "DjgRide", "DjgFilter", "DjgPhonesUp", "DjgJogFind" }
+	G.GearShare = 0.4
+	-- the gear set's animations off the gear (no control touched), each skipped while its Anim id is 0: DjGear leaves
+	-- the idle entries out, ClubShake plays DjHandsUp for DjgHandsUp; the rest of the set is needed uploaded
+	G.OffGear = { "DjgPoint", "DjgWave", "DjgHandsUp", "DjgGroove", "DjgSway" }
 	-- the knob ride's most share of the idle's time over a track (the user: the DJ spent most of it tuning the stems);
 	-- studio/club/tests/djplan.luau checks the drawn chain against it
 	G.RideShare = 0.25
@@ -5919,6 +5943,13 @@ do
 	end
 	assert(G.Idle[G.IdleRest], "Kit.ClubLife.Gear.IdleRest: not an Idle entry")
 	assert(G.RideShare > 0 and G.RideShare < 1, "Kit.ClubLife.Gear.RideShare: not a share")
+	assert(G.GearShare > 0 and G.GearShare < 1, "Kit.ClubLife.Gear.GearShare: not a share")
+	for _, name in G.Tuning do
+		assert(G.Idle[name], "Kit.ClubLife.Gear.Tuning." .. name .. ": not an Idle entry")
+	end
+	for _, name in G.OffGear do
+		assert(CL.Anim[name], "Kit.ClubLife.Gear.OffGear." .. name .. ": not a Kit.ClubLife.Anim key")
+	end
 	-- for the clients' DjGear (attributes hold no tables: DropWeights as name=weight, Idle as
 	-- name=club/hyped/low/high, both comma-joined)
 	local weights = {}

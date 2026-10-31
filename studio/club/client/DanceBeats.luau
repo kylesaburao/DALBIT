@@ -35,4 +35,8 @@ return {
 	DjgPrepLaptop = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgPrepPhonesS = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgPrepPhonesN = { period = 2, beats = 4, phase = 0, airborne = false },
+	DjgPoint = { period = 2, beats = 4, phase = 0, airborne = false },
+	DjgWave = { period = 2, beats = 4, phase = 0, airborne = false },
+	DjgGroove = { period = 2, beats = 4, phase = 0, airborne = false },
+	DjgSway = { period = 2, beats = 4, phase = 0, airborne = false },
 }
