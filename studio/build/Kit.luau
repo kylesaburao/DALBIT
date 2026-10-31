@@ -4781,6 +4781,16 @@ Kit.ClubLife = {
 	DjLoopTime = { 10, 25 },    -- seconds per DJ loop
 	DjReactGap = { 4, 10 },     -- seconds between Hina's chances to react
 	DjReactChance = 0.3,        -- the chance she reacts at each one
+	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
+	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
+	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
+	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
+	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
+	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
+	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
+	-- the VIP floor (phase 5q, the user): a small dancing platform on the VIP ledge's open floor (VipFloor, set below)
+	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
+	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
@@ -4845,6 +4855,23 @@ Kit.ClubLife = {
 		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
 	},
 }
+-- the event-only dancers while Event is true: as many again as the club's own, a full floor
+Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
+-- the VIP floor's spot centres (ClubSpots.vipSpots), a plan rect: the VIP ledge's open floor between the booths' open
+-- (north) fronts and the rail stools, each side kept an ApproachGap (where a body stands to sit) and half a SpotSpacing
+-- (a dancer's room) clear, and SpotInset in from the ledge's west and east rails. b3's lit floor inlay replaces it.
+Kit.ClubLife.VipFloor = {
+	Plan.VIP_LEDGE[1] + Kit.ClubLife.SpotInset,
+	Plan.VIP_BOOTH_Y + Plan.BOOTH + Kit.ClubLife.ApproachGap + Kit.ClubLife.SpotSpacing / 2,
+	Plan.VIP_LEDGE[3] - Kit.ClubLife.SpotInset,
+	Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF - Kit.ClubLife.ApproachGap - Kit.ClubLife.SpotSpacing / 2,
+}
+-- the players' walk kept clear of VIP spots: the ledge's gap in the rail (VIP_GAP), carried straight across the floor
+-- to the booths, widened by half a SpotSpacing each side (plan x)
+Kit.ClubLife.VipLane = { Plan.VIP_GAP[1] - Kit.ClubLife.SpotSpacing / 2, Plan.VIP_GAP[2] + Kit.ClubLife.SpotSpacing / 2 }
+-- a VIP spot this near (studs, across the floor) a seat's approach point (NpcWalk.approaches) is not used: half a
+-- SpotSpacing, a dancer's room, so nobody dances where a guest steps up to sit
+Kit.ClubLife.VipClear = Kit.ClubLife.SpotSpacing / 2
 -- the HUD's random DANCE mode changes move as often as the club's dancers do (MoveChange, seconds)
 Kit.ClubLife.Client.RandomMin = Kit.ClubLife.MoveChange[1]
 Kit.ClubLife.Client.RandomMax = Kit.ClubLife.MoveChange[2]
@@ -5475,6 +5502,17 @@ Kit.Npc = {
 	ThinPerPlayer = 1,          -- customers fewer per player (the user's round 3): the crowd stays about as busy
 	ThinFloor = 12,             -- the thinning stops here (the user's round 3)
 	SeatsPerPlayer = 6,         -- seats each player takes off the NPC ceiling: one table's worth
+	-- the crowd level (phase 5q, brief 18 §1 item 3): ReplicatedStorage.<folder>.<name> (a Configuration) carries the
+	-- string attribute `attribute`, one of CrowdScale's keys, written by the server only (the staff's Crowd verb and
+	-- event mode, b3's); missing or unknown, it reads as `default`. Cap and ThinFloor are scaled by the level's
+	-- factor (rounded); the seat reserve (SeatsPerPlayer) and the thinning per player are not, so players keep their
+	-- seats at every level. A lower level only slows arrivals until the house has thinned to it; nobody is sent home
+	Crowd = { folder = "DalbitNpcs", name = "Crowd", attribute = "Level", default = "Normal" },
+	CrowdScale = {
+		Low = 0.5,              -- a quiet evening: half the house
+		Normal = 1,             -- Cap as tuned
+		Busy = 1.4,             -- packed; with many players the seat reserve still bites first
+	},
 	FreeTablesFloor = 2,        -- tables every zone keeps free for players (all of a smaller zone's)
 	SeatSlack = 2,              -- spare seats still counted a fit, so parties spread rather than pack two-tops
 	-- arrivals
@@ -5690,6 +5728,15 @@ Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
 Kit.Npc.Dances = Kit.ClubLife.Dances
 Kit.Npc.MoveChange = Kit.ClubLife.MoveChange
 Kit.Npc.DanceSpeed = Kit.ClubLife.DanceSpeed
+-- the club event: its attributes and its event-only dancers, which the Life script brings in as house parties
+Kit.Npc.Event = Kit.ClubLife.Event
+Kit.Npc.EventDancers = Kit.ClubLife.EventDancers
+Kit.Npc.EventGap = Kit.ClubLife.EventGap
+Kit.Npc.EventItinerary = Kit.ClubLife.EventItinerary
+Kit.Npc.VipEventDancers = Kit.ClubLife.VipEventDancers
+Kit.Npc.VipFloor = Kit.ClubLife.VipFloor
+Kit.Npc.VipLane = Kit.ClubLife.VipLane
+Kit.Npc.VipClear = Kit.ClubLife.VipClear
 -- the club's animations (the dances, Hina's DJ loops) by reference, beside the 6a set
 for name, id in Kit.ClubLife.Anim do
 	if Kit.Npc.Anim[name] == nil then
