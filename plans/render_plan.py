@@ -3417,6 +3417,8 @@ def clearance_report():
         g = min(rect_gap(r, arm) for arm in arms)
         gaps.append((g, level, name, "centre column B2"))
     for (level, name, kind, sec) in SECTORS:   # round footprints, measured as their real shape
+        if kind == "solid":
+            continue                      # as the solid rects: not subject to the furniture rule
         for (px, py) in COLS:
             gaps.append((sector_dist(px, py, sec) - COL_R, level, name, f"column {names[px]}{rows[py]}"))
         gaps.append((min(sector_rect_gap(sec, arm) for arm in arms), level, name, "centre column B2"))
