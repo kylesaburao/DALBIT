@@ -1,14 +1,13 @@
 -- The player's settings panel (phase 5q, README section 27), on each client: a gear disc on the screen's right edge
 -- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
--- along it, by mouse or touch, snapping to Step; its LED fill and its percent show the value) and a chip per switch
--- (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
+-- along it, by mouse or touch, snapping to Step; its LED fill and its percent, as "100%", show the value) and a chip
+-- per switch (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
 -- Place: the dance HUD's disc form (Kit.ClubLife.Client's sizes), at its step among the right-edge discs this player
--- has (Kit.Display.EdgeButtons upward from the dance disc's spot at the edge's middle: the STAFF disc only for staff,
--- the player attribute StaffAttribute; EdgeSlot.place), so it stands over the others, clear of the lift HUD on the
--- left; on a screen too short for the column, EdgeSlot's overflow puts it one column further in. The panel stands
--- beside it, centred on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone
--- every control stays in reach. Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's
--- height).
+-- has (Kit.Display.EdgeButtons upward from the edge's middle: the STAFF disc only for staff, the player attribute
+-- StaffAttribute; EdgeSlot.place): first in the list, so lowest in the column, at the middle, clear of the lift HUD on
+-- the left. The panel stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
+-- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
+-- ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
 -- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
 -- option lit; the gear in Kit.Display's dots.
@@ -277,7 +276,7 @@ local function slider(name: string)
 
 	shows[name] = function(v: number)
 		fill.Size = UDim2.fromScale(SettingsRules.share(rules, v), 1)
-		readout.Text = tostring(SettingsRules.percent(rules, v))
+		readout.Text = string.format("%d%%", SettingsRules.percent(rules, v))
 	end
 
 	local dragging: InputObject? = nil -- the touch or the mouse button dragging it
