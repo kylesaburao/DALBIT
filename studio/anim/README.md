@@ -104,16 +104,16 @@ To check the files parse, build them with Rojo (writes nothing into the repo):
 
 ## Uploading (the user)
 
-Roblox only plays an animation in DALBIT if the place's owner owns it, so publish each one
-from the account or group that owns DALBIT. The files reach the place through Rojo:
+Roblox only plays an animation in MOONLIGHT if the place's owner owns it, so publish each one
+from the account or group that owns MOONLIGHT. The files reach the place through Rojo:
 `default.project.json` maps `ServerStorage.DalbitAnims` to `studio/anim/out`, so every `.rbxmx`
-committed there and merged to main appears in DALBIT as a KeyframeSequence under
+committed there and merged to main appears in MOONLIGHT as a KeyframeSequence under
 **ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` becomes a Folder of the same name there. The files
 from brief 18 item 16 are in `out/Hardstyle`. For each one:
 
 1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its
    **Hardstyle** folder) and right-click the KeyframeSequence.
-2. Choose **Save to Roblox**. Give it the file's name. If DALBIT is group-owned, pick the group
+2. Choose **Save to Roblox**. Give it the file's name. If MOONLIGHT is group-owned, pick the group
    as the creator. Submit.
 3. Copy the animation's asset id from the dialog when it finishes, or from your animations in
    the Toolbox if your Studio shows it there instead.

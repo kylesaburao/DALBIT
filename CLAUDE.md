@@ -19,7 +19,7 @@ Then open a topic doc only when your task needs it:
 
 ## For everyone
 
-- The game is the Roblox Studio place **DALBIT** (placeId `104997607967276`),
+- The game is the Roblox Studio place **MOONLIGHT** (placeId `104997607967276`),
   reached through the `Roblox_Studio` MCP server: call `list_roblox_studios`
   and pick the instance by placeId (`docs/ops/studio-mcp.md`).
 - Confirm with the user before modifying the place; an answered brief is a

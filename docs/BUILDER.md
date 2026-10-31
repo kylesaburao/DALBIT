@@ -22,8 +22,8 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **No z-fighting** (the user, 2026-10-30, the lift-lobby door): no two parts share a face plane where both show; the joints gate also flags coplanar overlapping faces.
 - **Delegate; keep your own context lean** (the user, 2026-10-30, after a builder ran to 700k tokens doing the work itself): the builder session orchestrates. Play runs, Studio reads and writes, captures, debugging investigations, test runs and code changes go to subagents (simple work to Sonnet; **Play tests always run on a Sonnet subagent**, the user, 2026-10-30), and the session keeps only their conclusions. It doesn't read large outputs, logs or transcripts itself (see "You are an orchestrator for your phase" below and [`ops/subagents.md`](ops/subagents.md)).
 - **Three Studio windows are open** (the user, 2026-10-30). Always pick the instance by placeId from `list_roblox_studios`, never by position or name:
-  - **DALBIT, placeId `104997607967276`** (the window is titled "MOONLIGHT"): the game. Every phase's place work, gates and saves happen here, under the place-slot order.
-  - **TestPlace (Building only, Rojo 34874) and TestPlace2 (the full world, Rojo 34873)**: test places for parallel builds, gates and Play checks. DALBIT is only for applying gated changes. Each is served from a director-owned worktree where the builder using it checks out its own commit (detached). The terms and the current assignment are in docs/ops/studio-mcp.md.
+  - **MOONLIGHT, placeId `104997607967276`**: the game. Every phase's place work, gates and saves happen here, under the place-slot order.
+  - **TestPlace (Building only, Rojo 34874) and TestPlace2 (the full world, Rojo 34873)**: test places for parallel builds, gates and Play checks. MOONLIGHT is only for applying gated changes. Each is served from a director-owned worktree where the builder using it checks out its own commit (detached). The terms and the current assignment are in docs/ops/studio-mcp.md.
 - Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
 
 ## Start
@@ -33,7 +33,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 2. Check the brief's preconditions: a clean tree, the expected HEAD, the
    snapshots equal to the repo. If one fails, stop and tell the director.
 3. Work in your own worktree. Pick the Studio instance by placeId
-   `104997607967276` ("DALBIT") from `list_roblox_studios`.
+   `104997607967276` from `list_roblox_studios`.
 
 ## You are an orchestrator for your phase
 
