@@ -24,6 +24,11 @@
 --                             -- key), with the drop's lift when boosted, and the hard share times ClubberHard (the
 --                             -- rest scaled to make room) for a clubber
 --   ClubDance.momentCount(C, n, rng) -- how many of n free dancers join a moment
+--   ClubDance.lag(C, key, time, who, newRandom?) -- seconds dancer `who` (its name) starts after the beat in the moment
+--                             -- of the drop at `time` on track `key`: Kit.ClubLife.MomentLag's lognormal (a standard
+--                             -- normal by Box-Muller from a Random seeded from key, time and who, so the same each
+--                             -- time), clamped at its cap, never negative. newRandom (seed) -> a Random, Random.new
+--                             -- when nil. A moment's dancers and ClubLife's hype DJs on a drop's Jump start by it
 --   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
 --   ClubDance.stickSwitch(C, from, to, clubber, holding) -- the chance a dancer in a stint takes the sticks up (or,
 --                             -- holding, puts them down) as the event mode changes from one to the other
@@ -44,8 +49,8 @@
 -- at once) and, while hyped, nudges it back onto the grid (DanceTempo.steer), never jumping its TimePosition.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
--- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), then go back to
--- their moves on the beat.
+-- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), each its own
+-- ClubDance.lag behind the beat (the lock holds it there), then go back to their moves on the beat.
 -- Pairs: at PairRate a minute (event or normal), two free dancers standing still within PairRange of each other turn
 -- to face each other where they stand and play PairMove and PairPartner from one start for PairBeats beats, then turn
 -- back and go back to their moves. Either leaving its place (a drift, a push past SpotReach) ends the pair for both.
@@ -60,12 +65,15 @@
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
 -- (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z), moving (npc)
 -- -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks (npc) ->
--- remover. An npc is NpcBody's record (dances,
--- action, model, role); its state here is npc.club.
+-- remover, random (seed) -> a Random (ClubDance.lag's; Random.new when nil). An npc is NpcBody's record (name,
+-- dances, action, model, role); its state here is npc.club.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
 local ClubDance = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
+local SEED_MOD = 2 ^ 31 - 1 -- a lag's seed is a string hash taken modulo this prime, well inside Random's seed range
+local SEED_BASE = 31 -- the hash's polynomial base (the usual string hash's)
+local SEED_TIME = "%.3f" -- a cue's time to the millisecond in the seed (the cue maps' precision is coarser)
 -- the kinds of track and the move set the drop lifts (Kit.ClubLife.Mix's and Moves' keys)
 local HARD, CLUB, HYPE = "Hard", "Club", "Hype"
 local MOMENT, PAIR = "moment", "pair"
@@ -157,7 +165,24 @@ function Crowd:track(npc, name)
 	return t
 end
 
--- play name on npc at the track's tempo, from offset (the beat-synced one when nil)
+-- a string's seed for ClubDance.lag
+local function seedOf(text: string): number
+	local h = 0
+	for i = 1, #text do
+		h = (h * SEED_BASE + string.byte(text, i)) % SEED_MOD
+	end
+	return h
+end
+
+function ClubDance.lag(C, key: string, time: number, who: string, newRandom: ((number) -> any)?): number
+	local L = C.MomentLag
+	local rng = (newRandom or Random.new)(seedOf(key .. "|" .. string.format(SEED_TIME, time) .. "|" .. who))
+	local u1, u2 = rng:NextNumber(), rng:NextNumber()
+	local z = math.sqrt(-2 * math.log(1 - u1)) * math.cos(2 * math.pi * u2) -- 1 - u1 is in (0, 1]
+	return math.min(L.median * math.exp(L.spread * z), L.cap)
+end
+
+-- play name on npc at the track's tempo, from offset (the beat-synced one when nil, its moment's lag behind the beat)
 function Crowd:perform(npc, name, offset)
 	local env = self.env
 	local t = self:track(npc, name)
@@ -167,7 +192,8 @@ function Crowd:perform(npc, name, offset)
 		local key, bpm, seconds = self:music()
 		local hyped = env.tempo.hyped(env.eventOn(), key)
 		t:AdjustSpeed(env.tempo.rate(name, bpm, hyped))
-		local at = offset or (seconds and env.tempo.position(name, bpm, seconds, self:downbeat(key), hyped))
+		local lagged = seconds and seconds - (npc.club.lag or 0)
+		local at = offset or (lagged and env.tempo.position(name, bpm, lagged, self:downbeat(key), hyped))
 		if at then
 			t.TimePosition = at
 		end
@@ -266,10 +292,10 @@ function Crowd:free()
 	return out
 end
 
--- hold npc in a moment or pair playing name until untilT
-function Crowd:hold(npc, busy, name, untilT, offset)
+-- hold npc in a moment or pair playing name until untilT, lag (seconds) behind the beat
+function Crowd:hold(npc, busy, name, untilT, offset, lag)
 	local s = npc.club
-	s.busy, s.untilT = busy, untilT
+	s.busy, s.untilT, s.lag = busy, untilT, lag
 	s.busyTrack = self:perform(npc, name, offset)
 end
 
@@ -284,7 +310,7 @@ end
 function Crowd:release(npc, back)
 	local s = npc.club
 	local was, held = s.busy, s.busyTrack
-	s.busy, s.busyTrack = nil, nil
+	s.busy, s.busyTrack, s.lag = nil, nil, nil
 	if was == PAIR then
 		if s.at and self:offAt(npc) <= self.env.C.SpotReach then
 			self.env.setFacing(npc, s.facing)
@@ -300,7 +326,8 @@ function Crowd:release(npc, back)
 	end
 end
 
-function Crowd:moment(key)
+-- the moment of the drop at `time` on track key
+function Crowd:moment(key, time)
 	local env, C = self.env, self.env.C
 	local name = C.Moment[self:kind(key)]
 	local _, bpm = self:music()
@@ -320,7 +347,7 @@ function Crowd:moment(key)
 	end
 	local untilT = env.clock() + C.MomentBeats * beat
 	for _, npc in joining do
-		self:hold(npc, MOMENT, name, untilT, nil)
+		self:hold(npc, MOMENT, name, untilT, nil, ClubDance.lag(C, key, time, npc.name, env.random))
 	end
 end
 
@@ -337,7 +364,7 @@ function Crowd:cue(cue)
 		end
 	end
 	if cue.peak and (env.eventOn() or env.rng:NextNumber() < C.MomentChance) then
-		self:moment(cue.track)
+		self:moment(cue.track, cue.time)
 	end
 end
 
@@ -415,7 +442,8 @@ function Crowd:tick()
 	end
 end
 
--- every dancer's playing move at its rate, phase-locked while hyped (a move ClubDance did not start is left alone)
+-- every dancer's playing move at its rate, phase-locked while hyped (a moment's dancer its lag behind the beat; a move
+-- ClubDance did not start is left alone)
 function Crowd:lock()
 	local env = self.env
 	local key, bpm, seconds = self:music()
@@ -424,7 +452,7 @@ function Crowd:lock()
 	for _, npc in self.npcs do
 		local s = npc.club
 		if npc.model.Parent and s.onTrack and npc.action == s.onTrack then
-			env.tempo.steer(s.onTrack, s.on, bpm, seconds, downbeat, hyped)
+			env.tempo.steer(s.onTrack, s.on, bpm, seconds and seconds - (s.lag or 0), downbeat, hyped)
 		end
 	end
 end

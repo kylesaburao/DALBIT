@@ -540,6 +540,26 @@ local rng = {
 	end,
 }
 
+-- Roblox's Random.new(seed) for ClubDance.lag: an xorshift32 over the seed, stepped a few times so near seeds part
+local XOR_MIX, WARM = 0x9E3779B9, 8 -- the golden ratio's bits, so a seed of 0 is no stuck state; steps before use
+local function newRandom(seed: number)
+	local x = bit32.bxor(seed, XOR_MIX)
+	local function step(): number
+		x = bit32.bxor(x, bit32.lshift(x, 13))
+		x = bit32.bxor(x, bit32.rshift(x, 17))
+		x = bit32.bxor(x, bit32.lshift(x, 5))
+		return x
+	end
+	for _ = 1, WARM do
+		step()
+	end
+	return {
+		NextNumber = function(): number
+			return step() / 2 ^ 32
+		end,
+	}
+end
+
 -- a controller over fakes: w.key and w.seconds are the music, w.event the event mode, w.now the clock; every npc
 -- stands at its x, z
 local function world()
@@ -588,13 +608,14 @@ local function world()
 				w.sticksOn -= 1
 			end
 		end,
+		random = newRandom,
 	})
 	return w
 end
 
 -- an npc with every move loaded (the pair's partner too, once asked for), at x on a line
 local function npc(x: number, extra: { [string]: any }?)
-	local n = { x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
+	local n = { name = "Dancer" .. x, x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
 	for _, name in CL.Dances do
 		n.dances[name] = {
 			name = name,
@@ -768,6 +789,55 @@ local function inMoment(list)
 	end
 	return out
 end
+
+test("the moment lag: 10,000 draws never early, never over the cap, the median and 5-95% band as MomentLag says", function()
+	local L = CL.MomentLag
+	local DRAWS = 10000
+	local MEDIAN_CLOSE = 0.002 -- seconds: the sample median of 10,000 lognormal draws is well within 2 ms of the true one
+	local BAND = { 0.028, 0.09 } -- MomentLag's comment: about 28 to 89 ms is its 5% to 95%
+	local BAND_SHARE, BAND_CLOSE = 0.9, 0.02 -- about 90% in the band, give or take 2%
+	local draws, inBand = {}, 0
+	for i = 1, DRAWS do
+		local lag = ClubDance.lag(CL, HARD_KEY, i * 0.5, "Dancer" .. i, newRandom)
+		truthy(lag >= 0, "early: " .. lag)
+		truthy(lag <= L.cap, "over the cap: " .. lag)
+		table.insert(draws, lag)
+		if lag >= BAND[1] and lag <= BAND[2] then
+			inBand += 1
+		end
+	end
+	table.sort(draws)
+	local median = (draws[DRAWS / 2] + draws[DRAWS / 2 + 1]) / 2
+	truthy(math.abs(median - L.median) < MEDIAN_CLOSE, string.format("median %.4f s", median))
+	truthy(math.abs(inBand / DRAWS - BAND_SHARE) < BAND_CLOSE, string.format("%.3f in the band", inBand / DRAWS))
+	print(string.format("      median %.4f s, %.1f%% in 28-90 ms, the longest %.4f s", median, 100 * inBand / DRAWS,
+		draws[DRAWS]))
+	eq(ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom), ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom),
+		"the same drop and dancer: the same lag")
+	truthy(ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer1", newRandom) ~= ClubDance.lag(CL, HARD_KEY, 12.5, "Dancer2",
+		newRandom), "another dancer: another lag")
+end)
+
+test("a moment's dancers start their own lag behind the beat, and the lock holds them there", function()
+	local w = world()
+	w.event = true
+	w.key = HARD_KEY
+	local list = floor(w, 8)
+	w.crowd:cue({ track = w.key, kind = "drop", time = w.seconds, peak = true })
+	local name = CL.Moment.Hard
+	local downbeat = DanceTempo.downbeat(CL.Cues[w.key])
+	local bpm = BPM[w.key]
+	local dancers = inMoment(list)
+	truthy(#dancers > 0, "no moment")
+	for _, d in dancers do
+		local lag = ClubDance.lag(CL, w.key, w.seconds, d.name, newRandom)
+		local t = d.dances[name]
+		near(t.TimePosition, DanceTempo.position(name, bpm, w.seconds - lag, downbeat, true) :: number,
+			d.name .. ": its lag behind the beat")
+		w.crowd:lock()
+		near(t.speed, DanceTempo.rate(name, bpm, true), d.name .. ": on its lagged grid, no nudge")
+	end
+end)
 
 test("a moment takes a share in MomentShare of the free dancers, and every peak has one in the event", function()
 	local N, TRIALS = 12, 200
