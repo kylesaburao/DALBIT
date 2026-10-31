@@ -870,6 +870,9 @@ Kit.Sound.Staff = {
 	zones = { "Dj", "Hwa", "Eclipse" },
 	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
+	-- a Studio and staff test hook (the music Script's watch, server only): a number set on ReplicatedStorage.SoundSync
+	-- as this prefix and the zone ("Seek_Eclipse") seeks that zone's track there (Playlists.seek), then is cleared
+	SeekAttribute = "Seek_",
 }
 -- The event mode's party playlists (brief 18 §5 items 1 and 9): per zone, the tracks it plays while the event is on,
 -- in place of its normal-night list (Kit.Sound.Rotation); the user's picks from the audition

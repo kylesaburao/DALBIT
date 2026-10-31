@@ -60,6 +60,9 @@
 --                                       -- hit, or with no hit past cfg.lateShare of its length; a loop never is, nor a
 --                                       -- kept step (the mix's CUE and PLAY: they start that far in, never dropped)
 --   DjPlan.busy(steps, control, now)    -- whether the deck DJ holds `control` at now
+--   DjPlan.key(step)                    -- a step's identity across plans: its name and start
+--   DjPlan.has(steps, key)              -- whether a plan still has the step `key` (a new plan after a track change,
+--                                       -- a skip or a seek drops the old track's: DjGear fades out such a one-shot)
 --   DjPlan.prep(s)                      -- the upcoming B2B DJ's prep at now from its side (1 south, 2 north): never
 --                                       -- the on-air player nor any control the deck DJ holds; south: player A, else
 --                                       -- the desk headphones (DjgPrepPhonesS); north: the laptop, else player B, else
@@ -575,6 +578,19 @@ end
 function DjPlan.busy(steps: { Step }, control: string, now: number): boolean
 	for _, x in steps do
 		if x.control == control and now >= x.start and now < x.start + x.length then
+			return true
+		end
+	end
+	return false
+end
+
+function DjPlan.key(s: Step): string
+	return s.name .. "@" .. s.start
+end
+
+function DjPlan.has(steps: { Step }, key: string): boolean
+	for _, x in steps do
+		if DjPlan.key(x) == key then
 			return true
 		end
 	end

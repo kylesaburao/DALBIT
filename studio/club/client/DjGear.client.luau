@@ -222,7 +222,7 @@ end
 
 -- play a step on model; a one-shot first reached past DjPlan.late is skipped (nothing shows for it)
 local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Music?): boolean
-	local key = step.name .. "@" .. step.start
+	local key = DjPlan.key(step)
 	local s = showing[model]
 	if s and s.key == key then
 		-- a one-shot whose asset was loading: placed now, at the shared clock's seconds into its step
@@ -367,14 +367,10 @@ RunService.Heartbeat:Connect(function()
 	local now = workspace:GetServerTimeNow()
 	local m = readMusic()
 	local steps, all, fresh = deckPlan(m)
-	-- a new plan: a one-shot it no longer has fades out (a held drop action across a skip)
+	-- a new plan: a one-shot it no longer has fades out (a held drop action across a skip, a seek)
 	local held = deckDj and showing[deckDj]
 	if fresh and held and not held.loop then
-		local kept = false
-		for _, x in all do
-			kept = kept or held.key == x.name .. "@" .. x.start
-		end
-		if not kept then
+		if not DjPlan.has(all, held.key :: string) then
 			stop(deckDj :: Model)
 		end
 	end
