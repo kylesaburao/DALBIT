@@ -6,7 +6,7 @@
 -- and is set onto its way only when truly stuck, as the house's NPCs are. Looks are the street pool (StreetLooks): the
 -- k-th walker wears the k-th look, round again past the pool, none of them the house's. A few walkers (Kit.ClubLife.
 -- ClubberStreetShare of them, by index) are the night's experienced clubbers: they wear ClubberLookData's looks and
--- take bodies only between dusk and dawn (Kit.ClubLife.ClubberNight on SkySync's clock); at dawn one keeps its body
+-- take bodies only between dusk and dawn (NightCount's night on SkySync's clock); at dawn one keeps its body
 -- until it streams out of view, then walks on as a position until the next night.
 --
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
@@ -119,8 +119,8 @@ end
 
 -- the night's clubbers (brief 18 item 25): the walkers Clubbers.isClubber picks at Kit.ClubLife.ClubberStreetShare
 -- (an even spread over the routes) wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
--- ClubLooks.build), round again past the pool, and take bodies only at night (Kit.ClubLife.ClubberNight on the sky's
--- shared clock, ReplicatedStorage.SkySync); none where the looks are absent
+-- ClubLooks.build), round again past the pool, and take bodies only at night (the sky's night: NightCount's rule on
+-- the shared clock, ReplicatedStorage.SkySync); none where the looks are absent
 local clubberLooks, clubberBuild = {}, nil
 local club = ServerScriptService:FindFirstChild("DalbitClub")
 local clubberData = club and club:FindFirstChild("ClubberLookData")
@@ -141,12 +141,26 @@ if #clubberLooks > 0 then
 		end
 	end
 end
-local SKY = Clubbers.sky(Kit.Atmosphere.Segments)
--- whether it is the clubbers' night now (Clubbers.nightLeft); false with no sky running
+-- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
+-- and then it is never night
+local nightCount, nightCountLooked = nil, false
+local function nightRule()
+	if not nightCountLooked then
+		local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
+		local module = sky and sky:FindFirstChild("NightCount")
+		if module then
+			nightCountLooked = true
+			local ok, m = pcall(require, module)
+			nightCount = if ok then m else nil
+		end
+	end
+	return nightCount
+end
+-- whether it is the sky's night now (Clubbers.nightLeft); false with no sky running
 local function isNight(): boolean
 	local sync = ReplicatedStorage:FindFirstChild("SkySync")
-	return sync ~= nil and Clubbers.nightLeft(Clubbers.skyTime(workspace:GetServerTimeNow(), sync:GetAttributes(), SKY),
-		SKY, Kit.ClubLife.ClubberNight) ~= nil
+	return sync ~= nil
+		and Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere) ~= nil
 end
 
 local function worldOf(p: { number }): Vector3

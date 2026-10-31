@@ -1,6 +1,6 @@
 -- Offline tests for the house life's pure parts (phase 6a): HouseRules, the lifts' door and spot formulas (the
--- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), the experienced clubbers' rules (Clubbers), and the service queue's skip and the
--- servers' job cooldown (Service, Staff). Run from the repo root:
+-- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), the experienced clubbers' rules (Clubbers,
+-- with the sky's NightCount), and the service queue's skip and the servers' job cooldown (Service, Staff). Run from the repo root:
 --     luau studio/npc/tests/life.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected value
 -- below is worked out by hand from the inputs (the plan numbers are Plan's, typed here as the tests' own), not computed
@@ -9,6 +9,7 @@ local HouseRules = require("../HouseRules")
 local Lifts = require("../../lifts/Lifts")
 local ClubSpots = require("../ClubSpots")
 local Clubbers = require("../Clubbers")
+local NightCount = require("../../sky/client/NightCount")
 local Machine = require("../Machine")
 local Service = require("../Service")
 local Staff = require("../Staff")
@@ -778,44 +779,51 @@ test("Clubbers.clubLeg, prefer and umbraClubber", function()
 	truthy(not Clubbers.umbraClubber({ "Hwa", "Eclipse" }, 0, umbra), "no UMBRA leg")
 end)
 
--- the sky's day as Kit.Atmosphere.Segments lays it out (the tests' own seconds)
-local SEGMENTS = {
-	{ from = "Golden", to = "Sunset", seconds = 90 },
-	{ from = "Sunset", to = "Blue", seconds = 60 },
-	{ from = "Blue", to = "Night", seconds = 150 },
-	{ from = "Night", to = "NightEnd", seconds = 120 },
-	{ from = "NightEnd", to = "Dawn", seconds = 150 },
-	{ from = "Dawn", to = "Sunrise", seconds = 90 },
-	{ from = "Sunrise", to = "Noon", seconds = 240 },
-	{ from = "Noon", to = "Golden", seconds = 300 },
+-- the sky's day as Kit.Atmosphere lays it out (the tests' own seconds): Blue at 150, Dawn at 570, 1200 a cycle
+local ATMOSPHERE = {
+	Segments = {
+		{ from = "Golden", to = "Sunset", seconds = 90 },
+		{ from = "Sunset", to = "Blue", seconds = 60 },
+		{ from = "Blue", to = "Night", seconds = 150 },
+		{ from = "Night", to = "NightEnd", seconds = 120 },
+		{ from = "NightEnd", to = "Dawn", seconds = 150 },
+		{ from = "Dawn", to = "Sunrise", seconds = 90 },
+		{ from = "Sunrise", to = "Noon", seconds = 240 },
+		{ from = "Noon", to = "Golden", seconds = 300 },
+	},
+	Night = { from = "Blue", to = "Dawn" },
 }
 
-test("Clubbers.sky and skyTime: the keys' places in the cycle; the clock from CycleStart, or a held jump", function()
-	local sky = Clubbers.sky(SEGMENTS)
-	eq(sky.period, 1200)
-	eq(sky.keys.Golden, 0)
-	eq(sky.keys.Blue, 150)
-	eq(sky.keys.Dawn, 570)
-	eq(sky.keys.Noon, 900)
-	eq(Clubbers.skyTime(1000 + 2 * 1200 + 200, { CycleStart = 1000 }, sky), 200, "two days and 200 s on")
-	eq(Clubbers.skyTime(5000, { CycleStart = 1000, HoldAt = 300 }, sky), 300, "held")
-	eq(Clubbers.skyTime(5000, {}, sky), nil, "no sky running")
+test("Clubbers.untilDawn: NightCount's night, the seconds to its dawn while dark, nil by day", function()
+	local period, dusk, dawn = NightCount.cycle(ATMOSPHERE)
+	eq(period, 1200)
+	eq(dusk, 150)
+	eq(dawn, 570)
+	local function left(at)
+		return Clubbers.untilDawn(at, period, NightCount.dark(at, period, dusk, dawn), dawn)
+	end
+	eq(left(200), 370, "Blue (150) to Dawn (570)")
+	eq(left(150), 420, "from dusk")
+	eq(left(569), 1, "a second before dawn")
+	eq(left(570), nil, "dawn: day")
+	eq(left(100), nil, "before dusk")
+	-- a night round the cycle's end (dusk 900, dawn 90)
+	eq(Clubbers.untilDawn(1100, period, NightCount.dark(1100, period, 900, 90), 90), 190)
+	eq(Clubbers.untilDawn(50, period, NightCount.dark(50, period, 900, 90), 90), 40)
+	eq(Clubbers.untilDawn(100, period, NightCount.dark(100, period, 900, 90), 90), nil)
 end)
 
-test("Clubbers.nightLeft and stay: a clubber stays through the night, never less than the usual stay", function()
-	local sky = Clubbers.sky(SEGMENTS)
-	local night = { from = "Blue", to = "Dawn" }
-	eq(Clubbers.nightLeft(200, sky, night), 370, "Blue (150) to Dawn (570)")
-	eq(Clubbers.nightLeft(150, sky, night), 420, "from the night's start")
-	eq(Clubbers.nightLeft(569, sky, night), 1, "a second before dawn")
-	eq(Clubbers.nightLeft(570, sky, night), nil, "dawn: day")
-	eq(Clubbers.nightLeft(100, sky, night), nil, "before dusk")
-	eq(Clubbers.nightLeft(nil, sky, night), nil, "no sky")
-	-- a night round the cycle's end: Noon (900) to Sunset (90)
-	local wrap = { from = "Noon", to = "Sunset" }
-	eq(Clubbers.nightLeft(1100, sky, wrap), 190)
-	eq(Clubbers.nightLeft(50, sky, wrap), 40)
-	eq(Clubbers.nightLeft(100, sky, wrap), nil)
+test("Clubbers.nightLeft: through NightCount from SkySync's attributes; never night without the sky or NightCount",
+	function()
+	eq(Clubbers.nightLeft(NightCount, { CycleStart = 1000 }, 1000 + 2 * 1200 + 200, ATMOSPHERE), 370,
+		"two days and 200 s on")
+	eq(Clubbers.nightLeft(NightCount, { CycleStart = 1000, HoldAt = 300 }, 5000, ATMOSPHERE), 270, "held at 300")
+	eq(Clubbers.nightLeft(NightCount, { CycleStart = 1000, HoldAt = 900 }, 1200, ATMOSPHERE), nil, "held by day")
+	eq(Clubbers.nightLeft(NightCount, {}, 5000, ATMOSPHERE), nil, "no sky running")
+	eq(Clubbers.nightLeft(nil, { CycleStart = 1000 }, 1200, ATMOSPHERE), nil, "no NightCount")
+end)
+
+test("Clubbers.stay: a clubber stays through the night, never less than the usual stay", function()
 	eq(Clubbers.stay(200, nil), 200, "by day: the usual stay")
 	eq(Clubbers.stay(200, 370), 370, "at night: till dawn")
 	eq(Clubbers.stay(400, 30), 400, "near dawn: the usual stay still")

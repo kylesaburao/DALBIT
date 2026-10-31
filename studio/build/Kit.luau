@@ -5242,14 +5242,10 @@ Kit.ClubLife.ClubberShare = 1 / 3
 -- a clubber takes a free pit spot among this share of the pit's spots nearest the DJ booth (ClubSpots.nearBooth)
 -- whenever one is free there, for its first spot and each drift: about the front rows of the pit
 Kit.ClubLife.ClubberBooth = 0.4
--- the night a clubber stays through and the street's clubbers walk in: from and to are Kit.Atmosphere.Keys names on
--- the sky's shared clock (SkySync), the street lamps' hours (Kit.Atmosphere.DayNight: on at Blue's ClockTime, off
--- at its dawn mirror, Dawn's)
-Kit.ClubLife.ClubberNight = { from = "Blue", to = "Dawn" }
 -- UMBRA's few: each guest of a house party whose itinerary takes in `venue` wears a clubber look at this chance
 Kit.ClubLife.ClubberUmbra = { venue = "Umbra", chance = 0.1 }
 -- the street's few: this share of the walkers (by walker index, Clubbers.isClubber) wear clubber looks and take
--- bodies only at night (ClubberNight)
+-- bodies only at night (the sky's night, NightCount over Kit.Atmosphere.Night)
 Kit.ClubLife.ClubberStreetShare = 1 / 8
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
 -- (Plan.CLUB_VIP_DANCE_SPOTS, ClubSpots.vipSpots)
@@ -6568,7 +6564,6 @@ Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
 Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.ClubberShare = Kit.ClubLife.ClubberShare
 Kit.Npc.ClubberBooth = Kit.ClubLife.ClubberBooth
-Kit.Npc.ClubberNight = Kit.ClubLife.ClubberNight
 Kit.Npc.ClubberUmbra = Kit.ClubLife.ClubberUmbra
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
