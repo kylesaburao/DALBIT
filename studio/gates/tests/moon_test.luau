@@ -1,17 +1,17 @@
--- Offline build of the detailed moon (brief 15 item 32: Build/Moon from MoonPlan) on build_mock_test's Roblox mock. Not
+-- Offline build of the moon jar moon (brief 15 item 33: Build/Moon from MoonPlan) on build_mock_test's Roblox mock. Not
 -- runnable alone: the driver studio/gates/tests/moon_test.py appends it to the mock (build_mock_test.luau up to its
 -- build) with the sources of studio/build. Run from the repo root:
 --   python3 studio/gates/tests/moon_test.py
 -- It builds Moon.build for every plan (Kit.Moon.Cells) at the hall's radius and a lift hall's, facing plan south and
--- north, in Neon and in SmoothPlastic, and checks: one MoonBase and one MoonTile per plan rectangle, nothing else and
--- no light; the tiles cover every cell wholly inside the circle once (none twice, none outside it); every tile's back
--- on the base's face and its face at its tone's relief (front, one or two Kit.Moon.Step behind it); every part in
--- Kit.Moon.Material, its colour the plan's tone times the use's Scale under Neon, as it is otherwise; the base at the
--- full radius from the back to the tiles' backs, its Right face toward `facing`; the mirror (a north-facing moon is
--- the south-facing one turned about its vertical axis). Then Kit.Joint.audit and Kit.Joint.coplanar, the joints
--- gate's geometry, on the hall's moon: every joint pair two tiles flush corner to corner (the mosaic joints.luau
--- exempts) and no coplanar overlap. Prints the counts, then "ALL PASS" or the failures;
--- errors on a failure.
+-- north, in Neon and in SmoothPlastic, and checks: a MoonBase per half and a MoonTile per plan rectangle, nothing else
+-- and no light; the tiles cover every cell wholly inside one half once (none twice, none outside the halves); every
+-- tile's back on the upper base's face and its face at front; every part in Kit.Moon.Material, its colour a plan tone
+-- times the use's Scale under Neon, as it is otherwise; each base at its half's centre and radius (Kit.Moon.Upper,
+-- Lower) in its plan tone, the upper from the back to the tiles' backs and the lower COPLANAR_SET inside it at both
+-- ends, the upper's Right face toward `facing` and returned; the mirror (a north-facing moon is the south-facing one
+-- turned about its vertical axis). Then Kit.Joint.audit and Kit.Joint.coplanar, the joints gate's geometry, on the
+-- hall's moon: every joint pair two of its tiles (the mosaic joints.luau exempts) and no coplanar overlap. Prints the
+-- counts, then "ALL PASS" or the failures; errors on a failure.
 
 local KitM = requireModule(kit.Kit)
 local MoonPlan = requireModule(kit.MoonPlan)
@@ -37,19 +37,28 @@ local function near(a, b)
 	return math.abs(a - b) <= tol
 end
 
--- the cells wholly inside the unit circle, as MoonPlan's generator counts them
+-- cell (i, j) of n wholly inside one half (all four corners in its disc), as MoonPlan's generator tiles it
+local HALVES = { K.Upper, K.Lower }
+local function cellInside(i, j, n)
+	for _, h in HALVES do
+		local ok = true
+		for _, a in { i, i + 1 } do
+			for _, b in { j, j + 1 } do
+				local u, v = -1 + 2 * a / n - h[1], -1 + 2 * b / n - h[2]
+				ok = ok and u * u + v * v <= h[3] * h[3] * (1 - 1e-12)
+			end
+		end
+		if ok then
+			return true
+		end
+	end
+	return false
+end
 local function insideCells(n)
 	local count = 0
 	for i = 0, n - 1 do
 		for j = 0, n - 1 do
-			local ok = true
-			for _, a in { i, i + 1 } do
-				for _, b in { j, j + 1 } do
-					local u, v = -1 + 2 * a / n, -1 + 2 * b / n
-					ok = ok and u * u + v * v <= 1 + 1e-12
-				end
-			end
-			if ok then
+			if cellInside(i, j, n) then
 				count += 1
 			end
 		end
@@ -71,21 +80,23 @@ local function moon(cells, radius, facing, material, scale)
 		check(false, "Moon.build ran: " .. tostring(base))
 		return nil
 	end
-	local tiles, other, lights = {}, 0, 0
+	local tiles, bases, other, lights = {}, {}, 0, 0
 	for _, p in methods.GetDescendants(model) do
-		if p.Name == "MoonTile" then
+		if p.Name == "MoonBase" then
+			table.insert(bases, p)
+		elseif p.Name == "MoonTile" then
 			local cx, cy, cz = toPlan(p.CFrame.p)
 			-- Kit.box: Size X along plan x, Y vertical, Z along plan y
 			local hx, hy, hz = p.Size.X / 2, p.Size.Z / 2, p.Size.Y / 2
 			table.insert(tiles, { cx - hx, cx + hx, cz - hz, cz + hz, cy - hy, cy + hy, p.Color, p.Material })
 		elseif LIGHT[p.ClassName] then
 			lights += 1
-		elseif p ~= base and BASEPART[p.ClassName] then
+		elseif BASEPART[p.ClassName] then
 			other += 1
 		end
 	end
-	return { tiles = tiles, base = base, model = model, other = other, lights = lights, centre = centre,
-		front = front, parent = parent }
+	return { tiles = tiles, base = base, bases = bases, model = model, other = other, lights = lights,
+		centre = centre, front = front, parent = parent }
 end
 
 local function rgbOf(c)
@@ -109,7 +120,7 @@ for _, cells in K.Cells do
 		end
 		local label = string.format("%d cells, r %g, facing %+d, %s", cells, radius, facing, material.Name)
 		local c = m.centre
-		local yBase = m.front - facing * (K.TileT + 2 * K.Step)
+		local yBase = m.front - facing * K.TileT
 		local step = 2 * radius / cells
 		local cover, twice, outside, backBad, faceBad, colBad, matBad = {}, 0, 0, 0, 0, 0, 0
 		local covered = 0
@@ -120,13 +131,6 @@ for _, cells in K.Cells do
 			byColour[string.format("%d,%d,%d", math.round(t[1] * s), math.round(t[2] * s), math.round(t[3] * s))] = k
 		end
 		for _, t in m.tiles do
-			for _, xx in { t[1], t[2] } do
-				for _, zz in { t[3], t[4] } do
-					if math.sqrt((xx - c[1]) ^ 2 + (zz - c[3]) ^ 2) > radius + tol then
-						outside += 1
-					end
-				end
-			end
 			-- the plan's cell indices: across from the viewer's left (plan x against facing), up from the bottom
 			local a0 = math.round((facing < 0 and t[1] - c[1] or c[1] - t[2]) / step + cells / 2)
 			local a1 = math.round((facing < 0 and t[2] - c[1] or c[1] - t[1]) / step + cells / 2)
@@ -134,6 +138,9 @@ for _, cells in K.Cells do
 			for i = a0, a1 - 1 do
 				for j = b0, b1 - 1 do
 					local key = i .. "," .. j
+					if not cellInside(i, j, cells) then
+						outside += 1
+					end
 					if cover[key] then
 						twice += 1
 					else
@@ -149,7 +156,7 @@ for _, cells in K.Cells do
 			local tone = byColour[string.format("%d,%d,%d", rgbOf(t[7]))]
 			if not tone then
 				colBad += 1
-			elseif not near(face, m.front - facing * (2 - MoonPlan.TONES[tone][4]) * K.Step) then
+			elseif not near(face, m.front) then
 				faceBad += 1
 			end
 			if t[8] ~= material then
@@ -157,27 +164,34 @@ for _, cells in K.Cells do
 			end
 		end
 		check(#m.tiles == #plan.RECTS and m.other == 0 and m.lights == 0,
-			string.format("%s: %d tiles = the plan's %d rectangles, one base, nothing else (%d), no light (%d)", label,
-				#m.tiles, #plan.RECTS, m.other, m.lights))
+			string.format("%s: %d tiles = the plan's %d rectangles, %d bases, nothing else (%d), no light (%d)", label,
+				#m.tiles, #plan.RECTS, #m.bases, m.other, m.lights))
 		check(covered == want and twice == 0 and outside == 0,
-			string.format("%s: the tiles cover the %d cells wholly inside the circle (%d), none twice (%d), no corner "
-				.. "outside (%d)", label, want, covered, twice, outside))
-		check(backBad == 0 and faceBad == 0, string.format("%s: every tile's back on the base's face (%d off) and its "
-			.. "face at its tone's relief (%d off)", label, backBad, faceBad))
+			string.format("%s: the tiles cover the %d cells wholly inside a half (%d), none twice (%d), none outside "
+				.. "the halves (%d)", label, want, covered, twice, outside))
+		check(backBad == 0 and faceBad == 0, string.format("%s: every tile's back on the upper base's face (%d off) and "
+			.. "its face at front (%d off)", label, backBad, faceBad))
 		check(colBad == 0 and matBad == 0, string.format("%s: every tile in a plan tone times %g (%d not) and in "
 			.. "Kit.Moon's material (%d not)", label, s, colBad, matBad))
-		-- the base: from the back to the tiles' backs at the full radius, its Right face (local +X) toward facing
-		local b = m.base
-		local bx, by, bz = toPlan(b.CFrame.p)
-		local rx, ry, rz = toPlan(KitM.world(0, 0, 0) + b.CFrame.XVector)
-		local tone = MoonPlan.TONES[plan.LIMB]
-		local br, bg, bb = rgbOf(b.Color)
-		check(b.Name == "MoonBase" and b.Shape == Enum.PartType.Cylinder and near(b.Size.Y, 2 * radius)
-			and near(b.Size.X, math.abs(yBase - c[2])) and near(by, (yBase + c[2]) / 2) and near(bx, c[1])
-			and near(bz, c[3]) and near(rx, 0) and near(ry, facing) and near(rz, 0) and b.Material == material
-			and br == math.round(tone[1] * s) and bg == math.round(tone[2] * s) and bb == math.round(tone[3] * s),
-			string.format("%s: the base at the full radius from the back to the tiles' backs, its Right face toward "
-				.. "facing, in the limb tone", label))
+		-- the bases: each at its half's centre and radius in its plan tone, the upper from the back to the tiles'
+		-- backs and returned, the lower COPLANAR_SET inside it at both ends; their Right faces (local +X) toward facing
+		local baseBad = #m.bases == #HALVES and m.bases[1] == m.base and 0 or 1
+		for h, b in m.bases do
+			local half, set = HALVES[h], (h - 1) * D.COPLANAR_SET
+			local bx, by, bz = toPlan(b.CFrame.p)
+			local rx, ry, rz = toPlan(KitM.world(0, 0, 0) + b.CFrame.XVector)
+			local tone = MoonPlan.TONES[plan.BASES[h]]
+			local br, bg, bb = rgbOf(b.Color)
+			if not (b.Shape == Enum.PartType.Cylinder and near(b.Size.Y, 2 * half[3] * radius)
+				and near(b.Size.X, math.abs(yBase - c[2]) - 2 * set) and near(by, (yBase + c[2]) / 2)
+				and near(bx, c[1] - facing * half[1] * radius) and near(bz, c[3] + half[2] * radius) and near(rx, 0)
+				and near(ry, facing) and near(rz, 0) and b.Material == material and br == math.round(tone[1] * s)
+				and bg == math.round(tone[2] * s) and bb == math.round(tone[3] * s)) then
+				baseBad += 1
+			end
+		end
+		check(baseBad == 0, string.format("%s: the bases at their halves, the upper from the back to the tiles' backs "
+			.. "and the lower inset, Right faces toward facing, in their tones (%d off)", label, baseBad))
 		check(m.model.Name == "MoonDisc" and m.model.Parent == m.parent, label .. ": the MoonDisc model in the parent")
 	end
 	-- the mirror: the north-facing moon is the south-facing one turned about the disc's vertical axis
@@ -225,22 +239,22 @@ end })
 local cp = KitM.Joint.coplanar(records)
 print(string.format("joints on the hall's moon: %d parts, %d members, %d families, %d offenders; %d coplanar overlaps",
 	res.records, res.members, res.families, #res.offenders, #cp.overlaps))
--- the gate pairs two tiles of one tone that meet corner to corner (a row's run ending where the next row's starts) as
--- an end joint a row out of height: a mosaic, not a run, which joints.luau's EXEMPT leaves out of the pairing. Every
--- such pair must still be flush: no gap and no step out of the plane
+-- the gate pairs tiles of one tone that meet as a mosaic's cells do (a row's run ending where the next row's starts, a
+-- run beside a stack) as joints out of line: a picture's cells, not runs, which joints.luau's EXEMPT leaves out of
+-- the pairing; the cover check above already finds any gap between them. Every pair must be two tiles
 local open = 0
 for _, f in res.offenders do
-	if not (f.kind == "end" and f.gap <= D.JOINT_TOL and f.plane <= D.JOINT_TOL and string.find(f.a, "MoonTile")
-		and string.find(f.b, "MoonTile")) then
+	if not (string.find(f.a, "MoonTile") and string.find(f.b, "MoonTile")) then
 		open += 1
 	end
 end
-check(open == 0, string.format("every joint pair on the hall's moon is two tiles meeting flush corner to corner (%d of "
-	.. "%d not)", open, #res.offenders))
+check(open == 0, string.format("every joint pair on the hall's moon is two of its tiles, the mosaic the gate exempts "
+	.. "(%d of %d not)", open, #res.offenders))
 check(#cp.overlaps == 0, string.format("no coplanar overlap on the hall's moon (%d)", #cp.overlaps))
 
 for _, cells in K.Cells do
-	print(string.format("parts a moon at %d cells: %d tiles + 1 base", cells, #MoonPlan.PLANS[cells].RECTS))
+	print(string.format("parts a moon at %d cells: %d tiles + %d bases", cells, #MoonPlan.PLANS[cells].RECTS,
+		#HALVES))
 end
 if #failures > 0 then
 	error("moon_test: " .. #failures .. " failure(s)")
