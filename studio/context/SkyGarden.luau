@@ -67,8 +67,8 @@ local function chunk(garden, name)
 	end
 end
 
--- Numbered sub-models name1, name2, ... of at most about SG.CHUNK parts: at() gives the one to build into, opening
--- the next when the current is full; done() flushes the last.
+-- Numbered sub-models name1, name2, ... of at most about SG.CHUNK parts: at(need) gives the one to build `need` parts
+-- into (one if not given), opening the next when they would take the current past SG.CHUNK; done() flushes the last.
 local function chunks(garden, name, locked)
 	local i, m, flush = 0, nil, nil
 	local function open()
@@ -76,8 +76,8 @@ local function chunks(garden, name, locked)
 		m, flush = chunk(garden, name .. i)
 	end
 	open()
-	return function()
-		if #m:GetDescendants() >= SG.CHUNK then
+	return function(need)
+		if #m:GetDescendants() + (need or 1) > SG.CHUNK then
 			flush(locked)
 			open()
 		end
@@ -574,12 +574,12 @@ function SkyGarden.pines(garden)
 end
 
 function SkyGarden.maples(garden)
-	local m, flush = chunk(garden, "Maples")
+	local at, done = chunks(garden, "Maples", false)
 	local f = { bark = F.Bark, red = F.MapleRed, green = F.MapleGreen }
 	for _, t in SG.MAPLES do
-		Context.maple(m, t, SG.Z, SG.FT, SG.MAPLE, f)
+		Context.maple(at(2 + #t.branches + #t.leaves), t, SG.Z, SG.FT, f)   -- the trunk's two lengths, limbs, leaves
 	end
-	flush(false)
+	done()
 end
 
 function SkyGarden.bamboo(garden)
