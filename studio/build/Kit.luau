@@ -5756,8 +5756,9 @@ Kit.ClubLife.Rave = {
 		BuildCurve = 2,       -- the power the build's troughs and crests climb to full by: slow, then rushing in
 		PeakHold = 2,         -- a peak drop's flash lasts this many times a drop's
 		EmberBeats = Kit.Detail.WASH_BEATS,   -- beats the break's ember takes to fade in: a bar
-		-- the glow under which a segment reads dark, for the room's mix (Kit.ClubLife.Rave.Mix): the LED walls' rest
-		DarkGlow = Kit.Detail.LED_BASE,
+		-- the glow over which a segment counts as lit, for the room's mix of white and accent among the lit
+		-- (Kit.ClubLife.Rave.Mix): the LED walls' rest
+		LitGlow = Kit.Detail.LED_BASE,
 		Levels = {
 			-- smooth, half time, soft and never dark, white only
 			Club = {
@@ -5790,9 +5791,7 @@ Kit.ClubLife.Rave = {
 				Lobes = 2,        -- two lobes, opposite
 				Sharp = 3,        -- tight lobes
 				Lift = 0.7,       -- crests most of the way to full
-				-- troughs at DarkGlow at the swell's least (HALO_GLOW_MIN), so a trough never reads dark: the dark is the
-				-- breaks' (the room's mix)
-				Floor = Kit.Detail.LED_BASE / Kit.Detail.HALO_GLOW_MIN,
+				Floor = 0.15,     -- deep troughs: high contrast
 				Min = 0,
 				MaskFloor = 0.3,  -- an unlit segment of a pattern glows at this share of its chase
 				Pump = 0.2,       -- a firm beat pump in a drop
@@ -5806,8 +5805,8 @@ Kit.ClubLife.Rave = {
 				Doublings = 2,    -- the build's chase reaches four times its rate on the drop, as the lasers' RampDoublings
 				BlackBeats = Kit.Detail.WASH_BEATS,   -- a break's blackout before its ember: a bar
 				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
-				AccentBand = 0.36, -- the accent on this share round each crest: about Kit.ClubLife.Rave.Mix's Accent of
-				                   -- the room once the masked and dark segments are counted
+				AccentBand = 0.3, -- the accent on this share of each lobe spacing round its crest: about
+				                  -- Kit.ClubLife.Rave.Mix's accent among the lit (halo.luau's long run)
 				EmberAccent = 1,  -- the break's ember all in the accent
 			},
 			-- double time, the deepest blacks and strongest flashes, white flashes, every drop moment
@@ -5817,7 +5816,7 @@ Kit.ClubLife.Rave = {
 				Lobes = 3,
 				Sharp = 4,        -- the tightest lobes
 				Lift = 1,         -- crests at full
-				Floor = Kit.Detail.LED_BASE / Kit.Detail.HALO_GLOW_MIN,   -- as Rave's: Event's blacks are its moments
+				Floor = 0,        -- troughs black
 				Min = 0,
 				MaskFloor = 0.1,
 				Pump = 0.3,
@@ -5829,9 +5828,9 @@ Kit.ClubLife.Rave = {
 				BlinderBlack = 1, -- ...dark for a beat...
 				StrobeBeats = Kit.Detail.WASH_BEATS,   -- ...then a bar of strobes, one a beat
 				Doublings = 5,    -- the build's chase reaches 32 times its rate: a solid ring on the drop
-				BlackBeats = Kit.Detail.WASH_BEATS,   -- a bar of blackout in a break, as Rave's
+				BlackBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars of blackout in a break
 				Ember = 0.1,      -- the darkest ember
-				AccentBand = 0.36,
+				AccentBand = 0.3,
 				EmberAccent = 1,
 			},
 		},
