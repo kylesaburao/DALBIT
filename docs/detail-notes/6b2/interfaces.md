@@ -140,13 +140,24 @@ against them in its offline tests.
    and Key; its tickets go to the Kitchen with that key, at the maker lane Bar:<Place> where
    6b2's lanes exist, else Kitchen; delivering to a bar seat is 6b2's. The jeongja's is on TeaTable
    (23-builder4-garden 6659576); the cart's on the cart; the three bars' on their counters.
-   Build.placeSeats (after every Build.zone) names the seats of the places whose seats are a
-   zone's: the bars' (Kit.Bars.Places) and the cart's, its stools (Kit.Cart.Home) and the seats
-   decision 68 has its bartender serve (Kit.Cart.Serves: Portal.Garden's Lounger_ models, 10
-   seats, and Main.Lounge, 8); none of those is a grill's, a seat group's (Kit.Npc.Zones leaves
-   both zones out) or another place's, and build_mock_test checks no Seat is named twice. The
-   MENU prompt still needs the sitter within Kit.Food.Table.Distance + Reach of the tablet, so a
-   lounger or a hall-lounge sofa cannot open the cart's MENU yet (an open item for builder2).
+   One menu everywhere (brief 23 answer 11, agreed with builder2): a place's seat groups are
+   each a tablet place of their own, so the MENU counts each as its own TABLE. Two attributes
+   (Kit.Food.Table, builder4's names until builder2's commit carries them):
+   TabletPlaceTitleAttribute "Name", the title row's words (at most Kit.Bars.NameMax, 24, the
+   row's room; Kit asserts it), and TabletPlaceTabletAttribute "Tablet", false where no tablet
+   is built (the group's seat MENU prompts are the way in; its Attachment marks the group at
+   its seats' centre on the floor, turned as its sitters face on the mean, and nothing reads
+   where it stands). The keys, places and titles (Kit.Bars.Places' groups, Kit.Cart):
+   Cart_1 "DRINKS CART" (the cart's 2 stools, tablet), Cart_Garden "WIND PORTAL" (Portal.Garden's
+   Lounger_ seats, 10, no tablet), Cart_Lounge "HALL LOUNGE" (Main.Lounge, 8, no
+   tablet); GlassBar_1 "GLASS BAR" (Lower.Bar, 7, tablet), GlassBar_Lounge "BAR LOUNGE"
+   (Lower.BarLounge, 35, no tablet); Umbra_1 "UMBRA" (82), Eclipse_1 "ECLIPSE" (72); Jeongja_1
+   "SKY GARDEN" (the 181 floor's directory name, Kit.Lifts.Floors). Build.placeSeats (after
+   every Build.zone) names every group's seats and builds the groups without a tablet; none of
+   those seats is a grill's, a seat group's (Kit.Npc.Zones leaves Portal.Garden and Main.Lounge
+   out) or another place's, and build_mock_test checks each group's seats, title and tablet,
+   and that no Seat is named twice. A Tablet = false group's tray with no top at the seat is
+   laid beside its Attachment (Bars' fallback, until the layPieces change), on the floor.
 17. Bar lanes (builder2, building on b2-food after its item 22 slice): MenuData marks what a
    place's bar makes (the Cart: all its drinks); a ticket from a tablet whose Place has a bar
    goes to lane "Bar:<Place>": a Plate job (the make; no cook or lift stage), then a Carry,
@@ -161,9 +172,10 @@ against them in its offline tests.
    { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }, set by a loop after Kit.Food (the roster
    comes first in Kit); Kit.Npc.Errands.CartDrinks.on is false. Life's POSTS.Cart and
    PICKUPS.Cart come from builder2's guarded block over Plan.CART_BAR_POST and CART_BAR_PICKUP.
-   The lane carries to every seat of Cart_1 (item 16: the stools, the loungers, the hall
-   lounge), which is decision 68's walk; CartDrinks stays off (its targets are Kit.Cart.Serves).
-   A cart seat is in no seat group, so an order with anything the bar does not make (the cart's
-   cooked plates and desserts) has no server to carry it and FoodBus.order refuses it, at the
-   stools as at the new seats. A tray with no top in front of its seat (a lounger) is laid
-   beside the cart's tablet (Kit.Bars.Lay).
+   The lane carries to every seat of the cart's places (item 16: Cart_1's stools, Cart_Garden's
+   loungers, Cart_Lounge's sofas), which is decision 68's walk; CartDrinks stays off (its
+   targets are Kit.Cart.Serves). A cart seat is in no seat group, so an order with anything the
+   bar does not make (the cart's cooked plates and desserts) has no server to carry it and
+   FoodBus.order refuses it, at the stools as at the other seats. A tray with no top in front
+   of its seat (a lounger) is laid beside its place's Attachment (Kit.Bars.Lay), which for
+   Cart_Garden is on the floor at the loungers' centre.

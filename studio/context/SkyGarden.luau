@@ -399,12 +399,13 @@ function SkyGarden.pavilion(garden)
 	-- runtime's tablet (FoodModels.tablet), tagged and carrying its Place and Key; its CFrame is the tablet foot's centre
 	-- turned as the diners it serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills'
 	-- TabletInset) in, turned as that side's sitter faces (in, across the table), so its screen tips back toward them.
-	-- Its seats (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
+	-- Its MENU title the Sky Garden floor's English name (Kit.Lifts.Floors' GARDEN entry: the directories'). Its seats
+	-- (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
 	local tp = pv.tablet
 	local out = pv.sides[tp.side]
 	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
 	local foot = CFrame.new(Kit.world(tx, ty, zu + T.t)) * Kit.yaw(FACING[OPPOSITE[tp.side]])
-	local _, seatList = Kit.tabletPlace(top, foot, tp.place, tp.key)
+	local _, seatList = Kit.tabletPlace(top, foot, tp.place, tp.key, Kit.Lifts.Floors[Kit.Lifts.GARDEN].en)
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
 	for side, v in pv.sides do
