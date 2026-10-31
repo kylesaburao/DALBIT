@@ -69,6 +69,10 @@
 --                                   -- table's grill key and its seat, or nil
 --   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29), or at
 --                                   -- another table where they hold an offer (item 38, moveAcross)
+--   Setting.onEnded(fn) -> unhook   -- fn(diner, key, seat) as one place ends while its table may stay sat (a hold run
+--                                   -- out, the stand after an unordered CHECK, a diner leaving, a place cleared for a
+--                                   -- move across tables; diner nil for a preview's place): Food clears that seat's
+--                                   -- plate pieces
 --   Setting.onMoved(fn) -> unhook   -- fn(player, fromKey, toKey, toSeat, { oldEmpty, newOccupied, shared }) after a
 --                                   -- move across tables: oldEmpty and newOccupied count every other diner's place,
 --                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
@@ -117,6 +121,7 @@ type State = {
 	restOn: ((circles: { { number } }) -> number)?, -- the highest top face under a piece's circles (topFor)
 	plans: { [any]: any }, -- seat -> its place's planned pieces
 	places: { [any]: Place },
+	diners: { [any]: any }, -- seat -> the diner whose place was laid there (Setting.onEnded's diner)
 	owners: { [any]: Owner }, -- diner -> the seat of their place
 	seated: { [any]: any }, -- seat -> its diner, at the last pass
 	numbers: { [any]: number }?, -- seat -> its number (PlaceRules.number), once laid out
@@ -133,8 +138,8 @@ local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowe
 local function stateOf(key: string): State
 	local s = states[key]
 	if not s then
-		s = { parts = {}, sat = false, hidden = {}, under = {}, checked = {}, plans = {}, places = {}, owners = {},
-			seated = {}, ring = 0 }
+		s = { parts = {}, sat = false, hidden = {}, under = {}, checked = {}, plans = {}, places = {}, diners = {},
+			owners = {}, seated = {}, ring = 0 }
 		states[key] = s
 	end
 	return s
@@ -1042,9 +1047,20 @@ local function drop(place: Place)
 	end
 end
 
+-- Setting.onEnded's hooks: fn(diner, key, seat) as one place ends at a table (vacate, or a place no one holds cleared
+-- for a move across tables)
+local endedFns: { (any, string, any) -> () } = {}
+local function ended(s: State, key: string, seat: any)
+	local diner = s.diners[seat]
+	s.diners[seat] = nil
+	for _, fn in table.clone(endedFns) do
+		task.spawn(fn, diner, key, seat)
+	end
+end
+
 -- every laid place no diner holds and nobody sits on (by the last pass) ends: its entries go, and its seat's empty
--- place shows again at the next showPieces. True when one did.
-local function vacate(s: State): boolean
+-- place shows again at the next showPieces; Setting.onEnded's hooks run for each. True when one did.
+local function vacate(s: State, key: string): boolean
 	local held = {}
 	for _, o in s.owners do
 		held[o.seat] = true
@@ -1054,6 +1070,7 @@ local function vacate(s: State): boolean
 		if not held[seat] and s.seated[seat] == nil then
 			drop(place)
 			s.places[seat] = nil
+			ended(s, key, seat)
 			any = true
 		end
 	end
@@ -1133,13 +1150,14 @@ function Setting.seat(key: string, now: number?)
 		if not s.places[c.seat] then
 			layPlace(s, key, c.seat)
 		end
+		s.diners[c.seat] = c.diner
 	end
 	-- the centre comes with the table's first place: a player sitting here on an offer (their place elsewhere) lays none
 	if not s.centre and next(s.owners) ~= nil then
 		layCentre(s, key, layout)
 	end
-	local ended = vacate(s)
-	if moved or ended or #claims > 0 or #dropped > 0 then
+	local gone = vacate(s, key)
+	if moved or gone or #claims > 0 or #dropped > 0 then
 		dressAll(s)
 	end
 	showPieces(s, key)
@@ -1200,7 +1218,7 @@ function Setting.release(key: string, diner: any)
 			s.checked[diner] = true
 		end
 		dress(s, o.seat)
-		vacate(s)
+		vacate(s, key)
 		showPieces(s, key)
 		publishAll(s, { diner })
 	end
@@ -1223,7 +1241,7 @@ function Setting.leave(player: any)
 			s.owners[player] = nil
 			dress(s, o.seat)
 			dressTongs(s)
-			vacate(s)
+			vacate(s, key)
 			showPieces(s, key)
 		end
 	end
@@ -1291,6 +1309,16 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 	end
 end
 
+function Setting.onEnded(fn: (any, string, any) -> ()): () -> ()
+	table.insert(endedFns, fn)
+	return function()
+		local i = table.find(endedFns, fn)
+		if i then
+			table.remove(endedFns, i)
+		end
+	end
+end
+
 local movedFns: { (any, string, string, any, any) -> () } = {}
 function Setting.onMoved(fn: (any, string, string, any, any) -> ()): () -> ()
 	table.insert(movedFns, fn)
@@ -1315,6 +1343,7 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 	if left then
 		drop(left)
 		s.places[toSeat] = nil
+		ended(s, key, toSeat)
 	end
 	local place = a.places[o.seat]
 	if place then
@@ -1322,11 +1351,13 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 		a.places[o.seat] = nil
 		s.places[toSeat] = place
 	end
+	a.diners[o.seat] = nil
+	s.diners[toSeat] = player
 	a.owners[player] = nil
 	sitOrder += 1
 	s.owners[player] = { seat = toSeat, lastAt = o.lastAt, at = sitOrder, checked = o.checked }
 	offers[player] = nil
-	vacate(a)
+	vacate(a, fromKey)
 	showPieces(a, fromKey)
 	showPieces(s, key)
 	dressAll(a)
@@ -1373,8 +1404,9 @@ function Setting.move(player: any, toSeat: any): boolean
 		relay(s, key :: string, left, from)
 	end
 	s.places[toSeat], s.places[from] = mine, left
+	s.diners[toSeat], s.diners[from] = s.diners[from], s.diners[toSeat]
 	o.seat = toSeat
-	vacate(s)
+	vacate(s, key :: string)
 	showPieces(s, key :: string)
 	dressAll(s)
 	publishAll(s)
@@ -1467,6 +1499,7 @@ function Setting.clear(key: string)
 	table.clear(s.checked)
 	table.clear(s.plans)
 	table.clear(s.places)
+	table.clear(s.diners)
 	local gone = {}
 	for diner in s.owners do
 		table.insert(gone, diner)
