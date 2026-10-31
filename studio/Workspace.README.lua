@@ -2133,7 +2133,13 @@ does not build them, so the Building snapshot is unchanged.
         DJ steps back to the back line from just before the load until it
         ends (ClubLife's standAside, DjPlan.aside), as the load's side
         step carries the deck DJ into its spot. A one-shot a client reaches late starts that far in, and
-        is skipped once past its contact. The loops follow DanceTempo
+        is skipped once past its contact, except the mix's CUE and PLAY,
+        never skipped; a drop action is cut at the next mix's CUE, so a
+        skip's PLAY lands on time. Every gear animation is preloaded and
+        loaded on each DJ's Animator as it appears; a one-shot still
+        loading is placed at the shared clock's seconds in once loaded,
+        and a new plan (track change, skip, seek) fades out a one-shot it
+        no longer has. The loops follow DanceTempo
         for a name DanceBeats has.
   DJ speed     The DJs' animations (DjLoops, DjReacts, the
         drop's Jump, a DJ's dances; all three DJs, Hina solo too) play

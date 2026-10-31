@@ -210,7 +210,7 @@ local function showLoop(model: Model, name: string, m: Music?, into: number)
 	end
 	stop(model)
 	local track = trackFor(model, name)
-	showing[model] = { key = name, track = track, name = name, loop = true }
+	showing[model] = { key = name, track = track, name = name, loop = true, placed = true } -- placed on the beat below
 	if track then
 		local hyped = DanceTempo.hyped(eventOn(), m and m.key)
 		local bpm = m and m.bpm
@@ -226,7 +226,7 @@ local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Mus
 	local s = showing[model]
 	if s and s.key == key then
 		-- a one-shot whose asset was loading: placed now, at the shared clock's seconds into its step
-		if not s.placed and s.track and s.track.Length > 0 then
+		if not s.loop and not s.placed and s.track and s.track.Length > 0 then
 			s.track.TimePosition = math.min(elapsed, s.track.Length)
 			s.placed = true
 		end
