@@ -29,7 +29,8 @@ brief 25's Answers. Interfaces with 6b: `datastore-sketch.md` (this folder), bui
 - `State` (server to its own player only): the player's view as JSON (balance, owned with gift ribbons, equipped,
   album, stats rows, saving on or off, a welcome flag). Points and stats are private (decision 23), so never player
   attributes.
-- `Toast` (server to its own player): one toast's words ("+20 MOON MEAL", "GIFT FROM <NAME>").
+- `Toast` (server to its own player): one toast's words ("+20 MOON MEAL", "GIFT FROM <DisplayName>", the giver's
+  display name in its own case).
 - Public player attributes: `Profile_Title` (the equipped title's id) and `Profile_UmbraFound` (builder2's MENU
   unlocks AFTER DARK on it).
 

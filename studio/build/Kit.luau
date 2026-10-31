@@ -7901,7 +7901,7 @@ Kit.Profile = {
 	-- Creator Hub (USER_REQUIRED_ACTIONS.md)
 	UmbraBadgeId = 272749317585306,
 	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
-	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name, all in capitals
+	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
 	PointsToast = "+%d MOON %s",
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
