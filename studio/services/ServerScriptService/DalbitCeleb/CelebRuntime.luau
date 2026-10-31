@@ -12,7 +12,11 @@
 --                                 -- absent), held { put(character, item, kind), clear(character, kind) } (builder2's
 --                                 -- held item; put builds the card in the hand), and optionally prompts
 --                                 -- { offer(model, starId, opts) } (the star prompts' maker: opts { seated, open },
---                                 -- open false takes them off) and now() (seconds; os.clock where absent)
+--                                 -- open false takes them off), kitchen { claim(key, taker, now) -> claim or nil }
+--                                 -- (builder2's Kitchen.claimPlate, 6b2 interfaces 13: a claim { seconds (the
+--                                 -- ticket's plate seconds), finish() (Service.finish), unclaim() }; without it no
+--                                 -- star goes into the kitchen) and now() (seconds, the kitchen's clock too; os.clock
+--                                 -- where absent)
 -- A runtime R:
 --   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random: "Start" (a visit
 --                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
@@ -42,18 +46,30 @@
 --   R.sidestep(post, star, player) -- a guard's playful step into the way (52; CelebRules.sidestep with cfg): the plan
 --                                 -- point it steps to, or nil
 --   R.step(night)                 -- one pass: night { number, fraction (0..1, nil by day) } or nil (no sky): the
---                                 -- night's visits when due (CelebRules.night, at most Overlap in), the meetings, and
---                                 -- the stars' prompts offered (deps.prompts)
+--                                 -- night's visits when due (CelebRules.night, at most Overlap in), the meetings, the
+--                                 -- chefs' kitchen visits, and the stars' prompts offered (deps.prompts)
+-- The chef (74; cfg.Kitchen): once a visit's party is seated, CelebRules.kitchenVisit draws once whether one of its
+-- stars (a kitchenChance's) goes into the kitchen. After cfg.Kitchen.settle seconds seated he walks to the kitchen's
+-- door, his bodyguards holding there; in to nod at the line; to the pass, where each pass deps.kitchen.claim tries his
+-- table's key for up to cfg.Kitchen.wait seconds. With a claim he plates (his pose, its plate seconds), then finishes
+-- it; with none he nods. Then out by the door and back to his seat. His party no longer seated (it moves on or
+-- leaves), the visit sent home or gone, or his body gone ends it where it is, a claimed plate given back (unclaim); a
+-- walk that does not get there sends him back to his seat.
 -- A member (visit.members, CelebRules.cast's): { role, star, look, guard, work (cfg.Work[role]), walkAnim
 -- (cfg.WalkAnims[role]) }; a lobby member: { role, look, post ("Photo" for the photographer, else "Lobby"), work }.
 -- A handle (the house's): seated() (at its table), walking() (on its way somewhere), leaderAt() (plan point or nil),
 -- seatPoints() (its table's seats, plan, or nil), tableKey() (its table's GrillKey, else its seat group's key),
 -- stars() ({ { id, model } }), playersNear() (the players seated at its table or the next: decision 52),
 -- play(name, starId?) (an animation over that star, or all its stars), pose(starId, name, seconds) (that star
--- replays name for seconds).
+-- replays name for seconds; 0 stops it), and for the chef: away(starId, spot, floor, holds) (the star walks from its
+-- seat or where it stands to spot { at, face } (plan) on floor, its party staying seated; false when it is not on that
+-- floor; with holds, { { at, face } }, its bodyguards follow it and stand on them), arrived(starId) (that walk: nil
+-- while walking, true there, false when it did not get there or was replaced), back(starId) (the star to its seat,
+-- its bodyguards following back to their stands at the table); play(name, starId, weight) plays at weight (0..1).
 local CelebRuntime = {}
 
 local STAR = "Star"
+local CHEF = "Chef:" -- with the star's id: the chef's taker key on the service queue (Service's staff), his alone
 
 function CelebRuntime.new(deps)
 	local cfg, rules = deps.cfg, deps.rules
@@ -187,10 +203,23 @@ function CelebRuntime.new(deps)
 		v.handle = handle
 	end
 
+	-- the chef's trip over where it is: a claimed plate given back to the pass
+	local function chefEnd(c)
+		if c.claim then
+			local claim = c.claim
+			c.claim = nil
+			claim.unclaim()
+		end
+		c.phase = "Done"
+	end
+
 	function R.gone(v)
 		local i = table.find(visits, v)
 		if i then
 			table.remove(visits, i)
+		end
+		if v.chef then
+			chefEnd(v.chef)
 		end
 		-- its toasts are forgotten, so the pair may toast again on a later visit
 		for key in toasted do
@@ -398,9 +427,132 @@ function CelebRuntime.new(deps)
 		end
 	end
 
+	-- the chef's trip (74): v.chef is nil till his party is seated, then false (no trip this visit) or
+	-- { star, phase, since, claim, seconds }. Phases: Settle, Door, Line (walks), Nod, Pass (a walk), Wait, Plate,
+	-- Nodded, Exit (a walk), Done
+	local WALKS = { Door = true, Line = true, Pass = true, Exit = true }
+
+	local function chefBack(v, c)
+		chefEnd(c)
+		v.handle.back(c.star)
+	end
+
+	-- a walk's leg: on to phase, or back to his seat when the house could not send him
+	local function leg(v, c, phase, spot, holds, t)
+		local K = cfg.Kitchen
+		if v.handle.away(c.star, spot, K.floor, holds) then
+			c.phase, c.since = phase, t
+		else
+			chefBack(v, c)
+		end
+	end
+
+	local function nod(v, c, phase, t)
+		local N = cfg.Kitchen.nod
+		v.handle.play(N.anim, c.star, N.weight)
+		c.phase, c.since = phase, t
+	end
+
+	local function tryClaim(v, c, t)
+		local K = cfg.Kitchen
+		local claim = deps.kitchen.claim(v.handle.tableKey(), CHEF .. c.star, t)
+		if claim then
+			c.claim, c.seconds, c.phase, c.since = claim, claim.seconds, "Plate", t
+			v.handle.pose(c.star, K.plateAnim, claim.seconds)
+		elseif t - c.since >= K.wait then
+			nod(v, c, "Nodded", t)
+		end
+	end
+
+	local function chefStep(v, t)
+		local K, h, c = cfg.Kitchen, v.handle, v.chef
+		if c == false or (c and c.phase == "Done") then
+			return
+		end
+		if not h.seated() or v.home then
+			if c then
+				if c.phase == "Plate" then
+					h.pose(c.star, K.plateAnim, 0)
+				end
+				chefEnd(c)
+			end
+			return
+		end
+		if c == nil then
+			local star = h.away and rules.kitchenVisit(v.stars, cfg, deps.rng)
+			v.chef = if star then { star = star, phase = "Settle", since = t } else false
+			return
+		end
+		local here = false
+		for _, s in h.stars() do
+			here = here or s.id == c.star
+		end
+		if not here then
+			chefEnd(c)
+			return
+		end
+		local ph = c.phase
+		if ph == "Settle" then
+			if t - c.since >= K.settle then
+				-- not on the kitchen's floor (a lower room): he stays seated
+				if h.away(c.star, K.door, K.floor, K.holds) then
+					c.phase, c.since = "Door", t
+				else
+					c.phase = "Done"
+				end
+			end
+		elseif WALKS[ph] then
+			local there = h.arrived(c.star)
+			if there == nil then
+				return
+			elseif there == false then
+				chefBack(v, c)
+			elseif ph == "Door" then
+				leg(v, c, "Line", K.line, nil, t)
+			elseif ph == "Line" then
+				nod(v, c, "Nod", t)
+			elseif ph == "Pass" then
+				c.phase, c.since = "Wait", t
+				tryClaim(v, c, t)
+			else -- Exit: out of the kitchen, back to his seat
+				chefBack(v, c)
+			end
+		elseif ph == "Nod" then
+			if t - c.since >= K.nod.hold then
+				leg(v, c, "Pass", K.pass, nil, t)
+			end
+		elseif ph == "Wait" then
+			tryClaim(v, c, t)
+		elseif ph == "Plate" then
+			if t - c.since >= c.seconds then
+				local claim = c.claim
+				c.claim = nil
+				claim.finish()
+				leg(v, c, "Exit", K.door, nil, t)
+			end
+		elseif ph == "Nodded" then
+			if t - c.since >= K.nod.hold then
+				leg(v, c, "Exit", K.door, nil, t)
+			end
+		end
+	end
+
+	local function chefs()
+		if not deps.kitchen then
+			return
+		end
+		local t = now()
+		for _, v in table.clone(visits) do
+			if v.handle then
+				chefStep(v, t)
+			end
+		end
+	end
+
 	function R.step(n)
 		schedule(n)
 		meetings()
+		chefs()
 		offer()
 	end
 
