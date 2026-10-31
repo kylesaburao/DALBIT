@@ -28,11 +28,11 @@ The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks
 - **Test checkouts (detached):** TestPlace 576fa645 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
   TestPlace3 3b5e083e (26-item12), TestPlace4 d40704c8 (23-builder4), TestPlace5 97f6f9bf (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
-- **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
-  d20c6985, again with main at 65740a0e (menu batch, item 38 both sides, DoorWords), and again with main at da915cb2 (lift item 12, the jeongja ride-along CHECK). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
-  653df91f, the streets fix). Turn order: builder4 6b2 (after its TestPlace4 Play check), then builder1
-  (brief 30 wall removal, item 33 lower table numbers 52-64, item 36 empty-table props, brief 29 door
-  plates), then builder5 6c1 last. **Push a notification on every save request.**
+- **MOONLIGHT:** holder builder1 (released 2026-10-31 to deploy what is ready). The user published with
+  main at d20c6985, 65740a0e and da915cb2. Turn order: builder1 now (brief 30 wall removal, item 33 lower
+  table numbers 52-64, item 36 empty settings with 40-builder1's items 40(b) and 41, brief 29 door plates);
+  then builder4 6b2 after its TestPlace4 pass 2; then builder5 6c1 last. **Push a notification on every
+  save request.**
 - **6c1 turn plan (my calls, sent to builder5):** stop the 34872 serve and the main auto-pull first;
   builder5 merges one delete commit (EventsHud.client.luau and meta, ProfileParts stub, builder2's
   ServerScriptService/DalbitFood/FoodModels.luau and builder1's SettingModels.luau stubs); restart 34872;
