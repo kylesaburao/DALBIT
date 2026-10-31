@@ -213,6 +213,12 @@ local function build(m)
 	-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
+	-- the farthest a head hangs from the pit's middle in plan (a moment's circle turns that head fastest)
+	c.reach = 0
+	for _, e in c.heads do
+		local dx, dz = e.pos.X - c.pitMid.X, e.pos.Z - c.pitMid.Z
+		c.reach = math.max(c.reach, math.sqrt(dx * dx + dz * dz))
+	end
 	c.vipPeriod = a("VipPeriod")
 
 	return c
@@ -243,7 +249,7 @@ local cueTrack, cueMap, cues, anchor = nil, nil, {}, 0
 local lastDropAt, detDrops, detDropAt = nil, nil, nil
 local flashUntil, flashKey, flashDrop, flashing = -math.huge, nil, nil, false
 -- the cones' special moments: the cue map's for the level (ClubRave.moments, made again on a new map or the event mode
--- turning), and one the player's MomentForce attribute starts at the TimePosition it is set (a shape's name)
+-- turning), and one the player's MomentForce attribute starts (a shape's name; its drop the lead after it is set)
 local moments, momentCues, momentEvent = {}, nil, nil
 local forceLast, forced = nil, nil
 local level = ClubRave.NORMAL
@@ -326,16 +332,19 @@ end
 -- it by u, along it by v toward its own end (its side; the middle line for a cone on it), on the floor or up at Air of
 -- the way to its own height. With VipJoin off the VIP heads keep ClubRig's ledge sweep through its half of each
 -- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on.
--- A special moment (ClubRave.moment, momentAge beats into one of momentShape, set by the frame): every head, the VIP
--- heads and floods too, aims by the shape at Air of the way up to its own height, at the moment's speed and ease,
--- the bus's share of its aim blending back to ClubRig's scan after it
+-- A special moment (ClubRave.moment, momentAge beats into one of momentShape, set by the frame; from its lead before
+-- the drop, the heads moving in black): every head, the VIP heads and floods too, aims by the shape at Air of the way
+-- up to its own height, moving at the moment's speed share and acceleration, the bus's share of its aim blending back
+-- to ClubRig's scan after it. The circle's lap comes from its fastest-turning head: the ring's radius over its
+-- distance from the farthest head
 local momentAge, momentShape = nil, nil
 local function cones(on: boolean)
 	local C = P and P.cones
 	if on and cache and C and C.Enabled then
 		local n = C.Mirror and cache.half or cache.count
 		ClubRave.cones(state, P, n, cache.fastest)
-		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest)
+		local ring = C.MomentRing * math.min(cache.pitHalf.X, cache.pitHalf.Z)
+		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest, ring / math.max(ring - cache.reach, 0))
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
 		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY
@@ -346,8 +355,9 @@ local function cones(on: boolean)
 			bus.heads[e.index] = state.coneG[k]
 			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
 			if blend then
-				local x, z = ClubRave.momentAim(C, state.momentShape, state.momentAge, e.around / TURN)
-				bus.aim[e.index] = Vector3.new(mid.X + half.X * x, floor + C.Air * (e.pos.Y - floor), mid.Z + half.Z * z)
+				local x, z = ClubRave.momentAim(C, state.momentShape, state.momentAge, e.around / TURN, state.momentLap,
+					half.X, half.Z)
+				bus.aim[e.index] = Vector3.new(mid.X + x, floor + C.Air * (e.pos.Y - floor), mid.Z + z)
 			elseif not C.Aim or e.vip and ledge then
 				bus.aim[e.index] = nil
 			else
@@ -369,14 +379,14 @@ local function cones(on: boolean)
 			bus.speed, bus.open, bus.openRange = nil, nil, nil
 		end
 		if blend then
-			bus.speed, bus.ease, bus.blend = C.MomentSpeed, C.MomentEase, blend
+			bus.speed, bus.accel, bus.blend = C.MomentSpeed, math.rad(C.MomentAccel), blend
 		else
-			bus.ease, bus.blend = nil, nil
+			bus.accel, bus.blend = nil, nil
 		end
 		bus.active = true
 	elseif bus.active then
 		bus.active = false
-		bus.ease, bus.blend = nil, nil
+		bus.accel, bus.blend = nil, nil
 		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
 			table.clear(t)
 		end
@@ -682,20 +692,22 @@ RunService.RenderStepped:Connect(function(dt)
 		cones(false)
 		return
 	end
-	-- the special moment now, the latest of the map's and a forced one, and the beats into it
+	-- the special moment now or within its lead (its heads moving in black before the drop), the latest of the map's and
+	-- a forced one, and the beats into it (negative in the lead)
 	local C = P.cones
 	local event = level == ClubRave.EVENT
 	if cues ~= momentCues or event ~= momentEvent then
 		momentCues, momentEvent = cues, event
 		moments = ClubRave.moments(cues, event, C, (C.MomentPhrases * P.PhraseBeats + C.MomentEaseBeats) * beatLen)
 	end
+	local lead = ClubRave.momentLead(C) * beatLen
 	local force = player:GetAttribute(C.MomentForce)
 	if force ~= forceLast then
 		forceLast = force
-		forced = ClubRave.MOMENT_SHAPES[force] and { t = pos, shape = force } or nil
+		forced = ClubRave.MOMENT_SHAPES[force] and { t = pos + lead, shape = force } or nil
 	end
-	local m = ClubRave.momentAt(moments, pos)
-	if forced and pos >= forced.t and (not m or forced.t >= m.t) then
+	local m = ClubRave.momentAt(moments, pos + lead)
+	if forced and pos + lead >= forced.t and (not m or forced.t >= m.t) then
 		m = forced
 	end
 	momentAge, momentShape = m and (pos - m.t) / beatLen, m and m.shape
