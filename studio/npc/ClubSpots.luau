@@ -18,7 +18,8 @@
 -- between its booths and its rail stools. Its spots are the inlay's tile centres (Plan.CLUB_VIP_DANCE_SPOTS), in Plan's
 -- order, on the ledge's top (Z_LOWER plus VIP_RISE); keyed "Vip:" .. index in that order.
 --
---   ClubSpots.vipSpots(plan, world)     -- the VIP spots as world points
+--   ClubSpots.vipSpots(plan, world, points) -- the VIP spots as world points; with points (plan points on the ledge,
+--       e.g. Kit.Celeb.ClubStands.at), those instead, on the same top
 --   ClubSpots.vipKey(i)                 -- VIP spot i's key in Claims
 -- Mirror of studio/npc/ClubSpots.luau in the project folder.
 local ClubSpots = {}
@@ -89,10 +90,10 @@ function ClubSpots.nearBooth(plan, cfg, share: number): { [number]: boolean }
 	return out
 end
 
-function ClubSpots.vipSpots(plan, world: (number, number, number) -> any): { any }
+function ClubSpots.vipSpots(plan, world: (number, number, number) -> any, points: { { number } }?): { any }
 	local z = plan.Z_LOWER + plan.VIP_RISE
 	local out = {}
-	for _, p in plan.CLUB_VIP_DANCE_SPOTS do
+	for _, p in points or plan.CLUB_VIP_DANCE_SPOTS do
 		table.insert(out, world(p[1], p[2], z))
 	end
 	return out

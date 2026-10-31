@@ -123,6 +123,11 @@ against them in its offline tests.
    Every HEXA visit reaches ECLIPSE (decision 56): CelebRules.route draws a party with a guest
    set's star (CelebRules.setStar) only from Kit.Celeb.StarItineraries' entries that take in
    Kit.Celeb.GuestSet.venue, at their own weights; the other stars keep their odds.
+   The ECLIPSE leg always lands while the club has room anywhere (Life's Visit.clubSeek,
+   HouseRules.clubRoom): the dancers on the VIP inlay's free tiles (stars first), the
+   bodyguards and the dancers left on the VIP ledge's standing places (Kit.Celeb.ClubStands,
+   claimed as "VipStand:<i>", a SpotSpacing clear of every tile and rail spot), whoever is
+   left in the pit; with too few even there the party moves on, warned through Visit.loss.
    Car number (builder3, brief 26): the service lift's displays and call panels show "S"
    (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
    151 becomes a middle floor and its service call panel gets up and down prompts by itself.

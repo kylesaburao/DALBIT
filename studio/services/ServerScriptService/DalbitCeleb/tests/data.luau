@@ -298,6 +298,44 @@ test("the photographer's post (49): clear of the host desk, its neighbours and t
 		"the post stands on the host desk's approach")
 end)
 
+test("the ECLIPSE leg's standing places: on the VIP ledge, off the tiles and the rail spots; a set's party fits",
+	function()
+	local P, CL = Plan, Kit.ClubLife
+	local st = C.ClubStands
+	local room, spacing = CL.GuestSet.Room, CL.SpotSpacing
+	local L = P.VIP_LEDGE
+	local function dist(a, b)
+		return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+	end
+	check(#st.at > 0, "no standing place")
+	for i, p in st.at do
+		check(p[1] - room >= L[1] and p[1] + room <= L[3] and p[2] - room >= L[2] and p[2] + room <= L[4],
+			"place " .. i .. " off the VIP ledge")
+		for _, q in P.CLUB_VIP_DANCE_SPOTS do
+			check(dist(p, q) >= spacing, "place " .. i .. " crowds a dance tile")
+		end
+		-- the rail group's spots (UNBROKEN's members walk there for HEXA's set, claimed apart): never crowded
+		for j, q in CL.GuestSet.Rail do
+			check(dist(p, q) >= spacing, "place " .. i .. " crowds rail spot " .. j)
+		end
+		for j = i + 1, #st.at do
+			check(dist(p, st.at[j]) >= spacing, "places " .. i .. " and " .. j .. " crowd each other")
+		end
+	end
+	-- the largest party a guest set's star brings (the star, the most of each entourage role) on the ledge outside the
+	-- club event: the tiles ClubLife leaves (VipMax at most taken) and the standing places
+	local most = 1
+	for _, range in C.Entourage do
+		most += range[2]
+	end
+	local ledge = #P.CLUB_VIP_DANCE_SPOTS - CL.VipMax + #st.at
+	for star, s in C.Stars do
+		if s.guestSet then
+			check(ledge >= most, string.format("%s's party of %d has %d places on the ledge", star, most, ledge))
+		end
+	end
+end)
+
 -- a colour as Kit's offline stub makes it (Color3: { R, G, B } in 0..1)
 local function isColour(v): boolean
 	return type(v) == "table" and type(v.R) == "number" and type(v.G) == "number" and type(v.B) == "number"
