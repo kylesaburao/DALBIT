@@ -1512,7 +1512,8 @@ Main floor        Ambient also moves the main floor's and the portal's
                   embers into its hood (Furniture.grill's motion option;
                   the terrace grills, under their downdraft vents, have
                   none); flicker on those grills' embers and ember lights,
-                  the terrace grills' too, the patio heaters, the cabana
+                  the terrace grills' too, the communal ember trench's
+                  bed and TrenchEmber light, the patio heaters, the cabana
                   lanterns and the seokdeung; sway on the hall's planter
                   trees and ferns, every third clump of the living wall,
                   the portal's trough trees and pines and the herb box's
