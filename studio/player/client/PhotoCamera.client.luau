@@ -23,11 +23,11 @@
 -- The UI, in the house UI kit's look (Kit.Display, its LabelFont for every text). The PHOTO disc on the right edge, its
 -- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or the
 -- staff attribute changes; hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
--- stays in place dimmed, label and ring at DisabledTransparency, and takes no press until they leave the car. While photo
--- mode is on, one overlay at Faint: a black glass bar at the top middle (EXIT, SPEED and FOV with their minus and plus keys), the
--- keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. A tap on empty screen
--- (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px at
--- ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
+-- stays in place dimmed, label and ring at DisabledTransparency, and takes no press until they leave the car. While
+-- photo mode is on, one overlay at Faint: a black glass bar at the top middle (EXIT, SPEED and FOV with their minus and
+-- plus keys), the keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. A tap
+-- on empty screen (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes
+-- are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
 -- MinScale..MaxScale); the bar with its hint and the UP and DOWN pair are each a CanvasGroup at Faint.
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
