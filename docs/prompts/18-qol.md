@@ -106,3 +106,8 @@ Design questions go to the director as numbered questions with a recommendation.
    - **clear energy steps**: Club half-time, soft and never dark; Rave on the beat, high contrast; Event double-time chases, the deepest blacks and the strongest flashes.
    Refines item 29. By b3 in rave.
 31. The lasers' "individually fire" (the user, 2026-10-30, correcting the interim single-beam chase: "When I said lasers firing as single beams, I didn't mean only one fires, I meant they operate on independent control"): each beam and laser unit has its own on/off, angle, sweep direction and speed, so many beams fire at once doing different things (crossing, fans opening and closing, groups alternating, some scanning while others hold, beat stabs); a one-at-a-time chase is only an occasional look. At Rave and Event (Event more beams, faster), under the flash cap and the no-beam-below-level rule. By b3 in rave.
+32. Independent beams without a mess (the user, 2026-10-30, all as rec):
+   - structure: **mirror symmetry** (the left and right laser units mirror each other); **beam groups** of 2-4 (each group independent, the beams inside it together); **at most two looks at once**;
+   - timing: **locked to the beat** (every start, stop, turn and stab on a beat or half-beat); **one look per phrase** (8-16 bars);
+   - density, a **graded cap**: Rave about half the beams lit at once, Event up to about three quarters, all only for a beat on peak drops.
+   Not chosen: focal points, a forced order before drops. Refines item 31. By b3 in rave.
