@@ -35,8 +35,8 @@
   - Crops sent to the director (scratchpad a1-glass.png, a1-pair.png). After the pick: delete the other branch of
     A1_LOUNGE_OPTION (keep the chosen constants), re-run checks, re-export.
 - Waiting on: the user's A1 pick; then the director's MOONLIGHT release after builder3.
-- After brief 21 (brief 22 item 7, main 2f8eeff): 6b1's live table setting (A5, decision 43) and the trays and
-  ceramics (decision 40), built against builder2's interfaces. (builder4 has the cart and the 181 stop, brief 23.)
+- After brief 21 (brief 22 item 7): only A5's live table setting (decision 43), built from builder2's FoodModels
+  pieces. The trays and ceramics stay with builder2; builder4 has the cart and the 181 stop (brief 23).
 - Answers received not yet in DECISIONS (record at the build's merge; the source is brief 21 on main):
   - Items 1-5: the brief's answers.
   - Item 6: "Partial wrap is fine".
