@@ -32,6 +32,16 @@
 --   WorkRules.stat(W, verb)               -- the profile stat a finished job of verb counts, or nil
 --   WorkRules.view(book, chips, player, eventOn, open) -- the WORK panel's part of the player's State: { open, chips =
 --                                         -- { { id, state } }, shift = { chip, since } or nil }
+--   WorkRules.stalled(roster, heldNames, kind, zone, JobRoles, kitchen) -- a job only players' entries could take:
+--                                         -- some roster entry may take it, but none that is not held (the cover's
+--                                         -- condition, so a job no entry ever takes is never the cover's)
+--   WorkRules.gap(last, key, now, gap)    -- whether a request under key may run now (none under that key within gap
+--                                         -- seconds before); marks it in last ({ [key] = time }) when it may
+--   WorkRules.clocks(Plan, W, floors, main, lower) -- the two time clocks' places in plan terms: { { floor, at = { x, y,
+--                                         -- z } (the clock's centre), face = { x, y } (the way its dial faces) } }: on
+--                                         -- the core's west face south of the main service door, and on its north face
+--                                         -- west of the lower one, each a Jamb from the door's edge, Mount over its
+--                                         -- floor (floors: Kit.Lifts.Floors, their z), half its Depth off the wall
 -- ModuleScript at ReplicatedStorage.DalbitWork.WorkRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitWork/WorkRules.luau in the project folder.
 local WorkRules = {}
@@ -213,6 +223,31 @@ function WorkRules.view(book: Book, chips, player: any, eventOn: boolean?, open:
 	end
 	local s = book.shifts[player]
 	return { open = open == true, chips = list, shift = if s then { chip = s.chip, since = s.since } else nil }
+end
+
+function WorkRules.stalled(roster, heldNames: { [string]: boolean }, kind: string, zone: string, JobRoles,
+	kitchen): boolean
+	return WorkRules.npcCan(roster, {}, kind, zone, JobRoles, kitchen)
+		and not WorkRules.npcCan(roster, heldNames, kind, zone, JobRoles, kitchen)
+end
+
+function WorkRules.gap(last: { [string]: number }, key: string, now: number, gap: number): boolean
+	local at = last[key]
+	if at and now - at < gap then
+		return false
+	end
+	last[key] = now
+	return true
+end
+
+function WorkRules.clocks(Plan, W, floors, main: string, lower: string)
+	local c = W.Clock
+	local side = c.Jamb + c.Width / 2
+	local m, l = Plan.SVC_DOOR_MAIN, Plan.SVC_DOOR_LOWER
+	return {
+		{ floor = main, at = { Plan.CORE[1] - c.Depth / 2, m[1] - side, floors[main].z + c.Mount }, face = { -1, 0 } },
+		{ floor = lower, at = { l[1] - side, Plan.CORE[4] + c.Depth / 2, floors[lower].z + c.Mount }, face = { 0, 1 } },
+	}
 end
 
 return WorkRules

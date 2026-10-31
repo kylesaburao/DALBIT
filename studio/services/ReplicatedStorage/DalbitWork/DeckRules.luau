@@ -14,6 +14,22 @@
 --   DeckRules.fade(value, D)                -- CROSSFADE clamped to its range on its step
 --   DeckRules.hype(deck, now, D)            -- true when HYPE may fire now (HypeGap since the last), and marks it
 --   DeckRules.pad(deck, pad, now, D)        -- true when a pad may play now (not while it plays), and marks it
+--   DeckRules.plan(deck, start, length, now, lead, within) -- the queued key and the seconds from now to pick it, when
+--                                           -- its pick (lead before the track's end) falls within `within` seconds;
+--                                           -- it leaves the queue as due's does; else nil
+--   DeckRules.changed(seenTrack, seenStart, track, start, picked) -- whether a track change is to be told to seen: a
+--                                           -- new key, or the deck's own pick of the key already playing starting
+--                                           -- again (a seek or resume of the same key is not one)
+--   DeckRules.running(deck, now, D)         -- { [pad] = the server time it ends } for the pads playing now
+--   DeckRules.hypeReady(deck, D)            -- the time HYPE may fire again, or nil when it may now (never fired)
+--   DeckRules.time(seconds)                 -- "M:SS" (whole seconds, never below 0)
+--   DeckRules.share(value, D)               -- CROSSFADE's place along its range, 0 to 1 (the slider's fill)
+--   DeckRules.slide(share, D)               -- the CROSSFADE at a place along the slider, on its step
+--   DeckRules.fired(at, now, seconds)       -- seconds since a pad or HYPE fired at server time `at`, while that is
+--                                           -- inside `seconds` (a late joiner's old time is not a firing); else nil
+--   DeckRules.sweep(age, seconds, high, low) -- FILTER's cut-off `age` seconds in: high down to low at the middle and
+--                                           -- back, even in pitch (geometric)
+--   DeckRules.shake(age, seconds)           -- HYPE's shake envelope, 1 at the press easing to 0 at `seconds`
 -- ModuleScript at ReplicatedStorage.DalbitWork.DeckRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitWork/DeckRules.luau in the project folder.
 local DeckRules = {}
@@ -85,6 +101,76 @@ function DeckRules.pad(deck: Deck, pad: string, now: number, D): boolean
 	end
 	deck.padAt[pad] = now
 	return true
+end
+
+function DeckRules.plan(deck: Deck, start: number, length: number?, now: number, lead: number, within: number):
+	(string?, number?)
+	if not deck.next or not length then
+		return nil, nil
+	end
+	local at = start + length - lead
+	if at - now > within then
+		return nil, nil
+	end
+	local key = deck.next
+	deck.next, deck.picked = nil, key
+	return key, math.max(0, at - now)
+end
+
+function DeckRules.changed(seenTrack: string?, seenStart: number?, track: string?, start: number?,
+	picked: string?): boolean
+	if track ~= seenTrack then
+		return true
+	end
+	return picked ~= nil and track == picked and start ~= seenStart
+end
+
+function DeckRules.running(deck: Deck, now: number, D): { [string]: number }
+	local out = {}
+	for pad, at in deck.padAt do
+		if now - at < D.PadSeconds then
+			out[pad] = at + D.PadSeconds
+		end
+	end
+	return out
+end
+
+function DeckRules.hypeReady(deck: Deck, D): number?
+	return if deck.hypeAt then deck.hypeAt + D.HypeGap else nil
+end
+
+function DeckRules.time(seconds: number): string
+	local s = math.max(0, math.floor(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+function DeckRules.share(value: number, D): number
+	local c = D.Crossfade
+	return math.clamp((value - c.min) / (c.max - c.min), 0, 1)
+end
+
+function DeckRules.slide(share: number, D): number
+	local c = D.Crossfade
+	return DeckRules.fade(c.min + math.clamp(share, 0, 1) * (c.max - c.min), D)
+end
+
+function DeckRules.fired(at: any, now: number, seconds: number): number?
+	if type(at) ~= "number" then
+		return nil
+	end
+	local age = now - at
+	return if age >= 0 and age < seconds then age else nil
+end
+
+function DeckRules.sweep(age: number, seconds: number, high: number, low: number): number
+	local t = math.clamp(age / seconds, 0, 1)
+	local depth = 1 - math.abs(2 * t - 1)
+	return high * (low / high) ^ depth
+end
+
+function DeckRules.shake(age: number, seconds: number): number
+	local left = 1 - math.clamp(age / seconds, 0, 1)
+	return left * left
 end
 
 return DeckRules

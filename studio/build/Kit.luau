@@ -7929,6 +7929,8 @@ Kit.Profile = {
 		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
 		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
 		Sky = "ReplicatedStorage.SkySync",
+		Shift = "ServerStorage.DalbitWork.Shift",               -- (player, "ClockIn", role), (player, "Job", stat or
+		                                                        -- nil), (player, "ClockOut"): the WORK server's shifts
 	},
 	-- the held photocard (builder4's 6b2 interfaces): the character's attributes HeldItem (the star's id) and HeldKind
 	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
@@ -10206,11 +10208,44 @@ Kit.Work = {
 		Jamb = 0.75,
 		Mount = Plan.AVATAR_H * 2 / 3,
 		Face = 0.9,             -- the dial's diameter, a share of the width: a brass rim round it
+		DialDepth = 0.05,       -- the dial's porcelain standing proud of the brass: a lip that reads, no depth to bump
+		Lift = 0.15,            -- the dial's centre over the body's, a share of the height: the dial inside the top edge,
+		                        -- the brass below it the punch clock's card band
 		Finish = Kit.Palette.Brass,
 		DialFinish = Kit.Palette.Ceramic, -- the dial: the house's white porcelain, read across the corridor
 		Prompt = "CLOCK IN",
-		PromptOnShift = "WORK", -- on shift the clock opens the panel with the chip lit
+		PromptOnShift = "WORK", -- on shift the clock opens the panel with the chip lit: the HUD sets it on its own copy
+		                        -- of the one server prompt (a prompt's ActionText is one for all players)
 		PromptReach = 8,        -- as a station's: walk up to it
+		Model = "TimeClock_%s", -- a clock's Model under Folder, by its floor's key (Kit.Lifts.Floors)
+		PromptName = "ClockPrompt", -- its ProximityPrompt, which the HUD finds by name
+	},
+	-- a station prompt's place over a floor where Jobs derives it from Plan (a pickup, the service lift, a counter's
+	-- edge) rather than from a built part: an avatar's shoulder, as the clocks' Mount, where a prompt reads at a glance
+	OfferHeight = Plan.AVATAR_H * 2 / 3,
+	-- the counters a chip's station stands at, by its roster entry's post (Kit.Npc.Staff's post keys): the Plan rect
+	-- and the side the house's staff stand on (as the house's posts, Life's POSTS), or the Plan point of a post with no
+	-- counter (the cart's); the prompt stands on the counter's edge in front of the post, over floor (a Kit.Lifts.Floors
+	-- key). A bartender's TAKE TRAY is there too (a bartender with no pickup fetches at its post, as the house's)
+	Posts = {
+		HostDesk = { rect = "HOST_DESK", side = "S", floor = Kit.Lifts.MAIN },
+		GlassBar = { rect = "BAR_COUNTER", side = "S", floor = Kit.Lifts.LOWER },
+		UmbraBar = { rect = "UMBRA_BAR", side = "N", floor = Kit.Lifts.LOWER },
+		ServiceBar = { rect = "SERVICE_BAR", side = "W", floor = Kit.Lifts.LOWER },
+		Cart = { at = "CART_BAR_POST", floor = Kit.Lifts.MAIN },
+	},
+	-- the floor each of the entries' pickups (Kit.Npc.Staff's pickup keys) stands on: the pass's dining side and in front
+	-- of the lower service lift door (JobRules.places), the cart's (its Plan point CartPickup, where Plan has it)
+	Pickups = { Pass = Kit.Lifts.MAIN, ServiceLift = Kit.Lifts.LOWER, Cart = Kit.Lifts.MAIN },
+	CartPickup = "CART_BAR_PICKUP",
+	-- the modules Work and Jobs hook, each a dotted path from its service, watched for and used when there (none needs
+	-- to be): builder1's host desk (the plan's "The HostDesk hook"), builder3's service lift (its stand on 151), the
+	-- food runtime's registry of tables and its settings (a table's number, Setting.numberOf)
+	Hooks = {
+		HostDesk = "ServerScriptService.DalbitNpcs.HostDesk",
+		ServiceLift = "ServerScriptService.DalbitLifts.ServiceLift",
+		Tables = "ServerScriptService.DalbitFood.Tables",
+		Setting = "ServerScriptService.DalbitFood.Setting",
 	},
 	-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no name
 	-- pin): garments, Garments' Part kinds (fitted to any R15 from its own parts); jacket, the Jacket item of that
@@ -10231,10 +10266,11 @@ Kit.Work = {
 	-- Uniform's part pieces, sizes as shares of the rig part they sit on (Head for the earpiece and headband,
 	-- UpperTorso for the towel), so they fit any body as Garments' do; finishes are Palette entries
 	UniformParts = {
+		Model = "WorkUniform",  -- the Model under the character holding the part pieces and the headset
 		Earpiece = { part = "Head", bud = 0.12, coil = 0.025, drop = 0.7, finish = Kit.Palette.Hood }, -- a black bud in
 		                        -- the right ear and its coiled lead down to the collar
-		Headband = { part = "Head", band = 0.14, standoff = 0.03, finish = Kit.Palette.Ceramic }, -- a white band
-		                        -- round the brow
+		Headband = { part = "Head", band = 0.14, standoff = 0.03, brow = 0.2, finish = Kit.Palette.Ceramic }, -- a white
+		                        -- band round the brow (brow: its centre over the head's, a share of the head's height)
 		Towel = { part = "UpperTorso", width = 0.3, length = 0.9, thick = 0.04, finish = Kit.Palette.Ceramic }, -- a
 		                        -- white bar towel folded over the left shoulder
 	},
@@ -10313,6 +10349,8 @@ Kit.Work = {
 		-- a drink made wrong still goes out (no failing) and looks off (decision 11): Off, the wrong colour, when the
 		-- taps are wrong; Cloudy when only the method is (shaken where it should be stirred clouds a drink)
 		Looks = { Right = "Right", Off = "Off", Cloudy = "Cloudy" },
+		LookKey = "workLook",   -- a player-mixed drink's look, kept on its ticket's payload under this key for a later
+		                        -- Food hook (the drink's colour at the table)
 		MaxTaps = 6,            -- taps the mixer holds before SHAKE, STIR or POUR: the longest recipe and a slip or two
 	},
 	-- the DJ's DECKS (decision 12): CROSSFADE's range and starting value in seconds; the pads; HYPE's least gap between
@@ -10322,21 +10360,48 @@ Kit.Work = {
 		Crossfade = { min = 4, max = 16, start = 8, step = 1 },
 		Pads = { "Filter", "Echo", "Riser" },
 		PadWords = { Filter = "FILTER", Echo = "ECHO", Riser = "RISER" },
-		PadSeconds = 4,         -- a pad's effect runs this long: a bar at the club's tempo
+		PadSeconds = 4,         -- a pad's effect runs this long: two bars at the club set's nominal tempo
+		                        -- (Kit.Detail.WASH_BPM)
 		HypeGap = 10,
 		ShakeSeconds = 0.6,
 		ShakeAmplitude = 0.3,
+		-- the zone whose HYPE shakes the camera (decision 12, "in ECLIPSE it fires a camera shake") and whose DJ sets
+		-- PlayerDjAttribute: ECLIPSE's music zone, the room ClubShake runs in
+		ClubZone = "Eclipse",
+		-- NEXT plays through Playlists.pick, which starts its track one reach (Kit.Sound.Sync.PressLead) after the
+		-- track has loaded, so Decks picks NextLead (set below: the reach and NextLoad) before the playing track's end.
+		-- NextLoad: the time the server takes to load a library track it has played before; a little of the old
+		-- track's tail is cut rather than a gap of silence left
+		NextLoad = 0.5,
 		CrossfadeAttribute = "Crossfade_", -- SoundSync's per-zone attribute (the zone after it), for MusicSync
+		-- SoundSync's per-zone attributes every client reads, each the server time it fired: PadAttribute .. zone .. "_"
+		-- .. pad (FILTER and ECHO play on each client's copy of the zone's music; RISER has no sound yet) and
+		-- HypeAttribute .. zone (the camera shake in ClubZone)
+		PadAttribute = "DeckPad_",
+		HypeAttribute = "Hype_",
 		PlayerDjAttribute = "PlayerDj",    -- the club state's attribute (Kit.Npc.Event.folder): the ECLIPSE DJ's UserId
+		-- the pads' sounds on each client, laid on the zone's music between its player and the rest of its chain
+		-- (DecksHud): FILTER a low-pass sweep from FilterHigh (AudioFilter's top: the music untouched) down to
+		-- FilterLow (the bass and the kick alone) at the pad's middle and back; ECHO repeats each EchoDelay (one beat
+		-- at Kit.Detail.WASH_BPM), each repeat EchoFeedback of the one before, the repeats EchoWet dB against the music
+		Fx = {
+			FilterType = "Lowpass24dB", -- an Enum.AudioFilterType name: a DJ mixer's steep sweep
+			FilterHigh = 20000,
+			FilterLow = 300,
+			EchoDelay = 60 / Kit.Detail.WASH_BPM,
+			EchoFeedback = 0.5,
+			EchoWet = -6,
+		},
 		Words = { NowPlaying = "NOW PLAYING", Next = "NEXT", Skip = "SKIP", Crossfade = "CROSSFADE", Hype = "HYPE",
-			None = "NONE" },
+			None = "NONE", Seconds = "S" },
 	},
 	-- the server and the HUDs' contract (ReplicatedStorage.<Folder>, which Work fills)
 	Client = {
 		Folder = "DalbitWork",
 		Config = "Config",      -- Configuration: one attribute per Client value, the chips and recipes as JSON
-		Request = "Request",    -- RemoteEvent, client to server: ("ClockIn", chip), ("ClockOut"), ("Close"),
-		                        -- ("Do", verb, step or nil), ("Match", plateId, ticketId), ("Call", ticketId),
+		Request = "Request",    -- RemoteEvent, client to server: ("ClockIn", chip), ("ClockOut"), ("Close", panel:
+		                        -- "Work", "Host" or "Mix", nil whichever is up), ("Ready") (the client listens: its State
+		                        -- again whole), ("Do", verb, offerId), ("Match", plateId, ticketId), ("Call", ticketId),
 		                        -- ("Mix", taps, method), ("Assign", requestId, key), ("Deck", verb, value)
 		State = "State",        -- RemoteEvent, server to its own player: the view as JSON (WorkRules.view)
 		Event = "Shift",        -- BindableEvent under ServerStorage.<Folder>: (player, "ClockIn", role), (player, "Job",
@@ -10349,7 +10414,40 @@ Kit.Work = {
 		Title = "WORK",
 		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
 		Idle = "CLOCKED OUT",   -- the pill's last line on the idle clock-out
+		NoGuest = "NO ONE WAITING", -- GREET's line with nobody at the desk
+		-- the HUDs' own words (WorkHud, BarHud, HostHud). The WORK panel, the mixer and the HOST panel open from the
+		-- world (a clock, a bar, the host desk), not from an edge disc, so each has a CLOSE chip
+		Close = "CLOSE",
+		Call = "CALL",          -- the PASS card's bell for a ticket (decision 9)
+		Plates = "PLATES",      -- the PASS card's two lists: the plates under the lamps, the tickets on the rail
+		Tickets = "TICKETS",
+		PassEmpty = "NOTHING AT THE PASS",
+		FreeMix = "FREE MIX",   -- the mixer's heading with no drink ordered (free mixing at the bar)
+		NoTaps = "TAP THE BACK BAR", -- the mixer's taps so far, before the first
+		TableFormat = "TABLE %s", -- a table chip and the job card's table: string.format with its number (else its key)
+		SizeFormat = "TABLE FOR %d", -- a party's size on the HOST panel, as the host desk's prompt words it
+		NoParties = "NO PARTIES WAITING",
+		NoTables = "NO TABLE FREE",
+		-- the WORK panel's and the mixer's chips across: the widest group (FRONT's four) in two rows of three keeps
+		-- the panel inside a phone's width at the HUD scale; the back bar's 26 taps in rows of four keep the mixer
+		-- shorter than the reference screen. HOST's table chips four across, as the back bar's
+		WorkColumns = 3,
+		BarColumns = 4,
+		TableColumns = 4,
+		-- the station prompts' client-only parts (WorkHud): a Folder of this name in Workspace, each prompt on an
+		-- Attachment in an invisible anchored cube PromptPart studs across at the offer's point (any size works; one
+		-- stud keeps it a point that no player bumps into, and it neither collides nor is queried)
+		PromptFolder = "DalbitWorkPrompts",
+		PromptPart = 1,
+		-- a wrong match on the PASS card: the plate's and ticket's rings lit for Flash seconds, then back to rest over
+		-- Flash again: a blink read as "not that one", gone before the next tap
+		Flash = 0.4,
 	},
+	-- the dish words of an NPC party's ticket (JobRules.dish gives its kitchen class, Kit.Food.Table.KitchenClass's
+	-- values, where a player's basket gives a menu item, whose name MenuData holds)
+	ClassWords = { MeatSet = "MEAT SET", Stew = "STEW", Plate = "HOT PLATE", Drink = "DRINK", Banchan = "BANCHAN" },
+	-- how a mixed drink came out (Bar.Looks), on the job card: no failing, so a wrong one still goes out (decision 11)
+	LookWords = { Right = "SPOT ON", Off = "LOOKS OFF", Cloudy = "A LITTLE CLOUDY" },
 }
 do
 	local W = Kit.Work
@@ -10419,7 +10517,53 @@ do
 	for name, word in D.Words do
 		V["Deck_" .. name] = word
 	end
+	assert(Kit.Sound.Playlists[D.ClubZone], "Kit.Work.Decks.ClubZone: not a playlist zone " .. D.ClubZone)
+	D.NextLead = Kit.Sound.Sync.PressLead + D.NextLoad
+	-- DecksHud, on every client: the SoundSync attributes it follows, the club zone and the player attributes that
+	-- gate the shake (in ECLIPSE: DanceHud's; reduce motion: Kit.Settings'), and the pads' sounds
+	V.CrossfadeAttribute, V.PadAttribute, V.HypeAttribute = D.CrossfadeAttribute, D.PadAttribute, D.HypeAttribute
+	V.ClubZone = D.ClubZone
+	V.InClubAttribute, V.ReduceMotion = Kit.ClubLife.Client.InClubAttribute, Kit.ClubLife.Client.ReduceMotion
+	V.ShakeFreq = Kit.ClubLife.Client.ShakeFreq -- HYPE's jolt wanders at ClubShake's rate: one shake language in ECLIPSE
+	for name, value in D.Fx do
+		V["Fx_" .. name] = value
+	end
+	-- each deck zone's music player by name (its Kit.Sound.Playlists first key, the name Build gives it), among the
+	-- players carrying Kit.Sound.Sync.tag (SoundSync's Tag): where FILTER and ECHO go on
+	for _, chip in W.Chips do
+		if chip.deck then
+			V["Player_" .. chip.deck] = Kit.Sound.Playlists[chip.deck][1]
+		end
+	end
+	-- the DECKS panel: as wide as the settings panel (a slider's comfortable throw on a phone), its slider's rail the
+	-- settings' rail
+	V.DeckWidth, V.RailHeight = Kit.Settings.Client.PanelWidth, Kit.Settings.Client.RailHeight
 	V.CallGlow = W.Pass.CallGlow
+	V.ClockFolder, V.ClockPrompt, V.ClockPromptOnShift = W.Clock.Folder, W.Clock.PromptName, W.Clock.PromptOnShift
+	for post, p in W.Posts do
+		assert(Plan[p.rect or p.at] ~= nil or p.at ~= nil, "Kit.Work.Posts." .. post .. ": no Plan key")
+	end
+	for class, word in W.ClassWords do
+		V["Class_" .. class] = word
+	end
+	for _, class in Kit.Food.Table.KitchenClass do
+		assert(W.ClassWords[class], "Kit.Work.ClassWords: no word for the kitchen class " .. class)
+	end
+	for look, word in W.LookWords do
+		assert(W.Bar.Looks[look], "Kit.Work.LookWords: no look " .. look)
+		V["Look_" .. look] = word
+	end
+	-- the passing lines (job.line, the idle clock-out) show and fade as the MOON points toast does (decision 20)
+	V.LineSeconds, V.LineFade = Kit.Profile.Client.ToastSeconds, Kit.Atmosphere.Banner.Fade
+	-- the ON SHIFT pill's top (WorkView.pillTop): under the band at the top centre that the MOON toast (a chip's
+	-- height inside its edge lines) and one line of the staff's banner (its Message text and PaddingY over and under,
+	-- inside its edge lines) take, a RowGap below the taller
+	V.RingWidth, V.LineHeight = Kit.Display.RingWidth, Kit.Display.LineHeight
+	V.BannerPaddingY = Kit.Atmosphere.Banner.PaddingY
+	-- the widest table words a PASS ticket leaves room for beside its dish: a two-figure number (the main floor's grill
+	-- places and the terrace's, numbered on in turn by Build.Dining), 8 the widest figure in LabelFont
+	V.TableSample = string.format(V.TableFormat, "88")
+	assert(Kit.Atmosphere.Banner.Top == Kit.Display.ScreenMargin, "Kit.Work.Client: the banner's top moved off the margin")
 end
 
 return Kit

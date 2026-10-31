@@ -785,7 +785,8 @@ watch(H.Sky, function(x)
 	end
 end)
 
--- The seams for shifts and jobs (6c2: the time clocks and builder2's job system; their events come later). Each
+-- The seams for shifts and jobs (6c2: the time clocks and the jobs on builder2's queue, through the WORK server's Shift
+-- event, Kit.Profile.Hooks.Shift). Each
 -- takes the player and applies ProfileRules' rule: clockIn(player, role), job(player, stat or nil), clockOut(player).
 local Shifts = {}
 function Shifts.clockIn(player: Player, role: string)
@@ -806,7 +807,24 @@ function Shifts.clockOut(player: Player)
 		grant(player, s, ProfileRules.clockOut(s.session, now(), R))
 	end
 end
-local _ = Shifts -- unhooked until 6c2
+-- the WORK server's shifts (6c2): (player, "ClockIn", role), (player, "Job", stat or nil), (player, "ClockOut")
+watch(H.Shift, function(e)
+	if not e:IsA("BindableEvent") then
+		return
+	end
+	e.Event:Connect(function(player, what, arg)
+		if typeof(player) ~= "Instance" or not player:IsA("Player") then
+			return
+		end
+		if what == "ClockIn" and type(arg) == "string" then
+			Shifts.clockIn(player, arg)
+		elseif what == "Job" then
+			Shifts.job(player, if type(arg) == "string" then arg else nil)
+		elseif what == "ClockOut" then
+			Shifts.clockOut(player)
+		end
+	end)
+end)
 
 -- ---------------------------------------------------------------- joining, respawning, leaving
 
