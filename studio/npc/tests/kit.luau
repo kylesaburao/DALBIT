@@ -552,6 +552,9 @@ test("Kit.Seats: the Building is a root; the prompt reaches past a seat's edge; 
 	truthy(S.Reach >= 0 and S.Tick > 0 and S.HoldDuration >= 0, "Reach, Tick or HoldDuration out of range")
 	truthy(type(S.ActionText) == "string" and not string.find(S.ActionText, "\u{00B7}"), "ActionText")
 	truthy(table.find(S.BodyFolders, Kit.Streets.Folder) ~= nil, "BodyFolders lacks the street's folder")
+	eq(S.LineOfSight, true, "the prompt needs a clear line (a seat through a wall is not shown)")
+	truthy(type(S.PointName) == "string" and S.PointName ~= S.Name, "the prompt's point has its own name")
+	eq(S.PromptHeight, Kit.Plan.AVATAR_H / 4, "PromptHeight is a seated chest, from AVATAR_H")
 end)
 
 -- ---------------------------------------------------------------- the emote wheel (5q)

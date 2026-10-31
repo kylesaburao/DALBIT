@@ -1668,8 +1668,11 @@ like ECLIPSE LIFE's, not building geometry.
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
-        table, a dancer's seat). A press is checked again on the server
-        (free, within Distance + Reach) and sits the player there; a
+        table, a dancer's seat), and has a clear line of sight (the prompt
+        sits on an Attachment PromptHeight above the seat, so its own
+        furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
+        (free, within Distance + Reach, and a ray from the player to the
+        prompt's point passing only bodies and the seat's furniture) and sits the player there; a
         player already seated moves. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly. The player

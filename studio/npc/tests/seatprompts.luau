@@ -119,6 +119,47 @@ test("pathFree: a seat on the way held in Claims (an NPC's, or another slide's) 
 	eq(SeatPrompt.pathFree({ a, b, c }, {}), true, "none")
 end)
 
+-- ---------------------------------------------------------------- furniture and ignore
+-- a stand-in tree: a node's ClassName and Parent
+local function node(class: string, parent)
+	return { ClassName = class, Parent = parent }
+end
+
+test("furniture: a chair's seat climbs the Models to the table group, below the Folder that holds the tables", function()
+	local folder = node("Folder", PLACE)
+	local table_ = node("Model", folder)
+	local chair = node("Model", table_)
+	local s = node("Seat", chair)
+	eq(SeatPrompt.furniture(s, {}), table_, "the table group")
+end)
+
+test("furniture: a seat under a Folder, or no parent, is its own furniture", function()
+	local s = node("Seat", node("Folder", PLACE))
+	eq(SeatPrompt.furniture(s, {}), s, "in a Folder")
+	local loose = node("Seat", nil)
+	eq(SeatPrompt.furniture(loose, {}), loose, "no parent")
+end)
+
+test("furniture: the climb stops below a boundary Model (a root), so a Building never counts as furniture", function()
+	local building = node("Model", PLACE)
+	local group = node("Model", building)
+	local s = node("Seat", group)
+	eq(SeatPrompt.furniture(s, { [building] = true }), group, "below the root")
+	eq(SeatPrompt.furniture(node("Seat", building), { [building] = true }) ~= building, true, "a seat in the root")
+end)
+
+test("ignore: the bodies and the seat's furniture, not a copy of the caller's list", function()
+	local body = {}
+	local bodies = { body }
+	local group = node("Model", node("Folder", PLACE))
+	local s = node("Seat", group)
+	local out = SeatPrompt.ignore(s, bodies, {})
+	eq(#out, 2, "body and furniture")
+	eq(out[1], body, "the body")
+	eq(out[2], group, "the furniture")
+	eq(#bodies, 1, "the caller's list unchanged")
+end)
+
 -- ---------------------------------------------------------------- Claims.watch
 test("Claims.watch: told each change of a key's holder, once, and not an unchanged claim", function()
 	local seen = {}

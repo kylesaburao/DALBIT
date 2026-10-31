@@ -3,7 +3,9 @@
 -- and on a press the server sits the player there. Values come from Kit.Seats (and Kit.Npc for the bench slide); the
 -- rules are SeatPrompt's (pure, tested offline).
 --
--- A seat's prompt (Kit.Seats.Name, in the seat; the default ProximityPrompt look) is Enabled while SeatPrompt.shown:
+-- A seat's prompt (Kit.Seats.Name; the default ProximityPrompt look; RequiresLineOfSight) sits on an Attachment in the
+-- seat (Kit.Seats.PointName), Kit.Seats.PromptHeight above the seat's top, so the line the client checks ends above the
+-- seat's own furniture and a seat behind a wall shows no prompt. It is Enabled while SeatPrompt.shown:
 -- no Occupant, not Disabled and free in Claims (the one registry Life's parties and staff and ClubLife's dancers reserve
 -- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide).
 -- Nothing is polled: an Occupant or Disabled change, a Claims change (Claims.watch) and the seat leaving the place or
@@ -11,7 +13,9 @@
 -- Kit.Seats.Tick seconds the script looks only at the roots themselves, for a swap (below).
 --
 -- A press: the server ignores a player's press within Kit.Seats.Tick of their last, checks that the seat is shown,
--- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, then (no yield
+-- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
+-- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, Kit.Seats.BodyFolders)
+-- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
 -- between the check and the sit) Seat:Sit. A player already seated elsewhere moves: off that seat, onto this one. A
 -- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
 -- end and slid along to it with the NPCs' NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty
@@ -81,7 +85,18 @@ local function drop(seat)
 	for _, c in entry.conns do
 		c:Disconnect()
 	end
-	entry.prompt:Destroy()
+	entry.point:Destroy()
+end
+
+-- the instances a seat's own furniture group stops at: the Workspace and the roots (a Model is climbed no further)
+local function boundaries()
+	local out = { [workspace] = true }
+	for _, r in roots do
+		if r.inst then
+			out[r.inst] = true
+		end
+	end
+	return out
 end
 
 -- every body (the NPC folders' and every player's character) the slide's room-to-stand check leaves out
@@ -126,6 +141,20 @@ local function sit(player, seat)
 	if not SeatPrompt.shown(seat) or not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
 		return
 	end
+	-- a clear line from the player to the prompt's point (the client's line of sight, checked again): nothing but the
+	-- bodies and the seat's own furniture between, so a seat behind a wall cannot be sat on from the next room
+	local entry = prompts[seat]
+	if not entry then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = SeatPrompt.ignore(seat, bodies(), boundaries())
+	params.RespectCanCollide = true
+	local point = entry.point.WorldPosition
+	if workspace:Raycast(root.Position, point - root.Position, params) then
+		return
+	end
 	-- a bench seat is taken from its open end (raycasts and box checks only: nothing below yields before the sit)
 	cfg.FloorExclude = bodies()
 	local ok, bench = pcall(SeatGroups.bench, seat, cfg, NpcWalk.approaches)
@@ -165,10 +194,17 @@ local function add(seat, root)
 		return
 	end
 	-- a prompt left from an earlier run (a backup swapped back in) is replaced, so no old handler stays on it
-	local old = seat:FindFirstChild(S.Name)
-	if old then
-		old:Destroy()
+	for _, name in { S.Name, S.PointName } do
+		local old = seat:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
+	-- the prompt's point, above the seat's top (the prompt's line of sight runs to its parent's position)
+	local point = Instance.new("Attachment")
+	point.Name = S.PointName
+	point.Position = Vector3.new(0, seat.Size.Y / 2 + S.PromptHeight, 0)
+	point.Parent = seat
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = S.Name
 	prompt.ActionText = S.ActionText
@@ -199,8 +235,8 @@ local function add(seat, root)
 			end
 		end),
 	}
-	prompt.Parent = seat
-	prompts[seat] = { prompt = prompt, root = root, conns = conns }
+	prompt.Parent = point
+	prompts[seat] = { prompt = prompt, point = point, root = root, conns = conns }
 	count += 1
 end
 
