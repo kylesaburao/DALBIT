@@ -1783,9 +1783,9 @@ Kit.Detail = {
 	HEAD_SPREAD_MIN = 0.4,  -- fraction of the pit's half-size the scan (and the laser fan) spans at the set's quietest
 	HEAD_VIP_PERIOD = 16,   -- seconds: the VIP heads sweep the VIP ledge for half of this, the pit for the rest
 	-- the floods (brief 18 item 38, the user: "If required to accomplish flood fill, add in new floodlights at the corner
-	-- of the centre loop"; the cover test in rave.sh found the heads alone leave the pit's ends dark for long
-	-- stretches): moving heads like the rest on the halo's outer ring, at its four free cable points, each carrying that
-	-- cable on its clamp as the pars do (parametric degrees); dark and still while Kit.ClubLife.Rave.Cones.Enabled is off
+	-- of the centre loop"): moving heads like the rest on the halo's outer ring, at its four free cable points, each
+	-- carrying that cable on its clamp as the pars do (parametric degrees), in the cones' looks; dark and still while
+	-- Kit.ClubLife.Rave.Cones.Enabled is off
 	HALO_FLOODS = { 22.5, 157.5, 202.5, 337.5 },
 	HEAD_VIP_HEADS = 2,     -- the heads that sweep the VIP ledge: the two nearest it in plan (Build marks them Vip),
 	                        -- so the sweep reaches its target (item 13)
@@ -6041,12 +6041,13 @@ Kit.ClubLife.Rave = {
 	OnsetSlowest = 2 * 60 / Kit.Detail.WASH_BPM,
 	-- the lasers' beams (the user, brief 18 items 31 and 32: each beam on its own control, but in order): each unit's
 	-- beams move in groups of GroupMin to GroupMax, each group one rigid fan GroupSpacing (of the yaw's span) between
-	-- its beams; the second unit mirrors the first; LooksAtOnce looks run at once
+	-- its beams; the second unit mirrors the first; LooksAtOnce looks run at once (one: the cones run the room's other,
+	-- brief 18 item 41)
 	BarBeats = Kit.Detail.WASH_BEATS,
 	GroupMin = 2,
 	GroupMax = 4,
 	GroupSpacing = 0.06,
-	LooksAtOnce = 2,
+	LooksAtOnce = 1,
 	PeakAllBeats = 1,   -- beats every beam is lit for, on a peak drop only
 	-- the room's colours (the user, brief 18 item 35): white is structure (beams, the halo's body, flashes), and one
 	-- accent at a time, violet (atmosphere) or red (energy), never both; the accent changes only on a phrase or a drop.
@@ -6066,63 +6067,69 @@ Kit.ClubLife.Rave = {
 	-- the room's light at Rave and Event: about this share white, the accent and dark (of the lit, two thirds white
 	-- and a third the accent; the dark follows from the lasers' caps), within Tolerance (rave.sh, halo.luau)
 	Mix = { White = 0.6, Accent = 0.3, Dark = 0.1, Tolerance = 0.1 },
-	-- the cones (brief 18 item 38, the user: "the Eclipse club cone/flood light cones themselves are also synchronized to
-	-- music, along with providing general fill"): the moving heads' lights, lenses and visible beams and the pars, at
-	-- Club, Rave and Event, a level of their full (ClubRig's HeadBrightness, ParBrightness) from RaveRig, no new
-	-- motion. Each sits at its level's Fill, kicks on each beat by Kick of the way to full and falls back over
-	-- PulseBeats; through a drop a chase runs across the rig on the beat, ChaseSteps bands from the middle out, mirrored
-	-- left and right, the lit band kicking ChaseKick; a build ramps them to full by the power RampCurve, the last
-	-- GapBeats before a mapped drop are black and the drop slams them full for SlamBeats. Shaft: a visible beam's level
-	-- as a share of its cone's. The heads keep moving (the user: "they should still move around"): they roam the pit
-	-- (PitMin..PitMax, as ClubRig scans it) along a figure that changes each phrase (RoamShapes, x:z frequencies, in
-	-- turn; Spread of the box), once round every RoamBeats beats, at Speed of ClubRig's pan and tilt speeds (its caps);
-	-- from ConvergeBeats before a mapped drop through its slam they all aim at the pit's centre, then roam again. The
-	-- VIP heads keep their ledge sweep but for the convergence. Their cones open FillOpen of the way from the wash to
-	-- the burst cone (wide enough to fill, reaching the floor), Slam open on the slam. With reduce motion (Normal) the
-	-- heads move at most CalmSpeed of their speeds. DjFloor (per level): the DJ front light's level at least, its
-	-- accent only DjAccentBeats from a drop, else white. Cover*: the fill's coverage test over time (rave.sh): the pit
-	-- floor at a dancer's chest (CoverZ over it), every CoverStep, lit on average at least CoverShare, no point dark
-	-- longer than the level's CoverGap seconds while roaming or CoverGapDrop through a drop (Event's at most Rave's at
-	-- most Club's: the louder levels cover at least as tightly). Enabled: whether RaveRig drives them; off (brief 18 item
-	-- 39, the user: "They're just holding position trying to maximize total coverage. It looks worse than before"),
-	-- the heads and pars run ClubRig's own show with the accent, the floods stay dark and still, the DJ front light
-	-- stays RaveRig's, until the cones' redo
+	-- the cones (brief 18 items 39 to 42, the user: "I wanted the cone lights to individually flash the light cone itself
+	-- on their own independent control"; README "ECLIPSE rave", ClubRave.cones): the moving heads (the halo's and its
+	-- floods) and the pars at Club, Rave and Event, each with its own level, aim and colour, in groups of GroupMin..
+	-- GroupMax cones (alone or in pairs, a new split each look period; item 45), one look a look period, never the
+	-- lasers' look. Mirror: each cone paired with its image across the pit's middle line, the pair one place (the other
+	-- half copies it, mirrored); off, every cone its own place. A flash's peak follows the track's energy, a share of the
+	-- level's Peak: BreakPeak through a break, rising with the build to full on the drop, full through a drop, and with
+	-- no map the swell's from SwellPeak to full. Enabled: whether RaveRig drives them;
+	-- off, the heads and pars run ClubRig's own show with the accent and the floods stay dark and still. Between
+	-- flashes each cone holds the Glow (a share of full: a dim light and a faint beam, never dark); its visible beam at
+	-- Shaft of its level; its cone opened Open of the way from the wash to the burst cone (its angle and its reach). A
+	-- group's aims go down onto the pit floor for a look with chance Down, else up at Air of the way from the floor to
+	-- the head, across the crowd through the haze (ClubRig keeps its tilt limit). Each mapped drop: dark for GapBeats
+	-- before it, then every cone flashes together for HitBeats (whole beats, at least a step). Seed: offsets the cones'
+	-- draws from the lasers', so their groups never fire in step. CapMode (brief 18 item 42): the flash cap on the whole
+	-- rig ("Rig": a level's Step doubles until a step lasts 1 / FLASH_MAX_RATE) or on each cone ("Cone": the Step kept,
+	-- each group flashing only on its turn of the steps). VipJoin (item 42): the VIP heads in the looks; off, they keep
+	-- ClubRig's ledge sweep through its half of each VIP period. With reduce motion (Normal) the heads run ClubRig's
+	-- show at most CalmSpeed of their speeds. The DJ front light: the music's fill with a kick each beat, a chase through
+	-- a drop, a build ramp, dark on the gap and full on the drop (ChaseSteps, SlamBeats, RampCurve; per level Fill, Kick,
+	-- ChaseKick, PulseBeats), never under DjFloor; its accent only DjAccentBeats from a drop, else white
 	Cones = {
-		Enabled = false,
-		ChaseSteps = 4,
+		Enabled = true,
+		Mirror = false,       -- the cones flash alone or in pairs with no mirroring (the user, item 45)
+		GroupMin = 1,
+		GroupMax = 2,
+		BreakPeak = 0.8,      -- a break's flashes dimmed to this share of the level's Peak; the glow and beams stay
+		SwellPeak = 0.9,      -- with no map the flashes from this share at no swell to full at the swell's crest
+		Aim = false,           -- the cones flash on their own; their aim and motion are ClubRig's own scan (the user: "I was mainly
+		                      -- interested in the flashing"); true aims each group by its look
+		Shaft = 2.5,          -- over 1: a cone's long beam still reads after ClubRig thins it by length
+		Glow = 0.3,
+		Open = 1,
+		Air = 0.5,
+		Down = 0.25,          -- sometimes down onto the floor; mostly up into the air (the user, item 40)
+		HitBeats = 1,
 		GapBeats = 1,
+		Seed = 1009,
+		CapMode = "Rig",
+		VipJoin = true,
+		CalmSpeed = 0.25,
+		ChaseSteps = 4,
 		SlamBeats = 1,
 		RampCurve = 2,
-		Shaft = 0.8,
-		RoamShapes = "1:1.3,2:3,3:2,1:2",
-		Spread = 0.15,
-		-- the heads but the VIP ones each roam one region of the pit (RoamColumns across by RoamRows along), the
-		-- regions passing on a head each phrase, so every part of the floor has a head over it; the VIP heads roam it
-		-- whole when off their ledge
-		RoamColumns = 2,
-		RoamRows = 5,
-		ReturnBeats = 4,        -- beats after a drop's slam the heads take back to their regions (the cover test)
-		ConvergeBeats = 4,
-		ConvergeSpeed = 1,      -- the heads' speed converging, of ClubRig's caps, whatever the level's roam
-		ConvergeRadius = 3,     -- studs: the heads' aims land within this of the centre on the drop (rave.sh)
-		FillOpen = 0.15,
-		FillRangeOpen = 0.6,    -- the cones' reach opens this far toward the burst's, so the far floor is in range
-		SlamOpen = 1,
-		CalmSpeed = 0.25,
 		DjAccentBeats = 2,
-		CoverZ = Plan.AVATAR_H * 3 / 4,
-		CoverStep = 2,
-		CoverShare = 0.9,
-		CoverLevel = 0.2,       -- a cone lights a point at this level of its full or more
+		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
+		-- periods); flashes on a grid of Step beats, each snapping on to Peak (by the track's energy) and fading to the
+		-- Glow over Decay beats (within the beat); Density of the groups a stab fires; at most Cap of the cones
+		-- flashing in a step; a sweep SweepBeats there and back; snaps every SnapBeats; the heads at Speed of ClubRig's
+		-- pan and tilt speeds
 		Levels = {
-			-- CoverGap and CoverGapDrop in seconds, over the cover test's longest dark runs (measured roaming / drop:
-			-- Club 4.0 / 4.0, Rave 2.4 / 3.2, Event 1.7 / 2.8)
-			Club = { Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6, RoamBeats = 32,
-				Speed = 0.4, CoverGap = 4.5, CoverGapDrop = 5 },   -- the dancers lit, a slow roam
-			Rave = { Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5, RoamBeats = 16,
-				Speed = 0.7, CoverGap = 3, CoverGapDrop = 4 },
-			Event = { Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4, RoamBeats = 8,
-				Speed = 1, CoverGap = 2.5, CoverGapDrop = 3.5 }, -- lower, never dark; the fastest roam, at the heads' own caps
+			-- calm: half time, fewer and softer stabs, slow sweeps (the user, item 40)
+			Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 1, Density = 0.35,
+				Cap = 0.35, SweepBeats = 16, SnapBeats = 4, Speed = 0.5,
+				Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6 },
+			-- sharp, on the beat
+			Rave = { Looks = "stabs,cross,alternate,scan,chase,fan", LookBars = 8, Step = 1, Decay = 0.25, Peak = 1,
+				Density = 0.5, Cap = 0.5, SweepBeats = 8, SnapBeats = 2, Speed = 0.8,
+				Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5 },
+			-- double time (the flashes within the cap: on the beat at club tempos, item 42), the most cones
+			Event = { Looks = "stabs,chase,cross,alternate,fan,scan", LookBars = 8, Step = 0.5, Decay = 0.2, Peak = 1,
+				Density = 0.75, Cap = 0.75, SweepBeats = 4, SnapBeats = 1, Speed = 1,
+				Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4 },
 		},
 	},
 	Levels = {
@@ -6137,7 +6144,7 @@ Kit.ClubLife.Rave = {
 			LowFireBeats = 0,     -- between drops: a sparse stab every this many beats; 0 keeps the fan dark there
 			LowShare = 0,         -- the groups each such stab fires
 			DropFanBeats = 4,     -- beats after a drop every group stabs on each beat (under Cap), before the looks
-			-- the looks, two at a time in this order, each pair held LookBars bars (README "ECLIPSE rave")
+			-- the looks, LooksAtOnce at a time in this order, each held LookBars bars (README "ECLIPSE rave")
 			Looks = "cross,alternate,scan,fan,stabs,alternate,chase,scan",
 			LookBars = 16,
 			Density = 0.5,        -- the share of the groups a stab fires
@@ -6292,8 +6299,8 @@ do
 	local Ra, Ev = R.Levels.Rave, R.Levels.Event
 	assert(Ev.Cap >= Ra.Cap and Ev.LitFloor > Ra.LitFloor and Ev.Density >= Ra.Density and Ev.SweepBeats <= Ra.SweepBeats,
 		"Kit.ClubLife.Rave.Levels: Event's lasers under Rave's")
-	assert(R.GroupMin >= 2 and R.GroupMax <= 4 and R.GroupMin <= R.GroupMax and R.LooksAtOnce <= 2,
-		"Kit.ClubLife.Rave: the beam groups (2 to 4) or the looks at once (2 at most)")
+	assert(R.GroupMin >= 2 and R.GroupMax <= 4 and R.GroupMin <= R.GroupMax and R.LooksAtOnce + 1 <= 2,
+		"Kit.ClubLife.Rave: the beam groups (2 to 4) or the looks at once (two in the room, the cones' one with them)")
 	for level, L in R.Levels do
 		local where = "Kit.ClubLife.Rave.Levels." .. level
 		assert(L.LitFloor < L.Cap and L.Cap <= 1, where .. ": LitFloor over Cap")
@@ -6318,24 +6325,53 @@ do
 	publish("Rave_", R)
 	publish("RaveHalo_", R.Halo)
 	publish("RaveCone_", R.Cones)
-	local CL = R.Cones.Levels
+	local CN, CL = R.Cones, R.Cones.Levels
 	assert(CL.Club.Fill > CL.Rave.Fill and CL.Rave.Fill > CL.Event.Fill and CL.Event.Fill > 0,
-		"Kit.ClubLife.Rave.Cones: the fill not Club over Rave over Event over dark")
+		"Kit.ClubLife.Rave.Cones: the DJ's fill not Club over Rave over Event over dark")
 	assert(CL.Club.Speed < CL.Rave.Speed and CL.Rave.Speed < CL.Event.Speed and CL.Event.Speed <= 1
-		and R.Cones.CalmSpeed < CL.Club.Speed,
+		and CN.CalmSpeed < CL.Club.Speed,
 		"Kit.ClubLife.Rave.Cones: the speeds not calm under Club under Rave under Event, within the caps")
-	for _, gap in { "CoverGap", "CoverGapDrop" } do
-		assert(CL.Event[gap] <= CL.Rave[gap] and CL.Rave[gap] <= CL.Club[gap],
-			"Kit.ClubLife.Rave.Cones.Levels: " .. gap .. " not Event at most Rave at most Club")
+	assert(type(CN.Enabled) == "boolean" and type(CN.Aim) == "boolean" and type(CN.VipJoin) == "boolean" and (CN.CapMode == "Rig" or CN.CapMode == "Cone"),
+		"Kit.ClubLife.Rave.Cones: Enabled, Aim, VipJoin or CapMode")
+	assert(type(CN.Mirror) == "boolean" and CN.GroupMin % 1 == 0 and CN.GroupMax % 1 == 0 and 1 <= CN.GroupMin
+		and CN.GroupMin <= CN.GroupMax, "Kit.ClubLife.Rave.Cones: Mirror, or GroupMin..GroupMax not whole cones from 1")
+	-- a break's flash under the main sections' least, both over the glow at every level
+	assert(CN.BreakPeak < CN.SwellPeak and CN.SwellPeak <= 1,
+		"Kit.ClubLife.Rave.Cones: BreakPeak not under SwellPeak, or SwellPeak over full")
+	assert(CN.HitBeats >= 1 and CN.HitBeats % 1 == 0 and CN.GapBeats >= 1 and CN.Glow > 0 and CN.Down < 1 / 2,
+		"Kit.ClubLife.Rave.Cones: the hit or gap off whole beats, no glow, or aims mostly down")
+	assert(CL.Club.Step >= CL.Rave.Step and CL.Rave.Step >= CL.Event.Step and CL.Club.Cap < CL.Rave.Cap
+		and CL.Rave.Cap <= CL.Event.Cap and CL.Club.Peak <= CL.Rave.Peak
+		and CL.Club.SweepBeats >= CL.Rave.SweepBeats and CL.Rave.SweepBeats >= CL.Event.SweepBeats,
+		"Kit.ClubLife.Rave.Cones.Levels: Club not the calmest, Event not the busiest")
+	for level, L in CL do
+		local where = "Kit.ClubLife.Rave.Cones.Levels." .. level
+		assert(L.Kick <= 1 and L.ChaseKick <= 1 and L.DjFloor > 0 and L.DjFloor <= 1, where .. ": a kick over full or no DJ floor")
+		assert(L.LookBars * R.BarBeats % R.PhraseBeats == 0, where .. ".LookBars: not whole phrases")
+		local laser = R.Levels[level]
+		assert(not laser or laser.LookBars % L.LookBars == 0, where .. ".LookBars: a laser look period not whole cone ones")
+		-- every flash, snap and turn on the half-beat grid
+		assert(L.Step * 2 % 1 == 0 and L.SnapBeats * 2 % 1 == 0 and L.SweepBeats % 1 == 0 and L.SweepBeats >= 1,
+			where .. ": a step, snap or sweep off the half-beat grid")
+		assert(L.Peak <= 1 and CN.Glow < L.Peak * CN.BreakPeak and L.Cap <= 1,
+			where .. ": Peak over full, a break's flash under the Glow, or Cap over all")
+		-- a flash fades into the glow within its beat
+		assert((L.Peak - CN.Glow) * math.exp(-1 / L.Decay) < CN.Glow, where .. ".Decay: a flash outlasts its beat")
+		-- one look besides the lasers' always left
+		local names = {}
+		for name in string.gmatch(L.Looks, "[^,]+") do
+			names[name] = true
+		end
+		local distinct = 0
+		for _ in names do
+			distinct += 1
+		end
+		assert(distinct > R.LooksAtOnce, where .. ".Looks: none left besides the lasers'")
 	end
 	-- the DJ front light's brightness, the Kit.Light entry's
 	C.RaveCone_DjBrightness = Kit.Light.DjFront.Brightness
 	-- the floods: the last this many heads by number (Club.halo numbers them after every ring's heads)
 	C.RaveCone_Floods = #Kit.Detail.HALO_FLOODS
-	for level, L in CL do
-		assert(L.Kick <= 1 and L.ChaseKick <= 1 and L.DjFloor > 0 and L.DjFloor <= 1,
-			"Kit.ClubLife.Rave.Cones.Levels." .. level .. ": a kick over full or no DJ floor")
-	end
 	C.Rave_Hard = table.concat(R.Hard, ",")
 	-- the red's colours, by name (a Color3 is a value, never a table, but say so where the loop's test could skip it)
 	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens

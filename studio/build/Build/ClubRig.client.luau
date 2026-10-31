@@ -420,11 +420,12 @@ RunService.RenderStepped:Connect(function(dt)
 	local accentLensName = life and life:GetAttribute("Rave_AccentLensAttr")
 	local raveAccent = accentName ~= nil and rig:GetAttribute(accentName) or nil
 	local raveAccentLens = accentLensName ~= nil and rig:GetAttribute(accentLensName) or nil
-	-- the cones (brief 18 item 38; RaveRig fills ClubRave.bus only while Kit.ClubLife.Rave.Cones.Enabled): while it
-	-- answers RaveRig, the heads' levels (but their flashes), their lenses and beams, and the pars' come from the bus;
+	-- the cones (brief 18 items 39 to 42; RaveRig fills ClubRave.bus only while Kit.ClubLife.Rave.Cones.Enabled): while
+	-- it answers RaveRig, the heads' levels (but their flashes), their lenses and beams, and the pars' come from the bus,
+	-- each head and par white where the bus says so, else the room's colour;
 	local cones = looping and raveBus and raveBus.active and raveBus or nil
-	-- with them the heads roam where RaveRig aims them (and converge for a drop) at its speed, their cones open as it
-	-- says; with reduce motion they move at most the CalmSpeed of their speeds
+	-- with them the heads aim where RaveRig aims them at its speed, their cones open as it says; with reduce motion
+	-- they move at most the CalmSpeed of their speeds
 	local calmCap = calm and life and life:GetAttribute("RaveCone_CalmSpeed") or nil
 	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
@@ -534,8 +535,10 @@ RunService.RenderStepped:Connect(function(dt)
 	table.clear(frames)
 	local headFlash = headFlash * raveBoost -- rave hook
 	local openAll = open -- rave hook
-	if cones then open = cones.open end -- rave hook
+	if cones and cones.open then open = cones.open end -- rave hook
 	for i, e in heads do
+		local washColor, lensColor = washColor, lensColor -- rave hook
+		if cones and cones.headWhite[e.index] then washColor, lensColor = white, lensWhite end -- rave hook
 		if not hold then
 			-- the heads keep scanning through a drop and under "Strobe": they flash where they are
 			local phase = TURN * (i - 1) / #heads
@@ -560,7 +563,7 @@ RunService.RenderStepped:Connect(function(dt)
 				phi, theta = phi2, -theta
 			end
 			local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
-			if cones then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
+			if cones and cones.speed then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
 			if calmCap then vp, vt = math.min(vp, panSpeed * calmCap * dt), math.min(vt, tiltSpeed * calmCap * dt) end -- rave hook
 			e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
 			e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
@@ -589,9 +592,9 @@ RunService.RenderStepped:Connect(function(dt)
 		if e.light then
 			e.light.Brightness = headBright * on
 			e.light.Angle = washAngle + (burstAngle - washAngle) * open
-			if cones then open = cones.openRange end -- rave hook
+			if cones and cones.openRange then open = cones.openRange end -- rave hook
 			e.light.Range = washRange + (headRange - washRange) * open
-			if cones then open = cones.open end -- rave hook
+			if cones and cones.open then open = cones.open end -- rave hook
 			e.light.Color = flash and white or washColor
 		end
 		if e.lens then
@@ -608,6 +611,8 @@ RunService.RenderStepped:Connect(function(dt)
 	local coneSpread = 2 * math.tan(math.rad(burstAngle) / 2)
 	for _, e in heads do
 		if e.core and e.glowBeam and e.beamFrom and e.beamTo then
+			local washColor, washSeq = washColor, washSeq -- rave hook
+			if cones and cones.headWhite[e.index] then washColor, washSeq = white, nil end -- rave hook
 			e.core.Enabled, e.glowBeam.Enabled = beamsOn, beamsOn
 			if beamsOn then
 				local cf = e.lens.CFrame
@@ -654,6 +659,8 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the par cans: the room's colour, breathing with the swell
 	local breathAll = breath -- rave hook
 	for _, q in pars do
+		local washColor, lensColor = washColor, lensColor -- rave hook
+		if cones and cones.parWhite[q[1]] then washColor, lensColor = white, lensWhite end -- rave hook
 		if cones then breath = cones.pars[q[1]] or breathAll end -- rave hook
 		q[1].Transparency = dim * (1 - breath)
 		q[1].Color = lensColor
