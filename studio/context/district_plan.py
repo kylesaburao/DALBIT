@@ -744,26 +744,239 @@ def segs_cross(a, b, c, d):
     return s[0] * s[1] <= 0 and s[2] * s[3] <= 0
 
 
+# --- the room walkers keep: goals and legs ---------------------------------------------------------------------
+# Every route goal (waypoint) and every leg keeps WALK_ROOM off the buildings, the tower faces and the solid
+# footprints (walk_obstacles). A leg that runs between two of them and has the width (2 x WALK_ROOM) is shifted
+# sideways to the least offset that gives both sides WALK_ROOM (centre_routes); the shifts are reported.
+_WALK = {}               # the routes: ped_routes' cache
+_PIECES = {}             # the walkable pieces (walk_graph), for centre_routes
+SHIFT_STEP = 0.1         # centre_routes tries sideways offsets this far apart, nearest first
+SIDE_REACH = 4 * WALK_ROOM   # an obstacle further than this from a leg doesn't count as its neighbour
+
+
+def street_tower_rect(name):
+    """A tower's footprint at street level: its rect with the lobby face on the line its lobby meets the tower at
+    (lobby_point; the rect holds the whole design's extents, so it stands off that line)."""
+    r = list(tower_rects()[name])
+    if name in LOBBY_FACE:
+        x, y = lobby_point(name)
+        r[dict(W=0, S=1, E=2, N=3)[LOBBY_FACE[name]]] = x if LOBBY_FACE[name] in "EW" else y
+    return tuple(r)
+
+
+def walk_obstacles(bld, g):
+    """What walkers keep room from: (geometry, level, label), geometry a plan rect or a circle (x, y, r). The
+    district's buildings, the towers' faces (at street level; on the deck, the deck's walk line, DW), the transit
+    shelter and the places' solid footprints (places_solids: the pool, benches, market tents and tables, deck posts
+    and deck columns)."""
+    obs = [(tuple(b["rect"]), b["level"], "building") for b in bld]
+    obs += [(street_tower_rect(n), "street", "tower " + n) for n in tower_rects()]
+    obs += [((DW(n, "W"), DW(n, "S"), DW(n, "E"), DW(n, "N")), "deck", "tower " + n + " (deck)") for n in NEAR]
+    obs.append((tuple(SHELTER), "street", "shelter"))
+    for fp in places_solids(g):
+        lv = fp[-1] if isinstance(fp[-1], str) else "street"
+        q = tuple(v for v in fp if not isinstance(v, str))
+        obs.append((q, lv, "column" if len(q) == 3 and q[2] == G["col_r"] else "place solid"))
+    return obs
+
+
+def obstacle_dist(a, b, geom):
+    """The least distance from plan segment a-b to an obstacle's geometry (0 where they meet)."""
+    return seg_dist(geom[:2], a, b) - geom[2] if len(geom) == 3 else seg_rect_dist(a, b, geom)
+
+
+def obstacle_centre(geom):
+    return geom[:2] if len(geom) == 3 else ((geom[0] + geom[2]) / 2, (geom[1] + geom[3]) / 2)
+
+
+def leg_clearance(a, b, lv, obs, reach=None):
+    """(distance, label) from plan leg a-b to the nearest obstacle on its level; None where there is none (within
+    `reach` of it, when given)."""
+    best = None
+    pad = reach if reach is not None else 0
+    x0, x1 = min(a[0], b[0]) - pad, max(a[0], b[0]) + pad
+    y0, y1 = min(a[1], b[1]) - pad, max(a[1], b[1]) + pad
+    for geom, olv, label in obs:
+        if olv != lv:
+            continue
+        r = geom if len(geom) == 4 else (geom[0] - geom[2], geom[1] - geom[2], geom[0] + geom[2], geom[1] + geom[2])
+        if reach is not None and (r[2] < x0 or r[0] > x1 or r[3] < y0 or r[1] > y1):
+            continue
+        d = obstacle_dist(a, b, geom)
+        if best is None or d < best[0]:
+            best = (d, label)
+    return best
+
+
+def leg_sides(a, b, lv, obs):
+    """An axis-aligned leg's nearest obstacle on each side, {-1: (distance, label) or None, +1: ...} (-1: lower
+    coordinate across the leg), within SIDE_REACH. None for a leg that is not axis-aligned."""
+    k = 1 if abs(a[1] - b[1]) < 1e-9 else 0 if abs(a[0] - b[0]) < 1e-9 else None
+    if k is None:
+        return None
+    c = a[k]
+    out = {-1: None, 1: None}
+    for geom, olv, label in obs:
+        if olv != lv:
+            continue
+        d = obstacle_dist(a, b, geom)
+        if d > SIDE_REACH:
+            continue
+        sgn = 1 if obstacle_centre(geom)[k] > c else -1
+        if out[sgn] is None or d < out[sgn][0]:
+            out[sgn] = (d, label)
+    return out
+
+
+def walkable_leg(a, b, lv, pieces):
+    """Every point of leg a-b (check_peds' sampling) stands on a walkable piece of its level or a stair."""
+    a, b = a[:2], b[:2]
+    steps = max(1, int(math.dist(a, b) / 2))
+    return all(any(p["lv"] == lv and contains(p["r"], a[0] + (b[0] - a[0]) * q / steps, a[1] + (b[1] - a[1]) * q / steps, 0.6)
+                   for p in pieces) or
+               any(contains(st[1], a[0] + (b[0] - a[0]) * q / steps, a[1] + (b[1] - a[1]) * q / steps, 0.6) for st in STAIRS)
+               for q in range(steps + 1))
+
+
+def centre_routes(routes, obs, pieces):
+    """Shift each axis-aligned leg of `routes` sideways, to the least offset (within WALK_ROOM, SHIFT_STEP apart)
+    that gives it WALK_ROOM off every obstacle, where one exists and the leg is not yet clear: it is then between
+    obstacles (one on each side) with the width (2 x WALK_ROOM) to centre in. Its joints move with it (every
+    waypoint of the route at either end, so a leg walked out and back moves whole); the legs they join keep their
+    routes only if each is perpendicular, on its level and off the roadways, and the shift keeps those and the
+    leg on walkable pieces and no nearer an obstacle than they were (or than WALK_ROOM). Returns (routes, moved):
+    moved lists (route, level, leg before, leg after, sides before, sides after)."""
+    routes = [(n, [list(p) for p in pts]) for n, pts in routes]
+    road = list(roadways().values())
+    moved = []
+
+    def axis(a, b):
+        return 1 if abs(a[1] - b[1]) < 1e-9 else 0 if abs(a[0] - b[0]) < 1e-9 else None
+
+    def clear(a, b, lv):
+        c = leg_clearance(a[:2], b[:2], lv, obs, 3 * WALK_ROOM)
+        return math.inf if c is None else c[0]
+
+    def moves(pts, S, k, d):
+        return [[v + d if (m in S and c == k) else v for c, v in enumerate(p[:2])] + [p[2]] for m, p in enumerate(pts)]
+
+    for name, pts in routes:
+        n = len(pts)
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = pts[i], pts[j]
+            lv = a[2]
+            k = axis(a, b)
+            if k is None or a[2] != b[2] or math.dist(a[:2], b[:2]) < 1e-9:
+                continue
+            if clear(a, b, lv) >= WALK_ROOM - 1e-6:
+                continue
+            before = leg_sides(a[:2], b[:2], lv, obs)
+            if None in before.values():
+                continue                          # along one obstacle only: not between two
+            S = {m for m, p in enumerate(pts) if p == a or p == b}
+            # the legs the shifted joints leave: each perpendicular to the shift, level and off the roadways
+            outer = [(m, (m + 1) % n) for m in range(n) if ((m in S) != ((m + 1) % n in S))]
+            if not all(pts[u][2] == lv == pts[v][2] and axis(pts[u], pts[v]) == 1 - k and
+                       not any(contains(r, (pts[u][0] + pts[v][0]) / 2, (pts[u][1] + pts[v][1]) / 2) for r in road)
+                       for u, v in outer):
+                continue
+            old = [clear(pts[u], pts[v], lv) for u, v in outer]
+            for m in range(1, round(WALK_ROOM / SHIFT_STEP) + 1):
+                found = None
+                for sgn in (-1, 1):
+                    d = sgn * m * SHIFT_STEP
+                    q = moves(pts, S, k, d)
+                    if clear(q[i], q[j], lv) < WALK_ROOM - 1e-6:
+                        continue
+                    if any(clear(moves(pts, S, k, sgn * t * SHIFT_STEP)[i], moves(pts, S, k, sgn * t * SHIFT_STEP)[j], lv) <= 0
+                           for t in range(1, m)):
+                        continue                  # the swept way passes through an obstacle
+                    new = [clear(q[u], q[v], lv) for u, v in outer]
+                    if any(x < min(o, WALK_ROOM) - 1e-6 for x, o in zip(new, old)):
+                        continue
+                    if not all(walkable_leg(q[u], q[v], lv, pieces) for u, v in outer + [(i, j)]):
+                        continue
+                    found = q
+                    break
+                if found:
+                    q = found
+                    moved.append((name, lv, (tuple(a[:2]), tuple(b[:2])), (tuple(q[i][:2]), tuple(q[j][:2])), before,
+                                  leg_sides(q[i][:2], q[j][:2], lv, obs)))
+                    pts[:] = q
+                    break
+    return [(nm, [tuple(p) for p in pts]) for nm, pts in routes], moved
+
+
+def walk_room_goals(routes, obs):
+    """Every route goal (waypoint) closer than WALK_ROOM to an obstacle on its level: [(route, goal, distance, label)]."""
+    bad = []
+    for name, pts in routes:
+        for p in pts:
+            c = leg_clearance(p[:2], p[:2], p[2], obs, WALK_ROOM)
+            if c is not None and c[0] < WALK_ROOM - 1e-6:
+                bad.append((name, tuple(round(v, 2) if not isinstance(v, str) else v for v in p), round(c[0], 2), c[1]))
+    return bad
+
+
+def _fmt_sides(s):
+    return "/".join("-" if s[k] is None else f"{s[k][0]:.2f} {s[k][1]}" for k in (-1, 1))
+
+
+def check_walk_room(bld):
+    """Every route goal keeps WALK_ROOM off every building, tower face and solid footprint, and every leg between
+    obstacles that has the width to does too (centre_routes shifted those that did not; listed here)."""
+    print("\n3c. the walkers' room (goals and legs keep WALK_ROOM off buildings, tower faces, solid footprints)")
+    g = g_all(bld)
+    obs = walk_obstacles(bld, g)
+    routes = ped_routes()
+    for name, lv, was, now, sb, sa in _WALK["moved"]:
+        print(f"    leg moved ({name}, {lv}): {was[0]} - {was[1]} to {now[0]} - {now[1]}; clearance -/+ side "
+              f"{_fmt_sides(sb)} to {_fmt_sides(sa)}")
+    ok = True
+    goals = walk_room_goals(routes, obs)
+    ok &= report(not goals, f"{sum(len(p) for _, p in routes)} route goals at least {WALK_ROOM:g} off every obstacle"
+                 + ("" if not goals else f": {goals}"))
+    tight, narrow_legs, lone = [], 0, 0
+    for name, pts in routes:
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            if a[2] != b[2]:
+                continue
+            c = leg_clearance(a[:2], b[:2], a[2], obs)
+            s = leg_sides(a[:2], b[:2], a[2], obs)
+            if c is None or c[0] >= WALK_ROOM - 1e-6:
+                continue
+            if s is None or None in s.values():
+                lone += 1                         # along one obstacle (or diagonal): not between two
+            elif s[-1][0] + s[1][0] < 2 * WALK_ROOM - 1e-6:
+                narrow_legs += 1                  # no room to give both sides WALK_ROOM
+            else:
+                tight.append((name, a[:2], b[:2], round(c[0], 2), c[1]))
+    ok &= report(not tight, f"every leg between obstacles with the width ({2 * WALK_ROOM:g}) is at least {WALK_ROOM:g} "
+                 f"off each ({len(_WALK['moved'])} legs moved; {narrow_legs} legs narrower than that and {lone} along "
+                 f"one obstacle or diagonal stay as routed)" + ("" if not tight else f": {tight[:4]}"))
+    return ok
+
+
+
 def walk_solids(bld):
     """Every solid footprint by the walkers' legs and the floor each level's legs walk on, for walk_free:
     {level: (solids, floor)}, a solid a rect (x0, y0, x1, y1) or a circle (x, y, r), floor the rects a leg's room
-    ends at the edge of (None: the street's, open but for its solids). On the street: the buildings, the towers, the
-    stairs and escalators (a stair or an escalator is no floor beside it), the pit, the shelter, the places' and the
-    street pieces' footprints. In the pit: its buildings, stairs, stalls and tables; its floor the pit. On the deck:
-    its guards (each run a guard's footprint wide), posts, benches and planters; its floor the deck's slabs."""
+    ends at the edge of (None: the street's, open but for its solids). On every level what walk_obstacles keeps
+    walkers off; besides, on the street, the stairs, the escalators (neither is floor beside it) and the pit, and on
+    every level the street pieces' footprints; in the pit, its stairs; on the deck, its guards (each run a guard's
+    footprint wide). The pit's floor is the pit; the deck's, its slabs."""
     g = g_all(bld)
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])     # a guard's footprint
     out = {lv: [] for lv in LEVELS}
-    for b in bld:
-        out[b["level"]].append(tuple(b["rect"]))
-    out["street"] += [tuple(t["rect"]) for t in TOWERS.values()]
-    out["street"] += [tuple(r) for r, _ in (g["esc"] or {}).values()] + [PIT, SHELTER]
+    for geom, lv, _ in walk_obstacles(bld, g):
+        out[lv].append(geom)
+    out["street"] += [tuple(r) for r, _ in (g["esc"] or {}).values()] + [PIT]
     for st in STAIRS:
         for lv in {st[3], st[4]} - {"deck"}:
             out[lv].append(tuple(st[1]))
-    for fp in places_footprints(bld) + [tuple(r) + (lv,) for _, r, lv in street_footprints(street_plan(g, bld))]:
-        lv = fp[-1] if isinstance(fp[-1], str) else "street"
-        out[lv].append(tuple(v for v in fp if not isinstance(v, str)))
+    for _, r, lv in street_footprints(street_plan(g, bld)):
+        out[lv].append(tuple(r[:4]))
     for run in g["deck"]["guards"]:
         pts = run["pts"] + (run["pts"][:1] if run.get("closed") else [])
         for a, b in zip(pts, pts[1:]):
@@ -1022,7 +1235,7 @@ def places_plaza():
 
 def places_market():
     """The market's tables (centres) packed in rows over the pit floor, clear of the tents, the units' fronts, the
-    stairs and their feet, the walkers' legs and the walls, and a walker's clearance apart; the strings' y lines.
+    stairs and their feet, the walls, WALK_ROOM off the walkers' legs, and a walker's clearance apart; the strings' y lines.
     Rows are tried a step apart from the pit's south side, each filled west to east with the first free groups."""
     D = DETAIL_PLACES
     T = D["table"]
@@ -1042,7 +1255,7 @@ def places_market():
         while x <= inner[2] - half + eps:
             g = (x - half, y - half, x + half, y + half)
             if not any(overlaps(g, k) for k in keep) and \
-                    all(seg_rect_dist(a, b, g) >= WALK_CLEAR for a, b, _ in legs) and \
+                    all(seg_rect_dist(a, b, g) >= WALK_ROOM for a, b, _ in legs) and \
                     all(abs(x - p[0]) >= pitch - eps or abs(y - p[1]) >= pitch - eps for p in tables):
                 tables.append([x, y])
                 x += pitch
@@ -1192,9 +1405,9 @@ def places_export(g):
                 pool_bed=r1(pool_bed()))
 
 
-def places_footprints(bld):
-    """The places' solid footprints and the deck columns, as walk_dist takes them (a rect or a circle, its level
-    last where it is not the street)."""
+def places_solids(g):
+    """The places' solid footprints as walk_dist takes them (with their level): plaza benches, totem, lanterns, pool;
+    market tents, tables and stools; deck posts; the deck columns (they stand in the street)."""
     D = DETAIL_PLACES
     fp = [tuple(r) for r, _ in D["benches"]]
     t = D["totem"]
@@ -1209,17 +1422,16 @@ def places_footprints(bld):
     for x, y in m["tables"]:
         fp.append((x - h, y - h, x + h, y + h, "sunken"))
     h = DETAIL_PLACES["post"]["w"] / 2
-    g = g_all(bld)
     fp += [(q[0] - h, q[1] - h, q[0] + h, q[1] + h, "deck") for q in places_deck(g)["posts"]]
-    fp += [(c[0], c[1], G["col_r"], "street") for c in g["deck"]["cols"]]     # the deck columns stand in the street
+    fp += [(c[0], c[1], G["col_r"], "street") for c in g["deck"]["cols"]]
     return fp
 
 
 def check_places(bld):
     """The places' solid footprints and the deck columns clear the walkers' legs."""
     print("\n6b. the places (5g: the plaza and the moon pool, the market, the deck)")
-    return check_walk_clear(places_footprints(bld), "plaza benches, totem, lanterns, pool; market tents, tables and "
-                            "stools; deck posts; deck columns")
+    return check_walk_clear(places_solids(g_all(bld)), "plaza benches, totem, lanterns, pool; market tents, "
+                            "tables and stools; deck posts; deck columns")
 
 # --- step B: the district's buildings (studio/context/Shophouse.luau) -------------------
 # Shophouse rows, back buildings, edge frontage, the 6 enterable shops, the near towers' street
@@ -3834,9 +4046,21 @@ def check_clearance():
 
 
 def ped_routes():
-    """Walking routes: closed loops of (x, y, level). Each carries WALKERS_PER_ROUTE walkers (WALKERS in all). At a
-    crossing waypoint pair the walker waits at the curb for the P walk and only starts while
+    """Walking routes: closed loops of (x, y, level), the laid-out routes (laid_routes) with their legs centred
+    between obstacles (centre_routes; the moves are in _WALK["moved"]). Each carries WALKERS_PER_ROUTE walkers
+    (WALKERS in all). At a crossing waypoint pair the walker waits at the curb for the P walk and only starts while
     walk + flash left >= crossing length / WALK_SPEED."""
+    if "routes" not in _WALK:
+        _WALK["routes"] = laid_routes()           # what g_all and the walkable pieces see while this is worked out
+        bld = buildings()
+        pieces = walk_graph(bld)[0]
+        _WALK["routes"], _WALK["moved"] = centre_routes(_WALK["routes"], walk_obstacles(bld, g_all(bld)), pieces)
+    return _WALK["routes"]
+
+
+def laid_routes():
+    """The routes as laid out: waypoints on the sidewalk centre lines, the crosswalks and the decks; goals at a
+    tower face stand WALK_ROOM off it."""
     s, d, k = "street", "deck", "sunken"
     A = LOBBY_AXIS
     def cw(node, leg):
@@ -3854,7 +4078,10 @@ def ped_routes():
     avc = avw + 1 / 2                    # Haneul-ro's west walk past a Jade deck column, still clear of S-H1's escalator
     brn = [r for n, r, _ in DECK if n == "BR-north"][0]
     bnx = (brn[0] + brn[2]) / 2          # BR-north's centre line, where its column stands on Byeolbit-ro's south walk
-    nsc = curb("NS", -1) - 4             # the south walk's jog past that column (bnx -+ SPAN), 4 in from the curb
+    col = (bnx, brn[1] + G["col_in"])    # that column: the bridge's first stands col_in in from its end
+    # the south walk's jog past it (from bnx - SPAN to bnx + SPAN): nearest the walk's line that keeps WALK_ROOM off it
+    nsc = next(round(nss + k * SHIFT_STEP, 2) for k in range(1, 100)
+               if seg_dist(col, (bnx - SPAN, nss), (bnx, nss + k * SHIFT_STEP)) - G["col_r"] >= WALK_ROOM)
     cWS, cAV, cJG = cw("BVxWS", "N"), cw("BVxAV", "N"), cw("BVxJG", "N")   # crossing the side streets
     cBV = cw("BVxWS", "W")                                                   # crossing the boulevard
     cNSWS, cNSAV = cw("NSxWS", "S"), cw("NSxAV", "E")
@@ -3864,34 +4091,34 @@ def ped_routes():
     jo = jm + SPAN / 4                                       # Ok alley: between the Jade deck's columns and its edge
     h6 = BR_SW_X + SPAN / 2                                  # on SOUTH, over H6, east of the SW bridge
     R = [
-        ("Dalbit plaza and market", [(A, -2, s), (A, -20, s), (170, -20, s), (170, -38, s), (170, -40, s),
+        ("Dalbit plaza and market", [(A, -WALK_ROOM, s), (A, -20, s), (170, -20, s), (170, -38, s), (170, -40, s),
                                      (170, -68, k), (170, -84, k), (218, -84, k), (218, -104, k), (218, -106, k),
                                      (218, -134, s), (218, -140, s), (A, -140, s), (A, -20, s)]),
         ("West blocks circuit", [(avc, bvn, s), (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s),
                                  (wee, bvn, s), (wee, nss, s), (wsw, nss, s), (wsw, cNSWS, s), (wse, cNSWS, s),
                                  (wse, nss, s), (bnx - SPAN, nss, s), (bnx, nsc, s), (bnx + SPAN, nss, s), (avc, nss, s)]),
         ("Deck south: SE and SW bases", [(269, -8, s), (269, -12, s), (269, -60, d), (251, -64, d), (251, -278, d),
-                                         (bse, -278, d), (bse, DW("SE", "N") + 2, d), (bse, -278, d), (h6, -278, d),
-                                         (bsw, -294, d), (bsw, DW("SW", "N") + 2, d), (bsw, -294, d), (h6, -278, d),
+                                         (bse, -278, d), (bse, DW("SE", "N") + WALK_ROOM, d), (bse, -278, d), (h6, -278, d),
+                                         (bsw, -294, d), (bsw, DW("SW", "N") + WALK_ROOM, d), (bsw, -294, d), (h6, -278, d),
                                          (251, -278, d), (251, -64, d),
                                          (269, -60, d), (269, -12, s)]),
         ("Deck east: the Jade Pagoda", [(269, -8, s), (269, -12, s), (269, -60, d), (268, jm, d),
-                                        (DW("E", "W") - 2, jm, d), (643, jm, d), (643, JADE_Y + SPAN, d),
+                                        (DW("E", "W") - WALK_ROOM, jm, d), (643, jm, d), (643, JADE_Y + SPAN, d),
                                         (643, JADE_Y + SPAN + RUN, s),
                                         (643, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
                                         (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s),
                                         (A, -6, s), (269, -6, s)]),
         ("Deck north: NW and NE-a", [(269, -8, s), (269, -12, s), (269, -60, d), (253, -60, d), (253, 470, d),
-                                     (266, gm, d), (DW("NW", "E") + 2, gm, d), (266, gm, d), (266, 548, d),
-                                     (DW("NE-a", "W") - 2, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
+                                     (266, gm, d), (DW("NW", "E") + WALK_ROOM, gm, d), (266, gm, d), (266, 548, d),
+                                     (DW("NE-a", "W") - WALK_ROOM, 548, d), (266, 548, d), (253, 470, d), (253, -60, d),
                                      (269, -60, d), (269, -12, s)]),
         ("Avenue-east circuit", [(490, 490, s), (490, nsn, s), (cNSAV, nsn, s), (cNSAV, nss, s), (ave, nss, s),
                                  (ave, jo, s), (jgw, jo, s), (jgw, nss, s), (cNSAV, nss, s), (cNSAV, nsn, s)]),
-        ("Boulevard north", [(ex - 2, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
+        ("Boulevard north", [(ex - WALK_ROOM, ey, s), (jge, ey, s), (jge, cJG, s), (jgw, cJG, s), (jgw, bvn, s),
                              (ave, bvn, s), (ave, cAV, s), (avw, cAV, s), (avw, bvn, s), (A, bvn, s), (avw, bvn, s),
                              (avw, cAV, s), (ave, cAV, s), (ave, bvn, s), (jgw, bvn, s), (jgw, cJG, s), (jge, cJG, s),
                              (jge, ey, s)]),
-        ("Boulevard crossing: SW", [(-210, TF("SW", "N") + 2, s), (-210, bvs, s), (cBV, bvs, s), (cBV, bvn, s),
+        ("Boulevard crossing: SW", [(-210, TF("SW", "N") + WALK_ROOM, s), (-210, bvs, s), (cBV, bvs, s), (cBV, bvn, s),
                                     (wsw, bvn, s), (wsw, cWS, s), (wse, cWS, s), (wse, bvn, s), (A, bvn, s),
                                     (wse, bvn, s), (wse, cWS, s), (wsw, cWS, s), (wsw, bvn, s), (cBV, bvn, s),
                                     (cBV, bvs, s), (-210, bvs, s)]),
@@ -5764,6 +5991,7 @@ def export_luau(path_out, bld, furn):
         nodes.append(dict(id=nd["id"], x=nd["x"], y=nd["y"], box=rr(nd["box"]), legs=nd["legs"],
                           signal=nd["signal"], offset=nd["offset"],
                           crosswalks=[dict(leg=l, rect=rr(r)) for l, r, _ in crosswalks(nd)] if nd["signal"] else []))
+    free = walk_free(bld)
     data = dict(
         GROUND_Z=GROUND_Z,
         LEVELS=LEVELS,
@@ -5810,7 +6038,8 @@ def export_luau(path_out, bld, furn):
         CARS=car_list,
         TRAFFIC=traffic_export(),
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
-                  routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
+                  routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts], free=free[n])
+                          for n, pts in ped_routes()]),
         GROUND=g_export(bld),
         PLACES=places_export(g_all(bld)),
     )
@@ -5826,7 +6055,8 @@ def export_luau(path_out, bld, furn):
              "-- MOTION.overhang[1] x len behind the front; the rear axle trails it (a tractrix at",
              "-- wheelbase len x (1 - both overhangs)); the body lies along the axles.",
              "-- Walkers: at a crossing (consecutive waypoints across a road), wait for the P walk; start",
-             "-- only while walk + flash left >= crossing length / WALK.speed.",
+             "-- only while walk + flash left >= crossing length / WALK.speed. A route's free[k] is its leg k's",
+             "-- (point k to the next) free width: the least room across it, square to it (walk_free).",
              "return {"]
     lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
     lines.append("}")
@@ -5863,6 +6093,7 @@ def main():
     good, pieces, seen = check_walk(bld)
     ok &= good
     ok &= check_peds(pieces)
+    ok &= check_walk_room(bld)
     ok &= check_traffic()
     ok &= check_clearance()
     ok &= check_ground(bld)

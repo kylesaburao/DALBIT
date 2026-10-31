@@ -20,8 +20,10 @@
 -- through) but a crossing's curb: there it stops on a spot of its own, the start of a lane across that no other body
 -- holds (StreetRoute.lanes, Kit.Streets.LaneStep apart across the crosswalk and the path agent's radius plus a
 -- bollard's inside its edges, the rightmost free one), turns to face across and waits (StreetSignal.waitFor), turning
--- smoothly with its facing AlignOrientation, and crosses in its lane. A piece that gives up (no path, or stuck) is the
--- one reset: the body is set onto the piece's end on its leg's centre line (StreetRoute.giveUp), the reason and the
+-- smoothly with its facing AlignOrientation, and crosses in its lane. On a direct leg (StreetRoute.direct: the plan
+-- gives it the path agent's and a body's room each side) a piece that finds no path is walked straight to its end
+-- instead (NpcWalk.walkTo's direct, counted as direct_street), so a gap in the navmesh on a clear deck or bridge costs
+-- no reset. A piece that gives up (no path off a direct leg, or stuck) is the one reset: the body is set onto the piece's end on its leg's centre line (StreetRoute.giveUp), the reason and the
 -- plan points warned (the piece's start and end and where the body stood); a body that gave up in a lane walks the
 -- rest of that crossing on the centre line, so a bad lane spot costs one reset, not one per piece.
 -- A body that loses its place in the stream is removed, and one whose walk errors or that something else removed is let
@@ -242,8 +244,8 @@ local function walkBody(wk, gen)
 					return NpcWalk.waypoints(cfg, start, goal)
 				end)
 			end
-			local ok, arrived, why =
-				pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach, through, points)
+			local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach,
+				through, points, nil, StreetRoute.direct(leg, cfg))
 			if not live() then
 				return
 			end
