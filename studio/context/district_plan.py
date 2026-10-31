@@ -781,11 +781,27 @@ DETAIL_PLACES = dict(
             (218.0, -52.0, 230.0, -44.0)],   # north wall: clear of S-grand's foot and the units' fronts by 6
     tent=dict(rise=2, flap=4, valance=0.8, cloth=0.1, post=0.3, ridge=0.3,
               why="a canvas ridge 2 over the eaves, side and back flaps 4 down, a 0.8 valance at the front"),
+    # the tent's canvas and dressing (5g fix: the pojangmacha read): the roof's slopes in lapped panels of the stall's
+    # two cloths in turn, a ridge cap, eave rails between the posts, a valance with a scalloped edge on the open sides,
+    # one side flap rolled up under its valance (the other down, in turn), a bulb on a cord under the ridge, and behind
+    # the counter a stack of plastic stools, crates and a strip of menu tags on the back flap
+    canvas=dict(panel=2, cap=0.6, scallop=1, drop=0.4, roll=0.3,
+                why="0.6 m canvas widths; a ridge cap 0.18 m each side of the ridge; scallops 0.3 m wide, 0.12 m deep, "
+                    "every other one; a rolled flap 0.18 m across"),
+    bulb=dict(cord=2, why="the bulb 0.6 m under the ridge, over the cook's head and clear of a body's height"),
+    stack=dict(n=6, h=0.6, r=0.7, why="six plastic stools nested, each 0.18 m more, 0.42 m across"),
+    crate=dict(w=1.8, d=1.2, h=1, n=2, band=0.2,
+               why="two 0.54 x 0.36 m bottle crates stacked, 0.3 m each, a 6 cm hand-hold band in the darker wood"),
+    menu=dict(w=2.4, h=1.2, t=0.1, gap=0.4, pps=40, text=0.38,
+              why="menu tags 0.72 x 0.36 m with 0.12 m between, hung on the back flap under the eaves"),
+    menu_items=[["소주", "SOJU"], ["맥주", "BEER"], ["어묵탕", "ODENG SOUP"], ["닭발", "CHICKEN FEET"],
+                ["골뱅이", "SEA SNAILS"], ["계란말이", "EGG ROLL"], ["우동", "UDON"], ["파전", "PAJEON"]],
     stall_names=[["떡볶이", "TTEOKBOKKI"], ["어묵", "FISH CAKE"], ["순대", "SUNDAE"], ["호떡", "HOTTEOK"],
                  ["튀김", "TWIGIM"], ["김밥", "GIMBAP"], ["전", "JEON"], ["꼬치", "SKEWERS"]],
     board=dict(w=4, h=1.2, t=0.15, pps=40, text=0.38),   # a stall's painted menu board under its valance
-    table=dict(side=3, gap=0.5, pitch=11, clear=6,
-               why="a 0.9 m table, stools half a stud off it, groups 11 apart; 6 clear of fronts, tents and stairs"),
+    table=dict(side=3, gap=0.5, aisle=WALK_CLEAR, step=1,
+               why="a 0.9 m table, stools half a stud off it; groups a walker's clearance apart, stool to stool, and a "
+                   "stool's depth and that clearance off fronts, tents and stairs; packed in rows a stud at a time"),
     strings=dict(y0=-52.0, y1=-120.0, n=9, lights=3,
                  why="east-west strings over the pit from guard to guard, clear of a body's height over both "
                      "stairs (S-grand under -50, S-market over -120); three lights a string"),
@@ -891,31 +907,40 @@ def places_plaza():
 
 
 def places_market():
-    """The market's tables (centres) on a grid over the pit floor, clear of the tents, the units' fronts, the
-    stairs and their feet, the walkers' legs and the walls; the strings' y lines."""
+    """The market's tables (centres) packed in rows over the pit floor, clear of the tents, the units' fronts, the
+    stairs and their feet, the walkers' legs and the walls, and a walker's clearance apart; the strings' y lines.
+    Rows are tried a step apart from the pit's south side, each filled west to east with the first free groups."""
     D = DETAIL_PLACES
     T = D["table"]
     half = T["side"] / 2 + T["gap"] + 2 * plan_scalar("STOOL_HALF")      # a group: table, gap, a stool's depth
+    pitch = 2 * half + T["aisle"]                                        # group centres, a walker's way between
+    clear = 2 * plan_scalar("STOOL_HALF") + T["aisle"]                   # a counter stool's depth and a walker's way
     stalls = [list(r) for r in STALLS] + [list(r) for r in D["stalls"]]
-    keep = [grow(r, T["clear"]) for r in stalls]
-    keep += [grow(st[1], T["clear"]) for st in STAIRS if st[3] == "sunken"]
-    inner = grow(SUNKEN, -(G["market"]["wall"] + T["clear"]))    # off the walls, and the units' fronts on the sides
+    keep = [grow(r, clear) for r in stalls]
+    keep += [grow(st[1], clear) for st in STAIRS if st[3] == "sunken"]
+    inner = grow(SUNKEN, -(G["market"]["wall"] + clear))    # off the walls, and the units' fronts on the sides
     tables = []
     legs = [l for l in walk_legs() if l[2] == "sunken"]
-    x = inner[0] + half
-    while x <= inner[2] - half:
-        y = inner[1] + half
-        while y <= inner[3] - half:
+    eps = 1e-9
+    y = inner[1] + half
+    while y <= inner[3] - half + eps:
+        x = inner[0] + half
+        while x <= inner[2] - half + eps:
             g = (x - half, y - half, x + half, y + half)
             if not any(overlaps(g, k) for k in keep) and \
-                    all(seg_rect_dist(a, b, g) >= WALK_CLEAR for a, b, _ in legs):
+                    all(seg_rect_dist(a, b, g) >= WALK_CLEAR for a, b, _ in legs) and \
+                    all(abs(x - p[0]) >= pitch - eps or abs(y - p[1]) >= pitch - eps for p in tables):
                 tables.append([x, y])
-            y += T["pitch"]
-        x += T["pitch"]
+                x += pitch
+            else:
+                x += T["step"]
+        y += T["step"]
     S = D["strings"]
     ys = [S["y0"] + (S["y1"] - S["y0"]) * k / (S["n"] - 1) for k in range(S["n"])]
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
-    return dict(stalls=[rr(r) for r in stalls], tables=tables, strings=[r1(y) for y in ys],
+    mid = (SUNKEN[1] + SUNKEN[3]) / 2           # each stall's counter faces the pit: north of the middle faces south
+    return dict(stalls=[rr(r) for r in stalls], faces=["S" if (r[1] + r[3]) / 2 > mid else "N" for r in stalls],
+                tables=tables, strings=[r1(y) for y in ys],
                 span=[SUNKEN[0] - gw / 2, SUNKEN[2] + gw / 2], group=half)
 
 
@@ -1478,6 +1503,8 @@ _CH_X = [(r[0], r[2]) for r in plan_rects("CHANNELS")]   # the main hall's chann
 _CH_Y = (14.0, 78.0)      # G's channels: clear of the front planters and short of the lounge trees' planters
 _CUBE = 2.8               # a stepping cube's side, as the main hall's (Plan.CHANNEL_CUBES)
 _CUBE_PITCH = plan_scalar("PAVING")   # cubes one paving module apart, as the main hall's
+_COPING = dict(t=0.3, over=0.3, why="the channels' pale stone coping, 9 cm thick on the dark kerb and 9 cm proud of "
+                                     "its outer face: the edge reads against the dark water and the walnut panelling")
 _LOUNGE_C = [(49.0, 52.0), (87.0, 52.0)]   # the two lounge groups' centres, west and east of the aisle
 _PLANTER = DETAIL_BUILDINGS["hall"]["planter"]
 # the front corners' trees where step B stands them: a wall's width off the glass front's inside face
@@ -1533,7 +1560,10 @@ DETAIL_POLISH = dict(
     hall=dict(
         aisle=_AISLE,
         channels=[(x0, _CH_Y[0], x1, _CH_Y[1]) for x0, x1 in _CH_X],
-        rill=0.4,              # the channels' kerb over the hall floor: the street slab under the hall has no recess
+        coping=_COPING,
+        rill=plan_scalar("SEAT_Z") - _COPING["t"],   # the kerb's top under the coping, the coping's top at a seat's
+                                            # height: a stone edge people perch on, the water seen over it (the street
+                                            # slab under the hall has no recess)
         cubes=[[(x0 + x1) / 2, y] for x0, x1 in _CH_X
                for y in [_CH_Y[0] + _CUBE_PITCH / 2 + k * _CUBE_PITCH
                          for k in range(int((_CH_Y[1] - _CH_Y[0]) // _CUBE_PITCH))]],
