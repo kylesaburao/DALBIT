@@ -987,7 +987,10 @@ ClubPlaque Black; ClubHalo Fin (the halo's dark bronze); ClubSeat ClubLeather;
 ClubPiping Hood; ClubTrim Brass; ClubTop PolishedBlack; ClubSteel Stainless;
 ClubIce Crystal; ClubAcoustic Hood; ClubMirror Water (a smoked mirror);
 ClubLoungeFloor PolishedBlack; ClubThrow the cream Fabric, opaque; ClubBottles
-(soju, brown and crystal glass) and Coats, in turn.
+(soju, brown and crystal glass) and Coats, in turn. The rave's red (brief 18
+item 35, the user's yes to the frozen Palette): LaserRed (Neon, rgb 255, 26,
+52), no Finish entry; the rave lights its accent in it (Kit.LightColorRed, the
+"ECLIPSE rave" section).
 HWA lower and UMBRA (phase 5c2): HwaSeat CharcoalWool; HwaPiping Hood; HwaTrim
 Brass; HwaJoinery Oak; HwaTop BlackStone; HwaThrow and UmbraThrow the cream
 Fabric, opaque; HwaMirror and UmbraMirror Water; SaltBrick Pork; UmbraPiping
@@ -1501,6 +1504,113 @@ ECLIPSE           The one exception to slow and small, inside the club
                   control. Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
+ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
+                  and 35; Kit.ClubLife.Rave, published on
+                  ReplicatedStorage.ClubLife as Rave_* and RaveHalo_*).
+                  Normal, under a staff cue other than Music or with the
+                  player's reduce motion on (and with no hook or values), is
+                  ClubRig's show above, unchanged. Club, a club track on a
+                  normal night, hands the overhead loop (the halo's two glow
+                  lines and the corona) to RaveRig
+                  (ReplicatedStorage.DalbitClub, RunContext Client) for
+                  HaloShow's calm show; everything else stays ClubRig's, with
+                  no beat flashes. Rave, a hard track
+                  (Kit.Sound.Party.Eclipse) on a normal night, and Event, the
+                  staff's event mode (SkySync's Event), hand it the lasers too
+                  and add beat flashes for the heads and strobes. Ownership:
+                  RaveRig sets the rig attribute RaveOwn on its own client to
+                  a scope, Loop at Club or All at Rave and Event; ClubRig's
+                  rave hook then leaves the loop (and with All the lasers)
+                  alone and answers the scope on RaveYield, and only then does
+                  RaveRig write them, so the two never write one property in
+                  the same frame; a scope it stops asking for it hands back in
+                  that frame (the loop's built colours exactly, the beams'
+                  built widths). Under All, while RaveRig sets RaveFlash
+                  (FlashOn seconds on each flash beat) ClubRig flashes the
+                  heads and strobes as on a drop, within FlashMaxRate (3 a
+                  second, the user's cap, at every level; a beat flash the cap
+                  holds back is left out); RaveFlash carries the level's
+                  FlashBoost, so those beat flashes, not a drop's own, light
+                  the heads and strobes that many times as bright (Rave 1.15,
+                  Event 1.3). A ClubRig without the hook never answers: at
+                  Rave and Event, after Rave_HookWait RaveRig writes the
+                  lasers and loop over it instead, deferred from its own
+                  RenderStepped handler, and the beat flashes are missing; at
+                  Club ClubRig's show stays. The clock: a track with a
+                  published tempo (Tempo_<key>) runs on a beat grid anchored
+                  on its cue map's first drop (the track's start with no
+                  drop); any other on ClubRig's Beat onsets, re-anchored on
+                  each drop. A phrase is 32 beats. A beat faster than
+                  FlashMaxRate is counted half time. The sections come from
+                  the cue map (ClubCues; a drop flagged peak runs at Event's
+                  values), else from ClubRig's detector (its Drop and Burst):
+                  drop (from a drop to the next break; a burst inside one
+                  starts it again, one in a break is left out), break, build
+                  (from a build cue, else Rave_RampBeats before a mapped drop,
+                  its progress reaching 1 on the drop's time) and main. The
+                  lasers (the user, brief 18 items 31 and 32: each beam on its
+                  own control, in order): each unit's seven beams move in
+                  groups of 2 to 4 (Rave_GroupMin, GroupMax), each group a
+                  rigid fan (its beams Rave_GroupSpacing apart) with its own
+                  phase, sweep period and direction; the second unit mirrors
+                  the first. Two looks run at once (Rave_LooksAtOnce), the
+                  groups taking them in turn, from the level's Looks list,
+                  each pair held LookBars bars (Rave 16, Event 8): cross (wide
+                  swings, the units' beams crossing), fan (opening out and
+                  closing), alternate (the groups a beat each in turn), scan
+                  (some groups swinging, the rest still), stabs (on each beat
+                  about Density of the groups together) and chase (one group
+                  at a time, now and then). For DropFanBeats after a drop
+                  every group stabs on each beat. Every start, stop and stab
+                  falls on a beat and every turn on a beat or half-beat. At
+                  most Cap of a unit's beams are lit at once (Rave about half,
+                  Event three quarters), all of them only through the first
+                  beat of a peak drop (Rave_PeakAllBeats). Between drops the
+                  fan is dark at Rave; at Event LowShare of the groups stab
+                  every bar. A build's stabs grow denser and brighter and its
+                  sweeps faster into the drop. Lit beams are bolder
+                  (LaserWidth), stronger (LaserT, LaserBrightness) and sweep
+                  wider (SweepScale), the tilt still between LASER_RISE and
+                  LASER_TILT, never down, each beam ending where its ray hits.
+                  The loop (HaloShow), each level its own look from its own
+                  patterns (Halo.Levels.<level>.Patterns), changing each
+                  phrase and turning direction each phrase: Club smooth, white
+                  only, half time and never dark; Rave sharp, white with
+                  violet accents, on the beat, with a pump on each beat of a
+                  drop, a full-loop flash on each drop (stronger on a peak),
+                  black on a break then a dim ember, and a build that speeds
+                  the chase and fills to full on the drop; Event spirals,
+                  rings and strobes, violet-led with white flashes, double
+                  time, with every drop moment. The room's colours (brief 18
+                  item 35): white is structure (the beams, the halo's body,
+                  flashes); one accent at a time is the rest, violet
+                  (atmosphere, Kit.LightColorUv and Palette UvViolet) or red
+                  (energy, Kit.LightColorRed and Palette LaserRed, rgb 255,
+                  26, 52), never both at once anywhere in the room. ClubRave
+                  decides it (the state's accent and allRed), changing it only
+                  on a phrase change or a drop: Club alternates
+                  Rave_ClubAccents (violet, red) a phrase each; Rave is red;
+                  Event is violet, red from each drop to the next phrase
+                  change; a peak drop at Rave or Event turns the whole room
+                  red for Rave_PeakRedBeats. RaveRig hands it to ClubRig's
+                  wash (the heads' wash and lenses, their beams, the haze, the
+                  pars) through the rig attributes RaveAccent and
+                  RaveAccentLens, which take the place of the wash's violet
+                  and blue; colours its own lasers (at Rave and Event each
+                  group white or the accent, about a third of the lit beams
+                  accent (Rave_AccentLit, from Kit.ClubLife.Rave.Mix: 60%
+                  white, 30% accent, 10% dark), the units always alike; at
+                  Club the whole fan in the accent toned to Rave_ClubLaserTone
+                  of it, ClubRig's motion unchanged); and lerps each glow part
+                  and corona light from its built white toward the accent's
+                  lens colour by HaloShow's accent share (none at Club, where
+                  the halo stays white), in Rave_ColorSteps steps. For the
+                  frame a new accent is handed to ClubRig its own fixtures
+                  show white, so the old and new never show together. Back at
+                  Normal every colour is put back as built. Offline tests:
+                  studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig with
+                  RaveRig on a mock rig against today's ClubRig) and
+                  halo.luau.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
