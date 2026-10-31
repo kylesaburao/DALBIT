@@ -5447,7 +5447,8 @@ Kit.Lifts = {
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
-		                        -- bank's middle and north doors, a wall bare of the call panel and the bench
+		                        -- bank's middle and north doors, a wall bare of the call panel; the lobby's bench
+		                        -- stands under the board (Circulation.lobbyPieces), the board's foot clear over it
 		Margin = 0.15,          -- clear of each architrave, along the wall
 		z = 5,                  -- the board's centre above the floor: eye height, as Detail.PLAQUE_Z
 		t = 0.1,                -- the faceplate's glass, proud of the wall
@@ -5725,8 +5726,8 @@ LH.REACH = 0.5
 -- ---- the hall's walls, ceiling and moon (brief 15 item 27, Korean modern; Core.floor): a dark stone wainscot to knee
 -- height and walnut slats on a dark backing above it to the ceiling, the lift doors, their displays and call panels
 -- set into the slats in reveals; a walnut slat ceiling with a few glowing slots carrying the hall's fill; on the end
--- wall (the back wall, facing the core door) a framed backlit hanji panel over the console, with a moon disc in a
--- walnut ring on the MoonFloors
+-- wall (the back wall, facing the core door) a framed backlit hanji panel over the console, with the moon (Build/Moon's
+-- moon jar, Kit.Moon.LiftHall) in a walnut ring on the MoonFloors
 LH.WAINSCOT_H = Kit.Detail.HWA_PLANTER_H -- the wainscot's top over the floor: about a guest's knee, and the planters'
                                          -- height, so the planters stand against stone
 LH.SLAT_W = Kit.Detail.SLAT_W           -- a wall or ceiling slat's width: HWA's slatted screens'
@@ -5778,9 +5779,6 @@ Kit.Finish.LiftHallWalnut = Kit.Palette.Walnut       -- wall and ceiling slats, 
 Kit.Finish.LiftHallStone = Kit.Palette.BlackStone    -- the wainscot: the walls' own dark stone
 Kit.Finish.LiftHallBacking = Kit.Finish.PanelBack    -- behind the wall slats: matte black, so the slats read
 Kit.Finish.LiftHallGlow = Kit.Palette.Glow           -- the glowing ceiling slots and the hanji panel's backlight
--- the moon disc: lit warm paper, the Neon of the house's glow in the pale Oak's colour (a README section 9 exception,
--- as the main floor's moon): brighter than the hanji round it, never white
-Kit.Finish.LiftHallMoon = { Kit.Palette.Glow[1], Kit.Palette.Oak[2] }
 -- ---- hall furniture (hall-furniture branch)
 -- The lobby's furniture (Circulation.lobby): walnut and stone in the walls' vocabulary. Each piece stands on its plan
 -- rect (Circulation.lobbyPieces, render_plan's) with its wall sides at the cladding's face (CLAD_D in from the wall)
