@@ -958,6 +958,113 @@ def check_walk_room(bld):
     return ok
 
 
+
+def walk_solids(bld):
+    """Every solid footprint by the walkers' legs and the floor each level's legs walk on, for walk_free:
+    {level: (solids, floor)}, a solid a rect (x0, y0, x1, y1) or a circle (x, y, r), floor the rects a leg's room
+    ends at the edge of (None: the street's, open but for its solids). On every level what walk_obstacles keeps
+    walkers off; besides, on the street, the stairs, the escalators (neither is floor beside it) and the pit, and on
+    every level the street pieces' footprints; in the pit, its stairs; on the deck, its guards (each run a guard's
+    footprint wide). The pit's floor is the pit; the deck's, its slabs."""
+    g = g_all(bld)
+    gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])     # a guard's footprint
+    out = {lv: [] for lv in LEVELS}
+    for geom, lv, _ in walk_obstacles(bld, g):
+        out[lv].append(geom)
+    out["street"] += [tuple(r) for r, _ in (g["esc"] or {}).values()] + [PIT]
+    for st in STAIRS:
+        for lv in {st[3], st[4]} - {"deck"}:
+            out[lv].append(tuple(st[1]))
+    for _, r, lv in street_footprints(street_plan(g, bld)):
+        out[lv].append(tuple(r[:4]))
+    for run in g["deck"]["guards"]:
+        pts = run["pts"] + (run["pts"][:1] if run.get("closed") else [])
+        for a, b in zip(pts, pts[1:]):
+            out["deck"].append((min(a[0], b[0]) - gw / 2, min(a[1], b[1]) - gw / 2,
+                                max(a[0], b[0]) + gw / 2, max(a[1], b[1]) + gw / 2))
+    floors = dict(street=None, sunken=[PIT], deck=[tuple(r) for r in g["deck"]["slabs"]])
+    return {lv: (out[lv], floors[lv]) for lv in LEVELS}
+
+
+def _ray_in(sh, p, u):
+    """How far a ray from p along unit u goes before it meets solid sh (a rect or a circle; 0 inside), or None."""
+    if len(sh) == 3:
+        fx, fy = p[0] - sh[0], p[1] - sh[1]
+        b, c = fx * u[0] + fy * u[1], fx * fx + fy * fy - sh[2] * sh[2]
+        if c <= 0:
+            return 0.0
+        disc = b * b - c
+        return None if b > 0 or disc < 0 else -b - math.sqrt(disc)
+    lo, hi = 0.0, math.inf
+    for k in (0, 1):
+        if abs(u[k]) < 1e-12:
+            if not sh[k] <= p[k] <= sh[k + 2]:
+                return None
+            continue
+        t0, t1 = (sh[k] - p[k]) / u[k], (sh[k + 2] - p[k]) / u[k]
+        lo, hi = max(lo, min(t0, t1)), min(hi, max(t0, t1))
+    return lo if lo <= hi else None
+
+
+def _ray_out(rects, p, u):
+    """How far a ray from p along unit u stays on the union of rects (0 when p is on none)."""
+    t, moved = 0.0, True
+    while moved:
+        moved = False
+        q = (p[0] + u[0] * t, p[1] + u[1] * t)
+        for r in rects:
+            if contains(r, *q):
+                end = min(((r[k + 2] if u[k] > 0 else r[k]) - p[k]) / u[k] for k in (0, 1) if abs(u[k]) > 1e-12)
+                if end > t + 1e-9:
+                    t, moved = end, True
+    return t
+
+
+def walk_free(bld):
+    """Each route's legs' free width (WALK.routes[].free, leg k from point k to the next): the least, along the leg, of
+    the room either side of it square to it, each side out to its first solid or the edge of its level's floor
+    (walk_solids) and at most a deck's width (SPAN: more than any walker's test needs). 0 for a leg between levels (a
+    stair). The least is at a leg's end or where the square through a solid's or a floor rect's corner (a circle's
+    centre) meets it, so those are the points measured, just either side of each."""
+    S = walk_solids(bld)
+    eps = 1e-6
+    out = {}
+    for name, pts in ped_routes():
+        free = []
+        for a, b in zip(pts, pts[1:] + pts[:1]):
+            L = math.dist(a[:2], b[:2])
+            if a[2] != b[2] or L == 0:
+                free.append(0.0)
+                continue
+            solids, floor = S[a[2]]
+            a, b = a[:2], b[:2]
+            u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+            sides = ((-u[1], u[0]), (u[1], -u[0]))
+            near = [sh for sh in solids if (seg_dist(sh[:2], a, b) - sh[2] if len(sh) == 3 else seg_rect_dist(a, b, sh))
+                    <= SPAN]
+            ts = {0.0, L}
+            for sh in near + (floor or []):
+                cs = [sh[:2]] if len(sh) == 3 else [(sh[0], sh[1]), (sh[2], sh[1]), (sh[0], sh[3]), (sh[2], sh[3])]
+                for c in cs:
+                    t = (c[0] - a[0]) * u[0] + (c[1] - a[1]) * u[1]
+                    ts.update(min(L, max(0.0, t + d)) for d in (-eps, eps))
+            least = math.inf
+            for t in ts:
+                p = (a[0] + u[0] * t, a[1] + u[1] * t)
+                w = 0.0
+                for n in sides:
+                    room = SPAN if floor is None else _ray_out(floor, p, n)
+                    for sh in near:
+                        d = _ray_in(sh, p, n)
+                        if d is not None:
+                            room = min(room, d)
+                    w += min(room, SPAN)
+                least = min(least, w)
+            free.append(r1(least))
+        out[name] = free
+    return out
+
+
 # The places' values (exported as PLACES.D). Studs; heights above the street unless said.
 _POOL_C = ((POOL[0] + POOL[2]) / 2, (POOL[1] + POOL[3]) / 2)
 DETAIL_PLACES = dict(
@@ -5884,6 +5991,7 @@ def export_luau(path_out, bld, furn):
         nodes.append(dict(id=nd["id"], x=nd["x"], y=nd["y"], box=rr(nd["box"]), legs=nd["legs"],
                           signal=nd["signal"], offset=nd["offset"],
                           crosswalks=[dict(leg=l, rect=rr(r)) for l, r, _ in crosswalks(nd)] if nd["signal"] else []))
+    free = walk_free(bld)
     data = dict(
         GROUND_Z=GROUND_Z,
         LEVELS=LEVELS,
@@ -5930,7 +6038,8 @@ def export_luau(path_out, bld, furn):
         CARS=car_list,
         TRAFFIC=traffic_export(),
         WALK=dict(speed=WALK_SPEED, per_route=WALKERS_PER_ROUTE,
-                  routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts]) for n, pts in ped_routes()]),
+                  routes=[dict(name=n, pts=[[r1(float(x)), r1(float(y)), lv] for x, y, lv in pts], free=free[n])
+                          for n, pts in ped_routes()]),
         GROUND=g_export(bld),
         PLACES=places_export(g_all(bld)),
     )
@@ -5946,7 +6055,8 @@ def export_luau(path_out, bld, furn):
              "-- MOTION.overhang[1] x len behind the front; the rear axle trails it (a tractrix at",
              "-- wheelbase len x (1 - both overhangs)); the body lies along the axles.",
              "-- Walkers: at a crossing (consecutive waypoints across a road), wait for the P walk; start",
-             "-- only while walk + flash left >= crossing length / WALK.speed.",
+             "-- only while walk + flash left >= crossing length / WALK.speed. A route's free[k] is its leg k's",
+             "-- (point k to the next) free width: the least room across it, square to it (walk_free).",
              "return {"]
     lines += [f"\t{k} = {lua(v)}," for k, v in data.items()]
     lines.append("}")
