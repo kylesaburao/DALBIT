@@ -383,6 +383,33 @@ RunService.RenderStepped:Connect(function(dt)
 	-- reduce motion, this player's (the player attribute ClubLife's ReduceMotion names)
 	local calmName = life and life:GetAttribute("ReduceMotion")
 	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
+	-- ---- rave hook (begin) ----
+	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
+	-- ClubLife's Rave_Own names, set on this client only, to a scope), this script leaves it the halo's glow and the
+	-- corona (Rave_OwnLoop), or those and the lasers (Rave_OwnAll), and answers the scope it leaves on the rig attribute
+	-- Rave_Yield names; under Rave_OwnAll the heads and strobes flash, as on a drop (within
+	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names to its level's FlashBoost: a beat flash that the cap holds
+	-- back is left out, so the heads never go dark for it, and the flashes it starts (not a drop's or the Strobe cue's)
+	-- light the heads and strobes FlashBoost times as bright. While RaveRig sets the rig attributes Rave_AccentAttr and
+	-- Rave_AccentLensAttr name (the room's accent, brief 18 item 35), the wash (the heads' wash and lenses, their beams,
+	-- the haze, the pars) takes that colour in place of its violet and blue. Unasked and unset, every line below runs as
+	-- without this block.
+	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
+	local flashName = life and life:GetAttribute("Rave_Flash")
+	local owns = ownName ~= nil and rig:GetAttribute(ownName) or nil
+	local raving = owns ~= nil and owns == life:GetAttribute("Rave_OwnAll")
+	local looping = raving or owns ~= nil and owns == life:GetAttribute("Rave_OwnLoop")
+	local answer = looping and owns or false
+	if yieldName and (rig:GetAttribute(yieldName) or false) ~= answer then
+		rig:SetAttribute(yieldName, answer)
+	end
+	local boostAt = raving and flashName ~= nil and rig:GetAttribute(flashName)
+	local raveFlash = type(boostAt) == "number"
+	local accentName = life and life:GetAttribute("Rave_AccentAttr")
+	local accentLensName = life and life:GetAttribute("Rave_AccentLensAttr")
+	local raveAccent = accentName ~= nil and rig:GetAttribute(accentName) or nil
+	local raveAccentLens = accentLensName ~= nil and rig:GetAttribute(accentLensName) or nil
+	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
 		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
@@ -429,6 +456,9 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
+	local ownDown = down -- rave hook
+	down = down or raveFlash and (clock - lastFlash >= flashGap or clock - lastFlash < flashOn) -- rave hook
+	local raveBoost = raveFlash and not ownDown and boostAt or 1 -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
@@ -471,6 +501,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local mix = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
 	mix = (1 - math.cos(TURN / 2 * mix)) / 2
 	local washColor, lensColor = washA:Lerp(washB, mix), lensA:Lerp(lensB, mix)
+	if raveAccent and raveAccentLens then washColor, lensColor = raveAccent, raveAccentLens end -- rave hook
 	if washColor ~= washLast then
 		washLast, washSeq = washColor, ColorSequence.new(washColor)
 	else
@@ -484,6 +515,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local ease = 1 - math.exp(-dt / headEase)
 	table.clear(parts)
 	table.clear(frames)
+	local headFlash = headFlash * raveBoost -- rave hook
 	for i, e in heads do
 		if not hold then
 			-- the heads keep scanning through a drop and under "Strobe": they flash where they are
@@ -599,6 +631,7 @@ RunService.RenderStepped:Connect(function(dt)
 			q[2].Color = washColor
 		end
 	end
+	local strobeBright = strobeBright * raveBoost -- rave hook
 	-- the strobes; with reduce motion on, dark, and under "Strobe" a steady glow at ClubLife's CalmFlash
 	local glowing = calm and cue == "Strobe" and life and life:GetAttribute("CalmFlash") or 0
 	for _, s in strobes do
@@ -621,6 +654,7 @@ RunService.RenderStepped:Connect(function(dt)
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
 	end
+	if raving then fanT = nil else -- rave hook
 	-- the lasers: the fan from above
 	local tr = 1 - (1 - laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
 	local fade = tr ~= fanT and NumberSequence.new(tr)
@@ -658,11 +692,13 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	end -- rave hook
 	-- the north glass: a wave chasing along its lines
 	for _, q in lines do
 		local on = glow * (1 + math.cos(TURN * (t / glassChase - q[2] / lineCount))) / 2
 		q[1].Transparency = dim * (1 - on)
 	end
+	if not looping then -- rave hook
 	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
 	local haloGlow = breath
 	for _, p in glows do
@@ -676,6 +712,7 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, l in coronaLights do
 		l.Brightness = coronaBright * coronaOn
 	end
+	end -- rave hook
 	-- the light under the flush door (it streams in with HWA, so it may not be here yet)
 	local leak = script.Door.Value
 	if leak then

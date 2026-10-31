@@ -81,6 +81,8 @@ Kit.Palette = {
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
+	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
+	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
 	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
 	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
@@ -222,6 +224,9 @@ Kit.LightColorUv = rgb(140, 80, 255)
 -- The colour wash's deep blue (item 17): the club's other wash colour, saturated toward blue as the violet is; the
 -- lasers' one colour (the user: blue only).
 Kit.LightColorBlue = rgb(24, 64, 255)
+-- The rave's red (brief 18 item 35): the energy accent of the rave's levels (README "ECLIPSE rave"), lit in its own colour
+-- as the white LEDs are.
+Kit.LightColorRed = Kit.Palette.LaserRed[2]
 
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
 -- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
@@ -5957,6 +5962,292 @@ assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Ki
 	+ Kit.ClubLife.Client.VipDanceBeat, "Kit.ClubLife.Client.VipDanceFlash: no brighter than the inlay's breath")
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
 	"Kit.ClubLife.Client.VipDanceFlash: not between the LED walls' peak and full")
+
+-- ECLIPSE's rave (brief 18 items 21 and 29, README "ECLIPSE rave"): four levels of the rig's show. Normal (reduce
+-- motion on, or a staff cue other than Music) is ClubRig's show as it is; Club (a club track on a normal night) hands
+-- the overhead loop (the halo's glow lines and the corona) to ReplicatedStorage.DalbitClub.RaveRig, which runs
+-- HaloShow's calm patterns on it, the rest staying ClubRig's; Rave (a hard track, one of Kit.Sound.Party.Eclipse, on a
+-- normal night) and Event (the staff's event mode, SkySync's Event) hand it the lasers too, which it fires beam by beam
+-- on the beat, and flash the heads and strobes on the beat through ClubRig (at most FLASH_MAX_RATE a second, the
+-- user's cap, at every level). Every colour is the rig's own (the Palette is frozen): the loop's violet is the ClubUv
+-- lens's. Published on ReplicatedStorage.ClubLife as Rave_<Name> and Rave_<Level>_<Name> (HaloShow's own values,
+-- Halo, as RaveHalo_<Name> and RaveHalo_<Level>_<Name>), so tuning needs no rebuild.
+Kit.ClubLife.Rave = {
+	Hard = Kit.Sound.Party.Eclipse,   -- the hard tracks: Rave on a normal night
+	-- the rig attributes RaveRig and ClubRig talk through, on each client only: RaveRig asks for a scope (Own: OwnLoop,
+	-- the loop alone, at Club; OwnAll, the loop and the lasers with the beat flashes, at Rave and Event), ClubRig answers
+	-- the scope it leaves (Yield), and RaveRig's beat flashes for the heads and strobes (Flash, its level's FlashBoost)
+	Own = "RaveOwn",
+	Yield = "RaveYield",
+	Flash = "RaveFlash",
+	OwnLoop = "Loop",
+	OwnAll = "All",
+	ColorSteps = 16,    -- steps of the loop's violet (HaloShow's), each a colour made once: finer than the eye splits
+	PhraseBeats = 32,   -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
+	RampBeats = 16,     -- the build into a mapped drop with no build cue before it: 4 bars, the usual riser
+	HookWait = 1,       -- seconds RaveRig asks before it takes ClubRig for one without the hook and writes after it
+	-- the fallback clock (a track with no published tempo) on ClubRig's Beat onsets: the beat's length until two onsets
+	-- have come, a beat at the club set's nominal tempo; an onset gap over two of those is a pause, not a beat
+	NominalBeat = 60 / Kit.Detail.WASH_BPM,
+	OnsetSlowest = 2 * 60 / Kit.Detail.WASH_BPM,
+	-- the lasers' beams (the user, brief 18 items 31 and 32: each beam on its own control, but in order): each unit's
+	-- beams move in groups of GroupMin to GroupMax, each group one rigid fan GroupSpacing (of the yaw's span) between
+	-- its beams; the second unit mirrors the first; LooksAtOnce looks run at once
+	BarBeats = Kit.Detail.WASH_BEATS,
+	GroupMin = 2,
+	GroupMax = 4,
+	GroupSpacing = 0.06,
+	LooksAtOnce = 2,
+	PeakAllBeats = 1,   -- beats every beam is lit for, on a peak drop only
+	-- the room's colours (the user, brief 18 item 35): white is structure (beams, the halo's body, flashes), and one
+	-- accent at a time, violet (atmosphere) or red (energy), never both; the accent changes only on a phrase or a drop.
+	-- Its colours: violet is ClubRig's own (WashA, LensA: LightColorUv, UvViolet), red these. RaveRig hands ClubRig's
+	-- wash its accent through the rig attributes AccentAttr (the light's colour) and AccentLensAttr (the lenses')
+	RedLight = Kit.LightColorRed,
+	RedLens = Kit.Palette.LaserRed[2],
+	AccentAttr = "RaveAccent",
+	AccentLensAttr = "RaveAccentLens",
+	ClubAccents = "Violet,Red", -- Club's wash accent, a phrase each in turn: a little red, in the washes only
+	ClubFixtures = "Wash",      -- what takes the accent at Club besides the lasers (the halo stays white)
+	-- Club's lasers (ClubRig's motion and timing, unchanged): their colour, Accent (the phrase's accent, as the washes),
+	-- White or Blue (the built blue); the accent toned, ClubLaserTone of the way from white to it, under Rave's full
+	ClubLaserColor = "Accent",
+	ClubLaserTone = 0.6,
+	PeakRedBeats = 2,           -- beats the whole room is red, from a peak drop (Rave and Event): briefly
+	-- the room's light at Rave and Event: about this share white, the accent and dark (of the lit, two thirds white
+	-- and a third the accent; the dark follows from the lasers' caps), within Tolerance (rave.sh, halo.luau)
+	Mix = { White = 0.6, Accent = 0.3, Dark = 0.1, Tolerance = 0.1 },
+	Levels = {
+		Rave = {
+			LaserWidth = 1.5,     -- a lit beam's width, times LASER_WIDTH: bolder lines
+			LaserT = Kit.Detail.LASER_T / 2,   -- a lit beam's transparency: half the club show's, stronger
+			LaserBrightness = 1.5, -- a beam's Brightness (the club show's is at most 1)
+			SweepScale = 1.5,     -- the sweep either way of the aim, times LASER_SWEEP: wider
+			SweepBeats = 8,       -- beats for a sweep there and back: two bars, faster than LASER_PERIOD
+			TiltBeats = 16,       -- beats for a tilt up and back (between LASER_RISE and LASER_TILT, never down)
+			PulseBeats = 0.5,     -- beats a stab takes to fall to half (an exponential's time constant)
+			LowFireBeats = 0,     -- between drops: a sparse stab every this many beats; 0 keeps the fan dark there
+			LowShare = 0,         -- the groups each such stab fires
+			DropFanBeats = 4,     -- beats after a drop every group stabs on each beat (under Cap), before the looks
+			-- the looks, two at a time in this order, each pair held LookBars bars (README "ECLIPSE rave")
+			Looks = "cross,alternate,scan,fan,stabs,alternate,chase,scan",
+			LookBars = 16,
+			Density = 0.5,        -- the share of the groups a stab fires
+			SpeedSteps = 1,       -- a group's sweep takes SweepBeats halved or doubled up to this many times
+			Cap = 0.5,            -- the beams lit at once at most, a share of a unit's: about half
+			LitFloor = 0.3,       -- the beams lit at once on average through a drop, at least (rave.sh)
+			FlashEvery = 2,       -- the heads and strobes flash every this many beats from a drop...
+			FlashBeats = 16,      -- ...through this many beats of it: 4 bars
+			RampDoublings = 2,    -- times the build's chase doubles its speed on the way into the drop
+			FlashBoost = 1.15,    -- the heads' and strobes' beat flashes (RaveRig's, not a drop's own) at this many times
+			                      -- their flash brightness: slightly brighter for hard music (the user)
+			Accent = "Red",       -- the accent: red the main one at Rave...
+			DropAccent = "Red",   -- ...and on its drops
+			DropPhrases = 1,      -- phrases from a drop through which DropAccent holds (to the next phrase change after)
+			AccentFixtures = "Wash,Lasers,Halo",
+		},
+		Event = {
+			LaserWidth = 2,
+			LaserT = Kit.Detail.LASER_T / 4,
+			LaserBrightness = 2,
+			SweepScale = 2,
+			SweepBeats = 4,       -- one bar
+			TiltBeats = 8,
+			PulseBeats = 0.35,
+			LowFireBeats = 4,     -- a sparse multi-beam stab each bar between drops
+			LowShare = 0.35,
+			DropFanBeats = 8,
+			Looks = "cross,stabs,alternate,cross,scan,stabs,fan,cross,chase,stabs",
+			LookBars = 8,         -- a phrase: the looks change twice as often as Rave's
+			Density = 0.75,
+			SpeedSteps = 1,
+			Cap = 0.75,           -- up to about three quarters
+			LitFloor = 0.45,
+			FlashEvery = 1,       -- every beat (FLASH_MAX_RATE still caps it)
+			FlashBeats = 32,      -- a whole phrase
+			RampDoublings = 2,
+			FlashBoost = 1.3,     -- over Rave's
+			Accent = "Violet",    -- violet-led...
+			DropAccent = "Red",   -- ...red taking over on drops and peaks
+			DropPhrases = 1,
+			AccentFixtures = "Wash,Lasers,Halo",
+		},
+	},
+	-- HaloShow's values (the overhead loop's show): its shared ones, and each level's own show, Club (a club track on a
+	-- normal night), Rave and Event, each from its own patterns (the user's split, brief 18 item 30)
+	Halo = {
+		ChaseRate = 0.5,      -- lobe spacings the chase steps a beat at Tempo 1: a lobe crosses a spacing every two beats
+		RingLag = 0.5,        -- lobe spacings each ring's chase runs behind the one outside it: the rings interleave
+		SpiralTwist = 0.25,   -- lobe spacings each ring trails the one inside it in the spiral: a corkscrew outward
+		BarBeats = Kit.Detail.WASH_BEATS,   -- a bar: the comet's lap and the bar fill's steps
+		CometTail = 0.15,     -- the share of a turn the comet's tail falls by e over: about a sixth of the ring lit
+		RippleLag = 0.15,     -- beats each ring's ripple starts after the one inside it: the three land within a beat
+		RippleLen = 0.5,      -- beats a ring's ripple pulse lasts: half a beat, the rest of the beat calm
+		ScanBeats = 2,        -- beats between the scanner's meetings: half a bar, on the beat
+		ScanWidth = 0.15,     -- the share of a turn each scanner patch spans
+		SparkleShare = 0.3,   -- the share of the segments sparkle lights each beat: scattered, the chase still reads
+		StrobeOn = 0.25,      -- the share of a beat a strobe stays on: a sharp hit, then dark
+		PumpCurve = 2,        -- the power a beat's pump (and a ripple) falls by: a punch, then most of the beat calm
+		BuildCurve = 2,       -- the power the build's troughs and crests climb to full by: slow, then rushing in
+		PeakHold = 2,         -- a peak drop's flash lasts this many times a drop's
+		EmberBeats = Kit.Detail.WASH_BEATS,   -- beats the break's ember takes to fade in: a bar
+		-- the glow over which a segment counts as lit, for the room's mix of white and accent among the lit
+		-- (Kit.ClubLife.Rave.Mix): the LED walls' rest
+		LitGlow = Kit.Detail.LED_BASE,
+		Levels = {
+			-- smooth, half time, soft and never dark, white only
+			Club = {
+				Patterns = "chase,comet,ripple,counter",
+				Tempo = 0.5,      -- half time: Rave's chase at half its rate (asserted)
+				Lobes = 1,        -- one broad lobe
+				Sharp = 1,        -- a plain raised cosine: soft-edged
+				Lift = 0.3,       -- crests a little over the swell
+				Floor = 0.6,      -- troughs near the swell: a gentle wave, not a chase
+				Min = 0.2,        -- the loop never falls under this, breaks included
+				MaskFloor = 0.8,  -- no masked pattern of its own; the least contrast if one is listed
+				Pump = 0,         -- no beat pump
+				Flash = 0.3,      -- a soft drop flash
+				PeakFlash = 0.45, -- a soft peak flash
+				FlashDecay = 1,   -- beats, the flash's time constant
+				GapBeats = 0,     -- no gap black, no blinder, no strobes
+				BlinderBeats = 0,
+				BlinderBlack = 0,
+				StrobeBeats = 0,
+				Doublings = 1,    -- the build's chase doubles once
+				BlackBeats = 0,   -- no blackout in a break: straight to the ember
+				Ember = 0.5,      -- a soft break glow, a share of the swell
+				AccentBand = 0,   -- white only: no accent anywhere
+				EmberAccent = 0,
+			},
+			-- sharp patterns on the beat, high contrast, white with accent crests; a plain drop flash and pump
+			Rave = {
+				Patterns = "scanner,barfill,halves,alternate,quarters,sparkle",
+				Tempo = 1,        -- on the beat
+				Lobes = 2,        -- two lobes, opposite
+				Sharp = 3,        -- tight lobes
+				Lift = 0.7,       -- crests most of the way to full
+				Floor = 0.15,     -- deep troughs: high contrast
+				Min = 0,
+				MaskFloor = 0.3,  -- an unlit segment of a pattern glows at this share of its chase
+				Pump = 0.2,       -- a firm beat pump in a drop
+				Flash = 0.8,      -- a drop's flash, of the way to full
+				PeakFlash = 1,    -- a peak's flash: full
+				FlashDecay = 1,   -- beats: gone in about a bar
+				GapBeats = 0,     -- no gap black, no blinder, no strobes: Event's
+				BlinderBeats = 0,
+				BlinderBlack = 0,
+				StrobeBeats = 0,
+				Doublings = 2,    -- the build's chase reaches four times its rate on the drop, as the lasers' RampDoublings
+				BlackBeats = Kit.Detail.WASH_BEATS,   -- a break's blackout before its ember: a bar
+				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
+				AccentBand = 0.3, -- the accent on this share of each lobe spacing round its crest: about
+				                  -- Kit.ClubLife.Rave.Mix's accent among the lit (halo.luau's long run)
+				EmberAccent = 1,  -- the break's ember all in the accent
+			},
+			-- double time, the deepest blacks and strongest flashes, white flashes, every drop moment
+			Event = {
+				Patterns = "spiral,strobe,rings",
+				Tempo = 2,        -- double time: Rave's chase at twice its rate (asserted)
+				Lobes = 3,
+				Sharp = 4,        -- the tightest lobes
+				Lift = 1,         -- crests at full
+				Floor = 0,        -- troughs black
+				Min = 0,
+				MaskFloor = 0.1,
+				Pump = 0.3,
+				Flash = 0.95,     -- under PeakFlash, so a peak still reads over a drop
+				PeakFlash = 1,
+				FlashDecay = 1.5,
+				GapBeats = 1,     -- dark for the beat before a mapped drop, full on its first
+				BlinderBeats = 1, -- a peak: full for a beat...
+				BlinderBlack = 1, -- ...dark for a beat...
+				StrobeBeats = Kit.Detail.WASH_BEATS,   -- ...then a bar of strobes, one a beat
+				Doublings = 5,    -- the build's chase reaches 32 times its rate: a solid ring on the drop
+				BlackBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars of blackout in a break
+				Ember = 0.1,      -- the darkest ember
+				AccentBand = 0.3,
+				EmberAccent = 1,
+			},
+		},
+	},
+}
+do
+	local R, D, C = Kit.ClubLife.Rave, Kit.Detail, Kit.ClubLife.Client
+	for level, L in R.Levels do
+		-- the fan's half and the sweep stay inside a quarter turn of the aim, so no beam turns back toward the DJ
+		assert(D.LASER_FAN / 2 + D.LASER_SWEEP * L.SweepScale < 90,
+			"Kit.ClubLife.Rave.Levels." .. level .. ".SweepScale: the sweep turns a beam past a quarter turn")
+		assert(L.LaserT >= 0 and L.LaserT < D.LASER_T, "Kit.ClubLife.Rave.Levels." .. level .. ".LaserT: not stronger")
+		assert(L.FlashBoost >= 1, "Kit.ClubLife.Rave.Levels." .. level .. ".FlashBoost: dimmer than a flash")
+	end
+	assert(R.Levels.Event.FlashBoost >= R.Levels.Rave.FlashBoost, "Kit.ClubLife.Rave.Levels: Event's FlashBoost under Rave's")
+	local Ra, Ev = R.Levels.Rave, R.Levels.Event
+	assert(Ev.Cap >= Ra.Cap and Ev.LitFloor > Ra.LitFloor and Ev.Density >= Ra.Density and Ev.SweepBeats <= Ra.SweepBeats,
+		"Kit.ClubLife.Rave.Levels: Event's lasers under Rave's")
+	assert(R.GroupMin >= 2 and R.GroupMax <= 4 and R.GroupMin <= R.GroupMax and R.LooksAtOnce <= 2,
+		"Kit.ClubLife.Rave: the beam groups (2 to 4) or the looks at once (2 at most)")
+	for level, L in R.Levels do
+		local where = "Kit.ClubLife.Rave.Levels." .. level
+		assert(L.LitFloor < L.Cap and L.Cap <= 1, where .. ": LitFloor over Cap")
+		assert(L.LookBars * R.BarBeats % R.PhraseBeats == 0, where .. ".LookBars: not whole phrases")
+		-- every sweep period a whole number of beats, so each turn falls on a beat or half-beat
+		assert(L.SweepBeats % 2 ^ L.SpeedSteps == 0 and L.SweepBeats / 2 ^ L.SpeedSteps >= 1 and L.TiltBeats % 1 == 0,
+			where .. ": a sweep period off the beat grid")
+	end
+	-- the published attributes: plain values as they are, the hard tracks comma-joined
+	local function publish(prefix, t)
+		for name, value in t do
+			if type(value) ~= "table" then
+				C[prefix .. name] = value
+			end
+		end
+		for level, L in t.Levels do
+			for name, value in L do
+				C[prefix .. level .. "_" .. name] = value
+			end
+		end
+	end
+	publish("Rave_", R)
+	publish("RaveHalo_", R.Halo)
+	C.Rave_Hard = table.concat(R.Hard, ",")
+	-- the red's colours, by name (a Color3 is a value, never a table, but say so where the loop's test could skip it)
+	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens
+	-- the accent's share of the lit beams: the Mix's accent of its lit
+	C.Rave_AccentLit = R.Mix.Accent / (R.Mix.White + R.Mix.Accent)
+	assert(math.abs(R.Mix.White + R.Mix.Accent + R.Mix.Dark - 1) < 1e-9, "Kit.ClubLife.Rave.Mix: not whole")
+	assert(R.PeakRedBeats >= R.PeakAllBeats, "Kit.ClubLife.Rave.PeakRedBeats: under PeakAllBeats")
+end
+do
+	-- the loop's levels: Event at least as strong as Rave, and Rave as Club, in every way; the flashes, shares and
+	-- tempos in range
+	local H = Kit.ClubLife.Rave.Halo
+	local order = { H.Levels.Club, H.Levels.Rave, H.Levels.Event }
+	local names = { "Club", "Rave", "Event" }
+	for k = 2, #order do
+		local lo, hi = order[k - 1], order[k]
+		local what = "Kit.ClubLife.Rave.Halo.Levels." .. names[k] .. "."
+		for _, name in { "Tempo", "Lobes", "Sharp", "Lift", "Pump", "Flash", "PeakFlash", "FlashDecay", "GapBeats",
+			"BlinderBeats", "BlinderBlack", "StrobeBeats", "Doublings", "BlackBeats", "AccentBand", "EmberAccent" } do
+			assert(hi[name] >= lo[name], what .. name .. ": under " .. names[k - 1] .. "'s")
+		end
+		for _, name in { "Floor", "Min", "MaskFloor", "Ember" } do
+			assert(hi[name] <= lo[name], what .. name .. ": over " .. names[k - 1] .. "'s")
+		end
+	end
+	local rave = H.Levels.Rave
+	assert(H.Levels.Club.Tempo == rave.Tempo / 2, "Kit.ClubLife.Rave.Halo.Levels.Club.Tempo: not half Rave's")
+	assert(H.Levels.Event.Tempo == rave.Tempo * 2, "Kit.ClubLife.Rave.Halo.Levels.Event.Tempo: not double Rave's")
+	for level, L in H.Levels do
+		local what = "Kit.ClubLife.Rave.Halo.Levels." .. level .. "."
+		for _, name in { "Lift", "Floor", "Min", "MaskFloor", "Pump", "Flash", "PeakFlash", "Ember", "AccentBand",
+			"EmberAccent" } do
+			assert(L[name] >= 0 and L[name] <= 1, what .. name .. ": not 0..1")
+		end
+		assert(L.PeakFlash >= L.Flash, what .. "PeakFlash: under its Flash")
+	end
+	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
+	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
+end
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
