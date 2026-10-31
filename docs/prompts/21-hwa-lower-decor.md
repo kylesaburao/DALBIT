@@ -107,3 +107,8 @@ Review follow-ups (2026-10-31; an independent Sonnet review found no real defect
     drifted from main. Queued for the director to assign.
 17. The scroll lines (the user, as builder1 recommended): 달빛아래, 밝은달밤, 달이뜬다 and 보름달빛,
     one per scroll, read top to bottom, built from jamo strokes with a seal below.
+18. The scroll seal (the user, 2026-10-31: "Seal red, add to Palette"): the 낙관 under each scroll's
+    text is in Palette Oxblood and reads as a stray black block in HWA's low light. Add one Palette
+    colour, SealRed, about rgb(178, 40, 30) (vermilion), used only for the scroll seals, and
+    record it in README section 7 the way celadon and UNBROKEN's LaserRed are. Ink.calligraphy
+    draws the seal in it. builder1 deploys it in a small Lower/HwaDecor turn, diffed against live.
