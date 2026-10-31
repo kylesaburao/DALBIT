@@ -3,7 +3,7 @@
 -- with its lights on hidden carriers); moving heads (a base on a ring clamp, a yoke that pans, a head
 -- that tilts, a lens with its SpotLight) and strobes hung under the halo; flown line arrays on cables,
 -- ceiling and wall speakers, booth monitors and the DJ's speaker stacks; the DJ gear on the club console; LED
--- walls of named panels; the blue lasers and the heads' burst beams (item 17); haze machines and the colour
+-- walls of named panels; the lasers and the heads' burst beams (item 17); haze machines and the colour
 -- wash's haze over the pit (item 17); the pit's lit
 -- nosings; the flush door's HWA face (LED frame, violet leak, backlit plaque); thin LED lines on a facade
 -- run's mullions and sill; the table pucks (item 15). Each builds into the model it is given, or returns a new Model the caller parents;
@@ -891,14 +891,15 @@ local function toEdge(r, x, y, dx, dy)
 	return t
 end
 
--- A blue laser `name` (the user: blue only) standing on z at plan (x, y), aimed along plan yaw `yaw`: a base plate,
--- a U yoke, the emitter (cooling fins on top) and its ClubBlue lens, raised on a LASER_STAND post should the lens's
+-- A laser `name` standing on z at plan (x, y), aimed along plan yaw `yaw`: a base plate, a U yoke, the emitter (cooling
+-- fins on top) and its lens (ClubBlue as built; Build.ClubRig and RaveRig light it in its beams' colour while they fire
+-- and dim it while they are off), raised on a LASER_STAND post should the lens's
 -- centre stand below zMin; on the lens's front face an Attachment Origin and per beam an Attachment Target
 -- (Index attribute), the fan's beams spread evenly over LASER_FAN and tilted LASER_RISE up (the fan never
 -- points down), each ending at rest where it leaves the plan rect `bounds` (the club's walls and glass) or
 -- meets the ceiling zCeil, whichever is nearer, with a thin LightColorBlue Beam from Origin to it, built dark
--- (disabled): the fan's rest is its idle state. Build.ClubRig fires the fan on peaks, sweeps, spreads and tilts
--- it (upward only) and ends each beam where a ray along it hits.
+-- (disabled): the fan's rest is its idle state. Build.ClubRig fires the fan on bursts, sweeps, spreads and tilts
+-- it (upward only) and ends each beam where a ray along it hits; RaveRig colours the beams white or the accent.
 -- Returns the model.
 function Club.laser(name, x, y, z, yaw, bounds, zMin, zCeil)
 	local m = model(name)
