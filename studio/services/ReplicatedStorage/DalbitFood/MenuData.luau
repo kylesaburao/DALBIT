@@ -1,0 +1,338 @@
+-- The menu's data (phase 6b1, decisions 3, 30 to 33, 36, 38 and 66 to 67; 6c-design 11 and 31; Kit.Food.Menu): pure Luau on
+-- plain values, shared by the server (ServerScriptService.DalbitFood.Menu publishes the items; MenuRules holds a client's
+-- order to them) and the MENU panel (ReplicatedStorage.DalbitFood.MenuPanel), and driven by the offline tests
+-- (studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau). No game access, no requires.
+-- An item has:
+--   key       its name in a basket and in a ticket
+--   name      the romanized name, in capitals
+--   english   the English line under it, in capitals
+--   category  the tab it belongs to, one of Kit.Food.Menu.Categories
+--   class     the kitchen class, one of Kit.Food.Menu.Classes (Kit.Food.Table.KitchenClass maps it to the kitchen's
+--             Drink, Banchan, Plate, Stew or MeatSet; MeatThin, MeatThick and Set are a MeatSet whose grill class
+--             (Kit.Food.Table.GrillClass) and cut (Kit.Food.Table.CutKind) follow from the class)
+--   places    where it may be ordered, a list of Kit.Food.Menu.Places (the tablets' Place values; 6b1 serves Grill and
+--             Trench, 6b2 the rest)
+--   glyph     the name of its vector shape in the panel (one of MenuData.glyphs)
+--   Optional:
+--   meat      "Beef" or "Pork", the tone ramp of a MeatThin or MeatThick item's cut (Kit.Food.Models.Tones)
+--   also      other categories that list it as well as `category` (a list of Kit.Food.Menu.Categories)
+--   refill    true on the one item that is the banchan refill job (REFILL BANCHAN: free, class Banchan), not new dishes;
+--             the menu has no prices, and nothing charges for any item (the check shows 0 WON, decision 41)
+--   tag       a small chip on its row, in capitals (the UNBROKEN wordmark on the K-pop items, decision 66)
+--   unlock    the name of a player attribute; the item is shown and may be ordered only while that attribute is true on
+--             the player. A tab can carry one too (MenuData.tabs): it is shown only while its attribute is true. The
+--             panel reads the attribute on the local player (MenuData.visible, MenuData.tabShown); MenuRules.basket
+--             reads it again on the server (rules.unlocked) and refuses a locked item whatever the client sent.
+-- The vocabulary is read from `V`, Kit.Food.Menu's values by name (a table on the server, an attribute reader on a
+-- client).
+-- A basket: { [itemKey] = count }, a count a whole number of one or more.
+-- ModuleScript at ReplicatedStorage.DalbitFood.MenuData. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/MenuData.luau in the project folder.
+local MenuData = {}
+
+export type Item = {
+	key: string,
+	name: string,
+	english: string,
+	category: string,
+	class: string,
+	places: { string },
+	glyph: string,
+	meat: string?,
+	also: { string }?,
+	tag: string?,
+	refill: boolean?,
+	unlock: string?,
+}
+export type Basket = { [string]: number }
+-- reads a player attribute by name (nil when unset): `function(name) return player:GetAttribute(name) end`
+export type Attribute = (name: string) -> any
+
+-- why a basket or an item is refused
+MenuData.Reason = {
+	NotATable = "NotATable", -- not a table
+	UnknownItem = "UnknownItem", -- a key that is no item's (or not a string)
+	BadCount = "BadCount", -- a count that is not a whole number of one or more
+	BadItem = "BadItem", -- an item whose fields are missing, the wrong type or off the vocabulary
+	DuplicateKey = "DuplicateKey", -- two items with one key
+	BadTabs = "BadTabs", -- a tab that is no category, or whose unlock is not an attribute name
+}
+local Reason = MenuData.Reason
+
+-- The shapes the panel draws a row's glyph from (decision 67): one per category, and the soju bottle, the coupe (the
+-- champagne tower), the lightstick, the ttukbaegi pot (the stews) and the crescent (Moonlight's signatures).
+MenuData.glyphs = { "grate", "board", "plate", "glass", "scoop", "crescent", "bottle", "coupe", "lightstick", "pot" }
+
+-- The player attribute the UMBRA FOUND badge sets (6c-design 30): AFTER DARK's tab and drinks wait for it.
+local UMBRA_FOUND = "Profile_UmbraFound"
+
+-- The tabs that are gated: a tab's name (one of Kit.Food.Menu.Categories) to { unlock = the player attribute that
+-- shows it }. Every other tab is always shown (a tab with nothing to list at the table's place is left out by the panel).
+MenuData.tabs = {
+	["AFTER DARK"] = { unlock = UMBRA_FOUND }, -- 6c-design 31: UMBRA's secret list, once the badge is held
+} :: { [string]: { unlock: string } }
+
+-- Where an item may be ordered (decision 30). The grill tables and the communal trench get everything that belongs to no
+-- other venue; the bars, the lounges and the cart get drinks, cooked plates, stews and desserts and no raw meat; ECLIPSE
+-- gets drinks only; the jeongja gets tea, drinks and desserts. An item named for one venue (UMBRA's, the champagne
+-- tower, the tea set) is served there only.
+local TABLE = { "Grill", "Trench" }
+local DRINK = { "Grill", "Trench", "GlassBar", "Umbra", "Eclipse", "Cart", "Jeongja" }
+local COOKED = { "Grill", "Trench", "GlassBar", "Umbra", "Cart" }
+local SWEET = { "Grill", "Trench", "GlassBar", "Umbra", "Cart", "Jeongja" }
+local UMBRA = { "Umbra" }
+local ECLIPSE = { "Eclipse" }
+local JEONGJA = { "Jeongja" }
+
+-- one item; `extra` adds the optional fields (meat, also, tag, unlock)
+local function item(key: string, name: string, english: string, category: string, class: string, places: { string },
+	glyph: string, extra: { [string]: any }?): Item
+	local it = { key = key, name = name, english = english, category = category, class = class, places = table.clone(places), glyph = glyph }
+	for field, value in extra or {} do
+		it[field] = if type(value) == "table" then table.clone(value) else value
+	end
+	return it
+end
+local SIGNATURE = { "SIGNATURE" } -- the house showpieces are listed under SIGNATURE as well as in their own tab
+local AFTER_DARK = { "AFTER DARK" }
+
+-- The items, in the order the panel lists each category.
+MenuData.items = {
+	-- GRILL: raw cuts for the table grill (decision 31)
+	item("Samgyeopsal", "SAMGYEOPSAL", "PORK BELLY", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	item("Moksal", "MOKSAL", "PORK NECK", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	item("Hangjeongsal", "HANGJEONGSAL", "PORK JOWL", "GRILL", "MeatThick", TABLE, "grate", { meat = "Pork" }),
+	item("Chadolbaegi", "CHADOLBAEGI", "THIN-SLICED BRISKET", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
+	item("HanwooRibeye", "HANWOO RIBEYE", "KOREAN BEEF RIBEYE", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
+	item("HanwooGalbi", "HANWOO GALBI", "KOREAN BEEF SHORT RIB", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
+	item("YangnyeomGalbi", "YANGNYEOM GALBI", "MARINATED SHORT RIB", "GRILL", "MeatThick", TABLE, "grate", { meat = "Beef" }),
+	item("Bulgogi", "BULGOGI", "SOY-MARINATED BEEF", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
+	item("BeefTongue", "BEEF TONGUE", "SLICED THIN FOR THE GRILL", "GRILL", "MeatThin", TABLE, "grate", { meat = "Beef" }),
+	item("MoonriseCut", "MOONRISE CUT", "SOY-PEAR GLAZED SHORT RIB", "GRILL", "MeatThick", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
+	item("HanwooOmakase", "HANWOO OMAKASE", "CHEF'S FIVE BEEF CUTS", "GRILL", "Set", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
+	item("WagyuFlight", "CULTIVATED WAGYU FLIGHT", "LAB-GROWN A5, THREE GRADES", "GRILL", "MeatThin", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
+
+	-- SETS: meat for the whole table
+	item("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF FOR THE TABLE", "SETS", "Set", TABLE, "board"),
+	item("PorkSet", "PORK SET", "PORK CUTS FOR THE TABLE", "SETS", "Set", TABLE, "board", { meat = "Pork" }),
+	item("SixHundredBoard", "600 M BOARD", "SHARING BOARD, CUTS AND SSAM", "SETS", "Set", TABLE, "crescent", { also = SIGNATURE }),
+
+	-- PLATES: the free banchan refill first, then cooked plates and stews
+	item("RefillBanchan", "REFILL BANCHAN", "MORE SIDES, ON THE HOUSE", "PLATES", "Banchan", TABLE, "plate", { refill = true }),
+	item("DoenjangJjigae", "DOENJANG JJIGAE", "SOYBEAN PASTE STEW", "PLATES", "Stew", COOKED, "pot"),
+	item("KimchiJjigae", "KIMCHI JJIGAE", "SPICY KIMCHI STEW", "PLATES", "Stew", COOKED, "pot"),
+	item("GyeranJjim", "GYERAN-JJIM", "FLUFFY STEAMED EGG", "PLATES", "Stew", COOKED, "pot"),
+	item("MidnightNaengmyeon", "MIDNIGHT NAENGMYEON", "BLACK BUCKWHEAT, ICE BROTH", "PLATES", "Plate", COOKED, "crescent", { also = SIGNATURE }),
+	item("Japchae", "JAPCHAE", "GLASS NOODLES, VEGETABLES", "PLATES", "Plate", COOKED, "plate"),
+	item("KimchiFriedRice", "KIMCHI FRIED RICE", "WOK-FRIED RICE, KIMCHI", "PLATES", "Plate", COOKED, "plate"),
+	item("HaemulPajeon", "HAEMUL PAJEON", "SEAFOOD SCALLION PANCAKE", "PLATES", "Plate", COOKED, "plate"),
+	item("SteamedRice", "STEAMED RICE", "BOWL OF WHITE RICE", "PLATES", "Plate", COOKED, "plate"),
+
+	-- DRINKS: real drinks (decision 35); the bars make them (6c-design 11)
+	item("Soju", "SOJU", "ORIGINAL, SERVED ICE COLD", "DRINKS", "Drink", DRINK, "bottle"),
+	item("GrapefruitSoju", "GRAPEFRUIT SOJU", "SOJU AND FRESH GRAPEFRUIT", "DRINKS", "Drink", DRINK, "bottle"),
+	item("YujaSoju", "YUJA SOJU", "SOJU AND YUJA CITRUS", "DRINKS", "Drink", DRINK, "bottle"),
+	item("Beer", "BEER", "COLD DRAFT LAGER", "DRINKS", "Drink", DRINK, "glass"),
+	item("Somaek", "SOMAEK", "SOJU STIRRED INTO BEER", "DRINKS", "Drink", DRINK, "glass"),
+	item("Makgeolli", "MAKGEOLLI", "MILKY RICE WINE", "DRINKS", "Drink", DRINK, "glass"),
+	item("BarleyTea", "BARLEY TEA", "ROASTED BARLEY TEA", "DRINKS", "Drink", DRINK, "glass"),
+	item("Eclipse", "ECLIPSE", "BLACK SOJU, VIOLET CITRUS", "DRINKS", "Drink", DRINK, "glass"),
+	item("FullMoon", "FULL MOON", "YUJA AND HONEY HIGHBALL", "DRINKS", "Drink", DRINK, "glass"),
+	item("Halo", "HALO", "OMIJA AND PEAR, NO ALCOHOL", "DRINKS", "Drink", DRINK, "glass"),
+	item("Moonwater", "MOONWATER", "YUJA SODA, BLUE TO VIOLET", "DRINKS", "Drink", DRINK, "crescent", { also = SIGNATURE }),
+	item("UmbraOldFashioned", "UMBRA OLD FASHIONED", "BOURBON, JUJUBE, BLACK SUGAR", "DRINKS", "Drink", UMBRA, "glass", { also = AFTER_DARK }),
+	item("ChampagneTower", "DALBIT CHAMPAGNE TOWER", "STACKED COUPES FOR THE BOOTH", "DRINKS", "Drink", ECLIPSE, "coupe"),
+
+	-- DESSERTS
+	item("BlackSesameMoon", "BLACK SESAME MOON", "BLACK SESAME PUDDING", "DESSERTS", "Dessert", SWEET, "scoop"),
+	item("CloudlineBingsu", "CLOUDLINE BINGSU", "SHAVED MILK ICE, INJEOLMI", "DESSERTS", "Dessert", SWEET, "crescent", { also = SIGNATURE }),
+	item("Hotteok", "HOTTEOK", "FILLED SWEET PANCAKE", "DESSERTS", "Dessert", SWEET, "scoop"),
+	item("BlackoutChocolate", "BLACKOUT CHOCOLATE", "MELTING DOME, WARM CARAMEL", "DESSERTS", "Dessert", SWEET, "crescent", { also = SIGNATURE }),
+	item("PineCloudTeaSet", "PINE CLOUD TEA SET", "PINE-NEEDLE TEA, YAKGWA", "DESSERTS", "Dessert", JEONGJA, "scoop"),
+
+	-- SIGNATURE: the K-pop items of UNBROKEN (decisions 36, 37 and 66); the house showpieces above are listed here too
+	item("StageCornDogs", "STAGE CORN DOGS", "FIVE MOZZARELLA CORN DOGS", "SIGNATURE", "Plate", COOKED, "crescent", { tag = "UNBROKEN" }),
+	item("LightstickSoda", "LIGHTSTICK SODA", "GRAPEFRUIT SODA, GLOW STICK", "SIGNATURE", "Drink", DRINK, "lightstick", { tag = "UNBROKEN" }),
+
+	-- AFTER DARK: UMBRA's secret list (6c-design 11 and 31), shown once the UMBRA FOUND badge is held; the OLD FASHIONED
+	-- above is on the regular UMBRA menu and listed here too
+	item("OxbloodNegroni", "OXBLOOD NEGRONI", "GIN, CAMPARI, OMIJA", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
+	item("WalnutSmoke", "WALNUT SMOKE", "BOURBON, WALNUT, SMOKE", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
+	item("Gramophone", "GRAMOPHONE", "RUM, BLACK SESAME, CREAM", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
+	item("BlueHour", "BLUE HOUR", "GIN, YUJA, BUTTERFLY PEA", "AFTER DARK", "Drink", UMBRA, "glass", { unlock = UMBRA_FOUND }),
+} :: { Item }
+
+-- the words of a comma-separated list of the vocabulary (Categories, Classes, Places) as a set, and as a list
+local function words(list: string): ({ string }, { [string]: boolean })
+	local ordered, set = string.split(list, ","), {}
+	for _, word in ordered do
+		set[word] = true
+	end
+	return ordered, set
+end
+
+-- The categories of `V` in the panel's order.
+function MenuData.categories(V): { string }
+	return (words(V.Categories))
+end
+
+-- a text on the menu is in capitals and has no middle dot (the house's screen text)
+local glyphs = {}
+for _, name in MenuData.glyphs do
+	glyphs[name] = true
+end
+
+local function shown(text: any): boolean
+	return type(text) == "string" and text ~= "" and text == string.upper(text) and not string.find(text, "\u{B7}")
+end
+
+-- Whether `item` is an item of `V`'s vocabulary, and the reason when not (BadItem).
+function MenuData.check(item: any, V): (boolean, string?)
+	if type(item) ~= "table" then
+		return false, Reason.BadItem
+	end
+	local _, categories = words(V.Categories)
+	local _, classes = words(V.Classes)
+	local _, places = words(V.Places)
+	local ok = type(item.key) == "string" and item.key ~= ""
+		and shown(item.name) and shown(item.english)
+		and categories[item.category] == true and classes[item.class] == true
+		and type(item.places) == "table" and #item.places > 0
+		and glyphs[item.glyph] == true
+		and (item.meat == nil or (type(item.meat) == "string" and item.meat ~= ""))
+		and (item.tag == nil or shown(item.tag))
+		and (item.refill == nil or type(item.refill) == "boolean")
+		and (item.unlock == nil or (type(item.unlock) == "string" and item.unlock ~= ""))
+		and (item.also == nil or type(item.also) == "table")
+	if ok then
+		for _, place in item.places do
+			ok = ok and places[place] == true
+		end
+		for _, other in item.also or {} do
+			ok = ok and categories[other] == true and other ~= item.category
+		end
+	end
+	return ok, if ok then nil else Reason.BadItem
+end
+
+-- Whether `tabs` (MenuData.tabs) names only categories of `V` and gives each an attribute name to wait for; the reason
+-- (BadTabs) and the first fault's tab when not.
+function MenuData.checkTabs(tabs: any, V): (boolean, string?, any?)
+	local _, categories = words(V.Categories)
+	for name, tab in tabs do
+		if categories[name] ~= true or type(tab) ~= "table" or type(tab.unlock) ~= "string" or tab.unlock == "" then
+			return false, Reason.BadTabs, name
+		end
+	end
+	return true, nil, nil
+end
+
+-- Whether every item of `items` passes check and no two share a key; the reason, and the first fault's key or place in
+-- the list, when not.
+function MenuData.checkAll(items: { any }, V): (boolean, string?, any?)
+	local seen = {}
+	for i, item in items do
+		local ok, reason = MenuData.check(item, V)
+		if not ok then
+			return false, reason, i
+		end
+		if seen[item.key] then
+			return false, Reason.DuplicateKey, item.key
+		end
+		seen[item.key] = true
+	end
+	return true, nil, nil
+end
+
+-- The item of `items` with this key, nil when none.
+function MenuData.find(items: { Item }, key: any): Item?
+	for _, item in items do
+		if item.key == key then
+			return item
+		end
+	end
+	return nil
+end
+
+-- The items of `items` listed under `category` (their own, and the ones that name it in `also`) that may be ordered at
+-- `place` (any place when nil), in the list's order. Locks are not looked at here (MenuData.visible).
+function MenuData.list(items: { Item }, category: string, place: string?): { Item }
+	local out = {}
+	for _, item in items do
+		local listed = item.category == category or (item.also ~= nil and table.find(item.also, category) ~= nil)
+		if listed and (place == nil or table.find(item.places, place)) then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Whether an item or a tab (anything that may carry `unlock`) is open to the player whose attributes `attribute` reads:
+-- it has no lock, or the attribute it names is true. With no reader (nil) only the unlocked are open.
+function MenuData.unlocked(entry: { unlock: string? }, attribute: Attribute?): boolean
+	if entry.unlock == nil then
+		return true
+	end
+	return attribute ~= nil and attribute(entry.unlock) == true
+end
+
+-- What the panel lists under `category` at `place` for this player: MenuData.list without the locked items, and
+-- nothing at all while the category's tab (MenuData.tabs) is locked.
+function MenuData.visible(items: { Item }, category: string, place: string?, attribute: Attribute?): { Item }
+	local tab = MenuData.tabs[category]
+	if tab ~= nil and not MenuData.unlocked(tab, attribute) then
+		return {}
+	end
+	local out = {}
+	for _, item in MenuData.list(items, category, place) do
+		if MenuData.unlocked(item, attribute) then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+-- Whether the panel shows the tab `category` at `place` for this player: something is listed under it (MenuData.visible).
+function MenuData.tabShown(items: { Item }, category: string, place: string?, attribute: Attribute?): boolean
+	return #MenuData.visible(items, category, place, attribute) > 0
+end
+
+-- How many items a basket holds.
+function MenuData.total(basket: Basket): number
+	local n = 0
+	for _, count in basket do
+		n += count
+	end
+	return n
+end
+
+-- A basket's lines: how many different items it holds.
+function MenuData.lines(basket: Basket): number
+	local n = 0
+	for _ in basket do
+		n += 1
+	end
+	return n
+end
+
+-- `basket` as a new basket when it is one of `items`: a table whose every key is an item's and whose every count is a
+-- whole number of one or more (an empty basket passes); otherwise nil and the first reason (NotATable, UnknownItem,
+-- BadCount).
+function MenuData.basket(items: { Item }, basket: any): (Basket?, string?)
+	if type(basket) ~= "table" then
+		return nil, Reason.NotATable
+	end
+	local clean = {}
+	for key, count in basket do
+		if type(key) ~= "string" or MenuData.find(items, key) == nil then
+			return nil, Reason.UnknownItem
+		end
+		if type(count) ~= "number" or count ~= count or count < 1 or count % 1 ~= 0 then
+			return nil, Reason.BadCount
+		end
+		clean[key] = count
+	end
+	return clean, nil
+end
+
+return MenuData
