@@ -22,7 +22,7 @@
 --
 -- The stub block makes Enum an inexhaustible table (any index or call gives another), Color3 and Vector3 plain
 -- tables of their arguments, and `script.Parent.Plan` the string "./Plan", which Kit's own `require(...)` resolves
--- next to the copy. The values below are the tests' own where they are numbers (the roster's 22, the posts Life
+-- next to the copy. The values below are the tests' own where they are numbers (the roster's 23, the posts Life
 -- knows), so a Kit tune does not move them unless the roster itself changes.
 
 -- BEGIN STUBS
@@ -119,8 +119,8 @@ local LIFE_POSTS = {
 	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true,
 }
 local LIFE_PICKUPS = { Pass = true, ServiceLift = true }
--- the roster's size (the user's round 2 and brief 14 §5 item 8)
-local ROSTER = 22
+-- the roster's size (the user's round 2, brief 14 §5 item 8 and brief 22 item 12)
+local ROSTER = 23
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -230,7 +230,7 @@ test("a Work gap and a Dj loop are consistent", function()
 end)
 
 -- ---------------------------------------------------------------- staff
-test("Kit.Npc.Staff: 22 entries, unique names", function()
+test("Kit.Npc.Staff: 23 entries, unique names", function()
 	eq(#N.Staff, ROSTER, "roster size")
 	local seen = {}
 	for _, e in N.Staff do
