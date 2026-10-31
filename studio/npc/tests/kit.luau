@@ -576,8 +576,17 @@ test("a lift's door stays open past a party's walk to or from it", function()
 	truthy(L.OpenHold > N.WalkPatience, string.format("Lifts.OpenHold %s <= WalkPatience %s", tostring(L.OpenHold), tostring(N.WalkPatience)))
 end)
 
-test("a lift's door stays open past a leaving guest's step to it", function()
-	truthy(N.BoardPatience > 0 and L.OpenHold > N.BoardPatience, string.format("BoardPatience %s, Lifts.OpenHold %s", tostring(N.BoardPatience), tostring(L.OpenHold)))
+test("a boarding party holds a lift's doors briefly: under OpenHold and a party's patience on one call", function()
+	truthy(L.BoardHold > 0 and L.BoardHold < L.OpenHold and L.BoardHold < N.LiftWait, string.format(
+		"BoardHold %s, OpenHold %s, LiftWait %s", tostring(L.BoardHold), tostring(L.OpenHold), tostring(N.LiftWait)))
+	truthy(N.BoardPatience == nil, "Kit.Npc still has BoardPatience (BoardHold replaces it)")
+	truthy(L.BoardPitch > 0 and L.BoardPitch < L.SpotGap, "BoardPitch is a finer grid than the spots'")
+	eq(L.HeldAttribute, "DoorHeld", "the cars' held attribute (the door frames' amber strip reads it)")
+end)
+
+test("a landed party holds a lift's doors briefly: under OpenHold and a party's patience on one call", function()
+	truthy(L.ExitHold > 0 and L.ExitHold < L.OpenHold and L.ExitHold < N.LiftWait, string.format(
+		"ExitHold %s, OpenHold %s, LiftWait %s", tostring(L.ExitHold), tostring(L.OpenHold), tostring(N.LiftWait)))
 end)
 
 test("a walker re-plans before it is stuck; no walk timeout is left", function()
@@ -675,8 +684,8 @@ test("the emote wheel's stop states and priority are real names, and its button 
 	truthy(E.StopSpeed > 0, "StopSpeed")
 	truthy(string.find(E.StopStates, "Jumping", 1, true) and string.find(E.StopStates, "Seated", 1, true), "StopStates")
 	eq(E.Priority, "Action", "Priority")
-	truthy(string.find(Kit.Display.EdgeButtons, "Emote", 1, true), "Kit.Display.EdgeButtons has no Emote")
-	eq(E.StaffAttribute, Kit.Atmosphere.Staff.attribute, "StaffAttribute")
+	truthy(table.find(string.split(Kit.Display.EdgeButtons, ","), E.EdgeSelf),
+		"Kit.Display.EdgeButtons has no " .. E.EdgeSelf)
 	eq(E.ButtonSize, CL.Client.ButtonSize, "ButtonSize")
 	eq(E.ButtonGap, CL.Client.ButtonGap, "ButtonGap")
 	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")

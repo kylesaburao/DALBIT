@@ -139,8 +139,9 @@ end)
 -- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it, on Kit's own values); here the panel
 -- beside it, on the tests' own copy of the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order
 -- (Kit.Display.EdgeButtons).
-local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
-local EDGE = "Settings,Dance,Staff,Emote,Photo"
+local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16,
+	RowGap = 8 }
+local EDGE = "Settings,Staff,Dance,Emote,Photo,Events"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
 local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
 	{ 1366, 768, 36 } }
@@ -151,7 +152,7 @@ test("panel: beside the gear and on screen", function()
 		local w, h = screen[1], screen[2] - screen[3]
 		local s = SettingsRules.scale(screen[2], P)
 		for _, staff in { true, false } do
-			local slot = EdgeSlot.place(EDGE, "Settings", { Staff = staff }, h, s, P) :: EdgeSlot.Slot
+			local slot = EdgeSlot.place(EDGE, "Settings", { Staff = staff, Dance = true }, h, s, P) :: EdgeSlot.Slot
 			local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
 			local where = w .. "x" .. screen[2] .. (if staff then " staff" else "")
 			local pRight, top, ph = SettingsRules.panel(right, centre, size, PANEL_H * s, h, s, P)
@@ -160,20 +161,41 @@ test("panel: beside the gear and on screen", function()
 	end
 end)
 
-test("gear: its dots", function()
-	local rows, columns, lit = SettingsRules.dots(
-		"....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
-			.. "..#######..,.#########.,.##.###.##.,....###....")
-	truthy(rows == 11 and columns == 11, "11 by 11")
-	local set = {}
-	for _, d in lit do
-		set[d[1] .. "," .. d[2]] = true
+test("panel: cut short (and scrolling) only when its content is taller than the screen's margins allow", function()
+	local w, h = 1920, 1080 - 58 -- the tests' own: a desktop under the topbar's inset
+	local s = SettingsRules.scale(1080, P)
+	local slot = EdgeSlot.place(EDGE, "Settings", { Staff = true, Dance = true }, h, s, P) :: EdgeSlot.Slot
+	local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
+	local room = h - 2 * P.ScreenMargin * s
+	local _, _, fitH, fitCut = SettingsRules.panel(right, centre, size, room, h, s, P)
+	truthy(fitH == room and fitCut == false, "content that fits exactly: not cut, no scroll bar")
+	local _, _, tallH, tallCut = SettingsRules.panel(right, centre, size, room + 1, h, s, P)
+	truthy(tallH == room and tallCut == true, "a pixel taller: cut to the margins, the scroll bar shown")
+end)
+
+test("gear: a ring with square teeth proud of it, inside its circle, the hole open", function()
+	-- the tests' own: a 32-unit gear (half a 64-unit disc), 4-unit ring, six teeth 6 wide, a third of the radius long
+	local size, weight, teeth, width, share = 32, 4, 6, 6, 1 / 3
+	local art = SettingsRules.gear(size, weight, teeth, width, share)
+	local outer = size / 2
+	local edge = art.ring + weight / 2 -- the ring's outer edge
+	truthy(#art.bars == teeth, "a bar per tooth")
+	near(outer - edge, outer * share, "the teeth stand a share of the radius proud of the ring")
+	truthy(art.ring - weight / 2 > 0, "the ring's hole open")
+	for i, b in art.bars do
+		local r = math.sqrt(b.x * b.x + b.y * b.y)
+		near(b.width, width, "tooth " .. i .. "'s width")
+		truthy(b.width > weight, "tooth " .. i .. " wider than the ring's line")
+		-- a radial bar: its outer end on the circle, its inner corners on the ring's outer edge
+		near(r + b.length / 2, outer, "tooth " .. i .. " reaches the circle")
+		near((r - b.length / 2) ^ 2 + (b.width / 2) ^ 2, edge * edge, "tooth " .. i .. "'s corners on the ring")
+		-- along its radius: its rotation and its direction from the centre the same line (either way)
+		near(math.sin(math.atan2(b.y, b.x) - math.rad(b.rotation)), 0, "tooth " .. i .. " radial")
 	end
-	for _, d in lit do
-		truthy(set[d[2] .. "," .. d[1]], "symmetric about the diagonal")
-		truthy(set[(12 - d[1]) .. "," .. d[2]], "symmetric top to bottom")
-	end
-	truthy(not set["6,6"], "a hole in the hub")
+	-- neighbouring teeth clear of each other where they meet the ring: the arc between centres wider than a tooth
+	truthy(2 * math.pi * edge / teeth > width, "the teeth apart")
+	near(art.bars[1].x, 0, "the first tooth at the top")
+	truthy(art.bars[1].y < 0, "the first tooth above the centre")
 end)
 
 -- ---------------------------------------------------------------- the Mixer's grouping
