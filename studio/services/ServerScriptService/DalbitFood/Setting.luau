@@ -597,7 +597,8 @@ local function dress(s: State, placeSeat: any)
 		local entry = place[slot]
 		local want = set and set[slot]
 		if entry and entry.Parent and m.TableItems.read(entry).FlairId ~= want then
-			m.TableItems.set(entry, { FlairId = want })
+			-- a nil in the table would set nothing: NONE clears the attribute
+			m.TableItems.set(entry, { FlairId = if want ~= nil then want else m.TableItems.NONE })
 		end
 	end
 end
@@ -621,7 +622,7 @@ local function dressTongs(s: State)
 	end
 	if s.tongs ~= best then
 		s.tongs = best
-		m.TableItems.set(rest, { FlairId = best })
+		m.TableItems.set(rest, { FlairId = if best ~= nil then best else m.TableItems.NONE })
 	end
 end
 
