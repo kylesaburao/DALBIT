@@ -1494,25 +1494,74 @@ local function lowerBar(f, name, b)
 end
 
 -- The communal counter (F19): its rect and top (table height), its ember trench (TRENCH_W wide on
--- the centreline, TRENCH_INSET in from each end), and its two rows of stools, each {side, stools}
--- with the stools' centres COMMUNAL_STOOL_SET out from that long side.
+-- the centreline, TRENCH_INSET in from each end) and the grate's top (GRATE_DROP under the counter's), and its two rows
+-- of stools, south then north, each {side, sign (-1 south, +1 north), edge (the counter's long side it sits along),
+-- stools} with the stools' centres COMMUNAL_STOOL_SET out from that long side, west to east.
 local function communal()
 	local c = rect(Plan.COMMUNAL)
 	local mid, w = (c[2] + c[4]) / 2, Plan.TRENCH_W / 2
+	local zTop = zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
 	local C = {
 		counter = c,
-		zTop = zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T,
+		zTop = zTop,
+		zGrate = zTop - D.GRATE_DROP,
 		trench = { c[1] + Plan.TRENCH_INSET, mid - w, c[3] - Plan.TRENCH_INSET, mid + w },
 		rows = {},
 	}
-	for _, row in { { "S", c[2] - Plan.COMMUNAL_STOOL_SET }, { "N", c[4] + Plan.COMMUNAL_STOOL_SET } } do
+	for _, row in { { "S", -1, c[2] }, { "N", 1, c[4] } } do
 		local stools = {}
 		for _, x in Plan.COMMUNAL_STOOLS do
-			table.insert(stools, { x, row[2] })
+			table.insert(stools, { x, row[3] + row[2] * Plan.COMMUNAL_STOOL_SET })
 		end
-		table.insert(C.rows, { side = row[1], stools = stools })
+		table.insert(C.rows, { side = row[1], sign = row[2], edge = row[3], stools = stools })
 	end
 	return C
+end
+
+-- The communal counter's grill sections (6b1, brief 22 item 7): the NPCs' seat groups at the counter, so a section and
+-- a party's group are the same stools. SeatGroups.rows (ServerScriptService.DalbitNpcs.SeatGroups, the one owner of
+-- the grouping) over the rows' stools along the counter, Kit.Npc.CommunalRun facing pairs a section, as
+-- SeatGroups.scan groups the built Stools_S and Stools_N. Returns the sections west to east, each {key (Kit.Grills
+-- Communal key and its number), members ({row, stool} indices into C.rows), x0, x1 (its span along the trench: the
+-- trench's ends at the counter's ends, else half way between its end stools and its neighbours')}, and of[row][stool],
+-- the stool's section number.
+local function communalSections(C)
+	local npcs = game:GetService("ServerScriptService"):FindFirstChild("DalbitNpcs")
+	local module = npcs and npcs:FindFirstChild("SeatGroups")
+	assert(module, "communalSections: no ServerScriptService.DalbitNpcs.SeatGroups (the grill sections are its groups)")
+	local SeatGroups = require(module)
+	local positions, of = {}, {}
+	for r, row in C.rows do
+		positions[r], of[r] = {}, {}
+		for i, s in row.stools do
+			positions[r][i] = s[1]
+		end
+	end
+	local sections = {}
+	for k, group in SeatGroups.rows(positions, Kit.Npc.CommunalRun) do
+		local lo, hi = math.huge, -math.huge
+		for _, ri in group do
+			of[ri[1]][ri[2]] = k
+			local x = positions[ri[1]][ri[2]]
+			lo, hi = math.min(lo, x), math.max(hi, x)
+		end
+		sections[k] = { key = Kit.Grills.Communal.Key .. k, members = group, lo = lo, hi = hi }
+	end
+	local t = C.trench
+	for k, s in sections do
+		s.x0 = k == 1 and t[1] or (sections[k - 1].hi + s.lo) / 2
+		s.x1 = k == #sections and t[3] or (s.hi + sections[k + 1].lo) / 2
+	end
+	return sections, of
+end
+
+-- The free span along the counter between a row's places at its stools i and i + 1: from one place's reach to the
+-- next's (Build.Props.placeReach); a diner on the south row faces north, their right hand east, the other way round on
+-- the north.
+local function communalGap(row, i)
+	local reach = Build.Props.placeReach()
+	local east, west = row.sign < 0 and reach.right or reach.left, row.sign < 0 and reach.left or reach.right
+	return row.stools[i][1] + east, row.stools[i + 1][1] - west
 end
 
 -- A U booth's square rect with its south-west corner at plan (x0, y0); the lower floor's booths
@@ -2078,11 +2127,71 @@ local function hwaDuct()
 	return duct
 end
 
+-- A built stool's one Seat.
+local function stoolSeat(stool)
+	local found
+	for _, d in stool:GetDescendants() do
+		if d:IsA("Seat") then
+			assert(not found, "stoolSeat: more than one Seat in " .. stool.Name)
+			found = d
+		end
+	end
+	return assert(found, "stoolSeat: no Seat in " .. stool.Name)
+end
+
+-- The communal trench's grill sections (6b1, brief 22 item 7; communalSections, Kit.Grills): per section an invisible
+-- Part over the grate (Transparency 1, no collisions, touches, queries or shadow) from the grate bars' bottom to their
+-- top (the cooking plane), the section's span along the trench and the trench's width across, named and keyed by its
+-- key, tagged and sized as a trench grill; its tablet's place (TabletAt): on the first row's (the south's) counter edge,
+-- the foot's south face on the edge, in the free span (communalGap) west of the section's last stool on that row,
+-- between the places, clear of the trench and the slices on the grate; turned as the row's stools, so its screen tips
+-- back toward the diners; and its seats: a Folder of ObjectValues, one per Seat of its stools on both rows, named by
+-- the row's side and the stool's number, which the Part's Seats ObjectValue names. seats[row][stool]: the built Seats.
+local function communalGrills(f, C, seats)
+	local G = Kit.Grills
+	local t, zg = C.trench, C.zGrate
+	local first = C.rows[1]
+	local m, flush = Kit.chunk("Grills")
+	for _, s in communalSections(C) do
+		local grill = Kit.box(m, s.key, s.x0, t[2], zg - D.GRATE_BAR, s.x1, t[4], zg, P.Invisible, { decor = true })
+		grill.CanQuery = false
+		grill:AddTag(G.Tag)
+		grill:SetAttribute(G.Key, s.key)
+		grill:SetAttribute(G.Size, G.Communal.Size)
+		local last = 0
+		for _, ri in s.members do
+			if ri[1] == 1 then
+				last = math.max(last, ri[2])
+			end
+		end
+		assert(last > 1, "communalGrills: " .. s.key .. " has no stool on the first row with a place west of it")
+		local lo, hi = communalGap(first, last - 1)
+		local y = first.edge - first.sign * D.HOST_TABLET_STAND / 2
+		grill:SetAttribute(G.TabletAt,
+			CFrame.new(Kit.world((lo + hi) / 2, y, C.zTop)) * Kit.yaw(FACING[OPPOSITE[first.side]]))
+		local list = Instance.new("Folder")
+		list.Name = G.SeatList
+		for _, ri in s.members do
+			local v = Instance.new("ObjectValue")
+			v.Name = C.rows[ri[1]].side .. "_" .. ri[2]
+			v.Value = seats[ri[1]][ri[2]]
+			v.Parent = list
+		end
+		list.Parent = grill
+		local ref = Instance.new("ObjectValue")
+		ref.Name = G.Seats
+		ref.Value = list
+		ref.Parent = grill
+	end
+	flush(f)
+end
+
 -- Communal grill (F19, E2, E5, E7): the dark-stone counter at table height, built round its ember trench (no CSG),
 -- a brass line along both long faces under its top, the top in the A7 edge profile along them (its lower half set in
 -- TOP_EDGE_IN); the trench with its grate, brass rim and downdraft slots, a stainless liner, a raised plate ledge and
 -- the cooks' tongs on a rail at each end; the shallow duct over it (hwaDuct; structure, locked by its constructors, its
--- own chunk); a row of low detailed stools with backs along each long side, facing it.
+-- own chunk); a row of low detailed stools with backs along each long side, facing it; the trench's grill sections
+-- (communalGrills, their own chunk).
 function Zones.Lower.Communal(f)
 	local C = communal()
 	local m, flush = Kit.chunk("CommunalCounter")
@@ -2108,14 +2217,18 @@ function Zones.Lower.Communal(f)
 		Fitout.louvre(m, q, duct.zUnder, HWA_LOUVRE_FINISH)
 	end
 	flush(f)
-	for _, row in C.rows do
+	local seats = {}
+	for r, row in C.rows do
 		m, flush = Kit.chunk("Stools_" .. row.side)
+		seats[r] = {}
 		for i, s in row.stools do
-			Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z, "counter",
-				HWA_STOOL, { back = true, stretchers = false })
+			local stool = Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z,
+				"counter", HWA_STOOL, { back = true, stretchers = false })
+			seats[r][i] = stoolSeat(stool)
 		end
 		flush(f)
 	end
+	communalGrills(f, C, seats)
 end
 
 -- HWA lower's lounge seating (phase 5c2): the lounge chairs (A13, A14, A5, A6) in charcoal wool on walnut with brass
@@ -4359,51 +4472,65 @@ function PropZones.Lower.Bar(f)
 	flush(f)
 end
 
+-- Build into a scratch Model with build(scratch), then move its pieces into m, each marked as a piece of grill key's
+-- empty setting (Kit.Grills.SettingOf; the food runtime's Setting hides them while a party sits there).
+local function settingOf(m, key, build)
+	local scratch = Instance.new("Model")
+	build(scratch)
+	for _, piece in scratch:GetChildren() do
+		piece:SetAttribute(Kit.Grills.SettingOf, key)
+		piece.Parent = m
+	end
+	scratch:Destroy()
+end
+
 -- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup);
--- in the free span between neighbouring places on a side (from one's reach to the next's, Props.placeReach), the shared
--- spread side by side along the counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn)
--- and the sauce trio across the counter, then the ssam basket and the tongs across it; beef and pork slices in turn
--- along the trench's grate, either side of its centreline.
+-- in the free span between neighbouring places on a side (communalGap), the shared spread side by side along the
+-- counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn) and the sauce trio across the
+-- counter, then the ssam basket and the tongs across it; beef and pork slices in turn along the trench's grate, either
+-- side of its centreline. Every piece is its grill section's empty setting (settingOf, communalSections): a place its
+-- stool's section's; a span's spread, whole, the section of the stool west of it; a slice the section whose span along
+-- the trench holds its centre.
 function PropZones.Lower.Communal(f)
 	local C = communal()
 	local c, z = C.counter, C.zTop
-	local reach = Props.placeReach()
+	local sections, of = communalSections(C)
 	local foods = F.Banchan
 	local k = 0
-	for _, row in C.rows do
+	for r, row in C.rows do
 		local m, flush = Kit.chunk("Settings_" .. row.side)
-		-- a diner on the south row faces north, their right hand east; the other way round on the north
-		local sign = row.side == "N" and 1 or -1
+		local sign = row.sign
 		local g = {
 			cx = (c[1] + c[3]) / 2, cy = (c[2] + c[4]) / 2, along = { 1, 0 }, depth = c[4] - c[2], zTop = z, places = {},
 		}
-		for _, s in row.stools do
-			table.insert(g.places, { a = s[1] - g.cx, sign = sign })
+		for i, s in row.stools do
+			settingOf(m, sections[of[r][i]].key, function(into)
+				g.places = { { a = s[1] - g.cx, sign = sign } }
+				Props.places(into, g)
+			end)
 		end
-		Props.places(m, g)
 		local py = g.cy + sign * (g.depth / 2 - D.PLATE_EDGE - D.PLATE_R)
-		local east, west = sign < 0 and reach.right or reach.left, sign < 0 and reach.left or reach.right
 		for i = 1, #row.stools - 1 do
-			local lo, hi = row.stools[i][1] + east, row.stools[i + 1][1] - west
+			local lo, hi = communalGap(row, i)
 			local items
 			if Props.alternate(i) < 0 then
 				k += 1
 				local food = foods[(k - 1) % #foods + 1]
 				items = {
-					{ 2 * D.BANCHAN_R, function(x)
-						Props.banchan(m, x, py, z, food)
+					{ 2 * D.BANCHAN_R, function(into, x)
+						Props.banchan(into, x, py, z, food)
 					end },
-					{ 2 * D.SAUCE_R, function(x)
-						Props.sauceTrio(m, x, py, z, 90)
+					{ 2 * D.SAUCE_R, function(into, x)
+						Props.sauceTrio(into, x, py, z, 90)
 					end },
 				}
 			else
 				items = {
-					{ 2 * D.BASKET_R, function(x)
-						Props.ssam(m, x, py, z)
+					{ 2 * D.BASKET_R, function(into, x)
+						Props.ssam(into, x, py, z)
 					end },
-					{ D.TONGS_W, function(x)
-						Props.tongs(m, x, py, z, 90)
+					{ D.TONGS_W, function(into, x)
+						Props.tongs(into, x, py, z, 90)
 					end },
 				}
 			end
@@ -4411,11 +4538,13 @@ function PropZones.Lower.Communal(f)
 			for _, it in items do
 				w += it[1]
 			end
-			local x = (lo + hi - w) / 2
-			for _, it in items do
-				it[2](x + it[1] / 2)
-				x += it[1] + D.SETTING_GAP
-			end
+			settingOf(m, sections[of[r][i]].key, function(into)
+				local x = (lo + hi - w) / 2
+				for _, it in items do
+					it[2](into, x + it[1] / 2)
+					x += it[1] + D.SETTING_GAP
+				end
+			end)
 		end
 		flush(f)
 	end
@@ -4424,7 +4553,15 @@ function PropZones.Lower.Communal(f)
 	local mid, q = (t[2] + t[4]) / 2, (t[4] - t[2]) / 2 / 2 -- half way from the centreline to the rim
 	for i, x in Props.spread(t[1], t[3], D.TRENCH_SLICES) do
 		local s = Props.alternate(i)
-		Props.slice(m, x, mid + s * q, z - D.GRATE_DROP, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
+		local key
+		for _, section in sections do
+			if x >= section.x0 and x < section.x1 then
+				key = section.key
+			end
+		end
+		settingOf(m, assert(key, "PropZones.Lower.Communal: a trench slice outside every grill section"), function(into)
+			Props.slice(into, x, mid + s * q, C.zGrate, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
+		end)
 	end
 	flush(f)
 end
