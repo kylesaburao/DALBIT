@@ -10,40 +10,46 @@
 -- (State's welcome, once a session: PulseBreaths breaths), Lit and breathing, its transparency easing from
 -- RingLitTransparency to PulseDepth and back over PulsePeriod on a sine (a looping tween, so it never flickers), or Lit
 -- and still with the player's reduce motion on (Kit.Settings' ReduceMotion attribute); Rest otherwise.
--- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which
--- one is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). One glass plate in the Panel plate role
+-- The panel. The disc toggles it (an edge disc's panel has no close key), and it is one of the edge panels of which one
+-- is open at a time (EdgeSlot.panel, by Kit.Display.EdgeOpenAttribute). One glass plate in the Panel plate role
 -- (HudText.plate; CornerRadius), PanelWidth wide or as wide as its tab chips need (MoonRules.panelWidth), its right
 -- edge ButtonGap left of the disc and centred on it within the screen's margins (SettingsRules.panel), PanelPadding
--- inside. Its header stays: the total at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in its place, Disabled,
--- until the first State), SAVING OFF while State says the profile isn't saving, and the tab chips (Kit.MoonPanel.Tabs:
--- lit on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
--- short, its scroll bar drawn only then:
+-- inside: the panel's own at its top and bottom, the header's, the edge line's and the body's at their sides (so the
+-- body's scroll bar rides in that lane, clear of the rows). Its header stays: the total at TitleTextSize ("MOON 1,240";
+-- PROFILE UNAVAILABLE in its place, Disabled, in a row as tall, until the first State), SAVING OFF while State says the
+-- profile isn't saving, and the tab chips (Kit.MoonPanel.Tabs: lit on the tab shown, Disabled while unavailable). Under
+-- an edge line the tab's body scrolls when the screen cuts it short, its scroll bar drawn only then:
 --   SHOP: the priced items by slot (MoonRules.shop), each its name and its price chip (OWNED once owned; Disabled when
 --     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done), and for STAFF
 --     (State's staff: every sold item usable without buying) EQUIP; GIFT opens a picker of the other players in this
---     server, a tap on one sending the gift. A tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE
---     panel or the emote wheel) opens the panel on SHOP (Kit.MoonPanel.ShopTab) with that item tapped, its row
---     scrolled to the body's top (MoonRules.scrollTo); without a State the panel opens on EVENTS as ever, SHOP chosen
---     for when one arrives. A display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's
---     vitrine: a ProximityPrompt tagged Kit.Profile.Display.PromptTag) opens SHOP the same way, at the item the
+--     server (each its DisplayName in its own case, HudText.Keep.Typed), a tap on one sending the gift. A tap on a
+--     dimmed dance or emote (ProfileState.openShop, from the DANCE panel or the emote wheel) opens the panel on SHOP
+--     (Kit.MoonPanel.ShopTab) with that item tapped, its row scrolled to the body's top once the layout has settled
+--     (MoonRules.settled: the row's place on the canvas, the canvas's height and the window's alike two frames running,
+--     or after ScrollSettleFrames), from its place on the canvas and clamped to the canvas (MoonRules.scrollTo); a tap
+--     on another item, a tab or the disc drops the request; without a State the panel opens on EVENTS as ever, SHOP
+--     chosen for when one arrives. A display's prompt in the world (the boutique's vitrines and table, the 151 lift
+--     hall's vitrine: a ProximityPrompt tagged Kit.Profile.Display.PromptTag) opens SHOP the same way, at the item the
 --     prompt's Item attribute names.
 --   OWNED: the items the player may use by slot (MoonRules.owned: owned, or every sold item for STAFF), EQUIP lit on
 --     what's worn (a tap takes it off; on another item, wears it), none in a played slot (MOVE, EMOTE), a gift's
---     ribbon line under it; NOTHING YET when empty.
---   ALBUM: the star roster's cards in a grid AlbumColumns across (MoonRules.album, MoonRules.grid), a group's members
---     as a set under its name and SetFormat; a collected card flips on a tap (its name and group, or COLLECTED and its
---     day), a missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit while the character
---     holds that card (its HeldKind and HeldItem attributes, Kit.Profile.Held: MoonRules.heldCard), a tap on it
---     putting the card away.
+--     ribbon line under it (the sender's DisplayName in its own case); NOTHING YET when empty.
+--   ALBUM: the star roster's cards in a grid AlbumColumns across, centred (MoonRules.album, MoonRules.grid), a group's
+--     members as a set under its name and SetFormat; a collected card flips on a tap (its name and group, or COLLECTED
+--     and its day), a missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit while the
+--     character holds that card (its HeldKind and HeldItem attributes, Kit.Profile.Held: MoonRules.heldCard), a tap on
+--     it putting the card away.
 --   STATS: State's statRows (MoonRules.stats), plain rows under their groups' headings.
 --   EVENTS: the event (EVENT, ON or OFF; while on STARTED BY over when it ends), the SCHEDULE (EVERY 3 NIGHTS, one row
---     per event night: EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words;
---     while shown it updates every Refresh seconds and at once when SkySync's Event, EventLocked or night count changes.
+--     per event night: EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words; while
+--     shown it updates every Refresh seconds and at once when SkySync's Event, EventLocked or night count changes.
 -- Headings Primary, a row's label Secondary, every value Primary. Every text through HudText (LabelFont, capitals, a
 -- role and a size).
--- The toast. Each Toast (the server's words, "+20 MOON MEAL") shows as a small black-glass pill (the Panel plate role,
--- fully round) ScreenMargin under the top bar, centred, fading in and out over ToastFade and shown ToastSeconds; one at
--- a time in order, and none while the staff's banner holds the top of the screen (MoonRules.push).
+-- The toast. Each Toast (the server's words, "+20 MOON MEAL", in their own case: Kit's capitals, a player's name as
+-- typed) shows as a small black-glass pill (the Panel plate role, fully round), its words ToastPaddingX (the staff
+-- banner's PaddingX) from its ends (MoonRules.toastWidth), ScreenMargin under the top bar, centred on the screen or,
+-- while this panel is open, in the strip left of it (MoonRules.toastX), fading in and out over ToastFade and shown
+-- ToastSeconds; one at a time in order, and none while the staff's banner holds the top of the screen (MoonRules.push).
 -- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
 -- the star roster, each JSON, by Kit.Profile.Client's CatalogueAttribute and StarsAttribute), State (the player's view
 -- as JSON), Toast (finished words) and Request. State's one listener is ReplicatedStorage.DalbitPlayer.ProfileState,
@@ -113,6 +119,10 @@ local EDGE_OPEN: string = look("EdgeOpenAttribute")
 local TABS: { string } = string.split(cfg("Tabs"), ",")
 local ALWAYS: string = cfg("EventsTab")
 local GAP: number = cfg("RequestGap")
+local SETTLE_FRAMES: number = cfg("ScrollSettleFrames")
+-- screen px per CanvasPosition unit: CanvasPosition counts the ScrollingFrame's own screen px, as its
+-- AbsoluteCanvasSize and AbsoluteWindowSize do, the HUD's UIScale already in them
+local CANVAS_PX = 1
 
 -- ---------------------------------------------------------------- the look (Kit.Display)
 local RING_WIDTH: number = look("RingWidth")
@@ -131,6 +141,17 @@ local function padAll(inst: GuiObject, px: number)
 	local pad = Instance.new("UIPadding")
 	local p = UDim.new(0, px)
 	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
+	pad.Parent = inst
+end
+-- `px` inside inst's top and bottom (across: its left and right)
+local function padTwo(inst: GuiObject, px: number, across: boolean?)
+	local pad = Instance.new("UIPadding")
+	local p = UDim.new(0, px)
+	if across then
+		pad.PaddingLeft, pad.PaddingRight = p, p
+	else
+		pad.PaddingTop, pad.PaddingBottom = p, p
+	end
 	pad.Parent = inst
 end
 local function list(inst: GuiObject, gap: number, across: boolean?): UIListLayout
@@ -173,7 +194,8 @@ panel.AutomaticSize = Enum.AutomaticSize.Y
 panel.Visible = false
 HudText.plate(panel, "Panel")
 corner(panel, CARD_CORNER)
-padAll(panel, panelPad)
+padTwo(panel, panelPad) -- its sides' PanelPadding is the header's, the edge line's and the body's own, so the
+-- body's scroll bar rides in that lane, clear of the rows
 list(panel, 0)
 panel.Parent = gui
 local scale = Instance.new("UIScale")
@@ -206,7 +228,7 @@ local function row(parent: Instance, h: number): Frame
 	return f
 end
 -- The SectionGap between two sections of `parent`, with an edge line across its middle (the STAFF panel's rule).
-local function rule(parent: Instance)
+local function rule(parent: Instance): Frame
 	local g = row(parent, sectionGap)
 	local r = Instance.new("Frame")
 	r.AnchorPoint = Vector2.new(0, 0.5)
@@ -216,10 +238,13 @@ local function rule(parent: Instance)
 	r.BackgroundTransparency = look("GlassEdgeTransparency")
 	r.BorderSizePixel = 0
 	r.Parent = g
+	return g
 end
--- A label across row `f` (less `room` px at its right), aligned to `side`, at LabelTextSize in `role`, with `words`.
-local function label(f: GuiObject, side: Enum.TextXAlignment, role: string, words: string, room: number?): TextLabel
-	local t = HudText.new("TextLabel", f, { text = words, size = "Label", role = role })
+-- A label across row `f` (less `room` px at its right), aligned to `side`, at LabelTextSize in `role`, with `words`
+-- (in their own case with a HudText.Keep reason `keep`).
+local function label(f: GuiObject, side: Enum.TextXAlignment, role: string, words: string, room: number?,
+	keep: string?): TextLabel
+	local t = HudText.new("TextLabel", f, { text = words, size = "Label", role = role, keep = keep })
 	t.Size = UDim2.new(1, -(room or 0), 1, 0)
 	t.TextXAlignment = side
 	return t
@@ -231,13 +256,14 @@ local function line(parent: Instance, words: string, role: string, value: string
 	return f, label(f, RIGHT, "Primary", value)
 end
 -- a whole row of words alone
-local function note(parent: Instance, role: string, words: string): TextLabel
-	return label(row(parent, labelH), LEFT, role, words)
+local function note(parent: Instance, role: string, words: string, keep: string?): TextLabel
+	return label(row(parent, labelH), LEFT, role, words, nil, keep)
 end
 
--- A chip `w` wide with `words` at ChipTextSize: the house's flush key (Button glass, fully round, a ring).
-local function chip(parent: Instance?, words: string, w: number): (TextButton, UIStroke)
-	local c = HudText.new("TextButton", nil, { text = words, role = "Secondary" }) :: TextButton
+-- A chip `w` wide with `words` at ChipTextSize (in their own case with a HudText.Keep reason `keep`): the house's
+-- flush key (Button glass, fully round, a ring).
+local function chip(parent: Instance?, words: string, w: number, keep: string?): (TextButton, UIStroke)
+	local c = HudText.new("TextButton", nil, { text = words, role = "Secondary", keep = keep }) :: TextButton
 	c.Size = UDim2.fromOffset(w, chipH)
 	c.BackgroundColor3 = look("Button")
 	c.BackgroundTransparency = look("ButtonTransparency")
@@ -271,7 +297,8 @@ local totalWord = HudText.new("TextLabel", totalRow, { text = "", size = "Title"
 totalWord.Size = UDim2.fromScale(1, 1)
 totalWord.TextXAlignment = LEFT
 totalRow.Visible = false
-local unavailable = note(header, "Disabled", cfg("Unavailable"))
+-- PROFILE UNAVAILABLE stands in the total's row, as tall, so the header keeps its height when State arrives
+local unavailable = label(row(header, chipH), LEFT, "Disabled", cfg("Unavailable"))
 local savingOff = note(header, "Secondary", cfg("SavingOff"))
 savingOff.Parent.Visible = false
 local tabRow = row(header, chipH)
@@ -282,7 +309,8 @@ for _, name in TABS do
 	place(c, tabRow)
 	tabChips[name] = { chip = c, ring = ring }
 end
-rule(panel)
+padTwo(header, panelPad, true)
+padTwo(rule(panel), panelPad, true)
 
 -- the body: one box per tab, the shown one visible
 local body = Instance.new("ScrollingFrame")
@@ -297,6 +325,7 @@ body.ScrollBarThickness = 0 -- RingWidth only while the screen cuts the panel sh
 body.ScrollBarImageColor3 = look("RingRest")
 body.ScrollBarImageTransparency = look("RingRestTransparency")
 place(body, panel)
+padTwo(body, panelPad, true)
 local bodyLayout = list(body, 0)
 local tabBoxes: { [string]: Frame } = {}
 for _, name in TABS do
@@ -318,8 +347,9 @@ local open = false
 local chosen: string? = nil -- the tab the player picked
 local shown: string? = nil -- the tab shown (MoonRules.tab)
 local pickedItem: string? = nil -- SHOP's tapped item
-local scrollItem: string? = nil -- the item a shop request asked for: SHOP scrolls to its row once it is drawn
+local scrollItem: string? = nil -- the item a shop request asked for: SHOP scrolls to its row once its place settles
 local scrollRow: Frame? = nil -- that row, as SHOP last drew it
+local settling: RBXScriptConnection? = nil -- the frame watch that scrolls to it
 local giftFor: string? = nil -- the item the gift picker is open for
 local pickedCard: string? = nil -- ALBUM's tapped card
 local flipped: { [string]: boolean } = {}
@@ -365,6 +395,7 @@ end
 
 -- ---------------------------------------------------------------- the profile tabs
 local render: () -> () -- the header and the shown tab drawn anew (below)
+local settle: () -> () -- a shop request's scroll once the layout settles (below)
 
 local function clear(b: Frame)
 	for _, c in b:GetChildren() do
@@ -403,7 +434,7 @@ local function renderShop(b: Frame)
 		local picked = pickedItem == r.item
 		local function pick()
 			pickedItem = if picked then nil else r.item
-			giftFor = nil
+			giftFor, scrollItem = nil, nil
 			render()
 		end
 		local f = row(sec, chipH)
@@ -453,7 +484,7 @@ local function renderShop(b: Frame)
 				note(sec, "Disabled", cfg("NoPlayers"))
 			end
 			for _, p in targets do
-				local c, ring = chip(nil, p.name, 0)
+				local c, ring = chip(nil, p.name, 0, HudText.Keep.Typed) -- a DisplayName, as its player typed it
 				c.Size = UDim2.new(1, 0, 0, chipH)
 				chipState(c, ring, "Rest")
 				place(c, sec)
@@ -493,7 +524,7 @@ local function renderOwned(b: Frame)
 			end)
 		end
 		if r.from then
-			note(sec, "Secondary", r.from)
+			note(sec, "Secondary", r.from, HudText.Keep.Typed) -- the sender's DisplayName in its own case
 		end
 	end
 end
@@ -516,7 +547,7 @@ local function renderAlbum(b: Frame)
 		note(b, "Secondary", cfg("NothingOwned"))
 		return
 	end
-	local cardW, cardH = MoonRules.grid(panelW - 2 * panelPad, V)
+	local cardW, cardH = MoonRules.grid(panelW - 2 * panelPad, V) -- centred, any slack split either side
 	local nextSection = sections(b)
 	local picked = nil
 	for _, s in album do
@@ -532,6 +563,7 @@ local function renderAlbum(b: Frame)
 		g.CellSize = UDim2.fromOffset(cardW, cardH)
 		g.CellPadding = UDim2.fromOffset(rowGap, rowGap)
 		g.FillDirectionMaxCells = cfg("AlbumColumns")
+		g.HorizontalAlignment = Enum.HorizontalAlignment.Center
 		g.SortOrder = Enum.SortOrder.LayoutOrder
 		g.Parent = grid
 		place(grid, sec)
@@ -710,18 +742,50 @@ function render()
 	if view and renderers[shown] then
 		renderers[shown](b)
 	end
-	-- a shop request's row to the body's top once the layout has placed it (the next frame), then the request is done
-	local target = scrollRow
-	if target then
-		scrollItem = nil
-		task.defer(function()
-			RunService.Heartbeat:Wait()
-			if target.Parent then
-				body.CanvasPosition = Vector2.new(0, MoonRules.scrollTo(target.AbsolutePosition.Y, body.AbsolutePosition.Y,
-					body.CanvasPosition.Y, scale.Scale))
-			end
-		end)
+	if scrollRow then
+		settle()
 	end
+end
+
+-- A shop request's row to the body's top once the layout has settled, then the request is done. Each frame while the
+-- request stands and the panel is open on SHOP with the row drawn: the row's place on the canvas (from the shown tab's
+-- box, the canvas's top), the canvas's height and the window's; once two frames read alike (MoonRules.settled), or
+-- after SETTLE_FRAMES with the row drawn, the body scrolls (MoonRules.scrollTo). A redraw draws the row anew and the
+-- watch reads it there.
+local function stopSettling()
+	if settling then
+		settling:Disconnect()
+		settling = nil
+	end
+end
+function settle()
+	if settling then
+		return
+	end
+	local was: MoonRules.Reading? = nil
+	local frames = 0
+	settling = RunService.Heartbeat:Connect(function()
+		local target, box = scrollRow, shown and tabBoxes[shown]
+		if not (open and scrollItem) then
+			stopSettling()
+			return
+		end
+		if not (target and target.Parent and box) then
+			was = nil
+			return
+		end
+		local now = { at = target.AbsolutePosition.Y - box.AbsolutePosition.Y, canvas = body.AbsoluteCanvasSize.Y,
+			window = body.AbsoluteWindowSize.Y }
+		frames += 1
+		if not MoonRules.settled(was, now) and frames < SETTLE_FRAMES then
+			was = now
+			return
+		end
+		body.CanvasPosition = Vector2.new(0, MoonRules.scrollTo(target.AbsolutePosition.Y, box.AbsolutePosition.Y,
+			now.canvas, now.window, CANVAS_PX))
+		scrollItem = nil
+		stopSettling()
+	end)
 end
 
 for _, name in TABS do
@@ -766,6 +830,20 @@ ring()
 
 -- ---------------------------------------------------------------- the layout
 local hudScale = 1
+local shownToast: CanvasGroup? = nil -- the toast on screen
+-- the toast's place: ScreenMargin under the top bar, centred on the screen, or in the strip left of the open panel
+-- (MoonRules.toastX)
+local function placeToast()
+	local pill = shownToast
+	if not pill then
+		return
+	end
+	local w = pill.Size.X.Offset * hudScale
+	-- the panel's left edge: its right edge (AnchorPoint 1) less its width at the HUD scale, as placeAll set them
+	local left = if open then panel.Position.X.Offset - panelW * hudScale else nil
+	pill.Position = UDim2.fromOffset(MoonRules.toastX(gui.AbsoluteSize.X, w, left, hudScale, V),
+		cfg("ScreenMargin") * hudScale)
+end
 local function placeAll()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
@@ -789,6 +867,7 @@ local function placeAll()
 	scale.Scale = s
 	body.Size = UDim2.new(1, 0, 0, math.max(0, (h - above) / s))
 	body.ScrollBarThickness = if cut then RING_WIDTH else 0
+	placeToast()
 end
 EdgeSlot.watch(player, PRESENCE, placeAll)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeAll)
@@ -854,6 +933,7 @@ local function showPanel(on: boolean)
 	render()
 	HudText.role(discWord, if on then "Primary" else "Secondary")
 	ring()
+	placeToast()
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
 local edge = EdgeSlot.panel(player, EDGE_OPEN, PRESENCE, SELF, showPanel)
@@ -937,12 +1017,12 @@ local function toast(words: any)
 	local t = MoonRules.push(queue, words, now, MoonRules.bannerUntil(sync:GetAttribute(BANNER), V), V)
 	task.spawn(function()
 		task.wait(math.max(0, t.start - now))
-		local w = MoonRules.chipWidth(HudText.width(t.words, "Chip"), V)
+		-- the server's words, a player's name among them in its own case
+		local w = MoonRules.toastWidth(HudText.width(t.words, "Chip", HudText.Keep.Typed), V)
 		-- a CanvasGroup, so the pill fades whole, holding the glass inset by the edge line's width (it clips)
 		local pill = Instance.new("CanvasGroup")
 		pill.Name = "Toast"
 		pill.AnchorPoint = Vector2.new(0.5, 0)
-		pill.Position = UDim2.new(0.5, 0, 0, cfg("ScreenMargin") * hudScale)
 		pill.Size = UDim2.fromOffset(w + 2 * RING_WIDTH, chipH + 2 * RING_WIDTH)
 		pill.BackgroundTransparency = 1
 		pill.GroupTransparency = 1
@@ -955,13 +1035,18 @@ local function toast(words: any)
 		HudText.plate(sheet, "Panel")
 		corner(sheet, ROUND)
 		sheet.Parent = pill
-		local word = HudText.new("TextLabel", sheet, { text = t.words, role = "Primary" })
+		local word = HudText.new("TextLabel", sheet, { text = t.words, role = "Primary", keep = HudText.Keep.Typed })
 		word.Size = UDim2.fromScale(1, 1)
 		pill.Parent = gui
+		shownToast = pill
+		placeToast()
 		TweenService:Create(pill, fade, { GroupTransparency = 0 }):Play()
 		task.wait(math.max(0, t.hide - workspace:GetServerTimeNow()))
 		TweenService:Create(pill, fade, { GroupTransparency = 1 }):Play()
 		task.wait(math.max(0, t.gone - workspace:GetServerTimeNow()))
+		if shownToast == pill then
+			shownToast = nil
+		end
 		pill:Destroy()
 	end)
 end

@@ -16,6 +16,10 @@
 -- the beat gives no place, and while it is a pair's it ignores the slider and takes the default (the two players'
 -- sliders may differ, and the halves must stay together); a dance continues from a position (sync.position) when it
 -- swaps halves.
+-- A track loaded before its animation has arrived has Length 0: a once-off one played then ends at once, and a dance
+-- placed then starts off its beat or its pair's place. DancePlay.loaded waits for the Length, at most a bound
+-- (Kit.Emotes.LoadWait): the emote wheel waits on it before it plays, and follow() places a dance again once it has
+-- loaded.
 -- reading(name?, value?) is what the speed slider shows at `value` (the attribute when nil, maybe unset): for move
 -- name in ECLIPSE (a move with a beat) the step it picks and the steps (its notches), else the value itself (or
 -- SpeedDefault) and no steps. DancePlay.label(value) is its label text ("1.5×").
@@ -30,7 +34,8 @@
 --   eventChanged    a signal that fires when it may have changed
 --   now()           the server's clock
 --   every           (seconds, fn) -> stop: runs fn every `seconds` until stop() (DancePlay.every when nil)
---   speedAttribute, speedDefault, tempoPrefix, cuePrefix   Kit.Emotes'
+--   speedAttribute, speedDefault, tempoPrefix, cuePrefix, loadWait   Kit.Emotes'
+--   wait, spawn     task.wait's and task.spawn's contracts (task.wait and task.spawn when nil)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
 local DancePlay = {}
@@ -84,6 +89,18 @@ function DancePlay.every(seconds: number, fn: () -> ()): () -> ()
 	return function()
 		on = false
 	end
+end
+
+-- whether a track's animation has loaded (its Length over 0) within `bound` seconds: `wait` (task.wait's contract: it
+-- yields and returns the seconds it took; task.wait when nil) is called until the Length is known or the waits add up
+-- to bound
+function DancePlay.loaded(track: { Length: number }, bound: number, wait: (() -> number)?): boolean
+	local step = wait or task.wait
+	local waited = 0
+	while track.Length <= 0 and waited < bound do
+		waited += step()
+	end
+	return track.Length > 0
 end
 
 -- the event's state for DancePlay.new: eventOn() and eventChanged from ReplicatedStorage.SkySync's attribute named by
@@ -196,11 +213,20 @@ function DancePlay.new(env: any)
 		end
 	end
 
-	-- Applies the plan to a track that has just been played, and keeps it: the slider re-sets its speed (and, in
-	-- ECLIPSE, re-lands it on the beat at its new step), leaving or entering the club too, a new track or the event's
-	-- start or end in the club re-lands it on the beat, and the lock holds it there. stop() lets go.
+	-- Applies the plan to a track that has just been played, and keeps it: placed again once its animation has loaded
+	-- when it hadn't yet (DancePlay.loaded, within loadWait), the slider re-sets its speed (and, in ECLIPSE, re-lands it
+	-- on the beat at its new step), leaving or entering the club too, a new track or the event's start or end in the
+	-- club re-lands it on the beat, and the lock holds it there. stop() lets go.
 	local function follow(track: AnimationTrack, name: string, sync: Sync?): Handle
 		apply(track, name, true, sync)
+		local held = true
+		if track.Length <= 0 then
+			(env.spawn or task.spawn)(function()
+				if DancePlay.loaded(track, env.loadWait, env.wait) and held then
+					apply(track, name, true, sync)
+				end
+			end)
+		end
 		local connections = {}
 		table.insert(connections, env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
 			apply(track, name, env.inClub(), sync)
@@ -224,6 +250,7 @@ function DancePlay.new(env: any)
 		end)
 		return {
 			stop = function()
+				held = false
 				stopLock()
 				for _, c in connections do
 					c:Disconnect()

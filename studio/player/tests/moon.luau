@@ -80,6 +80,13 @@ local function truthy(v, what: string)
 	end
 end
 
+local CLOSE = 1e-9 -- a float's rounding, for values worked through a scale and back
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > CLOSE * math.max(1, math.abs(expected)) then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
 -- the tests' own words and sizes (Kit.MoonPanel's shape)
 local W = {
 	TotalFormat = "MOON %s", PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
@@ -87,6 +94,7 @@ local W = {
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
 	Unit = 4, ChipPaddingX = 12, RowGap = 8, PanelPadding = 20, PanelWidth = 384, AlbumColumns = 3, CardAspect = 4 / 3,
+	ToastPaddingX = 24, ButtonGap = 16, ScreenMargin = 16,
 }
 setmetatable(W, {
 	__index = function(_, k) -- a stat's label is its own name, so a line reads back as the stat it is
@@ -352,10 +360,71 @@ test("shop dances and emotes: dances on their style's tab, emotes on their page,
 	eq(MoonRules.usable(nil, list[1].item, true), false, "dimmed without a State")
 end)
 
-test("scrollTo: the row's top to the body's top, in canvas px under the HUD scale, never above the start", function()
-	eq(MoonRules.scrollTo(300, 100, 0, 1), 200, "a row 200 down")
-	eq(MoonRules.scrollTo(300, 100, 40, 2), 140, "scaled, from a scrolled canvas")
-	eq(MoonRules.scrollTo(100, 300, 0, 1), 0, "never negative")
+test("scrollTo: the row's place on the canvas, clamped to it, whatever the HUD scale and the scroll", function()
+	-- the SHOP canvas as a frame under a UIScale reports it: a row `down` canvas units under the canvas's top, the
+	-- canvas `tall` and the window `window` canvas units, read at HUD scale s with the canvas scrolled `scrolled` screen
+	-- px and the panel's top at screen y `top`
+	local function reading(s: number, down: number, tall: number, window: number, scrolled: number, top: number)
+		local canvasTop = top - scrolled
+		return canvasTop + down * s, canvasTop, tall * s, window * s
+	end
+	for _, s in { 1, 0.7, 0.96, 1.4 } do
+		-- CanvasPosition in screen px (px 1)
+		local rowY, topY, canvasH, windowH = reading(s, 2236, 2820, 520, 0, 150)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 2236 * s, "far down the list at scale " .. s)
+		rowY, topY, canvasH, windowH = reading(s, 988, 2820, 520, 300, 141)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 988 * s, "from a scrolled canvas at scale " .. s)
+		rowY, topY, canvasH, windowH = reading(s, 24, 2820, 520, 0, 150)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), 24 * s, "near the top at scale " .. s)
+		rowY, topY, canvasH, windowH = reading(s, 2780, 2820, 520, 0, 150)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, 1), (2820 - 520) * s, "the last row: the canvas's end")
+		-- CanvasPosition in canvas units (px the HUD scale)
+		rowY, topY, canvasH, windowH = reading(s, 2236, 2820, 520, 100, 150)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, s), 2236, "in canvas units at scale " .. s)
+		rowY, topY, canvasH, windowH = reading(s, 2780, 2820, 520, 0, 150)
+		near(MoonRules.scrollTo(rowY, topY, canvasH, windowH, s), 2820 - 520, "clamped in canvas units")
+	end
+	eq(MoonRules.scrollTo(100, 100, 2000, 500, 1), 0, "the first row: no scroll")
+	eq(MoonRules.scrollTo(400, 100, 300, 500, 1), 0, "a canvas shorter than its window never scrolls")
+	eq(MoonRules.scrollTo(90, 100, 2000, 500, 1), 0, "never above the canvas's top")
+end)
+
+test("grid's row: three cells and two RowGaps, under the content by less than three Units", function()
+	for contentW = 300, 360 do
+		local w, _, row = MoonRules.grid(contentW, W)
+		eq(row, 3 * w + 2 * W.RowGap, "three cells, two gaps at " .. contentW)
+		truthy(row <= contentW and contentW - row < W.AlbumColumns * W.Unit, "the slack under 3 Units at " .. contentW)
+	end
+end)
+
+test("toastWidth: ToastPaddingX from each end, on the Unit grid", function()
+	eq(MoonRules.toastWidth(100, W), 148, "100 + 2 x 24 = 148, on the grid")
+	eq(MoonRules.toastWidth(101, W), 152, "101 + 2 x 24 = 149, up to 152")
+	eq(MoonRules.toastWidth(96, W), 144, "on the grid")
+	eq(MoonRules.toastWidth(100, W) - MoonRules.chipWidth(100, W), 2 * (W.ToastPaddingX - W.ChipPaddingX), "past a chip")
+end)
+
+test("toastX: the screen's middle; with a panel open, the strip left of it, never past the margin", function()
+	eq(MoonRules.toastX(1280, 200, nil, 1, W), 640, "no panel")
+	eq(MoonRules.toastX(1280, 200, 800, 1, W), (800 - 16) / 2, "the strip's middle")
+	eq(MoonRules.toastX(1280, 200, 800, 0.7, W), (800 - 16 * 0.7) / 2, "the gap at the HUD scale")
+	eq(MoonRules.toastX(700, 300, 260, 1, W), 16 + 150, "a narrow strip: its left end at the margin")
+	eq(MoonRules.toastX(700, 300, 260, 0.7, W), 16 * 0.7 + 150, "the margin at the HUD scale")
+end)
+
+test("settled: two frames' readings alike", function()
+	local a = { at = 900, canvas = 2800, window = 500 }
+	eq(MoonRules.settled(nil, a), false, "the first frame")
+	eq(MoonRules.settled(a, { at = 900, canvas = 2800, window = 500 }), true, "alike")
+	eq(MoonRules.settled(a, { at = 944, canvas = 2800, window = 500 }), false, "the row moved")
+	eq(MoonRules.settled(a, { at = 900, canvas = 2844, window = 500 }), false, "the canvas grew")
+	eq(MoonRules.settled(a, { at = 900, canvas = 2800, window = 480 }), false, "the window shrank")
+end)
+
+test("pricedWidth: a name, RowGap and its price on one row, ChipPaddingX each side, up to Unit", function()
+	eq(MoonRules.pricedWidth(100, 50, W), 184, "100 + 8 + 50 + 2 x 12 = 182, up to 184")
+	eq(MoonRules.pricedWidth(96, 48, W), 176, "on the grid already")
+	truthy(MoonRules.pricedWidth(100, 50, W) >= MoonRules.chipWidth(100, W), "never narrower than the name's chip")
 end)
 
 test("album: the stars by name, then a group's members as a set; silhouettes, dates and the held card", function()
@@ -515,6 +584,7 @@ test("Kit: every entry publishes as an attribute, the spacing system is Kit.Disp
 	eq(M.Tabs, table.concat(P.Tabs, ","), "the tabs")
 	eq(M.PulsePeriod, Kit.Events.PulsePeriod, "the event's breath")
 	eq(M.ReduceMotion, Kit.ClubLife.Client.ReduceMotion, "reduce motion's attribute")
+	eq(M.ToastPaddingX, Kit.Atmosphere.Banner.PaddingX, "the toast's inset is the banner's")
 	local edge = string.split(Kit.Display.EdgeButtons, ",")
 	local at = table.find(edge, M.EdgeSelf)
 	truthy(at, "MOON in EdgeButtons")

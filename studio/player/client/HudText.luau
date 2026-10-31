@@ -18,7 +18,8 @@
 --   HudText.role(inst, role, tween?): its role's colour and transparency, faded over TweenInfo `tween` when given.
 --   HudText.show(inst, shown, tween?): its role's transparency or fully clear (a text fading in or out whole).
 --   HudText.placeholder(box, text): a TextBox's hint, in capitals, in the Secondary role over the glass.
---   HudText.width(text, size): the px width of `text` as shown (in capitals) at a size name, for sizing a chip.
+--   HudText.width(text, size, keep?): the px width of `text` as shown at a size name (in capitals, or in its own case
+--     with a Keep reason), for sizing a chip.
 --   HudText.upper(text): the capitals a text is shown in.
 --   HudText.ring(parent, role) -> a UIStroke round parent's border, RingWidth wide, in a ring role (Rest, Lit, Strong,
 --     Disabled: Kit.Display's Ring<Role> colour and Ring<Role>Transparency).
@@ -184,9 +185,9 @@ end
 local bounds = Instance.new("GetTextBoundsParams")
 bounds.Font = FACE
 
-function HudText.width(text: string, size: string): number
+function HudText.width(text: string, size: string, keep: string?): number
 	bounds.Size = sizeOf(size)
-	bounds.Text = HudText.upper(text)
+	bounds.Text = if keep then text else HudText.upper(text)
 	return TextService:GetTextBoundsAsync(bounds).X
 end
 
