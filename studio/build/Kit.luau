@@ -5296,8 +5296,9 @@ Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
--- the moves: Dances is every set's in MoveOrder; each set is published for the dance HUD as Moves<Set>,
--- comma-joined; Mix.Hype is the hard row without its club share
+-- the moves: Dances is every set's in MoveOrder; each set is published for the dance HUD as the client attribute
+-- <MovesAttribute><Set>, comma-joined; Mix.Hype is the hard row without its club share
+Kit.ClubLife.MovesAttribute = "Moves"
 do
 	local CL = Kit.ClubLife
 	CL.Dances = {}
@@ -5309,7 +5310,7 @@ do
 			assert(not table.find(CL.Dances, name), "Kit.ClubLife.Moves: " .. name .. " is in two sets")
 			table.insert(CL.Dances, name)
 		end
-		CL.Client["Moves" .. set] = table.concat(list, ",")
+		CL.Client[CL.MovesAttribute .. set] = table.concat(list, ",")
 	end
 	for set in CL.Moves do
 		assert(table.find(CL.MoveOrder, set), "Kit.ClubLife.Moves." .. set .. ": not in MoveOrder")
@@ -5403,7 +5404,7 @@ Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst; a drop
 -- may carry the flag peak ("t drop peak"): the track's biggest drops, 1 to CuePeaks of them in every map (the drops
 -- with the highest post-drop level in the track's loudness log, a second only within a small margin of the first;
--- cues.md's "Kinds and confidence"). Each is published as the client attribute CueMap_<key>, so retiming needs no
+-- cues.md's "Kinds and confidence"). Each is published as the client attribute <CueMapAttribute><key>, so retiming needs no
 -- rebuild; an empty map leaves the track to the rig's loudness detector. Each string is its track's measured "High
 -- confidence only (no builds)" list, verbatim from docs/detail-notes/eclipse-cues/cues.md
 -- (studio/club/tests/cues.luau checks them against it); its low-confidence rows and builds wait for the user's check
@@ -5427,9 +5428,11 @@ for key in Kit.ClubLife.Cues do
 	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
 		"Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist or party list")
 end
+-- a track's cue map: the string attribute <CueMapAttribute><key> on ReplicatedStorage.ClubLife, one per ECLIPSE track
+Kit.ClubLife.CueMapAttribute = "CueMap_"
 for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	for _, key in list do
-		Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+		Kit.ClubLife.Client[Kit.ClubLife.CueMapAttribute .. key] = Kit.ClubLife.Cues[key] or ""
 	end
 end
 -- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
@@ -5627,19 +5630,20 @@ Kit.Emotes = {
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
 	-- the dances: the groups whose anim entries are dances (ECLIPSE's tempo applies to them, and the player reports them
 	-- to the server), the Player attribute the DANCE disc's speed slider publishes (a number, the wheel's dances read
-	-- it too; its default is the slider's), and the dance that shows the glow sticks (a List anim key, ClubDance.sticks)
+	-- it too; its default is the slider's), and the dance that shows the glow sticks (Kit.ClubLife.StickMove, ClubDance.sticks)
 	DanceGroups = "Dances,Hard,Club",
 	SpeedAttribute = "DanceSpeed",
 	SpeedDefault = Kit.ClubLife.Client.SliderDefault,
-	Sticks = "Glowsticks",
+	Sticks = Kit.ClubLife.StickMove,
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
-	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat)
-	TempoPrefix = "Tempo_",
-	CueMapPrefix = "CueMap_",
-	-- the DANCE disc lists its moves under a heading per move set, in this order (comma-joined, Kit.ClubLife.Moves'
-	-- keys; each heading is the key); a set's moves are the comma-joined attribute MovesPrefix .. key of ClubLife
-	HudSets = "Hard,Club,Arms",
-	MovesPrefix = "Moves",
+	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
+	-- TempoAttribute and CueMapAttribute, for the clients
+	TempoPrefix = Kit.ClubLife.TempoAttribute,
+	CueMapPrefix = Kit.ClubLife.CueMapAttribute,
+	-- the DANCE disc lists its moves under a heading per move set, in Kit.ClubLife.MoveOrder (comma-joined; each heading
+	-- is the key); a set's moves are the comma-joined attribute MovesPrefix .. key of ClubLife (Kit.ClubLife.MovesAttribute)
+	HudSets = table.concat(Kit.ClubLife.MoveOrder, ","),
+	MovesPrefix = Kit.ClubLife.MovesAttribute,
 	-- the paired Jumpstyle (the List entry that has a pair): the picker dances the first half and, while nobody has
 	-- joined, shows a ProximityPrompt (named PairPromptName, on its HumanoidRootPart, ActionText and ObjectText) to
 	-- players within PairRange studs; a player who accepts (the server checks PairRange + PairSlack, for latency) is set
