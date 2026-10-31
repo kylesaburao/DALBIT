@@ -7721,6 +7721,10 @@ Kit.Profile = {
 		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
 		Sky = "ReplicatedStorage.SkySync",
 	},
+	-- the held photocard (builder4's 6b2 interfaces): the character's attributes HeldItem (the star's id) and HeldKind
+	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
+	-- Kit.Celeb.Held once 6b2 is on main, as Hooks' paths are
+	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
 }
 -- (section end: Kit.Profile)
 -- ======================================================================================================
@@ -8543,6 +8547,9 @@ do
 	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
 	-- Config's JSON attributes the panel reads: the catalogue and the star roster
 	V.CatalogueAttribute, V.StarsAttribute = P.CatalogueAttribute, P.StarsAttribute
+	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
+	local H = Kit.Profile.Held
+	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {

@@ -27,8 +27,9 @@
 --     ribbon line under it; NOTHING YET when empty.
 --   ALBUM: the star roster's cards in a grid AlbumColumns across (MoonRules.album, MoonRules.grid), a group's members
 --     as a set under its name and SetFormat; a collected card flips on a tap (its name and group, or COLLECTED and its
---     day), a missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit on the card this
---     client last took in hand (State doesn't carry it), a tap on it putting the card away.
+--     day), a missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit while the character
+--     holds that card (its HeldKind and HeldItem attributes, Kit.Profile.Held: MoonRules.heldCard), a tap on it
+--     putting the card away.
 --   STATS: State's statRows (MoonRules.stats), plain rows under their groups' headings.
 --   EVENTS: the event (EVENT, ON or OFF; while on STARTED BY over when it ends), the SCHEDULE (EVERY 3 NIGHTS, one row
 --     per event night: EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words;
@@ -308,7 +309,6 @@ local pickedItem: string? = nil -- SHOP's tapped item
 local giftFor: string? = nil -- the item the gift picker is open for
 local pickedCard: string? = nil -- ALBUM's tapped card
 local flipped: { [string]: boolean } = {}
-local holding: string? = nil -- the card this client last asked to take in hand
 -- the measured widths (HudText.width yields, so they arrive a moment after the GUI): every tab chip's, every action
 -- chip's (BUY, GIFT, EQUIP, HOLD), every price chip's (the catalogue's widest)
 local actionW: number?, priceW: number? = nil, nil
@@ -491,7 +491,10 @@ local function cardWords(card: TextButton, role: string, words: string)
 end
 
 local function renderAlbum(b: Frame)
-	local album = MoonRules.album(stars, view :: MoonRules.View, holding, V)
+	local character = player.Character
+	local held = character and MoonRules.heldCard(character:GetAttribute(cfg("HeldKindAttribute")),
+		character:GetAttribute(cfg("HeldItemAttribute")), V)
+	local album = MoonRules.album(stars, view :: MoonRules.View, held, V)
 	if #album == 0 then
 		note(b, "Secondary", cfg("NothingOwned"))
 		return
@@ -553,9 +556,7 @@ local function renderAlbum(b: Frame)
 		local f = row(nextSection(), chipH)
 		label(f, LEFT, "Primary", picked.name, actionW + rowGap)
 		rightChip(f, cfg("Hold"), actionW, if picked.held then "Lit" else "Rest").Activated:Connect(function()
-			holding = if picked.held then nil else picked.id
-			send("Hold", holding)
-			render()
+			send("Hold", if picked.held then nil else picked.id)
 		end)
 	end
 end
@@ -834,9 +835,25 @@ for _, name in { EVENT, LOCK, COUNT_ATTR, DARK } do
 	end)
 end
 player:GetAttributeChangedSignal(REDUCE):Connect(ring)
+-- HOLD with the card in hand: the character's held-item attributes, on each character
+local function heldChanged()
+	if open and shown ~= ALWAYS then
+		render()
+	end
+end
+local function watchCharacter(character: Model)
+	for _, name in { cfg("HeldKindAttribute"), cfg("HeldItemAttribute") } do
+		character:GetAttributeChangedSignal(name):Connect(heldChanged)
+	end
+	heldChanged()
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	watchCharacter(player.Character)
+end
 -- the gift picker's players
 local function playersChanged()
-	if open and shown == "Shop" and giftFor then
+	if open and giftFor then
 		render()
 	end
 end
