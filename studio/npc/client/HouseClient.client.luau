@@ -1,6 +1,6 @@
 -- The house's NPCs on each client (phase 6a): the host's greeting as a chat bubble. When ReplicatedStorage.
 -- DalbitHouse.HostLine fires with the host's head, its line (the attribute HostLine, Kit.Npc.Client: "어서 오세요"
--- over "Welcome to DALBIT") shows over it through TextChatService:DisplayBubble. A head not streamed in arrives as nil
+-- over "Welcome to MOONLIGHT") shows over it through TextChatService:DisplayBubble. A head not streamed in arrives as nil
 -- and is skipped. The lifts' doors slide in ReplicatedStorage.DalbitLifts.LiftClient.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.HouseClient. Mirror of studio/npc/client/HouseClient.client.luau
 -- in the project folder.

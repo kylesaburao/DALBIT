@@ -1075,7 +1075,7 @@ DETAIL_PLACES = dict(
     band_w=1,                 # a band of the darker paving (Paving on the plaza's Stone): one stud
     origin=(LOBBY_AXIS, 0.0),   # the grid's lines run through the lobby axis and the tower's south face
     # the wordmark inlay on the axis, upright to people walking to the doors, under the canopy's south edge
-    inlay=(LOBBY_AXIS - 10, CANOPY[1] - 10, LOBBY_AXIS + 10, CANOPY[1] - 2),   # 20 x 8: "달빛 DALBIT" at a stride's read
+    inlay=(LOBBY_AXIS - 10, CANOPY[1] - 10, LOBBY_AXIS + 10, CANOPY[1] - 2),   # 20 x 8: "달빛 MOONLIGHT" at a stride's read
     inlay_text=0.5,           # the lettering's height as a share of the inlay's depth
     inlay_pps=25,             # its SurfaceGui's pixels per stud: Roblox's text stops at 100 px, so letters this tall
                               # take fewer than the wordmark's
@@ -1089,8 +1089,8 @@ DETAIL_PLACES = dict(
     # the wayfinding totem by the transit stop, facing the boulevard: footprint, height
     totem=dict(c=(FORECOURT[0] + 10, BVN + 6), w=2.4, d=0.8, h=7, base=0.6, cap=0.3,
                why="a 2.1 m dark-stone stele on a base, a brass cap; brass lettering on its south face"),
-    totem_lines=[["달빛 광장", "DALBIT PLAZA"], ["달빛 로비", "DALBIT LOBBY"], ["포장마차 골목", "MARKET ALLEY"],
-                 ["보행 데크", "SKY DECK"], ["달빛 정류장", "DALBIT STOP"]],
+    totem_lines=[["달빛 광장", "MOONLIGHT PLAZA"], ["달빛 로비", "MOONLIGHT LOBBY"], ["포장마차 골목", "MARKET ALLEY"],
+                 ["보행 데크", "SKY DECK"], ["달빛 정류장", "MOONLIGHT STOP"]],
     # the moon pool: the ring stands in the water on the pool's own north-south centre line, facing the boulevard
     ring=dict(x=_POOL_C[0], y=-80.0, d=18, r=0.5, seg=1, glow_r=0.15,
               why="18 across (5.4 m), its reflection read whole from the south benches (eye at a seat, the pool's "
@@ -1140,7 +1140,7 @@ DETAIL_PLACES = dict(
     sign=dict(l=10, h=2.4, t=0.3, pps=40, text=0.32, gap=2,
               why="a 3 m dark-stone sign in the 3-stud sign band, 2 from a stair's side"),
     mat=dict(d=4, why="a stair head's mat, a stride and a half deep"),
-    deck_names={"H1": ["달빛 광장", "DALBIT PLAZA"], "SPINE": ["달빛 데크", "DALBIT DECK"],
+    deck_names={"H1": ["달빛 광장", "MOONLIGHT PLAZA"], "SPINE": ["달빛 데크", "MOONLIGHT DECK"],
                 "H2": ["남쪽 데크", "SOUTH DECK"], "SOUTH": ["남쪽 데크", "SOUTH DECK"], "H6": ["남쪽 데크", "SOUTH DECK"],
                 "JADE": ["옥탑 데크", "JADE DECK"], "JADE-S": ["옥탑 데크", "JADE DECK"],
                 "H5": ["북쪽 데크", "NORTH DECK"], "GUREUM": ["구름 데크", "GUREUM DECK"]},

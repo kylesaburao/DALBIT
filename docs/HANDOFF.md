@@ -1,6 +1,6 @@
 # Handoff: start here
 
-This file lets a new session (human or Claude) pick up Dalbit (달빛) with no
+This file lets a new session (human or Claude) pick up Moonlight (달빛) with no
 memory of the sessions that produced it. Read it first, then open what your
 task needs.
 
@@ -17,7 +17,7 @@ place's `Workspace.README`.
 - Built: the whole shell from a locked, data-driven kit; both floors fitted
   out and detailed (the main floor, HWA's bars, rooms and lounge, the ECLIPSE
   club and the UMBRA speakeasy); the context (a ring of signature towers,
-  Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
+  Moonlight's own tower, air taxis); lighting, zoned sound, the sky's day cycle
   and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
   dance HUD; published). Every linear member meets flush (5j).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
@@ -72,7 +72,7 @@ place's `Workspace.README`.
 | Plan reviews | [`reviews/`](reviews/) | The first Fable review ([`reviews/2026-10-27-fable-plan-review.md`](reviews/2026-10-27-fable-plan-review.md), verbatim findings and how each was fixed) and the re-review (READY WITH FIXES, resolved in phase 2). |
 | Deferred patches | [`patches/`](patches/) | `lower-floor-underlay.md`: the approved dark-underlay fix for the pale floor joints, not applied (README §19). |
 | Roadmap | [`ROADMAP.md`](ROADMAP.md) | The phases and the director review loop. |
-| Brand identity (DALBIT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
+| Brand identity (MOONLIGHT: HWA, UMBRA, ECLIPSE) | [`BRAND.md`](BRAND.md) | The user's brand document, verbatim; how it maps onto the plan is DECISIONS "Brand". |
 | Every decision with its answer | [`DECISIONS.md`](DECISIONS.md) | Every interview round and correction, with what superseded what. |
 | Chronological record to 5c2 | [`SESSION-LOG.md`](SESSION-LOG.md) | Every user request, in order, and what was done; camera positions of the early captures. No longer kept. |
 | How the plan evolved | [`PLAN-EVOLUTION.md`](PLAN-EVOLUTION.md) | The five early layout options, C2, C3, and each later revision. |

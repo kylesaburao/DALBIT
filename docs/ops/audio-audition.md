@@ -1,6 +1,6 @@
 # Audio audition list
 
-Every music and sound asset in Dalbit, grouped by zone, with a Creator Store link to play each one. Written from
+Every music and sound asset in Moonlight, grouped by zone, with a Creator Store link to play each one. Written from
 the code on `main` (d621dd6) and on `origin/5o` (cda5aa6); rows marked "(on 5o, not yet on main)" exist only on 5o.
 
 Lengths are in seconds, from the comments in `studio/build/Kit.luau` and the audio surveys

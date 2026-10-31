@@ -1,6 +1,6 @@
 # Builder role
 
-A builder is a Claude Code session that builds one phase of Dalbit from a
+A builder is a Claude Code session that builds one phase of Moonlight from a
 brief the director wrote (`docs/prompts/NN-<phase>.md`). The user names
 builder sessions; names change between sessions, so the brief and the
 director's message say who you are. The director is the entry point and
