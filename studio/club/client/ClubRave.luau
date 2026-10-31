@@ -54,6 +54,8 @@
 --   ClubRave.slew(err, vel, maxRate, accel, dt)
 --                               -- one frame of a head axis's motion in a moment (ClubRig's hook): under a rate cap and an
 --                               -- acceleration limit
+--   ClubRave.hazeField(x0, z0, x1, z1, pit, cell, spread, skip)
+--                               -- the silhouette haze's field over the club's plan (brief 18 item 50)
 -- The lasers and the cones share the grouping (ClubRave.partition, each its own group sizes), the look schedule (one
 -- look list in turn a look period), the density cap and the look names; the room runs LooksAtOnce laser looks and one
 -- cone look.
@@ -1032,6 +1034,30 @@ function ClubRave.slew(err: number, vel: number, maxRate: number, accel: number,
 	local want = math.sign(err) * math.min(maxRate, math.sqrt(2 * accel * math.abs(err)))
 	vel += math.clamp(want - vel, -accel * dt, accel * dt)
 	return vel * dt, vel
+end
+
+-- The silhouette haze's field (brief 18 item 50): the club's plan x0..x1 by z0..z1 (world X and Z) cut into columns
+-- about `cell` studs square, each with its weight: 1 over the pit (pit = { x0, z0, x1, z1 }), falling as
+-- exp(-d / spread) with the plan distance d of the column's middle from the pit, so the haze thins into the room with no
+-- edge; a column whose middle is in `skip` (the same form: the vestibule) is left out. Each column { x, z, sx, sz, w }:
+-- its middle, its size and its weight.
+function ClubRave.hazeField(x0: number, z0: number, x1: number, z1: number, pit: { number }, cell: number,
+	spread: number, skip: { number }?): { { number } }
+	local nx, nz = math.max(1, math.round((x1 - x0) / cell)), math.max(1, math.round((z1 - z0) / cell))
+	local sx, sz = (x1 - x0) / nx, (z1 - z0) / nz
+	local out = {}
+	for i = 0, nx - 1 do
+		for k = 0, nz - 1 do
+			local x, z = x0 + (i + 1 / 2) * sx, z0 + (k + 1 / 2) * sz
+			local inSkip = skip and x > skip[1] and x < skip[3] and z > skip[2] and z < skip[4]
+			if not inSkip then
+				local dx = math.max(pit[1] - x, 0, x - pit[3])
+				local dz = math.max(pit[2] - z, 0, z - pit[4])
+				table.insert(out, { x, z, sx, sz, math.exp(-math.sqrt(dx * dx + dz * dz) / spread) })
+			end
+		end
+	end
+	return out
 end
 
 return table.freeze(ClubRave)
