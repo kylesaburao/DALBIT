@@ -12,7 +12,7 @@
 --   the switch note: the label reading YOUR PLACE IS SEAT 3 (SwitchFormat) over the chair's place, as the place's
 --     line brightens once (HairlineFlash); straight away in a chair where another diner's place is;
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
---     over their place's chair;
+--     over the top of their place's chair, above its back (the chair's far side from the grill);
 --   the tablets (item 32): a table tablet's menu prompt (Kit.Food.Table.PromptName) shows only at the table of their
 --     place: every other one's MaxActivationDistance is 0 on this client, put back when it is theirs (the server
 --     refuses the press too). A tablet place's (the bars', Kit.Food.Table.TabletPlaceTag) is left to the server's
@@ -202,6 +202,33 @@ local function dropDisc()
 		disc = nil
 	end
 end
+-- a point DiscLift over the top of the seat's chair, above its back: the chair's furthest reach from the grill along the
+-- place (its mat's axis), a disc's radius in
+local function overChair(seat: BasePart): Vector3
+	local entry = entryOf(seat)
+	local mat = entry and entry:GetAttribute(P.MatAttribute)
+	local away = if typeof(mat) == "CFrame" then -mat.LookVector else Vector3.zero
+	away = Vector3.new(away.X, 0, away.Z)
+	local chair = seat.Parent
+	local at, size = seat.CFrame, seat.Size
+	if chair and chair:IsA("Model") then
+		at, size = chair:GetBoundingBox()
+	end
+	local top = at.Position.Y + size.Y / 2
+	local reach = 0
+	if away.Magnitude > 0 then
+		away = away.Unit
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local corner = (at * CFrame.new(sx * size.X / 2, 0, sz * size.Z / 2)).Position
+				reach = math.max(reach, (corner - seat.Position):Dot(away))
+			end
+		end
+	end
+	local back = seat.Position + away * math.max(0, reach - P.DiscSize / 2)
+	return Vector3.new(back.X, top + P.DiscLift, back.Z)
+end
+
 local function drawDisc()
 	dropDisc()
 	local seat = placeSeat()
@@ -209,8 +236,8 @@ local function drawDisc()
 	if not (dine and dine:GetAttribute(P.AwayAttribute) and seat and seat:IsA("BasePart") and n) then
 		return
 	end
-	local canvas, board, anchor = worldLabel((seat :: BasePart).Position + Vector3.yAxis * P.DiscLift, P.DiscSize,
-		P.DiscSize, D.ButtonSize, "DalbitPlaceDisc")
+	local canvas, board, anchor = worldLabel(overChair(seat :: BasePart), P.DiscSize, P.DiscSize, D.ButtonSize,
+		"DalbitPlaceDisc")
 	brassGlass(canvas)
 	corner(canvas, UDim.new(0.5, 0))
 	local words = HudText.new("TextLabel", canvas, { text = tostring(n), size = "Title", role = "Primary" })
