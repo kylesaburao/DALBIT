@@ -6963,7 +6963,8 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down): the way's arrow
+	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
+	-- a one-way panel's row centred): the way's arrow
 	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
 	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
 	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
