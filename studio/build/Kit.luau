@@ -6854,12 +6854,13 @@ Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.
 
 -- The EVENTS dialog (phase 5q, brief 18 §5 item 19; README section 30; studio/player/client/EventsHud.client.luau),
 -- for every player: the EVENTS disc on the right edge (Kit.Display.EdgeButtons' Events, the top of the column, placed
--- by EdgeSlot) opens one black-glass panel in the lift HUD's look beside it, every text through HudText: EVENT (on or
--- off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights on this server's own
--- night count, from TONIGHT) and SERVER (the players here, the in-game time, the weather, the crowd level). The disc
--- again or the panel's CLOSE key closes it. While an event is on the disc's ring is lit (RingLit) and breathes: its
--- transparency eases from 0 to PulseDepth and back over PulsePeriod (a sine, so it never flickers); steady lit with
--- the player's reduce motion on, and while the panel is open; at rest (Ring at RingTransparency) otherwise.
+-- by EdgeSlot among the discs present by Kit.Display.EdgePresence) opens one black-glass panel (the Panel plate role)
+-- in the lift HUD's look beside it, every text through HudText: EVENT (on or off; if on, AUTOMATIC or STAFF and when
+-- it ends), SCHEDULE (the next ScheduleCount event nights on this server's own night count, from TONIGHT) and SERVER
+-- (the players here, the in-game time, the weather, the crowd level). The disc again closes it (an edge disc's panel
+-- has no close key). While an event is on the disc's ring is in the Lit ring role and breathes: its transparency eases
+-- from RingLitTransparency to PulseDepth and back over PulsePeriod (a sine, so it never flickers); steady Lit with the
+-- player's reduce motion on, and while the panel is open; in the Rest ring role otherwise.
 -- It reads only what the server already publishes: SkySync's night count (EventNights' CountAttribute and
 -- DarkAttribute), Event and EventLocked (true: the event night's own, automatic event; Event alone: a staff event), its
 -- rain (RainLevel), Lighting.ClockTime (SkyCycle sets it) and the crowd level's attribute. ServerScriptService.DalbitPlayer.Events publishes this table on
@@ -6869,7 +6870,6 @@ Kit.Events = {
 	EdgeSelf = "Events",            -- this disc's name in Kit.Display.EdgeButtons
 	ButtonText = "EVENTS",          -- the edge disc's word
 	Title = "EVENTS",               -- the panel's first heading
-	CloseText = "CLOSE",            -- the key at the title's right that closes it
 	-- EVENT: its heading names the state on its right; while on, who started it and when it ends
 	EventHeading = "EVENT",
 	On = "ON",
@@ -6907,7 +6907,7 @@ Kit.Events = {
 	-- the disc's breath while an event is on
 	PulsePeriod = 3,                -- seconds of one breath, lit to dim and back: slow, never a blink
 	PulseDepth = 0.35,              -- the ring's transparency at the dim end: still clearly lit beside a ring at rest
-	                                -- (Kit.Display.RingTransparency)
+	                                -- (Kit.Display.RingRestTransparency)
 }
 do
 	local V, A, EN = Kit.Events, Kit.Atmosphere, Kit.Atmosphere.EventNights
@@ -6915,8 +6915,8 @@ do
 	Kit.displaySpacing(V)
 	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Events: no edge disc " .. V.EdgeSelf)
-	assert(V.PulseDepth > 0 and V.PulseDepth < Kit.Display.RingTransparency,
-		"Kit.Events.PulseDepth: not between lit and a ring at rest")
+	assert(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
+		"Kit.Events.PulseDepth: not between the Lit and Rest ring roles")
 	-- the event nights' cadence, and SkySync's night count as the server publishes it (Kit.Atmosphere.EventNights):
 	-- the nights the sky has entered and whether it is dark
 	V.Cadence = EN.Cadence
@@ -6930,11 +6930,6 @@ do
 	local C = Kit.Npc.Crowd
 	V.CrowdFolder, V.CrowdName, V.CrowdAttribute, V.CrowdDefault = C.folder, C.name, C.attribute, C.default
 	V.CrowdLevels = A.Panel.CrowdLevels
-	-- the discs under it that not everyone has (EdgeSlot), as photo mode's
-	V.StaffAttribute = A.Staff.attribute
-	V.EdgeStaff = A.Panel.EdgeName
-	V.EdgeDance = Kit.ClubLife.Client.EdgeName
-	V.DanceShown = Kit.ClubLife.Client.ShownAttribute
 	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
