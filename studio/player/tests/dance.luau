@@ -3,7 +3,7 @@
 -- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
 --     luau studio/player/tests/dance.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
--- tables, the tempo module a stand-in with DanceTempo's contract (speed, offset, track, downbeat). The Kit's own
+-- tables, the tempo module a stand-in with DanceTempo's contract (rate, position, scale, hyped, steer, track, downbeat). The Kit's own
 -- emotes against the real Kit are checked in studio/npc/tests/kit.luau.
 local EmoteList = require("../EmoteList")
 local DanceSession = require("../DanceSession")
@@ -295,47 +295,59 @@ test("paired lists the offering and the paired, not the others", function()
 end)
 
 -- ---------------------------------------------------------------- the tempo plan
--- DanceTempo's contract, with stand-in numbers: speed is bpm over a base of 100; lock snaps a target from HYPE up to
--- LOCKED and below it to 1; hype is HYPE in the event or on the track HARD; offset is the seconds since the downbeat
--- at the speed given
-local HYPE, LOCKED, HARD = 1.4, 1.5, "Hard"
+-- DanceTempo's contract, with stand-in numbers: a normal night's rate is bpm over a base of 100; hyped it is HYPED
+-- times that; scale snaps a slider value to half (under 0.75), double (over 1.5) or 1; hyped is the event or the track
+-- HARD; position is the seconds since the downbeat at the rate; steer records its call
+local HYPED, HARD = 2, "Hard"
 local tempo = {}
-tempo.speed = function(_, bpm)
-	return if bpm then bpm / 100 else 1
+tempo.rate = function(_, bpm, hyped, scale)
+	return if bpm then bpm / 100 * (if hyped then HYPED else 1) * (scale or 1) else 1
 end
-tempo.lock = function(name, bpm, target)
-	return tempo.speed(name, bpm) * (if target >= HYPE then LOCKED else 1)
+tempo.scale = function(_, _, slider)
+	return if slider < 0.75 then 0.5 elseif slider > 1.5 then 2 else 1
 end
-tempo.hype = function(eventOn, key)
-	return if eventOn or key == HARD then HYPE else 1
+tempo.hyped = function(eventOn, key)
+	return eventOn or key == HARD
 end
-tempo.offset = function(_, _, seconds, downbeat, speed)
-	return (seconds - downbeat) * (speed or 1)
+tempo.position = function(name, bpm, seconds, downbeat, hyped, scale)
+	return (seconds - downbeat) * tempo.rate(name, bpm, hyped, scale)
 end
 
-test("in the club the speed is the lock's times the slider, started on the beat at the lock's speed", function()
-	local speed, offset = DancePlay.plan(tempo, true, "Hakken", 0.5, 1, 150, 40, 10)
+test("a normal night in the club: the rate times the slider, started on the beat at the rate", function()
+	local speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", 0.5, false, 150, 40, 10)
 	eq(speed, 0.75, "speed")
 	eq(offset, 45, "offset")
-	speed, offset = DancePlay.plan(tempo, true, "Hakken", 0.5, HYPE, 150, 40, 10)
-	eq(speed, 1.5 * LOCKED * 0.5, "speed with the hype: the lock times the slider")
-	eq(offset, 30 * 1.5 * LOCKED, "offset at the lock's speed, the slider aside")
+	eq(scale, nil, "no beat cycle")
 end)
 
-test("in the club with no bpm the speed is the lock's times the slider and the start stays", function()
-	local speed, offset = DancePlay.plan(tempo, true, "Hakken", 1.2, 1, nil, 40, 10)
+test("hyped in the club: the slider snaps to a beat cycle, its middle the HardCycle, started on the beat at it", function()
+	local speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", 1, true, 150, 40, 10)
+	eq(scale, 1, "the middle")
+	eq(speed, 1.5 * HYPED, "the hyped rate")
+	eq(offset, 30 * 1.5 * HYPED, "on the beat")
+	speed, offset, scale = DancePlay.plan(tempo, true, "Hakken", 0.5, true, 150, 40, 10)
+	eq(scale, 0.5, "the bottom: half time")
+	eq(speed, 1.5 * HYPED * 0.5, "half time's rate")
+	eq(offset, 30 * 1.5 * HYPED * 0.5, "on the beat at half time")
+	speed, _, scale = DancePlay.plan(tempo, true, "Hakken", 1.2, true, 150, 40, 10)
+	eq(scale, 1, "1.2 snaps to the cycle")
+	eq(speed, 1.5 * HYPED, "not 1.2 times it")
+	_, _, scale = DancePlay.plan(tempo, true, "Hakken", 2, true, 150, 40, 10)
+	eq(scale, 2, "the top: double time")
+end)
+
+test("in the club with no bpm the speed is the rate's times the slider and the start stays", function()
+	local speed, offset = DancePlay.plan(tempo, true, "Hakken", 1.2, false, nil, 40, 10)
 	eq(speed, 1.2, "speed")
 	eq(offset, nil, "offset")
-	speed = DancePlay.plan(tempo, true, "Hakken", 1.2, HYPE, nil, 40, 10)
-	eq(speed, LOCKED * 1.2, "speed with the hype")
-	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, 1, 140, nil, 10)
+	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, false, 140, nil, 10)
 	eq(offset, nil, "no track time: no offset")
-	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, 1, 140, 40, nil)
+	speed, offset = DancePlay.plan(tempo, true, "Hakken", 1, false, 140, 40, nil)
 	eq(offset, nil, "no downbeat: no offset")
 end)
 
 test("outside the club a dance is unchanged: speed 1, no offset, whatever the slider and the hype", function()
-	local speed, offset = DancePlay.plan(tempo, false, "Hakken", 1.5, HYPE, 150, 40, 10)
+	local speed, offset = DancePlay.plan(tempo, false, "Hakken", 1.5, true, 150, 40, 10)
 	eq(speed, 1, "speed")
 	eq(offset, nil, "offset")
 end)
@@ -367,13 +379,17 @@ end
 local function stage(inClub: boolean, attributes: { [string]: any })
 	local speedChanged, clubChanged, eventChanged = signal(), signal(), signal()
 	local slider = 1
-	local e = { inClub = inClub, now = 205, event = false, key = "Key" }
+	local e = { inClub = inClub, now = 205, event = false, key = "Key", steered = {}, ticks = {} }
 	e.env = {
 		tempo = {
-			speed = tempo.speed,
-			lock = tempo.lock,
-			hype = tempo.hype,
-			offset = tempo.offset,
+			rate = tempo.rate,
+			scale = tempo.scale,
+			hyped = tempo.hyped,
+			position = tempo.position,
+			steer = function(track, name, bpm, seconds, downbeat, hyped, scale)
+				table.insert(e.steered, { track = track, name = name, bpm = bpm, seconds = seconds, downbeat = downbeat,
+					hyped = hyped, scale = scale })
+			end,
 			track = function()
 				return e.key, 40
 			end,
@@ -412,6 +428,12 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 		now = function()
 			return e.now
 		end,
+		every = function(_, fn)
+			table.insert(e.ticks, fn)
+			return function()
+				table.remove(e.ticks, table.find(e.ticks, fn))
+			end
+		end,
 		speedAttribute = "DanceSpeed",
 		speedDefault = 1,
 		tempoPrefix = "Tempo_",
@@ -436,6 +458,11 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 	e.setEvent = function(on)
 		e.event = on
 		eventChanged.fire()
+	end
+	e.tick = function()
+		for _, fn in table.clone(e.ticks) do
+			fn()
+		end
 	end
 	return e
 end
@@ -484,23 +511,56 @@ test("a pair's dance ignores the slider, in the club and when it changes; solo i
 	eq(e.track.speed, 3, "solo, the slider applies")
 end)
 
-test("follow plays at the hype's lock on a hard track and in the event, times the slider, re-set as the event changes", function()
+test("follow while hyped: the slider's beat cycle, on the beat, re-landed as the event or the slider changes", function()
 	local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop", Tempo_Key = 150, CueMap_Key = "10.00 drop" })
 	e.key = HARD
 	local dance = DancePlay.new(e.env)
 	e.setSlider(0.5)
 	dance.follow(e.track, "Hakken")
-	eq(e.track.speed, 1.5 * LOCKED * 0.5, "a hard track: the lock times the slider")
-	eq(e.track.TimePosition, 30 * 1.5 * LOCKED, "on the beat at the lock's speed")
+	eq(e.track.speed, 1.5 * HYPED * 0.5, "a hard track, the slider at half time")
+	eq(e.track.TimePosition, 30 * 1.5 * HYPED * 0.5, "on the beat at half time")
+	eq(dance.reading("Hakken"), 0.5, "the slider reads half time")
+	e.setSlider(1.2)
+	eq(e.track.speed, 1.5 * HYPED, "the slider moved to the cycle")
+	eq(e.track.TimePosition, 30 * 1.5 * HYPED, "re-landed on the beat")
+	eq(dance.reading("Hakken"), 1, "the slider reads the cycle")
 	local f = stage(true, { Tempo_Key = 150, CueMap_Key = "10.00 drop" })
 	local other = DancePlay.new(f.env)
 	other.follow(f.track, "Hakken")
 	eq(f.track.speed, 1.5, "a club track on a normal night")
+	f.setSlider(1.2)
+	eq(other.reading("Hakken"), 1.2, "a normal night: the slider reads its value")
+	f.setSlider(1)
 	f.setEvent(true)
-	eq(f.track.speed, 1.5 * LOCKED, "the event starts")
-	eq(f.track.TimePosition, 30 * 1.5 * LOCKED, "re-landed on the beat")
+	eq(f.track.speed, 1.5 * HYPED, "the event starts")
+	eq(f.track.TimePosition, 30 * 1.5 * HYPED, "re-landed on the beat")
 	f.setEvent(false)
 	eq(f.track.speed, 1.5, "the event ends")
+end)
+
+test("the lock steers the dance while hyped in the club, never on a normal night or outside, and stops with it", function()
+	local e = stage(true, { Tempo_Hard = 150, CueMap_Hard = "10.00 drop", Tempo_Key = 150, CueMap_Key = "10.00 drop" })
+	local dance = DancePlay.new(e.env)
+	local handle = dance.follow(e.track, "Hakken")
+	e.tick()
+	eq(#e.steered, 0, "a normal night: no lock")
+	e.key = HARD
+	e.setSlider(2)
+	e.tick()
+	eq(#e.steered, 1, "hyped: locked")
+	local s = e.steered[1]
+	eq(s.track, e.track, "the track")
+	eq(s.hyped, true, "hyped")
+	eq(s.scale, 2, "at the slider's beat cycle")
+	eq(s.seconds, 40, "the track's time")
+	eq(s.downbeat, 10, "the downbeat")
+	e.inClub = false
+	e.tick()
+	eq(#e.steered, 1, "outside the club: no lock")
+	e.inClub = true
+	handle.stop()
+	e.tick()
+	eq(#e.steered, 1, "stopped")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

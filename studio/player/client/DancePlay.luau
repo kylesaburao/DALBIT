@@ -1,13 +1,18 @@
--- How a dance's animation runs on the local player, shared by the emote wheel and the DANCE disc (Kit.Emotes): in
--- ECLIPSE it plays at DanceTempo.lock(name, bpm, DanceTempo.hype(event, track)), the speed every dancer in the club
--- plays at (faster in the event or on a hard track), times the speed slider (the Player attribute
--- Kit.Emotes.SpeedAttribute, SpeedDefault when unset), and starts at DanceTempo.offset at the lock's speed so its beat
--- lands on the playing track's; outside ECLIPSE it plays at speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife,
--- the downbeat the first cue of its CueMap attribute, and its time DanceTempo.track's (all read when a dance starts, and
--- again when the track or the event changes). A track with no tempo (or no cue map) leaves the speed at the slider's and the start
--- where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when the beat gives no
+-- How a dance's animation runs on the local player, shared by the emote wheel and the DANCE disc (Kit.Emotes), by the
+-- rule every dancer in the club plays by (DanceTempo, brief 18 item 33). In ECLIPSE on a normal night's club track it
+-- plays at DanceTempo.rate, the track's tempo, times the speed slider (the Player attribute Kit.Emotes.SpeedAttribute,
+-- SpeedDefault when unset), from DanceTempo.position so its beat lands on the playing track's. While hyped (a hard
+-- track, or the event: DanceTempo.hyped) the slider picks a beat cycle instead: DanceTempo.scale snaps it to half time,
+-- the move's HardCycle (the slider's middle) or double time, as far as they are whole beats within MaxRate; the dance
+-- starts on the beat at that cycle and is phase-locked every LockTick (DanceTempo.steer). Outside ECLIPSE it plays at
+-- speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife, the
+-- downbeat the first cue of its CueMap attribute, and its time DanceTempo.track's (all read when a dance starts, again
+-- when the track or the event changes, and at each lock). A track with no tempo (or no cue map) leaves the speed at the
+-- slider's and the start where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when the beat gives no
 -- place, and while it is a pair's it ignores the slider (the two players' sliders may differ, and the halves must stay
 -- together); a dance continues from a position (sync.position) when it swaps halves.
+-- reading(name?, value?) is what the speed slider reads: the beat-cycle multiple it picks for move name while hyped,
+-- else its own value.
 -- The pure plan and position are tested offline (studio/player/tests/dance.luau); new() reads the place through env:
 --   tempo           ReplicatedStorage.DalbitClub.DanceTempo
 --   life            ReplicatedStorage.ClubLife (the Tempo and CueMap attributes)
@@ -18,32 +23,50 @@
 --   eventOn()       whether the event is on (DancePlay.eventOf's)
 --   eventChanged    a signal that fires when it may have changed
 --   now()           the server's clock
+--   every           (seconds, fn) -> stop: runs fn every `seconds` until stop() (DancePlay.every when nil)
 --   speedAttribute, speedDefault, tempoPrefix, cuePrefix   Kit.Emotes'
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
 local DancePlay = {}
 
--- the speed and start position (the animation's own seconds, or nil to start where it is) of a dance called name, with
--- the slider at `slider` and DanceTempo.hype's target `hype`; bpm, seconds (the track's time) and downbeat are nil when
--- unknown
+-- the speed, start position (the animation's own seconds, or nil to start where it is) and beat-cycle multiple (nil
+-- unless hyped) of a dance called name, with the slider at `slider` and the club hyped or not; bpm, seconds (the
+-- track's time) and downbeat are nil when unknown
 function DancePlay.plan(
 	tempo: any,
 	inClub: boolean,
 	name: string,
 	slider: number,
-	hype: number,
+	hyped: boolean,
 	bpm: number?,
 	seconds: number?,
 	downbeat: number?
-): (number, number?)
+): (number, number?, number?)
 	if not inClub then
-		return 1, nil
+		return 1, nil, nil
 	end
-	local locked = tempo.lock(name, bpm, hype)
+	local scale = if hyped then tempo.scale(name, bpm, slider) else nil
+	local speed = if hyped then tempo.rate(name, bpm, true, scale) else tempo.rate(name, bpm, false) * slider
 	if not bpm or not seconds or not downbeat then
-		return locked * slider, nil
+		return speed, nil, scale
 	end
-	return locked * slider, tempo.offset(name, bpm, seconds, downbeat, locked)
+	return speed, tempo.position(name, bpm, seconds, downbeat, hyped, scale), scale
+end
+
+-- runs fn every `seconds` (task.wait) until the returned stop()
+function DancePlay.every(seconds: number, fn: () -> ()): () -> ()
+	local on = true
+	task.spawn(function()
+		while on do
+			task.wait(seconds)
+			if on then
+				fn()
+			end
+		end
+	end)
+	return function()
+		on = false
+	end
 end
 
 -- the event's state for DancePlay.new: eventOn() and eventChanged from ReplicatedStorage.SkySync's attribute named by
@@ -116,16 +139,16 @@ function DancePlay.new(env: any)
 		return key, if type(bpm) == "number" then bpm else nil, seconds, downbeat
 	end
 
+	local function slider(sync: Sync?): number
+		return if sync and sync.startedAt then 1 else env.player:GetAttribute(env.speedAttribute) or env.speedDefault
+	end
+
 	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's)
 	local function apply(track: AnimationTrack, name: string, place: boolean, sync: Sync?)
-		local slider = env.player:GetAttribute(env.speedAttribute) or env.speedDefault
-		if sync and sync.startedAt then
-			slider = 1
-		end
 		local key, bpm, seconds, downbeat = context()
 		local inClub = env.inClub()
-		local hype = env.tempo.hype(env.eventOn(), key)
-		local speed, offset = DancePlay.plan(env.tempo, inClub, name, slider, hype, bpm, seconds, downbeat)
+		local hyped = env.tempo.hyped(env.eventOn(), key)
+		local speed, offset = DancePlay.plan(env.tempo, inClub, name, slider(sync), hyped, bpm, seconds, downbeat)
 		track:AdjustSpeed(speed)
 		if not place then
 			return
@@ -142,14 +165,27 @@ function DancePlay.new(env: any)
 		end
 	end
 
-	-- Applies the plan to a track that has just been played, and keeps it: the slider re-sets its speed, leaving or
-	-- entering the club too, a new track or the event's start or end in the club re-lands it on the beat. stop() lets
-	-- go.
+	-- the phase lock: in the club while hyped, the dance's speed nudged back onto the beat at its cycle
+	local function lock(track: AnimationTrack, name: string, sync: Sync?)
+		if not env.inClub() then
+			return
+		end
+		local key, bpm, seconds, downbeat = context()
+		if downbeat and env.tempo.hyped(env.eventOn(), key) then
+			local scale = env.tempo.scale(name, bpm, slider(sync))
+			env.tempo.steer(track, name, bpm, seconds, downbeat, true, scale)
+		end
+	end
+
+	-- Applies the plan to a track that has just been played, and keeps it: the slider re-sets its speed (and, while
+	-- hyped, re-lands it on the beat at its new cycle), leaving or entering the club too, a new track or the event's
+	-- start or end in the club re-lands it on the beat, and the lock holds it there. stop() lets go.
 	local function follow(track: AnimationTrack, name: string, sync: Sync?): Handle
 		apply(track, name, true, sync)
 		local connections = {}
 		table.insert(connections, env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
-			apply(track, name, false, sync)
+			local key = context()
+			apply(track, name, env.tempo.hyped(env.eventOn(), key), sync)
 		end))
 		table.insert(connections, env.clubChanged:Connect(function()
 			apply(track, name, false, sync)
@@ -165,8 +201,12 @@ function DancePlay.new(env: any)
 				end))
 			end
 		end
+		local stopLock = (env.every or DancePlay.every)(env.life:GetAttribute("LockTick"), function()
+			lock(track, name, sync)
+		end)
 		return {
 			stop = function()
+				stopLock()
 				for _, c in connections do
 					c:Disconnect()
 				end
@@ -175,7 +215,17 @@ function DancePlay.new(env: any)
 		}
 	end
 
-	return { follow = follow }
+	-- what the speed slider reads at `value` (the slider's attribute when nil) for move name (none: its own value)
+	local function reading(name: string?, value: number?): number
+		value = value or slider(nil)
+		local key, bpm = context()
+		if name and env.inClub() and env.tempo.hyped(env.eventOn(), key) then
+			return env.tempo.scale(name, bpm, value)
+		end
+		return value
+	end
+
+	return { follow = follow, reading = reading }
 end
 
 return DancePlay

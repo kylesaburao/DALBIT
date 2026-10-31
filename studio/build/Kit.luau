@@ -5229,13 +5229,11 @@ Kit.ClubLife = {
 	StickShare = { normal = 0.15, event = 0.35 },
 	StickClubber = 2,           -- an experienced clubber (npc.clubber) is this many times as likely to carry them, as it
 	                            -- weighs the hard set ClubberHard times: the regulars who bring their own
-	-- the fold of every dance's tempo (DanceTempo.speed): an octave centred on the authored rate, so a move plays at
-	-- most a factor of root 2 off it, at half or double time where the track's tempo is further
+	-- the fold of every dance's tempo on a normal night (DanceTempo.speed): an octave centred on the authored rate, so a
+	-- move plays at most a factor of root 2 off it, at half or double time where the track's tempo is further
 	TempoFold = { 1 / math.sqrt(2), math.sqrt(2) },
-	-- the beat-locked speed multiples (DanceTempo.snap): a move sped up by one has its beats realign with the track's
-	-- within 2 track beats, which divides the bar of 4/4 (3/2: three move beats to two); a speed rule (the DJs') snaps
-	-- to the nearest, so it stays on the beat
-	BeatLocks = { 1, 3 / 2, 2 },
+	BarBeats = 4,               -- a bar of 4/4: a dance cycle this long or longer is whole bars, so it starts on a bar's
+	                            -- downbeat (DanceTempo.position, counted from the cue map's first cue)
 	FavouriteCount = 2,         -- favourites per dancer in each move set, picked from its loaded moves (ClubDance), so
 	                            -- dancers differ
 	FavouriteShare = 0.75,      -- the chance the next move of a set is one of the dancer's favourites
@@ -5354,6 +5352,7 @@ do
 	assert(CL.StickClubber >= 1 and CL.StickShare.event * CL.StickClubber <= 1,
 		"Kit.ClubLife.StickClubber: a clubber's chance in the event is over 1")
 	assert(CL.TempoFold[2] >= 2 * CL.TempoFold[1], "Kit.ClubLife.TempoFold: narrower than an octave, so a tempo may not fold into it")
+	assert(CL.PhraseBeats % CL.BarBeats == 0, "Kit.ClubLife.PhraseBeats: not whole bars")
 end
 -- the chance a peak has a crowd moment outside the event: one moment every MomentEvery tracks, over MomentPeaks peaks
 -- a track, each range taken at its middle: the moments a track over its peaks
@@ -5363,13 +5362,10 @@ Kit.ClubLife.MomentChance = 1 / ((Kit.ClubLife.MomentEvery[1] + Kit.ClubLife.Mom
 -- kicks; either may stand up to SpotReach off its spot
 Kit.ClubLife.PairGap = Kit.ClubLife.SpotSpacing
 Kit.ClubLife.PairRange = { Kit.ClubLife.PairGap - Kit.ClubLife.SpotReach, Kit.ClubLife.PairGap + Kit.ClubLife.SpotReach }
--- the tempo fold and the beat locks for the clients' DanceTempo (attributes hold no tables: the locks comma-joined)
+-- the tempo fold and the bar for the clients' DanceTempo (attributes hold no tables)
 Kit.ClubLife.Client.TempoFoldMin = Kit.ClubLife.TempoFold[1]
 Kit.ClubLife.Client.TempoFoldMax = Kit.ClubLife.TempoFold[2]
-Kit.ClubLife.Client.BeatLocks = table.concat(Kit.ClubLife.BeatLocks, ",")
-for _, m in Kit.ClubLife.BeatLocks do
-	assert(tonumber(tostring(m)) == m, "Kit.ClubLife.BeatLocks: " .. m .. " does not survive its published string")
-end
+Kit.ClubLife.Client.BarBeats = Kit.ClubLife.BarBeats
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
 -- (Plan.CLUB_VIP_DANCE_SPOTS, ClubSpots.vipSpots)
 Kit.ClubLife.VipFloor = Plan.CLUB_VIP_DANCE
@@ -5481,17 +5477,71 @@ Kit.ClubLife.TempoAttribute = "Tempo_"
 -- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
 Kit.ClubLife.SoundZone = "Eclipse"
 assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not a Kit.Sound.Playlists zone")
--- the hype (the user, brief 18: "the DJs themselves should be animated 1.4x speed during events or hardstyle songs",
--- then: snapped to the beat; item 28: "hardstyle songs dance faster, event songs dance faster in general"): every DJ
--- animation (DjLoops, DjReacts, StintMove, DropMove) and every dance (the crowd's, the DJs' and the players' in
--- ECLIPSE) plays at DanceTempo.lock with DanceTempo.hype's target, HardSpeed while the event is on or the playing track
--- is in the club's hard set (Kit.Sound.Party's list for SoundZone) and 1 otherwise; the lock snaps it to the nearest
--- BeatLocks multiple (3/2)
-Kit.ClubLife.HardSpeed = 1.4
+-- the hype (brief 18 item 33, the user: "club tracks stay at the track's tempo. On hard tracks and in events: each
+-- move's cycle is defined in beats ..."). While DanceTempo.hyped (the event on, or the playing track in the club's hard
+-- set, Kit.Sound.Party's list for SoundZone) every club animation, the crowd's, the DJs' and the players' in ECLIPSE,
+-- runs one loop in HardCycle[name] of the track's beats (DanceTempo.rate): its own beats (DanceBeats; whole-beat, one
+-- authored beat a track beat) or half of them (double time) for the footwork and pumps that read well fast. The slow,
+-- arm, showy and airborne moves and the DJs' own animations keep their own beats, so they never go frantic. A cycle is
+-- whole beats (no half-beat cycle) and, from BarBeats up, whole bars; studio/club/tests/dance.luau checks every entry
+-- against DanceBeats (beats or beats / 2), which Kit cannot read
+Kit.ClubLife.HardCycle = {
+	Hakken = 1, RunningMan = 1, Shuffle = 1, Stomp = 1, FistPump = 1, -- double time: 2-beat moves in one beat
+	Bounce = 2, Jump = 2, DjDecks = 2,
+	TwoStep = 4, ArmSway = 4, Spin = 4, HandsUpWave = 4, Jumpstyle = 4, JumpstyleMirror = 4, TStep = 4, Jacking = 4,
+	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
+	DjPoint = 3,
+}
+-- the fastest any animation plays (DanceTempo.rate): a cycle that would run faster at the track's tempo takes the next
+-- longer one (twice the beats). Double time of the fold's top: a move goes double only at a tempo a normal night would
+-- play it unfolded, so every track up to sqrt 2 times the authored 120 BPM (about 170) keeps its double time; the
+-- club's hard tracks top out at 151 BPM, 2.52x
+Kit.ClubLife.MaxRate = 2 * Kit.ClubLife.TempoFold[2]
+-- the phase lock (DanceTempo.correct): every LockTick a hyped dancer's speed is its rate times 1 + LockGain * the
+-- loop's error over its length (wrapped to half a loop), the nudge held within LockClamp, so drift is pulled back
+-- without a TimePosition jump. LockGain 1 halves an error in about 0.7 loop lengths of authored time; LockClamp keeps
+-- the nudge a tenth of the speed, too small to see in a dance. ClubDance corrects at its crowd's own rate (Tick)
+Kit.ClubLife.LockGain = 1
+Kit.ClubLife.LockClamp = 0.1
+Kit.ClubLife.LockTick = Kit.ClubLife.Tick
+-- the error a locked dancer settles under, in seconds of the track (studio/club/tests/dance.luau): under the ~45 ms at
+-- which a viewer notices sound leading sight. An error inside half of it is left alone (no nudge)
+Kit.ClubLife.LockTolerance = 0.03
+-- the bounce (DanceBounce, each client): while hyped, every dancing ECLIPSE body that is not airborne dips its root
+-- BounceDepth studs on every beat of the track's grid, a quick ease in over the last BounceAttack of the beat before
+-- and an exponential ease out over the beat after, BounceDecay e-folds a beat; none with reduce motion on. Who dances
+-- is looked up every BounceScan seconds
+Kit.ClubLife.BounceDepth = 0.08
+Kit.ClubLife.BounceAttack = 0.15
+Kit.ClubLife.BounceDecay = 4
+Kit.ClubLife.BounceScan = 0.5
+do
+	local CL = Kit.ClubLife
+	for name in CL.Anim do
+		assert(CL.HardCycle[name], "Kit.ClubLife.HardCycle: no entry for " .. name)
+	end
+	local joined = {}
+	for name, beats in CL.HardCycle do
+		assert(CL.Anim[name], "Kit.ClubLife.HardCycle." .. name .. ": not a Kit.ClubLife.Anim key")
+		assert(beats >= 1 and beats % 1 == 0, "Kit.ClubLife.HardCycle." .. name .. ": not a whole number of beats")
+		assert(beats < CL.BarBeats or beats % CL.BarBeats == 0,
+			"Kit.ClubLife.HardCycle." .. name .. ": a bar or longer but not whole bars")
+		table.insert(joined, name .. "=" .. beats)
+	end
+	table.sort(joined)
+	assert(CL.MaxRate > 1, "Kit.ClubLife.MaxRate: under the authored rate")
+	assert(CL.LockGain > 0 and CL.LockClamp > 0 and CL.LockClamp < 1, "Kit.ClubLife.LockGain or LockClamp: out of range")
+	assert(CL.BounceAttack > 0 and CL.BounceAttack < 1, "Kit.ClubLife.BounceAttack: not a share of a beat")
+	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, comma-joined)
+	CL.Client.HardCycle = table.concat(joined, ",")
+	for _, key in { "MaxRate", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
+		"BounceDecay", "BounceScan", "CrowdFolder" } do
+		CL.Client[key] = CL[key]
+	end
+end
 assert(Kit.Sound.Party[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: no Kit.Sound.Party list (the DJs' hard set)")
--- for the clients' DanceTempo: HardSpeed, the hard set's keys comma-joined, and the ReplicatedStorage.SkySync
--- attribute that is true while the event is on (Kit.Atmosphere.Attributes)
-Kit.ClubLife.Client.HardSpeed = Kit.ClubLife.HardSpeed
+-- for the clients' DanceTempo: the hard set's keys comma-joined, and the ReplicatedStorage.SkySync attribute that is
+-- true while the event is on (Kit.Atmosphere.Attributes)
 Kit.ClubLife.Client.HardTracks = table.concat(Kit.Sound.Party[Kit.ClubLife.SoundZone], ",")
 Kit.ClubLife.Client.EventAttribute = "Event"
 assert(Kit.Atmosphere.Attributes[Kit.ClubLife.Client.EventAttribute], "Kit.ClubLife.Client.EventAttribute: not on SkySync")

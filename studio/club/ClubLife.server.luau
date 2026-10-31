@@ -342,9 +342,9 @@ end
 
 -- ---------------------------------------------------------------- dancing
 local DANCES = C.Dances
--- a DJ animation's playback speed (DanceTempo's hype, beat-locked: djRate, below) and what it depends on (djRateKey);
--- forward declarations, as djLoop uses them before the track's tempo is in reach
-local djRate, djRateKey
+-- a DJ animation's tempo (DanceTempo: djRate, djStart and djSteer, below); forward declarations, as djLoop uses them
+-- before the track's tempo is in reach
+local djRate, djStart, djSteer
 
 -- the moves, at the track's tempo and on its beat, the crowd moments, the Jumpstyle pairs and the glowsticks a
 -- dancer may carry for a stint (ClubDance); it hears the drop signal, ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, whenever that exists
@@ -644,14 +644,15 @@ local function djLoop(npc)
 		end
 	end
 	animate(npc)
-	local current, acting, stop, nextReact = nil, nil, 0, 0
-	-- the move playing and the rate it plays at: re-applied when the event or the track changes (djRateKey)
-	local playing, playingName, rateKey = nil, nil, nil
+	local current, acting, stop, nextReact, nextLock = nil, nil, 0, 0, 0
+	-- the DJ's own loop playing (a DjLoops move or the stint's), started on the beat and locked to it every LockTick; a
+	-- hype DJ's dances are ClubDance's, which plays and locks them
+	local playing, playingName = nil, nil
 	local function play(track, name)
 		setAction(npc, track)
-		playing, playingName, rateKey = track, name, djRateKey()
+		playing, playingName = track, name
 		if track then
-			track:AdjustSpeed(djRate(npc, name))
+			djStart(track, name)
 		end
 	end
 	while npc.model.Parent do
@@ -666,8 +667,8 @@ local function djLoop(npc)
 					play(loops[B.StintMove], B.StintMove)
 					stop = math.huge
 				elseif acting == HYPE then
-					local t, name = danceTrack(npc)
-					playing, playingName, rateKey = t, name, djRateKey()
+					danceTrack(npc)
+					playing, playingName = nil, nil
 					stop = now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 				else
 					if #loopNames > 0 then
@@ -689,14 +690,13 @@ local function djLoop(npc)
 				if #reactNames > 0 and rng:NextNumber() < C.DjReactChance then
 					local name = reactNames[rng:NextInteger(1, #reactNames)]
 					reacts[name]:Play(C.Fade)
-					reacts[name]:AdjustSpeed(djRate(npc, name))
+					reacts[name]:AdjustSpeed(djRate(name))
 				end
 			end
-			-- the event or the track changed: the move playing picks up its new rate
-			local key = djRateKey()
-			if playing and key ~= rateKey then
-				rateKey = key
-				playing:AdjustSpeed(djRate(npc, playingName))
+			-- the loop's rate and lock: an event or track change takes at once, drift is pulled back onto the beat
+			if playing and now >= nextLock then
+				nextLock = now + C.LockTick
+				djSteer(playing, playingName)
 			end
 		end
 		task.wait(C.Tick)
@@ -898,11 +898,12 @@ local function music()
 	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength
 end
 
--- The DJs' speed: djRate(npc, moveName) is DanceTempo.lock(moveName, bpm, DanceTempo.hype(eventOn, key)), the rule
--- every dancer plays by (Kit.ClubLife.HardSpeed in the event or on a hard track, else 1), the move tempo-synced to the
--- track's BPM (its published Tempo_<key>, else Kit.ClubLife.Tempo) times the beat lock nearest that target. ClubDance
--- plays a hype DJ's dances at the same lock itself; djLoop re-applies it when the event or the track changes (the
--- same speed, set, never multiplied).
+-- The DJs' tempo, the rule every dancer plays by (DanceTempo, brief 18 item 33) at the track's BPM (its published
+-- Tempo_<key>, else Kit.ClubLife.Tempo) and DanceTempo.hyped (the event on, or a hard track): djRate(moveName) is
+-- DanceTempo.rate, the speed of a one-shot (the DjReacts, the drop's DropMove), played from its start; djStart(track,
+-- moveName) plays a DJ's own loop (the DjLoops, StintMove) at that rate from DanceTempo.position, on the beat; and
+-- djSteer(track, moveName), every LockTick, sets it again and phase-locks it while hyped (DanceTempo.steer). ClubDance
+-- plays and locks a hype DJ's dances itself. An animation DanceBeats lacks plays at 1, unlocked.
 local function trackTempo()
 	local key = music()
 	if not key then
@@ -911,13 +912,31 @@ local function trackTempo()
 	local bpm = config:GetAttribute(C.TempoAttribute .. key)
 	return key, if type(bpm) == "number" and bpm > 0 then bpm else C.Tempo[key]
 end
--- what a DJ's rate depends on, so a change re-applies it (djLoop)
-djRateKey = function()
-	return tostring(eventOn) .. " " .. tostring((music()))
+-- the playing track's bpm, seconds into it, first downbeat (its cue map's first cue, kept per key) and the hype
+local djDownbeats = {}
+local function djBeat()
+	local key, seconds = music()
+	local _, bpm = trackTempo()
+	if key and djDownbeats[key] == nil then
+		djDownbeats[key] = DanceTempo.downbeat(C.Cues[key])
+	end
+	return bpm, seconds, if key then djDownbeats[key] else 0, DanceTempo.hyped(eventOn, key)
 end
-djRate = function(_npc, moveName)
-	local key, bpm = trackTempo()
-	return DanceTempo.lock(moveName, bpm, DanceTempo.hype(eventOn, key))
+djRate = function(moveName)
+	local bpm, _, _, hyped = djBeat()
+	return DanceTempo.rate(moveName, bpm, hyped)
+end
+djStart = function(track, moveName)
+	local bpm, seconds, downbeat, hyped = djBeat()
+	track:AdjustSpeed(DanceTempo.rate(moveName, bpm, hyped))
+	local at = seconds and DanceTempo.position(moveName, bpm, seconds, downbeat, hyped)
+	if at then
+		track.TimePosition = at
+	end
+end
+djSteer = function(track, moveName)
+	local bpm, seconds, downbeat, hyped = djBeat()
+	DanceTempo.steer(track, moveName, bpm, seconds, downbeat, hyped)
 end
 
 -- a track's cues (Kit.ClubLife.Cues, parsed once per key; an unknown or empty map has none)
@@ -954,7 +973,7 @@ dropSignal.Event:Connect(function(cue)
 	for _, d in djs do
 		if d.role == HYPE and not d.moving and d.dropTrack then
 			d.dropTrack:Play(C.Fade)
-			d.dropTrack:AdjustSpeed(djRate(d, B.DropMove))
+			d.dropTrack:AdjustSpeed(djRate(B.DropMove))
 		end
 	end
 end)
