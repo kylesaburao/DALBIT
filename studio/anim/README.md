@@ -136,10 +136,10 @@ from the account or group that owns DALBIT. The files reach the place through Ro
 `default.project.json` maps `ServerStorage.DalbitAnims` to `studio/anim/out`, so every `.rbxmx`
 committed there and merged to main appears in DALBIT as a KeyframeSequence under
 **ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` becomes a Folder of the same name there. The files
-still to upload are in `out/ToUpload`. For each one:
+from brief 18 item 16 are in `out/Hardstyle`. For each one:
 
-1. In the Explorer, open **ServerStorage > DalbitAnims** (the files still to upload: its
-   **ToUpload** folder) and right-click the KeyframeSequence.
+1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its
+   **Hardstyle** folder) and right-click the KeyframeSequence.
 2. Choose **Save to Roblox**. Give it the file's name. If DALBIT is group-owned, pick the group
    as the creator. Submit.
 3. Copy the animation's asset id from the dialog when it finishes, or from your animations in
