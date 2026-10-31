@@ -3,19 +3,25 @@
 -- first require:
 --   Publishes Kit.Food.Menu as the Configuration ReplicatedStorage.DalbitFood.Menu (one attribute per entry; the items,
 --   MenuData.items, as JSON in the ItemsAttribute) and makes the Folder ReplicatedStorage.DalbitFood.Remotes (kept when
---   it exists: other slices' remotes live in it too) with its five RemoteEvents, all at start (an old copy of each is
+--   it exists: other slices' remotes live in it too) with its six RemoteEvents, all at start (an old copy of each is
 --   replaced):
---     OpenMenu (server to client): the table's key, or nil to close the panel (the player stood up or walked away).
---     Order (client to server): the table's key and a basket { [itemKey] = count }.
---     Refill (client to server): the table's key.
+--     OpenMenu (server to client): the table's key and its place (hooks.placeOf), or nil to close the panel (the player
+--       stood up or walked away).
+--     Order (client to server): the table's key and a basket { [itemKey] = count }; a refill item in it refills the dishes.
 --     Check (client to server): the table's key.
---     Orders (server to client): the table's key and its open orders, a list of { id, items { [itemKey] = count },
---       state "Sent" | "Cooking" | "OnItsWay" }.
---   Each request from a client is held to MenuRules (a short key, the per-player rate limit, then for an order a clean
---   basket within the limits and the table's place) before it reaches MenuServer.hooks.onOrder, onRefill or onCheck.
---   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's; the food runtime sets them
---   (until then: anyone, the default place, and requests go nowhere).
---   MenuServer.showMenu(player, key?) and MenuServer.showOrders(player, key, list) send the two server-to-client remotes.
+--     Orders (server to client): the table's key, its open orders, a list of { id, items { [itemKey] = count },
+--       state "Sent" | "Cooking" | "ChefPlate" | "OnItsWay" }, and whether the check has been asked for.
+--     Gifts (server to client): whether gift orders are on, and the tables a gift may go to, a list of
+--       { key, name, seated }; the panel shows its SEND chip only while they are on.
+--     Gift (client to server): the table to send to and the item key.
+--     GiftResult (server to client): whether the gift went, and the reason when not.
+--   Each request from a client is held to MenuRules (a short key, the per-player rate limit, then for an order or a gift
+--   a clean basket within the limits, the table's place and what the player has unlocked) before it reaches
+--   MenuServer.hooks.onOrder, onCheck or onGift.
+--   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's, a panel opening hooks.onOpen's;
+--   the food runtime sets them (until then: anyone, the default place, and requests go nowhere).
+--   MenuServer.showMenu(player, key?), showOrders(player, key, list, checked) and showGifts(player, on, targets) send the
+--   three server-to-client remotes.
 -- The rules are MenuRules; the data MenuData.
 -- ModuleScript at ServerScriptService.DalbitFood.MenuServer. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/MenuServer.luau in the project folder.
@@ -67,8 +73,9 @@ local function remote(name: string): RemoteEvent
 	r.Parent = remotes
 	return r
 end
-local openMenu, order, refill, check, orders =
-	remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteRefill), remote(V.RemoteCheck), remote(V.RemoteOrders)
+local openMenu, order, check, orders = remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteCheck),
+	remote(V.RemoteOrders)
+local gifts, gift, giftResult = remote(V.RemoteGifts), remote(V.RemoteGift), remote(V.RemoteGiftResult)
 
 -- ---------------------------------------------------------------- hooks for the kitchen and the tables
 local MenuServer = {}
@@ -83,27 +90,54 @@ MenuServer.hooks = {
 	end,
 	-- A clean order: `basket` ({ [itemKey] = count }) from `player` at `tableKey`. The kitchen makes its ticket.
 	onOrder = function(player: Player, tableKey: string, basket: { [string]: number }) end,
-	-- A request for the banchan to be refilled at `tableKey`.
-	onRefill = function(player: Player, tableKey: string) end,
 	-- A request for the check at `tableKey`.
 	onCheck = function(player: Player, tableKey: string) end,
+	-- A clean gift: one `itemKey` from `player` to the table `toKey`; true, or false and why (the panel shows it).
+	onGift = function(player: Player, toKey: string, itemKey: string): (boolean, string?)
+		return false, "NoRule"
+	end,
+	-- The panel was opened for `player` at `tableKey`: whatever the panel shows is sent again.
+	onOpen = function(player: Player, tableKey: string) end,
 }
 MenuServer.items = items
 local hooks = MenuServer.hooks
-
--- Opens the MENU panel for `player` at the table `tableKey`; nil closes it.
-function MenuServer.showMenu(player: Player, tableKey: string?)
-	openMenu:FireClient(player, tableKey)
+-- the player's attributes by name: what a locked item (MenuData's `unlock`) is checked against
+local function attributesOf(player: Player): (string) -> any
+	return function(name: string)
+		return player:GetAttribute(name)
+	end
 end
 
--- Sends `player` the table's open orders; a list that is not well formed is dropped with a warning.
-function MenuServer.showOrders(player: Player, tableKey: string, list: { any })
+-- Opens the MENU panel for `player` at the table `tableKey`, with the table's place; nil closes it.
+function MenuServer.showMenu(player: Player, tableKey: string?)
+	if tableKey == nil then
+		openMenu:FireClient(player, nil)
+		return
+	end
+	openMenu:FireClient(player, tableKey, hooks.placeOf(tableKey))
+	hooks.onOpen(player, tableKey)
+end
+
+-- Sends `player` the table's open orders and whether its check was asked for; a list that is not well formed is
+-- dropped with a warning.
+function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, checked: boolean?)
 	local clean, why = rules.orders(list)
 	if not clean then
 		warn("DalbitFood: orders for " .. tableKey .. " not sent: " .. tostring(why))
 		return
 	end
-	orders:FireClient(player, tableKey, clean)
+	orders:FireClient(player, tableKey, clean, checked == true)
+end
+
+-- Sends `player` whether gift orders are on and the tables a gift may go to ({ key, name, seated } each).
+function MenuServer.showGifts(player: Player, on: boolean, targets: { any })
+	local clean = {}
+	for _, t in targets do
+		if rules.tableKey(t.key) and type(t.name) == "string" and type(t.seated) == "number" then
+			table.insert(clean, { key = t.key, name = t.name, seated = t.seated })
+		end
+	end
+	gifts:FireClient(player, on == true, clean)
 end
 
 -- ---------------------------------------------------------------- requests
@@ -121,15 +155,9 @@ order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
 	if not key then
 		return
 	end
-	local clean = rules.basket(basket, hooks.placeOf(key))
+	local clean = rules.basket(basket, hooks.placeOf(key), attributesOf(player))
 	if clean then
 		hooks.onOrder(player, key, clean)
-	end
-end)
-refill.OnServerEvent:Connect(function(player: Player, tableKey: any)
-	local key = admit(player, "Refill", tableKey)
-	if key then
-		hooks.onRefill(player, key)
 	end
 end)
 check.OnServerEvent:Connect(function(player: Player, tableKey: any)
@@ -137,6 +165,26 @@ check.OnServerEvent:Connect(function(player: Player, tableKey: any)
 	if key then
 		hooks.onCheck(player, key)
 	end
+end)
+-- a gift: the table to send to is any table (the player sits at their own), so the key is not held to mayOrderAt; the
+-- item must be one a single order could carry to that table (its place, what the player has unlocked), and a free refill
+-- is no gift
+gift.OnServerEvent:Connect(function(player: Player, toKey: any, itemKey: any)
+	local key = rules.tableKey(toKey)
+	if not key or not limiter.allow(player, "Gift", os.clock()) then
+		return
+	end
+	local clean, why = rules.basket(if type(itemKey) == "string" then { [itemKey] = 1 } else nil, hooks.placeOf(key),
+		attributesOf(player))
+	if clean and MenuData.find(items, itemKey).refill then
+		clean, why = nil, "NotAGift"
+	end
+	if not clean then
+		giftResult:FireClient(player, false, why)
+		return
+	end
+	local sent, reason = hooks.onGift(player, key, itemKey)
+	giftResult:FireClient(player, sent == true, reason)
 end)
 Players.PlayerRemoving:Connect(limiter.forget)
 
