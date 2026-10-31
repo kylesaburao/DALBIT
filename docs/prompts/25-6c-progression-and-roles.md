@@ -55,3 +55,13 @@ Rules
 - Record in DECISIONS (source: 6c-design.md and this brief), README current, report
   (docs/ops/merge-and-record.md, "The report").
 ```
+
+Answers (2026-10-31)
+1. The edge discs (the user: "Fold EVENTS into MOON"; builder5 found that staff's seventh disc
+   spills into a second column on an 844x390 phone). The EVENTS disc goes away. Its panel becomes
+   the MOON panel's EVENTS tab, after SHOP, OWNED, ALBUM and STATS, with the same content and
+   Kit.Events values. The MOON disc's ring takes over the EVENTS ring's job: it breathes while an
+   event is on, and holds lit and still with REDUCE MOTION. The edge column, from the bottom, is
+   SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO. That is five discs for players and six for staff,
+   one column on every screen. Update rules.md's disc line, README sections 29 and 30, and the
+   edge and events tests.
