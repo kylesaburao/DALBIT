@@ -3,18 +3,24 @@
 -- and on a press the server sits the player there. Values come from Kit.Seats (and Kit.Npc for the bench slide); the
 -- rules are SeatPrompt's (pure, tested offline).
 --
--- A seat's prompt (Kit.Seats.Name, in the seat; the default ProximityPrompt look) is Enabled while SeatPrompt.shown:
--- no Occupant, not Disabled, free in Claims (the one registry Life's parties and staff and ClubLife's dancers reserve
--- seats in; any owner hides it, an NPC heading for the seat or a party holding its table) and no prompt-sit heading
--- for it. An Occupant change updates it at once; Claims has no signal, so every prompt is checked again every
--- Kit.Seats.Tick seconds, and Enabled is written only when it changes.
+-- A seat's prompt (Kit.Seats.Name; the default ProximityPrompt look; RequiresLineOfSight) sits on an Attachment in the
+-- seat (Kit.Seats.PointName), Kit.Seats.PromptHeight above the seat's top, so the line the client checks ends above the
+-- seat's own furniture and a seat behind a wall shows no prompt. It is Enabled while SeatPrompt.shown:
+-- no Occupant, not Disabled and free in Claims (the one registry Life's parties and staff and ClubLife's dancers reserve
+-- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide).
+-- Nothing is polled: an Occupant or Disabled change, a Claims change (Claims.watch) and the seat leaving the place or
+-- its root (AncestryChanged) each update just that seat's prompt, and Enabled is written only when it changes. Every
+-- Kit.Seats.Tick seconds the script looks only at the roots themselves, for a swap (below).
 --
--- A press: the server checks again that the seat is shown, that the player has a live character within
--- Kit.Seats.Distance + Reach of it and is not mid-slide, then (no yield between the check and the sit) Seat:Sit. A
--- player already seated elsewhere moves: off that seat, onto this one. A bench seat with no near place to stand
--- (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open end and slid along to it with the NPCs'
--- NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty and unreserved (SeatPrompt.pathFree);
--- otherwise the player is sat on it directly. The seat is held for the slide (heading), so no other prompt takes it;
+-- A press: the server ignores a player's press within Kit.Seats.Tick of their last, checks that the seat is shown,
+-- that the player has a live character within Kit.Seats.Distance + Reach of it and is not mid-slide, that a ray from
+-- the player's HumanoidRootPart to the prompt's point hits nothing but the bodies (every character, Kit.Seats.BodyFolders)
+-- and the seat's own furniture (SeatPrompt.ignore; collidable parts only), then (no yield
+-- between the check and the sit) Seat:Sit. A player already seated elsewhere moves: off that seat, onto this one. A
+-- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
+-- end and slid along to it with the NPCs' NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty
+-- and unreserved (SeatPrompt.pathFree); otherwise the player is sat on it directly. The slide claims its target seat
+-- and every seat on the way in Claims (the humanoid as owner) until it ends, so no other prompt and no NPC takes them;
 -- a player who jumps off mid-slide is let go where they are.
 --
 -- A player seated here is a seated player as any other: Life finds seated players by Seat.Occupant on a player's
@@ -35,6 +41,8 @@ local SeatPrompt = require(DalbitNpcs:WaitForChild("SeatPrompt"))
 local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 
+local Claims = require(DalbitNpcs:WaitForChild("Claims"))
+
 local S = Kit.Seats
 
 -- the bench slide's values: Kit.Npc's, one table for the whole server (NpcWalk keeps each seat's floor points per cfg)
@@ -45,8 +53,8 @@ local alive = true
 local roots = {} -- index in S.Roots -> { inst, added (its DescendantAdded connection) }
 local prompts = {} -- seat -> { prompt, root (the instance it was found under), conns }
 local count = 0
-local heading = {} -- seat -> the humanoid a prompt-sit is sliding toward it
 local sliding = {} -- humanoid -> true while it slides
+local lastPress = {} -- player -> os.clock() of their last press
 
 -- an instance under root by a dotted path ("Dalbit.Building"), or nil
 local function find(root, path)
@@ -60,7 +68,7 @@ end
 local function refresh(seat)
 	local entry = prompts[seat]
 	if entry then
-		local want = SeatPrompt.shown(seat, heading)
+		local want = SeatPrompt.shown(seat)
 		if entry.prompt.Enabled ~= want then
 			entry.prompt.Enabled = want
 		end
@@ -77,7 +85,18 @@ local function drop(seat)
 	for _, c in entry.conns do
 		c:Disconnect()
 	end
-	entry.prompt:Destroy()
+	entry.point:Destroy()
+end
+
+-- the instances a seat's own furniture group stops at: the Workspace and the roots (a Model is climbed no further)
+local function boundaries()
+	local out = { [workspace] = true }
+	for _, r in roots do
+		if r.inst then
+			out[r.inst] = true
+		end
+	end
+	return out
 end
 
 -- every body (the NPC folders' and every player's character) the slide's room-to-stand check leaves out
@@ -108,13 +127,32 @@ local function leave(humanoid)
 end
 
 local function sit(player, seat)
+	local now = os.clock()
+	if lastPress[player] and now - lastPress[player] < S.Tick then
+		return
+	end
+	lastPress[player] = now
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if not humanoid or not root or humanoid.Health <= 0 or sliding[humanoid] or humanoid.SeatPart == seat then
 		return
 	end
-	if not SeatPrompt.shown(seat, heading) or not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
+	if not SeatPrompt.shown(seat) or not SeatPrompt.within(root.Position, seat.Position, S.Distance + S.Reach) then
+		return
+	end
+	-- a clear line from the player to the prompt's point (the client's line of sight, checked again): nothing but the
+	-- bodies and the seat's own furniture between, so a seat behind a wall cannot be sat on from the next room
+	local entry = prompts[seat]
+	if not entry then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = SeatPrompt.ignore(seat, bodies(), boundaries())
+	params.RespectCanCollide = true
+	local point = entry.point.WorldPosition
+	if workspace:Raycast(root.Position, point - root.Position, params) then
 		return
 	end
 	-- a bench seat is taken from its open end (raycasts and box checks only: nothing below yields before the sit)
@@ -124,7 +162,7 @@ local function sit(player, seat)
 		warn("SeatPrompts: bench for " .. seat:GetFullName() .. ": " .. tostring(bench))
 		bench = nil
 	end
-	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, heading) then bench.from else seat
+	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid) then bench.from else seat
 	if humanoid.SeatPart then
 		leave(humanoid)
 	end
@@ -132,18 +170,23 @@ local function sit(player, seat)
 	if from == seat then
 		return
 	end
-	heading[seat], sliding[humanoid] = humanoid, true
-	refresh(seat)
-	-- the sit settles a tick later, as an NPC's does (Life's guests)
-	task.wait(cfg.Tick)
-	if humanoid.SeatPart == from then
-		local fine, err = pcall(NpcWalk.slide, { humanoid = humanoid, cfg = cfg }, from, seat)
-		if not fine then
-			warn("SeatPrompts: slide to " .. seat:GetFullName() .. ": " .. tostring(err))
-		end
+	-- the slide holds its seats in Claims (the check above and these claims have no yield between them)
+	for _, s in bench.path do
+		Claims.claim(s, humanoid)
 	end
-	heading[seat], sliding[humanoid] = nil, nil
-	refresh(seat)
+	sliding[humanoid] = true
+	local fine, err = pcall(function()
+		-- the sit settles a tick later, as an NPC's does (Life's guests)
+		task.wait(cfg.Tick)
+		if humanoid.SeatPart == from then
+			NpcWalk.slide({ humanoid = humanoid, cfg = cfg }, from, seat)
+		end
+	end)
+	if not fine then
+		warn("SeatPrompts: slide to " .. seat:GetFullName() .. ": " .. tostring(err))
+	end
+	sliding[humanoid] = nil
+	Claims.releaseAll(humanoid)
 end
 
 local function add(seat, root)
@@ -151,17 +194,24 @@ local function add(seat, root)
 		return
 	end
 	-- a prompt left from an earlier run (a backup swapped back in) is replaced, so no old handler stays on it
-	local old = seat:FindFirstChild(S.Name)
-	if old then
-		old:Destroy()
+	for _, name in { S.Name, S.PointName } do
+		local old = seat:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
+	-- the prompt's point, above the seat's top (the prompt's line of sight runs to its parent's position)
+	local point = Instance.new("Attachment")
+	point.Name = S.PointName
+	point.Position = Vector3.new(0, seat.Size.Y / 2 + S.PromptHeight, 0)
+	point.Parent = seat
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = S.Name
 	prompt.ActionText = S.ActionText
 	prompt.HoldDuration = S.HoldDuration
 	prompt.MaxActivationDistance = S.Distance
 	prompt.RequiresLineOfSight = S.LineOfSight
-	prompt.Enabled = SeatPrompt.shown(seat, heading)
+	prompt.Enabled = SeatPrompt.shown(seat)
 	local conns = {
 		prompt.Triggered:Connect(function(player)
 			local ok, err = pcall(sit, player, seat)
@@ -172,9 +222,21 @@ local function add(seat, root)
 		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 			refresh(seat)
 		end),
+		seat:GetPropertyChangedSignal("Disabled"):Connect(function()
+			refresh(seat)
+		end),
+		-- out of the place (refresh: Parent is nil) or out of its root (no prompt)
+		seat.AncestryChanged:Connect(function()
+			local entry = prompts[seat]
+			if entry and not seat:IsDescendantOf(entry.root) then
+				drop(seat)
+			else
+				refresh(seat)
+			end
+		end),
 	}
-	prompt.Parent = seat
-	prompts[seat] = { prompt = prompt, root = root, conns = conns }
+	prompt.Parent = point
+	prompts[seat] = { prompt = prompt, point = point, root = root, conns = conns }
 	count += 1
 end
 
@@ -203,24 +265,40 @@ local function isRoot(inst)
 	return false
 end
 
+-- a reservation changed: just that seat's prompt (a Claims key that is no seat with a prompt is not ours)
+Claims.watch(function(key)
+	if prompts[key] then
+		local ok, err = pcall(refresh, key)
+		if not ok then
+			warn("SeatPrompts: " .. tostring(err))
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	lastPress[player] = nil
+end)
+
+-- the roots' swaps alone: a root (a rebuild, a swap, a backup swapped back in) that is a new instance is scanned
 local function pass()
-	local changed = {}
+	local changed, swapped = {}, false
 	for i, path in S.Roots do
 		local inst = find(workspace, path)
 		if not roots[i] or roots[i].inst ~= inst then
 			track(i, inst)
+			swapped = true
 			if inst then
 				table.insert(changed, inst)
 			end
 		end
 	end
-	-- seats no longer under a current root lose their prompts first, so a seat a new root took over is given one
+	-- seats under a root no longer current lose their prompts first, so a seat a new root took over is given one
 	-- again below
-	for seat, entry in table.clone(prompts) do
-		if not isRoot(entry.root) or not seat:IsDescendantOf(entry.root) then
-			drop(seat)
-		else
-			refresh(seat)
+	if swapped then
+		for seat, entry in table.clone(prompts) do
+			if not isRoot(entry.root) then
+				drop(seat)
+			end
 		end
 	end
 	for _, inst in changed do

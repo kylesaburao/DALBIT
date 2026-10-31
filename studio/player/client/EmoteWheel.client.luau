@@ -12,9 +12,11 @@
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
 -- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
 -- (below the staff disc for staff), sized and scaled with the viewport as the dance HUD's; lit while the wheel is open.
--- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id) is
--- loaded once and played at Priority, looped as the List says; a default emote goes through Humanoid:PlayEmote and the
--- track it starts is caught from the Animator, so it ends the same way. One emote at a time. It ends when the character's
+-- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
+-- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
+-- skipped when there is none) is loaded once and played at Priority, looped as the List says, so every emote ends the
+-- same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the default ones are not played by it).
+-- One emote at a time. It ends when the character's
 -- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
@@ -244,7 +246,7 @@ local current: AnimationTrack? = nil -- its track
 local humanoid: Humanoid? = nil
 local animator: Animator? = nil
 local root: BasePart? = nil
-local tracks: { [number]: AnimationTrack } = {} -- the custom emotes loaded on this character, by animation id
+local tracks: { [string]: AnimationTrack } = {} -- the emotes loaded on this character, by AnimationId
 local connections = {}
 
 local function refresh()
@@ -262,58 +264,72 @@ local function stopEmote()
 	refresh()
 end
 
--- the track a custom emote plays on, loaded on first use
-local function customTrack(slice, loader: Animator): AnimationTrack
-	local track = tracks[slice.id]
-	if not track then
+-- the Animation a slice plays: a custom emote's (a Kit.Npc.Anim id), or a default emote's, one of the Animation children
+-- of the StringValue named for it in the character's Animate script (none, or no Animate script: nil)
+local function animationOf(slice, character: Model): Animation?
+	if slice.id then
 		local animation = Instance.new("Animation")
 		animation.AnimationId = "rbxassetid://" .. slice.id
+		return animation
+	end
+	local animate = character:FindFirstChild("Animate")
+	local entry = animate and animate:FindFirstChild(slice.emote)
+	local options = {}
+	if entry then
+		for _, child in entry:GetChildren() do
+			if child:IsA("Animation") then
+				table.insert(options, child)
+			end
+		end
+	end
+	return options[math.random(#options)]
+end
+
+-- the track a slice plays on, loaded on first use (once per animation id) and looped as the List says
+local function trackOf(slice, character: Model, loader: Animator): AnimationTrack?
+	local animation = animationOf(slice, character)
+	if not animation then
+		return nil
+	end
+	local track = tracks[animation.AnimationId]
+	if not track then
 		track = loader:LoadAnimation(animation)
 		track.Priority = PRIORITY
-		tracks[slice.id] = track
+		tracks[animation.AnimationId] = track
 	end
 	track.Looped = slice.loop
 	return track
 end
 
--- a default emote, played by the Humanoid, and the track the Animator reports for it within the frame
-local function defaultTrack(name: string, who: Humanoid, loader: Animator): AnimationTrack?
-	local caught: AnimationTrack? = nil
-	local connection = loader.AnimationPlayed:Connect(function(track)
-		caught = caught or track
-	end)
-	local ok = who:PlayEmote(name)
-	RunService.Heartbeat:Wait()
-	connection:Disconnect()
-	return if ok then caught else nil
-end
+local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
 
 local function play(slice)
 	stopEmote()
 	local who, loader = humanoid, animator
-	if not who or not loader then
+	local character = who and who.Parent
+	-- no emote while seated, jumping, falling or dead: the states that end one
+	if not who or not loader or not character or STOP_STATES[who:GetState()] then
 		return
 	end
-	local track
-	if slice.id then
-		track = customTrack(slice, loader)
-		track:Play(FADE)
-	else
-		track = defaultTrack(slice.emote, who, loader)
+	local token = {}
+	latest = token
+	local track = trackOf(slice, character, loader)
+	if not track or latest ~= token or humanoid ~= who then
+		return
 	end
-	if track then
-		current, playing = track, slice
-		track.Stopped:Once(function()
-			if current == track then
-				current, playing = nil, nil
-				refresh()
-			end
-		end)
-		refresh()
-	end
+	track:Play(FADE)
+	current, playing = track, slice
+	track.Stopped:Once(function()
+		if current == track then
+			current, playing = nil, nil
+			refresh()
+		end
+	end)
+	refresh()
 end
 
 local function unbind()
+	latest = nil
 	stopEmote()
 	for _, c in connections do
 		c:Disconnect()
@@ -373,6 +389,19 @@ local function setOpen(open: boolean)
 	end
 end
 
+-- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
+local function onHub(position: Vector3): boolean
+	local d = hub.disc
+	local centre = d.AbsolutePosition + d.AbsoluteSize / 2
+	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= d.AbsoluteSize.X / 2
+end
+
+local function onButton(position: Vector3): boolean
+	local d = button.disc
+	local at, size = d.AbsolutePosition, d.AbsoluteSize
+	return position.X >= at.X and position.X <= at.X + size.X and position.Y >= at.Y and position.Y <= at.Y + size.Y
+end
+
 -- the slice under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset)
 local function sliceAt(position: Vector3): number?
 	local size = disc.AbsoluteSize.X
@@ -394,6 +423,10 @@ end)
 sheet.InputBegan:Connect(function(input)
 	local kind = input.UserInputType
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+		return
+	end
+	-- the hub and the open button take their own presses (a page step; a toggle): the sheet, behind them, leaves them be
+	if onHub(input.Position) or onButton(input.Position) then
 		return
 	end
 	local i = sliceAt(input.Position)

@@ -4831,8 +4831,8 @@ Kit.ClubLife = {
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), some worn
-	                            -- twice, each presentation keeping its share of the looks (HouseRules.roster)
+	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
+	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -4842,6 +4842,7 @@ Kit.ClubLife = {
 	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
@@ -4911,6 +4912,10 @@ Kit.ClubLife = {
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
+	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
+	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
+	-- dancers count as worn (HouseRules.addWorn) so none wears a look already on the VIP floor
+	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
@@ -5117,16 +5122,16 @@ Kit.Emotes = {
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
-	-- emote: one of Roblox's default emote names, played by Humanoid:PlayEmote (the Animate script's own: it ends on
-	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
+	-- (the StringValue of that name; looped as loop says, as the anim ones). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
 		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
 		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
-		{ group = "Gestures", name = "Wave", emote = "wave" },
-		{ group = "Gestures", name = "Point", emote = "point" },
-		{ group = "Gestures", name = "Cheer", emote = "cheer" },
-		{ group = "Gestures", name = "Laugh", emote = "laugh" },
+		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+		{ group = "Gestures", name = "Point", emote = "point", loop = false },
+		{ group = "Gestures", name = "Cheer", emote = "cheer", loop = false },
+		{ group = "Gestures", name = "Laugh", emote = "laugh", loop = false },
 		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
 		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
 		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
@@ -5135,9 +5140,9 @@ Kit.Emotes = {
 		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
 		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
 		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
-		{ group = "Classic", name = "Dance", emote = "dance" },
-		{ group = "Classic", name = "Dance 2", emote = "dance2" },
-		{ group = "Classic", name = "Dance 3", emote = "dance3" },
+		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
+		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
+		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
 	},
 }
 
@@ -6181,10 +6186,10 @@ Kit.Npc = {
 	WallaFull = 0.5,            -- the share of a zone's seats taken at which its walla is full: a busy room, not packed
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
-	-- the uniforms' Part garments (studio/npc/Garments.luau, the user's round 4, Q14: the apron, the chef coat's front
-	-- and the waistcoat), dressed by HouseLooks.build: the cloth's material, then each piece's colour as a Palette
-	-- entry (a cloth piece takes the entry's colour in Cloth, a button the entry's material and colour). Their sizes
-	-- are Garments' fractions of the rig's own parts.
+	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
+	-- 4, Q14; the club looks' harness, 5q), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then
+	-- each piece's colour as a Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap
+	-- and its ring the entry's material and colour). Their sizes are Garments' fractions of the rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -6192,6 +6197,8 @@ Kit.Npc = {
 		ChefButton = Kit.Palette.Hood, -- the chef coat's buttons: matte black on the white
 		Waistcoat = Kit.Palette.Black, -- UMBRA's bartender's black waistcoat (round 2)
 		WaistcoatButton = Kit.Palette.Gold, -- its buttons: UMBRA's gold detailing
+		Harness = Kit.Palette.Hood, -- the club looks' harness straps: matte black
+		HarnessRing = Kit.Palette.Stainless, -- the harness's chest ring: brushed steel
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
@@ -6205,6 +6212,9 @@ Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
+Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
+Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
@@ -6316,21 +6326,23 @@ Kit.Seats = {
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
 	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
-	-- the prompt shows without a clear line from the camera: a seat at a table or in a booth is often behind the table
-	-- top or the booth's arm, and the short Distance keeps it to the seats around the player (the lift call's prompt
-	-- does the same)
-	LineOfSight = false,
+	-- the prompt needs a clear line from the camera to it, so one through a wall (the next room's seat, a few studs
+	-- off) is not shown. It sits on an Attachment in the seat (PointName) PromptHeight above the seat's top, so the
+	-- seat's own chair back, table top or booth arm does not block the line; the server checks the line again on a
+	-- press (SeatPrompt.ignore: the bodies and the seat's own furniture are left out)
+	LineOfSight = true,
+	PointName = "SitPromptPoint", -- the Attachment's name in its seat
+	PromptHeight = Plan.AVATAR_H / 4, -- studs above the seat's top: about a seated chest
 	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
 	-- sees its character, which the server sees a moment late, about a running stride
 	Reach = 4,
-	-- seconds between checks of every prompt against Claims (it has no change signal; an Occupant change shows at
-	-- once): a reservation hides its seats' prompts within this, and a press in between is refused by the server's
-	-- re-check
+	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
+	-- sooner is ignored)
 	Tick = 0.5,
 	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
 	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
 	-- the way does not hide a bench's open end
-	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
+	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's

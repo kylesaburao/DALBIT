@@ -1620,9 +1620,13 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 13 looks, built by NpcLooks. EventLooks
-        (ModuleScript): the club event's looks, ClubLooks' shape
-        (placeholders from ClubLooks until the rave and clubbing picks).
+        (ModuleScript): the 16 pit dancers and Hina, built by NpcLooks,
+        their Part garments (the harness) by Garments. EventLooks
+        (ModuleScript): the 12 event looks, worn by the VIP floor's
+        dancers and the event's extras. Both read ClubLookData
+        (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
+        sleek black, tailored, statement jackets and a few harnesses,
+        two women to each man, nothing daytime.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
@@ -1695,8 +1699,10 @@ like ECLIPSE LIFE's, not building geometry.
         arrivals and early leavers (Population), the tables (SeatGroups,
         Seating), each party (Machine), the servers and the host (Staff,
         Service), visits, walla and doors; HouseRules holds its pure
-        rules. HouseLooks (ModuleScript): the customers' pool and the
-        staff's uniforms, NpcLooks' shape; a missing look is built plain.
+        rules. HouseLooks (ModuleScript): the customers' pool (56
+        polished evening looks, no sneakers or daytime pieces: the house's
+        parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
+        shape; a missing look is built plain.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
@@ -1748,8 +1754,11 @@ like ECLIPSE LIFE's, not building geometry.
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
-        table, a dancer's seat). A press is checked again on the server
-        (free, within Distance + Reach) and sits the player there; a
+        table, a dancer's seat), and has a clear line of sight (the prompt
+        sits on an Attachment PromptHeight above the seat, so its own
+        furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
+        (free, within Distance + Reach, and a ray from the player to the
+        prompt's point passing only bodies and the seat's furniture) and sits the player there; a
         player already seated moves. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly. The player
@@ -1874,7 +1883,8 @@ steps above the dance disc's spot for staff, 1 for everyone else) or by the key 
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
-(wave, point, cheer, laugh, dance, dance2, dance3, by Humanoid:PlayEmote). A
+(wave, point, cheer, laugh, dance, dance2, dance3: the Animation under the Animate
+script's StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
@@ -3064,8 +3074,8 @@ Traffic         40 original 2100 EVs of six types (sedans, two-seaters,
                 camera and the signal lamps from the server clock by
                 CarModel. Cars are decor: no collision, not structural.
 Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
-                own street look pool, worn again on later routes past its
-                24 (5o-peds, b4): positions on the
+                own street look pool of 32, the city mix and 8 night-out
+                looks (5o-peds and 5q, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
                 mirroring DALBIT's StreamingTargetRadius) plus a margin of
                 a player. The street walk had no falls.
