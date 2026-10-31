@@ -213,15 +213,36 @@ local function build(m)
 	-- the pit's box the heads aim into (ClubRig's), and the VIP sweep's period
 	local pitMin, pitMax = a("PitMin"), a("PitMax")
 	c.pitMid, c.pitHalf, c.pitY = (pitMin + pitMax) / 2, (pitMax - pitMin) / 2, pitMin.Y
+	-- each head's distance from the pit's middle in plan and its height over the pit's floor, for a moment's lap
+	-- (ClubRave.momentFactor, its drop to the circle Air of the way up that)
+	c.momentHeads = {}
+	for _, e in c.heads do
+		local dx, dz = e.pos.X - c.pitMid.X, e.pos.Z - c.pitMid.Z
+		table.insert(c.momentHeads, { r = math.sqrt(dx * dx + dz * dz), height = e.pos.Y - c.pitY, drop = 0 })
+	end
 	c.vipPeriod = a("VipPeriod")
+	-- the pit's haze emitter the machines' puffs copy (the one in the tallest haze box: the column over the pit)
+	local wash = m:FindFirstChild("Wash")
+	for _, e in wash and wash:GetDescendants() or {} do
+		local box = e.Parent
+		if e:IsA("ParticleEmitter") and e.Name == "Haze" and box:IsA("BasePart")
+			and not (c.haze and c.haze.Parent.Size.Y >= box.Size.Y) then
+			c.haze = e
+		end
+	end
 
 	return c
 end
 
+-- the haze machines' nozzle emitters (Club.hazeMachine's Haze, in the club's Haze chunk, streamed by part), each with
+-- the puff made for it (false until the first drop)
+local machines = {}
 local function take(inst)
 	local m = inst.Parent
 	if inst.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
 		rig, cache = m, nil
+	elseif inst.Name == "Haze" and m and m.Name == "Nozzle" and inst:IsA("ParticleEmitter") then
+		machines[inst] = false
 	end
 end
 for _, d in building:GetDescendants() do
@@ -242,6 +263,10 @@ local onsets, lastEnv = nil, 0
 local cueTrack, cueMap, cues, anchor = nil, nil, {}, 0
 local lastDropAt, detDrops, detDropAt = nil, nil, nil
 local flashUntil, flashKey, flashDrop, flashing = -math.huge, nil, nil, false
+-- the cones' special moments: the cue map's for the level (ClubRave.moments, made again on a new map or the event mode
+-- turning), and one the player's MomentForce attribute starts (a shape's name; its drop the lead after it is set)
+local moments, momentCues, momentEvent = {}, nil, nil
+local forceLast, forced = nil, nil
 local level = ClubRave.NORMAL
 
 -- the accent ClubRig's wash was last handed (nil: none set)
@@ -321,20 +346,41 @@ end
 -- takes it) at its place (its pair's with Kit's Mirror, else its own), and each head's aim into the pit's box: across
 -- it by u, along it by v toward its own end (its side; the middle line for a cone on it), on the floor or up at Air of
 -- the way to its own height. With VipJoin off the VIP heads keep ClubRig's ledge sweep through its half of each
--- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on
+-- VipPeriod. The heads and pars only while Kit's Cones.Enabled; the DJ front light whenever on.
+-- A special moment (ClubRave.moment, momentAge beats into one of momentShape, set by the frame; from its lead before
+-- the drop, the heads moving in black): every head, the VIP heads and floods too, aims by the shape at Air of the way
+-- up to its own height, moving at the moment's speed share and acceleration, the bus's share of its aim blending back
+-- to ClubRig's scan after it. The lap comes from the circle's fastest-turning beam (ClubRave.momentFactor)
+local momentAge, momentShape = nil, nil
 local function cones(on: boolean)
 	local C = P and P.cones
 	if on and cache and C and C.Enabled then
-		ClubRave.cones(state, P, C.Mirror and cache.half or cache.count, cache.fastest)
+		local n = C.Mirror and cache.half or cache.count
+		ClubRave.cones(state, P, n, cache.fastest)
+		if cache.momentAir ~= C.Air then
+			-- the heads' drop to the circle: (1 - Air) of their height over the floor, made again when Air changes
+			cache.momentAir = C.Air
+			for _, h in cache.momentHeads do
+				h.drop = (1 - C.Air) * h.height
+			end
+		end
+		local ring = C.MomentRing * math.min(cache.pitHalf.X, cache.pitHalf.Z)
+		ClubRave.moment(state, P, n, momentAge, momentShape, cache.fastest,
+			ClubRave.momentFactor(ring, cache.momentHeads))
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
 		local mid, half, floor = cache.pitMid, cache.pitHalf, cache.pitY
 		local ledge = not C.VipJoin and workspace:GetServerTimeNow() % cache.vipPeriod < cache.vipPeriod / 2
+		local blend = state.momentBlend
 		for _, e in cache.heads do
 			local k = C.Mirror and e.pair or e.own
 			bus.heads[e.index] = state.coneG[k]
 			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
-			if not C.Aim or e.vip and ledge then
+			if blend then
+				local x, z = ClubRave.momentAim(C, state.momentShape, state.momentAge, e.around / TURN, state.momentLap,
+					half.X, half.Z)
+				bus.aim[e.index] = Vector3.new(mid.X + x, floor + C.Air * (e.pos.Y - floor), mid.Z + z)
+			elseif not C.Aim or e.vip and ledge then
 				bus.aim[e.index] = nil
 			else
 				local y = state.coneDown[k] and floor or floor + C.Air * (e.pos.Y - floor)
@@ -348,15 +394,21 @@ local function cones(on: boolean)
 			bus.parWhite[e.lens] = not (wash and state.coneAccent[k])
 		end
 		bus.shaft = C.Shaft
-		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim
+		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim (but in a moment)
 		if C.Aim then
 			bus.speed, bus.open, bus.openRange = state.coneL.Speed, C.Open, C.Open
 		else
 			bus.speed, bus.open, bus.openRange = nil, nil, nil
 		end
+		if blend then
+			bus.speed, bus.accel, bus.blend = C.MomentSpeed, math.rad(C.MomentAccel), blend
+		else
+			bus.accel, bus.blend = nil, nil
+		end
 		bus.active = true
 	elseif bus.active then
 		bus.active = false
+		bus.accel, bus.blend = nil, nil
 		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
 			table.clear(t)
 		end
@@ -555,6 +607,44 @@ local function write()
 	end
 end
 
+-- the haze machines' puff on a drop (brief 18 item 50; ClubLife's RaveHaze_ values, Kit.ClubLife.Rave.Haze): each machine
+-- streamed in blows ClubLife's RaveHaze_Burst puffs (PeakBurst times as many on a peak drop) from a copy of the pit's
+-- haze emitter on its nozzle, out along its aim, in the haze's colour now (the room's accent toned toward white, as
+-- ClubRig's hook shows it) at the haze's brightness and LightEmission now
+local function puff(peak: boolean)
+	local c = cache
+	if not (c and c.haze and life) then
+		return
+	end
+	local function h(name)
+		return life:GetAttribute("RaveHaze_" .. name)
+	end
+	local count = h("Burst") * (peak and h("PeakBurst") or 1)
+	local accent = state.accent and accentLight[state.accent]
+	local color = ColorSequence.new(accent and c.white:Lerp(accent, h("Tone")) or c.haze.Color.Keypoints[1].Value)
+	for src, e in machines do
+		if not src:IsDescendantOf(workspace) then
+			machines[src] = nil
+			continue
+		end
+		if not e then
+			e = c.haze:Clone()
+			e.Name, e.Rate = "Puff", 0
+			e.Shape = Enum.ParticleEmitterShape.Box
+			e.EmissionDirection = src.EmissionDirection
+			e.Parent = src.Parent
+			machines[src] = e
+		end
+		local size = c.haze.Size.Keypoints[1].Value
+		e.Speed = NumberRange.new(h("PuffSpeed") / 2, h("PuffSpeed"))
+		e.Drag = h("PuffDrag")
+		e.SpreadAngle = Vector2.new(h("PuffSpread"), h("PuffSpread"))
+		e.Size = NumberSequence.new(size, size * h("PuffGrow"))
+		e.Color, e.Brightness, e.LightEmission = color, c.haze.Brightness, h("Emission")
+		e:Emit(count)
+	end
+end
+
 RunService.RenderStepped:Connect(function(dt)
 	clock += dt
 	local now = ReplicatedStorage:FindFirstChild("ClubLife")
@@ -651,6 +741,8 @@ RunService.RenderStepped:Connect(function(dt)
 			lsec.section, lsec.dropAge, lsec.buildProgress, lsec.peak = sec.section, sec.dropAge, sec.buildProgress, sec.peak
 		end
 	end
+	-- a drop's start (not a seek into one): the haze machines puff, at Club, Rave and Event only
+	local newDrop = sec.dropAt ~= nil and sec.dropAt ~= lastDropAt and not jumped
 	if sec.dropAt ~= lastDropAt or jumped then
 		lastDropAt = sec.dropAt
 		if (sec.dropAt or jumped) and not bpm then
@@ -662,12 +754,34 @@ RunService.RenderStepped:Connect(function(dt)
 		cones(false)
 		return
 	end
+	-- the special moment now or within its lead (its heads moving in black before the drop), the latest of the map's and
+	-- a forced one, and the beats into it (negative in the lead)
+	local C = P.cones
+	local event = level == ClubRave.EVENT
+	if cues ~= momentCues or event ~= momentEvent then
+		momentCues, momentEvent = cues, event
+		moments = ClubRave.moments(cues, event, C, (C.MomentPhrases * P.PhraseBeats + C.MomentEaseBeats) * beatLen)
+	end
+	local lead = ClubRave.momentLead(C) * beatLen
+	local force = player:GetAttribute(C.MomentForce)
+	if force ~= forceLast then
+		forceLast = force
+		forced = ClubRave.MOMENT_SHAPES[force] and { t = pos + lead, shape = force } or nil
+	end
+	local m = ClubRave.momentAt(moments, pos + lead)
+	if forced and pos + lead >= forced.t and (not m or forced.t >= m.t) then
+		m = forced
+	end
+	momentAge, momentShape = m and (pos - m.t) / beatLen, m and m.shape
 	if accentDirty then
 		accents()
 		accentDirty = false
 	end
 	local breath = cache.glowMin + (1 - cache.glowMin) * (rig:GetAttribute("Swell") or 0)
 	ClubRave.frame(state, P, level, b, beatLen, sec, breath, base, phraseBase, lsec)
+	if newDrop then
+		puff(sec.peak)
+	end
 	writeAll, writeOver = scope == P.OwnAll, mode == "over"
 	-- the cones, through ClubRig's hook (a ClubRig without it never reads them)
 	cones(mode == "own")

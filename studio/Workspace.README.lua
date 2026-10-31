@@ -1100,7 +1100,9 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   instances), breathing with the set's swell (the raw
                   level smoothed twice over HALO_SWELL_TAU, mapped over
                   HALO_LEVEL_LO..HI, the swell's own p5..p95), lifted by
-                  HAZE_WASH_BURST on a burst; the mist is a steady faint
+                  HAZE_WASH_BURST on a burst, at ClubLife's RaveHaze_Base of
+                  its build rate under a room-wide field (the silhouette
+                  haze, "ECLIPSE rave"); the mist is a steady faint
                   white. At rest the eight moving heads (ClubHead
                   SpotLights, shadowed: the user's choice) open wide and
                   dim (WASH_ANGLE, WASH_LEVEL, their light dying out at the
@@ -1597,7 +1599,29 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   wash (the heads' wash and lenses, their beams, the haze, the
                   pars) through the rig attributes RaveAccent and
                   RaveAccentLens, which take the place of the wash's violet
-                  and blue; colours its own lasers (at Rave and Event each
+                  and blue; the silhouette haze (brief 18 item 50, DECISIONS
+                  rave-9 and rave-10; Kit.ClubLife.Rave.Haze, ClubLife's
+                  RaveHaze_ attributes, read each frame so they tune
+                  live): ClubRig's hook runs the pit's own haze at Base of
+                  its build rate and adds a field of client-local emitters
+                  over the whole club less the vestibule
+                  (ClubRave.hazeField: columns Cell across, floor to
+                  ceiling, full over the pit and thinning as
+                  exp(-d / Spread) with distance from it), Density times
+                  the pit's build rate in all, at every level; the field's
+                  puffs ParticleSize across at Opacity; every haze puff at
+                  Glow of the wash haze's brightness with LightEmission
+                  Emission, so it glows in the colour, never white; with
+                  an accent the haze takes it toned Tone from white and
+                  AccentShare of the field drifts in Patches patches at
+                  the full accent (PatchSize across, PatchDrift times
+                  Billow studs a second on the shared clock), white and
+                  one accent only; the white mist runs at MistShare of its
+                  build rate with the same Glow and Emission, in the
+                  haze's colour while there is an accent (its own white
+                  at Normal); on each drop's start (not at Normal)
+                  RaveRig puffs Burst puffs from each haze machine's nozzle
+                  (PeakBurst times as many on a peak drop); colours its own lasers (at Rave and Event each
                   group white or the accent, about a third of the lit beams
                   accent (Rave_AccentLit, from Kit.ClubLife.Rave.Mix: 60%
                   white, 30% accent, 10% dark), the units always alike; at
@@ -1659,8 +1683,54 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   limit. Each drop: dark for GapBeats before a mapped one,
                   then every cone on its first step from the drop for
                   HitBeats, past the cap (the all-cone hit), then the looks
-                  again. Every flash, on, off and snap falls on a step and
-                  every turn on the half-beat grid. Each group white or the
+                  again. The special moments (brief 18 item 51, the user:
+                  "under special circumstances, the cones do coordinate like
+                  very fast sweeping drawing a circle"; ClubRave.moments,
+                  ClubRave.moment): the only time the cones aim together
+                  (Cones.Aim is false, brief 18 item 45: everywhere else the
+                  heads keep ClubRig's own scan, speed and opening and only
+                  flash; the looks' aims here apply with Aim true). A moment
+                  starts on each peak drop of a track's cue map, and at Event
+                  on any other drop with chance MomentEventChance (0.25, drawn
+                  from the drop's time, so every client agrees); a drop inside
+                  a running moment starts none, a track with no map has none,
+                  and reduce motion (Normal) has none. Each runs one shape,
+                  never the last one's: circle (every head, the VIP heads and
+                  floods too, tilts out to its own bearing on a true circle
+                  MomentRing 1.25 of the pit's short half round its middle,
+                  the set spinning), fan (each head aims across the pit at its
+                  own side and sweeps the pit's length, one after another from
+                  west to east, then back east to west) or eight (a figure
+                  eight through the pit's middle along its length, the heads
+                  strung a quarter lap along it). The heads move as a real
+                  fast beam fixture (the user: "a 0.1 snap would not be
+                  possible"): at most MomentPanSpeed 360 and MomentTiltSpeed
+                  270 deg/s (Kit.ClubLife.Rave.Cones.MomentSpeed, their share
+                  of ClubRig's own caps), speeding up and slowing down at most
+                  MomentAccel 1800 deg/s/s (ClubRave.slew, run by ClubRig's
+                  hook; it lands on a held aim and keeps it still). A shape laps every ClubRave.momentLap beats: the
+                  fewest whole beats in which the circle turns no head's beam
+                  faster than MomentPanSpeed (ClubRave.momentFactor: fastest
+                  where the circle passes nearest under a head, inside, on or
+                  outside it, the halo's outer oval reaching 15 to 30 studs
+                  out), over the level's MomentPace (Club 0.5: half speed);
+                  about six or seven beats at Rave and Event. The
+                  heads move in black into the shape's first pose through the
+                  drop's dark gap beat (GapBeats; with no gap,
+                  MomentBlackBeats 0.5 before it) and light on the drop
+                  already in it. The moment lasts MomentPhrases (one phrase, 8
+                  bars) from the drop, every cone on at MomentBase and pulsing
+                  to the flash peak (conePeak) every beat, doubled until a
+                  pulse lasts 1 / FLASH_MAX_RATE; its aims up at Air of the
+                  heads' height. Then over MomentEaseBeats (two bars) each
+                  head's aim blends on a half cosine from the shape's into
+                  ClubRig's own scan target (ClubRave.bus.blend, read by
+                  ClubRig's hook), with no jump, while the cones run their
+                  looks again. For a look, a player attribute named by
+                  MomentForce ("RaveMoment"), set on the client to a shape's
+                  name, starts that moment a gap beat later.
+                  Every flash, on, off and snap falls on a step and every
+                  turn on the half-beat grid. Each group white or the
                   accent (about Rave_AccentLit of them; all of them in a
                   peak's red), where the level's wash takes the accent. The
                   VIP heads join the looks (VipJoin; off, they keep ClubRig's

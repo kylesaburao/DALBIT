@@ -73,17 +73,19 @@ local SHARE_TOLERANCE = 0.1
 local CONES = {
 	Enabled = true, Mirror = false, GroupMin = 1, GroupMax = 2, BreakPeak = 0.5, SwellPeak = 0.75, Aim = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
 	CapMode = "Rig", VipJoin = true, CalmSpeed = 0.25, ChaseSteps = 4, SlamBeats = 1, RampCurve = 2, DjAccentBeats = 2,
-	DjBrightness = 1,
+	DjBrightness = 1, MomentPhrases = 1, MomentEaseBeats = 8, MomentEventChance = 0.25, MomentShapes = "circle,fan,eight",
+	MomentRing = 1.25, MomentChain = 0.25, MomentBase = 0.25, MomentPulse = 1, MomentPanSpeed = 360,
+	MomentTiltSpeed = 270, MomentAccel = 1800, MomentBlackBeats = 0.5, MomentSpeed = 3, MomentForce = "RaveMoment",
 	Levels = {
 		Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 0.6, Density = 0.35,
 			Cap = 0.35, SweepBeats = 16, SnapBeats = 4, Speed = 0.5,
-			Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6 },
+			Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6, MomentPace = 0.5 },
 		Rave = { Looks = "stabs,cross,alternate,scan,chase,fan", LookBars = 8, Step = 1, Decay = 0.25, Peak = 1,
 			Density = 0.5, Cap = 0.5, SweepBeats = 8, SnapBeats = 2, Speed = 0.8,
-			Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5 },
+			Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5, MomentPace = 1 },
 		Event = { Looks = "stabs,chase,cross,alternate,fan,scan", LookBars = 8, Step = 0.5, Decay = 0.2, Peak = 1,
 			Density = 0.75, Cap = 0.75, SweepBeats = 4, SnapBeats = 1, Speed = 1,
-			Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4 },
+			Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4, MomentPace = 1 },
 	},
 }
 local function attrsOf(): { [string]: any }
@@ -1011,8 +1013,390 @@ test("cones: the flash peak follows the energy: a break under main under a drop;
 	end
 end)
 
+-- ---------------------------------------------------------------- the cones' special moments (brief 18 item 51)
+-- a map of many drops, every third a peak (its times in the cue map's hundredths), and the span a moment and its ease
+-- take at BEAT
+local MOMENT_MAP = {}
+for i = 1, 60 do
+	table.insert(MOMENT_MAP, string.format("%.2f drop%s", 10 + i * 37.31, i % 3 == 0 and " peak" or ""))
+end
+local MOMENT_CUES = ClubCues.parse(table.concat(MOMENT_MAP, ", "))
+local MC = P.cones
+local MOMENT_LEN = MC.MomentPhrases * P.PhraseBeats
+local MOMENT_SPAN = (MOMENT_LEN + MC.MomentEaseBeats) * BEAT
+-- the rig as Plan lays it out: the pit's half-sizes across and along it (Plan.DANCE inside its step, as Build's pit box),
+-- and the heads round the halo's ovals (Plan.HALO_INNER and HALO_OUTER: centre, then the radii across and along; the
+-- outer's heads and Kit's floods), each its bearing (a share of a turn, as RaveRig's around) and its distance from the
+-- pit's middle in plan; the heads' height over the pit's floor the test's own
+local SX = (Plan.DANCE[3] - Plan.DANCE[1]) / 2 - Plan.DANCE_STEP
+local SZ = (Plan.DANCE[4] - Plan.DANCE[2]) / 2 - Plan.DANCE_STEP
+local HEAD_H = 14
+local HEADS = {}
+for _, q in { { Plan.HALO_INNER, Plan.HALO_INNER_HEADS }, { Plan.HALO_OUTER, Plan.HALO_OUTER_HEADS },
+	{ Plan.HALO_OUTER, Kit.Detail.HALO_FLOODS } } do
+	for _, deg in q[2] do
+		local x, z = q[1][3] * math.cos(math.rad(deg)), -q[1][4] * math.sin(math.rad(deg))
+		table.insert(HEADS, { a = math.atan2(-z, x) / (2 * math.pi) % 1, r = math.sqrt(x * x + z * z),
+			drop = HEAD_H * (1 - MC.Air) })
+	end
+end
+local RING = MC.MomentRing * math.min(SX, SZ)
+local FACTOR = ClubRave.momentFactor(RING, HEADS)
+-- the cones' state at pos on CUES at `level`, age beats into a moment of `shape`, on parameters Q (P by default)
+local function momentAt(pos: number, level: string, age: number?, shape: string?, Q: any?): { [string]: any }
+	local st = conesAt(pos, level)
+	ClubRave.moment(st, Q or P, NC, age, shape, FASTEST, FACTOR)
+	return st
+end
+-- the bearings of NC heads evenly round the rig
+local function bearing(k: number): number
+	return (k - 1) / NC
+end
+-- a lap at Rave at BEAT on the test's rig
+local LAP = ClubRave.momentLap(MC, MC.levels.Rave, BEAT, FACTOR)
+
+test("moments: on peak drops only, and at Event some other drops too (never inside one); none under Normal", function()
+	local peaks = 0
+	for _, c in MOMENT_CUES do
+		peaks += c.peak and 1 or 0
+	end
+	local plain = ClubRave.moments(MOMENT_CUES, false, MC, MOMENT_SPAN)
+	truthy(#plain == peaks, "not one a peak drop: " .. #plain .. " of " .. peaks)
+	for _, m in plain do
+		local peak = false
+		for _, c in MOMENT_CUES do
+			peak = peak or c.t == m.t and c.peak
+		end
+		truthy(peak, "a moment off a peak drop at " .. m.t)
+	end
+	local event = ClubRave.moments(MOMENT_CUES, true, MC, MOMENT_SPAN)
+	local extra = #event - peaks
+	truthy(extra > 0 and extra < (#MOMENT_CUES - peaks) * 2 * MC.MomentEventChance,
+		"Event's extra moments not about MomentEventChance of the plain drops: " .. extra)
+	for i = 2, #event do
+		truthy(event[i].t - event[i - 1].t >= MOMENT_SPAN, "a moment inside the last at " .. event[i].t)
+	end
+	truthy(#ClubRave.moments(ClubCues.parse("10 drop, 40 drop"), false, MC, MOMENT_SPAN) == 0, "a moment off a plain drop")
+	truthy(ClubRave.momentAt(plain, plain[1].t - 1e-3) == nil and ClubRave.momentAt(plain, plain[1].t) == plain[1]
+		and ClubRave.momentAt(plain, plain[2].t - 1e-3) == plain[1], "momentAt: not the latest at or before")
+	for _, level in { "Normal" } do
+		local st = momentAt(50, level, 1, ClubRave.CIRCLE)
+		truthy(st.momentShape == nil and st.momentBlend == nil and not st.momentOn, "a moment under Normal")
+	end
+end)
+
+test("moments: one shape each, never the last one's; every shape in turn", function()
+	local seen = {}
+	for _, event in { false, true } do
+		local list = ClubRave.moments(MOMENT_CUES, event, MC, MOMENT_SPAN)
+		for i, m in list do
+			truthy(ClubRave.MOMENT_SHAPES[m.shape], "not a shape: " .. tostring(m.shape))
+			seen[m.shape] = true
+			truthy(i == 1 or m.shape ~= list[i - 1].shape, "the same shape twice running at " .. m.t)
+		end
+	end
+	for _, shape in MC.momentShapes do
+		truthy(seen[shape], shape .. " never drawn")
+	end
+end)
+
+test("moments: a moment lasts its phrases, every cone on; then the blend eases back to ClubRig's over its beats", function()
+	local dt = BEAT / 16 / BEAT -- beats a sample
+	local slope = math.pi / 2 / MC.MomentEaseBeats
+	local last = nil
+	local age = 0
+	while age < MOMENT_LEN + MC.MomentEaseBeats + 2 do
+		local st = momentAt(50 + age * BEAT, "Rave", age, ClubRave.FAN)
+		if age < MOMENT_LEN then
+			truthy(st.momentOn and st.momentBlend == 1, "the moment off at " .. age)
+		elseif age < MOMENT_LEN + MC.MomentEaseBeats then
+			truthy(not st.momentOn and st.momentBlend <= 1 and st.momentBlend >= 0, "not easing at " .. age)
+			truthy(st.momentBlend <= last, "the ease turns back at " .. age)
+			truthy(last - st.momentBlend <= slope * dt + 1e-9, "the ease jumps at " .. age)
+		else
+			truthy(st.momentShape == nil and st.momentBlend == nil, "the moment outlasts its ease at " .. age)
+		end
+		last = st.momentBlend
+		age += dt
+	end
+	truthy(momentAt(50, "Rave", -ClubRave.momentLead(MC) - 1, ClubRave.FAN).momentBlend == nil, "a moment before its lead")
+	-- the aim ClubRig follows, its scan target blended toward the shape's, moves at most the shape's or the blend's rate
+	truthy(string.find(rigSrc, "target:Lerp(cones.aim[e.index], cones.blend or 1)", 1, true)
+		and string.find(rigSrc, "raveSlew(wrap(phi - phi0), e.panVel or 0, panSpeed * cones.speed, cones.accel, dt)", 1, true)
+		and string.find(rigSrc, "raveSlew(theta - theta0, e.tiltVel or 0, tiltSpeed * cones.speed, cones.accel, dt)", 1, true),
+		"ClubRig: the hook's blend and slew")
+end)
+
+test("moments: the circle a true circle on the pit's short half, each head out on its bearing, a lap each momentLap", function()
+	local rate = 2 * math.pi / LAP
+	for k = 1, NC do
+		local a = bearing(k)
+		local x0, z0 = ClubRave.momentAim(MC, ClubRave.CIRCLE, 0, a, LAP, SX, SZ)
+		near(math.atan2(-z0, x0) % (2 * math.pi), a * 2 * math.pi % (2 * math.pi), "head " .. k .. " not on its bearing")
+		local age, dt = 0, 1 / 16
+		while age < MOMENT_LEN do
+			local x, z = ClubRave.momentAim(MC, ClubRave.CIRCLE, age, a, LAP, SX, SZ)
+			local x1, z1 = ClubRave.momentAim(MC, ClubRave.CIRCLE, age + dt, a, LAP, SX, SZ)
+			near(math.sqrt(x * x + z * z), MC.MomentRing * math.min(SX, SZ), "off the circle")
+			local turn = (math.atan2(-z1, x1) - math.atan2(-z, x)) % (2 * math.pi)
+			near(turn, rate * dt, "not a lap each momentLap")
+			age += dt
+		end
+	end
+end)
+
+test("moments: the lap the fewest whole beats the cap allows; Club's twice Rave's, Event's Rave's", function()
+	-- the halo's outer oval reaches past the circle: the lap still finite (a beam turns fastest passing under its head)
+	local reach = 0
+	for _, h in HEADS do
+		reach = math.max(reach, h.r)
+	end
+	truthy(reach > RING and FACTOR < math.huge and LAP < math.huge, "the halo's heads all inside the circle, or no lap")
+	local club = ClubRave.momentLap(MC, MC.levels.Club, BEAT, FACTOR)
+	local event = ClubRave.momentLap(MC, MC.levels.Event, BEAT, FACTOR)
+	near(club, 2 * LAP, "Club's lap not twice Rave's")
+	near(event, LAP, "Event's lap not Rave's")
+	truthy(LAP % 1 == 0, "Rave's lap not whole beats")
+	-- the fastest-turning beam at the lap within the cap, a beat less over it
+	truthy(360 * FACTOR / (LAP * BEAT) <= MC.MomentPanSpeed + 1e-9, "the lap's turn over MomentPanSpeed")
+	truthy(360 * FACTOR / ((LAP - 1) * BEAT) > MC.MomentPanSpeed, "a beat faster lap still under the cap")
+end)
+
+-- each head's pan (in plan, from +X) and tilt (from straight down) toward an aim offset (x, z) from the pit's middle
+-- at Air of its height
+local function angles(h, x: number, z: number): (number, number)
+	local hx, hz = h.r * math.cos(2 * math.pi * h.a), -h.r * math.sin(2 * math.pi * h.a)
+	local dx, dz = x - hx, z - hz
+	return math.atan2(dz, dx), math.atan2(math.sqrt(dx * dx + dz * dz), HEAD_H * (1 - MC.Air))
+end
+-- the unit direction from head h to an aim offset (x, z) at Air of its height
+local function beamDir(h, x: number, z: number): (number, number, number)
+	local dx, dz = x - h.r * math.cos(2 * math.pi * h.a), z + h.r * math.sin(2 * math.pi * h.a)
+	local len = math.sqrt(dx * dx + dz * dz + h.drop * h.drop)
+	return dx / len, -h.drop / len, dz / len
+end
+local function wrapTurn(x: number): number
+	return (x + math.pi) % (2 * math.pi) - math.pi
+end
+
+test("moments: every head within MomentPanSpeed and MomentTiltSpeed, its speed changing within MomentAccel", function()
+	local dt = 1 / 60
+	local panCap, tiltCap, accel = math.rad(MC.MomentPanSpeed), math.rad(MC.MomentTiltSpeed), math.rad(MC.MomentAccel)
+	local lead = ClubRave.momentLead(MC)
+	local fastestTarget = 0
+	for _, level in { "Club", "Rave" } do
+		local lap = ClubRave.momentLap(MC, MC.levels[level], BEAT, FACTOR)
+		for _, shape in MC.momentShapes do
+			for hi, h in HEADS do
+				-- the head starts still, pointing straight out, and follows the moment from its lead
+				local pan, tilt, vp, vt = 2 * math.pi * h.a, 0, 0, 0
+				local age, last = -lead, nil
+				while age < MOMENT_LEN do
+					local x, z = ClubRave.momentAim(MC, shape, math.max(age, 0), h.a, lap, SX, SZ)
+					local tp, tt = angles(h, x, z)
+					local bx, by, bz = beamDir(h, x, z)
+					if shape == ClubRave.CIRCLE and last and age > 0 then
+						local dot = math.clamp(bx * last[1] + by * last[2] + bz * last[3], -1, 1)
+						fastestTarget = math.max(fastestTarget, math.acos(dot) / dt)
+					end
+					last = { bx, by, bz }
+					local dp, dq, vp2, vt2
+					dp, vp2 = ClubRave.slew(wrapTurn(tp - pan), vp, panCap, accel, dt)
+					dq, vt2 = ClubRave.slew(tt - tilt, vt, tiltCap, accel, dt)
+					local where = level .. " " .. shape .. " head " .. hi .. " at " .. age
+					truthy(math.abs(vp2) <= panCap + 1e-9 and math.abs(vt2) <= tiltCap + 1e-9, where .. ": over the speed cap")
+					truthy(math.abs(vp2 - vp) <= accel * dt + 1e-9 and math.abs(vt2 - vt) <= accel * dt + 1e-9,
+						where .. ": over the acceleration limit")
+					pan, tilt, vp, vt = pan + dp, tilt + dq, vp2, vt2
+					age += dt / BEAT
+				end
+			end
+		end
+	end
+	-- the circle itself turns no head's beam faster than the cap (its lap from the cap)
+	truthy(fastestTarget <= panCap * (1 + 1e-3), "the circle turns a beam over MomentPanSpeed: " .. math.deg(fastestTarget))
+end)
+
+test("slew: a held target met and kept with no hunting; one past the tilt limit (clamped first) kept at the limit", function()
+	local dt = 1 / 60
+	local panCap, tiltCap, accel = math.rad(MC.MomentPanSpeed), math.rad(MC.MomentTiltSpeed), math.rad(MC.MomentAccel)
+	local settle, hold = 1 / dt, 2 / dt -- frames: a second to arrive, then two seconds held
+	-- follow a fixed target from rest at `from`; the step's sign changes and the spread of position over the hold
+	local function follow(from: number, target: number, cap: number, wrapErr: boolean)
+		local pos, vel, reversals, lo, hi, last = from, 0, 0, math.huge, -math.huge, 0
+		for f = 1, settle + hold do
+			local err = target - pos
+			if wrapErr then err = wrapTurn(err) end
+			local d
+			d, vel = ClubRave.slew(err, vel, cap, accel, dt)
+			pos += d
+			if f > settle then
+				local s = math.sign(d)
+				if s ~= 0 and last ~= 0 and s ~= last then reversals += 1 end
+				if s ~= 0 then last = s end
+				lo, hi = math.min(lo, pos), math.max(hi, pos)
+			end
+		end
+		return pos, reversals, hi - lo
+	end
+	for _, c in {
+		{ "pan", 0, math.rad(40), panCap, true },
+		{ "pan across the half turn", math.rad(-170), math.rad(175), panCap, true },
+		{ "tilt", 0, math.rad(25), tiltCap, false },
+		{ "a small nudge", 0, math.rad(0.05), tiltCap, false },
+	} do
+		local pos, reversals, spread = follow(c[2], c[3], c[4], c[5])
+		local off = c[5] and wrapTurn(c[3] - pos) or c[3] - pos
+		truthy(reversals == 0, c[1] .. ": hunts about a held target (" .. reversals .. " reversals)")
+		truthy(spread < 1e-9 and math.abs(off) < 1e-9, c[1] .. ": not still on the target, " .. math.deg(off) .. " deg off")
+	end
+	-- ClubRig clamps the tilt TARGET to its limit before the hook slews, so the head settles at the limit
+	local limit = math.rad(60) -- a stand-in limit: the case is a target past whatever the head's limit is
+	local pos, reversals = follow(0, math.min(math.rad(80), limit), tiltCap, false)
+	truthy(reversals == 0 and math.abs(pos - limit) < 1e-9, "past the limit: not settled at the limit")
+	local clampAt = string.find(rigSrc, "local theta = math.min(math.atan2(", 1, true)
+	local slewAt = string.find(rigSrc, "raveSlew(theta - theta0", 1, true)
+	truthy(clampAt and slewAt and clampAt < slewAt, "ClubRig: the tilt target not clamped to tiltMax before the slew")
+end)
+
+test("moments: dark from the gap beat until the drop, the heads already in the shape; lit in it on the drop", function()
+	local lead = ClubRave.momentLead(MC)
+	near(lead, MC.GapBeats, "the lead not the gap beat")
+	for _, age in { -lead + 1e-6, -lead / 2, -1e-6 } do
+		local st = momentAt(50, "Rave", age, ClubRave.CIRCLE)
+		truthy(st.momentBlend == 1 and st.momentAge == 0 and not st.momentOn, "not moving into the shape at " .. age)
+		for k = 1, NC do
+			truthy(st.coneG[k] == 0 and not st.coneOn[k], "a beam lit before the drop at " .. age)
+		end
+	end
+	truthy(momentAt(50, "Rave", -lead - 1e-6, ClubRave.CIRCLE).momentBlend == nil, "moving before the lead")
+	local st = momentAt(50, "Rave", 0, ClubRave.CIRCLE)
+	truthy(st.momentOn and st.momentAge == 0, "not lit on the drop")
+	for k = 1, NC do
+		truthy(st.coneOn[k] and st.coneG[k] >= MC.MomentBase, "a beam dark on the drop")
+	end
+	-- a drop with no gap beat: dark over the last MomentBlackBeats
+	local attrs = attrsOf()
+	attrs[ClubRave.CONE_PREFIX .. "GapBeats"] = 0
+	local Q = assert(ClubRave.params(attrs))
+	near(ClubRave.momentLead(Q.cones), MC.MomentBlackBeats, "no gap: the lead not MomentBlackBeats")
+	local black = momentAt(50, "Rave", -MC.MomentBlackBeats / 2, ClubRave.FAN, Q)
+	truthy(black.momentBlend == 1 and black.coneG[1] == 0, "no gap: not moving in black")
+	truthy(momentAt(50, "Rave", -MC.MomentBlackBeats - 1e-6, ClubRave.FAN, Q).momentBlend == nil,
+		"no gap: moving before the last half beat")
+end)
+
+test("moments: the fan sweeps the pit's length one head after another across it, and back the other way", function()
+	-- the age each head's sweep crosses the pit's middle going and coming back, in the first lap
+	local function crossings(k: number): (number, number)
+		local go, back, age, dt = nil, nil, 0, LAP / 512
+		local _, last = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k), LAP, SX, SZ)
+		while age < LAP do
+			age += dt
+			local _, z = ClubRave.momentAim(MC, ClubRave.FAN, age, bearing(k), LAP, SX, SZ)
+			truthy(math.abs(z - last) < MC.MomentRing * SZ, "head " .. k .. " jumps at " .. age)
+			if last < 0 and z >= 0 then
+				go = go or age
+			elseif last >= 0 and z < 0 then
+				back = back or age
+			end
+			last = z
+		end
+		return go, back
+	end
+	local order = {}
+	for k = 1, NC do
+		local x = ClubRave.momentAim(MC, ClubRave.FAN, 0, bearing(k), LAP, SX, SZ)
+		local go, back = crossings(k)
+		truthy(go and back and back > go, "head " .. k .. " not there and back in a lap")
+		table.insert(order, { x = x, go = go, back = back })
+	end
+	table.sort(order, function(p, q)
+		return p.x < q.x
+	end)
+	for i = 2, #order do
+		if order[i].x > order[i - 1].x + 1e-9 then
+			truthy(order[i].go > order[i - 1].go, "going: not west to east")
+			truthy(order[i].back < order[i - 1].back, "coming back: not east to west")
+		end
+	end
+end)
+
+test("moments: the figure eight passes through the pit's middle and swings to both ends of its length", function()
+	for k = 1, NC do
+		local closest, lo, hi, age = math.huge, 0, 0, 0
+		while age < LAP do
+			local x, z = ClubRave.momentAim(MC, ClubRave.EIGHT, age, bearing(k), LAP, SX, SZ)
+			closest = math.min(closest, math.sqrt(x * x + z * z))
+			lo, hi = math.min(lo, z), math.max(hi, z)
+			age += LAP / 1024
+		end
+		local far = MC.MomentRing * SZ
+		truthy(closest < far / 64, "head " .. k .. " never crosses the middle")
+		truthy(math.abs(lo + far) < far / 64 and math.abs(hi - far) < far / 64, "a loop short of the pit's ends")
+	end
+end)
+
+test("moments: every cone on through one, pulsing to the flash peak each beat under the cap; the looks untouched outside", function()
+	for _, level in LEVELS do
+		local CL = P.cones.levels[level]
+		local age = 0
+		while age < MOMENT_LEN do
+			local st = momentAt(50 + age * BEAT, level, age, ClubRave.CIRCLE)
+			for k = 1, NC do
+				truthy(st.coneOn[k], level .. ": place " .. k .. " off at " .. age)
+				truthy(st.coneG[k] >= MC.MomentBase - 1e-9 and st.coneG[k] <= st.conePeak + 1e-9,
+					level .. ": place " .. k .. " outside the base and the peak at " .. age)
+				truthy(st.coneG[k] == st.coneG[1], level .. ": the cones apart at " .. age)
+			end
+			if st.b % MC.MomentPulse < 1e-9 then
+				near(st.coneG[1], st.conePeak, level .. ": no pulse on the beat")
+			end
+			truthy(st.conePeak <= CL.Peak + 1e-9, level .. ": over the level's peak")
+			age += 1 / 8
+		end
+	end
+	-- a pulse at most FlashMaxRate a second: at a beat faster than the cap the pulses come every other beat
+	local st = conesAt(50, "Event")
+	st.beatLen = FASTEST / 2
+	ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST, FACTOR)
+	local fast = {}
+	for _, b in { 0, 1 } do
+		st.b = math.floor(st.b / 4) * 4 + b
+		ClubRave.moment(st, P, NC, 1, ClubRave.CIRCLE, FASTEST, FACTOR)
+		fast[b] = st.coneG[1]
+	end
+	truthy(math.abs(fast[0] - st.conePeak) < 1e-9 and fast[1] < st.conePeak, "a pulse each beat over the cap")
+	-- outside a moment the cones are their looks', as without the moment
+	for _, pos in { 31, 50, 77 } do
+		local plain = conesAt(pos, "Rave")
+		local with = momentAt(pos, "Rave", nil, nil)
+		truthy(with.momentBlend == nil, "a blend outside a moment")
+		for k = 1, NC do
+			truthy(plain.coneG[k] == with.coneG[k] and plain.coneOn[k] == with.coneOn[k], "a look changed outside a moment")
+		end
+	end
+end)
+
 -- the Kit's own rave values
 local KP = assert(ClubRave.params(CLIENT))
+
+test("Kit's moments: the cones aim only in a moment (Aim off); the moment's speed share the real fixture's caps", function()
+	local KC = KP.cones
+	truthy(KC.Aim == false, "Kit.ClubLife.Rave.Cones.Aim: on")
+	near(KC.MomentSpeed * Kit.Detail.HEAD_PAN_SPEED, KC.MomentPanSpeed, "MomentSpeed: not MomentPanSpeed over the pan cap")
+	truthy(KC.MomentSpeed * Kit.Detail.HEAD_TILT_SPEED <= KC.MomentTiltSpeed + 1e-9, "MomentSpeed: over MomentTiltSpeed")
+	truthy(KC.MomentBase > KC.Glow, "the moment's base under the glow")
+	local peaks = 0
+	for name, map in CLIENT do
+		if string.sub(name, 1, 7) == "CueMap_" and map ~= "" then
+			for _, m in ClubRave.moments(ClubCues.parse(map), false, KC, 0) do
+				peaks += 1
+			end
+		end
+	end
+	truthy(peaks > 0, "no track with a peak drop")
+end)
 
 test("Kit's maps: every break runs into a build before its next drop, bursts in a break included", function()
 	local checked = 0
@@ -1130,6 +1514,9 @@ Inst.__newindex = function(o, k, v)
 		end
 		return
 	end
+	if k == "Name" then
+		d.name = v
+	end
 	d.props[k] = v
 	record(o, k, v)
 end
@@ -1204,6 +1591,13 @@ function methods.SetAttribute(o, name, v)
 	end
 end
 function methods.Emit() end
+function methods.Clone(o)
+	local d = data[o]
+	return new(d.class, d.name, nil, table.clone(d.props))
+end
+function methods.Destroy(o)
+	o.Parent = nil
+end
 function methods.Clear() end
 function methods.GetSpectrum()
 	return {}
@@ -1294,6 +1688,14 @@ local seqMeta = {
 }
 local NumberSequence = {
 	new = function(a, b)
+		if type(a) == "table" then
+			-- keypoints (the mock's are their values)
+			local parts = {}
+			for _, v in a do
+				table.insert(parts, fmt(v))
+			end
+			return setmetatable({ text = "NS(" .. table.concat(parts, ",") .. ")" }, seqMeta)
+		end
 		return setmetatable({ text = "NS(" .. fmt(a) .. "," .. fmt(b or a) .. ")" }, seqMeta)
 	end,
 }
@@ -1363,6 +1765,8 @@ local function world(opts)
 		-- Kit's colours (the shim's plain tables) as the mock's Color3
 		data[life].attrs[k] = type(v) == "table" and v.R and color(v.R, v.G, v.B) or v
 	end
+	-- the club's box (ClubLife.server's), round the mock's pit, for the silhouette haze's field
+	data[life].attrs.ClubMin, data[life].attrs.ClubMax = v3(-60, -2, -80), v3(60, 18, 80)
 	-- the cones' bus is the module's, shared by every world: none carried over from the last
 	ClubRave.bus.active = false
 	for _, t in { ClubRave.bus.heads, ClubRave.bus.aim, ClubRave.bus.headWhite, ClubRave.bus.pars, ClubRave.bus.parWhite } do
@@ -1464,7 +1868,13 @@ local function world(opts)
 		new("SurfaceLight", "Light", carrier, { Color = LED_WHITE })
 	end
 	local washModel = new("Model", "Wash", rig)
-	new("ParticleEmitter", "Haze", washModel, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
+	-- the column over the pit: the haze's box, which the accent's patches drift through
+	local hazeBox = new("Part", "HazeWash", washModel, { Position = v3(0, 6, 0), Size = v3(24, 8, 40) })
+	new("ParticleEmitter", "Haze", hazeBox, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
+	-- the white mist round it (17o)
+	local mistBox = new("Part", "HazeWash", washModel, { Position = v3(0, 4, 50), Size = v3(40, 4, 20) })
+	new("ParticleEmitter", "Mist", mistBox, { Rate = 1, Brightness = 0.5, Color = ColorSequence.new(LED_WHITE),
+		Enabled = true })
 	local pars = new("Model", "Pars", rig)
 	-- three pars across the rig: either side of its middle line and on it (the cones' chase and mirror)
 	for i, z in { -12, 12, 0 } do
@@ -1510,6 +1920,12 @@ local function run(w, name: string, src: string)
 			end,
 		},
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
+		CFrame = { new = cframe },
+		NumberSequenceKeypoint = {
+			new = function(_, v)
+				return v
+			end,
+		},
 		RaycastParams = {
 			new = function()
 				return {}
@@ -1593,6 +2009,31 @@ local function baseWrites(opts)
 	return out
 end
 
+-- the lines off the pit's haze (the Wash model: its emitters and the accent's patches), which the silhouette haze
+-- (brief 18 item 50) runs at Density times today's rate at every level
+local function offHaze(lines: { string }): { string }
+	local out = {}
+	for _, line in lines do
+		-- (a patch's writes before it is parented read from its own name)
+		local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
+		if not (string.find(target, "%.Wash%.") or string.find(target, "^Haze%a+%.")) then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
+-- the haze emitter's writes in a log, keyed by frame and property ("<frame> <prop>"), the patches' aside
+local function hazeWrites(lines: { string }): { [string]: string }
+	local out = {}
+	for _, line in lines do
+		local f, prop, v = string.match(line, "^(%d+) %S+ [^=]*%.Wash%.HazeWash%.Haze%.(%a+)=(.*)$")
+		if f then
+			out[f .. " " .. prop] = v
+		end
+	end
+	return out
+end
+
 local function sameLogs(a: { string }, b: { string }, what: string)
 	for i = 1, math.max(#a, #b) do
 		if a[i] ~= b[i] then
@@ -1631,8 +2072,24 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 			.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "")
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
-		sameLogs(writes(opts, { "ClubRig", "RaveRig" }), base, what)
-		sameLogs(writes(opts, { "ClubRig", "RaveRig" }, true), base, what .. ", handlers reversed")
+		local lines = writes(opts, { "ClubRig", "RaveRig" })
+		sameLogs(offHaze(lines), offHaze(base), what)
+		sameLogs(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)), offHaze(base), what .. ", handlers reversed")
+		-- the pit's haze: today's, its rate Base of today's and its glow Glow of today's, and no patch lit
+		local was, now = hazeWrites(base), hazeWrites(lines)
+		for key, v in was do
+			if string.find(key, " Rate$") then
+				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Base, what .. ": haze rate at " .. key)
+			elseif string.find(key, " Brightness$") then
+				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Glow, what .. ": haze glow at " .. key)
+			else
+				truthy(now[key] == v, what .. ": haze " .. key .. " " .. tostring(now[key]) .. " vs " .. v)
+			end
+		end
+		for _, line in lines do
+			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			truthy(not rate or tonumber(rate) == 0, what .. ": a patch lit at Normal: " .. line)
+		end
 	end
 end)
 
@@ -1786,7 +2243,7 @@ test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's
 		local base = baseWrites(opts)
 		for _, reversed in { false, true } do
 			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			sameLogs(offCones(offColour(offLoop(lines))), offCones(offColour(offLoop(base))),
+			sameLogs(offHaze(offCones(offColour(offLoop(lines)))), offHaze(offCones(offColour(offLoop(base)))),
 				"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or ""))
 			local raveLoop = 0
 			for _, line in lines do
@@ -1977,6 +2434,87 @@ test("cones: Mirror off (Kit's): every cone its own place, so a cone and its mir
 		end
 	end)
 	truthy(driven > 0 and apart > 0, "a cone and its mirror never apart")
+end)
+
+test("moments on the mock rig: the halo's heads move through a moment, never one shared way; nothing left on the bus after", function()
+	-- the halo's heads (Plan's ovals, as the moments' own tests lay them out) 14 studs over the mock pit's floor; a map
+	-- with a peak drop and a plain one, at Event (so the plain one may start a moment too)
+	local map = "2 drop peak, 26 drop, 34 break"
+	local w = world({ track = TRACK_HARD, tempo = 120, event = true })
+	data[w.life].attrs["CueMap_" .. TRACK_HARD] = map
+	local mid = (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2
+	for i, h in HEADS do
+		local tilt = new("Model", "Tilt", new("Model", "Pan", new("Model", "Head_" .. i, w.rig.Heads)))
+		data[tilt].attrs.Pivot = cframe(v3(mid.X + h.r * math.cos(2 * math.pi * h.a), RIG_ATTRS.PitMin.Y + HEAD_H,
+			mid.Z - h.r * math.sin(2 * math.pi * h.a)))
+	end
+	run(w, "RaveRig", raveSrc)
+	-- the moments RaveRig runs (Kit's values: the test's beat at 120 BPM), each from its lead to its ease's end
+	local KC = assert(ClubRave.params(CLIENT)).cones
+	local beat = ClubRave.tempoBeat(120, RIG_ATTRS.FlashMaxRate)
+	local span = (KC.MomentPhrases * P.PhraseBeats + KC.MomentEaseBeats) * beat
+	local list = ClubRave.moments(ClubCues.parse(map), true, KC, span)
+	truthy(#list > 0, "no moment on the peak drop")
+	local lead = ClubRave.momentLead(KC) * beat
+	local bus, lo, hi, spread, after, lastBlend = ClubRave.bus, {}, {}, 0, 0, nil
+	play(w, 0, FRAMES, false, function(f)
+		data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
+		if not bus.active then
+			return
+		end
+		-- within a frame of a moment's lead or its ease's end: either (RaveRig's frame reads the position first)
+		local pos, inside, near, running = f * DT, false, false, false
+		for _, m in list do
+			inside = inside or pos >= m.t - lead + DT and pos < m.t + span - DT
+			near = near or pos >= m.t - lead - DT and pos < m.t + span + DT
+			running = running or pos >= m.t + beat and pos < m.t + KC.MomentPhrases * P.PhraseBeats * beat
+		end
+		if bus.blend == nil then
+			-- outside a moment: nothing of one left on the bus, so every head runs ClubRig's own scan
+			truthy(not inside, "no moment on the bus at " .. pos)
+			truthy(bus.accel == nil and bus.speed == nil and next(bus.aim) == nil,
+				"a moment's aim, speed or acceleration left on the bus at " .. pos)
+			if lastBlend then
+				-- the ease ended on ClubRig's own target: the blend all but 0 on its last frame
+				truthy(lastBlend < 1e-3, "the ease cut short at " .. pos .. " (blend " .. lastBlend .. ")")
+				after += 1
+			end
+		else
+			truthy(near, "a moment's blend outside one at " .. pos)
+			-- every head aimed, at a finite point inside the moment's reach
+			local dirs = {}
+			for i, h in HEADS do
+				local a = bus.aim[i]
+				truthy(a ~= nil, "head " .. i .. " unaimed in a moment at " .. pos)
+				local off = a - mid
+				truthy(off.X == off.X and math.abs(off.X) <= KC.MomentRing * (RIG_ATTRS.PitMax.X - mid.X) + 1e-6
+					and math.abs(off.Z) <= KC.MomentRing * (RIG_ATTRS.PitMax.Z - mid.Z) + 1e-6,
+					"head " .. i .. " aimed off the moment's reach at " .. pos)
+				if running then
+					lo[i] = lo[i] or { math.huge, math.huge }
+					hi[i] = hi[i] or { -math.huge, -math.huge }
+					lo[i] = { math.min(lo[i][1], a.X), math.min(lo[i][2], a.Z) }
+					hi[i] = { math.max(hi[i][1], a.X), math.max(hi[i][2], a.Z) }
+				end
+				local d = a - v3(mid.X + h.r * math.cos(2 * math.pi * h.a), RIG_ATTRS.PitMin.Y + HEAD_H,
+					mid.Z - h.r * math.sin(2 * math.pi * h.a))
+				table.insert(dirs, d / d.Magnitude)
+			end
+			-- never one shared direction: some two heads' beams apart by more than a few degrees
+			local widest = 1
+			for i = 2, #dirs do
+				widest = math.min(widest, dirs[1].X * dirs[i].X + dirs[1].Y * dirs[i].Y + dirs[1].Z * dirs[i].Z)
+			end
+			truthy(widest < math.cos(math.rad(10)), "every head aimed one way at " .. pos)
+		end
+		lastBlend = bus.blend
+	end)
+	-- through a moment each head's aim travels (the shape runs; never parked)
+	for i in HEADS do
+		spread = math.sqrt((hi[i][1] - lo[i][1]) ^ 2 + (hi[i][2] - lo[i][2]) ^ 2)
+		truthy(spread > KC.MomentRing, "head " .. i .. " parked through the moment (" .. spread .. " studs)")
+	end
+	truthy(after > 0, "no moment eased out on the mock")
 end)
 
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
@@ -2189,6 +2727,79 @@ test("Rave to Club: the beams get their built widths and ClubRig takes the laser
 		end
 	end
 	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "RaveRig asks the loop alone")
+end)
+
+test("the silhouette haze: its patches lit at Club, Rave and Event, never violet and red together", function()
+	-- a colour's accent: red where it leans to red, violet where it leans to blue (white, even, neither)
+	local function family(r: number, b: number): string?
+		return r > b + 1e-6 and "red" or b > r + 1e-6 and "violet" or nil
+	end
+	for _, opts in {
+		{ track = TRACK_CLUB, tempo = 128 }, { track = TRACK_HARD, tempo = 120 }, { track = TRACK_CLUB, event = true },
+	} do
+		local what = opts.track .. (opts.event and " event" or "")
+		local lines = writes(opts, { "ClubRig", "RaveRig" })
+		local now, seen, lit, last = {}, {}, false, nil
+		local function check(f)
+			local fam = {}
+			for _, c in now do
+				local k = family(c[1], c[2])
+				if k then
+					fam[k], seen[k] = true, true
+				end
+			end
+			truthy(not (fam.red and fam.violet), what .. ": violet and red together in the haze at frame " .. f)
+		end
+		for _, line in lines do
+			local f, target, r, b = string.match(line, "^(%d+) %S+ ([^=]*%.Wash%.[^=]*)%.Color=CSRGB%(([^,]+),[^,]+,([^%)]+)%)")
+			local f2 = f or string.match(line, "^(%d+) ")
+			if last and f2 ~= last then
+				check(last)
+			end
+			last = f2
+			if f then
+				now[target] = { tonumber(r), tonumber(b) }
+			end
+			local rate = string.match(line, "%.HazePatch%.Rate=(.*)$")
+			lit = lit or (rate ~= nil and tonumber(rate) > 0)
+		end
+		check(last)
+		truthy(lit, what .. ": no patch lit")
+		-- the mist in the haze's colour too (checked with it above)
+		local mistTinted = false
+		for target, c in now do
+			mistTinted = mistTinted or (string.find(target, "%.Mist$") ~= nil and family(c[1], c[2]) ~= nil)
+		end
+		truthy(mistTinted, what .. ": the mist kept its white under an accent")
+		truthy(opts.track ~= TRACK_CLUB or opts.event or (seen.red and seen.violet), what .. ": Club's accents not both seen")
+	end
+end)
+
+test("the silhouette haze's field: full over the pit, thinning with distance from it into the room, the vestibule left out", function()
+	local H = Kit.ClubLife.Rave.Haze
+	local pit, skip = { -19, -36, 19, 36 }, { 40, 60, 60, 80 }
+	local cells = ClubRave.hazeField(-60, -80, 60, 80, pit, H.Cell, H.Spread, skip)
+	truthy(#cells > 0, "no field")
+	local function dist(c)
+		local dx, dz = math.max(pit[1] - c[1], 0, c[1] - pit[3]), math.max(pit[2] - c[2], 0, c[2] - pit[4])
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	local far = 0
+	for _, a in cells do
+		truthy(not (a[1] > skip[1] and a[1] < skip[3] and a[2] > skip[2] and a[2] < skip[4]), "a column in the vestibule")
+		truthy(dist(a) > 0 or a[5] == 1, "a column over the pit under full")
+		for _, b in cells do
+			truthy(dist(a) >= dist(b) or a[5] >= b[5], "a nearer column thinner than a farther one")
+		end
+		far = math.max(far, dist(a))
+	end
+	-- the room's far corner thinner, but never cut off: e-folded over Spread
+	for _, a in cells do
+		if dist(a) == far then
+			truthy(far > H.Spread, "the room within one Spread of the pit")
+			near(a[5], math.exp(-far / H.Spread), "the far corner's weight")
+		end
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
