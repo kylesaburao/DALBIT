@@ -5479,11 +5479,14 @@ Kit.ClubLife.TempoAttribute = "Tempo_"
 -- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
 Kit.ClubLife.SoundZone = "Eclipse"
 assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not a Kit.Sound.Playlists zone")
--- the dances' hype (brief 18 item 28, the user: "hardstyle songs dance faster, event songs dance faster in
--- general"): every dancer (the crowd, the DJs and the players in ECLIPSE) plays at DanceTempo.lock with
--- DanceTempo.hype's target, HardSpeed while the event is on or the playing track is in the club's hard set
--- (Kit.Sound.Party's list for SoundZone) and 1 otherwise; the lock snaps it to the nearest BeatLocks multiple (3/2)
+-- the hype (the user, brief 18: "the DJs themselves should be animated 1.4x speed during events or hardstyle songs",
+-- then: snapped to the beat; item 28: "hardstyle songs dance faster, event songs dance faster in general"): every DJ
+-- animation (DjLoops, DjReacts, StintMove, DropMove) and every dance (the crowd's, the DJs' and the players' in
+-- ECLIPSE) plays at DanceTempo.lock with DanceTempo.hype's target, HardSpeed while the event is on or the playing track
+-- is in the club's hard set (Kit.Sound.Party's list for SoundZone) and 1 otherwise; the lock snaps it to the nearest
+-- BeatLocks multiple (3/2)
 Kit.ClubLife.HardSpeed = 1.4
+assert(Kit.Sound.Party[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: no Kit.Sound.Party list (the DJs' hard set)")
 -- for the clients' DanceTempo: HardSpeed, the hard set's keys comma-joined, and the ReplicatedStorage.SkySync
 -- attribute that is true while the event is on (Kit.Atmosphere.Attributes)
 Kit.ClubLife.Client.HardSpeed = Kit.ClubLife.HardSpeed
@@ -5492,9 +5495,11 @@ Kit.ClubLife.Client.EventAttribute = "Event"
 assert(Kit.Atmosphere.Attributes[Kit.ClubLife.Client.EventAttribute], "Kit.ClubLife.Client.EventAttribute: not on SkySync")
 
 -- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
--- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth; one at a time is
--- the primary at the deck's centre and the other two hype the crowd at the booth's ends, now and then one stepping in
--- beside the primary for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure); ClubLife runs it.
+-- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth, standing next to
+-- each other (the user: "like they are ready to take over, not spread out evenly"): one at a time is the primary at
+-- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; now and then one
+-- leans in at the decks from its spot for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure);
+-- ClubLife runs it.
 Kit.ClubLife.B2B = {
 	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
 	PhraseBeats = Kit.ClubLife.PhraseBeats, -- a phrase, the unit club tracks are built and mixed in
@@ -5505,14 +5510,19 @@ Kit.ClubLife.B2B = {
 	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
 	                          -- own). The event's party list is hard techno, 133 to 151 BPM (Kit.ClubLife.Tempo)
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
-	StintMove = "DjDecks",    -- a stint at the mixer or FX: hands on the decks, the head nodding (Hina's own loop)
-	StintGap = { 20, 40 },    -- seconds between the chances one hype DJ steps in beside the primary
+	StintMove = "DjDecks",    -- a stint, leant in at the decks from its waiting spot: hands on the decks, the head
+	                          -- nodding (Hina's own loop)
+	StintGap = { 20, 40 },    -- seconds between the chances one waiting DJ leans in beside the primary
 	StintChance = 0.5,        -- the chance it does at each one
 	StintTime = { 8, 16 },    -- seconds a stint lasts: a few bars' contribution
 	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
 	BodySpan = 4 * Kit.ClubLife.NpcScale,
 	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+	-- the booth end both B2B DJs step in at, sidestepping through the gap between the console's end and that end's
+	-- speaker stack (1 south, 2 north): the south, the side they come from (the service lift is south of the club's
+	-- axis; the club's door is on it)
+	EntrySide = 1,
 	-- early arrivals (brief 18 item 24, the user: "Occasionally, a DJ should already have entered earlier and is just
 	-- lounging in the club waiting for the event to start"): before an auto event night, each B2B DJ comes in early
 	-- with EarlyChance (the director's about 0.4), EarlyHours in-game hours before its dusk (EarlyWindow, below), and
@@ -5530,24 +5540,69 @@ do
 	local x, y = (console[3] + Plan.DJ_PLATFORM[3]) / 2, (console[2] + console[4]) / 2
 	local span, depth = B.BodySpan, B.BodyDepth
 	B.Deck = { x, y }
-	-- a stint's spot each side of the deck, shoulder to shoulder with the primary, at the players or the FX laptop
-	B.Stint = { { x, y - span }, { x, y + span } }
-	-- the hype spots at the booth's ends: a stint's spot further out, so a stint never crosses another DJ
-	B.Hype = { { x, y - 2 * span }, { x, y + 2 * span } }
-	-- a handover's two walkers pass each other on two lanes along the booth, half a span either side of the line the
-	-- spots stand on: the outgoing primary on the console's side, the incoming one on the LED wall's
-	B.Lanes = { front = x - span / 2, back = x + span / 2 }
+	-- the waiting spots (side 1 south, 2 north), shoulder to shoulder with the primary, at the players or the FX
+	-- laptop: a stint leans in at the decks from here
+	B.Wait = { { x, y - span }, { x, y + span } }
+	-- the way the booth faces: toward the pit, along x
+	local pitX = (Plan.DANCE[1] + Plan.DANCE[3]) / 2
+	B.Facing = { math.sign(pitX - x), 0 }
+	-- the back line, half a span behind the DJs' line: a DJ facing the crowd sidesteps along it past the others (a
+	-- handover's outgoing primary, the north DJ walking in)
+	B.Back = x + span / 2
+	-- the way in: the gap between the console's end and the entry side's speaker stack, crossed sidestepping (facing
+	-- along the booth, Inward: the body's depth across the gap) from its west mouth past the console's centre to its
+	-- east mouth, each mouth half a depth beyond the console's face, and on along the gap to the DJs' line
+	local e = B.EntrySide
+	local stackFace = if e == 1 then speakers[1][4] else speakers[2][2]
+	local consoleEnd = if e == 1 then console[2] else console[4]
+	local inward = math.sign(consoleEnd - stackFace)
+	B.Inward = { 0, inward }
+	B.GapY = (stackFace + consoleEnd) / 2
+	B.Gap = { console[1] - depth / 2, (console[1] + console[3]) / 2, console[3] + depth / 2, x }
+	-- a body turning in place sweeps a circle of its half diagonal: the far side's DJ turns to face the crowd that
+	-- far in from the stack's face, on the DJs' line, before sidestepping along the back line
+	local turn = math.sqrt(span ^ 2 + depth ^ 2) / 2
+	B.TurnY = stackFace + inward * turn
 	-- the fit (the booth is not changed for it): every body clear of the speaker stacks closing the platform's ends,
-	-- the console and its monitors (each a wedge turned toward the deck: within its half-diagonal of its centre) and
-	-- the LED wall (its glass side MULLION_D / 2 in from the glass line, CLUB_LED_WALL_T deep)
-	local monitorReach = D.MONITOR_D / 2 + math.sqrt(D.MONITOR_W ^ 2 + D.MONITOR_D ^ 2) / 2
+	-- the console, its monitors and the LED wall (its glass side MULLION_D / 2 in from the glass line,
+	-- CLUB_LED_WALL_T deep). A booth monitor (Build's, at each end of the console on the DJ's side) is a wedge turned
+	-- toward the deck: in plan within MonitorReach of its centre, half the diagonal of its tilted footprint (its depth
+	-- and height leant back MONITOR_TILT, its horn's throat two GRILLE_T proud, across its width). The entry end's
+	-- overhangs the console's end toward the gap, so the sidestep goes on along the gap past it to the DJs' line before
+	-- turning up the booth. A body walking along the DJs' line faces along it (its span across x); one standing,
+	-- sidestepping or on the back line faces the crowd (its depth across x); one in the gap faces along the booth
+	local tilt = math.rad(D.MONITOR_TILT)
+	local monitorLong = D.MONITOR_D * math.cos(tilt) + D.MONITOR_H * math.sin(tilt) + 2 * D.GRILLE_T
+	B.MonitorReach = math.sqrt(monitorLong ^ 2 + D.MONITOR_W ^ 2) / 2
+	B.Monitor = { console[3] + D.MONITOR_D / 2, consoleEnd + inward * D.MONITOR_W / 2 } -- the entry end's, plan centre
+	local reach, mx, my = B.MonitorReach, B.Monitor[1], B.Monitor[2]
 	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
+	local entryWait = B.Wait[e]
 	B.Clearance = {
-		south = (y - 2 * span - span / 2) - speakers[1][4],
-		north = speakers[2][2] - (y + 2 * span + span / 2),
-		console = (B.Lanes.front - depth / 2) - (console[3] + monitorReach),
-		led = ledFace - (B.Lanes.back + depth / 2),
+		gap = (math.abs(consoleEnd - stackFace) - depth) / 2,
+		stacks = math.min((y - span - span / 2) - speakers[1][4], speakers[2][2] - (y + span + span / 2)),
+		monitors = (x - span / 2) - (console[3] + D.MONITOR_D / 2 + reach),
+		gapMonitor = inward * ((my - inward * reach) - (B.GapY + inward * depth / 2)),
+		turnMonitor = math.sqrt((x - mx) ^ 2 + (B.TurnY - my) ^ 2) - turn - reach,
+		led = ledFace - (x + span / 2),
+		back = ledFace - (B.Back + depth / 2),
+		turn = inward * ((entryWait[2] - inward * span / 2) - (B.TurnY + inward * turn)),
 	}
+	-- the haze machines on the club floor in front of the speaker stacks (Plan.CLUB_HAZE_FLOOR, within the body's
+	-- reach of their centre: half its length and its nozzle): the walk's last navmesh point, in front of the gap's west
+	-- mouth on the DJ's front's line, keeps the path agent's radius off each
+	local front
+	for _, target in Plan.TARGETS do
+		if target.name == "club DJ (front)" then
+			front = target.points[1]
+		end
+	end
+	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
+	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
+	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
+		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
+			- Kit.ClubLife.AgentRadius
+	end
 	for side, gap in B.Clearance do
 		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
 	end
@@ -5591,11 +5646,13 @@ for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
--- DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary
+-- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
+-- DjPrimary and nobody else's is
 Kit.ClubLife.Client.DjRole = "DjRole"
 Kit.ClubLife.Client.DjPrimary = "Primary"
 Kit.ClubLife.Client.DjHype = "Hype"
 Kit.ClubLife.Client.DjStint = "Stint"
+Kit.ClubLife.Client.DjLeaving = "Leaving"
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is

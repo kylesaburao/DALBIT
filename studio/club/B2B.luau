@@ -29,21 +29,38 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
---   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its hype spot on
---                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk }, from
---                                                 -- start ({ x, y }: in front of the lower service lift's door) to
---                                                 -- the hype spot; walk is how the leg TO that point goes: true on
---                                                 -- the navmesh (NpcWalk), false scripted (the booth is closed to
---                                                 -- guests: no path reaches it)
+--   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
+--                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
+--   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
+--                                                 -- or a waiting spot's side; Hina first): Hina at the deck at once,
+--                                                 -- whoever held it (mid-handover too) on the waiting spot she left
+--   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its waiting spot on
+--                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk, face },
+--                                                 -- from start ({ x, y }: in front of the lower service lift's door)
+--                                                 -- to the waiting spot; walk is how the leg TO that point goes: true
+--                                                 -- on the navmesh (NpcWalk), false scripted (the booth is closed to
+--                                                 -- guests: no path reaches it); face, the plan direction the body
+--                                                 -- faces on that leg (nil: the way it goes)
 --   B2B.leg(route, pos, inward)                   -- the next leg from route[pos]: the index it goes to (pos + 1 in,
---                                                 -- pos - 1 out) and whether it walks; nil at the end it heads for.
---                                                 -- Turning round is only flipping inward: the legs back are the
---                                                 -- same legs, each walked as it was walked in.
+--                                                 -- pos - 1 out), whether it walks and its face; nil at the end it
+--                                                 -- heads for. Turning round is only flipping inward: the legs back
+--                                                 -- are the same legs, each walked and faced as it was walked in.
+--   B2B.inGap(route, from, to)                    -- whether the leg from -> to crosses the entry gap: between the last
+--                                                 -- walked point and the gap's east mouth (a point's gap is its index
+--                                                 -- in cfg.Gap: 1 the west mouth, 2 the console's centre, 3 the east
+--                                                 -- mouth, 4 the DJs' line)
+--   B2B.gapBusy(legs)                             -- whether any of legs ({ route, from, to }: the other DJs' legs
+--                                                 -- under way) is in the gap: a DJ holds before its own gap leg until
+--                                                 -- none is, so two never share the gap
 -- The route (the user's answer, brief 18 item 14): from the service lift (its door is a fixed closed door, so the DJs
 -- appear and go in front of it, Life's ServiceLift pickup), through Plan's walk targets that the plan's walkability
 -- check keeps reachable: the club's flush door (outside), the vestibule and the DJ's front, where the navmesh finds
--- the way across the club; then in front of the booth's end on its side (between the console's end and the speaker
--- stack), and, scripted, onto the plinth at the hype spot's x and along to the hype spot.
+-- the way across the club; then along the booth's front to the mouth of the gap at its entry end (cfg.EntrySide:
+-- between the console's end and that end's speaker stack), coming to it from the DJ's front, so from inside the booth's
+-- end. Scripted from there: both DJs sidestep through the gap (facing cfg.Inward, along the booth: a body is wider than
+-- the gap) by its west mouth, the console's centre and its east mouth (cfg.Gap) to the DJs' line; the entry side's DJ
+-- walks on along the line to its waiting spot; the other turns to face the crowd at cfg.TurnY and sidesteps along the
+-- back line (cfg.Back) behind the others to its own.
 -- ModuleScript at ServerScriptService.DalbitClub.B2B. Mirror of studio/club/B2B.luau in the project folder.
 local B2B = {}
 
@@ -177,6 +194,25 @@ function B2B.primaryAt(times: { number }, t: number, first: number, n: number): 
 	return (first - 1 + B2B.passed(times, t)) % n + 1
 end
 
+function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number
+	if not eventOn or n <= 1 then
+		return 1
+	end
+	return scheduled
+end
+
+function B2B.eventOff<S>(slots: { S }, deck: S): { S }
+	local out = table.clone(slots)
+	if out[1] ~= deck then
+		local holder = table.find(out, deck)
+		if holder then
+			out[holder] = out[1]
+		end
+		out[1] = deck
+	end
+	return out
+end
+
 local function target(plan, name: string): { number }
 	for _, t in plan.TARGETS do
 		if t.name == name then
@@ -186,37 +222,64 @@ local function target(plan, name: string): { number }
 	error("B2B.route: no plan target " .. name)
 end
 
-export type Point = { x: number, y: number, walk: boolean }
+export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
 
 function B2B.route(start: { number }, side: number, plan, cfg): { Point }
-	local console, speakers = plan.DJ_CLUB, plan.DJ_CLUB_SPEAKERS
-	local hype = cfg.Hype[side]
-	-- the booth's end on this side: midway between the console's end and the speaker stack's inner face
-	local endY = if side == 1 then (speakers[1][4] + console[2]) / 2 else (console[4] + speakers[2][2]) / 2
+	local wait, entry, gapY, inward, crowd = cfg.Wait[side], cfg.EntrySide, cfg.GapY, cfg.Inward, cfg.Facing
 	local door, vestibule = target(plan, "club flush door (outside)"), target(plan, "club vestibule")
 	local front = target(plan, "club DJ (front)")
-	return {
+	local r = {
 		{ x = start[1], y = start[2], walk = true },
 		{ x = door[1], y = door[2], walk = true },
 		{ x = vestibule[1], y = vestibule[2], walk = true },
 		{ x = front[1], y = front[2], walk = true },
-		{ x = front[1], y = endY, walk = true },
-		{ x = hype[1], y = endY, walk = false },
-		{ x = hype[1], y = hype[2], walk = false },
+		{ x = front[1], y = gapY, walk = true },
 	}
+	for i, gx in cfg.Gap do
+		table.insert(r, { x = gx, y = gapY, walk = false, face = inward, gap = i })
+	end
+	local line = cfg.Gap[#cfg.Gap]
+	if side == entry then
+		table.insert(r, { x = line, y = wait[2], walk = false })
+	else
+		table.insert(r, { x = line, y = cfg.TurnY, walk = false })
+		table.insert(r, { x = cfg.Back, y = cfg.TurnY, walk = false, face = crowd })
+		table.insert(r, { x = cfg.Back, y = wait[2], walk = false, face = crowd })
+		table.insert(r, { x = wait[1], y = wait[2], walk = false, face = crowd })
+	end
+	return r
 end
 
-function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, boolean?)
+function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, boolean?, { number }?)
 	if inward then
 		if pos >= #route then
-			return nil, nil
+			return nil, nil, nil
 		end
-		return pos + 1, route[pos + 1].walk
+		return pos + 1, route[pos + 1].walk, route[pos + 1].face
 	end
 	if pos <= 1 then
-		return nil, nil
+		return nil, nil, nil
 	end
-	return pos - 1, route[pos].walk
+	return pos - 1, route[pos].walk, route[pos].face
+end
+
+local EAST_MOUTH = 3 -- cfg.Gap's east mouth: a DJ there has cleared the gap
+
+function B2B.inGap(route: { Point }, from: number, to: number): boolean
+	local a, b = route[from], route[to]
+	if not (a and b) or not (a.gap or b.gap) then
+		return false
+	end
+	return (a.gap or 0) <= EAST_MOUTH and (b.gap or 0) <= EAST_MOUTH
+end
+
+function B2B.gapBusy(legs: { { any } }): boolean
+	for _, leg in legs do
+		if B2B.inGap(leg[1], leg[2], leg[3]) then
+			return true
+		end
+	end
+	return false
 end
 
 return table.freeze(B2B)
