@@ -235,6 +235,114 @@ test("presence: STAFF and DANCE come and go by their attributes, every other dis
 	truthy(signals[map[STAFF]] and signals[map[DANCE]], "both attributes watched")
 end)
 
+-- A stand-in Player whose attribute changes reach their handlers when flush() runs, as Roblox's deferred signals do
+local function fakePlayer()
+	local attributes, handlers, queue = {}, {}, {}
+	local player = {}
+	function player.GetAttribute(_, name)
+		return attributes[name]
+	end
+	function player.SetAttribute(_, name, value)
+		if attributes[name] ~= value then
+			attributes[name] = value
+			table.insert(queue, name)
+		end
+	end
+	function player.GetAttributeChangedSignal(_, name)
+		return {
+			Connect = function(_, fn)
+				handlers[name] = handlers[name] or {}
+				table.insert(handlers[name], fn)
+				return { Disconnect = function() end }
+			end,
+		}
+	end
+	local function flush()
+		while #queue > 0 do
+			local name = table.remove(queue, 1)
+			for _, fn in handlers[name] or {} do
+				fn()
+			end
+		end
+	end
+	return player, flush
+end
+
+-- a panel on the stand-in that records its state as apply() sets it, and how often apply() ran
+local function panelOn(player, name: string)
+	local state = { open = false, calls = 0 }
+	state.panel = EdgeSlot.panel(player, Kit.Display.EdgeOpenAttribute, PRESENCE, name, function(open: boolean)
+		state.open = open
+		state.calls += 1
+	end)
+	return state
+end
+
+test("one panel open at a time: opening B closes A, a disc toggles its own, the attribute names the open one", function()
+	local OPEN = Kit.Display.EdgeOpenAttribute
+	local player, flush = fakePlayer()
+	local a, b = panelOn(player, Kit.Settings.Client.EdgeSelf), panelOn(player, Kit.Emotes.EdgeSelf)
+	a.panel.toggle()
+	flush()
+	truthy(a.open and a.panel.isOpen() and not b.open, "A opens")
+	truthy(player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the attribute names A")
+	b.panel.toggle()
+	flush()
+	truthy(b.open and not a.open and not a.panel.isOpen(), "B opens and A closes")
+	truthy(player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "the attribute names B")
+	b.panel.toggle()
+	flush()
+	truthy(not b.open and not a.open and player:GetAttribute(OPEN) == nil, "B toggled shut: none open")
+	-- toggling A twice: open, then shut
+	local before = a.calls
+	a.panel.toggle()
+	flush()
+	truthy(a.open, "A open again")
+	a.panel.toggle()
+	flush()
+	truthy(not a.open and player:GetAttribute(OPEN) == nil, "A toggled twice: shut, the attribute clear")
+	truthy(a.calls == before + 2, "apply ran once per change")
+	-- B opened before A's opening has reached the handlers: the latest wins
+	a.panel.open()
+	b.panel.open()
+	flush()
+	truthy(b.open and not a.open, "the latest opening wins")
+	-- closing a panel that isn't open leaves the other's name alone
+	a.panel.close()
+	flush()
+	truthy(b.open and player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "B stays open")
+end)
+
+test("a disc that stops being present closes its panel and clears the attribute", function()
+	local OPEN = Kit.Display.EdgeOpenAttribute
+	local map = EdgeSlot.presence(PRESENCE)
+	for _, disc in { STAFF, DANCE } do
+		local player, flush = fakePlayer()
+		player:SetAttribute(map[disc], true)
+		local p, other = panelOn(player, disc), panelOn(player, Kit.Settings.Client.EdgeSelf)
+		flush()
+		p.panel.toggle()
+		flush()
+		truthy(p.open and player:GetAttribute(OPEN) == disc, disc .. " open")
+		player:SetAttribute(map[disc], false)
+		flush()
+		truthy(not p.open and player:GetAttribute(OPEN) == nil, disc .. " closed and the attribute clear once gone")
+		-- gone while another panel is open: the other stays
+		player:SetAttribute(map[disc], true)
+		other.panel.open()
+		flush()
+		player:SetAttribute(map[disc], nil)
+		flush()
+		truthy(other.open and player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the other stays open")
+	end
+	-- a panel starts closed, clearing its own name left over
+	local player, flush = fakePlayer()
+	player:SetAttribute(OPEN, STAFF)
+	local p = panelOn(player, STAFF)
+	flush()
+	truthy(not p.open and player:GetAttribute(OPEN) == nil, "starts closed")
+end)
+
 test("index: a disc's place among the discs present, the asking disc always among them", function()
 	local order = "A,B,C,D" -- the tests' own list
 	local i, n = EdgeSlot.index(order, "C", { A = true })

@@ -638,9 +638,9 @@ local function showPanel(show: boolean)
 	end
 	refresh()
 end
-toggle.Activated:Connect(function()
-	showPanel(not panel.Visible)
-end)
+-- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
+local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
+toggle.Activated:Connect(edge.toggle)
 
 -- Presence -------------------------------------------------------------------------------------
 
@@ -652,7 +652,7 @@ end
 local function present()
 	gui.Enabled = player:GetAttribute(STAFF) == true
 	if not gui.Enabled then
-		showPanel(false)
+		edge.close()
 	end
 end
 player:GetAttributeChangedSignal(STAFF):Connect(present)
