@@ -1,6 +1,7 @@
 -- Offline cross-reference tests for the 6a data in the real Kit (studio/build/Kit.luau, with the Plan it requires):
 -- Kit.Npc's itineraries, venues, animations, staff, garments, zones and walla against each other, against Kit.Lifts,
--- Kit.ClubLife and Kit.Sound.Walla, and against HouseLookData and Garments, so drift between concurrently edited Kit
+-- Kit.ClubLife and Kit.Sound.Walla, and against HouseLookData and Garments; SeatPrompts' bench cfg against the fields
+-- NpcWalk and SeatGroups read, and Kit.Seats.CallClear against Kit.Lifts; so drift between concurrently edited Kit
 -- blocks is caught. Run from the repo root, in two steps:
 --
 --     mkdir -p studio/npc/tests/.kitcheck && { sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; \
@@ -61,6 +62,7 @@ local HouseLookData = require("../HouseLookData")
 local ClubLookData = require("../../club/ClubLookData")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
+local SeatPrompt = require("../SeatPrompt")
 
 local okKit, Kit = pcall(require, "./.kitcheck/Kit")
 if not okKit then
@@ -466,6 +468,33 @@ test("every NpcWalk caller's cfg starts from a Kit table with the path agent's h
 	eq(N.AgentHeight, Plan.AVATAR_H, "Kit.Npc.AgentHeight")
 	eq(CL.AgentHeight, Plan.AVATAR_H, "Kit.ClubLife.AgentHeight (ClubLife clones it)")
 	truthy(N.AgentHeight > N.StandStep, "AgentHeight over StandStep (NpcWalk.clear's box height)")
+end)
+
+test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field its bench path reads", function()
+	local cfg = SeatPrompt.benchCfg(N)
+	-- the cfg fields read on the press's bench path, by function: NpcWalk.approaches (AgentRadius, ApproachGap,
+	-- StandDirs, StandRings, StandRoom), NpcWalk.floorBy (FloorProbe), its sees (AgentHeight), NpcWalk.clear
+	-- (AgentHeight, StandStep, StandRoom), NpcWalk.slide (SlideTime, Tick), SeatGroups.bench and its near (ApproachGap,
+	-- SitReach, StandRoom), and SeatPrompts' own wait before the slide (Tick); FloorExclude below
+	for _, name in {
+		"AgentRadius", "AgentHeight", "ApproachGap", "FloorProbe", "StandDirs", "StandRings", "StandRoom", "StandStep",
+		"SitReach", "SlideTime", "Tick",
+	} do
+		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
+	end
+	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
+	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
+end)
+
+test("a seat in reach of a lift call prompt gets no sit prompt: Kit.Seats.CallClear is the call prompt's reach", function()
+	local SE = Kit.Seats
+	eq(type(L.CallDistance), "number", "Kit.Lifts.CallDistance")
+	eq(SE.CallClear, L.CallDistance, "Kit.Seats.CallClear")
+	-- the G lift hall's Lobby_bench1 under its call panel (b1's Play report): a stud off along the wall
+	local panel = { X = 58.1, Y = 0, Z = -128.25 }
+	eq(SeatPrompt.nearCall({ X = 59, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), true, "the bench under the panel")
+	eq(SeatPrompt.nearCall({ X = 58.1 + SE.CallClear + 1, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), false,
+		"a seat past the reach")
 end)
 
 test("the crowd levels: Normal is the Cap as tuned, the default is a level, Low under it and Busy over it", function()
