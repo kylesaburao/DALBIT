@@ -16,14 +16,17 @@
 --   JeongjaRoute.legs(route)                 -- every leg in, in order: { from, to, walk, face }
 --   JeongjaRoute.firstScripted(route)        -- the index of the first scripted point (the first stepping stone)
 --   JeongjaRoute.planZ(plan, point)          -- the point's plan z: the garden's floor plus its level
---   JeongjaRoute.path(route, plan, from, to) -- a walk's whole way as plan points { x, y, z }, or nil: from a point
---                                            -- off the pavilion's plinth (plan.PAVILION.plinth) to one on it, from
---                                            -- (x, y, z) itself, then the route from its navmesh point nearest from
---                                            -- to the stand, then to; from the plinth to off it, the reverse (the
---                                            -- stand back to the navmesh point nearest to), ending at to. nil when
---                                            -- both or neither are on the plinth (no water to cross), so pathfinding
---                                            -- takes the walk. The runtime gives it as FoodBus's route on the
---                                            -- garden's floor (ServerScriptService.DalbitBars.Bars)
+--   JeongjaRoute.path(route, plan, from, to) -- a walk's way after from as plan points { x, y, z } and its hops, or
+--                                            -- nil: from a point off the pavilion's plinth (plan.PAVILION.plinth) to
+--                                            -- one on it, the route from its navmesh point nearest from to the stand,
+--                                            -- then to; from the plinth to off it, the reverse (the stand back to the
+--                                            -- navmesh point nearest to), ending at to. from itself is not in it (the
+--                                            -- walker stands there). hops, a set { [index] = true }, are the points
+--                                            -- whose leg there is scripted (leg's walk false, as the legs in and back
+--                                            -- go; the leg between to or from and the stand as the stand's own). nil
+--                                            -- when both or neither are on the plinth (no water to cross), so
+--                                            -- pathfinding takes the walk. The runtime gives it as FoodBus's route on
+--                                            -- the garden's floor (ServerScriptService.DalbitBars.Bars)
 -- ModuleScript at ServerStorage.DalbitContext.JeongjaRoute. Mirror of studio/context/JeongjaRoute.luau in the project
 -- folder.
 local JeongjaRoute = {}
@@ -103,22 +106,35 @@ local function nearestWalk(route: { Point }, p: At): number
 	return best
 end
 
-function JeongjaRoute.path(route: { Point }, plan, from: At, to: At): { At }?
+function JeongjaRoute.path(route: { Point }, plan, from: At, to: At): ({ At }?, { [number]: boolean }?)
 	local inward = onPlinth(plan, to)
 	if inward == onPlinth(plan, from) then
-		return nil
+		return nil, nil
 	end
-	local out = { { x = from.x, y = from.y, z = from.z } }
-	local a, b, step = nearestWalk(route, from), #route, 1
-	if not inward then
-		a, b, step = #route, nearestWalk(route, to), -1
+	local out, hops = {}, {}
+	local function add(p: At, walk: boolean)
+		table.insert(out, p)
+		if not walk then
+			hops[#out] = true
+		end
 	end
-	for i = a, b, step do
-		local p = route[i]
-		table.insert(out, { x = p.x, y = p.y, z = JeongjaRoute.planZ(plan, p) })
+	local last = #route
+	if inward then
+		local a = nearestWalk(route, from)
+		for i = a, last do
+			add({ x = route[i].x, y = route[i].y, z = JeongjaRoute.planZ(plan, route[i]) }, route[i].walk)
+		end
+		add({ x = to.x, y = to.y, z = to.z }, route[last].walk)
+	else
+		local b = nearestWalk(route, to)
+		for i = last, b, -1 do
+			-- the leg back into route[i] (leg clamps the stand's own, from from, to the stand's)
+			local _, walk = JeongjaRoute.leg(route, i + 1, false)
+			add({ x = route[i].x, y = route[i].y, z = JeongjaRoute.planZ(plan, route[i]) }, walk :: boolean)
+		end
+		add({ x = to.x, y = to.y, z = to.z }, route[b].walk)
 	end
-	table.insert(out, { x = to.x, y = to.y, z = to.z })
-	return out
+	return out, hops
 end
 
 return table.freeze(JeongjaRoute)

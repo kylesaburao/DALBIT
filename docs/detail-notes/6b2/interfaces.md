@@ -29,17 +29,20 @@ against them in its offline tests.
    as a one-seat table whose area is its place, "Jeongja", covered by the ride-along servers: no
    garden roster entry and no "Jeongja" zone.
    The walk on 181: ServerScriptService.DalbitBars.Bars registers
-   FoodBus.setRoute(Kit.Lifts.GARDEN, fn). fn(npc, from, to) is JeongjaRoute.path (pure,
-   studio/context/JeongjaRoute.luau): for a walk from off the pavilion's plinth to on it, from,
-   the route from its navmesh point nearest from (the pad, the deck, the garden walk, the pool
-   landing), the eleven stones, the plinth, the maru's entry, the stand, then to; the walk back
+   FoodBus.setRoute(Kit.Lifts.GARDEN, fn) (b2-food 7325d925's contract, docs/detail-notes/6b/
+   interfaces.md, "Routes"; merged on 23-builder4-b2). fn(npc, from, to) -> points, hops is
+   JeongjaRoute.path (pure, studio/context/JeongjaRoute.luau): for a walk from off the
+   pavilion's plinth to on it, the route from its navmesh point nearest from (the pad, the deck,
+   the garden walk, the pool landing), the eleven stones, the plinth, the maru's entry, the
+   stand, then to (from itself left out: Life's go puts the walker's feet first); the walk back
    the reverse; nil when both ends are on the same side, so pathfinding walks it (an error in fn
-   warns and falls back the same way, FoodBus.route). Each point is returned as a
-   { Position = Vector3 } record, not a bare Vector3 as FoodBus's header says, because
-   NpcWalk.walkTo reads a path's waypoints by .Position and skips the first (the walker's own
-   place): builder2 to settle which shape the contract names. Every leg is a straight walk
-   (walkTo follows the points with no planning), so the route's face (the maru's sidestep)
-   is not acted.
+   warns and falls back the same way, FoodBus.route). The points are bare feet-height Vector3s,
+   the last the walk's own goal exactly. hops { [i] = true } are the points whose leg there is
+   scripted (JeongjaRoute.leg's walk false, the legs back as the legs in): in, the stones, the
+   plinth, the maru's entry, the stand and to on the maru; back, the stand, the maru's entry, the
+   plinth, the stones and the pool landing (stepped onto from the first stone). Life's
+   Food.followRoute steps onto each hop after a stroll's time and walks the runs between them as
+   NpcWalk paths; the route's face (the maru's sidestep) is not acted.
 5. Toast (e, 73). ServerScriptService.DalbitFood.Toast: Toast.start(origin, members, opts
    {anim, clink}) -> handle. origin a Player or an NPC model; members characters, or a set
    of Seats whose occupants holding a glass join. One cue time, everyone plays Toast on it,
@@ -144,8 +147,8 @@ against them in its offline tests.
    One menu everywhere (brief 23 answer 11, agreed with builder2): a place's seat groups are
    each a tablet place of their own, so the MENU counts each as its own TABLE. Two attributes
    (Kit.Food.Table, builder4's names until builder2's commit carries them):
-   TabletPlaceTitleAttribute "Name", the title row's words (at most Kit.Bars.NameMax, 24, the
-   row's room; Kit asserts it), and TabletPlaceTabletAttribute "Tablet", false where no tablet
+   TabletPlaceTitleAttribute "Name", the title row's words (at most builder2's
+   Kit.Food.Menu.WhereNameMax; Kit asserts it), and TabletPlaceTabletAttribute "Tablet", false where no tablet
    is built (the group's seat MENU prompts are the way in; its Attachment marks the group at
    its seats' centre on the floor, turned as its sitters face on the mean, and nothing reads
    where it stands). The keys, places and titles (Kit.Bars.Places' groups, Kit.Cart):
@@ -157,8 +160,9 @@ against them in its offline tests.
    every Build.zone) names every group's seats and builds the groups without a tablet; none of
    those seats is a grill's, a seat group's (Kit.Npc.Zones leaves Portal.Garden and Main.Lounge
    out) or another place's, and build_mock_test checks each group's seats, title and tablet,
-   and that no Seat is named twice. A Tablet = false group's tray with no top at the seat is
-   laid beside its Attachment (Bars' fallback, until the layPieces change), on the floor.
+   and that no Seat is named twice. Every seat of a place carries builder2's seat MENU prompt
+   (Kit.Food.Table.SeatPromptTag "DalbitSeatMenu"). The names are builder2's Kit.Food.Table
+   block (b2-food 7325d925); 6b2 keeps no copy.
 17. Bar lanes (builder2, building on b2-food after its item 22 slice): MenuData marks what a
    place's bar makes (the Cart: all its drinks); a ticket from a tablet whose Place has a bar
    goes to lane "Bar:<Place>": a Plate job (the make; no cook or lift stage), then a Carry,
@@ -175,19 +179,25 @@ against them in its offline tests.
    PICKUPS.Cart come from builder2's guarded block over Plan.CART_BAR_POST and CART_BAR_PICKUP.
    The lane carries to every seat of the cart's places (item 16: Cart_1's stools, Cart_Garden's
    loungers, Cart_Lounge's sofas), which is decision 68's walk; CartDrinks stays off (its
-   targets are Kit.Cart.Serves). A cart seat is in no seat group, so an order with anything the
-   bar does not make (the cart's cooked plates and desserts) has no server to carry it and
-   FoodBus.order refuses it, at the stools as at the other seats.
+   targets are Kit.Cart.Serves). A cart seat is in no seat group, so it is its own table whose
+   area is its place, "Cart" (Life's Food.tableOf, for an order and a CHECK alike); the cart's
+   bar makes all its menu (Kit.Food.Menu.BarAllPlaces), so its bartender carries every order.
+   The check (FoodBus.bill) is brought by a Server covering the seat's area: ServerFloater
+   covers Kit.Cart.Place (Cart_1, Cart_Garden, Cart_Lounge) and ServerLowerD covers
+   Lower.Eclipse (Eclipse_1; its seats are ECLIPSE's seat groups). Lower.Eclipse also gives
+   ServerLowerD a seated player's Visit there and a player's kitchen-made items; ECLIPSE's
+   drinks stay its bartenders' lane, and its NPCs order nothing (Kit.Npc.Venues.Eclipse.order
+   false). kit.luau checks every tablet place group's CHECK area has a Server.
    Laying (DalbitBars.Bars, on FoodBus.Delivered for a TabletPlace key with a seat): what a tray
    lays is builder2's FoodRules.layPieces(tray, MenuServer.items, Kit, false, pick), the grill
    tables' one rule, with the champagne tower taken out of the basket first (BarRules.trayOf;
    Tower lays it as before). Each piece is a TableItems entry (its attrs and a Seed) under
    Tables/<key>, made by TableItems.table(Tables, key, nil) (no Centre, so each entry is near or
    far by its own Pivot), naming its seat, spaced by FoodModels.footprint(kind, cutKind, count);
-   an item with no rule is warned about. Where: on the top in front of the seat (Kit.Bars.Lay);
-   with none there (a lounger), on the nearest top within Kit.Food.Eat.Reach (BarRules.nearest,
-   the seat's own Model left out); failing that, beside the tablet of its key, or for a
-   Tablet = false group (its Attachment only a floor mark) its place's first key with a tablet
-   (BarRules.tabletKey: Cart_Garden and Cart_Lounge at Cart_1's, GlassBar_Lounge at
-   GlassBar_1's). lay returns the seat and its entries in layPieces' order, for builder2's call
-   that puts the first glass in the diner's hand.
+   an item with no rule is warned about. Where: on the top in front of the seat (BarRules.spots,
+   Kit.Bars.Lay); the pieces with no place there go to builder2's
+   ServerScriptService.DalbitFood.SeatServe.lay(key, seat, pieces) -> laid, handed, left, the
+   one owner of laying away from the top in front (the nearest top within reach measured from
+   the floor, the first glass handed to the diner, the rest at the place's tablet,
+   Tables.tabletKeyOf); what it leaves is warned about. lay returns the seat and its entries,
+   those in front first, then SeatServe's.

@@ -253,11 +253,15 @@ test("Kit.Npc.Staff: 23 entries, unique names", function()
 	end
 end)
 
-test("every server has zones that are Kit.Npc.Zones keys or Kit.Npc.Areas sub-areas, and a pickup Life knows", function()
+test("every server has zones that are Kit.Npc.Zones keys, Kit.Npc.Areas sub-areas or menu places, and a pickup Life knows", function()
 	local subAreas = {}
 	for _, area in N.Areas do
 		subAreas[area.south] = true
 		subAreas[area.north] = true
+	end
+	-- a seat in no seat group is its own table in its place's area (Life's Food.tableOf)
+	for _, place in string.split(Kit.Food.Menu.Places, ",") do
+		subAreas[place] = true
 	end
 	local servers = 0
 	for _, e in N.Staff do
@@ -265,13 +269,47 @@ test("every server has zones that are Kit.Npc.Zones keys or Kit.Npc.Areas sub-ar
 			servers += 1
 			truthy(type(e.zones) == "table" and #e.zones > 0, e.name .. " has no zones")
 			for _, z in e.zones do
-				truthy(N.Zones[z] ~= nil or subAreas[z], e.name .. " serves '" .. z .. "', neither a Kit.Npc.Zones key nor an Areas sub-area")
+				truthy(N.Zones[z] ~= nil or subAreas[z],
+					e.name .. " serves '" .. z .. "', neither a Kit.Npc.Zones key, an Areas sub-area nor a menu place")
 			end
 			truthy(e.pickup ~= nil, e.name .. " has no pickup")
 			truthy(LIFE_PICKUPS[e.pickup], e.name .. " has pickup '" .. tostring(e.pickup) .. "' which Life does not know")
 		end
 	end
 	truthy(servers > 0, "no servers in the roster")
+end)
+
+test("every tablet place group's CHECK has a Server: its zone's area where its seats are a seat group's, else its place", function()
+	local servers = {}
+	for _, e in N.Staff do
+		if e.role == "Server" then
+			for _, z in e.zones or {} do
+				servers[z] = true
+			end
+		end
+	end
+	-- the area Life's FoodBus.bill judges a seat by (Food.tableOf): a seat group's zone (Kit.Npc.Zones), else the place
+	local function areaOf(zone: string?, place: string): string
+		if zone and N.Zones[zone] ~= nil then
+			eq(N.Areas[zone], nil, zone .. ": a tablet place's zone split in two areas")
+			return zone
+		end
+		return place
+	end
+	local checks = { { key = Kit.Cart.Key, area = Kit.Cart.Place } } -- the cart's stools: in no seat group
+	for _, g in Kit.Cart.Serves do
+		table.insert(checks, { key = g.key, area = areaOf(g.zone, Kit.Cart.Place) })
+	end
+	for _, bar in Kit.Bars.Places do
+		for _, g in bar.groups do
+			for _, z in g.zones do
+				table.insert(checks, { key = g.key, area = areaOf(Kit.Bars.System .. "." .. z, bar.place) })
+			end
+		end
+	end
+	for _, c in checks do
+		truthy(servers[c.area], c.key .. ": no Server covers its CHECK's area " .. c.area)
+	end
 end)
 
 test("every Area's sub-areas split a Zones key, and each sub-area is served by some server", function()

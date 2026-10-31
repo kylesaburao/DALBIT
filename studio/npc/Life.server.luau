@@ -3499,27 +3499,30 @@ function Food.seatGroup(seat, g)
 		key = if g then g.key else seat:GetFullName() }
 end
 
+-- a seat's table and service area, for a player's order and check: its seat group and the group's area, else (a seat
+-- in no seat group: the jeongja's cushions, the cart's stools, the garden's loungers, the hall lounge's sofas) a
+-- one-seat table (Food.seatGroup) whose area is the seat's place (a tablet place's Place, FoodBus.placeOf's); nil, nil
+-- with no seat
+function Food.tableOf(seat, place)
+	for _, group in groups do
+		if table.find(group.seats, seat) then
+			local _, y = planOf(group.centre)
+			return group, HouseRules.area(group.zone, y, C)
+		end
+	end
+	if seat then
+		return Food.seatGroup(seat, nil), place
+	end
+	return nil, nil
+end
+
 -- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
 -- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, the floor is not
 -- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
 -- the bar does not make it all). A seat in no seat group (the jeongja's cushions in the Sky Garden) is a one-seat table
 -- (Food.seatGroup) whose area is its place (spec.place): a roster entry covering that place serves it
 FoodBus.order = function(spec)
-	local g = nil
-	for _, group in groups do
-		if table.find(group.seats, spec.seat) then
-			g = group
-			break
-		end
-	end
-	local area = nil
-	if g then
-		local _, y = planOf(g.centre)
-		area = HouseRules.area(g.zone, y, C)
-	elseif spec.seat then
-		g = Food.seatGroup(spec.seat, nil)
-		area = spec.place
-	end
+	local g, area = Food.tableOf(spec.seat, spec.place)
 	local floor = g and Food.foodFloor(g)
 	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
 	local place = if spec.seat then Food.barPlace(spec.place) else nil
@@ -3539,24 +3542,20 @@ FoodBus.order = function(spec)
 end
 
 -- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job above every other job (Kit.Npc.Priority.Bill:
--- a server walking to a lesser job or back to its post turns for it; its act presents the check); false where no server
--- covers the seat's table
+-- a server walking to a lesser job or back to its post turns for it; its act presents the check); the table and its
+-- area as an order's (Food.tableOf: a seat in no seat group is its own table in its place's area); false where no
+-- server covers that area
 FoodBus.bill = function(seat)
-	for _, g in groups do
-		if table.find(g.seats, seat) then
-			local _, y = planOf(g.centre)
-			local area = HouseRules.area(g.zone, y, C)
-			if not served[area] then
-				return false
-			end
-			local key = "Bill:" .. g.key
-			visitGroup[key] = g
-			Service.drop(q, key)
-			Service.post(q, "Bill", key, area, os.clock(), { priority = C.Priority.Bill })
-			return true
-		end
+	local place = if FoodBus.placeOf then select(2, FoodBus.placeOf(seat)) else nil
+	local g, area = Food.tableOf(seat, place)
+	if not (g and area and served[area]) then
+		return false
 	end
-	return false
+	local key = "Bill:" .. g.key
+	visitGroup[key] = g
+	Service.drop(q, key)
+	Service.post(q, "Bill", key, area, os.clock(), { priority = C.Priority.Bill })
+	return true
 end
 
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
