@@ -55,7 +55,8 @@
 -- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added. The room's state is
 -- published on ReplicatedStorage.DalbitFood.<RoomsConfig> (<id>: the booker's name or "", <id>By: their UserId or 0).
 -- The command bar's bridge: ServerStorage.<ServerFolder>.<CallName>, Invoke(name, ...) runs HostDesk.CALLS[name] (a
--- command-bar require is not the game's module), players named by UserId.
+-- command-bar require is not the game's module), players named by UserId: request, pending, freeTables, assign, picker,
+-- holds, book, release, rooms, seats, invite, accept.
 -- ModuleScript at ServerScriptService.DalbitNpcs.HostDesk. Mirror of studio/npc/HostDesk.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -899,6 +900,17 @@ HostDesk.CALLS = {
 			end
 			table.insert(out, { id = r.id, booker = r.booker and r.booker.UserId, tables = roomTables(roomById[r.id]),
 				lights = lights, plates = plates })
+		end
+		return out
+	end,
+	-- a table's seats as Claims and the seat see them: { name, occupied, owner } (owner: a player hold's kind, "Other"
+	-- for any other claim, an NPC party's included, or nil)
+	seats = function(key)
+		local out = {}
+		for _, seat in M().Tables.seatsOf(key) do
+			local owner = Claims.owner(seat)
+			table.insert(out, { name = seat.Name, occupied = seat.Occupant ~= nil,
+				owner = if HostRules.isPlayerHold(owner) then owner.kind elseif owner ~= nil then "Other" else nil })
 		end
 		return out
 	end,
