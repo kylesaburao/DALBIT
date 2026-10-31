@@ -10,8 +10,9 @@
 --                             -- (studio/club/tests/dance.luau) drive it:
 --     crowd:play(npc)         -- npc's next move, drawn and played on the beat (ClubLife's danceTrack)
 --     crowd:cue(cue)          -- one cue of the drop signal, { track, kind, time, peak }
---     crowd:tick()            -- ends moments and pairs that are over, drops sticks no longer danced, and now and then
---                             -- starts a pair
+--     crowd:tick()            -- ends moments and pairs that are over, and now and then starts a pair
+--     crowd:stint(npc)        -- a dancing stint starts (ClubLife's dance): npc may pick the sticks up for it
+--     crowd:rest(npc)         -- the stint is over: its sticks go
 --     crowd:pair()            -- a pair now, if two free dancers stand a pair's gap apart
 --     crowd:perform(npc, name, offset?) -- play name on npc at the track's tempo, from offset or on the beat
 --     crowd:held(npc)         -- whether a moment or pair holds npc (ClubLife keeps it in place, no drift or shuffle,
@@ -20,6 +21,7 @@
 --                             -- key), with the drop's lift when boosted, and the hard share times ClubberHard (the
 --                             -- rest scaled to make room) for a clubber
 --   ClubDance.momentCount(C, n, rng) -- how many of n free dancers join a moment
+--   ClubDance.stickChance(C, event, clubber) -- the chance a dancer picks the sticks up for a stint
 --   ClubDance.sticks(character) -- a Neon stick welded in each hand; returns the function that removes them
 --
 -- The draw: a dancer's kind of track is Hard on a key of ECLIPSE's Kit.Sound.Party list and Club otherwise; a hype DJ
@@ -40,7 +42,9 @@
 -- to face each other where they stand and play PairMove and PairPartner from one start for PairBeats beats, then turn
 -- back and go back to their moves. Either leaving its place (a drift, a push past SpotReach) ends the pair for both.
 -- A moment or pair holds its move against the move changes; once its move is stopped (the stint ends, a walk back) it
--- is over. Glowsticks: a dancer playing StickMove holds the sticks while that move plays.
+-- is over. Glowsticks: gear over whatever move plays. As a stint starts a crowd dancer picks them up at StickShare
+-- (the event's while it is on, a normal night's otherwise; StickClubber times that for a clubber) and holds them till
+-- the stint ends; a hype DJ never does.
 --
 -- env: C (Kit.ClubLife), hard (the hard track keys), tempo (DanceTempo), rng (NextNumber, NextInteger), clock ()
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
@@ -143,9 +147,9 @@ function Crowd:track(npc, name)
 	return t
 end
 
--- play name on npc at the track's tempo, from offset (the beat-synced one when nil); the sticks follow StickMove
+-- play name on npc at the track's tempo, from offset (the beat-synced one when nil)
 function Crowd:perform(npc, name, offset)
-	local env, C, s = self.env, self.env.C, npc.club
+	local env = self.env
 	local t = self:track(npc, name)
 	env.setAction(npc, t)
 	if t then
@@ -157,12 +161,6 @@ function Crowd:perform(npc, name, offset)
 		elseif seconds then
 			t.TimePosition = env.tempo.offset(name, bpm, seconds, self:downbeat(key), speed)
 		end
-	end
-	if s.sticks and not (t and name == C.StickMove) then
-		s.sticks()
-		s.sticks, s.sticksTrack = nil, nil
-	elseif t and name == C.StickMove and not s.sticks then
-		s.sticks, s.sticksTrack = env.sticks(npc), t
 	end
 	return t
 end
@@ -384,6 +382,7 @@ function Crowd:tick()
 		local npc = self.npcs[i]
 		local s = npc.club
 		if not npc.model.Parent then
+			self:rest(npc)
 			table.remove(self.npcs, i)
 		else
 			if s.busy and npc.action ~= s.busyTrack then
@@ -392,10 +391,6 @@ function Crowd:tick()
 				self:release(npc, true)
 			elseif s.busy == PAIR and (env.moving(npc) or self:offAt(npc) > C.SpotReach) then
 				self:release(npc, true)
-			end
-			if s.sticks and npc.action ~= s.sticksTrack then
-				s.sticks()
-				s.sticks, s.sticksTrack = nil, nil
 			end
 		end
 	end
@@ -406,6 +401,33 @@ function Crowd:tick()
 end
 
 -- ---------------------------------------------------------------- the sticks
+function ClubDance.stickChance(C, event: boolean, clubber: boolean): number
+	local share = if event then C.StickShare.event else C.StickShare.normal
+	return if clubber then share * C.StickClubber else share
+end
+
+-- a stint starts: npc (no hype DJ) picks the sticks up at its chance, for the whole stint
+function Crowd:stint(npc)
+	local s = self:state(npc)
+	self:rest(npc)
+	if npc.role then
+		return
+	end
+	local env = self.env
+	if env.rng:NextNumber() < ClubDance.stickChance(env.C, env.eventOn(), npc.clubber == true) then
+		s.sticks = env.sticks(npc)
+	end
+end
+
+-- the stint is over: npc's sticks go
+function Crowd:rest(npc)
+	local s = npc.club
+	if s and s.sticks then
+		s.sticks()
+		s.sticks = nil
+	end
+end
+
 function ClubDance.sticks(character: Model): () -> ()
 	local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 	local C = Kit.ClubLife

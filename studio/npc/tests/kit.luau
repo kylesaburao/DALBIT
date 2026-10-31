@@ -470,9 +470,10 @@ test("the house's club guests dance Kit.ClubLife.Dances in order but the crowd's
 		end
 	end
 	eq(table.concat(N.Dances, ","), table.concat(expected, ","), "Kit.Npc.Dances")
-	for _, name in { CL.StickMove, CL.PairMove, CL.PairPartner } do
+	for _, name in { CL.PairMove, CL.PairPartner } do
 		truthy(not table.find(N.Dances, name), "Kit.Npc.Dances holds the crowd's own " .. name)
 	end
+	truthy(table.find(N.Dances, "Liquid"), "Kit.Npc.Dances leaves out Liquid, which needs no ClubDance")
 end)
 
 test("every NpcWalk caller's cfg starts from a Kit table with the path agent's height, Plan.AVATAR_H", function()
