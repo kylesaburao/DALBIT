@@ -29,3 +29,5 @@ user asks the director to stop, or before the session ends or compacts.
 - Procedures by topic (Rojo, the place, reviews, compaction, pause): [`ops/README.md`](ops/README.md).
 - Earlier live states, the 2026-10-29 pause, the phase-by-phase log and past
   reviews: [`DIRECTOR-HANDOFF-history.md`](DIRECTOR-HANDOFF-history.md).
+
+- Rojo pre-map (main 9e0524b, 2026-10-30, the user's yes): every service pre-mapped under studio/services/. Each serve picks it up only on its next restart: 34872 after b1's 5g save point, the test places at their next checkout move. At the first DALBIT connect, check that Lighting's values, SoundService's sounds, TextChatService and StarterPlayer are unchanged.
