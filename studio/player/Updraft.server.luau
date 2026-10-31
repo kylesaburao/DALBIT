@@ -1,16 +1,17 @@
 -- The updraft (brief 30, README section 32), on the server. It publishes the fall edges and Kit.Updraft for the
 -- clients, announces every carry's gust, and keeps the net.
---   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with one attribute per
---   Kit.Updraft entry, the plan-to-world mapping (Origin, East, North, Up: Kit.world's), NetBottom (the district's
---   reach over the street, DistrictPlan GROUND_Z + REACH: the net never reaches the street's players), and one child
---   Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail and SkyGardenPlan), its LiveAttribute true while
---   its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path under Workspace) is built, checked every Scan.
+--   Publish: ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), a Configuration with NetBottom (the
+--   highest head the street reaches, DistrictPlan GROUND_Z + REACH, which the net keeps a body's feet over) and one
+--   child Configuration per edge (UpdraftRules.edges from Plan, Kit.Detail and SkyGardenPlan), its LiveAttribute true
+--   while its owner (Kit.Updraft.OwnerBuilding or OwnerSkyGarden, a path under Workspace) is built, checked every
+--   Scan, and a child Configuration per piece. The clients read Kit.Updraft from their own Kit.
 --   Gusts: every Scan each player's root is placed among the zones (UpdraftRules.zoneOf, as the client does); a root
 --   that enters one, with no gust of its own still running, gets a gust: the character's KindAttribute and
 --   GustAttribute (the server's time), from which every client plays the sound and the streaks. One per carry.
 --   The net: a root still in the net NetGrace after it got there (NetLatency for one too far for a gust: Direct),
---   which its client would have lifted out by then, is set down by the server at its set-down point, standing and
---   facing in, with a Direct gust.
+--   which its client would have lifted out by then, and NetLatency past the end of its gust's carry (never while
+--   its client may still carry it), is set down by the server at its set-down point, standing and facing in, with a
+--   Direct gust. A scan that errors is warned once per message and the next scan runs.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Updraft. Mirror of studio/player/Updraft.server.luau
 -- in the project folder.
 local Players = game:GetService("Players")
@@ -28,7 +29,7 @@ local U = Kit.Updraft
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local NET_BOTTOM = DistrictPlan.GROUND_Z + DistrictPlan.REACH
-local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan)
+local edges = Rules.edges(Kit.Plan, Kit.Detail, SkyGardenPlan, U)
 
 local function toPlan(v: Vector3): (number, number, number)
 	local d = v - ORIGIN
@@ -42,13 +43,6 @@ if old then
 end
 local config = Instance.new("Configuration")
 config.Name = U.Config
-for name, value in U do
-	config:SetAttribute(name, value)
-end
-config:SetAttribute("Origin", ORIGIN)
-config:SetAttribute("East", EAST)
-config:SetAttribute("North", NORTH)
-config:SetAttribute("Up", UP)
 config:SetAttribute("NetBottom", NET_BOTTOM)
 local edgeConfigs = {}
 for _, e in edges do
@@ -59,6 +53,14 @@ for _, e in edges do
 	end
 	for _, k in Rules.NUMBERS do
 		c:SetAttribute(k, e[k])
+	end
+	for i, q in e.pieces do
+		local pc = Instance.new("Configuration")
+		pc.Name = "Piece" .. i
+		for _, k in Rules.PIECE do
+			pc:SetAttribute(k, q[k])
+		end
+		pc.Parent = c
 	end
 	c.Parent = config
 	edgeConfigs[e] = c
@@ -97,7 +99,7 @@ end
 -- the server's set-down: standing on zone z's set-down point, facing in (as the client's Direct)
 local function stand(p: Player, model: Model, humanoid: Humanoid, root: BasePart, z)
 	local e = z.edge
-	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, humanoid.HipHeight + root.Size.Y / 2))
+	local at = Kit.world(Rules.toPlan(e, z.ra, z.ro, z.rh + humanoid.HipHeight + root.Size.Y / 2))
 	local inward = Kit.world(Rules.vecPlan(e, 0, -1, 0)) - ORIGIN
 	model:PivotTo(CFrame.lookAt(at, at + inward) * root.CFrame:ToObjectSpace(model:GetPivot()))
 	root.AssemblyLinearVelocity = Vector3.zero
@@ -123,7 +125,7 @@ local function scan()
 			state[p] = s
 		end
 		local x, y, z = toPlan(root.Position)
-		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM)
+		local zone = Rules.zoneOf(edges, U, x, y, z, NET_BOTTOM, humanoid.HipHeight + root.Size.Y / 2)
 		if not zone then
 			s.inZone, s.netSince = false, nil
 			continue
@@ -139,7 +141,7 @@ local function scan()
 		end
 		s.netSince = s.netSince or now
 		local grace = if zone.kind == "Direct" then U.NetLatency else U.NetGrace
-		if now - s.netSince >= grace then
+		if now - s.netSince >= grace and now >= s.busyUntil + U.NetLatency then
 			stand(p, model, humanoid, root, zone)
 			gust(model, "Direct")
 			s.busyUntil = now + Rules.gust("Direct", U).total
@@ -152,7 +154,13 @@ Players.PlayerRemoving:Connect(function(p)
 	state[p] = nil
 end)
 
+local warned = {}
 while true do
 	task.wait(U.Scan)
-	scan()
+	local ok, err = pcall(scan)
+	local msg = tostring(err)
+	if not ok and not warned[msg] then
+		warned[msg] = true
+		warn("Updraft scan: " .. msg)
+	end
 end
