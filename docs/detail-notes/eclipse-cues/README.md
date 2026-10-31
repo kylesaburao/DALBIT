@@ -28,6 +28,8 @@ Kit's strings against `cues.md` and is the release check's gate on the maps. Add
   low-confidence rows and the builds stay out until the user's check in Play.
 - **Format:** `cues.md`'s own: comma-separated `t kind` entries, for example `"11.65 break, 16.05 drop, 76.10 burst"`.
   `t` is seconds of the track's TimePosition, two decimals; spaces round an entry are allowed and the order is free.
+  A drop may carry the flag `peak` after its kind (`"76.10 drop peak"`): the set's biggest drops, published as
+  `peak = true` on the club's server cue signal (`Kit.ClubLife.DropSignal`); any other trailing word is unreadable.
   An entry that doesn't read is skipped, with one warning per track key and map in the client's output:
   `ClubCues: <key> entry '<text>' skipped`.
 - **Kinds:** `drop` starts the rig's drop (head and strobe flashes, the wash cut, the lasers, the club's Drop
