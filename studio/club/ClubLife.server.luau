@@ -100,6 +100,8 @@ local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChi
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local ClubDance = require(script.Parent:WaitForChild("ClubDance"))
 local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
+local DjPlan = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjPlan"))
+local DjGearTimes = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DjGearTimes"))
 local ClubberLookData = require(script.Parent:WaitForChild("ClubberLookData"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
@@ -673,9 +675,10 @@ local function setRole(npc, role)
 	npc.model:SetAttribute(CL.DjRole, role)
 end
 
--- where a DJ stands for the clients (DjSlot): its slot, or DjWalking while a scripted walk moves it
+-- where a DJ stands for the clients (DjSlot): its slot, or DjWalking while a scripted walk moves it or it stands
+-- aside for the deck DJ's load (standAside: no prep there)
 local function showSlot(npc)
-	npc.model:SetAttribute(CL.DjSlot, if npc.moving then CL.DjWalking else npc.slot)
+	npc.model:SetAttribute(CL.DjSlot, if npc.moving or npc.aside then CL.DjWalking else npc.slot)
 end
 
 -- a DJ at a spot faces the crowd exactly (B.Facing, plan -x), so its gear animations' targets hold
@@ -968,7 +971,7 @@ onEventEnd = eventEnded
 
 -- the ECLIPSE set's player (Kit.ClubLife.SoundZone's, named by its playlist's first key), found again after a
 -- Building swap; and where its track is: key, seconds into it (Transport.at: GetServerTimeNow() - TrackStart, or
--- PausedAt while paused), the server time, whether paused, its length (0 until loaded) and its TrackStart
+-- PausedAt while paused), the server time, whether paused, its length (0 until loaded), its TrackStart and NextStart
 local SOUND_ZONE = C.SoundZone
 local function music()
 	local b = dalbit:FindFirstChild("Building")
@@ -981,7 +984,7 @@ local function music()
 	end
 	local paused = p:GetAttribute("PausedAt")
 	local now = workspace:GetServerTimeNow()
-	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength, start
+	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength, start, p:GetAttribute("NextStart")
 end
 
 -- The DJs' tempo, the rule every dancer plays by (DanceTempo, brief 18 item 33) at the track's BPM (its published
@@ -1347,10 +1350,46 @@ end
 -- counted from where the track was when its schedule was made; the next swap's server time is published as
 -- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). Off the event: Hina takes the deck back, nobody is
 -- upcoming and no swap is coming; the B2B DJs' trips take them out.
+-- The north waiting DJ stands aside for the deck DJ's laptop load (DjgLoad's side step carries the deck DJ
+-- Gear.LoadShift north, into its spot): on the shared clock, from its step back before the load (DjPlan.aside, on the
+-- ECLIPSE player's NextStart and the mix's DjGearTimes) it steps back to the back line, facing the crowd, hyping
+-- there (DjSlot walking: no prep), and steps in again once the load ends. Only while the load's animation is uploaded.
+local NORTH_SIDE = 2 -- B.Wait's north side, by the laptop
+local asideWalk = (B.Back - B.Wait[NORTH_SIDE][1]) / C.WalkSpeed
+local asideCfg = { stepGap = C.Gear.StepGap, phonesHold = C.Gear.PhonesHold } :: any -- the fields DjPlan.mix reads
+local function standAside(nextStart)
+	local from, to = DjPlan.aside(nextStart, DjPlan.other(PLAYERS, onAir), DjGearTimes, asideCfg, asideWalk)
+	if not from then
+		return
+	end
+	task.wait(math.max(0, from - workspace:GetServerTimeNow()))
+	local gen, d = eventGen, nil
+	for _, x in djs do
+		if x.slot == NORTH_SIDE and not x.moving and x.role == HYPE then
+			d = x
+		end
+	end
+	local _, _, _, _, _, _, still = music()
+	if not d or still ~= nextStart then
+		return -- nobody there, or the next start moved (a skip): its own plan steps aside
+	end
+	local wait = B.Wait[NORTH_SIDE]
+	local back = { B.Back, wait[2] }
+	d.aside = true
+	djWalk(d, { djSpot(wait), djSpot(back) }, boothFacing)
+	task.wait(math.max(0, to - workspace:GetServerTimeNow()))
+	if gen == eventGen and d.slot == NORTH_SIDE and not d.moving and d.model.Parent then
+		djWalk(d, { djSpot(back), djSpot(wait) }, boothFacing)
+	end
+	d.aside = nil
+	showSlot(d)
+end
+
 local function b2bLoop(b2bLooks)
 	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
 	local track = nil -- { key, times, base } for the playing track
 	local handoverAt = nil -- the DjHandoverAt published
+	local asideFor = nil -- the NextStart a stand-aside is scheduled for
 	local function publishHandover(at)
 		if at ~= handoverAt then
 			handoverAt = at
@@ -1371,8 +1410,12 @@ local function b2bLoop(b2bLooks)
 			end
 		end
 		if eventOn then
-			local key, pos, now, paused, length = music()
+			local key, pos, now, paused, length, _, nextStart = music()
 			local n = #djs
+			if n > 1 and type(nextStart) == "number" and nextStart ~= asideFor and (C.Anim.DjgLoad or 0) ~= 0 then
+				asideFor = nextStart
+				task.spawn(standAside, nextStart)
+			end
 			if track and track.n ~= n then
 				track.times = nil -- a DJ joined: the schedule's base again, for the new count
 			end
