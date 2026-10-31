@@ -80,6 +80,9 @@ Kit.Palette = {
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
+	SmokedBronze = { M.Glass, rgb(92, 66, 42), Reflectance = 0.15, Transparency = 0.5 }, -- the glass bar's walls and door
+	                                                   -- (brief 21 item 11, the user): warm dark bronze, the lit back-bar and
+	                                                   -- the people inside still showing through
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
 	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
 	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
@@ -8328,5 +8331,26 @@ do
 	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
+
+-- ======== brief 21: HWA lower decor (Build/init.luau Zones.Lower.HwaDetail; docs/prompts/21-hwa-lower-decor.md) ========
+-- the glass bar (items 11 and 12): smoked-bronze glass in its three lines and its door; a brass portal frame round its
+-- double door on the walkway side, a warm lit line in the frame's inner reveal, a backlit BAR plaque over it
+Kit.Finish.BarGlass = Kit.Palette.SmokedBronze
+Kit.Finish.BarPortal = Kit.Palette.Brass       -- the portal frame's casings
+Kit.Finish.BarPortalLed = Kit.Palette.Glow     -- the reveal's lit line and the plaque's halo: warm Glow, recessed
+Kit.Finish.BarPlaque = Kit.Palette.Hood        -- the plaque's dark face, its letters lit
+Kit.Detail.BAR_PORTAL_W = 0.5         -- a casing's face width, jambs and head
+Kit.Detail.BAR_PORTAL_D = 0.4         -- its depth proud of the glass line's mullion face
+Kit.Detail.BAR_PORTAL_LED_W = 0.12    -- the reveal's lit line, across the casing's depth (centred in it)
+Kit.Detail.BAR_PORTAL_LED_T = 0.04    -- its thickness proud of the reveal
+Kit.Detail.BAR_PLAQUE_W = 3.2         -- the BAR plaque's face
+Kit.Detail.BAR_PLAQUE_H = 1
+Kit.Detail.BAR_PLAQUE_SET = 0.4       -- the plaque's foot over the head casing's top
+Kit.Detail.BAR_PLAQUE_HALO = 0.12     -- the halo panel's margin round the plaque (behind it, on the transom glass)
+Kit.Detail.BAR_PLAQUE_TEXT = 0.6      -- its letters' height
+Kit.Light.BarPortal = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.6, Range = 6, Angle = 60,
+	Shadows = false }                 -- the head's lit line, down into the doorway: the house's warm white
+Kit.Light.BarPlaque = { class = "SurfaceLight", Brightness = 0.4, Range = 3, Angle = 90, Shadows = false }   -- the
+                                      -- halo's glow out onto the walkway side
 
 return Kit
