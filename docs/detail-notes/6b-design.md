@@ -96,3 +96,119 @@ and decor are done).
   trench, scissors and ssam, the grate swap, bussing and the check.
 - Gate for both: an automatable Play run with NPC staff and a scripted second diner for the
   toast. The user does no manual tests.
+
+## Addendum: decisions 24-46 (design1's further interview, 2026-10-31)
+
+Corrections the user made, which builders must not repeat:
+- Passenger lifts are a stationary ride: the doors shut, a 4 or 9 s hum, then a PivotTo
+  teleport of the car and riders (README §22). There is no shaft. The user: "there's no actual
+  real shaft, it's more like a hidden teleport booth. Look again".
+- The service lift today is only a locked ServiceLiftDoor on 150 and 151 that never opens,
+  with no car; lower servers pick trays up at a post in front of it. Decision 11's "real
+  service-lift ride" therefore needs it built as a working lift (26).
+
+24. (c) All three lower bars get counter tablets: the glass bar (itself, the bar lounge, the
+    communal counter's drinks), UMBRA's bar (UMBRA), ECLIPSE's service bar (the club and VIP
+    booths). Each bartender makes their bar's drinks. Rec.
+25. (c) Main-floor ordering for the hall lounge and the terrace: a new terrace drinks booth with
+    its own NPC bartender. Against rec (tablets at lounge seats); the user asked for the options
+    elaborated first, then picked it.
+26. Lower-floor trays: make the service lift work. Its doors open (unlocked) onto a small
+    stainless service car; a runner loads trays on 151, it does the passenger lifts' stationary
+    ride and teleport, and a lower server unloads on 150. Rec. ServiceLiftDoor is LOCKed as
+    fixed cladding today: the lock classification changes.
+27. (h) Sky Garden route: the working service lift also stops at 181, with a new service door
+    in the garden's 181 lobby via skygarden_plan.py and its checks; a server rides it with the
+    tray to the jeongja. Against rec (a server riding a passenger car).
+28. Anyone can ride the service lift, players included, with a call panel like the passenger
+    lifts. Rec (no restrictions).
+29. The booth is a 2100 pojangmacha cart: a brass and black stall under a warm canopy, a counter
+    with the order tablet, glass-front soju and makgeolli fridges, tea urns, a few stools, one
+    NPC bartender; it serves the terrace and the hall lounge, drinks brought to the seat. Rec.
+    Needs a plan placement on the terrace with the walkability checks.
+30. (d) Menu by place: grill tables and the communal trench get everything; bars, lounges and
+    the cart get drinks, cooked plates, stews and desserts, no raw meat; ECLIPSE gets drinks
+    only (plus the champagne tower, 34); the jeongja gets tea, drinks and desserts. Rec.
+31. (a) The menu (the user picked "More signatures", added every suggested signature over three
+    rounds and asked to "Keep giving suggestions"), about 42 items:
+    - GRILL: SAMGYEOPSAL, MOKSAL, HANGJEONGSAL, CHADOLBAEGI, HANWOO RIBEYE, HANWOO GALBI,
+      YANGNYEOM GALBI, BULGOGI, BEEF TONGUE, MOONRISE CUT (hanwoo short-rib finger, soy and pear
+      glaze), HANWOO OMAKASE (chef's five beef cuts in order), CULTIVATED WAGYU FLIGHT (2100
+      lab-grown A5 in three marbling grades).
+    - SETS: MOONLIGHT SET (pork and beef for the table), PORK SET, 600 M BOARD (a sharing board:
+      cuts, ssam fixings, banchan, rice cakes stacked like the junction's towers).
+    - PLATES AND STEWS: DOENJANG JJIGAE, KIMCHI JJIGAE, GYERAN-JJIM, MIDNIGHT NAENGMYEON (black
+      buckwheat in an ice-cold broth, a pear-slice moon), JAPCHAE, KIMCHI FRIED RICE, HAEMUL
+      PAJEON, STEAMED RICE, STAGE CORN DOGS (36).
+    - DRINKS: SOJU (original, grapefruit, yuja), BEER, SOMAEK, MAKGEOLLI, BARLEY TEA, ECLIPSE
+      (black soju highball, violet citrus), FULL MOON (yuja and honey highball), HALO
+      (non-alcoholic: sparkling omija and pear), MOONWATER (non-alcoholic: yuja and
+      butterfly-pea soda turning blue to violet as it's poured), UMBRA OLD FASHIONED (bourbon,
+      jujube, black sugar; UMBRA's bar only; 6c's secret list can extend it), DALBIT CHAMPAGNE
+      TOWER (34), LIGHTSTICK SODA (36).
+    - DESSERTS: BLACK SESAME MOON, CLOUDLINE BINGSU (shaved milk ice heaped like the cloud deck,
+      injeolmi, brass spoon), HOTTEOK, BLACKOUT CHOCOLATE (a dark chocolate dome that melts open
+      when warm makgeolli caramel is poured at the table).
+    - SKY GARDEN: PINE CLOUD TEA SET (pine-needle tea with yakgwa, jeongja only).
+    - FREE: BANCHAN REFILL.
+    design1's call, told to the user without objection: MIDNIGHT NAENGMYEON replaces plain mul
+    naengmyeon, CLOUDLINE BINGSU replaces injeolmi bingsu. No middle dot anywhere.
+32. Rejected (not on the menu): EMBER GALBI-JJIM, LANTERN DUMPLINGS, STREET CART EOMUK.
+33. Item names: the romanized name with an English line under it in the secondary text role
+    (e.g. SAMGYEOPSAL over PORK BELLY). Rec.
+34. DALBIT CHAMPAGNE TOWER: an ECLIPSE VIP order, a stacked coupe tower brought to the booth;
+    pouring it is a group action.
+35. Alcohol: "Keep as real drinks". Against rec (check Roblox's content-maturity policy
+    first). The user handles the maturity label.
+36. K-pop items (the user: "Also add Kpop themed food items"): LIGHTSTICK SODA (a tall glass
+    with a glowing stick stirrer in the fandom's colour, raised in the toast like a concert
+    lightstick) and STAGE CORN DOGS (sugar-dusted mozzarella corn dogs plated like a stage
+    lineup of five, one per member). Not chosen: COMEBACK SET, ENCORE DALGONA.
+37. An original 2100 idol group behind them (the user: "An orginal 2100 group drawing from LE
+    SSERAFIM"): UNBROKEN (the user's pick of four, against rec of HALCYON): five members, a
+    fearless, athletic concept, colours graphite and signal red, fandom STEEL. Inspiration in
+    style only: no real names, member likenesses, logos or song titles.
+38. MENU panel: black glass; category chips GRILL, SETS, PLATES, DRINKS, DESSERTS, SIGNATURE; a
+    scrolling list of rows (name, English line, a small vector glyph, a + chip with a count); a
+    bottom ORDER bar with the count, REFILL BANCHAN and CHECK; under it your open orders with
+    SENT, COOKING, ON ITS WAY. Rec.
+39. Table tablet: slim black glass on a small brass stand at the table's end, matching the host
+    desk's, with a faint glow; shows ORDER ON ITS WAY while a tray is coming. Rec.
+40. Trays and ceramics: walnut trays with a brass edge; raw meat on grey stone plates; stews in
+    black earthenware ttukbaegi that bubble; banchan in small cream ceramic dishes; glasses by
+    drink (soju shot, beer glass, makgeolli bowl, coupe, tumbler). Rec.
+41. Check: CHECK brings a server with a small walnut folder; the tablet shows THANK YOU and
+    0 WON; a goodbye bow. Optional for players, and it also asks for the table to be cleared.
+    NPC parties always do it before leaving. Rec.
+42. Grill timing: brisk. Thin cuts (chadolbaegi, the wagyu flight) about 10 s a side, thick
+    cuts (samgyeopsal, galbi) about 40 s; a generous done window, then it chars about 30 s
+    later; smoke and sizzle rise as it nears done. Rec.
+43. Live setting: per seat a plate, chopsticks and spoon, a glass and a dipping dish (sesame oil
+    and salt, ssamjang); in the centre tongs and scissors on a rest, 6 banchan that empty and
+    refill, a lettuce basket, and meat plates as they arrive. Scaled by seats; the communal
+    trench gets one setting per stool with banchan every few stools. Rec.
+44. (f) New animations for the user's Rojo upload flow, all four sets:
+    - core grill (rec): tongs place, tongs flip, scissors cut, ssam wrap, chopsticks pick from
+      the grill;
+    - service (rec): tray set-down, plate clear, grate swap, check presentation with both hands,
+      the two-handed pour, loading and unloading the service lift;
+    - reaction (added by the user): burn laugh, fan the smoke, first-bite nod, holding a glass
+      while dancing (an arm override on the dance moves, for 22);
+    - cart bartender (added by the user): pouring at the cart, ladling broth, wiping the counter.
+45. (g) Peak feel: "lively, not frantic": the rail half full most of the evening; cooks always
+    doing something; servers walk briskly with a tray out about half the time; at peak a few
+    tickets wait under the heat lamps; a player's ticket visibly moves to the front of the
+    rail. Rec. Not driven by metrics.
+46. (b) and (e) as recorded above.
+
+Still open (small; the builder proposes, the user approves through the director): UNBROKEN's
+five members' names and how the group appears (coasters, posters, screens); the cart's exact
+terrace placement and how its bartender joins the 6a roster; the service car's look, size and
+call panels, and ServiceLiftDoor's lock change; each item's menu glyph and the K-pop items'
+category (design1 suggests SIGNATURE).
+
+Phase split, updated: 6b1 adds the working service lift (150 and 151) with the service ride,
+the full menu with its place filter, the tablets, trays, check and setting, and the core grill,
+service and reaction animations. 6b2 adds the 181 service stop and the Sky Garden, the terrace
+cart and its bartender set, the three lower bar tablets, the champagne tower, drink-in-hand
+dancing, and UNBROKEN's look.

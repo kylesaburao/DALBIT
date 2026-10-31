@@ -48,10 +48,29 @@ A6. Eating, pouring and the toast (decisions 8, 9, e): hold then click to bite o
     scripted second diner in Play (the user does no manual tests).
 Report stage A to the director when it's done or when you'd otherwise have to guess.
 
-Stage B: after design1's addendum (items added below by the director)
-The menu, the place filters, the panel wording and anything else design1 settles; then the
-MOONLIGHT build at the grill tables (main floor, sobans, terrace, lower HWA tables, private
-rooms), after the director releases MOONLIGHT (builder3's booths and builder1's decor first).
+Stage B: design1's addendum (6b-design.md decisions 24-46), 6b1's share
+B1. The working service lift on 150 and 151 (26, 28): unlock and open ServiceLiftDoor (its
+    lock class changes; record it), a small stainless service car, the passenger lifts'
+    stationary ride and teleport (README §22: no shaft), call panels like the passenger lifts,
+    anyone may ride; runners load trays on 151, lower servers unload on 150. Propose the car's
+    look and size and the panels to the director with a capture before the MOONLIGHT build.
+B2. The full menu (31-33, 36 STAGE CORN DOGS and LIGHTSTICK SODA included) as the menu data
+    module, with the place filter (30) for the grill tables and the communal trench (6b1's
+    places); propose a glyph per item and the K-pop items' category (design1 suggests
+    SIGNATURE) to the director. Romanized name over an English line. No middle dot.
+B3. The MENU panel (38), the table tablet (39), trays and ceramics (40), the check (41), the
+    grill timings (42, as Kit constants), the live setting (43), the peak feel (45: lively, not
+    frantic; a player's ticket visibly jumps the rail; no metrics driving it).
+B4. Animations (44), 6b1's sets: core grill (tongs place, tongs flip, scissors cut, ssam wrap,
+    chopsticks pick), service (tray set-down, plate clear, grate swap, check presentation, the
+    two-handed pour, lift load and unload), reaction (burn laugh, fan the smoke, first-bite nod;
+    the glass-while-dancing override waits for 6b2). Keyframed by Claude as .rbxmx to
+    studio/anim/out in a subfolder the user names (ask the director); the user uploads.
+B5. Alcohol stays real drinks (35); the user handles the maturity label.
+Then the MOONLIGHT build at the grill tables (main floor, sobans, terrace, lower HWA tables,
+private rooms, the communal trench) after the director releases MOONLIGHT (builder3's booths
+and builder1's decor first). 6b2 (the 181 stop, the cart, the bar tablets, the champagne tower,
+drink-in-hand dancing, UNBROKEN) is a later brief.
 
 Rules
 - Work in your worktree. Rojo is the director's and no place may be disconnected
