@@ -12,6 +12,7 @@
 local Kit = require(script.Parent.Parent.Kit)
 local Fitout = require(script.Parent.Fitout)
 local Props = require(script.Parent.Props)
+local Moon = require(script.Parent.Moon)
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 
 local Hall = {}
@@ -898,7 +899,7 @@ end
 -- The hanji field and the moon on the core's south face. The field: glow sheets on the wall (their Panel lights
 -- toward the hall; the moon's bay dark), the hanji at the grid's mid-depth and the oak grid (Kit.run); the grid and
 -- hanji are wall cladding, locked (DECISIONS 5s-3), the lit sheets not. The moon (item 23, round and backlit, a
--- README section 8 exception): its cream core on a dark mount off the grid, faint maria on its face, its glass skin
+-- README section 8 exception): its core, Build/Moon's lunar near side, on a dark mount off the grid, its glass skin
 -- in front, and the core's Moon light shining out through the skin like the light shaft's; art with a light,
 -- unlocked.
 local function moonField(f)
@@ -926,26 +927,9 @@ local function moonField(f)
 	local yBack = face - d - D.MOON_GAP
 	local yFront = yBack - D.MOON_T
 	Kit.tube(m, "MoonMount", x, face - D.DIFFUSER_T, zc, x, yBack, zc, D.MOON_MOUNT_R, P.Hood, DECOR)
-	-- the core's axis runs from the wall out (plan south), so its Right face is the front
-	local core = Kit.tube(m, "MoonCore", x, yBack, zc, x, yFront, zc, R, F.Moon, { decor = true, CastShadow = false })
-	Kit.light(core, "Moon", Enum.NormalId.Right)
-	local mare = Kit.tone(F.Moon[2], D.MOON_MARE_TONE)
-	for _, q in D.MOON_MARIA do
-		local mx, mz = x + q[1] * R, zc + q[2] * R
-		Kit.tube(
-			m,
-			"MoonMare",
-			mx,
-			yFront,
-			mz,
-			mx,
-			yFront - D.MOON_MARE_T,
-			mz,
-			q[3] * R,
-			F.Moon,
-			{ decor = true, CastShadow = false, color = mare }
-		)
-	end
+	-- the core faces plan south; its base disc carries the Moon light, whose Right face is the front
+	local base = Moon.build(m, { x, yBack, zc }, R, -1, yFront, Kit.Moon.Hall)
+	Kit.light(base, "Moon", Enum.NormalId.Right)
 	local ys = yFront - D.MOON_SKIN_GAP
 	Kit.tube(m, "MoonSkin", x, ys, zc, x, ys - D.MOON_SKIN_T, zc, R, F.ShaftSkin, DECOR)
 	flush(f)

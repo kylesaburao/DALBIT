@@ -2137,15 +2137,11 @@ Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
 Kit.Detail.MOON_D = 16                -- across (item 23)
 Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
 Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
-Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
-Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
-Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
+Kit.Detail.MOON_T = 0.4               -- the disc's depth (Build/Moon: its base disc and its tiles)
+Kit.Detail.MOON_GAP = 0.3             -- the disc's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the disc, as the light shaft's
 Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
-Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
--- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
-Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
-Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
-Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the disc: well inside its rim
 -- The detailed moon (brief 15 item 32; Build/Moon builds it from MoonPlan, which studio/build/moon_plan.py writes
 -- from NASA's LROC colour map): the near side as seen from Earth, a mosaic of tiles on a base disc. moon_plan.py
 -- reads this table's numbers and colours from this file, one entry to a line; the Luau-only entries follow it.
