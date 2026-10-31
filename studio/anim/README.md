@@ -33,7 +33,7 @@ Priority **Action**, so the character's default animations play underneath.
 | `Jacking.rbxmx` | dance, club | yes | 2.0 s | 4 | 0 | house jack: the chest pumps forward and down on the beat and rolls up on the and, leaning left then right |
 | `CuttingShapes.rbxmx` | dance, club | yes | 2.0 s | 4 | 0 | a foot crosses in front on the beat, kicks out to the side, lands home; forearms cutting flat across the chest |
 | `BerlinSway.rbxmx` | dance, club | yes | 2.0 s | 4 | 0 | minimal sway, two beats on each foot with the free heel lifting, a nod on every beat, arms low |
-| `Glowsticks.rbxmx` | dance, arms | yes | 2.0 s | 4 | 0 | the hands orbit each other in front of the chest and face, one turn per bar; wrists straight so each stick runs along its forearm |
+| `Glowsticks.rbxmx` | dance, arms: Liquid | yes | 2.0 s | 4 | 0 | the hands orbit each other in front of the chest and face, one turn per bar; wrists straight so a held glowstick (the gear, not a dance) runs along its forearm. The dance is Liquid (its key in `ANIMATIONS`, `BEATS` and Kit); the file and its KeyframeSequence keep the name it was uploaded under (`FILE_NAMES`) |
 | `DjDecks.rbxmx` | Hina loop | yes | 1.0 s | 2 | 0.25 s | hands on the decks, head nod, jog wheel and fader nudges |
 | `DjHeadphone.rbxmx` | Hina loop | yes | 2.0 s | 4 | 0.25 s | right hand presses the headphone cup to her ear, left hand on the deck |
 | `DjHandsUp.rbxmx` | Hina loop | yes | 2.0 s | 4 | 0.2 s | both hands up in a V, two bounces, back to the decks |
@@ -51,7 +51,7 @@ Every loop ends exactly where it starts. Hina's reactions start and end in her d
 so they blend in and out of her loops. Dancers stay on their spot: the body's sideways and
 forward offset returns to its start each loop. Jump lifts the body a stud and Jumpstyle's
 hops lift it a little, and bring it back down; the character's HumanoidRootPart itself does
-not move. Glowsticks keys every 5 frames with linear easing, so the hands flow through the
+not move. Liquid keys every 5 frames with linear easing, so the hands flow through the
 keys instead of easing in and out of each.
 
 ## The restaurant NPC set
@@ -92,7 +92,7 @@ from the same rig model. Name ECLIPSE animations to draw them too (their legs an
 to toe, over the floor), with `--out` for the folder. It needs matplotlib:
 
     uv run --with matplotlib python3 studio/anim/render_sheets.py
-    uv run --with matplotlib python3 studio/anim/render_sheets.py --out <folder> Hakken Glowsticks
+    uv run --with matplotlib python3 studio/anim/render_sheets.py --out <folder> Hakken Liquid
 
 ## Source
 

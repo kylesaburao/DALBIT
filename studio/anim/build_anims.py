@@ -4,8 +4,8 @@ brief 18 item 16) and the 11 restaurant NPC animations (phase 6a, "the 6a set" b
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
-item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle),
-each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
+item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle;
+a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
 each club animation's loop length, beats and beat phase (see BEATS). Generated files are
 never hand-edited; change the data here and re-run.
 
@@ -535,8 +535,8 @@ EIGHTH = BEAT / 2
 MIRROR_X = ((-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
 CUT_POLE = (0.35, -0.5, -0.35)   # CuttingShapes' arm IK: the elbows a little out, forward and down, so
                                  # the forearms lie flat across the chest
-GLOW_POLE = (0.45, -0.45, -0.3)  # Glowsticks' arm IK: the elbows out and down under the raised hands
-GLOW_KEY_FRAMES = 5              # Glowsticks keys every 5 frames: on the 60 fps grid, dense enough that
+GLOW_POLE = (0.45, -0.45, -0.3)  # Liquid's arm IK: the elbows out and down under the raised hands
+GLOW_KEY_FRAMES = 5              # Liquid keys every 5 frames: on the 60 fps grid, dense enough that
                                  # linear easing between them reads as a curve
 
 
@@ -747,12 +747,12 @@ def berlin_sway():
                             rise(7 * EIGHTH, 0), nod(4 * BEAT, 1, False)]
 
 
-def glowsticks():
-    """Liquid glowstick arms: the hands orbit each other in front of the chest and face, one
+def liquid():
+    """Liquid arms: the hands orbit each other in front of the chest and face, one
     turn per bar: both sweep across together, the near hand rising over as the far one
-    passes under it, the sticks crossing and parting. Many keys with linear easing keep the
+    passes under it, the forearms crossing and parting. Many keys with linear easing keep the
     path flowing; the body bobs on every beat and the chest turns toward the hands. The
-    wrists stay straight, so each stick (held in the fist) runs along its forearm."""
+    wrists stay straight, so a held glowstick (the gear, ClubDance.sticks) runs along its forearm."""
     keys = round(4 * BEAT * FPS / GLOW_KEY_FRAMES)
     wide, rise, centre_x, centre_y, reach, depth = 0.6, 0.5, 0.45, 1.35, -1.15, 0.15
 
@@ -778,11 +778,15 @@ ANIMATIONS = {
     "DjPoint": dj_point, "DjWave": dj_wave,
     "Hakken": hakken, "Jumpstyle": jumpstyle, "JumpstyleMirror": mirrored(jumpstyle),
     "RunningMan": running_man, "TStep": t_step, "Stomp": stomp, "Jacking": jacking,
-    "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Glowsticks": glowsticks,
+    "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Liquid": liquid,
 }
 # The brief 18 item 16 dances (the hard, club and arm moves), written to HARDSTYLE_DIR.
 HARDSTYLE = ["Hakken", "Jumpstyle", "JumpstyleMirror", "RunningMan", "TStep", "Stomp", "Jacking",
-             "CuttingShapes", "BerlinSway", "Glowsticks"]
+             "CuttingShapes", "BerlinSway", "Liquid"]
+# Name -> the file and KeyframeSequence name it is written under, where they differ: the uploaded file and its
+# KeyframeSequence keep the name they were uploaded under (a file under studio/anim/out is never renamed or removed:
+# Rojo watches the folder).
+FILE_NAMES = {"Liquid": "Glowsticks"}
 # Moves allowed to lift both feet / rise above the spot.
 AIRBORNE = {"Jump", "Jumpstyle", "JumpstyleMirror"}
 
@@ -801,7 +805,7 @@ BEATS = {
     "JumpstyleMirror": dict(beats=4, phase=0.0), "RunningMan": dict(beats=2, phase=0.0),
     "TStep": dict(beats=4, phase=0.0), "Stomp": dict(beats=2, phase=0.0),
     "Jacking": dict(beats=4, phase=0.0), "CuttingShapes": dict(beats=4, phase=0.0),
-    "BerlinSway": dict(beats=4, phase=0.0), "Glowsticks": dict(beats=4, phase=0.0),
+    "BerlinSway": dict(beats=4, phase=0.0), "Liquid": dict(beats=4, phase=0.0),
 }
 # Hina's DjHandsUp and DjPoint pulse 0.6 s apart, a little slower than NOMINAL_BPM's beat: their
 # phase puts the first pulse's run-up on a beat, and the beat-check of their dips is waived.
@@ -1675,9 +1679,14 @@ def self_test():
         "a mirrored keyframe must equal the one built with left and right swapped"
 
 
+def file_name(name):
+    """The name an animation's file and KeyframeSequence carry: its FILE_NAMES entry, else its own."""
+    return FILE_NAMES.get(name, name)
+
+
 def out_path(name):
     """The .rbxmx file an animation is written to: in HARDSTYLE_DIR if it is listed in HARDSTYLE."""
-    return os.path.join(HARDSTYLE_DIR if name in HARDSTYLE else OUT_DIR, name + ".rbxmx")
+    return os.path.join(HARDSTYLE_DIR if name in HARDSTYLE else OUT_DIR, file_name(name) + ".rbxmx")
 
 
 def main():
@@ -1687,6 +1696,9 @@ def main():
     periods = {}
     for extra in sorted(set(HARDSTYLE) - set(ANIMATIONS) - set(NPC_ANIMATIONS)):
         print(f"HARDSTYLE has {extra}, which is in neither ANIMATIONS nor NPC_ANIMATIONS  FAIL")
+        failed = True
+    for extra in sorted(set(FILE_NAMES) - set(ANIMATIONS) - set(NPC_ANIMATIONS)):
+        print(f"FILE_NAMES has {extra}, which is in neither ANIMATIONS nor NPC_ANIMATIONS  FAIL")
         failed = True
     for extra in sorted(set(BEATS) - set(ANIMATIONS)):
         print(f"BEATS has {extra}, which is not in ANIMATIONS  FAIL")
@@ -1705,7 +1717,7 @@ def main():
             print("    " + e)
         failed |= bool(errs)
         with open(out_path(name), "w", encoding="utf-8") as fh:
-            fh.write(to_rbxmx(name, loop, frames))
+            fh.write(to_rbxmx(file_name(name), loop, frames))
     if all(name in BEATS for name in ANIMATIONS):
         with open(DANCE_BEATS, "w", encoding="utf-8") as fh:
             fh.write(dance_beats_luau(periods))
@@ -1719,7 +1731,7 @@ def main():
             print("    " + e)
         failed |= bool(errs)
         with open(out_path(name), "w", encoding="utf-8") as fh:
-            fh.write(to_rbxmx(name, loop, frames, set(keys)))
+            fh.write(to_rbxmx(file_name(name), loop, frames, set(keys)))
     if failed:
         sys.exit(1)
 

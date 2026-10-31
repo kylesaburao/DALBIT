@@ -5103,7 +5103,7 @@ Kit.ClubLife = {
 		Jacking = 121869130346268,     -- club: the house jack, the body rolling on the beat
 		CuttingShapes = 129449485374372, -- club
 		BerlinSway = 76937383854159,   -- club: the techno sway
-		Glowsticks = 125082874675856,  -- arms: a glowing stick in each hand (StickMove)
+		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
@@ -5176,13 +5176,13 @@ Kit.ClubLife = {
 	Moves = {
 		Hard = { "Hakken", "Jumpstyle", "RunningMan", "TStep", "Stomp", "FistPump", "Shuffle", "Jump" },
 		Club = { "Jacking", "CuttingShapes", "BerlinSway", "Bounce", "TwoStep", "ArmSway", "Spin" },
-		Arms = { "HandsUpWave", "Glowsticks" },
+		Arms = { "HandsUpWave", "Liquid" },
 	},
 	MoveOrder = { "Hard", "Club", "Arms" }, -- the sets in Dances' order, so in the dance HUD's
 	-- the moves only ClubLife's crowd plays (ClubDance), left out of the house's club guests' Kit.Npc.Dances (Life):
-	-- Glowsticks needs its sticks, Jumpstyle is a pair move, and the new hard steps fit only the hard set's mix at the
+	-- Liquid needs its sticks, Jumpstyle is a pair move, and the new hard steps fit only the hard set's mix at the
 	-- track's tempo, where the guests dance at a free tempo
-	ClubOnly = { "Glowsticks", "Jumpstyle", "Hakken", "RunningMan", "TStep", "Stomp" },
+	ClubOnly = { "Liquid", "Jumpstyle", "Hakken", "RunningMan", "TStep", "Stomp" },
 	-- the mix: per kind of track, each move set's share of the moves drawn (ClubDance). A hard track is a key on
 	-- ECLIPSE's Kit.Sound.Party list, a club track any other (the user: 70% hard, 20% arms, 10% club on a hard track,
 	-- the other way round on a club track). Hype (the B2B's hype DJs, set below) is the hard row without club moves
@@ -5212,7 +5212,7 @@ Kit.ClubLife = {
 	                            -- every four minutes or so on a normal night (the user: mostly in event mode)
 	PairBeats = 16,             -- the track's beats a pair lasts: four bars of 4/4
 	-- the glowsticks: a dancer playing StickMove holds a Neon stick in each hand (ClubDance.sticks)
-	StickMove = "Glowsticks",
+	StickMove = "Liquid",
 	StickName = "Glowstick",    -- each stick part's name in the character
 	StickLength = 1.2,          -- studs: a glowstick's length against a 1.2x hand
 	StickWidth = 0.15,          -- studs across: a thin tube
@@ -5710,7 +5710,7 @@ Kit.Emotes = {
 		{ group = "Club", name = "Jacking", anim = "Jacking", loop = true },
 		{ group = "Club", name = "Shapes", anim = "CuttingShapes", loop = true },
 		{ group = "Club", name = "Berlin", anim = "BerlinSway", loop = true },
-		{ group = "Club", name = "Sticks", anim = "Glowsticks", loop = true },
+		{ group = "Club", name = "Liquid", anim = "Liquid", loop = true },
 		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
 		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
 		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },

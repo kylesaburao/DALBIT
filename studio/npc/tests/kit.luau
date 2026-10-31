@@ -697,7 +697,7 @@ test("the HARD and CLUB pages hold the new dances, each at most MaxSlices, label
 		return table.concat(names, ",")
 	end
 	eq(anims("Hard"), "Hakken,Jumpstyle,Jumpstyle+JumpstyleMirror,RunningMan,TStep,Stomp", "the Hard page")
-	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Glowsticks", "the Club page")
+	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Liquid", "the Club page")
 	eq(anims("Dances"), "Bounce,TwoStep,ArmSway,FistPump,Shuffle,Jump,Spin,HandsUpWave", "the Dances page stays")
 	local order = {}
 	for _, g in E.Groups do
