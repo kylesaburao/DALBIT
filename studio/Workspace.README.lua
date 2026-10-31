@@ -1865,7 +1865,16 @@ after a late load past the planned end; none while paused (a resume
 publishes it again) or while the built track loops. TrackStart is the
 real start (Transport.nextStart, pressAt, nextAt, offset). ClubRig
 doesn't step ECLIPSE's cue reader while PausedAt is set, so no cue fires in
-a pause and the map carries on from the same place. The event mode swaps
+a pause and the map carries on from the same place. A seek (a Studio and
+staff test hook, server only: a number set on ReplicatedStorage.SoundSync
+as Kit.Sound.Staff.SeekAttribute and the zone, Seek_Eclipse, from the
+Server command bar; the music Script clears it) moves the zone's track to
+that many seconds in, or from its end when negative (Playlists.seek,
+Transport.seek): TrackStart that far before now, the player's
+TimePosition, NextStart and the next track's preload as a resume sets
+them; while paused, PausedAt moves there. Clients take it as a jump:
+MusicSync re-seeks, the cue reader skips the passed cues, DjGear plans
+the mix and drops from the new start. The event mode swaps
 the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE: the hard set
 alone, EclipseIndustrialHeartbeat, EclipseGravityPulse, EclipseDarkMatter,
 EclipseAcidWasteland and EclipseHardstyle; the hall: DjPartyMesmerize and

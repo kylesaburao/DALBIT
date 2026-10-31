@@ -6,6 +6,9 @@
 --   Transport.at(start, pausedAt, now)        -- seconds into the track at server time now
 --   Transport.pause(start, now, length)       -- PausedAt for a pause at now: the place reached, within the track
 --   Transport.resume(pausedAt, now)           -- the new start for a resume at now
+--   Transport.seek(seconds, length)           -- the place a seek goes to: seconds into the track, or from its end
+--                                             -- when negative (-15: 15 s before the end), within the track; its
+--                                             -- new start is resume's from it
 --   Transport.loadAt(start, length, lead, now) -- seconds from now until the next track is loaded, lead before the end
 --   Transport.nextStart(start, length)        -- a track's natural end: when the next starts (the player's NextStart)
 --   Transport.pressAt(now, pressLead)         -- a skip or pick's start, once its track has loaded: one reach on
@@ -33,6 +36,10 @@ end
 
 function Transport.resume(pausedAt: number, now: number): number
 	return now - pausedAt
+end
+
+function Transport.seek(seconds: number, length: number): number
+	return math.clamp(if seconds < 0 then length + seconds else seconds, 0, length)
 end
 
 function Transport.loadAt(start: number, length: number, lead: number, now: number): number

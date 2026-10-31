@@ -127,6 +127,22 @@ test("a track started at a planned time plays from the time since it, and the cl
 	eq(seek, 1, "seek a second in")
 end)
 
+test("a seek: seconds in, or from the end when negative, within the track; the start that far before now", function()
+	eq(Transport.seek(4.9, LENGTH), 4.9, "into the track")
+	eq(Transport.seek(-15, LENGTH), LENGTH - 15, "15 s before the end")
+	eq(Transport.seek(LENGTH + 10, LENGTH), LENGTH, "past the end: the end")
+	eq(Transport.seek(-(LENGTH + 10), LENGTH), 0, "before the start: the start")
+	local now = 5000
+	local start = Transport.resume(Transport.seek(-15, LENGTH), now)
+	eq(start, now - (LENGTH - 15), "TrackStart")
+	eq(Transport.nextStart(start, LENGTH), now + 15, "NextStart 15 s on")
+	eq(Transport.loadAt(start, LENGTH, 10, now), 5, "the next track's load, lead before the new end")
+	eq(Transport.offset(start, now), LENGTH - 15, "the server player's TimePosition")
+	-- a client on the old start seeks to the new place
+	local _, _, seek = Transport.client(state(start, nil, now, 120, true))
+	eq(seek, LENGTH - 15, "the client re-seeks")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

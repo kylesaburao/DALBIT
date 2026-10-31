@@ -34,7 +34,11 @@
 -- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Rotation list plays at the
 -- zone's built track's volume (its first key's Assets entry), so a party list borrowed from another zone keeps this
 -- zone's level. current(zone) returns
--- the playing key, paused(zone) whether it is paused and list(zone) a copy of its list. A call for a zone not yet
+-- the playing key, paused(zone) whether it is paused and list(zone) a copy of its list. seek(zone, seconds) moves the
+-- playing track to `seconds` in (from its end when negative; Transport.seek): TrackStart that far before now, the
+-- player's TimePosition, NextStart and the next track's preload from the new start, as a resume does; while paused,
+-- PausedAt moves there instead (a Studio and staff test hook: Sound's watch on Kit.Sound.Staff.SeekAttribute).
+-- Clients take it as a jump: MusicSync re-seeks, ClubCues skips the cues passed, DjGear plans from the new start. A call for a zone not yet
 -- started, or with no playlist, does nothing and returns nil.
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused) and List_<zone> (its list, comma-joined).
@@ -284,6 +288,24 @@ function Playlists.resume(zone)
 	end
 	z.token += 1
 	play(z, z.token, z.now, z.length, nil, z.paused)
+end
+
+function Playlists.seek(zone, seconds)
+	local z = zones[zone]
+	if not (z and z.now and z.length and type(seconds) == "number") then
+		return
+	end
+	local offset = Transport.seek(seconds, z.length)
+	if z.paused then
+		z.paused = offset
+		z.player:SetAttribute("PausedAt", offset)
+		z.player.TimePosition = offset
+		publish(z)
+		return
+	end
+	-- calls off the next track's preload and start; play schedules them again from the new start
+	z.token += 1
+	play(z, z.token, z.now, z.length, nil, offset)
 end
 
 function Playlists.setList(zone, keys)

@@ -401,6 +401,38 @@ test("a skip mid drop action: PLAY's contact on the new NextStart, the drop acti
 	eq(DjPlan.late(play, play.hit + 0.2, CFG), false, "PLAY never dropped as late")
 end)
 
+test("a seek: the mix and drops move with the new TrackStart and NextStart; the old plan's one-shot is dropped", function()
+	local length, drop = 300, 120
+	local cues = ClubCues.parse(string.format("10.00 build, %.2f drop", drop))
+	local function plan(start)
+		return DjPlan.deck({
+			nextStart = Transport.nextStart(start, length), trackStart = start, mixEnd = start + 16, onAir = "A",
+			players = PLAYERS, key = "EclipseHardstyle", cues = cues, times = TIMES, cfg = CFG,
+		})
+	end
+	local before = plan(1000)
+	-- the deck DJ in the drop action at 1000 + drop, then a seek to 15 s before the end
+	local now = 1000 + drop + 0.1
+	local held = DjPlan.at(before, now) :: any
+	truthy(string.sub(held.name, 1, 7) == "DjgDrop", "the drop action showing")
+	local start = Transport.resume(Transport.seek(-15, length), now)
+	local after = plan(start)
+	eq(DjPlan.has(after, DjPlan.key(held)), false, "the old drop action is not in the new plan (faded out)")
+	local play
+	for _, x in after do
+		if x.start > start and string.sub(x.name, 1, 7) == "DjgPlay" then
+			play = x
+		end
+	end
+	near(play.start + play.hit, now + 15, "PLAY's contact on the new NextStart")
+	local d = DjPlan.drop("EclipseHardstyle", start + drop, false, "B", TIMES, CFG) :: any
+	truthy(DjPlan.has(after, DjPlan.key(d)), "the drop action at the new start's drop time")
+	-- a seek to 5 s before the drop: its action's contact 5 s on
+	start = Transport.resume(Transport.seek(drop - 5, length), now)
+	local s = DjPlan.at(plan(start), now + 5) :: any
+	near(s.start + s.hit, now + 5, "the drop action's contact on the drop")
+end)
+
 -- DjGear's plan across a track change: TrackStart and NextStart (the AudioPlayer's) and DjOnAir (ClubLife's, a Tick
 -- later on the server) may reach a client in either order; the mixes remembered by NextStart hold the PLAY
 test("a track change holds the PLAY whichever of the start and DjOnAir arrives first", function()
