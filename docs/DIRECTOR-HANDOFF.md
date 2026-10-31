@@ -14,7 +14,7 @@ follows the mouse with its utensil, click to pick and place, hinting glows, gril
 flare-ups and sides, pouring and spills, water uses, tipsy levels, NPC dining routine, CHEF and SPILL MOON).
 Item 43 is the spec; don't re-ask what it settles.
 
-The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks are in `docs/ROADMAP.md` row 6b3; assign owners at dispatch
+The brief is `docs/prompts/31-6b3-hand-eating.md`: tasks 6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel, with owners, checks, dependencies and its "Before dispatch" steps; assign owners at dispatch
 (proposed; confirm it with the user before dispatching).
 
 ## Live state (2026-10-31 evening): read this first
@@ -31,7 +31,7 @@ The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks
 - **MOONLIGHT:** holder builder1 (released 2026-10-31 to deploy what is ready). The user published with
   main at d20c6985, 65740a0e and da915cb2. Turn order: builder1 now (brief 30 wall removal, item 33 lower
   table numbers 52-64, item 36 empty settings with 40-builder1's items 40(b) and 41, brief 29 door plates);
-  then builder4 6b2 after its TestPlace4 pass 2; then builder5 6c1 last. **Push a notification on every
+  then builder4 6b2 (deploying without waiting for pass 2, which runs in parallel in TestPlace4); then builder5 6c1 last. The user, 2026-10-31: "get everything into MOONLIGHT, and let the playtests run in parallel on the test places. I want to be ready for immediate publish if everything is GO". **Push a notification on every
   save request.**
 - **6c1 turn plan (my calls, sent to builder5):** stop the 34872 serve and the main auto-pull first;
   builder5 merges one delete commit (EventsHud.client.luau and meta, ProfileParts stub, builder2's
