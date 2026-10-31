@@ -80,4 +80,14 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    A1's corner becomes a lounge pocket (rec): keep the wrap bench, and add a floating group of
    four lounge chairs round a low table off its open side, with a floor lamp and an art panel,
    seating off the walls. The rest of v3 stands. Send an A1 crop; build after the user's OK.
+11. The glass bar's walls (the user: "Also darken the lower level bar glass walls"; then, rec:
+   "Smoked bronze"): the lower floor's glass bar walls and door become warm smoked-bronze glass:
+   the lit back-bar and the people inside still show, but the walls read as dark bronze panels
+   matching HWA's walnut and brass. This is the user's yes to change that glass's Finish (or add
+   a Palette entry if no existing one fits); record it in DECISIONS. Built with the decor.
+12. The glass bar's door (the user: "Also add an accent around the door frame, because it's
+   easy to miss"; then, rec: "Lit brass frame"): a brass portal frame round the double door
+   (x 48-60), a thin warm LED line in its inner reveal, and a small backlit BAR plaque above
+   (no middle dot in its text), standing out against the smoked-bronze glass. The frame's
+   members meet flush (joints rule). Built with item 11.
 ```
