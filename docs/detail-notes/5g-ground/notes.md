@@ -23,8 +23,8 @@ b1 ran the phase and its agents, each in its own worktree off `5g-ground` with o
 The other builders' parts: b2's ceiling art (`5g-ceiling`) takes TestPlace2 and DALBIT first; b3's lift-hall light
 and hall-zone (with `Kit.LiftHall.MoonFloors`, 5g-4) come through main; b4 owns the walkers' routes and agreed the
 moved points, did the light-tight lift doors on b1's behalf, and builds the directory board (`5q-directory`) the G
-fittings clear. The director's fresh-kit (`BuildRoot`, main 63411f6) and the `joints_shell_test` fix (main 55c5f7b)
-are merged into `5g-ground`.
+fittings clear. Two of b1's agents worked on main at the director's ask: fresh-kit (`BuildRoot`, main 63411f6) and
+the `joints_shell_test` fix (`stair-test`, main 55c5f7b); both are merged into `5g-ground`.
 
 ## Integration
 

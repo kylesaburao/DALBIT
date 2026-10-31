@@ -80,7 +80,7 @@ and the survey beside it; branch `5g-ground`. The district's ground level to
 HWA's finish: the street pieces from one `StreetKit` (bronze lamps and
 seokdeung accents, benches, bins, bollards, planters, the house tree, maples,
 café sets, bikes, boards, crates, pots, carts), paving joints on the house's
-grid, the plaza with the moon ring standing in the kept pool (its reflection
+grid, the plaza with the moon ring standing in the pool west of the axis (its reflection
 built under GardenWater), the market as a pojangmacha alley under strings of
 bulbs, the decks' trim, soffit glow and wayfinding, the near towers' base
 course, every shopfront's dark ceiling with one recessed strip, sill, shade
