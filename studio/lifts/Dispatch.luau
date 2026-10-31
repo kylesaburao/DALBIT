@@ -15,8 +15,8 @@
 -- Idle -> Riding -> (Landing ->) Opening -> Open -> Closing -> Idle (or -> Riding again at once). A closing door
 -- reopens on doorOpen, on a hall call at its floor and on blocked.
 --
--- Loading. The runtime says a car is loading (loading true) while the streaming of a ride's destination has not
--- completed for every player aboard. A ride that ends at a stop while its car is loading lands with its doors shut
+-- Loading. The runtime says a car is loading (loading true) while a ride's arrival is not ready for its doors to open
+-- (the destination still streaming for a player aboard, its carried NPC riders and trays still settling). A ride that ends at a stop while its car is loading lands with its doors shut
 -- until loading turns false or cfg.arrivalLoadMax passes, then opens as any arrival.
 --
 -- Stops. A car's stops are its car calls (the HUD's floor buttons) and the hall calls locked to it (below), each at a
@@ -49,8 +49,9 @@
 --
 -- Reserving. summon (6a's arrive) takes an idle, empty car with nothing to serve, moves it to a floor with its doors
 -- closed, and reserves it until release: a reserved car takes no hall calls, leaves only for its own car calls (6a's
--- arrive from another floor: summoned there, it rides to the party's floor with its doors shut and opens there), and
--- stays open once opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
+-- arrive from another floor: summoned there, it rides to the party's floor with its doors shut), lands at its car
+-- call shut (the call served, the car idle there as if summoned there: it opens only on open), and stays open once
+-- opened. Empty repositioning happens only in summon; a hall call never moves a car but by riding.
 --
 -- Holds. An NPC ticket holds a car's open doors at its floor (hold, under a key of the caller's: its ticket) until a
 -- time it gives, at most: while any hold is live the doors stay open past their dwell, and a closing door reopens for a
@@ -115,7 +116,7 @@
 --   DoorsClosed  { floor }                   fully shut
 --   RideStart    { from, to, t0, duration, dir }  the ride begins; t0 is its start time
 --   RideEnd      { at }                      the ride is over: move the car and its riders to the floor `at`
---   CarCallServed { floor }                  the car opened at a floor its HUD had lit
+--   CarCallServed { floor }                  the car opened at a floor its HUD had lit (a reserved car: landed there)
 --   HallServed   { floor, dir }              the hall lamp at floor for way dir goes out (its car began to open there,
 --                                            or a car standing open there took it at once)
 --   Strand       { floor }                   the rider keep ran out with a player aboard: set them out in floor's hall
@@ -565,11 +566,17 @@ function Dispatch._fire(self, car)
 	end
 end
 
--- the car at the end of a ride (or of its landing): it opens there once loaded. Only a car clears its own stops, so
--- the floor it rode to is still one of them.
+-- the car at the end of a ride (or of its landing): it opens there once loaded; a reserved car lands shut, idle, its
+-- car call served. Only a car clears its own stops, so the floor it rode to is still one of them.
 function Dispatch._land(self, car)
 	assert(stopAt(self:_stopsOf(car), car.idx), "Dispatch: a ride ended at a floor that is not its car's stop")
-	if car.pending and car.state == "Riding" then
+	if car.reserved then
+		-- a reserved car's stops are its car calls alone (it takes no hall calls)
+		car.pending = false
+		car.state, car.since, car.deadline = "Idle", self.t, nil
+		car.calls[car.idx] = nil
+		self:_emit("CarCallServed", car, { floor = self.floors[car.idx] })
+	elseif car.pending and car.state == "Riding" then
 		-- the riders' destination is still loading: the doors stay shut, cfg.arrivalLoadMax at most
 		car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
 	else
