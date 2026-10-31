@@ -453,6 +453,44 @@ test("animations: every Celeb animation in Kit.Npc.Anim with its id; the once-of
 	end
 end)
 
+-- items the captures showed rendering against an intent (the catalogue names are the tests' own): the Business Coat
+-- in plain Gray renders light greige, never a black suit; Top Knot - Black is a thin flat slice on the Woman Head
+-- (docs/detail-notes/6a/catalog.md)
+local LIGHT_COAT, TOP_KNOT, WOMAN_HEAD = "Business Coat - Gray", "Top Knot - Black", "Woman Head"
+
+test("the look-check's fixes: dark suits on the bodyguards and managers; no top knot on a Woman Head", function()
+	for _, role in { "Bodyguard", "Manager" } do
+		for _, l in CelebLookData.ENTOURAGE[role] do
+			for _, it in l.layered do
+				check(it.name ~= LIGHT_COAT, l.name .. " wears the light grey coat, not a dark suit")
+			end
+		end
+	end
+	for _, e in celebLooks() do
+		check(not (e.look.head.name == WOMAN_HEAD and e.look.hair.name == TOP_KNOT), e.where .. ": the top knot on a "
+			.. "Woman Head reads as a flat slice")
+	end
+end)
+
+test("a chain or a harness is never worn under a jacket; MARA JUNG is the tallest star with her chain", function()
+	for _, e in celebLooks() do
+		local l = e.look
+		if table.find(l.garments, "Chain") or table.find(l.garments, "Harness") then
+			for _, it in l.layered do
+				check(it.kind ~= "Jacket", e.where .. ": a chain or harness under " .. it.name)
+			end
+		end
+	end
+	local mara = CelebLookData.STARS[C.Stars.mara_jung.look]
+	check(table.find(mara.garments, "Chain"), "MARA JUNG's steel chain")
+	for id, star in C.Stars do
+		if id ~= "mara_jung" then
+			local other = CelebLookData.STARS[star.look]
+			check(mara.scales.height > other.scales.height, "MARA JUNG not taller than " .. id)
+		end
+	end
+end)
+
 test("no twins: no celebrity look shares face picture, hair and skin with another look anywhere", function()
 	local seen = {}
 	local function key(l)

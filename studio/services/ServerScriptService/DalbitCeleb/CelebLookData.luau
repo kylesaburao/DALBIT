@@ -112,7 +112,6 @@ local ITEMS = table.freeze({
 	BUSINESS_COAT_SALMON = item(8516655378, "Business Coat - Salmon", "Jacket"),
 	BUSINESS_COAT_STRIPED_GRAY = item(8516648620, "Business Coat - Striped Gray", "Jacket"),
 	COLLARED_LEATHER_JACKET_BROWN = item(7192547628, "Collared Leather Jacket - Brown", "Jacket"),
-	COLLARED_LEATHER_JACKET_WHITE = item(7192546798, "Collared Leather Jacket - White", "Jacket"),
 	LEATHER_JACKET_BLACK = item(7192549218, "Leather Jacket - Black", "Jacket"),
 	LEATHER_JACKET_BROWN = item(6984767443, "Leather Jacket - Brown", "Jacket"),
 	TRENCH_COAT_BEIGE = item(7192532009, "Trench Coat - Beige", "Jacket"),
@@ -326,14 +325,17 @@ CelebLookData.STARS = table.freeze({
 		name = "MaraJung",
 		role = STAR,
 		skin = SKIN.IVORY,
-		scales = scales(0.99, 0.71, FEMALE_SHAPE),
+		scales = scales(1.05, 0.71, FEMALE_SHAPE),
 		face = ITEMS.CLASSIC_FEMALE_FACE,
-		layered = { ITEMS.WETSUIT_PANTS_BLACK, ITEMS.KNIT_SWEATER_BLACK, ITEMS.COLLARED_LEATHER_JACKET_WHITE },
+		layered = { ITEMS.WETSUIT_PANTS_BLACK, ITEMS.KNIT_SWEATER_BLACK },
 		hair = ITEMS.SHORT_AND_SLEEK_BLONDE,
 		accessories = { ITEMS.JACOBS_GLASSES },
+		-- the steel chain over the knit, no jacket: a chain is never worn under one (ClubberLookData's rule)
+		garments = { "Chain" },
 		shoes = SHOES.MILITARY_BOOTS_BLACK,
-		intent = "Avant-garde streetwear model: white collared leather jacket over a black knit, black leggings, black "
-			.. "combat boots, chunky black glasses; sleek platinum crop; ivory skin; the tallest, very slim",
+		intent = "Avant-garde streetwear model: all black, a fitted black knit with a steel neck chain and pendant "
+			.. "over it, black leggings, black combat boots, chunky black glasses; sleek platinum crop; ivory skin; "
+			.. "the tallest star, very slim",
 	}),
 	UnbrokenKaede = look(FEMALE_BUILD, {
 		name = "UnbrokenKaede",
@@ -407,12 +409,12 @@ CelebLookData.ENTOURAGE = table.freeze({
 			skin = SKIN.LIGHT_WARM,
 			scales = scales(1.05, 0.93, MALE_SHAPE),
 			face = ITEMS.MAX_FACE,
-			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_GRAY },
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 			hair = ITEMS.CURLY_FADE_BLACK,
 			garments = { "Earpiece" },
 			shoes = SHOES.DRESS_BLACK,
-			intent = "Bodyguard in a dark suit: dark grey jacket over a near-black shirt, black trousers, black dress "
-				.. "shoes, a coiled earpiece; black curly fade; light warm skin; broad",
+			intent = "Bodyguard in a dark suit: charcoal pinstripe jacket over a near-black shirt, black trousers, "
+				.. "black dress shoes, a coiled earpiece; black curly fade; light warm skin; broad",
 		}),
 		look(MALE_BUILD, {
 			name = "Ryota",
@@ -420,12 +422,12 @@ CelebLookData.ENTOURAGE = table.freeze({
 			skin = SKIN.IVORY,
 			scales = scales(1.04, 0.92, MALE_SHAPE),
 			face = ITEMS.GOOD_INTENTIONED,
-			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_GRAY },
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 			hair = ITEMS.SHORT_AND_SLEEK_BLACK,
 			garments = { "Earpiece" },
 			shoes = SHOES.DRESS_BLACK,
-			intent = "Bodyguard in a dark suit: dark grey jacket over a near-black shirt, black trousers, black dress "
-				.. "shoes, a coiled earpiece; short sleek black hair; ivory skin; broad",
+			intent = "Bodyguard in a dark suit: charcoal pinstripe jacket over a near-black shirt, black trousers, "
+				.. "black dress shoes, a coiled earpiece; short sleek black hair; ivory skin; broad",
 		}),
 		look(MALE_BUILD, {
 			name = "Kwame",
@@ -433,12 +435,12 @@ CelebLookData.ENTOURAGE = table.freeze({
 			skin = SKIN.EBONY,
 			scales = scales(1.06, 0.94, MALE_SHAPE),
 			face = ITEMS.DR_SMYTH_FACE_76382978,
-			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_GRAY },
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 			hair = ITEMS.CURLY_FADE_BLACK,
 			garments = { "Earpiece" },
 			shoes = SHOES.DRESS_BLACK,
-			intent = "Bodyguard in a dark suit: dark grey jacket over a near-black shirt, black trousers, black dress "
-				.. "shoes, a coiled earpiece; black curly fade, stubble; ebony skin; the broadest",
+			intent = "Bodyguard in a dark suit: charcoal pinstripe jacket over a near-black shirt, black trousers, "
+				.. "black dress shoes, a coiled earpiece; black curly fade, stubble; ebony skin; the broadest",
 		}),
 		look(FEMALE_BUILD, {
 			name = "Bomi",
@@ -446,12 +448,12 @@ CelebLookData.ENTOURAGE = table.freeze({
 			skin = SKIN.TAN,
 			scales = scales(0.99, 0.8, FEMALE_SHAPE),
 			face = ITEMS.LUMBER_JESSIE_FACE,
-			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_GRAY },
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.FANCY_BUTTON_DOWN_GRAY, ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 			hair = ITEMS.BLACK_BUN,
 			garments = { "Earpiece" },
 			shoes = SHOES.DRESS_BLACK,
-			intent = "Bodyguard in a dark suit: dark grey jacket over a near-black shirt, black trousers, black dress "
-				.. "shoes, a coiled earpiece; tight black bun; tan skin; tall and square",
+			intent = "Bodyguard in a dark suit: charcoal pinstripe jacket over a near-black shirt, black trousers, "
+				.. "black dress shoes, a coiled earpiece; tight black bun; tan skin; tall and square",
 		}),
 	}),
 	-- a manager with a tablet (48); the whole of UNBROKEN brings two (71)
@@ -462,13 +464,14 @@ CelebLookData.ENTOURAGE = table.freeze({
 			skin = SKIN.LIGHT_NEUTRAL,
 			scales = scales(0.95, 0.74, FEMALE_SHAPE),
 			face = ITEMS.CLASSIC_FEMALE_FACE,
-			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.SHIRT_DRESS_SHIRT_PASTEL_BLUE, ITEMS.BUSINESS_COAT_GRAY },
+			layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.SHIRT_DRESS_SHIRT_PASTEL_BLUE,
+				ITEMS.BUSINESS_COAT_STRIPED_GRAY },
 			hair = ITEMS.BLACK_SYMMETRICAL_BOB,
 			accessories = { ITEMS.HAND_KNIT_FRAMES },
 			garments = { "Tablet" },
 			shoes = SHOES.FLATS_BLACK,
-			intent = "Manager: dark grey blazer over a pale slate shirt, black trousers, black flats, round frames, a "
-				.. "tablet in hand; sleek black bob; light neutral skin",
+			intent = "Manager: charcoal pinstripe blazer over a pale slate shirt, black trousers, black flats, round "
+				.. "frames, a tablet in hand; sleek black bob; light neutral skin",
 		}),
 		look(MALE_BUILD, {
 			name = "Sejin",
@@ -494,11 +497,12 @@ CelebLookData.ENTOURAGE = table.freeze({
 			scales = scales(0.96, 0.73, FEMALE_SHAPE),
 			face = ITEMS.HONEY_FACE,
 			layered = { ITEMS.CHIFFON_SKIRT_BLACK, ITEMS.TIE_FRONT_TOP_WHITE, ITEMS.LEATHER_JACKET_BLACK },
-			hair = ITEMS.TOP_KNOT_BLACK,
+			hair = ITEMS.MEDIUM_MIDDLE_PART_BLACK,
 			garments = { "GarmentBag" },
 			shoes = SHOES.FLATS_BLACK,
 			intent = "Stylist: black leather jacket over a white tie-front top and a long black chiffon skirt, black "
-				.. "flats, a black garment bag over the shoulder; black top knot; light beige skin",
+				.. "flats, a black garment bag over the shoulder; black middle-parted hair to the shoulders; light "
+				.. "beige skin",
 		}),
 		look(MALE_BUILD, {
 			name = "Gunwoo",
