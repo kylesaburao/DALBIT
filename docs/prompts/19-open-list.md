@@ -37,8 +37,14 @@ builder1: see the unseen items in Play (TestPlace)
    the DJ front light, and the DJs' look against the LED wall.
 2. For each: pass, or a defect with evidence. Fix defects that are clearly bugs (time-boxed);
    anything that is a look or feel judgement goes to the director with a capture, since the
-   user judges motion live. If a two-client test can't be run through the MCP, say so and give
-   the user's manual steps instead.
+   user judges motion live. Two-client checks: see item 9.
+9. No manual tests by the user (the user, 2026-10-31: "I am not going to be testing manually").
+   Where MCP Play is single-client (AdjustSpeed replication, the Jumpstyle JOIN), verify without
+   the user: drive the real server code path with a scripted second participant in Play (a
+   stand-in rig or a mocked Player through the same remotes and handlers), check what a second
+   client would receive (replicated attributes, AnimationTrack speed, remote payloads), and
+   review the client code that consumes it. Report which parts were verified live and which
+   only by code reading. Never hand the user test steps.
 
 builder2: the small text (holds MOONLIGHT first)
 3. The L5 lantern's MOONLIGHT text is too small: make it read clearly at the lantern's normal
@@ -46,6 +52,11 @@ builder2: the small text (holds MOONLIGHT first)
 4. The lobby directories use fixed 10 px text: make them scale with their surface
    (the screen-UI and text rules in docs/ops/rules.md) so they read clearly.
    Then tell the director you have released MOONLIGHT.
+10. The directory plate's layout (the user, 2026-10-31, rec: "Two columns"): venues under each
+   floor in two columns: the title, then "151층" with "화 HWA" beside it, then "150층" with
+   "화 HWA" beside it and "ECLIPSE" under it; 4 rows, the text sized from the plate (about
+   0.33 stud), the floor numbers aligned like the lift halls' directory boards. Only the
+   directory changes, not the restroom, stair or staff plates that share its style.
 
 builder3: b3's leftovers
 5. Remove Kit.Display.Font and Kit.Display.FontWeight (nothing should still read them;
@@ -61,4 +72,15 @@ builder3: b3's leftovers
    brief 18 item 22 ("follow the sky") and report to the director what happens now and
    whether it matches item 22, with a recommendation. Change nothing until the director
    relays the user's answer.
+11. Item 8's answer (the user, 2026-10-31, rec: "Count the skipped nights"): when a staff
+   event ends, the dusks the clock passed during its hold are counted, so automatic events
+   stay on nights 3, 6, 9 whatever staff do (brief 18 item 15); a plain staff time hold still
+   freezes the count (item 22); if the release lands inside an event night, that night's
+   auto event takes over (5q-en-4); an event night wholly inside a staff event is folded into
+   it. The EVENTS countdown and the early DJs' untilEvent count on the clock during the hold.
+   The sky's look is unchanged. Add a test pinning the count after release.
+12. Item 7's lens (the user, 2026-10-31, against rec: "Lens follows the beam"): each laser
+   unit's lens lights in the colour its beam is firing (white, blue or red, from the existing
+   light colours) and goes dark when the beam is off; driven with the beams, not a static
+   Finish. The beams themselves are unchanged. Still a MOONLIGHT write after the release.
 ```
