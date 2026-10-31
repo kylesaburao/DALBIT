@@ -2,9 +2,10 @@
 -- the maps' data (docs/ops/release-check.md). Run from the repo root:
 --     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
 --       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
--- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings and Kit.Sound.Playlists.Eclipse), of b4's
--- measured cue lists and the file names in their folder (the loudness logs, <key>.csv). The test of the real maps
--- fails when a Cues key is not on ECLIPSE's playlist, when a Kit string is not its track's "High confidence only (no
+-- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings, Kit.Sound.Playlists.Eclipse and
+-- Kit.Sound.Party.Eclipse: ECLIPSE's playlist, below, is both), of b4's measured cue lists and the file names in their
+-- folder (the loudness logs, <key>.csv). The test of the real maps fails when a Cues key is not on ECLIPSE's playlist,
+-- when a Kit string is not its track's "High confidence only (no
 -- builds)" string in cues.md, when an entry doesn't read, or when its count is not that track's high-confidence rows
 -- other than builds. It warns (and passes) for a playlist track with no map, which plays on the rig's loudness
 -- detector, for a track with no log, and for a cues.md section or log of a key off the playlist; each message points
@@ -129,6 +130,27 @@ test("no double fire: a still or slow player fires a cue once early and once due
 	truthy(e3 == "" and d3 == "drop", "due " .. d3)
 	local e4, d4 = p.at(20.2, 0.2)
 	truthy(e4 == "" and d4 == "", "fired again after it")
+end)
+
+test("the staff's pause: a reader not stepped while paused carries on from the same place, each cue once", function()
+	-- ClubRig skips the step while the player carries PausedAt; the resume's first frame is one frame on from the last
+	local p = player("A", MAP)
+	local early, due = p.play(0, 19.95)
+	truthy(#early == 2 and early[2]:find("drop") and #due == 1, "before the pause: " .. table.concat(early, "; "))
+	local e, d = p.at(19.95 + DT, DT)
+	truthy(e == "" and d == "", "the resume's first frame fired the early drop again")
+	early, due = p.play(19.95 + 2 * DT, 20.5)
+	truthy(#early == 0 and #due == 1 and due[1]:find("drop"), "the drop due once on its time: " .. table.concat(due, "; "))
+end)
+
+test("the staff's pause with a seek on the resume: what the seek passes is skipped", function()
+	local p = player("A", MAP)
+	p.play(0, 19)
+	-- a copy that lost its place past tolerance seeks back to PausedAt on the resume (beyond the seek limit)
+	local e, d = p.at(19.5, DT)
+	truthy(e == "" and d == "", "fired across the resume's seek")
+	local early, due = p.play(19.5 + DT, 20.5)
+	truthy(#early == 1 and early[1]:find("drop") and #due == 1, "the drop once: " .. table.concat(early, "; "))
 end)
 
 test("cues together in one frame fire in time order", function()
@@ -312,8 +334,15 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 	for key, map in string.gmatch(block, "(%w+) = \"([^\"]*)\"") do
 		kit[key] = map
 	end
-	local playlist = string.match(kitSrc, "\n\tEclipse = { (\"[^}]*\") },")
-	truthy(playlist, "no Kit.Sound.Playlists.Eclipse in Kit")
+	-- every track ECLIPSE plays: its playlist and its party list (the event mode's, mixed into its normal nights)
+	local lists = {}
+	for _, name in { "Playlists", "Party" } do
+		local listBlock = string.match(kitSrc, "\nKit%.Sound%." .. name .. " = {\n(.-)\n}")
+		local list = listBlock and string.match(listBlock, "\tEclipse = { (\"[^}]*\") },")
+		truthy(list, "no Kit.Sound." .. name .. ".Eclipse in Kit")
+		table.insert(lists, list)
+	end
+	local playlist = table.concat(lists, ", ")
 	local files, onList, problems = {}, {}, {}
 	for name in string.gmatch(cueFiles, "[^\n]+") do
 		files[name] = true
@@ -361,8 +390,8 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 	end
 	for key in kit do
 		if not onList[key] then
-			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse (remove its map, or add the "
-				.. "track to the playlist)")
+			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse or Party.Eclipse (remove its "
+				.. "map, or add the track to a list)")
 		end
 	end
 	for key in string.gmatch(cuesMd, "\n### (%w+)\n") do

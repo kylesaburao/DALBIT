@@ -49,14 +49,20 @@
 --   "Off"    every rig light, panel, line (the halo's glow and the corona too), beam and the haze dark.
 -- Cue maps (docs/detail-notes/eclipse-cues/README.md): while the set plays a track with a cue map (ReplicatedStorage.
 -- ClubLife's CueMap_<key> for the player's Track attribute), ReplicatedStorage.DalbitClub.ClubCues reads it against the
--- player's TimePosition, skipping whatever a seek or a track change passes (SeekJump). Under "Music" what ramps
--- starts CueLead seconds ahead of a cue, so the lasers' fan is open enough to read on its time, and what is instant
--- lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from CueLead ahead and
--- its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
+-- player's TimePosition, skipping whatever a seek or a track change passes (SeekJump); while the player carries PausedAt
+-- (the staff's pause) the reader is not stepped, and on the resume it carries on from where it stopped. Under
+-- "Music" what ramps starts CueLead seconds ahead of a cue, so the lasers' fan is open enough to read on its time, and
+-- what is instant lands on the time itself: a drop cue's burst (the lasers, the heads' opening and beams) rises from
+-- CueLead ahead and its flashes, wash cut and count come on the time; a burst cue starts a peak's burst CueLead ahead; a break cue ends
 -- the drop and the burst on its time (the rig has no look of its own for falling energy); a build cue does nothing.
 -- The detector then starts no drop of its own, and no peak within CuePeakWindow of a burst cue's time (so the two never
 -- double; elsewhere its peaks run), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
 -- before those values are here) keeps the detector.
+-- Reduce motion: while the local player's reduce motion setting is on (the player attribute that
+-- ReplicatedStorage.ClubLife's ReduceMotion names; Kit.Settings), nothing flashes: the heads hold their wash through a drop and under "Strobe", the
+-- strobes stay dark, and under "Strobe" glow steadily at ClubLife's CalmFlash of their brightness; the lasers' fan and
+-- the head beams rise over LaserFade and BeamEase instead of a flash gap; a drop crossfades the wash's colour instead
+-- of cutting it. Read each frame, so it follows the setting at once.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -374,8 +380,14 @@ RunService.RenderStepped:Connect(function(dt)
 	-- passed; its cues act under "Music" only, without the detector's settling and cooldowns (those guard its own
 	-- guesses; the flashes keep their FlashMaxRate cap)
 	local life = ReplicatedStorage:FindFirstChild("ClubLife")
+	-- reduce motion, this player's (the player attribute ClubLife's ReduceMotion names)
+	local calmName = life and life:GetAttribute("ReduceMotion")
+	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 	local holdDrops, holdPeaks = false, false
-	if music and life and life:GetAttribute("CueLead") then
+	if music and music:GetAttribute("PausedAt") ~= nil then
+		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
+		-- the same place on the resume (a seek there re-indexes it, as any seek does)
+	elseif music and life and life:GetAttribute("CueLead") then
 		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
 		local early, due
 		early, due, holdDrops, holdPeaks = ClubCues.step(cueReader, track,
@@ -417,24 +429,27 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
-	if down and clock - lastFlash >= flashGap then
+	-- the flashes: none with reduce motion on, the heads holding their wash instead
+	local strobing = down and not calm
+	if strobing and clock - lastFlash >= flashGap then
 		lastFlash = clock
 	end
-	local flashing = down and clock - lastFlash < flashOn
+	local flashing = strobing and clock - lastFlash < flashOn
 	local off, hold = cue == "Off", cue == "Hold"
 	local glow = off and 0 or (hold or cue == "Scan") and 1 or lvl
 	-- the lasers' fan (moved up from the lasers: the heads' beams and wash open with it): dark under "Off"; under
 	-- "Music" full through a burst, else dark; on under the other cues. It rises to full over a flash gap and
 	-- falls over laserFade, each a linear ramp shown through a cosine ease, so it never flashes
 	local fanOn = cue ~= "Music" or burst
-	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
+	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and not calm and flashGap or laserFade))
 	-- item 17: the burst's opening, eased as the lasers' fade is
 	local open = (1 - math.cos(TURN / 2 * fan)) / 2
 	-- the head beams' level: full with the fan (a burst, or a cue other than "Music"), beamSoft while the swell's lift
 	-- is over beamSwell (the set's louder passages), else none; it rises to full over a flash gap and otherwise eases
 	-- over beamEase, shown through a cosine ease, so it never flashes
 	local beamTarget = off and 0 or fanOn and 1 or swellLift > beamSwell and beamSoft or 0
-	beamLvl = approach(beamLvl, beamTarget, dt / (beamTarget == 1 and beamLvl < 1 and flashGap or beamEase))
+	beamLvl = approach(beamLvl, beamTarget,
+		dt / (beamTarget == 1 and beamLvl < 1 and not calm and flashGap or beamEase))
 	local shaft = (1 - math.cos(TURN / 2 * beamLvl)) / 2
 	-- the wash's breath with the swell (as the halo's glow)
 	local breath = off and 0 or hold and 1 or glowMin + (1 - glowMin) * swellLift
@@ -444,7 +459,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local dropping, bursting = clock < dropUntil, burst
 	local mixNow = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
 	if cue == "Music" then
-		if dropping and not wasDrop then
+		if dropping and not wasDrop and not calm then
 			-- cut to the colour the room is not mostly in now
 			washTo = mixNow < 1 / 2 and 1 or 0
 			washFrom, fadeAt, phraseAt = washTo, -math.huge, t
@@ -510,11 +525,11 @@ RunService.RenderStepped:Connect(function(dt)
 		-- the two hot cores; opening with the burst to the ClubHead pool on the level; drop flashes white
 		local full = headMin + (1 - headMin) * glow
 		local rest = washLevel * breath
-		local on = off and 0 or down and (flashing and headFlash or 0) or rest + (full - rest) * open
+		local on = off and 0 or strobing and (flashing and headFlash or 0) or rest + (full - rest) * open
 		local hot = ((1 + math.cos(2 * (TURN * t / coreTurn - e.around))) / 2) ^ coreSharp
 		local glint = (washLens + (1 - washLens) * hot) * breath
-		local lit = off and 0 or down and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
-		local flash = down and flashing
+		local lit = off and 0 or strobing and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
+		local flash = strobing and flashing
 		if e.light then
 			e.light.Brightness = headBright * on
 			e.light.Angle = washAngle + (burstAngle - washAngle) * open
@@ -584,13 +599,14 @@ RunService.RenderStepped:Connect(function(dt)
 			q[2].Color = washColor
 		end
 	end
-	-- the strobes
+	-- the strobes; with reduce motion on, dark, and under "Strobe" a steady glow at ClubLife's CalmFlash
+	local glowing = calm and cue == "Strobe" and life and life:GetAttribute("CalmFlash") or 0
 	for _, s in strobes do
 		local lit = flashing and not off
 		if s.light then
-			s.light.Brightness = lit and strobeBright or 0
+			s.light.Brightness = lit and strobeBright or strobeBright * glowing
 		end
-		s.part.Transparency = lit and 0 or dim
+		s.part.Transparency = lit and 0 or dim * (1 - glowing)
 	end
 	-- the LED walls: their patterns in turn, LedMode seconds each
 	local pattern = ledPatterns[math.floor(t / ledMode) % #ledPatterns + 1]
@@ -697,3 +713,67 @@ RunService.RenderStepped:Connect(function(dt)
 	rig:SetAttribute("Burst", burst)
 	rig:SetAttribute("Drop", drops)
 end)
+
+-- ---- VIP dance inlay (begin) ----
+-- The VIP dance inlay's tiles (the DanceTile parts of the model the ObjectValue VipDance names; they stream in with
+-- the lower floor, so they may not be here yet) pulse on the club signal the handler above sets on the rig: each
+-- drop's start (Drop counting up) flashes them to VipDanceFlash at once, and each burst's start (Burst turning on)
+-- CueLead seconds later, so a burst cue's flash lands on its time and a mapped drop's early rise (its burst starts
+-- CueLead ahead) gives way to the drop's own flash on its time; at most FlashMaxRate flashes a second, each
+-- falling away over VipDanceDecay seconds (exponentially); between flashes they
+-- breathe at VipDanceBase, lifted by VipDanceSwell of the swell (Swell) and VipDanceBeat of the bass beat (Beat). The
+-- track's cue map and the loudness detector both act through that signal, so on a track with no map the detector's
+-- drops and peaks flash them. Under the cue "Off" they are dark, under "Hold" steady at the top of their breath. While
+-- the local player has reduce motion on (the player attribute ClubLife's ReduceMotion names) they glow steady at VipDanceStill instead of pulsing. A
+-- glow g shows as Transparency Dim * (1 - g), as the rig's other LED parts. The values come from
+-- ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as built.
+do
+	local danceRef = script:FindFirstChild("VipDance")
+	-- the flash (0..1), this block's clock, its last flash (clock), the Drop count and Burst it last saw, and when a
+	-- burst's start is due to flash (clock; nil for none)
+	local danceFlash, danceClock, danceLastFlash, danceDrops, danceBurst = 0, 0, -math.huge, nil, nil
+	local dancePending = nil
+	RunService.RenderStepped:Connect(function(dt)
+		danceClock += dt
+		local floor = danceRef and danceRef.Value
+		local life = ReplicatedStorage:FindFirstChild("ClubLife")
+		if not (floor and life and life:GetAttribute("VipDanceBase")) then
+			return
+		end
+		local dropCount, bursting = rig:GetAttribute("Drop") or 0, rig:GetAttribute("Burst") == true
+		local dropStarts = danceDrops ~= nil and dropCount > danceDrops
+		if danceBurst == false and bursting and not dropStarts then
+			dancePending = danceClock + (life:GetAttribute("CueLead") or 0)
+		end
+		if dropStarts or (dancePending and danceClock >= dancePending) then
+			dancePending = nil
+			if danceClock - danceLastFlash >= flashGap then
+				danceFlash, danceLastFlash = 1, danceClock
+			end
+		end
+		danceDrops, danceBurst = dropCount, bursting
+		danceFlash *= math.exp(-dt / life:GetAttribute("VipDanceDecay"))
+		local cue = rig:GetAttribute("Cue") or "Music"
+		local calmName = life:GetAttribute("ReduceMotion")
+		local still = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
+		local base, swellShare, beatShare =
+			life:GetAttribute("VipDanceBase"), life:GetAttribute("VipDanceSwell"), life:GetAttribute("VipDanceBeat")
+		local danceGlow
+		if cue == "Off" then
+			danceGlow = 0
+		elseif still then
+			danceGlow = life:GetAttribute("VipDanceStill")
+		elseif cue == "Hold" then
+			danceGlow = base + swellShare + beatShare
+		else
+			local breath = base + swellShare * (rig:GetAttribute("Swell") or 0) + beatShare * (rig:GetAttribute("Beat") or 0)
+			danceGlow = breath + (life:GetAttribute("VipDanceFlash") - breath) * danceFlash
+		end
+		for _, p in floor:GetChildren() do
+			if p:IsA("BasePart") and p.Name == "DanceTile" then
+				p.Transparency = dim * (1 - danceGlow)
+			end
+		end
+	end)
+end
+-- ---- VIP dance inlay (end) ----

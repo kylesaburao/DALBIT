@@ -40,6 +40,7 @@
 --       (uses[i]: how many wear look i now, nil for none), so every look is worn once before any twice; among those, the
 --       least near (near[i]: how close look i's wearers are, 0 or nil for none or far, higher nearer), so a look worn
 --       again goes where it is not seen with its twin; then at random (rng), or the lowest index with no rng
+--   HouseRules.addWorn(uses, worn)     -- a copy of uses with worn's counts (look index -> wearers elsewhere) added
 --   HouseRules.roster(looks, n, kindOf, rng) -- n looks from a pool, worn again past its size: each kind (kindOf(look),
 --       such as the build's head) keeps its share of the pool in the n (largest remainders), and within a kind every
 --       look is taken once before any twice (takeLook)
@@ -254,6 +255,14 @@ function HouseRules.floorAt(z: number, floors: { [string]: { z: number } }): str
 		end
 	end
 	return best
+end
+
+function HouseRules.addWorn(uses: { [number]: number }, worn: { [number]: number }): { [number]: number }
+	local out = table.clone(uses)
+	for i, n in worn do
+		out[i] = (out[i] or 0) + n
+	end
+	return out
 end
 
 function HouseRules.takeLook(count: number, uses: { [number]: number }, rng, near: { [number]: number }?): number?

@@ -1,22 +1,23 @@
--- Part garments for the house's uniforms (phase 6a, the user's round 4, Q14): the pieces no Roblox-made catalogue item
--- gives (the long apron, the chef coat's front, the waistcoat), built from Parts welded to a built R15 rig, so they
--- move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the offline tests can read
+-- Part garments (phase 6a, the user's round 4, Q14; the harness phase 5q): the pieces no Roblox-made catalogue item
+-- gives (the house uniforms' long apron, chef coat front and waistcoat; the club looks' leather harness), built from
+-- Parts welded to a built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the offline tests can read
 -- KINDS.
 --
---   Garments.KINDS                    -- { [kind] = true }: Apron, ChefFront, Waistcoat
+--   Garments.KINDS                    -- { [kind] = true }: Apron, ChefFront, Harness, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
--- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton. A cloth piece takes its entry's colour in Cloth;
--- a button takes its entry's material and colour.
+-- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing. A cloth piece takes its
+-- entry's colour in Cloth; a button, a harness strap and its ring take their entry's material and colour. HarnessFit:
+-- the harness's fit fractions.
 --
--- Fit: every size and offset is a fraction (CONSTANTS) of the rig's own parts at rest (UpperTorso, LowerTorso,
+-- Fit: every size and offset is a fraction (CONSTANTS, the harness's HarnessFit) of the rig's own parts at rest (UpperTorso, LowerTorso,
 -- LeftUpperLeg), so a garment fits any body and any body scale. Each piece is welded (a Weld, C0 its place in the
 -- torso part's frame) to the torso part it hangs from: the apron to LowerTorso (it moves with the hips), the chef
--- front and the waistcoat to UpperTorso. Pieces are massless and take no collision, query or touch, and cast shadows.
--- Scale: the Life script dresses inside HouseLooks.build, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
+-- front, the waistcoat and the harness to UpperTorso. Pieces are massless and take no collision, query or touch, and cast shadows.
+-- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
 -- the pieces and their welds with the rig; dressing an already scaled rig fits it too, since sizes come from its parts.
 -- In a torso part's frame the rig faces -Z and its right is +X.
 -- Mirror of studio/npc/Garments.luau in the project folder.
@@ -191,12 +192,66 @@ local function waistcoat(ctx: Ctx, model: Model)
 	end
 end
 
+-- a strap piece from a to b in part's frame (both points on its centre line): the part's Z runs along the strap, its Y
+-- along `normal` (the strap's thin side faces the body), so size is (width, thickness, length)
+local function strapBetween(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, normal: Vector3,
+	width: number, thick: number, entry)
+	local at = CFrame.lookAt((a + b) / 2, b, normal)
+	return piece(ctx, part, name, Vector3.new(width, thick, (b - a).Magnitude), at, entry, nil)
+end
+
+-- the harness on UpperTorso (cfg.HarnessFit's fractions of the part): a band round the ribs, two straps from it up the
+-- chest, over the top of each shoulder (on the trapezius, out from the neck) and down the back to the band, and a short
+-- chest strap between the front straps with a ring at its middle; straps in cfg.Harness, the ring in cfg.HarnessRing
+-- (each its entry's material)
+local function harness(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.HarnessFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local thick = CONSTANTS.CLOTH * s.Z
+	local off = fit.Standoff * s.Z
+	local strap = fit.Strap * s.X
+	local entry = cfg.Harness
+	local band = -s.Y / 2 + fit.Band * s.Y
+	local shoulder = -s.Y / 2 + fit.Shoulder * s.Y
+	-- the band hugs the narrower waist: its own width and depth, a cloth thickness off them
+	local bw, bd = fit.BandWidth * s.X, fit.BandDepth * s.Z
+	local bandFront = -(bd / 2 + off + thick / 2)
+	local bandBack = bd / 2 + off + thick / 2
+	piece(ctx, upper, "BandFront", Vector3.new(bw + 2 * off, strap, thick), CFrame.new(0, band, bandFront), entry, nil)
+	piece(ctx, upper, "BandBack", Vector3.new(bw + 2 * off, strap, thick), CFrame.new(0, band, bandBack), entry, nil)
+	-- the straps run from the band up to the chest's and the back's full depth
+	local chestFront = -(s.Z / 2 + off + thick / 2)
+	local chestBack = s.Z / 2 + off + thick / 2
+	for _, sx in { -1, 1 } do
+		local tag = if sx < 0 then "Left" else "Right"
+		piece(ctx, upper, "Band" .. tag, Vector3.new(thick, strap, bd + 2 * off),
+			CFrame.new(sx * (bw / 2 + off + thick / 2), band, 0), entry, nil)
+		local x = sx * fit.StrapX * s.X
+		strapBetween(ctx, upper, "Front" .. tag, Vector3.new(x, band, bandFront), Vector3.new(x, shoulder, chestFront),
+			-Vector3.zAxis, strap, thick, entry)
+		strapBetween(ctx, upper, "Back" .. tag, Vector3.new(x, band, bandBack), Vector3.new(x, shoulder, chestBack),
+			Vector3.zAxis, strap, thick, entry)
+		-- over the shoulder's top, front to back, lying on it
+		strapBetween(ctx, upper, "Shoulder" .. tag, Vector3.new(x, shoulder, chestFront),
+			Vector3.new(x, shoulder, chestBack), Vector3.yAxis, strap, thick, entry)
+	end
+	-- the chest strap between the front straps, one thickness out, and the ring at its middle facing out
+	local chest = -s.Y / 2 + fit.Chest * s.Y
+	local reach = (chest - band) / (shoulder - band) -- how far up the front straps the chest strap crosses
+	local z = bandFront + (chestFront - bandFront) * reach - thick
+	piece(ctx, upper, "Chest", Vector3.new(2 * fit.StrapX * s.X, strap, thick), CFrame.new(0, chest, z), entry, nil)
+	button(ctx, upper, "Ring", 0, chest, z - thick / 2, fit.Ring * s.X, cfg.HarnessRing)
+end
+
 local DRESS = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
 	end,
 	ChefFront = chefFront,
 	Waistcoat = waistcoat,
+	Harness = harness,
 })
 
 local kinds = {}

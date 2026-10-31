@@ -42,7 +42,6 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
-local Plan = require(DalbitBuild:WaitForChild("Plan"))
 local DistrictPlan = require(ServerStorage:WaitForChild("DalbitContext"):WaitForChild("DistrictPlan"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
@@ -70,7 +69,6 @@ folder.Parent = workspace
 -- the house's body and walk values, at the plan's walking pace (its crossings are timed at it)
 local cfg = table.clone(Kit.Npc)
 cfg.WalkSpeed = SPEED
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { folder }
 
 local routes = StreetRoute.build(DistrictPlan, S)

@@ -22,16 +22,54 @@ The hall's playlist, shuffled by the server.
 
 ## Event mode: hall party candidates
 
-Three upbeat house tracks for the hall DJ's party-night playlist, not yet in the game and not yet auditioned. All
-three are APM Music (the Roblox-held library, like Mellowment and Piano Bar Jazz (b)). Lengths are the Creator Store
-API's whole seconds. The track data gives no vocal flag; by album these are production-music instrumentals, but
-that is unheard. To add one, follow [adding-music.md](adding-music.md).
+Chosen (the user, 2026-10-30): **Mesmerize** (86296207348812) and **Moon** (138773736757090), the hall's event set (`Kit.Sound.Party.Dj`). Not chosen: Use It Or Lose It (105843180106661).
 
-| Name | Store link | Length | Why it fits |
+Three upscale-nightlife tracks for the hall DJ's party-night playlist: mature, sleek, steady four-on-the-floor, dark to
+warm. Not yet in the game and not yet auditioned. All three are APM Music (the Roblox-held library, like Mellowment
+and Piano Bar Jazz (b)). Lengths are the Creator Store API's whole seconds. These albums carry no mood tags and no
+descriptions, so the fit is judged from title, album and genre only; vocals are unchecked (APM production-music
+albums are normally instrumental). To add one, follow [adding-music.md](adding-music.md).
+
+Rejected (the user, 2026-10-30): Classy Deep House (1836048714), Sunset Vibes (1842632976), Shiny Dance Floor (1835974840), "They are childish."
+
+| Name | Store link | Length | Why it reads mature |
 |---|---|---|---|
-| Classy Deep House (APM, AXS) | https://create.roblox.com/store/asset/1836048714 | 157 s | Album "THIS IS DEEP HOUSE", genre deep-house; the closest match to the hall's current deep-house sound, with more drive for a party. |
-| Sunset Vibes (APM, Stewart Harold Draper) | https://create.roblox.com/store/asset/1842632976 | 156 s | Album "TECH HOUSE EUPHORIA", genre tech-house; an uplifting rooftop-at-dusk feel, a step up in energy without the hard edge of ECLIPSE's techno. |
-| Shiny Dance Floor (APM, Nicolas Baudino) | https://create.roblox.com/store/asset/1835974840 | 181 s | Album "NU DISCO", genre disco; a polished nu-disco groove for a different colour from the deep-house tracks. |
+| Use It Or Lose It (APM, Luka) | https://create.roblox.com/store/asset/105843180106661 | 202 s | Album "PROGRESSIVE DEEP HOUSE", genre deep-house; progressive deep house is the sleek, steady-groove end of house, the hall's own genre. |
+| Mesmerize (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/86296207348812 | 248 s | Album "Analog Melodic Techno", genre edm; analog melodic techno is hypnotic and dark-to-warm, close to ECLIPSE's register but with melody; a title that signals trance-like, not playful. |
+| Moon (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/138773736757090 | 200 s | Same album; a night-themed melodic techno cut with the same analog palette. |
+
+## ECLIPSE hard techno
+
+Chosen (the user, 2026-10-30): all five below, ECLIPSE's hard set (`Kit.Sound.Party.Eclipse`, keys
+`EclipseIndustrialHeartbeat`, `EclipseGravityPulse`, `EclipseDarkMatter`, `EclipseAcidWasteland`, `EclipseHardstyle`;
+DECISIONS 5q-b3-5).
+
+- **Normal nights**: ECLIPSE plays the club set (its table below) and the hard set mixed, about 70% club and 30% hard
+  by plays (`Kit.Sound.PartyShare.Eclipse`), never a hard track right after another (so never the same one twice
+  running).
+- **Event mode** (staff-toggled): the hard set alone; turning it off brings the normal mix back.
+- **Staff**: each hard track is a pick chip in the STAFF panel's MUSIC ECLIPSE and a `/music eclipse pick` title.
+- **Cue maps**: pending, one per track (b4 logs them, [adding-music.md](adding-music.md) section 3). Until a track has
+  one, the light rig runs it on the loudness-detector fallback, and the cues gate warns for it.
+
+The brief for the search: hard, industrial and peak-time techno, fast and pounding, edging toward Schranz or hardstyle,
+dark and adult. The library data gives no BPM, so BPM is unknown for all five. The albums carry no mood tags, so the fit is
+judged from title, album, genre and artist only; vocals are unchecked. Roblox's own library (APM) has almost no hard
+techno, so four of the five are DistroKid (artist-distributed, and in principle withdrawable by the artist, as noted
+in `docs/detail-notes/5d/audio-candidates.md`); the APM one is the exception. Lengths are the Creator Store API's
+whole seconds; all five are published and free in the toolbox details API.
+
+| Name | Store link | Length | BPM | Why it fits |
+|---|---|---|---|---|
+| Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser) | https://create.roblox.com/store/asset/140420168611046 | 303 s | unknown | Album "Raw Frequencies"; a long, dark industrial cut, built for a sustained peak. |
+| Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive) | https://create.roblox.com/store/asset/80998757630565 | 174 s | unknown | Album "Tectonic Pulse: Hard, Driving Industrial Techno Rhythms"; the album name and title say hard, driving and dark. |
+| DARK MATTER Hard Techno (DistroKid, ZAVRO) | https://create.roblox.com/store/asset/135249159607746 | 250 s | unknown | Album "Techno 2027"; titled hard techno, with a dark title and no melodic-trance framing. |
+| Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis) | https://create.roblox.com/store/asset/96098552379356 | 194 s | unknown | Titled industrial techno with an acid line; a raw, bleak colour that stays adult. |
+| Hardstyle (APM, Kosinus) | https://create.roblox.com/store/asset/1839246774 | 128 s | unknown | Album "TEK DANCE", genre techno, tags include Throbbing; the only Roblox-held option and the closest to hardstyle, but short and possibly dated or game-like, so audition it first. |
+
+Not picked: Kronomancer's "Hard Industrial Techno" albums (for example BRUTAL OUTPUT, 125550937962545, 239 s) are
+hard but sold as gym and workout mixes, and the Street Fighter 2 hard-techno covers and the "brainrot" tracks are
+novelty.
 
 ## Dining
 
@@ -77,6 +115,11 @@ The north and south dining rooms and the east wing on the main floor.
 | Club Music 2026 Dark House (DistroKid, Oro Loco) | https://create.roblox.com/store/asset/130686419149176 | 304 s | ECLIPSE playlist |
 | Deep House Techno Pulse (DistroKid, Deep House Sanctuary) | https://create.roblox.com/store/asset/80225919436233 | 300 s | ECLIPSE playlist |
 | Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat) | https://create.roblox.com/store/asset/95955214052101 | 220 s | ECLIPSE playlist |
+| Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser) | https://create.roblox.com/store/asset/140420168611046 | 303 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive) | https://create.roblox.com/store/asset/80998757630565 | 174 s | ECLIPSE hard set (normal-night mix, event mode) |
+| DARK MATTER Hard Techno (DistroKid, ZAVRO) | https://create.roblox.com/store/asset/135249159607746 | 250 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis) | https://create.roblox.com/store/asset/96098552379356 | 194 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Hardstyle (APM, Kosinus) | https://create.roblox.com/store/asset/1839246774 | 128 s | ECLIPSE hard set (normal-night mix, event mode) |
 
 ## The street (5o)
 
