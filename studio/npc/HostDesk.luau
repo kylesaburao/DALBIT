@@ -58,8 +58,9 @@
 -- plan rect on the lower floor) through Claims with a Book owner, taking each seat a party or another hold frees after
 -- (Claims.watch and every Tick), so NPC parties and celebrity parties (Seating.choose takes only free tables) keep out
 -- while anyone may still walk in and sit; it writes the booker's DisplayName on the room's door plates (parts tagged
--- Plate.Tag, Plate.RoomAttribute = the room's id, every one of them; one line, shrunk to Plate.MinLine then cut;
--- none: nothing to write) and lights the room's screens warm (the
+-- Plate.Tag, Plate.RoomAttribute = the room's id, every one of them; one line, shrunk to Plate.MinLine then cut; each
+-- washed by a Plate.WashLight on an Attachment Plate.WashOut in front of its face; none: nothing to write) and lights
+-- the room's screens warm (the
 -- occupancy glow, LS12: a Kit.Light GlowLight on each GlowParts part of the room's screens chunk, shining toward the
 -- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added. The room's state is
 -- published on ReplicatedStorage.DalbitFood.<RoomsConfig> (<id>: the booker's name or "", <id>By: their UserId or 0).
@@ -277,14 +278,17 @@ local function roomTables(room): { string }
 end
 
 -- ---------------------------------------------------------------- the lead and the marker
+-- the marker: MarkerLift over the table top (the grill's top is the grate, GRATE_DROP under it), over the grill, or
+-- over the invitee's seat
 local function markLead(members: { Player }, key: string, seat: Seat?)
 	local m = M()
 	local part = m.Tables.partOf(key)
-	local base = if seat then seat.Position elseif part then part.Position else nil
-	if not base then
+	if not part then
 		return
 	end
-	local point = base + Vector3.yAxis * P.MarkerLift
+	local over = if seat then seat.Position else part.Position
+	local top = part.Position.Y + part.Size.Y / 2 + Kit.Detail.GRATE_DROP
+	local point = Vector3.new(over.X, top + P.MarkerLift, over.Z)
 	for _, player in members do
 		send(player, "lead", key, point, if seat then P.MarkerSeatText else P.MarkerText)
 	end
@@ -556,6 +560,16 @@ local function faceToward(part: BasePart, dir: Vector3): Enum.NormalId
 	end
 	return best
 end
+-- a part's depth along a face's normal, in studs
+local function faceDepth(part: BasePart, face: Enum.NormalId): number
+	local s = part.Size
+	if face == Enum.NormalId.Front or face == Enum.NormalId.Back then
+		return s.Z
+	elseif face == Enum.NormalId.Left or face == Enum.NormalId.Right then
+		return s.X
+	end
+	return s.Y
+end
 -- a face's width and height in studs
 local function faceSize(part: BasePart, face: Enum.NormalId): (number, number)
 	local s = part.Size
@@ -570,7 +584,7 @@ end
 -- the booker's name on a door plate: one line in LabelFont, Plate.Margin in from every edge, Plate.Line high; a name
 -- wider than the plate shrinks to Plate.MinLine, then is cut at the plate's edge with no ellipsis (b29-plates-4). The
 -- width is measured in SIGN_FONT, LabelFont's family at its weight (TextService.GetTextSize takes an Enum.Font)
-local function plateText(part: BasePart, room, name: string): SurfaceGui
+local function plateText(part: BasePart, room, name: string): (SurfaceGui, Attachment)
 	local Q = P.Plate
 	local face = faceToward(part, outOf(room))
 	local w, h = faceSize(part, face)
@@ -603,8 +617,15 @@ local function plateText(part: BasePart, room, name: string): SurfaceGui
 	label.TextXAlignment = if cut then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 	label.Text = words
 	label.Parent = inner
+	-- the plate's washer, WashOut in front of the named face: an Attachment in the plate, released with the name; both
+	-- made before either is parented, so a failure leaves nothing on the plate
+	local wash = Instance.new("Attachment")
+	wash.Name = Q.WashName
+	wash.Position = Vector3.FromNormalId(face) * (faceDepth(part, face) / 2 + Q.WashOut)
+	Kit.light(wash, Q.WashLight)
 	gui.Parent = part
-	return gui
+	wash.Parent = part
+	return gui, wash
 end
 
 local function unlook(id: string)
@@ -646,9 +667,10 @@ local function relook(id: string)
 	end
 	for _, plate in CollectionService:GetTagged(P.Plate.Tag) do
 		if plate:IsA("BasePart") and plate:IsDescendantOf(workspace) and plate:GetAttribute(P.Plate.RoomAttribute) == id then
-			local ok, gui = pcall(plateText, plate, room, booker.DisplayName)
+			local ok, gui, wash = pcall(plateText, plate, room, booker.DisplayName)
 			if ok then
 				table.insert(added, gui)
+				table.insert(added, wash)
 			else
 				warn("HostDesk: the plate " .. plate:GetFullName() .. ": " .. tostring(gui))
 			end
@@ -951,16 +973,18 @@ HostDesk.CALLS = {
 		local out = {}
 		for _, r in HostDesk.rooms() do
 			local look = looks[r.id]
-			local lights, plates = 0, 0
+			local lights, plates, washes = 0, 0, 0
 			for _, inst in (look and look.added) or {} do
 				if inst:IsA("SurfaceGui") then
 					plates += 1
+				elseif inst:IsA("Attachment") then
+					washes += 1
 				else
 					lights += 1
 				end
 			end
 			table.insert(out, { id = r.id, booker = r.booker and r.booker.UserId, tables = roomTables(roomById[r.id]),
-				lights = lights, plates = plates })
+				lights = lights, plates = plates, washes = washes })
 		end
 		return out
 	end,

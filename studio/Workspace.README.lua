@@ -2596,8 +2596,8 @@ like ECLIPSE LIFE's, not building geometry.
         Player attribute LedTable); a table on the host's floor, the host
         leads them to (to the first seat's approach, LeadPause there, back
         to its post; no bow while away), one on the other floor they walk
-        to; either way their clients mark it YOUR TABLE until their place
-        is there. A request waits RequestTimeout (180 s) for a table, then
+        to; either way their clients mark it YOUR TABLE (LabelLift over
+        the table top, always on top) until their place is there. A request waits RequestTimeout (180 s) for a table, then
         is dropped (a player host's picker or not). The hold judges each
         member alone: one who left, sat elsewhere, finished their place
         there (the check, the place's hold away) or never sat within
@@ -2631,7 +2631,8 @@ like ECLIPSE LIFE's, not building geometry.
         (parts tagged DalbitDoorPlate with Room = North1-4 or West2, one
         line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
         to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
-        room; no plate, no name) and lights
+        room, washed by the host desk wordmark's washer while booked;
+        no plate, no name) and lights
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
