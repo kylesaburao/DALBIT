@@ -240,3 +240,8 @@ both rec; 6b2 goes to design1 in brief 23)
     the slab. It carries the grill state, the flips and the clicks, and every player sees it move.
     It is also the far recipe. Near clients build the detailed meat on it and hide the slab
     locally.
+26. Rojo-safe moves (the director, 2026-10-31): item 22 moved FoodModels and SettingModels from
+    ServerScriptService/DalbitFood to ReplicatedStorage/DalbitFood. The old paths stay as one-line
+    stubs that require the ReplicatedStorage modules, so the change reaches MOONLIGHT and the test
+    places add-only. The stubs are deleted at 6c1's merge, under the one Rojo restart the user
+    already agreed to (brief 25 answer 2).
