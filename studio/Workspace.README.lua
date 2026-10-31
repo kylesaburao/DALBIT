@@ -1612,8 +1612,9 @@ DjPartyMoon) and back, to the normal mix; the shuffle's rounds carry
 across the swap, so a track played in the event isn't drawn again until
 the rest of its set has played; a track off a zone's
 Kit.Sound.Rotation list plays at that zone's built track's volume. Every
-track ECLIPSE plays may have a cue map (Kit.ClubLife.Cues); the hard set's
-are pending, and a track with none runs ClubRig on its loudness detector.
+track ECLIPSE plays has a cue map (Kit.ClubLife.Cues), the hard set's too
+(their ear check pending); a track with none runs ClubRig on its loudness
+detector.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
