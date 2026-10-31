@@ -4209,10 +4209,15 @@ Jeongja route   The tray server's way to the tea table (decision 27):
                 grid step) as obstacles: at width 4 the walk reaches the
                 jeongja's entry on the plinth, not inside the railing.
                 Offline test: luau studio/context/tests/jeongjaroute.luau.
-Tablet place    The jeongja's ordering point (decision 18): an Attachment
-                TabletPlace on the TeaTable's top, tagged DalbitTabletPlace
-                with the attribute Place = "Jeongja" (SG.PAVILION.tablet),
-                built by SkyGarden.build, not structural. Its CFrame is the
+Tablet place    The jeongja's ordering point (decision 18; 6b2 interfaces
+                item 16): an Attachment TabletPlace on the TeaTable's top,
+                tagged DalbitTabletPlace, with the attributes Place =
+                "Jeongja" and Key = "Jeongja_1" (SG.PAVILION.tablet; the
+                names in Kit.TabletPlaces, which builder2's Kit.Food.Table
+                owns under the same keys), and an ObjectValue Seats naming
+                its Folder SeatList of ObjectValues to the four cushions'
+                Seats (the trench grills' shape); built by
+                SkyGarden.build, not structural. Its CFrame is the
                 tablet foot's centre, Kit.Detail.HOST_TABLET_W in from the
                 table's east edge, turned as its diners face (east, the
                 west cushion's sitter: a grill's TabletAt convention); the
