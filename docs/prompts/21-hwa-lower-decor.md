@@ -54,4 +54,15 @@ Rules for this phase
   F9 clean, part cap holds.
 - Record in DECISIONS (source: this brief), keep the README current, commit, merge, push,
   report (docs/ops/merge-and-record.md, "The report").
+
+Answers after the plan (the user, 2026-10-31, on 0844955's crop)
+6. B1: "Partial wrap is fine" (rec): the two short arcs, the south ledge and two panels.
+7. The west side's bare columns (the user: "West side columns with nothing in this should be a
+   sort of cozy nook for standing drinks"): the mega-column standing bare in the open floor
+   on the west side (A2 at (20, 120), in the gap between the west rooms; and any other west
+   column the crop shows bare in open floor) becomes a cozy standing-drinks nook: a drink
+   ledge wrapping the column at standing height, a few high standing tables, warm low light
+   (picture lights or a pendant as Kit.Light entries) and an art panel, in HWA lower's
+   language; no seats needed, no plants. Keep CLEAR_AISLE and every 12 route; send a new crop
+   before building.
 ```
