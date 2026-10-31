@@ -10091,6 +10091,11 @@ Kit.Celeb = {
 		Toast = { text = "TOAST", key = "T", pad = "ButtonR1", anim = "Toast" },
 		Name = "StarPrompt_",           -- each prompt's name: this and its action
 		PointName = "StarPromptPoint",  -- the Attachment in the star's root that holds them
+		-- the four share the Attachment, where Roblox draws prompts over one another, so each stands in a column centred
+		-- on it, in order's order Stack px apart along UIOffset's Y (CelebPrompts.rise), TOAST at the end so the column
+		-- keeps no hole while it is hidden: a default prompt's height and a RowGap. 72 px is Roblox's default prompt
+		-- frame's height, which no Kit value carries (the prompts keep the default look, DECISIONS 5q-b4-2)
+		Stack = 72 + Kit.Display.RowGap,
 		Height = Kit.Seats.PromptHeight, -- studs above the root: about the chest, as a seat's
 		Distance = Kit.Seats.Distance,  -- studs from the player: a step across a table, as a seat's
 		-- TOAST reaches the next table: across the star's table and its chairs, an aisle, and the next table and its
@@ -10276,6 +10281,10 @@ do
 				HoldDuration = Kit.Food.Table.HoldDuration, Distance = Kit.Food.Table.Distance,
 				Tag = "DalbitPourPrompt",  -- TowerClient hides a tagged prompt from everyone but its OwnerAttribute
 				OwnerAttribute = "PourFor", -- the orderer's UserId
+				-- it stands on an Attachment (PointName, in the tray) Height over the top coupe's rim, as a seat's over
+				-- its seat, so its frame sits over the tower and every tier stays in sight
+				PointName = "PourPromptPoint",
+				Height = Kit.Seats.PromptHeight,
 			},
 		},
 		-- a coupe (decision 40: glasses by drink), in the tower and in the hand: a wide shallow bowl of house glass on a

@@ -2704,7 +2704,10 @@ like ECLIPSE LIFE's, not building geometry.
         hand) and TOAST (T, R1; shown while its party is seated, taken
         only from a player seated at its table or the next: builder2's
         Toast at the table's GrillKey, ToastedWith per star). A player's
-        presses on one star are 2 s apart at least. Kit.Celeb.Prompts.
+        presses on one star are 2 s apart at least. The four share one
+        Attachment on the star's root, so they stand in a column on the
+        screen, Prompts.Stack px apart through their UIOffset, TOAST at
+        its end (CelebPrompts.rise). Kit.Celeb.Prompts.
         Photocards (53, 58, 62, 65): a 0.6 x 0.9 card, both faces
         SurfaceGuis in frames, gradients and built-in fonts (CelebCard
         from Kit.Celeb.CardStyles): UNBROKEN graphite with a signal-red
@@ -2714,7 +2717,9 @@ like ECLIPSE LIFE's, not building geometry.
         orange livery with her number; HEXA a black flyer with a red
         hexagon; MARA JUNG a lookbook print; CHEF ODA RYU charcoal washi,
         his portrait in chef whites over an inked plate, a brush signature
-        and a vermilion hanko. No Moonlight branding. Celeb.hold welds it
+        across the plate's foot and a vermilion hanko. Every line of type
+        keeps the card's margin and stands clear of the other type and the
+        motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
         in the right hand as the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
@@ -2750,7 +2755,8 @@ like ECLIPSE LIFE's, not building geometry.
         booth's table (the TowerAt Attachment): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage
-        .DalbitBars.TowerClient). The pour puts a coupe in the right hand
+        .DalbitBars.TowerClient), on an Attachment in the tray a seat
+        prompt's height over the top coupe. The pour puts a coupe in the right hand
         of everyone seated in the booth and the orderer (HeldItem
         ChampagneTower, HeldKind Glass, the Held model by reference
         through CelebHeld), takes that many coupes off the top and
