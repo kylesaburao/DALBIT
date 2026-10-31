@@ -683,7 +683,7 @@ do
 		end
 	end
 end
-Visit.photoPost = place({ rect = Plan.HOST_DESK, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
+Visit.photoPost = place({ rect = CELEB.PhotoPost.rect, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
 	toward = greetAt, floor = Visit.lobbyFloor }, 1, 1)
 -- builder3's working service lift (ServerScriptService.DalbitLifts.ServiceLift), once it exists: its car takes a
 -- loaded tray and reports it arrived (Kitchen.arrive); until then Kitchen's ride timer stands in
@@ -2357,21 +2357,17 @@ function Visit.lobbyStep(p)
 	end
 	p.standing = true
 	p.leaveFloor = Visit.lobbyFloor
-	local fans = 0
-	for _, m in p.members do
+	local posts, fans = {}, 0
+	for k, m in p.members do
+		posts[k] = m.post
 		if m.post ~= "Photo" then
 			fans += 1
 		end
 	end
-	local pts = lobbyPoints(p, fans)
-	local i = 0
-	setWants(p, function(m)
-		local at = Visit.photoPost.at
-		if m.post ~= "Photo" then
-			i += 1
-			at = pts[i]
-		end
-		return { kind = "Walk", points = { at }, reach = C.SpotReach, reset = true, face = Visit.greetFace, stand = true }
+	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), Visit.photoPost.at)
+	setWants(p, function(m, k)
+		return { kind = "Walk", points = { places[k] }, reach = C.SpotReach, reset = true, face = Visit.greetFace,
+			stand = true, what = m.post }
 	end)
 end
 

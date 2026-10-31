@@ -10640,9 +10640,10 @@ Kit.Celeb = {
 	-- the table (48): its top found from its seats' middles, inset by a chair's gap and half its depth (the seats'
 	-- centres stand that far off the top's edge), for TableGap's posts
 	SeatInset = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2,
-	-- the photographer's post beside the host desk (49): its east side, off the core door's route to the hall, half an
-	-- aisle out, facing the core door the star came out of
-	PhotoPost = { side = "E", gap = Plan.CLEAR_AISLE / 2 },
+	-- the photographer's post beside the host desk (49): half an aisle out from the south face of the meat display
+	-- fridge, the desk's east neighbour (Plan.MEAT_FRIDGE), off the core door's route to the hall and the host desk's
+	-- approach; Life faces it toward where the star stops for the host's bow
+	PhotoPost = { rect = Plan.MEAT_FRIDGE, side = "S", gap = Plan.CLEAR_AISLE / 2 },
 	LobbyFloor = Kit.Lifts.MAIN,        -- the fans' floor: the main lift lobby by the host desk (49)
 	-- the runtime (ServerScriptService.DalbitCeleb.Celeb): ServerStorage.<Folder> holds the CardGranted BindableEvent
 	-- (6b2 interfaces 9); a session's card is the player attribute CardPrefix .. star id
