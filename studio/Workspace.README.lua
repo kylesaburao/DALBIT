@@ -2013,8 +2013,8 @@ skipping ahead through nights counts them and a jump back within a night
 stays in it. Each server counts from its own start. SkySync's NightCount
 and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
 and whether the sky is dark, for the EVENTS dialog and the club's DJs; the
-one rule is ReplicatedStorage.DalbitSky.NightCount (dark, dusks, night,
-ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
+one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at, dark,
+dusks, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
 the event mode goes on by itself at its dusk, through the same
 StaffRules.event as the EVENT chip, except that the sky cue stays as it is
 (the night's rain and moon carry on), and every player's Banner shows
