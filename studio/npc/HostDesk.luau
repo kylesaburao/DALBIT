@@ -993,6 +993,7 @@ function HostDesk.start()
 	Players.PlayerRemoving:Connect(function(player)
 		HostDesk.release(player)
 		reached[player], groupOf[player], lastInvite[player], lastMessage[player] = nil, nil, nil, nil
+		busy[player] = nil
 		for id, inv in invites do
 			if inv.from == player or inv.to == player then
 				invites[id] = nil
