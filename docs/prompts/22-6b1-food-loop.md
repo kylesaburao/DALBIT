@@ -171,3 +171,5 @@ both rec; 6b2 goes to design1 in brief 23)
     test for LiftClient; the B2B DJ spawn at (52, 167), which a rider can see from the open car at 150
     (hide or move it out of sight); and the 0.8 x 8 reveal outside 150's leaves (close it, per the
     joints rule).
+18. The 150 service door's casing (the user, as recommended): 150 gets the same door casing as 151,
+    built with B1 in builder3's turn 3, through the joints rule. The same goes for 181's door, which builder4 adds in 6b2.
