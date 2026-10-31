@@ -512,6 +512,32 @@ test("fits: no floor, a table top or a step off the level refuses it; open floor
 	eq(fits(50, 110), true, "open floor")
 end)
 
+test("pocket: a path through the strip behind the plinths needs a wider plan; one north of them does not", function()
+	local function wp(x, py)
+		return { Position = { X = x, Y = FLOOR_Y, Z = -py } }
+	end
+	local function fitsAt(p)
+		return fits(p.X, -p.Z)
+	end
+	-- from the hall east of the void (95, 93.3) west along the 1.4 strip (y 93.3) to the stair head's side (70, 93.3)
+	local strip = { wp(95, 93.3), wp(91, 93.3), wp(87.5, 93.6), wp(84, 93.3), wp(80, 93.3), wp(76, 93.3), wp(70, 93.3) }
+	eq(NpcWalk.pocket(strip, strip[1].Position, strip[#strip].Position, STEER, fitsAt), true, "through the strip")
+	-- the same way north of the plinths (y 98.5: the 2.5 box clears their north face, y 96, and the strip)
+	local north = { wp(95, 98.5), wp(91, 98.5), wp(87, 98.5), wp(83, 98.5), wp(79, 98.5), wp(75, 98.5), wp(70, 98.5) }
+	eq(NpcWalk.pocket(north, north[1].Position, north[#north].Position, STEER, fitsAt), false, "north of them")
+	-- a walk that starts or ends in the pocket (a body pushed in, a goal there): those waypoints are its own
+	local short = { wp(87.5, 93.6), wp(89, 96), wp(92, 98.5) }
+	eq(NpcWalk.pocket(short, short[1].Position, short[#short].Position, STEER, fitsAt), false, "from the pocket")
+end)
+
+test("progressLegacy: the rule before brief 24: a new waypoint counts, as does ProgressMin closer to this one", function()
+	local st = {}
+	eq(NpcWalk.progressLegacy(st, 2, 8, WALK), false, "the first update sets the baseline")
+	eq(NpcWalk.progressLegacy(st, 3, 8, WALK), true, "a new waypoint")
+	eq(NpcWalk.progressLegacy(st, 3, 7.5, WALK), false, "half a stud")
+	eq(NpcWalk.progressLegacy(st, 3, 6.9, WALK), true, "1.1 closer")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

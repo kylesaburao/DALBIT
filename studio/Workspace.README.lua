@@ -2505,7 +2505,12 @@ like ECLIPSE LIFE's, not building geometry.
         count); a target off the path is taken only with a body's Room
         and a clear way at Low (a table top's middle), else the plain
         path. A walker moves on to the next waypoint only in sight of
-        it (the stair's glass guards). Inside the crowd zones (ECLIPSE,
+        it (the stair's glass guards); a path through a pocket narrower
+        than a body (the strip behind the hall's vase plinths) is planned
+        again with a wider agent, and a re-plan that finds no path first
+        steps back onto the last waypoint passed. While MannersOff_street
+        (Kit.Streets.MannersOff) is true on the stats folder, the street
+        walks as before brief 24 (an A/B switch, off by default). Inside the crowd zones (ECLIPSE,
         the lift lobbies, the lower floor's bars) only bodies are kept
         apart. A party walks in formation behind its first member (2
         side by side, 3 abreast, pairs, staggered rows), narrowing to a
