@@ -37,3 +37,23 @@ TestPlace with scripted participants (a party of 3 seated together, a booking wi
 glow, a release, an NPC party kept out), few captures to the director, F9 clean, part cap. Scripts
 merge to main when checked; DECISIONS, README, report.
 ```
+
+Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1ea3)
+1. Bookable rooms: the five in the design, the 4 north private rooms and the soban room.
+2. The west end north room (N1): its plate goes on the solid walnut wall stub on the far side of
+   its doorway (x 46.3-48.7), facing the corridor and clear of the coat rack, not in the recess.
+   The other rooms follow the rule (the corridor face beside the door gap). N4's two doorways get a
+   plate each (the director's call).
+3. Long names: the name shrinks to fit one line down to a readable minimum size, then is cut at
+   the end with no ellipsis character.
+4. N1's plate confirmed (the user, 2026-10-31, on builder1's re-cut crop at 33-builder1 4e8a8d05): on
+   the walnut stub just past the coat rack (the rack's side of the doorway), facing the corridor,
+   3.3 from the jamb.
+
+5. **Reservations and NPCs (the user, 2026-10-31; b29-q3).** "NPC's should just try to 'book' or go to
+   another table." A reserved table (a booked room, or a table held for a party walking over) is simply
+   not free to NPCs. An arriving NPC party picks another free table, as it would if the table were
+   taken. A reservation never sends a seated NPC party home: it does not count against the floor's
+   free-table reserve (builder1's option A).
+6. **Booking a room an NPC party is eating in (the user; b29-q4): allow it.** The door plate and glow show
+   at once. The NPC party finishes its meal, and each chair becomes the booking's as they leave.

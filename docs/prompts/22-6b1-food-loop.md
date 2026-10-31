@@ -312,3 +312,86 @@ both rec; 6b2 goes to design1 in brief 23)
     SENT and ON ITS WAY stay as they are. An order with mixed kinds shows the word of its slowest
     item, the one the kitchen finishes last. The words live in Kit.Food.Menu next to States, with
     no literals in the panel. Builder: builder2, scripts, with item 30.
+32. The table tablet's prompt only for its diners (the user, 2026-10-31, a bug: "a table tablet
+    prompt should not appear if you are not assigned to that table"). A table's tablet prompt
+    shows only to players whose place is at that table under items 27-28 (seated, or away but
+    still holding their place), and to players brief 29's party seating has led there. Everyone
+    else sees no prompt. It's hidden on the client the way brief 28 hides Sit prompts, and the
+    server refuses a press from anyone not assigned. Gifting to other tables stays on the
+    player's own menu (the SEND chip). Builder: builder1, with items 27-29, scripts; agree the
+    tablet prompt's owner file with builder2.
+33. Lower tables get numbers (the user, 2026-10-31: "Number them"). The lower floor's tables (HWA,
+    the communal trench sections, the private rooms, the soban room) get digits on their number
+    plates, continuing after the main floor's and terrace's highest number, so every seat label
+    reads TABLE n | SEAT n. The order comes from the plan, not hand-picked. It's a Build change for
+    builder1's next MOONLIGHT turn (with brief 30's), diffed against live.
+34. The lit place is not permanent (the user, 2026-10-31, on a capture of a seated player with the
+    white outline round their place: "this white rectangle outline shouldn't literally be there
+    permanently. It looks like a bug"). This changes item 28's lit place. The outline shows only
+    with the in-world labels: it fades in with the first-sit label, holds the same 3 s and fades
+    out. It also shows on a seat switch with the YOUR PLACE IS SEAT n note, and on returning to
+    the place after being away. It is never on while the player simply sits and dines. Fade times
+    come from the label's Kit values.
+35. The menu closes when you leave your seat (the user, 2026-10-31, a bug: "There's also no way to
+    close the order menu if you jump out. The order menu should automatically close if a player
+    jumps out of the seat"). MenuPanel closes as soon as the local player's Humanoid leaves its
+    seat by jumping, standing or being unseated, at every order point (grill and trench tables,
+    bar tablets, lounge seats, the cart). Reopening goes through the tablet or seat prompt as
+    usual, and an unsent order basket is kept for that sitting. Builder: builder2, scripts, in
+    the commit already in flight.
+36. An empty table holds only the cutlery set (the user, 2026-10-31: "the default unseated table
+    state of a table should not contain food like meat, or drinks. It should only have the base
+    cutlery"; answer "Cutlery set only"). An unseated table shows, per place, its place mat, an
+    empty plate, chopsticks and spoon on their rest, and an empty glass, plus the table's number
+    plate and its unlit grill. There are no raw meat plates, soju or drink bottles, banchan or any
+    other food or drink. Those come only with diners (A5's centre at a sitting) or orders. This
+    covers every table kind (grill tables, trench sections, sobans, terrace grills, rooms) in the
+    built empty settings, any 5c table dressing props, and TableDetail's far recipes. Builder:
+    builder1: find every source, fix the scripts, and hold any Build part removal for its next
+    MOONLIGHT turn (with item 33 and brief 30), diffed against live.
+37. Answers on item 35 and brief 26 (the user, 2026-10-31, all as recommended): unsent menu
+    picks are kept until the meal ends. On the lift displays, the small text stays as it is (it
+    reads at the door; the directory board serves the lobby), and the arrow keeps its slot on a
+    standing car so the row never shifts.
+38. Moving your place: one rule for seats and tables, alone or in a party (the user, 2026-10-31, a
+    bug: "seating at another table while player already has assignment seems to automatically
+    clear their old table assignment. Expected: the same confirmation prompt should be shown for
+    switching tables ... You need to consider if the player is seating with an existing party ...
+    generalize"). This replaces builder1's rule that a seat at another table ends the first place,
+    and extends item 29.
+    - Any move asks. Sitting in another seat, at your own table or another, while you hold a place
+      shows item 29's bottom-centre card. It reads SWITCH TO SEAT 2? at your own table, SWITCH TO
+      TABLE 14, SEAT 2? at an empty table, and JOIN TABLE 14, SEAT 2? where others sit. KEEP names
+      your current place, and the card closes after 10 s as KEEP.
+    - Personal things always move with you: your place setting (plate, cutlery, glass), the drinks
+      you ordered, and whatever is in your hand.
+    - Shared things belong to the table: everything on the grill, banchan, platters, stews and
+      other table food, and the table's open food orders. They stay while anyone is still seated
+      there.
+    - If your move leaves the old table with nobody seated, its shared things follow you, up to
+      what the new grill and table fit, and the old table resets to its empty setting. Exception:
+      shared things never move onto a table where others are seated. In that case they stay at
+      the old table and clear as usual.
+    - Joining a table where others sit brings your personal things only, and you count toward that
+      table's TABLE counter from then on.
+    - KEEP leaves your place where it is. Nothing is laid at the new seat, and the note reads YOUR
+      PLACE IS TABLE 12, SEAT 3.
+    Builder: builder1, scripts, with builder2 for moving orders and food entries.
+39. Menu spacing answers (the user, 2026-10-31, on builder2's spacing audit, all as builder2
+    recommended):
+    - On a short phone screen (844x390), the category chips sit in one horizontally scrolling row,
+      so 2-3 item rows show.
+    - A long open order reads its first item plus +N MORE on one line.
+    - The gift card reads FROM on one row and the name on the row below, each padded.
+    - Every ProximityPrompt we own uses upper-case ActionText and ObjectText (MENU, TABLET, SIT,
+      POUR), matching the HUD.
+    - While a tablet note shows, the tablet's faint menu rows behind it hide.
+
+40. **Item 36 answers (the user, 2026-10-31, after builder1's TestPlace preview captures b22-36):**
+    (a) Every non-food item on an empty table stays: the rice bowl and water cup at each place, the 2
+    empty shot glasses, the napkin and utensil boxes, the call button, the menu card and the 2-tops' bud
+    vase. (b) When a diner sits, only their own place changes from the empty setting to their full
+    place. The table centre (banchan, dipping dish, lettuce, tool rest) is laid when the first diner
+    sits. Every other empty place keeps its empty setting (plate, utensils, bowl and cup) until someone
+    sits there. The preview showed the opposite: the whole table's empty setting hid on the first sit.
+    When a diner leaves and the table still has diners, their place returns to the empty setting.
