@@ -5310,6 +5310,7 @@ Kit.ClubLife = {
 	                            -- back have none (NpcWalk.approaches): out to a bench's open end
 	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
 	SlideTime = 1,              -- seconds a sitter slides along a bench between its open end and a seat further in
+	SlidingAttribute = "Sliding", -- on a character while it slides along a bench (NpcWalk.slide): not yet in its seat
 	                            -- (SeatGroups.bench, NpcWalk.slide), like shuffling into a booth
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
@@ -9136,6 +9137,8 @@ Kit.Food = {
 		SettingsFolder = "Settings",
 		PiecesAttribute = "Pieces",
 		SettingPlate = "Plate",
+		NumberPlate = "NumberPlate", -- the table number plate's part in its empty setting (Props.tableNumber): seat 1 is
+		                            -- the seat nearest it (Kit.Food.Place)
 		MealEvent = "MealComplete",
 		-- a gift (6c's): the event in ServerStorage.<Eat.ServerFolder> fired as it is delivered, and the attributes on
 		-- the delivered models naming its giver
@@ -9152,6 +9155,55 @@ Kit.Food = {
 		-- every NpcPlaceGap seconds, while a raw meat plate has any
 		NpcOnGrill = 4,
 		NpcPlaceGap = { 3, 6 },
+	},
+	-- A diner's place, and telling a player their table and seat (brief 22 items 27-29, the user; ServerScriptService.
+	-- DalbitFood.Setting, the pure PlaceRules, the client ReplicatedStorage.DalbitFood.PlaceClient). A player's place
+	-- holds until they pay the CHECK, leave the server, or have been off the table's seats for Hold; an NPC's for
+	-- Kit.Food.Table.SittingGrace. Setting publishes a dining player's state under the Player as the Folder DineFolder
+	-- (attributes Table: the table's name, FoodRules.tableName; Seat: their place's seat number; Away; the ObjectValue
+	-- Place: their place's Seat; the Folder Seats: an ObjectValue per seat of the table named by its number, with Mat
+	-- and MatSize, the place's mat round its pieces, and Held, another diner's place there). Seats are numbered
+	-- clockwise seen from above from the seat nearest the table's number plate (Kit.Food.Table.NumberPlate), or from
+	-- the seat furthest plan north at a table without one.
+	Place = {
+		Hold = 180,                 -- seconds a player's place holds while they are away (the user: 3 minutes)
+		DineFolder = "Dine",
+		SeatsFolder = "Seats",
+		PlaceRef = "Place",
+		TableAttribute = "Table",
+		SeatAttribute = "Seat",
+		AwayAttribute = "Away",
+		MatAttribute = "Mat",       -- a CFrame: the mat's centre on the top, X along the diner's right, -Z toward the grill
+		MatSizeAttribute = "MatSize", -- a Vector3: X across the place, Z along it
+		HeldAttribute = "Held",
+		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
+		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
+		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
+		-- cool-white type, one row, over the near edge of the place, facing the camera
+		LabelFormat = "%s | SEAT %d",      -- the table's name and the seat's number, on first sitting
+		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
+		LabelHeight = 0.5,          -- studs: one row of text with its padding
+		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
+		LabelFadeIn = 0.3,          -- seconds
+		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
+		LabelFadeOut = 0.6,         -- seconds
+		LabelPixels = 30,           -- px per stud of a world label's GUI: its text at LabelTextSize reads at the table
+		FrameColor = Kit.Palette.Brass[2], -- the lift displays' brass, as the label's and the disc's hairline frame
+		-- the lit place: a thin cool-white line round the player's own mat while they dine
+		HairlineWidth = 0.03,       -- studs
+		HairlineLift = 0.01,        -- studs over the top, clear of it
+		HairlineTransparency = 0.4, -- at rest: present, quiet
+		HairlineFlash = 0.8,        -- seconds of its one brightening (to full Led and back)
+		-- the way-back disc over the player's chair while they are away
+		DiscSize = 1,               -- studs across
+		DiscLift = 3,               -- studs over the seat: about head height of a seated diner
+		-- the switch card (item 29): bottom centre, above the jump button's zone
+		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
+		AskFormat = "SWITCH TO SEAT %d?",
+		SwitchText = "SWITCH",
+		KeepFormat = "KEEP SEAT %d",
+		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
 	-- ReplicatedStorage.DalbitFood.Interact, the client ReplicatedStorage.DalbitFood.FoodClient). Eat publishes these on

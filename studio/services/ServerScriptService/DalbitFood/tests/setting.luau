@@ -143,53 +143,6 @@ test("Setting.supports: the field and the border band under it count as the top;
 	eq(Setting.supports(10, 0.5, 10, c), false, "a slope")
 end)
 
--- one place per diner (brief 22 item 27): stand-in seats and diners are plain tables; grace 5
-test("claim: a diner's first seat is their place for the sitting", function()
-	local seat1, seat2, seat3 = { n = 1 }, { n = 2 }, { n = 3 }
-	local player, npc = { who = "player" }, { who = "npc" }
-	local owners = {}
-	local grace = 5
-	-- the player sits on seat 1: one claim, seat 1
-	local claims, dropped = Setting.claim(owners, { [seat1] = player }, 0, grace)
-	eq(#claims, 1, "first sit: claims")
-	eq(claims[1].seat, seat1, "first sit: the seat")
-	eq(#dropped, 0, "first sit: dropped")
-	-- they move to seat 2 at the same table: no claim, the place stays seat 1
-	claims = Setting.claim(owners, { [seat2] = player }, 1, grace)
-	eq(#claims, 0, "switch: claims")
-	eq(owners[player].seat, seat1, "switch: the place")
-	-- an NPC sits on seat 3: its own first seat
-	claims = Setting.claim(owners, { [seat2] = player, [seat3] = npc }, 2, grace)
-	eq(#claims, 1, "npc: claims")
-	eq(claims[1].diner, npc, "npc: the diner")
-	eq(claims[1].seat, seat3, "npc: the seat")
-	-- the NPC moves to seat 1 (the player's place's seat): nothing new
-	claims = Setting.claim(owners, { [seat2] = player, [seat1] = npc }, 3, grace)
-	eq(#claims, 0, "npc switch: claims")
-	eq(owners[npc].seat, seat3, "npc switch: the place")
-	-- the player stands; the NPC stays. At 3 + 4.9 the player still holds seat 1's place
-	claims, dropped = Setting.claim(owners, { [seat1] = npc }, 7.9, grace)
-	eq(#dropped, 0, "away under grace: dropped")
-	eq(owners[player].seat, seat1, "away under grace: the place")
-	-- back on seat 2 within the grace: still the same diner, nothing new
-	claims = Setting.claim(owners, { [seat2] = player, [seat1] = npc }, 8, grace)
-	eq(#claims, 0, "back within grace: claims")
-	-- away again from 8: at 13 (grace exactly) the place is no longer theirs
-	claims, dropped = Setting.claim(owners, { [seat1] = npc }, 13, grace)
-	eq(#dropped, 1, "away the grace: dropped")
-	eq(dropped[1], player, "away the grace: the diner")
-	eq(owners[player], nil, "away the grace: no place")
-	-- sitting down after that, on seat 2, they are new: seat 2 is their first seat
-	claims = Setting.claim(owners, { [seat2] = player, [seat1] = npc }, 14, grace)
-	eq(#claims, 1, "new sitting: claims")
-	eq(claims[1].seat, seat2, "new sitting: the seat")
-	-- the check (Setting.release drops the owner): the diner still seated on seat 2 takes it again
-	owners[player] = nil
-	claims = Setting.claim(owners, { [seat2] = player, [seat1] = npc }, 15, grace)
-	eq(#claims, 1, "after the check: claims")
-	eq(claims[1].seat, seat2, "after the check: the seat")
-end)
-
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
