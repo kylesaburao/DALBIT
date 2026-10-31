@@ -292,3 +292,15 @@ both rec; 6b2 goes to design1 in brief 23)
     - The card closes on a choice, or after 10 s (a named Kit value) as KEEP.
     No proximity prompt is added; brief 28's hidden Sit prompts stand. Builder: builder1, with
     items 27-28; the card in the TestPlace check's captures.
+30. Order limits the menu shows (the user, 2026-10-31: "The menu UI should also clearly
+    communicate the total limit per player, and for the table"; answer "Open-items caps"). On top
+    of the per-order limits (Kit.Food.Menu MaxPerItem, MaxLines, MaxPerOrder), two open-items
+    caps apply. An item counts while it is sent, cooking or on its way, and frees up once
+    delivered.
+    - Per player: up to 24 open items (a named Kit value, e.g. MaxOpenPerPlayer).
+    - Per table: up to 24 open items per seated diner (MaxOpenPerDiner; 144 at a full 6-top).
+    MenuRules holds the server to both, and the panel stops at the same numbers. The menu shows
+    both counters on the order row, one line, in the HUD rules' style: YOU 6 / 24 and
+    TABLE 18 / 144. A counter at its cap is lit, and the ORDER button says why it is held
+    (e.g. TABLE FULL, WAIT FOR DELIVERY). Item counters show n / 10. Builder: builder2, scripts,
+    after the 181 hooks; offline tests on MenuRules; one capture of the panel near a cap.
