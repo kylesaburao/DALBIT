@@ -63,3 +63,18 @@ Design questions go to the director as numbered questions with a recommendation.
    - crowd moments: on the cue map's biggest drops, about once every 1-2 tracks and more often in event mode (rec), 50-100% of the ECLIPSE crowd (the user: "not literally everyone all the time") jumps or throws hands up together.
    The mix is music-driven (rec): hard tracks pull mostly the hard moves, club tracks the club moves, so events (the hard set) are mostly hard moves, rising on drops; each animation plays at the track's tempo. Players get the new dances in the emote wheel and the DANCE disc (rec). By b1, with b4's ClubLife hooks and the B2B DJs.
 17. Kit.Finish.LiftHallMoon is removed now that the moon jar replaces it (the user, rec). By b3 on bench-moon.
+18. The right-edge column (the user, 2026-10-30): **centred vertically on the screen's midpoint**; **STAFF sits directly above SETTINGS** (second from the bottom), the other discs above it; a new **EVENTS** disc at the top. By b3 in hud-space.
+19. The EVENTS dialog (the user, 2026-10-30: "a new top HUD button \"Events\" which opens a dialog HUD UI showing the status of the current server, including if a current event is active, and the schedule"), for **everyone** (rec), in the lift HUD style:
+   - event status: whether an event is on now, automatic or staff-started, and when it ends (dawn, or until staff end it);
+   - the schedule in **in-game nights** (against rec: real time): TONIGHT, IN 2 NIGHTS, and the next few event nights;
+   - server status: players in this server, the in-game time and weather, the crowd level.
+   No now-playing. The disc's ring pulses gently while an event is live (the director's call; the user had no preference). The schedule follows this server's own night count (b2's per-server cadence, the director's call). By b2, on the event data from auto-event, through b3's HudText and EdgeSlot.
+20. Item 16's design answers (b1's questions, 2026-10-30):
+   - Tempo: each track's measured tempo stored beside its cue map; every dance, old and new, plays at it (the director's call, rec).
+   - The biggest drops: b3 marks 1-2 peaks per track in the cue maps (the director's call, rec).
+   - Crowd moments: the move follows the music, hard tracks jump and club tracks throw hands up; a 50-100% share each time; about once per 1-2 tracks, every peak in event mode (the director's call, rec). Kit values.
+   - The mix: on a hard track about 70% hard, 20% arms, 10% club; on a club track 70% club, 20% arms, 10% hard; the hard share rises for one phrase after each drop (the director's call, rec). Kit values.
+   - Paired Jumpstyle: **players too** (the user, against rec). The director's call on the mechanism: a player starting JUMPSTYLE PAIR shows a JOIN prompt to players within a few studs; whoever accepts is faced to them and synced, either can leave by moving; NPC pairs as well, mostly in event mode.
+   - The old Shuffle: **kept** (the user, against rec), beside the running man and T-step.
+   - Players: two new emote-wheel pages, HARD and CLUB, beside DANCES (the user, rec); the DANCE panel lists them under two headings and scrolls on small phones; in ECLIPSE a player's dance plays at the track's tempo, the speed slider scales from it.
+   - Glowstick arms: **with a held glowing stick** (the user, against rec), in one of ECLIPSE's existing light colours, so the Palette is unchanged.
