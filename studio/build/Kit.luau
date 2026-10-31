@@ -8135,9 +8135,10 @@ Kit.Npc = {
 -- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
 -- built geometry (the doors, the signs on their walls, the hall's pieces, its entry), grouped by the door they face.
 Kit.Npc.Waiting = {
-	-- each lift door's two waiting spots stand this far back from its wall, flanking its opening (the user's choice,
-	-- brief 24 item 8; HouseRules.lobbySpots): where a party's first row stands in front of a door (Lifts.front), so a
-	-- path can start there
+	-- each lift door's two waiting spots stand at least this far back from its wall, flanking its opening (the user's
+	-- choice, brief 24 item 8; HouseRules.lobbySpots): where a party's first row stands in front of a door
+	-- (Lifts.front), so a path can start there; further out on a wall with a bench between its doors, by the bench's
+	-- depth plus Clear
 	Back = Kit.Lifts.FrontStep,
 	-- a waiting body's half-width (StandRoom is a 1.2x body's width, as Kit.Npc.Manners.Body): a spot's body is
 	-- kept off a sign's span (a call panel, the directory board), and the riders' lane between a door's two waiters is
@@ -8151,11 +8152,12 @@ Kit.Npc.Waiting = {
 	Trace = "WaitTrace",
 }
 -- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
--- hall, the strip from the door wall's face out to the spots' row (Back) and their clearance (Clear), the hall's whole
--- length. Plan rects { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+-- hall, the strip from the door wall's face out to the spots' row at its deepest (Back, or past the lobby's benches
+-- between the doors: Plan.LOBBY_BENCH_D plus Clear) and their clearance (Clear), the hall's whole length. Plan rects
+-- { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
 do
 	local l, w = Plan.LOBBY, Kit.Npc.Waiting
-	local depth = w.Back + w.Clear
+	local depth = math.max(w.Back, Plan.LOBBY_BENCH_D + w.Clear) + w.Clear
 	w.Zones = {
 		{ l[1], l[2], l[1] + depth, l[4] },
 		{ l[3] - depth, l[2], l[3], l[4] },

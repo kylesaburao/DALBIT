@@ -2473,7 +2473,8 @@ like ECLIPSE LIFE's, not building geometry.
         floor) is removed. A leaving party gathers in the lift hall on
         waiting spots by one lift door (HouseRules.lobbySpots, from the
         hall's built geometry in every lift hall: each door flanked by
-        two spots Kit.Npc.Waiting.Back off its wall on its opening's jamb
+        two spots Kit.Npc.Waiting.Back off its wall (a bench's depth
+        plus Clear on a wall with benches) on its opening's jamb
         lines, facing the opening's middle, the riders' lane between them
         the opening less a body; a jamb whose body would stand in front
         of a call panel or the directory board moves just clear toward

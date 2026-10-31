@@ -490,13 +490,15 @@ test("lobbySpots: a jamb's body in front of a sign moves just clear toward the m
 	eq(#HouseRules.lobbySpots(wide, WAITING)[1].spots, 0, "no spot past the middle")
 end)
 
-test("lobbySpots: a piece within Clear takes a spot, its door keeping the other; none in the middle walking line", function()
-	-- the bench against the west wall (58..59.6, 136.5..141): door 2's (61.5,136) and door 3's (61.5,141.5) stand
-	-- sqrt(1.9^2 + 0.5^2) = 1.96 from it, under Clear
+test("lobbySpots: a bench on a pier moves its wall's row out; a piece within Clear takes a spot, its door keeping the other", function()
+	-- the bench against the west wall (58..59.6, 136.5..141, between the doors): the west row stands its depth plus
+	-- Clear off the wall (3.6), where door 2's (61.6,136) is sqrt(2^2 + 0.5^2) = 2.06 from it, past Clear; the east
+	-- row stays at 3.5
 	local byDoor = HouseRules.lobbySpots(hall({ { 58, 136.5, 59.6, 141 } }), WAITING)
-	same(byDoor[2].spots, "(61.5,131)", "door 2 keeps its south jamb")
-	same(byDoor[3].spots, "(61.5,146.5)", "door 3 keeps its north jamb")
+	same(byDoor[2].spots, "(61.6,131) (61.6,136)", "door 2 at 61.6, both kept")
 	same(byDoor[5].spots, "(74.5,131) (74.5,136)", "the east wall as it was")
+	-- a piece standing in the hall by door 1's south jamb (62..63, 119..121): (61.5,120.5) is 0.5 from it
+	same(HouseRules.lobbySpots(hall({ { 62, 119, 63, 121 } }), WAITING)[1].spots, "(61.5,125.5)", "door 1 keeps its north jamb")
 	-- a lane across both rows (61 to 75): no spots at all
 	local open = hall()
 	open.lane = { 61, 75 }
