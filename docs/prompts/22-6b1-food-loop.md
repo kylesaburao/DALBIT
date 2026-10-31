@@ -527,3 +527,7 @@ both rec; 6b2 goes to design1 in brief 23)
       softens when a side is done. No bars or numbers.
     - The hand plays everywhere food is served: lounge low tables, bar counters and the carts' seats use
       it for drinks and snacks (pick, eat, drink, pour, put down; no grill there).
+    - Plates and desserts are shared, eaten like banchan, with the utensil chosen by dish: noodles and
+      tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
+    - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
+      rescued and finished counts for them.
