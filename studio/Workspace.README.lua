@@ -1699,7 +1699,7 @@ does not build them, so the Building snapshot is unchanged.
         player attribute ClubShakeScale) scales the camera shake. Its disc
         DANCE shows only in the club, at its place among the edge discs
         (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
-        by EdgeSlot, section 28), the panel opening to its left; every word
+        by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
         DanceShown is true, so the discs above it count it only then.
@@ -1833,7 +1833,7 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
 (above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 28)
+EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -2618,7 +2618,7 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
 or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
 Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
-the player settings, their store, panel and Mixer: section 28; Shift Lock is off,
+the player settings, their store, panel and Mixer: section 29; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
 wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
 ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
@@ -3363,7 +3363,7 @@ Overlay       The house UI kit (Kit.Display, English only). One plate of
               The text values move to Kit.Display's text roles when those land.
 ]==]
 
-28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
 Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
 in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
