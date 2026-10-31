@@ -100,6 +100,33 @@ test("nothing before the copy loads or the start is known", function()
 	eq(stop or play or seek ~= nil, false, "no start")
 end)
 
+local PRESS_LEAD = 0.6 -- the tests' reach (Kit.Sound.Sync.PressLead's shape)
+
+test("NextStart: a natural end is the start plus the length; a skip or pick, one reach on", function()
+	eq(Transport.nextStart(1000, LENGTH), 1300, "a natural end")
+	eq(Transport.pressAt(1100, PRESS_LEAD), 1100.6, "a skip loaded at 1100")
+	-- a resume publishes the end from the new start
+	local start = Transport.resume(100, 5000)
+	eq(Transport.nextStart(start, LENGTH), 5200, "resumed at 100")
+end)
+
+test("the next track starts at the planned end, or one reach on when it loaded late", function()
+	eq(Transport.nextAt(1300, 1280, PRESS_LEAD), 1300, "loaded in the lead")
+	eq(Transport.nextAt(1300, 1300, PRESS_LEAD), 1300, "loaded on the end")
+	eq(Transport.nextAt(1300, 1302, PRESS_LEAD), 1302.6, "loaded past the end: one reach on")
+end)
+
+test("a track started at a planned time plays from the time since it, and the clients agree", function()
+	eq(Transport.offset(1000.6, 1000.6), 0, "on time")
+	eq(Transport.offset(1000.5, 1000.75), 0.25, "a quarter second late")
+	eq(Transport.offset(1000.6, 1000.5), 0, "never before its start")
+	-- a client seeks to the same place from TrackStart
+	local stop, play, seek = Transport.client(state(1000.6, nil, 1001.6, 0, false))
+	eq(stop, false, "stop")
+	eq(play, true, "play")
+	eq(seek, 1, "seek a second in")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

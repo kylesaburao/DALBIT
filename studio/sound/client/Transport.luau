@@ -7,6 +7,11 @@
 --   Transport.pause(start, now, length)       -- PausedAt for a pause at now: the place reached, within the track
 --   Transport.resume(pausedAt, now)           -- the new start for a resume at now
 --   Transport.loadAt(start, length, lead, now) -- seconds from now until the next track is loaded, lead before the end
+--   Transport.nextStart(start, length)        -- a track's natural end: when the next starts (the player's NextStart)
+--   Transport.pressAt(now, pressLead)         -- a skip or pick's start, once its track has loaded: one reach on
+--   Transport.nextAt(planned, now, pressLead) -- when the next track starts: the planned time while it is still ahead,
+--                                             -- else (it loaded late) one reach on
+--   Transport.offset(start, now)              -- the TimePosition a track starting at `start` plays from at now
 --   Transport.client(s)                       -- what a client does to its copy (MusicSync), from s: start, pausedAt,
 --                                             -- now, ready (IsReady), length (TimeLength, 0 until known), position
 --                                             -- (TimePosition), playing (IsPlaying) and tolerance; returns stop,
@@ -32,6 +37,22 @@ end
 
 function Transport.loadAt(start: number, length: number, lead: number, now: number): number
 	return math.max(0, start + length - lead - now)
+end
+
+function Transport.nextStart(start: number, length: number): number
+	return start + length
+end
+
+function Transport.pressAt(now: number, pressLead: number): number
+	return now + pressLead
+end
+
+function Transport.nextAt(planned: number, now: number, pressLead: number): number
+	return if now <= planned then planned else Transport.pressAt(now, pressLead)
+end
+
+function Transport.offset(start: number, now: number): number
+	return math.max(0, now - start)
 end
 
 export type State = {
