@@ -1,8 +1,8 @@
--- How a dance's animation runs on the local player, shared by the emote wheel and the DANCE disc (Kit.Emotes): in
+-- How a dance's animation runs on the local player, for the DANCE panel (Kit.Emotes): in
 -- ECLIPSE it plays at DanceTempo.lock(name, bpm, DanceTempo.hype(event, track)), the speed every dancer in the club
 -- plays at (faster in the event or on a hard track), times the speed slider (the Player attribute
 -- Kit.Emotes.SpeedAttribute, SpeedDefault when unset), and starts at DanceTempo.offset at the lock's speed so its beat
--- lands on the playing track's; outside ECLIPSE it plays at speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife,
+-- lands on the playing track's; outside ECLIPSE it plays at its base tempo times the slider, from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife,
 -- the downbeat the first cue of its CueMap attribute, and its time DanceTempo.track's (all read when a dance starts, and
 -- again when the track or the event changes). A track with no tempo (or no cue map) leaves the speed at the slider's and the start
 -- where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when the beat gives no
@@ -37,7 +37,7 @@ function DancePlay.plan(
 	downbeat: number?
 ): (number, number?)
 	if not inClub then
-		return 1, nil
+		return slider, nil
 	end
 	local locked = tempo.lock(name, bpm, hype)
 	if not bpm or not seconds or not downbeat then

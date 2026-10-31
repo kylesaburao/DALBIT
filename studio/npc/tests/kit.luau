@@ -731,12 +731,9 @@ local NOT_EMOTES = { Cook = true, Pour = true, CarryTray = true, Tablet = true, 
 -- Roblox's default emotes: the names of the Animate script's default emote StringValues
 local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true, dance3 = true, cheer = true, laugh = true }
 
-test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation (the gear chip is checked below)", function()
+test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
 	for i, e in Kit.Emotes.List do
 		local what = string.format("List[%d] %s", i, tostring(e.name))
-		if e.gear then
-			continue
-		end
 		truthy((e.anim == nil) ~= (e.emote == nil), what .. " names one of anim and emote")
 		if e.anim then
 			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
@@ -751,63 +748,103 @@ test("every emote is a Kit.Npc.Anim key or a default emote, never a work animati
 			eq(e.loop, string.find(e.emote, "^dance") ~= nil, what .. " loop")
 		end
 		truthy(type(e.name) == "string" and e.name ~= "", what .. " lacks its name")
+		truthy(e.gear == nil, what .. " is a gear chip: the glowsticks are the DANCE panel's toggle")
 	end
 end)
 
-test("the emote groups are unique, each used, and no page holds more than MaxSlices", function()
+test("the wheel's pages and the DANCE tabs are unique and apart, each used, no page over MaxSlices", function()
+	local E = Kit.Emotes
 	local sizes, seen = {}, {}
-	for _, g in Kit.Emotes.Groups do
-		truthy(not seen[g.key], "group " .. g.key .. " twice")
-		seen[g.key] = true
-		sizes[g.key] = 0
+	for _, list in { E.Groups, E.DanceTabs } do
+		for _, g in list do
+			truthy(not seen[g.key], "group " .. g.key .. " twice")
+			seen[g.key] = true
+			sizes[g.key] = 0
+		end
 	end
-	for _, e in Kit.Emotes.List do
+	for _, e in E.List do
 		truthy(sizes[e.group] ~= nil, "List entry " .. e.name .. " is in the unknown group " .. tostring(e.group))
 		sizes[e.group] += 1
 	end
 	for key, n in sizes do
-		truthy(n >= 1 and n <= Kit.Emotes.MaxSlices, string.format("group %s holds %d (MaxSlices %d)", key, n, Kit.Emotes.MaxSlices))
+		truthy(n >= 1, "group " .. key .. " is empty")
+	end
+	for _, g in E.Groups do
+		truthy(sizes[g.key] <= E.MaxSlices, string.format("page %s holds %d (MaxSlices %d)", g.key, sizes[g.key], E.MaxSlices))
 	end
 end)
 
-test("no emote is listed twice, by animation or default name (the pair entry and the gear chip are their own)", function()
+test("no emote is listed twice, by animation or default name (the pair entry is its own)", function()
 	local seen = {}
 	for _, e in Kit.Emotes.List do
-		local key = (e.anim or e.emote or (if e.gear then "gear" else "nothing")) .. (if e.pair then "+" .. e.pair else "")
+		local key = (e.anim or e.emote) .. (if e.pair then "+" .. e.pair else "")
 		truthy(not seen[key], key .. " is listed twice")
 		seen[key] = true
 	end
 end)
 
-test("the HARD and CLUB pages hold the new dances, each at most MaxSlices, labels short", function()
+test("the wheel keeps only non-dance emotes, its names short; the tabs CLUB, HARD and MORE hold every dance once", function()
 	local E = Kit.Emotes
-	local pages = {}
+	local groups = {}
 	for _, e in E.List do
-		pages[e.group] = pages[e.group] or {}
-		table.insert(pages[e.group], e)
+		groups[e.group] = groups[e.group] or {}
+		table.insert(groups[e.group], e)
 	end
-	local function anims(group)
+	local function keys(group)
 		local names = {}
-		for _, e in pages[group] do
-			table.insert(names, if e.gear then "gear" else e.anim .. (if e.pair then "+" .. e.pair else ""))
+		for _, e in groups[group] or {} do
+			table.insert(names, (e.anim or e.emote) .. (if e.pair then "+" .. e.pair else ""))
 		end
 		return table.concat(names, ",")
 	end
-	eq(anims("Hard"), "Hakken,Jumpstyle,Jumpstyle+JumpstyleMirror,RunningMan,TStep,Stomp", "the Hard page")
-	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Liquid,gear", "the Club page, its glowsticks chip last")
-	eq(anims("Dances"), "Bounce,TwoStep,ArmSway,FistPump,Shuffle,Jump,Spin,HandsUpWave", "the Dances page stays")
-	local order = {}
-	for _, g in E.Groups do
-		table.insert(order, g.key)
+	local tabs = {}
+	for _, t in E.DanceTabs do
+		table.insert(tabs, t.key)
 	end
-	truthy(table.find(order, "Hard") and table.find(order, "Club"), "the pages are in Groups")
+	eq(table.concat(tabs, ","), "Club,Hard,More", "the tabs")
+	eq(E.DanceGroups, "Club,Hard,More", "DanceGroups is the tabs")
+	eq(keys("Club"), "Jacking,CuttingShapes,BerlinSway,Liquid", "the CLUB tab")
+	eq(keys("Hard"), "Hakken,Jumpstyle,Jumpstyle+JumpstyleMirror,RunningMan,TStep,Stomp", "the HARD tab, the pair on it")
+	eq(keys("More"), "Bounce,TwoStep,ArmSway,FistPump,Shuffle,Jump,Spin,HandsUpWave,dance,dance2,dance3",
+		"the MORE tab: the original dances and the default ones")
+	-- every dance once as a solo entry on a tab; the partner half never an entry
+	local count = {}
+	for _, t in E.DanceTabs do
+		for _, e in groups[t.key] do
+			if not e.pair then
+				local key = e.anim or e.emote
+				count[key] = (count[key] or 0) + 1
+			end
+		end
+	end
+	for _, name in CL.Dances do
+		eq(count[name], 1, name .. " on the tabs")
+	end
+	for _, name in string.split(E.DanceEmotes, ",") do
+		eq(count[name], 1, name .. " on the tabs")
+	end
+	local dances = #CL.Dances + #string.split(E.DanceEmotes, ",")
+	local total = 0
+	for _ in count do
+		total += 1
+	end
+	eq(total, dances, "the tabs' solo entries are the dances")
 	for _, e in E.List do
-		-- the tests' own: the longest chip label the existing pages carry ("Hands up", "Jumpstyle" and "Jump pair" now)
-		truthy(#e.name <= 10, e.name .. " is long for a chip")
+		truthy(e.anim ~= CL.PairPartner, CL.PairPartner .. " is listed")
 	end
+	-- the wheel: gestures only, no dance
+	for _, g in E.Groups do
+		for _, e in groups[g.key] or {} do
+			truthy(not (e.anim and table.find(CL.Dances, e.anim)), e.name .. " is a dance on the wheel")
+			truthy(not (e.emote and table.find(string.split(E.DanceEmotes, ","), e.emote)), e.name .. " is a dance on the wheel")
+			-- the tests' own: the longest chip label the wheel carries ("Gestures"' names)
+			truthy(#e.name <= 10, e.name .. " is long for a chip")
+		end
+	end
+	eq(keys("Gestures"), "Toast,Bow,wave,point,cheer,laugh", "the wheel's one page")
 end)
 
-test("exactly one pair entry, a Hard page dance whose partner half is its own anim key and never listed alone", function()
+test("exactly one pair entry, on the HARD tab, whose partner half is its own anim key and never listed alone", function()
 	local pairs_ = 0
 	for _, e in Kit.Emotes.List do
 		if e.pair then
@@ -823,73 +860,40 @@ test("exactly one pair entry, a Hard page dance whose partner half is its own an
 	eq(pairs_, 1, "pair entries")
 end)
 
-test("the glowsticks toggle chip: one, on the CLUB page with that page still within MaxSlices, playing nothing", function()
+test("the glowsticks toggle's remote and attribute are their own", function()
 	local E = Kit.Emotes
-	local gear, onPage = {}, 0
-	for _, e in E.List do
-		if e.gear then
-			table.insert(gear, e)
-		end
-	end
-	eq(#gear, 1, "gear chips")
-	local chip = gear[1]
-	eq(chip.group, "Club", "the chip's page")
-	truthy(chip.gear == true and chip.anim == nil and chip.emote == nil and chip.pair == nil, "the chip plays nothing")
-	for _, e in E.List do
-		if e.group == chip.group then
-			onPage += 1
-		end
-	end
-	truthy(onPage <= E.MaxSlices, string.format("the CLUB page holds %d with its chip (MaxSlices %d)", onPage, E.MaxSlices))
 	truthy(type(E.RemoteSticks) == "string" and #E.RemoteSticks > 0, "Kit.Emotes.RemoteSticks")
 	truthy(type(E.SticksAttribute) == "string" and #E.SticksAttribute > 0, "Kit.Emotes.SticksAttribute")
 	local remotes = { E.RemotePlaying, E.RemoteStart, E.RemoteSolo, E.RemoteStop }
 	truthy(not table.find(remotes, E.RemoteSticks), "RemoteSticks shares another remote's name")
 	truthy(E.SticksAttribute ~= E.SpeedAttribute, "SticksAttribute is the speed slider's")
-	truthy(not string.find(chip.name, "\194\183", 1, true), "no middle dot")
 end)
 
-test("the dance groups and the pair's numbers are real and consistent", function()
+test("the pair's numbers are real and consistent; no name has a middle dot", function()
 	local E = Kit.Emotes
-	local groups = {}
-	for _, g in E.Groups do
-		groups[g.key] = true
-	end
-	for _, key in string.split(E.DanceGroups, ",") do
-		truthy(groups[key], "DanceGroups names the unknown group " .. key)
-	end
 	truthy(E.PairRange > 0 and E.PairSlack >= 0 and E.PairGap > 0, "the pair's distances")
 	truthy(E.PairGap < E.PairRange, "the joiner is set inside the prompt's range")
 	eq(E.SpeedDefault, CL.Client.SliderDefault, "SpeedDefault is the slider's")
 	truthy(E.PairActionText == string.upper(E.PairActionText) and E.PairObjectText == string.upper(E.PairObjectText), "prompt text upper case")
-	truthy(not string.find(E.PairActionText .. E.PairObjectText, "\194\183", 1, true), "no middle dot")
-end)
-
-test("the DANCE disc's sets are ClubLife's move sets, in order, and the tempo attributes are ClubLife's", function()
-	local E = Kit.Emotes
-	local seen = {}
-	for _, set in string.split(E.HudSets, ",") do
-		-- once ClubLife publishes a set's moves, they are the comma-joined attribute
-		local moves = CL.Client[E.MovesPrefix .. set]
-		if moves then
-			eq(moves, table.concat(CL.Moves[set], ","), set .. "'s attribute")
-			for _, name in CL.Moves[set] do
-				local listed = false
-				for _, e in Kit.Emotes.List do
-					listed = listed or (e.anim == name and e.pair == nil)
-				end
-				truthy(listed, name .. " (set " .. set .. ") is not a wheel dance")
-				truthy(not seen[name], name .. " is in two sets")
-				seen[name] = true
-			end
+	local names = { E.PairActionText, E.PairObjectText }
+	for _, list in { E.List, E.Groups, E.DanceTabs } do
+		for _, e in list do
+			table.insert(names, e.name)
 		end
 	end
+	truthy(not string.find(table.concat(names), "\194\183", 1, true), "no middle dot")
+end)
+
+test("the tempo attributes are ClubLife's; the in-ECLIPSE attribute is its own, the DANCE disc always present", function()
+	local E = Kit.Emotes
 	for _, key in Kit.Sound.Playlists.Eclipse do
 		truthy(CL.Client[E.CueMapPrefix .. key] ~= nil, "no cue map attribute for " .. key)
 		if CL.Tempo and CL.Tempo[key] then
 			eq(CL.Client[E.TempoPrefix .. key], CL.Tempo[key], key .. "'s tempo attribute")
 		end
 	end
+	truthy(type(CL.Client.InClubAttribute) == "string" and CL.Client.InClubAttribute ~= "", "InClubAttribute")
+	truthy(not string.find(Kit.Display.EdgePresence, CL.Client.EdgeName .. "=", 1, true), "DANCE comes and goes")
 end)
 
 test("the wheel's ring holds its chips: hub, ring and chip shares fit the disc, chips clear each other", function()
