@@ -199,6 +199,36 @@ test("held: a card over a glass drops the glass through Eat; a card over a card 
 	eq(ch:GetAttribute(H.kind), H.card, "HeldKind Card")
 end)
 
+test("held: another kind of ours (a tower coupe, HeldKind Glass) goes when Eat's glass takes the hand", function()
+	local h, dropped = held()
+	local ch = character()
+	h.put(ch, "ChampagneTower", "Glass")
+	local coupe = h.card(ch)
+	eq(#dropped, 0, "nothing of Eat's to drop")
+	-- Eat's pick: the same HeldKind, another HeldItem
+	local glass = eatTakes(ch, "Glass", "SOJU")
+	eq(coupe.destroyed, true, "the coupe gone as HeldItem changed")
+	eq(glass.destroyed, false, "Eat's glass kept")
+	eq(h.card(ch), nil, "no coupe known")
+	h.clear(ch, "Glass")
+	eq(ch:GetAttribute(H.kind), "Glass", "a put-away of ours leaves Eat's glass")
+	eq(ch:GetAttribute(H.item), "SOJU", "and its item")
+end)
+
+test("held: a coupe over a coupe replaces it without Eat.drop; its put-away clears the hand", function()
+	local h, dropped = held()
+	local ch = character()
+	h.put(ch, "ChampagneTower", "Glass")
+	local first = h.card(ch)
+	h.put(ch, "ChampagneTower", "Glass")
+	eq(#dropped, 0, "no Eat.drop for our own")
+	eq(first.destroyed, true, "the first gone")
+	eq(h.card(ch).destroyed, false, "the second kept")
+	h.clear(ch, "Glass")
+	eq(h.card(ch), nil, "put away")
+	eq(ch:GetAttribute(H.kind), nil, "HeldKind cleared")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
