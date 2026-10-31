@@ -51,10 +51,17 @@ The data and its format are in `docs/detail-notes/eclipse-cues/` (README.md; cue
    "How it was measured"); move, add or set a row's confidence by hand with a note, and keep both strings equal to
    the table. Only high-confidence drops, breaks and bursts go to Kit; builds and low rows stay out until the light
    check.
-4. **`Kit.ClubLife.Cues.<key>`**: the "High confidence only (no builds)" string, copied verbatim.
-5. **Offline tests**, from the repo root: the cues test (section 4), `python3 studio/gates/tests/build_mock_test.py`
+4. **Peaks and tempo**: `python3 docs/detail-notes/eclipse-cues/tools/peaks.py` ranks the track's drops by their
+   post-drop level; flag the top one `"t drop peak"` in both strings, and a second only when the tool marks it a
+   candidate (within its margin), each after the musical check (not the kick's first entry after the intro) and with a
+   "peak:" note (cues.md's "Peaks"). Then `python3 docs/detail-notes/eclipse-cues/tools/tempo.py <key>` measures each
+   loud section's BPM; the main one (marked `*`) goes in the section's `Tempo:` line, with the method's notes.
+5. **`Kit.ClubLife.Cues.<key>`**: the "High confidence only (no builds)" string, copied verbatim; and
+   **`Kit.ClubLife.Tempo.<key>`**: the Tempo line's BPM, two decimals. Kit asserts at load that every ECLIPSE track
+   (both lists) has a tempo inside `Kit.ClubLife.B2B.TempoRange`, so the tempo is due with the playlist entry.
+6. **Offline tests**, from the repo root: the cues test (section 4), `python3 studio/gates/tests/build_mock_test.py`
    (ALL PASS) and `luau-analyze` on what you changed.
-6. **The light check, by eye and ear** (`docs/detail-notes/eclipse-cues/ear-check.md` is the user's page for it: add
+7. **The light check, by eye and ear** (`docs/detail-notes/eclipse-cues/ear-check.md` is the user's page for it: add
    the track's row): the user, in Play in ECLIPSE (TestPlace at your commit), while the track
    plays (the set's player's `Track` attribute names the playing track). If drops
    feel late, use the build rows' times for them; confirmed low rows go high; wrong rows go. Each change is made in
@@ -74,7 +81,9 @@ section 0):
 
 It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist or party list
 (`Kit.Sound.Playlists.Eclipse`, `Kit.Sound.Party.Eclipse`), a Kit string that is not its cues.md high-confidence
-string, an entry that doesn't read, or a count that differs from cues.md's high-confidence rows. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
+string, an entry that doesn't read, a count that differs from cues.md's high-confidence rows, a map with no peak or
+over `Kit.ClubLife.CuePeaks` of them (or a peak off a drop), and a track on either list whose `Kit.ClubLife.Tempo`
+is missing, not two decimals inside `Kit.ClubLife.B2B.TempoRange`, or unlike its cues.md Tempo line. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
 `<key>.csv`, and a cues.md section or log of a key off the playlist and party list. Review every warning: an unmapped track ships
 only by choice. Each new track also has its audition row and the user's yes.
 
@@ -82,6 +91,6 @@ only by choice. Each new track also has its audition row and the user's yes.
 
 The reverse: its key from the playlist or party list (if it is the playlist's first key, the next one becomes the built player: a rebuild),
 its `Kit.Sound.Assets` entry unless another zone uses it (search Kit for the key), and its audition row. For ECLIPSE
-also its `Kit.ClubLife.Cues` entry, its `<key>.csv` and its cues.md section. Kit asserts at load that every cue map
-is on the playlist or party list, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the
+also its `Kit.ClubLife.Cues` and `Kit.ClubLife.Tempo` entries, its `<key>.csv` and its cues.md section. Kit asserts at
+load that every cue map and tempo is on the playlist or party list, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the
 tests and the merge as above.
