@@ -875,6 +875,12 @@ local function shophouse(m, b, rng, name, shop)
 	local q = S.blade
 	if rng:NextNumber() < q.share then
 		local h = math.min(rng:NextNumber(q.h[1], q.h[2]), top - H0 - MW * 2)
+		-- the arms clear every storey's string course (punched's z0 - MW .. z0, z0 = H0 + k FL) by MW: the bottom arm
+		-- (H0 + 2 MW up) by its height; the top arm (H0 + h - MW .. H0 + h) hangs MW under a course it would reach
+		local k = math.floor(h / FL + 1 / 2)
+		if math.abs(h - k * FL) < MW * 2 then
+			h = k * FL - MW * 2
+		end
 		local a = rng:NextNumber() < 1 / 2 and pr / 2 or W - pr / 2
 		if bannerA then
 			-- the other end from the banner
