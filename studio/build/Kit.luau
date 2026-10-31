@@ -6363,5 +6363,26 @@ do
 		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
 	end
 end
+-- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/Loading.client.luau): the 달빛 DALBIT wordmark
+-- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
+-- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
+-- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
+-- of the screen, which is the viewport, so the wordmark scales with it on every device as the house HUDs' UIScale
+-- does.
+Kit.Loading = {
+	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
+	Latin = "DALBIT",   -- its line below
+	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
+	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
+	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
+	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
+	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
+	KoreanShare = 0.58, -- 달빛's line, a share of the box's height: the larger line, as on the house's signs
+	LatinShare = 0.3,   -- DALBIT's line under it; the rest of the box is the gap between them
+}
+-- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
+-- above them (SkyPanel), so nothing the house draws shows over the loading screen.
+Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
 return Kit
