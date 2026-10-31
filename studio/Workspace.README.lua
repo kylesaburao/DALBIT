@@ -1743,7 +1743,10 @@ does not build them, so the Building snapshot is unchanged.
         a player ahead; a blocked walker re-plans; only a truly stuck one
         (no path, or no progress for StuckTime) picks another seat or spot,
         and one stuck on every try is set onto its goal (the last resort,
-        the reason warned). A walker making progress is never set onto
+        the reason warned). A dancer that finds no path to the pit from a
+        pocket narrower than the path agent (a stool's side) steps out of
+        it once to the nearest place with room (NpcWalk.roomNear) and
+        tries again. A walker making progress is never set onto
         anything. Hina rotates her DJ loops and reactions at the console.
         The dancers are a fixed cast at every crowd level.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
