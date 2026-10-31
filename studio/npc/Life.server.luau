@@ -2876,6 +2876,20 @@ StaffBus.greet = function(taker)
 	end
 	return 0
 end
+-- where a roster entry works, for the player standing in for it: its post's stand on the floor and its pickup's (a
+-- queue worker's; nil for a posted one), as world points; nil, nil for a name with no record (its post missing)
+StaffBus.postOf = function(name)
+	for _, r in staff do
+		if r.name == name then
+			return r.post.at, r.pickup
+		end
+	end
+	return nil, nil
+end
+-- where a Lift job loads the service lift on 151 (the car's stand there, else in front of its door)
+StaffBus.liftLoad = function()
+	return Food.liftLoad()
+end
 -- a player took a lower-floor tray's Carry at the service lift's pickup on 150: the tray comes off the car's rack as for
 -- a server there (kitchenStep calls the car till it can)
 StaffBus.unload = function(ticketId)

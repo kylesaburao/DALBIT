@@ -182,7 +182,6 @@ end
 
 local hooks = {}
 local NEEDS = {
-	ServiceLift = { "stand" },
 	Tables = { "partOf", "anchorOf" },
 	Setting = { "numberOf" },
 }

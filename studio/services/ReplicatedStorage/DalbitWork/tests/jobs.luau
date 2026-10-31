@@ -1,14 +1,12 @@
--- Offline tests for the WORK server's pure helpers (phase 6c2): the time clocks' places, the pickups and counters a
--- station prompt stands at, the press's skip, the station prompts, the job and PASS cards (JobRules), the cover's
--- condition and the request gap (WorkRules), on the real Kit.Work, Kit.Npc, Kit.Food, Plan and the menu
--- (ReplicatedStorage.DalbitFood.MenuData), with HouseRules.post for the posts as the house uses it. Plan.luau and
--- Kit.luau are passed in as source text and loaded in a shim environment (as tests/work.luau). Run from the repo root:
+-- Offline tests for the WORK server's pure helpers (phase 6c2): the time clocks' places, the press's skip, the station
+-- prompts, the job and PASS cards (JobRules), the cover's condition and the request gap (WorkRules), on the real
+-- Kit.Work, Kit.Npc, Kit.Food, Plan and the menu (ReplicatedStorage.DalbitFood.MenuData). Plan.luau and Kit.luau are
+-- passed in as source text and loaded in a shim environment (as tests/work.luau). Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitWork/tests/jobs.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local WorkRules = require("../WorkRules")
 local JobRules = require("../JobRules")
 local MenuData = require("../../DalbitFood/MenuData")
-local HouseRules = require("../../../../npc/HouseRules")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -112,32 +110,6 @@ test("clocks: south of the main service door on the core's west face, west of th
 	near(lower.at[3], Plan.Z_LOWER + C.Mount)
 	eq(lower.face[2], 1, "the lower clock faces north")
 	assert(C.Depth < Plan.CLEAR_AISLE / 2, "shallower than any aisle's slack")
-end)
-
--- ---------------------------------------------------------------- places
-test("places: the pickups as the house's servers use them; the counters' edges", function()
-	local gap = N.AisleGap
-	local p = JobRules.places(Plan, HouseRules.post, gap)
-	near(p.Pass[2], Plan.KITCHEN_PASS[4] + gap, "the pass's dining side")
-	near(p.Pass[1], (Plan.KITCHEN_PASS[1] + Plan.KITCHEN_PASS[3]) / 2)
-	near(p.ServiceLift[2], Plan.CORE[4] + gap, "in front of the lower service door")
-	near(p.ServiceLift[1], (Plan.SVC_DOOR_LOWER[1] + Plan.SVC_DOOR_LOWER[2]) / 2)
-	near(p.LiftLoad[1], Plan.CORE[1] - gap, "the kitchen side of the core")
-	near(p.LiftLoad[2], (Plan.SVC_DOOR_MAIN[1] + Plan.SVC_DOOR_MAIN[2]) / 2)
-	local desk = JobRules.counter(Plan, W.Posts.HostDesk, HouseRules.post, N.CounterGap)
-	assert(desk, "the host desk")
-	near(desk[2], Plan.HOST_DESK[2], "the desk's south edge")
-	for name, spec in W.Posts do
-		local at = JobRules.counter(Plan, spec, HouseRules.post, N.CounterGap)
-		if spec.rect then
-			assert(at, name .. ": a counter Plan has")
-		end
-	end
-	for _, e in N.Staff do
-		if e.role == F.Kitchen.Bar.Role or e.role == "Host" then
-			assert(W.Posts[e.post], e.name .. ": no Kit.Work.Posts entry for its post " .. e.post)
-		end
-	end
 end)
 
 -- ---------------------------------------------------------------- the press

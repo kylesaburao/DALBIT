@@ -5,12 +5,12 @@
 -- finish as after any taker's, so a player's job needs no Life code. Queue times are Life's clock, os.clock().
 --
 --   Jobs.new(ctx) -> jobs   ctx: { kitchen = fn() -> FoodBus.kitchen or nil, StaffBus (the module), hook = fn(name) ->
---                           the watched module of Kit.Work.Hooks[name] or nil (Tables, Setting, ServiceLift), held = fn()
+--                           the watched module of Kit.Work.Hooks[name] or nil (Tables, Setting), held = fn()
 --                           -> { [rosterName] = true } (the entries players hold, Work's book), done = fn(player, verb)
 --                           (a job finished: verb a Kit.Work.Verbs key; the profile's Job event and its stat) }
 --   jobs:start(player, chip, entry)  -- the player works chip (WorkRules.chips' copy) as roster entry (nil for a seat
 --                           -- chip): its role, its zones (WorkRules.zonesOf: none for an entry that works no queue), its
---                           -- pickup, its counter (Kit.Work.Posts)
+--                           -- pickup and its post's stand, where the house's NPC worked (StaffBus.postOf)
 --   jobs:stop(player)       -- the job in hand goes back open (Service.giveBack); the player's offers end
 --   jobs:step(now)          -- every Kit.Work.Tick with os.clock(): a job dropped meanwhile (its party left) leaves the
 --                           -- hand; one not stepped on for HoldSeconds goes back open with the line Released (decision
@@ -53,14 +53,12 @@ local Plan = require(build:WaitForChild("Plan"))
 local npcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local Service = require(npcs:WaitForChild("Service"))
 local Kitchen = require(npcs:WaitForChild("Kitchen"))
-local HouseRules = require(npcs:WaitForChild("HouseRules"))
 local rules = ReplicatedStorage:WaitForChild("DalbitWork")
 local WorkRules = require(rules:WaitForChild("WorkRules"))
 local JobRules = require(rules:WaitForChild("JobRules"))
 local MenuData = require(ReplicatedStorage:WaitForChild("DalbitFood"):WaitForChild("MenuData"))
 
 local W, N, F = Kit.Work, Kit.Npc, Kit.Food
-local FLOORS = Kit.Lifts.Floors
 local KITCHEN = F.Kitchen
 
 local menu = {}
@@ -71,10 +69,9 @@ end
 -- the house's own hand on a job it covers (Service's taker key)
 local COVER = table.freeze({ name = "DalbitWork.Cover" })
 
--- plan points as the house uses them, and the world points the prompts stand at
-local PLACES = JobRules.places(Plan, HouseRules.post, N.AisleGap)
-local function offerAt(p: { number }, floor: string): Vector3
-	return Kit.world(p[1], p[2], FLOORS[floor].z + W.OfferHeight)
+-- a prompt's point over a stand on the floor (the house's own places, StaffBus.postOf and liftLoad)
+local function raised(v: Vector3?): Vector3?
+	return if v then v + Vector3.yAxis * W.OfferHeight else nil
 end
 local KITCHEN_CENTRE = Kit.world((Plan.KITCHEN[1] + Plan.KITCHEN[3]) / 2, (Plan.KITCHEN[2] + Plan.KITCHEN[4]) / 2,
 	Plan.Z_MAIN)
@@ -182,22 +179,16 @@ function Jobs:start(player: Player, chip, entry)
 	end
 	local p = { player = player, chip = chip, entry = entry, verbs = verbs, role = entry and entry.role or chip.role,
 		zones = entry and WorkRules.zonesOf(entry, N.JobRoles, KITCHEN) }
-	local post = entry and W.Posts[entry.post]
-	local counter = post and JobRules.counter(Plan, post, HouseRules.post, N.CounterGap)
-	if counter then
-		p.counter = offerAt(counter, post.floor)
-	end
-	local pickup = entry and entry.pickup
-	if pickup and PLACES[pickup] then
-		p.pickup = offerAt(PLACES[pickup], W.Pickups[pickup])
-	elseif pickup and W.Pickups[pickup] and Plan[W.CartPickup] then
-		p.pickup = offerAt(Plan[W.CartPickup], W.Pickups[pickup])
-	else
-		p.pickup = p.counter -- a bartender with no pickup fetches at its post, as the house's
+	-- the entry's own places, as the house built them for its NPC: the post's stand (the bar's counter, the host
+	-- desk) and the pickup; a bartender with no pickup fetches at its post, as the house's
+	local postOf = self.ctx.StaffBus.postOf
+	if entry and postOf then
+		local at, pickup = postOf(entry.name)
+		p.counter = raised(at)
+		p.pickup = raised(pickup) or p.counter
 	end
 	if verbs.Greet then
-		local desk = W.Posts.HostDesk
-		p.desk = offerAt(JobRules.counter(Plan, desk, HouseRules.post, N.CounterGap) :: { number }, desk.floor)
+		p.desk = p.counter
 	end
 	self.players[player] = p
 end
@@ -246,17 +237,11 @@ function Jobs:openOf(p, q, kind: string): (boolean, boolean)
 	return any, glow
 end
 
-function Jobs:liftAt(): Vector3
-	local lift = self.ctx.hook("ServiceLift")
-	if lift and type(lift.stand) == "function" then
-		local ok, at = pcall(lift.stand, Kit.Lifts.MAIN)
-		if ok and typeof(at) == "CFrame" then
-			return at.Position + Vector3.yAxis * W.OfferHeight
-		elseif ok and typeof(at) == "Instance" and at:IsA("BasePart") then
-			return at.Position + Vector3.yAxis * W.OfferHeight
-		end
-	end
-	return offerAt(PLACES.LiftLoad, Kit.Lifts.MAIN)
+-- where RUN is offered: over the house's own place for a Lift job on 151 (StaffBus.liftLoad: the service car's stand
+-- there, else in front of its door); nil while the house is not running
+function Jobs:liftAt(): Vector3?
+	local load = self.ctx.StaffBus.liftLoad
+	return raised(load and load())
 end
 
 function Jobs:offers(p)

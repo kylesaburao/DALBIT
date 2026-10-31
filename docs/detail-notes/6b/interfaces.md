@@ -174,8 +174,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
     and PICKUPS.Cart {at = Plan.CART_BAR_PICKUP, facing the post}, both on the main floor, built only when Plan has
     both. Without them a roster entry on post "Cart" is skipped with a warning, the lane has no bartender, and the
     cart's drinks go the kitchen's way. Once this lands, builder4 turns Kit.Npc.Errands.CartDrinks.on off.
-- Clocking in (ServerScriptService.DalbitNpcs.StaffBus; Life fills it): StaffBus.clockIn(taker, role) -> NPC id? parks a
-  free NPC of that role (nil when none is free); StaffBus.clockOut(taker) returns it to its post; leaving clocks out.
+- Clocking in (ServerScriptService.DalbitNpcs.StaffBus; Life fills it; 6c2, docs/detail-notes/6c/6c2-plan.md):
+  StaffBus.clockIn(taker, names) -> NPC name? parks a free staff NPC whose roster name is in the set names (a WORK
+  chip's; nil when none is free); StaffBus.clockOut(taker) returns it to its post; leaving clocks out;
+  StaffBus.greet(taker), unload(ticketId), postOf(name) and liftLoad() for the player standing in.
 
 ## Item 22: TableDetail (brief 22 items 22 and 25; builder2, builder1 fits A5 to it)
 The server holds a table's setting and food as data, with server parts only where gameplay needs them (the grill

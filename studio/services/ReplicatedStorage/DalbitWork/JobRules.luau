@@ -27,13 +27,6 @@
 --                                           -- are, and how it came out (Right, or Cloudy for another method); nil when
 --                                           -- they make no recipe
 -- The station prompts (Jobs builds a player's from these each pass):
---   JobRules.places(Plan, post, gap)        -- the house's pickups as plan points { x, y }, as the house's servers use
---                                           -- them (post is HouseRules.post, gap Kit.Npc.AisleGap): Pass (the pass's
---                                           -- dining side), ServiceLift (in front of the lower service lift door) and
---                                           -- LiftLoad (in front of the service lift's door on 151, the kitchen side)
---   JobRules.counter(Plan, spec, post, gap) -- a W.Posts entry's prompt point { x, y }: the counter's edge in front of
---                                           -- the post (gap out from its side, Kit.Npc.CounterGap), or its Plan point;
---                                           -- nil when Plan lacks it (the cart's before 6b2)
 --   JobRules.skip(kind, opts)               -- Service.take's skip for a press: passes over every job but an open one
 --                                           -- of kind, a waiting one (a tray still riding), one of another ticket
 --                                           -- (opts.ticket) and one opts.can(job) refuses (a table with no place)
@@ -215,25 +208,6 @@ function JobRules.named(taps: { string }, method: string, W): (string?, string?)
 end
 
 -- ---------------------------------------------------------------- the station prompts
-
-function JobRules.places(Plan, post, gap: number)
-	local lower, main = Plan.SVC_DOOR_LOWER, Plan.SVC_DOOR_MAIN
-	local core = Plan.CORE
-	return {
-		Pass = post(Plan.KITCHEN_PASS, "N", gap).at,
-		ServiceLift = post({ lower[1], core[4], lower[2], core[4] }, "N", gap).at,
-		LiftLoad = post({ core[1], main[1], core[1], main[2] }, "W", gap).at,
-	}
-end
-
-function JobRules.counter(Plan, spec, post, gap: number): { number }?
-	if spec.rect then
-		local r = Plan[spec.rect]
-		return r and post(r, spec.side, gap).toward
-	end
-	local p = Plan[spec.at]
-	return p and { p[1], p[2] }
-end
 
 function JobRules.skip(kind: string, opts: { ticket: number?, can: ((any) -> boolean)? }?)
 	return function(job): boolean

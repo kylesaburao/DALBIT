@@ -10220,30 +10220,14 @@ Kit.Work = {
 		Model = "TimeClock_%s", -- a clock's Model under Folder, by its floor's key (Kit.Lifts.Floors)
 		PromptName = "ClockPrompt", -- its ProximityPrompt, which the HUD finds by name
 	},
-	-- a station prompt's place over a floor where Jobs derives it from Plan (a pickup, the service lift, a counter's
-	-- edge) rather than from a built part: an avatar's shoulder, as the clocks' Mount, where a prompt reads at a glance
+	-- a station prompt's height over a stand on the floor (the house's own places for the entry: its post, its pickup,
+	-- the service lift on 151, StaffBus.postOf and liftLoad) rather than over a built part: an avatar's shoulder, as the clocks' Mount, where a prompt reads at a glance
 	OfferHeight = Plan.AVATAR_H * 2 / 3,
-	-- the counters a chip's station stands at, by its roster entry's post (Kit.Npc.Staff's post keys): the Plan rect
-	-- and the side the house's staff stand on (as the house's posts, Life's POSTS), or the Plan point of a post with no
-	-- counter (the cart's); the prompt stands on the counter's edge in front of the post, over floor (a Kit.Lifts.Floors
-	-- key). A bartender's TAKE TRAY is there too (a bartender with no pickup fetches at its post, as the house's)
-	Posts = {
-		HostDesk = { rect = "HOST_DESK", side = "S", floor = Kit.Lifts.MAIN },
-		GlassBar = { rect = "BAR_COUNTER", side = "S", floor = Kit.Lifts.LOWER },
-		UmbraBar = { rect = "UMBRA_BAR", side = "N", floor = Kit.Lifts.LOWER },
-		ServiceBar = { rect = "SERVICE_BAR", side = "W", floor = Kit.Lifts.LOWER },
-		Cart = { at = "CART_BAR_POST", floor = Kit.Lifts.MAIN },
-	},
-	-- the floor each of the entries' pickups (Kit.Npc.Staff's pickup keys) stands on: the pass's dining side and in front
-	-- of the lower service lift door (JobRules.places), the cart's (its Plan point CartPickup, where Plan has it)
-	Pickups = { Pass = Kit.Lifts.MAIN, ServiceLift = Kit.Lifts.LOWER, Cart = Kit.Lifts.MAIN },
-	CartPickup = "CART_BAR_PICKUP",
 	-- the modules Work and Jobs hook, each a dotted path from its service, watched for and used when there (none needs
-	-- to be): builder1's host desk (the plan's "The HostDesk hook"), builder3's service lift (its stand on 151), the
-	-- food runtime's registry of tables and its settings (a table's number, Setting.numberOf)
+	-- to be): builder1's host desk (the plan's "The HostDesk hook"), the food runtime's registry of tables and its
+	-- settings (a table's number, Setting.numberOf)
 	Hooks = {
 		HostDesk = "ServerScriptService.DalbitNpcs.HostDesk",
-		ServiceLift = "ServerScriptService.DalbitLifts.ServiceLift",
 		Tables = "ServerScriptService.DalbitFood.Tables",
 		Setting = "ServerScriptService.DalbitFood.Setting",
 	},
@@ -10540,9 +10524,6 @@ do
 	V.DeckWidth, V.RailHeight = Kit.Settings.Client.PanelWidth, Kit.Settings.Client.RailHeight
 	V.CallGlow = W.Pass.CallGlow
 	V.ClockFolder, V.ClockPrompt, V.ClockPromptOnShift = W.Clock.Folder, W.Clock.PromptName, W.Clock.PromptOnShift
-	for post, p in W.Posts do
-		assert(Plan[p.rect or p.at] ~= nil or p.at ~= nil, "Kit.Work.Posts." .. post .. ": no Plan key")
-	end
 	for class, word in W.ClassWords do
 		V["Class_" .. class] = word
 	end

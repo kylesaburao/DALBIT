@@ -53,6 +53,9 @@ Player as the taker key. Table places come from `ServerScriptService.DalbitFood.
    table after it (the colleague picking it up, decision 4).
 4. `StaffBus.unload(ticketId)`: a player took a lower-floor tray's Carry at the service lift's pickup on 150: the tray
    comes off the car's rack as for a server there (`Food.toUnload`).
+5. `StaffBus.postOf(name) -> at, pickup` and `StaffBus.liftLoad() -> at`: where the house built the entry's NPC to
+   work (its post's stand, its pickup) and where a Lift job loads the car on 151, as world points, so the player's
+   prompts stand where the NPC worked and Life stays the one owner of those places.
 
 Staff.luau and Service.luau: no edits. The Life edits are listed exactly in the report and the commit.
 
@@ -169,7 +172,7 @@ while a player host is on shift:
 
 ## Life changes in short
 
-Life gains the four StaffBus seams above, `workLoop`'s pause while retired, and hostStep's hold on the timed greeting
+Life gains the StaffBus seams above, `workLoop`'s pause while retired, and hostStep's hold on the timed greeting
 while the host is retired. Nothing else: parties, seating, the queue and the kitchen run as before.
 
 ## Open questions, with the recommendation carried on
@@ -277,6 +280,4 @@ Seams for other owners, found in the build (each for the director):
 4. ClubLife: move Hina aside while `PlayerDj` is set (question 6); the crowd's cheer on `Hype_<zone>`; the club
    shake's `ClubShakeScale` is a literal in two club scripts, not a Kit value, so HYPE's shake can't follow DanceHud's
    slider.
-5. Life: `Kit.Work.Posts` repeats the rects of Life's local POSTS for the host desk and the bars; a
-   `StaffBus.postOf(name)` filled by Life would make Life the one owner.
-6. Table numbers come from `Setting.numberOf` (main's 6e06bcae, not on this branch): nil until main is merged.
+5. Table numbers come from `Setting.numberOf` (main's 6e06bcae, not on this branch): nil until main is merged.

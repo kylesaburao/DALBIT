@@ -13,6 +13,9 @@
 --                                   -- (a party gets its Greeted); returns the party's size, 0 for a player, nil for
 --                                   -- none or for a taker who is not the host's stand-in
 --   StaffBus.unload(ticketId)       -- a player took a lower-floor tray at the service lift's pickup: off the car's rack
+--   StaffBus.postOf(name)           -- a roster entry's post stand and pickup (world points; the pickup nil for a posted
+--                                   -- worker), nil, nil for a name with no record
+--   StaffBus.liftLoad()             -- where a Lift job loads the service lift on 151 (a world point)
 -- The bookkeeping is pure (the offline tests drive it): a book of which taker holds which NPC record.
 --   StaffBus.new()                         -- an empty book
 --   StaffBus.take(book, taker, records, names) -- the first record whose name (record.name) is in names and is not
@@ -27,6 +30,8 @@ StaffBus.clockIn = nil :: ((taker: any, names: { [string]: boolean }) -> string?
 StaffBus.clockOut = nil :: ((taker: any) -> ())?
 StaffBus.greet = nil :: ((taker: any) -> number?)?
 StaffBus.unload = nil :: ((ticketId: number) -> ())?
+StaffBus.postOf = nil :: ((name: string) -> (Vector3?, Vector3?))?
+StaffBus.liftLoad = nil :: (() -> Vector3)?
 
 export type Book = { byTaker: { [any]: any }, byRecord: { [any]: any } }
 
