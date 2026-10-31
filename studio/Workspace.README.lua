@@ -2752,7 +2752,10 @@ like ECLIPSE LIFE's, not building geometry.
         else or with the character. Dancing with a glass in the hand in
         ECLIPSE (DanceHud for players, ClubLife for its dancers) plays
         the uploaded GlassHold arm override at Action2 over the dance
-        (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars.
+        (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars;
+        offline tests studio/services/ServerScriptService/DalbitBars/
+        tests/run.sh and studio/club/tests/glasshold.luau, the places and
+        their seats in build_mock_test.
 
 
 15. UI AND BRAND
