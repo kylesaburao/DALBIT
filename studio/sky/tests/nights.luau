@@ -158,6 +158,23 @@ test("the cadence: nights 3, 6, 9 are event nights, the others and the start not
 	end
 end)
 
+test("cycle and at: the tests' cycle read from a Kit.Atmosphere's shape, and the sky's place", function()
+	local atmosphere = {
+		Segments = {
+			{ from = "Golden", seconds = DUSK },
+			{ from = "Blue", seconds = DAWN - DUSK },
+			{ from = "Dawn", seconds = PERIOD - DAWN },
+		},
+		Night = { from = "Blue", to = "Dawn" },
+	}
+	local period, dusk, dawn = NightCount.cycle(atmosphere)
+	eq(period, PERIOD, "the segments' whole length")
+	eq(dusk, DUSK, "Night's from key's start")
+	eq(dawn, DAWN, "Night's to key's start")
+	eq(NightCount.at(nil, 1000, 1000 + 2 * PERIOD + 5, PERIOD), 5, "running: the time since CycleStart round the cycle")
+	eq(NightCount.at(KEYS.Night, 1000, 1000 + 5, PERIOD), KEYS.Night, "held: HoldAt")
+end)
+
 test("ahead and untilEvent: the nights and the running sky's seconds to the next event night", function()
 	eq(NightCount.ahead(0, false, CADENCE), 2, "at the start: night 1 comes, the event in 2 nights")
 	eq(NightCount.ahead(2, false, CADENCE), 0, "night 2's day: night 3 is tonight")
