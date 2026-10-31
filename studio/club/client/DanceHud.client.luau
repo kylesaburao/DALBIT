@@ -14,7 +14,9 @@
 -- while walking and jumping; every chip toggles, so tapping the playing dance (or RANDOM in random mode) stops it, and
 -- so do sitting, dying or respawning. An anim dance plays its uploaded id; a default dance (an entry's emote, Roblox's
 -- dance, dance2 and dance3) one of the Animation children of the StringValue of that name in the character's Animate
--- script.
+-- script. While a dance plays in ECLIPSE with a glass in the hand (the character's HeldKind is Kit.Bars.HeldKind: the
+-- champagne tower's coupe, builder2's glasses), the GlassHold arm override plays over it (GlassHold, Kit.Bars.GlassHold,
+-- read from ReplicatedStorage.DalbitShared.Kit), on as either starts and off as either ends.
 -- A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE a move with a beat at the step the
 -- slider picks (0.5x, 1x, 1.5x and, for a double-time move, 2x of its own beats at the playing track's tempo; untouched,
 -- the default notch: while hyped a double-time move's HardCycle, else 1x), started on the beat, the slider notched at
@@ -68,6 +70,7 @@ local HudText = require(playerFolder:WaitForChild("HudText"))
 local DancePlay = require(playerFolder:WaitForChild("DancePlay"))
 local EmotePages = require(playerFolder:WaitForChild("EmotePages"))
 local DanceTempo = require(script.Parent:WaitForChild("DanceTempo"))
+local GlassHold = require(script.Parent:WaitForChild("GlassHold"))
 local emotes = playerFolder:WaitForChild("Emotes") -- Kit.Emotes, published
 local function cfg(name: string): any
 	return life:GetAttribute(name)
@@ -554,6 +557,24 @@ local randomRound = 0 -- bumped on each random pick, so only the latest pick's t
 local rng = Random.new()
 local tabIndex = 1
 
+-- a drink in hand while dancing (6b2, decision 22; GlassHold, Kit.Bars.GlassHold from the shared Kit): its values and
+-- the character's holder (made as it binds)
+local glass = (function()
+	local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
+	local G = Kit.Bars.GlassHold
+	return { id = G.Anim, priority = (Enum.AnimationPriority :: any)[G.Priority], fade = G.Fade, kind = Kit.Bars.HeldKind,
+		attr = Kit.Food.Eat.HeldKindAttribute, holder = nil :: any }
+end)()
+
+-- the glass arm over the dance: on while a dance plays in ECLIPSE with a glass in the hand, else off
+local function syncGlass()
+	local character = humanoid and humanoid.Parent
+	if glass.holder then
+		glass.holder.sync(GlassHold.wants(track_ ~= nil, inClub(), character and character:GetAttribute(glass.attr),
+			glass.kind), glass.fade)
+	end
+end
+
 -- the anim dances random mode draws from: every solo one (the pair needs a partner)
 local RANDOM = {}
 for _, slice in SLICES do
@@ -626,6 +647,7 @@ local function stopTrack(quiet: boolean?)
 		track_ = nil
 	end
 	playing, mirrored = nil, false
+	syncGlass()
 	if reported then
 		reported = false
 		if not quiet then
@@ -710,6 +732,7 @@ local function start(slice, mirror: boolean, sync: DancePlay.Sync?): boolean
 	track_ = t
 	following = dance.follow(t, nameOf(slice, mirror), sync)
 	playing, mirrored = slice, mirror
+	syncGlass()
 	return true
 end
 
@@ -863,6 +886,20 @@ local function bind(character: Model)
 	stopDance()
 	humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	animator = (humanoid :: Humanoid):WaitForChild("Animator") :: Animator
+	if glass.holder then
+		glass.holder.reset()
+	end
+	local bound = animator :: Animator
+	glass.holder = GlassHold.new(function()
+		local anim = Instance.new("Animation")
+		anim.AnimationId = "rbxassetid://" .. glass.id
+		local t = bound:LoadAnimation(anim)
+		anim:Destroy()
+		t.Priority = glass.priority
+		t.Looped = true
+		return t
+	end)
+	table.insert(charConnections, character:GetAttributeChangedSignal(glass.attr):Connect(syncGlass))
 	table.insert(charConnections, (humanoid :: Humanoid).Seated:Connect(function(active)
 		if active then
 			stopDance()
@@ -949,6 +986,7 @@ local function clubChanged()
 	local here = inClub()
 	breathe(here)
 	shakeBox.Visible = here
+	syncGlass()
 end
 player:GetAttributeChangedSignal(IN_CLUB):Connect(clubChanged)
 clubChanged()

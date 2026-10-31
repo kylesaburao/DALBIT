@@ -5128,6 +5128,38 @@ function Kit.chunk(name)
 	end
 end
 
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place and its key, tagged; and the Folder (Kit.Grills.SeatList) its ObjectValue TabletPlaceSeats names, which
+-- Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
+
+-- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
+function Kit.tabletSeat(list, seat, name)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = name
+	ref.Value = seat
+	ref.Parent = list
+	return ref
+end
+
 -- A sign's line of lettering that fits its plate: `label` (a TextLabel on a PixelsPerStud SurfaceGui) fills row `row`
 -- of `rows` (default 1 of 1) less a margin all round equal to the design's own margin above and below the text,
 -- (rowPx - textPx) / 2, so the sides keep it too. The text stays `textPx` high where the string fits and shrinks
@@ -8179,7 +8211,9 @@ Kit.Npc = {
 		{ name = "CookA", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
 		{ name = "CookB", role = "Cook", post = "KitchenLine", work = "Cook", look = "Kitchen" },
 		{ name = "PassCook", role = "Pass", post = "Pass", work = "Pass", look = "Kitchen" },
-		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
+		-- the lower bars' bartenders (6a) make and carry their bar's lane (decision 24; zones set after Kit.Food below,
+		-- from Kit.Bars.Places) from their pickup at the counter's end (Life's PICKUPS)
+		{ name = "GlassBartender", role = "Bartender", post = "GlassBar", pickup = "GlassBar", work = "Bar", look = "HwaFront" },
 		-- HWA front of house's second staff, after the first seven so those keep their looks: a server each for the
 		-- main dining room and the east wing (the main floor's most seats), a third lower server and a second glass
 		-- bartender, each wearing a look from the other floor (HouseRules.staffLooks)
@@ -8190,16 +8224,20 @@ Kit.Npc = {
 		{ name = "ServerLowerC", role = "Server", post = "ServiceLift",
 			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
 			pickup = "ServiceLift", look = "HwaFront" },
-		{ name = "GlassBartenderB", role = "Bartender", post = "GlassBar", work = "Bar", look = "HwaFront" },
-		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", work = "Bar", look = "UmbraBar" },
-		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "GlassBartenderB", role = "Bartender", post = "GlassBar", pickup = "GlassBar", work = "Bar",
+			look = "HwaFront" },
+		{ name = "UmbraBartender", role = "Bartender", post = "UmbraBar", pickup = "UmbraBar", work = "Bar",
+			look = "UmbraBar" },
+		{ name = "ClubBartender", role = "Bartender", post = "ServiceBar", pickup = "ServiceBar", work = "Bar",
+			look = "EclipseStaff" },
 		{ name = "HallDj", role = "Dj", post = "HallDj", work = "Dj", look = "HallDj" },
 		{ name = "CoatCheck", role = "CoatCheck", post = "CoatCheck", work = "Watch", look = "EclipseStaff" },
 		{ name = "Security", role = "Security", post = "Podium", work = "Watch", look = "EclipseSecurity" },
 		{ name = "VipHost", role = "VipHost", post = "VipStand", work = "Watch", look = "EclipseStaff" },
 		-- ECLIPSE's second bartender, after its first three staff so those keep their looks; it wears the look of one
 		-- who stands at another post (HouseRules.staffLooks)
-		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", work = "Bar", look = "EclipseStaff" },
+		{ name = "ClubBartenderB", role = "Bartender", post = "ServiceBar", pickup = "ServiceBar", work = "Bar",
+			look = "EclipseStaff" },
 		-- the fourth lower-floor server (the user, brief 22 item 12), last so every earlier look is kept; it wears the
 		-- HwaFront look that staff furthest from the service lift wear (HouseRules.staffLooks)
 		{ name = "ServerLowerD", role = "Server", post = "ServiceLift",
@@ -10161,6 +10199,127 @@ for name, id in Kit.Celeb.Anim do
 end
 for name in Kit.Celeb.Once do
 	Kit.Npc.Once[name] = true
+end
+
+
+-- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========
+-- The runtime is ServerScriptService.DalbitBars (Bars, BarRules, BarModels; its client TowerClient), its offline tests
+-- studio/services/ServerScriptService/DalbitBars/tests.
+do
+	local P, D = Kit.Palette, Kit.Detail
+	Kit.Bars = {
+		-- the three lower bars' tablet places (decision 24): each its menu place (a Kit.Food.Menu.Places entry), its key
+		-- (unique among the grills and places), its bartenders' post (Kit.Npc.Staff's post: Life's POSTS along the
+		-- counter, and its PICKUPS at `pickup`, where a made drink leaves the bar, facing the counter), and the lower
+		-- floor's Building zones whose seats order there: the glass bar's stools and the bar lounge, UMBRA, ECLIPSE (the
+		-- club and its VIP booths)
+		Folder = "DalbitBars", -- Workspace.<Folder> holds the towers
+		System = "Lower",      -- the Building's system (folder) whose zones the bars' zones are
+		Places = {
+			{ place = "GlassBar", key = "GlassBar_1", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP,
+				zones = { "Bar", "BarLounge" } },
+			{ place = "Umbra", key = "Umbra_1", post = "UmbraBar", pickup = Plan.UMBRA_BAR_PICKUP, zones = { "Umbra" } },
+			{ place = "Eclipse", key = "Eclipse_1", post = "ServiceBar", pickup = Plan.SERVICE_BAR_PICKUP,
+				zones = { "Eclipse" } },
+		},
+		-- what a delivered tray lays at a tablet place's seat (decision 19; Food lays nothing for a place's key): each
+		-- item of the kitchen's class (Kit.Food.Table.KitchenClass) as the grill tables' runtime lays it, as TableItems
+		-- entries of these recipes under Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them:
+		-- a drink's glass, with a bottle for every GlassesPerBottle drinks; a plate (a dessert too); a stew's pot. A
+		-- banchan is the grill tables' alone
+		Lay = {
+			Recipes = {
+				Drink = { recipe = "SojuGlass", kind = "Glass", fill = true },
+				Plate = { recipe = "Plate", kind = "Plate" },
+				Stew = { recipe = "StewPot", kind = "Stew" },
+			},
+			Bottle = { recipe = "SojuBottle", kind = "Bottle", fill = true },
+			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
+			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
+			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
+			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
+			-- width apart, clear of what is there. A seat with no such top has its items laid at its tablet place's
+			-- counter instead
+			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
+			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
+			Step = 0.25,                          -- a quarter stud: finer than any top's edge
+			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
+		},
+		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
+		-- Attachment PlaceName at its top's centre, built with the booth) as a pyramid of coupes on a tray; the guest
+		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
+		-- seated in the booth and the orderer, and starts the group toast with them (builder2's Toast.start, kind Kind,
+		-- key the seat's table key), whose ToastDone 6c pays on. Nowhere with a PlaceName, it stands at the seat's place
+		-- (Lay) and pours for everyone seated within Kit.Food.Eat.Reach of it. It goes once its seats have stood empty
+		-- for Clear seconds, or a new one comes to the same booth
+		Tower = {
+			Item = "ChampagneTower",       -- the menu item (MenuData's key)
+			Kind = "Tower",                -- ToastDone's kind for its pour (6b2 interfaces 5)
+			PlaceName = "TowerAt",         -- the Attachment on a VIP booth table's top
+			Tiers = 4,                     -- a square pyramid four coupes a side at its foot: 16, 9, 4, 1, thirty coupes
+			Gap = 0.01,                    -- between two coupes' rims in a tier, so their faces never meet
+			Clear = Kit.Food.Table.SittingGrace, -- a table's sitting ends this long after its last diner stands
+			Tick = Kit.Food.Table.Tick,
+			-- the tray under it: a black club tray (ClubFurniture) with a brass rim (ClubTrim), Margin past the foot
+			-- tier's corners
+			Tray = { T = D.COPLANAR_SET * 4, Rim = D.COPLANAR_SET * 2, Margin = 0.1 },
+			Prompt = {
+				Name = "PourPrompt", ActionText = "POUR", ObjectText = "CHAMPAGNE TOWER",
+				HoldDuration = Kit.Food.Table.HoldDuration, Distance = Kit.Food.Table.Distance,
+				Tag = "DalbitPourPrompt",  -- TowerClient hides a tagged prompt from everyone but its OwnerAttribute
+				OwnerAttribute = "PourFor", -- the orderer's UserId
+			},
+		},
+		-- a coupe (decision 40: glasses by drink), in the tower and in the hand: a wide shallow bowl of house glass on a
+		-- slim stem over a round foot, the champagne an opaque pale gold in it (a transparent part vanishes behind
+		-- Glass): the brass's gold most of the way to the tableware's cream
+		Coupe = {
+			BowlR = D.TUMBLER_R * 1.1, -- a little wider than the tumbler: a coupe's broad saucer
+			BowlH = 0.07,              -- shallow
+			Wall = 0.012,              -- the champagne is this much smaller in radius than the bowl (the shot glass's)
+			Fill = 0.8,                -- the champagne's depth as a fraction of the bowl's
+			StemR = 0.015, StemH = 0.2,
+			FootR = D.TUMBLER_R * 0.7, FootH = 0.012,
+			Finish = {
+				Glass = Kit.Food.Models.Finish.Glass,
+				Champagne = { Base = P.Brass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
+				Tray = Kit.Finish.ClubFurniture, Rim = Kit.Finish.ClubTrim,
+			},
+		},
+		HeldKind = "Glass", -- HeldKind on a hand holding the tower's coupe (Kit.Food.Eat's glass kind); its HeldItem is Tower.Item
+		-- a drink in hand while dancing in ECLIPSE (decision 22; ReplicatedStorage.DalbitClub.GlassHold): over a dance,
+		-- while HeldKind is HeldKind, the uploaded GlassHold arm override, looped above the dance's Action priority,
+		-- faded in and out as the emotes are; the players' (DanceHud) and the club's NPC dancers' (ClubLife)
+		GlassHold = { Anim = Kit.Celeb.Anim.GlassHold, Priority = "Action2", Fade = Kit.Emotes.FadeTime },
+	}
+	local B = Kit.Bars
+	-- the bars' bartenders cover their bar's lane (Kit.Food.Kitchen.Bar: Prefix .. the bar's menu place)
+	for _, bar in B.Places do
+		for _, e in Kit.Npc.Staff do
+			if e.post == bar.post and e.role == Kit.Food.Kitchen.Bar.Role then
+				e.zones = { Kit.Food.Kitchen.Bar.Prefix .. bar.place }
+			end
+		end
+	end
+	local places = {}
+	for name in string.gmatch(Kit.Food.Menu.Places, "[^,]+") do
+		places[name] = true
+	end
+	local bars = {}
+	for name in string.gmatch(Kit.Food.Menu.BarPlaces, "[^,]+") do
+		bars[name] = true
+	end
+	for _, bar in B.Places do
+		assert(places[bar.place] and bars[bar.place], "Kit.Bars: " .. bar.place .. " is no bar's menu place")
+	end
+	for class in Kit.Food.Table.KitchenClass do
+		local k = Kit.Food.Table.KitchenClass[class]
+		assert(B.Lay.Recipes[k] or k == "MeatSet" or k == "Banchan", "Kit.Bars.Lay: no recipe for " .. k)
+	end
+	assert(B.Coupe.Wall < B.Coupe.BowlR and B.Coupe.StemR < B.Coupe.FootR, "Kit.Bars.Coupe: its parts nest")
+	for name, f in B.Coupe.Finish do
+		assert(type(f) == "table", "Kit.Bars.Coupe.Finish." .. name .. ": no finish")
+	end
 end
 
 

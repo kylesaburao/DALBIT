@@ -421,6 +421,28 @@ test("the cart's bartender covers the cart's bar lane from the cart's pickup; it
 	eq(N.Errands.CartDrinks.on, false, "CartDrinks is on")
 end)
 
+test("the lower bars' bartenders (two glass, one UMBRA, two ECLIPSE) cover their bar's lane from its pickup", function()
+	local B = Kit.Food.Kitchen.Bar
+	local want = { GlassBar = 2, UmbraBar = 1, ServiceBar = 2 }
+	local keys = {}
+	for _, bar in Kit.Bars.Places do
+		local n = 0
+		for _, e in N.Staff do
+			if e.post == bar.post then
+				n += 1
+				eq(e.role, B.Role, e.name .. ": role")
+				eq(e.pickup, bar.post, e.name .. ": pickup")
+				truthy(e.zones and #e.zones == 1 and e.zones[1] == B.Prefix .. bar.place,
+					e.name .. ": zones are not { " .. B.Prefix .. bar.place .. " }")
+			end
+		end
+		eq(n, want[bar.post], bar.post .. "'s bartenders")
+		truthy(type(bar.pickup) == "table" and #bar.pickup == 2, bar.place .. ": a pickup point from Plan")
+		truthy(not keys[bar.key] and bar.key ~= Kit.Cart.Key, bar.key .. ": a key used twice")
+		keys[bar.key] = true
+	end
+end)
+
 -- ---------------------------------------------------------------- garments
 test("every garment in HouseLookData's looks is a Garments kind with its colour entries in Kit.Npc.Garments", function()
 	local seen = {}

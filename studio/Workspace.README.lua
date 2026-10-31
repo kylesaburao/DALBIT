@@ -2714,6 +2714,48 @@ like ECLIPSE LIFE's, not building geometry.
         card, only it, goes when the hand takes something else. Values in Kit.Celeb (the roster, the
         animations, CardStyles, Prompts, Sidestep) and the garments' in
         Kit.Npc.Garments.
+  Bar tablets and the champagne tower (phase 6b2, decisions 19, 22, 24,
+        34, 73)   Each lower bar has a tablet place on its counter top
+        (Build's lowerBar, Kit.tabletPlace: the middle of the counter,
+        TabletInset in from the front, turned as the stools' sitters
+        face): GlassBar_1 (the glass bar's stools and the bar lounge,
+        42 seats), Umbra_1 (UMBRA, 82), Eclipse_1 (ECLIPSE and its VIP
+        booths, 72). Build.barSeats names every Seat of a bar's zones
+        (Kit.Bars.Places) in its seat Folder after each of those zones
+        builds, so a rebuild of either keeps it whole. The bars' 6a
+        bartenders (GlassBartender and B, UmbraBartender, ClubBartender
+        and B) work their bar's lane (zones Bar:<Place>), make at their
+        counter posts and fetch from their bar's pickup (Plan
+        GLASS_BAR_PICKUP (47, 14) and UMBRA_BAR_PICKUP (167, 72), half
+        an aisle past the counter's west end; SERVICE_BAR_PICKUP (152,
+        197), half an aisle inside the strip's south end; each a plan
+        walk target). ServerScriptService.DalbitBars.Bars lays a
+        delivered tray for any tablet place's key (bars, cart, jeongja)
+        at its seat (the tray's seat, else the owner's SeatPart): a
+        glass per drink with a bottle per GlassesPerBottle, a plate, a
+        stew's pot, TableItems entries under Workspace.DalbitFood/Tables
+        /<key> naming their seat, on the top in front of the seat (a
+        downward cast past non-colliding parts and bodies: the highest
+        surface above the seat's top within a table's depth), else
+        beside the place's tablet; an NPC party's tray (no seat) is not
+        laid. The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
+        booth's table (the TowerAt Attachment): thirty coupes in four
+        square tiers on a black tray with a brass rim (BarModels), with
+        a POUR prompt its orderer alone sees (ReplicatedStorage
+        .DalbitBars.TowerClient). The pour puts a coupe in the right hand
+        of everyone seated in the booth and the orderer (HeldItem
+        ChampagneTower, HeldKind Glass, the Held model by reference
+        through CelebHeld), takes that many coupes off the top and
+        starts builder2's toast with them (kind Tower, key Eclipse_1);
+        the tower goes when its booth has stood empty for SittingGrace.
+        A coupe goes on the put-back key, when the hand takes something
+        else or with the character. Dancing with a glass in the hand in
+        ECLIPSE (DanceHud for players, ClubLife for its dancers) plays
+        the uploaded GlassHold arm override at Action2 over the dance
+        (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars;
+        offline tests studio/services/ServerScriptService/DalbitBars/
+        tests/run.sh and studio/club/tests/glasshold.luau, the places and
+        their seats in build_mock_test.
 
 
 15. UI AND BRAND

@@ -1,20 +1,21 @@
--- A photocard in the hand (phase 6b2 interfaces 6, 10; ModuleScript ServerScriptService.DalbitCeleb.CelebHeld): the
--- held item's put and clear that Celeb hands its runtime, apart from Celeb so the offline tests drive it with a
--- stubbed character. It knows each character's card by its own reference, never by the name cfg.Held.model: builder2's
--- Eat welds its glass, bottle or food as a Model of that name too, and as a player holding a card picks one up both are
--- under the character for a moment.
+-- An item in the hand by reference (phase 6b2 interfaces 6, 10; ModuleScript ServerScriptService.DalbitCeleb.CelebHeld):
+-- the held item's put and clear, apart from its users so the offline tests drive it with a stubbed character. Celeb
+-- holds the photocards with one; DalbitBars the champagne tower's coupes with another. It knows each character's model by
+-- its own reference, never by the name cfg.Held.model: builder2's Eat welds its glass, bottle or food as a Model of that
+-- name too, and as a player holding one of ours picks one of Eat's up, both are under the character for a moment.
 --
---   CelebHeld.new(cfg, deps)      -- cfg: Kit.Celeb. deps: card(item) -> the card Model (CelebCard.model's), attach
---                                 -- (character, card) -> true when welded into the hand (false: no hand), drop
+--   CelebHeld.new(cfg, deps)      -- cfg: Kit.Celeb (its Held names). deps: card(item) -> the item's Model, attach
+--                                 -- (character, model) -> true when welded into the hand (false: no hand), drop
 --                                 -- (character) (builder2's Eat.drop: a held glass, bottle or food back where it
 --                                 -- came from; a no-op where Eat is absent)
 -- A held H:
---   H.put(character, item, kind)  -- the hand emptied (a held glass, bottle or food through drop, a card of its own
---                                 -- before it destroyed), then the card built and welded and HeldItem item, HeldKind
---                                 -- kind set. The card goes once HeldKind stops being cfg.Held.card (something else
---                                 -- took the hand)
---   H.clear(character, kind)      -- put away, only while HeldKind is kind: its card destroyed, the attributes cleared
---   H.card(character)             -- the character's card, or nil
+--   H.put(character, item, kind)  -- the hand emptied (what another holds there through drop, our own model before it
+--                                 -- destroyed), then the model built and welded and HeldItem item, HeldKind kind set.
+--                                 -- The model goes once HeldItem or HeldKind stops being its (something else took the
+--                                 -- hand)
+--   H.clear(character, kind)      -- put away, only while our model is in the hand with HeldKind kind: it destroyed, the
+--                                 -- attributes cleared
+--   H.card(character)             -- the character's model of ours, or nil
 local CelebHeld = {}
 
 function CelebHeld.new(cfg, deps)
@@ -32,8 +33,7 @@ function CelebHeld.new(cfg, deps)
 	end
 
 	local function empty(character)
-		local kind = character:GetAttribute(K.kind)
-		if kind ~= nil and kind ~= K.card then
+		if character:GetAttribute(K.kind) ~= nil and not cards[character] then
 			deps.drop(character)
 		end
 		dropCard(character)
@@ -51,14 +51,18 @@ function CelebHeld.new(cfg, deps)
 		cards[character] = card
 		character:SetAttribute(K.item, item)
 		character:SetAttribute(K.kind, kind)
-		-- something else took the hand (its HeldKind is no longer Card): this card goes, and only it
-		local watch = character:GetAttributeChangedSignal(K.kind):Connect(function()
-			if character:GetAttribute(K.kind) ~= K.card and cards[character] == card then
+		-- something else took the hand (its HeldItem or HeldKind is no longer ours): this model goes, and only it
+		local function check()
+			if (character:GetAttribute(K.kind) ~= kind or character:GetAttribute(K.item) ~= item)
+				and cards[character] == card then
 				dropCard(character)
 			end
-		end)
+		end
+		local watchKind = character:GetAttributeChangedSignal(K.kind):Connect(check)
+		local watchItem = character:GetAttributeChangedSignal(K.item):Connect(check)
 		card.Destroying:Once(function()
-			watch:Disconnect()
+			watchKind:Disconnect()
+			watchItem:Disconnect()
 			if cards[character] == card then
 				cards[character] = nil
 			end
@@ -66,7 +70,7 @@ function CelebHeld.new(cfg, deps)
 	end
 
 	function H.clear(character, kind: string)
-		if character:GetAttribute(K.kind) == kind then
+		if cards[character] and character:GetAttribute(K.kind) == kind then
 			empty(character)
 		end
 	end
