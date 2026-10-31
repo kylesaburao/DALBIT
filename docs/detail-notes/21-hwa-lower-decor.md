@@ -25,23 +25,18 @@
     build's vitrine face for the aging cabinet must change from "S" to "N" (Build/init.luau ~2473, ~4188).
   - wraps_report (render_plan.py): furniture to every wrap bench or ledge >= CLEAR_AISLE, plus the alcove,
     screen and lane rows.
-- In progress: item 10, A1's lounge pocket (four lounge chairs round a low table off the bench's open
-  side, floor lamp, art panel, floating). Measured, nothing drawn:
-  - The A1 pocket is x 5-42, y 5-38.5. The column is r 8 at (20,20), with the bench front at r 10.5 on
-    its NE half.
-  - The pocket's only entrance is the 6-wide gap x 36-42 at y 40, in its NE corner. The path from it runs
-    down the east strip and along the north strip to the shelf targets (20.5, 35.5) and (9.5, 33.2).
-  - A 4-chair club group (12.2 square), or even a compact one (8.8 square), can't stand 6 off the bench
-    front (r >= 16.5) without blocking that entrance path. With no bench at all it still can't meet
-    CLEAR_COLUMN (r >= 14) in the NE corner.
-  - Best fit found: two CLUB chairs (4 x 4) side by side along the glass bar's west glass in the SE
-    (x 36.5-40.5, float 1.5; the first a piece gap north of the planter at 40-42, 5-7, the second
-    ending near y 19, r 16.5). They face west toward the bench across a 6 aisle, with a small side table
-    and a floor lamp between them. That's 2 chairs, not 4.
-  - Next: draw it, check it, crop it, and tell the director the 4-chair group doesn't fit (numbers above),
-    offering this or other options.
-- Waiting on: the user's OK on the A1 crop (item 10); then the director's MOONLIGHT release after
-  builder3.
+- Item 10 (A1 lounge pocket): two options drawn, both passing (A1_LOUNGE_OPTION in render_plan.py, "glass" in the
+  file; set "pair" to render the other). Four chairs don't fit: the pocket's NE entrance aisle to the north shelves
+  and CLEAR_COLUMN leave a strip about 6.5 wide east of A1, and a four-chair group needs about 12 square.
+  - "glass": full bench; two chairs side by side 1.5 off the bar glass facing the bench (aisle 6.03), side table
+    between, floor lamp.
+  - "pair" (recommended to the director): bench 30..135, ledge -45..30; two chairs face to face across a round low
+    table, 3 off the glass, 6 off the ledge; lamp on the table's glass side.
+  - Crops sent to the director (scratchpad a1-glass.png, a1-pair.png). After the pick: delete the other branch of
+    A1_LOUNGE_OPTION (keep the chosen constants), re-run checks, re-export.
+- Waiting on: the user's A1 pick; then the director's MOONLIGHT release after builder3.
+- After brief 21 (brief 22 item 7, main 2f8eeff): 6b1's live table setting (A5, decision 43) and the trays and
+  ceramics (decision 40), built against builder2's interfaces. (builder4 has the cart and the 181 stop, brief 23.)
 - Answers received not yet in DECISIONS (record at the build's merge; the source is brief 21 on main):
   - Items 1-5: the brief's answers.
   - Item 6: "Partial wrap is fine".
@@ -56,8 +51,8 @@
   - Item 12: "Also add an accent around the door frame, because it's easy to miss", chose "Lit brass
     frame". A brass portal frame round the glass bar's double door, a thin warm LED line in the inner
     reveal, and a small backlit BAR plaque above. In the same TestPlace capture as item 11.
-- Next action: draw the A1 option in render_plan.py, run both checks, crop A1 (x 0-46, y 0-44), and send
-  the director the crop with the numbers.
+- Next action: on the user's A1 pick, settle the option in the plan; on the release, build (items 11-12 first in
+  TestPlace with one capture to the director).
 
 ## Tools (scratchpad, not in the repo)
 zoom.py (lower-plan zoom renderer), dump.py (lower obstacles/targets in a box), scan.py (arc slice clearance),
