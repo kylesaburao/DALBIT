@@ -44,6 +44,19 @@
 --                               -- this frame's cones (fills s's cone arrays for n places)
 --   ClubRave.dj(s, P), ClubRave.cone(s, P, across)
 --                               -- the DJ front light (its level and accent) and the level it follows
+--   ClubRave.moments(cues, event, C, span), ClubRave.momentAt(list, pos)
+--                               -- the cones' special moments in a cue map (each a time and a shape) and the one at pos
+--   ClubRave.momentLead(C), ClubRave.momentFactor(ring, heads), ClubRave.momentLap(C, CL, beatLen, factor)
+--                               -- the beats a moment's heads move in black before its drop; how much faster than the
+--                               -- lap the circle turns the fastest-turning beam; its lap in beats
+--   ClubRave.moment(s, P, n, age, shape, fastest, factor), ClubRave.momentAim(C, shape, age, a, lap, sx, sz)
+--                               -- a moment's state this frame (its cones' levels, the blend back to ClubRig's scan) and
+--                               -- a head's aim in it
+--   ClubRave.slew(err, vel, maxRate, accel, dt)
+--                               -- one frame of a head axis's motion in a moment (ClubRig's hook): under a rate cap and an
+--                               -- acceleration limit
+--   ClubRave.hazeField(x0, z0, x1, z1, pit, cell, spread, skip)
+--                               -- the silhouette haze's field over the club's plan (brief 18 item 50)
 -- The lasers and the cones share the grouping (ClubRave.partition, each its own group sizes), the look schedule (one
 -- look list in turn a look period), the density cap and the look names; the room runs LooksAtOnce laser looks and one
 -- cone look.
@@ -77,6 +90,9 @@ ClubRave.FIXTURES = { Wash = true, Lasers = true, Halo = true }
 -- the cones' flash cap modes (Kit.ClubLife.Rave.Cones.CapMode, ClubRave.coneGrid): on the whole rig, or on each cone
 ClubRave.CAP_RIG, ClubRave.CAP_CONE = "Rig", "Cone"
 ClubRave.CAP_MODES = { Rig = true, Cone = true }
+-- the cones' special moments' shapes (Kit.ClubLife.Rave.Cones.MomentShapes, ClubRave.momentAim)
+ClubRave.CIRCLE, ClubRave.FAN, ClubRave.EIGHT = "circle", "fan", "eight"
+ClubRave.MOMENT_SHAPES = { circle = true, fan = true, eight = true }
 -- the lasers' looks. Each unit's beams move in groups (runs of GroupMin..GroupMax beams, a new split each look): a
 -- group's beams share their on and off, angle and motion, GroupSpacing apart round the group's angle, and each group
 -- has its own phase, sweep period (SweepBeats halved or doubled up to SpeedSteps times) and direction. The second unit
@@ -95,14 +111,18 @@ ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true
 ClubRave.CONE_PREFIX = "RaveCone_"
 ClubRave.CONE_SHARED = { "Mirror", "GroupMin", "GroupMax", "BreakPeak", "SwellPeak", "Aim", "Shaft", "Glow", "Open",
 	"Air", "Down", "HitBeats", "GapBeats", "Seed", "CapMode", "VipJoin", "CalmSpeed", "ChaseSteps", "SlamBeats",
-	"RampCurve", "DjAccentBeats", "DjBrightness" }
+	"RampCurve", "DjAccentBeats", "DjBrightness", "MomentPhrases", "MomentEaseBeats", "MomentEventChance", "MomentShapes",
+	"MomentRing", "MomentChain", "MomentBase", "MomentPulse", "MomentPanSpeed", "MomentTiltSpeed", "MomentAccel",
+	"MomentBlackBeats", "MomentSpeed", "MomentForce" }
 ClubRave.CONE_LEVEL = { "Looks", "LookBars", "Step", "Decay", "Peak", "Density", "Cap", "SweepBeats", "SnapBeats", "Speed",
-	"Fill", "Kick", "ChaseKick", "PulseBeats", "DjFloor" }
+	"Fill", "Kick", "ChaseKick", "PulseBeats", "DjFloor", "MomentPace" }
 -- the cones' values this frame, from RaveRig to ClubRig's hook on the same client (one table for both): active while
 -- RaveRig drives them (ClubRig reads them only while it answers RaveRig's ask); by head number the heads' levels, aims
 -- and whether each is white (else the room's colour), by lens the pars' levels and whether each is white; shaft the
 -- beams' share of a head's level, speed the heads' share of their pan and tilt caps, open and openRange their cones'
--- opening (0 the wash .. 1 the burst cone)
+-- opening (0 the wash .. 1 the burst cone); through a special moment and its ease (ClubRave.moment) accel the heads'
+-- acceleration limit in radians a second a second (ClubRig moves them by ClubRave.slew), and blend the share of each
+-- head's aim that is the bus's (the rest ClubRig's own scan target; nil: all the bus's)
 ClubRave.bus = { active = false, heads = {}, aim = {}, headWhite = {}, pars = {}, parWhite = {}, shaft = 0, speed = 1,
 	open = 1, openRange = 1 }
 -- the sections: a drop (from a drop or burst until the next break), a break (from a break until the build), a build
@@ -158,6 +178,12 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 	end
 	if not ClubRave.CAP_MODES[C.CapMode] then
 		return nil
+	end
+	C.momentShapes = string.split(C.MomentShapes, ",")
+	for _, shape in C.momentShapes do
+		if not ClubRave.MOMENT_SHAPES[shape] then
+			return nil
+		end
 	end
 	for _, level in { ClubRave.CLUB, ClubRave.RAVE, ClubRave.EVENT } do
 		local L = {}
@@ -628,12 +654,18 @@ end
 -- rig): the level's Step, doubled until a step lasts `fastest`, every group on every step. CapMode Cone (the cap on each
 -- cone): the level's Step kept, each group flashing only every so many steps, its turn by its number, so no cone
 -- flashes within `fastest` of its last flash (the rig's flashes spread over the steps between)
+-- a step of `step` beats doubled until it lasts `fastest` seconds at a beat of beatLen: the flash cap on the whole rig
+local function capStep(step: number, beatLen: number, fastest: number): number
+	while step * beatLen < fastest do
+		step *= 2
+	end
+	return step
+end
+
 function ClubRave.coneGrid(CL, C, beatLen: number, fastest: number): (number, number)
 	local step, every = CL.Step, 1
 	if C.CapMode == ClubRave.CAP_RIG then
-		while step * beatLen < fastest do
-			step *= 2
-		end
+		step = capStep(step, beatLen, fastest)
 	else
 		while every * step * beatLen < fastest do
 			every += 1
@@ -849,6 +881,206 @@ function ClubRave.cone(s: { [string]: any }, P: Params, across: number): number?
 		end
 	end
 	return L.Fill + (1 - L.Fill) * kick
+end
+
+-- ---- the special moments (brief 18 item 51) ----
+-- The only time the cones aim together (README "ECLIPSE rave"; Kit.ClubLife.Rave.Cones' Moment values): each peak drop
+-- in a track's cue map starts one, and at Event any other drop with chance MomentEventChance, drawn from the drop's
+-- time so every client agrees (a track with no map has none). A moment runs one shape, never the one before it. Its
+-- heads move in black into the shape's first pose before the drop (momentLead: the drop's dark gap beats, else
+-- MomentBlackBeats), light on the drop already in it, and run the shape for MomentPhrases phrases (a break inside them
+-- included): every cone on at MomentBase, pulsing to the flash peak (conePeak) every MomentPulse beats under the rig's
+-- flash cap. Then over MomentEaseBeats each head's aim blends back from the shape's into ClubRig's own scan (the blend 1
+-- to 0 on a half cosine, so it leaves and lands with no jolt) while the cones run their looks again. Through it all the
+-- heads move as a real fast fixture would (ClubRave.slew, in ClubRig's hook): at most MomentPanSpeed and
+-- MomentTiltSpeed, speeding up and slowing down at most MomentAccel. The shapes run a lap each momentLap beats: the
+-- fewest whole beats in which the circle turns no head's beam faster than MomentPanSpeed (momentFactor), over the
+-- level's MomentPace (Club half speed). Never at Normal.
+--   circle  each head tilts out to its own bearing on a true circle MomentRing of the pit's short half round its
+--           middle, the set spinning a lap a lap
+--   fan     each head aims across the pit at its own side and sweeps the pit's length and back, one after another
+--           from the west side to the east going, the east side first coming back, there and back a lap
+--   eight   a figure eight through the pit's middle, its loops along the pit's length, once round a lap, the heads
+--           strung MomentChain of a lap along it by their bearings
+
+-- the cue map's times are in hundredths of a second (ClubCues), so a drop's key is its time in them
+local CUE_STEPS = 100
+-- the fan: a lap is the sweep there then the sweep back, each half a lap, split between the stagger across the pit
+-- and each head's own sweep
+local FAN_HALF = 1 / 2
+local FAN_STAGGER, FAN_SWEEP = FAN_HALF / 2, FAN_HALF / 2
+local TURN = 2 * math.pi
+local DEGREES = 360 -- a turn, in degrees (Kit's speeds)
+
+-- The moments in cues (ClubCues.parse's, in time order) on parameters C (P.cones), event whether the event mode is on,
+-- span the seconds a moment and its ease last (a drop inside one starts none): a list of { t = the drop's time,
+-- shape }, each shape drawn from MomentShapes but the moment before's (from the hash's high bits, as coneDraw's)
+function ClubRave.moments(cues: { any }, event: boolean, C, span: number): { { t: number, shape: string } }
+	local list, last, ends = {}, nil, -math.huge
+	local shapes = C.momentShapes
+	for _, c in cues do
+		local key = math.round(c.t * CUE_STEPS)
+		if c.kind == "drop" and c.t >= ends
+			and (c.peak or event and share(key, C.Seed) < C.MomentEventChance) then
+			local pick = {}
+			for _, shape in shapes do
+				if shape ~= last then
+					table.insert(pick, shape)
+				end
+			end
+			if #pick == 0 then
+				pick = shapes
+			end
+			last = pick[math.floor(share(key, C.Seed + 1) * #pick) + 1]
+			table.insert(list, { t = c.t, shape = last })
+			ends = c.t + span
+		end
+	end
+	return list
+end
+
+-- the latest moment in list at or before pos (a track's seconds; RaveRig asks the lead ahead), or nil
+function ClubRave.momentAt(list: { { t: number, shape: string } }, pos: number): { t: number, shape: string }?
+	local at = nil
+	for _, m in list do
+		if m.t > pos then
+			break
+		end
+		at = m
+	end
+	return at
+end
+
+-- the beats before a moment's drop its heads move in black: the drop's dark gap (the cones' GapBeats), else
+-- MomentBlackBeats
+function ClubRave.momentLead(C): number
+	return C.GapBeats > 0 and C.GapBeats or C.MomentBlackBeats
+end
+
+-- How much faster than the lap's turn the circle (radius `ring`, in studs) turns the fastest-turning head's beam, heads
+-- a list of { r = its distance from the pit's middle in plan, drop = its height over the circle's }: the circle's point
+-- runs at ring times the lap's rate and a beam turns at that over the point's distance from its head, least where the
+-- circle passes nearest it (|r - ring| in plan, drop under it). Always finite: a head inside, on or outside the circle
+-- (the halo is an oval, its outer heads 15 to 30 studs out) turns its beam fastest where the point passes under it
+function ClubRave.momentFactor(ring: number, heads: { { r: number, drop: number } }): number
+	local factor = 0
+	for _, h in heads do
+		factor = math.max(factor, ring / math.sqrt((h.r - ring) ^ 2 + h.drop ^ 2))
+	end
+	return factor
+end
+
+-- A moment's lap in beats at level values CL for a beat of beatLen seconds: the fewest whole beats in which the
+-- circle's fastest-turning beam (it turns `factor` times the lap's rate, momentFactor) keeps under MomentPanSpeed, over
+-- the level's MomentPace
+function ClubRave.momentLap(C, CL, beatLen: number, factor: number): number
+	return math.ceil(DEGREES * factor / C.MomentPanSpeed / beatLen - 1e-9) / CL.MomentPace
+end
+
+-- The moment in state s (after ClubRave.cones, for its n places), age beats into a moment of `shape` (nil: none; from
+-- -momentLead, its heads moving in black before the drop), `fastest` the least time between flashes in seconds and
+-- `factor` the circle's turn over the lap's (momentFactor): s.momentShape, s.momentAge (held at 0 before the drop) and
+-- s.momentLap while it, its lead or its ease runs (else nil); s.momentBlend (1 from the lead through the moment, falling
+-- to 0 over the ease) and s.momentOn (the moment itself, from its drop). Before the drop every place dark; through the
+-- moment every place on at MomentBase pulsing to the flash peak on each pulse step, a pulse fading over the level's
+-- Decay. Nothing at Normal
+function ClubRave.moment(s: { [string]: any }, P: Params, n: number, age: number?, shape: string?, fastest: number,
+	factor: number)
+	local C, CL = P.cones, s.coneL
+	s.momentShape, s.momentAge, s.momentLap, s.momentBlend, s.momentOn = nil, nil, nil, nil, false
+	if not (age and shape and CL and s.coneLook and s.level ~= ClubRave.NORMAL) or age < -ClubRave.momentLead(C) then
+		return
+	end
+	local len = C.MomentPhrases * P.PhraseBeats
+	if age >= len + C.MomentEaseBeats then
+		return
+	end
+	s.momentShape, s.momentAge, s.momentLap = shape, math.max(age, 0), ClubRave.momentLap(C, CL, s.beatLen, factor)
+	if age >= len then
+		s.momentBlend = (1 + math.cos(math.pi * (age - len) / C.MomentEaseBeats)) / 2
+		return
+	end
+	s.momentBlend = 1
+	if age < 0 then
+		for k = 1, n do
+			s.coneG[k], s.coneOn[k] = 0, false
+		end
+		return
+	end
+	s.momentOn = true
+	local step = capStep(C.MomentPulse, s.beatLen, fastest)
+	local level = C.MomentBase + (s.conePeak - C.MomentBase) * math.exp(-(s.b % step) / CL.Decay)
+	for k = 1, n do
+		s.coneG[k], s.coneOn[k] = level, true
+	end
+end
+
+-- 0 .. 1 over x 0 .. 1 on a half cosine, held either side
+local function sweep(x: number): number
+	return (1 - math.cos(math.pi * math.clamp(x, 0, 1))) / 2
+end
+
+-- A head's aim age beats into a moment of `shape` lapping every `lap` beats on parameters C (P.cones), a its bearing
+-- from the rig's middle (a share of a turn counter-clockwise in plan from +X, its direction (cos, -sin) in X and Z, as
+-- RaveRig's around), sx and sz the pit's half-sizes across (X) and along (Z) it: the aim's offset from the pit's middle
+-- in X and Z, in studs. The circle is a true circle on the short half; the fan and the eight span the pit's halves
+function ClubRave.momentAim(C, shape: string, age: number, a: number, lap: number, sx: number, sz: number): (number, number)
+	local ring, turns = C.MomentRing, age / lap
+	if shape == ClubRave.CIRCLE then
+		local r, th = ring * math.min(sx, sz), TURN * (a + turns)
+		return r * math.cos(th), -r * math.sin(th)
+	elseif shape == ClubRave.FAN then
+		local across = math.cos(TURN * a)
+		local rank = (1 + across) / 2
+		local p = turns % 1
+		local there = sweep((p - rank * FAN_STAGGER) / FAN_SWEEP)
+		local back = sweep((p - FAN_HALF - (1 - rank) * FAN_STAGGER) / FAN_SWEEP)
+		return ring * sx * across, ring * sz * (2 * (there - back) - 1)
+	end
+	local th = TURN * (turns + C.MomentChain * a)
+	return ring * sx * math.sin(2 * th), ring * sz * math.sin(th)
+end
+
+-- One frame (dt seconds) of a head axis's motion in a moment, err the way to its target (radians) and vel its speed
+-- now: the speed that can still stop on the target (sqrt(2 accel |err|)), at most maxRate and at most the speed that
+-- reaches it this frame (|err| / dt), reached changing vel by at most accel * dt; a step that would reach or pass the
+-- target lands on it instead, so a held target is met and kept with no hunting either side of it; returns the step and
+-- the new speed
+function ClubRave.slew(err: number, vel: number, maxRate: number, accel: number, dt: number): (number, number)
+	if dt <= 0 then
+		return 0, vel
+	end
+	local want = math.sign(err) * math.min(maxRate, math.sqrt(2 * accel * math.abs(err)), math.abs(err) / dt)
+	vel += math.clamp(want - vel, -accel * dt, accel * dt)
+	local step = vel * dt
+	if err * step >= 0 and math.abs(step) >= math.abs(err) then
+		return err, vel
+	end
+	return step, vel
+end
+
+-- The silhouette haze's field (brief 18 item 50): the club's plan x0..x1 by z0..z1 (world X and Z) cut into columns
+-- about `cell` studs square, each with its weight: 1 over the pit (pit = { x0, z0, x1, z1 }), falling as
+-- exp(-d / spread) with the plan distance d of the column's middle from the pit, so the haze thins into the room with no
+-- edge; a column whose middle is in `skip` (the same form: the vestibule) is left out. Each column { x, z, sx, sz, w }:
+-- its middle, its size and its weight.
+function ClubRave.hazeField(x0: number, z0: number, x1: number, z1: number, pit: { number }, cell: number,
+	spread: number, skip: { number }?): { { number } }
+	local nx, nz = math.max(1, math.round((x1 - x0) / cell)), math.max(1, math.round((z1 - z0) / cell))
+	local sx, sz = (x1 - x0) / nx, (z1 - z0) / nz
+	local out = {}
+	for i = 0, nx - 1 do
+		for k = 0, nz - 1 do
+			local x, z = x0 + (i + 1 / 2) * sx, z0 + (k + 1 / 2) * sz
+			local inSkip = skip and x > skip[1] and x < skip[3] and z > skip[2] and z < skip[4]
+			if not inSkip then
+				local dx = math.max(pit[1] - x, 0, x - pit[3])
+				local dz = math.max(pit[2] - z, 0, z - pit[4])
+				table.insert(out, { x, z, sx, sz, math.exp(-math.sqrt(dx * dx + dz * dz) / spread) })
+			end
+		end
+	end
+	return out
 end
 
 return table.freeze(ClubRave)
