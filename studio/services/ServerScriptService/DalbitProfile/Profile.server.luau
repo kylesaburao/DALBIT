@@ -13,8 +13,8 @@
 --     SaveDelay after the first unsaved change, again within AutosaveEvery after a failed one, on leaving and at
 --     shutdown (BindToClose). A save onto nothing stored grants the welcome there (ProfileRules.merge).
 --   Requests (Client.Request): ("Buy", id), ("Gift", id, userId: a player in this server), ("Equip", slot, id or nil),
---     ("Hold", starId or nil), each checked by ProfileRules, at most one per Client.RequestGap per player (one inside
---     the gap is dropped: a tap's repeat).
+--     ("Hold", starId or nil), each checked by ProfileRules, a repeat of the player's last request inside
+--     Client.RequestGap is dropped (a tap's repeat); a different request is applied, so a client's queue survives jitter.
 --   After any change the player's State (Client.State, below) and the public attributes Client.TitleAttribute (the
 --     equipped title's id, "" for none) and Client.UmbraAttribute; a grant's points as a Toast ("+20 MOON MEAL").
 --   Earnings: DAILY on joining; VISIT, UMBRA found (and its badge) and Sky Garden nights from the area test
@@ -135,7 +135,7 @@ local sky = nil     -- ReplicatedStorage.SkySync: the night count
 
 -- per player: session (ProfileRules'), ready (the load has been tried: requests apply from then), saving (a save in
 -- flight), again (a save asked for meanwhile), due (os.clock of the next save, nil when none is set), token (the
--- save timer's), equipsDirty (an equip unsaved), lastRequest (os.clock), title (the title shown, "" for none),
+-- save timer's), equipsDirty (an equip unsaved), lastRequest (os.clock) and lastAsk (its action and arguments), title (the title shown, "" for none),
 -- flairKey (the flair last sent to Setting), welcomeSent, welcomeSaved (a save granted the welcome), areas (entered
 -- this session), umbraEntered, skyNight (the night last counted in the Sky Garden), warned (load and save warnings
 -- given)
@@ -411,7 +411,7 @@ local function join(player: Player)
 	end
 	local id = string.format("%s:%d:%d", game.JobId, player.UserId, math.floor(now() * 1000))
 	local s = { session = ProfileRules.session(id, nil, false), ready = false, saving = false, again = false,
-		due = nil, token = 0, equipsDirty = false, lastRequest = -math.huge, title = nil, flairKey = nil,
+		due = nil, token = 0, equipsDirty = false, lastRequest = -math.huge, lastAsk = nil, title = nil, flairKey = nil,
 		welcomeSent = false, welcomeSaved = false, areas = {}, umbraEntered = false, skyNight = nil, warned = {} }
 	states[player] = s
 	local ok, raw = false, nil
@@ -467,10 +467,11 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 		return
 	end
 	local clock = os.clock()
-	if clock - s.lastRequest < C.RequestGap then
+	local ask = string.format("%s|%s|%s", tostring(action), tostring(a), tostring(b))
+	if ask == s.lastAsk and clock - s.lastRequest < C.RequestGap then
 		return
 	end
-	s.lastRequest = clock
+	s.lastRequest, s.lastAsk = clock, ask
 	local t = now()
 	if action == "Buy" and type(a) == "string" then
 		if ProfileRules.buy(s.session, a, t, R) then

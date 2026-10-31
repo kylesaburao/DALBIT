@@ -7667,8 +7667,8 @@ Kit.Profile = {
 		State = "State",             -- RemoteEvent, server to its own player only: the player's view as JSON (points
 		                             -- and stats stay private, decision 23, so never player attributes)
 		Toast = "Toast",             -- RemoteEvent, server to its own player: one toast's words
-		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds between a player's applied requests at least, as the
-		                             -- settings' changes: a tap's repeat can't buy twice
+		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds inside which a repeat of a player's last request is
+		                             -- dropped, as the settings' changes: a tap's repeat can't buy twice
 		ToastSeconds = 3,            -- the points toast's time on screen (decision 20)
 		PulseBreaths = 2,            -- the MOON disc's welcome pulse (decision 17: "briefly"), in breaths of the event
 		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
