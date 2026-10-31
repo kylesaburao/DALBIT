@@ -1753,8 +1753,8 @@ does not build them, so the Building snapshot is unchanged.
         house's club-bound parties (Life). They take free pit spots
         among the ClubberBooth share nearest the DJ booth first
         (ClubSpots.nearBooth), never the VIP tiles; the house's clubbers
-        stay through the night (to Kit.ClubLife.ClubberNight's Dawn on
-        the sky's clock). Each carries npc.clubber, which b1's
+        stay through the night (to dawn by the sky's own night rule,
+        NightCount over Kit.Atmosphere.Night). Each carries npc.clubber, which b1's
         ClubDance weights toward the hard moves. Clubbers (DalbitNpcs,
         pure) holds their rules.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
@@ -3387,8 +3387,8 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 where it stood). The night's clubbers: the walkers
                 Clubbers.isClubber picks at Kit.ClubLife.
                 ClubberStreetShare wear the clubbers' looks and take
-                bodies only from blue hour to dawn (ClubberNight, on
-                SkySync's clock); at dawn one keeps its body till it
+                bodies only from blue hour to dawn (NightCount's
+                night, on SkySync's clock); at dawn one keeps its body till it
                 streams out of view.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street

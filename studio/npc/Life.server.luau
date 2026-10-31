@@ -46,9 +46,9 @@
 -- The experienced clubbers (brief 18 item 25; Clubbers): Population's clubber parties (Kit.Npc.ClubberShare of the
 -- club-bound parties) come for ECLIPSE alone, wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
 -- ClubLooks.build) and take free pit spots among those nearest the DJ booth first (ClubSpots.nearBooth,
--- ClubberBooth). Their stay in the club runs through the night: at night (ClubberNight, on the sky's shared clock
--- read from ReplicatedStorage.SkySync) it ends no sooner than the night does (Clubbers.stay), and they then leave
--- as any club party does. A guest of a party whose itinerary takes in UMBRA wears a clubber look at
+-- ClubberBooth). Their stay in the club runs through the night: at night (the sky's night, NightCount's rule on the
+-- shared clock read from ReplicatedStorage.SkySync) it ends no sooner than the night does (Clubbers.stay), and they
+-- then leave as any club party does. A guest of a party whose itinerary takes in UMBRA wears a clubber look at
 -- ClubberUmbra.chance. Every clubber's body carries npc.clubber, which b1's ClubDance weights the moves by.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
@@ -302,16 +302,30 @@ local function clubberLookList()
 	return clubberLooks
 end
 
--- the sky's segments (Kit.Atmosphere.Segments) on the shared clock, and the seconds left of the clubbers' night
--- (Kit.Npc.ClubberNight) by ReplicatedStorage.SkySync's clock attributes now; nil by day or with no sky running
-local SKY = Clubbers.sky(Kit.Atmosphere.Segments)
+-- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
+-- and then it is never night
+local nightCount, nightCountLooked = nil, false
+local function nightRule()
+	if not nightCountLooked then
+		local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
+		local module = sky and sky:FindFirstChild("NightCount")
+		if module then
+			nightCountLooked = true
+			local ok, m = pcall(require, module)
+			nightCount = if ok then m else nil
+		end
+	end
+	return nightCount
+end
+
+-- the seconds left of the sky's night now (Clubbers.nightLeft, by ReplicatedStorage.SkySync's clock attributes); nil
+-- by day, or with no sky running
 local function nightLeft()
 	local sync = ReplicatedStorage:FindFirstChild("SkySync")
 	if not sync then
 		return nil
 	end
-	return Clubbers.nightLeft(Clubbers.skyTime(workspace:GetServerTimeNow(), sync:GetAttributes(), SKY), SKY,
-		C.ClubberNight)
+	return Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
 end
 
 -- a clubber party in the club stays through the night: its stay's deadline at least the night's end (Clubbers.stay)

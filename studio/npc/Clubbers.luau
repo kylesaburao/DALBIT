@@ -1,6 +1,6 @@
 -- The experienced clubbers' rules (brief 18 item 25): who is a clubber, where in the pit a clubber dances, how long
 -- one stays, and when the street's clubbers walk. Pure Luau: no Roblox API; values come from cfg (Kit.ClubLife's
--- Clubber keys, or Kit.Npc's copies of them) and the sky's segments (Kit.Atmosphere.Segments), passed in, so the
+-- Clubber keys, or Kit.Npc's copies of them), and the night is the sky's own rule (NightCount, passed in), so the
 -- offline tests drive it. ClubLife, Life, Population and Streets use it.
 --
 --   Clubbers.isClubber(k, share)       -- whether slot k (1, 2, ...) of a run is a clubber's: an even spread, so the
@@ -11,12 +11,12 @@
 --       itself when none is
 --   Clubbers.umbraClubber(itinerary, roll, umbra) -- whether a guest of a party on itinerary wears a clubber look:
 --       the itinerary takes in umbra.venue and roll (0..1) falls under umbra.chance
---   Clubbers.sky(segments)             -- { keys = { [key] = seconds into the cycle where it starts }, period } of the
---       sky's looping segments (the first segment's `from` at 0)
---   Clubbers.skyTime(now, attrs, sky)  -- seconds into the cycle at server time now, from SkySync's attributes
---       (attrs.CycleStart, attrs.HoldAt: a held jump's place); nil without a CycleStart (no sky running)
---   Clubbers.nightLeft(t, sky, night)  -- the seconds left of the night (night.from to night.to, key names, wrapping
---       round the period) at cycle time t; nil outside it or when t is nil
+--   Clubbers.untilDawn(at, period, dark, dawn) -- the seconds left of the night with the sky at `at` (NightCount's
+--       place in the cycle, period, dark and dawn): to dawn while dark, round the cycle; nil by day
+--   Clubbers.nightLeft(nightCount, attrs, now, atmosphere) -- the seconds left of the night at server time now: the
+--       night is NightCount's (ReplicatedStorage.DalbitSky.NightCount, passed in: cycle, at, dark over
+--       Kit.Atmosphere), the sky's place from SkySync's attributes (attrs.CycleStart, attrs.HoldAt); nil by day, with
+--       no NightCount, or with no CycleStart (no sky running), so a missing sky reads as never night
 --   Clubbers.stay(usual, left)         -- a clubber's stay: through the night (at least left, the seconds left of
 --       it) and never shorter than the usual stay; the usual stay by day (left nil)
 -- Mirror of studio/npc/Clubbers.luau in the project folder.
@@ -54,37 +54,21 @@ function Clubbers.umbraClubber(itinerary: { string }, roll: number, umbra): bool
 	return table.find(itinerary, umbra.venue) ~= nil and roll < umbra.chance
 end
 
-function Clubbers.sky(segments): { keys: { [string]: number }, period: number }
-	local keys, period = {}, 0
-	for _, seg in segments do
-		keys[seg.from] = period
-		period += seg.seconds
+function Clubbers.untilDawn(at: number, period: number, dark: boolean, dawn: number): number?
+	if not dark then
+		return nil
 	end
-	return { keys = keys, period = period }
+	return (dawn - at) % period
 end
 
-function Clubbers.skyTime(now: number, attrs, sky): number?
-	local hold, start = attrs.HoldAt, attrs.CycleStart
-	if type(hold) == "number" then
-		return hold
-	end
-	if type(start) ~= "number" then
+function Clubbers.nightLeft(nightCount, attrs, now: number, atmosphere): number?
+	local start, hold = attrs.CycleStart, attrs.HoldAt
+	if nightCount == nil or type(start) ~= "number" then
 		return nil
 	end
-	return (now - start) % sky.period
-end
-
-function Clubbers.nightLeft(t: number?, sky, night): number?
-	if t == nil then
-		return nil
-	end
-	local from = assert(sky.keys[night.from], "Clubbers: no sky key " .. tostring(night.from))
-	local to = assert(sky.keys[night.to], "Clubbers: no sky key " .. tostring(night.to))
-	local into, length = (t - from) % sky.period, (to - from) % sky.period
-	if into >= length then
-		return nil
-	end
-	return length - into
+	local period, dusk, dawn = nightCount.cycle(atmosphere)
+	local at = nightCount.at(if type(hold) == "number" then hold else nil, start, now, period)
+	return Clubbers.untilDawn(at, period, nightCount.dark(at, period, dusk, dawn), dawn)
 end
 
 function Clubbers.stay(usual: number, left: number?): number

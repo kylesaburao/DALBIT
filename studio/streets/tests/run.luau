@@ -11,6 +11,7 @@ local StreetStream = require("../StreetStream")
 local DistrictPlan = require("../../context/DistrictPlan")
 local StreetLookData = require("../StreetLookData")
 local Clubbers = require("../../npc/Clubbers")
+local NightCount = require("../../sky/client/NightCount")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -456,21 +457,24 @@ test("the night's clubber walkers: a fixed, even subset of the walker indices, w
 		end
 	end
 	eq(table.concat(picked, ","), "4,12,20,28", "one on every other route")
-	-- night by the sky's clock: Blue (150 s into the cycle) to Dawn (570 s), the tests' own day of 1200 s
-	local sky = Clubbers.sky({
-		{ from = "Golden", to = "Blue", seconds = 150 },
-		{ from = "Blue", to = "Dawn", seconds = 420 },
-		{ from = "Dawn", to = "Golden", seconds = 630 },
-	})
-	local night = { from = "Blue", to = "Dawn" }
+	-- night by the sky's own rule (NightCount): Blue (150 s into the cycle) to Dawn (570 s), the tests' own day of 1200 s
+	local atmosphere = {
+		Segments = {
+			{ from = "Golden", to = "Blue", seconds = 150 },
+			{ from = "Blue", to = "Dawn", seconds = 420 },
+			{ from = "Dawn", to = "Golden", seconds = 630 },
+		},
+		Night = { from = "Blue", to = "Dawn" },
+	}
 	local function at(serverNow, attrs)
-		return Clubbers.nightLeft(Clubbers.skyTime(serverNow, attrs, sky), sky, night) ~= nil
+		return Clubbers.nightLeft(NightCount, attrs, serverNow, atmosphere) ~= nil
 	end
 	truthy(not at(100, { CycleStart = 0 }), "golden hour: no clubbers")
 	truthy(at(300, { CycleStart = 0 }), "the night: clubbers")
 	truthy(not at(1200 + 600, { CycleStart = 0 }), "the next morning: none")
 	truthy(at(1200 + 600, { CycleStart = 0, HoldAt = 200 }), "a held Night jump: clubbers")
 	truthy(not at(300, {}), "no sky running: none")
+	truthy(Clubbers.nightLeft(nil, { CycleStart = 0 }, 300, atmosphere) == nil, "no NightCount: none")
 end)
 
 -- ---------------------------------------------------------------- totals
