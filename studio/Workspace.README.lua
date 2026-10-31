@@ -2346,8 +2346,12 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
    SkyRead and RainLevel; sections 9, 13, 15), the house UI kit
    (ServerScriptService.DalbitDisplay Display) and ReplicatedFirst (studio/
-   first/: the loading screen, section 15) to their mirrors, and nothing
-   else (never the building). The director serves it from the main checkout,
+   first/: the loading screen, section 15) to their mirrors. Every other
+   service a script could go into is pre-mapped to an empty directory
+   under studio/services/ (docs/ops/rojo.md), so a new feature only adds a
+   directory and never needs a project change or a serve restart. Every
+   node ignores unknown instances and sets no property, so Lighting,
+   SoundService and the rest keep their values; never the building. The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
    by merging into main. Rojo never deletes an instance it does not map. The
