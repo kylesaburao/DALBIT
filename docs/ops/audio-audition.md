@@ -22,16 +22,19 @@ The hall's playlist, shuffled by the server.
 
 ## Event mode: hall party candidates
 
-Three upbeat house tracks for the hall DJ's party-night playlist, not yet in the game and not yet auditioned. All
-three are APM Music (the Roblox-held library, like Mellowment and Piano Bar Jazz (b)). Lengths are the Creator Store
-API's whole seconds. The track data gives no vocal flag; by album these are production-music instrumentals, but
-that is unheard. To add one, follow [adding-music.md](adding-music.md).
+Three upscale-nightlife tracks for the hall DJ's party-night playlist: mature, sleek, steady four-on-the-floor, dark to
+warm. Not yet in the game and not yet auditioned. All three are APM Music (the Roblox-held library, like Mellowment
+and Piano Bar Jazz (b)). Lengths are the Creator Store API's whole seconds. These albums carry no mood tags and no
+descriptions, so the fit is judged from title, album and genre only; vocals are unchecked (APM production-music
+albums are normally instrumental). To add one, follow [adding-music.md](adding-music.md).
 
-| Name | Store link | Length | Why it fits |
+Rejected (the user, 2026-10-30): Classy Deep House (1836048714), Sunset Vibes (1842632976), Shiny Dance Floor (1835974840), "They are childish."
+
+| Name | Store link | Length | Why it reads mature |
 |---|---|---|---|
-| Classy Deep House (APM, AXS) | https://create.roblox.com/store/asset/1836048714 | 157 s | Album "THIS IS DEEP HOUSE", genre deep-house; the closest match to the hall's current deep-house sound, with more drive for a party. |
-| Sunset Vibes (APM, Stewart Harold Draper) | https://create.roblox.com/store/asset/1842632976 | 156 s | Album "TECH HOUSE EUPHORIA", genre tech-house; an uplifting rooftop-at-dusk feel, a step up in energy without the hard edge of ECLIPSE's techno. |
-| Shiny Dance Floor (APM, Nicolas Baudino) | https://create.roblox.com/store/asset/1835974840 | 181 s | Album "NU DISCO", genre disco; a polished nu-disco groove for a different colour from the deep-house tracks. |
+| Use It Or Lose It (APM, Luka) | https://create.roblox.com/store/asset/105843180106661 | 202 s | Album "PROGRESSIVE DEEP HOUSE", genre deep-house; progressive deep house is the sleek, steady-groove end of house, the hall's own genre. |
+| Mesmerize (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/86296207348812 | 248 s | Album "Analog Melodic Techno", genre edm; analog melodic techno is hypnotic and dark-to-warm, close to ECLIPSE's register but with melody; a title that signals trance-like, not playful. |
+| Moon (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/138773736757090 | 200 s | Same album; a night-themed melodic techno cut with the same analog palette. |
 
 ## Dining
 
