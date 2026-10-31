@@ -7295,12 +7295,16 @@ LH.DOOR_AIM = LH.DOOR_SET - LH.MOUNT_Z * math.tan(doorAxis)
 -- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
 -- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
 LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
+-- the directory spot's set-out from the directory plate's face (brief 19 item 15): the same 45 degrees down, to the
+-- plate's middle at eye height (PLAQUE_Z)
+LH.DIRECTORY_SET = LH.MOUNT_Z - Kit.Detail.PLAQUE_Z
 -- the full angle in degrees of a cone that spans `width` at `dist` along its axis
 local function cone(width, dist)
 	return math.deg(2 * math.atan(width / 2 / dist))
 end
 local doorReach = LH.MOUNT_Z / math.cos(doorAxis) -- a door spot to its aim on the floor
 local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
+local directoryReach = math.sqrt(2) * LH.DIRECTORY_SET -- the directory spot to its plate's middle, 45 degrees down
 local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top, where the jar stands
 -- the fill (one in each glowing ceiling slot, Core.floor): the darkest floor value shared over the GLOW_SLOTS, as
 -- their pools overlap on the floor, so it never evens the floor out; Range 24, the tested reach for this ceiling,
@@ -7319,6 +7323,12 @@ Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brig
 -- stands out of the dim hall; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
 Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.LiftDoorSpot.Brightness,
 	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
+-- the directory spot on the lobby's directory plate (brief 19 item 15, the user: "Add a small spot"; Front, aimed at its
+-- middle): the sign spot's kind and Brightness, so its rows read out of the dim hall; Angle spans the widest directory
+-- (SIGN_WIDE_W) at its middle; Range puts the middle at REACH
+Kit.Light.LiftDirectorySpot = { class = "SpotLight", Face = Enum.NormalId.Front,
+	Brightness = Kit.Light.LiftSignSpot.Brightness, Range = directoryReach / LH.REACH,
+	Angle = cone(Kit.Detail.SIGN_WIDE_W, directoryReach) }
 -- the vase spot, straight down over the console's moon jar: the door spots' Brightness, an accent out of the dark; Angle
 -- spans the console's plan depth (LOBBY_CONSOLE_D) at its top, so the jar and a disc of the stone top are lit and
 -- the wall behind only grazed; Range puts the top at REACH of it

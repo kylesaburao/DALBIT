@@ -1114,6 +1114,10 @@ function Circulation.lobby(f, level, at)
 	local d0, d1 = lx0 + LH.CLAD_D + LH.REVEAL, cd[1] - 2 * LH.REVEAL
 	local dw = math.min(D.SIGN_WIDE_W, d1 - d0)
 	directory(m, "x", (d0 + d1) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, dw)
+	-- its spot (Kit.LiftHall): on the ceiling DIRECTORY_SET out from the plate's face, aimed at the plate's middle
+	local da, dface = (d0 + d1) / 2, ly0 + LH.CLAD_D + D.SIGN_T
+	LH.spot(m, "LiftDirectorySpot", Kit.world(da, dface + LH.DIRECTORY_SET, zF + LH.MOUNT_Z),
+		Kit.world(da, dface, zF + D.PLAQUE_Z))
 	-- the floor number over the console, on the hanji panel's frame (the back wall's cladding face)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then
