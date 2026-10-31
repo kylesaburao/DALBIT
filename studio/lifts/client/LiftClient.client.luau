@@ -37,7 +37,7 @@
 -- topbar's inset), or, while that height is under Kit.Lifts.Hud.SmallBelow, the small layout (SmallColumns columns,
 -- its bottom SmallBottom of the height up from the screen's bottom), re-laid whenever the viewport or the usable
 -- screen changes. Buttons take touch, mouse and gamepad (Activated).
--- Calls. While PlayerAttribute names a car (the server's Scan finds the player's root in its Cab), every call panel's
+-- Calls. While PlayerAttribute names a car (the server's Scan finds the player aboard it), every call panel's
 -- ProximityPrompt (on the parts tagged CallTag) is turned off locally, and back on once it names none: no calls from
 -- inside a car (the server ignores a rider's call too).
 -- Rumble. While the player's car is Riding and their character is alive, the camera takes the ride's jolt, rumble and
