@@ -273,7 +273,7 @@ Kit.Display = {
 	                                      -- arrow's glide
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
 	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE, the emote wheel, the MOON panel
-	-- (Kit.Moon; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
+	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
 	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
@@ -5538,7 +5538,7 @@ Kit.ClubLife.Client.InClubAttribute = "InEclipse"
 Kit.Display.EdgePresence = table.concat({
 	Kit.Atmosphere.Panel.EdgeName .. "=" .. Kit.Atmosphere.Staff.attribute,
 }, ",")
--- (The MOON disc's name, Kit.Moon.EdgeSelf, is checked in the MOON panel's block.)
+-- (The MOON disc's name, Kit.MoonPanel.EdgeSelf, is checked in the MOON panel's block.)
 do
 	local order = string.split(Kit.Display.EdgeButtons, ",")
 	for _, name in { Kit.Atmosphere.Panel.EdgeName, Kit.ClubLife.Client.EdgeName } do
@@ -8416,8 +8416,8 @@ Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.
 -- The MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30), for every
 -- player: EVENT (on or off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights
 -- on this server's own night count, from TONIGHT) and SERVER (the players here, the in-game time, the weather, the
--- crowd level), drawn by ReplicatedStorage.DalbitPlayer.MoonHud (Kit.Moon) through HudText. While an event is on the
--- MOON disc's ring breathes: its transparency eases from RingLitTransparency to PulseDepth and back over PulsePeriod (a
+-- crowd level), drawn by ReplicatedStorage.DalbitPlayer.MoonHud (Kit.MoonPanel) through HudText. While an event is on
+-- the MOON disc's ring breathes: its transparency eases from RingLitTransparency to PulseDepth and back over PulsePeriod (a
 -- sine, so it never flickers).
 -- It reads only what the server already publishes: SkySync's night count (EventNights' CountAttribute and
 -- DarkAttribute), Event and EventLocked (true: the event night's own, automatic event; Event alone: a staff event), its
@@ -8492,7 +8492,8 @@ end
 -- ServerScriptService.DalbitPlayer.Moon publishes this table on ReplicatedStorage.DalbitPlayer.Moon (a Configuration,
 -- one attribute per entry). The pure rules are ReplicatedStorage.DalbitPlayer.MoonRules (offline tests
 -- studio/player/tests/moon.luau).
-Kit.Moon = {
+-- Its own name: Kit.Moon is the moon jar's (Build/Moon).
+Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	TotalFormat = "MOON %s",        -- the total at the top: string.format with the balance as MoonRules.number gives it
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
@@ -8527,22 +8528,43 @@ Kit.Moon = {
 	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
 	-- the tab chips need it (MoonRules.panelWidth)
 	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
+	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) on a DANCE panel tab of their own, the
+	-- emotes (one in Kit.Profile.Emotes) on an emote wheel page of their own, each named ButtonText. One the player may
+	-- not use shows dimmed with its price under its name, and a tap on it opens this panel on ShopTab at that item
+	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
+	DanceTab = "MoonDances",        -- the DANCE tab's key
+	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
 do
-	local V, P = Kit.Moon, Kit.Profile.Client
+	local V, P = Kit.MoonPanel, Kit.Profile.Client
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 	Kit.displaySpacing(V)
 	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 	-- the disc, the tabs and the server's contract (Kit.Profile.Client)
 	V.EdgeSelf = P.EdgeName
-	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Moon: no edge disc " .. V.EdgeSelf)
+	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
+		"Kit.MoonPanel: no edge disc " .. V.EdgeSelf)
 	V.Tabs = table.concat(P.Tabs, ",")
 	local words = { Shop = "SHOP", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Events = "EVENTS" }
 	for _, tab in P.Tabs do
-		V["Tab_" .. tab] = assert(words[tab], "Kit.Moon: no word for the tab " .. tab)
+		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
 	end
 	V.EventsTab = "Events"          -- the tab that stands without the profile server
-	assert(table.find(P.Tabs, V.EventsTab), "Kit.Moon: no tab " .. V.EventsTab)
+	assert(table.find(P.Tabs, V.EventsTab), "Kit.MoonPanel: no tab " .. V.EventsTab)
+	V.ShopTab = "Shop"              -- the tab a tap on a dimmed dance or emote opens
+	assert(table.find(P.Tabs, V.ShopTab), "Kit.MoonPanel: no tab " .. V.ShopTab)
+	-- the DANCE tab and the wheel page are apart from Kit.Emotes' and from each other: a slice shows on the tab or page
+	-- its group names, so a shared key would put a dance on the wheel
+	for _, key in { V.DanceTab, V.EmotePage } do
+		for _, g in Kit.Emotes.DanceTabs do
+			assert(g.key ~= key, "Kit.MoonPanel: " .. key .. " is a Kit.Emotes DANCE tab")
+		end
+		for _, g in Kit.Emotes.Groups do
+			assert(g.key ~= key, "Kit.MoonPanel: " .. key .. " is a Kit.Emotes wheel page")
+		end
+	end
+	assert(V.DanceTab ~= V.EmotePage, "Kit.MoonPanel: the DANCE tab and the wheel page share a key")
 	V.Folder, V.Config, V.Request, V.State, V.Toast = P.Folder, P.Config, P.Request, P.State, P.Toast
 	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
 	-- Config's JSON attributes the panel reads: the catalogue and the star roster
@@ -8561,9 +8583,9 @@ do
 		nightsOut = "NIGHTS OUT",
 	}
 	for _, group in Kit.Profile.StatGroups do
-		V["Group_" .. group] = assert(groups[group], "Kit.Moon: no heading for the stat group " .. group)
+		V["Group_" .. group] = assert(groups[group], "Kit.MoonPanel: no heading for the stat group " .. group)
 		for _, name in Kit.Profile.Stats[group] do
-			V["Stat_" .. name] = assert(stats[name], "Kit.Moon: no label for the stat " .. name)
+			V["Stat_" .. name] = assert(stats[name], "Kit.MoonPanel: no label for the stat " .. name)
 		end
 	end
 	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
@@ -8574,7 +8596,7 @@ do
 	local B = Kit.Atmosphere.Banner
 	V.ToastFade = B.Fade
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
-	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.Moon: SkySync has no attribute " .. V.BannerAttribute)
+	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
 
 -- ======== brief 21: HWA lower decor (Build/init.luau Zones.Lower.HwaDetail; docs/prompts/21-hwa-lower-decor.md) ========

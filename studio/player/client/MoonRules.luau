@@ -1,6 +1,6 @@
 -- The MOON panel's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and 29; README
 -- section 30): pure Luau on plain values, so MoonHud draws from it and the offline tests (studio/player/tests/moon.luau)
--- drive it. `T` is Kit.Moon (read by name: its words, formats and the spacing system).
+-- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system).
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
 --   MoonRules.total(balance, T)            -- the total at the top: TotalFormat with the balance ("MOON 1,240")
 --   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")
@@ -19,6 +19,10 @@
 --   MoonRules.tab(chosen, order, ready, always)
 --                                          -- the tab shown: the player's chosen tab while it is enabled, else the
 --                                          -- first enabled one
+--   MoonRules.usable(view, id, sold)      -- whether the player may use item `id`: owned, or `sold` (it has a price)
+--                                          -- with STAFF (view.staff, ProfileRules.usable's rule); false without a view
+--   MoonRules.playable(view, slice)        -- a DANCE panel or emote wheel slice (EmoteList's): a free one (no item)
+--                                          -- always, a shop one (item, price) while MoonRules.usable
 --   MoonRules.shop(cat, view, T)           -- SHOP's rows by slot: { heading = slot } then its priced items
 --                                          -- { item, name, slot, price, chip, owned, buy, gift, equip, worn }: BUY
 --                                          -- while not owned and affordable, GIFT while affordable (the server refuses
@@ -56,6 +60,10 @@
 --   MoonRules.grid(contentW, T)            -- an ALBUM card's width and height: AlbumColumns across contentW RowGap
 --                                          -- apart, CardAspect tall, each down to Unit
 --   MoonRules.giftTargets(players, self)   -- the gift picker's players ({ id, name }): everyone but `self`, by name
+--   MoonRules.scrollTo(rowY, bodyY, canvasY, s)
+--                                          -- the scrolling body's CanvasPosition.Y that puts a row's top at its top:
+--                                          -- the row's and the body's AbsolutePosition.Y (screen px, under the HUD
+--                                          -- scale s) and its CanvasPosition.Y now
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRules. Mirror of studio/player/client/MoonRules.luau in the
 -- project folder.
 local MoonRules = {}
@@ -246,6 +254,14 @@ end
 
 -- ---------------------------------------------------------------- SHOP and OWNED
 
+function MoonRules.usable(view: View?, id: string, sold: boolean): boolean
+	return view ~= nil and (view.owned[id] == true or (view.staff and sold))
+end
+
+function MoonRules.playable(view: View?, slice: { item: string?, price: number? }): boolean
+	return slice.item == nil or MoonRules.usable(view, slice.item, slice.price ~= nil)
+end
+
 function MoonRules.shop(cat: Catalogue, view: View, T)
 	local rows = {}
 	for _, slot in cat.slots do
@@ -281,7 +297,7 @@ function MoonRules.owned(cat: Catalogue, view: View, T)
 	for _, slot in cat.slots do
 		local headed = false
 		for _, item in cat.list do
-			if item.slot == slot and (view.owned[item.id] or (view.staff and item.price)) then
+			if item.slot == slot and MoonRules.usable(view, item.id, item.price ~= nil) then
 				if not headed then
 					table.insert(rows, { heading = slot })
 					headed = true
@@ -449,6 +465,10 @@ function MoonRules.giftTargets(players: { { id: number, name: string } }, self: 
 		return a.id < b.id
 	end)
 	return out
+end
+
+function MoonRules.scrollTo(rowY: number, bodyY: number, canvasY: number, s: number): number
+	return math.max(0, canvasY + (rowY - bodyY) / s)
 end
 
 return MoonRules

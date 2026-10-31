@@ -1,8 +1,14 @@
 -- Player dancing (phase 6e, README section 17; brief 18 item 34: every dance lives here, the DANCE disc shows
--- everywhere). A dance button on the right edge opens a panel with every dance on three tabs (Kit.Emotes.DanceTabs:
+-- everywhere). A dance button on the right edge opens a panel with every dance on its tabs (Kit.Emotes.DanceTabs:
 -- CLUB, HARD and MORE; each tab's dances are the entries of Kit.Emotes.List in its group, as published on
 -- ReplicatedStorage.DalbitPlayer.Emotes: List and DanceTabs as JSON, each anim's id resolved, a dance not uploaded yet
--- left out). Under the tabs, whatever the tab: a RANDOM chip for random mode (a random uploaded anim dance, then a
+-- left out), then the shop's dances on a MOON tab of their own (Kit.MoonPanel's DanceTab, decision 25), each listed
+-- whether the player owns it or not: one the player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable:
+-- not owned and not STAFF, or no profile yet) shows dimmed (the unavailable look below) with its price under its name
+-- (MOON 300), random mode passes it over, and a tap on it opens the MOON panel's SHOP at that item
+-- (ProfileState.openShop; the MOON panel's opening closes this one); the chips redraw on each State
+-- (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a RANDOM
+-- chip for random mode (a random uploaded anim dance, then a
 -- different one every RandomMin..RandomMax seconds, like the club's dancers; picking a dance, tapping RANDOM again or
 -- anything that stops a dance ends it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever
 -- dance plays, or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player
@@ -67,6 +73,7 @@ local EdgeSlot = require(playerFolder:WaitForChild("EdgeSlot"))
 local HudText = require(playerFolder:WaitForChild("HudText"))
 local DancePlay = require(playerFolder:WaitForChild("DancePlay"))
 local EmotePages = require(playerFolder:WaitForChild("EmotePages"))
+local ProfileState = require(playerFolder:WaitForChild("ProfileState"))
 local DanceTempo = require(script.Parent:WaitForChild("DanceTempo"))
 local emotes = playerFolder:WaitForChild("Emotes") -- Kit.Emotes, published
 local function cfg(name: string): any
@@ -222,8 +229,18 @@ local unit: number = cfg("Unit")
 local chipW = math.max(HudText.width(RANDOM_LABEL, "Chip"), HudText.width(STICKS_LABEL, "Chip"))
 for _, slice in SLICES do
 	chipW = math.max(chipW, HudText.width(slice.name, "Chip"))
+	if slice.price then
+		chipW = math.max(chipW, HudText.width(ProfileState.price(slice.price), "Label"))
+	end
 end
 chipW = math.ceil((chipW + chipPadX * 2) / unit) * unit
+-- and wide enough that the tab row's pills (each its longest name plus ChipPaddingX each side) fit across the content
+local tabW = 0
+for _, tab in TABS do
+	tabW = math.max(tabW, HudText.width(tab.group.name, "Chip") + chipPadX * 2)
+end
+local tabRow = tabW * #TABS + rowGap * (#TABS - 1)
+chipW = math.max(chipW, math.ceil((tabRow - rowGap * (columns - 1)) / columns / unit) * unit)
 local contentW = chipW * columns + rowGap * (columns - 1)
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
@@ -523,9 +540,28 @@ for i, tab in TABS do
 	g.Visible = i == 1
 	tabGrids[i] = g
 	for j, slice in tab.slices do
-		local b, s = pill(g, slice.name, UDim2.new())
-		b.LayoutOrder = j
-		moveButtons[slice] = { button = b, stroke = s }
+		if slice.item then
+			-- a shop dance: its name over its price (shown while dimmed), the two centred together by a list
+			local b, s = pill(g, "", UDim2.new())
+			local lines = Instance.new("UIListLayout")
+			lines.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			lines.VerticalAlignment = Enum.VerticalAlignment.Center
+			lines.SortOrder = Enum.SortOrder.LayoutOrder
+			lines.Parent = b
+			local name = HudText.new("TextLabel", b, { text = slice.name, size = "Chip", role = "Secondary" })
+			name.AutomaticSize = Enum.AutomaticSize.XY
+			name.LayoutOrder = 1
+			local price = HudText.new("TextLabel", b, { text = ProfileState.price(slice.price), size = "Label",
+				role = "Disabled" })
+			price.AutomaticSize = Enum.AutomaticSize.XY
+			price.LayoutOrder = 2
+			b.LayoutOrder = j
+			moveButtons[slice] = { button = b, stroke = s, texts = { name, price }, price = price }
+		else
+			local b, s = pill(g, slice.name, UDim2.new())
+			b.LayoutOrder = j
+			moveButtons[slice] = { button = b, stroke = s }
+		end
 	end
 end
 -- in ECLIPSE: the camera-shake slider (it sets the local player's ClubShakeScale, which ClubShake reads)
@@ -554,31 +590,54 @@ local randomRound = 0 -- bumped on each random pick, so only the latest pick's t
 local rng = Random.new()
 local tabIndex = 1
 
--- the anim dances random mode draws from: every solo one (the pair needs a partner)
+-- the anim dances random mode draws from: every solo one (the pair needs a partner), of which randomChoices keeps
+-- those the player may play
 local RANDOM = {}
 for _, slice in SLICES do
 	if slice.dance and not slice.pair then
 		table.insert(RANDOM, slice)
 	end
 end
+-- a dance the player may play: a free one, or a shop dance they may use (ProfileState)
+local function playable(slice): boolean
+	return ProfileState.playable(slice)
+end
+local function randomChoices(): { any }
+	local choices = {}
+	for _, slice in RANDOM do
+		if playable(slice) then
+			table.insert(choices, slice)
+		end
+	end
+	return choices
+end
 
 -- Active (violet, its text Primary), resting (LED hairline, its text Secondary) or unavailable (its ring
--- dimmed to the Disabled role's transparency, its text Disabled) look for a pill.
-local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean)
+-- dimmed to the Disabled role's transparency, its text Disabled) look for a pill; `texts` its words when they are
+-- labels of their own (a shop dance's name and price), else the button's own.
+local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean, texts: { TextLabel }?)
 	tween(s, { Color = active and accent or ledColor, Transparency = active and 0 or ready and hairAlpha or dimAlpha })
 	tween(b, { BackgroundTransparency = active and activeFill or 1 })
-	HudText.role(b, if not ready then "Disabled" elseif active then "Primary" else "Secondary", fade)
+	local role = if not ready then "Disabled" elseif active then "Primary" else "Secondary"
+	for _, t in texts or { b } do
+		HudText.role(t, role, fade)
+	end
 end
 
 local function refresh()
 	for slice, entry in moveButtons do
-		pillState(entry.button, entry.stroke, playing == slice and not randomOn, true)
+		local ready = playable(slice)
+		pillState(entry.button, entry.stroke, playing == slice and not randomOn, ready, entry.texts)
+		if entry.price then
+			entry.price.Visible = not ready
+		end
 	end
 	for i, entry in tabButtons do
 		pillState(entry.button, entry.stroke, i == tabIndex, true)
 	end
-	randomButton.Active = #RANDOM > 0
-	pillState(randomButton, randomStroke, randomOn, #RANDOM > 0)
+	local canRandom = #randomChoices() > 0
+	randomButton.Active = canRandom
+	pillState(randomButton, randomStroke, randomOn, canRandom)
 	pillState(sticksButton, sticksStroke, player:GetAttribute(STICKS) == true, true)
 	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
 	if showSpeed then
@@ -747,7 +806,7 @@ end
 -- one), then pick again after RandomMin..RandomMax seconds.
 local function randomPick()
 	local choices = {}
-	for _, slice in RANDOM do
+	for _, slice in randomChoices() do
 		if slice ~= playing then
 			table.insert(choices, slice)
 		end
@@ -781,6 +840,11 @@ gapBetween(head, true)
 
 for slice, entry in moveButtons do
 	entry.button.Activated:Connect(function()
+		-- a dimmed shop dance opens the MOON panel's SHOP at it, and plays nothing
+		if not playable(slice) then
+			ProfileState.openShop(slice.item)
+			return
+		end
 		if randomOn then
 			-- picking a dance ends random mode; picking the one already playing keeps it on
 			randomOn = false
@@ -813,6 +877,14 @@ randomButton.Activated:Connect(function()
 end)
 -- the disc toggles its panel, and another disc's panel closes it
 local edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
+-- each State: a dance the player can no longer use stops; the chips redraw
+ProfileState.changed:Connect(function()
+	if playing and not playable(playing) then
+		stopDance()
+	else
+		refresh()
+	end
+end)
 toggle.Activated:Connect(edge.toggle)
 
 -- the pair (Emotes.server): it began, so the joiner (mirror) plays the partner half and the picker, already dancing,
