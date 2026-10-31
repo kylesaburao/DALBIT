@@ -54,6 +54,23 @@ From the rules slice (151e17a, 31f1105), each where the design left it open:
 15. A session's spends that the stored balance can't cover after a failed load keep their items and floor the balance
     at 0 (keep it fun).
 
+From the server slice (builder5's server agent):
+16. A session whose load failed views its ledger on an empty profile: no welcome until the store answers (a load,
+    or a save that merged onto nothing); saves run on schedule meanwhile, and a successful one counts as the load.
+17. A toast's sitting is the table's key, running until that table's MealComplete for the player (ProfileRules.meal
+    ends it), so each meal's first toast earns 5; a standing toast (no table) earns none; a Tower counts as a toast.
+18. VISIT areas (ProfileAreas, first box wins): Eclipse, Umbra, Terrace (the wind portal, INT_X to PORTAL_X1 on the
+    main floor), HwaMain, HwaLower (pit floor to the main floor), SkyGarden (the guard line, slab to ceiling), Street
+    (everything under Moonlight's deck down to the fall height).
+19. A Sky Garden night counts only while SkySync's NightDark is true.
+20. The UMBRA FOUND badge is awarded on each session's first UMBRA entry while UmbraBadgeId is set (idempotent).
+21. STAFF (brief 25 answer 3): ProfileRules.usable is the one owner (owned, or a sold item for STAFF); a STAFF view
+    shows unowned equips, the save never stores them, and revoking drops them from the session (each slot shows its
+    stored equip again).
+22. GiftDelivered is not hooked: no saved stat counts gift orders.
+23. 6b's hook paths live in Kit.Profile.Hooks until 6b's own Kit blocks land on main; FoodBus is builder2's
+    ServerScriptService.DalbitNpcs.FoodBus (its interfaces.md), not ServerStorage.DalbitFood.
+
 Others:
 - The MOON disc on the smallest phone: with EVENTS folded in (Answers 1) the column is SETTINGS, STAFF, DANCE, EMOTE,
   MOON, PHOTO, one column everywhere.
