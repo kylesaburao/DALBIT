@@ -79,3 +79,9 @@ Answers (2026-10-31)
    and no MOON is spent, so revoking STAFF takes them away again. Earned things stay earned
    (UMBRA's title, celebrity cards and the album). GIFT still costs the giver MOON, so staff
    can't mint free gifts.
+4. Where shop moves appear (the user, against the rec of a MOON tab: "Mixed in by style"). The six
+   shop dances sit in DANCE's existing tabs by style. CLUB gets Tutting, Waacking, HeelTurn and
+   SteelStomp; HARD gets ShuffleKick and HardstyleKick. Each style comes from one per-item field in
+   the catalogue. The four shop emotes take a second emote-wheel page, MOON. Unowned items stay
+   dimmed with their MOON price, and a tap opens SHOP at the item. STAFF see them all undimmed
+   (answer 3).

@@ -1,0 +1,47 @@
+# 26: lift car numbers
+
+A feature request from the user, 2026-10-31: "Each elevator gets a Car Number. When a lift is
+called, a small LED panel shows the number of the car to go. The display above the elevator door
+should show the Car Number. This follows elevator design language in modern tall buildings."
+Builder: builder3 (the lift and B1 owner; TestPlace3, Rojo 34875), after its 6b1 turn 3 or
+alongside it. Directed by `k-bbq-roblox-93`. Read README section 22 (THE LIFTS) first.
+
+```text
+You are builder3 (director: k-bbq-roblox-93). Scripts only where possible: LiftBuild builds the
+cars, call panels and displays at server start, so no Building rebuild unless a panel part of
+the Building must change (then it goes in a MOONLIGHT turn).
+
+The user's answers (2026-10-31):
+1. Numbering: 1-6 across both banks. The west bank is 1, 2, 3 from the south (Lift1-3) and the
+   east bank is 4, 5, 6 (Lift4-6). The service lift is "S". The numbers live in Kit.Lifts, one
+   source for every display.
+2. The display over each door, and the same display inside each car: a large car number at the
+   left, separated by a thin line from the existing floor readout, arrow and names, which stay
+   on the right. The floor number gets a small 층 after it (150층, 151층, 181층) "so it's clear what
+   the numbers mean". G shows "G" with the names below it, because 층 needs a numeral. The car
+   number gets a small 호기 label (the Korean term for a lift car's number) to match. Keep
+   the display's text roles, the LabelFont face and the inverted look while the doors are open.
+3. The call LED (the user: "The small LED panel is ABOVE the call lift button"): each landing's
+   call panel gets a small LED window above its buttons, in the displays' black glass and
+   cool-white digits. When a call is made, it shows the direction's arrow and the assigned
+   car's number (for example ▲ 3), and shows both directions if both are called. The assignment is locked once shown:
+   Dispatch assigns a hall call to one car and doesn't reassign it. While that car comes, its
+   door display pulses its number. The window clears when the car opens at that floor.
+4. NPCs: a party waiting for a lift waits by its assigned car's door, using brief 24 item 6's
+   waiting spots, which builder5 is building in HouseRules.lobbySpots. Agree the hook with builder5
+   (an assigned-car field on the call, or a Lifts.assignedCar(floor, dir) read).
+5. The service lift, S: its displays and its call panels at 150, 151 (and 181 in 6b2, tell builder4)
+   use the same style with "S".
+6. Smooth arrows (the user, 2026-10-31: "replace the blocky arrow with a more smooth arrow design,
+   in the elevator HUD, elevator LED panels"; style as recommended): every lift arrow is a solid,
+   filled triangle with softly rounded corners. That covers the HUD, the door and car displays, the
+   call LED, and the service lift. It replaces the bar and dot glyphs. While a car rides, the arrow glides
+   smoothly in its direction and fades in and out on a loop, with no dot march. With REDUCE MOTION it holds still.
+   Draw it as a smooth GUI shape (no uploaded image), the same shape everywhere through one
+   LiftGui owner. Its sizes and timings go in Kit.
+Locking means the dispatch changes: update Dispatch's offline tests (a locked
+assignment holds; a second call in the same direction joins it; the counts stay consistent).
+Extend LiftGui's and hud.luau's tests to the new layout. One Play check in TestPlace3 with a
+scripted participant, and one capture each of a door display and a call panel with its LED lit
+(paths to the director). README section 22, DECISIONS, report.
+```
