@@ -16,10 +16,9 @@
 --                                 -- (builder2's Kitchen.claimPlate, 6b2 interfaces 13: a claim { seconds (the
 --                                 -- ticket's plate seconds), finish() (Service.finish), unclaim() }; without it no
 --                                 -- star goes into the kitchen), now() (seconds, the kitchen's clock too; os.clock
---                                 -- where absent) and guestSet { start(look, star, opts), stop(star) } (the club's
---                                 -- GuestSet, 56 and 72: a star with a guestSet asks for its ECLIPSE set as its visit
---                                 -- comes in, opts.model its body, opts.rail its rail group's members in the house;
---                                 -- stopped when the visit is sent home or gone)
+--                                 -- where absent) and guestSet { start(body, star, opts), stop(star), showing(star) }
+--                                 -- (the club's GuestSet, 56 and 72, 6b2 interfaces 15: the set star's own body lent
+--                                 -- to the club at its hand-over point; showing nil where there is no club)
 -- A runtime R:
 --   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random: "Start" (a visit
 --                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
@@ -50,7 +49,8 @@
 --                                 -- point it steps to, or nil
 --   R.step(night)                 -- one pass: night { number, fraction (0..1, nil by day) } or nil (no sky): the
 --                                 -- night's visits when due (CelebRules.night, at most Overlap in), the meetings, the
---                                 -- chefs' kitchen visits, and the stars' prompts offered (deps.prompts)
+--                                 -- chefs' kitchen visits, the guest sets, and the stars' prompts offered (deps.prompts;
+--                                 -- none on a star whose body the club has)
 -- The chef (74; cfg.Kitchen): once a visit's party is seated, CelebRules.kitchenVisit draws once whether one of its
 -- stars (a kitchenChance's) goes into the kitchen. After cfg.Kitchen.settle seconds seated he walks to the kitchen's
 -- door, his bodyguards holding there; in to nod at the line; to the pass, where each pass deps.kitchen.claim tries his
@@ -64,11 +64,16 @@
 -- seatPoints() (its table's seats, plan, or nil), tableKey() (its table's GrillKey, else its seat group's key),
 -- stars() ({ { id, model } }), playersNear() (the players seated at its table or the next: decision 52),
 -- play(name, starId?) (an animation over that star, or all its stars), pose(starId, name, seconds) (that star
--- replays name for seconds; 0 stops it), and for the chef: away(starId, spot, floor, holds) (the star walks from its
--- seat or where it stands to spot { at, face } (plan) on floor, its party staying seated; false when it is not on that
--- floor; with holds, { { at, face } }, its bodyguards follow it and stand on them), arrived(starId) (that walk: nil
--- while walking, true there, false when it did not get there or was replaced), back(starId) (the star to its seat,
--- its bodyguards following back to their stands at the table); play(name, starId, weight) plays at weight (0..1).
+-- replays name for seconds; 0 stops it), and for the chef and the guest set: away(starId, spot, floor, holds, opts)
+-- (the star walks on the navmesh from its seat or where it stands to spot { at, face } (plan) on floor, from any floor,
+-- its party staying where it is; false when that star is not in the house; with holds, { { at, face } }, its
+-- bodyguards follow it and stand on them; opts { claim (a Claims key held for the party till it is back), venue (the
+-- venue the walk goes into, its doors held) }), arrived(starId) (that walk: nil while walking, true there, false when
+-- it did not get there or was replaced), back(starId) (the star rejoins its party: to its seat, or its club dancing,
+-- or with its party's own walk where that moved on meanwhile; the bodyguards that followed it follow it back to their
+-- stands), and optionally inClub() (its party staying in its ECLIPSE leg) and lend(starId) (the star's body, the
+-- house's NPC, handed to the club: the house leaves it alone and holds its party's stay till back(starId));
+-- play(name, starId, weight) plays at weight (0..1).
 local CelebRuntime = {}
 
 local STAR = "Star"
@@ -148,39 +153,23 @@ function CelebRuntime.new(deps)
 		return nil
 	end
 
-	-- the guest set (56, 72) through deps.guestSet: each of the visit's stars with a guestSet asks for it, the club
-	-- playing it once that star's body (handle.stars()) is in the club; the rail group's members (guestSet.rail) in the
-	-- house and not sent home are its rail
-	local function guestSet(v, handle, on: boolean)
-		for _, id in v.stars do
-			local star = cfg.Stars[id]
-			local set = deps.guestSet and star and star.guestSet
-			if set and not on then
-				deps.guestSet.stop(id)
-			elseif set then
-				deps.guestSet.start(star.look, id, {
-					model = function()
-						for _, s in handle.stars() do
-							if s.id == id then
-								return s.model
-							end
-						end
-						return nil
-					end,
-					rail = function()
-						local out = {}
-						for _, w in visits do
-							for _, sid in (if w.handle and not w.home then w.stars else {}) do
-								local s = cfg.Stars[sid]
-								if s and s.group == set.rail then
-									table.insert(out, { star = sid, look = s.look })
-								end
-							end
-						end
-						return out
-					end,
-				})
+	-- the guest set's (56, 72; 6b2 interfaces 15) end where a visit goes home or is gone: a set the club has is stopped
+	-- (it walks the body out and gives it back), the rail group's members walk back to their parties
+	local function railBack(s)
+		for id, r in s.rail do
+			if r.spot and r.visit.handle and table.find(visits, r.visit) then
+				r.visit.handle.back(id)
 			end
+		end
+		table.clear(s.rail)
+	end
+	local function stopSet(v)
+		local s = v.set
+		if s and s.phase == "Lent" and deps.guestSet then
+			deps.guestSet.stop(s.star)
+		end
+		if s then
+			railBack(s)
 		end
 	end
 
@@ -191,7 +180,7 @@ function CelebRuntime.new(deps)
 			if v.act == key or table.find(v.stars, key) then
 				v.home = true
 				any = true
-				guestSet(v, v.handle, false)
+				stopSet(v)
 				if not v.handle then
 					table.remove(visits, i)
 				end
@@ -241,7 +230,6 @@ function CelebRuntime.new(deps)
 
 	function R.entered(v, handle)
 		v.handle = handle
-		guestSet(v, handle, true)
 	end
 
 	-- the chef's trip over where it is: a claimed plate given back to the pass
@@ -255,7 +243,10 @@ function CelebRuntime.new(deps)
 	end
 
 	function R.gone(v)
-		guestSet(v, v.handle, false)
+		stopSet(v)
+		if v.set then
+			v.set.phase = "Done"
+		end
 		local i = table.find(visits, v)
 		if i then
 			table.remove(visits, i)
@@ -463,7 +454,9 @@ function CelebRuntime.new(deps)
 			if v.handle then
 				local seated = v.handle.seated()
 				for _, s in v.handle.stars() do
-					prompts.offer(s.model, s.id, { seated = seated, open = not v.home })
+					-- none on a body the club has (the guest set's star at the booth)
+					local lent = v.set and v.set.phase == "Lent" and v.set.star == s.id
+					prompts.offer(s.model, s.id, { seated = seated, open = not v.home and not lent })
 				end
 			end
 		end
@@ -591,10 +584,145 @@ function CelebRuntime.new(deps)
 		end
 	end
 
+	-- the guest set (56, 72; 6b2 interfaces 15), one body per star: v.set is nil till the visit's set star
+	-- (rules.setStar) has its party staying in its ECLIPSE leg, then false (no set this visit) or { star, phase, rail }.
+	-- Phases: Front (the star walking to the club's hand-over point, cfg.GuestSet.front), Lent (its body lent to the
+	-- club, deps.guestSet.start(body, star): the club walks it to the booth, plays and walks it back), Done. While the
+	-- club has it, the rail group's members (the star's guestSet.rail) of the visits staying in the house (seated or in
+	-- the club) and not sent home walk to the rail spots (cfg.GuestSet.rail, one each, claimed as railKey .. i) and play
+	-- one of cfg.GuestSet.moves every cfg.GuestSet.gap seconds there; rail[id] = { visit, spot, phase (Walk, There or
+	-- Done), at }. Once the club gives the body back (showing false) the star rejoins its party (back: its stay, or the
+	-- party's leave), and the members theirs
+	local function staying(w)
+		local h = w.handle
+		return h.seated() or (h.inClub ~= nil and h.inClub())
+	end
+
+	local function railStep(v, s, t)
+		local G = cfg.GuestSet
+		local rail = cfg.Stars[s.star].guestSet.rail
+		local used = {}
+		for id, r in s.rail do
+			local w = r.visit
+			if not table.find(visits, w) then
+				s.rail[id] = nil
+			elseif r.spot and (w.home or not staying(w)) then
+				w.handle.back(id)
+				s.rail[id] = nil
+			elseif r.phase == "Walk" then
+				local there = w.handle.arrived(id)
+				if there then
+					r.phase, r.at = "There", t + deps.rng:NextNumber(G.gap[1], G.gap[2])
+				elseif there == false then
+					w.handle.back(id)
+					r.phase = "Done"
+				end
+			elseif r.phase == "There" and t >= r.at then
+				w.handle.play(G.moves[deps.rng:NextInteger(1, #G.moves)], id)
+				r.at = t + deps.rng:NextNumber(G.gap[1], G.gap[2])
+			end
+			if s.rail[id] and r.spot then
+				used[r.spot] = true
+			end
+		end
+		for _, w in visits do
+			if w ~= v and w.handle and w.handle.away and not w.home and staying(w) then
+				for _, id in w.stars do
+					local star = cfg.Stars[id]
+					if star and star.group == rail and not s.rail[id] then
+						local spot
+						for i in G.rail do
+							if not used[i] then
+								spot = i
+								break
+							end
+						end
+						if not spot then
+							return -- every rail spot taken
+						end
+						local opts = { claim = G.railKey .. spot, venue = G.venue }
+						if w.handle.away(id, G.rail[spot], G.floor, nil, opts) then
+							s.rail[id] = { visit = w, spot = spot, phase = "Walk" }
+							used[spot] = true
+						else
+							s.rail[id] = { visit = w, phase = "Done" } -- the house could not send it: not again
+						end
+					end
+				end
+			end
+		end
+	end
+
+	local function setStep(v, t)
+		local s, h, gs = v.set, v.handle, deps.guestSet
+		if s == false or (s and s.phase == "Done") then
+			return
+		end
+		if s == nil then
+			local star = rules.setStar(v.stars, cfg)
+			if not (star and h.inClub and h.lend and h.away) then
+				v.set = false
+				return
+			end
+			-- its ECLIPSE leg, and a club to lend the body to (showing nil: no club)
+			if v.home or not h.inClub() or gs.showing(star) == nil then
+				return
+			end
+			v.set = if h.away(star, cfg.GuestSet.front, cfg.GuestSet.floor)
+				then { star = star, phase = "Front", rail = {} }
+				else false
+			return
+		end
+		if s.phase == "Front" then
+			if v.home or not h.inClub() then
+				h.back(s.star) -- its party moved on: with it
+				s.phase = "Done"
+				return
+			end
+			local there = h.arrived(s.star)
+			if there == nil then
+				return
+			end
+			local body = there and h.lend(s.star)
+			if body and gs.start(body, s.star, {}) == true then
+				s.phase = "Lent"
+			else
+				h.back(s.star)
+				s.phase = "Done"
+			end
+		elseif s.phase == "Lent" then
+			if gs.showing(s.star) then
+				if v.home then
+					railBack(s)
+				else
+					railStep(v, s, t)
+				end
+			else
+				-- given back at the hand-over point: the star rejoins its party, the members theirs
+				railBack(s)
+				h.back(s.star)
+				s.phase = "Done"
+			end
+		end
+	end
+
+	local function sets()
+		if not deps.guestSet then
+			return
+		end
+		local t = now()
+		for _, v in table.clone(visits) do
+			if v.handle then
+				setStep(v, t)
+			end
+		end
+	end
+
 	function R.step(n)
 		schedule(n)
 		meetings()
 		chefs()
+		sets()
 		offer()
 	end
 

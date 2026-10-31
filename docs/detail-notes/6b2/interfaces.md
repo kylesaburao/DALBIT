@@ -81,14 +81,16 @@ against them in its offline tests.
    Call panel (builder3): Landings["181"] also takes `side` (-1 or +1, the side of the door
    the call panel stands on, away from the core's corner; 151 uses -1, south) and `clad`
    (the wall covering's depth under the panel: 0 if bare, PANELLING_D on slats).
-15. HEXA's guest set (23-builder4-club f9b566d): GuestSet.start(lookKey, starKey, opts),
-   GuestSet.stop(starKey), GuestSet.showing(starKey); ServerStorage.DalbitClub.GuestSetEnded
-   (starKey, played). Kit.ClubLife.GuestSet.Rail: UNBROKEN's standing spots behind the VIP
-   rail stools. Open integration (one body per star): today ClubLife spawns its own HEXA and
-   rail members while Life's party bodies are still in the club, so each shows twice. The
-   fix: GuestSet takes over Life's own bodies (HEXA handed over at the B2B route's navmesh
-   end, the DJ front; the members walked by Life to the rail spots), and ClubLife spawns
-   none for a visiting star.
+15. HEXA's guest set (23-builder4-club f9b566d; one body per star on 23-builder4):
+   GuestSet.start(body, starKey, opts) (body: the house's NPC for the star, lent at the
+   hand-over point Kit.ClubLife.GuestSet.Front, the B2B route's last navmesh point at the DJ
+   front), GuestSet.stop(starKey), GuestSet.showing(starKey) (the club has that body: from
+   start till it walks it back out to the hand-over point and gives it back);
+   ServerStorage.DalbitClub.GuestSetEnded (starKey, played). Kit.ClubLife.GuestSet.Rail:
+   UNBROKEN's standing spots behind the VIP rail stools, claimed as "Rail:<i>"
+   (GuestSet.RailKey). Life walks HEXA from its party's ECLIPSE leg to the hand-over point
+   and the members to the rail spots (CelebRuntime drives both through the handle's away,
+   lend and back); ClubLife spawns no body for a visiting star.
    Car number (builder3, brief 26): the service lift's displays and call panels show "S"
    (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
    151 becomes a middle floor and its service call panel gets up and down prompts by itself.

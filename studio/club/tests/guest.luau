@@ -1,7 +1,8 @@
 -- Offline tests for a visiting DJ's guest set in ECLIPSE (the pure module studio/club/GuestSet.luau, with B2B and
--- CueClock as ClubLife drives them): the board the celebrity runtime asks on, when a set may begin, the B2B DJ a guest
--- takes the place of, the waiting spot it takes, the booth's slots through a set (outside the event and in it, never a
--- fourth body), the hand-back after its tracks, the rail list, and the rail spots against the real Kit and Plan. Run
+-- CueClock as ClubLife drives them): the board the celebrity runtime asks on with the star's own body (lent, shown
+-- and given back), the B2B DJ a guest takes the place of, the waiting spot it takes, the booth's slots through a set
+-- (outside the event and in it, never a fourth body), the hand-back after its tracks, the hand-over point against
+-- B2B.route, and the rail spots against the real Kit and Plan. Run
 -- from the repo root, after the Kit copy is built:
 --     sh studio/npc/tests/kit.sh && luau studio/club/tests/guest.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The B2B cfg is the
@@ -55,51 +56,67 @@ local function oneEach(slots, what: string)
 end
 
 -- ---------------------------------------------------------------- the board
-test("the board: one ask per star; next takes the oldest; a stop drops an untaken ask, ends a taken one", function()
-	eq(GuestSet.start("Hexa", "hexa"), true, "asked")
-	eq(GuestSet.start("Hexa", "hexa"), false, "asked already")
+-- the house's body for a star (an NpcBody record's shape)
+local function body(name: string)
+	return { name = name, model = { Name = name } }
+end
+
+test("the board: one ask per star with its body; next takes the oldest; a stop drops an untaken ask, ends a taken one",
+	function()
+	local hexa = body("HEXA")
+	truthy(not pcall(GuestSet.start, "Hexa", "hexa"), "a look key instead of a body is refused")
+	eq(GuestSet.start(hexa, "hexa"), true, "asked")
+	eq(GuestSet.start(hexa, "hexa"), false, "asked already")
 	eq(GuestSet.stop("hexa"), true, "stopped before the club took it")
 	eq(GuestSet.next(), nil, "dropped: nothing to end")
 	eq(GuestSet.stop("hexa"), false, "nothing left to stop")
-	GuestSet.start("Hexa", "hexa")
+	GuestSet.start(hexa, "hexa")
 	local req = GuestSet.next() :: any
 	eq(req.star, "hexa", "the club takes it")
+	eq(req.body, hexa, "with the house's own body")
 	eq(GuestSet.stop("hexa"), true, "stopped while taken")
 	eq(GuestSet.next(), req, "still the club's to end (it hands the deck back first)")
 	eq(req.stopped, true, "marked stopped")
-	eq(GuestSet.start("Hexa", "hexa"), true, "a new ask while the old one ends")
+	eq(GuestSet.start(hexa, "hexa"), true, "a new ask while the old one ends")
 	eq(GuestSet.next(), req, "the ending one first")
 	GuestSet.finish(req)
 	local again = GuestSet.next() :: any
 	truthy(again ~= req and again.star == "hexa" and not again.stopped, "then the new one")
 end)
 
-test("showing: the club's body for a star, on and off", function()
+test("showing: the club has the star's body from start till it gives it back; a stop before it took it gives it back",
+	function()
 	eq(GuestSet.showing("hexa"), false, "none at first")
-	GuestSet.show("hexa", true)
-	eq(GuestSet.showing("hexa"), true, "shown")
+	GuestSet.start(body("HEXA"), "hexa")
+	eq(GuestSet.showing("hexa"), true, "lent at the hand-over point: the club's")
+	GuestSet.stop("hexa")
+	eq(GuestSet.showing("hexa"), false, "dropped untaken: given back where it stands")
+	GuestSet.start(body("HEXA"), "hexa")
+	local req = GuestSet.next() :: any
+	GuestSet.stop("hexa")
+	eq(GuestSet.showing("hexa"), true, "a taken set stopped: the club's till it walks it back out")
 	GuestSet.show("hexa", false)
-	eq(GuestSet.showing("hexa"), false, "gone")
+	eq(GuestSet.showing("hexa"), false, "given back at the hand-over point")
+	GuestSet.finish(req)
+	eq(GuestSet.next(), nil, "the board empty")
 end)
 
-test("ready: at once with no body to wait for; else once the star's body is in the club", function()
-	local inside = function(body)
-		return body == "in"
+test("the hand-over point (Kit.ClubLife.GuestSet.Front): B2B.route's last navmesh point, on both sides", function()
+	local B, front = Kit.ClubLife.B2B, Kit.ClubLife.GuestSet.Front
+	for side = 1, #B.Wait do
+		local route = B2B.route({ 0, 0 }, side, Plan, B)
+		local last
+		for i, p in route do
+			last = if p.walk then i else last
+		end
+		eq(route[last].x, front[1], "side " .. side .. ": x")
+		eq(route[last].y, front[2], "side " .. side .. ": y")
+		truthy(not route[last + 1].walk, "side " .. side .. ": the scripted gap legs follow it")
 	end
-	eq(GuestSet.ready({ opts = {} } :: any, inside), true, "no model: at once")
-	local where = nil
-	local req = { opts = { model = function()
-		return where
-	end } } :: any
-	eq(GuestSet.ready(req, inside), false, "no body")
-	where = "out"
-	eq(GuestSet.ready(req, inside), false, "its body elsewhere (dining upstairs)")
-	where = "in"
-	eq(GuestSet.ready(req, inside), true, "its body in the club")
-	local broken = { opts = { model = function()
-		error("gone")
-	end } } :: any
-	eq(GuestSet.ready(broken, inside), false, "a failing model function: not yet")
+	local G = Kit.Celeb.GuestSet
+	eq(G.front.at, front, "the house walks the star to it")
+	eq(G.floor, Kit.Lifts.LOWER, "on the club's floor")
+	truthy(Kit.Npc.Venues[G.venue] and Kit.Npc.Venues[G.venue].club, "the rail walks go into the club's venue")
 end)
 
 -- ---------------------------------------------------------------- the booth
@@ -208,20 +225,6 @@ test("the hand-back: after the tracks-th new track, at its swap (the mix done)",
 end)
 
 -- ---------------------------------------------------------------- the rail
-test("railList: members with a look, each look once, in order, at most the rail's spots", function()
-	local list = GuestSet.railList({
-		{ star = "a", look = "A" },
-		{ star = "b" },
-		{ star = "a2", look = "A" },
-		{ star = "c", look = "C" },
-		{ star = "d", look = "D" },
-	}, 2)
-	eq(#list, 2, "capped")
-	eq(list[1].look, "A", "first")
-	eq(list[2].look, "C", "the lookless and the repeat skipped")
-	eq(#GuestSet.railList(nil, 5), 0, "no members")
-end)
-
 test("the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind the stools, clear of the inlay", function()
 	local G, CL = Kit.ClubLife.GuestSet, Kit.ClubLife
 	local set = Kit.Celeb.Stars.hexa.guestSet
@@ -246,8 +249,13 @@ test("the rail spots (Kit.ClubLife.GuestSet.Rail): one per rail member, behind t
 	for _, name in G.RailMoves do
 		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "RailMoves " .. name .. " uploaded (Kit.Npc.Anim)")
 	end
-	truthy(GuestSet.railKey(1) ~= ClubSpots.vipKey(1) and GuestSet.railKey(1) ~= ClubSpots.key(1),
-		"the rail's Claims keys apart from the VIP inlay's and the pit's")
+	local key = Kit.Celeb.GuestSet.railKey .. 1
+	eq(Kit.Celeb.GuestSet.railKey, G.RailKey, "the house claims the club's rail keys")
+	truthy(key ~= ClubSpots.vipKey(1) and key ~= ClubSpots.key(1), "the rail's Claims keys apart from the VIP inlay's and the pit's")
+	for i, spot in Kit.Celeb.GuestSet.rail do
+		eq(spot.at, G.Rail[i], "the house's rail spot " .. i)
+		eq(spot.face, Kit.ClubLife.B2B.Deck, "spot " .. i .. " faces the deck")
+	end
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

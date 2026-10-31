@@ -507,46 +507,217 @@ test("seating: the whole UNBROKEN sits its members and managers at a room's two 
 	eq(few.waiting()[1].seating, nil, "a solo star: one table")
 end)
 
--- ---------------------------------------------------------------- the guest set (56, 72)
-test("guestSet: HEXA's visit asks the club for its set as it comes in, with its body and UNBROKEN's members as the rail;"
-	.. " stopped when sent home and when gone", function()
-	local calls = {}
-	local stub = {
-		start = function(look, star, o)
-			table.insert(calls, { "start", look, star, o })
-		end,
-		stop = function(star)
-			table.insert(calls, { "stop", star })
-		end,
-	}
-	local R = runtime({ guestSet = stub })
-	eq(R.visit("UNBROKEN"), "Start", "UNBROKEN's chip")
-	eq(R.visit("hexa"), "Start", "HEXA's chip")
-	local w = R.waiting()
-	local group, hexa = w[1], w[2]
-	eq(#calls, 0, "nothing asked while waiting")
-	R.entered(group, handle({ stars = group.stars }))
-	eq(#calls, 0, "UNBROKEN has no guest set of its own")
-	R.entered(hexa, handle({ stars = { "hexa" } }))
-	eq(#calls, 1, "one ask for HEXA")
-	local c = calls[1]
-	eq(c[1], "start", "a start")
-	eq(c[2], C.Stars.hexa.look, "HEXA's look key")
-	eq(c[3], "hexa", "HEXA's star key")
-	eq(c[4].model(), "Model:hexa", "its body from the house's handle")
-	local rail = c[4].rail()
-	eq(#rail, #group.stars, "every UNBROKEN member in the house on the rail")
-	for i, m in rail do
-		eq(C.Stars[m.star].group, C.Stars.hexa.guestSet.rail, "rail member " .. i .. " of the rail group")
-		eq(m.look, C.Stars[m.star].look, "rail member " .. i .. "'s look key")
+-- ---------------------------------------------------------------- the guest set (56, 72; 6b2 interfaces 15)
+-- the club's GuestSet: start takes the lent body (showing from then), stop logs, give(star) gives it back; showing is
+-- nil with no club
+local function clubStub(present: boolean)
+	local c = { calls = {}, shown = {}, body = nil :: any, refuse = false }
+	function c.start(body, star)
+		table.insert(c.calls, "start:" .. star)
+		if c.refuse then
+			return nil
+		end
+		c.body = body
+		c.shown[star] = true
+		return true
 	end
-	R.sendHome("UNBROKEN")
-	eq(#c[4].rail(), 0, "a group sent home leaves the rail")
-	eq(#calls, 1, "sending UNBROKEN home stops nothing")
+	function c.stop(star)
+		table.insert(c.calls, "stop:" .. star)
+		return c.shown[star] == true
+	end
+	function c.showing(star)
+		if not present then
+			return nil
+		end
+		return c.shown[star] == true
+	end
+	function c.give(star)
+		c.shown[star] = nil
+	end
+	return c
+end
+
+-- a house handle with the walks: away logs each walk (the test ends it: walks[id].there = true or false), lend gives
+-- the star's body, back logs; club says whether its party stays in its ECLIPSE leg
+local function walker(spec)
+	local h = handle(spec)
+	h.club = spec.club == true
+	h.walks, h.log = {}, {}
+	function h.inClub()
+		return h.club
+	end
+	function h.away(id, spot, floor, _holds, o)
+		table.insert(h.log, "away:" .. id)
+		h.walks[id] = { spot = spot, floor = floor, opts = o or {} }
+		return true
+	end
+	function h.arrived(id)
+		local w = h.walks[id]
+		if not w then
+			return false
+		end
+		return w.there
+	end
+	function h.lend(id)
+		table.insert(h.log, "lend:" .. id)
+		return { model = "Model:" .. id }
+	end
+	function h.back(id)
+		table.insert(h.log, "back:" .. id)
+		h.walks[id] = nil
+	end
+	return h
+end
+
+local function inClubHouse(R, act, spec)
+	eq(R.visit(act), "Start", act .. " starts")
+	local v
+	for _, w in R.waiting() do
+		if w.act == act then
+			v = w
+		end
+	end
+	spec = spec or {}
+	spec.stars = spec.stars or v.stars
+	local h = walker(spec)
+	R.entered(v, h)
+	return v, h
+end
+
+local function logged(log: { string }, entry: string): number
+	local n = 0
+	for _, e in log do
+		n += if e == entry then 1 else 0
+	end
+	return n
+end
+
+test("guestSet: HEXA walks from its party's ECLIPSE leg to the hand-over point, is lent there and rejoins once given"
+	.. " back; once a visit", function()
+	local club = clubStub(true)
+	local R, _, _, _, offered = runtime({ guestSet = club })
+	local _, h = inClubHouse(R, "hexa", { seats = { { 0, 0 } } })
+	R.step(nil)
+	eq(#h.log, 0, "dining: nothing yet")
+	h.club = true
+	R.step(nil)
+	eq(h.log[1], "away:hexa", "in the club: it walks")
+	eq(h.walks.hexa.spot, C.GuestSet.front, "to the hand-over point")
+	eq(h.walks.hexa.floor, C.GuestSet.floor, "on the club's floor")
+	R.step(nil)
+	eq(#club.calls, 0, "walking: nothing asked")
+	h.walks.hexa.there = true
+	R.step(nil)
+	eq(h.log[2], "lend:hexa", "there: lent")
+	eq(club.calls[1], "start:hexa", "the club asked")
+	eq(club.body.model, "Model:hexa", "with its own body: no second HEXA")
+	eq(offered["Model:hexa"].open, false, "no prompts on it while the club has it")
+	R.step(nil)
+	eq(#h.log, 2, "the club has it")
+	club.give("hexa")
+	R.step(nil)
+	eq(h.log[3], "back:hexa", "given back: it rejoins its party")
+	eq(offered["Model:hexa"].open, true, "its prompts again")
+	R.step(nil)
+	eq(#h.log, 3, "one set a visit")
+end)
+
+test("guestSet: UNBROKEN's members walk to the rail spots (claimed) while the club has HEXA, cheer there, and walk"
+	.. " back after", function()
+	local club = clubStub(true)
+	local R, _, _, clock = runtime({ guestSet = club })
+	local g, gh = inClubHouse(R, "UNBROKEN", { seats = { { 0, 0 } } })
+	local _, h = inClubHouse(R, "hexa", { club = true })
+	R.step(nil)
+	h.walks.hexa.there = true
+	R.step(nil)
+	eq(#gh.log, 0, "none before the club has HEXA")
+	R.step(nil)
+	eq(#gh.log, #g.stars, "every member in walks")
+	for i, id in g.stars do
+		local w = gh.walks[id]
+		eq(w.spot, C.GuestSet.rail[i], id .. " to rail spot " .. i)
+		eq(w.floor, C.GuestSet.floor, id .. " on the club's floor")
+		eq(w.opts.claim, C.GuestSet.railKey .. i, id .. "'s spot claimed")
+		eq(w.opts.venue, C.GuestSet.venue, id .. " into the club")
+		w.there = true
+	end
+	R.step(nil)
+	eq(#gh.played, 0, "there: a gap before the first cheer")
+	clock.t += C.GuestSet.gap[2]
+	R.step(nil)
+	eq(#gh.played, #g.stars, "each cheers")
+	truthy(table.find(C.GuestSet.moves, gh.played[1]), "one of the rail's moves")
+	club.give("hexa")
+	R.step(nil)
+	for _, id in g.stars do
+		eq(logged(gh.log, "back:" .. id), 1, id .. " back to its party")
+	end
+	eq(logged(h.log, "back:hexa"), 1, "HEXA back")
+	R.step(nil)
+	eq(#gh.log, 2 * #g.stars, "the rail over")
+end)
+
+test("guestSet: sent home mid-set the set is stopped, the members go back at once and HEXA leaves with its party once"
+	.. " given back; gone stops it too", function()
+	local club = clubStub(true)
+	local R = runtime({ guestSet = club })
+	local g, gh = inClubHouse(R, "UNBROKEN", { club = true })
+	local v, h = inClubHouse(R, "hexa", { club = true })
+	R.step(nil)
+	h.walks.hexa.there = true
+	R.step(nil)
+	R.step(nil)
 	R.sendHome("hexa")
-	eq(calls[2][1] .. ":" .. calls[2][2], "stop:hexa", "HEXA sent home: its set stopped")
-	R.gone(hexa)
-	eq(calls[3][1] .. ":" .. calls[3][2], "stop:hexa", "gone: stopped again (the club ignores a second stop)")
+	eq(club.calls[2], "stop:hexa", "stopped")
+	for _, id in g.stars do
+		eq(logged(gh.log, "back:" .. id), 1, id .. " back")
+	end
+	R.step(nil)
+	eq(logged(h.log, "back:hexa"), 0, "the club walks it out first")
+	club.give("hexa")
+	R.step(nil)
+	eq(logged(h.log, "back:hexa"), 1, "given back: with its party's leave")
+	R.gone(v)
+	eq(#club.calls, 2, "over: gone stops nothing more")
+	-- gone mid-set
+	local club2 = clubStub(true)
+	local R2 = runtime({ guestSet = club2 })
+	local v2, h2 = inClubHouse(R2, "hexa", { club = true })
+	R2.step(nil)
+	h2.walks.hexa.there = true
+	R2.step(nil)
+	R2.gone(v2)
+	eq(club2.calls[2], "stop:hexa", "its party gone: stopped")
+end)
+
+test("guestSet: no club, a refused ask, or the party moving on before the hand-over: HEXA stays with its party",
+	function()
+	local R = runtime({ guestSet = clubStub(false) })
+	local _, h = inClubHouse(R, "hexa", { club = true })
+	R.step(nil)
+	eq(#h.log, 0, "no club: no walk")
+	local refusing = clubStub(true)
+	refusing.refuse = true
+	local R2 = runtime({ guestSet = refusing })
+	local _, h2 = inClubHouse(R2, "hexa", { club = true })
+	R2.step(nil)
+	h2.walks.hexa.there = true
+	R2.step(nil)
+	eq(table.concat(h2.log, ","), "away:hexa,lend:hexa,back:hexa", "refused: straight back")
+	local club = clubStub(true)
+	local R3 = runtime({ guestSet = club })
+	local _, h3 = inClubHouse(R3, "hexa", { club = true })
+	R3.step(nil)
+	h3.club = false
+	R3.step(nil)
+	eq(table.concat(h3.log, ","), "away:hexa,back:hexa", "its party moved on: with it")
+	R3.step(nil)
+	eq(#club.calls, 0, "never asked")
+	local R4 = runtime()
+	local _, h4 = inClubHouse(R4, "hexa", { club = true })
+	R4.step(nil)
+	eq(#h4.log, 0, "no guestSet adapter: nothing")
 end)
 
 -- ---------------------------------------------------------------- totals
