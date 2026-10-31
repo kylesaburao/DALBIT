@@ -1758,7 +1758,7 @@ does not build them, so the Building snapshot is unchanged.
         the reason warned). A walker making progress is never set onto
         anything. The primary DJ (Hina outside the event) rotates the DJ
         loops and reactions at the console; each DJ model carries DjRole
-        (Primary, Hype or Stint).
+        (Primary, Hype, Stint, or Leaving for a B2B DJ on its way out).
         The dancers are a fixed cast at every crowd level.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
         dance on the VIP dance inlay all the time and never sit: its
@@ -1783,21 +1783,32 @@ does not build them, so the Building snapshot is unchanged.
         the lower service lift's door (a fixed closed door; Life's
         ServiceLift pickup), walk to the club's flush door, through the
         vestibule and across the club on the navmesh to the DJ's front
-        and the booth's end on their side, then step (scripted, the booth
-        being closed to guests) onto the plinth and to their hype spot;
-        the plan has no south aisle, so the navmesh picks the way across
-        the club (B2B.route, B2B.leg). One is the primary at the
-        deck (Hina's spot) playing the DJ loops; the other two dance the
-        club's Dances at the booth's ends, react to the crowd, and play
+        and on to the front of the booth's south end (EntrySide), then,
+        scripted (the booth is closed to guests), both sidestep facing
+        along the booth (a body is wider than the gap) through the
+        2-stud gap between the console's south end and the south speaker
+        stack (y 157: the west mouth x 222.4, the console's centre 225,
+        the east mouth 227.6) to the DJs' line x 232; the south DJ walks
+        up the line to its waiting spot, the north DJ turns to the crowd
+        at y 158.47 and sidesteps along the back line (x 234.4) behind
+        the others to its own (B2B.route, B2B.leg). One is in the gap
+        at a time: the second holds at the last navmesh point until the
+        first has reached the gap's east mouth (B2B.gapBusy). The three stand next
+        to each other (the user: ready to take over): the primary at the
+        deck (Hina's spot) playing the DJ loops, the other two shoulder
+        to shoulder either side at their waiting spots, dancing the
+        club's Dances, reacting to the crowd and playing
         Kit.ClubLife.B2B.DropMove (Jump) on each drop; now and then
-        (StintChance every StintGap) one steps in beside the primary on
-        its side for StintTime with StintMove (hands on the decks). The
+        (StintChance every StintGap) one leans in at the decks from its
+        spot for StintTime with StintMove (hands on the decks). The
         primary hands over every second phrase or at a track change,
         whichever comes first, round-robin (Hina, Yena, Riku: nobody
-        primary twice running); the two walk past each other on the
-        booth's two lanes. A phrase is 32 beats (8 bars of 4/4) at the
-        track's tempo: its published Tempo_<key> (every ECLIPSE track has
-        one) when there is one, else
+        primary twice running), a short sidestep: the outgoing DJ steps
+        back to the back line, then the incoming one sidesteps to the
+        deck while the outgoing one sidesteps along the back line into
+        the waiting spot just freed. A phrase is 32 beats (8 bars of 4/4)
+        at the track's tempo: its published Tempo_<key> (every ECLIPSE
+        track has one) when there is one, else
         its cue map's median drop spacing folded into 100-200 BPM, else
         NominalBpm (140; no beat grid reaches the server: ClubRig's Beat is
         each client's own). Every drop of the map is a phrase boundary,
@@ -1805,17 +1816,36 @@ does not build them, so the Building snapshot is unchanged.
         it runs from the track's start. The track changes are the drop
         signal's clock's (CueClock). A handover with under a
         phrase of the track left is left to the track change. When Event
-        turns false any stint ends, Hina takes the deck back and the B2B
-        DJs walk the same way back out and are removed in front of the
+        turns false Hina is primary at once, whatever the rotation (a
+        handover under way stops; B2B.primaryFor, B2B.eventOff): any
+        stint ends, Yena and Riku turn Leaving (DjRole), the deck's
+        holder steps back and sidesteps to the waiting spot Hina leaves
+        while she sidesteps to the deck, and the B2B DJs walk the same
+        way back out and are removed in front of the
         service lift once no player sees that spot; an event that
         changes while they walk turns them round at the next point of
-        the route. The booth's spots
-        and lanes are Kit.ClubLife.B2B's, from Plan (the deck at x 232,
-        y 170; stint spots y +-4.8, hype spots y +-9.6; lanes x 229.6 and
-        234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
-        speaker stacks by 2, the console's monitors by 0.64 and the LED
-        wall by 0.7: the booth is unchanged. Outside the event Hina is
-        the DJ alone, as before.
+        the route. The booth's spots are Kit.ClubLife.B2B's, from Plan
+        (the deck at x 232, y 170; waiting spots y +-4.8; the back line
+        x 234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
+        gap's sides by 0.4, the speaker stacks by 6.8, the console's
+        monitors by 1.12 and the LED wall by 1.3 walking the DJs' line,
+        and the LED wall by 0.7 on the back line; the north DJ's turn
+        clears the south DJ by 1.85 and the monitor by 1.05. The south
+        booth monitor overhangs the console's end toward the gap (clear
+        of the sidestep by 0.12), so the sidestep stays on the gap's line
+        to x 232 before turning up the booth: the booth is unchanged. Outside the
+        event Hina is the DJ alone, as before.
+  DJ speed     The DJs' animations (DjLoops, DjReacts, StintMove, the
+        drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
+        faster while Event is true or the playing ECLIPSE track is in
+        the hard set (Kit.Sound.Party.Eclipse), by the rule every dancer
+        plays by: DanceTempo.hype's target, Kit.ClubLife.HardSpeed 1.4
+        (else 1), snapped to the beat by DanceTempo.lock (the move
+        tempo-synced times the beat lock nearest 1.4, 1.5). ClubLife's
+        djRate(npc, move) gives it for the DJ loops, reactions, stint and
+        drop move; ClubDance plays a DJ's dances at the same lock. A move
+        playing picks up the new rate when the event or the track
+        changes (set again, never multiplied).
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
         time drawn once a night inside EarlyHours (1 to 3 in-game hours)
