@@ -9398,8 +9398,19 @@ Kit.Food = {
 		-- is named Kit.Grills.Tag
 		SettingPrefix = "TableSetting_",
 		SettingReach = Plan.TABLE_DEPTH, -- a table's depth: a chunk further off belongs to another table
-		-- the empty setting's parts that stay shown while it is hidden: the table number (Props.tableNumber's)
+		-- the empty setting's parts that always stay shown, never a place's: the table number (Props.tableNumber's)
 		KeepVisible = { NumberBase = true, NumberStem = true, NumberPlate = true },
+		-- whose place an empty-setting part is (Setting, SettingPieces.owners; brief 22 item 40): a seat's plate is the
+		-- empty setting's plate (SettingPlate) nearest the seat, and a part belongs to the seat whose plate is nearest its
+		-- centre when that centre lies within PlaceReach of the plate's centre and at most PlaceToward past it toward the
+		-- grill (along the seat-to-plate line); any other part is table-wide. Measured on the builds' settings
+		-- (Props.places, Props.spreadSetting, Dining's pairSetting): a place's own parts lie at most 1.35 from their plate
+		-- (the water cup) and 0.48 toward the grill (the chopstick rest); the nearest table-wide parts are a 4-top's utensil
+		-- box chopsticks 1.57 off (0.71 toward the grill), a 2-top's bud vase 1.625 off on the plate's line, a 4-top's
+		-- end-row shot glass 1.66 off and a 6-top's end rows 0.92 toward the grill. Each value lies between, at least 0.1
+		-- clear of both sides
+		PlaceReach = 1.45,
+		PlaceToward = 0.6,
 		-- the menu's classes as the kitchen's (Kit.Food.Kitchen.Classes): raw meat and sets go as a MeatSet (cut and
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",
@@ -9520,8 +9531,9 @@ Kit.Food = {
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
 		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
-		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
-		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide", the least; a longer text widens it
+		LabelHeight = 0.45,         -- studs: the text's row (a chip's height of the spacing system, as its design px);
+		                            -- the label adds the card's PanelPadding round it at the same scale
 		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
 		LabelFadeIn = 0.3,          -- seconds
 		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
@@ -9545,6 +9557,7 @@ Kit.Food = {
 		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
 		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
 		SwitchText = "SWITCH",
+		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
 		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
