@@ -121,13 +121,15 @@ end
 -- The panel beside the gear, in px from the screen's top left under the topbar's inset (the gear's right edge, its
 -- centre's height and its diameter, from EdgeSlot.place, at the HUD scale `s`): its right edge ButtonGap left of the
 -- gear, its height its content's (contentH) at most the screen's less ScreenMargin over and under it, and its top
--- centred on the gear, moved to stay inside those margins.
+-- centred on the gear, moved to stay inside those margins. The fourth value is whether the margins cut the panel short of
+-- its content, the one case its list scrolls and shows a scroll bar (a canvas a rounded pixel taller than the window
+-- would otherwise draw one, flush inside the panel's edge line).
 function SettingsRules.panel(gearRight: number, gearCentre: number, size: number, contentH: number, screenH: number,
-	s: number, p): (number, number, number)
+	s: number, p): (number, number, number, boolean)
 	local margin = p.ScreenMargin * s
 	local h = math.min(contentH, screenH - 2 * margin)
 	local top = math.max(margin, math.min(gearCentre - h / 2, screenH - margin - h))
-	return gearRight - size - p.ButtonGap * s, top, h
+	return gearRight - size - p.ButtonGap * s, top, h, h < contentH
 end
 
 -- The gear on the settings disc inside a circle `size` across (GUI units, from the gear's centre): a ring `weight`

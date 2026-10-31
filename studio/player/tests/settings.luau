@@ -161,6 +161,18 @@ test("panel: beside the gear and on screen", function()
 	end
 end)
 
+test("panel: cut short (and scrolling) only when its content is taller than the screen's margins allow", function()
+	local w, h = 1920, 1080 - 58 -- the tests' own: a desktop under the topbar's inset
+	local s = SettingsRules.scale(1080, P)
+	local slot = EdgeSlot.place(EDGE, "Settings", { Staff = true, Dance = true }, h, s, P) :: EdgeSlot.Slot
+	local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
+	local room = h - 2 * P.ScreenMargin * s
+	local _, _, fitH, fitCut = SettingsRules.panel(right, centre, size, room, h, s, P)
+	truthy(fitH == room and fitCut == false, "content that fits exactly: not cut, no scroll bar")
+	local _, _, tallH, tallCut = SettingsRules.panel(right, centre, size, room + 1, h, s, P)
+	truthy(tallH == room and tallCut == true, "a pixel taller: cut to the margins, the scroll bar shown")
+end)
+
 test("gear: a ring with square teeth proud of it, inside its circle, the hole open", function()
 	-- the tests' own: a 32-unit gear (half a 64-unit disc), 4-unit ring, six teeth 6 wide, a third of the radius long
 	local size, weight, teeth, width, share = 32, 4, 6, 6, 1 / 3
