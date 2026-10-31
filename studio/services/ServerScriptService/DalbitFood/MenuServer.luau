@@ -134,6 +134,13 @@ function MenuServer.showMenu(player: Player, tableKey: string?)
 	hooks.onOpen(player, tableKey)
 end
 
+-- The player's place moved from fromKey to toKey (a SWITCH, brief 22 item 38): a panel open at fromKey goes on at toKey
+-- and a basket kept there moves with it; a closed panel stays closed (OpenMenu's fourth value, fromKey)
+function MenuServer.follow(player: Player, fromKey: string, toKey: string)
+	openMenu:FireClient(player, toKey, hooks.placeOf(toKey), hooks.whereOf(player, toKey), fromKey)
+	hooks.onOpen(player, toKey)
+end
+
 -- Sends `player` the table's open orders, whether its check was asked for and its open items ({ player, table, seated },
 -- or nil); a list or counts that are not well formed are dropped with a warning.
 function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, checked: boolean?, open: any?)
