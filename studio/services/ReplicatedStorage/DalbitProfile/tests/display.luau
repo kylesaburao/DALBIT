@@ -237,21 +237,25 @@ local function near(a, b, what)
 	end
 end
 
-test("fit: an item within its room keeps life size, never scaled up", function()
-	eq(DisplayRules.fit(v(-0.5, 0, -0.4), v(0.5, 1, 0.4), ROOM), 1, "within")
-	eq(DisplayRules.fit(v(-0.1, 0, -0.1), v(0.1, 0.2, 0.1), ROOM), 1, "a pin, far within")
-	eq(DisplayRules.fit(v(-0.75, 0, -0.45), v(0.75, 2.6, 0.45), ROOM), 1, "exactly the room")
+test("fit: a small item scales up to fill its room, at most MaxScale", function()
+	local most = D.MaxScale
+	-- 1 x 1 x 0.8 centred: its depth against the room's 0.9 sets the scale, over life size
+	near(DisplayRules.fit(v(-0.5, 0, -0.4), v(0.5, 1, 0.4), ROOM, most), 0.9 / 0.8, "within, scaled up")
+	eq(DisplayRules.fit(v(-0.1, 0, -0.1), v(0.1, 0.2, 0.1), ROOM, most), most, "a pin, far within: MaxScale")
+	eq(DisplayRules.fit(v(-0.75, 0, -0.45), v(0.75, 2.6, 0.45), ROOM, most), 1, "exactly the room")
+	eq(DisplayRules.fit(v(-0.1, 0, -0.1), v(0.1, 0.2, 0.1), ROOM, 1), 1, "most 1: life size at most")
 end)
 
 test("fit: the tightest axis sets the scale", function()
+	local most = D.MaxScale
 	-- the black cap: 1.27 wide, 0.45 high, 1.67 deep, centred: its depth against the room's 0.9
-	near(DisplayRules.fit(v(-0.635, 0, -0.835), v(0.635, 0.45, 0.835), ROOM), 0.9 / 1.67, "depth")
+	near(DisplayRules.fit(v(-0.635, 0, -0.835), v(0.635, 0.45, 0.835), ROOM, most), 0.9 / 1.67, "depth")
 	-- the umbrella standing 2.15 high in a room 1.075 high: half
-	near(DisplayRules.fit(v(-0.065, 0, -0.13), v(0.065, 2.15, 0.13), v(1.5, 1.075, 0.9)), 0.5, "height")
+	near(DisplayRules.fit(v(-0.065, 0, -0.13), v(0.065, 2.15, 0.13), v(1.5, 1.075, 0.9), most), 0.5, "height")
 	-- off the anchor's centre: its far side 1.0 from it needs 2.0 across of the room's 1.5
-	near(DisplayRules.fit(v(-0.2, 0, -0.1), v(1.0, 0.5, 0.1), ROOM), 0.75, "across, off centre")
+	near(DisplayRules.fit(v(-0.2, 0, -0.1), v(1.0, 0.5, 0.1), ROOM, most), 0.75, "across, off centre")
 	-- a flat item (no depth) is judged on the other axes alone
-	near(DisplayRules.fit(v(-1.5, 0, 0), v(1.5, 0.1, 0), ROOM), 0.5, "flat")
+	near(DisplayRules.fit(v(-1.5, 0, 0), v(1.5, 0.1, 0), ROOM, most), 0.5, "flat")
 end)
 
 test("fit: scaled about the anchor, every life-size wearable on show fits a boutique room", function()
@@ -259,8 +263,8 @@ test("fit: scaled about the anchor, every life-size wearable on show fits a bout
 	-- and HAND's widest and deepest, each centred
 	for _, size in { v(1.55, 1.02, 1.67), v(1.33, 0.67, 1.40), v(1.30, 1.53, 0.75), v(0.19, 2.15, 1.06) } do
 		local lo, hi = v(-size.X / 2, 0, -size.Z / 2), v(size.X / 2, size.Y, size.Z / 2)
-		local f = DisplayRules.fit(lo, hi, ROOM)
-		truthy(f > 0 and f <= 1, "a scale within 0 .. 1")
+		local f = DisplayRules.fit(lo, hi, ROOM, D.MaxScale)
+		truthy(f > 0 and f <= D.MaxScale, "a scale within 0 .. MaxScale")
 		truthy(size.X * f <= ROOM.X + 1e-9 and size.Y * f <= ROOM.Y + 1e-9 and size.Z * f <= ROOM.Z + 1e-9,
 			"fits once scaled")
 	end
@@ -275,6 +279,9 @@ test("Kit.Profile.Display: the vitrine's count, places, names and the rig", func
 	truthy(string.find(string.format(D.Model, "DisplayAnchor1"), "DisplayAnchor1", 1, true), "Model names the anchor")
 	truthy(D.DayCheck > 0 and D.DayCheck < Kit.Profile.DaySeconds, "DayCheck within a day")
 	truthy(type(D.RoomAttribute) == "string" and D.RoomAttribute ~= D.ItemAttribute, "the room's attribute")
+	truthy(D.MaxScale >= 1, "MaxScale: never below life size")
+	truthy(D.Fill > 0 and D.Fill <= 1, "Fill: a share of the room")
+	truthy(type(D.FeaturedText) == "string" and D.FeaturedText == string.upper(D.FeaturedText), "FeaturedText upper case")
 	eq(Kit.MoonPanel.ShopPromptTag, D.PromptTag, "the panel's copy of the tag")
 	eq(Kit.MoonPanel.ShopPromptItemAttribute, D.ItemAttribute, "the panel's copy of the Item attribute")
 	-- every rig part a wearable takes its unit from

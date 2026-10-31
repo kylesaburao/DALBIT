@@ -215,8 +215,9 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   lobbies; brief 19 item 15), one on the moon jar and
                   one on each planter.
                   The vitrine glows on its own: a diffuser under its cap
-                  with its LiftVitrineGlow light (CaseGlow's values, no
-                  shadows) shining down through the case, standing in for
+                  with its LiftVitrineGlow light (BackBar's Brightness 2,
+                  Range the lift door's height, no shadows) shining down
+                  through the case and its glass (CaseGlass), standing in for
                   the planter's spot it replaced (brief 25 answer 5).
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
@@ -1260,7 +1261,7 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
                   a LiftDownlight disc, Glow, DOWNLIGHT across; the main
-                  lobby's vitrine's LiftVitrineGlow, CaseGlow's 1 / 6, no
+                  lobby's vitrine's LiftVitrineGlow, 2 / LIFT_DOOR_H, no
                   shadows, on the diffuser under its cap); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
@@ -4214,16 +4215,26 @@ Shops           Seven enterable interiors: a convenience store, a tea shop,
                 noodle bar's hood matte black (Palette.Hood). The
                 boutique (6c-design decision 27; DistrictPlan.BOUTIQUE,
                 Shops' boutique) is the sunken market unit nearest the G
-                hall door, lit fascia 달빛 over MOONLIGHT BOUTIQUE: a
-                black-glass and brass interior with six lit wall vitrines
-                (PIN, NECK, HEAD on the north wall, FACE, POCKET, HAND on
-                the west), the long low display table running north-south
-                with the table flair in a row (PLATE, CUP, TONGS,
-                CHOPSTICKS from the south), two try-on mirrors, the
-                clerk's counter in the south-west corner and a brass
-                wordmark; its item places are empty anchors
-                (Kit.Profile.Display) that DalbitProfile's Displays fills,
-                and each vitrine and flair group has a SHOP prompt. The
+                hall door, with its lit blade and a lit fascia box 달빛
+                over MOONLIGHT BOUTIQUE across the shopfront
+                (Shops.fascia): black lacquer walls panelled by brass
+                reveals, six lit wall vitrines (PIN, NECK, HEAD on the
+                north wall, FACE, POCKET, HAND on the west), each sized
+                to its slot's sold items two to a level and centred on
+                eye height, every item on a riser; the long low walnut
+                display table edged in brass running north-south with
+                the table flair on wool pads in a row (PLATE, CUP, TONGS,
+                CHOPSTICKS from the south); two try-on mirrors; the
+                clerk's counter in the south-west corner; a brass
+                wordmark under the back wall's cove. 16 lights, 3
+                shadowed (a BoutiqueCase in each vitrine's head, a
+                BoutiqueCaseDown over each vitrine's front, two
+                BoutiqueDown over the table, the table's ShopCase, the
+                cove). Its item places are empty anchors, one per sold
+                item (Kit.Profile.Display), that DalbitProfile's
+                Displays fills, and each vitrine and flair group has a
+                SHOP prompt. The signs' lines follow the world-display
+                spacing (Shops.signText, Kit.Profile.Display.Sign). The
                 other shopfronts glazed and lit inside, not enterable.
 G hall          The concourse in HWA's language: walnut panelling with
                 skirting and crown up to the brass line, coves and ceiling
@@ -4810,7 +4821,8 @@ Items on show Decision 27. Empty Attachments tagged
               vitrine's six (Circulation's vitrine, by Index). The server's
               Displays (ServerScriptService.DalbitProfile) builds each
               item unattached (ProfileParts.display), anchored, pivoted on
-              its anchor and scaled down to its anchor's Room when bigger:
+              its anchor and scaled to fill Fill of its anchor's Room, up
+              to MaxScale times life size or down as far as it must:
               a boutique slot's priced items in catalogue order, and the
               vitrine's six featured items of the UTC day
               (DisplayRules.featured, the DAILY rule's day, so every server

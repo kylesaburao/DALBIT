@@ -7588,9 +7588,12 @@ Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,
 	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
 -- the vitrine's glow (the main lobby's case, Circulation.lobby; the user, brief 25 answer 5: "The case's own light
--- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case, a lit glass case's
--- light (CaseGlow, the house's lit cases), so its levels and the night's items read out of the dim hall
-Kit.Light.LiftVitrineGlow = table.clone(Kit.Light.CaseGlow)
+-- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case: the house's lit
+-- back-bar shelves' Brightness (BackBar), unshadowed, so it lights every level through the shelves; its Range the lift
+-- door's height, from the diffuser past the case's floor to the hall's floor, so the night's items read out of the dim
+-- hall and the case stands in a soft pool
+Kit.Light.LiftVitrineGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.BackBar.Brightness, Range = Plan.LIFT_DOOR_H, Shadows = false }
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
@@ -7622,7 +7625,8 @@ Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
 -- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
 Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
 
--- The district's six enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop.
+-- The district's enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop; the boutique's own
+-- lights follow ShopTask.
 -- a shop's ceiling downlight (Fitout.downlight): Range 16 reaches the floor from the 14-stud shop ceiling (the tea
 -- shop's 11.5) with margin; half a HwaDown, as a small lit room needs no more; shadows on (fittings stand under it)
 Kit.Light.ShopDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 16, Angle = 90 }
@@ -7635,6 +7639,22 @@ Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
 -- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
 Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
 	Shadows = false }
+-- The MOONLIGHT boutique (Shops' boutique, 6c-design decision 27): a black-glass and brass room lit as a jeweller's,
+-- the cases and the table its brightest places.
+-- a ceiling downlight over the long table: HWA's hidden downlight (its Brightness and its 60 degree pool, about the
+-- table's width from the ceiling) with ShopDown's Range for a shop's ceiling; shadows on, so the flair throws its
+-- shadows on the pads
+Kit.Light.BoutiqueDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness,
+	Range = Kit.Light.ShopDown.Range, Angle = Kit.Light.HwaDown.Angle }
+-- a ceiling downlight over a wall vitrine's front: BoutiqueDown's, unshadowed, so it reaches the case's levels through
+-- its lid and shelves as well as lighting its glass front and plinth
+Kit.Light.BoutiqueCaseDown = table.clone(Kit.Light.BoutiqueDown)
+Kit.Light.BoutiqueCaseDown.Shadows = false
+-- a wall vitrine's case light, on the glow strip in its head shining down: the house's lit back-bar shelves'
+-- Brightness (BackBar); a lamp's Range, so it reaches the tallest case's lowest level from its head; unshadowed, so it
+-- lights every level through the shelves
+Kit.Light.BoutiqueCase = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.BackBar.Brightness,
+	Range = Kit.Light.Lamp.Range, Shadows = false }
 
 -- ======== phase 5o atmosphere (b3; docs/detail-notes/5o-atmos/design.md): the street's and the Sky Garden's sound,
 -- the lifts' hum, and the outdoor lights on the 20-minute day ========
@@ -8065,6 +8085,36 @@ Kit.Profile.Display = {
 	Model = "Display_%s",              -- an item's Model under its anchor's part, by the anchor's name
 	DayCheck = 60,                     -- seconds between the server's looks for a new UTC day (the featured items
 	                                   -- change at 00:00 UTC, with DAILY): a minute late at most, one clock read a minute
+	FeaturedText = "FEATURED",         -- the vitrine's prompt's ObjectText: what the case shows (the day's featured
+	                                   -- items), as a boutique prompt's is its slot
+	-- an item's display scale (DisplayRules.fit): it fills Fill of its anchor's Room, scaled up to MaxScale times life
+	-- size or down as far as it must. MaxScale 3: a 0.22-stud soju cup or a pin shows about 0.66 studs (20 cm), which
+	-- reads from the aisle (PromptDistance off); more would turn jewellery into props. Fill keeps a gap between
+	-- neighbours and to the glass
+	MaxScale = 3,
+	Fill = 0.85,
+	-- the boutique's finishes that the Palette composes (Shops' fin reads them by name): CaseGlass, the cases' glass
+	-- (the vitrines' and the 151 lift hall's), SmoothPlastic in the house glass's tint, as clear as low-iron display
+	-- glass: Roblox draws no Glass-material part behind Glass, and the items' smoked glass and crystal must show through
+	-- it; Mirror, the try-on mirrors, Glass material opaque in the house glass's pale tint with a mirror's Reflectance (a
+	-- mirror in Roblox reflects the sky's cubemap, so it reads as a bright pale sheet), where Foil's crinkle would read
+	-- as gold leaf and SmoothPlastic as a flat grey panel
+	Finish = {
+		CaseGlass = { Enum.Material.SmoothPlastic, Kit.Palette.Glass[2], Transparency = 0.9, Reflectance = 0.1 },
+		Mirror = { Enum.Material.Glass, Kit.Palette.Glass[2], Reflectance = 0.6 },
+	},
+	-- the boutique's lettered signs (the fascia's lit box and the brass wordmark; Shops.signText): the world-display
+	-- spacing (docs/ops/rules.md) in Kit.Display's Unit, px of the sign's SurfaceGui, as the lift directories': margin
+	-- inside the face's edge, pad inside each line's box, gap between the lines' boxes. pps per sign so each line's
+	-- text stays under Roblox's 100 px text cap: the fascia's at the wordmark's density, the smaller brass wordmark's at
+	-- twice it (its spacing half as many studs)
+	Sign = {
+		margin = 3 * Kit.Display.Unit,
+		pad = 2 * Kit.Display.Unit,
+		gap = 2 * Kit.Display.Unit,
+		FasciaPps = Kit.Detail.WORDMARK_PPS,
+		WordmarkPps = 2 * Kit.Detail.WORDMARK_PPS,
+	},
 	-- the rig part sizes a wearable on show is built at (ProfileParts.display: every length in its unit, a rig part's
 	-- size along an axis): Roblox's blocky R15 at body scale 1, as tests/parts.luau's stand-in rig, so an item shows
 	-- life size, as worn by a body of AVATAR_H. It holds just the rig parts that Catalogue.PartSlots and the item specs
