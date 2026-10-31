@@ -1340,7 +1340,8 @@ local function board(p, ticket, now)
 			table.insert(left, m)
 		end
 	end
-	p.depart = nil
+	-- the party is its stragglers from here (ride's check for any in the shut car sees only them)
+	p.depart, p.members = nil, left
 	if #aboard > 0 then
 		ride(p, aboard, ticket)
 	else
@@ -1351,7 +1352,6 @@ local function board(p, ticket, now)
 		Machine.handle(p, "Arrived", now, C, rng)
 		return
 	end
-	p.members = left
 	p.missed, p.missedAt = ticket, now
 	gather(p)
 end
