@@ -20,8 +20,21 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Tables.seatsOf(key) -> {Seat}; Tables.ofSeat(seat) -> key?; Tables.plane(key) -> CFrame (cooking plane centre, +Y up), radius;
   Tables.plateOf(key, seat) -> Model? (the diner's plate; a stub until builder1's live setting).
   Grills are Parts tagged "DalbitGrill" with attributes GrillKey, GrillSize (a Kit.Food.Grill.Capacity key);
+  the Part's top face centre is the cooking plane's centre, its X and Z sizes the cooking area; its seats are the
+  Seats under the nearest ancestor Model holding Seats, or the targets of the ObjectValues in the Folder an
+  ObjectValue "Seats" on the Part points at (the trench's sections);
   for the grill tables the runtime tags at start from each table model's SizzleAt.
-- FoodModels (exists, models slice owns).
+- FoodModels (exists; builder2 owns): tray, plate, meatPlate, meat, stewPot, sojuBottle, sojuGlass, beerGlass,
+  banchan, tablet; setLevel, setFill, recolour.
+- Setting (builder1 builds it, A5; the integration slice ships a stub with these names):
+  Setting.register(grillKey, parts) -- the empty setting's parts for that grill (the grill tables' are found by
+  the runtime from TableSetting_<x>_<y>; the trench's owner registers each section's parts at build);
+  Setting.seat(grillKey) / Setting.clear(grillKey) -- hide the empty setting and lay the live one, and put it back;
+  Setting.plateOf(grillKey, seat) -> Model?.
+- ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
+  load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
+  rackFree(floor) -> number. The runtime calls load at stand("151") for a Lift job and Kitchen.arrive on Arrived;
+  Kitchen's LiftRide timer stays the fallback.
 - Menu.server (exists): onOrder/onRefill/onCheck stubs; the integration slice wires them.
 - Toast, Eat (client slice): Toast.start(origin, members, opts {anim, clink}) -> handle.
 - FoodBus (integration slice; ServerScriptService.DalbitNpcs.FoodBus, a ModuleScript holding shared refs):
