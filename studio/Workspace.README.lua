@@ -4200,18 +4200,20 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
-                call panels, no 6a tickets) on Service.Floors, 150 and 151
-                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
-                face and 151's west (Core.floor: unlocked, not structural,
-                on a stainless sill through the wall,
-                in a stainless casing; locked cladding on G and 181), and the
+                call panels, no 6a tickets) on Service.Floors, 150, 151
+                and 181. Its doors: ServiceLiftDoor on 150's north face
+                and on 151's and 181's west (Core.floor: unlocked, not
+                structural, on a stainless sill through the wall, in a
+                stainless casing; locked cladding on G), and the
                 car's stainless gate in each door wall; both rise into the
                 wall over the door (no room beside them to slide). Inside: a
                 ribbed floor, a bumper rail, a caged light, a stainless panel
-                (150, 151, open, close), a trolley rack (RackSlots 4) and
-                quilted blankets on pegs. A call panel beside each door (150
-                east of it, 151 on the panelling south of it); the staff
-                plate at 151 beside the door, north. The HUD shows the car's
+                (150, 151, 181, open, close), a trolley rack (RackSlots 4)
+                and quilted blankets on pegs. A call panel beside each door
+                (150 east of it, 151 on the panelling south of it, 181 on
+                the bare wall south of it, over the moss bed beside the
+                service pad); the staff plate at 151 beside the door,
+                north. 151, a middle floor, has up and down calls. The HUD shows the car's
                 own floors (its state's Floors). The stationary ride,
                 streaming, aboard, rider keep and void net as the passenger
                 cars'. Trays: ServiceLift (stand, load, Arrived, unload,

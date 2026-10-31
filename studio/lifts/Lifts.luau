@@ -8,10 +8,10 @@
 --
 -- The banks (Lifts.banks): each bank is its cars, the live floors it serves (lowest first), its own Dispatch on those
 -- floors, a call panel on each of them, and whether 6a's tickets ride it. The passenger banks (West, East) serve every
--- live floor and take tickets; the service bank serves Kit.Lifts.Service.Floors that are live (150 and 151; 6b2 adds
--- 181) and takes none. A car meets each of its floors' landings through a door: a passenger car through its one door
+-- live floor and take tickets; the service bank serves Kit.Lifts.Service.Floors that are live (150, 151 and 181)
+-- and takes none. A car meets each of its floors' landings through a door: a passenger car through its one door
 -- (Lifts.doors) on every floor, the service car through the core face's service door its floor's landing names
--- (Lifts.serviceDoors: 150's north face, 151's west), a door wall of its own for each face.
+-- (Lifts.serviceDoors: 150's north face, 151's and 181's west), a door wall of its own for each face.
 --
 -- The contract (agreed with phase 6a):
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
