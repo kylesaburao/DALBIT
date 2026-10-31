@@ -558,3 +558,11 @@ both rec; 6b2 goes to design1 in brief 23)
     - NPC diners who drink alcohol can reach every tipsy level, the wobbly walk included (the user,
       against the recommendation to keep NPC paths clean). Their walking and lift rides must still
       arrive.
+    Hand, pickup and hinting round (the user, 2026-10-31):
+    - Click once to pick up and click again to place. Nothing is held down while you move.
+    - Aim help: the hand snaps to the nearest pickable item within a small radius of the cursor, and that
+      item glows, so a near-miss picks the one you meant.
+    - To let go, right-click (the item returns to where it came from), or place it on any valid spot.
+      Right-drag still turns the camera.
+    - Over the table the mouse cursor hides and your hand and utensil are the cursor. The arrow comes
+      back over any menu or button.
