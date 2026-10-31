@@ -1,0 +1,205 @@
+-- Offline tests for the profile's areas (phase 6c1): the pure module
+-- studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau on the real plans (Plan, ContextPlan,
+-- SkyGardenPlan) and Kit's world mapping, Kit.clubBox and Kit.umbraBox. Plan.luau and Kit.luau are passed in as source
+-- text and loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each point is
+-- worked by hand in plan coordinates (x east, y north, z above the lower floor) from the plan values named beside it,
+-- one inside and one just outside each area; world = (x, z, -y).
+local ProfileAreas = require("../ProfileAreas")
+local ContextPlan = require("../../../../context/ContextPlan")
+local SkyGardenPlan = require("../../../../context/SkyGardenPlan")
+
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+local VectorMeta = {}
+local function vector(x, y, z)
+	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, VectorMeta)
+end
+VectorMeta.__index = {
+	Min = function(a, b)
+		return vector(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z))
+	end,
+	Max = function(a, b)
+		return vector(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
+	end,
+}
+local function rect(x0, y0, x1, y1)
+	return { Min = { X = x0, Y = y0 }, Max = { X = x1, Y = y1 } }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r, g, b)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+		Rect = { new = rect },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Plan = modules.Plan
+local Kit = load(kitSrc, "Kit")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local clubMin, clubMax = Kit.clubBox()
+local umbraMin, umbraMax = Kit.umbraBox()
+local boxes = ProfileAreas.boxes({
+	world = Kit.world,
+	club = { min = clubMin, max = clubMax },
+	umbra = { min = umbraMin, max = umbraMax },
+	Plan = Plan,
+	ContextPlan = ContextPlan,
+	SkyGardenPlan = SkyGardenPlan,
+})
+
+-- the area at plan (x, y, z)
+local function at(x, y, z)
+	return ProfileAreas.areaOf({ X = x, Y = z, Z = -y }, boxes)
+end
+local function is(area, x, y, z, what)
+	eq(at(x, y, z), area, what .. string.format(" (plan %g, %g, %g)", x, y, z))
+end
+
+-- ---------------------------------------------------------------- the plan values the points stand on
+test("the plan values the points are worked from", function()
+	-- INT_X 144, INT_WALL 2 (the club's and UMBRA's west face x 146), PORTAL_X1 200, PLATE 240, PARTITION_Y 80,
+	-- PARTITION_T 2 (UMBRA to y 82), Z_LOWER 0, PIT_DEPTH 2, Z_LOWER_CEIL 16, Z_MAIN 20, Z_DECK_TOP 80, Z_DECK_BOT -12;
+	-- SkyGardenPlan SLAB 692, CEIL 760, GUARD 0..240; ContextPlan GROUND_Z -2000, FALL_Z -2040
+	eq(Plan.INT_X + Plan.INT_WALL, 146, "west face")
+	eq(Plan.PORTAL_X1, 200, "portal's east line")
+	eq(Plan.PLATE, 240, "plate")
+	eq(Plan.PARTITION_Y + Plan.PARTITION_T, 82, "partition's north face")
+	eq(Plan.Z_LOWER - Plan.PIT_DEPTH, -2, "pit floor")
+	eq(Plan.Z_LOWER_CEIL, 16, "lower ceiling")
+	eq(Plan.Z_MAIN, 20, "main floor")
+	eq(Plan.Z_DECK_TOP, 80, "deck top")
+	eq(Plan.Z_DECK_BOT, -12, "deck bottom")
+	eq(SkyGardenPlan.SLAB, 692, "garden slab")
+	eq(SkyGardenPlan.CEIL, 760, "garden ceiling")
+	eq(table.concat(SkyGardenPlan.GUARD.rect, ","), "0,0,240,240", "garden guard line")
+	eq(ContextPlan.GROUND_Z, -2000, "street")
+	eq(ContextPlan.FALL_Z, -2040, "fall height")
+	-- the bookcase door in the bar-lounge wall at y 27..33 and the partition's doorway at x 150..156
+	eq(table.concat(Plan.UMBRA_DOOR, ","), "27,33", "bookcase door")
+	eq(table.concat(Plan.SPEAK_DOOR, ","), "150,156", "partition doorway")
+end)
+
+-- ---------------------------------------------------------------- Kit.umbraBox
+test("Kit.umbraBox: MusicRooms' UMBRA rect unchanged", function()
+	eq(umbraMin.X, 146, "min x")
+	eq(umbraMax.X, 240, "max x")
+	eq(umbraMin.Y, 0, "floor")
+	eq(umbraMax.Y, 16, "lower ceiling")
+	eq(umbraMin.Z, -82, "north face (world -y)")
+	eq(umbraMax.Z, 0, "south edge")
+	-- the rect MusicRooms read before (Kit.worldRect of the same footprint) against the one it reads now
+	local before = Kit.worldRect(Plan.INT_X + Plan.INT_WALL, 0, Plan.PLATE, Plan.PARTITION_Y + Plan.PARTITION_T)
+	local now = rect(umbraMin.X, umbraMin.Z, umbraMax.X, umbraMax.Z)
+	for _, k in { "Min", "Max" } do
+		eq(now[k].X, before[k].X, k .. ".X")
+		eq(now[k].Y, before[k].Y, k .. ".Y")
+	end
+	-- the four numbers (the south edge is -0 both ways, world -y of plan y 0, equal to 0)
+	local four = { now.Min.X, now.Min.Y, now.Max.X, now.Max.Y }
+	for i, v in { 146, -82, 240, 0 } do
+		eq(four[i], v, "rect number " .. i)
+	end
+end)
+
+-- ---------------------------------------------------------------- each area: one point in, one just out
+test("Eclipse: the club box, the dance pit included", function()
+	is("Eclipse", 190, 150, 3, "the dance floor")
+	is("Eclipse", 190, 150, -1.5, "in the pit")
+	is("HwaLower", 145.5, 150, 3, "inside the club's west wall: the lower floor's rest")
+end)
+
+test("Umbra: the bookcase threshold and the partition doorway", function()
+	is("Umbra", 190, 40, 3, "the bar room")
+	is("Umbra", 146.5, 30, 3, "just inside the bookcase door")
+	is("HwaLower", 145.5, 30, 3, "in the bookcase door's wall, on the HWA side of UMBRA's face")
+	is("Umbra", 153, 81, 3, "in the partition's doorway")
+	is("Eclipse", 153, 82.5, 3, "just past the doorway: ECLIPSE")
+	is("HwaLower", 190, 40, 16.5, "over UMBRA's ceiling, under the main floor")
+end)
+
+test("Terrace: the wind portal on the main floor", function()
+	is("Terrace", 170, 120, 23, "the portal")
+	is("HwaMain", 143.5, 120, 23, "just west of the portal")
+	is("HwaMain", 200.5, 120, 23, "just east: the east wing")
+	is("Eclipse", 170, 120, 3, "under the portal: ECLIPSE")
+end)
+
+test("HwaMain: the main floor plate and its volume", function()
+	is("HwaMain", 60, 120, 23, "the hall")
+	is("HwaMain", 60, 120, 79.5, "under the deck top")
+	is(nil, 60, 240.5, 23, "off the plate's north edge")
+end)
+
+test("HwaLower: the lower floor outside ECLIPSE and UMBRA", function()
+	is("HwaLower", 60, 120, 3, "the lower dining")
+	is("HwaLower", 60, 120, 19.5, "just under the main floor")
+	is("HwaMain", 60, 120, 20.5, "just over it: the main floor")
+	is(nil, 60, 120, -2.5, "under the pit's floor, in the deck")
+end)
+
+test("SkyGarden: inside the guard line at 181", function()
+	is("SkyGarden", 120, 120, 695, "the axis walk")
+	is(nil, 120, 240.5, 695, "past the guard")
+	is(nil, 120, 120, 691.5, "under the slab")
+end)
+
+test("Street: the ground district under the deck", function()
+	is("Street", 300, -400, -1997, "on the street")
+	is("Street", -900, 1200, -1990, "far across the district")
+	is(nil, 300, -400, -2041, "under the fall height")
+	is(nil, 120, 120, -11.5, "in Moonlight's deck")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end

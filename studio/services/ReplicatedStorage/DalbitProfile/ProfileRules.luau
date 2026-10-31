@@ -261,6 +261,25 @@ function ProfileRules.statRows(p, R)
 	return rows
 end
 
+-- ---------------------------------------------------------------- what a player may use
+
+-- Whether a profile may use an item (equip it, wear it, play it): one it owns, or, for a STAFF player (brief 25 answer
+-- 3: the sky's staff grant), any item the shop sells (wearables, table flair, moves, emotes, bought titles). A STAFF
+-- player's use is never ownership: nothing is stored as owned and no MOON is spent, so revoking STAFF takes the items
+-- away; earned titles, cards and the album are only ever the profile's own.
+function ProfileRules.usable(p, id: string, staff: boolean?, R): boolean
+	if p.owned[id] then
+		return true
+	end
+	local item = R.items[id]
+	return staff == true and item ~= nil and item.price ~= nil
+end
+
+-- whether a profile may hold a star's photocard (decision 29): a card in its album
+function ProfileRules.canHold(p, star): boolean
+	return type(star) == "string" and p.album[star] ~= nil
+end
+
 -- ---------------------------------------------------------------- the merge
 
 -- whether an entry still applies to `out` (a once-ever grant not yet there, an item not yet owned), marking it there
@@ -285,12 +304,15 @@ local function claim(out, e): boolean
 end
 
 -- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
--- store holds none). A first-ever profile (stored nil) gets the welcome, but only from a session whose load succeeded
--- (ledger.loaded). `stored` is never changed.
-function ProfileRules.merge(stored, ledger, R)
+-- store holds none), and whether this merge granted the welcome. A first-ever profile (stored nil) gets the welcome,
+-- whether or not the session's load succeeded: the save's transform sees what the store really holds. An equip
+-- applies when the item is usable (usable): owned, or, in a STAFF player's view (`staff`), sold in the shop; the save
+-- merges without `staff`, so an equip of an item not owned is never stored. `stored` is never changed.
+function ProfileRules.merge(stored, ledger, R, staff: boolean?)
 	local out = if stored then deepCopy(stored) else ProfileRules.fresh()
 	local earned, spent = 0, 0
-	if stored == nil and ledger.loaded then
+	local welcomed = stored == nil
+	if welcomed then
 		earned += R.earn.Welcome
 	end
 	local seen = set(out.grants)
@@ -330,7 +352,7 @@ function ProfileRules.merge(stored, ledger, R)
 	for slot, id in ledger.equips do
 		if id == false then
 			out.equipped[slot] = nil
-		elseif out.owned[id] then
+		elseif ProfileRules.usable(out, id, staff, R) then
 			out.equipped[slot] = id
 		end
 	end
@@ -338,7 +360,7 @@ function ProfileRules.merge(stored, ledger, R)
 	if extra > 0 then
 		out.grants = table.move(out.grants, extra + 1, #out.grants, 1, {})
 	end
-	return out
+	return out, welcomed
 end
 
 -- ---------------------------------------------------------------- the session
@@ -364,8 +386,8 @@ end
 
 -- A save succeeded with `stored` (merge's result) covering the ledger's first `covered` entries (its length when the
 -- save began, taken before UpdateAsync yields): those leave the ledger, later ones stay for the next save. The equips
--- stay (the latest still holds). The store is known from then on, so a background load stops; a failed-load session
--- saved before its background load succeeds never gets the welcome. The save's transform is
+-- stay (the latest still holds). The store is known from then on, so a background load stops; a failed-load session's
+-- save onto a store that held nothing grants the welcome there. The save's transform is
 -- function(old) return encode(merge(decode(old, R), ledger, R), R) end, safe to run more than once: merge changes
 -- neither its arguments.
 function ProfileRules.saved(session, stored, covered: number)
@@ -375,9 +397,30 @@ function ProfileRules.saved(session, stored, covered: number)
 	session.ledger.loaded = true
 end
 
--- what the player has now: the ledger merged onto the stored value
-function ProfileRules.view(session, R)
-	return ProfileRules.merge(session.stored, session.ledger, R)
+-- What the player has now: the ledger merged onto the stored value, and whether that shows the welcome; `staff` a
+-- STAFF player's view (their equips of items they don't own show). A session whose load hasn't succeeded can't know
+-- whether the store holds a profile, so it views its ledger on an empty one: no welcome until the store answers (a
+-- load, or a save that merged onto nothing).
+function ProfileRules.view(session, R, staff: boolean?)
+	local stored = session.stored
+	if stored == nil and not session.ledger.loaded then
+		stored = ProfileRules.fresh()
+	end
+	return ProfileRules.merge(stored, session.ledger, R, staff)
+end
+
+-- STAFF revoked: the session's equips of items it doesn't own are dropped, so each such slot shows its stored equip
+-- again (always an owned item, or none). Returns whether any was dropped.
+function ProfileRules.revoke(session, R): boolean
+	local owned = ProfileRules.view(session, R).owned
+	local dropped = false
+	for slot, id in session.ledger.equips do
+		if id ~= false and not owned[id] then
+			session.ledger.equips[slot] = nil
+			dropped = true
+		end
+	end
+	return dropped
 end
 
 -- whether a grant id is counted already: stored, or in this session's ledger
@@ -411,12 +454,14 @@ end
 -- ---------------------------------------------------------------- the grants
 
 -- MEAL (decision 18), on builder2's MealComplete: ev = { id = mealId, seat = the seat's key, bites = n, start = the
--- sitting's start (s) }. A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
+-- sitting's start (s) }. It ends the sitting at that seat for toasts too (toast's `sitting`). A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
 -- seating; one MEAL per seating, at MinBites bites or more. Every sitting is remembered, granted or not.
 function ProfileRules.meal(session, ev, now: number, R)
 	if type(ev) ~= "table" or type(ev.id) ~= "string" or type(ev.seat) ~= "string" then
 		return false, "event"
 	end
+	-- the sitting has ended: the next toast at this seat is a new sitting's
+	session.memory.toasted[ev.seat] = nil
 	local id = "meal:" .. ev.id
 	if known(session, id) then
 		return false, "granted"
@@ -437,9 +482,9 @@ function ProfileRules.meal(session, ev, now: number, R)
 	return add(session, { id = id, kind = "Meal", points = R.earn.Meal, stats = { [MEALS] = 1 } })
 end
 
--- a toast (decision 17): ev = { sitting = the sitting's key while seated at a meal, else nil; atTable = the number
--- toasting at the table }. Every toast counts (toasts; the best toastTable for FULL TABLE); the first of each sitting
--- earns Toast.
+-- a toast (decision 17): ev = { sitting = the seat's key (meal's `seat`) while seated at a table, else nil; atTable =
+-- the number toasting at the table }. Every toast counts (toasts; the best toastTable for FULL TABLE); the first of
+-- each sitting earns Toast, a sitting at a seat running until its MealComplete (meal).
 function ProfileRules.toast(session, ev, now: number, R)
 	if type(ev) ~= "table" then
 		return false, "event"
@@ -628,9 +673,10 @@ function ProfileRules.gift(sender, recipient, id: string, fromName: string, now:
 	return true, paid, got
 end
 
--- EQUIP (decision 26): an owned item in its own slot, one per slot (titles too); `id` nil takes the slot's item off.
--- The played slots (Catalogue.Played) are never equipped.
-function ProfileRules.equip(session, slot: string, id: string?, now: number, R)
+-- EQUIP (decision 26): a usable item (usable: owned, or sold in the shop for a STAFF player, `staff`) in its own
+-- slot, one per slot (titles too); `id` nil takes the slot's item off. The played slots (Catalogue.Played) are never
+-- equipped.
+function ProfileRules.equip(session, slot: string, id: string?, now: number, R, staff: boolean?)
 	if not R.slots[slot] or R.played[slot] then
 		return false, "slot"
 	end
@@ -642,7 +688,7 @@ function ProfileRules.equip(session, slot: string, id: string?, now: number, R)
 	if not item or item.slot ~= slot then
 		return false, "item"
 	end
-	if not ProfileRules.view(session, R).owned[id] then
+	if not ProfileRules.usable(ProfileRules.view(session, R), id, staff, R) then
 		return false, "owned"
 	end
 	session.ledger.equips[slot] = id
