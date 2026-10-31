@@ -76,7 +76,8 @@ with 6a is agreed with b4 (below).
   - **Collective control:** a car serves every stop ahead in its direction, then reverses; when nothing is left it
     is idle.
   - **Dwell:** the doors stay open for DWELL s and reopen while someone stands in the door line, each body for
-    `DoorHoldMax` (30 s) at most from stepping in (then not until it leaves and comes back; nobody is pushed). Door
+    `DoorHoldMax` (30 s) at most from stepping in (it counts till a Dwell short of that, so the doors close at
+    DoorHoldMax; then not until it leaves and comes back; nobody is pushed). Door
     open and door close on the HUD hold or cut the dwell.
   - **Rider keep** (brief 18 item 43): a car that opens at the end of a ride with a player still aboard and no car
     call left keeps its doors open for them, taking no hall call or NPC ticket, until they step out, a rider's floor
@@ -102,7 +103,8 @@ with 6a is agreed with b4 (below).
 - **Aboard and the void net** (brief 18 items 43 and 44b).
   - A player is aboard when any part of them is in the Cab, or their root is over the cab's floor within
     `AboardReach` (mid-jump); an NPC by its root in the Cab (`Lifts.aboard`). No jump locks.
-  - Every Scan, a player whose root is in a shaft's footprint and not within reach over its car's floor is set back
+  - Every Scan, a player whose root is in a shaft's footprint at a landing (`VoidDepth` under a live floor to
+    `AboardReach` over it) and not within reach over its car's floor is set back
     in the cab that carried them while it stands at that floor, else in front of that shaft's door on the nearest
     live floor (`Lifts.void`, `Lifts.nearest`).
 - **The HUD and the displays.**

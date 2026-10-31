@@ -3552,9 +3552,9 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 does not count) keeps them open and reopens closing ones,
                 at most ReopenLimit times a closing, and each body
                 DoorHoldMax (30 s) at most from stepping into the
-                doorway; then it stops counting until it leaves and
-                comes back, and the doors close as their dwell allows
-                (nobody is pushed). A player may hold them so; an NPC never past its party's boarding hold:
+                doorway (it counts till a Dwell short of that, so the
+                doors close at DoorHoldMax); then not until it leaves
+                and comes back (nobody is pushed). A player may hold them so; an NPC never past its party's boarding hold:
                 as it ends, a guest in the doorway is set onto its car
                 spot if aboard, else its lobby point (5o-45). Each
                 car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
@@ -3601,7 +3601,9 @@ Rider keep      A car whose doors open at the end of a ride with a player
                 car is free. A player riding on to a floor still called
                 is never kept for.
 Void net        Every Scan, a player whose root is in a shaft's footprint
-                and not within AboardReach over that shaft's car's floor
+                at a landing (VoidDepth, the junction's storey, under a
+                live floor to AboardReach over it) and not within
+                AboardReach over that shaft's car's floor
                 is set back in the cab that carried them while it stands
                 at that floor, else in front of that shaft's door on the
                 nearest live floor.

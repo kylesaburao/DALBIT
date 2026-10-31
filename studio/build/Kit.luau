@@ -6466,10 +6466,11 @@ Kit.Lifts = {
 	RideFar = 9,                -- seconds for every longer ride: the user's 8 to 10 s while the counter runs
 	NearFloors = 1,             -- floor numbers apart that still count as a near ride
 	Dwell = 5,                  -- seconds the doors stand open: a party of six steps in at a stroll
-	DoorHoldMax = 30,           -- seconds a body standing in a doorway keeps holding the doors open, from stepping into it
-	                            -- (the user's choice, brief 18 item 44c); then it stops counting until it leaves the
-	                            -- doorway and comes back, and the doors close as their dwell allows. Nobody is pushed;
-	                            -- the NPC tickets' holds (BoardHold, ExitHold) are their own
+	DoorHoldMax = 30,           -- seconds a body standing in a doorway keeps the doors open at most, from stepping into
+	                            -- it (the user's choice, brief 18 item 44c): it counts as holding till Dwell short of
+	                            -- this, so the dwell it last restarted ends here and the doors close; it holds again
+	                            -- only after leaving the doorway and coming back. Nobody is pushed; the NPC tickets'
+	                            -- holds (BoardHold, ExitHold) are their own
 	ReopenLimit = 3,            -- reopens per closing for someone in the door line: a party trickling in still boards,
 	                            -- a doorway crossed back and forth cannot hold a car for ever
 	Scan = 0.1,                 -- seconds between occupancy and door-line scans and NPC ticket polls: a running player
@@ -6631,6 +6632,11 @@ end
 -- cab's height, as a root under its ceiling is in the car whatever the pose, and a jump (a standing root 3.8 over the
 -- floor, plus Roblox's default JumpHeight 7.2) stays under it
 Kit.Lifts.AboardReach = Kit.Lifts.CarH
+assert(Kit.Lifts.DoorHoldMax > Kit.Lifts.Dwell, "Kit: a doorway's hold cap must outlast the dwell it restarts")
+-- Studs under a live floor's level the void net (Lifts.void) still counts a shaft's footprint as that landing's void:
+-- the junction's storey (150 to 151), so the void under 151's landing runs down to 150's and a body stood or fallen
+-- just under a landing is caught; the column far between floors (a roof in the junction gap) is not the void
+Kit.Lifts.VoidDepth = Plan.Z_MAIN - Plan.Z_LOWER
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
