@@ -1,21 +1,24 @@
--- The player's settings panel (phase 5q, README section 27), on each client: a gear disc in Roblox's topbar row at its
--- free area's right end (GuiService.TopbarInset; with the topbar hidden, the screen's top right corner), clear of the
--- STAFF and dance discs on the right edge and of the lift HUD on the left, opens a panel under it: the heading
--- SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping
--- to Step; its LED fill and its percent show the value) and a chip per switch (REDUCE MOTION, lit while on). The gear
--- toggles the panel and its ring lights while it is open. Values and sizes: ReplicatedStorage.DalbitPlayer.Config.
--- Settings (Kit.Settings.Client); the look: ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type,
--- flush buttons with thin rings, the active option lit; the gear in Kit.Display's dots. The panel stands at the
--- house HUDs' scale (its share of ReferenceHeight by the viewport's height) and scrolls when the screen is too short
--- for it, so on a phone every control stays in reach.
+-- The player's settings panel (phase 5q, README section 27), on each client: a gear disc on the screen's right edge
+-- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
+-- along it, by mouse or touch, snapping to Step; its LED fill and its percent show the value) and a chip per switch
+-- (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
+-- Place: the dance HUD's disc form (Kit.ClubLife.Client's sizes), at its step among the right-edge discs this player
+-- has (Kit.Display.EdgeButtons upward from the dance disc's spot at the edge's middle: the STAFF disc only for staff,
+-- the player attribute StaffAttribute; SettingsRules.edgeStep and gear), so it stands over the others, clear of the
+-- lift HUD on the left; on a screen too short for that step, one column further in at the top. The panel stands
+-- beside it, centred on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone
+-- every control stays in reach. Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's
+-- height).
+-- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
+-- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
+-- option lit; the gear in Kit.Display's dots.
 -- State: the server sets the player attributes Prefix .. name once it has loaded them; until then the gear's dots are
 -- dim and it doesn't open. Then a change applies here at once (the attribute set locally, which the Mixer, LiftClient,
 -- ClubShake and ClubRig read) and goes to the server through the RemoteEvent Remote, at most once each ChangeGap
 -- seconds per setting and always ending on the last value. The panel is the truth for its own settings from then
 -- on: an attribute the server sets to an older value on its way to the latest is set back locally.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of studio/player/client/Settings.client.luau
--- in the project folder.
-local GuiService = game:GetService("GuiService")
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Settings. Mirror of
+-- studio/player/client/Settings.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -57,6 +60,8 @@ local labelH: number, labelText: number = cfg("LabelHeight"), cfg("LabelTextSize
 local chipH: number, chipText: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipTextSize"), cfg("ChipPaddingX")
 local hitH: number, railH: number = cfg("SliderHitHeight"), cfg("RailHeight")
 
+local SPLIT = 0.7 -- a slider's heading row: its label's share; the percent (at most 100) right-aligned in the rest
+
 local function tracked(text: string): string
 	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
 end
@@ -65,7 +70,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "DalbitSettings"
 gui.ResetOnSpawn = false
-gui.ScreenInsets = Enum.ScreenInsets.None -- screen px, as GuiService.TopbarInset is
+gui.IgnoreGuiInset = false -- the screen under the topbar, as the other edge discs' GUIs
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -100,6 +105,7 @@ end
 -- the gear disc: black glass, a ring, the gear's dots
 local gear = Instance.new("TextButton")
 gear.Name = "Gear"
+gear.AnchorPoint = Vector2.new(1, 0.5)
 gear.Text = ""
 gear.AutoButtonColor = false
 gear.BackgroundColor3 = glass
@@ -202,14 +208,14 @@ local function send(name: string)
 	if trailing[name] then
 		return
 	end
-	local wait = SettingsRules.wait(sentAt[name] or -math.huge, os.clock(), gap)
-	if wait == 0 then
+	local due = SettingsRules.wait(sentAt[name] or -math.huge, os.clock(), gap)
+	if due == 0 then
 		sentAt[name] = os.clock()
 		remote:FireServer(name, want[name])
 		return
 	end
 	trailing[name] = true
-	task.delay(wait, function()
+	task.delay(due, function()
 		trailing[name] = false
 		send(name)
 	end)
@@ -239,11 +245,11 @@ local function slider(name: string)
 	row.Size = UDim2.new(1, 0, 0, labelH)
 	row.Parent = box
 	local l = text(row, tracked(SettingsRules.label(name)), labelText, FONT)
-	l.Size = UDim2.fromScale(0.7, 1)
+	l.Size = UDim2.fromScale(SPLIT, 1)
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	local readout = text(row, "", labelText, DIGITS)
-	readout.Size = UDim2.fromScale(0.3, 1)
-	readout.Position = UDim2.fromScale(0.7, 0)
+	readout.Size = UDim2.fromScale(1 - SPLIT, 1)
+	readout.Position = UDim2.fromScale(SPLIT, 0)
 	readout.TextXAlignment = Enum.TextXAlignment.Right
 
 	local track = Instance.new("TextButton")
@@ -353,23 +359,27 @@ gear.Activated:Connect(function()
 end)
 
 -- ---------------------------------------------------------------- the layout
+local EDGE: string = kit("EdgeButtons")
+local SELF: string, STAFF_DISC: string, STAFF: string = cfg("EdgeSelf"), cfg("EdgeStaff"), cfg("StaffAttribute")
+local function has(name: string): boolean
+	return name ~= STAFF_DISC or player:GetAttribute(STAFF) == true
+end
+
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(camera and camera.ViewportSize.Y or cfg("ReferenceHeight"), P)
-	local r = GuiService.TopbarInset
-	local x, y, size = SettingsRules.gear({ minX = r.Min.X, minY = r.Min.Y, maxX = r.Max.X, maxY = r.Max.Y }, screen.X,
-		s, P)
-	gear.Position = UDim2.fromOffset(x, y)
+	local right, centre, size = SettingsRules.gear(screen.X, screen.Y, SettingsRules.edgeStep(EDGE, SELF, has), s, P)
+	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
-	local right, top, room = SettingsRules.panel(x, y, size, screen.Y, s, P)
-	panel.Position = UDim2.fromOffset(right, top)
+	-- the list as tall as its content and its padding, at most the screen less its margins
+	local content = layout.AbsoluteContentSize.Y + 2 * panelPad * s
+	local pRight, top, h = SettingsRules.panel(right, centre, size, content, screen.Y, s, P)
+	panel.Position = UDim2.fromOffset(pRight, top)
 	scale.Scale = s
-	-- the list as tall as its content, at most the room under the gear (in the panel's unscaled px)
-	local content = layout.AbsoluteContentSize.Y / s + 2 * panelPad
-	list.Size = UDim2.new(1, 0, 0, math.max(0, math.min(content, room / s)))
+	list.Size = UDim2.new(1, 0, 0, h / s)
 end
-GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+player:GetAttributeChangedSignal(STAFF):Connect(place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 local function watchCamera()

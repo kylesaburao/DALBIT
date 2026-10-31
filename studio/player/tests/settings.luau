@@ -135,50 +135,55 @@ test("the change gap", function()
 end)
 
 -- ---------------------------------------------------------------- the gear's place
--- the dance HUD's and the topbar's sizes (Kit.ClubLife.Client and Kit.Settings.Client)
-local P = {
-	ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16,
-	TopbarPad = 7,
-}
--- the discs on the right edge, in screen px (SkyPanel and DanceHud: anchored right-middle in a ScreenGui under the
--- topbar's inset, scaled by s about the screen's corner): the dance disc's centre at the usable height's middle, the
--- STAFF disc's one ButtonSize + ButtonGap above it. Returns each disc's top and the column's left edge.
-local function discs(screenW, screenH, insetH, s)
-	local usable = screenH - insetH
-	local mid = insetH + usable / 2
-	local half = P.ButtonSize * s / 2
-	local staffTop = mid - (P.ButtonSize + P.ButtonGap) * s - half
-	return staffTop, screenW - (P.ScreenMargin + P.ButtonSize) * s
+-- the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order (Kit.Display.EdgeButtons)
+local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
+local EDGE = "Staff,Emote,Settings"
+local function staffOrNot(staff: boolean)
+	return function(name: string): boolean
+		return name ~= "Staff" or staff
+	end
 end
+-- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
+local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
+	{ 1366, 768, 36 } }
 
-test("gear: in the topbar row, clear of the right-edge discs on phones and desktops", function()
-	-- landscape phones and desktops: screen size and the topbar row's height
-	for _, screen in { { 667, 375, 58 }, { 640, 360, 58 }, { 568, 320, 58 }, { 844, 390, 58 }, { 1920, 1080, 58 },
-		{ 1366, 768, 36 } } do
-		local w, h, insetH = screen[1], screen[2], screen[3]
-		local s = SettingsRules.scale(h, P)
-		local inset = { minX = 120, minY = 0, maxX = w - 8, maxY = insetH }
-		local x, y, size = SettingsRules.gear(inset, w, s, P)
-		truthy(size > 0, "a gear")
-		truthy(y >= inset.minY and y + size <= inset.maxY, "inside the topbar row")
-		truthy(x >= inset.minX and x + size <= inset.maxX, "inside its free area")
-		local staffTop = discs(w, h, insetH, s)
-		truthy(y + size < staffTop, "above the STAFF disc at " .. w .. "x" .. h)
-		local right, top, room = SettingsRules.panel(x, y, size, h, s, P)
-		truthy(right <= w and top > y + size and room > 0, "the panel opens under it, on screen")
+test("gear: its step among the discs the player has", function()
+	truthy(SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(true)) == 3, "staff: three steps up")
+	truthy(SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(false)) == 2, "everyone else: two")
+	truthy(SettingsRules.edgeStep(EDGE, "Staff", staffOrNot(true)) == 1, "the STAFF disc's own: one, as SkyPanel's")
+	truthy(not pcall(SettingsRules.edgeStep, EDGE, "Gear", staffOrNot(true)), "a name not in the list")
+end)
+
+test("gear: on screen, in reach, clear of every other edge disc", function()
+	for _, screen in SCREENS do
+		local w, h = screen[1], screen[2] - screen[3]
+		local s = SettingsRules.scale(screen[2], P)
+		for _, staff in { true, false } do
+			local step = SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(staff))
+			local right, centre, size = SettingsRules.gear(w, h, step, s, P)
+			local where = w .. "x" .. screen[2] .. (if staff then " staff" else "")
+			near(size, P.ButtonSize * s, "the dance disc's size")
+			truthy(centre - size / 2 >= P.ScreenMargin * s - 1e-9 and centre + size / 2 <= h, "on screen at " .. where)
+			truthy(right <= w and right - size >= 0, "inside the width at " .. where)
+			-- every other disc in the column (the dance disc's spot and the steps under the gear's): no overlap
+			for k = 0, step - 1 do
+				local other = h / 2 - k * (P.ButtonSize + P.ButtonGap) * s
+				local column = w - P.ScreenMargin * s
+				local apartY = math.abs(other - centre) >= size
+				local apartX = column - size >= right or right - size >= column
+				truthy(apartY or apartX, "clear of disc " .. k .. " at " .. where)
+			end
+			local pRight, top, ph = SettingsRules.panel(right, centre, size, 400 * s, h, s, P)
+			truthy(pRight <= right - size and top >= 0 and top + ph <= h, "the panel beside it, on screen at " .. where)
+		end
 	end
 end)
 
-test("gear: with the topbar hidden, the top right corner, clear of the STAFF disc", function()
-	for _, screen in { { 667, 375 }, { 640, 360 }, { 1920, 1080 } } do
-		local w, h = screen[1], screen[2]
-		local s = SettingsRules.scale(h, P)
-		local x, y, size = SettingsRules.gear({ minX = 0, minY = 0, maxX = w, maxY = 0 }, w, s, P)
-		near(size, P.ButtonSize * s, "the disc size")
-		near(x + size, w - P.ScreenMargin * s, "ScreenMargin in from the right")
-		local staffTop = discs(w, h, 0, s)
-		truthy(y + size < staffTop, "above the STAFF disc at " .. w .. "x" .. h)
-	end
+test("gear: the rule's place where the screen allows it", function()
+	local w, h, s = 1920, 1080 - 58, SettingsRules.scale(1080, P)
+	local right, centre = SettingsRules.gear(w, h, 3, s, P)
+	near(right, w - P.ScreenMargin * s, "the right edge")
+	near(centre, h / 2 - 3 * (P.ButtonSize + P.ButtonGap) * s, "three steps up")
 end)
 
 test("gear: its dots", function()
@@ -201,7 +206,8 @@ end)
 local MAP = { MusicGroup = "Music", CharacterGroup = "Effects", DefaultGroup = "Ambience" }
 
 test("classify: the tag, a character, the asset, the default", function()
-	truthy(MixerGraph.classify({ tagged = true, character = true, assetGroup = "Effects" }, MAP) == "Music", "the tag first")
+	local tagged = { tagged = true, character = true, assetGroup = "Effects" }
+	truthy(MixerGraph.classify(tagged, MAP) == "Music", "the tag first")
 	truthy(MixerGraph.classify({ character = true, assetGroup = "Music" }, MAP) == "Effects", "a character's footsteps")
 	truthy(MixerGraph.classify({ assetGroup = "Effects" }, MAP) == "Effects", "by asset")
 	truthy(MixerGraph.classify({ assetGroup = "Music" }, MAP) == "Music", "a playlist track by asset")

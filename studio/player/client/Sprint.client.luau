@@ -11,8 +11,8 @@
 -- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one
 -- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
 -- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads.
--- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of studio/player/client/Sprint.client.luau
--- in the project folder.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
+-- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -150,7 +150,8 @@ end)
 
 -- the jump button, once the touch controls have made it
 local function jumpButton(): GuiObject?
-	local touch = player:FindFirstChildOfClass("PlayerGui"):FindFirstChild("TouchGui")
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local touch = playerGui and playerGui:FindFirstChild("TouchGui")
 	local button = touch and touch:FindFirstChild("JumpButton", true)
 	return if button and button:IsA("GuiObject") then button else nil
 end

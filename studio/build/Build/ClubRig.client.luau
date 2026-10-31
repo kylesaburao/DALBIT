@@ -57,6 +57,11 @@
 -- The detector then starts no drop of its own, and no peak within CuePeakWindow of a burst cue's time (so the two never
 -- double; elsewhere its peaks run), while the level, the motion, the swell and the Beat still follow the music. A track with no map (or
 -- before those values are here) keeps the detector.
+-- Reduce motion: while the local player's reduce motion setting is on (the player attribute that
+-- ReplicatedStorage.ClubLife's ReduceMotion names; Kit.Settings), nothing flashes: the heads hold their wash through a drop and under "Strobe", the
+-- strobes stay dark, and under "Strobe" glow steadily at ClubLife's CalmFlash of their brightness; the lasers' fan and
+-- the head beams rise over LaserFade and BeamEase instead of a flash gap; a drop crossfades the wash's colour instead
+-- of cutting it. Read each frame, so it follows the setting at once.
 -- Motion runs on a frame-time clock that drifts toward workspace:GetServerTimeNow() over ClockResync seconds,
 -- so every player sees about the same scan and a clock re-sync never steps it; the heads ease toward their
 -- targets (HeadEase) under a speed cap per frame (dt), taking whichever of the two equivalent pan and tilt
@@ -374,6 +379,9 @@ RunService.RenderStepped:Connect(function(dt)
 	-- passed; its cues act under "Music" only, without the detector's settling and cooldowns (those guard its own
 	-- guesses; the flashes keep their FlashMaxRate cap)
 	local life = ReplicatedStorage:FindFirstChild("ClubLife")
+	-- reduce motion, this player's (the player attribute ClubLife's ReduceMotion names)
+	local calmName = life and life:GetAttribute("ReduceMotion")
+	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 	local holdDrops, holdPeaks = false, false
 	if music and life and life:GetAttribute("CueLead") then
 		local track, pos, lead = music:GetAttribute("Track"), music.TimePosition, life:GetAttribute("CueLead")
@@ -417,24 +425,27 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
-	if down and clock - lastFlash >= flashGap then
+	-- the flashes: none with reduce motion on, the heads holding their wash instead
+	local strobing = down and not calm
+	if strobing and clock - lastFlash >= flashGap then
 		lastFlash = clock
 	end
-	local flashing = down and clock - lastFlash < flashOn
+	local flashing = strobing and clock - lastFlash < flashOn
 	local off, hold = cue == "Off", cue == "Hold"
 	local glow = off and 0 or (hold or cue == "Scan") and 1 or lvl
 	-- the lasers' fan (moved up from the lasers: the heads' beams and wash open with it): dark under "Off"; under
 	-- "Music" full through a burst, else dark; on under the other cues. It rises to full over a flash gap and
 	-- falls over laserFade, each a linear ramp shown through a cosine ease, so it never flashes
 	local fanOn = cue ~= "Music" or burst
-	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and flashGap or laserFade))
+	fan = off and 0 or approach(fan, fanOn and 1 or 0, dt / (fanOn and not calm and flashGap or laserFade))
 	-- item 17: the burst's opening, eased as the lasers' fade is
 	local open = (1 - math.cos(TURN / 2 * fan)) / 2
 	-- the head beams' level: full with the fan (a burst, or a cue other than "Music"), beamSoft while the swell's lift
 	-- is over beamSwell (the set's louder passages), else none; it rises to full over a flash gap and otherwise eases
 	-- over beamEase, shown through a cosine ease, so it never flashes
 	local beamTarget = off and 0 or fanOn and 1 or swellLift > beamSwell and beamSoft or 0
-	beamLvl = approach(beamLvl, beamTarget, dt / (beamTarget == 1 and beamLvl < 1 and flashGap or beamEase))
+	beamLvl = approach(beamLvl, beamTarget,
+		dt / (beamTarget == 1 and beamLvl < 1 and not calm and flashGap or beamEase))
 	local shaft = (1 - math.cos(TURN / 2 * beamLvl)) / 2
 	-- the wash's breath with the swell (as the halo's glow)
 	local breath = off and 0 or hold and 1 or glowMin + (1 - glowMin) * swellLift
@@ -444,7 +455,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local dropping, bursting = clock < dropUntil, burst
 	local mixNow = washFrom + (washTo - washFrom) * math.clamp((t - fadeAt) / washFade, 0, 1)
 	if cue == "Music" then
-		if dropping and not wasDrop then
+		if dropping and not wasDrop and not calm then
 			-- cut to the colour the room is not mostly in now
 			washTo = mixNow < 1 / 2 and 1 or 0
 			washFrom, fadeAt, phraseAt = washTo, -math.huge, t
@@ -510,11 +521,11 @@ RunService.RenderStepped:Connect(function(dt)
 		-- the two hot cores; opening with the burst to the ClubHead pool on the level; drop flashes white
 		local full = headMin + (1 - headMin) * glow
 		local rest = washLevel * breath
-		local on = off and 0 or down and (flashing and headFlash or 0) or rest + (full - rest) * open
+		local on = off and 0 or strobing and (flashing and headFlash or 0) or rest + (full - rest) * open
 		local hot = ((1 + math.cos(2 * (TURN * t / coreTurn - e.around))) / 2) ^ coreSharp
 		local glint = (washLens + (1 - washLens) * hot) * breath
-		local lit = off and 0 or down and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
-		local flash = down and flashing
+		local lit = off and 0 or strobing and (flashing and 1 or 0) or glint + (math.min(full, 1) - glint) * open
+		local flash = strobing and flashing
 		if e.light then
 			e.light.Brightness = headBright * on
 			e.light.Angle = washAngle + (burstAngle - washAngle) * open
@@ -584,13 +595,14 @@ RunService.RenderStepped:Connect(function(dt)
 			q[2].Color = washColor
 		end
 	end
-	-- the strobes
+	-- the strobes; with reduce motion on, dark, and under "Strobe" a steady glow at ClubLife's CalmFlash
+	local glowing = calm and cue == "Strobe" and life and life:GetAttribute("CalmFlash") or 0
 	for _, s in strobes do
 		local lit = flashing and not off
 		if s.light then
-			s.light.Brightness = lit and strobeBright or 0
+			s.light.Brightness = lit and strobeBright or strobeBright * glowing
 		end
-		s.part.Transparency = lit and 0 or dim
+		s.part.Transparency = lit and 0 or dim * (1 - glowing)
 	end
 	-- the LED walls: their patterns in turn, LedMode seconds each
 	local pattern = ledPatterns[math.floor(t / ledMode) % #ledPatterns + 1]

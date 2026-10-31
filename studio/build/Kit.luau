@@ -5366,8 +5366,12 @@ Kit.Settings = {
 		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
 			.. "..#######..,.#########.,.##.###.##.,....###....",
 		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
-		TopbarPad = 7,             -- px the disc stands in from the top and the bottom of Roblox's topbar row
-		                           -- (GuiService.TopbarInset): its own buttons' 44 px in the 58 px row
+		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons): EdgeSelf is its name there; EdgeStaff the
+		-- STAFF disc's, which only staff have (the player attribute StaffAttribute, Kit.Atmosphere.Staff); every other
+		-- disc there every player has
+		EdgeSelf = "Settings",
+		EdgeStaff = "Staff",
+		StaffAttribute = Kit.Atmosphere.Staff.attribute,
 		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
 		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
 		                           -- its touch area is the taller SliderHitHeight
@@ -5417,6 +5421,9 @@ do
 		for _, key in keys do
 			assert(Kit.Sound.Assets[key], "Kit.Settings.Groups." .. group .. ": no asset " .. key)
 		end
+	end
+	for _, name in { C.EdgeSelf, C.EdgeStaff } do
+		assert(table.find(string.split(Kit.Display.EdgeButtons, ","), name), "Kit.Settings.Client: no edge disc " .. name)
 	end
 	for _, name in { C.MusicGroup, C.CharacterGroup, C.DefaultGroup, C.LegacyGroup } do
 		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
