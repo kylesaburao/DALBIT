@@ -1722,9 +1722,9 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in
-ECLIPSE directly above the dance disc) and opens the panel to its left, in
-the house UI kit's look (Kit.Display: a black-glass disc and panel, every
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(directly above the dance disc's spot; its place is EdgeSlot's, section 27)
+and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
@@ -3035,14 +3035,24 @@ Changes       SettingsChange (name, value): a known name, its type, a
               always ending on its last value.
 Panel         A gear disc in the house UI kit's look (Kit.Display: black
               glass, a ring lit while open, the gear in LED dots) on the
-              right edge at its step among the edge discs the player has
+              right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons, upward from the dance disc's spot:
               three steps for staff, two for everyone else), in the dance
-              HUD's form and scale; on a screen too short for its step (a
-              staff phone) one column further in at the top. The panel
+              HUD's form and scale, placed by EdgeSlot (below). The panel
               opens to its left: SETTINGS, three sliders (drag or tap, LED
-              fill, percent in the LED digits) and the REDUCE MOTION chip
+              fill, percent in the label font) and the REDUCE MOTION chip
               (lit while on); it scrolls when the screen is shorter than it.
+Edge discs    The right edge's discs (Kit.Display.EdgeButtons: Staff,
+              Emote, Settings, Photo) are all placed by one pure module,
+              ReplicatedStorage.DalbitPlayer.EdgeSlot: rows ButtonSize +
+              ButtonGap apart above the dance disc's spot (which it keeps),
+              as many as stay ScreenMargin under the screen's top, a disc
+              the player lacks (STAFF, for everyone but staff) taking no
+              place. When the rows run out the order continues one column
+              further in, from its top down (then up the next): staff on a
+              desktop or tablet see PHOTO one column in, beside SETTINGS;
+              on a landscape phone the last two discs stand there.
+              Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
               AudioFader, one per source) between them, the Wire re-pointed
