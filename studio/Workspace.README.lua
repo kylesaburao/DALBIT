@@ -3779,10 +3779,11 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
-                settle) and LiftGui (the HUD's pure layout, its glyphs'
-                bars and the arrow's glide, and the 3D displays' dot
-                arrow's march; tested offline by studio/lifts/tests/
-                hud.luau). Values in Kit.Lifts; the HUD's look, spacing
+                settle) and LiftGui (the HUD's pure layout and glyphs'
+                bars, the one lift arrow (LiftGui.triangle and draw) and
+                its glide, the car number's pulse and the floor label
+                (LiftGui.floor: 150층, G); tested offline by
+                studio/lifts/tests/hud.luau). Values in Kit.Lifts; the HUD's look, spacing
                 and text in Kit.Display.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
@@ -3803,16 +3804,37 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 and door close; a floor's ring lights while the car has
                 that call, open and close while the doors open and
                 close (DECISIONS 5o-34, 5o-37).
+Car numbers     Brief 26 (the user: "Each elevator gets a Car Number"):
+                Kit.Lifts.Numbers, the passenger cars 1 to 6 (Lift1 to
+                Lift6: the west bank 1 to 3 from the south, the east 4 to
+                6), the service car S; each car state's Number.
 Landings        On every floor whose lobby is built: a call panel per bank
-                (black glass in a brass bezel, an engraved up button over
-                a down one, none up on the top floor or down on the
-                bottom) with a ProximityPrompt ("Call lift"), both rings
-                lit while its bank's call waits there; and an LED
-                display over every door (DECISIONS 5o-35): black glass in
-                a brass bezel, cool white digits for the car's
-                floor and its dotted arrow (marching while the car rides), the
-                floor's Korean and English names below. Each car has the
-                same display inside, over its doors. While a car's doors
+                (black glass in a brass bezel, an up button over a down
+                one, none up on the top floor or down on the bottom, each
+                marked with the lift arrow) with a ProximityPrompt per
+                way ("Call lift", its ObjectText the way; E or gamepad X
+                up, Q or Y down: Kit.Lifts.CallKeys), each way's ring lit
+                while its call waits; over the buttons a small LED window
+                (the displays' black glass and cool white): a row per way
+                the panel offers, its arrow and, once a car is assigned,
+                that car's number (▲ 3), both rows when both ways are
+                called, cleared as the car opens there (the clients read
+                ReplicatedStorage.DalbitLifts.Halls). An LED display over
+                every door (DECISIONS 5o-35): black glass in a brass
+                bezel, cool white: the car's number large at the left
+                with a small 호기, a thin rule, then the car's floor with
+                a small 층 (none after G) and its arrow, the floor's
+                Korean and English names below. While the car is
+                assigned to a call at that floor and coming, the door's
+                number pulses (Kit.Display.CarPulse; steady for a player
+                with reduce motion on). Each car has the same display
+                inside, over its doors. Every lift arrow (the displays,
+                the call buttons and LEDs, the HUD) is one solid
+                triangle with softly rounded corners drawn from GUI
+                frames (Kit.Display.ArrowAspect, ArrowRound): while its
+                car rides it glides its way and fades each ArrowPeriod
+                on the shared clock, and it rests full otherwise or for a
+                player with reduce motion on. While a car's doors
                 open or stand open (Kit.Lifts.InvertStates), its display
                 and the one over its door where it stands fade to the
                 inverted look: a solid cool white field, black digits,
@@ -3869,10 +3891,16 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 and inside each car: dark at rest, it pulses amber
                 (HeldPulse) while the car's DoorHeld attribute is set
                 (DECISIONS 5o-41).
-Dispatch        A hall call (the bank's panel) goes to the bank's
-                cheapest car by its time to the floor; car calls (the
-                HUD) add stops; each car serves the stops ahead in its
-                direction, then reverses; an idle empty car moves unseen.
+Dispatch        A hall call (the bank's panel, up or down) goes to the
+                bank's cheapest car by its time to the floor, or at once
+                to a car of the bank already open there; once assigned it
+                is locked to that car (a second call the same way joins
+                it; no other car opening there clears it) until that car
+                opens there; with every car reserved or kept it waits
+                unassigned. Car calls (the HUD) add stops; each car
+                serves the stops ahead in its direction (a car or hall
+                call its way), then the farthest call against it, then
+                reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
@@ -3894,8 +3922,9 @@ Aboard          A player any part of whom is in the car's Cab, or whose
                 the rider keep and the void net. No jump locks.
 Rider keep      A car whose doors open at the end of a ride with a player
                 still aboard and no car call left keeps them open for
-                them (its strips pulse): no hall call (its assigned ones
-                go to the bank's other cars) and no NPC ticket, until
+                them (its strips pulse; not while it holds a locked hall
+                call: then the player rides on with it): no hall call and
+                no NPC ticket, until
                 they step out, a rider's floor or close request (the car
                 goes on with everyone aboard, as before), or
                 Kit.Lifts.StrandTimeout (20 s) from the opening: then
@@ -3917,11 +3946,11 @@ HUD             A panel ScreenMargin in from the screen's left
                 kit's look, spacing and text (Kit.Display, section 15):
                 black glass with a faint LED edge and rounded corners;
                 the title, the current floor at TitleTextSize and the
-                arrow (a chevron on a stem of round-ended bars), which
-                glides ArrowGlide of its height in the car's direction
-                each ArrowPeriod while it rides, fading in and out, every
-                arrow in step on the shared clock, and rests full
-                otherwise; a pill per floor (its number and its English
+                lift arrow (the rounded triangle, Landings above; faded
+                by a CanvasGroup), which glides ArrowGlide of its height
+                in the car's direction each ArrowPeriod while it rides,
+                fading in and out, every arrow in step on the shared
+                clock, and rests full otherwise or with reduce motion on; a pill per floor (its number and its English
                 name; one column, the highest first), lit while called
                 (its ring RingLit, its labels Primary; the rest a dim
                 ring and Secondary labels); door open and close (a bar
@@ -3979,7 +4008,14 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 front of them.
                 A leaving party's hold on the doors lasts
                 Kit.Lifts.BoardHold at most, then they close with whoever
-                is aboard and the rest take the next car. A rider's floor or close request ends
+                is aboard and the rest take the next car. Every party
+                leaving one floor the same way joins one call on one bank
+                (its way toward to, else down, up on the lowest floor),
+                and depart waits for that call's locked car only;
+                Lifts.assignedCar(floor, dir) gives that car's number
+                (its door is Lifts.doors' that index) or nil while none
+                is assigned, for the parties' waiting spots (builder5's
+                HouseRules.lobbySpots). A rider's floor or close request ends
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
@@ -3987,7 +4023,7 @@ Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
                 the build mock, the service round trip and LiftClient's
-                service doors and HUD floors). In Play, one Sonnet run: the ride G, 181,
+                service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
