@@ -1,13 +1,15 @@
 # 23: 6b2, the reach, the extras and celebrity visits
 
 Phase 6b2 of docs/ROADMAP.md, from `docs/detail-notes/6b-design.md` (all 74 decisions).
-Builder: design1, who ran the user's design interview (the user, 2026-10-31: "design1 builds
-6b2", rec; "No compact needed"). Directed by `k-bbq-roblox-93`. Runs in parallel with 6b1
+Builder: builder4 (TestPlace4, placeId 132261704591630, Rojo port 34876). The user,
+2026-10-31: design1 stays a design session (its interview is the source); builder4 builds
+6b2. Directed by `k-bbq-roblox-93`. Runs in parallel with 6b1
 (brief 22: builder2, with builder3 and builder1 taking parts).
 
 ```text
-You are design1, now the 6b2 builder (director: k-bbq-roblox-93). Peers: builder1, builder2,
-builder3. Message builder2 directly about shared interfaces (it owns 6b1's food modules).
+You are builder4, the 6b2 builder (director: k-bbq-roblox-93). Peers: builder1, builder2,
+builder3; design1 is the user's design session (questions about design intent go through the
+director). Message builder2 directly about shared interfaces (it owns 6b1's food modules).
 
 Read first: docs/HANDOFF.md, docs/BUILDER.md (the process rules at its top), docs/ops/rules.md,
 docs/ops/rojo.md ("No more disconnects"), brief 22, then Workspace.README in full before any
@@ -20,9 +22,7 @@ Scope (6b-design.md's 6b2 split and addenda 2-4):
    autograph), the per-star photocards held for the session (6c saves them), CHEF ODA RYU at
    the pass, HEXA's guest set. Looks pass the outfit look-check.
 2. The terrace pojangmacha cart and its bartender (25, 29, 59, 68), placed through
-   render_plan.py with both checks passing; crop to the director before building. builder1
-   builds the cart and item 4's geometry after its brief 21 decor (brief 22 item 7); design1
-   owns the bartender's behaviour and the ordering.
+   render_plan.py with both checks passing; crop to the director before building.
 3. The three lower bar tablets with seat delivery (24, 19) and the place filter for them (30).
 4. The Sky Garden: the service lift's 181 stop with a new service door via skygarden_plan.py
    and its checks (27), the jeongja tablet (18) and the PINE CLOUD TEA SET.
@@ -37,11 +37,11 @@ against them; where 6b1 hasn't landed yet, write against the agreed interface an
 tests.
 
 Rules
-- Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-23-design1), on a branch;
+- Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-23-builder4), on a branch;
   nothing merges to main until the director releases MOONLIGHT for 6b2 (main reaches MOONLIGHT
   through Rojo).
-- Offline first. Studio: no test place is free yet; the director gives design1 the first one
-  that frees up. Never move a checkout; write sources via MCP.
+- Your test place is TestPlace4 (checkout detached at main, connected). Never move a checkout
+  or cause a Rojo disconnect; write sources via MCP.
 - Standing yes within this brief and 6b-design.md. Anything else goes to the director, who asks
   the user. No "builder proposes" leftovers: propose concrete answers through the director.
 - Keep it fun, no player restrictions; detail over low poly; no middle dot in game text;
