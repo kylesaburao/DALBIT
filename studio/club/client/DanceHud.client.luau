@@ -11,31 +11,30 @@
 -- Action priority on the character's Animator and keeps playing while walking and jumping; every chip
 -- toggles, so tapping the playing move (or DANCE in random mode) stops it, and so do sitting, leaving the
 -- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
--- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
--- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, every word in the house UI
--- kit's LabelFont (Kit.Display) in quiet uppercase with tracked headings, and UvViolet as the one accent, for
--- the active state only. The button is an eclipse: a dark disc with a bright rim (the edge discs' RingWidth)
--- that breathes with the club's Swell like the halo's glow (from the halo's own GlowMin on the ClubRig
--- script); with no Rig streamed in it stays full.
+-- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black, thin
+-- LedWhite hairlines like the halo's glow lines and the door's LED frame, every word through HudText
+-- (studio/player/client/HudText.luau: the house UI kit's LabelFont, in capitals, in one of Kit.Display's text
+-- roles: Primary lit, active or a value, Secondary at rest or a hint, Disabled while no move is uploaded), and
+-- UvViolet as the one accent, for the active state only. The button is an eclipse: a dark disc with a bright rim
+-- (the edge discs' RingWidth) that breathes with the club's Swell like the halo's glow (from the halo's own GlowMin
+-- on the ClubRig script); with no Rig streamed in it stays full.
 -- Place: the disc DANCE (EdgeName) at its place among the right-edge discs, from
--- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons: second,
--- over the settings gear every player has, so at the edge's middle), re-placed when the screen changes; its
--- panel opens to its left, centred on it as far as the screen's margins allow, and the hint stands under
--- it. While the GUI shows, the LocalPlayer's ShownAttribute is true (false otherwise), so the discs above it
--- in EdgeButtons count it only then.
--- Spacing is an 8-px grid with 4-px fine steps: PanelPadding inside the panel, SectionGap between its
--- sections (an LED rule at the middle of some), RowGap between chips and rows; layouts (UIListLayout,
--- UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move name plus
--- ChipPaddingX each side, and the panel's height follows its content.
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons, the discs present
+-- by Kit.Display.EdgePresence), re-placed when the screen or a disc's presence changes; its panel opens to its
+-- left, centred on it as far as the screen's margins allow, and the hint stands under it. While the GUI shows, the
+-- LocalPlayer's ShownAttribute is true (false otherwise), so the column counts it only then.
+-- Spacing is the house spacing system's (Kit.Display, in steps of Unit): PanelPadding inside the panel,
+-- SectionGap between its sections (an LED rule at the middle of some), RowGap between chips and rows;
+-- layouts (UIListLayout, UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move
+-- name plus ChipPaddingX each side, and the panel's height follows its content.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
--- them), the club box and the animation ids included; the font, the rim's width and the edge discs' order are
--- ReplicatedStorage.DalbitDisplay's (Kit.Display). Mirror of studio/club/client/DanceHud.client.luau in the
+-- them), the club box and the animation ids included; the text roles, the rim's width and the edge discs' order
+-- are ReplicatedStorage.DalbitDisplay's (Kit.Display). Mirror of studio/club/client/DanceHud.client.luau in the
 -- project folder; Rojo maps it to ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -44,6 +43,7 @@ local life = ReplicatedStorage:WaitForChild("ClubLife")
 local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
+local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
 local function cfg(name: string): any
 	return life:GetAttribute(name)
 end
@@ -71,15 +71,14 @@ local panelColor: Color3, ledColor: Color3, accent: Color3 = cfg("PanelColor"), 
 local stroke: number = cfg("StrokeThickness")
 local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
-local chipH: number, chipPadX: number, chipText: number = cfg("ChipHeight"), cfg("ChipPaddingX"), cfg("ChipTextSize")
-local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight")
+local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
+local labelH: number = cfg("LabelHeight")
 local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
 local speed: number = cfg("SliderDefault")
 local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
 
 local function animId(key: string): number
@@ -91,12 +90,6 @@ local function inBox(p: Vector3, lo: Vector3, hi: Vector3): boolean
 end
 local function inside(p: Vector3): boolean
 	return inBox(p, clubMin, clubMax) and not inBox(p, vestMin, vestMax)
-end
-
--- Tracked capitals for headings: Roblox text has no letter spacing, so Tracking (a string) goes between
--- the letters.
-local function tracked(text: string): string
-	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
 end
 
 -- GUI ------------------------------------------------------------------------------------------
@@ -129,35 +122,23 @@ local function hairline(inst: GuiObject): UIStroke
 	return s
 end
 
--- LED text at a fixed size on one line, so equal sizes share a baseline and nothing wraps or shrinks.
-local function styled(inst: TextLabel | TextButton, size: number)
-	inst.TextColor3 = ledColor
-	inst.FontFace = FONT
-	inst.TextSize = size
-	inst.TextScaled = false
-	inst.TextWrapped = false
-end
-
-local function label(parent: Instance, text: string, size: UDim2, textSize: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
+-- A label at the spacing system's LabelTextSize in `role`, on one line at a fixed size (HudText), so labels
+-- share a baseline and nothing wraps or shrinks.
+local function label(parent: Instance, text: string, size: UDim2, role: string): TextLabel
+	local l = HudText.new("TextLabel", nil, { text = text, size = "Label", role = role })
 	l.Size = size
-	l.Text = text
-	styled(l, textSize)
 	l.Parent = parent
 	return l
 end
 
--- A pill: clear glass with an LED hairline, its text in quiet capitals, ChipPaddingX clear of each end.
+-- A pill: clear glass with an LED hairline, its text at ChipTextSize (at rest, Secondary until refresh sets
+-- its state), ChipPaddingX clear of each end.
 local function pill(parent: Instance, text: string, size: UDim2): (TextButton, UIStroke)
-	local b = Instance.new("TextButton")
+	local b = HudText.new("TextButton", nil, { text = text, size = "Chip", role = "Secondary" })
 	b.Size = size
-	b.Text = string.upper(text)
-	b.AutoButtonColor = false
 	b.BackgroundColor3 = accent
 	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
-	styled(b, chipText)
 	corner(b, ROUND)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
@@ -173,9 +154,7 @@ end
 -- The eclipse button: at its EdgeSlot place on the right edge (set by rescale), clear of the thumbstick
 -- (bottom left) and the jump button (bottom right). A dark disc, "DANCE" centred by a list, a bright rim (the
 -- corona) as wide as the other edge discs' rings.
-local toggle = Instance.new("TextButton")
-toggle.Text = ""
-toggle.AutoButtonColor = false
+local toggle = HudText.new("TextButton")
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
 toggle.BackgroundColor3 = panelColor
@@ -191,29 +170,24 @@ toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
 toggleList.SortOrder = Enum.SortOrder.LayoutOrder
 toggleList.Parent = toggle
-local toggleEn = label(toggle, "DANCE", UDim2.new(), labelText)
+local toggleEn = label(toggle, "Dance", UDim2.new(), "Primary")
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 
-local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), labelText)
+local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), "Secondary")
 hint.AutomaticSize = Enum.AutomaticSize.X
 hint.AnchorPoint = Vector2.new(1, 0)
 hint.TextXAlignment = Enum.TextXAlignment.Right
-hint.TextTransparency = dimAlpha
 hint.Visible = false
 
--- The chips' width: the longest move name at ChipTextSize plus ChipPaddingX each side, rounded up to the
--- Grid; the panel's content is MoveColumns of them with RowGap between.
+-- The chips' width: the longest move name as shown at ChipTextSize plus ChipPaddingX each side, rounded up
+-- to the Unit; the panel's content is MoveColumns of them with RowGap between.
 local columns: number = cfg("MoveColumns")
-local fineStep: number = cfg("Grid")
+local unit: number = cfg("Unit")
 local chipW = 0
-local bounds = Instance.new("GetTextBoundsParams")
-bounds.Font = FONT
-bounds.Size = chipText
 for _, m in MOVES do
-	bounds.Text = string.upper(m[2])
-	chipW = math.max(chipW, TextService:GetTextBoundsAsync(bounds).X)
+	chipW = math.max(chipW, HudText.width(m[2], "Chip"))
 end
-chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
+chipW = math.ceil((chipW + chipPadX * 2) / unit) * unit
 local contentW = chipW * columns + rowGap * (columns - 1)
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
@@ -249,9 +223,9 @@ sheetList.SortOrder = Enum.SortOrder.LayoutOrder
 sheetList.Parent = sheet
 
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
--- UIScale). Only the settings gear stands before it in the list, and every player has it (an empty `has`).
-local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
-local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
+-- UIScale), among the discs present by Kit.Display.EdgePresence.
+local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap, RowGap = rowGap }
 
 -- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
 -- it and centred on it but kept ScreenMargin inside the screen's top and bottom (centred on the screen when
@@ -261,7 +235,7 @@ local function rescale()
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local slot = EdgeSlot.place(EDGE, DISC, {}, screenH, 1, SPACING) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	hint.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise + slot.size / 2 + rowGap)
 	local half = panel.AbsoluteSize.Y / uiScale.Scale / 2
@@ -309,24 +283,25 @@ local function gapBetween(ruled: boolean)
 	end
 end
 
--- A row of two labels at one size (so they share a baseline): the left one tracked capitals, the right one
--- quieter.
-local function row(parent: Instance, left: string, right: string): (Frame, TextLabel, TextLabel)
+-- A row of two labels at one size (so they share a baseline), each in its role: the left one a heading,
+-- the right one beside it.
+local function row(parent: Instance, left: string, leftRole: string, right: string, rightRole: string):
+	(Frame, TextLabel, TextLabel)
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
 	f.Size = UDim2.new(1, 0, 0, labelH)
 	f.LayoutOrder = nextOrder()
 	f.Parent = parent
-	local l = label(f, tracked(left), UDim2.fromScale(0.5, 1), labelText)
+	local l = label(f, left, UDim2.fromScale(0.5, 1), leftRole)
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	local r = label(f, right, UDim2.fromScale(0.5, 1), labelText)
+	local r = label(f, right, UDim2.fromScale(0.5, 1), rightRole)
 	r.Position = UDim2.fromScale(0.5, 0)
 	r.TextXAlignment = Enum.TextXAlignment.Right
-	r.TextTransparency = hairAlpha
 	return f, l, r
 end
 
-row(section(), "Eclipse", "DANCE")
+-- the title row: the club's name lit, what the panel is for quieter
+row(section(), "Eclipse", "Primary", "Dance", "Secondary")
 gapBetween(true)
 
 local grid = Instance.new("Frame")
@@ -355,18 +330,17 @@ local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chi
 randomButton.LayoutOrder = nextOrder()
 gapBetween(true)
 
--- A slider section: a tracked-capitals heading with its value (as "1.0×") on the right, RowGap above a
--- SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail is
--- inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
--- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps to step within min..max and calls onChange with the new value; the knob is set
--- directly so it follows the pointer.
+-- A slider section: a quieter heading (Secondary) with its value lit (Primary, as "1.0×") on the right, RowGap
+-- above a SliderHitHeight touch area with a dim LED rail, a brighter LED fill and a small eclipse knob. The rail
+-- is inset by the knob's radius and rim at both ends, so the knob stays inside the panel at min and max, and at
+-- the top, so the knob sits RowGap under the heading and the touch area reaches below the rail. Dragging snaps
+-- to step within min..max and calls onChange with the new value; the knob is set directly so it follows the
+-- pointer.
 local function slider(name: string, min: number, max: number, step: number, value: number, onChange: (number) -> ())
 	local box = section()
-	local _, _, valueLabel = row(box, name, "")
+	local _, _, valueLabel = row(box, name, "Secondary", "", "Primary")
 
-	local track = Instance.new("TextButton")
-	track.Text = ""
-	track.AutoButtonColor = false
+	local track = HudText.new("TextButton")
 	track.Size = UDim2.new(1, 0, 0, hitH)
 	track.BackgroundTransparency = 1
 	track.LayoutOrder = nextOrder()
@@ -399,7 +373,7 @@ local function slider(name: string, min: number, max: number, step: number, valu
 		local fraction = (v - min) / (max - min)
 		fill.Size = UDim2.fromScale(fraction, 1)
 		knob.Position = UDim2.fromScale(fraction, 0.5)
-		valueLabel.Text = string.format("%.1f×", v)
+		HudText.text(valueLabel, string.format("%.1f×", v))
 	end
 
 	local dragging = false
@@ -442,10 +416,12 @@ local randomOn = false
 local randomRound = 0 -- bumped on each random pick, so only the latest pick's timer acts
 local rng = Random.new()
 
--- Active (violet) or resting (LED hairline) look for a pill.
+-- Active (violet, its text Primary), resting (LED hairline, its text Secondary) or not uploaded (its ring
+-- dimmed to the Disabled role's transparency, its text Disabled) look for a pill.
 local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boolean)
 	tween(s, { Color = active and accent or ledColor, Transparency = active and 0 or ready and hairAlpha or dimAlpha })
-	tween(b, { BackgroundTransparency = active and activeFill or 1, TextTransparency = ready and 0 or dimAlpha })
+	tween(b, { BackgroundTransparency = active and activeFill or 1 })
+	HudText.role(b, if not ready then "Disabled" elseif active then "Primary" else "Secondary", fade)
 end
 
 local function refresh()
@@ -464,7 +440,7 @@ local function refresh()
 	pillState(randomButton, randomStroke, randomOn, not none)
 	hint.Visible = none and gui.Enabled
 	toggle.Active = not none
-	toggleEn.TextTransparency = none and dimAlpha or 0
+	HudText.role(toggleEn, if none then "Disabled" else "Primary", fade)
 	if none then
 		panel.Visible = false
 	end
@@ -656,6 +632,7 @@ if workspace.CurrentCamera then
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+EdgeSlot.watch(player, PRESENCE, rescale)
 -- ShownAttribute follows the GUI's Enabled, and the disc is placed afresh as it shows
 local function shown()
 	player:SetAttribute(cfg("ShownAttribute"), gui.Enabled)

@@ -186,8 +186,8 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   and on the
                   MoonFloors (150, 151, 181; G's concourse has its own
                   moon) the moon jar (Build/Moon, Kit.Moon.LiftHall, 64
-                  cells, about 435 parts; section 5) in a walnut ring
-                  above the floor number, its upper base disc carrying
+                  cells, about 437 parts; section 5) in its stainless
+                  bezel above the floor number, its upper base disc carrying
                   the hall's Moon light. Lit dramatic and dim (brief 13
                   items 23, 24): mostly dark under the slots' faint fill
                   (the Kit's darkest floor value shared among them) and an interior
@@ -230,10 +230,12 @@ Core south face   From the wall datum to two bands under the soffit, a
                   hanji field: the translucent cream
                   hanji in an oak grid of 6 x 3 cells across the core's 48,
                   lit from behind by glow sheets. In it, on the entry axis
-                  over the core door, the moon (the user, item 23.3): a
-                  round disc 16 across, its foot on the rafts' line 24
-                  above the main floor and its top 40 above it: a moon
-                  jar (Build/Moon, below) on a dark mount, its Moon light
+                  over the core door, the moon (the user, item 23.3) in
+                  its 16-square bay, centred 32 above the main floor (its
+                  bay's foot on the rafts' line 24): a moon jar
+                  (Build/Moon, below) in its bezel, sized (MOON_R, about
+                  7.47) so the bezel stops MOON_CLEAR inside the bay's
+                  oak members, on a dark mount, its Moon light
                   shining from its face like the light shaft's (section
                   8's third round form); no glass in front of it. The
                   four grid cells it covers are one bay, dark behind the
@@ -259,11 +261,22 @@ The moon          Build/Moon.build(parent, centre, radius, facing, front,
                   Lower, off centre by a percent or two of the radius),
                   each in its plan tone, the lower COPLANAR_SET inside
                   the upper at both ends; their round rims are the
-                  gently lopsided edge. Tiles: greedy rectangles of one
-                  tone over the cells wholly inside a half, all faces in
-                  one plane. A plan is a number of cells across, so a
-                  moon's part count is its plan's at any radius: 32
-                  cells 184 parts, 48 313, 64 435, 96 1,058. The hall's
+                  gently lopsided edge. Round it, the bezel (brief 15
+                  item 35): a slim mounting ring in the lift doors' dark
+                  brushed stainless (Kit.Finish.MoonBezel), a disc round
+                  each half Kit.Moon.BezelW (half the lift architrave)
+                  wider, so its width is even round the lopsided
+                  outline; its face Kit.Moon.BezelD behind the bases'
+                  faces, its back as far in front of theirs, no two of
+                  the four discs on one plane. A caller sizes the moon
+                  by Kit.Moon.radius(extent), the radius whose bezel
+                  reaches extent (Kit.Moon.reach). Tiles: greedy
+                  rectangles of one tone over the cells wholly inside a
+                  half, all faces in one plane. A plan is a number of
+                  cells across, so a moon's part count is its plan's at
+                  any radius: 32 cells 186 parts, 48 315, 64 437, 96
+                  1,060 (the bases and the bezel's two discs
+                  included). The hall's
                   moon uses Kit.Moon.Hall (96 cells), the lift halls'
                   Kit.Moon.LiftHall (64). Neon (the section 9
                   exception), each tone times its use's Scale;
@@ -1020,10 +1033,10 @@ turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
 (DECISIONS "ECLIPSE detail" 16), round high-tops, cocktail
 tables and stools that echo the halo's rings and the corona overhead, and the
 drink-ledge rings round its columns. The third recorded exception is the
-hall's moon (the user, items 23.3 and 33): a round disc 16 across on the core's
-south face, from 24 to 40 above the main floor, a glowing moon jar (Build/Moon,
-section 5) whose two halves make its outline gently lopsided, as a hand-thrown
-jar's; the brand is moonlight, and a round form over the entrance is the one
+hall's moon (the user, items 23.3, 33 and 35): a round form in a 16-square bay
+on the core's south face, from 24 to 40 above the main floor, a glowing moon jar
+(Build/Moon, section 5) in a slim stainless bezel, whose two halves make its
+outline gently lopsided, as a hand-thrown jar's; the brand is moonlight, and a round form over the entrance is the one
 place on the main floor a curve earns. The stair's
 landing pendant echoes it in opal globes (balls). The rest of the building
 stays square.
@@ -1275,6 +1288,12 @@ Staff cues        The place's owner and the members of group 802018614
                   over 20 s and holds it; Cycle eases back to the
                   automatic day on the shared clock, which is set once
                   at the server's start (DECISIONS 5d-31).
+Event nights      Every third night the sky passes into (nights 3, 6,
+                  9 ..., counted from the server's start, a hold stopping
+                  the count; Kit.Atmosphere.EventNights) is an event night,
+                  from dusk (the Blue key, ClockTime 18.45) to dawn (the
+                  Dawn key, 5.55): Kit.Atmosphere.Night, the rain's night
+                  too. See section 15 (DECISIONS 5q-en).
 
 
 10. GREENERY
@@ -1751,7 +1770,8 @@ does not build them, so the Building snapshot is unchanged.
         by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
-        DanceShown is true, so the discs above it count it only then.
+        DanceShown is true, so the edge column counts it only then
+        (Kit.Display.EdgePresence).
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the
@@ -1880,11 +1900,43 @@ ReplicatedStorage.DalbitDisplay: black glass (Palette.Water's colour) at
 GlassTransparency with a faint LED edge, cool-white LED text and lit rings
 (Palette.LedWhite's colour), unlit text at LedDim, flush black-glass buttons
 with a thin ring (RingWidth px) that lights on the selected, queued or active
-option; digits in the dot font (Press Start 2P, Latin only), words and
-Korean in the label font (the sign type's family, GothamSSm Medium); the
-direction arrow and the door symbols drawn as dot bitmaps (Arrow, DoorOpen,
-DoorClose), the arrow stepping ArrowTravel of its height each ArrowPeriod
-while its car moves. Each UI keeps its own sizes in its own Kit block.
+option. On the lifts' 3D displays (SurfaceGuis): digits in the dot font
+(Press Start 2P, Latin only), the direction arrow and the car panels' door
+symbols drawn as dot bitmaps (Arrow, DoorOpen, DoorClose), the arrow
+stepping ArrowTravel of its height each ArrowPeriod while its car moves.
+Screen UI has no dots and one face: every screen text is made and set
+through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
+HudText.luau): the label font (the sign type's family, GothamSSm Medium),
+in capitals (only a player's typed words and a track's title keep their
+case, marked HudText.Keep.Typed or Track), at one of Kit.Display's text
+sizes (Chip 14, Label 12, Title 28, Message 18), in one of its text
+roles, each a colour and a TextTransparency: Primary (lit, active, a
+value: Led at 0), Secondary (at rest: Led at LedDim), Disabled (Led at
+0.8) and Inverted (InvertInk on InvertField). A state change switches the
+role. HudText also scales an edge disc's word to the HUD scale
+(HudText.scale) and sets a label of several lines (its `lines` option:
+AutomaticSize Y, LineHeight 1.2). Rings and plates have roles too, set
+through HudText: ring roles (a RingWidth line round a disc, key or chip,
+Ring<Role> at Ring<Role>Transparency): Rest (Ring at 0.6), Lit (RingLit at
+0), Strong (at rest over a busy scene, photo mode's keys: Ring at 0.2) and
+Disabled (Ring at 0.8), by HudText.ring and HudText.ringRole; plate roles
+(Glass with its GlassEdge line): Panel (0.15, the edge at 0.7) and Solid
+(near opaque behind text over a busy scene, photo mode's overlay: 0.05, the
+edge at 0.3), by HudText.plate. Screen glyphs (the lift HUD's arrow and
+door symbols) are round-ended bars GlyphWeight thick in a role's colour;
+the settings gear is a ring GlyphWeight thick with six square-ended teeth.
+Spacing
+(the spacing system): every screen UI's spacing and box sizes are whole
+multiples of Kit.Display.Unit (4 px at ReferenceHeight 720), scaled
+together by each UI's UIScale (the viewport's height over 720, within 0.7
+to 1.4): ScreenMargin 16, ButtonSize (an edge disc) 64, ButtonGap 16,
+PanelPadding 20, SectionGap 16, RowGap 8, ChipHeight 36, ChipPaddingX 12,
+LabelHeight 16, SliderHitHeight 32, KnobSize 20, CornerRadius 12,
+GlyphWeight 4. The HUDs' Kit blocks copy them (Kit.displaySpacing) and
+keep only what is theirs. studio/gates/tests/screen_text_test.py checks
+offline that no screen client makes or sets text (its size and line
+height too) outside HudText (the 3D
+displays' lines in LiftClient are marked "3D display" and skipped).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -1893,16 +1945,16 @@ session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
-(above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 29)
+(right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
 AUTO in one row; the staff tools (below); TELEPORT, a chip per lift floor lowest first, three to a
-row: G STREET 150 LOWER 151 DALBIT over 181 GARDEN (Panel.Teleports and
-TeleportLabels, from Kit.Lifts.Floors' keys and short names). The panel is
+row: G STREET 150 LOWER 151 DALBIT over 181 SKY GARDEN (Panel.Teleports
+and TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the
+lift HUD shows each floor). The panel is
 as wide as its widest set of chips (the longest track title, one to a
 row); the list stands at most Panel.MaxHeight (0.65) of the screen, never
 past its top, and scrolls beyond that, so on a phone TIME shows and the
@@ -1931,13 +1983,19 @@ in the panel's list, between RAIN and TELEPORT, every word English. MUSIC
 HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
 paused), then a chip per track of the zone's list in force, by its short
 title (Kit.trackTitle: the library name without its credit), the playing
-one lit (section 14). CROWD: LOW NORMAL BUSY, the level in force lit; it
-sets ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
-owns it). EVENT: one chip, lit while the event mode is on. On, the server
-keeps the sky cue, the hall's and ECLIPSE's lists, the crowd level and
-ServerStorage.DalbitClub's Event, then sets the sky to Night, both zones to
-their party lists, the crowd to Busy and the club's Event true (b4's
-dancers); pressed again, it puts back what it kept (Kit.Atmosphere.Event).
+one lit (section 14). CROWD: one choice in one row, LOW NORMAL BUSY
+EVENT, one lit, and the heading names it on the right (BUSY, EVENT; the
+pure ReplicatedStorage.DalbitSky.CrowdRow). A level sets
+ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
+owns it). EVENT turns the event mode on: the server keeps the sky cue, the
+hall's and ECLIPSE's lists, the crowd level and ServerStorage.DalbitClub's
+Event, then sets the sky to Night, both zones to their party lists, the
+crowd to Busy and the club's Event true (b4's dancers). A level pressed
+while it is on ends it first, putting back what it kept with the crowd at
+that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
+EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
+LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is lit, the levels are Disabled and take no press, and the
+reason stands under the heading.
 BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
 SEND (or Enter). The server folds the text onto one line, filters it for
 broadcast (TextService FilterStringAsync, then
@@ -1948,18 +2006,46 @@ a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
 that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
-("Event", On or Off) and ("Banner", text), through the same request as
+("Event", On; /event also Off) and ("Banner", text), through the same request as
 the sky's: staff only, 0.5 s apart, values read by
 ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
 ("/event" alone flips it).
+Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
+a night each time the sky goes from day to night (the Blue key): the cycle
+running into it, a staff jump into it, or a hold's release into it. A hold
+stops the count, and a move within the night or the day counts none, so
+skipping ahead through nights counts them and a jump back within a night
+stays in it. Each server counts from its own start. SkySync's NightCount
+and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
+and whether the sky is dark, for the EVENTS dialog and the club's DJs; the
+one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at, dark,
+dusks, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
+the event mode goes on by itself at its dusk, through the same
+StaffRules.event as the EVENT chip, except that the sky cue stays as it is
+(the night's rain and moon carry on), and every player's Banner shows
+EventNights.Banner. When the sky leaves that night (its dawn, or a staff
+jump into the day) it ends and puts back what it kept, the sky staying on
+the cue in force; held in the night it goes on. While it runs it is locked:
+SkySync's EventLocked (EventNights.LockAttribute) is true and the server
+refuses the Event and Crowd requests (the EVENT chip, /event, the CROWD
+levels, /crowd, so a level can't end it either), dropped without a reply;
+the Panel carries LockAttribute and LockReason ("EVENT NIGHT: LOCKED UNTIL
+DAWN"), EventNights' own, for the CROWD row. Sky cues are never locked. A
+staff event already on at an event night's dusk is taken over (the party
+put back in force, what it kept kept) and ends with that night; one started
+on any other night runs until staff end it. A staff event holds the sky at
+Night, so the count waits while it runs. The server follows the sky at each
+cue and every EventNights.tick (1 s), when it takes StaffRules.nightEvent's
+step; the lock is StaffRules.staffEvent, staffCrowd and refused (offline
+tests studio/sky/tests/nights.luau).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
-disc "Emote" on the right edge (its place in Kit.Display.EdgeButtons,
-over the gear, DANCE while the dance HUD shows it (the DanceShown attribute)
-and STAFF for staff; placed by EdgeSlot) or by the key B (Kit.Emotes.Key); a tap works on
+disc EMOTE on the right edge (its place in Kit.Display.EdgeButtons,
+over the gear, STAFF for staff and DANCE while the dance HUD shows it;
+placed by EdgeSlot, section 29) or by the key B (Kit.Emotes.Key); a tap works on
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
@@ -2542,7 +2628,7 @@ inside them, props in each zone's Props folder:
              hangers, G2), the kitchen's east wall (12 high) with its door
              leaf open flat against it; no Furniture folder (the slice's
              two tables build in Main/Dining). Zones (parts, offline): Hall
-             2,043 + Props 400 (host desk and wordmarks, DJ, channels with
+             2,045 + Props 400 (host desk and wordmarks, DJ, channels with
              cubes, standing tables, the waiting lounge, meat fridge,
              coffee bar, living and wine walls, head planters, vase
              plinths, seokdeung, the hanji field and moon, the hanji
@@ -2982,10 +3068,11 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
-                settle) and LiftGui (the HUD's pure layout and the dot
+                settle) and LiftGui (the HUD's pure layout, its glyphs'
+                bars and the arrow's glide, and the 3D displays' dot
                 arrow's march; tested offline by studio/lifts/tests/
-                hud.luau). Values in Kit.Lifts; the HUD's look in
-                Kit.Display.
+                hud.luau). Values in Kit.Lifts; the HUD's look, spacing
+                and text in Kit.Display.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then
@@ -3077,28 +3164,36 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A panel at the screen's left (Kit.Lifts.Hud.Side),
-                centred in the usable height (under the topbar's inset)
-                and 0.45 of it tall, shown only while the player's
-                attribute LiftCar names a car, in the house UI kit's look
-                (Kit.Display, section 15): black glass with a faint LED
-                edge; the current floor in the label face (LabelFont)
-                and the dot-drawn arrow, which steps two dot rows a second
-                in the car's direction while it rides, every arrow in step
-                on the shared clock, and stands still otherwise; a flush
-                black-glass button per floor (its number and its English
-                name in the label face; one column, the highest first), lit while called (its ring and labels full
-                LED; the rest a dim ring and dim labels); door open and
-                close, their symbols in the arrow's dots. Under
+HUD             A panel ScreenMargin in from the screen's left
+                (Kit.Lifts.Hud.Side), centred in the usable height
+                (under the topbar's inset), shown only while the
+                player's attribute LiftCar names a car, in the house UI
+                kit's look, spacing and text (Kit.Display, section 15):
+                black glass with a faint LED edge and rounded corners;
+                the title, the current floor at TitleTextSize and the
+                arrow (a chevron on a stem of round-ended bars), which
+                glides ArrowGlide of its height in the car's direction
+                each ArrowPeriod while it rides, fading in and out, every
+                arrow in step on the shared clock, and rests full
+                otherwise; a pill per floor (its number and its English
+                name; one column, the highest first), lit while called
+                (its ring RingLit, its labels Primary; the rest a dim
+                ring and Secondary labels); door open and close (a bar
+                with a chevron each side pointing out or in), Secondary.
+                Every floor button is ChipHeight tall and as wide as the
+                widest number and name with ChipPaddingX each side, RowGap
+                between buttons, SectionGap between the title, the floors
+                and the door row, PanelPadding round them. Under
                 Hud.SmallBelow (420 px of usable height: a phone) the small
-                layout: the floors in 2 columns, 0.55 of the height, 0.35
-                up from the bottom (clear of the thumbstick's ring): at 324
-                px a panel 178 x 196 px, a floor button 30.8 x 87 px (on
-                the desktop at 600 px, 270 x 148.5 and 31.9 x 136.6),
-                computed offline, not yet measured in Studio. Re-chosen
-                while the HUD is open. Buttons fire LiftRequest; the server
-                honours it only from inside that car. Sized in shares of
-                the screen.
+                layout: the floors in 2 columns (the door buttons then as
+                wide as a floor button), its bottom 0.35 of the height up
+                (clear of the thumbstick's ring). Computed offline (hud
+                .luau, measured widths estimated): at 844 x 390 (scale
+                0.7) a panel 246 x 157 px with 5.6-px gaps and an 11.2-px
+                margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
+                11.2-px gaps; not yet captured in Studio. Buttons fire
+                LiftRequest; the server honours it only from inside that
+                car.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
@@ -3493,16 +3588,15 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
               the tap and the restore bookkeeping). Offline tests:
               studio/player/tests/photo.luau.
-On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
-              the right-edge discs (Kit.Display.EdgeButtons, placed by
-              EdgeSlot), counting STAFF only for staff and DANCE only
-              while it shows (the LocalPlayer's DanceShown, in the club). Off: P again, the overlay's EXIT, a death, a
+On and off    P (Key; nothing else binds it) or the PHOTO disc, under EVENTS
+              among the right-edge discs (Kit.Display.EdgeButtons, placed
+              by EdgeSlot, section 29). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
-              stays in place dimmed (label and ring at the house HUDs'
-              DisabledTransparency, 0.8) and takes no press until the
-              player leaves the car.
+              stays in place dimmed (its word in the Disabled text role,
+              its ring in the Disabled ring role) and takes no press
+              until the player leaves the car.
 Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               Keep's (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI
@@ -3537,20 +3631,23 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, English only). One plate of
-              black glass (Glass at PlateTransparency 0.05, near opaque;
-              its GlassEdge line at 0.3 on all four sides, square) 16 px
-              (ScreenMargin) under the top middle, holding the controls row
-              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
-              Ring at 0.2) over the keyboard's or the touch screen's hint;
-              on touch UP over DOWN on a plate of their own at the bottom
-              right. Every text, the hint's too, is LabelFont in full Led
-              (transparency 0, keys at rest too) at 24 px at the
-              ReferenceHeight (16.8 on a phone at MinScale), each letter
-              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
-              48 px tall. A tap or click on empty screen hides or shows the
-              overlay for a clean shot; the mouse pointer shows only with it.
-              The text values move to Kit.Display's text roles when those land.
+Overlay       The house UI kit (Kit.Display, English only), every text
+              through HudText. One plate of black glass in the Solid plate
+              role (near opaque, its GlassEdge line plain on all four sides,
+              square) ScreenMargin (16 px) under the top middle, holding the
+              controls row (EXIT, SPEED and FOV with minus and plus keys,
+              each ring in the Strong ring role, stronger than Rest for
+              readability) over the keyboard's or the
+              touch screen's hint; on touch UP over DOWN on a plate of their
+              own at the bottom right. Every text, the hint's too, is in the
+              Primary role (full Led, keys at rest too) at HudText's Control
+              size (ControlTextSize 24; 16.8 px on a phone at MinScale). Keys
+              48 px tall (12 Units); each key and readout as wide as its
+              widest words (HudText.width) plus ChipPaddingX each side,
+              rounded up to Unit. The PHOTO disc's word is Secondary at
+              LabelTextSize, as the other discs', and Disabled in a car. A
+              tap or click on empty screen hides or shows the overlay for a
+              clean shot; the mouse pointer shows only with it.
 ]==]
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
@@ -3583,30 +3680,40 @@ Changes       SettingsChange (name, value): a known name, its type, a
               attribute on the LocalPlayer) and sends it at that rate,
               always ending on its last value.
 Panel         A gear disc in the house UI kit's look (Kit.Display: black
-              glass, a ring lit while open, the gear in LED dots) on the
+              glass, a ring lit while open, the gear a ring and six
+              square-ended teeth proud of it, Secondary until the player's
+              settings arrive, then Primary) on the
               right edge at its place among the edge discs the player has
-              (Kit.Display.EdgeButtons: first, so lowest, one step under
-              the edge's middle), in the dance HUD's form and scale, placed by
+              (Kit.Display.EdgeButtons: first, so lowest in the column),
+              in the edge discs' form and the HUD scale, placed by
               EdgeSlot (below). The panel opens to its left: SETTINGS,
               three sliders (drag or tap, LED fill, percent as "100%" in
               the label font) and the REDUCE MOTION chip (lit while on);
               it scrolls when the screen is shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Dance, Staff, Emote, Photo) are all placed
-              by one pure module, ReplicatedStorage.DalbitPlayer.EdgeSlot:
-              rows ButtonSize + ButtonGap apart from one step under the
-              edge's middle up, as many as stay ScreenMargin under the
-              screen's top, a disc the player lacks or that is hidden
-              taking no place (STAFF, for everyone but staff; DANCE,
-              outside the club, which the discs above it read from the
-              LocalPlayer's DanceShown). So in ECLIPSE the gear stands
-              under DANCE, which is at the edge's middle; elsewhere the
-              gear keeps that lowest spot and the rest close up over it.
-              When the rows run out the order continues one column further
-              in, from its top down (then up the next): a desktop or
-              tablet holds every disc in one column (five rows); on a
-              landscape phone (four rows) only staff in the club see PHOTO
-              one column in, beside EMOTE.
+              first: Settings, Staff, Dance, Emote, Photo, Events) are all
+              placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
+              which owns which discs are present too: Kit.Display.
+              EdgePresence names the ones that come and go and the
+              LocalPlayer attribute that shows each (STAFF by SkyStaff, for
+              staff; DANCE by DanceShown, in the club); every other disc is
+              always present. Each disc's client calls EdgeSlot.watch once
+              (re-placing when a presence attribute changes) and
+              EdgeSlot.place with EdgeSlot.shown on every rescale. The
+              present discs stand in rows ButtonSize + ButtonGap apart, in
+              order upward, the column centred on the edge's vertical
+              middle, so the rest close up and recentre when one goes. A
+              column holds the rows that stay ScreenMargin inside the
+              screen's top and bottom; when the present discs don't fit one
+              column at ButtonGap the gap tightens to RowGap, and only when
+              they don't fit at that either does the edge column fill and
+              the rest continue one column further in, from its top down
+              (then up the next), each column centred on the middle. A
+              desktop or tablet holds all six in one column at ButtonGap; a
+              landscape phone (844 x 390, the smallest supported screen)
+              holds all six at RowGap; a shorter screen spills. EVENTS has its
+              slot (Kit.Events.EdgeSelf) before its client exists, so the
+              column keeps its place at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local

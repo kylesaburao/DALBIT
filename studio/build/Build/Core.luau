@@ -121,8 +121,8 @@ end
 -- The end wall's hanji panel over plan span a0..a1 on the back wall's face at c (facing `out`), PANEL_Z0 to PANEL_Z1
 -- over the floor zF: a walnut frame FRAME_W wide and CLAD_D deep round a LiftHallGlow sheet on the wall (its Panel
 -- light toward the hall) and a hanji pane (Finish.Hanji) at the frame's mid-depth; with `moon`, the moon (moonDisc,
--- Build/Moon's moon jar, sized and placed by Kit.LiftHall.moon) in a walnut ring MOON_RING wide. The frame and pane
--- are wall cladding (locked); the lit sheet, the moon and its ring are left editable.
+-- Build/Moon's moon jar in its stainless bezel, sized and placed by Kit.LiftHall.moon). The frame and pane are wall
+-- cladding (locked); the lit sheet and the moon are left editable.
 local function hanjiPanel(m, a0, a1, c, out, zF, moon)
 	local z0, z1 = zF + LH.PANEL_Z0, zF + LH.PANEL_Z1
 	local w, d = LH.FRAME_W, LH.CLAD_D
@@ -140,7 +140,6 @@ local function hanjiPanel(m, a0, a1, c, out, zF, moon)
 		local x, zm, R = LH.moon(a0, a1)
 		local zc = zF + zm
 		local back, front = c + out * (d / 2 + D.FABRIC_T / 2), c + out * d
-		Kit.tube(m, "MoonRing", x, back, zc, x, front, zc, R + LH.MOON_RING, F.LiftHallWalnut, { decor = true })
 		moonDisc(m, { x, back, zc }, R, out, front + out * D.COPLANAR_SET)
 	end
 	return locked
