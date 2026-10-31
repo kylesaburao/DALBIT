@@ -466,6 +466,20 @@ Kit.Sound.Assets = {
 		why = "the club's set: five minutes of deep house techno", volume = 0.8 },
 	EclipseMinimalTechno = { id = 95955214052101, name = "Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat)",
 		why = "the club's set: futuristic, restrained minimal techno", volume = 0.8 },
+	-- ECLIPSE's hard techno (Kit.Sound.Party.Eclipse; the user's picks, brief 18 §5 item 9), at the club set's volume
+	EclipseIndustrialHeartbeat = { id = 140420168611046,
+		name = "Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser)",
+		why = "the club's hard set: five minutes of dark industrial techno for a sustained peak", volume = 0.8 },
+	EclipseGravityPulse = { id = 80998757630565,
+		name = "Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive)",
+		why = "the club's hard set: hard, driving industrial techno", volume = 0.8 },
+	EclipseDarkMatter = { id = 135249159607746, name = "DARK MATTER Hard Techno (DistroKid, ZAVRO)",
+		why = "the club's hard set: dark hard techno", volume = 0.8 },
+	EclipseAcidWasteland = { id = 96098552379356,
+		name = "Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis)",
+		why = "the club's hard set: raw industrial techno with an acid line", volume = 0.8 },
+	EclipseHardstyle = { id = 1839246774, name = "Hardstyle (APM, Kosinus)",
+		why = "the club's hard set: the library's own hardstyle-leaning techno", volume = 0.8 },
 	DjPartyMesmerize = { id = 86296207348812, name = "Mesmerize (APM, Joshua Thomas Weller)",
 		why = "the hall's event set (the user's pick): hypnotic analog melodic techno, dark to warm", volume = 0.5 },
 	DjPartyMoon = { id = 138773736757090, name = "Moon (APM, Joshua Thomas Weller)",
@@ -703,7 +717,8 @@ Kit.Sound.Rooms = {
 
 -- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
 -- Assets its music player plays in turn, the first being the sound Build names the player by. The
--- server (ServerScriptService.DalbitSound) shuffles each list, plays all of it before any repeats and
+-- server (ServerScriptService.DalbitSound) shuffles each zone's list (its Kit.Sound.Rotation list: this one, with a
+-- party list mixed in where Kit.Sound.PartyShare has one), plays all of it before any repeats and
 -- never one track twice running, times each track by its length on the server clock and publishes
 -- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
 -- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
@@ -734,18 +749,43 @@ Kit.Sound.Staff = {
 	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
 	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
 }
--- The event mode's party playlists (brief 18 §5 item 1): per zone, the tracks it plays while the event is on, in
--- place of its Kit.Sound.Playlists list. ECLIPSE: the user's three, each with its cue map. The hall: the user's
--- audition of upbeat house tracks goes here; until then it plays ECLIPSE's set (the fallback the user chose)
+-- The event mode's party playlists (brief 18 §5 items 1 and 9): per zone, the tracks it plays while the event is on,
+-- in place of its normal-night list (Kit.Sound.Rotation); the user's picks from the audition
+-- (docs/ops/audio-audition.md). ECLIPSE: the hard techno set. The hall: two melodic techno tracks
 Kit.Sound.Party = {
-	Eclipse = { "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse" },
-	Dj = { "DjPartyMesmerize", "DjPartyMoon" }, -- the user's picks from the audition (docs/ops/audio-audition.md)
+	Eclipse = { "EclipseIndustrialHeartbeat", "EclipseGravityPulse", "EclipseDarkMatter", "EclipseAcidWasteland",
+		"EclipseHardstyle" },
+	Dj = { "DjPartyMesmerize", "DjPartyMoon" },
 }
 for zone, list in Kit.Sound.Party do
 	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
 	for _, key in list do
 		assert(Kit.Sound.Assets[key], "Kit.Sound.Party." .. zone .. ": no asset " .. key)
 	end
+end
+-- The party list mixed into a zone's normal nights (brief 18 §5 item 9): per zone, the share of plays its
+-- Kit.Sound.Party list takes while the event is off, never one of its tracks right after another (DalbitSound.Shuffle).
+-- The share is of plays, not of time: it is what the server's draw sets directly, and it holds whatever the tracks'
+-- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set
+Kit.Sound.PartyShare = {
+	Eclipse = 0.3,
+}
+for zone, share in Kit.Sound.PartyShare do
+	assert(Kit.Sound.Party[zone], "Kit.Sound.PartyShare." .. zone .. ": no party list")
+	assert(share > 0 and share <= 1 / 2, "Kit.Sound.PartyShare." .. zone .. ": not above 0 and at most half")
+end
+-- Each zone's normal-night list, the one its music starts on and the event mode puts back: its Kit.Sound.Playlists
+-- list, followed by its party list where it has a Kit.Sound.PartyShare
+Kit.Sound.Rotation = {}
+for zone, list in Kit.Sound.Playlists do
+	local rotation = table.clone(list)
+	if Kit.Sound.PartyShare[zone] then
+		for _, key in Kit.Sound.Party[zone] do
+			assert(not table.find(list, key), "Kit.Sound.Party." .. zone .. ": " .. key .. " is on its own playlist too")
+			table.insert(rotation, key)
+		end
+	end
+	Kit.Sound.Rotation[zone] = rotation
 end
 for _, zone in Kit.Sound.Staff.zones do
 	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
@@ -5013,8 +5053,8 @@ for _, name in {
 } do
 	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
 end
--- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
--- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
+-- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
+-- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
 -- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
 -- rig's loudness detector. Each string is b4's measured "High confidence only (no builds)" list, verbatim from
@@ -5028,10 +5068,13 @@ Kit.ClubLife.Cues = {
 	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
 }
 for key in Kit.ClubLife.Cues do
-	assert(table.find(Kit.Sound.Playlists.Eclipse, key), "Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist")
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
+		"Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist or party list")
 end
-for _, key in Kit.Sound.Playlists.Eclipse do
-	Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
+	for _, key in list do
+		Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+	end
 end
 -- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
 -- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)

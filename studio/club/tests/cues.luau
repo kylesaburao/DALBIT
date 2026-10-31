@@ -2,9 +2,10 @@
 -- the maps' data (docs/ops/release-check.md). Run from the repo root:
 --     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
 --       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
--- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings and Kit.Sound.Playlists.Eclipse), of b4's
--- measured cue lists and the file names in their folder (the loudness logs, <key>.csv). The test of the real maps
--- fails when a Cues key is not on ECLIPSE's playlist, when a Kit string is not its track's "High confidence only (no
+-- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings, Kit.Sound.Playlists.Eclipse and
+-- Kit.Sound.Party.Eclipse: ECLIPSE's playlist, below, is both), of b4's measured cue lists and the file names in their
+-- folder (the loudness logs, <key>.csv). The test of the real maps fails when a Cues key is not on ECLIPSE's playlist,
+-- when a Kit string is not its track's "High confidence only (no
 -- builds)" string in cues.md, when an entry doesn't read, or when its count is not that track's high-confidence rows
 -- other than builds. It warns (and passes) for a playlist track with no map, which plays on the rig's loudness
 -- detector, for a track with no log, and for a cues.md section or log of a key off the playlist; each message points
@@ -333,8 +334,15 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 	for key, map in string.gmatch(block, "(%w+) = \"([^\"]*)\"") do
 		kit[key] = map
 	end
-	local playlist = string.match(kitSrc, "\n\tEclipse = { (\"[^}]*\") },")
-	truthy(playlist, "no Kit.Sound.Playlists.Eclipse in Kit")
+	-- every track ECLIPSE plays: its playlist and its party list (the event mode's, mixed into its normal nights)
+	local lists = {}
+	for _, name in { "Playlists", "Party" } do
+		local listBlock = string.match(kitSrc, "\nKit%.Sound%." .. name .. " = {\n(.-)\n}")
+		local list = listBlock and string.match(listBlock, "\tEclipse = { (\"[^}]*\") },")
+		truthy(list, "no Kit.Sound." .. name .. ".Eclipse in Kit")
+		table.insert(lists, list)
+	end
+	local playlist = table.concat(lists, ", ")
 	local files, onList, problems = {}, {}, {}
 	for name in string.gmatch(cueFiles, "[^\n]+") do
 		files[name] = true
@@ -382,8 +390,8 @@ test("the real maps: each Kit string is cues.md's high-confidence string, every 
 	end
 	for key in kit do
 		if not onList[key] then
-			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse (remove its map, or add the "
-				.. "track to the playlist)")
+			problem(key .. ": in Kit.ClubLife.Cues but not on Kit.Sound.Playlists.Eclipse or Party.Eclipse (remove its "
+				.. "map, or add the track to a list)")
 		end
 	end
 	for key in string.gmatch(cuesMd, "\n### (%w+)\n") do

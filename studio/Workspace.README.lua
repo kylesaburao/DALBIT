@@ -1582,10 +1582,15 @@ faders 0 as built; every 0.5 s the server sets them to the rain level
 (ReplicatedStorage.DalbitSky.RainLevel, the sky's own formula) and lifts the
 portal's wind by up to half.
 Playlists (DECISIONS 5d-4, 5d-10, 5d-36): each music zone's player (Dj,
-Dining, Hwa, Eclipse, Umbra) plays the tracks of Kit.Sound.Playlists, four or
-five each, in a server shuffle (every track once before any repeats, never
-one twice running), timed on the server clock; every client seeks to the
-shared moment, late joiners included. The next track is loaded 20 s
+Dining, Hwa, Eclipse, Umbra) plays the tracks of its Kit.Sound.Rotation
+list, its Kit.Sound.Playlists list (four or five each) and, for ECLIPSE,
+its hard techno set too, in a server shuffle (DalbitSound.Shuffle: every
+track once before any repeats, never one twice running), timed on the
+server clock; every client seeks to the shared moment, late joiners
+included. ECLIPSE's normal night mixes in its Kit.Sound.Party list (the
+five hard techno tracks, DECISIONS 5q-b3-5) at Kit.Sound.PartyShare, 30%
+of the plays (of plays, not of time), and never plays one hard track right
+after another; the club set takes the rest. The next track is loaded 20 s
 (Kit.Sound.Sync.lead) before the current one ends, on the server and, from
 its NextAsset attribute, on every client, so the change has no gap; one that
 doesn't load is dropped and the next drawn. The tracks were picked by
@@ -1600,14 +1605,18 @@ PausedAt, so every copy plays on in step, and the next track loads on time
 from the new start. A skip or pick plays at once, paused or not. ClubRig
 doesn't step ECLIPSE's cue reader while PausedAt is set, so no cue fires in
 a pause and the map carries on from the same place. The event mode swaps
-the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE:
-EclipseDarkTechno, EclipseDarkHouse, EclipseTechnoPulse; the hall:
-ECLIPSE's set until the user's audition of house tracks) and back; a track off a zone's own list plays at
-that zone's built track's volume.
+the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE: the hard set
+alone, EclipseIndustrialHeartbeat, EclipseGravityPulse, EclipseDarkMatter,
+EclipseAcidWasteland and EclipseHardstyle; the hall: DjPartyMesmerize and
+DjPartyMoon) and back, to the normal mix; a track off a zone's
+Kit.Sound.Rotation list plays at that zone's built track's volume. Every
+track ECLIPSE plays may have a cue map (Kit.ClubLife.Cues); the hard set's
+are pending, and a track with none runs ClubRig on its loudness detector.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
-        DJ), Ambience (ModuleScript: the walla, the rain faders, the
+        DJ), Shuffle (ModuleScript: the draw, pure, which
+        studio/sound/tests/shuffle.luau tests), Ambience (ModuleScript: the walla, the rain faders, the
         one-shots; publishes Footsteps) and Sound (the Script that starts
         both).
   ReplicatedStorage.DalbitSound    MusicSync and Footsteps (Scripts with
