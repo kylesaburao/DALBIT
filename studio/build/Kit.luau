@@ -10155,14 +10155,14 @@ end
 
 -- The updraft (brief 30, README section 32; DECISIONS b30): the wind that carries a player back from every fall edge,
 -- the one jump-prevention measure in the building. ServerScriptService.DalbitPlayer.Updraft derives the edges from
--- Plan and SkyGardenPlan (UpdraftRules.edges) and publishes them with these values as
--- ReplicatedStorage.DalbitPlayer.UpdraftConfig (a Configuration, one attribute per entry, one child per edge); the
--- client script Updraft carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
+-- Plan and SkyGardenPlan (UpdraftRules.edges) and publishes them as ReplicatedStorage.DalbitPlayer.UpdraftConfig (a
+-- Configuration, one child per edge); the client script Updraft reads these values from its copy of Kit
+-- (ReplicatedStorage.DalbitShared.Kit) and carries its own player, and the server nets anyone the client doesn't. Distances are in an edge's
 -- terms (UpdraftRules): along it, out past its guard's centre line, up from its floor. Starting values, to confirm in
 -- Play.
 Kit.Updraft = {
 	Config = "UpdraftConfig", -- the published Configuration's name under ReplicatedStorage.DalbitPlayer, beside the
-	                          -- client script Updraft (the client waits for it by this name)
+	                          -- client script Updraft
 	-- the zones (UpdraftRules.zoneOf)
 	BodyHalf = 1,             -- the root this far past the guard's outer face before the updraft takes it: half an
 	                          -- avatar's width, so a player standing on the rail top (players climb) is left alone
@@ -10189,24 +10189,30 @@ Kit.Updraft = {
 	SetSide = 4,              -- and at least this far in from an opening's ends along the edge: clear of a glass line or
 	                          -- a corner's other guard
 	SetDrop = 0.5,            -- the carry lets go with the feet this far over the floor: the last of the set-down is a
-	                          -- short drop onto whatever stands there (a lounger, a telescope)
+	                          -- short drop
 	EntrySpeedMax = 120,      -- studs/s: the most of a body's entry velocity the curve's start follows (a fling's or a
 	                          -- long fall's speed would bend it wildly)
 	-- the force (the client): a LinearVelocity on the root toward the curve's point
 	Gain = 8,                 -- 1/s: velocity toward the curve's point per stud the body is off it
 	Strength = 6,             -- the force's cap, in the body's weights: well over a walking avatar's air control, so
 	                          -- holding forward can't beat it, and finite: a force, not a wall (the user)
+	CarryBreak = 12,          -- studs: a body this far off the curve's point has been moved by something else (the
+	                          -- server's set-down, a lift, a respawn), so the carry lets it go
 	-- the net's stronger gust (the user: "carried back up by a stronger gust")
 	NetSpeed = 60,            -- studs/s: the gust's rise from the net to its hover point, which sets its rise time
 	NetHang = 0.3,            -- s: its stall, shorter: the body has fallen already
+	NetOutShare = 0.5,        -- the share of its rise in which it stands the body off the slab's edge: done while the
+	                          -- body is still well under the floor, so it rises clear of the slab
 	NetStrength = 12,         -- body weights: a falling body's speed taken out quickly
 	-- the server
 	Scan = 0.1,               -- s between the server's looks at every player (the gusts' sound and streaks, the net)
-	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net
+	NetLatency = 0.5,         -- s: a round trip's allowance before the server sets down a body still in the net, and
+	                          -- past the end of its gust's carry: the server never sets down a body its client still
+	                          -- carries
 	-- the gust's sound (the user: "a rising wind gust ... 3D on the player ... once per carry"): a library sound
 	-- already in the place, the portal's gusts (Kit.Sound.Assets.Gusts), as a one-shot rising in over the lift and
 	-- fading over the set-down. An AudioPlayer in a character is the Mixer's Effects group (section 29).
-	SoundVolume = 0.8,        -- over the portal's own gusts (0.3): one close gust
+	SoundVolume = 0.8,        -- louder than the portal's own gusts (Kit.Sound.Assets.Gusts.volume): one close gust
 	SoundPitchFrom = 0.9,     -- its PlaybackSpeed from this at the start to SoundPitchTo at the hang: the gust rises
 	SoundPitchTo = 1.1,
 	SoundMode = "InverseTapered", -- Enum.DistanceAttenuationMode: as the portal's zones
@@ -10223,7 +10229,7 @@ Kit.Updraft = {
 	StreakRadiusMax = 2.6,
 	StreakBelow = 3,          -- each starts this far under the root, about the feet
 	StreakTransparency = 0.75, -- at its most visible, mid-life (faint); it fades in and out from 1
-	StreakColor = Kit.Palette.LedWhite[2], -- the house's cool white
+	StreakColor = Kit.Display.Led, -- the house UI's cool white
 	StreakMaterial = "SmoothPlastic", -- Enum.Material: matte, so a streak never glows
 	StreakFolder = "UpdraftStreaks", -- the local Folder in Workspace holding a client's streaks
 	-- the character attributes the server sets when a carry starts (every client plays the gust from them)
@@ -10239,6 +10245,7 @@ Kit.Updraft = {
 do
 	local U = Kit.Updraft
 	U.SoundAsset = "rbxassetid://" .. Kit.Sound.Assets.Gusts.id
+	assert(U.SoundVolume > Kit.Sound.Assets.Gusts.volume, "Kit.Updraft.SoundVolume: under the portal's own gusts")
 	-- the net gust's longest rise: from GustReach away at NetSpeed
 	U.NetRiseMax = U.GustReach / U.NetSpeed
 	-- the server sets down a body still in the net once the client's gust would have lifted it out, plus a round trip

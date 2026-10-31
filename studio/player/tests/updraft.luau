@@ -44,7 +44,8 @@ local function near(a: number, b: number, what: string, tol: number?)
 	end
 end
 
-local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan)
+local edges = Rules.edges(Plan, Kit.Detail, SkyGardenPlan, K)
+local pieces = Rules.pieces(Plan, Kit.Detail, SkyGardenPlan)
 local byName = {}
 for _, e in edges do
 	byName[e.name] = e
@@ -57,7 +58,7 @@ local function at(e, a, o, h)
 	return Rules.toPlan(e, a, o, h)
 end
 local function zone(x, y, z)
-	return Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM)
+	return Rules.zoneOf(edges, K, x, y, z, NET_BOTTOM, ROOT_UP)
 end
 local function trigger(e)
 	return e.outer + K.BodyHalf
@@ -89,14 +90,21 @@ test("the portal ends: the balustrade's line, outward, span, floor, guard, ceili
 	end
 end)
 
-test("the Sky Garden: the guard ring's centre line, the deck's top on the sides it reaches", function()
+test("the Sky Garden: the guard ring's centre line, the deck a step on the sides it reaches", function()
 	local g = SkyGardenPlan.GUARD
-	local deckTop = SkyGardenPlan.Z + SkyGardenPlan.DECK.rise
+	local D = SkyGardenPlan.DECK
 	near(deck.line, g.rect[1] + g.shoe / 2, "deck line")
 	near(deck.out, -1, "deck outward is -x (west)")
-	near(deck.floor, deckTop, "the observation deck's floor")
-	near(sgSouth.floor, deckTop, "the south side meets the deck")
-	near(sgEast.floor, SkyGardenPlan.Z, "the east side is the garden's floor")
+	for _, e in { deck, sgSouth, sgEast, byName.SkyGardenNorth } do
+		near(e.floor, SkyGardenPlan.Z, e.name .. " floor: the garden's")
+	end
+	-- the floor under a set-down: the deck's top on the deck, the garden's floor on the paving
+	near(Rules.floorAt(deck, K, 120), D.rise, "the observation deck's floor")
+	near(Rules.floorAt(sgSouth, K, (D.rect[1] + D.rect[3]) / 2), D.rise, "the south side over the deck")
+	near(Rules.floorAt(sgSouth, K, 120), 0, "the south side on the paving")
+	near(Rules.floorAt(byName.SkyGardenNorth, K, 120), 0, "the north side on the paving")
+	near(Rules.floorAt(sgEast, K, 120), 0, "the east side is the garden's floor")
+	near(Rules.floorAt(south, K, 170), 0, "the portal has no step")
 	near(sgEast.line, g.rect[3] - g.shoe / 2, "east line")
 	for _, e in { deck, sgSouth, sgEast, byName.SkyGardenNorth } do
 		near(e.guardTop, SkyGardenPlan.Z + g.top, e.name .. " guard top")
@@ -129,9 +137,21 @@ end)
 
 test("published fields round trip (fromConfig)", function()
 	for _, e in edges do
+		local readers = {}
+		for _, q in e.pieces do
+			table.insert(readers, function(k)
+				return q[k]
+			end)
+		end
 		local c = Rules.fromConfig(function(k)
 			return e[k]
-		end)
+		end, readers)
+		near(#c.pieces, #e.pieces, e.name .. " pieces")
+		for i, q in e.pieces do
+			for _, k in Rules.PIECE do
+				near(c.pieces[i][k], q[k], e.name .. " piece " .. i .. " " .. k)
+			end
+		end
 		for _, k in Rules.STRINGS do
 			truthy(c[k] == e[k], e.name .. " " .. k)
 		end
@@ -192,11 +212,14 @@ test("never inside the plate, never the street, never a dead edge", function()
 		{ 1, 1, Plan.Z_LOWER + ROOT_UP }, { 239, 239, SkyGardenPlan.Z + ROOT_UP } } do
 		truthy(not zone(p[1], p[2], p[3]), "a zone inside the plate at " .. table.concat(p, ","))
 	end
-	-- the street's players: under the net's bottom
-	truthy(not zone(170, -40, NET_BOTTOM - 1), "the street under the portal")
+	-- the street's players: their feet never over the highest head the street reaches (a body tall prop on the deck,
+	-- jumping, puts the feet there); a body whose feet are over it, out there, is netted
+	truthy(not zone(170, -40, NET_BOTTOM + ROOT_UP), "feet at the street's reach")
+	local z = zone(170, -40, NET_BOTTOM + ROOT_UP + 1)
+	truthy(z and z.kind == "Direct", "feet over the street's reach, far under the portal")
 	-- a dead edge is skipped
 	south.live = false
-	local z = zone(at(south, 170, 4, 8))
+	z = zone(at(south, 170, 4, 8))
 	south.live = nil
 	truthy(not z or z.edge ~= south, "a dead edge took a body")
 end)
@@ -227,6 +250,7 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 	near(svo, vo, label .. " start vo", 1e-6)
 	near(svh, math.clamp(vh, -K.EntrySpeedMax, K.EntrySpeedMax), label .. " start vh", 1e-6)
 	local guard = e.guardTop - e.floor
+	local minClear = math.huge
 	local t = 0
 	while t <= path.duration do
 		local a, o, h, va1, vo1, vh1 = Rules.sample(path, t)
@@ -246,16 +270,26 @@ local function run(label: string, e, a0: number, o0: number, h0: number, va: num
 		if o < e.outer + K.BodyHalf and o > -(e.inner + K.BodyHalf) and t > 0 then
 			truthy(h - ROOT_UP >= guard, label .. ": feet at " .. (h - ROOT_UP) .. " over the guard at o " .. o)
 		end
+		-- over a piece (within a body's half of it) the feet clear its top
+		for _, q in e.pieces do
+			if a > q.a0 - K.BodyHalf and a < q.a1 + K.BodyHalf and o > q.o0 - K.BodyHalf and o < q.o1 + K.BodyHalf then
+				local c = e.floor + h - ROOT_UP - q.top
+				minClear = math.min(minClear, c)
+				truthy(c >= 0, label .. ": feet " .. c .. " into a piece at t " .. t)
+			end
+		end
 		pa, po, ph = a, o, h
 		t += dt
 	end
 	local a, o, h, va1, vo1, vh1 = Rules.sample(path, path.duration)
 	near(o, -K.ReturnInset, label .. " ends inside the rail")
 	truthy(a >= e.a0 + K.SetSide - 1e-9 and a <= e.a1 - K.SetSide + 1e-9, label .. " ends inside the span: " .. a)
-	near(h, ROOT_UP + K.SetDrop, label .. " ends just over standing")
+	near(h, path.rh + ROOT_UP + K.SetDrop, label .. " ends just over standing")
+	near(path.rh, Rules.floorAt(e, K, a), label .. " on the floor there")
 	near(va1 + vo1 + vh1, 0, label .. " ends at rest", 1e-9)
-	print(string.format("      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s",
-		label, peakO, peakH, peakH - ROOT_UP, path.duration))
+	print(string.format("      %-34s peak out %.2f past the line, root %.2f (feet %.2f) over the floor, %.2f s%s",
+		label, peakO, peakH, peakH - ROOT_UP, path.duration,
+		if minClear < math.huge then string.format(", feet %.2f over a piece at least", minClear) else ""))
 	return peakO, peakH, path.duration
 end
 
@@ -311,6 +345,50 @@ test("the net's gust: up from under the floor, off the slab's edge, set down", f
 	end
 	truthy(path.duration <= K.NetRiseMax + K.NetHang + K.BackTime + 1e-9, "net gust's time")
 	run("net gust, portal south", e, 170, trigger(e) + 3, -K.NetDepth - 20, 0, 5, -90, "Net")
+end)
+
+test("the pieces by the edges: the portal's telescopes and the deck's telescopes and plates, not the loungers", function()
+	local function count(e)
+		return #e.pieces
+	end
+	near(count(south), 2, "the south end's telescopes")
+	near(count(north), 2, "the north end's telescopes")
+	near(count(deck), #SkyGardenPlan.SCOPES + #SkyGardenPlan.PLATES, "the deck's telescopes and plates")
+	near(count(sgEast), 0, "nothing by the east side")
+	for _, e in { south, north } do
+		truthy(e.clearTop > e.guardTop, e.name .. ": a telescope stands over the guard's top")
+	end
+end)
+
+test("no set-down point puts a body in any piece, along every edge", function()
+	local checked = 0
+	for _, e in edges do
+		local a = e.a0 - K.BandSide
+		while a <= e.a1 + K.BandSide do
+			local ra, ro, rh = Rules.returnPoint(e, K, a)
+			truthy(ra >= e.a0 + K.SetSide - 1e-9 and ra <= e.a1 - K.SetSide + 1e-9, e.name .. ": off the span at " .. a)
+			local x0, y0 = Rules.toPlan(e, ra - K.BodyHalf, ro - K.BodyHalf, 0)
+			local x1, y1 = Rules.toPlan(e, ra + K.BodyHalf, ro + K.BodyHalf, 0)
+			local bx0, by0, bx1, by1 = math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1)
+			for _, p in pieces do
+				local hit = bx0 < p.x1 and bx1 > p.x0 and by0 < p.y1 and by1 > p.y0
+				truthy(not hit or p.owner ~= e.owner, e.name .. ": a body set down at " .. ra .. " stands in a piece")
+			end
+			near(rh, Rules.floorAt(e, K, ra), e.name .. ": the floor there")
+			checked += 1
+			a += 0.25
+		end
+	end
+	print(string.format("      %d set-down points checked", checked))
+end)
+
+test("a jump straight at a telescope is set down beside it, over it at a clear height", function()
+	local t = Plan.TELESCOPES[1]
+	local o0, h0, vo, vh = trigger(south) + 0.01, ROOT_UP + JUMP_V ^ 2 / (2 * GRAVITY), WALK, 0
+	run("walk at a telescope, portal south", south, t[1], o0, h0, 0, vo, vh, "Band")
+	local d = SkyGardenPlan.SCOPES[1]
+	run("walk at a telescope, observation deck", deck, d[2], trigger(deck) + 0.01,
+		SkyGardenPlan.GUARD.top + ROOT_UP, 0, WALK, 0, "Band")
 end)
 
 test("the published Configuration's name is not the client script's (both under ReplicatedStorage.DalbitPlayer)", function()

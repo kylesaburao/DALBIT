@@ -4997,20 +4997,25 @@ Edges         UpdraftRules.edges, from Plan, Kit.Detail and SkyGardenPlan (no
               rail on its inside). SkyGardenSouth, SkyGardenNorth,
               SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
               ring (SkyGardenPlan.GUARD round its rect), open to the garden's
-              ceiling, the deck's top the floor of the sides the deck reaches.
-              Not fall edges: the lower floor under the portal (glazed:
-              Facade.lowerLines' LowerSouthPortal and LowerNorthPortal), the
-              stair void (it lands on the lower floor), the lift shafts
-              (section 22, Void net), the district's deck and sunken market
-              (guarded; a fall lands on the street).
+              ceiling, on the garden's floor, with the deck's span along a
+              side a step DECK.rise up (UpdraftRules.floorAt). Each edge
+              carries its pieces (UpdraftRules.pieces): the furniture in its
+              sweep, the portal's telescopes and the deck's telescopes and
+              plates (the loungers stand clear of it). Not fall edges: the
+              lower floor under the portal (glazed: Facade.lowerLines'
+              LowerSouthPortal and LowerNorthPortal), the stair void (it lands
+              on the lower floor), the lift shafts (section 22, Void net), the
+              district's deck and sunken market (guarded; a fall lands on the
+              street).
 Zones         In an edge's terms (along it, out past its guard's centre line,
               up from its floor). The band: from BodyHalf past the guard's
               outer face (a player on the rail top is left alone) out to
               BandOut, along the opening and BandSide past its ends, from
               NetDepth under the floor up to the opening's head. The net: from
-              NetDepth under the floor down to the district's reach over the
-              street (DistrictPlan GROUND_Z + REACH: the street's players are
-              never netted), out and along to NetOut. Pure tests on the root's
+              NetDepth under the floor down to where a body's feet are at the
+              highest head the street reaches (DistrictPlan GROUND_Z + REACH:
+              no one on the street or its deck, even on a prop a body tall, is
+              netted), out and along to NetOut. Pure tests on the root's
               position, no parts. A band beats a net; among several zones, the
               nearest set-down point wins. An edge is live while its owner is
               built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
@@ -5023,43 +5028,51 @@ Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
               force, so holding forward can't beat it and the body visibly
               leaves the edge. Out: the outward run braked to rest over
               OutTime (a walking jump about 5.3 past the line, a sprinting one
-              to OutMax), lifting Lift over the entry and clear of the guard's
-              top by Clear. Hang: HangTime. Back: over BackTime to ReturnInset
-              inside the line (SetSide in from the opening's ends), holding
-              its height until it is past the guard's inner pieces (the lean
-              rail), then down to SetDrop over standing height, where it lets
-              go. About 2 s in all. A body still past the guard at the end
-              starts another.
+              to OutMax), lifting Lift over the entry and clear of the edge's
+              clearTop (the guard or a taller piece: the telescopes) by Clear.
+              Hang: HangTime. Back: over BackTime to ReturnInset inside the
+              line, SetSide in from the opening's ends, at the nearest spot
+              along the edge where a body stands clear of every piece by
+              BodyHalf (UpdraftRules.returnPoint); moving along onto it at its
+              height until it is past the guard's inner pieces (the lean
+              rail), then down to SetDrop over standing height on the floor
+              there, where it lets go. About 2 s in all. A body still past the
+              guard at the end starts another; a body CarryBreak off the curve
+              (moved by something else) is let go.
 Net           A root in the net within GustReach of its set-down point gets
               the stronger gust (NetStrength; its rise at NetSpeed, from
-              OutTime to NetRiseMax, standing off the slab's edge first;
-              NetHang; the same back); further out it is set down at once,
-              standing, facing in. The server script
+              OutTime to NetRiseMax, standing off the slab's edge within
+              NetOutShare of it; NetHang; the same back); further out it is
+              set down at once, standing, facing in. The server script
               ServerScriptService.DalbitPlayer.Updraft, every Scan, sets down
               any player still in the net NetGrace after reaching it
-              (NetLatency for one too far for a gust), the same way.
+              (NetLatency for one too far for a gust) and NetLatency past the
+              end of its gust's carry, the same way; a scan that errors is
+              warned once per message and the next one runs.
 Gusts         The server announces each carry once: a root entering a zone
               with no gust of its own still running gets the character
               attributes UpdraftKind (Band, Net or Direct) and UpdraftGust
               (the server's time). Every client then plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
-              gusts) as a one-shot, an AudioPlayer in the root wired to an
-              emitter there (InverseTapered, SoundNear to SoundFar), swelling
-              over the rise with its pitch from SoundPitchFrom to SoundPitchTo
-              and fading over the set-down, a character's sound so the Mixer's
-              Effects (section 29); and its streaks, StreakRate thin cool-
-              white parts a second (Palette LedWhite's colour, SmoothPlastic,
-              in the local Workspace folder UpdraftStreaks), rising
-              StreakSpeed round the body for StreakLife, faint
-              (StreakTransparency at most), none with the viewer's REDUCE
-              MOTION on (the sound stays).
-Values        Kit.Updraft, published by the server as
-              ReplicatedStorage.DalbitPlayer.UpdraftConfig: one attribute per
-              value, the plan-to-world mapping (Origin, East, North, Up),
-              NetBottom, and one Configuration per edge with its fields and
-              Live. Offline tests: studio/player/tests/updraft.sh (the edges,
-              the zones, the carry's peaks and continuity, the sound's
-              envelope, the streaks).
+              gusts, preloaded) as a one-shot, an AudioPlayer in the root
+              wired to an emitter there (InverseTapered, SoundNear to
+              SoundFar), swelling over the rise with its pitch from
+              SoundPitchFrom to SoundPitchTo and fading over the set-down, a
+              character's sound so the Mixer's Effects (section 29); and its
+              streaks, StreakRate thin parts a second in the UI's cool white
+              (Kit.Display.Led, SmoothPlastic, in the local Workspace folder
+              UpdraftStreaks), rising StreakSpeed round the body for
+              StreakLife, faint (StreakTransparency at most), none with the
+              viewer's REDUCE MOTION on (the sound stays).
+Values        Kit.Updraft; the client reads it from its copy of Kit
+              (ReplicatedStorage.DalbitShared.Kit). The server publishes
+              ReplicatedStorage.DalbitPlayer.UpdraftConfig
+              (Kit.Updraft.Config): NetBottom, and one Configuration per edge
+              with its fields, Live and a Configuration per piece. Offline
+              tests: studio/player/tests/updraft.sh (the edges and pieces, the
+              zones, the set-down points clear of every piece, the carry's
+              peaks, clearances and continuity, the sound's envelope, the
+              streaks).
 Build         The portal ends' invisible walls (PortalEndInvisibleWall,
               Facade.portalEnd) come out in a held Build change (branch
               30-builder1, brief 30) at a MOONLIGHT turn; until then they
