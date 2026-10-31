@@ -22,7 +22,7 @@
 --   a clean basket within the limits, the table's place and what the player has unlocked, and for an order the
 --   open-items caps on hooks.openOf's counts) before it reaches MenuServer.hooks.onOrder, onCheck or onGift. A gift is
 --   not held to the caps (its ticket is not the giver's order).
---   Who may order where is hooks.mayOrderAt's, the place a table serves hooks.placeOf's, its title row hooks.whereOf's,
+--   Who may order where is hooks.mayOrderAt's, who may ask for the check hooks.mayCheckAt's (mayOrderAt's unless set), the place a table serves hooks.placeOf's, its title row hooks.whereOf's,
 --   a panel opening hooks.onOpen's; the food runtime sets them (until then: anyone, the default place, no title row, and
 --   requests go nowhere).
 --   MenuServer.showMenu(player, key?), showOrders(player, key, list, checked, open) and showGifts(player, on, targets)
@@ -89,6 +89,10 @@ MenuServer.hooks = {
 	mayOrderAt = function(player: Player, tableKey: string): boolean
 		return true
 	end,
+	-- Whether `player` may ask for the check at the table `tableKey`: as for an order unless the runtime says otherwise.
+	mayCheckAt = function(player: Player, tableKey: string): boolean
+		return MenuServer.hooks.mayOrderAt(player, tableKey)
+	end,
 	-- The place the table `tableKey` serves (one of Kit.Food.Menu.Places): its items are the ones that may be ordered there.
 	placeOf = function(tableKey: string): string
 		return V.DefaultPlace
@@ -134,6 +138,13 @@ function MenuServer.showMenu(player: Player, tableKey: string?)
 	hooks.onOpen(player, tableKey)
 end
 
+-- The player's place moved from fromKey to toKey (a SWITCH, brief 22 item 38): a panel open at fromKey goes on at toKey
+-- and a basket kept there moves with it; a closed panel stays closed (OpenMenu's fourth value, fromKey)
+function MenuServer.follow(player: Player, fromKey: string, toKey: string)
+	openMenu:FireClient(player, toKey, hooks.placeOf(toKey), hooks.whereOf(player, toKey), fromKey)
+	hooks.onOpen(player, toKey)
+end
+
 -- Sends `player` the table's open orders, whether its check was asked for and its open items ({ player, table, seated },
 -- or nil); a list or counts that are not well formed are dropped with a warning.
 function MenuServer.showOrders(player: Player, tableKey: string, list: { any }, checked: boolean?, open: any?)
@@ -162,16 +173,16 @@ end
 
 -- ---------------------------------------------------------------- requests
 -- The key and the rate limit every request passes first; the key when it may go on, else nil.
-local function admit(player: Player, kind: string, tableKey: any): string?
+local function admit(player: Player, kind: string, tableKey: any, may: (Player, string) -> boolean): string?
 	local key = rules.tableKey(tableKey)
-	if not key or not limiter.allow(player, kind, os.clock()) or not hooks.mayOrderAt(player, key) then
+	if not key or not limiter.allow(player, kind, os.clock()) or not may(player, key) then
 		return nil
 	end
 	return key
 end
 
 order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
-	local key = admit(player, "Order", tableKey)
+	local key = admit(player, "Order", tableKey, hooks.mayOrderAt)
 	if not key then
 		return
 	end
@@ -181,7 +192,7 @@ order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
 	end
 end)
 check.OnServerEvent:Connect(function(player: Player, tableKey: any)
-	local key = admit(player, "Check", tableKey)
+	local key = admit(player, "Check", tableKey, hooks.mayCheckAt)
 	if key then
 		hooks.onCheck(player, key)
 	end

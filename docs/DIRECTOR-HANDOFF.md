@@ -6,6 +6,17 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 evening, before the director's second compaction (main at or after 147ef8d2).
 
+## First task for the next session (the user, 2026-10-31)
+
+Once the in-flight batch below has closed (every MOONLIGHT turn done and saved), start the **hand-steered
+eating gameplay**: brief 22 items 42 (servers carry a visible tray) and 43 (the full interview: the hand
+follows the mouse with its utensil, click to pick and place, hinting glows, grilling with cuts, flips,
+flare-ups and sides, pouring and spills, water uses, tipsy levels, NPC dining routine, CHEF and SPILL MOON).
+Item 43 is the spec; don't re-ask what it settles.
+
+The tasks (6b3-0 CONTRACTS, then 6b3-A to 6b3-F in parallel) and the bottlenecks are in `docs/ROADMAP.md` row 6b3; assign owners at dispatch
+(proposed; confirm it with the user before dispatching).
+
 ## Live state (2026-10-31 evening): read this first
 
 - **Standing order (the user):** finish what is in flight. Dispatch no new work unless asked; don't
@@ -14,14 +25,14 @@ user asks the director to stop, or before the session ends or compacts.
   builder1 uds:/tmp/cc-socks/1829.sock (TestPlace, 34874), builder2 1999.sock (TestPlace2, 34873),
   builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5 75525.sock
   (TestPlace5, 34877). design1 is design only.
-- **Test checkouts (detached):** TestPlace 2e8c41f6 (tp-builder1, builder1's merge-only integration branch), TestPlace2 7325d925 (b2-food),
-  TestPlace3 f3bf5163 (26-item11), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
+- **Test checkouts (detached):** TestPlace 576fa645 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
+  TestPlace3 3b5e083e (26-item12), TestPlace4 d40704c8 (23-builder4), TestPlace5 97f6f9bf (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
-- **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
-  d20c6985. Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
-  653df91f, the streets fix). Turn order: builder4 6b2 (after its TestPlace4 Play check), then builder1
-  (brief 30 wall removal, item 33 lower table numbers 52-64, item 36 empty-table props, brief 29 door
-  plates), then builder5 6c1 last. **Push a notification on every save request.**
+- **MOONLIGHT:** holder builder1 (released 2026-10-31 to deploy what is ready). The user published with
+  main at d20c6985, 65740a0e and da915cb2. Turn order: builder1 now (brief 30 wall removal, item 33 lower
+  table numbers 52-64, item 36 empty settings with 40-builder1's items 40(b) and 41, brief 29 door plates);
+  then builder4 6b2 (deploying without waiting for pass 2, which runs in parallel in TestPlace4); then builder5 6c1 last. The user, 2026-10-31: "get everything into MOONLIGHT, and let the playtests run in parallel on the test places. I want to be ready for immediate publish if everything is GO". **Push a notification on every
+  save request.**
 - **6c1 turn plan (my calls, sent to builder5):** stop the 34872 serve and the main auto-pull first;
   builder5 merges one delete commit (EventsHud.client.luau and meta, ProfileParts stub, builder2's
   ServerScriptService/DalbitFood/FoodModels.luau and builder1's SettingModels.luau stubs); restart 34872;
@@ -39,7 +50,7 @@ user asks the director to stop, or before the session ends or compacts.
     one-menu rule (brief 23 answer 11), the JOIN chip, the gift-list numberOf fix; then the TestPlace2
     check and merge. Also item 38's Food side and a clearTable leftover check. One spare subagent held
     for the lift lag fix.
-  - builder3: the lift-arrival lag measurement in TestPlace3 (report only; builder2's options: (1) a
+  - builder3: brief 26 item 12 (load during the ride) done, ae8cdccc; residual hitches left for phase 7 (item 13).
     per-frame build budget in TableDetail, recommended; (2) prebuild during the ride; (3) keep the old
     floor). The user picks after the numbers. Sign-spacing Build list held, awaiting the user.
   - builder4: 6b2 ("ride" merge, combined TestPlace4 Play check, then its MOONLIGHT turn).
@@ -49,6 +60,12 @@ user asks the director to stop, or before the session ends or compacts.
 - **Answers this segment** (all recorded in the brief files): brief 21 item 18 (SealRed); brief 22 items
   26-39; brief 23 answer 11; brief 24 item 8 (flank each door); brief 25 answer 7 (table 7.39 x 3);
   brief 26 items 7-11 (and item 37's display answers); briefs 28, 29 (answers), 30 (updraft).
+- **6c2 seams held (not dispatched; the user's standing order):** builder5's offline 6c2 (origin/6c2-builder5
+  28217dc7) needs: builder2 tints a player-mixed drink from payload[Kit.Work.Bar.LookKey]; a sound owner adds
+  Playlists.queue(zone, key) and has MusicSync read SoundSync.Crossfade_<zone>; a ClubLife owner reads
+  PlayerDj (Hina steps aside), cheers on Hype_<zone>, and moves ClubShakeScale into Kit; builder1's HostDesk
+  contract (29b). Two sound uploads (RISER, HYPE cheer) come later for USER_REQUIRED_ACTIONS. Assign
+  these when the user starts 6c2.
 - **Open for the user:** the sign-spacing Build list (builder3's audit); the lift lag fix after the
   measurement; Bloom if builder5's A/B shows it.
 - **Rules:** record answers in the brief file before messaging; rebase before committing on main

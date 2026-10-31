@@ -842,9 +842,15 @@ local function open(key: string, tablePlace: any, where: any)
 end
 
 -- a key opens the panel at that table (the same key again closes it, keeping the basket); nil (the server: the meal is
--- over) or anything else closes it and drops the kept basket
-OpenMenu.OnClientEvent:Connect(function(key: any, tablePlace: any, where: any)
-	if type(key) ~= "string" then
+-- over) or anything else closes it and drops the kept basket. With a fourth value, the table the player's place moved
+-- from (MenuServer.follow), the kept basket moves to key and a panel open there goes on at key; a closed one stays shut
+OpenMenu.OnClientEvent:Connect(function(key: any, tablePlace: any, where: any, from: any)
+	if type(key) == "string" and type(from) == "string" then
+		MenuData.keepMove(kept, from, key)
+		if edge.isOpen() and S.tableKey == from then
+			open(key, tablePlace, where)
+		end
+	elseif type(key) ~= "string" then
 		MenuData.keepEnd(kept)
 		edge.close()
 	elseif edge.isOpen() and key == S.tableKey then

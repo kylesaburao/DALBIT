@@ -651,7 +651,10 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   dim warm fill, item 25), its hoods still the brightest
                   pools; north room 4 has one over each bay either side
                   of column B3, each over its table's end nearest the
-                  column.
+                  column. North rooms 1-4 and the soban room can be booked
+                  at the host desk (brief 29; section 14, HOUSE LIFE, "Host
+                  desk"): a booked room's screens glow warm and its door
+                  plate carries the booker's name.
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
@@ -1992,6 +1995,10 @@ Air taxis: TaxiMotion makes each craft's hum (an AudioPlayer and an emitter,
 near 40, far 500) on each client from the Taxis model's Hum attributes
 (Kit.Sound.TaxiHum, written by Context.taxis: two takes of one drone, the
 craft taking them in turn; section 20).
+The updraft's gust (brief 30): each client plays the portal's Gusts as a
+one-shot at a character the updraft carries, an AudioPlayer in its root wired
+to an emitter there, rising in and fading out over the carry, once per carry;
+a character's sound, so in the Effects group (section 32).
 Doors (DECISIONS 5d-17): Walls.swing gives each swing door an emitter on its
 leaf and two one-shot players, DoorOpen and DoorClose (Kit.Sound.Doors),
 which DoorSwing plays on every swing after its silent closing at run start:
@@ -2467,6 +2474,9 @@ like ECLIPSE LIFE's, not building geometry.
         they number as on every route through UMBRA).
         Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
+        HostDesk (ModuleScript, brief 29) with its pure rules HostRules,
+        started by HostDeskRun (Script): party seating, JOIN MY TABLE
+        and private-room booking (Host desk, below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
         "150" lower, "G" the street). The parties ride the real cars
@@ -2485,7 +2495,10 @@ like ECLIPSE LIFE's, not building geometry.
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
-        for players. The host bows to HWA parties and to players leaving
+        for players. A party picks its table on arrival in its venue;
+        one whose table is taken while it walks there (a player sits at
+        it, or reserves it) picks another free table, or moves on when
+        none is free (brief 29 answer 7). The host bows to HWA parties and to players leaving
         the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT".
         Servers take orders and bills on a tablet, carry trays from the
         kitchen pass or the lower service lift, and visit a player who
@@ -2563,7 +2576,8 @@ like ECLIPSE LIFE's, not building geometry.
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
-        table, a dancer's seat), and has a clear line of sight (the prompt
+        table, a dancer's seat; a player hold, a table the host desk holds
+        for players, leaves it shown), and has a clear line of sight (the prompt
         sits on an Attachment PromptHeight above the seat, so its own
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
@@ -2585,6 +2599,74 @@ like ECLIPSE LIFE's, not building geometry.
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
+  Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
+        A player hold: a table held for players is claimed in Claims by an
+        owner HostRules marks as one; NPC parties (and celebrities,
+        through Seating.choose) skip its table, every player's Sit still
+        shows on it; nobody sitting there, it counts as free for the seat
+        reserve (SeatGroups.view's kept seats), so a reservation never
+        uses up a zone's free tables nor sends an NPC party home.
+        TABLE FOR N: players at the desk (within DeskReach of the
+        reservation tablet, where HostDesk puts the tagged Attachment
+        HostDeskPoint) who share a Roblox party (Player.PartyId) or are
+        friends (Player:IsFriendsWith, cached) reaching it within Window
+        (20 s) of each other are a group; each member's client
+        (ReplicatedStorage.DalbitNpcs.PartyHud) shows TABLE FOR N there
+        on F (gamepad Y), beside the tablet's DESK prompt on E. A press
+        asks for a table (HostDesk.request). With no player host's picker
+        set (HostDesk.setPicker, builder5's 6c2) the NPC host takes it at
+        once: the best-fitting free grill table (HostDesk.freeTables:
+        every seat unoccupied and unclaimed, no player's place held
+        there, fewest spare seats) is held for the party (HostDesk.assign)
+        and each member counts at it before sitting (Setting.lead, the
+        Player attribute LedTable); a table on the host's floor, the host
+        leads them to (to the first seat's approach, LeadPause there, back
+        to its post; no bow while away), one on the other floor they walk
+        to; either way their clients mark it YOUR TABLE (LabelLift over
+        the table top, always on top) until their place is there. A request waits RequestTimeout (180 s) for a table, then
+        is dropped (a player host's picker or not). The hold judges each
+        member alone: one who left, sat elsewhere, finished their place
+        there (the check, the place's hold away) or never sat within
+        ArriveTimeout (120 s) drops out; it ends when nobody is left, so a
+        member still walking keeps the table after another paid. A party
+        that includes a room's booker may be led to that room. While a picker is set
+        requests wait for the player host's tablet; setPicker(nil) hands
+        them all to the NPC host. The desk tablet's prompt opens
+        HostDesk.openHost for a player host (HostDesk.isHost), else the
+        DESK panel.
+        A bench slide passes over or onto player-held seats too.
+        JOIN MY TABLE: the MENU panel's JOIN chip (beside CHECK at grill
+        and trench tables, while ReplicatedStorage.DalbitFood.PartyClient
+        exists) calls PartyClient.openJoin(): a bottom-centre card of the
+        other players in the server and CANCEL; a pick invites them (one
+        invite every InviteGap). The invitee's card reads "KYLE INVITES
+        YOU TO TABLE 12" with JOIN and NOT NOW (NOT NOW after 10 s),
+        standing over PlaceClient's switch card; one pending invite each,
+        the newest replacing, none to a player already at the table. JOIN
+        (refused while waiting or held for, or with a place anywhere),
+        while the inviter still sits there, holds a free chair of the
+        table for them, counts the table as theirs, marks it YOUR SEAT on
+        their client, and the host leads them when they stand at the desk.
+        Private rooms: the DESK panel (DeskPanel, an edge panel centred on
+        the right as MENU, no close button) lists ROOM 1 to ROOM 4 (the
+        north rooms) and the SOBAN ROOM (west room 2), FREE or BOOKED,
+        with BOOK and RELEASE; one booking per player, booked at the desk.
+        A booking holds every seat of the room's grill tables (a player
+        hold; seats an NPC party still sits in become the booking's as it
+        leaves), writes the booker's name on the room's brass door plates
+        (parts tagged DalbitDoorPlate with Room = North1-4 or West2, one
+        line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
+        to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
+        room, washed by the host desk wordmark's washer while booked;
+        no plate, no name) and lights
+        its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
+        each ScreenFabric and LeafFabric part, toward the corridor). It
+        lasts while the booker is in the server, until RELEASE or they
+        leave, and then everything it added goes. No lock: anyone may sit.
+        ReplicatedStorage.DalbitFood.Rooms carries each room's booker
+        (name, and <id>By their UserId). The command bar's bridge:
+        ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
+        CALLS). The remote: ReplicatedStorage.DalbitFood.Remotes.Party.
 
 
 15. UI AND BRAND
@@ -3223,7 +3305,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    anti-climb or anti-jump measures. Barriers go only where the plan needs
    them: the envelope, the edges, and access to rooms and back-of-house (such
    as the kitchen's west upstand). Ask the director before building any
-   other restriction.
+   other restriction. The one jump-prevention measure is the updraft at the
+   fall edges (section 32): a wind, not a wall.
 7. The context (sections 16, 20) is built by its own kit,
    ServerStorage.DalbitContext, mirrored byte-for-byte in studio/context/:
      ContextPlan  generated by studio/context/context_plan.py; never edited
@@ -3770,6 +3853,12 @@ Streaming    Workspace.StreamingEnabled is on. Every tower, the own tower
              stream to every client whatever their distance; the Sky
              Garden's sub-models and the district's (section 23) are
              Atomic and stream in near the player.
+             StreamOutBehavior and StreamingIntegrityMode are at their
+             defaults (StreamOutBehavior LowMemory: nothing beyond
+             StreamingMinRadius streams out but under memory pressure).
+             A lift rider's destination streams in during the ride
+             through an added replication focus, the doors shut till
+             their client reports it in (the lifts, The ride).
 LOD          The fine-detail families (mullions, spandrels, lit panels,
              people) sit in "_Detail" chunk models beside each tower's and
              each own-tower segment's other chunks, so a client LOD switch
@@ -4005,16 +4094,25 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
-                server streams every rider's destination in
-                (RequestStreamAroundAsync); then the car and everyone
-                aboard move by PivotTo to the destination and the chime
-                sounds. The doors stay shut (Dispatch's Landing; the HUD
-                reads LOADING) until every rider's streaming request has
-                completed and, when the car carries an NPC or a tray,
-                Kit.Lifts.SettleHold past the move (every carried body
-                and tray stands in the cab before the doors open; brief
-                26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax (10 s) at
-                most, then open. Everyone aboard rides together: a player aboard as
+                destination streams to every player aboard: the car's
+                landing there is an added replication focus for each
+                (Player:AddReplicationFocus; their character stays one)
+                till the ride's end, with a RequestStreamAroundAsync
+                there. Then the car and everyone aboard move by PivotTo
+                to the destination, the added focus comes off and the
+                chime sounds. The doors stay shut (Dispatch's Landing;
+                the HUD reads LOADING) until every player aboard (still
+                in the game, alive) has had their client report the
+                destination streamed in (LiftClient's Loaded for that
+                ride: the car's landing leaves there present for
+                Kit.Lifts.LoadQuiet, 0.5 s, with at most LoadQuietMost,
+                300, instances arriving in Workspace in that window;
+                brief 26 item 12, b26-18) and, when the car carries an
+                NPC or a tray, Kit.Lifts.SettleHold past the move (every
+                carried body and tray stands in the cab before the doors
+                open; brief 26 item 11, b26-16), Kit.Lifts.ArrivalLoadMax
+                (10 s) from the move at most, then open. A report that
+                comes during the ride opens the doors at its end. Everyone aboard rides together: a player aboard as
                 the ride started whom the server no longer sees aboard at
                 its end (a lagging client's stale position) is set at
                 their place in the cab as it started.
@@ -4074,7 +4172,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
                 11.2-px gaps; not yet captured in Studio. Buttons fire
                 LiftRequest; the server honours it only from inside that
-                car.
+                car. The client's Loaded (The ride, above) goes on the
+                same remote with the ride's number (the car state's
+                Ride); the server takes it only for the car's current
+                ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.
@@ -4375,7 +4476,7 @@ Counts          In MOONLIGHT (main 2c2773c): 103,260 parts, 484 lights,
 -----------------------------
 JunctionAbove at floor 181 is an open-air garden and observatory at high
 detail (brief 15 sections 1a item 3, 1c items 10 and 11): no facade glass,
-low glass guards at the edge.
+low glass guards at the edge (and the updraft past them, section 32).
 Plan            studio/context/skygarden_plan.py, the source of truth,
                 prints its checks (overlaps, risers, walkability, drops and
                 guards) and exports SkyGardenPlan (generated).
@@ -4441,7 +4542,8 @@ Fall height     Workspace.FallenPartsDestroyHeight is ContextPlan.FALL_Z,
                 player at the street is never removed (Build5o.settings
                 wrote -2040 in MOONLIGHT). A player in a lift shaft's
                 void is set out on the nearest live floor first (section
-                22, Void net).
+                22, Void net), and one who falls from a fall edge is carried
+                back by the updraft's net long before (section 32).
 
 
 26. THE REACH BAND (phase 5o)
@@ -4714,7 +4816,8 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
               crossfades the wash's colour instead of cutting it. The
-              MOON disc's ring holds lit instead of breathing.
+              MOON disc's ring holds lit instead of breathing. The
+              updraft draws no streaks (its gust still sounds; section 32).
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
@@ -4991,6 +5094,26 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              Setting.onMoved for Food, which moves the meal and own
              drinks, and the table's shared food and orders when the old
              table is left empty and the new one is unoccupied.
+             A player the host desk holds a table for (a led party, an
+             invitee: Setting.lead, brief 29) counts at that table before
+             sitting (Setting.assigned), and its tablet's prompt shows to
+             them (PlaceClient, the Player attribute LedTable).
+Moving       Moving a place to another table (brief 22 item 38; Food's
+             Setting.onMoved). Personal things always go: the setting
+             (Setting), the glass or bottle in hand, the player's own drinks
+             (entries carry Owner, the UserId whose tray laid them;
+             Kit.Food.Table.PersonalClasses) and their open drink orders
+             (FoodBus.move: re-keyed, or split off a ticket that also holds
+             the table's food). Shared things (grill pieces, banchan,
+             platters, stews, the table's open orders) stay while anyone is
+             seated or a player's place is held there. When the old table is
+             left with nobody and nobody else sits at the new one, they
+             follow: its orders, its grill pieces up to what the new grill
+             holds (the rest onto the player's plate), its table food at the
+             new table's spots; then the old table resets. At a grill seat the
+             meal is the player's place's, so it stays at their table while
+             they sit elsewhere on an offer or after KEEP, and follows a
+             SWITCH.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
              22 item 32; a bar's tablet place keeps its seated rule) or the
@@ -5030,8 +5153,12 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              bank; set onto the landing when no car takes it), carry it to
              the table, and ride back to its post. FoodBus.setRoute(floor,
              fn) gives a floor's walks scripted waypoints (the jeongja's).
-             A seat in no seat group orders as a one-seat table whose area
-             is its place.
+             A player's CHECK (FoodBus.bill) goes to a server covering the
+             table's area; on a ride-along floor with nobody there a
+             RideZone server rides up with no tray, presents it and rides
+             back, never turned on the way. A seat in no seat group orders
+             and asks for the check as a one-seat table whose area is its
+             place.
 Eating       Seated, a click picks up food with chopsticks, a glass or a
              bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
              SipAt and the welded Held model); each click bites or sips; a
@@ -5042,4 +5169,104 @@ Eating       Seated, a click picks up food with chopsticks, a glass or a
 Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
              served ticket and a bite), GiftDelivered, ToastDone, EatCall
              (the command bar's bridge to Eat in Play).
+
+32. THE UPDRAFT (brief 30; docs/prompts/30-updraft-edges.md)
+------------------------------------------------------------
+A wind up-draft carries a player who jumps or falls off a fall edge back onto
+the floor inside its guard (the user, 2026-10-31: "an invisible force like
+wind strongly acts on the player and carries and pushes them back on to the
+safe standing area"). It is the building's one jump-prevention measure: no
+invisible walls; the balustrades and guards stand as built.
+Edges         UpdraftRules.edges, from Plan, Kit.Detail and SkyGardenPlan (no
+              coordinates typed). PortalSouth and PortalNorth: the main
+              floor's portal ends (Facade.portalEnd: the balustrade
+              BALUSTRADE_INSET in from the plate edge, between the glass lines
+              INT_X and PORTAL_X1, on Z_MAIN, open to the soffit; the lean
+              rail on its inside). SkyGardenSouth, SkyGardenNorth,
+              SkyGardenEast and ObservationDeck (west): the Sky Garden's guard
+              ring (SkyGardenPlan.GUARD round its rect), open to the garden's
+              ceiling, on the garden's floor, with the deck's span along a
+              side a step DECK.rise up (UpdraftRules.floorAt). Each edge
+              carries its pieces (UpdraftRules.pieces): the furniture in its
+              sweep, the portal's telescopes and the deck's telescopes and
+              plates (the loungers stand clear of it). Not fall edges: the
+              lower floor under the portal (glazed: Facade.lowerLines'
+              LowerSouthPortal and LowerNorthPortal), the stair void (it lands
+              on the lower floor), the lift shafts (section 22, Void net), the
+              district's deck and sunken market (guarded; a fall lands on the
+              street).
+Zones         In an edge's terms (along it, out past its guard's centre line,
+              up from its floor). The band: from BodyHalf past the guard's
+              outer face (a player on the rail top is left alone) out to
+              BandOut, along the opening and BandSide past its ends, from
+              NetDepth under the floor up to the opening's head. The net: from
+              NetDepth under the floor down to where a body's feet are at the
+              highest head the street reaches (DistrictPlan GROUND_Z + REACH:
+              no one on the street or its deck, even on a prop a body tall, is
+              netted), out and along to NetOut. Pure tests on the root's
+              position, no parts. A band beats a net; among several zones, the
+              nearest set-down point wins. An edge is live while its owner is
+              built (Kit.Updraft.OwnerBuilding, Workspace.Dalbit.Building;
+              OwnerSkyGarden, Workspace.DalbitContext.SkyGarden).
+Carry         The client script ReplicatedStorage.DalbitPlayer.Updraft carries
+              its own player (the client owns its character): a root entering
+              a band starts the carry (UpdraftRules.carry), a LinearVelocity
+              on the root toward the curve's point (its velocity plus Gain
+              times the distance off it), capped at Strength body weights: a
+              force, so holding forward can't beat it and the body visibly
+              leaves the edge. Out: the outward run braked to rest over
+              OutTime (a walking jump about 5.3 past the line, a sprinting one
+              to OutMax), lifting Lift over the entry and clear of the edge's
+              clearTop (the guard or a taller piece: the telescopes) by Clear.
+              Hang: HangTime. Back: over BackTime to ReturnInset inside the
+              line, SetSide in from the opening's ends, at the nearest spot
+              along the edge where a body stands clear of every piece by
+              BodyHalf (UpdraftRules.returnPoint); moving along onto it at its
+              height until it is past the guard's inner pieces (the lean
+              rail), then down to SetDrop over standing height on the floor
+              there, where it lets go. About 2 s in all. A body still past the
+              guard at the end starts another; a body CarryBreak off the curve
+              (moved by something else) is let go.
+Net           A root in the net within GustReach of its set-down point gets
+              the stronger gust (NetStrength; its rise at NetSpeed, from
+              OutTime to NetRiseMax, standing off the slab's edge within
+              NetOutShare of it; NetHang; the same back); further out it is
+              set down at once, standing, facing in. The server script
+              ServerScriptService.DalbitPlayer.Updraft, every Scan, sets down
+              any player still in the net NetGrace after reaching it
+              (NetLatency for one too far for a gust) and NetLatency past the
+              end of its gust's carry, the same way; a scan that errors is
+              warned once per message and the next one runs.
+Gusts         The server alone announces each gust, once per carry
+              (UpdraftRules.announce): the character attributes UpdraftKind
+              (Band, Net or Direct) and UpdraftGust (the server's time), for a
+              root its scan sees enter a zone, for each set-down it makes, and
+              for a client's own Direct set-down, which the client reports
+              through the RemoteEvent Kit.Updraft.GustRequest under
+              UpdraftConfig. Every client then plays the gust at that
+              character: its sound, Kit.Sound.Assets.Gusts (the portal's city
+              gusts, preloaded) as a one-shot, an AudioPlayer in the root
+              wired to an emitter there (InverseTapered, SoundNear to
+              SoundFar), swelling over the rise with its pitch from
+              SoundPitchFrom to SoundPitchTo and fading over the set-down, a
+              character's sound so the Mixer's Effects (section 29); and its
+              streaks, StreakRate thin parts a second in the UI's cool white
+              (Kit.Display.Led, SmoothPlastic, in the local Workspace folder
+              UpdraftStreaks), rising StreakSpeed round the body for
+              StreakLife, faint (StreakTransparency at most), none with the
+              viewer's REDUCE MOTION on (the sound stays).
+Values        Kit.Updraft; the client reads it from its copy of Kit
+              (ReplicatedStorage.DalbitShared.Kit). The server publishes
+              ReplicatedStorage.DalbitPlayer.UpdraftConfig
+              (Kit.Updraft.Config): NetBottom, and one Configuration per edge
+              with its fields, Live and a Configuration per piece. Offline
+              tests: studio/player/tests/updraft.sh (the edges and pieces, the
+              zones, the set-down points clear of every piece, the carry's
+              peaks, clearances and continuity, the sound's envelope, the
+              streaks).
+Build         The portal ends' invisible walls (PortalEndInvisibleWall,
+              Facade.portalEnd) come out in a held Build change (branch
+              30-builder1, brief 30) at a MOONLIGHT turn; until then they
+              stand over the portal's balustrades. The zones are script-made
+              and the Sky Garden is unchanged.
 ]==]

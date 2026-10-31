@@ -85,7 +85,19 @@
 --                                   -- for taker, and marks the ticket chefPlate; the ticket, or nil when none is Ready.
 --                                   -- The taker finishes it with Service.finish (update moves it on as any plate)
 --   Kitchen.unclaim(k, t)           -- a claimed plate given back to the pass, unmarked
---   Kitchen.drop(k, owner)          -- removes the owner's tickets and their jobs (the party left or went on)
+--   Kitchen.split(k, t, classes, now) -- moving a place (brief 22 item 38): those classes of t become a ticket of their
+--                                   -- own, in a batch of its own, at t's step (its job open, posted now; a riding
+--                                   -- tray's arrives by the ride timer), with t's owner, table, seat, payload and
+--                                   -- times; t keeps the rest. t itself when classes hold all of it, nil when none
+--   Kitchen.rekey(k, t, to, now)    -- t goes to another table: to { key, seat, zone, floor?, place? } (its area and
+--                                   -- floor as an order there would have them). A bar ticket keeps its lane's zone. A
+--                                   -- new floor changes its lift ride only while its tray is not yet plated; after
+--                                   -- that it is refused (false: the tray rides where it was going). A posted Carry
+--                                   -- moves to the new zone in place, taken or open (its age and taker kept). The batch
+--                                   -- follows when all its open tickets have. True when moved
+--   Kitchen.drop(k, owner, key?)    -- removes the owner's tickets and their jobs (the party left or went on); with
+--                                    -- key, only those at that table (a player's meal ending: the food orders they left
+--                                    -- at another table when they moved their place are that table's, item 38)
 --   Kitchen.rail(k)                 -- the kitchen's tickets still on the rail (Held to Plating), in the order they will
 --                                   -- be taken: those a worker has first, then a player's tickets, then oldest
 --   Kitchen.lamps(k)                -- the kitchen's trays under the lamps (Plated), a player's first, then plated first
@@ -452,15 +464,104 @@ function Kitchen.unclaim(k: Kitchen, t: Ticket)
 	t.state = stateOf(t)
 end
 
-function Kitchen.drop(k: Kitchen, owner: any)
+function Kitchen.split(k: Kitchen, t: Ticket, classes: { [string]: number }, now: number): Ticket?
+	local moved, left = {}, {}
+	for class, n in t.items do
+		if classes[class] then
+			moved[class] = n
+		else
+			left[class] = n
+		end
+	end
+	if next(moved) == nil then
+		return nil
+	elseif next(left) == nil then
+		return t
+	end
+	local function times(items): (number?, number)
+		local cookTime, plateTime = nil, 0
+		local bar = t.lane ~= k.cfg.Zone
+		for class in items do
+			local c = k.cfg.Classes[class]
+			if c.cook and not bar then
+				cookTime = math.max(cookTime or 0, c.cook)
+			end
+			plateTime = math.max(plateTime, c.plate + (if bar then c.cook or 0 else 0))
+		end
+		return cookTime, plateTime
+	end
+	local old = batchOf(k, t.batch)
+	local batch = { id = k.nextBatch, owner = t.owner, key = t.key, released = old == nil or old.released, open = 1 }
+	k.nextBatch += 1
+	table.insert(k.batches, batch)
+	local cookTime, plateTime = times(moved)
+	local n: Ticket = table.clone(t)
+	n.id, n.batch, n.items, n.times = k.nextTicket, batch.id, moved, table.clone(t.times)
+	n.cooks, n.cookTime, n.plateTime = cookTime ~= nil, cookTime, plateTime
+	n.job, n.rider, n.chefPlate = nil, nil, nil
+	k.nextTicket += 1
+	-- a part with no cook step leaves the line for the pass
+	if n.stage == "cook" and not n.cooks then
+		n.stage = "plate"
+	end
+	t.items = left
+	t.cookTime, t.plateTime = times(left)
+	t.cooks = t.cookTime ~= nil
+	table.insert(k.tickets, n)
+	-- its own job at its step: none while held, and a riding part's Carry comes with its arrival (update's ride timer)
+	if n.stage ~= "held" and n.stage ~= "ride" then
+		post(k, n, now)
+	end
+	n.state = stateOf(n)
+	t.state = stateOf(t)
+	return n
+end
+
+function Kitchen.rekey(k: Kitchen, t: Ticket, to: { key: any, seat: any, zone: string, floor: string?, place: string? },
+	now: number): boolean
+	local bar = t.lane ~= k.cfg.Zone
+	local floor = if bar then t.floor else to.floor
+	if floor ~= t.floor then
+		if t.stage ~= "held" and t.stage ~= "cook" and t.stage ~= "plate" then
+			return false -- the tray is plated: it rides to the floor it was plated for
+		end
+		local seconds, rideAlong = Kitchen.ride(k.cfg, floor)
+		t.floor, t.lift, t.rideAlong = floor, seconds ~= nil, rideAlong or nil
+	end
+	t.key, t.seat, t.place = to.key, to.seat, to.place
+	if not bar then
+		t.zone = to.zone
+	end
+	local job = t.job
+	if job and job.kind == "Carry" and not job.done then
+		job.zone = t.zone
+	end
+	local b = batchOf(k, t.batch)
+	if b then
+		local all = true
+		for _, other in k.tickets do
+			if other.batch == b.id and other.key ~= to.key then
+				all = false
+				break
+			end
+		end
+		if all then
+			b.key = to.key
+		end
+	end
+	return true
+end
+
+function Kitchen.drop(k: Kitchen, owner: any, key: any?)
 	for i = #k.tickets, 1, -1 do
 		local t = k.tickets[i]
-		if t.owner == owner then
+		if t.owner == owner and (key == nil or t.key == key) then
 			remove(k, t)
 		end
 	end
 	for i = #k.batches, 1, -1 do
-		if k.batches[i].owner == owner then
+		local b = k.batches[i]
+		if b.owner == owner and (key == nil or b.key == key) then
 			table.remove(k.batches, i)
 		end
 	end

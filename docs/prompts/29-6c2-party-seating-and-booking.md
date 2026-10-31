@@ -57,3 +57,14 @@ Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1e
    free-table reserve (builder1's option A).
 6. **Booking a room an NPC party is eating in (the user; b29-q4): allow it.** The door plate and glow show
    at once. The NPC party finishes its meal, and each chair becomes the booking's as they leave.
+7. **NPCs aren't tied to a table until they're there (the user, 2026-10-31).** "In general NPCs shouldn't be
+   hardlocked to a particular table when they spawn. In real life you don't know what table you're
+   getting until you're actually at the restaurant." A party picks its table on arrival at its venue
+   (after the host's bow at HWA), never at spawn or on the lift; the code already does this in Seek. The
+   gap: if a player sits at, reserves or holds a seat of the party's table while the party walks to it,
+   the party picks another free table in its venue and walks there, rather than a guest failing or
+   being set onto a seat. The party goes to its next leg or leaves only if no table is free. The
+   server-start fill (parties placed already seated) stays as it is. Scripts only (Life.server,
+   Seating). Offline test: a table taken mid-walk leads to a re-pick.
+8. **Booked glow reads (the user, 2026-10-31,** on builder1's pair b29-glow-off and b29-glow-on): keep the
+   existing Kit.Light CaseGlow fixture as it is. No new light value.
