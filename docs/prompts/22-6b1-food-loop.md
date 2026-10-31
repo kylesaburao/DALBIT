@@ -304,3 +304,11 @@ both rec; 6b2 goes to design1 in brief 23)
     TABLE 18 / 144. A counter at its cap is lit, and the ORDER button says why it is held
     (e.g. TABLE FULL, WAIT FOR DELIVERY). Item counters show n / 10. Builder: builder2, scripts,
     after the 181 hooks; offline tests on MenuRules; one capture of the panel near a cap.
+31. The order's middle status by kind (the user, 2026-10-31, a bug: the menu shows COOKING for
+    drinks; answer "By kind"). Each MenuData item carries the word for its kitchen step:
+    - drinks: POURING;
+    - raw grill cuts, sets (grilled at the table), desserts and the banchan refill: PREPARING;
+    - hot plates and stews: COOKING.
+    SENT and ON ITS WAY stay as they are. An order with mixed kinds shows the word of its slowest
+    item, the one the kitchen finishes last. The words live in Kit.Food.Menu next to States, with
+    no literals in the panel. Builder: builder2, scripts, with item 30.
