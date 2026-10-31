@@ -3,12 +3,13 @@
 -- ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and
 -- Groups as JSON; only the List's entries on a Groups page). Every dance, the paired Jumpstyle and the glowsticks are
 -- the DANCE panel's (DanceHud), not the wheel's (brief 18 item 34). The shop's emotes (decision 25) are on a page of
--- their own after Kit.Emotes' (Kit.MoonPanel's EmotePage, MOON), each listed whether the player owns it or not: one
--- the player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile
--- yet) shows dimmed, its chip's ring and name in the Disabled roles with its price under the name (MOON 300, placed as
--- the hub's page line under its name), and a press on it closes the wheel and opens the MOON panel's SHOP at that item
--- (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the player can no
--- longer use stops.
+-- their own after Kit.Emotes' (Kit.MoonPanel's EmotePage, MOON), each listed whether the player owns it or not: one the
+-- player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet)
+-- shows dimmed, its chip's ring and name in the Disabled roles with its price under the name (MOON 300: a LabelTextSize
+-- line at the HUD scale, LabelHeight tall, Unit under the name, the two centred together; a chip's width can't carry
+-- the name and the price on one row at a legible size), and a press on it closes the wheel and opens the MOON panel's
+-- SHOP at that item (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the
+-- player can no longer use stops.
 -- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
 -- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
 -- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name goes through
@@ -24,10 +25,11 @@
 -- the spacing system's LabelTextSize as the other discs' are; lit while the wheel is open.
 -- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
 -- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
--- skipped when there is none) is loaded once and played at Priority, looped as the List says, so every emote ends the
--- same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the default ones are not played by it).
--- One emote at a time. It ends when the character's
--- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
+-- skipped when there is none) is loaded once and played at Priority, looped as the List says, once its animation has
+-- arrived (DancePlay.loaded: its track's Length, waited on at most LoadWait seconds, so a once-off emote's first play
+-- runs whole), so every emote ends the same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the
+-- default ones are not played by it). One emote at a time. It ends when the character's flat root speed is over
+-- StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
 local HttpService = game:GetService("HttpService")
@@ -45,6 +47,7 @@ local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local HudText = require(folder:WaitForChild("HudText"))
 local EmotePages = require(folder:WaitForChild("EmotePages"))
 local ProfileState = require(folder:WaitForChild("ProfileState"))
+local DancePlay = require(folder:WaitForChild("DancePlay"))
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -152,17 +155,17 @@ end
 
 -- a lone name line is centred in its chip
 local CENTRED = (1 - cfg("LabelShare")) / 2
--- two lines, a name over a smaller one (the hub's page; a dimmed shop emote's price), centred together
+-- two lines, the hub's name over its smaller page line, centred together
 local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
 local SECOND_TOP = hubTop + cfg("LabelShare") + cfg("HubPageGap")
 
--- each slice chip: its name line, and a price line under it shown only for a dimmed shop emote
+-- each slice chip: its name line, and a price line under it shown only for a dimmed shop emote (placed by placeName)
 local chips: { Chip } = {}
 local prices: { TextLabel } = {}
 for i = 1, cfg("MaxSlices") do
 	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
 	c.disc.ZIndex = 2
-	prices[i] = text(c.disc, SECOND_TOP, cfg("HubPageShare"), LABEL_PAD, 1 - 2 * LABEL_PAD, { scaled = true })
+	prices[i] = text(c.disc, 0, 0, LABEL_PAD, 1 - 2 * LABEL_PAD, { size = "Label" })
 	prices[i].Visible = false
 	table.insert(c.texts, prices[i])
 	lit(c, false)
@@ -204,10 +207,31 @@ local SPACING = {
 	ButtonGap = cfg("ButtonGap"),
 	RowGap = cfg("RowGap"),
 }
+local UNIT, LABEL_H = cfg("Unit"), cfg("LabelHeight")
+local hudScale = 1
+local pricedChip: { [number]: boolean } = {} -- the chips showing a price
+
+-- chip i's name line, centred alone, or with its price line (LabelHeight, Unit under it, at the HUD scale) when
+-- priced, the two centred together
+local function placeName(i: number, priced: boolean)
+	pricedChip[i] = priced
+	local name, price = chips[i].texts[1], prices[i]
+	local below = (UNIT + LABEL_H) * hudScale -- the price line and its gap
+	name.Position = UDim2.new(LABEL_PAD, 0, CENTRED, if priced then -below / 2 else 0)
+	price.Position = UDim2.new(LABEL_PAD, 0, CENTRED + cfg("LabelShare"), UNIT * hudScale - below / 2)
+	price.Size = UDim2.new(1 - 2 * LABEL_PAD, 0, 0, LABEL_H * hudScale)
+	HudText.scale(price, hudScale)
+	price.Visible = priced
+end
+
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	hudScale = s
+	for i in chips do
+		placeName(i, pricedChip[i] == true)
+	end
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
 	if slot then
@@ -229,6 +253,7 @@ rescale() -- the screen height is known once the gui is parented
 local PRIORITY = Enum.AnimationPriority[cfg("Priority")]
 local FADE = cfg("FadeTime")
 local STOP_SPEED = cfg("StopSpeed")
+local LOAD_WAIT = cfg("LoadWait")
 local STOP_STATES = {}
 for _, name in string.split(cfg("StopStates"), ",") do
 	STOP_STATES[Enum.HumanoidStateType[name]] = true
@@ -308,7 +333,8 @@ local function trackOf(slice, character: Model, loader: Animator): AnimationTrac
 	return track
 end
 
-local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
+local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation, the load's wait) in
+-- between gives up
 
 -- plays a slice
 local function play(slice)
@@ -323,6 +349,10 @@ local function play(slice)
 	latest = token
 	local track = trackOf(slice, character, loader)
 	if not track or latest ~= token or humanoid ~= who then
+		return
+	end
+	DancePlay.loaded(track, LOAD_WAIT)
+	if latest ~= token or humanoid ~= who or STOP_STATES[who:GetState()] then
 		return
 	end
 	track:Play(FADE)
@@ -383,8 +413,7 @@ local function showPage()
 			setName(c, slice.name)
 			-- a dimmed shop emote: its name over its price; else its name alone, centred
 			local priced = slice.price ~= nil and not playable(slice)
-			c.texts[1].Position = UDim2.fromScale(LABEL_PAD, if priced then hubTop else CENTRED)
-			prices[i].Visible = priced
+			placeName(i, priced)
 			if priced then
 				HudText.text(prices[i], ProfileState.price(slice.price))
 			end

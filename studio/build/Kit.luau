@@ -6181,6 +6181,10 @@ Kit.Emotes = {
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
+	-- seconds an emote waits for its animation to arrive (its track's Length) before it plays, and a dance before it
+	-- is placed on its beat again (DancePlay.loaded): a first download on a slow connection; past it, it plays as it
+	-- stands
+	LoadWait = 5,
 	-- the Player attribute the DANCE panel's speed slider publishes (a number, which a playing dance follows; its default
 	-- is the slider's). DanceGroups (set below) names the DANCE panel's tabs
 	SpeedAttribute = "DanceSpeed",
@@ -9062,6 +9066,10 @@ Kit.MoonPanel = {
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
 	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- a shop request's scroll (ProfileState.openShop) waits for the layout to read alike two frames running, at most
+	-- this many frames with its row drawn: the panel's automatic sizes settle within a few, and past it the scroll
+	-- still lands with the canvas as it stands
+	ScrollSettleFrames = 10,
 	-- OWNED: the items by slot, EQUIP lit on what's worn; a gift carries its ribbon line
 	Equip = "EQUIP",
 	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
@@ -9086,8 +9094,9 @@ Kit.MoonPanel = {
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
-	-- their own named ButtonText. One the player may not use shows dimmed with its price under its name, and a tap on
-	-- it opens this panel on ShopTab at that item (ReplicatedStorage.DalbitPlayer.ProfileState)
+	-- their own named ButtonText. One the player may not use shows dimmed with its price (after its name on a DANCE
+	-- chip, under it on a wheel chip), and a tap on it opens this panel on ShopTab at that item
+	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
 	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
 do
@@ -9147,10 +9156,10 @@ do
 	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
 	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
-	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
-	-- BannerAt, shown Hold then faded over Fade)
+	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
+	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
-	V.ToastFade = B.Fade
+	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
