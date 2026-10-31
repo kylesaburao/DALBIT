@@ -245,3 +245,14 @@ both rec; 6b2 goes to design1 in brief 23)
     stubs that require the ReplicatedStorage modules, so the change reaches MOONLIGHT and the test
     places add-only. The stubs are deleted at 6c1's merge, under the one Rojo restart the user
     already agreed to (brief 25 answer 2).
+27. One seat per diner (the user, 2026-10-31, a bug: "the same player switching seats at the same
+    table populates new setting/cutlery. Rule: if a player sits at a table and that table is
+    assigned to them, they are assigned on that table & seat until their dining is over"). The
+    first seat a player takes at a table is their place for that sitting. If they sit in another
+    seat at the same table, no new place is laid and nothing moves: their plate, glass,
+    utensils, dish and food stay at their first seat, still theirs, and the new seat's empty
+    setting stays as it was. The assignment ends when their dining is over: they pay the CHECK,
+    or their sitting ends because they have been away from the table for SittingGrace. Then the
+    usual clear runs, and sitting again starts a new sitting. NPC diners follow the same rule.
+    Builder: builder1 (Setting is A5's), scripts, with an offline test and a short TestPlace
+    check (sit, switch seats, stand, sit at another table), ahead of brief 29.
