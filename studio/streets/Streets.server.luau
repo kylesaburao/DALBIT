@@ -314,13 +314,14 @@ local function walkBody(wk, gen)
 			-- lanes are the street's own keep-right (StreetRoute.lanes, the right-hand halves), and a curb spot is exact
 			local exact = laneIndex ~= nil or not through
 			local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach,
-				through, points, nil, StreetRoute.direct(leg, cfg), walkOpts(not exact))
+				through, points, live, StreetRoute.direct(leg, cfg), walkOpts(not exact))
 			if not ok then
 				arrived, why = false, tostring(arrived)
 			end
 			if not live() then
-				-- the body was dropped (streamed out) or removed while its walk gave up: the warning still tells where
-				if not arrived and why ~= nil then
+				-- the body was dropped (streamed out) or removed: its walk halts at once (keep is live), and only a walk
+				-- that gave up before the drop warns, telling where
+				if not arrived and why ~= nil and why ~= "Halted" then
 					local stood = npc.root.Position
 					warn(string.format(
 						"Streets: %s gave up on its way as its body went: %s (plan from %.1f, %.1f to %.1f, %.1f; stood at %.1f, %.1f)",
@@ -464,14 +465,18 @@ local function walkGuest(wk, gen)
 		-- the first path after the car's move down may find no navmesh yet (it rebuilds round the moved car): no path
 		-- is tried again until StuckTime has passed
 		local since = os.clock()
+		-- the walk halts the moment its body is dropped (streamed out with no player near) or the walker is replaced
+		local function live(): boolean
+			return alive and wk.gen == gen and npc.model.Parent ~= nil
+		end
 		local ok, arrived, why
 		repeat
-			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through, nil, nil, nil, walkOpts(true))
+			ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, through, nil, live, nil, walkOpts(true))
 			if not ok then
 				arrived, why = false, tostring(arrived)
 			end
-			if not (alive and wk.gen == gen and npc.model.Parent) then
-				if not arrived and why ~= nil then
+			if not live() then
+				if not arrived and why ~= nil and why ~= "Halted" then
 					local stood = npc.root.Position
 					warn(string.format("Streets: guest %s gave up on its way out as its body went: %s (plan to %.1f, %.1f; "
 						.. "stood at %.1f, %.1f)", wk.name, tostring(why), p[1], p[2], stood.X, -stood.Z))
