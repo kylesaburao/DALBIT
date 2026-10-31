@@ -28,17 +28,21 @@
 -- as its payload; a refill item (MenuData's `refill`) in the basket fills the table's banchan dishes again when its
 -- tray arrives and lays no new ones; CHECK marks the meal checked, shows THANK YOU and 0 WON on the tablet and takes the
 -- table's finished dishes (FoodRules.finished) away; a gift goes to FoodBus.gift from a player seated at another table.
--- A gift's delivered items carry GiftFrom and GiftName, and a FoodModels.giftCard stands beside the first of them.
--- Delivered trays (FoodBus.Delivered, from Life) are laid on their table in Workspace.<folder>.Tables.<GrillKey>: a meat
--- plate per meat item (FoodModels.meatPlate, Table.PlatePieces raw pieces), a stew pot, a plate, a soju bottle per
--- GlassesPerBottle drinks and a glass per drink, BanchanPer dishes per banchan (a refill fills the dishes there), on a
--- ring round the grill (FoodRing, FoodPitch), each Model with FoodItem and FoodKind and Level or Fill.
--- The grill (Remotes.Grill: "place" from a raw meat plate on the table, "flip", "take"; anyone seated at that table):
--- the table's Grill record is the truth; each piece is mirrored as a FoodModels.meat Model
--- Workspace.<folder>.Grills.<GrillKey>.Piece_<id> on a free spot of the cooking plane, carrying Grill.encode's attributes,
--- each tone and fat part FoodSide (1 the side down at placing, 2 the other) and FoodRole; a flip turns it over; a take
--- moves it, frozen, onto the taker's plate (Setting.plateOf). NPC diners and passing staff grill through FoodBus.npcGrill
--- and FoodBus.help (Life calls them). Grill time is workspace:GetServerTimeNow() (the clients decode by it); the kitchen's
+-- A gift's delivered items carry GiftFrom and GiftName, and a GiftCard entry (GiftFrom, GiftName) stands beside the first
+-- of them.
+-- Delivered trays (FoodBus.Delivered, from Life) are laid on their table as TableItems entries (data; each client's
+-- TableDetail builds them, full near and simple far) in Workspace.<folder>.Tables.<GrillKey>, at the spots Setting.spot
+-- gives: a MeatPlate per meat item (Class, Pieces = Table.PlatePieces raw pieces, MeatClass when the item names one), a
+-- StewPot, a Plate, a SojuBottle per GlassesPerBottle drinks and a SojuGlass per drink, BanchanPer Banchan dishes per
+-- banchan (Food, an index into Kit.Finish.Banchan; a refill fills the dishes there), each with FoodItem and FoodKind,
+-- Level or Fill, and Seed. Every table folder (Tables', Grills') carries Centre and Floor (TableItems.table).
+-- The grill (Remotes.Grill: ("place", key, the MeatPlate entry's id), ("flip" | "take", key, pieceId); anyone seated at
+-- that table): the table's Grill record is the truth; each piece is one server Part, its slab (FoodModels.slab: the
+-- cut's L by W by Kit.Food.Detail.SlabT), Workspace.<folder>.Grills.<GrillKey>.Piece_<id> on a free spot of the cooking
+-- plane, carrying Grill.encode's attributes and MeatClass; the clicks' target and the far look (near clients build the
+-- meat on it). A flip turns the slab over about its long axis; a take removes it and lays the piece, frozen, as a Piece
+-- entry on the taker's plate (Setting.plateOf's entry). NPC diners and passing staff grill through FoodBus.npcGrill and
+-- FoodBus.help (Life calls them). Grill time is workspace:GetServerTimeNow() (the clients decode by it); the kitchen's
 -- is Life's os.clock().
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
@@ -49,14 +53,16 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local T, E, G, MODELS, N = Kit.Food.Table, Kit.Food.Eat, Kit.Food.Grill, Kit.Food.Models, Kit.Grills
+local A = Kit.Food.Detail.Attr
 local here = script.Parent
 local Tables = require(here:WaitForChild("Tables"))
 local Setting = require(here:WaitForChild("Setting"))
-local FoodModels = require(here:WaitForChild("FoodModels"))
 local FoodRules = require(here:WaitForChild("FoodRules"))
 local MenuServer = require(here:WaitForChild("MenuServer"))
 local shared = ReplicatedStorage:WaitForChild("DalbitFood")
 local Grill = require(shared:WaitForChild("Grill"))
+local FoodModels = require(shared:WaitForChild("FoodModels"))
+local TableItems = require(shared:WaitForChild("TableItems"))
 local npcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local FoodBus = require(npcs:WaitForChild("FoodBus"))
 local Kitchen = require(npcs:WaitForChild("Kitchen"))
@@ -134,7 +140,7 @@ end
 local mealEvent, giftEvent = event(T.MealEvent), event(T.GiftEvent)
 
 -- ---------------------------------------------------------------- per grill state
--- key -> { sat, lastSat, occupied (count), pieces { [id] = Model }, shownDown
+-- key -> { sat, lastSat, occupied (count), pieces { [id] = slab Part }, shownDown
 -- { [id] = side }, spots { [id] = slot index }, nextPlace, tablet }
 local state = {}
 local function stateOf(key: string)
@@ -149,17 +155,21 @@ end
 -- grill key -> its table number, read from the number plate of its empty setting (matchSettings), for the gift list
 local tableNumbers: { [string]: number } = {}
 
-local function tableFolder(key: string): Folder
-	return folder(tablesRoot, key)
+-- a table's folder under a root (Tables, Grills), made with its Centre (the cooking plane's) and Floor
+local function keyFolder(root: Instance, key: string): Instance
+	return root:FindFirstChild(key) or TableItems.table(root, key, (Tables.plane(key) :: CFrame).Position)
 end
 
-local function grillFolder(key: string): Folder
-	return folder(grillsRoot, key)
+local function tableFolder(key: string): Instance
+	return keyFolder(tablesRoot, key)
+end
+
+local function grillFolder(key: string): Instance
+	return keyFolder(grillsRoot, key)
 end
 
 local function hasFood(key: string): boolean
-	local f = tablesRoot:FindFirstChild(key)
-	return f ~= nil and #f:GetChildren() > 0
+	return #TableItems.entries(tablesRoot:FindFirstChild(key)) > 0
 end
 
 -- the grill key of the seat a player sits on, and the seat
@@ -177,22 +187,30 @@ local function spotFor(key: string, kind: string, cutKind: string?, n: number?):
 	return Setting.spot(key, FoodModels.footprint(kind, cutKind, n))
 end
 
--- the models laid by the tray being laid now (a gift's are marked with its giver), the table it is laid at, and the
+-- the entries laid by the tray being laid now (a gift's are marked with its giver), the table it is laid at, and the
 -- gift's payload when it is one
 local laid = {}
 local layingKey: string? = nil
 local layingGift: any = nil
-local function tag(model: Model, item: string, kind: string)
-	model:SetAttribute(E.ItemAttribute, item)
-	model:SetAttribute(E.KindAttribute, kind)
-	table.insert(laid, model)
+
+-- lays one entry of `recipe` at the next spot for a footprint of `kind` (FoodModels.footprint's), with the item's
+-- FoodItem and FoodKind, a seed and attrs
+local function layEntry(key: string, recipe: string, kind: string, item: string, foodKind: string, attrs,
+	cutKind: string?, n: number?): Instance
+	local x, y, z, yaw = spotFor(key, kind, cutKind, n)
+	local all = { [A.FoodItem] = item, [A.FoodKind] = foodKind, [A.Seed] = rng:NextInteger(1, 1e6) }
+	for k, v in attrs do
+		all[k] = v
+	end
+	local entry = TableItems.add(tableFolder(key), recipe, TableItems.pivot(x, y, z, yaw), all)
+	table.insert(laid, entry)
 	-- a gift's card stands on the spot after its first item's
 	if layingGift and #laid == 1 and layingKey then
-		local x, y, z, yaw = spotFor(layingKey, "GiftCard")
-		local card = FoodModels.giftCard(tableFolder(layingKey), x, y, z, yaw, layingGift.giftName)
-		card.model:SetAttribute(T.GiftFromAttribute, layingGift.giftFrom)
-		card.model:SetAttribute(T.GiftNameAttribute, layingGift.giftName)
+		local cx, cy, cz, cyaw = spotFor(layingKey, "GiftCard")
+		TableItems.add(tableFolder(layingKey), "GiftCard", TableItems.pivot(cx, cy, cz, cyaw),
+			{ [A.GiftFrom] = layingGift.giftFrom, [A.GiftName] = layingGift.giftName })
 	end
+	return entry
 end
 
 -- weighted key of { [key] = weight }
@@ -225,49 +243,30 @@ end
 
 local LAY = {}
 function LAY.MeatSet(key: string, item: string, grillClass: string)
-	local f = tableFolder(key)
-	local x, y, z, yaw = spotFor(key, "MeatPlate", T.CutKind[grillClass], T.PlatePieces)
 	-- the item's own tone ramp (MenuData's `meat`) when it names one, else the cut's
 	local entry = menuItem(item)
-	local built = FoodModels.meatPlate(f, x, y, z, yaw, T.CutKind[grillClass], T.PlatePieces,
-		{ seed = rng:NextInteger(1, 1e6), class = entry and entry.meat })
-	tag(built.model, item, "Meat")
-	built.model:SetAttribute(Grill.ATTR.Class, grillClass)
-	built.model:SetAttribute(T.PiecesAttribute, T.PlatePieces)
+	layEntry(key, "MeatPlate", "MeatPlate", item, "Meat",
+		{ [A.Class] = grillClass, [A.Pieces] = T.PlatePieces, [A.MeatClass] = entry and entry.meat },
+		T.CutKind[grillClass], T.PlatePieces)
 end
 function LAY.Stew(key: string, item: string)
-	local x, y, z, yaw = spotFor(key, "StewPot")
-	local built = FoodModels.stewPot(tableFolder(key), x, y, z, yaw, { seed = rng:NextInteger(1, 1e6) })
-	tag(built.model, item, "Stew")
-	built.model:SetAttribute(E.LevelAttribute, MODELS.Levels[1])
+	layEntry(key, "StewPot", "StewPot", item, "Stew", { [A.Level] = MODELS.Levels[1] })
 end
 function LAY.Plate(key: string, item: string)
-	local x, y, z, yaw = spotFor(key, "Plate")
-	local built = FoodModels.plate(tableFolder(key), x, y, z, yaw)
-	tag(built.model, item, "Plate")
-	built.model:SetAttribute(E.LevelAttribute, MODELS.Levels[1])
+	layEntry(key, "Plate", "Plate", item, "Plate", { [A.Level] = MODELS.Levels[1] })
 end
 local function layBanchan(key: string, item: string, n: number)
 	local foods = Kit.Finish.Banchan
 	for i = 1, n * T.BanchanPer do
-		local x, y, z, yaw = spotFor(key, "Banchan")
-		local built = FoodModels.banchan(tableFolder(key), x, y, z, yaw, foods[(i - 1) % #foods + 1],
-			{ seed = rng:NextInteger(1, 1e6) })
-		tag(built.model, item, "Banchan")
+		layEntry(key, "Banchan", "Banchan", item, "Banchan", { [A.Food] = (i - 1) % #foods + 1, [A.Level] = MODELS.Levels[1] })
 	end
 end
 function LAY.Drink(key: string, item: string, n: number)
 	for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-		local x, y, z, yaw = spotFor(key, "SojuBottle")
-		local built = FoodModels.sojuBottle(tableFolder(key), x, y, z, yaw, { seed = rng:NextInteger(1, 1e6) })
-		tag(built.model, item, "Bottle")
-		built.model:SetAttribute(E.FillAttribute, 1)
+		layEntry(key, "SojuBottle", "SojuBottle", item, "Bottle", { [A.Fill] = 1 })
 	end
 	for _ = 1, n do
-		local x, y, z, yaw = spotFor(key, "SojuGlass")
-		local built = FoodModels.sojuGlass(tableFolder(key), x, y, z, yaw)
-		tag(built.model, item, "Glass")
-		built.model:SetAttribute(E.FillAttribute, 1)
+		layEntry(key, "SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
 	end
 end
 
@@ -276,10 +275,9 @@ end
 local function refill(key: string, item: string, n: number, existingOnly: boolean?)
 	local any = false
 	for _, root in { tablesRoot, settingsRoot } do
-		local f = root:FindFirstChild(key)
-		for _, m in if f then f:GetDescendants() else {} do
-			if m:IsA("Model") and m:GetAttribute(E.KindAttribute) == "Banchan" then
-				FoodModels.setLevel(m, MODELS.Levels[1])
+		for _, entry in TableItems.entries(root:FindFirstChild(key)) do
+			if entry:GetAttribute(A.FoodKind) == "Banchan" then
+				TableItems.set(entry, { [A.Level] = MODELS.Levels[1] })
 				any = true
 			end
 		end
@@ -365,44 +363,27 @@ local function spotsOf(key: string): { Vector3 }
 	return out
 end
 
--- marks a meat model's tone and fat parts with the contract's FoodSide and FoodRole, where the model does not already
-local function markSides(built)
-	for side, name in { "bottom", "top" } do
-		for role, parts in built[name] do
-			for _, p in parts do
-				if p:GetAttribute(E.SideAttribute) == nil then
-					p:SetAttribute(E.SideAttribute, side)
-				end
-				if p:GetAttribute(E.RoleAttribute) == nil then
-					p:SetAttribute(E.RoleAttribute, role)
-				end
-			end
-		end
-	end
-	if built.model:GetAttribute(E.MeatClassAttribute) == nil then
-		built.model:SetAttribute(E.MeatClassAttribute, built.class)
-	end
-end
-
-local function encode(model: Model, piece)
+local function encode(inst: Instance, piece)
 	for k, v in Grill.encode(piece) do
-		model:SetAttribute(k, v)
+		inst:SetAttribute(k, v)
 	end
 end
 
--- turns a model over about its long axis through its centre
-local function turnOver(model: Model)
-	local pivot = model:GetPivot()
-	local centre = model:GetBoundingBox().Position
-	model:PivotTo(CFrame.new(centre) * CFrame.fromAxisAngle(pivot.RightVector, math.pi) * CFrame.new(-centre) * pivot)
+-- the meat's tone class of a piece: its menu item's (MenuData's `meat`) when it names one, else its cut's
+local function meatClassOf(piece): string
+	local item = menuItem(piece.cut)
+	return (item and item.meat) or MODELS.Cuts[T.CutKind[piece.cls]].Class
 end
 
--- a meat model for the piece, side 1 down, at plan (x, y, z) turned by yaw
-local function buildPiece(parent: Instance, piece, x: number, y: number, z: number, yaw: number): Model
-	local built = FoodModels.meat(parent, x, y, z, yaw, T.CutKind[piece.cls], { name = "Piece_" .. piece.id, seed = piece.id })
-	markSides(built)
-	encode(built.model, piece)
-	return built.model
+-- the piece's slab, side 1 down, its foot at plan (x, y, z) turned by yaw
+local function buildPiece(parent: Instance, piece, x: number, y: number, z: number, yaw: number): BasePart
+	local cutKind = T.CutKind[piece.cls]
+	local class = meatClassOf(piece)
+	local cf = TableItems.pivot(x, y, z, yaw) * CFrame.new(0, Kit.Food.Detail.SlabT[cutKind] / 2, 0)
+	local slab = FoodModels.slab(parent, "Piece_" .. piece.id, cutKind, class, cf)
+	slab:SetAttribute(A.MeatClass, class)
+	encode(slab, piece)
+	return slab
 end
 
 local function mirrorPlace(key: string, piece)
@@ -428,13 +409,13 @@ end
 
 local function mirrorUpdate(key: string, piece)
 	local s = stateOf(key)
-	local m = s.pieces[piece.id]
-	if not m then
+	local slab = s.pieces[piece.id]
+	if not slab then
 		return
 	end
-	encode(m, piece)
+	encode(slab, piece)
 	if s.shownDown[piece.id] ~= piece.down then
-		turnOver(m)
+		slab.CFrame *= CFrame.Angles(math.pi, 0, 0) -- over about its long axis, through its middle
 		s.shownDown[piece.id] = piece.down
 	end
 end
@@ -447,47 +428,44 @@ local function forget(key: string, id: number)
 	s.pieces[id], s.shownDown[id], s.spots[id] = nil, nil, nil
 end
 
--- a taken piece on the taker's plate, frozen; nowhere when the seat has no plate
+-- a taken piece on the taker's plate, frozen: a Piece entry at the plate's well, its Down side down; nowhere when the
+-- seat has no plate
 local function onPlate(key: string, piece, seat: Seat?)
 	local plate = seat and Setting.plateOf(key, seat)
-	if not plate then
+	local pivot = plate and plate:GetAttribute(A.Pivot)
+	if typeof(pivot) ~= "CFrame" then
 		return
 	end
 	local v = MODELS.Plate
-	local x, y, z = planOf(plate:GetPivot().Position)
-	local m = buildPiece(plate, piece, x, y, z + v.FootH + v.WellT, rng:NextNumber() * 360)
-	m:SetAttribute(E.KindAttribute, E.Piece)
-	m:SetAttribute(E.ItemAttribute, piece.cut)
-	if piece.down == 2 then
-		turnOver(m)
-	end
+	local x, y, z = planOf(pivot.Position)
+	local attrs = Grill.encode(piece)
+	attrs[A.FoodKind], attrs[A.FoodItem], attrs[A.MeatClass] = E.Piece, piece.cut, meatClassOf(piece)
+	attrs[A.Seed] = piece.id
+	TableItems.add(tableFolder(key), "Piece", TableItems.pivot(x, y, z + v.FootH + v.WellT, rng:NextNumber() * 360), attrs)
 end
 
 -- the grill's three acts, on its record and its mirrors; each returns the piece, or nil
 local GrillAct = {}
-function GrillAct.place(key: string, source: Instance): any?
+function GrillAct.place(key: string, id: any): any?
 	local rec = Tables.grillOf(key)
-	if not rec or typeof(source) ~= "Instance" or source.Parent ~= tablesRoot:FindFirstChild(key)
-		or source:GetAttribute(E.KindAttribute) ~= "Meat" then
+	local f = tablesRoot:FindFirstChild(key)
+	local source = rec and f and type(id) == "string" and f:FindFirstChild(id)
+	if not source or source:GetAttribute(A.FoodKind) ~= "Meat" then
 		return nil
 	end
-	local left = source:GetAttribute(T.PiecesAttribute) or 0
-	local cls = source:GetAttribute(Grill.ATTR.Class)
+	local left = source:GetAttribute(A.Pieces) or 0
+	local cls = source:GetAttribute(A.Class)
 	if left <= 0 or not G.Classes[cls] then
 		return nil
 	end
-	local piece = Grill.place(rec, source:GetAttribute(E.ItemAttribute) or "", cls, now())
+	local piece = Grill.place(rec, source:GetAttribute(A.FoodItem) or "", cls, now())
 	if not piece then
 		return nil -- the grill is full
 	end
-	local raw = source:FindFirstChild("Piece" .. left)
-	if raw then
-		raw:Destroy()
-	end
 	if left <= 1 then
-		source:Destroy()
+		TableItems.remove(source)
 	else
-		source:SetAttribute(T.PiecesAttribute, left - 1)
+		TableItems.set(source, { [A.Pieces] = left - 1 })
 	end
 	mirrorPlace(key, piece)
 	return piece
@@ -543,13 +521,9 @@ local function occupiedSeats(key: string): { Seat }
 end
 
 local function meatPlate(key: string): Instance?
-	local f = tablesRoot:FindFirstChild(key)
-	if not f then
-		return nil
-	end
-	for _, m in f:GetChildren() do
-		if m:GetAttribute(E.KindAttribute) == "Meat" and (m:GetAttribute(T.PiecesAttribute) or 0) > 0 then
-			return m
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(key)) do
+		if entry:GetAttribute(A.FoodKind) == "Meat" and (entry:GetAttribute(A.Pieces) or 0) > 0 then
+			return entry
 		end
 	end
 	return nil
@@ -563,7 +537,7 @@ local function npcGrill(key: string, r: Random): { any }
 	local s, t, done = stateOf(key), now(), {}
 	if #rec.pieces < T.NpcOnGrill and t >= s.nextPlace then
 		local source = meatPlate(key)
-		if source and GrillAct.place(key, source) then
+		if source and GrillAct.place(key, source.Name) then
 			table.insert(done, { kind = "place" })
 			s.nextPlace = t + r:NextNumber(T.NpcPlaceGap[1], T.NpcPlaceGap[2])
 		end
@@ -764,9 +738,8 @@ local function clearTable(key: string)
 	for id in table.clone(s.pieces) do
 		forget(key, id)
 	end
-	local f = tablesRoot:FindFirstChild(key)
-	if f then
-		f:ClearAllChildren()
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(key)) do
+		TableItems.remove(entry)
 	end
 end
 
@@ -976,11 +949,10 @@ end
 
 -- the finished dishes, glasses and plates on a table go (what a server clearing the table takes)
 local function clearFinished(key: string)
-	local f = tablesRoot:FindFirstChild(key)
-	for _, m in if f then f:GetChildren() else {} do
-		if FoodRules.finished(m:GetAttribute(E.LevelAttribute), m:GetAttribute(E.FillAttribute),
-			m:GetAttribute(T.PiecesAttribute), MODELS.Levels) then
-			m:Destroy()
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(key)) do
+		if FoodRules.finished(entry:GetAttribute(A.Level), entry:GetAttribute(A.Fill), entry:GetAttribute(A.Pieces),
+			MODELS.Levels) then
+			TableItems.remove(entry)
 		end
 	end
 end
@@ -1047,9 +1019,8 @@ FoodBus.Delivered.Event:Connect(function(tray)
 	end
 	local payload = tray.payload
 	if ok and type(payload) == "table" and payload.giftFrom ~= nil then
-		for _, m in laid do
-			m:SetAttribute(T.GiftFromAttribute, payload.giftFrom)
-			m:SetAttribute(T.GiftNameAttribute, payload.giftName)
+		for _, entry in laid do
+			TableItems.set(entry, { [A.GiftFrom] = payload.giftFrom, [A.GiftName] = payload.giftName })
 		end
 		local itemKey = type(payload.basket) == "table" and next(payload.basket)
 		giftEvent:Fire(payload.giftFrom, tray.key, itemKey, seatedPlayers(tray.key))
