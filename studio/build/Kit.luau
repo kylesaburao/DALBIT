@@ -10106,4 +10106,320 @@ Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, s
 Kit.Detail.TEAPOT_H = 0.6
 Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before its cushion
 
+-- ===== phase 6c2: shifts and roles (docs/detail-notes/6c/6c2-plan.md; 6c-design.md decisions 1-15; brief 25 item 7) =====
+-- Every value of the time clocks, the WORK panel, the uniforms, the idle clock-out, each role's jobs on 6b's queue and
+-- the DECKS, each with its reason. Owners: ReplicatedStorage.DalbitWork (WorkRules, JobRules, DeckRules: pure) and
+-- ServerScriptService.DalbitWork (Work, Jobs, Uniform, Decks); the HUDs read Kit.Work.Client through
+-- ReplicatedStorage.DalbitWork.Config.
+Kit.Work = {
+	-- the WORK panel's groups in order (decision 5) and their words
+	Groups = { "Kitchen", "Floor", "Bars", "Club", "Front" },
+	GroupWords = { Kitchen = "KITCHEN", Floor = "FLOOR", Bars = "BARS", Club = "CLUB", Front = "FRONT" },
+	-- the chips (decisions 3 and 5): each stands in for a set of Kit.Npc.Staff entries by name (one role spans posts,
+	-- so a chip names entries, not a role); a player takes the first free one and works as it (its role, zones, pickup
+	-- and runner flag). A chip is FULL when every entry is held by a player; a chip none of whose names is in the
+	-- roster is left out (the cart's until 6b2's roster is on main). seats: a chip with no house NPC (ECLIPSE's deck is
+	-- Hina's, ClubLife's), how many players it takes, and role its roster role for the profile's shifts. jobs: the
+	-- prompts the chip's player is offered (Jobs; Verbs below). uniform: a key of Uniforms. deck: the DJ's music zone
+	-- (a Kit.Sound.Playlists key); events false: FULL while the club's event is on (decision 13: B2B events never open
+	-- the decks)
+	Chips = {
+		{ id = "Cook", group = "Kitchen", word = "COOK", names = { "CookA", "CookB" }, jobs = { "Cook" },
+			uniform = "Chef" },
+		{ id = "Pass", group = "Kitchen", word = "PASS", names = { "PassCook" }, jobs = { "Plate", "Run" },
+			uniform = "Chef" },
+		{ id = "Server", group = "Floor", word = "SERVER",
+			names = { "ServerSouth", "ServerNorth", "ServerTerrace", "ServerEastWing" }, jobs = { "Carry" },
+			uniform = "Apron" },
+		{ id = "LowerServer", group = "Floor", word = "LOWER SERVER",
+			names = { "ServerLowerA", "ServerLowerB", "ServerLowerC", "ServerLowerD" }, jobs = { "Carry" },
+			uniform = "Apron" },
+		{ id = "Runner", group = "Floor", word = "RUNNER", names = { "ServerFloater", "ServerDining" },
+			jobs = { "Run", "Carry" }, uniform = "Apron" },
+		{ id = "GlassBar", group = "Bars", word = "GLASS BAR", names = { "GlassBartender", "GlassBartenderB" },
+			jobs = { "Mix", "Carry" }, uniform = "Waistcoat" },
+		{ id = "UmbraBar", group = "Bars", word = "UMBRA BAR", names = { "UmbraBartender" }, jobs = { "Mix", "Carry" },
+			uniform = "Waistcoat" },
+		{ id = "Cart", group = "Bars", word = "CART", names = { "CartBartender" }, jobs = { "Mix", "Carry" },
+			uniform = "Cart" },
+		{ id = "EclipseBar", group = "Club", word = "ECLIPSE BAR", names = { "ClubBartender", "ClubBartenderB" },
+			jobs = { "Mix", "Carry" }, uniform = "Vest" },
+		{ id = "HallDj", group = "Club", word = "HALL DJ", names = { "HallDj" }, jobs = { "Decks" }, uniform = "Dj",
+			deck = "Dj" },
+		{ id = "EclipseDj", group = "Club", word = "ECLIPSE DJ", seats = 1, role = "Dj", jobs = { "Decks" },
+			uniform = "Dj", deck = "Eclipse", events = false },
+		{ id = "Host", group = "Front", word = "HOST", names = { "Host" }, jobs = { "Greet", "Seat" },
+			uniform = "Blazer" },
+		{ id = "VipHost", group = "Front", word = "VIP HOST", names = { "VipHost" }, jobs = {}, uniform = "Blazer" },
+		{ id = "Security", group = "Front", word = "SECURITY", names = { "Security" }, jobs = {}, uniform = "Security" },
+		{ id = "CoatCheck", group = "Front", word = "COAT CHECK", names = { "CoatCheck" }, jobs = {}, uniform = "Vest" },
+	},
+	-- the chip's states and their words on the panel (decision 5)
+	Open = "OPEN",
+	Full = "FULL",
+	-- the prompts a chip's player is offered (Jobs): the job kind each takes on 6b's queue (Service.KINDS; Kit.Npc.JobRoles
+	-- says which roles may), where it is offered, its words, and the profile stat a finished one counts (Kit.Profile's
+	-- Counters; none: the job's MOON only). Cook: at the ticket rail; Plate: the pass's lamps (its card); Run: a lower tray
+	-- to the service lift on 151; Carry: TAKE TRAY at the entry's pickup, then DELIVER at the table; Mix: a bar lane's
+	-- make at the bar; Greet: the next arrival at the host desk; Seat: a party's table on the HOST tablet; Decks: the DJ's
+	Verbs = {
+		Cook = { kind = "Cook", word = "COOK" },
+		Plate = { kind = "Plate", word = "PLATE" },
+		Run = { kind = "Lift", word = "RUN" },
+		Carry = { kind = "Carry", word = "TAKE TRAY", deliver = "DELIVER", stat = "traysCarried" },
+		Mix = { kind = "Plate", word = "MIX", stat = "drinksMixed" },
+		Greet = { word = "GREET", stat = "guestsSeated" },
+		Seat = { word = "SEAT", stat = "guestsSeated" },
+		Decks = { word = "DECKS", stat = "tracksPlayed" },
+	},
+	-- decision 4, "an ignored job is picked up by an NPC colleague after a while": a job a player took and hasn't
+	-- stepped on for HoldSeconds goes back open for the NPCs (Service.release). Three walks the length of the main
+	-- floor (about 150 studs at the default 16 a second, some 10 s each) and a step's work: room to walk a tray to the
+	-- far terrace, short enough that a table never waits long on a player who wandered off
+	HoldSeconds = 45,
+	-- an open job no NPC can take (every entry that may take it is held by a player) is finished by the house after
+	-- CoverSeconds, unseen, so a FULL role never stalls a table: twice the hold, so the players had their turn, and
+	-- well inside Kit.Npc.FoodWait, the party's own fallback
+	CoverSeconds = 90,
+	-- decision 7: the soft clock-out after IdleSeconds (5 min) with no job done and no movement; moved means the root
+	-- left a circle of IdleMove studs round where it was last counted still: a step, past standing jitter and a turn
+	IdleSeconds = 300,
+	IdleMove = 2,
+	-- seconds between the server's shift passes (idle, holds, cover, the job offers): a walk-up to a station shows its
+	-- prompt within a second, and one pass a second over a handful of players is nothing
+	Tick = 1,
+	-- a station prompt's reach (its MaxActivationDistance) and the server's check of a press: ReachSlack more, for a
+	-- press sent as the player walks on (a quarter second of sprint, Kit.Player.SprintScale over the default 16 a second,
+	-- with room to spare)
+	StationReach = 8,
+	ReachSlack = 4,
+	-- the time clocks (decision 2): a brass punch clock on the core's west face south of the main floor's service lift
+	-- door (Plan.SVC_DOOR_MAIN), and one on its north face west of the lower service door (Plan.SVC_DOOR_LOWER), built
+	-- by Work under Workspace.<Folder> (no Building or plan change: a wall piece Depth deep, shallower than any aisle's
+	-- slack). Sizes in studs; Jamb the gap from the door's edge to the clock's; Mount the clock face's centre over the
+	-- floor, about an avatar's shoulder (two thirds of Plan.AVATAR_H), where a punch clock's slot reads
+	Clock = {
+		Folder = "DalbitWork",
+		Width = 1.2,
+		Height = 1.6,
+		Depth = 0.4,
+		Jamb = 0.75,
+		Mount = Plan.AVATAR_H * 2 / 3,
+		Face = 0.9,             -- the dial's diameter, a share of the width: a brass rim round it
+		Finish = Kit.Palette.Brass,
+		DialFinish = Kit.Palette.Ceramic, -- the dial: the house's white porcelain, read across the corridor
+		Prompt = "CLOCK IN",
+		PromptOnShift = "WORK", -- on shift the clock opens the panel with the chip lit
+		PromptReach = 8,        -- as a station's: walk up to it
+	},
+	-- the uniform pieces (decision 6, "Apron over own outfit": the role's piece over the player's own clothes, no name
+	-- pin): garments, Garments' Part kinds (fitted to any R15 from its own parts); jacket, the Jacket item of that
+	-- HouseLookData.STAFF uniform's first look, layered over the player's own (the host's black blazer and security's
+	-- suit jacket are the house's charcoal pinstripe coat); headset, the Catalogue item whose parts the DJs wear;
+	-- parts, Uniform's own small part pieces (security's earpiece, the cart's towel and headband)
+	Uniforms = {
+		Apron = { garments = { "Apron" } },      -- servers and the runner: the long charcoal apron
+		Chef = { garments = { "ChefFront" } },   -- the cooks and the pass: the chef's jacket front
+		Waistcoat = { garments = { "Waistcoat" } }, -- the glass bar's and UMBRA's bartenders
+		Vest = { garments = { "Waistcoat" } },   -- the ECLIPSE bartender's and coat check's black vest: the waistcoat is
+		                                         -- the one black vest Garments makes
+		Blazer = { jacket = "HwaHost" },         -- the host and the VIP host: the black blazer
+		Security = { jacket = "EclipseSecurity", parts = { "Earpiece" } }, -- a black suit jacket and an earpiece
+		Cart = { parts = { "Towel", "Headband" } }, -- the cart's towel and headband
+		Dj = { headset = "head_dj_headset" },    -- the DJs' headset
+	},
+	-- Uniform's part pieces, sizes as shares of the rig part they sit on (Head for the earpiece and headband,
+	-- UpperTorso for the towel), so they fit any body as Garments' do; finishes are Palette entries
+	UniformParts = {
+		Earpiece = { part = "Head", bud = 0.12, coil = 0.025, drop = 0.7, finish = Kit.Palette.Hood }, -- a black bud in
+		                        -- the right ear and its coiled lead down to the collar
+		Headband = { part = "Head", band = 0.14, standoff = 0.03, finish = Kit.Palette.Ceramic }, -- a white band
+		                        -- round the brow
+		Towel = { part = "UpperTorso", width = 0.3, length = 0.9, thick = 0.04, finish = Kit.Palette.Ceramic }, -- a
+		                        -- white bar towel folded over the left shoulder
+	},
+	-- the cook's steps (decision 8): each method a station and its steps in order; a step's hold in seconds (SIMMER:
+	-- "hold 3 s"), else a tap. The stations are found in the built kitchen by their parts' names (Stations: the butcher
+	-- block's squares, the ranges' burners, the griddles' grease lips, the line's fridge displays for the cold
+	-- station); a step's prompt stands over the nearest part of that name to the kitchen's centre
+	Cook = {
+		Methods = {
+			Meat = { station = "Butcher", steps = { "Slice", "Plate" } },
+			Stew = { station = "Range", steps = { "Add", "Simmer", "Ladle" } },
+			Fry = { station = "Griddle", steps = { "Fry", "Flip", "Plate" } },
+			Cold = { station = "Cold", steps = { "Assemble" } },
+			Rice = { station = "Range", steps = { "Scoop" } },
+			Egg = { station = "Range", steps = { "Whisk", "Steam" } },
+			Tea = { station = "Range", steps = { "Brew" } },
+		},
+		Holds = { Simmer = 3 },
+		Words = { Slice = "SLICE", Plate = "PLATE", Add = "ADD", Simmer = "SIMMER", Ladle = "LADLE", Fry = "FRY",
+			Flip = "FLIP", Assemble = "ASSEMBLE", Scoop = "SCOOP", Whisk = "WHISK", Steam = "STEAM", Brew = "BREW" },
+		Stations = { Butcher = "ButcherBlock", Range = "Burner", Griddle = "GreaseLip", Cold = "FridgeDisplay" },
+		-- a menu item's method (decision 8's lists): stews and jjigae, pajeon, corn dogs and hotteok, naengmyeon,
+		-- japchae, bingsu and the desserts, rice, gyeran-jjim, the pine cloud tea. Kimchi fried rice is fried on the
+		-- griddle (decision 8's rice is the bowl of steamed rice). Every item whose kitchen class is MeatSet is Meat
+		Items = {
+			DoenjangJjigae = "Stew", KimchiJjigae = "Stew", GyeranJjim = "Egg",
+			HaemulPajeon = "Fry", StageCornDogs = "Fry", Hotteok = "Fry", KimchiFriedRice = "Fry",
+			MidnightNaengmyeon = "Cold", Japchae = "Cold", CloudlineBingsu = "Cold", BlackSesameMoon = "Cold",
+			BlackoutChocolate = "Cold",
+			SteamedRice = "Rice",
+			PineCloudTeaSet = "Tea",
+		},
+		-- a ticket with no basket (an NPC party's, by kitchen class only): its slowest cooked class's method
+		Classes = { MeatSet = "Meat", Stew = "Stew", Plate = "Fry" },
+	},
+	-- the pass (decision 9): CALL rings the bell (the house's chime, the lift's ding: no new upload) and the tray glows
+	-- for CallGlow seconds, long enough for a server to see it from the floor
+	Pass = { Bell = "LiftDing", CallGlow = 8 },
+	-- the bartender (decision 11): the back-bar set in order (the mixer's taps), the methods, and each drink's taps and
+	-- method by menu item (the user took every recipe as written). ordered: the taps must come in that order (MOONWATER's
+	-- butterfly pea last, turning it violet; the tower's STACK first); else any order. Garnish is the garnish tray (the
+	-- stick, the smoke); Stack the coupe tower
+	Bar = {
+		BackBar = { "Soju", "Beer", "Makgeolli", "Bourbon", "Gin", "DarkRum", "Campari", "WalnutLiqueur", "Champagne",
+			"Soda", "Citrus", "Grapefruit", "Yuja", "Omija", "Pear", "ButterflyPea", "Honey", "BlackSugar", "Jujube",
+			"BlackSesame", "Cream", "Charcoal", "BarleyTea", "Ice", "Garnish", "Stack" },
+		Methods = { "Shake", "Stir", "Pour" },
+		Words = {
+			Soju = "SOJU", Beer = "BEER", Makgeolli = "MAKGEOLLI", Bourbon = "BOURBON", Gin = "GIN", DarkRum = "DARK RUM",
+			Campari = "CAMPARI", WalnutLiqueur = "WALNUT LIQUEUR", Champagne = "CHAMPAGNE", Soda = "SODA",
+			Citrus = "CITRUS", Grapefruit = "GRAPEFRUIT", Yuja = "YUJA", Omija = "OMIJA", Pear = "PEAR",
+			ButterflyPea = "BUTTERFLY PEA", Honey = "HONEY", BlackSugar = "BLACK SUGAR", Jujube = "JUJUBE",
+			BlackSesame = "BLACK SESAME", Cream = "CREAM", Charcoal = "CHARCOAL", BarleyTea = "BARLEY TEA", Ice = "ICE",
+			Garnish = "GARNISH", Stack = "STACK", Shake = "SHAKE", Stir = "STIR", Pour = "POUR",
+		},
+		Recipes = {
+			Soju = { taps = { "Soju" }, method = "Pour" },
+			GrapefruitSoju = { taps = { "Soju", "Grapefruit" }, method = "Pour" },
+			YujaSoju = { taps = { "Soju", "Yuja" }, method = "Pour" },
+			Beer = { taps = { "Beer" }, method = "Pour" },
+			Somaek = { taps = { "Beer", "Soju" }, method = "Stir" },
+			Makgeolli = { taps = { "Makgeolli" }, method = "Pour" },
+			BarleyTea = { taps = { "BarleyTea" }, method = "Pour" },
+			Eclipse = { taps = { "Soju", "Charcoal", "Citrus", "Soda" }, method = "Stir" },
+			FullMoon = { taps = { "Soju", "Yuja", "Honey", "Soda" }, method = "Stir" },
+			Halo = { taps = { "Omija", "Pear", "Soda" }, method = "Stir" },
+			Moonwater = { taps = { "Yuja", "Soda", "ButterflyPea" }, method = "Pour", ordered = true },
+			LightstickSoda = { taps = { "Grapefruit", "Soda", "Ice", "Garnish" }, method = "Pour" },
+			UmbraOldFashioned = { taps = { "Bourbon", "Jujube", "BlackSugar", "Ice" }, method = "Stir" },
+			OxbloodNegroni = { taps = { "Gin", "Campari", "Omija", "Ice" }, method = "Stir" },
+			WalnutSmoke = { taps = { "Bourbon", "WalnutLiqueur", "Ice", "Garnish" }, method = "Stir" },
+			Gramophone = { taps = { "DarkRum", "BlackSesame", "Cream", "Ice" }, method = "Shake" },
+			BlueHour = { taps = { "Gin", "Yuja", "ButterflyPea", "Ice" }, method = "Shake" },
+			ChampagneTower = { taps = { "Stack", "Champagne" }, method = "Pour", ordered = true },
+		},
+		-- a drink made wrong still goes out (no failing) and looks off (decision 11): Off, the wrong colour, when the
+		-- taps are wrong; Cloudy when only the method is (shaken where it should be stirred clouds a drink)
+		Looks = { Right = "Right", Off = "Off", Cloudy = "Cloudy" },
+		MaxTaps = 6,            -- taps the mixer holds before SHAKE, STIR or POUR: the longest recipe and a slip or two
+	},
+	-- the DJ's DECKS (decision 12): CROSSFADE's range and starting value in seconds; the pads; HYPE's least gap between
+	-- presses (a cheer every few seconds reads as spam; ten is a phrase of a club track) and ECLIPSE's camera shake (a
+	-- short jolt, Amplitude studs of camera offset over ShakeSeconds)
+	Decks = {
+		Crossfade = { min = 4, max = 16, start = 8, step = 1 },
+		Pads = { "Filter", "Echo", "Riser" },
+		PadWords = { Filter = "FILTER", Echo = "ECHO", Riser = "RISER" },
+		PadSeconds = 4,         -- a pad's effect runs this long: a bar at the club's tempo
+		HypeGap = 10,
+		ShakeSeconds = 0.6,
+		ShakeAmplitude = 0.3,
+		CrossfadeAttribute = "Crossfade_", -- SoundSync's per-zone attribute (the zone after it), for MusicSync
+		PlayerDjAttribute = "PlayerDj",    -- the club state's attribute (Kit.Npc.Event.folder): the ECLIPSE DJ's UserId
+		Words = { NowPlaying = "NOW PLAYING", Next = "NEXT", Skip = "SKIP", Crossfade = "CROSSFADE", Hype = "HYPE",
+			None = "NONE" },
+	},
+	-- the server and the HUDs' contract (ReplicatedStorage.<Folder>, which Work fills)
+	Client = {
+		Folder = "DalbitWork",
+		Config = "Config",      -- Configuration: one attribute per Client value, the chips and recipes as JSON
+		Request = "Request",    -- RemoteEvent, client to server: ("ClockIn", chip), ("ClockOut"), ("Close"),
+		                        -- ("Do", verb, step or nil), ("Match", plateId, ticketId), ("Call", ticketId),
+		                        -- ("Mix", taps, method), ("Assign", requestId, key), ("Deck", verb, value)
+		State = "State",        -- RemoteEvent, server to its own player: the view as JSON (WorkRules.view)
+		Event = "Shift",        -- BindableEvent under ServerStorage.<Folder>: (player, "ClockIn", role), (player, "Job",
+		                        -- stat or nil), (player, "ClockOut"), the profile's Shifts seam
+		ChipsAttribute = "Chips",
+		RecipesAttribute = "Recipes",
+		RequestGap = Kit.Settings.Client.ChangeGap, -- a tap's repeat inside it is dropped, as the settings' changes
+		OnShift = "ON SHIFT",   -- the pill at top centre
+		ClockOut = "CLOCK OUT",
+		Title = "WORK",
+		Released = "BACK TO THE TEAM", -- the card's line when a held job goes back (HoldSeconds)
+		Idle = "CLOCKED OUT",   -- the pill's last line on the idle clock-out
+	},
+}
+do
+	local W = Kit.Work
+	for _, chip in W.Chips do
+		assert(table.find(W.Groups, chip.group), "Kit.Work: chip " .. chip.id .. " has no group " .. chip.group)
+		assert(W.Uniforms[chip.uniform], "Kit.Work: chip " .. chip.id .. " has no uniform " .. chip.uniform)
+		assert((chip.names ~= nil) ~= (chip.seats ~= nil), "Kit.Work: chip " .. chip.id .. " needs names or seats")
+		for _, verb in chip.jobs do
+			assert(W.Verbs[verb], "Kit.Work: chip " .. chip.id .. " has no verb " .. verb)
+		end
+		if chip.deck then
+			assert(Kit.Sound.Playlists[chip.deck], "Kit.Work: chip " .. chip.id .. " has no playlist " .. chip.deck)
+		end
+	end
+	for name, method in W.Cook.Items do
+		assert(W.Cook.Methods[method], "Kit.Work.Cook.Items." .. name .. ": no method " .. method)
+	end
+	for class, method in W.Cook.Classes do
+		assert(W.Cook.Methods[method], "Kit.Work.Cook.Classes." .. class .. ": no method " .. method)
+	end
+	for _, m in W.Cook.Methods do
+		assert(W.Cook.Stations[m.station], "Kit.Work.Cook: no station " .. m.station)
+		for _, step in m.steps do
+			assert(W.Cook.Words[step], "Kit.Work.Cook: no word for " .. step)
+		end
+	end
+	for item, r in W.Bar.Recipes do
+		assert(table.find(W.Bar.Methods, r.method), "Kit.Work.Bar.Recipes." .. item .. ": no method " .. r.method)
+		assert(#r.taps <= W.Bar.MaxTaps, "Kit.Work.Bar.Recipes." .. item .. ": more taps than MaxTaps")
+		for _, tap in r.taps do
+			assert(table.find(W.Bar.BackBar, tap), "Kit.Work.Bar.Recipes." .. item .. ": no back-bar " .. tap)
+		end
+	end
+	assert(Kit.Sound.Assets[W.Pass.Bell], "Kit.Work.Pass.Bell: no sound asset " .. W.Pass.Bell)
+	-- the HUDs' values: the spacing system (Kit.Display's grid and text sizes), the deck's range and the words
+	local V = W.Client
+	Kit.displaySpacing(V)
+	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	V.HoldSeconds, V.StationReach, V.Tick = W.HoldSeconds, W.StationReach, W.Tick
+	V.Open, V.Full = W.Open, W.Full
+	V.Groups = table.concat(W.Groups, ",")
+	for group, word in W.GroupWords do
+		V["Group_" .. group] = word
+	end
+	for verb, v in W.Verbs do
+		V["Verb_" .. verb] = v.word
+	end
+	V.Deliver = W.Verbs.Carry.deliver
+	for step, word in W.Cook.Words do
+		V["Step_" .. step] = word
+	end
+	for name, hold in W.Cook.Holds do
+		V["Hold_" .. name] = hold
+	end
+	for name, word in W.Bar.Words do
+		V["Bar_" .. name] = word
+	end
+	V.BackBar, V.Methods, V.MaxTaps = table.concat(W.Bar.BackBar, ","), table.concat(W.Bar.Methods, ","), W.Bar.MaxTaps
+	local D = W.Decks
+	V.CrossfadeMin, V.CrossfadeMax, V.CrossfadeStart, V.CrossfadeStep = D.Crossfade.min, D.Crossfade.max,
+		D.Crossfade.start, D.Crossfade.step
+	V.Pads, V.PadSeconds, V.HypeGap = table.concat(D.Pads, ","), D.PadSeconds, D.HypeGap
+	V.ShakeSeconds, V.ShakeAmplitude = D.ShakeSeconds, D.ShakeAmplitude
+	for pad, word in D.PadWords do
+		V["Pad_" .. pad] = word
+	end
+	for name, word in D.Words do
+		V["Deck_" .. name] = word
+	end
+	V.CallGlow = W.Pass.CallGlow
+end
+
 return Kit
