@@ -448,19 +448,23 @@ test("progress: walking on gains (closer to its waypoint), and so does a detour 
 end)
 
 -- ---------------------------------------------------------------- NpcWalk: the room gate (item 4)
--- the main floor's plinth row along the stair well: plinths 2 wide at plan x 75-77, 79-81, 83-85 and 87-89, the 2.0
--- gaps between them (77-79, 81-83, 85-87), y 94 to 96; the balustrade's shoe from y 97.4 (a 1.4 strip behind them).
--- World: X = plan x, Z = -plan y, the floor at Y 20; no floor past the shoe (the well)
+-- the main floor's vase plinths along the stair well's north edge: 2 wide at plan x 77-79, 81-83 and 85-87, y 94 to 96,
+-- the 2.0 gaps between them (79-81, 83-85); the void's balustrade shoe (0.6 deep) on its north edge y 92 to 92.6 from x
+-- 60 to its NE corner, and down its east edge x 88 to 88.6, so a 1.4 strip lies between the shoe and the plinths. The
+-- well (no floor) south of y 92. World: X = plan x, Z = -plan y, the floor at Y 20
 local FLOOR_Y = 20
 local SOLIDS = {
-	{ 75, 94, 77, 96 }, { 79, 94, 81, 96 }, { 83, 94, 85, 96 }, { 87, 94, 89, 96 },
-	{ 70, 97.4, 95, 98 },
+	{ 77, 94, 79, 96 }, { 81, 94, 83, 96 }, { 85, 94, 87, 96 },
+	{ 60, 92, 88.6, 92.6 }, { 88, 52, 88.6, 92.6 },
 }
-local TABLE = { 60, 80, 64, 84 } -- a table top 3 over the floor
+local TABLE = { 60, 100, 64, 104 } -- a table top 3 over the floor
+-- a steered target's room with manners (a body 2 wide and a quarter stud each side) and without (the path agent's 4)
+local STEER = table.clone(WALK)
+STEER.Manners = { Room = 2.5 }
 
 local function floorAt(x, _y, z)
 	local py = -z
-	if py >= 98 then
+	if py < 92 and x < 88 then
 		return nil
 	end
 	if x >= TABLE[1] and x <= TABLE[3] and py >= TABLE[2] and py <= TABLE[4] then
@@ -481,23 +485,31 @@ local function roomAt(f, room)
 	return true
 end
 
-local function fits(x, py)
-	return NpcWalk.fitsWith({ X = x, Y = FLOOR_Y, Z = -py }, FLOOR_Y, WALK, floorAt, roomAt)
+local function fits(x, py, cfg)
+	return NpcWalk.fitsWith({ X = x, Y = FLOOR_Y, Z = -py }, FLOOR_Y, cfg or STEER, floorAt, roomAt)
 end
 
-test("fits: a sidestep into a 2.0 gap between plinths, or the strip behind them, is refused", function()
-	eq(fits(78, 95), false, "the gap 77-79")
-	eq(fits(82, 95), false, "the gap 81-83")
-	eq(fits(82, 96.7), false, "the 1.4 strip to the shoe")
-	-- the path agent's room: 2 off the plinths' face (y 94) is the first clear point
-	eq(fits(82, 91.9), true, "2.1 off the row")
-	eq(fits(82, 92.1), false, "1.9 off the row")
+test("fits: a step into a 2.0 gap between plinths, the strip behind them or the pocket by plinth 3 is refused", function()
+	eq(fits(80, 95), false, "the gap 79-81")
+	eq(fits(84, 95), false, "the gap 83-85")
+	eq(fits(82, 93.3), false, "the 1.4 strip to the shoe")
+	-- where the run's three stood still: 0.6 to 1 off plinth 3's east face, by the balustrade's corner
+	eq(fits(88, 94.5), false, "east of plinth 3")
+	eq(fits(89.5, 94.5), true, "1.25 east of plinth 3's face, clear of the shoe: open floor")
+end)
+
+test("fits: with manners a body's Room (2.5), not the path agent's 4: 1.3 off the plinths' face is taken", function()
+	-- the plinths' north face y 96: a 2.5 box from 97.3 clears it by 0.05; the agent's 4 needs 98.1
+	eq(fits(82, 97.3), true, "Room clears at 1.3")
+	eq(fits(82, 97.2), false, "1.2 off: the box meets the face")
+	eq(fits(82, 97.3, WALK), false, "without manners: the agent's box")
+	eq(fits(82, 98.1, WALK), true, "the agent's box clears at 2.1")
 end)
 
 test("fits: no floor, a table top or a step off the level refuses it; open floor takes it", function()
-	eq(fits(82, 99), false, "the well: no floor")
-	eq(fits(62, 82), false, "a table top 3 up")
-	eq(fits(50, 70), true, "open floor")
+	eq(fits(70, 90), false, "the well: no floor")
+	eq(fits(62, 102), false, "a table top 3 up")
+	eq(fits(50, 110), true, "open floor")
 end)
 
 -- ---------------------------------------------------------------- totals
