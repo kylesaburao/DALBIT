@@ -12,11 +12,13 @@
 -- Every Table.Tick:
 --   sittings: a grill whose seats have any occupant is sat (Setting.seat lays a place per diner, at their first seat
 --   there: a diner who moves seats keeps theirs; CHECK releases it, Setting.release); once
---   none has for SittingGrace its sitting ends: Setting.clear, and the table's food and grill pieces go;
+--   none has for SittingGrace, and no player's place is held there (Setting.held: a player away keeps it for
+--   Kit.Food.Place.Hold), its sitting ends: Setting.clear, and the table's food and grill pieces go;
 --   tablets: one per grill (FoodModels.tablet, attributes GrillKey and Place), at the grill Part's TabletAt CFrame or
 --   else at the table's unseated end, with a ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a
 --   player seated at that table;
---   meals: a player's sitting at a grill table, from their first sit there to SittingGrace after they last sat there;
+--   meals: a player's sitting at a grill table, from their first sit there to Kit.Food.Place.Hold after they last sat
+--   there (their place's hold);
 --   when it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a served ticket and a bite
 --   or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops the player's open
 --   tickets and closes their panel;
@@ -753,6 +755,9 @@ local function sittings(t: number)
 			s.sat = true
 			Setting.seat(key, t)
 			s.lastSat = t
+		elseif s.sat and Setting.held(key) then
+			-- a player's place is held while they are away (Kit.Food.Place.Hold): the sitting stays, the table is kept
+			Setting.seat(key, t)
 		elseif s.sat and t - s.lastSat >= T.SittingGrace then
 			s.sat = false
 			Setting.clear(key)
@@ -878,7 +883,7 @@ local function mealsStep(t: number)
 				local say = says[key] or { onItsWay = false, checked = false }
 				say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
 				says[key] = say
-			elseif t - meal.lastAt >= T.SittingGrace then
+			elseif t - meal.lastAt >= Kit.Food.Place.Hold then -- the meal lasts while their place holds
 				endMeal(player)
 			end
 		end
@@ -914,6 +919,7 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 	lastGrill[player] = nil
 	Setting.equip(player, nil)
+	Setting.leave(player)
 end)
 
 -- the MENU panel's hooks
@@ -1078,6 +1084,7 @@ local function newBuilding(b: Instance)
 end
 
 Setting.start()
+Setting.connect(remotes)
 while true do
 	local ok, err = pcall(function()
 		local b = dalbit:FindFirstChild("Building")

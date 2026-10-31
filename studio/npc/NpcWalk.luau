@@ -83,8 +83,8 @@
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
 -- edge), FloorProbe (the floor raycast's depth under a point), FloorExclude (the instances the floor raycast and the
 -- clearance check ignore: the caller's NPCs), StandRoom and StandStep (the clearance box), StandTime, StandRings and
--- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes), and
--- NpcBody's.
+-- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
+-- SlidingAttribute (the body's mark while it slides), and NpcBody's.
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- outside Roblox (the offline tests) there are no services: only the pure parts (count, choose) run there
 local PathfindingService = if game then game:GetService("PathfindingService") else nil
@@ -366,8 +366,9 @@ end
 -- the seats' frames in turn (each relative to from: a straight bench's a shift, a curved one's a turn too) at an even
 -- pace by distance, so it stays seated the whole way and turns with a curved bench, then sat in to there. True when
 -- seated in to; a sitter that leaves from on the way (its weld gone: a player jumping off) ends the slide there,
--- false, and is not sat in to.
-function NpcWalk.slide(npc, from, to, path): boolean
+-- false, and is not sat in to. The body carries cfg.SlidingAttribute for the slide (the food's Setting claims no seat
+-- for a diner on the way).
+local function slideAlong(npc, from, to, path): boolean
 	local weld = from:FindFirstChild("SeatWeld")
 	if npc.humanoid.SeatPart ~= from or not weld then
 		return false
@@ -414,6 +415,18 @@ function NpcWalk.slide(npc, from, to, path): boolean
 	-- the seat hand-off settles a tick later, as every sit's does
 	task.wait(npc.cfg.Tick)
 	return npc.humanoid.SeatPart == to
+end
+
+function NpcWalk.slide(npc, from, to, path): boolean
+	local body = npc.humanoid.Parent
+	local mark = npc.cfg.SlidingAttribute
+	body:SetAttribute(mark, true)
+	local ok, seated = pcall(slideAlong, npc, from, to, path)
+	body:SetAttribute(mark, nil)
+	if not ok then
+		error(seated, 0)
+	end
+	return seated
 end
 
 function NpcWalk.newPath(cfg)
