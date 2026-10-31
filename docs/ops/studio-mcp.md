@@ -11,15 +11,14 @@ behaves oddly. The rules for using the place are in [place.md](place.md).
 - **Always call `list_roblox_studios` first.** Instance ids change between
   sessions. Pick the instance by placeId, never by position or name.
 - **Three Studio windows are open** (the user, 2026-10-30):
-  - **DALBIT, placeId `104997607967276`** (the window is titled "MOONLIGHT";
-    it lists as `DALBIT (placeId: 104997607967276)`): the game. Only the
-    apply step happens here: a change already built and gated in a test place
+  - **MOONLIGHT, placeId `104997607967276`** (pick it by that placeId): the
+    game. Only the apply step happens here: a change already built and gated in a test place
     is merged to main, rebuilt or swapped in, glanced at in one Sonnet Play
     run, and left at a save point. Turns are short and follow the place-slot
     order.
   - **The test places** (the user, 2026-10-30: "the other test places have
     rojo running and could be used for parallel checks"): builds, gates and
-    Play checks run here, in parallel with DALBIT. Nothing in them ships, and
+    Play checks run here, in parallel with MOONLIGHT. Nothing in them ships, and
     they hold no place slot. Each has a director-owned worktree that Rojo
     serves live. The builder using the place checks out its own commit there,
     with `git -C <worktree> checkout -q --detach <commit>`, and Rojo syncs it

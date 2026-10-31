@@ -2,7 +2,7 @@
 
 Open when the place is about to be published: after 6a and 5o are on main and built in the place, and b1's 5o
 close is done (its `*_Pre5o` backups deleted, `LiftStub` gone). A Sonnet subagent of the place holder runs session 1
-(one Play run over the route) in DALBIT (placeId `104997607967276`, picked by placeId, never by instance id); the user
+(one Play run over the route) in MOONLIGHT (placeId `104997607967276`, picked by placeId, never by instance id); the user
 starts session 2's clients and does section 4. The gates themselves are in [gates.md](gates.md); the place's build
 steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` (§6), 6a's in
 `docs/detail-notes/6a/runbook.md`; section 5 below holds the longer 5o checks, which are not part of the release gate.
@@ -10,7 +10,7 @@ steps and its lean Play run are in b1's `docs/detail-notes/5o/place-runbook.md` 
 ## 0. Before Play (Edit)
 
 1. The runner works for the holder of the place slot ([place.md](place.md)): Play mode affects every session.
-2. `list_roblox_studios`; pick DALBIT by placeId (TestPlace and TestPlace2 are open too). `get_studio_state` is
+2. `list_roblox_studios`; pick MOONLIGHT by placeId (TestPlace and TestPlace2 are open too). `get_studio_state` is
    Edit.
 3. Snapshot rows of `Workspace.Dalbit.Building` equal `studio/snapshots/building.sums` ([gates.md](gates.md),
    "Snapshots"). The Building's rows do not see the lift leaves' lock or tags, so 5o's rebuild leaves them equal.
@@ -328,7 +328,7 @@ The place is already live (6e), so this is an update: Publish overwrites it.
 ## 5. The longer 5o checks (the district, the Sky Garden, the lifts, the sound and the sky)
 
 The long list that 5o's lean place gate (DECISIONS 5o-29) leaves out. It is not part of the release gate (sections 0 to
-3): the director asks for a check here only when a fault points at it. Each is a Sonnet subagent's work in DALBIT; the
+3): the director asks for a check here only when a fault points at it. Each is a Sonnet subagent's work in MOONLIGHT; the
 place holder reads the results with the report (section 3). The place's build steps are in
 `docs/detail-notes/5o/place-runbook.md`.
 

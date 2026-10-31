@@ -112,12 +112,12 @@ never start, stop or repoint Rojo.
 
 | Port | Serves | Into |
 |---|---|---|
-| 34872 | main (the main checkout) | DALBIT, placeId `104997607967276` |
+| 34872 | main (the main checkout) | MOONLIGHT, placeId `104997607967276` |
 | 34873 | the testplace2 worktree (detached at the user's commit) | TestPlace2, placeId `72231162201649` |
 | 34875 | the testplace3 worktree (detached at the user's commit) | TestPlace3, placeId `115358272845375` |
 | 34874 | the testplace worktree (detached at the user's commit) | TestPlace, placeId `135283198056591` |
 
-DALBIT is on 34872 (main) only. The scratch places are described in
+MOONLIGHT is on 34872 (main) only. The scratch places are described in
 [studio-mcp.md](studio-mcp.md).
 
 ## The director: serving
@@ -164,7 +164,7 @@ connection ends when Studio closes or `rojo serve` stops.
 
 ## The test places' project files
 
-Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. The same holds for DALBIT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
+Each test-place worktree serves an untracked `testplace.project.json`: its `default.project.json` with `servePlaceIds` pinned to that place. A director-run loop regenerates it within about 5 s whenever a checkout changes `default.project.json`. Rojo serve does not reload a changed project file: a branch that changes `default.project.json` (only the director's batched changes do; a new, moved or renamed file or directory in a mapped directory needs none) needs the director to restart that port, and the user then reconnects the place. The same holds for MOONLIGHT on 34872 when such a change merges to main: the director pauses the auto-pull loop, merges, restarts `rojo serve`, and asks the user to reconnect.
 
 - Only the director moves a test-place checkout, and it stops and restarts that place's serve in the same step: switching a checkout under a live `rojo serve` can crash it (change_processor NotFound when a watched file vanishes), which costs the user a reconnect. To try other code in a test place without moving the checkout, write the script sources through MCP; the test place isn't saved.
 - Renaming, moving or deleting a mapped file or folder on main can crash a live `rojo serve` the same way (a watched path vanishes), which costs the user a reconnect. Builders tell the director before merging such a change, and the director restarts 34872 straight after and asks the user to reconnect. Adding and editing files is safe.

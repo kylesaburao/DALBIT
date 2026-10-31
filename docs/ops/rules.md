@@ -78,7 +78,7 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
 - **No middle dot in the game** (the user, 2026-10-29: "remove "·" from
   everywhere in the game, and document to not add it ever again"): no sign,
   label, UI text or script string in the place uses U+00B7. Use a space or a
-  line break. The wordmark is "달빛 DALBIT" (README §15).
+  line break. The wordmark is "달빛 MOONLIGHT" (README §15).
 - **Character clothing** (the user, 2026-10-28): a Sonnet subagent visually
   judges every NPC or uniform outfit against its intended look (from
   captures) before it is accepted. Every brief that builds characters
@@ -98,7 +98,7 @@ with the elevator HUD UI design. That is the standing design"). Club-specific
 UI (ECLIPSE's dance HUD) asks the director before departing from it.
 Screen UI text is English only (the user, 2026-10-30: "remove all korean text
 from the HUD UI, english only"); the one exception is the loading screen's
-달빛 DALBIT wordmark. Signs and displays in the 3D world stay bilingual.
+달빛 MOONLIGHT wordmark. Signs and displays in the 3D world stay bilingual.
 
 ## The user's global rules
 
