@@ -2,7 +2,8 @@
 -- its seats, its empty setting's name, a basket as the kitchen's classes, a ticket's part of a basket, the panel's state
 -- words, the meal's id and its rule, a tablet place's record, what a delivered tray lays), Tables' registry with plain
 -- stand-ins (seat lookup, sizes, a key taken twice, the tablet places beside the grills), Setting's hide and restore
--- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), and Kit.Food.Table
+-- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
+-- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), and Kit.Food.Table
 -- against the vocabularies it maps between. Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
@@ -816,6 +817,107 @@ end)
 
 test("Kit.Food.Eat: sips are counted by recipe, SojuGlass and BeerGlass", function()
 	truthy(Kit.Food.Eat.Sips.SojuGlass and Kit.Food.Eat.Sips.BeerGlass, "the glasses' sips")
+end)
+
+-- ---------------------------------------------------------------- moving a place (brief 22 item 38)
+-- the tests' own Kit.Food.Table for a move: drinks personal, every other class the table's
+local MOVE_T = {
+	KitchenClass = T.KitchenClass,
+	PersonalClasses = { Drink = true },
+	CutKind = { Thin = "thin", Thick = "thick" },
+	PlatePieces = 4,
+}
+
+test("shared: only when Setting says so and no other player's place is still held at the old table", function()
+	eq(FoodRules.shared({ oldEmpty = true, newOccupied = false, shared = true }, false), true)
+	eq(FoodRules.shared({ oldEmpty = true, newOccupied = false, shared = true }, true), false, "an away diner's place")
+	eq(FoodRules.shared({ oldEmpty = true, newOccupied = true, shared = false }, false), false, "others sit at the new one")
+	eq(FoodRules.shared({ oldEmpty = false, newOccupied = false, shared = false }, false), false, "others still sit")
+	eq(FoodRules.shared(nil, false), false)
+end)
+
+test("personal: the mover's own drinks only; another's drink, their own meat and an unowned drink stay", function()
+	local A = Kit.Food.Detail.Attr
+	local function entry(item, owner)
+		return { [A.FoodItem] = item, [A.Owner] = owner }
+	end
+	eq(FoodRules.personal(entry("Soju", 7), 7, ITEMS, MOVE_T, A), true, "their soju")
+	eq(FoodRules.personal(entry("Soju", 8), 7, ITEMS, MOVE_T, A), false, "another player's soju")
+	eq(FoodRules.personal(entry("Soju", nil), 7, ITEMS, MOVE_T, A), false, "a party's or a gift's soju")
+	eq(FoodRules.personal(entry("Brisket", 7), 7, ITEMS, MOVE_T, A), false, "their meat is the table's")
+	eq(FoodRules.personal(entry("Jjigae", 7), 7, ITEMS, MOVE_T, A), false, "their stew is the table's")
+	eq(FoodRules.personal(entry("Nope", 7), 7, ITEMS, MOVE_T, A), false, "no such item")
+end)
+
+test("ticketMove: the mover's drinks whole or split off; on shared every player's and gift's ticket; never a party's", function()
+	local me, other = "me", "other"
+	local function ticket(owner, items, isPlayer)
+		return { owner = owner, items = items, isPlayer = if isPlayer == nil then true else isPlayer }
+	end
+	local how, classes = FoodRules.ticketMove(ticket(me, { Drink = 2 }), me, false, MOVE_T)
+	eq(how, "all", "drinks only: the whole ticket")
+	eq(classes, nil)
+	how, classes = FoodRules.ticketMove(ticket(me, { Drink = 2, Banchan = 1 }), me, false, MOVE_T)
+	eq(how, "split", "drinks and banchan: the drinks split off")
+	eq(show(classes :: any), "Drink=2")
+	eq(FoodRules.ticketMove(ticket(me, { MeatSet = 1, Stew = 1 }), me, false, MOVE_T), nil, "their food stays")
+	eq(FoodRules.ticketMove(ticket(other, { Drink = 1 }), me, false, MOVE_T), nil, "another's drink stays")
+	eq(FoodRules.ticketMove(ticket(other, { MeatSet = 1 }), me, true, MOVE_T), "all", "shared: the table's orders")
+	eq(FoodRules.ticketMove(ticket("Gift:1:1", { Plate = 1 }), me, true, MOVE_T), "all", "shared: a gift too")
+	eq(FoodRules.ticketMove(ticket({}, { Drink = 1 }, false), me, true, MOVE_T), nil, "an NPC party's never")
+end)
+
+test("footprintOf: a meat plate by its cut and a full plate, anything else by its recipe", function()
+	local A = Kit.Food.Detail.Attr
+	local kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "MeatPlate", [A.Class] = "Thick", [A.Pieces] = 1 }, MOVE_T,
+		A)
+	eq(kind, "MeatPlate")
+	eq(cut, "thick")
+	eq(n, 4, "the plate is built for PlatePieces, whatever is left")
+	kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "SojuGlass", [A.Fill] = 1 }, MOVE_T, A)
+	eq(kind, "SojuGlass")
+	eq(cut, nil)
+	eq(n, nil)
+end)
+
+test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking on; the rest are refused", function()
+	local cfg = { Capacity = { Small = 3, Large = 6 } }
+	local from, to = Grill.new("Large", cfg), Grill.new("Small", cfg)
+	Grill.place(to, "Brisket", "Thin", 0)
+	for i = 1, 3 do
+		Grill.place(from, "Galbi", "Thick", i)
+	end
+	Grill.flip(from, 1, 10) -- piece 1: side 1 had 9 s, side 2 down from 10
+	local moved, over = {}, {}
+	for _, id in { 1, 2, 3 } do
+		local piece = Grill.take(from, id, 20) :: any
+		local adopted, why = Grill.adopt(to, piece, 20)
+		if adopted then
+			table.insert(moved, adopted)
+		else
+			eq(why, "full")
+			table.insert(over, piece)
+		end
+	end
+	eq(#from.pieces, 0, "the old grill is empty")
+	eq(#moved, 2, "the small grill had room for two more")
+	eq(#over, 1, "the third goes to the plate")
+	eq(over[1].frozen, true, "a refused piece stays taken")
+	local p = moved[1]
+	eq(p.id, 2, "the new grill's next id")
+	eq(p.down, 2, "the same side down")
+	eq(p.secs[1], 9)
+	eq(p.secs[2], 10)
+	eq(p.frozen, false, "it cooks on")
+	eq(Grill.sideSeconds(p, 2, 25), 15, "from where it was, cooking from the move")
+	eq(#to.pieces, 3)
+end)
+
+test("Kit: PersonalClasses are kitchen classes, and Owner is an entry attribute", function()
+	for class in Kit.Food.Table.PersonalClasses do
+		truthy(Kit.Food.Kitchen.Classes[class], class .. " is no kitchen class")
+	end
+	eq(Kit.Food.Detail.Attr.Owner, "Owner")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
