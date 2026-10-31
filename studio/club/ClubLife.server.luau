@@ -586,22 +586,9 @@ local function vipLoop(npc)
 	release(npc)
 end
 
--- favourites: FavouriteCount of the Favourites; the rest of the dances are the others; only loaded ones kept
-local function learnDances(npc)
+-- npc.dances: its loaded moves (an id of 0 is left out), which ClubDance draws from
+local function loadDances(npc)
 	npc.dances = NpcBody.loadSet(npc, DANCES, Enum.AnimationPriority.Action, true)
-	local favs = table.clone(C.Favourites)
-	npc.favourites, npc.others = {}, {}
-	while #npc.favourites < C.FavouriteCount and #favs > 0 do
-		local name = table.remove(favs, rng:NextInteger(1, #favs))
-		if npc.dances[name] then
-			table.insert(npc.favourites, name)
-		end
-	end
-	for _, name in DANCES do
-		if npc.dances[name] and not table.find(npc.favourites, name) then
-			table.insert(npc.others, name)
-		end
-	end
 end
 
 -- ---------------------------------------------------------------- the DJs
@@ -621,7 +608,7 @@ end
 local function djLoop(npc)
 	local loops = NpcBody.loadSet(npc, C.DjLoops, Enum.AnimationPriority.Action, true)
 	local reacts = NpcBody.loadSet(npc, C.DjReacts, Enum.AnimationPriority.Action2, false)
-	learnDances(npc)
+	loadDances(npc)
 	npc.dropTrack = NpcBody.loadTrack(npc.animator, C.Anim[B.DropMove], Enum.AnimationPriority.Action2, false)
 	local loopNames, reactNames = {}, {}
 	for _, n in C.DjLoops do
@@ -1188,7 +1175,7 @@ for k, look in dancerLooks do
 			npc.model:Destroy()
 			continue
 		end
-		learnDances(npc)
+		loadDances(npc)
 		task.spawn(dancerLoop, npc, dancing, first)
 	end
 end
@@ -1212,7 +1199,7 @@ for _, look in vipLooks do
 		-- the look's place in EventLooks.LOOKS, for Life's event dancers (Kit.ClubLife.VipLookAttribute)
 		npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
 		enter(npc, danceFacing(vipArea.spots[spot]))
-		learnDances(npc)
+		loadDances(npc)
 		task.spawn(vipLoop, npc)
 	end
 end
