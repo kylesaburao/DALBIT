@@ -221,6 +221,29 @@ test("the walk keeps the path agent's radius off the haze machine", function()
 	end
 end)
 
+-- the entry end's booth monitor (Lower.Eclipse.DjPlatform.Monitor_1.Cabinet, collidable, as built): its plan footprint
+local MONITOR = { 226.6, 157.85, 228.4, 159.55 }
+local SPAN, DEPTH = 4.8, 1.2 -- a DJ's body at NpcScale (Kit.ClubLife.B2B.BodySpan, BodyDepth)
+
+test("no scripted leg sweeps a DJ's body through the booth monitor", function()
+	for side = 1, 2 do
+		local r = B2B.route({ 52, 167 }, side, PLAN, BOOTH)
+		for i = 6, #r do
+			local a, b = r[i - 1], r[i]
+			local f = b.face or { b.x - a.x, b.y - a.y }
+			-- facing along x: depth along x, span along y; facing along y: the other way round
+			local alongX = math.abs(f[1]) > math.abs(f[2])
+			local hx, hy = if alongX then DEPTH / 2 else SPAN / 2, if alongX then SPAN / 2 else DEPTH / 2
+			for k = 0, 40 do
+				local u = k / 40
+				local x, y = a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u
+				local hit = x - hx < MONITOR[3] and x + hx > MONITOR[1] and y - hy < MONITOR[4] and y + hy > MONITOR[2]
+				eq(hit, false, "side " .. side .. " leg " .. (i - 1) .. " to " .. i .. " at (" .. x .. ", " .. y .. ")")
+			end
+		end
+	end
+end)
+
 test("legs in and out; turning round walks the same legs back", function()
 	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
 	local to, walk, face = B2B.leg(r, 1, true)
