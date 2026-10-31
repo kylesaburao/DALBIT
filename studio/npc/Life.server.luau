@@ -17,7 +17,8 @@
 --
 -- Parties: a party arrives by lift on its first venue's floor once its guests are built, riding up from the street
 -- (Kit.Npc.StreetFloor) where the lifts have a street floor (Lifts.arrive, the ticket's
--- open, the guests set on its spots; done once the party has moved on) and at HWA walks to the host desk for its bow.
+-- open, the guests set on its spots; done once the party has moved on and none of its guests is still in the car, the
+-- ticket's aboard, so the doors stay open on the walk out) and at HWA walks to the host desk for its bow.
 -- Seek claims a whole table for it (Seating.choose, owner the party) and each guest walks to its seat
 -- (SeatGroups.seats order) in its own thread. A bench seat with no near place to stand (SeatGroups.bench: a booth seat
 -- closed by the glass) is taken from its bench's open end: the guest sits there and slides along the bench to its seat
@@ -55,8 +56,10 @@
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
--- HouseRules.retryWait's gaps, BlockedTime doubled each try; or no progress for StuckTime); one to a standing place
--- (the host desk, a pit spot, a post, a lobby spot) that gave up is reset onto its goal once, the reason warned, so
+-- HouseRules.retryWait's gaps, BlockedTime doubled each try; or no progress for StuckTime; one that found no path from
+-- a pocket narrower than the path agent steps out of it once first, and a walker already at its goal has arrived
+-- without a plan); one to a standing place (the host desk, a pit spot, a post, a lobby spot) that gave up is reset
+-- onto its goal once, the reason warned with the walk's purpose and plan x and y, so
 -- nobody is left stuck, and a walker making progress is never reset; the step into a lift is never reset, and stops
 -- when the doors stop waiting. A dancer walks back to its spot at most once every BlockedTime (HouseRules.walkBack).
 -- A guest is removed at a lift (or after LiftTries calls with no lift), or once its body is lost: a reset onto its
@@ -64,7 +67,8 @@
 -- (further than FloorBand from each: fallen out of the house). A party leaves from the floor of its first guest on a
 -- floor, else its venue's. An arriving guest whose car spot has no floor under it (the car did not come) never enters.
 --
--- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post). Servers walk the service queue (Staff): to the pickup (the
+-- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post; place moves one off furniture along its side, to room for
+-- the path agent where it can, never onto another's). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
 -- bill or a visit; CarryTray from the pickup), and back to their station. The host greets parties in turn and players
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
@@ -468,33 +472,55 @@ local PICKUPS = {
 	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
 }
 
--- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
-local function place(spec, k, n)
+-- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
+-- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
+-- agent (a 2 * AgentRadius box clear, so a walk from it finds a path; for a post at least AgentRadius off its side),
+-- else with room for a body alone (StandRoom), else the slot as it is; never within StandRoom of a place given out
+-- before on the same post key (taken: their plan points, the new one added)
+local function place(spec, k, n, taken)
 	local p = if spec.rect then HouseRules.post(spec.rect, spec.side, spec.gap, HouseRules.slot(k, n))
 		else { at = spec.at, toward = spec.toward }
 	local at = floorPoint(p.at, spec.floor)
-	if spec.rect and not NpcWalk.clear(at, cfg) then
-		-- furniture on the slot (the layout moved round the plan's posts): the nearest clear spot along the same side,
-		-- StandRoom apart, else the slot as it is
+	if spec.rect then
 		local r = spec.rect
 		local length = if spec.side == "N" or spec.side == "S" then r[3] - r[1] else r[4] - r[2]
 		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
-		for i = 1, math.floor(length / C.StandRoom) do
-			local found = false
-			for _, t in { base + i * step, base - i * step } do
-				if t >= 0 and t <= 1 then
-					local q = HouseRules.post(r, spec.side, spec.gap, t)
-					local qa = floorPoint(q.at, spec.floor)
-					if NpcWalk.clear(qa, cfg) then
-						p, at, found = q, qa, true
-						break
+		local function free(q)
+			for _, t in taken or {} do
+				if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < C.StandRoom then
+					return false
+				end
+			end
+			return true
+		end
+		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
+		local rooms = if spec.gap >= C.AgentRadius then { 2 * C.AgentRadius, C.StandRoom } else { C.StandRoom }
+		local found = false
+		for _, room in rooms do
+			for i = 0, math.floor(length / C.StandRoom) do
+				for _, t in if i == 0 then { base } else { base + i * step, base - i * step } do
+					if t >= 0 and t <= 1 then
+						local q = HouseRules.post(r, spec.side, spec.gap, t)
+						if free(q.at) then
+							local qa = floorPoint(q.at, spec.floor)
+							if NpcWalk.clear(qa, cfg, room) then
+								p, at, found = q, qa, true
+								break
+							end
+						end
 					end
+				end
+				if found then
+					break
 				end
 			end
 			if found then
 				break
 			end
 		end
+	end
+	if taken then
+		table.insert(taken, p.at)
 	end
 	local toward = spec.toward or p.toward
 	return { at = at, face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z), plan = p.at }
@@ -605,22 +631,40 @@ end
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
 -- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
--- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does
+-- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does.
+-- A walker already there (standing within reach of goal, StandStep of its height) has arrived without a plan, as a
+-- plan from its goal can find no path. One that found no path from a pocket narrower than the path agent (a chair's
+-- end against a rail) steps out of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once
 local function go(r, goal, reach, to, keep)
 	local npc = r.npc
+	if not npc.humanoid.SeatPart then
+		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+		if (flat(feet) - flat(goal)).Magnitude <= reach and math.abs(feet.Y - goal.Y) <= C.StandStep then
+			return true
+		end
+	end
 	local venues = doorVenues(r.at, to)
 	r.doorVenues, r.walking = venues, true
 	if venues then
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
-	local since, tries = os.clock(), 0
+	local since, tries, out = os.clock(), 0, false
 	local ok, arrived, why
 	while true do
 		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
 		tries += 1
 		if not ok or arrived or why ~= "NoPath" then
 			break
+		end
+		if not out and alive and npc.model.Parent then
+			out = true
+			local room = NpcWalk.roomNear(npc)
+			if room then
+				NpcWalk.count("stepOuts", npc.group)
+				NpcWalk.stepOff(npc, nil, room)
+				continue
+			end
 		end
 		local wait = HouseRules.retryWait(tries, os.clock() - since, C)
 		if not wait or not alive or npc.model.Parent == nil or (keep and not keep()) then
@@ -655,13 +699,15 @@ local function placed(r, feet)
 end
 
 -- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
--- after a walk gave up (why, warned when given); never into a lift car. True when the body is there; one that is not
--- is lost (lose)
-local function setOnto(r, feet, toward, why)
+-- after a walk gave up (why, warned when given, with what: the want's purpose, e.g. "Post"); never into a lift car.
+-- The warning gives plan x and y (from the root, to feet) and r.at, the last venue r walked into (nil before its
+-- first walk ends). True when the body is there; one that is not is lost (lose)
+local function setOnto(r, feet, toward, why, what)
 	if why then
-		local p = r.npc.root.Position
-		warn(string.format("Life: %s set onto its place: %s (from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f, at %s)", tostring(r.name),
-			why, p.X, p.Y, p.Z, feet.X, feet.Y, feet.Z, tostring(r.at)))
+		local fx, fy = planOf(r.npc.root.Position)
+		local tx, ty = planOf(feet)
+		warn(string.format("Life: %s set onto its place (%s): %s (from plan %.1f,%.1f to plan %.1f,%.1f, last venue %s)",
+			tostring(r.name), tostring(what), why, fx, fy, tx, ty, tostring(r.at)))
 	end
 	NpcWalk.setOnto(r.npc, feet, if toward then facing(feet, toward).Rotation else nil)
 	if not placed(r, feet) then
@@ -788,7 +834,8 @@ local function takeSeat(r, seat, force, to)
 end
 
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
--- first point when no walk got there), face (a point to face on arrival), halt (the walk stops where it is once a newer
+-- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
+-- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
 -- want replaces it, never reset then) }
 local function walkWant(r, want)
 	local ok, why = false, nil
@@ -805,7 +852,7 @@ local function walkWant(r, want)
 		return false
 	end
 	if not ok and want.reset and want.points[1] then
-		ok = setOnto(r, want.points[1], want.face, why)
+		ok = setOnto(r, want.points[1], want.face, why, want.what)
 	end
 	if ok then
 		r.at = want.to
@@ -986,7 +1033,7 @@ local function clubCycle(r, want)
 			Claims.claim(set.key(i), r.party)
 			r.spot = i
 			local arrived, why = go(r, set.spots[i], C.SpotReach, r.at)
-			if not arrived and not setOnto(r, set.spots[i], djAt, why) then
+			if not arrived and not setOnto(r, set.spots[i], djAt, why, "Spot") then
 				break
 			end
 		end
@@ -1445,7 +1492,8 @@ local function arriveStep(p, now)
 		p.greetWalk = true
 		local pts = standing(greetAt, greetDir, #p.members, POSTS.HostDesk.floor)
 		setWants(p, function(_, k)
-			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at }
+			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at,
+				what = "Greet" }
 		end)
 		return
 	end
@@ -1465,7 +1513,8 @@ local function regroupStep(p, now)
 		local pts = standing(regroupAt, regroupDir, #p.members, CLUB_FLOOR)
 		local venue = p.clubVenue
 		setWants(p, function(_, k)
-			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, to = venue }
+			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, to = venue,
+				what = "Regroup" }
 		end)
 		return true
 	end
@@ -1496,7 +1545,7 @@ local function seek(p, view, now)
 			Claims.claim(set.key(i), p)
 			m.spot = i
 			return { kind = "Walk", points = { set.spots[i] }, reach = C.SpotReach, reset = true, to = venue,
-				face = djAt }
+				face = djAt, what = "Spot" }
 		end)
 		Machine.handle(p, "Found", now, C, rng)
 		return
@@ -1560,7 +1609,7 @@ end
 local function gather(p)
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
-		return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true }
+		return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, what = "Gather" }
 	end)
 end
 
@@ -1598,7 +1647,7 @@ local function callLift(p)
 			return { kind = "Stand" }
 		end
 		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true,
-			face = spot.Position + spot.LookVector }
+			face = spot.Position + spot.LookVector, what = "Board" }
 	end)
 end
 
@@ -1723,7 +1772,7 @@ local function board(p, ticket, now)
 	for _, m in left do
 		local w = m.want
 		if toLobby[m] and m.npc and w.points then
-			setOnto(m, w.points[1], nil, "in the lift's doorway as its doors stopped waiting")
+			setOnto(m, w.points[1], nil, "in the lift's doorway as its doors stopped waiting", w.what)
 		end
 	end
 end
@@ -1780,10 +1829,6 @@ end
 -- what changes with the party's state: the host's queue, the service queue, the club's guests, removal
 local function changed(p, before, now)
 	p.seen = p.state
-	if before == "Arrive" then
-		-- the party has moved on from the lift: its doors may close
-		finishArrival(p)
-	end
 	if before == "Greet" then
 		Staff.leave(host.m, p)
 	end
@@ -1810,8 +1855,25 @@ local function changed(p, before, now)
 	end
 end
 
+-- whether any of the party's guests still stands in its arrival's car (the ticket's aboard)
+local function inArrivalCar(p)
+	local ticket = p.arrival
+	for _, m in p.members do
+		local npc = m.npc
+		if npc and npc.model.Parent and not m.lost and ticket.aboard(npc.root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
 local function stepParty(p, view, now)
 	prune(p)
+	-- the party has moved on from the lift and none of its guests is still in the car: its doors may close (the
+	-- ticket's OpenHold lets the car go regardless)
+	if p.arrival and p.state ~= "Arrive" and not inArrivalCar(p) then
+		finishArrival(p)
+	end
 	-- a state changed outside this step (an early leave) is caught up first
 	if p.state ~= (p.seen or "Arrive") then
 		changed(p, p.seen or "Arrive", now)
@@ -1940,9 +2002,10 @@ end
 -- ---------------------------------------------------------------- staff
 local function serverWant(s, goal)
 	if goal == "Pickup" then
-		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach }
+		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup" }
 	elseif goal == "Post" then
-		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face }
+		return { kind = "Walk", points = { s.post.at }, reach = C.SpotReach, reset = true, face = s.post.face,
+			what = "Post" }
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
@@ -1986,7 +2049,7 @@ local function serverWant(s, goal)
 		table.insert(points, p)
 	end
 	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
-		face = group and group.centre }
+		face = group and group.centre, what = "Table" }
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
@@ -2086,7 +2149,8 @@ local function staffMain(r, look)
 end
 
 local function spawnStaff()
-	local counts, seen = {}, {}
+	-- per post key: its staff count, how many are placed, and their places' plan points (place's taken)
+	local counts, seen, given = {}, {}, {}
 	for _, e in C.Staff do
 		counts[e.post] = (counts[e.post] or 0) + 1
 	end
@@ -2105,7 +2169,8 @@ local function spawnStaff()
 			continue
 		end
 		seen[e.post] = (seen[e.post] or 0) + 1
-		local post = place(spec, seen[e.post], counts[e.post])
+		given[e.post] = given[e.post] or {}
+		local post = place(spec, seen[e.post], counts[e.post], given[e.post])
 		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
 		local look = if pool and k then pool[k] else nil
 		local r = { name = e.name, entry = e, post = post }
