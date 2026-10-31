@@ -1,5 +1,5 @@
 -- ECLIPSE's crowd (phase 6e, README section on ECLIPSE): publishes the club's client values and runs the club's
--- NPCs, the 12 dancers and Hina, the DJ, in Workspace.DalbitCrowd (outside the Building, so its snapshot is
+-- NPCs, Kit.ClubLife.Dancers dancers and Hina, the DJ, in Workspace.DalbitCrowd (outside the Building, so its snapshot is
 -- unchanged). Values come from Kit.ClubLife; geometry from Plan, never typed.
 --
 -- Client values: ReplicatedStorage.ClubLife (a Configuration) carries one attribute per Kit.ClubLife.Client entry
@@ -55,6 +55,7 @@ local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 local Claims = require(DalbitNpcs:WaitForChild("Claims"))
+local HouseRules = require(DalbitNpcs:WaitForChild("HouseRules"))
 local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
 
@@ -524,14 +525,18 @@ local function hinaLoop(npc)
 end
 
 -- ---------------------------------------------------------------- start
-local dancerLooks, hinaLook = {}, nil
+local dancerPool, hinaLook = {}, nil
 for _, look in ClubLooks.LOOKS do
 	if look.role == ClubLooks.DJ then
 		hinaLook = look
-	elseif look.role == ClubLooks.DANCER and #dancerLooks < C.Dancers then
-		table.insert(dancerLooks, look)
+	elseif look.role == ClubLooks.DANCER then
+		table.insert(dancerPool, look)
 	end
 end
+-- C.Dancers of them, worn again past the pool: women and men (by the build's head) keep the pool's share
+local dancerLooks = HouseRules.roster(dancerPool, C.Dancers, function(look)
+	return look.head
+end, rng)
 
 if hinaLook then
 	local npc = spawnNpc(hinaLook)
