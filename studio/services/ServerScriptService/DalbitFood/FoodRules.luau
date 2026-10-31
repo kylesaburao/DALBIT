@@ -1,12 +1,34 @@
 -- The food loop's pure rules at the grill tables (phase 6b1; docs/detail-notes/6b/interfaces.md): what the runtime
 -- (ServerScriptService.DalbitFood.Food, Tables) decides from plain values. No Roblox API and no requires, so the
--- offline tests (tests/food.luau) drive it; every number and map comes in as `T`, Kit.Food.Table.
+-- offline tests (tests/food.luau) drive it; every number and map comes in as `T`, Kit.Food.Table (layPieces takes
+-- the whole Kit).
 --
 --   FoodRules.sizeOf(seats, T)                   -- a grill table's GrillSize (a Kit.Food.Grill.Capacity key) by its seats
 --   FoodRules.settingName(modelName, T)          -- the empty setting chunk's name for a grill table's model, or nil when
 --                                                -- its name carries no <x>_<y> (a singleton: matched by distance)
 --   FoodRules.classes(basket, items, T)          -- a basket { [itemKey] = n } as the kitchen's { [class] = n }
 --   FoodRules.basketOf(basket, items, classes, T) -- the part of a basket whose items fall in classes (a ticket's lane)
+--   FoodRules.layPieces(tray, items, Kit, hasBanchan, pick) -> pieces, refill, unknown (the item keys or classes
+--                                                -- with no laying rule, for the caller to warn about)
+--                                                -- what a delivered tray lays (the one rule; Food lays a grill table's
+--                                                -- on its table, 6b2 a tablet place's at the seat): tray { items
+--                                                -- ({ [class] = n }), payload? ({ basket }: a player's, else a party's
+--                                                -- by its classes) }; items the menu's (MenuData); hasBanchan whether
+--                                                -- the table has banchan dishes already (the setting's or laid ones);
+--                                                -- pick(weights) -> key, a weighted pick (an NPC party's meat cut from
+--                                                -- T.NpcCuts). pieces, in order (the basket's items, then its classes,
+--                                                -- by key): { recipe, kind, cutKind?, count?, attrs }, laid as one
+--                                                -- TableItems entry each (recipe its Recipe; kind, cutKind and count
+--                                                -- FoodModels.footprint's; attrs by Kit.Food.Detail.Attr's names, with
+--                                                -- FoodItem and FoodKind, no Seed): per meat item a MeatPlate (Class,
+--                                                -- Pieces T.PlatePieces, MeatClass when the item names one), per stew a
+--                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
+--                                                -- T.GlassesPerBottle drinks a SojuBottle then per drink a SojuGlass
+--                                                -- (Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
+--                                                -- Kit.Finish.Banchan, the first Level) when the table has none yet.
+--                                                -- refill: true when the table's banchan dishes fill again (a refill
+--                                                -- item, or banchan where dishes are already laid; no new dishes then).
+--                                                -- A gift's marks (GiftFrom, GiftName, its GiftCard) are Food's.
 --   FoodRules.grillSpots(round, r, hx, hz, L, W) -- the spots for pieces L by W (L along the plane's X) wholly on a
 --                                                -- cooking area: the pan's circle of radius r (round) or the
 --                                                -- rectangle of half extents hx, hz; a lattice L by W apart, shifted
@@ -25,10 +47,29 @@
 --   FoodRules.finished(level, fill, pieces, levels) -- a delivered dish, glass or plate with nothing left (levels: the
 --                                                -- dish levels, the last the empty one)
 --   FoodRules.tabletNote(onItsWay, checked, M)   -- the lines a table's tablet shows, nil for none
---   FoodRules.tabletPlace(attrs, T, M)           -- a tablet place's { key, place } from its Attachment's attributes
---                                                -- (T: Kit.Food.Table's names; M: Kit.Food.Menu), or nil and why
---                                                -- ("BadPlace": not one of M.Places; "BadKey": not a non-empty string
---                                                -- of at most M.MaxKeyLength characters, the longest MENU accepts)
+--   FoodRules.tabletPlace(attrs, T, M)           -- a tablet place's { key, place, name?, tablet } from its Attachment's
+--                                                -- attributes (T: Kit.Food.Table's names; M: Kit.Food.Menu), or nil
+--                                                -- and why ("BadPlace": not one of M.Places; "BadKey": not a non-empty
+--                                                -- string of at most M.MaxKeyLength characters, the longest MENU
+--                                                -- accepts; "BadName": a T.TabletPlaceTitleAttribute that is not a
+--                                                -- non-empty string of at most M.WhereNameMax characters); tablet is
+--                                                -- false only for T.TabletPlaceTabletAttribute = false
+--   FoodRules.tabletKey(key, places)             -- the key whose tablet serves key's pieces with no top: key itself when
+--                                                -- it has a tablet, else the first by name of the other keys of its
+--                                                -- place that have one, else nil (places: key -> { place, tablet })
+--   FoodRules.where(name, place, seats, seat, M) -- OpenMenu's `where` at a tablet place: { name (its own, else
+--                                                -- M.PlaceNames[place]), seat (the seat's index in seats, or nil) }
+--   FoodRules.handFirst(pieces, A)               -- the index of the first piece with FoodKind "Glass" (A: Kit.Food.
+--                                                -- Detail.Attr), or nil: the one handed to a diner with no top
+--   FoodRules.seatSpots(seat, radii, cast, taken, cfg, topZ?) -> spots, topZ? (SeatServe's rule; cfg Kit.Food.Table.
+--                                                -- SeatTop): seat { x, y, floor (the floor's height under it), lx?, ly?
+--                                                -- (the way its diner faces) }; cast(x, y) -> the height of what a
+--                                                -- straight cast down there meets (the runtime's exclusions done), or
+--                                                -- nil; the top is the nearest cast within Reach at least Min over the
+--                                                -- floor (or topZ when given); each radius gets the nearest lattice
+--                                                -- point (Step apart) whose centre and four footprint edges cast within
+--                                                -- Tol of the top, clear of taken ({ x, y, r }) and of the spots before
+--                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {}
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
 
@@ -149,7 +190,8 @@ function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string 
 	return nil
 end
 
-function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, place: string }?, string?)
+function FoodRules.tabletPlace(attrs: { [string]: any }, T, M):
+	({ key: string, place: string, name: string?, tablet: boolean }?, string?)
 	local place, key = attrs[T.TabletPlaceAttribute], attrs[T.TabletPlaceKeyAttribute]
 	if type(place) ~= "string" or not table.find(string.split(M.Places, ","), place) then
 		return nil, "BadPlace"
@@ -157,7 +199,200 @@ function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, 
 	if type(key) ~= "string" or key == "" or #key > M.MaxKeyLength then
 		return nil, "BadKey"
 	end
-	return { key = key, place = place }, nil
+	local name = T.TabletPlaceTitleAttribute and attrs[T.TabletPlaceTitleAttribute]
+	if name ~= nil and (type(name) ~= "string" or name == "" or (M.WhereNameMax and #name > M.WhereNameMax)) then
+		return nil, "BadName"
+	end
+	local tablet = not (T.TabletPlaceTabletAttribute and attrs[T.TabletPlaceTabletAttribute] == false)
+	return { key = key, place = place, name = name, tablet = tablet }, nil
+end
+
+function FoodRules.tabletKey(key: string, places: { [string]: { place: string, tablet: boolean } }): string?
+	local own = places[key]
+	if not own then
+		return nil
+	end
+	if own.tablet then
+		return key
+	end
+	local best = nil
+	for other, p in places do
+		if p.tablet and p.place == own.place and (best == nil or other < best) then
+			best = other
+		end
+	end
+	return best
+end
+
+function FoodRules.where(name: string?, place: string, seats: { any }, seat: any, M): { name: string, seat: number? }
+	return { name = name or M.PlaceNames[place], seat = table.find(seats, seat) }
+end
+
+function FoodRules.handFirst(pieces, A): number?
+	for i, piece in pieces do
+		if piece.attrs[A.FoodKind] == "Glass" then
+			return i
+		end
+	end
+	return nil
+end
+
+function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> number?, taken, cfg, topZ: number?)
+	-- the casts' points: a Step lattice round the seat within Reach, nearest first, then the one most in front of the
+	-- diner (seat.lx, seat.ly), then by x and y, so the order is the same every time
+	local pts = {}
+	local n = math.floor(cfg.Reach / cfg.Step)
+	for i = -n, n do
+		for j = -n, n do
+			local dx, dy = i * cfg.Step, j * cfg.Step
+			local d = math.sqrt(dx * dx + dy * dy)
+			if d <= cfg.Reach then
+				table.insert(pts, { x = seat.x + dx, y = seat.y + dy, d = d,
+					f = -(dx * (seat.lx or 0) + dy * (seat.ly or 0)) })
+			end
+		end
+	end
+	table.sort(pts, function(a, b)
+		if a.d ~= b.d then
+			return a.d < b.d
+		elseif a.f ~= b.f then
+			return a.f < b.f
+		elseif a.x ~= b.x then
+			return a.x < b.x
+		end
+		return a.y < b.y
+	end)
+	local heights = {}
+	local function height(x: number, y: number): number?
+		local k = x .. "," .. y
+		if heights[k] == nil then
+			heights[k] = cast(x, y) or false
+		end
+		return heights[k] or nil
+	end
+	if topZ == nil then
+		for _, p in pts do
+			local z = height(p.x, p.y)
+			if z and z - seat.floor >= cfg.Min then
+				topZ = z
+				break
+			end
+		end
+	end
+	if topZ == nil then
+		return {}, nil
+	end
+	local function on(x: number, y: number): boolean
+		local z = height(x, y)
+		return z ~= nil and math.abs(z - (topZ :: number)) <= cfg.Tol
+	end
+	local used = table.clone(taken)
+	local out = {}
+	for i, r in radii do
+		for _, p in pts do
+			if on(p.x, p.y) and on(p.x + r, p.y) and on(p.x - r, p.y) and on(p.x, p.y + r) and on(p.x, p.y - r) then
+				local clear = true
+				for _, t in used do
+					if (p.x - t.x) ^ 2 + (p.y - t.y) ^ 2 < (r + t.r) ^ 2 then
+						clear = false
+						break
+					end
+				end
+				if clear then
+					-- turned to face the seat (a plan yaw of 0 faces +y)
+					out[i] = { x = p.x, y = p.y, z = topZ, yaw = math.deg(math.atan2(-(seat.x - p.x), seat.y - p.y)) }
+					table.insert(used, { x = p.x, y = p.y, r = r })
+					break
+				end
+			end
+		end
+	end
+	return out, topZ
+end
+
+local function sortedKeys(map: { [string]: any }): { string }
+	local keys = {}
+	for k in map do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return keys
+end
+
+function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [string]: number }) -> string)
+	local T, A, levels = Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels
+	local foods = #Kit.Finish.Banchan
+	local pieces, refill, unknown = {}, false, {}
+	local function piece(recipe: string, kind: string, item: string, foodKind: string, attrs, cutKind: string?,
+		count: number?)
+		attrs[A.FoodItem], attrs[A.FoodKind] = item, foodKind
+		table.insert(pieces, { recipe = recipe, kind = kind, cutKind = cutKind, count = count, attrs = attrs })
+	end
+	local LAY = {}
+	function LAY.MeatSet(item: string, n: number, grillClass: string?, meatClass: string?)
+		for _ = 1, n do
+			local class = grillClass or pick(T.NpcCuts)
+			piece("MeatPlate", "MeatPlate", item, "Meat", { [A.Class] = class, [A.Pieces] = T.PlatePieces,
+				[A.MeatClass] = meatClass }, T.CutKind[class], T.PlatePieces)
+		end
+	end
+	function LAY.Stew(item: string, n: number)
+		for _ = 1, n do
+			piece("StewPot", "StewPot", item, "Stew", { [A.Level] = levels[1] })
+		end
+	end
+	function LAY.Plate(item: string, n: number)
+		for _ = 1, n do
+			piece("Plate", "Plate", item, "Plate", { [A.Level] = levels[1] })
+		end
+	end
+	function LAY.Drink(item: string, n: number)
+		for _ = 1, math.ceil(n / T.GlassesPerBottle) do
+			piece("SojuBottle", "SojuBottle", item, "Bottle", { [A.Fill] = 1 })
+		end
+		for _ = 1, n do
+			piece("SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
+		end
+	end
+	-- banchan: the table's dishes full again where it has some (laid by this tray too), else new ones
+	function LAY.Banchan(item: string, n: number)
+		if hasBanchan then
+			refill = true
+			return
+		end
+		for i = 1, n * T.BanchanPer do
+			piece("Banchan", "Banchan", item, "Banchan", { [A.Food] = (i - 1) % foods + 1, [A.Level] = levels[1] })
+		end
+		hasBanchan = true
+	end
+
+	local payload = tray.payload
+	if type(payload) == "table" and type(payload.basket) == "table" then
+		local basket = FoodRules.basketOf(payload.basket, items, tray.items, T)
+		for _, key in sortedKeys(basket) do
+			local item = itemOf(items, key)
+			local n = basket[key]
+			local class = T.KitchenClass[item.class]
+			if item.refill then
+				refill = true
+			elseif class == "MeatSet" then
+				LAY.MeatSet(key, n, T.GrillClass[item.class], item.meat)
+			elseif LAY[class] then
+				LAY[class](key, n)
+			else
+				table.insert(unknown, key)
+			end
+		end
+		return pieces, refill, unknown
+	end
+	for _, class in sortedKeys(tray.items) do
+		if LAY[class] then
+			LAY[class](class, tray.items[class])
+		else
+			table.insert(unknown, class)
+		end
+	end
+	return pieces, refill, unknown
 end
 
 function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }

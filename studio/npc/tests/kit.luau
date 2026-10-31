@@ -545,7 +545,8 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "SlidingAttribute", "FloorProbe",
+		"SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
@@ -591,6 +592,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	} do
 		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
 	end
+	-- NpcWalk.slide marks the body with SlidingAttribute (the food's Setting claims no seat for a sliding diner)
+	eq(type(cfg.SlidingAttribute), "string", "the bench cfg's SlidingAttribute")
 	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
@@ -675,8 +678,9 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
+	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
@@ -976,6 +980,24 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	end
 	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
 	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
+end)
+
+test("the tablet places' seat prompts, titles and tops; the cart's bar makes everything (brief 23 answer 11)", function()
+	local T, V, Bar = Kit.Food.Table, Kit.Food.Menu, Kit.Food.Kitchen.Bar
+	truthy(T.SeatPromptTag ~= Kit.Seats.Name and T.SeatPromptTag ~= T.TabletPlaceTag, "the seat MENU prompt's own tag")
+	truthy(T.TabletPlaceTitleAttribute ~= T.TabletPlaceAttribute and T.TabletPlaceTabletAttribute ~= T.TabletPlaceKeyAttribute,
+		"the Attachment's attributes are distinct")
+	local plan = require("./.kitcheck/Plan")
+	truthy(T.SeatTop.Min > 0 and T.SeatTop.Min < plan.LOUNGE_TABLE_H, "the hall lounge's low table is a top")
+	truthy(T.SeatTop.Over > 0 and T.SeatTop.Over <= T.SeatTop.Reach and T.SeatTop.Step > 0 and T.SeatTop.Tol > 0,
+		"the top search's numbers")
+	truthy(Bar.All.Cart == true and Bar.Places.Cart == true, "the cart makes everything at its bar")
+	for place in Bar.All do
+		truthy(Bar.Places[place], place .. " is a bar place")
+	end
+	for _, place in string.split(V.Places, ",") do
+		truthy(type(V.PlaceNames[place]) == "string" and #V.PlaceNames[place] <= V.WhereNameMax, place .. "'s words")
+	end
 end)
 
 -- ---------------------------------------------------------------- totals
