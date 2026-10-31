@@ -5370,6 +5370,11 @@ Kit.ClubLife = {
 	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
 	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
 	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- inside ECLIPSE (clubBox, vestibule included) every stick takes ClubRig's wash colour (StickColor, below, and
+	-- StickLightColor are the colours it fades back to outside)
+	StickFade = 0.6,            -- seconds a stick takes to fade between its own colour and the wash across the boundary
+	StickScan = 1,              -- seconds between the client's looks for sticks (StickColor, each client)
+	StickWashAttribute = "WashColor", -- the client-local attribute ClubRig writes on ReplicatedStorage.ClubLife: its wash
 	-- the chance a crowd dancer who is no clubber picks the sticks up as a dancing stint starts, keeping them for the
 	-- stint: a few lit hands across a normal night's floor (about one dancer in seven), about one in three in the
 	-- event, its peak night (ClubDance.stickChance). A stint already running when the event starts keeps its draw;
@@ -5697,6 +5702,8 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
+-- the sticks' own colour outside ECLIPSE, the Neon stick's (StickFinish is { material, colour }); the clients read it
+Kit.ClubLife.StickColor = Kit.ClubLife.StickFinish[2]
 -- no bounce for the DJs' deck loops: their hands work the decks or rest on the console's top, and the root's dip would
 -- sink them into it; each gear loop dips on the beat itself (studio/anim/build_anims.py checks every gear loop is here)
 Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
@@ -5737,12 +5744,14 @@ do
 	for _, name in CL.BounceSkip do
 		assert(CL.Anim[name], "Kit.ClubLife.BounceSkip." .. name .. ": not a Kit.ClubLife.Anim key")
 	end
+	assert(CL.StickFade > 0 and CL.StickScan > 0, "Kit.ClubLife.StickFade, StickScan: not positive seconds")
 	CL.Client.BounceSkip = table.concat(CL.BounceSkip, ",")
 	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
 	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
 	for _, key in { "MaxRate", "DoubleStep", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
-		"BounceDecay", "BounceScan", "CrowdFolder" } do
+		"BounceDecay", "BounceScan", "CrowdFolder", "StickName", "StickFade", "StickScan", "StickWashAttribute",
+		"StickColor", "StickLightColor" } do
 		CL.Client[key] = CL[key]
 	end
 end
