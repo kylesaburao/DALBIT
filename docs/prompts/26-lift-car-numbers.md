@@ -91,3 +91,7 @@ Answers after the build (2026-10-31, on builder3's 77272eef and its captures in 
     destination has streamed in, capped by ArrivalLoadMax so a slow device never waits forever. NPC
     riders keep SettleHold. Prove it in one TestPlace3 Play run: the same five rides, the door-open time
     against the client's loaded signal, and the long frames per arrival.
+13. **Residual arrival hitches: leave for now (the user, 2026-10-31).** After item 12 (ae8cdccc), arrivals at
+    G stutter briefly (54 to 348 ms frames) while the street walkers get their bodies. Arrivals at 150 from G
+    keep one or two 0.4 to 0.85 s frames after the doors open, and the cause isn't attributed. No further run
+    now; revisit in the phase 7 playtest (builder3's 35-script timing patch is ready).
