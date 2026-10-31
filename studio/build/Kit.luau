@@ -6466,6 +6466,10 @@ Kit.Lifts = {
 	RideFar = 9,                -- seconds for every longer ride: the user's 8 to 10 s while the counter runs
 	NearFloors = 1,             -- floor numbers apart that still count as a near ride
 	Dwell = 5,                  -- seconds the doors stand open: a party of six steps in at a stroll
+	DoorHoldMax = 30,           -- seconds a body standing in a doorway keeps holding the doors open, from stepping into it
+	                            -- (the user's choice, brief 18 item 44c); then it stops counting until it leaves the
+	                            -- doorway and comes back, and the doors close as their dwell allows. Nobody is pushed;
+	                            -- the NPC tickets' holds (BoardHold, ExitHold) are their own
 	ReopenLimit = 3,            -- reopens per closing for someone in the door line: a party trickling in still boards,
 	                            -- a doorway crossed back and forth cannot hold a car for ever
 	Scan = 0.1,                 -- seconds between occupancy and door-line scans and NPC ticket polls: a running player
