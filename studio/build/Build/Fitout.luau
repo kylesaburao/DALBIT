@@ -3026,9 +3026,12 @@ function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 		local len = math.sqrt(dx * dx + dy * dy)
 		local nx, ny = -dy / len, dx / len
 		local h = fw / 2
-		Kit.trimRun(m, "ByeongFrame", { { xa, ya, z0 + h }, { xb, yb, z0 + h }, { xb, yb, z1 - h }, { xa, ya, z1 - h } },
+		-- every other panel (frame, panel and art) tops out COPLANAR_SET lower: at each fold the two frames' top rails
+		-- both run through the shared corner, and their tops would share it (their bottoms stand on the floor)
+		local top = z1 - i % 2 * D.COPLANAR_SET
+		Kit.trimRun(m, "ByeongFrame", { { xa, ya, z0 + h }, { xb, yb, z0 + h }, { xb, yb, top - h }, { xa, ya, top - h } },
 			{ nx, ny, 0 }, fw, fw, f.frame, { closed = true })
-		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2, len - fw, D.FABRIC_T, z1 - z0 - 2 * fw,
+		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + top) / 2, len - fw, D.FABRIC_T, top - z0 - 2 * fw,
 			math.deg(math.atan2(dy, dx)), f.panel)
 		if opts and opts.art then
 			-- the face toward the room (away from the wall), read left to right from there
@@ -3048,7 +3051,7 @@ function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 			local s0, s1 = i / n, (i + 1) / n
 			opts.art(m, {
 				origin = Kit.world(ox, oy, z0 + fw), u = Kit.world(ux, uy, 0) - Kit.world(0, 0, 0),
-				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = z1 - z0 - 2 * fw,
+				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = top - z0 - 2 * fw,
 				s0 = reversed and 1 - s1 or s0, s1 = reversed and 1 - s0 or s1,
 			})
 		end

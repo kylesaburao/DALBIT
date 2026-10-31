@@ -1,10 +1,11 @@
 -- The live table setting (phase 6b1, decision 7; docs/detail-notes/6b/interfaces.md, "Setting"): a STUB with the
 -- contract's names, which builder1's live setting (brief 22 A5) replaces inside. While a grill is sat its empty
 -- setting's parts are hidden (Transparency 1, CanQuery off; never destroyed), all but the table number's
--- (Kit.Food.Table.KeepVisible), and each occupied seat gets a plate (FoodModels.plate) where the empty setting had its
--- plate nearest that seat; when the sitting ends the plates go and every hidden part gets back its exact values.
--- The diners' plates live in Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey>, each
--- Model with an ObjectValue "Seat".
+-- (Kit.Food.Table.KeepVisible), and each occupied seat gets a plate where the empty setting had its plate nearest that
+-- seat; when the sitting ends the plates go and every hidden part gets back its exact values.
+-- The diners' plates are TableItems entries (recipe Plate, data the clients' TableDetail builds) in
+-- Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey> (TableItems.table: its Centre and
+-- Floor), each with its "Seat".
 --
 -- A grill's empty setting is registered under its key: by the runtime (the grill tables' TableSetting_<x>_<y> chunks,
 -- matched in ServerScriptService.DalbitFood.Food), and by start for every part, or every BasePart of a Model or Folder,
@@ -15,7 +16,7 @@
 --   Setting.seat(key)               -- hides the empty setting and lays a plate at each occupied seat that has none;
 --                                   -- called again as diners sit, it lays only the missing plates
 --   Setting.clear(key)              -- the plates go, the empty setting comes back
---   Setting.plateOf(key, seat)      -- the diner's plate Model, or nil
+--   Setting.plateOf(key, seat)      -- the diner's Plate entry, or nil
 --   Setting.registered(key)         -- whether the grill has empty-setting parts registered
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing) for the next delivered item of
 --                                   -- footprint radius r on the table, clear of the places; clear frees them all.
@@ -106,7 +107,7 @@ local function platePoint(s: State, seat: BasePart, Kit): (number?, number?, num
 	return v.X, -v.Z, v.Y - Kit.Y0 - best.Size.X / 2
 end
 
-local function plateFolder(key: string, food): Folder
+local function plateFolder(key: string, food, TableItems, centre: Vector3): Instance
 	local root = workspace:FindFirstChild(food.Eat.WorkspaceFolder)
 	if not root then
 		root = Instance.new("Folder")
@@ -119,13 +120,7 @@ local function plateFolder(key: string, food): Folder
 		settings.Name = food.Table.SettingsFolder
 		settings.Parent = root
 	end
-	local f = settings:FindFirstChild(key)
-	if not f then
-		f = Instance.new("Folder")
-		f.Name = key
-		f.Parent = settings
-	end
-	return f
+	return settings:FindFirstChild(key) or TableItems.table(settings, key, centre)
 end
 
 function Setting.seat(key: string)
@@ -135,7 +130,7 @@ function Setting.seat(key: string)
 		s.memo = Setting.hide(s.parts, food.Table.KeepVisible)
 	end
 	local Tables = require(script.Parent:WaitForChild("Tables")) :: any
-	local FoodModels = require(script.Parent:WaitForChild("FoodModels")) :: any
+	local TableItems = require(game:GetService("ReplicatedStorage"):WaitForChild("DalbitFood"):WaitForChild("TableItems")) :: any
 	local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 	for _, seat in Tables.seatsOf(key) do
 		if seat.Occupant and not (s.plates[seat] and s.plates[seat].Parent) then
@@ -151,16 +146,16 @@ function Setting.seat(key: string)
 				end
 			end
 			if x then
-				local ok, built = pcall(FoodModels.plate, plateFolder(key, food), x, y, z, 0)
+				local ok, entry = pcall(function()
+					local f = plateFolder(key, food, TableItems, (Tables.plane(key) :: CFrame).Position)
+					local e = TableItems.add(f, "Plate", TableItems.pivot(x, y, z, 0), {})
+					TableItems.seat(e, seat)
+					return e
+				end)
 				if ok then
-					built.model.Name = "Plate_" .. seat.Name
-					local ref = Instance.new("ObjectValue")
-					ref.Name = "Seat"
-					ref.Value = seat
-					ref.Parent = built.model
-					s.plates[seat] = built.model
+					s.plates[seat] = entry
 				else
-					warn("Setting: a plate at " .. key .. ": " .. tostring(built))
+					warn("Setting: a plate at " .. key .. ": " .. tostring(entry))
 				end
 			end
 		end
@@ -208,7 +203,7 @@ function Setting.registered(key: string): boolean
 	return s ~= nil and #s.parts > 0
 end
 
-function Setting.plateOf(key: string, seat: any): Model?
+function Setting.plateOf(key: string, seat: any): Instance?
 	local s = states[key]
 	local m = s and s.plates[seat]
 	return if m and m.Parent then m else nil

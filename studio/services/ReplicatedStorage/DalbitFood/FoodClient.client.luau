@@ -3,20 +3,24 @@
 -- Every value is Kit.Food.Eat's, published by ServerScriptService.DalbitFood.Eat on the Configuration
 -- ReplicatedStorage.DalbitFood.Eat (Kit.Food.Grill as its GrillJson); the ramp is ReplicatedStorage.DalbitFood.Tones
 -- (FoodTone.fromAttributes). It makes no screen text.
--- Colour. Every frame, each piece Model under Workspace.DalbitFood/Grills/<GrillKey> within ColourRange of the camera
--- decodes its attributes (Grill.decode) and recolours its parts by their FoodSide (1 or 2) and FoodRole with
--- FoodTone.part at that side's stage (Grill.stage, on the server's clock), in its meat class (the piece's
--- MeatClassAttribute; the ramp's first class where it has none). The server places and turns the pieces; this only
--- colours them.
+-- Colour. Each grill piece is a slab Part under Workspace.DalbitFood/Grills/<GrillKey> carrying Grill.encode's
+-- attributes; the server places and turns it, TableDetail (TableDetailClient) builds the meat on a near one, and this
+-- colours only what TableDetail built and the slabs: every frame each near piece's meat (TableDetail.live.pieces) has its
+-- parts recoloured by their FoodSide (1 or 2) and FoodRole with FoodTone.part at that side's stage (Grill.stage, on the
+-- server's clock), in the slab's meat class (MeatClassAttribute; the ramp's first class where it has none); a slab with
+-- no meat on it takes its up side's tone, every frame within ColourRange of the camera and every
+-- Kit.Food.Detail.ScanSeconds farther off.
 -- Smoke and sizzle (client-local). For a grill with pieces near the camera, its table's Smoke ParticleEmitter (tagged
 -- SmokeTag, run by the Ambient motion script, which sets its Rate only as it switches it on) runs at SmokeRate x
 -- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (its SizzleRef ObjectValue) at SizzleSeated x
 -- (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated while anyone
 -- sits at the table, SizzleRest otherwise, as SeatResponse sets it). A grill with no emitter or fader is skipped.
--- Clicks (Interact.click): a mouse click or a tap on the world, seated at a table and within Reach: a raw meat plate
--- places a piece (Grill "place"), a piece on the grill flips it, or takes it to the player's plate once both sides are
--- done or it has burnt ("flip", "take"); with an empty hand food on the table (a dish, a taken piece) is picked up with
--- chopsticks, a glass or a bottle is picked up (Act "pick"). Holding food or a glass, a click bites or sips; holding a
+-- Clicks (Interact.click): a mouse click or a tap on the world, seated at a table and within Reach. A click on a model
+-- TableDetail built (or a held copy) finds its TableKey and ItemId and the entry they name (TableItems.find); one on a
+-- grill piece's slab or the meat on it (TableDetail.live.slabOf) finds the piece. A raw meat plate places a piece (Grill
+-- ("place", key, id)), a piece on the grill flips it, or takes it to the player's plate once both sides are done or it
+-- has burnt ("flip", "take"); with an empty hand food on the table (a dish, a taken piece) is picked up with
+-- chopsticks, a glass or a bottle is picked up (Act ("pick", key, id)). Holding food or a glass, a click bites or sips; holding a
 -- bottle, a click on another diner's glass pours. ToastModifier held with a glass in hand, a click starts the toast;
 -- ToastKey does too; DropKey puts the held item back. The server checks every act; the gesture (Grill, Eat, Drink,
 -- Pour) plays at once on the player's own Animator, seated or not, at AnimPriority, once.
@@ -28,6 +32,7 @@
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -38,6 +43,10 @@ local tonesConfig = folder:WaitForChild("Tones") -- FoodModels.publishTones
 local Grill = require(folder:WaitForChild("Grill"))
 local FoodTone = require(folder:WaitForChild("FoodTone"))
 local Interact = require(folder:WaitForChild("Interact"))
+local TableDetail = require(folder:WaitForChild("TableDetail"))
+local TableItems = require(folder:WaitForChild("TableItems"))
+local Detail = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit")).Food.Detail
+local live = TableDetail.live
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -56,7 +65,7 @@ end)
 
 local SIDE, ROLE, MEAT_CLASS = cfg("SideAttribute"), cfg("RoleAttribute"), cfg("MeatClassAttribute")
 local KIND, HELD_KIND, HELD_NAME = cfg("KindAttribute"), cfg("HeldKindAttribute"), cfg("HeldName")
-local PIECE_ID, FROZEN = Grill.ATTR.Id, Grill.ATTR.Frozen
+local PIECE_ID = Grill.ATTR.Id
 local REACH, CLICK_RANGE, COLOUR_RANGE = cfg("Reach"), cfg("ClickRange"), cfg("ColourRange")
 
 local function foodFolder(name: string): Instance?
@@ -114,8 +123,30 @@ local function colouredParts(model: Model): { Coloured }
 	return list
 end
 
-local function colour(model: Model, piece, now: number)
-	local class = model:GetAttribute(MEAT_CLASS)
+-- the meat class to colour by: the given one when the ramp has it, else the ramp's first
+local function classOr(class: string?): string?
+	if class and tones.Classes[class] then
+		return class
+	end
+	return defaultClass()
+end
+
+-- the slab's up side in its tone
+local function colourSlab(slab: BasePart, piece, now: number)
+	local class = classOr(slab:GetAttribute(MEAT_CLASS))
+	if not class then
+		return
+	end
+	local stage, fraction = Grill.stage(piece, 3 - piece.down, now, grillCfg)
+	local colour3, materialName = FoodTone.part(tones, class, "tone", stage, fraction)
+	slab.Color = colour3
+	if materialName then
+		slab.Material = material(materialName)
+	end
+end
+
+local function colour(model: Model, piece, now: number, class: string?)
+	class = class or model:GetAttribute(MEAT_CLASS)
 	if not (class and tones.Classes[class]) then
 		class = defaultClass()
 	end
@@ -228,6 +259,7 @@ local function smokeAndSizzle(key: string, pieces, near: boolean, now: number)
 	end
 end
 
+local farDue = 0 -- os.clock() when the slabs past ColourRange are coloured next
 RunService.RenderStepped:Connect(function()
 	local grills = foodFolder(cfg("GrillsFolder"))
 	local camera = workspace.CurrentCamera
@@ -236,18 +268,29 @@ RunService.RenderStepped:Connect(function()
 	end
 	local eye = camera.CFrame.Position
 	local now = workspace:GetServerTimeNow()
+	local far = os.clock() >= farDue
+	if far then
+		farDue = os.clock() + Detail.ScanSeconds
+	end
 	local seen = {}
 	for _, grill in grills:GetChildren() do
-		-- only the pieces near the camera are decoded: they colour, and their grill smokes and sizzles by them
+		-- the pieces near the camera colour every frame, and their grill smokes and sizzles by them
 		local pieces, near = {}, false
-		for _, m in grill:GetChildren() do
-			if m:IsA("Model") and m:GetAttribute(PIECE_ID) ~= nil
-				and (m:GetPivot().Position - eye).Magnitude <= COLOUR_RANGE then
-				local piece = Grill.decode(m:GetAttributes())
+		for _, slab in grill:GetChildren() do
+			if slab:IsA("BasePart") and slab:GetAttribute(PIECE_ID) ~= nil then
+				local meat = live.pieces[slab]
+				local close = (slab.Position - eye).Magnitude <= COLOUR_RANGE
+				local piece = (meat or close or far) and Grill.decode(slab:GetAttributes())
 				if piece then
-					table.insert(pieces, piece)
-					near = true
-					colour(m, piece, now)
+					if close then
+						table.insert(pieces, piece)
+						near = true
+					end
+					if meat then
+						colour(meat, piece, now, classOr(slab:GetAttribute(MEAT_CLASS)))
+					else
+						colourSlab(slab, piece, now)
+					end
 				end
 			end
 		end
@@ -326,41 +369,43 @@ local function rootOf(character: Model?): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
--- what a part under the pointer belongs to: the target Interact.click reads
+-- what a part under the pointer belongs to: the target Interact.click reads, and where it stands (.at)
+local TABLE_KEY, ITEM_ID = Detail.Attr.TableKey, Detail.Attr.ItemId
 local function classify(part: Instance, now: number)
-	local grills, tables = foodFolder(cfg("GrillsFolder")), foodFolder(cfg("TablesFolder"))
-	local item, key, root, holder = nil, nil, nil, nil
-	local node: Instance? = part
-	while node and node ~= workspace do
-		if item == nil and node:IsA("Model") and (node:GetAttribute(KIND) ~= nil or node:GetAttribute(PIECE_ID) ~= nil) then
-			item = node
+	local grills = foodFolder(cfg("GrillsFolder"))
+	local slab: Instance? = nil
+	local model: Model? = nil
+	if part:GetAttribute(PIECE_ID) ~= nil and grills and part.Parent and part.Parent.Parent == grills then
+		slab = part
+	else
+		local node: Instance? = part
+		while node and node ~= workspace do
+			if node:IsA("Model") and node:GetAttribute(TABLE_KEY) ~= nil then
+				model = node
+				slab = live.slabOf[node]
+				break
+			end
+			node = node.Parent
 		end
-		local parent = node.Parent
-		if parent and (parent == grills or parent == tables) then
-			key, root = node.Name, parent
-			break
-		end
-		if node:IsA("Model") and node.Name == HELD_NAME and parent and parent:FindFirstChildOfClass("Humanoid") then
-			holder = parent
-			item = item or node
-			break
-		end
-		node = parent
 	end
+	if slab and slab:IsA("BasePart") and slab.Parent then
+		local piece = Grill.decode(slab:GetAttributes())
+		return { kind = "piece", key = slab.Parent.Name, pieceId = slab:GetAttribute(PIECE_ID),
+			pieceState = piece and Grill.state(piece, now, grillCfg), at = slab.Position }
+	end
+	if not model then
+		return nil
+	end
+	local key, id = model:GetAttribute(TABLE_KEY), model:GetAttribute(ITEM_ID)
+	local item = type(key) == "string" and type(id) == "string" and TableItems.find(key, id)
 	if not item then
 		return nil
 	end
-	local target = { model = item, key = key, ownHeld = holder ~= nil and holder == player.Character }
+	local target = { key = key, id = id, at = model:GetPivot().Position,
+		ownHeld = model.Name == HELD_NAME and model.Parent == player.Character }
 	local kind = item:GetAttribute(KIND)
 	if item:GetAttribute(PIECE_ID) ~= nil then
-		if root == grills and item:GetAttribute(FROZEN) ~= true then
-			local piece = Grill.decode(item:GetAttributes())
-			target.kind = "piece"
-			target.pieceId = item:GetAttribute(PIECE_ID)
-			target.pieceState = piece and Grill.state(piece, now, grillCfg)
-		else
-			target.kind = "food" -- a taken piece on a plate
-		end
+		target.kind = "food" -- a taken piece on a plate
 	elseif kind == "Meat" then
 		target.kind = "meat"
 	elseif kind == "Glass" then
@@ -402,7 +447,7 @@ local function click(position: Vector2 | Vector3)
 	local now = workspace:GetServerTimeNow()
 	local target = result and classify(result.Instance, now)
 	local root = rootOf(character)
-	local near = target ~= nil and root ~= nil and (target.model:GetPivot().Position - root.Position).Magnitude <= REACH
+	local near = target ~= nil and root ~= nil and (target.at - root.Position).Magnitude <= REACH
 	local intent = Interact.click({
 		seated = humanoid.SeatPart ~= nil,
 		near = near,

@@ -537,6 +537,8 @@ RunService.RenderStepped:Connect(function(dt)
 	local washColor, lensColor = washA:Lerp(washB, mix), lensA:Lerp(lensB, mix)
 	if raveAccent and raveAccentLens then washColor, lensColor = raveAccent, raveAccentLens end -- rave hook
 	if washColor ~= washLast then
+		-- the glowsticks' one source (StickColor): the wash, a client-local ClubLife attribute, any cue -- stick wash
+		clubLife:SetAttribute(clubLife:GetAttribute("StickWashAttribute"), washColor) -- stick wash
 		washLast, washSeq = washColor, ColorSequence.new(washColor)
 	else
 		washSeq = nil
