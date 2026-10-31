@@ -1,7 +1,8 @@
 # ECLIPSE light timing: the ear check
 
 **The club set (the user, 2026-10-30): on the kick on every track; no retimes. The party set (the five hard techno
-tracks, the last five rows): the user's check is pending.**
+tracks, the last five rows): approved as mapped (the user, 2026-10-30: "Approved just ship it"); Acid Wasteland keeps its
+placed bursts every 8 bars.**
 
 Stand in ECLIPSE's dance pit for a track or two and watch the drops. The strobes, the head flashes and the wash cut
 should land on the first loud kick of each drop, and the lasers should open just before it. Every ECLIPSE track now
