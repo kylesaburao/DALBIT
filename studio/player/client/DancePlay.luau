@@ -1,9 +1,10 @@
 -- How a dance's animation runs on the local player, shared by the emote wheel and the DANCE disc (Kit.Emotes): in
--- ECLIPSE it plays at DanceTempo.speed(name, bpm) times the speed slider (the Player attribute Kit.Emotes.SpeedAttribute,
--- SpeedDefault when unset) and starts at DanceTempo.offset so its beat lands on the playing track's; outside ECLIPSE it
--- plays at speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife,
+-- ECLIPSE it plays at DanceTempo.lock(name, bpm, DanceTempo.hype(event, track)), the speed every dancer in the club
+-- plays at (faster in the event or on a hard track), times the speed slider (the Player attribute
+-- Kit.Emotes.SpeedAttribute, SpeedDefault when unset), and starts at DanceTempo.offset at the lock's speed so its beat
+-- lands on the playing track's; outside ECLIPSE it plays at speed 1 from where it starts. The bpm is the playing track's Tempo attribute on ReplicatedStorage.ClubLife,
 -- the downbeat the first cue of its CueMap attribute, and its time DanceTempo.track's (all read when a dance starts, and
--- again when the track changes). A track with no tempo (or no cue map) leaves the speed at the slider's and the start
+-- again when the track or the event changes). A track with no tempo (or no cue map) leaves the speed at the slider's and the start
 -- where it is. A pair's dance also starts at the server time its pair began (sync.startedAt) when the beat gives no
 -- place, and while it is a pair's it ignores the slider (the two players' sliders may differ, and the halves must stay
 -- together); a dance continues from a position (sync.position) when it swaps halves.
@@ -14,6 +15,8 @@
 --   music()         the ECLIPSE set's AudioPlayer, or nil
 --   inClub()        whether the player is in ECLIPSE
 --   clubChanged     a signal that fires when inClub() may have changed
+--   eventOn()       whether the event is on (DancePlay.eventOf's)
+--   eventChanged    a signal that fires when it may have changed
 --   now()           the server's clock
 --   speedAttribute, speedDefault, tempoPrefix, cuePrefix   Kit.Emotes'
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
@@ -21,12 +24,14 @@
 local DancePlay = {}
 
 -- the speed and start position (the animation's own seconds, or nil to start where it is) of a dance called name, with
--- the slider at `slider`; bpm, seconds (the track's time) and downbeat are nil when unknown
+-- the slider at `slider` and DanceTempo.hype's target `hype`; bpm, seconds (the track's time) and downbeat are nil when
+-- unknown
 function DancePlay.plan(
 	tempo: any,
 	inClub: boolean,
 	name: string,
 	slider: number,
+	hype: number,
 	bpm: number?,
 	seconds: number?,
 	downbeat: number?
@@ -34,11 +39,21 @@ function DancePlay.plan(
 	if not inClub then
 		return 1, nil
 	end
-	local speed = tempo.speed(name, bpm) * slider
+	local locked = tempo.lock(name, bpm, hype)
 	if not bpm or not seconds or not downbeat then
-		return speed, nil
+		return locked * slider, nil
 	end
-	return speed, tempo.offset(name, bpm, seconds, downbeat)
+	return locked * slider, tempo.offset(name, bpm, seconds, downbeat, locked)
+end
+
+-- the event's state for DancePlay.new: eventOn() and eventChanged from ReplicatedStorage.SkySync's attribute named by
+-- life's EventAttribute (Kit.ClubLife.Client)
+function DancePlay.eventOf(life: Instance): (() -> boolean, RBXScriptSignal)
+	local sync = game:GetService("ReplicatedStorage"):WaitForChild("SkySync")
+	local attribute: string = life:GetAttribute("EventAttribute")
+	return function()
+		return sync:GetAttribute(attribute) == true
+	end, sync:GetAttributeChangedSignal(attribute)
 end
 
 -- the loop position of an animation of `length` seconds that began at server time startedAt and runs at speed
@@ -85,20 +100,20 @@ export type Sync = { startedAt: number?, position: number? }
 export type Handle = { stop: () -> () }
 
 function DancePlay.new(env: any)
-	-- the playing track's bpm, time and first downbeat; nil each when unknown
-	local function context(): (number?, number?, number?)
+	-- the playing track's key, bpm, time and first downbeat; nil each when unknown
+	local function context(): (string?, number?, number?, number?)
 		local audio = env.music()
 		if not audio then
-			return nil, nil, nil
+			return nil, nil, nil, nil
 		end
 		local key, seconds = env.tempo.track(audio)
 		if not key then
-			return nil, nil, nil
+			return nil, nil, nil, nil
 		end
 		local bpm = env.life:GetAttribute(env.tempoPrefix .. key)
 		local map = env.life:GetAttribute(env.cuePrefix .. key)
 		local downbeat = if type(map) == "string" and map ~= "" then env.tempo.downbeat(map) else nil
-		return if type(bpm) == "number" then bpm else nil, seconds, downbeat
+		return key, if type(bpm) == "number" then bpm else nil, seconds, downbeat
 	end
 
 	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's)
@@ -107,9 +122,10 @@ function DancePlay.new(env: any)
 		if sync and sync.startedAt then
 			slider = 1
 		end
-		local bpm, seconds, downbeat = context()
+		local key, bpm, seconds, downbeat = context()
 		local inClub = env.inClub()
-		local speed, offset = DancePlay.plan(env.tempo, inClub, name, slider, bpm, seconds, downbeat)
+		local hype = env.tempo.hype(env.eventOn(), key)
+		local speed, offset = DancePlay.plan(env.tempo, inClub, name, slider, hype, bpm, seconds, downbeat)
 		track:AdjustSpeed(speed)
 		if not place then
 			return
@@ -127,7 +143,8 @@ function DancePlay.new(env: any)
 	end
 
 	-- Applies the plan to a track that has just been played, and keeps it: the slider re-sets its speed, leaving or
-	-- entering the club too, a new track in the club re-lands it on the beat. stop() lets go.
+	-- entering the club too, a new track or the event's start or end in the club re-lands it on the beat. stop() lets
+	-- go.
 	local function follow(track: AnimationTrack, name: string, sync: Sync?): Handle
 		apply(track, name, true, sync)
 		local connections = {}
@@ -136,6 +153,9 @@ function DancePlay.new(env: any)
 		end))
 		table.insert(connections, env.clubChanged:Connect(function()
 			apply(track, name, false, sync)
+		end))
+		table.insert(connections, env.eventChanged:Connect(function()
+			apply(track, name, true, sync)
 		end))
 		local audio = env.music()
 		if audio then

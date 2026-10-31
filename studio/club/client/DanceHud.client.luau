@@ -538,6 +538,7 @@ local function stopDance()
 	refresh()
 end
 
+local eventOn, eventChanged = DancePlay.eventOf(life)
 local dance = DancePlay.new({
 	tempo = DanceTempo,
 	life = life,
@@ -547,6 +548,8 @@ local dance = DancePlay.new({
 		return gui.Enabled
 	end,
 	clubChanged = gui:GetPropertyChangedSignal("Enabled"),
+	eventOn = eventOn,
+	eventChanged = eventChanged,
 	now = function()
 		return workspace:GetServerTimeNow()
 	end,

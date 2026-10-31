@@ -31,9 +31,9 @@
 -- favourites of the set (FavouriteCount of its loaded moves, picked on first use) at FavouriteShare, else another. For DropBoost phrases
 -- after a drop (PhraseBeats beats at the track's tempo; a track with no tempo has no boost) the hard share is lifted
 -- by DropLift, and every free dancer draws again at the drop.
--- Tempo: every move plays at DanceTempo.speed for the track's tempo (Kit.ClubLife.Tempo; none, speed 1) from
--- DanceTempo.offset, so its beat 0 lands on the track's beat grid, counted from its cue map's first cue. A DJ (an npc
--- with a role) plays at DanceTempo.lock with env.djSpeed's target: that speed times the nearest beat lock.
+-- Tempo: every move, a hype DJ's too, plays at DanceTempo.lock for the track's tempo (Kit.ClubLife.Tempo; none, speed
+-- 1) and DanceTempo.hype's target (faster in the event or on a hard track), from DanceTempo.offset at that speed, so
+-- its beat 0 lands on the track's beat grid, counted from its cue map's first cue.
 -- Moments: on a peak, in the event always, else at MomentChance: every free clubber and a share drawn in MomentShare
 -- of the other free dancers (free: not hype DJs, dancing their move, in no moment or pair) play the kind of track's
 -- Moment move from the beat for MomentBeats of the track's beats (the move's own beats with no tempo), then go back to
@@ -50,7 +50,7 @@
 -- -> seconds, music () -> (track key?, seconds?), eventOn () -> boolean, setAction (npc, track) (NpcBody's), load
 -- (npc, name) -> track? (a move ClubLife's loadDances does not load: the pair's partner), flat (npc) -> (x, z), moving (npc)
 -- -> boolean, facing (npc) -> rotation, setFacing (npc, rotation), toward (npc, other) -> rotation, sticks (npc) ->
--- remover, and optionally djSpeed (npc) -> a DJ's speed target (1 without it). An npc is NpcBody's record (dances,
+-- remover. An npc is NpcBody's record (dances,
 -- action, model, role); its state here is npc.club.
 -- ModuleScript at ServerScriptService.DalbitClub.ClubDance. Mirror of studio/club/ClubDance.luau in the project folder.
 local ClubDance = {}
@@ -154,7 +154,7 @@ function Crowd:perform(npc, name, offset)
 	env.setAction(npc, t)
 	if t then
 		local key, bpm, seconds = self:music()
-		local speed = env.tempo.lock(name, bpm, if npc.role and env.djSpeed then env.djSpeed(npc) else 1)
+		local speed = env.tempo.lock(name, bpm, env.tempo.hype(env.eventOn(), key))
 		t:AdjustSpeed(speed)
 		if offset then
 			t.TimePosition = offset
@@ -360,9 +360,10 @@ function Crowd:pair()
 	end
 	local p = couples[env.rng:NextInteger(1, #couples)]
 	local untilT = env.clock() + C.PairBeats * beat
-	-- one start for both: PairMove's beat-synced place (its loop's start when no track plays)
+	-- one start for both: PairMove's beat-synced place at its speed (its loop's start when no track plays)
 	local key = self:music()
-	local offset = if seconds then env.tempo.offset(C.PairMove, bpm, seconds, self:downbeat(key)) else 0
+	local speed = env.tempo.lock(C.PairMove, bpm, env.tempo.hype(env.eventOn(), key))
+	local offset = if seconds then env.tempo.offset(C.PairMove, bpm, seconds, self:downbeat(key), speed) else 0
 	for k, npc in p do
 		local other = p[3 - k]
 		local s = npc.club
