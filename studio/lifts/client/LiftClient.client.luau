@@ -257,8 +257,7 @@ local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 local LED, LED_DIM = kit("Led"), kit("LedDim")
-local DOTS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- digits
-local WORDS = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- the floors' names
+local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- all the lift text
 local RING_WIDTH = kit("RingWidth")
 local HUD = setmetatable({}, { -- Kit.Lifts.Hud's values, read from Config by name, for LiftGui
 	__index = function(_, name)
@@ -332,7 +331,7 @@ local function button(name: string, order: number, w: number, x: number): (TextB
 	b.BackgroundTransparency = kit("ButtonTransparency")
 	b.BorderSizePixel = 0
 	b.AutoButtonColor = false
-	b.FontFace = WORDS
+	b.FontFace = FACE
 	b.TextScaled = true
 	b.TextColor3 = LED
 	b.TextTransparency = LED_DIM
@@ -348,7 +347,7 @@ title.LayoutOrder = 0
 title.BackgroundTransparency = 1
 title.Parent = panel
 local split = cfg("TitleSplit")
-local titleFloor = text(title, "Floor", DOTS, 0, split, 0, 1)
+local titleFloor = text(title, "Floor", FACE, 0, split, 0, 1)
 
 -- A frame named `name` in `parent`, filling it, of a dot symbol's lit dots (LiftGui.dots: rows, columns, lit), each
 -- a Led square at `transparency`; flipped top to bottom when `flip`.
@@ -429,9 +428,9 @@ for i, key in FLOORS do
 	local b, r = button("Floor_" .. key, slot, 1, 0)
 	local ko, en = names(key)
 	local labels = {
-		text(b, "Number", DOTS, 0, share, 0, 1),
-		text(b, "Ko", WORDS, share, 1 - share, 0, 1 / 2),
-		text(b, "En", WORDS, share, 1 - share, 1 / 2, 1 / 2),
+		text(b, "Number", FACE, 0, share, 0, 1),
+		text(b, "Ko", FACE, share, 1 - share, 0, 1 / 2),
+		text(b, "En", FACE, share, 1 - share, 1 / 2, 1 / 2),
 	}
 	labels[1].Text, labels[2].Text, labels[3].Text = key, ko, en
 	for _, label in labels do
