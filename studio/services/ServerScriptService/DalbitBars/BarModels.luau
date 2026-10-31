@@ -8,7 +8,9 @@
 --   BarModels.height() -> number                      a coupe's height
 --   BarModels.tower(parent, x, y, z) -> Model         the tower on plan (x, y, z) (a table's top): the black club tray with
 --                                                     its brass rim, and on it BarRules.tower's coupes, Coupe_1 the top
---                                                     one, in that order (a pour takes them from the top)
+--                                                     one, in that order (a pour takes them from the top), and in the
+--                                                     tray the POUR prompt's Attachment (Kit.Bars.Tower.Prompt's
+--                                                     PointName) its Height over the top coupe's rim
 -- ModuleScript at ServerScriptService.DalbitBars.BarModels.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
@@ -57,6 +59,10 @@ function BarModels.tower(parent: Instance, x: number, y: number, z: number): Mod
 	for i, c in L.coupes do
 		BarModels.coupe(m, "Coupe_" .. i, x + c.x, y + c.y, zc + c.z)
 	end
+	local point = Instance.new("Attachment")
+	point.Name = TW.Prompt.PointName
+	point.Parent = top
+	point.WorldCFrame = CFrame.new(Kit.world(x, y, zc + L.height + TW.Prompt.Height))
 	m.PrimaryPart = top
 	m.WorldPivot = CFrame.new(Kit.world(x, y, z))
 	m.Parent = parent

@@ -2,14 +2,21 @@
 -- .CelebPrompts): the Celeb runtime's prompts adapter. On a star's root an Attachment (Kit.Celeb.Prompts.PointName)
 -- PromptHeight above it holds one ProximityPrompt per action in Prompts.order (WAVE, PHOTO, AUTOGRAPH, TOAST), each on
 -- its own keyboard and gamepad key, so they never take another's key or the seats' E; the star's name is their object
--- text. TOAST is shown only while the star's party is seated and reaches the next table (ToastDistance). A press is
--- checked again here (a living character within the prompt's distance plus Prompts.Reach of its point) and handed to
--- the runtime (Celeb.interact), which applies its own rules (who may toast, the gap between presses).
+-- text. They stand in a column on the screen, Prompts.Stack apart through their UIOffset (rise). TOAST is shown only
+-- while the star's party is seated and reaches the next table (ToastDistance). A press is checked again here (a living
+-- character within the prompt's distance plus Prompts.Reach of its point) and handed to the runtime (Celeb.interact),
+-- which applies its own rules (who may toast, the gap between presses).
 --
+--   CelebPrompts.rise(i, n, step) -> number   pure: the UIOffset Y of the i-th of n prompts in a column `step` px
+--       apart centred on their Attachment (Kit.Celeb.Prompts.Stack), the first at the positive end
 --   CelebPrompts.new(cfg, onPress) -> { offer(model, starId, opts) }   cfg Kit.Celeb; onPress(player, starId, action);
 --       offer makes the prompts on model the first time and sets which show: opts.open false hides them all (a visit
 --       sent home), else every one but TOAST, which shows while opts.seated
 local CelebPrompts = {}
+
+function CelebPrompts.rise(i: number, n: number, step: number): number
+	return ((n + 1) / 2 - i) * step
+end
 
 function CelebPrompts.new(cfg, onPress)
 	local P = cfg.Prompts
@@ -25,10 +32,11 @@ function CelebPrompts.new(cfg, onPress)
 		point.Position = Vector3.new(0, P.Height, 0)
 		point.Parent = root
 		local set = {}
-		for _, action in P.order do
+		for i, action in P.order do
 			local a = P[action]
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = P.Name .. action
+			prompt.UIOffset = Vector2.new(0, CelebPrompts.rise(i, #P.order, P.Stack))
 			prompt.ActionText = a.text
 			prompt.ObjectText = cfg.Stars[starId].name
 			prompt.KeyboardKeyCode = (Enum.KeyCode :: any)[a.key]

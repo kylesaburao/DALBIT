@@ -10,6 +10,7 @@
 --                                 -- width (a share of the face's width) }, gradient? = { stops, rotation }, and for
 --                                 -- text: text, font (an Enum.Font name), ink, align ("Left", "Center", "Right") }
 --   CelebCard.texts(faces)        -- pure: every word on a card's faces, in order
+--   CelebCard.Margin              -- the type's inset from every edge, a share of the face's width
 --   CelebCard.model(starId, cfg)  -- the card in the place: a Model holding the Part "Card" with both SurfaceGuis,
 --                                 -- its PrimaryPart the card, unanchored, weightless and with no collisions (the hand
 --                                 -- that holds it welds it)
@@ -65,12 +66,32 @@ local function append(list, items)
 	end
 end
 
--- the face's layout, shared by every style: the portrait's box, the name, the small tag line and the signature
-local NAME_Y, NAME_H = 0.7, 0.085
-local TAG_Y, TAG_H = 0.79, 0.04
-local SIGN = { 0.42, 0.84, 0.5, 0.1, -8 } -- x, y, w, h, rotation (degrees): across the bottom right, a quick hand
-local MARGIN = 0.08 -- the type's inset from the card's sides
+-- the face's layout, shared by every style: the portrait's box, the name, the small tag line and the signature. Every
+-- line of type keeps MARGIN of the face's width from each side and the same distance (MARGIN * aspect of the height)
+-- from its top and foot, and stands GAP clear of the next line or the motif's shapes; tests/card.luau checks both
+local MARGIN = 0.08 -- the type's inset from the card's edges
+CelebCard.Margin = MARGIN -- for the offline tests' margin check
+local GAP = 0.01 -- between a line of type and the next shape below it
+local STRIP_H = 0.075 -- the film still's sprocket strips, top and foot: the deepest foot band of any style
+local NAME_Y, NAME_H = 0.68, 0.085 -- GAP under the lowest portrait ground (ODA RYU's paper)
+local TAG_H = 0.04
+local TAG_Y = NAME_Y + NAME_H + GAP / 2 -- close under the name: its second line
+-- the signature, across the bottom right in a quick hand: SIGN_W of the width, turned SIGN_TURN degrees, its turned
+-- box filling the band from GAP under the tag to GAP over the film strip, MARGIN in from the right side (signBox)
+local SIGN_W, SIGN_TURN = 0.4, -8
+local SIGN_TOP, SIGN_FOOT = TAG_Y + TAG_H + GAP, 1 - STRIP_H - GAP
 local BACK_TITLE_Y, BACK_TITLE_H, BACK_LINE_H, BACK_LINE_GAP = 0.36, 0.1, 0.045, 0.02
+
+-- the signature's unturned box (x, y, w, h, shares of the face) whose box turned SIGN_TURN fills the band top..foot
+-- (shares of the height), its turned box's left edge at `edge` (a share of the width), or its right edge when right
+local function signBox(top: number, foot: number, edge: number, right: boolean, aspect: number)
+	local c, s = math.cos(math.rad(SIGN_TURN)), math.abs(math.sin(math.rad(SIGN_TURN)))
+	-- the turned box's height in shares of the face's height: the box's own height turned plus its width's rise
+	local h = (foot - top - SIGN_W * aspect * s) / c
+	local across = SIGN_W * c + h / aspect * s -- the turned box's width, in shares of the face's width
+	local cx = if right then edge - across / 2 else edge + across / 2
+	return cx - SIGN_W / 2, (top + foot) / 2 - h / 2, SIGN_W, h
+end
 
 function CelebCard.faces(starId: string, cfg)
 	local star = cfg.Stars[starId]
@@ -92,19 +113,22 @@ function CelebCard.faces(starId: string, cfg)
 	table.insert(front, rect("Stock", 0, 0, 1, 1, base))
 	table.insert(back, rect("Stock", 0, 0, 1, 1, base))
 	local nameInk, signInk = ink, ink
+	local top = MARGIN * aspect -- the type's inset from the face's top: MARGIN of its width
+	local sx, sy, sw, sh = signBox(SIGN_TOP, SIGN_FOOT, 1 - MARGIN, true, aspect)
 	local motif = style.motif
 	if motif == "Slash" then
 		-- the signal-red slash across both faces; the wordmark over a violet foil line at the front's top
 		for _, face in { front, back } do
 			table.insert(face, rect("Slash", 0.5, 0.62, 1.12, 0.07, accent, { anchor = { 0.5, 0.5 }, rotation = -22 }))
 		end
-		table.insert(front, text("Wordmark", MARGIN, 0.045, 1 - 2 * MARGIN, 0.075, style.wordmark, F.title, ink))
-		table.insert(front, rect("Foil", MARGIN, 0.125, 0.46, 0.008, style.violet))
+		local markH = 0.075
+		table.insert(front, text("Wordmark", MARGIN, top, 1 - 2 * MARGIN, markH, style.wordmark, F.title, ink))
+		table.insert(front, rect("Foil", MARGIN, top + markH + GAP / 2, 0.46, 0.008, style.violet))
 		table.insert(back, rect("Foil", 0.2, BACK_TITLE_Y + BACK_TITLE_H + 0.01, 0.6, 0.008, style.violet))
 		append(front, portrait("Portrait", px, py, pw, ph, ink, aspect, 0.35))
 	elseif motif == "Sprockets" then
 		-- a frame of film: dark strips top and bottom punched with sprocket holes, the still in between
-		local holes, stripH = 7, 0.075
+		local holes, stripH = 7, STRIP_H
 		for _, face in { front, back } do
 			for _, y in { 0, 1 - stripH } do
 				table.insert(face, rect("Strip", 0, y, 1, stripH, accent))
@@ -132,7 +156,7 @@ function CelebCard.faces(starId: string, cfg)
 			table.insert(face, rect("Stripe", 0.72, 0, 0.12, 1, accent))
 			table.insert(face, rect("Pinstripe", 0.87, 0, 0.025, 1, ink))
 		end
-		table.insert(front, text("Number", MARGIN, 0.04, 0.4, 0.11, style.number, F.title, accent))
+		table.insert(front, text("Number", MARGIN, top, 0.4, 0.11, style.number, F.title, accent))
 		append(front, portrait("Portrait", px - 0.06, py, pw, ph, ink, aspect, 0.3))
 	elseif motif == "Hexagon" then
 		-- the six-sided mask: a red hexagon ring round the portrait, a smaller one on the back
@@ -168,6 +192,10 @@ function CelebCard.faces(starId: string, cfg)
 			toqueW * aspect * 0.7, accent, { anchor = { 0.5, 1 }, corner = 0.3, ring = { color = ink, width = 0.006 } }))
 		nameInk = accent
 		signInk = ink
+		-- the signature on the paper, across the foot of the dish sketch: as large as the front's, half a margin in
+		-- from the paper's left side and its foot
+		local foot = paperY + paperH - MARGIN / 2 * aspect
+		sx, sy, sw, sh = signBox(foot - (SIGN_FOOT - SIGN_TOP), foot, MARGIN * 3 / 2, false, aspect)
 		local seal = 0.15
 		for _, face in { front, back } do
 			table.insert(face, rect("Seal", 1 - MARGIN - seal, 1 - MARGIN * aspect - seal * aspect, seal, seal * aspect,
@@ -181,12 +209,7 @@ function CelebCard.faces(starId: string, cfg)
 	-- the type: the name, the tag line and the signature on the front; the title and its lines on the back
 	table.insert(front, text("Name", MARGIN, NAME_Y, 1 - 2 * MARGIN, NAME_H, star.name, F.title, nameInk))
 	table.insert(front, text("Tag", MARGIN, TAG_Y, 1 - 2 * MARGIN, TAG_H, tag, F.body, nameInk))
-	local sx, sy, sw, sh, sr = table.unpack(SIGN)
-	if motif == "Washi" then
-		-- on the paper, under the plate
-		sx, sy = MARGIN + 0.04, 0.55
-	end
-	table.insert(front, text("Signature", sx, sy, sw, sh, star.sign, F.sign, signInk, { rotation = sr }))
+	table.insert(front, text("Signature", sx, sy, sw, sh, star.sign, F.sign, signInk, { rotation = SIGN_TURN }))
 	table.insert(back, text("Title", MARGIN, BACK_TITLE_Y, 1 - 2 * MARGIN, BACK_TITLE_H, backTitle, F.title,
 		if motif == "Washi" then accent else ink, { align = "Center" }))
 	local y = BACK_TITLE_Y + BACK_TITLE_H + BACK_LINE_GAP * 2
