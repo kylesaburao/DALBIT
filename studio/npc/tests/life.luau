@@ -774,9 +774,39 @@ test("Clubbers.clubLeg, prefer and umbraClubber", function()
 	local free = { 5, 2 }
 	eq(Clubbers.prefer(free, { [9] = true }), free, "none near: free itself")
 	local umbra = { venue = "Umbra", chance = 0.1 }
-	truthy(Clubbers.umbraClubber({ "Hwa", "Umbra" }, 0.05, umbra), "under the chance")
-	truthy(not Clubbers.umbraClubber({ "Hwa", "Umbra" }, 0.1, umbra), "at the chance: not")
+	truthy(Clubbers.umbraClubber({ "Umbra" }, 0.05, umbra), "UMBRA alone, under the chance")
+	truthy(Clubbers.umbraClubber({ "Umbra", "Eclipse" }, 0.05, umbra), "UMBRA first, then the club")
+	truthy(not Clubbers.umbraClubber({ "Umbra" }, 0.1, umbra), "at the chance: not")
 	truthy(not Clubbers.umbraClubber({ "Hwa", "Eclipse" }, 0, umbra), "no UMBRA leg")
+	-- clubbers skip dinner: a party that dines at HWA first never wears a clubber look, whatever the roll
+	for _, roll in { 0, 0.05, 0.5 } do
+		truthy(not Clubbers.umbraClubber({ "Hwa", "Umbra" }, roll, umbra), `HWA then UMBRA, roll {roll}: not`)
+		truthy(not Clubbers.umbraClubber({ "Hwa", "Umbra", "Eclipse" }, roll, umbra),
+			`HWA, UMBRA, ECLIPSE, roll {roll}: not`)
+	end
+end)
+
+test("Clubbers.partition: the dancers' k looks by gender share, the guests the rest, none in both", function()
+	-- 10 women then 5 men, as ClubberLookData's
+	local looks = {}
+	for i = 1, 15 do
+		table.insert(looks, { name = "L" .. i, gender = if i <= 10 then "F" else "M" })
+	end
+	local dancers, guests = Clubbers.partition(looks, 5)
+	-- 5 of 15: women 10 * 5 / 15 = 3.33, men 1.67; the larger remainder (men) takes the fifth
+	local names = {}
+	for _, l in dancers do
+		table.insert(names, l.name)
+	end
+	eq(table.concat(names, ","), "L1,L2,L3,L11,L12", "the dancers: the first 3 women and the first 2 men")
+	names = {}
+	for _, l in guests do
+		table.insert(names, l.name)
+	end
+	eq(table.concat(names, ","), "L4,L5,L6,L7,L8,L9,L10,L13,L14,L15", "the guests: the rest in the pool's order")
+	local none, all = Clubbers.partition(looks, 0)
+	eq(#none, 0, "k 0: no dancers")
+	eq(#all, 15, "k 0: every look the guests'")
 end)
 
 -- the sky's day as Kit.Atmosphere lays it out (the tests' own seconds): Blue at 150, Dawn at 570, 1200 a cycle

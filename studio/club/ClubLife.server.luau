@@ -32,10 +32,11 @@
 -- the floor rather than turning round, and a new spot's facing is a smooth turn, not a jump.
 --
 -- The experienced clubbers (brief 18 item 25): ClubberShare of the Dancers slots (Clubbers.isClubber, so
--- Clubbers.count of them; within the fixed cast, not extra) wear ClubberLookData's looks; the rest wear the dancer
--- looks. A clubber takes a free pit spot among the ClubberBooth share nearest the DJ booth (ClubSpots.nearBooth)
--- whenever one is free there, for its first spot and each drift, and never a VIP spot. It carries npc.clubber, which
--- b1's ClubDance weights its moves by. The cast dances all night already, so no stay rule applies here (the house's
+-- Clubbers.count of them; within the fixed cast, not extra) wear the dancers' part of ClubberLookData's looks
+-- (Clubbers.partition, ClubberDancerLooks of them; the Life script's clubber guests wear the rest, so no look is
+-- worn twice over); the rest wear the dancer looks. A clubber takes a free pit spot among the ClubberBooth share
+-- nearest the DJ booth (ClubSpots.nearBooth) whenever one is free there, for its first spot and each drift, and never
+-- a VIP spot. It carries npc.clubber, which b1's ClubDance weights its moves by. The cast dances all night already, so no stay rule applies here (the house's
 -- clubber guests' is the Life script's).
 -- The club event (phase 5q): while ServerStorage.<Kit.ClubLife.Event.folder>'s Event attribute is true (the folder
 -- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
@@ -659,12 +660,14 @@ end
 local function presentation(look)
 	return look.head
 end
--- C.Dancers slots: the clubbers' (Clubbers.isClubber at ClubberShare, so Clubbers.count of them) in ClubberLookData's
--- looks, the rest in the dancer looks; each pool worn again past its size, women and men keeping its share. The
--- clubbers are within the fixed cast, so the club's dancer count is the same at every crowd level.
-local clubberSlots = if #ClubberLookData.LOOKS > 0 then Clubbers.count(C.Dancers, C.ClubberShare) else 0
+-- C.Dancers slots: the clubbers' (Clubbers.isClubber at ClubberShare, so Clubbers.count of them) in the dancers' part
+-- of ClubberLookData's looks (Clubbers.partition, C.ClubberDancerLooks of them; Life's clubber guests wear the rest),
+-- the others in the dancer looks; each pool worn again past its size, women and men keeping its share. The clubbers
+-- are within the fixed cast, so the club's dancer count is the same at every crowd level.
+local clubberPool = Clubbers.partition(ClubberLookData.LOOKS, C.ClubberDancerLooks)
+local clubberSlots = if #clubberPool > 0 then Clubbers.count(C.Dancers, C.ClubberShare) else 0
 local plainLooks = HouseRules.roster(dancerPool, C.Dancers - clubberSlots, presentation, rng)
-local clubberLooks = HouseRules.roster(ClubberLookData.LOOKS, clubberSlots, presentation, rng)
+local clubberLooks = HouseRules.roster(clubberPool, clubberSlots, presentation, rng)
 local dancerLooks = {}
 for k = 1, C.Dancers do
 	local clubber = clubberSlots > 0 and Clubbers.isClubber(k, C.ClubberShare)

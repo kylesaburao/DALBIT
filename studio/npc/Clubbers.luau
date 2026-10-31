@@ -1,5 +1,6 @@
--- The experienced clubbers' rules (brief 18 item 25): who is a clubber, where in the pit a clubber dances, how long
--- one stays, and when the street's clubbers walk. Pure Luau: no Roblox API; values come from cfg (Kit.ClubLife's
+-- The experienced clubbers' rules (brief 18 item 25): who is a clubber, which looks the club's clubber dancers and the
+-- house's clubber guests wear, where in the pit a clubber dances, how long one stays, and when the street's clubbers
+-- walk. Pure Luau: no Roblox API; values come from cfg (Kit.ClubLife's
 -- Clubber keys, or Kit.Npc's copies of them), and the night is the sky's own rule (NightCount, passed in), so the
 -- offline tests drive it. ClubLife, Life, Population and Streets use it.
 --
@@ -10,7 +11,12 @@
 --   Clubbers.prefer(free, near)        -- the indices of free (a list) that are in near (a set), in free's order; free
 --       itself when none is
 --   Clubbers.umbraClubber(itinerary, roll, umbra) -- whether a guest of a party on itinerary wears a clubber look:
---       the itinerary takes in umbra.venue and roll (0..1) falls under umbra.chance
+--       the itinerary starts at umbra.venue (clubbers skip dinner: a party that dines at HWA first never wears one)
+--       and roll (0..1) falls under umbra.chance
+--   Clubbers.partition(looks, k) -- the clubbers' looks split in two with no look in both: dancers, k of them for
+--       ClubLife's clubber dancers (HouseRules.roster with no rng: each gender keeps its share of k, largest
+--       remainders, the first of each gender in the pool's order), and guests, the rest in the pool's order, for
+--       Life's clubber guests and UMBRA's few; so a dancer and a guest in the club never wear the same look
 --   Clubbers.untilDawn(at, period, dark, dawn) -- the seconds left of the night with the sky at `at` (NightCount's
 --       place in the cycle, period, dark and dawn): to dawn while dark, round the cycle; nil by day
 --   Clubbers.nightLeft(nightCount, attrs, now, atmosphere) -- the seconds left of the night at server time now: the
@@ -21,6 +27,9 @@
 --       it) and never shorter than the usual stay; the usual stay by day (left nil)
 -- Mirror of studio/npc/Clubbers.luau in the project folder.
 local Clubbers = {}
+
+-- the roster split: by instance in the place, by path in the offline tests
+local HouseRules = require(if script then script.Parent.HouseRules else "./HouseRules")
 
 function Clubbers.count(n: number, share: number): number
 	return math.round(n * share)
@@ -51,7 +60,26 @@ function Clubbers.prefer(free: { number }, near: { [number]: boolean }): { numbe
 end
 
 function Clubbers.umbraClubber(itinerary: { string }, roll: number, umbra): boolean
-	return table.find(itinerary, umbra.venue) ~= nil and roll < umbra.chance
+	return itinerary[1] == umbra.venue and roll < umbra.chance
+end
+
+local function gender(look)
+	return look.gender
+end
+
+function Clubbers.partition(looks: { any }, k: number): ({ any }, { any })
+	local dancers = HouseRules.roster(looks, math.min(k, #looks), gender, nil)
+	local taken = {}
+	for _, look in dancers do
+		taken[look] = true
+	end
+	local guests = {}
+	for _, look in looks do
+		if not taken[look] then
+			table.insert(guests, look)
+		end
+	end
+	return dancers, guests
 end
 
 function Clubbers.untilDawn(at: number, period: number, dark: boolean, dawn: number): number?

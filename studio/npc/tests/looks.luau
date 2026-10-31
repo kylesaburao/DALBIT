@@ -422,6 +422,13 @@ test("the clubbers' accent flags match what each wears", function()
 	end
 end)
 
+test("the clubbers' hair is dark: none in lookrules' NOT_DARK_HAIR (brown, brunette, auburn, blonde, red)", function()
+	for i, l in ClubberLookData.LOOKS do
+		local hit = LookRules.NOT_DARK_HAIR[l.hair.id]
+		check(hit == nil, `clubber {i} {l.name} wears {hit}`)
+	end
+end)
+
 test("the clubbers' accents at their shares: chain a third, cap a quarter, very long hair a third of the women", function()
 	local looks = ClubberLookData.LOOKS
 	local chains, caps, women, long = 0, 0, 0, 0
