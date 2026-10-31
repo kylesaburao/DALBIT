@@ -17,7 +17,8 @@
 -- (Kit.Sound.Crossing). Every world height is DP.GROUND_Z + z, as Shophouse's.
 -- Mirror of studio/context/DistrictSound.luau in the project folder (ServerStorage.DalbitContext.DistrictSound).
 local CollectionService = game:GetService("CollectionService")
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
 local DP = require(script.Parent.DistrictPlan)
 
 local O = Kit.Sound.Outdoor

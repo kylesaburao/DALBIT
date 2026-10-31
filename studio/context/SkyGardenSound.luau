@@ -10,7 +10,8 @@
 -- they ease over (Kit.Atmosphere.DayNight's sound and fade); each client sets them by the hour.
 -- Mirror of studio/context/SkyGardenSound.luau in the project folder (ServerStorage.DalbitContext.SkyGardenSound).
 local CollectionService = game:GetService("CollectionService")
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
 local SG = require(script.Parent.SkyGardenPlan)
 
 local O = Kit.Sound.Outdoor

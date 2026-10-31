@@ -40,18 +40,23 @@ director.**
    for _, c in game.ServerScriptService.DalbitLifts:GetChildren() do table.insert(b, c.Name) end
    return table.concat(a, ",") .. " | " .. table.concat(b, ",")
    ```
-7. **A fresh Studio session after the sync.** The constructors require the live `DalbitBuild.Kit` (and `Build.Core`,
-   `Walls`, `Surfaces`, `Fitout`, `Furniture`, `Props`), cached for the Edit session, so nothing may have required them
-   before the sync. Check:
+7. **A fresh tree after the sync.** `require` caches a module per instance for the Edit session, so the build runs
+   from clones of `DalbitBuild` and `DalbitContext` held together in one Folder: the constructors build with the
+   `DalbitBuild` beside their `DalbitContext` (`BuildRoot`), here the clone. Make it, and make a new one after any
+   later sync:
    ```lua
-   _G.B5 = require(game.ServerStorage.DalbitContext:Clone().Build5o)
-   return _G.B5.kitFresh()   -- "fresh"; else the user saves, closes and reopens the place
+   local tmp = Instance.new("Folder")
+   game.ServerStorage.DalbitBuild:Clone().Parent = tmp
+   game.ServerStorage.DalbitContext:Clone().Parent = tmp
+   _G.B5tree = tmp
+   _G.B5 = require(tmp.DalbitContext.Build5o)
+   return _G.B5.kit()   -- "fresh clone Folder.DalbitBuild"
    ```
 8. `list_roblox_studios`, pick DALBIT by placeId; `get_studio_state` is Edit. b1 holds the place (no other writer).
 
 ## 2. Build and swap: the Building, the context, the district and the Sky Garden
 
-In this order, each build from a fresh clone, each swap before the next build.
+In this order, each build from the fresh tree (§1.7), each swap before the next build.
 
 ### The Building (the lift leaves are no longer structural)
 
