@@ -471,3 +471,23 @@ both rec; 6b2 goes to design1 in brief 23)
     - Grate: after a few burnt pieces the grate darkens, and a server comes to swap in a clean one.
     - Sounds: a sizzle when meat touches the grill (louder on a flip); soft clinks putting down a glass,
       bowl or utensil, and a pour; a quiet crunch for a wrap and a sip for drinks.
+    Grilling round (the user, 2026-10-31):
+    - Utensils auto-swap at the tool rest. Your hand rests holding chopsticks; clicking raw meat swaps to
+      the tongs, which go back on the rest when you next need chopsticks. Same for the scissors and the
+      spoon.
+    - Scissors: pick them up and click a strip on the grill. Each click cuts where your hand is, so 3
+      clicks make 4 pieces.
+    - Lettuce wrap: put a leaf from the basket on your plate, place meat (and banchan) on it, then click
+      the leaf. It folds into a wrap in your hand.
+    - Feeding another diner just happens, with no confirm.
+    - Pouring (the user's words): "Hold the click over a glass to fill. If it spills, a waiter eventually
+      comes up to clean. Spill too much -> lose moon points. Additional statement: you can directly
+      drink from soju bottle, or pour soju bottle into a glass. Therefore, there should be glass cups on
+      the table." So you hold the click over a glass and it fills while held. Overfilling spills, and a
+      server comes to wipe it up. You can also drink straight from a soju bottle. Empty glasses sit on
+      the table to pour into (the empty-setting shot glasses and water cups serve).
+    - One thing in hand at a time; a carried drink takes the hand.
+    - NPC diners visibly grill, flip, cut, wrap, pour and eat in a scripted routine, and occasionally burn
+      a piece (10 to 30% of NPC parties).
+    - A bar drink carried to a grill table stays in your hand when you sit, and can be put down at an
+      empty drink spot.
