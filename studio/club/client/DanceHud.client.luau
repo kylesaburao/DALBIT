@@ -19,11 +19,10 @@
 -- (the edge discs' RingWidth) that breathes with the club's Swell like the halo's glow (from the halo's own GlowMin
 -- on the ClubRig script); with no Rig streamed in it stays full.
 -- Place: the disc DANCE (EdgeName) at its place among the right-edge discs, from
--- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons: second,
--- over the settings gear every player has, so at the edge's middle), re-placed when the screen changes; its
--- panel opens to its left, centred on it as far as the screen's margins allow, and the hint stands under
--- it. While the GUI shows, the LocalPlayer's ShownAttribute is true (false otherwise), so the discs above it
--- in EdgeButtons count it only then.
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons, the discs present
+-- by Kit.Display.EdgePresence), re-placed when the screen or a disc's presence changes; its panel opens to its
+-- left, centred on it as far as the screen's margins allow, and the hint stands under it. While the GUI shows, the
+-- LocalPlayer's ShownAttribute is true (false otherwise), so the column counts it only then.
 -- Spacing is the house spacing system's (Kit.Display, in steps of Unit): PanelPadding inside the panel,
 -- SectionGap between its sections (an LED rule at the middle of some), RowGap between chips and rows;
 -- layouts (UIListLayout, UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move
@@ -224,8 +223,8 @@ sheetList.SortOrder = Enum.SortOrder.LayoutOrder
 sheetList.Parent = sheet
 
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
--- UIScale). Only the settings gear stands before it in the list, and every player has it (an empty `has`).
-local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
+-- UIScale), among the discs present by Kit.Display.EdgePresence.
+local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
 local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
 
 -- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
@@ -236,7 +235,7 @@ local function rescale()
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local slot = EdgeSlot.place(EDGE, DISC, {}, screenH, 1, SPACING) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	hint.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise + slot.size / 2 + rowGap)
 	local half = panel.AbsoluteSize.Y / uiScale.Scale / 2
@@ -633,6 +632,7 @@ if workspace.CurrentCamera then
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+EdgeSlot.watch(player, PRESENCE, rescale)
 -- ShownAttribute follows the GUI's Enabled, and the disc is placed afresh as it shows
 local function shown()
 	player:SetAttribute(cfg("ShownAttribute"), gui.Enabled)

@@ -2,11 +2,11 @@
 -- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
 -- along it, by mouse or touch, snapping to Step; its LED fill and its percent, as "100%", show the value) and a chip
 -- per switch (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
--- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player
--- has (Kit.Display.EdgeButtons upward from the edge's middle: the STAFF disc only for staff, the player attribute
--- StaffAttribute; EdgeSlot.place): first in the list, so lowest in the column, one step under the edge's middle,
--- clear of the lift HUD on the left. The panel stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
--- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
+-- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
+-- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
+-- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel stands beside it, centred
+-- on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone every control stays
+-- in reach. Everything at the house HUDs' scale (its share of
 -- ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
 -- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
@@ -364,16 +364,13 @@ gear.Activated:Connect(function()
 end)
 
 -- ---------------------------------------------------------------- the layout
-local EDGE: string = kit("EdgeButtons")
-local SELF: string, STAFF_DISC: string, STAFF: string = cfg("EdgeSelf"), cfg("EdgeStaff"), cfg("StaffAttribute")
-local has = {} -- EdgeSlot's: the STAFF disc only for staff, every other disc for everyone
+local EDGE: string, PRESENCE: string, SELF: string = kit("EdgeButtons"), kit("EdgePresence"), cfg("EdgeSelf")
 
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(camera and camera.ViewportSize.Y or cfg("ReferenceHeight"), P)
-	has[STAFF_DISC] = player:GetAttribute(STAFF) == true
-	local slot = EdgeSlot.place(EDGE, SELF, has, screen.Y, s, P) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P) :: EdgeSlot.Slot
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
@@ -385,7 +382,7 @@ local function place()
 	scale.Scale = s
 	list.Size = UDim2.new(1, 0, 0, h / s)
 end
-player:GetAttributeChangedSignal(STAFF):Connect(place)
+EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(place)
 local function watchCamera()
