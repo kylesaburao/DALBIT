@@ -165,8 +165,6 @@ local ACCEPT_COPLANAR = {
 	{ "Platform%.PlatformNosing$", "Platform%.PlatformRiser$", "platform nosing over its riser (DECISIONS 5j-47)" },
 	{ "%.LampCollar$", "%.LampStem$", "lamp collar at its stem's top (DECISIONS 5j-47)" },
 	-- shown, each held until its Build fix deploys (the fix takes its row off)
-	{ "Booth_%d+%.Back$", "Booth_%d+%.Welt$",
-		"SHOWS, held: a side seat's welts end within tol of its side back's open end (DECISIONS j0-4)" },
 	{ "Guards%.WestFlightOuter$", "MainSlab%.Slab$",
 		"SHOWS, held: the west flight's outer guard in the main slab's edge face (DECISIONS j0-5)" },
 	{ "Guards%.WestFlightOuter$", "Ceilings%.CeilingHwa$",
