@@ -32,7 +32,8 @@
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
 --                                   -- grill's rim
 --   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks, captures)
---   Setting.report(key)             -- how it fitted: { places = { [seat] = "laid"|"mirrored"|"over" }, missing, parts }
+--   Setting.report(key)             -- how it fitted: { places = { [seat] = "laid"|"mirrored"|"over" }, missing, parts,
+--                                   -- ring }
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
 -- A player's tableware flair (6c's, builder5):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
@@ -633,13 +634,15 @@ function Setting.preview(key: string)
 end
 
 -- How the table's setting fitted (after seat or preview): { places = { [seat name] = "laid"|"mirrored"|"over" },
--- missing = { centre pieces with no room }, parts = the BaseParts laid }.
+-- missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the fallback ring
+-- (no free spot left) }.
 function Setting.report(key: string)
 	local s = states[key]
-	local out = { places = {}, missing = {}, parts = 0 }
+	local out = { places = {}, missing = {}, parts = 0, ring = 0 }
 	if not s then
 		return out
 	end
+	out.ring = s.ring
 	for seat, plan in s.plans do
 		out.places[seat.Name] = plan.fit
 	end
