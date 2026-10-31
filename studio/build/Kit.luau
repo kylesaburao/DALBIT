@@ -4850,7 +4850,6 @@ Kit.ClubLife = {
 		ChipTextSize = 14,    -- the chips' uppercase names: "HANDS-UP WAVE" fits one line
 		LabelTextSize = 12,   -- the letter-spaced headings, slider values, the disc's DANCE and the not-uploaded hint
 		LabelHeight = 16,     -- a heading row: one line of LabelTextSize
-		ToggleTextSize = 18,  -- the disc's 춤, above its DANCE
 		KnobSize = 20,        -- the slider knob's diameter; the rail is inset by its radius so it never overhangs
 		SliderHitHeight = 32, -- the slider's touch area; the rail drawn across it stays a hairline
 		StrokeThickness = 1,  -- the LED hairlines
@@ -4972,8 +4971,7 @@ end
 -- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonKo = "이모트",         -- the on-screen button's label, Korean over English
-	ButtonEn = "Emote",
+	ButtonLabel = "Emote",      -- the on-screen button's label
 	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has,
 	-- that many steps (ButtonSize + ButtonGap) above the dance disc's spot: 2 with the staff disc, 1 without
 	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
@@ -4993,22 +4991,20 @@ Kit.Emotes = {
 	RingShare = 0.355,          -- the ring's radius: the slices' centres
 	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
 	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
-	LabelKoShare = 0.42,        -- a chip's Korean line, a share of its height
-	LabelEnShare = 0.28,        -- its English line, under the Korean one; both scale to fit the chip's width
+	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
 	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubTop = 0.08,              -- the hub's group names start this share of its height down, so the page line fits under
 	HubPageGap = 0.02,          -- the hub's page line (Kit.Display.Font digits, "1/3") stands this share of its height
-	HubPageShare = 0.12,        -- under the names, this tall,
+	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
 	HubPagePad = 0.28,          -- and this share of its width in from each side
 	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
-	-- the pages, in the hub's order: key, Korean and English names. A page holds at most MaxSlices of the List
+	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
 	Groups = {
-		{ key = "Gestures", ko = "제스처", en = "Gestures" },
-		{ key = "Dances", ko = "춤", en = "Dances" },
-		{ key = "Classic", ko = "기본 춤", en = "Classic" },
+		{ key = "Gestures", name = "Gestures" },
+		{ key = "Dances", name = "Dances" },
+		{ key = "Classic", name = "Classic" },
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
@@ -5016,23 +5012,23 @@ Kit.Emotes = {
 	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
-		{ group = "Gestures", ko = "건배", en = "Toast", anim = "Toast", loop = false },
-		{ group = "Gestures", ko = "인사", en = "Bow", anim = "Bow", loop = false },
-		{ group = "Gestures", ko = "안녕", en = "Wave", emote = "wave" },
-		{ group = "Gestures", ko = "가리키기", en = "Point", emote = "point" },
-		{ group = "Gestures", ko = "환호", en = "Cheer", emote = "cheer" },
-		{ group = "Gestures", ko = "웃음", en = "Laugh", emote = "laugh" },
-		{ group = "Dances", ko = "바운스", en = "Bounce", anim = "Bounce", loop = true },
-		{ group = "Dances", ko = "투스텝", en = "2-Step", anim = "TwoStep", loop = true },
-		{ group = "Dances", ko = "스웨이", en = "Sway", anim = "ArmSway", loop = true },
-		{ group = "Dances", ko = "펌프", en = "Pump", anim = "FistPump", loop = true },
-		{ group = "Dances", ko = "셔플", en = "Shuffle", anim = "Shuffle", loop = true },
-		{ group = "Dances", ko = "점프", en = "Jump", anim = "Jump", loop = true },
-		{ group = "Dances", ko = "스핀", en = "Spin", anim = "Spin", loop = true },
-		{ group = "Dances", ko = "손들기", en = "Hands up", anim = "HandsUpWave", loop = true },
-		{ group = "Classic", ko = "춤 1", en = "Dance", emote = "dance" },
-		{ group = "Classic", ko = "춤 2", en = "Dance 2", emote = "dance2" },
-		{ group = "Classic", ko = "춤 3", en = "Dance 3", emote = "dance3" },
+		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
+		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
+		{ group = "Gestures", name = "Wave", emote = "wave" },
+		{ group = "Gestures", name = "Point", emote = "point" },
+		{ group = "Gestures", name = "Cheer", emote = "cheer" },
+		{ group = "Gestures", name = "Laugh", emote = "laugh" },
+		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
+		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
+		{ group = "Dances", name = "Pump", anim = "FistPump", loop = true },
+		{ group = "Dances", name = "Shuffle", anim = "Shuffle", loop = true },
+		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
+		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
+		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
+		{ group = "Classic", name = "Dance", emote = "dance" },
+		{ group = "Classic", name = "Dance 2", emote = "dance2" },
+		{ group = "Classic", name = "Dance 3", emote = "dance3" },
 	},
 }
 

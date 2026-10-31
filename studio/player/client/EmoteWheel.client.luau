@@ -3,8 +3,8 @@
 -- DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and Groups as JSON).
 -- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
 -- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
--- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its Korean and English names
--- are LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
+-- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name
+-- is LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
 -- with their text at full Led. One group of at most MaxSlices slices shows at a time; the hub, which shows the group's
 -- name and its place in the order (Font, the dot-matrix digits), steps to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
@@ -95,7 +95,8 @@ local function text(parent: Instance, font: Font, y: number, h: number, x: numbe
 end
 
 -- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
--- through to the wheel), a Ring, and its two name lines starting top of its height. lit() rings it in RingLit.
+-- through to the wheel), a Ring, and its one name line, LabelShare of its height, starting top of its height. lit() rings
+-- it in RingLit.
 type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
 local function chip(class: string, face: Color3, faceTransparency: number, top: number): Chip
 	local disc = Instance.new(class)
@@ -107,13 +108,12 @@ local function chip(class: string, face: Color3, faceTransparency: number, top: 
 		disc.AutoButtonColor = false
 	end
 	round(disc)
-	local ko = text(disc, LABEL_FONT, top, cfg("LabelKoShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
-	local en = text(disc, LABEL_FONT, top + cfg("LabelKoShare"), cfg("LabelEnShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
-	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { ko, en } }
+	local name = text(disc, LABEL_FONT, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
+	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { name } }
 end
 
-local function names(c: Chip, ko: string, en: string)
-	c.texts[1].Text, c.texts[2].Text = ko, en
+local function setName(c: Chip, name: string)
+	c.texts[1].Text = name
 end
 
 local function lit(c: Chip, on: boolean)
@@ -165,23 +165,26 @@ local function place(c: Chip, share: number, dx: number, dy: number, ring: numbe
 	c.disc.Parent = disc
 end
 
+-- a lone name line is centred in its chip
+local CENTRED = (1 - cfg("LabelShare")) / 2
+
 local chips: { Chip } = {}
 for i = 1, cfg("MaxSlices") do
-	local c = chip("Frame", look("Button"), look("ButtonTransparency"), (1 - cfg("LabelKoShare") - cfg("LabelEnShare")) / 2)
+	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
 	c.disc.ZIndex = 2
 	lit(c, false)
 	chips[i] = c
 end
 
--- the hub: the group's names over its place in the order
-local hubTop = cfg("HubTop")
+-- the hub: the group's name over its place in the order, the two lines centred together
+local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
 local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
 hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
 	DOT_FONT,
-	hubTop + cfg("LabelKoShare") + cfg("LabelEnShare") + cfg("HubPageGap"),
+	hubTop + cfg("LabelShare") + cfg("HubPageGap"),
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
 	1 - 2 * cfg("HubPagePad")
@@ -190,11 +193,11 @@ place(hub, cfg("HubShare"), 0, 0, 0)
 lit(hub, false)
 
 -- the on-screen button
-local button = chip("TextButton", look("Glass"), look("GlassTransparency"), (1 - cfg("LabelKoShare") - cfg("LabelEnShare")) / 2)
+local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED)
 button.disc.Name = "Button"
 button.disc.AnchorPoint = Vector2.new(1, 0.5)
 button.disc.ZIndex = 3
-names(button, cfg("ButtonKo"), cfg("ButtonEn"))
+setName(button, cfg("ButtonLabel"))
 lit(button, false)
 button.disc.Parent = gui
 
@@ -343,7 +346,7 @@ end
 local function showPage()
 	page = pages[pageIndex]
 	local n = #page.slices
-	names(hub, page.group.ko, page.group.en)
+	setName(hub, page.group.name)
 	hubPage.Text = pageIndex .. "/" .. #pages
 	for i, c in chips do
 		local slice = page.slices[i]
@@ -351,7 +354,7 @@ local function showPage()
 		if slice then
 			local dx, dy = Wheel.direction(i, n)
 			place(c, cfg("ChipShare"), dx, dy, cfg("RingShare"))
-			names(c, slice.ko, slice.en)
+			setName(c, slice.name)
 		end
 	end
 	hovered = nil
