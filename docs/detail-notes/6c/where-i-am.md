@@ -62,3 +62,15 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   EventsHud.meta.json at 6c1's merge, batched with any other deletes or renames; message the director right before
   merging, and merge only after the director releases MOONLIGHT for 6c.
 - USER_REQUIRED_ACTIONS: the UMBRA FOUND badge id is still to come from the user (Kit.Profile.UmbraBadgeId stays 0).
+
+## Running (after compaction, 2026-10-31)
+
+- 24-steer: DONE at 7124b0e. Holds the steering core with items 3-4, Kit.Npc.Manners (with Crowd zones), NpcWalk.party,
+  `opts.manners`, and the new stats. Its gaps for the Play run: ClubLife's NPCs are untagged and have no Manners cfg;
+  check Streets' KeepRight against the crosswalk lanes; compare sidestepRefused with sidesteps.
+- 24-spots (worktree k-bbq-roblox-24-spots): item 6 (per-door spots, with a stub Lifts.assignedCar). It then merges
+  24-steer and does item 7's Life side. It is Life's only writer.
+- 6c-parts: wearables and flair. 6c-played: dimmed MOVE and EMOTE that open SHOP. 6c-shops: the boutique and vitrine
+  plans (crops to the director).
+- Then: the TestPlace5 Play run for brief 24 (build the Building first), then merge 24 to main.
+
