@@ -2,9 +2,9 @@
 -- club plays by (DanceTempo, brief 18 item 33). In ECLIPSE on a normal night's club track it plays at DanceTempo.rate,
 -- the track's tempo, times the speed slider (the Player attribute Kit.Emotes.SpeedAttribute, SpeedDefault when unset),
 -- from DanceTempo.position so its beat lands on the playing track's. While hyped (a hard track, or the event:
--- DanceTempo.hyped) the slider picks a beat cycle instead: DanceTempo.scale snaps it to half time, the move's
--- HardCycle (the slider's middle) or double time, as far as they are whole beats within MaxRate; the dance starts on the
--- beat at that cycle and is phase-locked every LockTick (DanceTempo.steer). Outside ECLIPSE it plays at its base tempo
+-- DanceTempo.hyped) the slider picks a beat cycle instead: DanceTempo.scale snaps it to one of DanceTempo.scales: half
+-- time, the move's HardCycle (the slider's middle) and, for a double-time move only, double time, as far as they are
+-- whole beats within MaxRate; the dance starts on the beat at that cycle and is phase-locked every LockTick (DanceTempo.steer). Outside ECLIPSE it plays at its base tempo
 -- times the slider, from where it starts. A name DanceBeats lacks (Roblox's default dances, dance to dance3) has no
 -- beat: it plays at the slider's speed everywhere, with no beat start and no lock. The bpm is the playing track's
 -- Tempo attribute on ReplicatedStorage.ClubLife, the downbeat the first cue of its CueMap attribute, and its time

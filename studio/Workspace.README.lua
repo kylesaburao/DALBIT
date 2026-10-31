@@ -2285,8 +2285,9 @@ DanceTempo.rate (the playing track's Tempo_<key> bpm) times the panel's speed
 slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
 (DanceTempo.position); while the event is on (SkySync's Event on the clients) or a
 hard-set track plays (HardTracks) the slider picks a beat cycle instead
-(DanceTempo.scale: half time, the move's HardCycle in the middle, or double time,
-each kept when whole beats within MaxRate; the speed label reads it), started on
+(DanceTempo.scale: half time, the move's HardCycle in the middle, or double time
+for a double-time move only, so a move on its own beats never goes frantic; each
+kept when whole beats within MaxRate; the speed label reads it), started on
 the beat at it and phase-locked every LockTick; elsewhere at the dance's base
 tempo times the slider. Roblox's default dances (dance, dance2, dance3) have no
 beat data, so they play at the slider's speed everywhere, with no beat start, no
