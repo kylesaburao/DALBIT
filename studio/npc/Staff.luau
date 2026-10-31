@@ -1,25 +1,38 @@
--- The staff's state machines (phase 6a): servers working the service queue, and the host greeting arrivals. Pure
--- Luau, no Roblox API: the runtime walks and animates, reports arrivals as events, and passes the time in. The rest of
--- the staff (cooks, bartenders, the hall DJ, ECLIPSE's coat check, security and VIP host) keep their posts and need
--- no machine: the runtime loops their work animations there.
+-- The staff's state machines (phase 6a, extended in 6b1): servers, cooks and the pass working the service queue, and
+-- the host greeting arrivals. Pure Luau, no Roblox API: the runtime walks and animates, reports arrivals as events,
+-- and passes the time in. The rest of the staff (bartenders, the hall DJ, ECLIPSE's coat check, security and VIP host)
+-- keep their posts and need no machine: the runtime loops their work animations there.
 --
--- A server covers some zones. At its post it takes the oldest open job in them (Service.take). An Order or a Bill
--- takes it straight to the table; a Serve first to its pickup (the kitchen pass on the main floor, the service lift
--- downstairs) for the tray, then to the table. At the table it acts for cfg.ActTime[kind] seconds, finishes the job
--- (the party gets its Served or Billed) and walks back to its post. A walk that fails gives the job back for another
--- server, and this server passes it over for cfg.JobCooldown seconds (when set), so a table it cannot reach does not
--- hold it from the newer jobs; a job whose party moved on meanwhile is abandoned on the way. A Visit (a player's table) goes straight to
--- the table like an Order and finishes with no party event.
---   AtPost -> ToPickup (Serve) -> ToTable -> Acting -> Returning -> AtPost
+-- A worker has a role (Server, Cook, Pass) and covers some zones. At its post it takes the best open job in them that
+-- its role may take (Service.takeAs; cfg.JobRoles). What it does with the job depends on the kind:
+--   Order, Bill, Visit  straight to the table (a Visit finishes with no party event)
+--   Carry               first to its pickup for the tray (the kitchen pass on the main floor, the service lift
+--                       downstairs; the job is posted once the tray is ready there), then to the table
+--   Lift                to the service lift on 151 to load the tray, then back
+--   Cook, Plate         acts at its post and stays there (a cook at the line, the pass at the pass), up to its
+--                       slots at once (a line cook works several pans; Staff.new's slots, 1 by default)
+-- It acts for the job's duration, or cfg.ActTime[kind], finishes the job (a party's job sends the party its event;
+-- a ticket's step is seen finished by Kitchen) and walks back to its post. A walk that fails gives the job back for
+-- another taker, and this worker passes it over for cfg.JobCooldown seconds (when set), so a place it cannot reach
+-- does not hold it from the newer jobs; a job gone meanwhile (its party moved on, its ticket dropped) is abandoned on
+-- the way.
+--   AtPost -> ToTable -> Acting -> Returning -> AtPost                 (Order, Bill, Visit)
+--   AtPost -> ToPickup -> ToTable -> Acting -> Returning -> AtPost     (Carry)
+--   AtPost -> ToLift -> Acting -> Returning -> AtPost                  (Lift)
+--   AtPost -> Acting -> AtPost                                         (Cook, Plate)
 --
 -- The host keeps a queue of arrivals (parties and, by the user's round 3, possibly players) at the host desk and
 -- greets them in turn, cfg.GreetTime seconds each; a party greeted gets its Greeted.
 --
---   Staff.newServer(id, zones, now)      -- zones: a set { [zone] = true }
---   Staff.update(s, q, now, cfg)         -- moves a server on by the queue and its timers; returns { party, event }
+--   Staff.new(id, role, zones, now, slots) -- zones: a set { [zone] = true }; slots: jobs done at the post at once
+--   Staff.newServer(id, zones, now)      -- Staff.new with the role Server
+--   Staff.update(s, q, now, cfg)         -- moves a worker on by the queue and its timers; returns { party, event }
 --                                        -- when it finished a party's job (send event to that party), else nil
---   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the server's walk; true when the state changed
---   Staff.goal(s)                        -- where the server is walking: "Pickup", "Table", "Post", or nil
+--   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the worker's walk; true when the state changed
+--   Staff.goal(s)                        -- where the worker is walking: "Pickup", "Lift", "Table", "Post", or nil
+--   Staff.acting(s)                      -- the kind of the job it is acting on (Cook at the line, Plate at the pass,
+--                                        -- Order at a table...), or nil when it is not acting; s.acts lists the jobs
+--                                        -- it works at the post (s.job is the first)
 --   Staff.newHost(now)
 --   Staff.arrive(h, key, party)          -- queues an arrival (party: its id, or nil for a player)
 --   Staff.leave(h, key)                  -- drops an arrival that went on without a greeting
@@ -29,8 +42,8 @@ local Service = require(if script then script.Parent.Service else "./Service")
 
 local Staff = {}
 
-export type Server = { id: any, zones: { [string]: boolean }, state: string, job: any?, since: number,
-	deadline: number?, cooldown: { [any]: number } }
+export type Server = { id: any, role: string, zones: { [string]: boolean }, state: string, job: any?, since: number,
+	deadline: number?, cooldown: { [any]: number }, slots: number, acts: { { job: any, deadline: number } } }
 export type Host = { queue: { { key: any, party: number? } }, current: { key: any, party: number? }?,
 	deadline: number?, state: string }
 
@@ -40,17 +53,39 @@ local function enter(s, state: string, now: number, timer: number?)
 	s.deadline = timer and now + timer or nil
 end
 
-function Staff.newServer(id: any, zones: { [string]: boolean }, now: number): Server
-	return { id = id, zones = zones, state = "AtPost", job = nil, since = now, deadline = nil, cooldown = {} }
+function Staff.new(id: any, role: string, zones: { [string]: boolean }, now: number, slots: number?): Server
+	return { id = id, role = role, zones = zones, state = "AtPost", job = nil, since = now, deadline = nil,
+		cooldown = {}, slots = slots or 1, acts = {} }
 end
 
-local GOALS = table.freeze({ ToPickup = "Pickup", ToTable = "Table", Returning = "Post" })
+function Staff.newServer(id: any, zones: { [string]: boolean }, now: number): Server
+	return Staff.new(id, "Server", zones, now)
+end
+
+local GOALS = table.freeze({ ToPickup = "Pickup", ToLift = "Lift", ToTable = "Table", Returning = "Post" })
+
+-- where a job starts for its taker; a kind not listed goes straight to the table
+local FIRST = table.freeze({ Carry = "ToPickup", Lift = "ToLift" })
+-- the jobs done at the post, as many at once as the taker has slots (s.acts)
+local AT_POST = table.freeze({ Cook = true, Plate = true })
+local WALKING = table.freeze({ ToPickup = true, ToLift = true, ToTable = true })
 
 function Staff.goal(s: Server): string?
 	return GOALS[s.state]
 end
 
--- the server drops a job that no longer exists (its party moved on) and heads back
+function Staff.acting(s: Server): string?
+	return if s.state == "Acting" and s.job then s.job.kind else nil
+end
+
+-- seconds the taker acts on the job: the job's own (a ticket's cook or plate time), else the kind's
+local function actTime(job, cfg): number
+	local t = job.duration or cfg.ActTime[job.kind]
+	assert(t, "Staff: no act time for a " .. tostring(job.kind) .. " job")
+	return t
+end
+
+-- the taker drops a job that no longer exists (its party moved on, its ticket was dropped) and heads back
 local function abandoned(s: Server, q, now: number): boolean
 	if s.job and not table.find(q.jobs, s.job) then
 		s.job = nil
@@ -61,23 +96,58 @@ local function abandoned(s: Server, q, now: number): boolean
 end
 
 function Staff.update(s: Server, q, now: number, cfg): { party: number, event: string }?
-	if s.state == "AtPost" then
-		-- the jobs this server could not reach lately are passed over until their cooldown ends
+	if s.state == "AtPost" or (s.state == "Acting" and #s.acts > 0) then
+		-- the jobs done at the post run side by side, up to s.slots: those that ran their time are finished, those
+		-- whose ticket was dropped are let go
+		for i = #s.acts, 1, -1 do
+			local act = s.acts[i]
+			if not table.find(q.jobs, act.job) then
+				table.remove(s.acts, i)
+			elseif now >= act.deadline then
+				table.remove(s.acts, i)
+				Service.finish(q, act.job)
+			end
+		end
+		-- the jobs this worker could not reach lately are passed over until their cooldown ends
 		for job, untilTime in s.cooldown do
 			if now >= untilTime then
 				s.cooldown[job] = nil
 			end
 		end
-		local job = Service.take(q, s.id, s.zones, now, function(j)
-			return s.cooldown[j] ~= nil
-		end)
-		if job then
-			s.job = job
-			enter(s, job.kind == "Serve" and "ToPickup" or "ToTable", now)
+		while #s.acts < s.slots do
+			local busy = #s.acts > 0 -- a worker at its pans takes no job that would walk it away
+			local job = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
+				return s.cooldown[j] ~= nil or (busy and not AT_POST[j.kind])
+			end)
+			if not job then
+				break
+			end
+			if AT_POST[job.kind] then
+				table.insert(s.acts, { job = job, deadline = now + actTime(job, cfg) })
+			else
+				s.job = job
+				enter(s, FIRST[job.kind] or "ToTable", now)
+				return nil
+			end
+		end
+		if #s.acts > 0 then
+			if s.state ~= "Acting" then
+				enter(s, "Acting", now)
+			end
+			s.job = s.acts[1].job
+			s.deadline = s.acts[1].deadline
+			for _, act in s.acts do
+				s.deadline = math.min(s.deadline :: number, act.deadline)
+			end
+		else
+			s.job = nil
+			if s.state ~= "AtPost" then
+				enter(s, "AtPost", now)
+			end
 		end
 		return nil
 	end
-	if (s.state == "ToPickup" or s.state == "ToTable") and abandoned(s, q, now) then
+	if WALKING[s.state] and abandoned(s, q, now) then
 		return nil
 	end
 	if s.state == "Acting" and s.deadline and now >= s.deadline then
@@ -93,7 +163,7 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 end
 
 function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
-	if event == "Failed" and (s.state == "ToPickup" or s.state == "ToTable") then
+	if event == "Failed" and WALKING[s.state] then
 		if s.job and cfg.JobCooldown then
 			s.cooldown[s.job] = now + cfg.JobCooldown
 		end
@@ -111,8 +181,8 @@ function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 	end
 	if s.state == "ToPickup" then
 		enter(s, "ToTable", now)
-	elseif s.state == "ToTable" then
-		enter(s, "Acting", now, cfg.ActTime[s.job.kind])
+	elseif s.state == "ToTable" or s.state == "ToLift" then
+		enter(s, "Acting", now, actTime(s.job, cfg))
 	elseif s.state == "Returning" then
 		enter(s, "AtPost", now)
 	else

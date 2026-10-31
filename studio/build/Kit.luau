@@ -95,6 +95,18 @@ Kit.Palette = {
 	                                                   -- cabana cream so the seats read against the pale Oak
 	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
 	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
+	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
+	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
+	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
+	BeefRaw = { M.Marble, rgb(160, 60, 62) },          -- raw beef: the Beef value
+	BeefBrowning = { M.Marble, rgb(140, 74, 58) },     -- beef searing: the red greying toward Bark
+	BeefDone = { M.Concrete, rgb(98, 62, 46) },        -- beef done: a seared brown, still above Bark's value; Concrete's grain
+	                                                   -- reads as a crust where Marble's white veins would read as cracks
+	BeefBurnt = { M.Concrete, rgb(44, 34, 30) },       -- beef burnt: toward Hood's black, a trace of brown left
+	PorkRaw = { M.Marble, rgb(222, 176, 164) },        -- raw pork: the Pork value
+	PorkBrowning = { M.Marble, rgb(208, 156, 118) },   -- pork turning from pink to blond
+	PorkDone = { M.Concrete, rgb(168, 112, 70) },      -- pork done: golden brown, in Concrete as BeefDone
+	PorkBurnt = { M.Concrete, rgb(54, 40, 33) },       -- pork burnt: toward Hood's black
 }
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
@@ -7653,12 +7665,24 @@ Kit.Npc = {
 	-- waits stand in for a server that does not come, so no party is ever stranded
 	GreetWait = 6,              -- seconds at the host desk at most
 	OrderWait = 40,             -- seconds for a server to take the order
-	FoodWait = 45,              -- seconds for the food after the order
+	FoodWait = 300,             -- seconds in Wait at most, standing in for a kitchen that never delivers: longer than the
+	                            -- slowest normal order (Food.Kitchen: a stew's cook, the pass, the lamps, a lift ride,
+	                            -- the walks, a queue at the cap), so only a broken kitchen trips it
 	PayWait = 40,               -- seconds for the bill
 	SeekTries = 3,              -- failed walks to seats before the party moves on
 	-- the staff (Staff): seconds a server spends at a table per job, and the host per greeting
-	ActTime = { Order = 8, Serve = 4, Bill = 5, Visit = 6 }, -- an order on the tablet takes longest; a tray is set
-	                            -- down quickly; a player's visit (the user's round 3, a look only) about an order's
+	ActTime = { Order = 8, Carry = 4, Bill = 5, Visit = 6, Lift = 5 }, -- an order on the tablet takes longest; a tray
+	                            -- is set down quickly; a player's visit (the user's round 3, a look only) about an
+	                            -- order's; the pass slides a tray into the service lift's car and closes it. A
+	                            -- ticket's Cook and Plate take its classes' times (Food.Kitchen.Classes), not these
+	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
+	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
+	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
+	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	JobRoles = {
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
+		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+	},
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -7777,7 +7801,7 @@ Kit.Npc = {
 	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
 	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
-	-- wearers (HouseRules.staffLooks)
+	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
 	-- kitchen in white chef coats, UMBRA's bartender in a black waistcoat over a white shirt, ECLIPSE's staff in black,
 	-- security in a black suit; the hall DJ's is its own)
@@ -7791,7 +7815,7 @@ Kit.Npc = {
 			pickup = "Pass", look = "HwaFront" },
 		{ name = "ServerFloater", role = "Server", post = "Station",
 			zones = { "DiningSouth", "DiningNorth", "Portal.Terrace", "EastWing.Dining" }, pickup = "Pass",
-			look = "HwaFront" },
+			runner = true, look = "HwaFront" },
 		-- the lower servers also serve UMBRA's tables, through its bookcase doors; its bartender keeps the bar
 		{ name = "ServerLowerA", role = "Server", post = "ServiceLift",
 			zones = { "Lower.Bar", "Lower.Communal", "Lower.BarLounge", "Lower.Rooms", "Lower.HwaOpen", "Lower.Umbra" },
@@ -7807,7 +7831,7 @@ Kit.Npc = {
 		-- main dining room and the east wing (the main floor's most seats), a third lower server and a second glass
 		-- bartender, each wearing a look from the other floor (HouseRules.staffLooks)
 		{ name = "ServerDining", role = "Server", post = "Station", zones = { "DiningSouth", "DiningNorth" },
-			pickup = "Pass", look = "HwaFront" },
+			pickup = "Pass", runner = true, look = "HwaFront" },
 		{ name = "ServerEastWing", role = "Server", post = "Station", zones = { "EastWing.Dining" }, pickup = "Pass",
 			look = "HwaFront" },
 		{ name = "ServerLowerC", role = "Server", post = "ServiceLift",
@@ -8317,5 +8341,352 @@ do
 	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
+
+-- ===== phase 6b1: the food loop (docs/detail-notes/6b-design.md; brief 22) =====
+-- Every food-loop value, each with its reason. One sub-table per owner: Grill (the pure grill model,
+-- ReplicatedStorage.DalbitFood.Grill), Kitchen (tickets, jobs, the soft cap: ServerScriptService.DalbitNpcs.Kitchen,
+-- beside the job queue it posts into),
+-- Models (the food models' sizes and finishes), Menu (the menu data and the MENU panel), Table (the live setting
+-- and the tablet), Eat (eating, pouring and the toast).
+Kit.Food = {
+	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill; decisions 2, 5, 6, 17, 42). A side's seconds against
+	-- its class: raw until BrowningAt, browning until DoneAt, done, then charring, burnt at
+	-- DoneAt + DoneWindow + CharDelay.
+	Grill = {
+		Classes = {
+			-- chadolbaegi, the wagyu flight: "about 10 s a side" (decision 42)
+			Thin = {
+				BrowningAt = 3,  -- the first colour shows after about a third of the time to done
+				DoneAt = 10,     -- seconds to done, from decision 42
+				DoneWindow = 12, -- the "generous done window" (decision 42): a little longer than the time to done
+			},
+			-- samgyeopsal, galbi: "about 40 s" (decision 42)
+			Thick = {
+				BrowningAt = 12, -- the same third of the time to done
+				DoneAt = 40,     -- seconds to done, from decision 42
+				DoneWindow = 20, -- the "generous done window": half the time to done, so a thick cut still asks for attention
+			},
+		},
+		CharDelay = 30,   -- seconds from the end of the done window to burnt, from decision 42 ("chars about 30 s later")
+		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
+		-- pieces a grill holds, by the size class of the table it sits on (the runtime maps tables to classes)
+		Capacity = {
+			Small = 6,  -- a 2-top's or a lower 4-top's grill: about three pieces a diner at two
+			Trench = 6, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
+			Large = 12, -- a 6-top's grill: larger than the others (the user), two pieces a diner at six
+		},
+		SmokeDone = 0.3,   -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
+		SizzleRaw = 0.4,   -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
+		SizzleBurnt = 0.6, -- sizzle once a side has burnt: dried out, quieter than at done but not silent
+		-- NPC diners (decision 17)
+		NpcReact = { 1, 4 },      -- seconds after a side is done before a diner flips or takes it: attentive, not instant
+		NpcDistractChance = 0.08, -- chance per piece that its first side is missed: "mostly well, sometimes a burn"
+		NpcLateReact = { 1, 3 },  -- seconds after a missed side has burnt before the diner reacts
+		-- staff help (decision 5)
+		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+	},
+	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
+	Kitchen = {
+		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
+		                        -- top-up and a dessert; more queue on the rail
+		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
+		-- straight to the pass) and plate (seconds the pass takes to plate the class under the lamps). A ticket
+		-- takes its slowest class's times: the pans and the plates are worked together
+		Classes = {
+			Drink = { plate = 3 },                  -- poured and set on a tray: quick
+			Banchan = { plate = 5 },                -- small dishes made ahead, several to a tray
+			Plate = { cook = 45, plate = 6 },       -- a cooked plate from the line
+			Stew = { cook = 70, plate = 7 },        -- a pot has to come up to a simmer: the slowest class
+			MeatSet = { cook = 35, plate = 8 },     -- the cut and portioned raw meat for the table grill, with its
+			                                        -- side dishes: with the carry it lands in decision 13's 1 to 2 minutes
+		},
+		-- seconds a lower-floor tray rides in the service lift once loaded: the doors close (Lifts.Dwell) and the
+		-- car makes the hop between adjacent floors (Lifts.RideNear), by the floor it goes to
+		LiftRide = { [Kit.Lifts.LOWER] = Kit.Lifts.Dwell + Kit.Lifts.RideNear },
+		-- seconds past LiftRide before the ride timer delivers a tray the car has not reported: the car may be on a
+		-- passenger's far ride when the tray is loaded, so it gets one far ride more before the timer steps in, and
+		-- no tray hangs where there is no car
+		LiftMargin = Kit.Lifts.RideFar,
+		-- jobs a worker does at its post at once, by role (Staff.new's slots; the pass and any role left out do one):
+		-- the line has two ranges and two griddles, so a cook works four pans together
+		Slots = { Cook = 4 },
+		-- what an NPC party orders (Kitchen.partyOrder), by class: the chance it orders the class, and how many per
+		-- guest (rounded up): a drink each, banchan and meat for the table to share, now and then a plate or a stew
+		PartyOrder = {
+			Drink = { chance = 1, perGuest = 1 },
+			Banchan = { chance = 1, perGuest = 0.5 },
+			MeatSet = { chance = 1, perGuest = 0.5 },
+			Plate = { chance = 0.5, perGuest = 0.25 },
+			Stew = { chance = 0.4, perGuest = 0.25 },
+		},
+	},
+	-- The food models' sizes and finishes (ServerScriptService.DalbitFood.FoodModels). Sizes are studs; most hang off
+	-- the Detail value of the prop the model replaces, so a model drops into the same footprint.
+	Models = (function()
+		local P, D = Kit.Palette, Kit.Detail
+		local V = {}
+
+		-- ---- the cooking ramp (the meat's tones are Palette entries, the user's yes from brief 22 point 3)
+		V.Stages = { "raw", "browning", "done", "burnt" } -- the ramp's order; a side's stage is one of them
+		V.Levels = { "full", "half", "little", "empty" } -- how full a dish, plate or glass shows (decision 8), in order
+		V.Tones = { -- each class's four Palette tones in V.Stages order
+			Beef = { P.BeefRaw, P.BeefBrowning, P.BeefDone, P.BeefBurnt },
+			Pork = { P.PorkRaw, P.PorkBrowning, P.PorkDone, P.PorkBurnt },
+		}
+		-- A composition of Palette entries ({ Base, Toward, Mix, Material, ... }) is blended by FoodModels at runtime:
+		-- Base's colour Mix of the way to Toward's, in Material (default Base's); Transparency and Reflectance pass on.
+		V.Fat = { Base = P.Ceramic, Toward = P.Pork, Mix = 0.4, Material = P.Ceramic[1] } -- raw fat is Ceramic's cream a little toward Pork's pink, in SmoothPlastic so the cut face does not mirror the sky
+		V.Lean = { -- the interior lean bands (the cut face), per class: matte like the fat; pork's pink is pulled toward beef's red
+			Beef = { Base = P.BeefRaw, Material = P.Ceramic[1] },
+			Pork = { Base = P.PorkRaw, Toward = P.BeefRaw, Mix = 0.4, Material = P.Ceramic[1] },
+		}
+		V.MarbleMix = 0.5 -- raw marbling and fat edges sit this far toward the side's lean, so they melt into it instead of standing out
+		V.FatPull = 0.92 -- how far a fully burnt side drags its fat toward the side's tone (fat chars, a little paler than lean)
+		V.SideAttribute = "Side" -- on every meat part that belongs to a side: "top" or "bottom"
+		V.BandStep = 0.008 -- each interior band stands this much further in from the cut's edge than the one below it, so
+		                   -- no two bands share an end face (z-fighting) and the cut face reads as stripes
+
+		-- ---- the cuts. Class is the default meat class (a caller may name Beef or Pork); L along the piece, W across,
+		-- SideT the seared crust of each side; Bands the interior from bottom to top {kind, thickness}.
+		local thinSide, thickSide = 0.02, 0.03
+		V.Cuts = {
+			thin = { -- chadolbaegi: a thin sheet of brisket, folded over at one end
+				Class = "Beef",
+				L = D.SLICE_L, W = D.SLICE_W, -- the footprint of Props.slice, so it replaces one
+				SideT = thinSide, -- a crust a third of the sheet
+				Bands = { { "lean", D.SLICE_T - 2 * thinSide } }, -- the sheet totals SLICE_T
+				Streaks = { Top = 9, Bottom = 3, L = { 0.06, 0.16 }, W = { 0.008, 0.02 }, T = 0.012, Proud = 0.005, Spread = 30 }, -- marbling dashes on the faces: counts, length and width ranges, thickness (mostly sunk), how far they stand proud, yaw scatter
+				Fold = { L = 0.4, W = 0.3, At = 0.2, Across = -0.06, Yaw = 7 }, -- the folded-over end: At/Across as fractions of L and W
+			},
+			thick = { -- samgyeopsal: a strip of pork belly, lean and fat in layers, a fat edge along one side
+				Class = "Pork",
+				L = D.CUT_L, W = D.CUT_W * 0.7, -- the cut's length; a strip narrower than Props.cut's block
+				SideT = thickSide, -- a crust
+				Bands = { -- the belly's layers from the underside up
+					{ "lean", 0.035 }, { "fat", 0.03 }, { "lean", 0.035 }, { "fat", 0.02 },
+				},
+				Streaks = { Top = 8, Bottom = 2, L = { 0.08, 0.2 }, W = { 0.01, 0.026 }, T = 0.012, Proud = 0.005, Spread = 24 },
+				FatCap = 0.08, -- the fat edge's width along one long side
+			},
+		}
+
+		-- ---- the stew pot (a black ttukbaegi), on the dolsot's footprint
+		V.Pot = {
+			R = D.DOLSOT_R, H = D.DOLSOT_H, -- the dolsot's radius and height: it takes the dolsot's place on the trivet
+			FootR = 0.55, FootH = 0.03,     -- the foot ring: a fraction of R; its height
+			LowerR = 0.85, LowerH = 0.07,   -- the rounded lower belly, a fraction of R
+			BellyH = 0.08,                  -- the widest tier (R itself)
+			WallR = 0.96, WallT = 0.035,    -- the neck wall's outer radius (a fraction of R) and thickness: it narrows from the belly
+			WallN = 14,                     -- the wall and lip are rings of this many chord blocks (a round form from parts)
+			LipT = 0.055, LipH = 0.03,      -- the rim lip: a little thicker than the wall
+			EarW = 0.1, EarT = 0.05, EarH = 0.035, -- the two ear handles: length out from the wall, width, height
+			EarZ = 0.78,                    -- their height as a fraction of H
+			StewDrop = D.FOOT_H * 2,        -- the stew surface this far under the rim (the dolsot's stew is a FOOT_H under)
+			OilStep = -22,                  -- the stew's rim ring is the stew colour this many tone steps darker: a chili-oil edge
+			SurfaceR = 0.8,                 -- the lighter bubbling surface inside the oil ring, a fraction of the stew's radius
+			Tofu = 3, TofuSize = 0.07,      -- cubes of tofu afloat, their edge (a stew pot's width over nine)
+			Scallion = 5, ScallionR = 0.017, ScallionL = 0.05, -- cut scallion (Greens) rounds lying on the stew
+			Meat = 3, MeatL = 0.11, MeatW = 0.07, MeatT = 0.025, -- pork slices (Pork) afloat
+			Kimchi = 3, KimchiSize = 0.1,   -- kimchi pieces (Kimchi, a tone lighter) afloat
+			PieceStep = 18,                 -- kimchi pieces are the stew colour this many tone steps lighter
+			Sink = 0.4,                     -- afloat pieces sit this fraction of their height under the surface
+			Scatter = 0.62,                 -- pieces lie within this fraction of the surface's radius
+		}
+		V.Finish = {
+			Pot = { Base = P.Hood, Toward = P.Bark, Mix = 0.3 }, -- black earthenware: Hood's matte black warmed toward Bark's brown
+			Stone = { Base = P.BlackStone, Toward = P.Concrete, Mix = 0.75 },        -- the meat plates' grey stone: Slate lifted most of the way from black to Concrete's grey, so it parts from a black table
+			SojuLiquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] }, -- soju: opaque (a transparent part vanishes behind Glass), a pale green-white
+			Beer = { Base = P.BrownGlass, Toward = P.Brass, Mix = 0.55, Material = P.Ceramic[1] },       -- beer: opaque amber between the brown glass and brass
+			Cap = { Base = P.SojuGlass, Toward = P.Hood, Mix = 0.35, Material = P.Ceramic[1] },          -- the soju bottle's screw cap: the glass green, darker
+			LabelBand = { Base = P.SojuGlass, Material = P.Ceramic[1] },             -- the label's green bands: the soju glass colour, opaque
+			Walnut = P.Walnut, Brass = P.Brass, Ceramic = P.Ceramic, Foam = P.Ceramic, -- the tray, its edge, the dishes and plates, the beer's head
+			Glass = P.Glass,                                                          -- the shot glass and beer glass
+			Bubble = { Base = P.Kimchi, Toward = P.Oak, Mix = 0.6, Transparency = 0.4 }, -- a bubble: the stew toward Oak's tan and see-through, so it reads as foam, not an egg
+			Tofu = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.3 }, -- tofu: Ceramic's white warmed toward Oak so it does not glare against the red
+			Glow = { Base = P.LedWhite, Transparency = 0.85 },                         -- the tablet's faint glow: the house UI kit's LED white (the lift displays' and every screen's), thinned so it stays faint
+		}
+		V.Bubble = {
+			Tag = "FoodStewBubble",     -- the client animates the parts carrying this tag
+			Count = 14, Min = 0.01, Max = 0.03, -- bubbles on the surface, their radius range: many and small, a simmer
+			Reach = 0.78,               -- they sit within this fraction of the surface's radius
+			Rise = 0.03,                -- an attribute for the client: how far a bubble swells upward before it bursts
+			Period = { 0.7, 1.5 },      -- attribute: seconds a bubble lives, drawn per bubble
+		}
+
+		-- ---- the soju bottle
+		V.Soju = {
+			R = D.BOTTLE_R * 0.75, H = D.BOTTLE_H, NeckR = D.NECK_R, NeckH = D.NECK_H, -- the prop bottle's height and neck; a slimmer body, as a real soju bottle is about three times as tall as wide
+			BaseT = 0.025,          -- the thick glass base
+			ShoulderH = 0.07,       -- the taper between body and neck, two steps (a third and two thirds of the way in)
+			LipR = D.FOOT_H / 2, LipH = 0.025, -- the lip ring round the neck's top (radius beyond the neck, height)
+			CapH = 0.07,            -- the cap's height, capping the neck's top: the neck height includes it
+			Wall = 0.015,           -- the wall: the liquid is this much smaller in radius than the body
+			Fill = 0.78,            -- liquid height as a fraction of the body above the base: a bottle with room under the shoulder
+			LabelFrom = 0.22, LabelTo = 0.62, -- the label's span on the body, fractions of H
+			LabelProud = 0.006,     -- the label stands this much proud of the glass
+			BandH = 0.025,          -- the green band at the label's top and bottom
+			TextW = 0.05, TextH = 0.18, TextT = 0.004, -- the name strip on the label's front and back
+		}
+		V.Bead = { -- condensation: tiny near-transparent beads, a few with drip trails, on the glass
+			Count = 16, R = { 0.008, 0.016 }, -- radius range
+			Sit = 0.35,             -- the centre stands this fraction of its radius off the glass
+			Transparency = 0.45,    -- near-transparent
+			Finish = { Base = P.Glass, Material = P.Ceramic[1] }, -- the house's glass colour in SmoothPlastic: a Glass bead on the Glass body vanishes into it
+			Drips = 3, DripLen = 0.07, DripR = 0.007, -- drip trails: count, length and radius
+		}
+
+		-- ---- glasses
+		V.Shot = {
+			R = D.SHOT_R, H = D.SHOT_H, -- the prop shot glass
+			BaseT = 0.035,             -- the thick glass base
+			BaseTransparency = 0.45,    -- the base is denser than the wall
+			Wall = 0.012,              -- the liquid is this much smaller in radius
+			Fill = 0.85,               -- full: the liquid's height as a fraction of the room above the base
+		}
+		V.BeerGlass = {
+			R = D.TUMBLER_R * 0.85, H = D.TUMBLER_H * 1.45, -- a tall straight beer glass, taller and slimmer than the tumbler
+			BaseT = 0.06, BaseTransparency = 0.45,
+			Wall = 0.018,
+			Fill = 0.8,                -- poured with the head: the room above the base
+			HeadH = 0.07,              -- the foam head's height
+		}
+
+		-- ---- plates
+		V.Plate = {
+			R = D.PLATE_R, T = D.PLATE_T, -- the setting's plate
+			FootR = 0.6, FootH = 0.02,    -- the foot ring (fraction of R) and height
+			WellT = 0.03,                 -- the well disc above the foot
+			RimN = 14, RimT = 0.05,       -- the raised rim: chord blocks, thickness
+			Rim = D.PLATE_T - 0.02 - 0.03, -- its height: the plate's T less the foot and well
+		}
+		V.StonePlate = {
+			Margin = 0.1,                 -- the gap round the pieces
+			T = 0.07, TopT = 0.03,        -- the slab and the raised inset on it
+			Inset = 0.05,                 -- the inset stands this far in from the slab's edge
+			Lip = 0.02, LipW = 0.035,     -- a low lip round the inset: its height and width
+			Cols = 2,                     -- pieces in a row along the plate
+			Yaw = 5,                      -- each piece is turned up to this many degrees off square
+			Gap = 0.04,                   -- between pieces
+		}
+		V.Tray = { -- the walnut server tray with its brass edge (decision 40)
+			L = 2.8, W = 1.8,             -- room for a plate (2 * PLATE_R) and two banchan dishes (2 * BANCHAN_R) with margins
+			T = 0.07,                     -- the board
+			Border = 0.1, BorderH = 0.05, -- the raised border
+			Brass = 0.018,                -- the brass cap on the border
+			Planks = 3, PlankStep = 7,    -- inlay strips in the board, each this many tone steps off the board's walnut
+			HandleL = 0.5, HandleW = 0.05, -- brass hand-bars on the short ends: length and width
+		}
+
+		-- ---- banchan dishes (decision 40: small cream ceramic) and their contents (decision 8: they empty in stages)
+		V.Banchan = {
+			R = D.BANCHAN_R, H = D.BANCHAN_H, -- the prop dish
+			FootR = 0.5, FootH = 0.03,     -- the foot ring
+			FloorT = 0.03,                 -- the floor of the dish above the foot
+			WallN = 14, WallT = 0.035,     -- the wall: chord blocks round the rim (enough that the dish reads round), thickness
+			Kind = { -- the piece shape of each food, by Kit.Finish.Banchan entry
+				[P.Kimchi] = "chunk", [P.Greens] = "strand", [P.Ceramic] = "bit", [P.Bark] = "chunk",
+			},
+		}
+		V.Pieces = { -- L along the piece, W across, H high
+			chunk = { L = 0.11, W = 0.07, H = 0.05 },  -- cabbage, braised potato
+			strand = { L = 0.17, W = 0.025, H = 0.025 }, -- spinach, namul
+			bit = { L = 0.05, W = 0.05, H = 0.04 },    -- sprouts, sesame
+		}
+		V.Pile = {
+			BaseH = 0.03,       -- the juice that lines the dish under a half-full pile
+			JuiceStep = -26,    -- the juice is the food colour this many tone steps darker
+			Mound = 7, Layer = 9, Little = 3, -- pieces in the heaped top, the half layer and the last bits
+			Jitter = 14,        -- each piece's tone varies by up to this many steps
+			Rise = 0.05,        -- the heap's centre stands this much above its edge
+			MoundReach = 0.55, LayerReach = 0.85, -- pieces lie within these fractions of the dish's inner radius
+			SmearR = 0.3,       -- the last smear of sauce: a fraction of the inner radius
+		}
+
+		-- ---- the table tablet (decision 39), matching the host desk's reservation tablet
+		V.Tablet = {
+			Bezel = 0.05,       -- the black glass border round the lit screen
+			GlowT = D.COPLANAR_SET, -- the lit screen's thickness, standing just proud of the glass
+			Cradle = { W = 0.5, D = 0.12, T = 0.03 }, -- a brass cradle under the tablet's lower edge
+		}
+		return V
+	end)(),
+	-- The menu data's vocabulary and the MENU panel (decisions 3, 38; ReplicatedStorage.DalbitFood.MenuData and
+	-- MenuPanel, ServerScriptService.DalbitFood.MenuRules and Menu). Published on ReplicatedStorage.DalbitFood.Menu, one
+	-- attribute per entry, so every list is comma-separated; the items themselves go as JSON in ItemsAttribute.
+	Menu = {
+		-- what an item may be (MenuData.check)
+		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE", -- the panel's chips, in order (decision 38)
+		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
+		Places = "Grill",       -- where an item may be ordered; the communal trench joins it with the full menu (stage B)
+		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
+		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
+		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		Folder = "DalbitFood",
+		ConfigName = "Menu",
+		RemotesName = "Remotes",
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key, or nil to close
+		RemoteOrder = "Order",       -- client to server: the table's key and the basket
+		RemoteRefill = "Refill",     -- client to server: the table's key
+		RemoteCheck = "Check",       -- client to server: the table's key
+		RemoteOrders = "Orders",     -- server to client: the table's key and its open orders
+		States = "Sent,Cooking,OnItsWay", -- an open order's states, in the order it passes through them
+		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
+		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
+		MaxLines = 8,       -- different items in one order
+		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
+		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
+		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
+		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
+		CheckGap = 10,      -- seconds between one player's checks
+		-- the panel's words (all through HudText, in capitals)
+		Title = "MENU",
+		OrderFormat = "ORDER %d", -- string.format with the items in the basket
+		RefillText = "REFILL BANCHAN",
+		CheckText = "CHECK",
+		OrdersHeading = "YOUR ORDERS",
+		NoOrders = "NO OPEN ORDERS",
+		NoItems = "NOTHING HERE YET", -- a category with no item for this table
+		PlusText = "+",
+		MinusText = "-",
+		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
+		OrderLineSeparator = ", ",
+		StateSent = "SENT",
+		StateCooking = "COOKING",
+		StateOnItsWay = "ON ITS WAY",
+		-- the panel's sizes, px at ReferenceHeight under the HUD scale (the spacing system's grid)
+		PanelWidth = 104 * Kit.Display.Unit, -- three category chips a row, each a whole 30 Units, between PanelPadding and RowGap
+		PanelHeight = 160 * Kit.Display.Unit, -- the panel's height on a tall screen: the list, the order bar and the open orders
+		                    -- all show; a shorter screen takes the list's share
+		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
+		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
+		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
+		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
+		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
+		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
+		FlashSeconds = 0.6, -- how long REFILL BANCHAN or CHECK stays lit after a press: long enough to read as received
+	},
+	Table = {},
+	Eat = {},
+}
+do
+	local V, D = Kit.Food.Menu, Kit.Display
+	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
+	Kit.displaySpacing(V)
+	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	-- the panel's name in the one-open rule (EdgeSlot.panel): it opens from a tablet, so it has no disc of its own
+	V.EdgeSelf = "Menu"
+	assert(not table.find(string.split(D.EdgeButtons, ","), V.EdgeSelf), "Kit.Food.Menu: " .. V.EdgeSelf .. " is a disc")
+	assert(table.find(string.split(V.Places, ","), V.DefaultPlace), "Kit.Food.Menu: DefaultPlace is not a place")
+	assert(V.MaxPerItem <= V.MaxPerOrder and V.MaxLines <= V.MaxPerOrder, "Kit.Food.Menu: the order limits disagree")
+	-- the category chips fill whole rows of whole-Unit cells
+	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
+	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
+	assert(#string.split(V.Categories, ",") % V.ChipColumns == 0, "Kit.Food.Menu: the last chip row is short")
+	for _, state in string.split(V.States, ",") do
+		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
+	end
+end
+-- ===== section end: phase 6b1 =====
 
 return Kit
