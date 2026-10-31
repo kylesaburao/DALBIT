@@ -26,8 +26,6 @@ return {
 	DjgDropSlamA = { length = 2, hit = 1.5, loop = false, beats = nil },
 	DjgDropSlamB = { length = 2, hit = 1.5, loop = false, beats = nil },
 	DjgDropFilter = { length = 3, hit = 2, loop = false, beats = nil },
-	DjgStintJog = { length = 2, hit = nil, loop = true, beats = 4 },
-	DjgStintLaptop = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgPrepJogA = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgPrepJogB = { length = 2, hit = nil, loop = true, beats = 4 },
 	DjgPrepLaptop = { length = 2, hit = nil, loop = true, beats = 4 },

@@ -30,8 +30,6 @@ return {
 	DjgPhonesUp = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgFilter = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgRide = { period = 2, beats = 4, phase = 0, airborne = false },
-	DjgStintJog = { period = 2, beats = 4, phase = 0, airborne = false },
-	DjgStintLaptop = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgPrepJogA = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgPrepJogB = { period = 2, beats = 4, phase = 0, airborne = false },
 	DjgPrepLaptop = { period = 2, beats = 4, phase = 0, airborne = false },

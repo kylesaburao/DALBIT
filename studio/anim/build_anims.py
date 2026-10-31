@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Dalbit animations: the one source of truth for the 23 club animations (phase 6e and
-brief 18 item 16) and the 11 restaurant NPC animations (phase 6a, "the 6a set" below).
+brief 18 item 16), the 27 DJ gear animations (brief 18 item 52, DJ_ANIMATIONS) and the 11
+restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
 item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle;
-a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
-each club animation's loop length, beats and beat phase (see BEATS). Generated files are
+the DJ gear set in out/DJ; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
+R15 rig; studio/club/client/DanceBeats.luau, each club animation's (and DJ gear loop's) loop length, beats and beat
+phase (see BEATS, DJ_BEATS); and studio/club/client/DjGearTimes.luau, each DJ gear animation's length and hit. Generated files are
 never hand-edited; change the data here and re-run.
 
 Rig model
@@ -1628,6 +1630,7 @@ GEAR = load_gear()
 GEAR_SCALE = GEAR["npcScale"]
 assert GEAR_SCALE == NPC_SCALE, "gear_points' NpcScale differs from Kit.luau's"
 TOUCH_TOL = GEAR["gear"]["TouchTol"]   # world studs: a contact's fingertip within this of its target
+LOAD_SHIFT = GEAR["gear"]["LoadShift"]  # world studs DjgLoad's side step carries the root toward the laptop
 GEAR_CLEAR = 0.1           # arm IK: rig studs the forearm and hand keep out of the desk and gear boxes
                            # (the checks allow 0: a hand that touches a control stands just above it)
 FACING = tuple(GEAR["facing"])
@@ -1679,10 +1682,13 @@ CHANNELS = len([n for n in GEAR["points"] if re.match(r"Fader\d+$", n)])   # the
 CHANNEL = GEAR["gear"]["Channel"]          # the mixer channel each player feeds
 ROWS = GEAR["gear"]["KnobRows"]           # the knob rows from the DJ outward: FILTER, LOW (HIGH, beyond reach, unused)
 TIP_WEIGHT = 10.0          # arm IK: a fingertip's target outweighs the solver's other pulls this many times
-GEAR_POLE = (0.45, -0.3, -0.2)  # arm IK at the gear: the elbow out to the side and a little down, the forearm
-                                # running down to the control (not raised from a dropped elbow)
-GEAR_PULL = 1.0            # its pull: strong enough to hold the elbow up against the hint
-LAPTOP_POLE = (0.45, 0.0, -0.3) # over the laptop on its stand: the elbow level with the shoulder, clear of the base
+GEAR_POLE = (0.45, -0.1, -0.3)  # arm IK at the gear: the elbow out to the side, just under the shoulder and a
+                                # little forward, the forearm running down to the control (not raised from a
+                                # dropped elbow)
+GEAR_PULL = 2.0            # its pull: strong enough to hold the elbow up against the hint
+MIXER_POLE = (0.3, 0.15, -0.2) # at the mixer's middle, between the players: the elbow raised over the player's top
+LAPTOP_POLE = (0.15, 0.0, -0.3) # over the laptop on its stand: the elbow level with the shoulder, clear of the base
+                                # and of the player beside it
 HOVER = 0.35               # rig studs a fingertip hovers over a control before it presses
 LIFT = 0.12                # a quick release: the fingertip this far over the control
 WIND = 0.9                 # the drop slam's raised hand: this far over the player through the gap beat
@@ -1697,14 +1703,17 @@ PAD_STROKE = DETAIL["LAPTOP_D"] / 8 / GEAR_SCALE   # a trackpad scroll: a quarte
 LEAN = {
     "near": ((0.0, -0.15, 0.1), -5, -10),     # faders, PLAY and CUE, the jog's near edge
     "mid": ((0.0, -0.18, 0.15), -10, -12),    # the cue buttons, the jog's centre, the FILTER row
-    "far": ((0.0, -0.2, 0.2), -15, -15),      # the LOW row
+    "cue": ((0.0, -0.18, 0.15), -12, -15),    # the mixer's cue buttons
+    "far": ((0.0, -0.2, 0.2), -15, -15),      # the FILTER row
+    "low": ((0.0, -0.2, 0.15), -20, -20),     # the LOW row, the farthest the arms reach
 }
 TOUCH_HINT = arm(55, 30, 0, 60)
 LOOK = -4                  # the head's pitch at the gear: a glance down over the lean (the lean does the rest)
-CARRY = arm(15, 12, 0, 110)   # the arms while stepping: forearms up by the chest, clear of the console
+CARRY = arm(5, 12, 0, 125)    # a free arm at the console: the forearm up by the chest, clear of it
 BESIDE = (SHOULDER[0] + HIP_X) / 2   # at a wait spot, the body stands this far toward the player it works
 REST_B = "JogB_Edge"       # the deck one-shots' free right hand hovers over player B's platter
-KNOB_HINT = arm(80, 10, 0, 15)   # at the knob rows, a long reach: the arm nearly straight, the elbow's default pull
+KNOB_HINT = arm(80, 10, 0, 10)   # at the knob rows, a long reach: the arm nearly straight, the elbow's default pull
+KNOB_WRIST = -25           # and the hand pitched down less, the fingertips reaching on
 
 
 def mirror_label(label):
@@ -1725,9 +1734,19 @@ def touch(spot, label, off=ZERO, lift=0.0, hint=TOUCH_HINT, wrist=-30.0, pole=No
         pole = LAPTOP_POLE if label.startswith("Laptop") else GEAR_POLE
     pull = GEAR_PULL
     if label.startswith("Knob"):
-        hint, pull = (KNOB_HINT if hint is TOUCH_HINT else hint), None
+        hint, pull, wrist = (KNOB_HINT if hint is TOUCH_HINT else hint), None, KNOB_WRIST
     return Reach("hrp", p, hint, wrist=wrist, pole=pole, tip=True, weight=TIP_WEIGHT, pull=pull,
                  contact=(label, off) if lift == 0 else None)
+
+
+def rest_hand(spot, side, x):
+    """A free hand resting on the console: the fingertip on its top at rig x, midway across the strip of bare
+    top between its DJ edge and the gear (no contact: nothing is pressed)."""
+    _, _, dc, dh = GEAR_BOX[spot][0]
+    near = min(b[2][2] + b[3][2] for b in GEAR_BOX[spot][1:])   # the gear's face nearest the DJ
+    edge = dc[2] + dh[2]                                          # the console's DJ edge
+    p = (x, dc[1] + dh[1], (near + edge) / 2)
+    return Reach("hrp", p, TOUCH_HINT, wrist=-30.0, pole=GEAR_POLE, tip=True, weight=TIP_WEIGHT, pull=GEAR_PULL)
 
 
 def ear(side):
@@ -1741,21 +1760,31 @@ def dj(t, spot, lean="near", turn=0.0, dip=0.0, nod=0.0, tilt=0.0, side=0.0, **k
     (+ to its left), dipped `dip` more at the knees, the head nodding `nod` and tilting `tilt`, and
     standing `side` studs to its right of the spot (root and feet: beside the player it works); k
     passes the arms, feet and root on to frame()."""
-    (rx_, ry_, rz_), pitch, waist = LEAN[lean]
+    (rx_, ry_, rz_), pitch, waist = LEAN[lean or "near"]
     k.setdefault("root", (rx_ + side, ry_ - dip, rz_))
     k.setdefault("root_rot", (pitch, 0.0, 0.0))
     k.setdefault("waist", (waist, turn, 0.0))
     # the head held level in the world against the lean (a DJ over the mixer looks out at the room), then LOOK
     k.setdefault("neck", (-(k["root_rot"][0] + k["waist"][0]) + LOOK - nod, 0.0, tilt))
+    for name, sgn in SIDES:
+        key = "left" if sgn < 0 else "right"
+        if key not in k:
+            k[key] = CARRY if lean is None else rest_hand(spot, sgn, k["root"][0] + sgn * (SHOULDER[0] + UPPER_ARM / 2))
     k.setdefault("lfoot", (side, 0.0, 0.0))
     k.setdefault("rfoot", (side, 0.0, 0.0))
-    return frame(t, gear=[b[1:] for b in GEAR_BOX[spot]], **k)
+    return with_ears(frame(t, gear=[b[1:] for b in GEAR_BOX[spot]], **k), k)
+
+
+def with_ears(f, arms):
+    """The keyframe with the sides whose hand holds a cup to the ear (ear()) listed, for the cup check."""
+    f["ears"] = [name for name, sgn in SIDES if arms.get("left" if sgn < 0 else "right") is EARCUP]
+    return f
 
 
 def ready(t, spot="Deck"):
-    """The deck pose the deck one-shots start and end in: the fingertips hovering over the
-    players' platters, either side of the mixer."""
-    return dj(t, spot, left=touch(spot, "JogA_Edge", lift=HOVER), right=touch(spot, REST_B, lift=HOVER))
+    """The deck pose the deck one-shots start and end in: the fingertips hovering (twice HOVER, so the
+    hands come in over the gear) over the players' platters, either side of the mixer."""
+    return dj(t, spot, left=touch(spot, "JogA_Edge", lift=2 * HOVER), right=touch(spot, REST_B, lift=2 * HOVER))
 
 
 def jog_off(angle):
@@ -1804,9 +1833,9 @@ def djg_mix_cue():
     s, c = "Deck", f"MixCue{CHANNEL['A']}"
     return 0.8, False, [
         ready(0.0),
-        dj(0.25, s, "mid", right=touch(s, REST_B, lift=HOVER), left=touch(s, c, lift=HOVER)),
-        dj(0.4, s, "mid", right=touch(s, REST_B, lift=HOVER), left=touch(s, c)),
-        dj(0.5, s, "mid", right=touch(s, REST_B, lift=HOVER), left=touch(s, c, lift=LIFT)),
+        dj(0.25, s, "cue", right=touch(s, REST_B, lift=HOVER), left=touch(s, c, lift=HOVER, pole=MIXER_POLE)),
+        dj(0.4, s, "cue", right=touch(s, REST_B, lift=HOVER), left=touch(s, c, pole=MIXER_POLE)),
+        dj(0.5, s, "cue", right=touch(s, REST_B, lift=HOVER), left=touch(s, c, lift=HOVER, pole=MIXER_POLE)),
         ready(0.8),
     ], 0.4
 
@@ -1862,13 +1891,12 @@ def filt(ch):
 
 def djg_eq_swap():
     """The EQ swap with player A incoming: the LOW knob of the outgoing channel turned down while
-    the incoming one's comes up."""
+    the incoming one's comes up, leant far in over the mixer (no nod: the head stays clear of it)."""
     s, a, b = "Deck", low(CHANNEL["A"]), low(CHANNEL["B"])
-    keys = [ready(0.0), dj(0.3, s, "far", left=touch(s, a, lift=HOVER), right=touch(s, b, lift=HOVER))]
+    keys = [ready(0.0), dj(0.3, s, "low", left=touch(s, a, lift=LIFT), right=touch(s, b, lift=LIFT))]
     for t, k in ((0.5, 0), (0.9, 1), (1.3, 2)):
-        keys.append(dj(t, s, "far", nod=6 if k == 1 else 0, left=touch(s, a, twist(-60 * k)),
-                       right=touch(s, b, twist(60 * k))))
-    keys += [dj(1.55, s, "far", left=touch(s, a, twist(-120), lift=HOVER), right=touch(s, b, twist(120), lift=HOVER)),
+        keys.append(dj(t, s, "low", left=touch(s, a, twist(-60 * k)), right=touch(s, b, twist(60 * k))))
+    keys += [dj(1.55, s, "low", left=touch(s, a, twist(-120), lift=LIFT), right=touch(s, b, twist(120), lift=LIFT)),
              ready(2.0)]
     return 2.0, False, keys, 0.5
 
@@ -1885,14 +1913,14 @@ def djg_filter():
 
 
 def djg_ride():
-    """Idle riding between mixes (loop): the left hand works player A's channel's FILTER knob, the
-    right rides the other channel's fader a little, the head nodding on the beats."""
-    s, k, f = "Deck", filt(CHANNEL["A"]), f"Fader{CHANNEL['B']}"
+    """Idle riding between mixes (loop): the hands work the middle channels' FILTER knobs in turn, a
+    small twist each, the head nodding on the beats."""
+    s, a, b = "Deck", filt(CHANNEL["A"]), filt(CHANNEL["B"])
     keys = []
     for i in range(5):
-        ang, df = ((0, 0.0), (-30, -0.4), (0, 0.0), (30, 0.4), (0, 0.0))[i]
-        keys.append(dj(i * 0.5, s, "far", dip=0.1 if i % 2 else 0.0, nod=4 if i % 2 else 0,
-                       left=touch(s, k, twist(ang)), right=touch(s, f, (0.0, 0.0, df * FADER_TRAVEL))))
+        la, ra = ((0, 0), (-30, 0), (0, 0), (0, 30), (0, 0))[i]
+        keys.append(dj(i * 0.5, s, "far", dip=0.08 if i % 2 else 0.0, nod=4 if i % 2 else 0,
+                       left=touch(s, a, twist(la)), right=touch(s, b, twist(ra))))
     return 2.0, True, keys, None
 
 
@@ -1902,7 +1930,7 @@ def djg_phones_up():
     s, k = "Deck", filt(CHANNEL["A"])
     keys = []
     for i in range(5):
-        keys.append(dj(i * 0.5, s, "far", dip=0.1 if i % 2 else 0.0, nod=4 if i % 2 else 0, tilt=-10,
+        keys.append(dj(i * 0.5, s, "far", dip=0.08 if i % 2 else 0.0, tilt=-10,
                        right=ear(1), left=touch(s, k, twist((0, -25, 0, 25, 0)[i]))))
     return 2.0, True, keys, None
 
@@ -1911,8 +1939,7 @@ def djg_load():
     """Loading the next track: two side steps right to the laptop (the right foot out, the left
     closing), the right hand scrolls the trackpad and taps it to load (the hit), and two steps back."""
     s = "Deck"
-    pad = gear_point("Laptop_Pad", s)
-    step = (pad[0] - SHOULDER[0] - FULL_REACH / 2) / 2   # two steps bring the shoulder half an arm short of the pad
+    step = LOAD_SHIFT / GEAR_SCALE / 2   # two steps of half Kit.ClubLife.Gear.LoadShift each
     lift = 0.25                                          # a stepping foot's lift
 
     def walk(t, at, moving, frac):
@@ -1924,9 +1951,9 @@ def djg_load():
             rf = (rx_, lift, 0)
         elif moving == "L":
             lf = (lx, lift, 0)
-        return dj(t, s, root=(lx + (rx_ - lx) * frac, -0.2, 0.1), lfoot=lf, rfoot=rf, left=CARRY, right=CARRY)
+        return dj(t, s, None, root=(lx + (rx_ - lx) * frac, -0.2, 0.1), root_rot=ZERO, waist=ZERO, lfoot=lf, rfoot=rf)
     on = dict(root=(2 * step, -0.15, 0.1), lfoot=(2 * step, 0, 0), rfoot=(2 * step, 0, 0))
-    up = (0.0, 0.0, -PAD_STROKE)
+    near = (0.0, 0.0, PAD_STROKE / 2)   # a scroll from the pad's centre toward the DJ and back
     return 3.0, False, [
         ready(0.0),
         walk(0.2, (0, step / 2), "R", 0.5), walk(0.35, (0, step), None, 0.5),
@@ -1934,8 +1961,8 @@ def djg_load():
         walk(0.8, (step, step * 1.5), "R", 0.5), walk(0.95, (step, 2 * step), None, 0.5),
         walk(1.1, (step * 1.5, 2 * step), "L", 0.5),
         dj(1.25, s, "mid", right=touch(s, "Laptop_Pad", lift=HOVER), **on),
-        dj(1.4, s, "mid", right=touch(s, "Laptop_Pad", up), **on),
-        dj(1.55, s, "mid", nod=4, right=touch(s, "Laptop_Pad", scale(up, -1)), **on),
+        dj(1.4, s, "mid", right=touch(s, "Laptop_Pad", near), **on),
+        dj(1.55, s, "mid", nod=4, right=touch(s, "Laptop_Pad"), **on),
         dj(1.7, s, "mid", right=touch(s, "Laptop_Pad", lift=LIFT * 2), **on),
         dj(1.85, s, "mid", nod=4, right=touch(s, "Laptop_Pad"), **on),
         dj(2.0, s, "mid", right=touch(s, "Laptop_Pad", lift=HOVER), **on),
@@ -1952,17 +1979,19 @@ def djg_drop_bass():
     a pull back, then twisted back full in one sharp motion on the drop (the hit), the hands
     flying up off them."""
     s, a, b = "Deck", low(CHANNEL["A"]), low(CHANNEL["B"])
-    both = lambda t, ang, lift=0.0, **k: dj(t, s, "far", left=touch(s, a, twist(-ang), lift=lift),
+    both = lambda t, ang, lift=0.0, **k: dj(t, s, "low", left=touch(s, a, twist(-ang), lift=lift),
                                             right=touch(s, b, twist(ang), lift=lift), **k)
     return 3.0, False, [
         ready(0.0),
-        both(0.3, 0, HOVER),
+        both(0.3, 0, LIFT),
         both(0.45, 0),
-        both(1.0, -90, nod=4, dip=0.08),
-        both(1.8, -90),
-        both(1.9, -100, dip=0.12),               # the wind-up: a small pull further, crouching in
-        both(2.0, 90, nod=-6),                    # the slam on the drop
-        dj(2.3, s, "near", neck=(10, 0, 0), root=(0, -0.05, 0.1), left=UP_V, right=UP_V),
+        both(1.0, 90),                            # the cut: the knobs turned down, the hands rolling outward
+        both(1.8, 90),
+        both(1.9, 105),                           # the wind-up: a small pull further
+        both(2.0, 0),                             # the slam on the drop: turned back full in one motion
+        dj(2.25, s, "near", left=touch(s, a, lift=2 * HOVER), right=touch(s, b, lift=2 * HOVER)),   # the
+                                                  # follow-through: the hands fly up off the knobs, the body rising
+        dj(2.6, s, left=touch(s, "JogA_Edge", lift=3 * HOVER), right=touch(s, REST_B, lift=3 * HOVER)),
         ready(3.0),
     ], 2.0
 
@@ -2001,32 +2030,6 @@ def djg_drop_filter():
     ], 2.0
 
 
-def djg_stint_jog():
-    """A stint at the south wait spot (loop): turned toward player A, the right hand rides its jog
-    and the left its pitch fader, nodding on the beats."""
-    s = "Wait1"
-    keys = []
-    for i in range(5):
-        ang, dp = ((0, 0.0), (-30, 0.5), (0, 0.0), (30, -0.5), (0, 0.0))[i]
-        keys.append(dj(i * 0.5, s, "mid", side=BESIDE, dip=0.1 if i % 2 else 0.0, nod=4 if i % 2 else 0,
-                       right=touch(s, "JogA_Edge", jog_off(ang)),
-                       left=touch(s, "PitchA", (0.0, 0.0, dp * DETAIL["JOG_R"] / GEAR_SCALE))))
-    return 2.0, True, keys, None
-
-
-def djg_stint_laptop():
-    """A stint at the north wait spot (loop): scrolling the laptop's trackpad with the right hand,
-    the left on its keys, nodding on the beats."""
-    s = "Wait2"
-    keys = []
-    for i in range(5):
-        dz = (0.0, -1.0, 0.0, 1.0, 0.0)[i] * PAD_STROKE
-        keys.append(dj(i * 0.5, s, "mid", dip=0.1 if i % 2 else 0.0, nod=8 if i % 2 else 0,
-                       right=touch(s, "Laptop_Pad", (0.0, 0.0, dz)),
-                       left=touch(s, "Laptop_Pad", (-DETAIL["LAPTOP_W"] / 4 / GEAR_SCALE, 0.0, 0.0))))
-    return 2.0, True, keys, None
-
-
 def djg_prep_jog_a():
     """The upcoming DJ preps player A from the south wait spot (loop, a bar), standing beside it: a
     CUE tap, the jog turned to find the cue, another CUE tap, then a headphone check, the left hand at
@@ -2051,30 +2054,29 @@ def djg_prep_jog_a():
 
 
 def djg_prep_laptop():
-    """The upcoming DJ browses the laptop from the north wait spot (loop): two scrolls on the
-    trackpad, then a tap on the keys, nodding on the beats."""
+    """The upcoming DJ browses the laptop from the north wait spot (loop): the right hand scrolls the
+    trackpad (from its centre toward the DJ and back), lifts and taps it, nodding on the beats; the left
+    rests on the console."""
     s = "Wait2"
-    key = touch(s, "Laptop_Pad", (-DETAIL["LAPTOP_W"] / 4 / GEAR_SCALE, 0.0, 0.0))
-    rest = touch(s, "Laptop_Pad", (-DETAIL["LAPTOP_W"] / 4 / GEAR_SCALE, 0.0, 0.0), lift=LIFT)
-    up = (0.0, 0.0, -PAD_STROKE)
+    pad = lambda off=ZERO, lift=0.0: touch(s, "Laptop_Pad", off, lift=lift)
+    near = (0.0, 0.0, PAD_STROKE / 2)   # the stroke stays short: the laptop is high, near the face
     return 2.0, True, [
-        dj(0.0, s, "mid", right=touch(s, "Laptop_Pad", scale(up, -1)), left=rest),
-        dj(0.5, s, "mid", dip=0.1, nod=6, right=touch(s, "Laptop_Pad", up), left=rest),
-        dj(1.0, s, "mid", right=touch(s, "Laptop_Pad", scale(up, -1)), left=rest),
-        dj(1.5, s, "mid", dip=0.1, nod=6, right=touch(s, "Laptop_Pad", up), left=key),
-        dj(2.0, s, "mid", right=touch(s, "Laptop_Pad", scale(up, -1)), left=rest),
+        dj(0.0, s, "mid", right=pad()),
+        dj(0.5, s, "mid", dip=0.1, nod=4, right=pad(near)),
+        dj(1.0, s, "mid", dip=0.1, nod=4, right=pad()),
+        dj(1.25, s, "mid", right=pad(lift=LIFT)),
+        dj(1.5, s, "mid", dip=0.1, nod=4, right=pad()),
+        dj(2.0, s, "mid", right=pad()),
     ], None
 
 
 def djg_prep_phones_s():
-    """A headphone check at the south wait spot when nothing there is free (loop): the left hand
-    holds a cup to the ear, the head tilted and nodding; the right hand rests on the desk's
-    headphones."""
+    """A headphone check at the south wait spot when nothing there is free (loop): the left hand holds
+    a cup to the ear, the head tilted and nodding; the right hand rests on the console."""
     s = "Wait1"
     keys = []
     for i in range(5):
-        keys.append(dj(i * 0.5, s, "mid", dip=0.1 if i % 2 else 0.0, nod=8 if i % 2 else 0, tilt=10,
-                       left=ear(-1), right=touch(s, "Phones")))
+        keys.append(dj(i * 0.5, s, "mid", dip=0.1 if i % 2 else 0.0, nod=4 if i % 2 else 0, tilt=10, left=ear(-1)))
     return 2.0, True, keys, None
 
 
@@ -2083,8 +2085,8 @@ def djg_prep_phones_n():
     holds a cup to the ear, the head tilted and nodding, the left arm loose."""
     keys = []
     for i in range(5):
-        keys.append(frame(i * 0.5, root=(0.0, -0.1 - (0.15 if i % 2 else 0.0), 0.0), waist=(-4, 0, 0),
-                          neck=(-4 - (8 if i % 2 else 0), 0, -10), right=ear(1)))
+        keys.append(with_ears(frame(i * 0.5, root=(0.0, -0.1 - (0.15 if i % 2 else 0.0), 0.0), waist=(-4, 0, 0),
+                                    neck=(-4 - (8 if i % 2 else 0), 0, -10), right=ear(1)), {"right": EARCUP}))
     return 2.0, True, keys, None
 
 
@@ -2092,6 +2094,8 @@ def dj_mirror_frame(f):
     """mirror_frame, with the hands' targets and contacts mirrored too (a contact's control is
     the mirrored point: player B for A, channel CHANNELS + 1 - n for n)."""
     m = mirror_frame(f)
+    if "ears" in f:
+        m["ears"] = [swap_side(n) for n in f["ears"]]
     if "reach" in f:
         m["reach"] = [(swap_side(n), mirror_x(p)) for n, p in f["reach"]]
         m["aims"] = [(swap_side(n), mirror_x(p), tip) for n, p, tip in f["aims"]]
@@ -2124,8 +2128,6 @@ DJ_ANIMATIONS = {
     "DjgDropBass": (djg_drop_bass, "Deck"),
     "DjgDropSlamA": (djg_drop_slam, "Deck"), "DjgDropSlamB": (dj_mirrored(djg_drop_slam), "Deck"),
     "DjgDropFilter": (djg_drop_filter, "Deck"),
-    "DjgStintJog": (djg_stint_jog, "Wait1"),
-    "DjgStintLaptop": (djg_stint_laptop, "Wait2"),
     "DjgPrepJogA": (djg_prep_jog_a, "Wait1"), "DjgPrepJogB": (dj_mirrored(djg_prep_jog_a), "Wait2"),
     "DjgPrepLaptop": (djg_prep_laptop, "Wait2"),
     "DjgPrepPhonesS": (djg_prep_phones_s, "Wait1"),
@@ -2134,8 +2136,7 @@ DJ_ANIMATIONS = {
 # The loops' beats (as BEATS: the club's tempo rule plays them, DanceBeats), each dip of the body on a beat.
 DJ_BEATS = {
     "DjgPhonesUp": dict(beats=4, phase=0.0), "DjgFilter": dict(beats=4, phase=0.0),
-    "DjgRide": dict(beats=4, phase=0.0), "DjgStintJog": dict(beats=4, phase=0.0),
-    "DjgStintLaptop": dict(beats=4, phase=0.0), "DjgPrepJogA": dict(beats=4, phase=0.0),
+    "DjgRide": dict(beats=4, phase=0.0), "DjgPrepJogA": dict(beats=4, phase=0.0),
     "DjgPrepJogB": dict(beats=4, phase=0.0), "DjgPrepLaptop": dict(beats=4, phase=0.0),
     "DjgPrepPhonesS": dict(beats=4, phase=0.0), "DjgPrepPhonesN": dict(beats=4, phase=0.0),
 }
@@ -2157,11 +2158,12 @@ def check_gear(name, spot, frames, hit, loop):
     """The DJ set's own checks: each contact's fingertip within TOUCH_TOL (world studs) of its control's
     point (the contact's label and offset, recomputed from the export: a mirrored animation is checked
     against its own player's points); every other aimed hand within REACH_TOLERANCE of its aim; a
-    one-shot's hit on a keyframe with a contact; along the path, the forearms and hands out of the desk
-    and gear boxes and the torso and head out of them too."""
+    one-shot's hit on a keyframe with a contact; a hand holding a cup to the ear within EAR_REACH of it;
+    DjgLoad's root travel Kit.ClubLife.Gear.LoadShift; along the path, the forearms and hands out of the
+    desk and gear boxes and the torso and head out of them too."""
     errs = []
     boxes = GEAR_BOX[spot]
-    worst_touch, worst_stretch, worst_clear = 0.0, 0.0, 9.0
+    worst_touch, worst_stretch, worst_clear, worst_ear = 0.0, 0.0, 9.0, 0.0
     for f in frames:
         w = fk(f["pose"])
         for side, target, (label, off) in f.get("contact", ()):
@@ -2174,12 +2176,23 @@ def check_gear(name, spot, frames, hit, loop):
             if miss > TOUCH_TOL:
                 errs.append(f"t={f['t']}: {side} fingertip {miss:.3f} from {label}")
             worst_stretch = max(worst_stretch, norm(sub(want, shoulder_of(w, side))) / FULL_REACH)
+        for side in f.get("ears", ()):
+            Rn, pn = w["neck"]
+            s = 1 if side == "Right" else -1
+            cup = norm(sub(w[side + "Arm"][2], add(pn, app(Rn, (s * EAR[0], EAR[1], EAR[2])))))
+            worst_ear = max(worst_ear, cup)
+            if cup > EAR_REACH:
+                errs.append(f"t={f['t']}: {side} hand {cup:.2f} from the headphone cup")
         for side, target, tip in f.get("aims", ()):
             if tip:
                 continue
             miss = norm(sub(w[side + "Arm"][2], target))
             if miss > REACH_TOLERANCE:
                 errs.append(f"t={f['t']}: {side} hand {miss:.2f} from its aim")
+    if name == "DjgLoad":
+        travel = max(abs(f["pose"]["LowerTorso"][1][0]) for f in frames) * GEAR_SCALE
+        if abs(travel - LOAD_SHIFT) > 1e-6:
+            errs.append(f"the side step travels {travel:.3f}, not Kit.ClubLife.Gear.LoadShift {LOAD_SHIFT}")
     if hit is not None:
         at = [f for f in frames if abs(f["t"] - hit) < 1e-9]
         if not at or not at[0].get("contact"):
@@ -2206,6 +2219,8 @@ def check_gear(name, spot, frames, hit, loop):
                         if box_distance(p, ws[ofr], oc, oh) < 0:
                             errs.append(f"{span}: the {fr} box enters the {on}")
     info = f"touch {worst_touch:.3f}, stretch {worst_stretch:.2f}, gear clearance {worst_clear:.2f}"
+    if worst_ear:
+        info += f", hand-to-cup {worst_ear:.2f}"
     return sorted(set(errs)), info, worst_touch, worst_stretch
 
 
