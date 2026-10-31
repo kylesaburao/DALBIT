@@ -1,6 +1,6 @@
 -- Offline tests for the B2B DJs' early arrivals (the pure module studio/club/EarlyDjs.luau): the draw inside the
 -- window, the lead, a server starting inside it, a jump of the sky clock, a held sky, the dark night, a cancelled
--- night and early arrivals off. Run from the repo root:
+-- night, early arrivals off and the VIP inlay's cap for lounging. Run from the repo root:
 --     luau studio/club/tests/early.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The cfg and the
 -- random numbers are the tests' own, so the expectations don't move when Kit is tuned.
@@ -116,6 +116,15 @@ test("about EarlyChance of the DJs are early over many nights", function()
 	end
 	local share = early / (2 * nights)
 	eq(math.abs(share - CFG.EarlyChance) < 0.05, true, "share " .. share)
+end)
+
+test("the VIP inlay's cap: a lounging DJ only below VipMax and off the event", function()
+	local vipMax, dancers = 6, 5 -- the tests' own numbers (the user's 4 to 6; Kit's dancers)
+	eq(EarlyDjs.mayLounge(dancers, false, vipMax), true, "5 dancers: a first DJ lounges")
+	eq(EarlyDjs.mayLounge(dancers + 1, false, vipMax), false, "5 dancers and a DJ: a second DJ waits")
+	-- the event's dancers go past the cap (all the tiles) and no DJ lounges: they are in the booth
+	eq(EarlyDjs.mayLounge(dancers, true, vipMax), false, "event on, below the cap: no lounging")
+	eq(EarlyDjs.mayLounge(dancers + 3, true, vipMax), false, "event on, past the cap: no lounging")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

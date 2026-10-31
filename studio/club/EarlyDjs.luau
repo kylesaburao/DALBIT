@@ -10,6 +10,11 @@
 --       -- running sky until the next event night's dusk (NightCount.untilEvent: 0 while one is dark, frozen while the
 --       -- sky is held), nil when unknown (early arrivals off); cancelled is true while the event night is dark but
 --       -- its own event is not on (staff ended it).
+--   EarlyDjs.mayLounge(onTiles, eventOn, vipMax)
+--       -- whether an early DJ may take a VIP inlay tile to lounge: only while the event is off and the tiles hold
+--       -- fewer than vipMax (Kit.ClubLife.VipMax) bodies, onTiles being the VIP dancers plus the DJs lounging there.
+--       -- The cap is the inlay's outside events; the event's own dancers fill it past vipMax and the DJs go to the
+--       -- booth then. Refused, the DJ waits in the vestibule.
 -- The draw: once untilDusk is inside the window (at most EarlyWindow[2]), each DJ is drawn once for that night: early
 -- with chance EarlyChance, at a lead uniform in the window; outside the window the draw is forgotten, so each night
 -- draws afresh. A DJ drawn early is due once untilDusk is at or under its lead: a server starting inside the window, or
@@ -50,6 +55,10 @@ function EarlyDjs.step(state: State, untilDusk: number?, cancelled: boolean, rng
 		out[i] = lead ~= false and lead ~= nil and untilDusk <= lead
 	end
 	return out
+end
+
+function EarlyDjs.mayLounge(onTiles: number, eventOn: boolean, vipMax: number): boolean
+	return not eventOn and onTiles < vipMax
 end
 
 return table.freeze(EarlyDjs)

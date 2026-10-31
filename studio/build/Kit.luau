@@ -5113,6 +5113,9 @@ Kit.ClubLife = {
 	-- the crowd (ClubLife, on the server)
 	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
 	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
+	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
+	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
+	                            -- behaviour in ClubLife
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -5254,6 +5257,8 @@ Kit.ClubLife = {
 	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
+	VipMax = 6,                 -- the most on the inlay outside events (the user's 4 to 6): VIP dancers plus lounging
+	                            -- early DJs; the club event's dancers are over it
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
 	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
@@ -5366,6 +5371,26 @@ Kit.ClubLife.PairRange = { Kit.ClubLife.PairGap - Kit.ClubLife.SpotReach, Kit.Cl
 Kit.ClubLife.Client.TempoFoldMin = Kit.ClubLife.TempoFold[1]
 Kit.ClubLife.Client.TempoFoldMax = Kit.ClubLife.TempoFold[2]
 Kit.ClubLife.Client.BarBeats = Kit.ClubLife.BarBeats
+-- The experienced clubbers (brief 18 item 25; ClubberLookData's looks): dark underground looks, mostly in ECLIPSE,
+-- a few in UMBRA and on the street at night. ClubLife and Life set npc.clubber on each; b1's ClubDance weights their
+-- moves by it. Clubbers.luau (ServerScriptService.DalbitNpcs) holds their rules.
+-- ClubberShare (in Kit.ClubLife above) is their share of ECLIPSE's crowd: of ClubLife's Dancers slots, and of the
+-- house's parties bound for the club (Population), each by Clubbers.isClubber's even spread
+-- a clubber takes a free pit spot among this share of the pit's spots nearest the DJ booth (ClubSpots.nearBooth)
+-- whenever one is free there, for its first spot and each drift: about the front rows of the pit
+Kit.ClubLife.ClubberBooth = 0.4
+-- the clubber looks ClubLife's clubber dancers wear (Clubbers.partition: this many, each gender keeping its share), one
+-- for each of their slots (Clubbers.count of Dancers at ClubberShare, its rule here); Life's clubber guests and UMBRA's
+-- few wear only the rest, so no look is worn by a dancer and a guest in the club at once
+Kit.ClubLife.ClubberDancerLooks = math.round(Kit.ClubLife.Dancers * Kit.ClubLife.ClubberShare)
+-- UMBRA's few: each guest of a house party whose itinerary starts at `venue` wears a clubber look at `chance`
+-- (clubbers skip dinner: a party that dines at HWA first never wears one). `design` is the chance designed for every
+-- guest of a party whose itinerary takes in `venue` anywhere; `chance` is derived from it and Kit.Npc.Itineraries'
+-- weights where Kit.Npc is set (below), so UMBRA's clubber guests number as designed
+Kit.ClubLife.ClubberUmbra = { venue = "Umbra", design = 0.1 }
+-- the street's few: this share of the walkers (by walker index, Clubbers.isClubber) wear clubber looks and take
+-- bodies only at night (the sky's night, NightCount over Kit.Atmosphere.Night)
+Kit.ClubLife.ClubberStreetShare = 1 / 8
 -- the VIP floor's extent: b3's lit dance inlay (Plan.CLUB_VIP_DANCE), its spots the inlay's tile centres
 -- (Plan.CLUB_VIP_DANCE_SPOTS, ClubSpots.vipSpots)
 Kit.ClubLife.VipFloor = Plan.CLUB_VIP_DANCE
@@ -5860,6 +5885,8 @@ Kit.displaySpacing(Kit.Emotes)
 -- Build.ClubRig pulses it): lit tiles flush in the VIP ledge's top, a dancer's spot on each
 assert(Plan.VIP_DANCE_TILE >= Kit.ClubLife.SpotSpacing,
 	"Plan.VIP_DANCE_TILE: under Kit.ClubLife.SpotSpacing, so dancers on neighbouring tiles would crowd")
+assert(Kit.ClubLife.VipDancers <= Kit.ClubLife.VipMax,
+	"Kit.ClubLife.VipDancers: over VipMax, the most on the VIP inlay outside events")
 Kit.Detail.VIP_DANCE_T = Kit.Detail.CLUB_LINE      -- a tile's thickness: an LED line's diffuser, so the well under the
                                                    -- tiles is that shallow
 Kit.Detail.VIP_DANCE_JOINT = Kit.Detail.LED_GAP    -- the dark joint between tiles (half of it round the inlay's edge):
@@ -6945,9 +6972,10 @@ Kit.Npc = {
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
 	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
-	-- 4, Q14; the club looks' harness, 5q), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then
-	-- each piece's colour as a Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap
-	-- and its ring the entry's material and colour). Their sizes are Garments' fractions of the rig's own parts.
+	-- 4, Q14; the club looks' harness and the experienced clubbers' chain, 5q), dressed by HouseLooks.build and
+	-- ClubLooks.build: the cloth's material, then each piece's colour as a Palette entry (a cloth piece takes the entry's
+	-- colour in Cloth; a button, a harness strap and its ring, and the chain's links and pendant the entry's material and
+	-- colour). Their sizes are Garments' fractions of the rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -6970,6 +6998,19 @@ Kit.Npc = {
 			Chest = 0.66,     -- the chest strap's centre
 			Ring = 0.12,      -- the ring's width
 		},
+		Chain = Kit.Palette.Stainless, -- the experienced clubbers' neck chain and its pendant: brushed steel
+		-- the chain's fit (Garments.chain), as fractions of UpperTorso: heights from its bottom, widths of its width,
+		-- depths of its depth
+		ChainFit = {
+			Link = 0.035,     -- a link's width: a fine chain, subtle at a distance
+			Thick = 0.5,      -- a link's thickness, of its own width
+			Standoff = 0.04,  -- off the top under it, a little further than the harness, so it clears a knit too
+			NeckX = 0.2,      -- the collar points each side of the centre: round the neck's base
+			Collar = 0.95,    -- where the chain crosses the shoulders' top, just under the part's top
+			Point = 0.62,     -- the V's point on the sternum, where the pendant hangs
+			Links = 3,        -- links each side of the V, alternately flat and on edge
+			Pendant = 0.07,   -- the pendant disc's width
+		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
@@ -6986,6 +7027,25 @@ Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
 Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
 Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
+Kit.Npc.ClubberShare = Kit.ClubLife.ClubberShare
+Kit.Npc.ClubberBooth = Kit.ClubLife.ClubberBooth
+-- UMBRA's clubber chance: the designed chance times the weight of the itineraries that take in its venue over the
+-- weight of those that start there (a party draws its itinerary by weight, so the expected clubber guests match)
+do
+	local umbra, takesIn, startsAt = Kit.ClubLife.ClubberUmbra, 0, 0
+	for key, weight in Kit.Npc.Itineraries do
+		local route = string.split(key, ">")
+		if table.find(route, umbra.venue) then
+			takesIn += weight
+		end
+		if route[1] == umbra.venue then
+			startsAt += weight
+		end
+	end
+	umbra.chance = umbra.design * takesIn / startsAt
+end
+Kit.Npc.ClubberUmbra = Kit.ClubLife.ClubberUmbra
+Kit.Npc.ClubberDancerLooks = Kit.ClubLife.ClubberDancerLooks
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
@@ -7073,7 +7133,8 @@ Kit.Streets = {
 	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
-	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
+	                            -- and deck columns between waypoints (b1's advice: path between them); a piece is
+	                            -- walked straight only on a direct leg where no path is found (StreetRoute.direct)
 	Reach = 2,                  -- a crossing's curb reached within this: about a body's width (every other piece's end
 	                            -- is walked through, handed on within Kit.Npc.WaypointLookahead)
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
