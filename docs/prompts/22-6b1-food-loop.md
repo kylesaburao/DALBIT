@@ -325,3 +325,10 @@ both rec; 6b2 goes to design1 in brief 23)
     plates, continuing after the main floor's and terrace's highest number, so every seat label
     reads TABLE n | SEAT n. The order comes from the plan, not hand-picked. It's a Build change for
     builder1's next MOONLIGHT turn (with brief 30's), diffed against live.
+34. The lit place is not permanent (the user, 2026-10-31, on a capture of a seated player with the
+    white outline round their place: "this white rectangle outline shouldn't literally be there
+    permanently. It looks like a bug"). This changes item 28's lit place. The outline shows only
+    with the in-world labels: it fades in with the first-sit label, holds the same 3 s and fades
+    out. It also shows on a seat switch with the YOUR PLACE IS SEAT n note, and on returning to
+    the place after being away. It is never on while the player simply sits and dines. Fade times
+    come from the label's Kit values.
