@@ -13,6 +13,7 @@ local NightCount = require("../../sky/client/NightCount")
 local Machine = require("../Machine")
 local Service = require("../Service")
 local Staff = require("../Staff")
+local Plan = require("../../build/Plan")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -430,6 +431,20 @@ test("greetSpot: the party stops in the hall between the core door and the host,
 		end
 	end
 	same(HouseRules.spread(centre, dir, 6, 3, 3), "(70.5,111) (73.5,111) (76.5,111) (70.5,108) (73.5,108) (76.5,108)")
+end)
+
+test("ahead: a Plan post's yaw to the point it faces (counter-clockwise from north)", function()
+	local function near(a, b, what)
+		eq(math.abs(a - b) < 1e-9, true, what)
+	end
+	local cases = { { Plan.FACE_N, 0, 1 }, { Plan.FACE_W, -1, 0 }, { Plan.FACE_S, 0, -1 }, { Plan.FACE_E, 1, 0 } }
+	for _, c in cases do
+		local p = HouseRules.ahead({ 10, 20, c[1] })
+		near(p[1], 10 + c[2], "yaw " .. c[1] .. ": x")
+		near(p[2], 20 + c[3], "yaw " .. c[1] .. ": y")
+	end
+	local post = HouseRules.ahead(Plan.CART_BAR_POST)
+	truthy(post[1] < Plan.CART_BAR_POST[1], "the cart's bartender faces west, over the counter")
 end)
 
 test("rejoin: a star back from a walk away or the club: its party's newer want, else its seat, its club stay or stand",

@@ -72,6 +72,8 @@
 --       the club, coming back: "Party" when its want is no longer that walk's (mine false: its party gave it a newer
 --       one, which it carries out), else "Seat" (its party seated with a seat for it), "Club" (its party staying in
 --       the club: it dances again) or "Stand"
+--   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
+--       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
 -- Mirror of studio/npc/HouseRules.luau in the project folder.
 local HouseRules = {}
 
@@ -421,6 +423,11 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 		return nil
 	end
 	return if aboard then "Cab" else "Lobby"
+end
+
+function HouseRules.ahead(post: { number }): { number }
+	local yaw = math.rad(post[3])
+	return { post[1] - math.sin(yaw), post[2] + math.cos(yaw) }
 end
 
 function HouseRules.rejoin(mine: boolean, seated: boolean, clubStay: boolean): string

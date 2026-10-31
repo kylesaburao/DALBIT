@@ -1148,6 +1148,13 @@ HWA_LOUVRES = tuple(((a + b) / 2 - HWA_DOWN_PITCH / 4, HWA_DUCT[1], (a + b) / 2 
 C1_CLEAR_Y =RING[0] + COL_R + CLEAR_COLUMN  # north of this, seating in UMBRA's east is clear of column C1
 FACE_N, FACE_W, FACE_S, FACE_E = 0, 90, 180, 270   # plan yaws of a seat or front facing north, west, south,
                                             # east (the build's convention: counter-clockwise from north)
+CART_BAR_STAND = 0.9                        # a worker's stand off a work top: Kit.Npc.CounterGap (0.3 + 0.5 x
+                                            # NpcScale 1.2), the animations' reach; a literal here as this script
+                                            # has no Kit (Kit asserts the two agree)
+CART_BAR_POST = (CART_STRIP[0] + CART_BAR_STAND, (CART_Y[0] + CART_Y[1]) / 2, FACE_W)   # (x, y, yaw) the drinks cart's
+                                            # bartender: behind the counter in the work strip, mid-run, facing west
+CART_BAR_PICKUP = ((CART_STRIP[0] + CART_STRIP[2]) / 2, CART_Y[1] + CLEAR_AISLE / 2)   # where a tray leaves the cart:
+                                            # half an aisle out of the work strip's north end
 ROOM_COAT_RACK = NOOK_DISPLAY_D             # a private room's standing coat rack, square, its coats hanging inside
                                             # it: as deep as the nook's display pieces
 

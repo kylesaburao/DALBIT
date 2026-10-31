@@ -8196,6 +8196,9 @@ Kit.Npc = {
 		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
+-- the drinks cart's bartender's post (Plan.CART_BAR_POST) stands CART_BAR_STAND off the counter: the work top stand
+assert(math.abs(Plan.CART_BAR_STAND - Kit.Npc.CounterGap) < 1e-9,
+	"Plan.CART_BAR_STAND: not Kit.Npc.CounterGap (render_plan.py has no Kit: keep the two the same)")
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
 Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
