@@ -21,7 +21,7 @@
 --
 -- The stub block makes Enum an inexhaustible table (any index or call gives another), Color3 and Vector3 plain
 -- tables of their arguments, and `script.Parent.Plan` the string "./Plan", which Kit's own `require(...)` resolves
--- next to the copy. The values below are the tests' own where they are numbers (the roster's 17, the posts Life
+-- next to the copy. The values below are the tests' own where they are numbers (the roster's 22, the posts Life
 -- knows), so a Kit tune does not move them unless the roster itself changes.
 
 -- BEGIN STUBS
@@ -113,8 +113,8 @@ local LIFE_POSTS = {
 	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true,
 }
 local LIFE_PICKUPS = { Pass = true, ServiceLift = true }
--- the roster's size (the user's round 2)
-local ROSTER = 17
+-- the roster's size (the user's round 2 and brief 14 §5 item 8)
+local ROSTER = 22
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -222,7 +222,7 @@ test("a Work gap and a Dj loop are consistent", function()
 end)
 
 -- ---------------------------------------------------------------- staff
-test("Kit.Npc.Staff: 17 entries, unique names", function()
+test("Kit.Npc.Staff: 22 entries, unique names", function()
 	eq(#N.Staff, ROSTER, "roster size")
 	local seen = {}
 	for _, e in N.Staff do
@@ -285,7 +285,7 @@ test("every zone of a venue with orders is served by some server (as itself or a
 	end
 end)
 
-test("every staff look key is in HouseLookData.STAFF with at least as many looks as the roster uses", function()
+test("every staff look key is in HouseLookData.STAFF with a look (worn again past the last: HouseRules.staffLooks)", function()
 	local uses = {}
 	for _, e in N.Staff do
 		truthy(e.look ~= nil, e.name .. " has no look")
@@ -294,7 +294,42 @@ test("every staff look key is in HouseLookData.STAFF with at least as many looks
 	for _, key in sortedKeys(uses) do
 		local looks = HouseLookData.STAFF[key]
 		truthy(looks ~= nil, "look key '" .. key .. "' is not in HouseLookData.STAFF")
-		truthy(#looks >= uses[key], string.format("look key '%s' has %d looks, the roster uses it %d times", key, #looks, uses[key]))
+		truthy(#looks > 0, string.format("look key '%s' has no looks", key))
+	end
+end)
+
+-- the shared posts' sides, as Life.server.luau's POSTS lays them (by hand): the length along which its staff spread
+local SHARED_POSTS = {
+	Station = function(P)
+		return P.KITCHEN_PASS[3] - P.KITCHEN_PASS[1]
+	end,
+	ServiceLift = function(P)
+		return P.FIRE_DOOR_LOWER[1] - N.AisleGap - P.SVC_DOOR_LOWER[2]
+	end,
+	GlassBar = function(P)
+		return P.BAR_COUNTER[3] - P.BAR_COUNTER[1]
+	end,
+	ServiceBar = function(P)
+		return P.SERVICE_BAR[4] - P.SERVICE_BAR[2]
+	end,
+	KitchenLine = function(P)
+		return P.KITCHEN_WEST[4] - P.KITCHEN_WEST[2]
+	end,
+}
+
+test("staff sharing a post stand at least a standing body's room apart (HouseRules.slot)", function()
+	local Plan = require("./.kitcheck/Plan")
+	local counts = {}
+	for _, e in N.Staff do
+		counts[e.post] = (counts[e.post] or 0) + 1
+	end
+	for _, post in sortedKeys(SHARED_POSTS) do
+		local n = counts[post] or 0
+		if n > 1 then
+			local gap = SHARED_POSTS[post](Plan) / (n + 1)
+			truthy(gap >= N.StandRoom, string.format("%s: %d staff %.2f apart, under StandRoom %s", post, n, gap,
+				tostring(N.StandRoom)))
+		end
 	end
 end)
 
