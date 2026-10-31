@@ -1,6 +1,7 @@
 -- The player settings' rules (phase 5q; Kit.Settings, README section 28): pure Luau on plain values, shared by the
 -- server (ServerScriptService.DalbitPlayer.Settings: what a change may be, what the store holds) and the panel
--- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear),
+-- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear,
+-- the gear's bars),
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server.
@@ -129,20 +130,27 @@ function SettingsRules.panel(gearRight: number, gearCentre: number, size: number
 	return gearRight - size - p.ButtonGap * s, top, h
 end
 
--- The rows of a dot drawing in Kit.Display's format (rows top to bottom, comma-separated, "#" a lit dot): its rows,
--- its columns and each lit dot's { row, column } from the top left.
-function SettingsRules.dots(drawing: string): (number, number, { { number } })
-	local rows = string.split(drawing, ",")
-	local lit, columns = {}, 0
-	for r, line in rows do
-		columns = math.max(columns, #line)
-		for c = 1, #line do
-			if string.sub(line, c, c) == "#" then
-				table.insert(lit, { r, c })
-			end
-		end
+-- The gear on the settings disc, drawn in round-ended bars `weight` thick inside a circle `size` across (GUI units,
+-- from the gear's centre): a ring (its stroke's middle `ring` from the centre, `weight` wide, its outer edge a weight
+-- inside the circle, so its hole stays open) and `teeth` teeth standing out from it evenly round, the first at the
+-- top, each a radial bar (its centre, its length with its round caps, its rotation in degrees clockwise from
+-- horizontal) from the ring's middle to the circle.
+function SettingsRules.gear(size: number, weight: number, teeth: number)
+	local outer = size / 2
+	local ring = outer - 1.5 * weight
+	local inner, tip = ring, outer - weight / 2 -- a tooth's cap centres
+	local bars = {}
+	for k = 0, teeth - 1 do
+		local a = 2 * math.pi * k / teeth
+		local r = (inner + tip) / 2
+		table.insert(bars, {
+			x = r * math.sin(a),
+			y = -r * math.cos(a),
+			length = tip - inner + weight,
+			rotation = math.deg(a) - 90,
+		})
 	end
-	return #rows, columns, lit
+	return { ring = ring, bars = bars }
 end
 
 return SettingsRules

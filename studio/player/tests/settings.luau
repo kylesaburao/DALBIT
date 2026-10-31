@@ -160,20 +160,23 @@ test("panel: beside the gear and on screen", function()
 	end
 end)
 
-test("gear: its dots", function()
-	local rows, columns, lit = SettingsRules.dots(
-		"....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
-			.. "..#######..,.#########.,.##.###.##.,....###....")
-	truthy(rows == 11 and columns == 11, "11 by 11")
-	local set = {}
-	for _, d in lit do
-		set[d[1] .. "," .. d[2]] = true
+test("gear: a ring with its teeth in round-ended bars, inside its circle, the hole open", function()
+	-- the tests' own: a 32-unit gear (half a 64-unit disc), 4-unit bars, eight teeth
+	local size, weight, teeth = 32, 4, 8
+	local art = SettingsRules.gear(size, weight, teeth)
+	truthy(#art.bars == teeth, "a bar per tooth")
+	truthy(art.ring + weight / 2 <= size / 2 - weight + 1e-9, "the ring a weight inside the circle")
+	truthy(art.ring - weight / 2 > 0, "the ring's hole open")
+	for i, b in art.bars do
+		local r = math.sqrt(b.x * b.x + b.y * b.y)
+		-- a radial bar: its far cap's edge on the circle, its near cap's centre on the ring's middle
+		near(r + b.length / 2, size / 2, "tooth " .. i .. " reaches the circle")
+		near(r - b.length / 2 + weight / 2, art.ring, "tooth " .. i .. " starts on the ring")
+		-- along its radius: its rotation and its direction from the centre the same line (either way)
+		near(math.sin(math.atan2(b.y, b.x) - math.rad(b.rotation)), 0, "tooth " .. i .. " radial")
 	end
-	for _, d in lit do
-		truthy(set[d[2] .. "," .. d[1]], "symmetric about the diagonal")
-		truthy(set[(12 - d[1]) .. "," .. d[2]], "symmetric top to bottom")
-	end
-	truthy(not set["6,6"], "a hole in the hub")
+	near(art.bars[1].x, 0, "the first tooth at the top")
+	truthy(art.bars[1].y < 0, "the first tooth above the centre")
 end)
 
 -- ---------------------------------------------------------------- the Mixer's grouping

@@ -4,18 +4,21 @@
 --
 -- The first frame. ReplicatedFirst runs before the rest of the game has replicated, so no Kit value can be on the
 -- client yet. The script draws a plain black sheet at once (black is no look at all: the absence of the world),
--- removes Roblox's default loading screen under it, and only then waits for ReplicatedStorage.DalbitDisplay (Kit.Display)
--- and its child Loading (Kit.Loading), which ServerScriptService.DalbitDisplay.Display publishes. When they arrive it
--- lays the glass over the black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one
--- source of every value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
+-- removes Roblox's default loading screen under it, and only then waits for ReplicatedStorage.DalbitDisplay
+-- (Kit.Display) and its child Loading (Kit.Loading), which ServerScriptService.DalbitDisplay.Display publishes, and
+-- for the screen text helper ReplicatedStorage.DalbitPlayer.HudText. When they arrive it lays the glass over the
+-- black (Kit.Display's Glass at GlassTransparency) and fades the wordmark in. Kit stays the one source of every
+-- value: nothing is copied into ReplicatedFirst, so there is no generated copy to drift.
 -- The wait for them is bounded by game:IsLoaded(), not a time: once the first replication is done they are there or the
 -- server never published them, and without them the screen has nothing to show or hold for, so it goes at once.
 --
--- The wordmark. Kit.Loading's Korean line over its Latin line, both in Kit.Display's LabelFont at LabelFontWeight (the
--- house's one UI typeface; the Hangul falls back to Roblox's Korean face), in Led, each line TextScaled to its share of
--- a centred box. The box is MarkHeight of the screen's height and MarkAspect wide, shrunk to fit MarkWidth of the
--- screen's width when the screen is narrow (FitWithinMaxSize). The screen is the viewport (IgnoreGuiInset, no screen
--- insets), so the wordmark scales with the viewport on every device as the house HUDs' UIScale by height does.
+-- The wordmark. Kit.Loading's Korean line over its Latin line, both through HudText
+-- (studio/player/client/HudText.luau): in Kit.Display's LabelFont at LabelFontWeight (the house's one UI typeface;
+-- the Hangul falls back to Roblox's Korean face), in capitals, in the Primary role, each line TextScaled to its
+-- share of a centred box. The box is MarkHeight of the screen's height and MarkAspect wide, shrunk to fit MarkWidth
+-- of the screen's width when the screen is narrow (FitWithinMaxSize). The screen is the viewport (IgnoreGuiInset,
+-- no screen insets), so the wordmark scales with the viewport on every device as the house HUDs' UIScale by height
+-- does.
 --
 -- Ready. The world has streamed in round the spawn when the game is loaded (game:IsLoaded()) and the local character
 -- stands on a floor (its Humanoid's FloorMaterial is not Air). Workspace.StreamingEnabled is on (README section 20):
@@ -31,6 +34,7 @@ local TweenService = game:GetService("TweenService")
 local start = os.clock()
 local player = Players.LocalPlayer
 local DISPLAY, LOADING = "DalbitDisplay", "Loading" -- the Configurations ServerScriptService.DalbitDisplay.Display makes
+local PLAYER, HUD_TEXT = "DalbitPlayer", "HudText" -- the folder holding the screen text helper, and the helper
 
 -- The first frame: a black sheet over the whole screen.
 local gui = Instance.new("ScreenGui")
@@ -51,16 +55,21 @@ local function published(): Instance?
 	local ui = ReplicatedStorage:FindFirstChild(DISPLAY)
 	return ui and ui:FindFirstChild(LOADING)
 end
-local loading = published()
-while not loading and not game:IsLoaded() do
-	task.wait()
-	loading = published()
+local function helper(): Instance?
+	local folder = ReplicatedStorage:FindFirstChild(PLAYER)
+	return folder and folder:FindFirstChild(HUD_TEXT)
 end
-loading = loading or published()
-if not loading then
+local loading, hudText = published(), helper()
+while not (loading and hudText) and not game:IsLoaded() do
+	task.wait()
+	loading, hudText = published(), helper()
+end
+loading, hudText = loading or published(), hudText or helper()
+if not (loading and hudText) then
 	gui:Destroy()
 	return
 end
+local HudText = require(hudText :: ModuleScript)
 local ui = loading.Parent :: Instance
 local function look(name: string): any
 	return ui:GetAttribute(name)
@@ -92,27 +101,21 @@ aspect.AspectRatio = kit("MarkAspect")
 aspect.AspectType = Enum.AspectType.FitWithinMaxSize
 aspect.Parent = mark
 
-local font = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
 local lines = {}
 -- A line of the wordmark: text TextScaled into a band of the box, share tall, top down from the box's top (shares).
 local function line(name: string, top: number, share: number)
-	local l = Instance.new("TextLabel")
+	local l = HudText.new("TextLabel", nil, { text = kit(name), scaled = true })
 	l.Name = name
 	l.Position = UDim2.fromScale(0, top)
 	l.Size = UDim2.fromScale(1, share)
-	l.BackgroundTransparency = 1
-	l.FontFace = font
-	l.TextScaled = true
-	l.TextColor3 = look("Led")
-	l.TextTransparency = 1 -- faded in below
-	l.Text = kit(name)
+	HudText.show(l, false) -- faded in below
 	l.Parent = mark
 	table.insert(lines, l)
 end
 line("Korean", 0, kit("KoreanShare"))
 line("Latin", 1 - kit("LatinShare"), kit("LatinShare"))
 for _, l in lines do
-	TweenService:Create(l, fade, { TextTransparency = 0 }):Play()
+	HudText.show(l, true, fade)
 end
 
 -- Ready, or MaxWait.
@@ -131,7 +134,7 @@ end
 
 -- Fade out, then go.
 for _, l in lines do
-	TweenService:Create(l, fade, { TextTransparency = 1 }):Play()
+	HudText.show(l, false, fade)
 end
 TweenService:Create(glass, fade, { BackgroundTransparency = 1 }):Play()
 local last = TweenService:Create(black, fade, { BackgroundTransparency = 1 })
