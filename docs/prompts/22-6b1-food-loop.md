@@ -280,3 +280,43 @@ both rec; 6b2 goes to design1 in brief 23)
     Builder: builder1, with item 27, scripts. Offline tests for the numbering and the hold; one
     TestPlace check with captures of the first-sit label, the switch note, the lit place and the
     way-back disc.
+29. Confirming a seat switch (the user, 2026-10-31: "I don't want a proximity prompt. I want a HUD
+    prompt to confirm a seat switch"). When a player sits in another free seat at their own table
+    during their sitting (say seat 5, their place being seat 3), a small black-glass card shows at
+    the bottom centre of the screen. It sits above the jump-button zone and clear of the
+    top-centre server and event text and the right-edge discs. It reads SWITCH TO SEAT 5? with two
+    buttons, SWITCH and KEEP SEAT 3, in the HUD rules' style and Kit.Display spacing.
+    - SWITCH carries the player's whole place (setting, food, glass, held items' home) to seat 5,
+      which becomes their seat number (item 28's labels and hairline follow).
+    - KEEP SEAT 3 leaves the place where it is, and item 28's YOUR PLACE IS SEAT 3 note shows.
+    - The card closes on a choice, or after 10 s (a named Kit value) as KEEP.
+    No proximity prompt is added; brief 28's hidden Sit prompts stand. Builder: builder1, with
+    items 27-28; the card in the TestPlace check's captures.
+30. Order limits the menu shows (the user, 2026-10-31: "The menu UI should also clearly
+    communicate the total limit per player, and for the table"; answer "Open-items caps"). On top
+    of the per-order limits (Kit.Food.Menu MaxPerItem, MaxLines, MaxPerOrder), two open-items
+    caps apply. An item counts while it is sent, cooking or on its way, and frees up once
+    delivered.
+    - Per player: up to 24 open items (a named Kit value, e.g. MaxOpenPerPlayer).
+    - Per table: up to 24 open items per seated diner (MaxOpenPerDiner; 144 at a full 6-top).
+    MenuRules holds the server to both, and the panel stops at the same numbers. The menu shows
+    both counters on the order row, one line, in the HUD rules' style: YOU 6 / 24 and
+    TABLE 18 / 144. A counter at its cap is lit, and the ORDER button says why it is held
+    (e.g. TABLE FULL, WAIT FOR DELIVERY). Item counters show n / 10. Builder: builder2, scripts,
+    after the 181 hooks; offline tests on MenuRules; one capture of the panel near a cap.
+31. The order's middle status by kind (the user, 2026-10-31, a bug: the menu shows COOKING for
+    drinks; answer "By kind"). Each MenuData item carries the word for its kitchen step:
+    - drinks: POURING;
+    - raw grill cuts, sets (grilled at the table), desserts and the banchan refill: PREPARING;
+    - hot plates and stews: COOKING.
+    SENT and ON ITS WAY stay as they are. An order with mixed kinds shows the word of its slowest
+    item, the one the kitchen finishes last. The words live in Kit.Food.Menu next to States, with
+    no literals in the panel. Builder: builder2, scripts, with item 30.
+32. The table tablet's prompt only for its diners (the user, 2026-10-31, a bug: "a table tablet
+    prompt should not appear if you are not assigned to that table"). A table's tablet prompt
+    shows only to players whose place is at that table under items 27-28 (seated, or away but
+    still holding their place), and to players brief 29's party seating has led there. Everyone
+    else sees no prompt. It's hidden on the client the way brief 28 hides Sit prompts, and the
+    server refuses a press from anyone not assigned. Gifting to other tables stays on the
+    player's own menu (the SEND chip). Builder: builder1, with items 27-29, scripts; agree the
+    tablet prompt's owner file with builder2.

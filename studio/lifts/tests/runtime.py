@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Driver for studio/lifts/tests/runtime.luau: the lifts' runtime and ServiceLift on build_mock_test's mock (the
-service lift's round trip). Bundles build_mock_test.py's sources (its bundle() owns the list) with the test and the
-sources of studio/lifts/Lifts.luau, LiftBuild.luau, Dispatch.luau and ServiceLift.luau and of the client's
+service lift's round trip and an NPC rider's ticket on it). Bundles build_mock_test.py's sources (its bundle() owns
+the list) with the test and the sources of studio/lifts/Lifts.luau, LiftBuild.luau, Dispatch.luau and ServiceLift.luau and of the client's
 LiftClient.client.luau, LiftGui.luau and Rumble.luau, runs the chunk with luau and
 exits with its status. The harness runs after PROLOGUE, which stands LiftGui where Rojo puts it in the place
 (ReplicatedStorage.DalbitLifts.LiftGui: LiftBuild requires it) before Lifts loads. Run from the repo root (a few
