@@ -5415,17 +5415,26 @@ do
 	local turn = math.sqrt(span ^ 2 + depth ^ 2) / 2
 	B.TurnY = stackFace + inward * turn
 	-- the fit (the booth is not changed for it): every body clear of the speaker stacks closing the platform's ends,
-	-- the console and its monitors (each a wedge turned toward the deck: within its half-diagonal of its centre) and
-	-- the LED wall (its glass side MULLION_D / 2 in from the glass line, CLUB_LED_WALL_T deep). A body walking along
-	-- the DJs' line faces along it (its span across x); one standing, sidestepping or on the back line faces the
-	-- crowd (its depth across x)
-	local monitorReach = D.MONITOR_D / 2 + math.sqrt(D.MONITOR_W ^ 2 + D.MONITOR_D ^ 2) / 2
+	-- the console, its monitors and the LED wall (its glass side MULLION_D / 2 in from the glass line,
+	-- CLUB_LED_WALL_T deep). A booth monitor (Build's, at each end of the console on the DJ's side) is a wedge turned
+	-- toward the deck: in plan within MonitorReach of its centre, half the diagonal of its tilted footprint (its depth
+	-- and height leant back MONITOR_TILT, its horn's throat two GRILLE_T proud, across its width). The entry end's
+	-- overhangs the console's end toward the gap, so the sidestep goes on along the gap past it to the DJs' line before
+	-- turning up the booth. A body walking along the DJs' line faces along it (its span across x); one standing,
+	-- sidestepping or on the back line faces the crowd (its depth across x); one in the gap faces along the booth
+	local tilt = math.rad(D.MONITOR_TILT)
+	local monitorLong = D.MONITOR_D * math.cos(tilt) + D.MONITOR_H * math.sin(tilt) + 2 * D.GRILLE_T
+	B.MonitorReach = math.sqrt(monitorLong ^ 2 + D.MONITOR_W ^ 2) / 2
+	B.Monitor = { console[3] + D.MONITOR_D / 2, consoleEnd + inward * D.MONITOR_W / 2 } -- the entry end's, plan centre
+	local reach, mx, my = B.MonitorReach, B.Monitor[1], B.Monitor[2]
 	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
 	local entryWait = B.Wait[e]
 	B.Clearance = {
 		gap = (math.abs(consoleEnd - stackFace) - depth) / 2,
 		stacks = math.min((y - span - span / 2) - speakers[1][4], speakers[2][2] - (y + span + span / 2)),
-		console = (x - span / 2) - (console[3] + monitorReach),
+		monitors = (x - span / 2) - (console[3] + D.MONITOR_D / 2 + reach),
+		gapMonitor = inward * ((my - inward * reach) - (B.GapY + inward * depth / 2)),
+		turnMonitor = math.sqrt((x - mx) ^ 2 + (B.TurnY - my) ^ 2) - turn - reach,
 		led = ledFace - (x + span / 2),
 		back = ledFace - (B.Back + depth / 2),
 		turn = inward * ((entryWait[2] - inward * span / 2) - (B.TurnY + inward * turn)),

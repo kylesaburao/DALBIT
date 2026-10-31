@@ -1822,9 +1822,12 @@ does not build them, so the Building snapshot is unchanged.
         (the deck at x 232, y 170; waiting spots y +-4.8; the back line
         x 234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
         gap's sides by 0.4, the speaker stacks by 6.8, the console's
-        monitors by 1.24 and the LED wall by 1.3 walking the DJs' line,
+        monitors by 1.12 and the LED wall by 1.3 walking the DJs' line,
         and the LED wall by 0.7 on the back line; the north DJ's turn
-        clears the south DJ by 1.85: the booth is unchanged. Outside the
+        clears the south DJ by 1.85 and the monitor by 1.05. The south
+        booth monitor overhangs the console's end toward the gap (clear
+        of the sidestep by 0.12), so the sidestep stays on the gap's line
+        to x 232 before turning up the booth: the booth is unchanged. Outside the
         event Hina is the DJ alone, as before.
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
