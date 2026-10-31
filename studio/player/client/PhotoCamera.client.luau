@@ -25,11 +25,13 @@
 -- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or the
 -- staff attribute changes; hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
 -- stays in place dimmed, label and ring at DisabledTransparency, and takes no press until they leave the car. While
--- photo mode is on, one overlay at Faint: a black glass bar at the top middle (EXIT, SPEED and FOV with their minus and
--- plus keys), the keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. A tap
--- on empty screen (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes
--- are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
--- MinScale..MaxScale); the bar with its hint and the UP and DOWN pair are each a CanvasGroup at Faint.
+-- photo mode is on, one overlay, each piece on Kit.Display's black glass plate (the lift HUD panel's Glass,
+-- GlassTransparency and GlassEdge ring): a bar at the top middle (EXIT, SPEED and FOV with their minus and plus keys),
+-- the keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. Its text is
+-- LabelFont at TextSize (the hint at HintTextSize) in full Led, each letter ringed by a TextStroke stroke so it holds
+-- over a bright scene. A tap on empty screen (moving under TapSlop, within TapTime) shows or hides it; the mouse
+-- pointer shows only with it. Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height
+-- over ReferenceHeight, clamped to MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
@@ -93,8 +95,8 @@ end
 local LED, LED_DIM = look("Led"), look("LedDim")
 local FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
 local RING_WIDTH = look("RingWidth")
-local CHIP_H, CHIP_TEXT, LABEL_TEXT = cfg("ChipHeight"), cfg("ChipTextSize"), cfg("LabelTextSize")
-local GAP = cfg("RowGap")
+local KEY_H, TEXT, HINT_TEXT = cfg("KeyHeight"), cfg("TextSize"), cfg("HintTextSize")
+local LABEL_TEXT, GAP = cfg("LabelTextSize"), cfg("RowGap")
 
 local function stroke(parent: Instance, color: Color3, transparency: number): UIStroke
 	local s = Instance.new("UIStroke")
@@ -115,6 +117,23 @@ local function textOf(inst: TextLabel | TextButton, value: string, size: number)
 	inst.Text = value
 end
 
+-- the overlay's text: LabelFont in full Led, ringed by a dark stroke round its letters so it holds over a bright
+-- scene where the glass lets it through
+local function label(parent: Instance, value: string, size: number): TextLabel
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	textOf(t, value, size)
+	t.TextTransparency = 0
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	s.Color = cfg("TextStroke")
+	s.Thickness = cfg("TextStrokeWidth")
+	s.Transparency = cfg("TextStrokeTransparency")
+	s.Parent = t
+	t.Parent = parent
+	return t
+end
+
 local function list(parent: Instance, direction: Enum.FillDirection): UIListLayout
 	local l = Instance.new("UIListLayout")
 	l.FillDirection = direction
@@ -126,26 +145,25 @@ local function list(parent: Instance, direction: Enum.FillDirection): UIListLayo
 	return l
 end
 
--- A flush key: the panel's glass a touch darker, a thin ring, its label at rest (LedDim); lit() rings it in RingLit
--- with its label at full Led.
+-- A flush key: the plate's glass a touch darker and a thin ring, its text a label() filling it; lit() rings it in
+-- RingLit.
 type Key = { button: TextButton, ring: UIStroke }
-local function key(parent: Instance, label: string, width: number, order: number): Key
+local function key(parent: Instance, text: string, width: number, order: number): Key
 	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(width, CHIP_H)
+	b.Size = UDim2.fromOffset(width, KEY_H)
 	b.LayoutOrder = order
 	b.AutoButtonColor = false
 	b.BackgroundColor3 = look("Button")
 	b.BackgroundTransparency = look("ButtonTransparency")
 	b.BorderSizePixel = 0
-	textOf(b, label, CHIP_TEXT)
-	b.TextTransparency = LED_DIM
+	b.Text = ""
+	label(b, text, TEXT).Size = UDim2.fromScale(1, 1)
 	b.Parent = parent
 	return { button = b, ring = stroke(b, look("Ring"), look("RingTransparency")) }
 end
 local function lit(k: Key, on: boolean)
 	k.ring.Color = if on then look("RingLit") else look("Ring")
 	k.ring.Transparency = if on then 0 else look("RingTransparency")
-	k.button.TextTransparency = if on then 0 else LED_DIM
 end
 
 -- ---------------------------------------------------------------- the GUI
@@ -186,56 +204,55 @@ local function dim()
 end
 dim()
 
--- the overlay: its pieces each a CanvasGroup at Faint, sized to its content (a group renders to a texture, so a
--- small one stays crisp)
+-- the overlay: each piece on the black glass plate, at the HUD scale
 local overlay = Instance.new("Frame")
 overlay.Name = "Overlay"
 overlay.Size = UDim2.fromScale(1, 1)
 overlay.BackgroundTransparency = 1
 overlay.Visible = false
 overlay.Parent = gui
-local function group(name: string, anchor: Vector2): CanvasGroup
-	local g = Instance.new("CanvasGroup")
-	g.Name = name
-	g.AnchorPoint = anchor
-	g.AutomaticSize = Enum.AutomaticSize.XY
-	g.BackgroundTransparency = 1
-	g.GroupTransparency = cfg("Faint")
-	g.Parent = overlay
-	return g
+local function holder(name: string, anchor: Vector2): (Frame, UIScale)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = anchor
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	f.BackgroundTransparency = 1
+	f.Parent = overlay
+	list(f, Enum.FillDirection.Vertical)
+	local scale = Instance.new("UIScale")
+	scale.Parent = f
+	return f, scale
 end
 
--- the top: the bar over the hint, at the top middle
-local top = group("Top", Vector2.new(0.5, 0))
-list(top, Enum.FillDirection.Vertical)
-local topScale = Instance.new("UIScale")
-topScale.Parent = top
-
-local bar = Instance.new("Frame")
-bar.Name = "Bar"
-bar.LayoutOrder = 1
-bar.Active = true -- a press on the bar is not a tap on empty screen
-bar.AutomaticSize = Enum.AutomaticSize.XY
-bar.BackgroundColor3 = look("Glass")
-bar.BackgroundTransparency = look("GlassTransparency")
-bar.BorderSizePixel = 0
-stroke(bar, look("GlassEdge"), look("GlassEdgeTransparency"))
-do
+-- A plate: Kit.Display's black glass with its edge ring, as the lift HUD's panel, sized to its content with RowGap
+-- inside; a press on it is not a tap on empty screen.
+local function plate(parent: Instance, name: string, order: number, direction: Enum.FillDirection): Frame
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.LayoutOrder = order
+	f.Active = true
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	f.BackgroundColor3 = look("Glass")
+	f.BackgroundTransparency = look("GlassTransparency")
+	f.BorderSizePixel = 0
+	stroke(f, look("GlassEdge"), look("GlassEdgeTransparency"))
 	local pad = Instance.new("UIPadding")
 	local p = UDim.new(0, GAP)
 	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
-	pad.Parent = bar
+	pad.Parent = f
+	list(f, direction)
+	f.Parent = parent
+	return f
 end
-list(bar, Enum.FillDirection.Horizontal)
-bar.Parent = top
+
+-- the top: the bar over the hint, at the top middle
+local top, topScale = holder("Top", Vector2.new(0.5, 0))
+local bar = plate(top, "Bar", 1, Enum.FillDirection.Horizontal)
 
 local function readout(order: number): TextLabel
-	local t = Instance.new("TextLabel")
+	local t = label(bar, "", TEXT)
 	t.LayoutOrder = order
-	t.Size = UDim2.fromOffset(cfg("ReadoutWidth"), CHIP_H)
-	t.BackgroundTransparency = 1
-	textOf(t, "", CHIP_TEXT)
-	t.Parent = bar
+	t.Size = UDim2.fromOffset(cfg("ReadoutWidth"), KEY_H)
 	return t
 end
 
@@ -247,21 +264,15 @@ local fovDown = key(bar, cfg("MinusText"), cfg("StepWidth"), 5)
 local fovText = readout(6)
 local fovUp = key(bar, cfg("PlusText"), cfg("StepWidth"), 7)
 
-local hint = Instance.new("TextLabel")
-hint.Name = "Hint"
-hint.LayoutOrder = 2
+local hint = label(plate(top, "Hint", 2, Enum.FillDirection.Vertical), "", HINT_TEXT)
+hint.Size = UDim2.new()
 hint.AutomaticSize = Enum.AutomaticSize.XY
-hint.BackgroundTransparency = 1
-textOf(hint, "", LABEL_TEXT)
-hint.Parent = top
 
 -- on touch: UP over DOWN at the bottom right
-local flyPad = group("Fly", Vector2.new(1, 1))
-list(flyPad, Enum.FillDirection.Vertical)
-local padScale = Instance.new("UIScale")
-padScale.Parent = flyPad
-local upKey = key(flyPad, cfg("UpText"), cfg("FlyWidth"), 1)
-local downKey = key(flyPad, cfg("DownText"), cfg("FlyWidth"), 2)
+local flyPad, padScale = holder("Fly", Vector2.new(1, 1))
+local flyPlate = plate(flyPad, "Keys", 1, Enum.FillDirection.Vertical)
+local upKey = key(flyPlate, cfg("UpText"), cfg("FlyWidth"), 1)
+local downKey = key(flyPlate, cfg("DownText"), cfg("FlyWidth"), 2)
 
 gui.Parent = playerGui
 

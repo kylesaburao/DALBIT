@@ -3041,10 +3041,17 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, LabelFont, English only), at
-              Faint (0.4): a black glass bar at the top middle (EXIT, SPEED
-              and FOV with minus and plus keys), the keyboard's or the
-              touch screen's hint under it, on touch UP over DOWN at the
-              bottom right. A tap or click on empty screen hides or shows
-              it; the mouse pointer shows only with it.
+Overlay       The house UI kit (Kit.Display, English only). Each piece on
+              the black glass plate of the lift HUD's panel (Glass at
+              GlassTransparency, the GlassEdge ring, square): a bar at the
+              top middle (EXIT, SPEED and FOV with minus and plus keys), the
+              keyboard's or the touch screen's hint on its own plate under
+              it, on touch UP over DOWN at the bottom right. Every text is
+              LabelFont in full Led (transparency 0), 24 px at the
+              ReferenceHeight (the hint 20; 16.8 and 14 on a phone at
+              MinScale), each letter ringed by a 1.5-px stroke of the
+              plate's glass at 0.2, so it holds over a bright scene. Keys
+              48 px tall. No fade over the text; a tap or click on empty
+              screen hides or shows the overlay for a clean shot, and the
+              mouse pointer shows only with it.
 ]==]
