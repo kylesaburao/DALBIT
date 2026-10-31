@@ -1702,13 +1702,15 @@ does not build them, so the Building snapshot is unchanged.
         dancers and the event's extras. Both read ClubLookData
         (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
         sleek black, tailored, statement jackets and a few harnesses,
-        two women to each man, nothing daytime.
+        two women to each man, nothing daytime. ClubberLookData
+        (ModuleScript, pure data): the experienced clubbers' looks.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
         once), NpcLooks (a look to a character: HumanoidDescription and
-        restPose), Claims (who holds which seat or pit spot) and ClubSpots
-        (the pit's dancing spots).
+        restPose), Claims (who holds which seat or pit spot), ClubSpots
+        (the pit's dancing spots) and Clubbers (the experienced clubbers'
+        rules, below).
   ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
         hands-up) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
@@ -1736,6 +1738,18 @@ does not build them, so the Building snapshot is unchanged.
         the reason warned). A walker making progress is never set onto
         anything. Hina rotates her DJ loops and reactions at the console.
         The dancers are a fixed cast at every crowd level.
+  Clubbers     the experienced clubbers (brief 18 item 25): dark
+        underground looks (ClubberLookData, built by ClubLooks), about
+        Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
+        upscale looks: that share of the Dancers slots (an even spread,
+        Clubbers.isClubber; within the cast, not extra) and of the
+        house's club-bound parties (Life). They take free pit spots
+        among the ClubberBooth share nearest the DJ booth first
+        (ClubSpots.nearBooth), never the VIP tiles; the house's clubbers
+        stay through the night (to Kit.ClubLife.ClubberNight's Dawn on
+        the sky's clock). Each carries npc.clubber, which b1's
+        ClubDance weights toward the hard moves. Clubbers (DalbitNpcs,
+        pure) holds their rules.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
         dance on the VIP dance inlay all the time and never sit: its
         eight tile centres (CLUB_VIP_DANCE_SPOTS; Kit.ClubLife.VipFloor
@@ -1785,7 +1799,12 @@ like ECLIPSE LIFE's, not building geometry.
         rules. HouseLooks (ModuleScript): the customers' pool (56
         polished evening looks, no sneakers or daytime pieces: the house's
         parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
-        shape; a missing look is built plain.
+        shape; a missing look is built plain. Clubber parties
+        (Kit.Npc.ClubberShare of the club-bound parties, Population) come
+        for ECLIPSE alone in the clubbers' looks and, at night, stay till
+        dawn on the sky's clock (SkySync), then leave as any club party;
+        a guest of a party going to UMBRA wears a clubber look at
+        Kit.Npc.ClubberUmbra.chance (UMBRA's few).
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
@@ -3300,7 +3319,12 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 pieces, every deck column) keeps WALK_CLEAR
                 (Kit.ClubLife.AgentRadius, 2) off every leg on its level
                 and off the G hall door's exit line: district_plan.py's
-                check_walk_clear.
+                check_walk_clear. The night's clubbers: the walkers
+                Clubbers.isClubber picks at Kit.ClubLife.
+                ClubberStreetShare wear the clubbers' looks and take
+                bodies only from blue hour to dawn (ClubberNight, on
+                SkySync's clock); at dawn one keeps its body till it
+                streams out of view.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung
