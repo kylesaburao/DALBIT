@@ -5,6 +5,7 @@
 --     luau studio/player/tests/photo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PhotoRules = require("../client/PhotoRules")
+local EdgeSlot = require("../client/EdgeSlot")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -297,11 +298,24 @@ test("each core UI type comes back as it was", function()
 end)
 
 -- ---------------------------------------------------------------- Kit.PhotoMode as published
-test("every entry publishes as an attribute (a number, string or boolean)", function()
+test("every entry publishes as an attribute (a number, string, boolean or Color3)", function()
 	for name, v in M do
 		local t = type(v)
-		truthy(t == "number" or t == "string" or t == "boolean", name .. " is a " .. t)
+		local colour = t == "table" and v.R ~= nil and v.G ~= nil and v.B ~= nil -- the shim's Color3
+		truthy(t == "number" or t == "string" or t == "boolean" or colour, name .. " is a " .. t)
 	end
+end)
+
+test("the overlay's text reads on a phone and holds over a bright scene", function()
+	-- on a phone the HUD scale is MinScale; the hint at least 16 px at ReferenceHeight (the director's floor)
+	truthy(M.TextSize >= 16, "TextSize under 16")
+	truthy(M.HintTextSize == nil, "the hint at TextSize, as the buttons")
+	truthy(M.PlateTransparency <= 0.1, "the plate near opaque")
+	truthy(M.KeyRingTransparency < Kit.Display.RingTransparency, "key rings brighter than the faint ring")
+	truthy(M.KeyHeight > M.TextSize, "a key taller than its text")
+	truthy(M.TextStrokeWidth > 0 and M.TextStrokeTransparency < 1, "a visible stroke round the letters")
+	truthy(M.TextStroke == Kit.Display.Glass, "the stroke is the plate's glass")
+	truthy(M.Faint == nil, "no fade over the overlay")
 end)
 
 test("the ranges hold together", function()
@@ -332,6 +346,20 @@ test("the disc is in the edge list, and its staff disc too", function()
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
 	truthy(table.find(order, M.EdgeStaff), M.EdgeStaff .. " in EdgeButtons")
 	truthy(Kit.ClubLife.Client.PhotoAttribute == M.Attribute, "the dance HUD reads the same attribute")
+	truthy(table.find(order, M.EdgeDance), M.EdgeDance .. " in EdgeButtons")
+	truthy(M.EdgeDance == Kit.ClubLife.Client.EdgeName, "the dance disc's name is the dance HUD's")
+	truthy(M.DanceShown == Kit.ClubLife.Client.ShownAttribute, "the dance HUD's shown attribute")
+end)
+
+test("outside the club the disc closes up over the hidden dance disc, inside it stands over it", function()
+	local order = Kit.Display.EdgeButtons
+	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
+	local function at(shown: boolean)
+		local slot = EdgeSlot.place(order, M.EdgeSelf, { [M.EdgeStaff] = false, [M.EdgeDance] = shown }, tall, s, M)
+		return assert(slot, "no place for " .. M.EdgeSelf)
+	end
+	local inside, outside = at(true), at(false)
+	near(inside.rise - outside.rise, M.ButtonSize + M.ButtonGap, "one pitch higher while DANCE shows")
 end)
 
 test("no middle dot and English only in the text", function()

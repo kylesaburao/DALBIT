@@ -1740,7 +1740,7 @@ does not build them, so the Building snapshot is unchanged.
         player attribute ClubShakeScale) scales the camera shake. Its disc
         DANCE shows only in the club, at its place among the edge discs
         (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
-        by EdgeSlot, section 28), the panel opening to its left; every word
+        by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
         DanceShown is true, so the discs above it count it only then.
@@ -1874,7 +1874,7 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
 (above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 28)
+EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -2669,7 +2669,7 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
 or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
 Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
-the player settings, their store, panel and Mixer: section 28; Shift Lock is off,
+the player settings, their store, panel and Mixer: section 29; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
 wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
 ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
@@ -3446,7 +3446,8 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               studio/player/tests/photo.luau.
 On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
               the right-edge discs (Kit.Display.EdgeButtons, placed by
-              EdgeSlot). Off: P again, the overlay's EXIT, a death, a
+              EdgeSlot), counting STAFF only for staff and DANCE only
+              while it shows (the LocalPlayer's DanceShown, in the club). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
@@ -3487,15 +3488,23 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, LabelFont, English only), at
-              Faint (0.4): a black glass bar at the top middle (EXIT, SPEED
-              and FOV with minus and plus keys), the keyboard's or the
-              touch screen's hint under it, on touch UP over DOWN at the
-              bottom right. A tap or click on empty screen hides or shows
-              it; the mouse pointer shows only with it.
+Overlay       The house UI kit (Kit.Display, English only). One plate of
+              black glass (Glass at PlateTransparency 0.05, near opaque;
+              its GlassEdge line at 0.3 on all four sides, square) 16 px
+              (ScreenMargin) under the top middle, holding the controls row
+              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
+              Ring at 0.2) over the keyboard's or the touch screen's hint;
+              on touch UP over DOWN on a plate of their own at the bottom
+              right. Every text, the hint's too, is LabelFont in full Led
+              (transparency 0, keys at rest too) at 24 px at the
+              ReferenceHeight (16.8 on a phone at MinScale), each letter
+              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
+              48 px tall. A tap or click on empty screen hides or shows the
+              overlay for a clean shot; the mouse pointer shows only with it.
+              The text values move to Kit.Display's text roles when those land.
 ]==]
 
-28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
 Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
 in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
