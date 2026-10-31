@@ -126,8 +126,9 @@
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
 --     once they start to close.
 --   <Kit.Lifts.HallsName> (Configuration): every bank's hall lamps, attribute <bank>_<floor>_<Kit.Lifts.Ways[dir]>
---     (West_150_Up): the name of the car the call is locked to (Dispatch.lamp; it never changes while lit), "" while
---     lit and unassigned, absent when not lit. The lamp goes out as its car's doors begin to open there.
+--     (West_150_Up): the name of the car the call is locked to (it never changes while lit) or that served it, till
+--     that car's doors begin to close there (Dispatch.shown: a call a car standing open takes at once names it too),
+--     "" while lit and unassigned, absent otherwise. The call buttons go out as the call is served (Dispatch.lit).
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor, one of its bank's),
 --     "Open" or "Close"; honoured only while the player is aboard that car.
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open: sideways for the
@@ -941,8 +942,10 @@ local function publish(car)
 end
 
 -- the call panels' buttons, each lit while its bank's hall call its way waits at their floor (the panel's Lit while
--- either does); and the bank's lamps on the Halls Configuration, <bank>_<floor>_<Ways[way]>: the car the call is locked
--- to, "" unassigned, absent when not lit. Each set only when it changes.
+-- either does); and the bank's calls on the Halls Configuration, <bank>_<floor>_<Ways[way]> (Dispatch.shown): the car
+-- the call is locked to, or that served it while its doors are open there for it (brief 26 item 10: a call taken at
+-- once by a car standing open shows it too), "" lit and unassigned, absent otherwise. Each set only when it changes.
+-- The buttons go out as the call is served (lit); the LEDs and the coming car's pulse read Halls
 local function callButtons(bank)
 	for floor, panel in bank.panels do
 		for way, button in panel.buttons do
@@ -961,7 +964,7 @@ local function callButtons(bank)
 	for _, floor in bank.floors do
 		for way in L.Ways do
 			local attr = L.hallName(bank.name, floor, way)
-			local lamp = Dispatch.lamp(bank.d, floor, way)
+			local lamp = Dispatch.shown(bank.d, floor, way)
 			if bank.halls[attr] ~= lamp then
 				bank.halls[attr] = lamp
 				halls:SetAttribute(attr, lamp)
