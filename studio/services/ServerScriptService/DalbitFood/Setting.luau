@@ -16,8 +16,9 @@
 -- One place per diner (brief 22 items 27-29; the rules PlaceRules): a diner (the Player, else the NPC's character) has
 -- a place at the first seat they take at the table, laid there unless that seat has one already; moving to another
 -- seat at the table lays nothing and moves nothing, unless a player chooses SWITCH on their client's card (item 29),
--- which moves the whole place (Setting.move). A diner sliding along a bench (Kit.Npc.SlidingAttribute) claims no seat
--- on the way. A player keeps their place until they pay the check (Setting.release), leave the server (Setting.leave),
+-- which moves the whole place (Setting.move). A diner claims a seat only once settled in it (PlaceRules.settled: on it
+-- two passes running, not sliding along a bench, Kit.Npc.SlidingAttribute), so a bench's open end, sat on for a moment
+-- before the slide, is never a first seat. A player keeps their place until they pay the check (Setting.release), leave the server (Setting.leave),
 -- take a seat at another table, or have been off this table's seats for Kit.Food.Place.Hold; an NPC until it takes
 -- another table or has been off it for Kit.Food.Table.SittingGrace. A diner sitting down after that is new. Each player
 -- with a place gets the Folder Kit.Food.Place.DineFolder (its table's name, their seat's number, Away, their place's
@@ -754,7 +755,8 @@ local function publish(player: any)
 		end
 	end
 	local _, number = numberPlate(s)
-	dine:SetAttribute(P.TableAttribute, m.FoodRules.tableName(number, key, m.Kit.Food.Menu))
+	-- a table whose plate carries no digits (the lower floor's) has no name to show: its label gives the seat alone
+	dine:SetAttribute(P.TableAttribute, if number then m.FoodRules.tableName(number, key, m.Kit.Food.Menu) else "")
 	dine:SetAttribute(P.KeyAttribute, key)
 	local ref = dine:FindFirstChild(P.PlaceRef)
 	if not ref then
@@ -804,25 +806,24 @@ function Setting.seat(key: string, now: number?)
 	end
 	local t = now or os.clock()
 	local sliding = m.Kit.Npc.SlidingAttribute
-	local seated, settled, sliders = {}, {}, {}
+	local seated, sliders, slidingSet = {}, {}, {}
 	local moved = false
 	for _, seat in m.Tables.seatsOf(key) do
 		local h = seat.Occupant
 		local char = h and h.Parent
 		local diner = char and (m.Players:GetPlayerFromCharacter(char) or char)
 		seated[seat] = diner
-		if diner then
-			-- a diner sliding along a bench is not yet in its seat: it claims none on the way
-			if char:GetAttribute(sliding) then
-				table.insert(sliders, diner)
-			else
-				settled[seat] = diner
-			end
+		-- a diner sliding along a bench is not yet in its seat: it claims none on the way
+		if diner and char:GetAttribute(sliding) then
+			table.insert(sliders, diner)
+			slidingSet[diner] = true
 		end
 		if s.seated[seat] ~= diner then
 			moved = true
 		end
 	end
+	-- only a diner on the same seat two passes running claims it (the open end before a bench slide never does)
+	local settled = m.PlaceRules.settled(s.seated, seated, slidingSet)
 	s.seated = seated
 	local claims, dropped = m.PlaceRules.claim(s.owners, settled, t, holdOf)
 	for _, diner in sliders do

@@ -9342,7 +9342,7 @@ Kit.Food = {
 	-- DalbitFood.Setting, the pure PlaceRules, the client ReplicatedStorage.DalbitFood.PlaceClient). A player's place
 	-- holds until they pay the CHECK, leave the server, or have been off the table's seats for Hold; an NPC's for
 	-- Kit.Food.Table.SittingGrace. Setting publishes a dining player's state under the Player as the Folder DineFolder
-	-- (attributes Table: the table's name, FoodRules.tableName; Seat: their place's seat number; Away; the ObjectValue
+	-- (attributes Table: the table's name, FoodRules.tableName, or "" when its plate has no number; Seat: their place's seat number; Away; the ObjectValue
 	-- Place: their place's Seat; the Folder Seats: an ObjectValue per seat of the table named by its number, with Mat
 	-- and MatSize, the place's mat round its pieces, and Held, another diner's place there). Seats are numbered
 	-- clockwise seen from above from the seat nearest the table's number plate (Kit.Food.Table.NumberPlate), or from
@@ -9364,6 +9364,7 @@ Kit.Food = {
 		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
 		-- cool-white type, one row, over the near edge of the place, facing the camera
 		LabelFormat = "%s | SEAT %d",      -- the table's name and the seat's number, on first sitting
+		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
 		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP
 		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
 		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)

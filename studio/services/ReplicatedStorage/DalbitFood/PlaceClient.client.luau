@@ -2,7 +2,7 @@
 -- Folder the server's Setting keeps under the local Player while their place holds (Kit.Food.Place.DineFolder: Table,
 -- Key, Seat, Away, the ObjectValue Place and the numbered Seats with their mats; Setting's header):
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame (FrameColor), cool-white type,
---     one row "TABLE 12 | SEAT 3" (LabelFormat), LabelLift over the near edge of the place's mat, facing the camera,
+--     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over the near edge of the place's mat, facing the camera,
 --     LabelWidth studs wide; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
 --   the lit place: a thin cool-white line (Kit.Display.Led, HairlineWidth) round the place's mat while it holds;
 --   the switch card (item 29): sitting in another chair of the table that holds no other diner's place shows, at the
@@ -431,7 +431,9 @@ local function onPlace()
 	if chair and chair == placeSeat() and (key ~= shownKey or n ~= shownSeat) then
 		-- a first sit at this table, or a SWITCH: the label over the place
 		local switched = key == shownKey and shownSeat ~= nil
-		showLabel(entryOf(chair), string.format(P.LabelFormat, dine:GetAttribute(P.TableAttribute) or "", n))
+		local name = dine:GetAttribute(P.TableAttribute)
+		showLabel(entryOf(chair), if type(name) == "string" and name ~= "" then string.format(P.LabelFormat, name, n)
+			else string.format(P.SeatOnlyFormat, n))
 		if switched then
 			flash()
 		end
