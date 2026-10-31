@@ -669,7 +669,7 @@ RunService.RenderStepped:Connect(function(dt)
 		q[2] = q[3] * (hazeOn and h("Base") or 1)
 		hazeBuilt += q[3]
 	end
-	local fieldRate = hazeOn and hazeBuilt * (h("Density") - h("Base")) or 0
+	local fieldRate = hazeOn and hazeBuilt * math.max(h("Density") - h("Base"), 0) or 0
 	local hazeBright = hazeBright * (hazeOn and h("Glow") or 1)
 	local hazeColor = raveAccent and white:Lerp(raveAccent, h("Tone") or 1) or washColor
 	local washSeq = nil
