@@ -2498,7 +2498,13 @@ like ECLIPSE LIFE's, not building geometry.
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
-        player already seated moves. A booth seat closed by the glass is
+        player already seated is refused (stand up first). While the
+        local player is seated (any Seat or VehicleSeat), no sit prompt
+        shows for them (brief 28): ReplicatedStorage.DalbitNpcs.SeatClient
+        finds the prompts by their tag (Kit.Seats.Name, published on that
+        folder's SitPromptName attribute) and zeroes their
+        MaxActivationDistance on that client only, putting it back as
+        they stand; the menu, grill, bill and lift prompts are untouched. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
@@ -2743,7 +2749,13 @@ they stay till toggled off, death or leaving, and the toggle is lit while the
 server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
-mode changes mid-stint so the share follows the mode at once. The DANCE panel's
+mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
+ClubMin..ClubMax box, vestibule included) every stick, the Neon and its PointLight, takes
+the wash colour of the client's own ClubRig (brief 27): ClubRig writes the wash on
+ReplicatedStorage.ClubLife as the client-local attribute Kit.ClubLife.StickWashAttribute, and
+the client script StickColor (ReplicatedStorage.DalbitClub, with the pure StickTone) rescans the sticks every
+StickScan and colours them each frame; outside they are StickColor, the UvViolet. Across the
+boundary the colour fades over StickFade, at once with REDUCE MOTION on. The DANCE panel's
 JUMPSTYLE PAIR (on HARD) dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both

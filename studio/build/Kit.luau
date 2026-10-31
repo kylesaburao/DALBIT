@@ -2399,7 +2399,10 @@ Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on t
 -- seat's Fabric)
 Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
 Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
-Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- water pitchers
+-- every grill's well plate: a dark charcoal steel a shade over the cabinet's Hood black, so the well still reads as
+-- metal (the user, brief 22 item 24; Kit.Finish.LiftDoorDark is the dark Metal precedent)
+Kit.Finish.GrillWell = { M.Metal, rgb(48, 48, 50) }
 Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
 -- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
 Kit.Finish.DiningBench = Kit.Palette.Oak
@@ -5370,6 +5373,11 @@ Kit.ClubLife = {
 	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
 	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
 	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- inside ECLIPSE (clubBox, vestibule included) every stick takes ClubRig's wash colour (StickColor, below, and
+	-- StickLightColor are the colours it fades back to outside)
+	StickFade = 0.6,            -- seconds a stick takes to fade between its own colour and the wash across the boundary
+	StickScan = 1,              -- seconds between the client's looks for sticks (StickColor, each client)
+	StickWashAttribute = "WashColor", -- the client-local attribute ClubRig writes on ReplicatedStorage.ClubLife: its wash
 	-- the chance a crowd dancer who is no clubber picks the sticks up as a dancing stint starts, keeping them for the
 	-- stint: a few lit hands across a normal night's floor (about one dancer in seven), about one in three in the
 	-- event, its peak night (ClubDance.stickChance). A stint already running when the event starts keeps its draw;
@@ -5697,6 +5705,8 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
+-- the sticks' own colour outside ECLIPSE, the Neon stick's (StickFinish is { material, colour }); the clients read it
+Kit.ClubLife.StickColor = Kit.ClubLife.StickFinish[2]
 -- no bounce for the DJs' deck loops: their hands work the decks or rest on the console's top, and the root's dip would
 -- sink them into it; each gear loop dips on the beat itself (studio/anim/build_anims.py checks every gear loop is here)
 Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
@@ -5737,12 +5747,14 @@ do
 	for _, name in CL.BounceSkip do
 		assert(CL.Anim[name], "Kit.ClubLife.BounceSkip." .. name .. ": not a Kit.ClubLife.Anim key")
 	end
+	assert(CL.StickFade > 0 and CL.StickScan > 0, "Kit.ClubLife.StickFade, StickScan: not positive seconds")
 	CL.Client.BounceSkip = table.concat(CL.BounceSkip, ",")
 	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
 	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
 	for _, key in { "MaxRate", "DoubleStep", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
-		"BounceDecay", "BounceScan", "CrowdFolder" } do
+		"BounceDecay", "BounceScan", "CrowdFolder", "StickName", "StickFade", "StickScan", "StickWashAttribute",
+		"StickColor", "StickLightColor" } do
 		CL.Client[key] = CL[key]
 	end
 end
@@ -6951,7 +6963,8 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down): the way's arrow
+	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
+	-- a one-way panel's row centred): the way's arrow
 	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
 	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
 	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
@@ -8407,7 +8420,11 @@ Kit.Seats = {
 	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
 	-- whose "Seat" parts are plain Parts) has no Seat
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
-	Name = "SitPrompt",         -- the prompt's name in its seat
+	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
+	                            -- prompts by it: SeatClient)
+	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
+	-- seated player sees no sit prompt
+	ClientAttribute = "SitPromptName",
 	ActionText = "Sit",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
