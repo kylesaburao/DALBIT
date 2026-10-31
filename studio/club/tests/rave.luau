@@ -2048,6 +2048,17 @@ local function offHaze(lines: { string }): { string }
 	end
 	return out
 end
+-- the lines off the wash colour ClubRig publishes for the glowsticks (brief 27: ClubLife's StickWashAttribute)
+local function offStick(lines: { string }): { string }
+	local out = {}
+	local mark = "%.ClubLife@" .. Kit.ClubLife.StickWashAttribute .. "$"
+	for _, line in lines do
+		if not string.find(string.match(line, "^%d+ %S+ ([^=]+)=") or "", mark) then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
 -- the lines off the laser lenses' transparency, which ClubRig's hook writes with their beams (brief 19 item 12)
 local function offLens(lines: { string }): { string }
 	local out = {}
@@ -2083,7 +2094,7 @@ test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for
 	local stripped = string.gsub(rigSrc, "\t%-%- %-%-%-%- rave hook %(begin%) %-%-%-%-\n.-\t%-%- %-%-%-%- rave hook %(end%) %-%-%-%-\n", "")
 	local lines = {}
 	for line in string.gmatch(stripped .. "\n", "(.-)\n") do
-		if not string.find(line, "%-%- rave hook$") then
+		if not (string.find(line, "%-%- rave hook$") or string.find(line, "%-%- stick wash$")) then
 			table.insert(lines, line)
 		end
 	end
@@ -2109,8 +2120,8 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
 		local lines = writes(opts, { "ClubRig", "RaveRig" })
-		sameLogs(offLens(offHaze(lines)), offHaze(base), what)
-		sameLogs(offLens(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true))), offHaze(base),
+		sameLogs(offStick(offLens(offHaze(lines))), offHaze(base), what)
+		sameLogs(offStick(offLens(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)))), offHaze(base),
 			what .. ", handlers reversed")
 		-- the pit's haze: today's, its rate Base of today's and its glow Glow of today's, and no patch lit
 		local was, now = hazeWrites(base), hazeWrites(lines)
@@ -2280,7 +2291,7 @@ test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's
 		local base = baseWrites(opts)
 		for _, reversed in { false, true } do
 			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			sameLogs(offLens(offHaze(offCones(offColour(offLoop(lines))))), offHaze(offCones(offColour(offLoop(base)))),
+			sameLogs(offStick(offLens(offHaze(offCones(offColour(offLoop(lines)))))), offHaze(offCones(offColour(offLoop(base)))),
 				"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or ""))
 			local raveLoop = 0
 			for _, line in lines do
