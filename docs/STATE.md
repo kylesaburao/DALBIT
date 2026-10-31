@@ -89,9 +89,10 @@ drifting on the sky clock, dimmer and softer in rain. Plan:
 constructor is `SkyCeiling.luau`, called last by `SkyGarden.build`; the
 values are `Kit.SkyArt`. Offline gates: `studio/gates/tests/skyceiling_test.py`
 ALL PASS and the garden's joints and coplanar gate 0 offenders, 0 overlaps.
-Open: the place run (Build5o.garden, then the swap) and its Play looks, and the
-garden's own lights dimmed a touch at night (brief 16 §1a item 12, not
-built); the list is in DECISIONS "Open for the place run (5g ceiling)".
+The garden's own lights ease to `Kit.SkyArt.GardenDim` of their built
+Brightness while the ceiling glows (brief 16 §1a item 12). Open: the place
+run (Build5o.garden, then the swap) and its Play looks; the list is in
+DECISIONS "Open for the place run (5g ceiling)".
 
 ### 5o, ground city, lifts and Sky Garden (b1): live in DALBIT
 

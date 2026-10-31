@@ -2974,7 +2974,12 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 softens the inks by RainSoft. Recolours per role only when
                 a colour moves Recolour on a channel or its material
                 changes, at most Batch tiles a frame, material and colour
-                in one pass.
+                in one pass. While it is awake the garden's own lights
+                (GardenLights: its lanterns, step lights, bollards and
+                uplights) ease to GardenDim of their built Brightness with
+                the wake, so the ceiling leads; asleep, exactly as built.
+                DayNight only switches them on and off, the glow only
+                scales their Brightness.
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS
