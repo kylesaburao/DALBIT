@@ -151,7 +151,8 @@ end)
 -- ---------------------------------------------------------------- the bookkeeping
 test("the camera's fields come back in order, CameraType last, a dropped field left alone", function()
 	local fields = { "FieldOfView", "Focus", "CFrame", "CameraSubject", "CameraType" }
-	local values = { FieldOfView = 70, Focus = "focus", CFrame = "view", CameraSubject = "humanoid", CameraType = "Custom" }
+	local values =
+		{ FieldOfView = 70, Focus = "focus", CFrame = "view", CameraSubject = "humanoid", CameraType = "Custom" }
 	local camera = table.clone(values)
 	local saved = PhotoRules.save(camera, fields)
 	-- photo mode's own camera
@@ -180,33 +181,44 @@ end)
 
 test("only the ScreenGuis that were on come back on, the skipped ones untouched", function()
 	local own = { Name = "PhotoMode", Enabled = true }
-	local guis = {
+	local guis: { any } = {
 		own,
 		{ Name = "LiftHud", Enabled = false },
 		{ Name = "DanceHud", Enabled = true },
 		{ Name = "SkyPanel", Enabled = true },
 		{ Name = "TeleportFade", Enabled = true },
 		{ Name = "TouchGui", Enabled = true },
+		{ Name = "Folder" }, -- not a ScreenGui: in Roblox, reading its Enabled fails
 	}
 	local keep = {}
 	for _, name in string.split(M.Keep, ",") do
 		keep[name] = true
 	end
 	local function skip(g)
-		return g == own or keep[g.Name] == true
+		return g == own or keep[g.Name] == true or g.Name == "Folder"
 	end
+	setmetatable(guis[#guis], {
+		__index = function(_, k)
+			error("read " .. tostring(k) .. " of a Folder")
+		end,
+	})
 	local held = {}
 	PhotoRules.hold(held, guis, skip)
 	for _, g in guis do
-		truthy(g.Enabled == skip(g), g.Name .. (if skip(g) then " left on" else " off while hidden"))
+		if g.Name ~= "Folder" then
+			truthy(g.Enabled == skip(g), g.Name .. (if skip(g) then " left on" else " off while hidden"))
+		end
 	end
 	-- held again each frame: nothing doubles, nothing new
 	PhotoRules.hold(held, guis, skip)
 	PhotoRules.release(held)
 	truthy(next(held) == nil, "held emptied")
-	local on = { PhotoMode = true, LiftHud = false, DanceHud = true, SkyPanel = true, TeleportFade = true, TouchGui = true }
+	local on =
+		{ PhotoMode = true, LiftHud = false, DanceHud = true, SkyPanel = true, TeleportFade = true, TouchGui = true }
 	for _, g in guis do
-		truthy(g.Enabled == on[g.Name], g.Name .. " after")
+		if g.Name ~= "Folder" then
+			truthy(g.Enabled == on[g.Name], g.Name .. " after")
+		end
 	end
 end)
 

@@ -1,6 +1,6 @@
 -- Photo mode's arithmetic and bookkeeping (phase 5q; studio/player/client/PhotoCamera.client.luau): pure Luau on plain
--- numbers and duck-typed tables, so the client runs it on Instances and the offline tests (studio/player/tests/photo.luau)
--- drive it on stand-ins. Angles are radians.
+-- numbers and duck-typed tables, so the client runs it on Instances and the offline tests
+-- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
 local PhotoRules = {}
@@ -24,7 +24,8 @@ end
 
 -- the look turned by a drag of (dx, dy) at rate k per unit (right turns right, down looks down), the pitch kept within
 -- pitchMax of level
-function PhotoRules.look(yaw: number, pitch: number, dx: number, dy: number, k: number, pitchMax: number): (number, number)
+function PhotoRules.look(yaw: number, pitch: number, dx: number, dy: number, k: number, pitchMax: number)
+	: (number, number)
 	return yaw - dx * k, math.clamp(pitch - dy * k, -pitchMax, pitchMax)
 end
 
@@ -42,7 +43,8 @@ function PhotoRules.save(obj, fields: { string }): { [string]: any }
 	return saved
 end
 
--- the saved fields written back onto obj in `fields`' order; a field saved as nil (or dropped from saved) is left as it is
+-- the saved fields written back onto obj in `fields`' order; a field saved as nil (or dropped from saved) is left
+-- as it is
 function PhotoRules.restore(obj, saved: { [string]: any }, fields: { string })
 	for _, f in fields do
 		if saved[f] ~= nil then
@@ -51,11 +53,12 @@ function PhotoRules.restore(obj, saved: { [string]: any }, fields: { string })
 	end
 end
 
--- every gui in guis that is Enabled and not skip(gui) turned off and added to held (gui -> true), so release turns
--- back on exactly those. Run again while hidden, it takes a gui its owner turned back on too.
+-- every gui in guis that skip(gui) passes over and is Enabled turned off and added to held (gui -> true), so release
+-- turns back on exactly those. skip comes first, so a child with no Enabled (a Folder, a script) is never read. Run
+-- again while hidden, it takes a gui its owner turned back on too.
 function PhotoRules.hold(held: { [any]: boolean }, guis: { any }, skip: (any) -> boolean)
 	for _, gui in guis do
-		if gui.Enabled and not skip(gui) then
+		if not skip(gui) and gui.Enabled then
 			held[gui] = true
 			gui.Enabled = false
 		end
@@ -72,7 +75,8 @@ end
 
 -- the core UI's state by type (get(t) for each of types), then all of it off (set(all, false)); coreBack puts each
 -- type back as it was
-function PhotoRules.coreOff(types: { any }, get: (any) -> boolean, set: (any, boolean) -> (), all: any): { [any]: boolean }
+function PhotoRules.coreOff(types: { any }, get: (any) -> boolean, set: (any, boolean) -> (), all: any)
+	: { [any]: boolean }
 	local was = {}
 	for _, t in types do
 		was[t] = get(t)
