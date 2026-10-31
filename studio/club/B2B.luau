@@ -29,6 +29,10 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
+--   B2B.djSpeed(eventOn, key, hard, target)       -- a DJ's animation speed target: target (Kit.ClubLife.DjHardSpeed)
+--                                                 -- while the event is on or the playing track's key is in the hard
+--                                                 -- set (hard[key], Kit.Sound.Party.Eclipse's keys), else 1; ClubLife
+--                                                 -- and ClubDance lock it to the beat (DanceTempo.lock)
 --   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
 --                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
 --   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
@@ -185,6 +189,13 @@ end
 
 function B2B.primaryAt(times: { number }, t: number, first: number, n: number): number
 	return (first - 1 + B2B.passed(times, t)) % n + 1
+end
+
+function B2B.djSpeed(eventOn: boolean, key: string?, hard: { [string]: boolean }, target: number): number
+	if eventOn or (key ~= nil and hard[key] == true) then
+		return target
+	end
+	return 1
 end
 
 function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number

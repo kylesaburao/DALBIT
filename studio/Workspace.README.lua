@@ -1829,6 +1829,19 @@ does not build them, so the Building snapshot is unchanged.
         of the sidestep by 0.12), so the sidestep stays on the gap's line
         to x 232 before turning up the booth: the booth is unchanged. Outside the
         event Hina is the DJ alone, as before.
+  DJ speed     The DJs' animations (DjLoops, DjReacts, StintMove, the
+        drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
+        faster while Event is true or the playing ECLIPSE track is in
+        the hard set (Kit.Sound.Party.Eclipse): the target is
+        Kit.ClubLife.DjHardSpeed 1.4 (B2B.djSpeed, else 1), snapped to
+        the beat: ClubLife's djRate(npc, move) is the one source, giving
+        DanceTempo.lock(move, the track's BPM, target) (b1's
+        ReplicatedStorage.DalbitClub.DanceTempo: the move tempo-synced
+        times the beat lock nearest 1.4, 1.5) when that module is there,
+        else the target raw. A move playing picks up the new rate when
+        the event or the track changes. Once b1's ClubDance plays the
+        dances it applies the same lock to the DJs' dances (env.djSpeed),
+        once.
   Early DJs    Before an auto event night (brief 18 item 24), each B2B
         DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
         time drawn once a night inside EarlyHours (1 to 3 in-game hours)
