@@ -1,14 +1,15 @@
 -- Offline tests for the food loop's runtime rules at the grill tables (phase 6b1): FoodRules (a table's grill size by
 -- its seats, its empty setting's name, a basket as the kitchen's classes, a ticket's part of a basket, the panel's state
--- words, the meal's id and its rule), Tables' registry with plain stand-ins (seat lookup, sizes, a key taken twice),
--- Setting's hide and restore bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it
--- sends), and Kit.Food.Table against the vocabularies it maps between. Kit and Plan are passed in as source text and
--- loaded in a shim environment (as tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo
--- root:
+-- words, the meal's id and its rule, a tablet place's record), Tables' registry with plain stand-ins (seat lookup, sizes,
+-- a key taken twice, the tablet places beside the grills), Setting's hide and restore bookkeeping and the flair store,
+-- FoodBus' gift (refused without a rule, the payload it sends), and Kit.Food.Table against the vocabularies it maps
+-- between. Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local FoodRules = require("../FoodRules")
+local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
 local FoodBus = require("../../../../npc/FoodBus")
@@ -100,7 +101,11 @@ local T = {
 	SettingPrefix = "TableSetting_",
 	KitchenClass = { Drink = "Drink", Dessert = "Plate", MeatThin = "MeatSet", Set = "MeatSet", Stew = "Stew" },
 	TicketState = { Held = "Sent", Cooking = "Cooking", Carried = "OnItsWay" },
+	TabletPlaceAttribute = "Place",
+	TabletPlaceKeyAttribute = "Key",
 }
+-- the tests' own Kit.Food.Menu stand-in for the tablet places: the places and the longest key
+local MENU = { Places = "Grill,Cart,Jeongja", MaxKeyLength = 8 }
 local GRILL = { Capacity = { Small = 6, Large = 12, Trench = 6 } }
 local NAMES = { Tag = "DalbitGrill", Key = "GrillKey", Size = "GrillSize", Seats = "Seats" }
 local ITEMS = {
@@ -147,6 +152,87 @@ test("stateWord: a ticket's state as the panel's word; Served and unknown have n
 	eq(FoodRules.stateWord("Served", T, true), nil, "served: off the panel all the same")
 end)
 
+-- ---------------------------------------------------------------- gifts, the check and the tablet's note
+local M = { TableFormat = "TABLE %s", GiftMaxTargets = 3, CheckThanks = "THANK YOU", CheckTotal = "0 WON",
+	TabletOnItsWay = "ORDER ON ITS WAY" }
+
+test("tableName: a numbered table by its number, else its key in capitals with spaces", function()
+	eq(FoodRules.tableName(12, "GrillTable_1_2", M), "TABLE 12")
+	eq(FoodRules.tableName(nil, "Trench_North_3", M), "TRENCH NORTH 3")
+end)
+
+test("giftTargets: seated tables but the sender's own, numbered by number then the rest by key, at most the cap", function()
+	local rows = {
+		{ key = "B", seated = 2, number = 9 },
+		{ key = "A", seated = 0, number = 1 }, -- nobody there
+		{ key = "Own", seated = 4, number = 2 }, -- the sender's
+		{ key = "Z", seated = 1 },
+		{ key = "C", seated = 3, number = 5 },
+		{ key = "Y", seated = 1 },
+		{ key = "D", seated = 1, number = 20 },
+	}
+	local out = FoodRules.giftTargets(rows, "Own", M)
+	eq(#out, 3, "capped at GiftMaxTargets")
+	eq(out[1].key, "C", "number 5 first")
+	eq(out[1].name, "TABLE 5")
+	eq(out[1].seated, 3)
+	eq(out[2].key, "B", "then 9")
+	eq(out[3].key, "D", "then 20; the unnumbered fall past the cap")
+	M.GiftMaxTargets = 10
+	out = FoodRules.giftTargets(rows, "Own", M)
+	eq(#out, 5, "the five seated tables but the own")
+	eq(out[4].key .. out[5].key, "YZ", "unnumbered by key after the numbered")
+	eq(out[4].name, "Y", "an unnumbered table is named by its key")
+	eq(#FoodRules.giftTargets(rows, nil, M), 6, "no own table: all six seated")
+	M.GiftMaxTargets = 3
+end)
+
+test("giftSignature changes with the switch, the tables and their seated counts", function()
+	local a = { { key = "A", seated = 1 } }
+	local sig = FoodRules.giftSignature(true, a)
+	truthy(sig ~= FoodRules.giftSignature(false, a), "on or off")
+	truthy(sig ~= FoodRules.giftSignature(true, { { key = "A", seated = 2 } }), "a diner more")
+	truthy(sig ~= FoodRules.giftSignature(true, { { key = "B", seated = 1 } }), "another table")
+	eq(sig, FoodRules.giftSignature(true, { { key = "A", seated = 1, name = "other words" } }), "names do not count")
+end)
+
+test("giftRefusal: not seated, or the sender's own table; any other table passes", function()
+	eq(FoodRules.giftRefusal(nil, "A"), "NotSeated")
+	eq(FoodRules.giftRefusal("A", "A"), "OwnTable")
+	eq(FoodRules.giftRefusal("A", "B"), nil)
+end)
+
+test("finished: an empty level, an empty glass or a plate with no pieces left; anything with some left stays", function()
+	local levels = { "Full", "Half", "Little", "Empty" }
+	eq(FoodRules.finished("Empty", nil, nil, levels), true, "an empty dish")
+	eq(FoodRules.finished("Little", nil, nil, levels), false, "a little left")
+	eq(FoodRules.finished(nil, 0, nil, levels), true, "an empty glass")
+	eq(FoodRules.finished(nil, 0.3, nil, levels), false, "a third of a glass")
+	eq(FoodRules.finished(nil, nil, 0, levels), true, "no pieces left")
+	eq(FoodRules.finished(nil, nil, 4, levels), false, "pieces left")
+	eq(FoodRules.finished(nil, nil, nil, levels), false, "a model with none of the three (the gift card)")
+end)
+
+test("tabletNote: the check's words over the tray's, nothing otherwise", function()
+	eq(table.concat(FoodRules.tabletNote(true, true, M) :: any, "|"), "THANK YOU|0 WON", "checked wins")
+	eq(table.concat(FoodRules.tabletNote(true, false, M) :: any, "|"), "ORDER ON ITS WAY")
+	eq(FoodRules.tabletNote(false, false, M), nil)
+end)
+
+test("grillSpots: pieces wholly on the pan's circle or the section's rectangle, the denser lattice, nearest first", function()
+	local L, W = 0.8, 0.425
+	eq(#FoodRules.grillSpots(true, 0.96, 0, 0, L, W), 4, "a Small pan holds four")
+	eq(#FoodRules.grillSpots(true, 1.192, 0, 0, L, W), 8, "a Large pan eight")
+	eq(#FoodRules.grillSpots(false, 0, 1, 1, L, W), 8, "a 2 by 2 section")
+	for _, at in FoodRules.grillSpots(true, 1.192, 0, 0, L, W) do
+		local ax, az = math.abs(at.x) + L / 2, math.abs(at.z) + W / 2
+		eq(ax * ax + az * az <= 1.192 * 1.192, true, "every corner on the pan")
+	end
+	local s = FoodRules.grillSpots(false, 0, 4, 1, L, W)
+	eq(s[1].x * s[1].x + s[1].z * s[1].z <= s[#s].x * s[#s].x + s[#s].z * s[#s].z, true, "nearest the centre first")
+	eq(#FoodRules.grillSpots(true, 0.3, 0, 0, L, W), 0, "none fits a pan smaller than a piece")
+end)
+
 test("mealId: <tableKey>:<userId>:<sitting start server ms>", function()
 	eq(FoodRules.mealId("GrillTable_60_123", 42, 1730390400123), "GrillTable_60_123:42:1730390400123")
 end)
@@ -155,6 +241,20 @@ test("mealComplete: a served ticket and a bite or sip, both needed", function()
 	eq(FoodRules.mealComplete({ served = 1, bites = 1 }), true)
 	eq(FoodRules.mealComplete({ served = 3, bites = 0 }), false, "served, nothing eaten")
 	eq(FoodRules.mealComplete({ served = 0, bites = 5 }), false, "bites with nothing served")
+end)
+
+test("tabletPlace: a menu place and a short key make the record; anything else is refused with why", function()
+	local r = FoodRules.tabletPlace({ Place = "Cart", Key = "Cart_1", Other = 3 }, T, MENU)
+	eq(r and r.key, "Cart_1", "its key")
+	eq(r and r.place, "Cart", "its place")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Lounge", Key = "L_1" }, T, MENU)), "BadPlace", "not a menu place")
+	eq(select(2, FoodRules.tabletPlace({ Key = "L_1" }, T, MENU)), "BadPlace", "no place")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Grill,Cart", Key = "L_1" }, T, MENU)), "BadPlace", "a list is no place")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Cart" }, T, MENU)), "BadKey", "no key")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Cart", Key = "" }, T, MENU)), "BadKey", "an empty key")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Cart", Key = 7 }, T, MENU)), "BadKey", "a number")
+	eq(select(2, FoodRules.tabletPlace({ Place = "Cart", Key = "Jeongja_1" }, T, MENU)), "BadKey", "nine characters")
+	eq((FoodRules.tabletPlace({ Place = "Jeongja", Key = "Jeong_12" }, T, MENU) :: any).key, "Jeong_12", "eight is enough")
 end)
 
 -- ---------------------------------------------------------------- Tables (the pure core, stand-ins)
@@ -189,6 +289,83 @@ test("Tables: a key taken by a second Part keeps the first; removing a grill fre
 	eq(Tables.grillOf("Soban"), nil, "its record gone")
 end)
 
+test("Tables: a tablet place's seats answer with its key; it has no grill and is not among the grills", function()
+	Tables.configure(T, GRILL, NAMES, MENU)
+	Tables.reset()
+	local g1, c1, c2 = { Name = "G1" }, { Name = "C1" }, { Name = "C2" }
+	local anchor = { Name = "TabletPlace" }
+	Tables.add("GrillTable_1_1", { Name = "PartA" }, { g1 }, "Small")
+	eq(show(Tables.setPlaces({ { key = "Cart_1", place = "Cart", anchor = anchor, seats = { c1, c2 } } })), "",
+		"nothing refused")
+	eq(Tables.ofSeat(c2), "Cart_1", "a cart stool")
+	eq(Tables.ofSeat(g1), "GrillTable_1_1", "the grill's seat")
+	eq(Tables.grillKeyOf(c1), nil, "no grill key at a cart stool")
+	eq(Tables.grillKeyOf(g1), "GrillTable_1_1", "the grill key at the grill")
+	eq(#Tables.seatsOf("Cart_1"), 2, "its seats")
+	eq(Tables.placeOf("Cart_1"), "Cart", "its place")
+	eq(Tables.placeOf("GrillTable_1_1"), nil, "a grill has no place of its own")
+	eq(Tables.anchorOf("Cart_1"), anchor, "its Attachment")
+	eq(Tables.grillOf("Cart_1"), nil, "no grill")
+	eq(Tables.size("Cart_1"), nil, "no size")
+	eq(Tables.partOf("Cart_1"), nil, "no Part")
+	eq(Tables.modelOf("Cart_1"), nil, "no Model")
+	eq(Tables.plane("Cart_1"), nil, "no plane")
+	eq(table.concat(Tables.all(), ","), "GrillTable_1_1", "only the grill among the grills")
+	eq(table.concat(Tables.places(), ","), "Cart_1", "the places")
+end)
+
+test("Tables.ofSeat: each bar's stools give its TabletPlace Key (the keys Eat's pick holds a drink to)", function()
+	Tables.configure(T, GRILL, NAMES, MENU)
+	Tables.reset()
+	local list, stools = {}, {}
+	for i, key in { "GlassBar_1", "Umbra_1", "Eclipse_1", "Cart_1" } do
+		stools[key] = { { Name = key .. "_a" }, { Name = key .. "_b" } }
+		table.insert(list, { key = key, place = "Cart", anchor = { Name = "TabletPlace" .. i }, seats = stools[key] })
+	end
+	eq(show(Tables.setPlaces(list)), "", "nothing refused")
+	for key, seats in stools do
+		eq(Tables.ofSeat(seats[1]), key, "a stool at " .. key)
+		eq(Tables.ofSeat(seats[2]), key, "another stool at " .. key)
+		eq(Tables.grillKeyOf(seats[1]), nil, "no grill at " .. key)
+	end
+	eq(table.concat(Tables.places(), ","), "Cart_1,Eclipse_1,GlassBar_1,Umbra_1", "the four places")
+end)
+
+test("Tables: a place may not take a grill's key or another place's; a grill may not take a place's; gone frees seats", function()
+	Tables.configure(T, GRILL, NAMES, MENU)
+	Tables.reset()
+	local g1, a1, b1, j1 = { Name = "G1" }, { Name = "A1" }, { Name = "B1" }, { Name = "J1" }
+	local first, second, jeongja = { Name = "First" }, { Name = "Second" }, { Name = "Jeongja" }
+	Tables.add("Soban", { Name = "PartS" }, { g1 }, "Small")
+	local refused = Tables.setPlaces({
+		{ key = "Soban", place = "Cart", anchor = jeongja, seats = { j1 } },
+		{ key = "Bar_1", place = "Cart", anchor = first, seats = { a1 } },
+		{ key = "Bar_1", place = "Cart", anchor = second, seats = { b1 } },
+	})
+	eq(show(refused), "Bar_1=taken,Soban=taken", "the grill's key and the second Bar_1")
+	eq(Tables.ofSeat(j1), nil, "the refused place's seat is at no table")
+	eq(Tables.ofSeat(g1), "Soban", "the grill keeps its key")
+	eq(Tables.anchorOf("Bar_1"), first, "the first Bar_1 kept")
+	eq(Tables.ofSeat(b1), nil, "the second's seat is at no table")
+	-- the registered one is kept even when another with its key comes first in a later pass
+	Tables.setPlaces({
+		{ key = "Bar_1", place = "Cart", anchor = second, seats = { b1 } },
+		{ key = "Bar_1", place = "Cart", anchor = first, seats = { a1 } },
+	})
+	eq(Tables.anchorOf("Bar_1"), first, "still the first")
+	local again, why = Tables.add("Bar_1", { Name = "PartB" }, {}, "Small")
+	eq(again, nil, "a grill refused a place's key")
+	eq(why, "taken")
+	-- a pass without it: the place goes and its seats are free; a changed seat list is taken again
+	Tables.setPlaces({ { key = "Jeongja_1", place = "Jeongja", anchor = jeongja, seats = { j1 } } })
+	eq(Tables.ofSeat(a1), nil, "the gone place's seat is free")
+	eq(Tables.anchorOf("Bar_1"), nil, "the gone place")
+	eq(Tables.ofSeat(j1), "Jeongja_1", "the new place's seat")
+	Tables.setPlaces({ { key = "Jeongja_1", place = "Jeongja", anchor = jeongja, seats = { j1, a1 } } })
+	eq(Tables.ofSeat(a1), "Jeongja_1", "a seat added to its list")
+	eq(table.concat(Tables.places(), ","), "Jeongja_1", "one place")
+end)
+
 -- ---------------------------------------------------------------- Setting (the bookkeeping, stand-ins)
 test("Setting: hide hides all but the kept names and remembers exact values; restore puts them back", function()
 	local plate = { Name = "Plate", Transparency = 0, CanQuery = true }
@@ -208,16 +385,14 @@ test("Setting: hide hides all but the kept names and remembers exact values; res
 	eq(glass.CanQuery, false, "glass back to its own query")
 end)
 
-test("Setting: flair is stored per player, cleared by nil; builders by slot", function()
+-- (flair builders are the clients' TableDetail.flair registry, brief 22 item 22)
+test("Setting: flair is stored per player, cleared by nil", function()
 	local p = {}
 	local set = { Chopsticks = "Gold", Cup = "Moon" }
 	Setting.equip(p, set)
 	eq(Setting.flairOf(p), set)
 	Setting.equip(p, nil)
 	eq(Setting.flairOf(p), nil)
-	local fn = function() end
-	Setting.flairBuilder("Tongs", fn)
-	eq(Setting.builders.Tongs, fn)
 end)
 
 -- ---------------------------------------------------------------- FoodBus' gift
@@ -288,6 +463,77 @@ test("Kit: both grill sizes FoodRules gives have a capacity; the tablet stays on
 	truthy(Kit.Food.Grill.Capacity[FoodRules.sizeOf(Kit.Food.Table.LargeSeats, Kit.Food.Table)], "Large")
 	truthy(Kit.Food.Grill.Capacity[FoodRules.sizeOf(Kit.Food.Table.LargeSeats - 1, Kit.Food.Table)], "Small")
 	truthy(Kit.Food.Table.PlatePieces <= Kit.Food.Grill.Capacity.Small, "a meat plate fits a small grill")
+end)
+
+test("Kit: the tablet place's names are strings; its tag and key are not a grill's; a test place makes a record", function()
+	local K = Kit.Food.Table
+	for _, name in { "TabletPlaceTag", "TabletPlaceName", "TabletPlaceAttribute", "TabletPlaceKeyAttribute",
+		"TabletPlaceSeats" } do
+		eq(type(K[name]), "string", "Kit.Food.Table." .. name)
+	end
+	truthy(K.TabletPlaceTag ~= Kit.Grills.Tag, "its own tag")
+	truthy(K.TabletPlaceAttribute ~= K.TabletPlaceKeyAttribute, "the place and the key are two attributes")
+	local places = string.split(Kit.Food.Menu.Places, ",")
+	for _, place in places do
+		local attrs = { [K.TabletPlaceAttribute] = place, [K.TabletPlaceKeyAttribute] = place .. "_1" }
+		truthy(FoodRules.tabletPlace(attrs, K, Kit.Food.Menu), "a tablet place at " .. place)
+	end
+end)
+
+test("Kit: the gift, check and tablet words are capitals with no middle dot; the remotes are distinct; the card's text fits", function()
+	local K = Kit.Food.Menu
+	for name, value in K do
+		if type(value) == "string" and (string.find(name, "^Gift") or string.find(name, "^Check") or string.find(name, "^Tablet")
+			or name == "SendText" or name == "TableFormat" or name == "SeatedFormat") and not string.find(name, "^Remote") and name ~= "TabletNoteState" then
+			local words = string.gsub(value, "%%%a", "") -- a format's placeholders are not words
+			truthy(words == string.upper(words), name .. " is not in capitals")
+			truthy(not string.find(value, "\u{B7}"), name .. " has a middle dot")
+		end
+	end
+	local seen = {}
+	for name, value in K do
+		if string.find(name, "^Remote") then
+			truthy(not seen[value], "remote " .. value .. " twice")
+			seen[value] = true
+		end
+	end
+	truthy(K.GiftGap > 0 and K.GiftMaxTargets > 0, "the gift limits")
+	truthy(string.find(Kit.Food.Models.GiftCard.Format, "%%s"), "the card's format takes a name")
+	local cardWords = string.gsub(Kit.Food.Models.GiftCard.Format, "%%%a", "")
+	truthy(cardWords == string.upper(cardWords), "the card's words are capitals")
+	for _, state in string.split(K.States, ",") do
+		truthy(type(K["State" .. state]) == "string", "no word for " .. state)
+	end
+	truthy(table.find(string.split(K.States, ","), K.TabletNoteState), "the tablet's note state is a state")
+end)
+
+test("Kit.Food.Detail: Cut and Class are Grill's names; the near test's values; a slab per cut, a simple recipe per sized piece", function()
+	local D = Kit.Food.Detail
+	eq(D.Attr.Cut, Grill.ATTR.Cut, "Cut")
+	eq(D.Attr.Class, Grill.ATTR.Class, "Class")
+	eq(D.Attr.FoodKind, Kit.Food.Eat.KindAttribute, "FoodKind")
+	eq(D.Attr.Pieces, Kit.Food.Table.PiecesAttribute, "Pieces")
+	eq(D.Radius, 50, "the user's DetailRadius")
+	truthy(D.Hysteresis > 0 and D.ScanSeconds > 0, "hysteresis and the scan's beat")
+	-- the thin cut: two 0.014 crusts and a 0.008 band (Kit.Food.Models.Cuts.thin)
+	truthy(math.abs(D.SlabT.thin - 0.036) < 1e-9, "the thin slab is the cut's own 0.036")
+	for name in Kit.Food.Models.Cuts do
+		truthy(D.SlabT[name] and D.SlabT[name] > 0, "no slab for the " .. name .. " cut")
+	end
+	for _, recipe in { "Plate", "Banchan", "SojuGlass", "BeerGlass", "SojuBottle", "StewPot" } do
+		local s = D.Simple[recipe]
+		truthy(s and s.R > 0 and s.H > 0 and s.Finish, recipe .. "'s simple size and finish")
+	end
+	truthy(D.Simple.MeatPlate.T > 0 and D.Simple.MeatPlate.Finish, "the meat plate's simple slab")
+	local seen = {}
+	for _, name in D.Attr do
+		truthy(not seen[name], "attribute " .. name .. " twice")
+		seen[name] = true
+	end
+end)
+
+test("Kit.Food.Eat: sips are counted by recipe, SojuGlass and BeerGlass", function()
+	truthy(Kit.Food.Eat.Sips.SojuGlass and Kit.Food.Eat.Sips.BeerGlass, "the glasses' sips")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

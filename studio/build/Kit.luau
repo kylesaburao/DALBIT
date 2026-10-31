@@ -56,7 +56,7 @@ Kit.Palette = {
 	Lawn = { M.Grass, rgb(98, 124, 72) },
 	Fabric = { M.Fabric, rgb(232, 224, 208), Transparency = 0.15 }, -- cabana cream
 	Glow = { M.Neon, rgb(128, 106, 82) },               -- recessed diffusers only; low value so it never reads as neon
-	Ember = { M.Neon, rgb(110, 52, 28) },               -- under a dark grate only
+	Ember = { M.Neon, rgb(200, 72, 28) },               -- under a dark grate only: a deep orange glow
 	Grate = { M.Metal, rgb(40, 38, 36) },
 	Invisible = { M.SmoothPlastic, rgb(255, 255, 255), Transparency = 1 },
 	Charcoal = { M.Concrete, rgb(86, 82, 78) },         -- lower floor (HWA, UMBRA) walls and ceiling
@@ -98,6 +98,8 @@ Kit.Palette = {
 	                                                   -- cabana cream so the seats read against the pale Oak
 	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
 	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
+	SealRed = { M.SmoothPlastic, rgb(178, 40, 30) },   -- the calligraphy scrolls' seals (낙관) only (the user, brief 21
+	                                                   -- item 18): a vermilion that still reads red in HWA's low light
 	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
 	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
 	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
@@ -272,17 +274,11 @@ Kit.Display = {
 	RingLit = Kit.Palette.LedWhite[2],    -- the lit ring of the selected, queued or active option: full Led
 	RingWidth = 2,                        -- px of a GUI ring and of a panel's edge: a thin line that still reads lit
 	                                      -- on a phone
-	-- The 3D displays' arrow (the lifts' landing and car displays, SurfaceGuis), drawn in dots: rows top to bottom,
-	-- comma-separated, "#" a lit dot (Led) and "." none, pointing up; the down arrow is the same rows bottom to top.
-	-- Each dot is square, the arrow's height over its rows. Screen UI draws no dots: its glyphs are rounded bars
-	-- (GlyphWeight below).
-	Arrow = "...#...,..###..,.#####.,#######,..###..,..###..,..###..",
-	-- The 3D car panels' door symbols in the arrow's dots and rows, so they stand beside it: open, two triangles
-	-- pointing out from a centre bar; close, two pointing in to it
+	-- The 3D car panels' door symbols drawn in dots: rows top to bottom, comma-separated, "#" a lit dot (Led) and "."
+	-- none, each dot square: open, two triangles pointing out from a centre bar; close, two pointing in to it
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
-	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
-	                                      -- arrow's glide
+	ArrowPeriod = 1,                      -- seconds of one cycle of every lift arrow's glide while its car rides
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
 	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE, the emote wheel, the MOON panel
 	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
@@ -302,16 +298,25 @@ Kit.Display = {
 Kit.Display.InvertField = Kit.Display.Led -- the field: solid cool white
 Kit.Display.InvertInk = Kit.Palette.Black[2] -- digits, dots and words on it: the house's matte black
 Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a switch, slow enough not to flicker
--- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
--- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
--- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
--- then starts again; the cycle runs on the server clock (workspace:GetServerTimeNow() % ArrowPeriod), so every arrow
--- steps together. Still, it stands at the box's middle.
-Kit.Display.ArrowTravel = 2 / #string.split(Kit.Display.Arrow, ",")
--- ArrowGlide: the screen arrow's slide each ArrowPeriod while moving, a share of its own height. It glides from
+-- The lift arrow (brief 26 item 6, the user: "replace the blocky arrow with a more smooth arrow design"): every lift
+-- arrow (the HUD's, the landing and car displays', the call LEDs' and the call buttons') is one solid triangle with
+-- softly rounded corners, drawn by ReplicatedStorage.DalbitLifts.LiftGui (LiftGui.triangle, LiftGui.draw) as GUI
+-- frames, no image. Its shape is a sharp triangle ArrowAspect as wide as it is tall, grown by ArrowRound of the arrow's
+-- height all round (so its corners are arcs of that radius), the whole ArrowAspect-sided shape filling its box.
+Kit.Display.ArrowAspect = 2 / math.sqrt(3) -- the sharp triangle's width over its height: equilateral, the classic
+                                         -- lift lantern's arrow
+Kit.Display.ArrowRound = 0.12 -- the corners' radius, a share of the arrow's height: soft, still a triangle
+-- ArrowGlide: an arrow's slide each ArrowPeriod while its car rides, a share of its own height. It glides from
 -- ArrowGlide / 2 behind its resting place to ArrowGlide / 2 ahead in its direction, fading in over the first half of
--- the cycle and out over the second (LiftGui.glide), on the server clock as the 3D march; still, it rests in place.
+-- the cycle and out over the second (LiftGui.glide); the cycle runs on the server clock (workspace:GetServerTimeNow()),
+-- so every arrow glides together. Still, or for a player with reduce motion on, it rests in place, full. An arrow's
+-- box is (1 + ArrowGlide) of its height tall, so the glide stays inside it.
 Kit.Display.ArrowGlide = 0.5
+-- CarPulse: seconds of one pulse of a landing display's car number while that car is coming to a hall call there
+-- (brief 26 item 3): full Led, dimmed CarPulseDim of the way toward the screen's field, and back. Steady at full for a
+-- player with reduce motion on
+Kit.Display.CarPulse = 1.2 -- an unhurried throb: calls attention across the hall, never an alarm
+Kit.Display.CarPulseDim = 0.7 -- the dim end: plainly fading, never gone
 
 -- The spacing system: every screen UI's spacing and box sizes are whole multiples of Unit, px at ReferenceHeight (the
 -- viewport height they are drawn for); each UI scales them together by its UIScale, the viewport's height over
@@ -337,8 +342,8 @@ do
 	D.SliderHitHeight = 8 * U -- a slider's touch area; its rail sits across it
 	D.KnobSize = 5 * U        -- a slider knob's diameter
 	D.CornerRadius = 3 * U    -- a panel's corners; buttons, chips and discs are fully round
-	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's arrow and door symbols (round
-	                          -- ended) and the settings gear's ring
+	D.GlyphWeight = U         -- a drawn glyph's bar, as thick as one step: the lift HUD's door symbols (round ended)
+	                          -- and the settings gear's ring
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -2406,7 +2411,10 @@ Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on t
 -- seat's Fabric)
 Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
 Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
-Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- water pitchers
+-- every grill's well plate: a dark charcoal steel a shade over the cabinet's Hood black, so the well still reads as
+-- metal (the user, brief 22 item 24; Kit.Finish.LiftDoorDark is the dark Metal precedent)
+Kit.Finish.GrillWell = { M.Metal, rgb(48, 48, 50) }
 Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
 -- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
 Kit.Finish.DiningBench = Kit.Palette.Oak
@@ -2470,6 +2478,28 @@ Kit.Motion.SmokeLife = (Plan.HOOD_Z[1] - Plan.TABLE_TOP_Z - Plan.TABLE_TOP_T) / 
                                      -- puff lives: it rises from the top to the hood's rim
 Kit.Motion.SmokeSize = 0.8           -- a puff's size
 Kit.Motion.SmokeTransparency = 0.9   -- fainter than the stone pots' steam
+-- grill embers (brief 22 item 20; the client motion script's Ember effect: every FlickerTag part named EmberName, the
+-- grill tables' and the communal trench's). Lit while anyone sits at the grill's table, and always near the player
+-- where the ember has no table (the trench); a calm steady glow at EmberColor otherwise and with reduce motion on.
+Kit.Motion.EmberName = "Ember"                  -- the name that marks a grill's ember bed among the FlickerTag parts
+Kit.Motion.SeatedAttribute = "SizzleAt"         -- the attribute Furniture.seatResponse sets on a grill table's model: its
+                                                -- Seats are the ones whose occupancy lights the grill
+Kit.Motion.EmberColor = Kit.Palette.Ember[2]    -- an ember bed's rest colour: the script sets it, so an ember built
+                                                -- with an older Palette glows the same
+Kit.Motion.EmberDriftColor = Color3.fromRGB(228, 96, 34) -- the hotter orange a lit ember drifts toward
+Kit.Motion.EmberDriftRate = 0.4                 -- noise steps a second of the colour's drift: slow, under FlickerRate
+Kit.Motion.EmberLightRate = 3                   -- noise steps a second of the EmberLight's flicker: half FlickerRate
+Kit.Motion.EmberLightDip = 0.12                 -- a lit ember's light falls by this share of its rest brightness at most:
+                                                -- fainter than FlickerMin's dip
+Kit.Motion.EmberEase = 1.5                      -- seconds an ember takes to go from calm to lit and back
+Kit.Motion.EmberSparkRate = 2                   -- sparks a second off one grill: sparse
+Kit.Motion.EmberSparkSpeed = 0.4                -- studs a second they rise
+Kit.Motion.EmberSparkLife = (Kit.Detail.EMBER_PIT - Kit.Detail.GRATE_DROP) / Kit.Motion.EmberSparkSpeed -- seconds each
+                                                -- lives: it rises no further than the grate's top (from the bed's
+                                                -- surface), fading out over the second half
+Kit.Motion.EmberSparkSize = 0.09                -- a spark's size: a fleck
+Kit.Motion.EmberSparkColor = Color3.fromRGB(255, 222, 130) -- a spark's glow: pale, to read against the ember bed
+Kit.Motion.EmberSparkSpread = 25                -- degrees a spark's course strays from straight up
 -- (section end: Build/Dining)
 -- ======================================================================================================
 
@@ -4726,8 +4756,13 @@ function Joint.coplanar(records, opts)
 	local buckets, nFaces = {}, 0
 	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
 	local spread = {}
+	-- the string keys' numbers (the normal's, the slab's) have "+ 0": a negated axis carries -0 components, and a
+	-- face's offset can come out -0, which round and floor keep and tostring writes "-0", a bucket apart from its
+	-- 0 twin (and one no lookup reaches, as slab + ds comes out 0). The cell keys floor c +- e with e at least tol,
+	-- never -0, and the levelGrids' number keys hold -0 and 0 as one
 	local function nkey(n)
-		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+		local x, y, z = math.round(n[1] / tol) + 0, math.round(n[2] / tol) + 0, math.round(n[3] / tol) + 0
+		return x .. "," .. y .. "," .. z
 	end
 	local faces = {}
 	for idx, r in records do
@@ -4740,7 +4775,7 @@ function Joint.coplanar(records, opts)
 					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
 						hv = r.size[k] / 2, d = vdot(n, c) }
 					f.key = nkey(n)
-					f.slab = math.floor(f.d / tol)
+					f.slab = math.floor(f.d / tol) + 0
 					nFaces += 1
 					f.id = nFaces
 					table.insert(faces, f)
@@ -5355,6 +5390,11 @@ Kit.ClubLife = {
 	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
 	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
 	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- inside ECLIPSE (clubBox, vestibule included) every stick takes ClubRig's wash colour (StickColor, below, and
+	-- StickLightColor are the colours it fades back to outside)
+	StickFade = 0.6,            -- seconds a stick takes to fade between its own colour and the wash across the boundary
+	StickScan = 1,              -- seconds between the client's looks for sticks (StickColor, each client)
+	StickWashAttribute = "WashColor", -- the client-local attribute ClubRig writes on ReplicatedStorage.ClubLife: its wash
 	-- the chance a crowd dancer who is no clubber picks the sticks up as a dancing stint starts, keeping them for the
 	-- stint: a few lit hands across a normal night's floor (about one dancer in seven), about one in three in the
 	-- event, its peak night (ClubDance.stickChance). A stint already running when the event starts keeps its draw;
@@ -5682,6 +5722,8 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
+-- the sticks' own colour outside ECLIPSE, the Neon stick's (StickFinish is { material, colour }); the clients read it
+Kit.ClubLife.StickColor = Kit.ClubLife.StickFinish[2]
 -- no bounce for the DJs' deck loops: their hands work the decks or rest on the console's top, and the root's dip would
 -- sink them into it; each gear loop dips on the beat itself (studio/anim/build_anims.py checks every gear loop is here)
 Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
@@ -5722,12 +5764,14 @@ do
 	for _, name in CL.BounceSkip do
 		assert(CL.Anim[name], "Kit.ClubLife.BounceSkip." .. name .. ": not a Kit.ClubLife.Anim key")
 	end
+	assert(CL.StickFade > 0 and CL.StickScan > 0, "Kit.ClubLife.StickFade, StickScan: not positive seconds")
 	CL.Client.BounceSkip = table.concat(CL.BounceSkip, ",")
 	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
 	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
 	for _, key in { "MaxRate", "DoubleStep", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
-		"BounceDecay", "BounceScan", "CrowdFolder" } do
+		"BounceDecay", "BounceScan", "CrowdFolder", "StickName", "StickFade", "StickScan", "StickWashAttribute",
+		"StickColor", "StickLightColor" } do
 		CL.Client[key] = CL[key]
 	end
 end
@@ -6864,7 +6908,13 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
-	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
+	PromptText = "Call lift",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
+	                            -- (Ways)
+	-- each way's call prompt's keys (Enum.KeyCode names; Ways' 1 up, -1 down): a key of its own, so both of a panel's
+	-- prompts show at once (a ProximityPrompt's default Exclusivity shows one prompt a key) and a press calls one way: E
+	-- (Roblox's prompt key) up and Q down, photo mode's fly up and down (Kit.PhotoMode); a gamepad's X (the prompt
+	-- default) up and Y down
+	CallKeys = { [1] = { key = "E", pad = "ButtonX" }, [-1] = { key = "Q", pad = "ButtonY" } },
 	HeldAttribute = "DoorHeld", -- a car's state attribute (ReplicatedStorage.DalbitLifts.Cars.<car>, bool) the held
 	                            -- strips watch: true while its doors are held open (an NPC party's hold, a reserved
 	                            -- car, a reopen, open past the dwell), false once they start to close; LiftClient
@@ -6923,12 +6973,26 @@ Kit.Lifts = {
 	                            -- pad from its outline to the outermost buttons' centres; its width and height follow
 	                            -- from the buttons (a Button.pitch a column and a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
-	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
-	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
-	                            -- over a down button, the up one left off the top floor and the down one off the bottom
-	                            -- floor; the bank's one hall call has no direction, so both light while it waits
-	CallPrompt = 1,             -- the call prompt's attachment, this far over the call panel's top edge: the prompt
-	                            -- stands above the panel, clear of the buttons' rings, so their lit and dim state reads
+	-- a bank's call panel on its wall between its first two doors (the service lift's beside its door): w along the
+	-- wall, t proud. Its buttons are centred z above the floor at hand height: an up button over a down one a
+	-- Button.pitch apart (the up one left off the top floor, the down one off the bottom), each way's lit while its hall
+	-- call waits. The faceplate's foot is h / 2 under z. Over the buttons, led.gap clear of the upper ring's top as a
+	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
+	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
+	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
+	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
+	-- a one-way panel's row centred): the way's arrow
+	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
+	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
+	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
+	-- than the row, the face's own line padding keeping the digit inside it
+	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
+		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
+			numberWeight = "Bold", numberH = 1.2 } },
+	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
+	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
+	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
 	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
 	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
 	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
@@ -6941,16 +7005,20 @@ Kit.Lifts = {
 		ring = 0.03,            -- the lit ring's width round the cap
 		pitch = 0.5,            -- between buttons' centres, across and up: a ring's width clear of the next ring
 		                        -- several times over
-		mark = 0.7,             -- the mark's box (a floor key, an arrow drawn in dots), a share of the cap's width:
+		mark = 0.7,             -- the mark's box (a floor key, a door symbol drawn in dots), a share of the cap's width:
 		                        -- inside the cap's circle (its inscribed square is 0.707 of it)
+		arrow = 0.4,            -- a call button's arrow (LiftGui's triangle): its height, a share of the cap's width, so
+		                        -- it reads as a lift lantern's arrow with the black cap round it
 		pps = 4 * Kit.Detail.WORDMARK_PPS, -- the marks' SurfaceGui pixels per stud: a cap is a few tenths of a stud
 		                        -- across, so the signs' resolution would draw a mark in about ten pixels; four times
 		                        -- it keeps it sharp at arm's length
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
-	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
-	-- smaller below. The landing display's foot (z0) is set below the table
+	-- SurfaceGui; brief 26 item 2): at the left the car's number (Kit.Lifts.Numbers) large with a small CarUnit label
+	-- after it, a thin rule, then on the right the car's floor with a small FloorUnit after the numeral (none after G:
+	-- LiftGui.floor) and its direction arrow on the top band, the floor's Korean and English names smaller below. The
+	-- columns are shares of the screen's width. The landing display's foot (z0) is set below the table
 	Display = {
 		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
 		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
@@ -6961,10 +7029,20 @@ Kit.Lifts = {
 		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
 		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
 		                        -- take the rest
-		arrow = { 0.15, 0.35 }, -- the arrow's column, shares of the screen's width: its box (Kit.Display's, the top
-		                        -- band tall) stands centred in it
-		number = { 0.35, 0.85 }, -- the floor's column
-		name = { 0.05, 0.95 },  -- the names' line
+		car = { 0.02, 0.14 },   -- the car number's column, the screen's full height: one large figure
+		carUnit = { 0.14, 0.25 }, -- its CarUnit label's column, on the lower part of the screen's height (unitY)
+		rule = 0.265,           -- the rule's centre between the car's side and the floor's
+		ruleW = 0.03,           -- the rule's width, studs: a thin line, a few of the screen's pixels at pps
+		ruleY = { 0.12, 0.88 }, -- the rule's run, shares of the screen's height
+		arrow = { 0.28, 0.42 }, -- the arrow's column: its box (the top band tall, the arrow 1 / (1 + ArrowGlide) of it)
+		                        -- stands centred in it
+		number = { 0.42, 0.8 }, -- the floor's column, its figure against the unit's
+		unit = { 0.8, 0.9 },    -- the floor's FloorUnit column
+		unitY = { 0.5, 0.9 },   -- the small labels' (FloorUnit and CarUnit) run down their row (the top band, the screen):
+		                        -- the lower part, as a counter word sits after a numeral
+		name = { 0.28, 0.98 },  -- the names' line
+		FloorUnit = "층",       -- after a floor's numeral (the user: "so it's clear what the numbers mean"); G has none
+		CarUnit = "호기",       -- after the car's number: the Korean term for a lift car's number (the user's)
 	},
 	-- the directory boards (LiftBuild: one in every lift hall, on the bank Bank's wall between its door Between and
 	-- the next): the displays' look (a black glass faceplate in a brass bezel, a screen inset in it with a self-lit
@@ -7048,6 +7126,8 @@ do
 	local dp = Kit.Lifts.Display
 	dp.z0 = Plan.LIFT_DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap
 	assert(Plan.LIFT_DOOR_H + dp.gap + dp.h < Kit.Lifts.CarH, "Kit: the car's display would reach its ceiling")
+	-- the call LED's resolution, the buttons': its arrows and digits are as small as a cap's mark
+	Kit.Lifts.CallPanel.led.pps = Kit.Lifts.Button.pps
 	Kit.Lifts.Directory.pps = dp.pps -- the directory's screen resolution, the displays'
 end
 -- Studs over the cab's floor a player's root may stand and still count aboard by its place alone (Lifts.aboard: the
@@ -7068,13 +7148,13 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
--- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
--- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
--- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
--- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
--- spans), too little to park a sliding leaf in.
+-- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and
+-- teleport (README section 22); anyone may ride. Runners load trays onto its rack on one floor and servers unload
+-- them on another (ServiceLift). Its landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise
+-- into the wall over the door by DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door
+-- (SVC_LIFT against the doors' spans), too little to park a sliding leaf in.
 Kit.Lifts.Service = {
-	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute; Lifts.depart's bank for a rider)
 	CarName = "ServiceLift",    -- its car's model and state name
 	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
 	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
@@ -7141,6 +7221,28 @@ for _, key in Kit.Lifts.Service.Floors do
 	assert(landing and Kit.Lifts.Service.Doors[landing.face], "Kit: service floor " .. key .. " has no landing door")
 end
 assert(Kit.Lifts.Service.DoorH < Kit.Lifts.CarH, "Kit: the service car's door would reach its ceiling")
+-- Car numbers (brief 26, the user: "Each elevator gets a Car Number"): the passenger cars 1 to 6 by their build index
+-- (CarName .. i: the west bank 1 to 3 from the south, then the east bank 4 to 6), the service car "S". The one source
+-- for every display, call panel LED and NPC wait (Lifts.assignedCar): car name -> its number, as text.
+Kit.Lifts.Service.Number = "S"
+Kit.Lifts.Numbers = { [Kit.Lifts.Service.CarName] = Kit.Lifts.Service.Number }
+for i = 1, #Kit.Lifts.Banks * Plan.LIFTS_PER_BANK do
+	Kit.Lifts.Numbers[Kit.Lifts.CarName .. i] = tostring(i)
+end
+-- Hall calls by direction (brief 26): a call panel's way 1 (up) or -1 (down), named in attributes by Ways. Lifts
+-- publishes every bank's lit hall calls as attributes of ReplicatedStorage.DalbitLifts' HallsName Configuration, one
+-- per bank, floor and way, named <bank>_<floor>_<Ways[way]> (West_150_Up): the assigned car's name (its state's
+-- name under Cars), or "" while the call is lit with no car assigned yet; absent while not lit. An assignment, once
+-- made, never changes until that car opens there (Dispatch's locked hall calls). Each call panel part carries LiftBank
+-- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
+Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+Kit.Lifts.HallsName = "Halls"
+Kit.Lifts.CallLedTag = "LiftCallLed"
+-- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
+-- stamps each call LED row (Hall) and landing display (Hall<Ways[dir]>) with the names it shows
+function Kit.Lifts.hallName(bank: string, floor: string, dir: number): string
+	return bank .. "_" .. floor .. "_" .. Kit.Lifts.Ways[dir]
+end
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
 -- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
 -- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
@@ -7698,8 +7800,10 @@ do
 		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
 	end
 	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
-	-- ReplicatedStorage.ClubLife) and LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values)
+	-- ReplicatedStorage.ClubLife), LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values) and
+	-- the Building's Ambient script (from its attributes, Kit.Motion)
 	Kit.ClubLife.Client.ReduceMotion = C.Prefix .. "ReduceMotion"
+	Kit.Motion.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 	Kit.Lifts.Rumble.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
 -- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
@@ -8062,11 +8166,21 @@ Kit.Npc = {
 	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
 	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
-	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
+	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
+	-- clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
-		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Carry = { Server = true, Bartender = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
+	-- job priorities (Service: the higher is taken first, then the oldest): an NPC party's jobs and tickets; a player's
+	-- tickets, always ahead of the NPCs' (decisions 13 and 45); a player's check (FoodBus.bill) above every other job
+	-- (the director, brief 22: a guest's bill beats clearing and carrying). A worker with nothing in hand, walking to a
+	-- job (to a pickup, waiting at one, or to a table) or back to its post, turns for a waiting job above Player's and
+	-- above its own (the bill), dropping its job back open (Staff.update); a player's ticket turns nobody, so the NPCs'
+	-- trays keep moving at a full house
+	Priority = { Party = 0, Player = 1, Bill = 2 }, -- Party stays 0: Service.post's default for a job with none given
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -8206,8 +8320,9 @@ Kit.Npc = {
 	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
 	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
 	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
-	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
-	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- zones (servers): the service areas covered, and for a bartender its bar's lane (Food.Kitchen.Bar); pickup (servers
+	-- and lane bartenders): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of the
+	-- lower service lift door; Cart: the terrace cart's, where Plan has it); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
 	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
@@ -8331,6 +8446,152 @@ Kit.Npc = {
 		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
+
+-- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
+-- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
+-- built geometry (the doors, the signs on their walls, the hall's pieces, its entry), grouped by the door they face.
+Kit.Npc.Waiting = {
+	-- each lift door's two waiting spots stand at least this far back from its wall, flanking its opening (the user's
+	-- choice, brief 24 item 8; HouseRules.lobbySpots): where a party's first row stands in front of a door
+	-- (Lifts.front), so a path can start there; further out on a wall with a bench between its doors, by the bench's
+	-- depth plus Clear
+	Back = Kit.Lifts.FrontStep,
+	-- a waiting body's half-width (StandRoom is a 1.2x body's width, as Kit.Npc.Manners.Body): a spot's body is
+	-- kept off a sign's span (a call panel, the directory board), and the riders' lane between a door's two waiters is
+	-- its opening less two of these
+	Body = Kit.ClubLife.StandRoom / 2,
+	-- a spot's centre stays this far from the hall's end walls and from every piece standing in the hall: the path
+	-- agent's radius (Kit.Npc.AgentRadius's source), so the body is clear
+	Clear = Kit.ClubLife.AgentRadius,
+	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
+	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
+	Trace = "WaitTrace",
+}
+-- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
+-- hall, the strip from the door wall's face out to the spots' row at its deepest (Back, or past the lobby's benches
+-- between the doors: Plan.LOBBY_BENCH_D plus Clear) and their clearance (Clear), the hall's whole length. Plan rects
+-- { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+do
+	local l, w = Plan.LOBBY, Kit.Npc.Waiting
+	local depth = math.max(w.Back, Plan.LOBBY_BENCH_D + w.Clear) + w.Clear
+	w.Zones = {
+		{ l[1], l[2], l[1] + depth, l[4] },
+		{ l[3] - depth, l[2], l[3], l[4] },
+	}
+end
+-- ======== brief 24 items 5 and 7: NPC walking manners and party formations (NpcWalk, NpcManners, NpcFormation) ========
+-- Read from cfg.Manners by NpcWalk (Life's and Streets' cfg clone Kit.Npc, so they carry it; a cfg without it walks
+-- plainly). The body and walking values come from Kit.ClubLife, their one source (Kit.Npc's copies are set after this
+-- block). Lateral studs are across a walker's heading.
+Kit.Npc.Manners = {
+	-- the attributes on an NPC's model that other walkers read are Kit.Npc.BusyAttribute (a still body, avoided like
+	-- furniture) and CarryAttribute (right of way, never slowed: the food loop has ~5 s of slack at full load), which
+	-- Life sets
+	Body = Kit.ClubLife.StandRoom / 2, -- a standing body's half-width (StandRoom is a 1.2x body's width)
+	WallBuffer = 2,             -- studs between a walker's side and a wall, furniture or railing (the user: "buffer
+	                            -- against walls"); shrinks to what the way's width leaves, so no route closes
+	PassGap = 1,                -- studs between two passing walkers' shoulders: they pass close, never touching
+	CrowdGap = 0.25,            -- studs between bodies in crowd mode: packed, brushing past (the user's club crowd)
+	Probe = 6,                  -- studs a clearance probe looks to each side: half a primary route (12, README section
+	                            -- 4); past it the side is open
+	ProbeWidth = 0.2,           -- studs across a probe's swept column: thin, so it starts clear of what stands by the
+	                            -- walker
+	LookTime = 1,               -- seconds of a stroll ahead in which another body is given way to
+	Cone = 0.5,                 -- the share of a body's speed along the heading past which it counts as coming the
+	                            -- other way or going the same way (60 degrees); between, it is crossing
+	YieldSlow = 0.5,            -- the share of its pace a walker keeps while it yields to a carrier
+	Rays = 6,                   -- casts (and clearance queries) a walker may make in one update: the two side probes,
+	                            -- its waypoint's floor, a steered target's floor, room and way (a member's: its aim's
+	                            -- floor, room and way, and the way to its trail point); past it a check fails safe (the
+	                            -- plain path)
+	ZoneRefresh = 10,           -- seconds between re-reads of the crowd zones' boxes (a swapped Building moves them)
+	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
+	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
+	-- no keep-right, no wide buffer and no formation; avoidance only keeps bodies apart. Each is a name and how its
+	-- box comes from Plan or Kit: box, a function giving the world box (min, max); or lobby, a lift lobby's path as
+	-- Kit.Lifts.Floors gives it, whose model's bounding box it is, found at run time as Lifts finds it (under
+	-- Workspace.Dalbit.Building, else under Workspace)
+	Crowd = {
+		{ name = "Eclipse", box = function()
+			return Kit.clubBox()
+		end },
+	},
+	-- a walking party (NpcFormation; slots across and behind the leader)
+	Formation = {
+		Cols = 3,               -- at most this many abreast (the user: "3: abreast in open space")
+		Pair = 2.5,             -- studs between the centres of two side by side (the user: "about 2.5")
+		RowGap = 3,             -- studs between rows (the user: "two pairs ... about 3 studs apart")
+		Step = 2.5,             -- studs between members of a file: a step behind the last, past a body's width
+		Margin = 0.5,           -- studs a formation keeps inside the free width each side
+		StaggerMin = 1,         -- studs of shift under which a file is single file rather than staggered
+		Staggered = 5,          -- parties this large stagger their full rows (the user: "5 and more: ... staggered")
+		Jitter = { 0.3, 0.5 },  -- studs a member strays from its slot (the user: "about 0.3-0.5"), so it is not drilled
+		LagMax = 0.4,           -- seconds at most a member's moves trail the leader's: a slight, seeded lag
+		CatchUp = 8,            -- studs off its slot past which a member leaves the formation and walks its own path
+		StartWait = 2,          -- seconds a member waits for its leader to start before it walks alone
+		LeaderPace = 0.9,       -- the leader's share of the party's pace, so members behind can close up
+		LeaderWait = 0.5,       -- the leader's share while a member is more than SlotSlack behind its slot
+		SlotSlack = 1.5,        -- studs a member may be off its slot along the way before it hurries or slows
+		AheadSlow = 0.5,        -- the share of the pace a member ahead of its slot walks at, so it drops back
+	},
+}
+do
+	local M, C = Kit.Npc.Manners, Kit.ClubLife
+	-- two passing bodies' centres: their half-widths and the gap
+	M.Pass = 2 * M.Body + M.PassGap
+	-- the room a steered target needs: a body's width and half a passing gap, so the 2-stud gaps between the hall's
+	-- vase plinths (Plan.VASE_PLINTHS) and the 1.4 strip behind them stay refused with a margin
+	M.Room = 2 * M.Body + M.PassGap / 2
+	-- the height over the feet at which a steered body's straight way is checked: a table top's middle, so it meets
+	-- table tops, every vase plinth (under the lowest top, Kit.Detail.VASE_PLINTH_H) and benches' backs, which a ray at
+	-- a root's height passes over, and clears a stair's nosings (half a riser over the line between two treads)
+	M.Low = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T / 2
+	-- the keep-right lane's centre, right of the way's centre: half a pass, so two opposing lanes pass clear
+	M.KeepRight = M.Pass / 2
+	-- in crowd mode bodies keep only their own widths and CrowdGap apart
+	M.Contact = 2 * M.Body + M.CrowdGap
+	-- a still body's speed: under the walk's own threshold
+	M.Moving = C.MovingSpeed
+	-- studs ahead given way to: a stroll's LookTime
+	M.Look = C.WalkSpeed * M.LookTime
+	-- the nearby bodies' buckets: a cell and the eight round it hold everything within Look
+	M.Cell = M.Look
+	-- a walker senses (clearance rays, nearby bodies) every other walk update
+	M.SenseTick = 2 * C.Tick
+	-- within a waypoint's lookahead of its goal a walker heads straight for it, so it arrives within its reach
+	M.FadeNear = C.WaypointLookahead
+	-- a steered walker with no progress for half the re-plan time drops its steering and follows its plain path, so
+	-- the path has its own chance before a re-plan
+	M.PlainTime = C.BlockedTime / 2
+	-- a party's members keep a body's width apart; within two waypoints' gap of its goal a member walks its own last
+	-- leg (round its table, to its spot)
+	M.Formation.Body = C.StandRoom
+	M.Formation.Release = 2 * C.WaypointSpacing
+	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
+	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
+	-- hall's ceiling; the hall's middle walking line keeps its manners
+	for key, floor in Kit.Lifts.Floors do
+		for i, r in Kit.Npc.Waiting.Zones do
+			table.insert(M.Crowd, { name = "Lobby" .. key .. "_" .. i, box = function()
+				local a = Kit.world(r[1], r[2], floor.z)
+				local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
+				return a:Min(b), a:Max(b)
+			end })
+		end
+	end
+	-- the bar queues on the lower floor: each counter with its stools' row (BAR_STOOL_SET out) and a standing body
+	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling
+	local reach = Plan.BAR_STOOL_SET + C.StandRoom
+	for name, r in { BarHwa = Plan.BAR_COUNTER, BarUmbra = Plan.UMBRA_BAR } do
+		table.insert(M.Crowd, { name = name, box = function()
+			local a = Kit.world(r[1] - reach, r[2] - reach, Plan.Z_LOWER)
+			local b = Kit.world(r[3] + reach, r[4] + reach, Plan.Z_LOWER_CEIL)
+			return a:Min(b), a:Max(b)
+		end })
+	end
+end
+-- (section end: NPC walking manners and party formations)
+-- ======================================================================================================
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
 Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
@@ -8470,6 +8731,9 @@ Kit.Streets = {
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
+	MannersOff = "MannersOff_street", -- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, true, has every
+	                            -- street walk walk as before brief 24 (NpcWalk.walkTo's legacy), read at each piece: off
+	                            -- unless a Play run sets it, for an A/B of the manners on the street
 }
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side
@@ -8608,7 +8872,11 @@ Kit.Seats = {
 	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
 	-- whose "Seat" parts are plain Parts) has no Seat
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
-	Name = "SitPrompt",         -- the prompt's name in its seat
+	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
+	                            -- prompts by it: SeatClient)
+	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
+	-- seated player sees no sit prompt
+	ClientAttribute = "SitPromptName",
 	ActionText = "Sit",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
@@ -8933,6 +9201,7 @@ Kit.Food = {
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
 		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		Priority = Kit.Npc.Priority, -- a ticket's jobs: Player for a player's ticket, else Party
 		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
 		                        -- top-up and a dessert; more queue on the rail
 		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
@@ -8969,8 +9238,16 @@ Kit.Food = {
 			Plate = { chance = 0.5, perGuest = 0.25 },
 			Stew = { chance = 0.4, perGuest = 0.25 },
 		},
+		-- the bars' lanes (decisions 19, 24, 29; Kitchen.lane): at a place with a bar (Kit.Food.Menu.BarPlaces) what its
+		-- bar makes (Kit.Food.Menu.BarClasses) is a ticket in the lane Prefix .. place, made at the bar (a Plate job, no
+		-- cook or lift stage) and carried to the seat (a Carry), both jobs in that lane's zone, taken by Role (a
+		-- Kit.Npc.JobRoles role covering the lane in its roster zones). Places and Classes are set below from the menu
+		Bar = {
+			Prefix = "Bar:",
+			Role = "Bartender",
+		},
 	},
-	-- The food models' sizes and finishes (ServerScriptService.DalbitFood.FoodModels). Sizes are studs; most hang off
+	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
 	-- the Detail value of the prop the model replaces, so a model drops into the same footprint.
 	Models = (function()
 		local P, D = Kit.Palette, Kit.Detail
@@ -9014,10 +9291,14 @@ Kit.Food = {
 		-- Flecks: the fat flecks on the faces, counts per side, R the radius range of a round fleck, BlockShare the
 		-- share that are short blocks instead (BlockL their length range, BlockAspect their width over length), T the thickness
 		-- (mostly sunk), Proud how far it stands off the crust.
+		-- the pieces' size against the prop slice and cut (brief 22 item 23, the user's "Mix"): small enough that a grill
+		-- holds about 4 on a Small pan, 8 on a Large and 6 on a trench section, laid flat side by side
+		-- (FoodRules.grillSpots fits them; the grill's capacity is what fits)
+		V.PieceScale = 0.75
 		V.Cuts = {
 			thin = { -- chadolbaegi: a very thin sheet of brisket, wavy, its ends curled
 				Class = "Beef",
-				L = D.SLICE_L, W = D.SLICE_W, -- the footprint of Props.slice, so it replaces one
+				L = D.SLICE_L * V.PieceScale, W = D.SLICE_W * V.PieceScale, -- Props.slice's footprint at PieceScale
 				Segments = 4, Overlap = 1.3,
 				SideT = 0.014, Bands = { { "lean", 0.008 } }, -- 0.036 in all: about half the prop slice's SLICE_T, so it reads as shaved
 				Wave = { Amp = 0.006, Cycles = 1 }, -- the sheet rises and falls Amp (up to twice it, crest to trough) over Cycles waves along L
@@ -9028,7 +9309,7 @@ Kit.Food = {
 			},
 			thick = { -- samgyeopsal: a strip of pork belly, lean and fat in layers, a fat cap along one side, fat seams across
 				Class = "Pork",
-				L = D.CUT_L, W = D.CUT_W * 0.7, -- the cut's length; a strip narrower than Props.cut's block
+				L = D.CUT_L * V.PieceScale, W = D.CUT_W * 0.7 * V.PieceScale, -- a strip narrower than Props.cut's block, at PieceScale
 				Segments = 4, Overlap = 1.15,
 				SideT = 0.03, -- a crust
 				Bands = { -- the belly's layers from the underside up
@@ -9244,6 +9525,29 @@ Kit.Food = {
 			Rows = 3, RowH = 0.016, RowGap = 0.05, RowW = { 0.7, 0.5, 0.6 }, -- faint menu rows on the screen: how many, their height, the gap, their widths as fractions of the screen's
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
+		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		V.TabletNote = {
+			Name = "Note",            -- the SurfaceGui's name on the screen part
+			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
+			Line = 0.06,              -- a line's text height, studs
+			Margin = 0.03,            -- clear of the screen's edge, studs
+			Color = Kit.Display.Led,  -- the lit type's colour
+		}
+		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
+		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		V.GiftCard = {
+			W = 0.34,           -- the card's width, studs (along its fold)
+			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
+			H = 0.17,           -- the fold's height
+			T = 0.008,          -- the paper's thickness
+			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
+			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
+			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
+			Text = 0.045,       -- the lettering's height, studs
+			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
+		}
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -9254,20 +9558,27 @@ Kit.Food = {
 	-- attribute per entry, so every list is comma-separated; the items themselves go as JSON in ItemsAttribute.
 	Menu = {
 		-- what an item may be (MenuData.check)
-		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE", -- the panel's chips, in order (decision 38)
+		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
-		Places = "Grill",       -- where an item may be ordered; the communal trench joins it with the full menu (stage B)
+		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
+		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
+		                    -- (decision 19)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
+		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
-		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		-- the remotes: the folder, the Configuration and its RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
-		RemoteOpen = "OpenMenu",     -- server to client: the table's key, or nil to close
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
-		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
-		RemoteOrders = "Orders",     -- server to client: the table's key and its open orders
+		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
+		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
+		RemoteGift = "Gift",         -- client to server: the table to send to and the item
+		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
@@ -9276,12 +9587,12 @@ Kit.Food = {
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
-		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
+		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
+		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
-		RefillText = "REFILL BANCHAN",
 		CheckText = "CHECK",
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
@@ -9290,6 +9601,24 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
+		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
+		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
+		GiftPickText = "PICK",          -- an item row's chip while picking a gift's item
+		GiftToText = "SEND",            -- a table row's chip while picking its table
+		GiftNoTables = "NO TABLE SEATED TO SEND TO",
+		GiftSent = "GIFT SENT",
+		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		GiftWordNobodySeated = "NOBODY SEATED THERE",
+		GiftWordWrongPlace = "NOT SERVED THERE",
+		GiftWordLocked = "NOT UNLOCKED",
+		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
+		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
+		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
+		CheckTotal = "0 WON",
+		TabletOnItsWay = "ORDER ON ITS WAY", -- the tablet's note while a player's tray is coming
+		TabletNoteState = "OnItsWay",  -- the state (one of States) of a ticket whose tray the tablet announces
 		StateSent = "SENT",
 		StateCooking = "COOKING",
 		StateOnItsWay = "ON ITS WAY",
@@ -9304,7 +9633,8 @@ Kit.Food = {
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
 		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
-		FlashSeconds = 0.6, -- how long REFILL BANCHAN or CHECK stays lit after a press: long enough to read as received
+		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
+		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -9343,11 +9673,23 @@ Kit.Food = {
 		FoodRing = Kit.Detail.PLATE_R + Kit.Detail.RIM_T,
 		FoodPitch = 2 * Kit.Detail.PLATE_R,
 		GrillGap = 0.05,            -- studs between pieces laid on the grill: a sliver of grate shows between them
+		RoundAttribute = "GrillRound", -- on a grill table's runtime grill Part: its cooking area is the pan's circle
 		-- the tablet (decision 39): placed by its grill Part's Kit.Grills.TabletAt (a world CFrame: the foot's centre,
 		-- turned as the diners face); a grill table without one gets its unseated end, the tablet's centre this far in
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
 		-- end. Tuned in Play
 		TabletInset = Kit.Detail.HOST_TABLET_W,
+		-- a tablet place (decisions 24-30; a place with no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja): an
+		-- Attachment named TabletPlaceName and tagged TabletPlaceTag, anywhere in the Workspace; its WorldCFrame is the
+		-- tablet's foot centre turned as its diners face (a grill's TabletAt), its TabletPlaceAttribute a
+		-- Kit.Food.Menu.Places entry (the menu it lists), its TabletPlaceKeyAttribute its key (unique among the grills
+		-- and places: its orders' table key), and its ObjectValue TabletPlaceSeats names its seats (a Folder of
+		-- ObjectValues to the Seats, a grill's Kit.Grills.SeatList shape, or a Folder or Model holding the Seats)
+		TabletPlaceTag = "DalbitTabletPlace",
+		TabletPlaceName = "TabletPlace",
+		TabletPlaceAttribute = "Place",
+		TabletPlaceKeyAttribute = "Key",
+		TabletPlaceSeats = "Seats",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -9468,6 +9810,87 @@ Kit.Food = {
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
+-- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
+-- grill piece; each client builds an entry in full while its table is near (same floor, within Radius) and simple
+-- otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail, FoodRecipes and the TableDetailClient script).
+do
+	local E, T, M, P = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Models, Kit.Palette
+	local D = {}
+	D.Radius = 50 -- studs from the player to a table's centre within which it is built in full (the user's DetailRadius)
+	D.Hysteresis = 10 -- a near table goes simple only past Radius + Hysteresis: a step or two back and forth at the edge
+	                  -- swaps nothing
+	D.ScanSeconds = T.Tick -- seconds between the client's near and far scans (not per frame): the runtime's own beat
+	D.ClientFolder = "DalbitDetail" -- Workspace.<ClientFolder>: the models a client builds, its own, never replicated
+	-- an entry's attributes (TableItems), the table folders' and the client models'. Level, Fill, FoodKind, FoodItem,
+	-- MeatClass, Pieces, GiftFrom and GiftName are the runtime's names; Cut and Class are as Grill.ATTR names them (the
+	-- pure Grill takes no Kit; tests/food.luau checks they agree)
+	D.Attr = {
+		Recipe = "Recipe",   -- the TableDetail recipe that builds the entry
+		Pivot = "Pivot",     -- a CFrame: the piece's foot, turned as Kit.yaw turns a plan yaw
+		Seed = "Seed",       -- the random seed of its build, so every client builds the same piece
+		Held = "Held",       -- true while a server copy of it is in a diner's hand (the clients hide it)
+		Food = "Food",       -- a banchan's food: an index into Kit.Finish.Banchan
+		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
+		Cut = "Cut", Class = "Class",
+		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
+		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point
+		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
+		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
+		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
+	}
+	D.SeatRef = "Seat" -- an entry's ObjectValue naming its diner's Seat
+	-- the flair slots the food's recipes wear (6c's set keys, Setting.equip's): the place glass a Cup, the plate a Plate
+	D.CupSlot, D.PlateSlot = "Cup", "Plate"
+	-- a grill piece's slab (the server's one Part per piece, the far recipe): the cut's L by W by the cut's own
+	-- thickness (its crusts and bands), so the near meat built on it fills it and its flip turns about the meat's middle
+	D.SlabT = {}
+	for name, cut in M.Cuts do
+		local t = 2 * cut.SideT
+		for _, band in cut.Bands do
+			t += band[2]
+		end
+		D.SlabT[name] = t
+	end
+	-- the simple recipes far off: one plain part each, sized from the full model's values, in its main finish (a
+	-- Kit.Food.Models finish: a Palette entry or a composition FoodModels resolves)
+	D.Simple = {
+		Plate = { R = M.Plate.R + M.Plate.BeadT, H = M.Plate.T, Finish = M.Finish.Ceramic },
+		Banchan = { R = M.Banchan.R + M.Banchan.Lip.T - M.Banchan.WallT, H = M.Banchan.H, Finish = M.Finish.Ceramic },
+		SojuGlass = { R = M.Shot.R, H = M.Shot.H, Finish = M.Finish.Glass },
+		BeerGlass = { R = M.BeerGlass.R, H = M.BeerGlass.H, Finish = M.Finish.Glass },
+		SojuBottle = { R = M.Soju.R, H = M.Soju.H, Finish = P.SojuGlass },
+		StewPot = { R = M.Pot.R, H = M.Pot.H, Finish = M.Finish.Pot },
+		-- the stone slab and its inset, one part; a slab per raw piece on it
+		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
+	}
+	Kit.Food.Detail = D
+end
+do
+	-- the bars' lanes (Kit.Food.Kitchen.Bar): the menu's bar places as a set, and its bar classes as the kitchen's
+	local Bar, V, T = Kit.Food.Kitchen.Bar, Kit.Food.Menu, Kit.Food.Table
+	local places, barClasses = string.split(V.Places, ","), string.split(V.BarClasses, ",")
+	Bar.Places, Bar.Classes = {}, {}
+	for _, place in string.split(V.BarPlaces, ",") do
+		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
+		Bar.Places[place] = true
+	end
+	for _, class in barClasses do
+		local kitchen = T.KitchenClass[class]
+		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
+		assert(not Kit.Food.Kitchen.Classes[kitchen].cook, "Kit.Food.Kitchen.Bar: a bar has no cook for " .. kitchen)
+		Bar.Classes[kitchen] = true
+	end
+	-- the kitchen routes by its classes, so a kitchen class is the bar's for every menu class mapped to it, or for none
+	for class, kitchen in T.KitchenClass do
+		assert(not Bar.Classes[kitchen] or table.find(barClasses, class),
+			"Kit.Food.Menu: " .. class .. " shares the bar's kitchen class " .. kitchen)
+	end
+	local roles = Kit.Npc.JobRoles
+	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
+end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
@@ -9481,10 +9904,114 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	assert(#string.split(V.Categories, ",") % V.ChipColumns == 0, "Kit.Food.Menu: the last chip row is short")
 	for _, state in string.split(V.States, ",") do
 		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
 	end
+end
+
+-- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
+-- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
+-- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
+-- centre (the tongs and scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
+-- left (Setting.spot). Pieces are FoodModels' where it has them (plate, banchan, the glass) and SettingModels' for the
+-- rest. Sizes are studs at avatar scale (a plate's radius Kit.Detail.PLATE_R).
+Kit.Food.Setting = {
+	-- the table's layout (SettingLayout): every piece and delivered item a circle on the top, Gap clear of the others
+	-- and of the grill's pan by its rim (Kit.Detail.RIM_T); free spots come from a square grid Pitch apart, nearest the
+	-- grill first; a spot is on the top when rays from Lift above the top, reaching Drop below it, meet an up-facing
+	-- face at its centre and at Rays points round its rim, each at most TopTolerance above the top and TopStep plus
+	-- TopTolerance below it (a table number, the grill, an edge or a gap fails it); a piece stands on the highest face
+	-- under it
+	Gap = 0.06,
+	RimT = Kit.Detail.RIM_T,
+	Pitch = 0.2,
+	Lift = 0.3,
+	Drop = 0.3,
+	TopTolerance = 0.03,
+	-- the table's border band sits this far under the field (Furniture.wellTop: TopBorder tops out 2 INLAY_STEP under
+	-- TopField); a 2-top's field is too narrow past the grill for the centre without it
+	TopStep = 2 * Kit.Detail.INLAY_STEP,
+	Level = 0.9, -- a face counts as the top when its normal's up part is at least this (about 25 degrees off level)
+	Rays = 8,
+	-- the centre: Banchan dishes at a table; at the communal trench TrenchBanchan dishes for every TrenchStools stools
+	-- (decision 43: "banchan every few stools"; the user, brief 22 item 15: 3 for 2)
+	Banchan = 6,
+	-- a table of at most SmallSeats seats takes SmallBanchan (the user, brief 22 item 21: a 2-top's top fits 3 standard
+	-- dishes beside the tool tray and the basket)
+	SmallSeats = 2,
+	SmallBanchan = 3,
+	TrenchBanchan = 3,
+	TrenchStools = 2,
+	BanchanItem = Kit.Food.Table.KitchenClass.Banchan, -- the FoodItem of the setting's dishes (an NPC refill's item)
+	-- a place round its plate, seen by the diner: the utensils on the right lying toward the grill, the glass on the
+	-- left toward the grill, the dipping dish on the left toward the diner (Fore: how far toward the grill or the diner,
+	-- a share of the plate's radius); a piece that will not fit there tries the other side
+	Fore = 0.5,
+	Pieces = {
+		-- Korean flat stainless chopsticks: a grip and a tapered tip each, a fine band near the top
+		Chopsticks = { L = 0.95, GripW = 0.045, TipW = 0.025, T = 0.018, GripShare = 0.42, Gap = 0.025,
+			BandAt = 0.06, BandL = 0.03 },
+		-- the long stainless spoon: an oval bowl (two overlapping discs) on a neck widening to the handle's end
+		Spoon = { L = 0.95, BowlR = 0.075, BowlStep = 0.035, BowlT = 0.02, NeckW = 0.028, EndW = 0.045, T = 0.016,
+			NeckShare = 0.25, NeckBowl = 0.8 }, -- NeckBowl: the bowl's narrower disc, toward the neck, a share of BowlR
+		-- the ceramic utensil rest under the eating ends (Under: its place from their tips, a share of their length): a
+		-- bar with a raised end each side
+		Rest = { L = 0.3, W = 0.07, H = 0.03, EndL = 0.05, EndH = 0.02, Under = 0.2 },
+		-- the dipping dish: two round wells joined, sesame oil with salt in one, a mound of ssamjang in the other
+		Dish = { R = 0.13, H = 0.05, FloorT = 0.015, Bridge = 0.12, OilR = 0.1, OilT = 0.008, SaltR = 0.012, Salt = 4,
+			MoundR = { 0.085, 0.055 }, MoundT = 0.022, Seeds = 3, SeedL = 0.022, SeedW = 0.012 },
+		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
+		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
+		Tongs = { L = 1, ShaftW = 0.06, HeadW = 0.09, HeadShare = 0.3, T = 0.02, Spread = 6, HingeR = 0.035,
+			Ridges = 3, RidgeW = 0.015, RidgeH = 0.008 },
+		Scissors = { L = 0.7, BladeW = 0.05, TipW = 0.02, T = 0.015, BladeShare = 0.55, Open = 10, PivotR = 0.02,
+			LoopR = 0.07, LoopT = 0.018, LoopN = 6 },
+		-- the lettuce basket (ssam): a rattan bowl of slats and a rim, lettuce and perilla leaves standing in it, sliced
+		-- garlic and green chilli on top
+		Basket = { R = Kit.Detail.BASKET_R, H = 0.18, BaseT = 0.025, SlatN = 12, SlatT = 0.025, RimH = 0.03,
+			RimT = 0.035, Lettuce = 6, Perilla = 3, LeafL = 0.32, LeafW = 0.3, LeafT = 0.012, LeafTilt = 36,
+			Garlic = 3, GarlicR = 0.03, GarlicT = 0.01, Chilli = 2, ChilliL = 0.14, ChilliR = 0.015 },
+	},
+	Finish = {
+		Stainless = Kit.Palette.Stainless,
+		Ceramic = Kit.Palette.Ceramic,
+		Band = { Base = Kit.Palette.Stainless, Toward = Kit.Palette.Hood, Mix = 0.35 }, -- the chopsticks' fine band
+		Handle = Kit.Palette.Hood, -- the scissors' loops
+		Tray = Kit.Palette.Walnut, -- the tool rest's board: dark under the stainless tools
+		Oil = { Base = Kit.Palette.Brass, Toward = Kit.Palette.Oak, Mix = 0.4, Material = Kit.Palette.Ceramic[1],
+			Transparency = 0.15, Reflectance = 0.2 }, -- sesame oil: Brass's gold toward Oak, a glossy film
+		Salt = Kit.Palette.Ceramic,
+		Ssamjang = { Base = Kit.Palette.Kimchi, Toward = Kit.Palette.Hood, Mix = 0.55 }, -- a deep red-brown paste
+		Seed = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.5 }, -- toasted sesame
+		Rattan = { Base = Kit.Palette.Oak, Toward = Kit.Palette.Brass, Mix = 0.25 },
+		Lettuce = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Ceramic, Mix = 0.3 },
+		Perilla = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.35 },
+		Garlic = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.2 },
+		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
+	},
+	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
+	-- table's, from the earliest-seated diner who has it
+	Slots = { "Chopsticks", "Cup", "Plate" },
+	TableSlot = "Tongs",
+	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
+	-- none)
+	Simple = {
+		Dish = Kit.Palette.Ceramic,
+		ToolRest = Kit.Palette.Walnut,
+		Basket = Kit.Palette.Greens,
+	},
+}
+do
+	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
+	local S, M = Kit.Food.Setting, Kit.Food.Models
+	local c, t = S.Pieces.Chopsticks, S.Pieces.Tongs
+	local shot = M.Shot
+	local cupR = math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
+	local plateR = M.Plate.R + M.Plate.BeadT
+	S.Chopsticks = Vector3.new(c.L, c.T, 2 * c.GripW + c.Gap)
+	S.Cup = Vector3.new(2 * cupR, shot.H, 2 * cupR)
+	S.Plate = Vector3.new(2 * plateR, M.Plate.T, 2 * plateR)
+	S.Tongs = Vector3.new(t.L, 2 * t.HingeR, 2 * t.HeadW)
 end
 -- ===== section end: phase 6b1 =====
 

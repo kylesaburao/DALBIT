@@ -85,3 +85,24 @@ Answers (2026-10-31)
    the catalogue. The four shop emotes take a second emote-wheel page, MOON. Unowned items stay
    dimmed with their MOON price, and a tap opens SHOP at the item. STAFF see them all undimmed
    (answer 3).
+5. The boutique and the vitrine (the user, 2026-10-31, on builder5's plan crops at 6c-shops
+   73501a9d):
+   - The boutique is in the sunken-market unit (80, -72)-(104, -42) as planned, with the door on the
+     east, the lit fascia 달빛 / MOONLIGHT BOUTIQUE, the six wall vitrines, the counter and clerk in
+     the south-west corner, and two try-on mirrors on the south wall. One change (the user: "Island as one long
+     table"): the 2x2 pedestal island becomes one long, low display table down the middle of the
+     room, laid out with the four flair groups (PLATE, CUP, TONGS, CHOPSTICKS) in a row, keeping
+     6+ stud aisles round it. Re-run the plan checks.
+   - The 151 vitrine goes in the hall's north-east corner (x 76-78, y 147-150), replacing the planter.
+     The case's own light replaces the LiftPlanterSpot.
+6. The boutique's display table (the user, 2026-10-31: "Turn it north-south"): the east-west table
+   came out 6.85 x 2, boxed in by the door's way-in and the west vitrines' aisle. It turns to run
+   north-south, from the HEAD/NECK/PIN aisle to the counter's aisle: about 15-16 long and 3 wide,
+   just west of the door's way-in, with 6+ stud aisles all round and no vitrine moved. The four
+   flair groups sit along it in a row. Measure the real length from the plan, pass the checks,
+   and send a new crop.
+7. The display table's length (the user, 2026-10-31: "Keep 7.4 x 3"): answer 6's "15-16 long" was
+   read off crops rendered at 1.5x scale. The room from the HEAD/NECK/PIN faces to the counter is
+   19.1 studs, so with 6-stud aisles the table is 7.39 x 3, at plan (93.55, -58.09)-(96.55, -50.7),
+   with PLATE, CUP, TONGS and CHOPSTICKS from the south end (6c-shops be60ffb2; crop
+   docs/detail-captures/25-boutique-ns-table.png). The counter and the wall vitrines stay.

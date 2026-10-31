@@ -45,3 +45,29 @@ Extend LiftGui's and hud.luau's tests to the new layout. One Play check in TestP
 scripted participant, and one capture each of a door display and a call panel with its LED lit
 (paths to the director). README section 22, DECISIONS, report.
 ```
+
+Answers after the build (2026-10-31, on builder3's 77272eef and its captures in docs/hwa-captures/b26/)
+7. A locked call and a player aboard (DECISIONS b26-3; the user: "Go on to the call"): a car that
+   arrives with a player still aboard closes and goes on to the call locked to it, with the player
+   inside, as it does when another floor is called. The waiting caller is never held.
+8. LED digits (the user: "Bold LED digits"): at the call LED's size, LabelFont's Medium "1" reads
+   as a bracket. The LED window's car numbers use LabelFont at Bold and a little larger, from a
+   named Kit value. The door and car displays stay Medium.
+9. The door display's layout (the user, 2026-10-31, on a capture of car 5 at 151: "Once again UI
+   design principles are violated ... Text should be on 1 row, not stacked ... There should be
+   margin and padding between sections and within sections"). Every lift display (the door and
+   car displays, and the call LED window) is one row, read left to right:
+   [car number + 호기] | [arrow, while moving] [floor + 층] [the floor's names, 달빛 MOONLIGHT]. The
+   floor's names sit on the same baseline as the floor number, not under it. Spacing comes from
+   the Kit.Display base unit (docs/ops/rules.md, the world-display rule): a margin inside the brass
+   frame, padding inside each section, and an equal gap either side of the divider. No glyph
+   touches the frame, the divider or another text. The type scales down as one to fit the row on
+   the longest floor name (하늘정원 SKY GARDEN), and the number stays the largest. Offline: a
+   layout test that fails any overlap or any gap under the base unit, for every floor and car;
+   one capture each of the longest name and of 151.
+10. The LED when the car is already there (the user, 2026-10-31, a bug: "the indicator stating
+    which elevator to use does not appear, if the elevator to use is already at the floor").
+    Every call that gets a car shows it on the call LED (▲ 3), including a call answered at once
+    by a car already standing at that floor. The LED stays lit while that car's doors are open
+    for the call and clears when they start to close. The same rule applies to the car's door
+    display pulse. Offline test: a call at a floor where a car is idle shows its number.

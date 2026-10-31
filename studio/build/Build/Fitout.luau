@@ -874,7 +874,10 @@ function Fitout.booth(m, r, back, zFloor, f)
 		local len = axis == "x" and q[3] - q[1] or q[4] - q[2]
 		local n = math.floor(len / Plan.SEAT_PITCH)
 		if f.welt then
-			Fitout.cushionRow(m, q, axis, n, zc, zSeat, FACING[facing], { seat = f.cushion, piping = f.welt })
+			-- a side run's cushions stop COPLANAR_SET short of the open end: their welts (WELT_D proud, into the side
+			-- back) would end within COPLANAR_TOL of the side back's end face
+			local row = i > 1 and inset(q, OPPOSITE[back], D.COPLANAR_SET) or q
+			Fitout.cushionRow(m, row, axis, n, zc, zSeat, FACING[facing], { seat = f.cushion, piping = f.welt })
 		else
 			seatRow(m, q, axis, n, zc, zSeat, FACING[facing], f.cushion)
 		end
@@ -1167,7 +1170,8 @@ end
 
 -- Ember trench over rect t, set in a counter whose top is zTop, from zBase (the counter's kick top)
 -- under it: a `stone` bed under the whole hole up to the embers' bottom; an Ember bed EMBER_T thick
--- with its top EMBER_PIT below the counter top; a flush brass rim (decor) round it from the bed up;
+-- with its top EMBER_PIT below the counter top, it and its TrenchEmber light tagged Kit.Motion.FlickerTag (the house's
+-- ambient fire flicker, Build.Ambient); a flush brass rim (decor) round it from the bed up;
 -- a Hood downdraft slot strip along each long side, its top RECESS below the counter top; and Grate
 -- bars (decor) GRATE_BAR square along the trench at GRATE_PITCH across it, their tops GRATE_DROP
 -- below the counter top. opts (phase 5c2, E2): liner (a trough in that finish lining the trench from the embers
@@ -1187,7 +1191,8 @@ function Fitout.emberTrench(m, t, zBase, zTop, stone, opts)
 		Kit.box(m, "DowndraftSlot", q[1], q[2], zBed, q[3], q[4], zTop - D.RECESS, P.Hood)
 	end
 	local ember = Kit.box(m, "Ember", t[1], t[2], zBed, t[3], t[4], zEmber, P.Ember, { decor = true, CastShadow = false })
-	Kit.light(ember, "TrenchEmber")
+	ember:AddTag(Kit.Motion.FlickerTag)
+	Kit.light(ember, "TrenchEmber"):AddTag(Kit.Motion.FlickerTag)
 	local bar = D.GRATE_BAR
 	local mid = L.along and (t[2] + t[4]) / 2 or (t[1] + t[3]) / 2
 	local half = (L.along and t[4] - t[2] or t[3] - t[1]) / 2
@@ -3023,9 +3028,12 @@ function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 		local len = math.sqrt(dx * dx + dy * dy)
 		local nx, ny = -dy / len, dx / len
 		local h = fw / 2
-		Kit.trimRun(m, "ByeongFrame", { { xa, ya, z0 + h }, { xb, yb, z0 + h }, { xb, yb, z1 - h }, { xa, ya, z1 - h } },
+		-- every other panel (frame, panel and art) tops out COPLANAR_SET lower: at each fold the two frames' top rails
+		-- both run through the shared corner, and their tops would share it (their bottoms stand on the floor)
+		local top = z1 - i % 2 * D.COPLANAR_SET
+		Kit.trimRun(m, "ByeongFrame", { { xa, ya, z0 + h }, { xb, yb, z0 + h }, { xb, yb, top - h }, { xa, ya, top - h } },
 			{ nx, ny, 0 }, fw, fw, f.frame, { closed = true })
-		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + z1) / 2, len - fw, D.FABRIC_T, z1 - z0 - 2 * fw,
+		Kit.boxAt(m, "ByeongPanel", (xa + xb) / 2, (ya + yb) / 2, (z0 + top) / 2, len - fw, D.FABRIC_T, top - z0 - 2 * fw,
 			math.deg(math.atan2(dy, dx)), f.panel)
 		if opts and opts.art then
 			-- the face toward the room (away from the wall), read left to right from there
@@ -3045,7 +3053,7 @@ function Fitout.byeongpung(m, r, back, zFloor, f, opts)
 			local s0, s1 = i / n, (i + 1) / n
 			opts.art(m, {
 				origin = Kit.world(ox, oy, z0 + fw), u = Kit.world(ux, uy, 0) - Kit.world(0, 0, 0),
-				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = z1 - z0 - 2 * fw,
+				n = Kit.world(sx, sy, 0) - Kit.world(0, 0, 0), width = w, height = top - z0 - 2 * fw,
 				s0 = reversed and 1 - s1 or s0, s1 = reversed and 1 - s0 or s1,
 			})
 		end

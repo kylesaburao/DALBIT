@@ -8,11 +8,18 @@
 -- they go straight to the pass) and the cooked lane (through a cook first), so a drink never waits for the meat. The
 -- tickets of one order are its batch; the order is done when the last of them is served.
 --
+-- The bars (cfg.Bar, decisions 19 and 24): an order from a place with a bar (spec.place in cfg.Bar.Places) sends what its
+-- bar makes (cfg.Bar.Classes) to a third lane, the bar's, "Bar:<Place>" (cfg.Bar.Prefix .. place): its ticket is made at
+-- the bar (a Plate job) and carried to the seat (a Carry), both in the lane's zone, with no cook or lift stage; what the
+-- bar does not make keeps the kitchen's lanes. Without cfg.Bar, or with no place, every ticket is the kitchen's.
+--
 -- A ticket is {} with these fields (read them; only Kitchen changes them): id, batch, owner (the party's key, or the
--- player's), key (the table's), zone (the table's service area), floor (the table's floor, nil for the main floor),
--- isPlayer, priority (1 for a player's ticket, else 0), items (class -> count), cooks (it has a cook step), lift (it rides
--- the service lift), payload (the caller's, opaque), state, born, times (the milestones' times: released,
--- cooked, plated, loaded, arrived, served).
+-- player's), key (the table's), zone (the table's service area; a bar ticket's is its lane), lane (where it is made:
+-- cfg.Zone, the kitchen, or a bar's lane), place (the order's, or nil), seat (the caller's, opaque: the seat it goes to),
+-- floor (the table's floor, nil for the main floor), isPlayer, priority (cfg.Priority.Player for a player's ticket,
+-- else cfg.Priority.Party), items (class ->
+-- count), cooks (it has a cook step), lift (it rides the service lift), payload (the caller's, opaque), state, born,
+-- times (the milestones' times: released, cooked, plated, loaded, arrived, served).
 --
 -- The ticket's life, one job at a time (Service):
 --   Held       over the table's soft cap: printed on the rail, not yet released to the cooks   (no job)
@@ -23,31 +30,40 @@
 --   Plated     the tray under the heat lamps                                                  (Carry, open; for a
 --              lower-floor tray, Lift, open)
 --   Loading    (lower floor) the pass is loading it into the service lift                    (Lift, taken)
---   InLift     (lower floor) the car rides down                                               (no job; the car's report, or a timer)
+--   InLift     (lower floor) the car rides down                                               (none till the car has the
+--              tray; from then Carry, waiting: posted as it boards, so a lower server walks to the pickup during the
+--              ride and waits there for it; the car's report, or a timer, ends the ride)
 --   Arrived    (lower floor) at the lift's pickup on 150                                      (Carry, open)
 --   Carried    a server has the Carry: walking to the pickup, or from it to the table         (Carry, taken)
 --   Served     delivered: the ticket is gone
--- A Carry is posted once its tray is ready (under the lamps, or arrived on 150), so its taker's pickup step never
--- waits. A job given back (its taker could not reach the place) is open again and the ticket is in the state before.
+-- A Carry is posted once its tray is ready (under the lamps, or arrived on 150), or for a tray riding the service car
+-- as it boards, marked waiting (job.waiting) until the car reports it at the pickup: its taker walks there and waits
+-- (Staff's AtPickup). A job given back (its taker could not reach the place) is open again and the ticket is in the
+-- state before.
 --
 -- The soft cap (decision 13): a table has at most cfg.OpenOrders orders released at once; a further order is Held on
 -- the rail, with no refusal, and released as the table's earlier ones are served. A player's tickets are taken before
 -- the NPCs' at every step, always (the job's priority) and head the rail (Kitchen.rail).
 --
 --   Kitchen.new(q, cfg)             -- an empty kitchen over the service queue q; cfg is Kit.Food.Kitchen
---   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload? }: prints the
---                                   -- order's tickets (the fast lane's, the cooked lane's), returns them; they go to
---                                   -- the rail at once unless the table is at its cap (then Held)
+--   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload?, place?, seat? }:
+--                                   -- prints the order's tickets (the fast lane's, the cooked lane's, the bar's),
+--                                   -- returns them; they go to the rail at once unless the table is at its cap (then Held)
+--   Kitchen.lane(cfg, place)        -- the bar lane of a place with a bar ("Bar:<Place>"), else nil
+--   Kitchen.barMakes(cfg, place, class) -- whether the place's bar makes the class (its tickets go to Kitchen.lane)
 --   Kitchen.served(k, spec, now)    -- an order already on the table (a warm-started party's): its trays as update
 --                                   -- delivers them, served now, no job posted, nothing kept
 --   Kitchen.loaded(k, id, now)      -- the runner's load has ended: the car takes the tray (InLift); update does this
 --                                   -- itself when it sees the Lift job done
---   Kitchen.boarded(k, id, now)     -- the service car has the tray on its rack: the ride timer starts again from now
---   Kitchen.arrive(k, id, now)      -- the service car reports the tray at the pickup on 150: Arrived, its Carry posted.
---                                   -- With no report the ride timer arrives it after cfg.LiftRide + cfg.LiftMargin
+--   Kitchen.boarded(k, id, now)     -- the service car has the tray on its rack: the ride timer starts again from now,
+--                                   -- and its Carry is posted, waiting, so a lower server sets off for the pickup
+--   Kitchen.arrive(k, id, now)      -- the service car reports the tray at the pickup on 150: Arrived, its Carry no
+--                                   -- longer waiting (posted now if it was not). With no report the ride timer arrives
+--                                   -- it after cfg.LiftRide + cfg.LiftMargin
 --   Kitchen.update(k, now)          -- moves the tickets on by their finished jobs and timers, releases Held orders;
 --                                   -- returns the trays delivered since the last call: { { owner, key, ticket, batch,
---                                   -- isPlayer, items, payload, born, lift, times, complete } }, complete true for an order's last tray
+--                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete } },
+--                                   -- complete true for an order's last tray
 --                                   -- (send a party its Served then). Call it every step. Its second result is the
 --                                   -- tickets whose load into the car it saw end this call
 --   Kitchen.claimPlate(k, key, taker, now) -- a guest of the house plates at the pass (6b2's chef, decision 74): takes
@@ -56,9 +72,9 @@
 --                                   -- The taker finishes it with Service.finish (update moves it on as any plate)
 --   Kitchen.unclaim(k, t)           -- a claimed plate given back to the pass, unmarked
 --   Kitchen.drop(k, owner)          -- removes the owner's tickets and their jobs (the party left or went on)
---   Kitchen.rail(k)                 -- the tickets still on the rail (Held to Plating), in the order they will be taken:
---                                   -- those a worker has first, then a player's tickets, then oldest
---   Kitchen.lamps(k)                -- the trays under the lamps (Plated), a player's first, then plated first
+--   Kitchen.rail(k)                 -- the kitchen's tickets still on the rail (Held to Plating), in the order they will
+--                                   -- be taken: those a worker has first, then a player's tickets, then oldest
+--   Kitchen.lamps(k)                -- the kitchen's trays under the lamps (Plated), a player's first, then plated first
 --   Kitchen.get(k, id)              -- a ticket by id, or nil
 --   Kitchen.of(k, owner)            -- the owner's tickets, oldest first
 --   Kitchen.openOrders(k, key)      -- the table's orders released and not yet served
@@ -70,7 +86,8 @@ local Service = require(if script then script.Parent.Service else "./Service")
 local Kitchen = {}
 
 export type Ticket = {
-	id: number, batch: number, owner: any, key: any, zone: string, floor: string?, isPlayer: boolean, priority: number,
+	id: number, batch: number, owner: any, key: any, zone: string, lane: string, place: string?, seat: any,
+	floor: string?, isPlayer: boolean, priority: number,
 	items: { [string]: number }, cooks: boolean, lift: boolean, payload: any, state: string, born: number,
 	times: { [string]: number }, stage: string, job: Service.Job?, arriveAt: number?, cookTime: number?,
 	plateTime: number, chefPlate: boolean?,
@@ -146,19 +163,21 @@ local function stateOf(t: Ticket): string
 	return if t.lift then "Arrived" else "Plated"
 end
 
--- posts the job for the ticket's stage
+-- posts the job for the ticket's stage: a cook or a plate where it is made (its lane), a carry in its zone
 local function post(k: Kitchen, t: Ticket, now: number)
 	local kind, zone, duration
 	if t.stage == "cook" then
-		kind, zone, duration = "Cook", k.cfg.Zone, t.cookTime
+		kind, zone, duration = "Cook", t.lane, t.cookTime
 	elseif t.stage == "plate" then
-		kind, zone, duration = "Plate", k.cfg.Zone, t.plateTime
+		kind, zone, duration = "Plate", t.lane, t.plateTime
 	elseif t.stage == "lift" then
 		kind, zone = "Lift", k.cfg.Zone
 	else
 		kind, zone = "Carry", t.zone
 	end
-	t.job = Service.post(k.q, kind, t.owner, zone, now, { ticket = t.id, priority = t.priority, duration = duration })
+	-- a Carry posted while its tray still rides waits for the car's report
+	t.job = Service.post(k.q, kind, t.owner, zone, now, { ticket = t.id, priority = t.priority, duration = duration,
+		waiting = t.stage == "ride" or nil })
 end
 
 local function release(k: Kitchen, b: Batch, now: number)
@@ -183,18 +202,33 @@ end
 -- a served ticket as the tray update (and served) hands on
 local function trayOf(t: Ticket, complete: boolean)
 	return { owner = t.owner, key = t.key, ticket = t.id, batch = t.batch, isPlayer = t.isPlayer, items = t.items,
-		payload = t.payload, born = t.born, lift = t.lift, times = t.times, complete = complete }
+		payload = t.payload, born = t.born, lift = t.lift, lane = t.lane, place = t.place, seat = t.seat, times = t.times,
+		complete = complete }
+end
+
+function Kitchen.lane(cfg, place: string?): string?
+	local bar = cfg.Bar
+	if bar == nil or place == nil or not bar.Places[place] then
+		return nil
+	end
+	return bar.Prefix .. place
+end
+
+function Kitchen.barMakes(cfg, place: string?, class: string): boolean
+	return Kitchen.lane(cfg, place) ~= nil and cfg.Bar.Classes[class] == true
 end
 
 function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 	local classes = k.cfg.Classes
-	local lanes = { cooked = {}, fast = {} }
+	local barLane = Kitchen.lane(k.cfg, spec.place)
+	local lanes = { cooked = {}, fast = {}, bar = {} }
 	local any = false
 	for class, n in spec.items do
 		local c = classes[class]
 		assert(c, "Kitchen.order: unknown class " .. tostring(class))
 		assert(n > 0, "Kitchen.order: " .. class .. " count")
-		lanes[if c.cook then "cooked" else "fast"][class] = n
+		local lane = if Kitchen.barMakes(k.cfg, spec.place, class) then "bar" elseif c.cook then "cooked" else "fast"
+		lanes[lane][class] = n
 		any = true
 	end
 	assert(any, "Kitchen.order: an empty order")
@@ -202,23 +236,28 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 	k.nextBatch += 1
 	table.insert(k.batches, batch)
 	local out = {}
-	for _, lane in { "fast", "cooked" } do
+	for _, lane in { "fast", "cooked", "bar" } do
 		local items = lanes[lane]
 		if next(items) then
+			-- a bar ticket is made at the bar and walked from it: no cook, no lift
+			local bar = lane == "bar"
 			local cookTime, plateTime = nil, 0
 			for class in items do
 				local c = classes[class]
-				if c.cook then
+				if c.cook and not bar then
 					cookTime = math.max(cookTime or 0, c.cook)
 				end
 				plateTime = math.max(plateTime, c.plate)
 			end
 			local isPlayer = spec.isPlayer == true
 			local t: Ticket = { id = k.nextTicket, batch = batch.id, owner = spec.owner, key = spec.key,
-				zone = spec.zone, floor = spec.floor, isPlayer = isPlayer, priority = if isPlayer then 1 else 0,
-				items = table.clone(items), cooks = cookTime ~= nil, lift = spec.floor ~= nil
-					and k.cfg.LiftRide[spec.floor] ~= nil, payload = spec.payload, state = "Held", born = now,
-				times = {}, stage = "held", job = nil, arriveAt = nil, cookTime = cookTime, plateTime = plateTime }
+				zone = if bar then barLane :: string else spec.zone, lane = if bar then barLane :: string else k.cfg.Zone,
+				place = spec.place, seat = spec.seat, floor = spec.floor, isPlayer = isPlayer,
+				priority = if isPlayer then k.cfg.Priority.Player else k.cfg.Priority.Party, items = table.clone(items),
+				cooks = cookTime ~= nil,
+				lift = not bar and spec.floor ~= nil and k.cfg.LiftRide[spec.floor] ~= nil, payload = spec.payload,
+				state = "Held", born = now, times = {}, stage = "held", job = nil, arriveAt = nil, cookTime = cookTime,
+				plateTime = plateTime }
 			k.nextTicket += 1
 			batch.open += 1
 			table.insert(k.tickets, t)
@@ -272,18 +311,23 @@ function Kitchen.loaded(k: Kitchen, id: number, now: number): boolean
 	return true
 end
 
--- The service car took the tray only now (it had to come for it): the ride is timed from here. True when riding.
+-- The service car took the tray only now (it had to come for it): the ride is timed from here, and the tray's Carry is
+-- posted, waiting, so a lower server walks to the pickup during the ride. True when riding.
 function Kitchen.boarded(k: Kitchen, id: number, now: number): boolean
 	local t = Kitchen.get(k, id)
 	if not t or t.stage ~= "ride" then
 		return false
 	end
 	t.arriveAt = now + k.cfg.LiftRide[t.floor :: string] + k.cfg.LiftMargin
+	if not t.job then
+		post(k, t, now)
+	end
 	return true
 end
 
--- The service car reports the tray at its pickup: the ticket is Arrived and its Carry is posted. The ride timer does
--- the same when no report comes in time. True when the ticket was riding.
+-- The service car reports the tray at its pickup: the ticket is Arrived and its Carry no longer waits (posted now if
+-- the car never said it boarded). The ride timer does the same when no report comes in time. True when the ticket was
+-- riding.
 function Kitchen.arrive(k: Kitchen, id: number, now: number): boolean
 	local t = Kitchen.get(k, id)
 	if not t or t.stage ~= "ride" then
@@ -291,7 +335,12 @@ function Kitchen.arrive(k: Kitchen, id: number, now: number): boolean
 	end
 	t.times.arrived = now
 	t.stage = "carry"
-	post(k, t, now)
+	local job = t.job
+	if job and not job.done and table.find(k.q.jobs, job) then
+		job.waiting = nil
+	else
+		post(k, t, now)
+	end
 	t.state = stateOf(t)
 	return true
 end
@@ -301,8 +350,20 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 	local q = k.q
 	for _, t in table.clone(k.tickets) do
 		local job = t.job
-		if t.stage ~= "held" and t.stage ~= "ride" and job and not job.done and not table.find(q.jobs, job) then
+		if t.stage ~= "held" and job and not job.done and not table.find(q.jobs, job) then
 			post(k, t, now) -- its job was lost from the queue: raised again
+		elseif (t.stage == "carry" or t.stage == "ride") and job and job.done then
+			-- served (a taker that did not wait for the car serves it all the same)
+			t.times.served = now
+			t.state = "Served"
+			remove(k, t)
+			local b = batchOf(k, t.batch) :: Batch
+			b.open -= 1
+			local complete = b.open == 0
+			if complete then
+				table.remove(k.batches, table.find(k.batches, b) :: number)
+			end
+			table.insert(delivered, trayOf(t, complete))
 		elseif t.stage == "cook" and job and job.done then
 			t.times.cooked = now
 			t.stage = "plate"
@@ -316,17 +377,6 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 			table.insert(loaded, t)
 		elseif t.stage == "ride" and now >= (t.arriveAt :: number) then
 			Kitchen.arrive(k, t.id, now)
-		elseif t.stage == "carry" and job and job.done then
-			t.times.served = now
-			t.state = "Served"
-			remove(k, t)
-			local b = batchOf(k, t.batch) :: Batch
-			b.open -= 1
-			local complete = b.open == 0
-			if complete then
-				table.remove(k.batches, table.find(k.batches, b) :: number)
-			end
-			table.insert(delivered, trayOf(t, complete))
 		end
 	end
 	-- the soft cap: a table's held orders are released, oldest first, while it has fewer than cfg.OpenOrders open
@@ -387,7 +437,7 @@ local ON_RAIL = table.freeze({ Held = true, Rail = true, Cooking = true, Ready =
 function Kitchen.rail(k: Kitchen): { Ticket }
 	local out = {}
 	for _, t in k.tickets do
-		if ON_RAIL[t.state] then
+		if ON_RAIL[t.state] and t.lane == k.cfg.Zone then
 			table.insert(out, t)
 		end
 	end
@@ -407,7 +457,7 @@ end
 function Kitchen.lamps(k: Kitchen): { Ticket }
 	local out = {}
 	for _, t in k.tickets do
-		if t.state == "Plated" then
+		if t.state == "Plated" and t.lane == k.cfg.Zone then
 			table.insert(out, t)
 		end
 	end

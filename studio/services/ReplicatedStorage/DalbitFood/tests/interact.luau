@@ -41,13 +41,12 @@ local function seated(extra)
 end
 
 -- ---------------------------------------------------------------- click
-test("click: a raw meat plate at the table places a piece, with the Grill gesture", function()
-	local plate = {}
-	local i = Interact.click(seated(), { kind = "meat", key = "T1", model = plate }, CFG)
+test("click: a raw meat plate at the table places a piece by the plate's entry id, with the Grill gesture", function()
+	local i = Interact.click(seated(), { kind = "meat", key = "T1", id = "12" }, CFG)
 	eq(i.remote, "Grill")
 	eq(i.args[1], "place")
 	eq(i.args[2], "T1")
-	eq(i.args[3], plate)
+	eq(i.args[3], "12")
 	eq(i.anim, "place")
 end)
 
@@ -78,22 +77,21 @@ test("click: grilling needs a seat and the reach", function()
 	eq(Interact.click(seated({ near = false }), { kind = "piece", key = "T1", pieceState = "raw" }, CFG), nil, "far")
 end)
 
-test("click: an empty hand picks up food, a glass, a bottle", function()
+test("click: an empty hand picks up food, a glass, a bottle, by its table's key and its entry id", function()
 	for _, kind in { "food", "glass", "bottle" } do
-		local m = {}
-		local i = Interact.click(seated(), { kind = kind, key = "T1", model = m }, CFG)
+		local i = Interact.click(seated(), { kind = kind, key = "T1", id = "7" }, CFG)
 		eq(i.remote, "Act", kind)
 		eq(i.args[1], "pick", kind)
-		eq(i.args[2], m, kind)
+		eq(i.args[2], "T1", kind)
+		eq(i.args[3], "7", kind)
 		eq(i.anim, nil, kind)
 	end
 end)
 
 test("click: a hand holding another system's item (a photocard) picks up as an empty one, and clicks nothing else", function()
-	local glass = {}
-	local i = Interact.click(seated({ held = "Card" }), { kind = "glass", key = "T1", model = glass }, CFG)
+	local i = Interact.click(seated({ held = "Card" }), { kind = "glass", key = "T1", id = "3" }, CFG)
 	eq(i.args[1], "pick")
-	eq(i.args[2], glass)
+	eq(i.args[3], "3")
 	eq(Interact.click(seated({ held = "Card" }), nil, CFG), nil, "no target: nothing")
 end)
 
@@ -111,10 +109,10 @@ test("click: holding food or a glass, any click bites or sips; seated or standin
 end)
 
 test("click: holding a bottle, another diner's glass is poured into; anything else does nothing", function()
-	local glass = {}
-	local i = Interact.click(seated({ held = "Bottle" }), { kind = "glass", model = glass }, CFG)
+	local i = Interact.click(seated({ held = "Bottle" }), { kind = "glass", key = "T1", id = "5" }, CFG)
 	eq(i.args[1], "pour")
-	eq(i.args[2], glass)
+	eq(i.args[2], "T1")
+	eq(i.args[3], "5")
 	eq(i.anim, "pour")
 	eq(Interact.click(seated({ held = "Bottle" }), { kind = "food", key = "T1" }, CFG), nil, "food")
 	eq(Interact.click(seated({ held = "Bottle", near = false }), { kind = "glass" }, CFG), nil, "far")
