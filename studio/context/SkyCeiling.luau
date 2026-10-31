@@ -20,9 +20,10 @@
 --     cut cells plus BRASS_LINE: it covers the tiles' stepped notch round the column and the seams' ends there
 --   the spill: Kit.Light.SkySpill spots straight down from hidden carriers at SkyCeilingPlan.SPILL, off as built
 -- Last, the client glow: a clone of the SkyCeilingGlow template (RunContext Client) in the model, enabled, with the
--- Kit.SkyArt values on the model as attributes (the client can't read the Kit; the materials by name, NightNeon as
--- a comma-separated list). From dusk it turns the NightNeon roles to Neon and recolours the tiles and seams to the
--- night colours, and runs the spill (SkyCeilingGlow.client.luau). Only the clients' copies change.
+-- Kit.SkyArt values on the model as attributes (the client can't read the Kit; the materials by name, NightNeon and
+-- GardenLights as comma-separated lists). From dusk it turns the NightNeon roles to Neon and recolours the tiles and
+-- seams to the night colours, runs the spill and dims the garden's own lights a touch (SkyCeilingGlow.client.luau).
+-- Only the clients' copies change.
 -- Locks (the 5s rule, DECISIONS 5g): the tiles, seams, frame and collars are structural (a fixed finish on the
 -- soffit); the spill's carriers and lights stay editable, as the garden's lights.
 -- Mirror of studio/context/SkyCeiling.luau in the project folder (ServerStorage.DalbitContext.SkyCeiling).
@@ -200,8 +201,8 @@ function SkyCeiling.build(garden)
 	assert(SC.CEIL == SG.CEIL, "SkyCeiling: SkyCeilingPlan's CEIL is not SkyGardenPlan's: re-run skyceiling_plan.py")
 	local ceiling = Instance.new("Model")
 	ceiling.Name = "SkyCeiling"
-	-- the Kit values the client reads (Kit.SkyArt, every colour and number, and its tag; the materials by name and
-	-- the night's Neon roles as a list)
+	-- the Kit values the client reads (Kit.SkyArt, every colour and number, and its tag; the materials by name, and
+	-- the night's Neon roles and the garden's dimmed light kinds as lists)
 	for key, v in A do
 		if type(v) == "number" or type(v) == "string" or typeof(v) == "Color3" then
 			ceiling:SetAttribute(key, v)
@@ -210,6 +211,7 @@ function SkyCeiling.build(garden)
 	ceiling:SetAttribute("DayMaterial", A.DayMaterial.Name)
 	ceiling:SetAttribute("NightMaterial", A.NightMaterial.Name)
 	ceiling:SetAttribute("NightNeon", table.concat(A.NightNeon, ","))
+	ceiling:SetAttribute("GardenLights", table.concat(A.GardenLights, ","))
 	ceiling.Parent = garden
 	SkyCeiling.tiles(ceiling)
 	SkyCeiling.frame(ceiling)

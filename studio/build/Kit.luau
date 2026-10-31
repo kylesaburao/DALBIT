@@ -5778,6 +5778,9 @@ Kit.SkyArt = {
 	                                -- strokes. The ink kept matte (NightNeon) takes it too
 	MoonScale = 0.8,                -- the moon's night colour times this instead, so the moon stays the brightest thing
 	                                -- on the ceiling; its halo takes NightScale, so the disc stands out of its ring
+	GardenDim = 0.8,                -- the garden's own lights (GardenLights) at this share of their built Brightness
+	                                -- while the ceiling is awake, ramping with it (the user: "dimmed a touch at night"
+	                                -- so the ceiling leads, still bright enough to walk by)
 }
 -- The tiles' materials: by day every tile and seam is DayMaterial, an unlit ink painting in its day colours; at night
 -- (SkyCeilingGlow) the roles in NightNeon glow in NightMaterial and the rest, the three darkest inks, stay
@@ -5785,6 +5788,13 @@ Kit.SkyArt = {
 Kit.SkyArt.DayMaterial = Enum.Material.SmoothPlastic
 Kit.SkyArt.NightMaterial = Enum.Material.Neon
 Kit.SkyArt.NightNeon = { "Paper", "Ink4", "Ink5", "Ink6", "Seam", "Indigo", "Halo", "Moon", "Seal", "Ochre", "Pavilion" }
+-- The garden's own lights SkyCeilingGlow dims by GardenDim: the Sky Garden's light kinds in Kit.Atmosphere.DayNight
+-- (its lanterns, step lights, bollards and uplights; DayNight switches them on and off, the glow only scales their
+-- Brightness, so the two never write the same property).
+Kit.SkyArt.GardenLights = { "GardenLantern", "GardenStep", "GardenBollard", "GardenUplight" }
+for _, kind in Kit.SkyArt.GardenLights do
+	assert(Kit.Atmosphere.DayNight.kinds[kind], "Kit.SkyArt.GardenLights: " .. kind .. " is not a DayNight kind")
+end
 -- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
 Kit.SkyArt.Tag = "SkyCeiling"
 -- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the

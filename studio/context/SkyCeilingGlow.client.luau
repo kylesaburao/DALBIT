@@ -15,6 +15,10 @@
 -- RainSoft of the way to the paper at a full shower, and dims the spill with them. Then every night colour is times
 -- NightScale (Neon's emissive calibration), the moon's times MoonScale. The spill lights are tinted
 -- with the night paper and run at their built Brightness times the wake.
+-- The garden's own lights (the Lights named in GardenLights anywhere in the Sky Garden outside this model) run at
+-- their built Brightness eased to GardenDim of it with the wake, so the ceiling leads; asleep, exactly their built
+-- Brightness. DayNight switches the same lights on and off (Enabled) and never sets their Brightness, so the two
+-- scripts never write the same property.
 -- Cheap: the colours are computed per role (14 of them) each frame, and a role is recoloured only when its colour
 -- has moved Recolour (of 255) on some channel since it was last set, its material changes, or a ramp ends (so the
 -- day colours come back exactly); then its parts, and the parts that stream in, queue for at most Batch updates a
@@ -28,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local model = script.Parent
+local garden = model.Parent
 local A = model:GetAttributes()
 local sky = ReplicatedStorage:WaitForChild("DalbitSky")
 local read = require(sky:WaitForChild("SkyRead"))
@@ -44,6 +49,10 @@ local NIGHT_MATERIAL = Enum.Material[A.NightMaterial]
 local NIGHT_NEON = {} -- the roles that glow at night
 for role in string.gmatch(A.NightNeon, "[^,]+") do
 	NIGHT_NEON[role] = true
+end
+local GARDEN_LIGHT = {} -- the garden's own light kinds, dimmed while the ceiling is awake
+for kind in string.gmatch(A.GardenLights, "[^,]+") do
+	GARDEN_LIGHT[kind] = true
 end
 -- each role's night scale: the moon MoonScale, the rest (its halo too, so the disc stands out of its ring) NightScale
 local function nightScale(role)
@@ -108,6 +117,8 @@ end
 local members = {} -- role -> {part = true}
 local roleOf = {} -- part -> role
 local spills = {} -- carrier -> {light, level (its built Brightness), shown (the level set), color (the tint set)}
+local gardenLights = {} -- garden light -> its built Brightness
+local gardenShown = nil -- the share of the built Brightness the garden's lights are set to
 local target = {} -- role -> the colour its parts are set to (committed)
 local material = {} -- role -> the material its parts are set to (committed)
 local queue, head, queued = {}, 1, {}
@@ -219,7 +230,31 @@ local function step(dt)
 			s.light.Color = paper
 		end
 	end
+	-- the garden's own lights: eased down to GardenDim with the wake
+	local share = 1 - (1 - A.GardenDim) * e
+	if share ~= gardenShown then
+		gardenShown = share
+		for light, built in gardenLights do
+			light.Brightness = built * share
+		end
+	end
 end
+
+-- a garden light as it streams in: its built Brightness, then the current share
+local function addGardenLight(inst)
+	if inst:IsA("Light") and GARDEN_LIGHT[inst.Name] and not gardenLights[inst] and not inst:IsDescendantOf(model) then
+		gardenLights[inst] = inst.Brightness
+		inst.Brightness = inst.Brightness * (gardenShown or 1)
+	end
+end
+
+for _, inst in garden:GetDescendants() do
+	addGardenLight(inst)
+end
+garden.DescendantAdded:Connect(addGardenLight)
+garden.DescendantRemoving:Connect(function(inst)
+	gardenLights[inst] = nil
+end)
 
 for _, inst in CollectionService:GetTagged(A.Tag) do
 	if inst:IsDescendantOf(model) then

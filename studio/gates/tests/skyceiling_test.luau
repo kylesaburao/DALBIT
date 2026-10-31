@@ -175,7 +175,8 @@ check(glow ~= nil and glow.ClassName == "Script" and glow.Enabled == true,
 	"the SkyCeilingGlow client script, enabled, in the model")
 check(ceiling:GetAttribute("NightGain") == KitM.SkyArt.NightGain and ceiling:GetAttribute("Tag") == KitM.SkyArt.Tag
 	and ceiling:GetAttribute("NightScale") == KitM.SkyArt.NightScale
-	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, ","),
+	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, ",")
+	and ceiling:GetAttribute("GardenLights") == table.concat(KitM.SkyArt.GardenLights, ","),
 	"Kit.SkyArt's values on the model as attributes")
 if #failures > 0 then
 	error("skyceiling_test: " .. #failures .. " failure(s)")
