@@ -7040,7 +7040,11 @@ Kit.Lifts = {
 	-- SurfaceGui, Kit.Display's Led and fonts) listing every live floor top to bottom, each a row: its key (the LED
 	-- digit face), its Korean and English names and its venues (Kit.Venues); the hall's own floor lit. The board's
 	-- width is the wall between the two doors less each door's architrave (Detail.LIFT_FRAME_W) and Margin; its
-	-- height is its title and rows, so it is as tall as the floors that are live
+	-- height is its title and rows with the spacing round them, so it is as tall as the floors that are live. Its
+	-- spacing follows the world-display rule (docs/ops/rules.md): in Kit.Display's Unit, px of the screen's SurfaceGui
+	-- (at pps), as a display's: margin inside the screen's edge, pad inside the title's row and each floor's row,
+	-- titleGap between the title and the floors, space between the key and the names, rowGap between a row's names
+	-- and its venues (LiftBuild.directoryLayout)
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
@@ -7052,14 +7056,19 @@ Kit.Lifts = {
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round
 		title = 0.7,            -- studs: the title's row
 		row = 0.8,              -- studs: a floor's row
-		key = { 0.04, 0.26 },   -- the key's column, shares of the screen's width
-		text = { 0.3, 0.97 },   -- the names' column
-		nameShare = 0.5,        -- the share of a row the floor's name takes over its venues' line (a floor with no
-		                        -- venues has its name alone, centred)
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside the title's row and each floor's row, all round
+		titleGap = 2 * Kit.Display.Unit, -- between the title's row and the first floor's: the two sections apart
+		space = 3 * Kit.Display.Unit,  -- between the key and the names: each reads as its own
+		rowGap = Kit.Display.Unit,     -- between a row's names and its venues: two lines, the glyphs apart
+		key = 0.22,             -- the key's column, a share of a row's width inside its pad; the names take the rest
+		nameShare = 0.5,        -- the share of a row's two lines the floor's name takes over its venues' line (a floor
+		                        -- with no venues has its name alone, centred)
 		Rest = 0.35,            -- transparency over Led of a floor that is not the hall's own: it reads dimmer than the
 		                        -- lit one
 		HereTint = 0.85,        -- transparency of the lit row's backing (Display.RingLit): the hall's own floor
-		HereBar = 0.02,         -- width of the lit bar at the lit row's left edge, a share of the screen's width
+		HereBar = Kit.Display.Unit, -- px: the lit bar's width at the lit row's left edge, inside the row's pad, so the
+		                        -- key stands clear of it
 	},
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
