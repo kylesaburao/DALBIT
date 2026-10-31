@@ -4,19 +4,27 @@
 -- roles (Primary, Secondary, Disabled, Inverted: Kit.Display's Text<Role> colour and Text<Role>Transparency).
 -- A text keeps its own case only when it is marked with one of Keep's reasons: words a player typed (the staff's
 -- banner box and the banner they send) and a track's title. Nothing else in a client sets a text's words, font,
--- colour or transparency (studio/gates/tests/screen_text_test.py checks it); the 3D displays (SurfaceGuis) are not
--- screen UI and keep their own.
+-- colour, transparency, size or line height (studio/gates/tests/screen_text_test.py checks it); the 3D displays
+-- (SurfaceGuis) are not screen UI and keep their own. The rings and glass plates round screen text take their roles
+-- here too (Kit.Display's ring and plate roles).
 -- API:
 --   HudText.new(class, parent, opts) -> the instance: class "TextLabel", "TextButton" or "TextBox"; opts (all
 --     optional): text, role (default "Primary"), size ("Chip", "Label", "Title", "Message" or "Control": Kit.Display's <size>TextSize;
---     default "Chip"), scaled (true: TextScaled to its box instead of a size), keep (a Keep reason). A TextLabel's
---     background is clear; a button's or box's is its caller's.
+--     default "Chip"), scaled (true: TextScaled to its box instead of a size), lines (true: several lines, its height
+--     following them, AutomaticSize Y, at Kit.Display.LineHeight), keep (a Keep reason). A TextLabel's background is
+--     clear; a button's or box's is its caller's.
+--   HudText.scale(inst, s): its size at the HUD scale `s` (a text whose parent has no UIScale: an edge disc's word).
 --   HudText.text(inst, text): its words, in capitals unless it was made with `keep`.
 --   HudText.role(inst, role, tween?): its role's colour and transparency, faded over TweenInfo `tween` when given.
 --   HudText.show(inst, shown, tween?): its role's transparency or fully clear (a text fading in or out whole).
 --   HudText.placeholder(box, text): a TextBox's hint, in capitals, in the Secondary role over the glass.
 --   HudText.width(text, size): the px width of `text` as shown (in capitals) at a size name, for sizing a chip.
 --   HudText.upper(text): the capitals a text is shown in.
+--   HudText.ring(parent, role) -> a UIStroke round parent's border, RingWidth wide, in a ring role (Rest, Lit, Strong,
+--     Disabled: Kit.Display's Ring<Role> colour and Ring<Role>Transparency).
+--   HudText.ringRole(ring, role, tween?): its ring role, faded over TweenInfo `tween` when given.
+--   HudText.plate(frame, role) -> frame as a glass plate in a plate role (Panel, Solid: Glass at
+--     Plate<Role>Transparency), its GlassEdge line (a UIStroke, returned) at Plate<Role>EdgeTransparency.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudText. Mirror of studio/player/client/HudText.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -37,12 +45,17 @@ HudText.Keep = {
 }
 
 local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
-local ROLE, KEEP = "HudTextRole", "HudTextKeep" -- the instance attributes holding its role and its keep reason
+-- the instance attributes holding its role, its keep reason and its size's name
+local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
 
-local ROLES = {}
-for _, role in string.split(kit("TextRoles"), ",") do
-	ROLES[role] = true
+local function roles(list: string): { [string]: boolean }
+	local set = {}
+	for _, role in string.split(list, ",") do
+		set[role] = true
+	end
+	return set
 end
+local ROLES, RING_ROLES, PLATE_ROLES = roles(kit("TextRoles")), roles(kit("RingRoles")), roles(kit("PlateRoles"))
 
 local function roleOf(role: string): (Color3, number)
 	assert(ROLES[role], "HudText: no text role " .. tostring(role))
@@ -108,6 +121,11 @@ function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?)
 	else
 		t.TextScaled = false
 		t.TextSize = sizeOf(o.size or "Chip")
+		t:SetAttribute(SIZE, o.size or "Chip")
+	end
+	if o.lines then
+		t.LineHeight = kit("LineHeight")
+		t.AutomaticSize = Enum.AutomaticSize.Y
 	end
 	if class == "TextLabel" then
 		t.BackgroundTransparency = 1
@@ -123,6 +141,44 @@ function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?)
 		t.Parent = parent
 	end
 	return t
+end
+
+function HudText.scale(inst: Instance, s: number)
+	local size = inst:GetAttribute(SIZE)
+	assert(size, "HudText.scale: not made at a text size")
+	local t: any = inst
+	t.TextSize = sizeOf(size) * s
+end
+
+-- a RingWidth line round inst's border (never round its text)
+local function line(inst: Instance): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Thickness = kit("RingWidth")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+function HudText.ringRole(ring: UIStroke, role: string, tween: TweenInfo?)
+	assert(RING_ROLES[role], "HudText: no ring role " .. tostring(role))
+	set(ring, { Color = kit("Ring" .. role), Transparency = kit("Ring" .. role .. "Transparency") }, tween)
+end
+
+function HudText.ring(parent: Instance, role: string): UIStroke
+	local ring = line(parent)
+	HudText.ringRole(ring, role)
+	return ring
+end
+
+function HudText.plate(frame: Frame, role: string): UIStroke
+	assert(PLATE_ROLES[role], "HudText: no plate role " .. tostring(role))
+	frame.BackgroundColor3 = kit("Glass")
+	frame.BackgroundTransparency = kit("Plate" .. role .. "Transparency")
+	frame.BorderSizePixel = 0
+	local edge = line(frame)
+	edge.Color = kit("GlassEdge")
+	edge.Transparency = kit("Plate" .. role .. "EdgeTransparency")
+	return edge
 end
 
 local bounds = Instance.new("GetTextBoundsParams")

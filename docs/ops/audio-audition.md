@@ -49,8 +49,9 @@ DECISIONS 5q-b3-5).
   running).
 - **Event mode** (staff-toggled): the hard set alone; turning it off brings the normal mix back.
 - **Staff**: each hard track is a pick chip in the STAFF panel's MUSIC ECLIPSE and a `/music eclipse pick` title.
-- **Cue maps**: pending, one per track (b4 logs them, [adding-music.md](adding-music.md) section 3). Until a track has
-  one, the light rig runs it on the loudness-detector fallback, and the cues gate warns for it.
+- **Cue maps**: one per track, like the club set's (`docs/detail-notes/eclipse-cues/cues.md`,
+  [adding-music.md](adding-music.md) section 3); the user's ear check of them is pending
+  (`docs/detail-notes/eclipse-cues/ear-check.md`).
 
 The brief for the search: hard, industrial and peak-time techno, fast and pounding, edging toward Schranz or hardstyle,
 dark and adult. The library data gives no BPM, so BPM is unknown for all five. The albums carry no mood tags, so the fit is

@@ -167,16 +167,17 @@ test("a tap is a short, still press", function()
 end)
 
 test("the disc dims and takes no press in a lift car, and comes back at rest after", function()
-	local rest = { role = "Secondary", ring = Kit.Display.RingTransparency }
-	local off = { role = "Disabled", ring = M.DisabledTransparency }
+	local D = Kit.Display
+	local rest = { role = "Secondary", ring = "Rest" }
+	local off = { role = "Disabled", ring = "Disabled" }
 	local role, ring, responds = PhotoRules.disc(true, rest, off)
 	truthy(role == "Disabled", "word Disabled in a car")
-	near(ring, M.DisabledTransparency, "ring dimmed")
+	truthy(ring == "Disabled", "ring dimmed")
 	truthy(not responds, "no press in a car")
-	truthy(M.DisabledTransparency > Kit.Display.RingTransparency, "dimmer than at rest")
+	truthy(D.RingDisabledTransparency > D.RingRestTransparency, "dimmer than at rest")
 	role, ring, responds = PhotoRules.disc(false, rest, off)
 	truthy(role == "Secondary", "word at rest")
-	near(ring, Kit.Display.RingTransparency, "ring at rest")
+	truthy(ring == "Rest", "ring at rest")
 	truthy(responds, "a press out of the car")
 	for _, r in { "Secondary", "Disabled" } do
 		truthy(table.find(string.split(Kit.Display.TextRoles, ","), r), r .. " is a text role")
@@ -315,11 +316,14 @@ test("the overlay's text reads on a phone and its plate hides the scene", functi
 	truthy(Kit.Display.ControlTextSize * Kit.Display.MinScale >= 16, "Control text under 16 px on a phone")
 	truthy(M.KeyHeight > Kit.Display.ControlTextSize, "a key taller than its text")
 	near(M.KeyHeight % Kit.Display.Unit, 0, "KeyHeight on the Unit grid")
-	truthy(M.PlateTransparency <= 0.1, "the plate near opaque")
-	truthy(M.KeyRingTransparency < Kit.Display.RingTransparency, "key rings brighter than the resting ring")
+	local D = Kit.Display
+	truthy(D.PlateSolidTransparency <= 0.1, "the Solid plate near opaque")
+	truthy(D.PlateSolidTransparency < D.PlatePanelTransparency, "more opaque than a panel")
+	truthy(D.RingStrongTransparency < D.RingRestTransparency, "Strong rings brighter than the resting ring")
 	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
-		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth" } do
-		truthy(M[gone] == nil, gone .. " is HudText's or measured now")
+		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth", "PlateTransparency", "PlateEdgeTransparency",
+		"KeyRingTransparency", "DisabledTransparency" } do
+		truthy(M[gone] == nil, gone .. " is HudText's, Kit.Display's or measured now")
 	end
 end)
 
@@ -346,25 +350,23 @@ test("the keys are distinct and no other Kit table binds them", function()
 	end
 end)
 
-test("the disc is in the edge list, and its staff disc too", function()
+test("the disc is in the edge list", function()
 	local order = string.split(Kit.Display.EdgeButtons, ",")
 	truthy(table.find(order, M.EdgeSelf), M.EdgeSelf .. " in EdgeButtons")
-	truthy(table.find(order, M.EdgeStaff), M.EdgeStaff .. " in EdgeButtons")
 	truthy(Kit.ClubLife.Client.PhotoAttribute == M.Attribute, "the dance HUD reads the same attribute")
-	truthy(table.find(order, M.EdgeDance), M.EdgeDance .. " in EdgeButtons")
-	truthy(M.EdgeDance == Kit.ClubLife.Client.EdgeName, "the dance disc's name is the dance HUD's")
-	truthy(M.DanceShown == Kit.ClubLife.Client.ShownAttribute, "the dance HUD's shown attribute")
 end)
 
-test("outside the club the disc closes up over the hidden dance disc, inside it stands over it", function()
+test("outside the club the disc moves half a pitch down as the column closes up over the hidden dance disc", function()
 	local order = Kit.Display.EdgeButtons
 	local tall, s = 2000, 1 -- a screen tall enough for one column, at the reference scale
+	local dance = Kit.ClubLife.Client.EdgeName
 	local function at(shown: boolean)
-		local slot = EdgeSlot.place(order, M.EdgeSelf, { [M.EdgeStaff] = false, [M.EdgeDance] = shown }, tall, s, M)
+		local slot = EdgeSlot.place(order, M.EdgeSelf, { [Kit.Atmosphere.Panel.EdgeName] = false, [dance] = shown },
+			tall, s, M)
 		return assert(slot, "no place for " .. M.EdgeSelf)
 	end
 	local inside, outside = at(true), at(false)
-	near(inside.rise - outside.rise, M.ButtonSize + M.ButtonGap, "one pitch higher while DANCE shows")
+	near(inside.rise - outside.rise, (M.ButtonSize + M.ButtonGap) / 2, "half a pitch higher while DANCE shows")
 end)
 
 test("no middle dot and English only in the text", function()

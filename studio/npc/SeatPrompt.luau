@@ -16,6 +16,13 @@
 --   SeatPrompt.pathFree(path, humanoid)  -- whether a bench slide along path (SeatGroups.bench's, from the open end to
 --                                        -- the seat) passes no one: every seat on it empty or humanoid's and free in
 --                                        -- Claims
+--   SeatPrompt.nearCall(point, calls, clear) -- whether a seat's prompt point is within clear (Kit.Seats.CallClear) of
+--                                        -- any lift call prompt's point in calls (a list), so the call keeps its key
+--   SeatPrompt.offered(seat, point, calls, clear) -- whether a seat's prompt is enabled and a press on it is taken:
+--                                        -- shown, and its prompt point not nearCall
+--   SeatPrompt.benchCfg(npc)             -- the bench slide's NpcWalk cfg: a copy of npc (Kit.Npc, so it carries every
+--                                        -- field NpcWalk.approaches, NpcWalk.slide and SeatGroups.bench read) with an
+--                                        -- empty FloorExclude
 -- Mirror of studio/npc/SeatPrompt.luau in the project folder.
 local SeatPrompt = {}
 
@@ -56,6 +63,25 @@ function SeatPrompt.pathFree(path: { any }, humanoid: any): boolean
 		end
 	end
 	return true
+end
+
+function SeatPrompt.nearCall(point, calls: { any }, clear: number): boolean
+	for _, c in calls do
+		if SeatPrompt.within(point, c, clear) then
+			return true
+		end
+	end
+	return false
+end
+
+function SeatPrompt.offered(seat, point, calls: { any }, clear: number): boolean
+	return SeatPrompt.shown(seat) and not SeatPrompt.nearCall(point, calls, clear)
+end
+
+function SeatPrompt.benchCfg(npc: { [string]: any }): { [string]: any }
+	local cfg = table.clone(npc)
+	cfg.FloorExclude = {}
+	return cfg
 end
 
 return SeatPrompt
