@@ -494,7 +494,8 @@ local function hud(t: number)
 	gui.Enabled = s ~= nil
 	prompts(current == nil)
 	-- none for a player with reduce motion on (the player attribute Config's ReduceMotion names; Kit.Settings)
-	if riding() and player:GetAttribute(cfg("ReduceMotion")) ~= true then
+	local calm = cfg("ReduceMotion")
+	if riding() and not (calm and player:GetAttribute(calm) == true) then
 		startRumble()
 	else
 		stopRumble()

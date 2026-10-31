@@ -1,8 +1,7 @@
 -- The player's values for the clients: ReplicatedStorage.DalbitPlayer.Config (a Configuration) carries one attribute
 -- per Kit.Player entry (SprintScale and the touch sprint disc's, read by Sprint, the client script); its child Settings
--- one per Kit.Settings.Client entry (read by the settings' scripts: Settings beside this one, and the panel and the
--- Mixer on the clients), and Settings' child Groups the Mixer's groups by asset: an attribute Asset<id> per
--- Kit.Settings.Groups asset, holding its group's name.
+-- one per Kit.Settings.Client entry (read by the panel and the Mixer on the clients), and Settings' child Groups the
+-- Mixer's groups by asset: an attribute Asset<id> per Kit.Settings.Groups asset, holding its group's name.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Sprint. Mirror of studio/player/Sprint.server.luau in
 -- the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
