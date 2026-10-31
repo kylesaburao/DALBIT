@@ -1665,10 +1665,13 @@ CLUB_LED_WALL = (club_e - CLUB_LED_WALL_T, DJ_CLUB[1], club_e, DJ_CLUB[3])   # a
                                             # the console
 CLUB_LASERS = tuple(((s[0] + s[2]) / 2, (s[1] + s[3]) / 2) for s in DJ_CLUB_SPEAKERS)   # violet laser emitters on
                                             # top of the DJ's speakers
-CLUB_HAZE_SET = 1                           # haze machine centre back from the DJ platform's front edge
-CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][3] + DJ_CLUB[1]) / 2),
-             (DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2))   # in the gaps between the
-                                            # console's ends and the speakers
+CLUB_HAZE_SET = 1                           # a haze machine's centre back from the DJ platform's front edge (on
+                                            # it) or out in front of it (on the club floor)
+CLUB_HAZE_FLOOR = ((DJ_CLUB[0] - CLUB_HAZE_SET, (DJ_CLUB_SPEAKERS[0][1] + DJ_CLUB_SPEAKERS[0][3]) / 2),)   # on the
+                                            # club floor in front of the south speaker stack, so the gap between
+                                            # it and the console is the DJs' way into the booth (brief 18 item 26)
+CLUB_HAZE = ((DJ_CLUB[0] + CLUB_HAZE_SET, (DJ_CLUB[3] + DJ_CLUB_SPEAKERS[1][1]) / 2),)   # on the platform, in the
+                                            # gap between the console's north end and the north speakers
 CLUB_ACOUSTIC_RUNS = (                      # (x0, y0, x1, y1, face): black fabric panels on the wall faces, skipping
                                             # the vestibule, the back-bar, the doors, the champagne wall and the
                                             # SW speakers
@@ -2446,7 +2449,7 @@ def eclipse_fitout(v):
     out.append(v.rect(*CLUB_LED_WALL, fill=edge, opacity="0.85"))
     for (x, y) in CLUB_LASERS:
         out.append(v.circle(x, y, 0.8, fill=violet))
-    for (x, y) in CLUB_HAZE:
+    for (x, y) in CLUB_HAZE + CLUB_HAZE_FLOOR:
         out.append(v.circle(x, y, 0.7, fill="#9a9389"))
 
     L = lambda *a, **k: out.append(v.text(*a, **k))

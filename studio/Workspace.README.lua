@@ -722,8 +722,11 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   LED wall of white panels (CLUB_LED_WALL); a detailed
                   speaker stack (cabinets, grilles, woofer cones) closing
                   each end so guests cannot walk behind, a blue laser
-                  emitter on top of each (CLUB_LASERS), and a haze machine
-                  between each stack and the console (CLUB_HAZE).
+                  emitter on top of each (CLUB_LASERS); a haze machine
+                  between the north stack and the console (CLUB_HAZE) and
+                  one on the club floor in front of the south stack
+                  (CLUB_HAZE_FLOOR), so the south gap between that stack and
+                  the console is the B2B DJs' way into the booth.
                   Round the pit, the club's round forms (section 8):
                   high-tops (CLUB_HIGHTOPS) with polished black tops and
                   brass footrings, six with counter stools (three
