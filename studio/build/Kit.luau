@@ -9374,7 +9374,7 @@ Kit.Food = {
 		LabelFadeOut = 0.6,         -- seconds
 		FrameColor = Kit.Palette.Brass[2], -- the lift displays' brass, as the label's and the disc's hairline frame
 		-- the lit place: a thin cool-white line round the player's own mat while they dine
-		HairlineWidth = 0.03,       -- studs
+		HairlineWidth = 0.02,       -- studs: thin at a diner's distance
 		HairlineLift = 0.01,        -- studs over the top, clear of it
 		HairlineTransparency = 0.4, -- at rest: present, quiet
 		HairlineFlash = 0.8,        -- seconds of its one brightening (to full Led and back)
