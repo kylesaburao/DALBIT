@@ -452,8 +452,9 @@ Dining zones      Each under an oak raft, laid out from Plan's DINING_*
                   and B3 in the north rafts, C1-C3 in the east wing) with a
                   square cut-out 2 clear of the column face, an oak fascia
                   and a recessed brass line. 45 grill places in all,
-                  numbered (L2) and each set with the full banchan spread
-                  (item 7), a bud vase on the 2-tops; with the terrace's
+                  numbered (L2) and each set with the full setting (item
+                  7; no food or drink, item 36), a bud vase on the
+                  2-tops; with the terrace's
                   six and the lower floor's they are section 11's grill
                   tables.
 Wind portal       Open-air passage x 144-200, open at the north and south
@@ -569,8 +570,8 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (TabletAt, on the south edge); each setting piece carries
                   SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
-                  room fronts). A place at every stool and the shared
-                  spread between them, beef and pork along the grate.
+                  room fronts). A place at every stool; no food or drink
+                  on the counter or the grate (item 36).
 Bar lounge        East of the stair: seven horseshoe booths (LOUNGE_GROUPS,
                   brief 20), six south of the centre column in two columns
                   and one north of it, each open toward its nearest route
@@ -623,7 +624,7 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
                   folding screens behind the west tables and the soban
                   (BYEONGPUNG), coat racks (ROOM_COAT_RACKS) and art (on
                   the north rooms' west walls); walnut panelling on the
-                  back walls. A full setting with a dolsot on every table.
+                  back walls. A full setting on every table.
                   Each furnished room has one hidden downlight by its
                   table or between its two (ROOM_DOWNLIGHTS, RoomDown: a
                   dim warm fill, item 25), its hoods still the brightest
@@ -1399,7 +1400,7 @@ Main floor        12 x 6 dark stone top (Basalt / Slate), one central grill,
                   platform two 6-seat sobans, low tables at SOBAN_Z with
                   their grills and hoods, floor cushions round them. 45
                   main-floor grill places in all, each with the detailed
-                  table and hood, the full spread and its number (L2).
+                  table and hood, the full setting and its number (L2).
 Portal            Same table, long axis north-south, with a freestanding
                   horizontal vent along its axis instead of a hood.
 Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
@@ -1512,7 +1513,7 @@ Ambient           The shared client motion script (DECISIONS 5c2-2):
                   top, all easing in over EmberEase s with a random phase per
                   grill; unsat, or with the player's Setting_ReduceMotion on
                   (Kit.Motion.ReduceMotion), it holds a steady glow;
-                  each dolsot's and stockpot's steam ParticleEmitter (the
+                  each stockpot's steam ParticleEmitter (the
                   engine's smoke texture, SteamTexture, item 25) runs with
                   the Steam values. A piece's plan position sets its
                   phase. The server's pieces stay at
@@ -3381,7 +3382,7 @@ inside them, props in each zone's Props folder:
              plinths, seokdeung, the hanji field and moon, the hanji
              lantern; DJ gear, the desk top, the fridge's trays, the
              coffee bar's kit, wine bottles, lotus, vases), Lounge 60,
-             Dining 11,568 + Props 3,109 (core-side and north rafts; the
+             Dining 10,244 + Props 1,785 (core-side and north rafts; the
              grill places west of the portal with their chairs, booths,
              the banquette, the platform with its sobans, the hall's
              window ledges, three stations; settings, numbers, station
@@ -3401,13 +3402,13 @@ inside them, props in each zone's Props folder:
              the slice cabana and terrace grill (with the seating response
              and its ember light); balustrade plus invisible wall at both
              open ends; the oak-slat soffit for the full length. Zones
-             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
+             (offline): Terrace 2,390 + Props 372 (five more terrace grills,
              six heaters, six light strings; settings on all six), Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
              loungers, 4 umbrellas, 2 benches, 2 lean rails, 4 telescopes).
   EastWing   8 x 8 stone floor (its envelope is the x 200 glass line and the
-             facade). Zone (offline): Dining 6,890 + Props 1,205 (the wing
+             facade). Zone (offline): Dining 6,426 + Props 741 (the wing
              raft round C1-C3, the banquette and its eight 6-tops, eight
              2-tops, the window bar, the station; settings, numbers, station
              ware).
@@ -3436,15 +3437,15 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1615 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 336
              (counter, ember trench, the duct with its louvres, 42 stools;
-             places, the shared spread, meat), BarLounge 973 + Props 77
+             places), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
-             menus), Rooms 3696 + Props 981 (the private rooms' grill
+             menus), Rooms 3696 + Props 541 (the private rooms' grill
              tables with hoods and the seating response, Korean chairs,
              kumiko screens, sideboards, byeongpung, coat racks, art, the
              platform with its soban and cushions; full settings), HwaOpen
-             518 + Props 172 (the two open-floor tables; settings), Nook
+             518 + Props 92 (the two open-floor tables; settings), Nook
              262 + Props 65 (wing chairs, side table, floor lamp, rug,
              glass case, plant group, bench, picture light, jamb glow
              lines), HwaExtras 473 + Props 417 (the inlay, aging cabinet,
@@ -3624,8 +3625,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - The private rooms read very dark in Play: each is lit by its hoods alone
   (no downlights, by design). More light there is a Lighting or Kit.Light
   change, the user's call.
-- The dolsot steam uses the default ParticleEmitter texture; the user judges
-  it in Play.
+- The stockpots' steam uses the default ParticleEmitter texture; the user
+  judges it in Play.
 - Not yet looked at closely (phase 5c2's step agents asked for these): the
   club lounge chair at 24 parts (UMBRA), the double stiles
   where a panelled field starts above a sideboard or byeongpung, the candle
@@ -3661,8 +3662,8 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
   - the kitchen door's parked leaf (x 34.8-35.2, y 160-168) against
     KITCHEN_PASS (6, 164, 36, 168): kitchenLayout stops the pass at the
     leaf; confirm it in the place;
-  - the terrace vents' clearance over the full spread (the soju bottles and
-    the dolsot; the vent's underside 3.0 against the table top 2.6);
+  - the terrace vents' clearance over the full setting (the vent's
+    underside 3.0 against the table top 2.6);
   - Ambient's new effects in Play: the smoke, the ripples, the flicker and
     sway, the fans; the grill smoke keeps the default texture (the steam
     uses the engine's smoke texture, item 25) and may read as sparkles;
@@ -4739,8 +4740,15 @@ Detail       The server holds a table's setting and food as data: TableItems
              60), simple farther off (a disc, a part a dish, a slab a meat
              piece, no cutlery); a near grill piece gets its meat on the
              slab. A held glass or bottle is a server copy in the hand.
-Setting      While a grill table is sat its empty setting (TableSetting
-             chunks; the trench's and the west soban's SettingOf parts) is
+Setting      An unsat grill table's empty setting (TableSetting chunks; the
+             trench's and the west soban's SettingOf parts) holds its
+             cutlery set and no food or drink (brief 22 item 36): at each
+             place a plate, chopsticks on their rest, a spoon, a rice bowl
+             and a water cup, empty; at a grill table's ends the table
+             number, the napkin and utensil boxes, two empty shot glasses,
+             the call button and the menu card (a 2-top: a bud vase, the
+             number and the call button; the trench: its places alone).
+             While it is sat it is
              hidden, never destroyed, the number plate kept, and the live
              setting is laid (Setting, Kit.Food.Setting) as TableItems
              entries under Workspace.DalbitFood/Settings/<key>: at each
