@@ -881,7 +881,10 @@ local function loadRide(car, to: string, duration: number, riders: { [Model]: Ba
 			wait.players[player] = model
 			if focus then
 				car.focus.players[player] = true
-				pcall(player.AddReplicationFocus, player, focus)
+				local ok, err = pcall(player.AddReplicationFocus, player, focus)
+				if not ok then
+					warn("Lifts: AddReplicationFocus failed for " .. player.Name .. ": " .. tostring(err))
+				end
 			end
 			task.spawn(pcall, player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
 		else
