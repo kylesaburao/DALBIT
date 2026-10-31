@@ -31,7 +31,6 @@ local MAIN_VENUES = FLOOR_MAIN .. "  " .. Kit.Venues.line(Kit.Lifts.MAIN)
 local TEXT = {
 	men = "남자 화장실\nMEN",
 	women = "여자 화장실\nWOMEN",
-	directory = Kit.Venues.Title .. "\n" .. MAIN_VENUES .. "\n" .. LOWER_VENUES,
 	stairTop = "아래층\nDOWN\n" .. LOWER_VENUES,
 	stairFoot = "위층\nUP\n" .. MAIN_VENUES,
 	fireStair = "비상계단\nFIRE STAIR",
@@ -457,6 +456,69 @@ local function sign(m, name, axis, a, c, out, zc, w, text, line, opts)
 	if opts.back then
 		lettering(plate, Fitout.SIDE_FACE[Fitout.outSide(axis, -out)], opts.back, line, color, light)
 	end
+	return plate
+end
+
+-- The lift lobby's directory plate (brief 19 items 4 and 10): a sign plate as `sign` makes, w wide, in two columns
+-- under the title (Kit.Venues.Title across the plate): each floor's number (the main floor's first) in the left
+-- column, DIRECTORY_KEY of the text's width, and its venues (Kit.Venues) one to a row beside it in the right. The
+-- line is sized from the plate (DIRECTORY_FILL of its width), each row a line at SIGN_LEADING; every label fits its
+-- row through Kit.fitLine, so a row too long for its column shrinks rather than overflows. Returns the plate.
+local function directory(m, axis, a, c, out, zc, w)
+	local line = w * D.DIRECTORY_FILL
+	local rows = { { title = Kit.Venues.Title } }
+	for _, floor in { { Kit.Lifts.MAIN, FLOOR_MAIN }, { Kit.Lifts.LOWER, FLOOR_LOWER } } do
+		for i, v in Kit.Venues.Floors[floor[1]] do
+			table.insert(rows, { key = if i == 1 then floor[2] else nil, venue = Kit.Venues.name(v) })
+		end
+	end
+	local pitch = line * D.SIGN_LEADING
+	local h = #rows * pitch + 2 * D.SIGN_MARGIN
+	local plate = Fitout.offFace(m, "Directory", axis, a - w / 2, a + w / 2, c, out, 0, D.SIGN_T, zc - h / 2,
+		zc + h / 2, F.SignPlate, DECOR)
+	local px = D.WORDMARK_PPS
+	local g = Instance.new("SurfaceGui")
+	g.Face = Fitout.SIDE_FACE[Fitout.outSide(axis, out)]
+	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = px
+	g.LightInfluence = D.WORDMARK_LIGHT
+	-- the text's box: the plate less SIGN_MARGIN all round, split into the two columns
+	local inner = Instance.new("Frame")
+	inner.Size = UDim2.new(1, -2 * D.SIGN_MARGIN * px, 1, -2 * D.SIGN_MARGIN * px)
+	inner.Position = UDim2.fromOffset(D.SIGN_MARGIN * px, D.SIGN_MARGIN * px)
+	inner.BackgroundTransparency = P.Invisible.Transparency
+	inner.Parent = g
+	local function column(x, cw)
+		local col = Instance.new("Frame")
+		col.Position = UDim2.fromScale(x, 0)
+		col.Size = UDim2.fromScale(cw, 1)
+		col.BackgroundTransparency = P.Invisible.Transparency
+		col.Parent = inner
+		return col
+	end
+	local whole, keys = column(0, 1), column(0, D.DIRECTORY_KEY)
+	local venues = column(D.DIRECTORY_KEY, 1 - D.DIRECTORY_KEY)
+	local function put(col, text, row, align)
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = P.Invisible.Transparency
+		label.Text = text
+		label.Font = D.SIGN_FONT
+		label.TextColor3 = F.SignText[2]
+		label.TextXAlignment = align
+		Kit.fitLine(label, line * px, pitch * px, row, #rows)
+		label.Parent = col
+	end
+	for r, row in rows do
+		if row.title then
+			put(whole, row.title, r, Enum.TextXAlignment.Center)
+		else
+			if row.key then
+				put(keys, row.key, r, Enum.TextXAlignment.Left)
+			end
+			put(venues, row.venue, r, Enum.TextXAlignment.Left)
+		end
+	end
+	g.Parent = plate
 	return plate
 end
 
@@ -1047,12 +1109,15 @@ function Circulation.lobby(f, level, at)
 	m, flush = Kit.chunk("LobbySigns")
 	local cd = Plan.CORE_DOOR
 	-- the directory on the south wall's cladding west of the core door, facing the spawn: centred on the cladding's
-	-- stretch there (from the west wall's cladding face to the door's reveal), a REVEAL clear of each end; its lines
-	-- scaled from SIGN_LINE by its width against SIGN_WIDE_W, the width the text fills
+	-- stretch there (from the west wall's cladding face to the door's reveal), a REVEAL clear of each end, at most
+	-- SIGN_WIDE_W; its text sized from that width (directory, above)
 	local d0, d1 = lx0 + LH.CLAD_D + LH.REVEAL, cd[1] - 2 * LH.REVEAL
 	local dw = math.min(D.SIGN_WIDE_W, d1 - d0)
-	sign(m, "Directory", "x", (d0 + d1) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, dw, TEXT.directory,
-		D.SIGN_LINE * dw / D.SIGN_WIDE_W)
+	directory(m, "x", (d0 + d1) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, dw)
+	-- its spot (Kit.LiftHall): on the ceiling DIRECTORY_SET out from the plate's face, aimed at the plate's middle
+	local da, dface = (d0 + d1) / 2, ly0 + LH.CLAD_D + D.SIGN_T
+	LH.spot(m, "LiftDirectorySpot", Kit.world(da, dface + LH.DIRECTORY_SET, zF + LH.MOUNT_Z),
+		Kit.world(da, dface, zF + D.PLAQUE_Z))
 	-- the floor number over the console, on the hanji panel's frame (the back wall's cladding face)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then

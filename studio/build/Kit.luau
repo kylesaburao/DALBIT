@@ -2553,7 +2553,8 @@ Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
 Kit.Detail.LANTERN_SPLIT = 2.5        -- the "MOONLIGHT" panel's height at the foot, under the middle rail
 Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
 Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
-Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
+Kit.Detail.LANTERN_PPS = Kit.Detail.WORDMARK_PPS -- its SurfaceGui pixels per stud: as sharp as the wordmark's
+                                      -- ("MOON" over "LIGHT" about a stud tall each, crisp across the hall)
 -- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
 Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
 Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
@@ -3094,8 +3095,15 @@ do
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
 	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
-	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
-	                           -- the lobby's 4 of wall west of the core door less a margin
+	d.SIGN_WIDE_W = 3.6        -- the stair plates: fits "150층  화 HWA  ECLIPSE" at SIGN_LINE; and the most the lobby's
+	                           -- directory takes (it fills the lobby's 4 of wall west of the core door less a margin)
+	-- the lobby's directory (brief 19 items 4 and 10, the user: "Two columns"): the title over two columns, each floor's
+	-- number beside its venues, one venue to a row, the text sized from the plate's width
+	d.DIRECTORY_FILL = 0.106   -- its line's height per stud of the plate's width: a line of about 0.33 on the
+	                           -- lobbies' 3.1-wide plate (the user's "about 0.33 stud"), where the widest row, the
+	                           -- title "달빛 MOONLIGHT" (about 7.3 em in SIGN_FONT), fits the plate less its margins
+	d.DIRECTORY_KEY = 0.36     -- the floor numbers' column, a share of the text's width: "151층" (about 2 em) and
+	                           -- a line's gap; the venues' column the rest, where "ECLIPSE" (about 3.7 em) fits
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
@@ -7289,12 +7297,16 @@ LH.DOOR_AIM = LH.DOOR_SET - LH.MOUNT_Z * math.tan(doorAxis)
 -- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
 -- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
 LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
+-- the directory spot's set-out from the directory plate's face (brief 19 item 15): the same 45 degrees down, to the
+-- plate's middle at eye height (PLAQUE_Z)
+LH.DIRECTORY_SET = LH.MOUNT_Z - Kit.Detail.PLAQUE_Z
 -- the full angle in degrees of a cone that spans `width` at `dist` along its axis
 local function cone(width, dist)
 	return math.deg(2 * math.atan(width / 2 / dist))
 end
 local doorReach = LH.MOUNT_Z / math.cos(doorAxis) -- a door spot to its aim on the floor
 local signReach = math.sqrt(2) * LH.SIGN_SET -- the sign spot to the plate's middle, 45 degrees down
+local directoryReach = math.sqrt(2) * LH.DIRECTORY_SET -- the directory spot to its plate's middle, 45 degrees down
 local vaseReach = LH.MOUNT_Z - Kit.Detail.CONSOLE_Z -- the vase spot down to the console's top, where the jar stands
 -- the fill (one in each glowing ceiling slot, Core.floor): the darkest floor value shared over the GLOW_SLOTS, as
 -- their pools overlap on the floor, so it never evens the floor out; Range 24, the tested reach for this ceiling,
@@ -7313,6 +7325,12 @@ Kit.Light.LiftDoorSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brig
 -- stands out of the dim hall; Angle spans the plate's width (SIGN_W) at its middle; Range puts the middle at REACH
 Kit.Light.LiftSignSpot = { class = "SpotLight", Face = Enum.NormalId.Front, Brightness = Kit.Light.LiftDoorSpot.Brightness,
 	Range = signReach / LH.REACH, Angle = cone(Kit.Detail.SIGN_W, signReach) }
+-- the directory spot on the lobby's directory plate (brief 19 item 15, the user: "Add a small spot"; Front, aimed at its
+-- middle): the sign spot's kind and Brightness, so its rows read out of the dim hall; Angle spans the widest directory
+-- (SIGN_WIDE_W) at its middle; Range puts the middle at REACH
+Kit.Light.LiftDirectorySpot = { class = "SpotLight", Face = Enum.NormalId.Front,
+	Brightness = Kit.Light.LiftSignSpot.Brightness, Range = directoryReach / LH.REACH,
+	Angle = cone(Kit.Detail.SIGN_WIDE_W, directoryReach) }
 -- the vase spot, straight down over the console's moon jar: the door spots' Brightness, an accent out of the dark; Angle
 -- spans the console's plan depth (LOBBY_CONSOLE_D) at its top, so the jar and a disc of the stone top are lit and
 -- the wall behind only grazed; Range puts the top at REACH of it

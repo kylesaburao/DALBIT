@@ -196,8 +196,9 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   tight warm spots, shadowed, each in a small glowing
                   downlight disc under the ceiling slats: one on each
                   lift door and the floor in front of it, one on the
-                  floor number, one on the moon jar and one on each
-                  planter.
+                  floor number, one on the directory (main and lower
+                  lobbies; brief 19 item 15), one on the moon jar and
+                  one on each planter.
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -205,8 +206,13 @@ Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   end of an A7 table on slim legs, on a rug. Over the
                   lounge's front hangs the hanji lantern wordmark (L5): four
                   oak posts and three rings of rails round lit hanji,
-                  lettered "달빛" over "MOONLIGHT" on its north and south
-                  faces, its foot on the wall datum (WALL_DATUM, one board
+                  lettered on its north and south faces: "달" over "빛" in
+                  the upper panel, "MOON" over "LIGHT" in the foot panel
+                  (brief 19 item 14, the user: two lines, this lantern
+                  only, so the English reads across the hall; every other
+                  wordmark keeps one line), at the wordmark's pixels per
+                  stud (LANTERN_PPS) and clear of the corner posts, its
+                  foot on the wall datum (WALL_DATUM, one board
                   band over the door heads). A stud east of the host desk,
                   against the core, the meat display fridge (MEAT_FRIDGE,
                   G3): a stainless and glass vitrine with its glow and
@@ -1174,8 +1180,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hanji panel's Panel light and its moon's Moon light; a LiftDoorSpot
                   SpotLight at a grill hood's 3 on each lift door, its
                   cone from the leaves at a standing guest's height to
-                  the floor a door's width out; LiftSignSpot, LiftVaseSpot
-                  and LiftPlanterSpot at the same; each spot's Angle and
+                  the floor a door's width out; LiftSignSpot,
+                  LiftDirectorySpot (the lobby directory's, brief 19
+                  item 15), LiftVaseSpot and LiftPlanterSpot at the same; each spot's Angle and
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
                   a LiftDownlight disc, Glow, DOWNLIGHT across); the light
@@ -2434,7 +2441,7 @@ clean sans-serif with a Korean typeface for headings, food-photograph item
 cards. The brand is a discreet brass wordmark, "달빛 MOONLIGHT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
 plate) and on the mega-deck band facing the city, and in the hall the hanji
-lantern (L5) lettered "달빛" over "MOONLIGHT". It is the house's only brand sign.
+lantern (L5) lettered "달빛" over "MOON" and "LIGHT" (section 5). It is the house's only brand sign.
 The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
 beside its flush door and on the lit wordmark photo wall in its vestibule
 (DECISIONS "ECLIPSE detail" 9b). HWA lower has the brass "화 HWA" floor inlay
@@ -2442,8 +2449,12 @@ at the stair foot, its exit signs and a staff-only sign (section 6). A floor
 zone-name inlay reads upright along the main direction people arrive from
 (the user, DECISIONS 5c2-7). The other signs are subtle brass plates
 lettered in dark stone (SurfaceGui text), Korean over English (item 9): in
-each lift lobby the directory (달빛 MOONLIGHT, then "151층  화 HWA" and
-"150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
+each lift lobby the directory (brief 19 items 4 and 10, the user's "Two
+columns": 달빛 MOONLIGHT across the plate, then two columns, each floor's
+number beside its venues, one to a row: "151층" beside "화 HWA", "150층"
+beside "화 HWA" with "ECLIPSE" under it; its line sized from the plate's
+width, Kit.Detail.DIRECTORY_FILL, about 0.33 on the lobbies' 3.1-wide plate,
+each label fitted to its row by Kit.fitLine) and the floor number (151층 FLOOR 151 on the main floor,
 150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
 MEN, 여자 화장실 WOMEN); the core door's reveal and the lift lobbies carry no
 restroom sign and no menu (the user, brief 08 item 26); the stair's top plate

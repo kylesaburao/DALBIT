@@ -24,8 +24,9 @@ local OUT_W, OUT_E, OUT_S = { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }
 local ALONG_X, ALONG_Y = { 1, 0, 0 }, { 0, 1, 0 }
 -- C4: the two-tap tower's invented brands (item 23), one a tap, the Korean name over the English
 local TAP_BRANDS = { "한빛\nHANBIT", "구름\nGURUM" }
--- L5's panels, top and foot: "달빛" one character over the other, then "MOONLIGHT" (README section 15)
-local LANTERN_TEXT = { "달\n빛", "MOONLIGHT" }
+-- L5's panels, top and foot: "달빛" one character over the other, then "MOON" over "LIGHT" (README section 15; brief
+-- 19 item 14, the user: on two lines, this lantern only, so the English reads across the hall)
+local LANTERN_TEXT = { "달\n빛", "MOON\nLIGHT" }
 local TURN = 2 * math.pi -- a full turn, in radians
 
 -- A run spec (Kit.run's arguments): its part name, finish, points, section and opts.
@@ -456,8 +457,9 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 
--- A text SurfaceGui on `face` of part with one label per {text, top, height} (fractions of the face's height), in
--- the house's sign type (as Fitout.wordmark and the ECLIPSE plaque), scaled to fit.
+-- A text SurfaceGui on `face` of part with one label per {text, top, height, inset} (top and height fractions of the
+-- face's height; inset, given, a fraction of its width kept clear at each side), in the house's sign type (as
+-- Fitout.wordmark and the ECLIPSE plaque), scaled to fit.
 local function signGui(part, face, pps, color, labels)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
@@ -465,9 +467,10 @@ local function signGui(part, face, pps, color, labels)
 	gui.PixelsPerStud = pps
 	gui.LightInfluence = D.WORDMARK_LIGHT
 	for _, l in labels do
+		local inset = l[4] or 0
 		local label = Instance.new("TextLabel")
-		label.Position = UDim2.fromScale(0, l[2])
-		label.Size = UDim2.fromScale(1, l[3])
+		label.Position = UDim2.fromScale(inset, l[2])
+		label.Size = UDim2.fromScale(1 - 2 * inset, l[3])
 		label.BackgroundTransparency = P.Invisible.Transparency
 		label.Text = l[1]
 		label.Font = D.SIGN_FONT
@@ -945,7 +948,7 @@ function Hall.moonField(f, zFloor, zTop, zMoon)
 end
 
 -- L5: the hanji lantern wordmark hung over the waiting lounge's front: four oak posts and three rings of rails
--- (Kit.run), the paper lit inside (its Lantern light), lettered "달빛" over "MOONLIGHT" in ink on its south and north
+-- (Kit.run), the paper lit inside (its Lantern light), lettered "달빛" over "MOON" and "LIGHT" in ink on its south and north
 -- faces, an oak lid and foot, and two fine cables to the soffit. Above head height: decor.
 local function lantern(f)
 	local L = Hall.lantern()
@@ -975,13 +978,15 @@ local function lantern(f)
 	local hgt = b1 - b0
 	local foot = (D.LANTERN_SPLIT - p / 2 - p) / hgt -- the foot panel, between the bottom and middle rails
 	local top = (b1 - (L.z0 + D.LANTERN_SPLIT + p / 2)) / hgt -- the upper panel, over the middle rail
+	-- the posts stand over the paper's last half post at each side: the lettering keeps a further half post clear
+	local inset = p / (2 * o)
 	for _, face in { Fitout.SIDE_FACE.S, Fitout.SIDE_FACE.N } do
 		signGui(
 			paper,
 			face,
 			D.LANTERN_PPS,
 			P.BlackStone[2],
-			{ { LANTERN_TEXT[1], 0, top }, { LANTERN_TEXT[2], 1 - foot, foot } }
+			{ { LANTERN_TEXT[1], 0, top, inset }, { LANTERN_TEXT[2], 1 - foot, foot, inset } }
 		)
 	end
 	local h = D.LANTERN_W / 2

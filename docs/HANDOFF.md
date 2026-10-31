@@ -31,7 +31,12 @@ place's `Workspace.README`.
   at 155,350 parts; and 5g, the ground level's polish (in MOONLIGHT from main
   2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
   in MOONLIGHT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
-  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
+  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts.
+  Seen in Play (brief 19, builder1, TestPlace): the dance HUD, slider, JOIN, speed sharing, cones and DJ front light pass;
+  the beat bounce (it never found an AnimationConstraint Root joint) and the pair's jump rule fixed (DECISIONS b19-p1 to p4).
+  Live since 2026-10-31 (brief 19, builder2): the L5 lantern lettered "MOON" over "LIGHT" and the
+  lobby directories in two columns sized from their plates, each with its own spot (in MOONLIGHT from
+  main 7341094; DECISIONS b19-t1 to t4). Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
