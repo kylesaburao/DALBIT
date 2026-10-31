@@ -453,6 +453,47 @@ local function groups(spec: { { any } }): { any }
 	return out
 end
 
+test("Seating: a table taken mid-walk is picked again elsewhere; with none free the party moves on (brief 29 answer 7)", function()
+	-- four free 2-tops in one zone (FreeTablesFloor 2: one may go while 3 stay free)
+	local g = groups({ { "Dining", "Hwa", 2 }, { "Dining", "Hwa", 2 }, { "Dining", "Hwa", 2 }, { "Dining", "Hwa", 2 } })
+	local p = Machine.new(1, 2, { "Hwa", "Umbra" }, 0, CFG)
+	for _, e in { "Arrived", "Greeted" } do
+		Machine.handle(p, e, 0, CFG, RNG)
+	end
+	local first = Seating.choose(g, "Hwa", 2, CFG, RNG)
+	truthy(first ~= nil, "a table at Seek")
+	Machine.handle(p, "Found", 1, CFG, RNG)
+	first.npc, first.free = true, 0
+	eq(p.state, "ToSeats")
+	-- on the way: its own guest on one seat and its own claim on the other is not taken
+	local guest = {}
+	local function isMember(h)
+		return h == guest
+	end
+	eq(Seating.taken({ { occupant = guest, owner = p }, { owner = p } }, p, isMember), false, "its own")
+	-- a player sits on one seat, or a player hold claims one: taken
+	eq(Seating.taken({ { occupant = "player", owner = p }, { owner = p } }, p, isMember), true, "a player sat")
+	eq(Seating.taken({ { owner = p }, { owner = { kind = "Party" } } }, p, isMember), true, "another's claim")
+	-- taken: back to Seek with no try spent, and the pick goes to another free table (the player now at the first)
+	Machine.handle(p, "Taken", 2, CFG, RNG)
+	eq(p.state, "Seek", "picks again")
+	eq(p.tries, 0, "no try spent")
+	first.npc, first.player, first.free = false, true, 1
+	local again = Seating.choose(g, "Hwa", 2, CFG, RNG)
+	truthy(again ~= nil and again ~= first, "another free table")
+	Machine.handle(p, "Found", 3, CFG, RNG)
+	eq(p.state, "ToSeats")
+	-- that one taken too, and every other table now taken: no table is free, so the party moves on to its next leg
+	Machine.handle(p, "Taken", 4, CFG, RNG)
+	for _, t in g do
+		t.player, t.free = true, t.capacity - 1
+	end
+	eq(Seating.choose(g, "Hwa", 2, CFG, RNG), nil, "none free")
+	Machine.handle(p, "NoSeats", 4, CFG, RNG)
+	eq(p.state, "Seek", "on to the next leg")
+	eq(Machine.venue(p), "Umbra")
+end)
+
 test("Seating: keeps the floor of free tables per zone", function()
 	local g = groups({ { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 }, { "Dining", "Hwa", 6 } })
 	truthy(Seating.choose(g, "Hwa", 4, CFG, RNG), "3 free, floor 2: one may go")
@@ -479,7 +520,14 @@ test("Seating: a room's two free tables fit as one for a party past either (pair
 	eq(c.zone, "Rooms", "their zone")
 	g[2].npc, g[2].free = true, 0
 	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil, "room A half taken: no pair (B and C differ)")
-	g[2].npc, g[2].free = false, 4
+	g[2].npc, g[2].free, g[2].kept = false, 0, 4
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil,
+		"room A's second table held for players: never half a pair")
+	g[2].free, g[2].kept = 4, nil
+	g[3].free, g[3].kept = 0, 4
+	truthy(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }).pair,
+		"room B held for players, nobody sat: it counts toward the floor, so room A's pair still fits")
+	g[3].free, g[3].kept = 4, nil
 	g[3].player = true
 	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil,
 		"two free left after the pair would break the floor of 2")

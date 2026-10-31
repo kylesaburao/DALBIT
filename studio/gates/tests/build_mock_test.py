@@ -2,8 +2,8 @@
 """Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
-studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau, SeatGroups.luau and Claims.luau, the food
-runtime's FoodModels.luau and FoodTone.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau, SeatGroups.luau, Claims.luau and HostRules.luau,
+the food runtime's FoodModels.luau and FoodTone.luau and studio/context/*.luau (keyed by their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -61,8 +61,9 @@ def entries(repo=REPO):
     build = os.path.join(repo, "studio", "build")
     paths = sorted(glob.glob(os.path.join(build, "*.luau")) + glob.glob(os.path.join(build, "Build", "*.luau")))
     # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module); the
-    # NPCs' seat grouping and its claims, which the communal counter's grill sections are built from
-    for name in ("ClubSpots", "SeatGroups", "Claims"):
+    # NPCs' seat grouping, its claims and what a player hold is (HostRules), which the communal counter's grill sections
+    # are built from
+    for name in ("ClubSpots", "SeatGroups", "Claims", "HostRules"):
         paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
     # the tablets' facing check: the runtime's tablet model (keyed ../services/ReplicatedStorage/DalbitFood/...) and the
     # context constructors, whose SkyGarden builds the jeongja's tablet place (keyed ../context/...)

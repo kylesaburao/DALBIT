@@ -44,7 +44,12 @@
 --                                   -- their seat as a new first seat at the next pass
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
---   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32)
+--   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
+--                                   -- the host desk holds that table for them (Setting.lead)
+--   Setting.lead(player, key?)      -- the table HostDesk holds for a led party member or an invitee on their way
+--                                   -- (brief 29), counted by assigned before they sit; nil ends it (as leave does)
+--   Setting.placeOf(player)         -- the player's place wherever they sit (seated or away within its hold): its
+--                                   -- table's grill key and its seat, or nil
 --   Setting.numberOf(key)           -- the table's number from its number plate's digits (chunk-matched and SettingOf
 --                                   -- settings alike), or nil: the one source of table numbers
 --   Setting.placeOf(player)         -- the player's place wherever they sit (seated or away within its hold): its
@@ -99,6 +104,7 @@ type State = {
 }
 
 local states: { [string]: State } = {}
+local leads: { [any]: string } = {} -- player -> the table the host desk holds for them (Setting.lead)
 local flair: { [any]: any } = {}
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
 
@@ -946,10 +952,15 @@ function Setting.placeOf(player: any): (string?, any?)
 end
 
 -- whether the player is a diner of the table: their place is there, seated or away within its hold (item 32: only they
--- get its tablet)
+-- get its tablet), or the host desk holds the table for them on their way (Setting.lead)
 function Setting.assigned(player: any, key: string): boolean
 	local s = states[key]
-	return s ~= nil and s.owners[player] ~= nil
+	return (s ~= nil and s.owners[player] ~= nil) or leads[player] == key
+end
+
+-- the table the host desk holds for a player on their way to it (brief 29), or nil to end it
+function Setting.lead(player: any, key: string?)
+	leads[player] = key
 end
 
 function Setting.numberOf(key: string): number?
@@ -996,6 +1007,7 @@ function Setting.leave(player: any)
 		end
 	end
 	publishedKey[player] = nil
+	leads[player] = nil
 	offers[player] = nil
 end
 

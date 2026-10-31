@@ -1138,6 +1138,38 @@ test("the tablet places' seat prompts, titles and tops; the cart's bar makes eve
 	end
 end)
 
+-- ---------------------------------------------------------------- the host desk (brief 29)
+test("Kit.Party: five private rooms (the north four and the soban room), the glow a Kit.Light fixture, the plate's names", function()
+	local P = Kit.Party
+	local Plan = require("./.kitcheck/Plan")
+	eq(#P.Rooms, #Plan.NORTH_ROOMS + 1, "the north rooms and the soban room")
+	local ids = {}
+	for _, room in P.Rooms do
+		truthy(not ids[room.id], "room id " .. room.id .. " is unique")
+		ids[room.id] = true
+		truthy(room.rect[1] < room.rect[3] and room.rect[2] < room.rect[4], room.id .. "'s rect is a rect")
+		truthy(string.match(room.screens, "^%a+Room%d+_Screens$") ~= nil, room.id .. " names a Build screens chunk")
+		eq(math.abs(room.out[1]) + math.abs(room.out[2]), 1, room.id .. "'s corridor is one plan axis away")
+		truthy(not string.find(room.name, "\u{00B7}"), room.id .. "'s name has no middle dot")
+	end
+	eq(P.Rooms[#P.Rooms].screens, "WestRoom" .. (Plan.WEST_PLATFORM_ROOM + 1) .. "_Screens", "the soban room is west room 2")
+	local light = Kit.Light[P.GlowLight]
+	truthy(light ~= nil, "GlowLight is a Kit.Light fixture")
+	eq(light.Shadows, false, "the glow casts no shadow (behind fabric)")
+	truthy(P.Plate.Tag ~= "" and P.Plate.RoomAttribute ~= "" and P.Plate.GuiName ~= "", "the plate's names")
+	eq(P.Plate.MinLine, 0.75 * Kit.Detail.SIGN_LINE, "the plate's minimum line (b29-plates-4)")
+	truthy(P.Plate.MinLine < P.Plate.Line, "the minimum is under the line")
+	truthy(P.DeskReach > 0 and P.Window > 0 and P.MinGroup >= 2, "the group's values")
+	truthy(P.LeadRise > 0 and P.LeadRise < Plan.Z_MAIN - Plan.Z_LOWER, "LeadRise is under a storey")
+	truthy(P.TableKey ~= "E", "TABLE FOR N keeps off the DESK prompt's default key")
+	for _, text in { P.TableFormat, P.DeskAction, P.MarkerText, P.MarkerSeatText, P.JoinTitle, P.CancelText,
+		P.NoPlayersText, P.InviteFormat, P.InviteTable, P.JoinText, P.NotNowText, P.DeskTitle, P.FreeText, P.BookedText,
+		P.BookText, P.ReleaseText } do
+		local words = string.gsub(text, "%%%a", "") -- a format's slot (%d, %s) is not a word
+		eq(string.upper(words), words, "screen text in capitals: " .. text)
+	end
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
