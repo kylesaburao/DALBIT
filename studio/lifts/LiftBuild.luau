@@ -36,11 +36,14 @@
 --                  AudioPlayers wired to it, and is a LiftHall interior zone (Kit.interior)
 -- A landing (Model Landing_<floor>), against each bank's lobby wall (Lifts.doors' faces) at the floor's level:
 --   CallPanel      per bank, the black glass faceplate centred between its first two doors at CallPanel.z, tagged
---                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face; its brass bezel
+--                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face, CallPrompt over its
+--                  top edge; its brass bezel
 --                  (CallPanelBezel, 4 members); an up button over a down button (Kit.Display.Arrow drawn in dots, up
 --                  or turned down), the up one left off the top live floor and the down one off the bottom; Lifts
 --                  lights both while the bank's hall call waits there (one call, no direction)
 --   Display        per door, the LED floor display over the door (below)
+--   Directory      once a landing, the hall's directory board (below), on the bank Kit.Lifts.Directory.Bank's wall
+--                  between its door Between and the next: a black glass faceplate in a brass bezel and its screen
 --   HeldStrip (3)  per door, the held strip round it (below), on its architrave on a framed floor
 -- A held strip (Kit.Lifts.HeldStrip): an LED strip round a lift door, up each jamb from the floor and across the head
 -- (Kit.trimRun, 3 members), HeldStrip.t proud of the face it sits on: on a framed floor (Kit.Lifts.Floors' framed)
@@ -58,6 +61,13 @@
 -- holding Up and Down, the arrow drawn in dots each way (LiftClient shows the car's way and steps it while the car
 -- rides); Number, the floor in the LED digit face (Kit.Display.Font); Name, the floor's Korean and English names
 -- smaller below (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
+-- A directory board (Kit.Lifts.Directory; one on every landing, in every lift hall): the displays' look, wider and
+-- taller, on the wall between two doors of one bank, clear of their architraves, the call panels and the lobby's
+-- benches (the wall between the south and middle doors) and console (the back wall). The screen lists every live
+-- floor, the highest first: Kit.Venues' title, then a row per floor, its key in Kit.Display's LED digit face, the
+-- floor's Korean and English names (Kit.Lifts.Floors) and its venues (Kit.Venues.line, none for the street and the
+-- garden), all in Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other
+-- floors' text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -252,6 +262,55 @@ local function heldStrip(m: Instance, face: number, out: number, span: { number 
 	return members
 end
 
+-- The hall's directory board on floor's landing, on the wall of the doors a and b (Lifts.doors entries, the same bank:
+-- a's south neighbour of b), listing floors (the live floor keys, lowest first), floor's row lit. Returns the screen.
+local function directory(m: Instance, floor: string, a, b, floors: { string }): BasePart
+	local dr = L.Directory
+	local face, out = a.face + a.inward * Kit.LiftHall.CLAD_D, a.inward -- on the hall's wall cladding (Kit.LiftHall)
+	local gap = D.LIFT_FRAME_W + dr.Margin
+	local y0, y1 = a.a1 + gap, b.a0 - gap
+	local w, h = y1 - y0, dr.title + #floors * dr.row + 2 * (L.Bezel + dr.inset)
+	local zc = L.Floors[floor].z + dr.z
+	local _, front = faceplate(m, "DirectoryGlass", face, out, (y0 + y1) / 2, zc, w, h, dr.t)
+	local e = L.Bezel + dr.inset
+	local screen = Kit.box(m, "Directory", front, y0 + e, zc - h / 2 + e, front + out * D.COPLANAR_SET, y1 - e,
+		zc + h / 2 - e, F.LiftScreen, { decor = true })
+	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dr.pps)
+	local sh = h - 2 * e -- the screen's height, studs
+	label(gui, "Title", 0, 1, 0, dr.title / sh, WORDS, Kit.Venues.Title)
+	for k = #floors, 1, -1 do
+		local key = floors[k]
+		local here = key == floor
+		local f = L.Floors[key]
+		local top = dr.title + (#floors - k) * dr.row
+		local row = frame(gui, "Row_" .. key, 0, top / sh, 1, dr.row / sh)
+		if here then
+			row.BackgroundColor3 = UI.RingLit
+			row.BackgroundTransparency = dr.HereTint
+			local bar = frame(row, "Here", 0, 0, dr.HereBar, 1)
+			bar.BackgroundColor3 = UI.RingLit
+			bar.BackgroundTransparency = 0
+		end
+		local rest = if here then 0 else dr.Rest
+		local number = label(row, "Key", dr.key[1], dr.key[2] - dr.key[1], 0.1, 0.8, DIGITS, key)
+		local venues = Kit.Venues.line(key)
+		-- the names on a line of a share of the row, on top over the venues, or centred where there are none
+		local x, tw, share = dr.text[1], dr.text[2] - dr.text[1], dr.nameShare
+		local name = label(row, "Name", x, tw, if venues then 0 else (1 - share) / 2, share, WORDS, f.ko .. " " .. f.en)
+		local lines = { number, name }
+		if venues then
+			table.insert(lines, label(row, "Venues", x, tw, share, 1 - share, WORDS, venues))
+		end
+		for _, t in lines do
+			t.TextTransparency = rest
+			if t ~= number then
+				t.TextXAlignment = Enum.TextXAlignment.Left
+			end
+		end
+	end
+	return screen
+end
+
 -- Car i behind door (a Lifts.doors entry) in shaft s (Lifts.shaft), its floor at z, into folder, with a panel button
 -- per floor in floors (the live floor keys, lowest first). Returns its record: { name, model, cab, leaves, hum, chime,
 -- zone, zoneSize (the doorway, in the Cab's frame), buttons = { floors = { [key] = button }, open, close } }
@@ -368,7 +427,7 @@ end
 
 
 -- The landing on floor (one of floors, the live floor keys, lowest first) for doors (Lifts.doors), into folder. Returns
--- { panels = { [bank] = { part, buttons (as button() returns), prompt } } }.
+-- { panels = { [bank] = { part, buttons (as button() returns), prompt } }, directory = the directory board's screen }.
 function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { string })
 	local m, flush = Kit.chunk("Landing_" .. floor)
 	local z = L.Floors[floor].z
@@ -397,7 +456,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		end
 		local a = Instance.new("Attachment")
 		a.Name = "Prompt"
-		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc))
+		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc + cp.h / 2 + L.CallPrompt))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
 		prompt.RequiresLineOfSight = false
@@ -413,6 +472,8 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		heldStrip(m, door.face + door.inward * (if framed then D.LIFT_FRAME_D else 0), door.inward,
 			{ door.a0, door.a1 }, z, if framed then D.LIFT_FRAME_W / 2 else L.HeldStrip.w / 2, L.CarName .. i, floor)
 	end
+	local first = (L.Directory.Bank - 1) * Plan.LIFTS_PER_BANK + L.Directory.Between
+	out.directory = directory(m, floor, doors[first], doors[first + 1], floors)
 	flush(folder)
 	return out
 end
