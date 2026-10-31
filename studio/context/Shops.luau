@@ -8,9 +8,9 @@
 -- the ceiling) is locked (Kit.structural); fittings, goods, furniture and lights are not. The lights and the glow
 -- strips are tagged lit all day (Kit.dayNight, Kit.Atmosphere.DayNight.allDay).
 -- Mirror of studio/context/Shops.luau in the project folder.
-local SS = game:GetService("ServerStorage")
-local Kit = require(SS.DalbitBuild.Kit)
-local BuildModules = SS.DalbitBuild.Build
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
+local BuildModules = DalbitBuild.Build
 local Fitout = require(BuildModules.Fitout)
 local Furniture = require(BuildModules.Furniture)
 local Props = require(BuildModules.Props)

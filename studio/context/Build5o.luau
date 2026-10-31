@@ -1,12 +1,19 @@
 -- Phase 5o's place build (docs/detail-notes/5o/place-runbook.md): the builder runs it in Edit through execute_luau;
--- nothing requires it at server start. Each build function builds unparented, from a fresh clone of
--- ServerStorage.DalbitContext (require caches modules for the whole Edit session, so only a clone loads the current
--- Context, District and SkyGarden), into the folder it is given, and returns the folder's counts:
+-- nothing requires it at server start. require caches a module per instance for the whole Edit session, so the build
+-- runs from a fresh tree: a Folder holding clones of ServerStorage.DalbitBuild and ServerStorage.DalbitContext,
+-- unparented, held in _G (it persists between execute_luau calls), with Build5o required from the clone:
+--   local tmp = Instance.new("Folder")
+--   game.ServerStorage.DalbitBuild:Clone().Parent = tmp
+--   game.ServerStorage.DalbitContext:Clone().Parent = tmp
+--   _G.B5tree = tmp
+--   _G.B5 = require(tmp.DalbitContext.Build5o)
+-- (Build5o.fresh() makes the same Folder, for the next tree in a session that already holds a fresh Build5o.)
+-- The constructors are Build5o's siblings and build with the DalbitBuild beside them (BuildRoot), so every module of
+-- the build is the one Rojo last synced. Build5o.kit() names the DalbitBuild they resolved. Each build function builds
+-- unparented into the folder it is given and returns the folder's counts:
 --   Build5o.context(folder)   Context.build: the skyline, Dalbit's own tower and the air taxis
 --   Build5o.district(folder)  District.build: the ground district (with Shophouse, Shops, Traffic, DistrictSound)
 --   Build5o.garden(folder)    SkyGarden.build: the Sky Garden model (with SkyGardenSound)
--- The constructors require the live ServerStorage.DalbitBuild (Kit, and Build's Core, Walls and Surfaces), which a
--- clone cannot replace: Build5o.kitFresh() tells whether the cached live Kit is the one on disk.
 -- Build5o.spawn(kind, folder) runs one of them in its own thread so each Studio call stays short, and
 -- Build5o.status(kind) reports it (the job lives in _G.Build5oJobs, which persists between execute_luau calls).
 -- Build5o.swap(kind, built) moves the live model to ServerStorage as a backup (<name>_Pre5o) and parents the new one
@@ -16,6 +23,11 @@
 -- flush), the swap after every write, the counts after every chunk's worth of parts.
 -- Mirror of studio/context/Build5o.luau in the project folder (ServerStorage.DalbitContext.Build5o).
 local ServerStorage = game:GetService("ServerStorage")
+local DalbitBuild = require(script.Parent.BuildRoot)
+-- this DalbitContext (the constructors) and the folder holding it, held while the module lives (a module required from
+-- an unparented clone can lose script.Parent once nothing holds the clone; TOOLING, phase 5a)
+local Modules = script.Parent
+local Tree = Modules.Parent
 
 local Build5o = {}
 
@@ -25,15 +37,15 @@ local CONTEXT = "DalbitContext"
 -- the backups' names: <root>_Pre<phase>, as the house's (Building_Pre5c2)
 local BACKUP = "_Pre5o"
 
--- the live Kit, as the constructors require it
-local function liveKit()
-	return require(ServerStorage.DalbitBuild.Kit)
+-- the Kit the constructors require
+local function kit()
+	return require(DalbitBuild.Kit)
 end
 
 -- The district's root (the street lobby's path starts at it) and the Sky Garden's model (the one lobby path under the
 -- context's root names it next).
 local function rootNames()
-	local L = liveKit().Lifts
+	local L = kit().Lifts
 	local street = string.split(L.Floors[L.STREET].lobby, ".")
 	local garden
 	for _, f in L.Floors do
@@ -47,19 +59,10 @@ local function rootNames()
 	return street[1], garden
 end
 
--- Fresh clones, held until the next build of their kind (a module required from an unparented clone can lose
--- script.Parent once nothing holds the clone; TOOLING, phase 5a).
-local held = {}
-local function fresh(kind)
-	local c = ServerStorage.DalbitContext:Clone()
-	held[kind] = c
-	return c
-end
-
 -- The parts one write may carry: the largest chunk a 5o constructor builds (SkyGardenPlan.CHUNK, the brief's about
 -- 1,000), so every constructor's chunk moves whole.
 local function chunkSize()
-	return require(ServerStorage.DalbitContext.SkyGardenPlan:Clone()).CHUNK
+	return require(Modules.SkyGardenPlan).CHUNK
 end
 
 -- Calls fn on every descendant of root, yielding (task.wait) after each chunk's worth of them, so no Studio call runs
@@ -77,7 +80,7 @@ end
 -- Counts under root, one line: parts, lights, structural (marked by Kit.structural), locked, unanchored, seats,
 -- models, scripts (client motion and sound scripts cloned in) and audio players.
 function Build5o.counts(root)
-	local mark = liveKit().STRUCTURAL
+	local mark = kit().STRUCTURAL
 	local n = { parts = 0, lights = 0, structural = 0, locked = 0, unanchored = 0, seats = 0, models = 0, scripts = 0,
 		audio = 0 }
 	walk(root, function(d)
@@ -110,44 +113,37 @@ function Build5o.counts(root)
 		n.models, n.scripts, n.audio)
 end
 
--- Whether the live Kit the constructors require (cached for the Edit session) has every key of the Kit on disk (a
--- fresh clone's): its Detail, Light, Finish, Palette, Motion and lift floors. "fresh", or the tables that differ.
-function Build5o.kitFresh()
-	local live, disk = liveKit(), require(ServerStorage.DalbitBuild:Clone().Kit)
-	local stale = {}
-	local function same(name, a, b)
-		if a == nil then
-			table.insert(stale, name)
-			return
-		end
-		for k in b do
-			if a[k] == nil then
-				table.insert(stale, name .. "." .. tostring(k))
-				return
-			end
-		end
-	end
-	for _, name in { "Detail", "Light", "Finish", "Palette", "Motion" } do
-		same(name, live[name], disk[name])
-	end
-	same("Lifts.Floors", live.Lifts and live.Lifts.Floors, disk.Lifts.Floors)
-	return #stale == 0 and "fresh" or "stale (save, close and reopen the place): " .. table.concat(stale, ", ")
+-- A new Folder holding clones of ServerStorage.DalbitBuild and ServerStorage.DalbitContext, unparented: a fresh tree
+-- to require Build5o from (header). The caller holds it in _G.
+function Build5o.fresh()
+	local tree = Instance.new("Folder")
+	tree.Name = "Build5oTree"
+	ServerStorage.DalbitBuild:Clone().Parent = tree
+	ServerStorage.DalbitContext:Clone().Parent = tree
+	return tree
+end
+
+-- The DalbitBuild the constructors build with: "fresh clone <path>" when it is the clone beside this DalbitContext
+-- outside the DataModel, else "live <path>" (cached for the Edit session: require Build5o from a fresh tree, header).
+function Build5o.kit()
+	local fresh = DalbitBuild.Parent == Tree and not DalbitBuild:IsDescendantOf(game)
+	return (fresh and "fresh clone " or "live ") .. DalbitBuild:GetFullName()
 end
 
 -- ---------------------------------------------------------------- builds (unparented)
 function Build5o.context(folder)
-	require(fresh("context").Context).build(folder)
+	require(Modules.Context).build(folder)
 	return Build5o.counts(folder)
 end
 
 function Build5o.district(folder)
-	require(fresh("district").District).build(folder)
+	require(Modules.District).build(folder)
 	return Build5o.counts(folder)
 end
 
 -- The Sky Garden model SkyGarden.build makes inside folder.
 function Build5o.garden(folder)
-	return Build5o.counts(require(fresh("garden").SkyGarden).build(folder))
+	return Build5o.counts(require(Modules.SkyGarden).build(folder))
 end
 
 -- One build in its own thread: Build5o.spawn("district", folder), then Build5o.status("district") until it reads done.
@@ -285,8 +281,8 @@ end
 -- back. execute_luau may not write every Workspace property: on a refusal it says so, for the user to set it in the
 -- Properties window.
 function Build5o.settings()
-	local CP = require(ServerStorage.DalbitContext.ContextPlan:Clone())
-	local y = liveKit().world(0, 0, CP.FALL_Z).Y
+	local CP = require(Modules.ContextPlan)
+	local y = kit().world(0, 0, CP.FALL_Z).Y
 	local ok, err = pcall(function()
 		workspace.FallenPartsDestroyHeight = y
 	end)
