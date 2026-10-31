@@ -17,7 +17,6 @@ Nothing right now.
 
 | What | For | Where it will be | Ids go to |
 |---|---|---|---|
-| Upload 10 shop dances and emotes: TUTTING, WAACKING, SHUFFLE KICK, HEEL TURN, STEEL STOMP, HARDSTYLE KICK, FINGER HEART, CAP FLICK, DEEP BOW, CHEERS TO ALL | 6c (brief 25) | `ServerStorage.DalbitAnims.Shop` | builder5 |
 | Create the Roblox badge UMBRA FOUND in the Creator Hub (MOONLIGHT's experience). Name: UMBRA FOUND. Description: "You found the bar behind the bookcase. Welcome to the shadow." Icon: a brass keyhole in a walnut panel on black (the icon image is yours to make or have made) | 6c (brief 25, decision 30) | Creator Hub, the experience's Badges | builder5 (the badge id) |
 
 ## Done
@@ -56,3 +55,18 @@ Celeb (2026-10-31; ids sent to builder4).
 | GuardScan | 108809290126081 |
 | PaparazziShoot | 94570867093003 |
 | FanCheer | 102610367243829 |
+
+Shop (2026-10-31; ids sent to builder5).
+
+| Animation | Id |
+|---|---|
+| Tutting | 71231238959226 |
+| Waacking | 139178943368208 |
+| ShuffleKick | 115470848718728 |
+| HeelTurn | 81597278917072 |
+| SteelStomp | 75372414344303 |
+| HardstyleKick | 102176882371922 |
+| FingerHeart | 87586670568866 |
+| CapFlick | 81533317656630 |
+| DeepBow | 73706683992360 |
+| CheersToAll | 136276114883198 |

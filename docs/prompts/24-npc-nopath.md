@@ -15,7 +15,7 @@ README's NPC sections (6a, Life, lifts) if you haven't.
 2. NoPath set-ontos for ServerNorth (the kitchen) and two main-floor guests, and "Taehyun set
    onto its place: NoPath (at Hwa)" from builder2's run. Find the cause of each; fix the clear
    bugs; report any that need a layout change instead of fixing them.
-Time-boxed. Offline tests where the code has them; one short Play run in TestPlace5 (the
+Offline tests where the code has them; one short Play run in TestPlace5 (the
 user does no manual tests). Merge to main only scripts, with no Building change, then tell
 the director: they reach MOONLIGHT through Rojo, and builder1 holds MOONLIGHT's Building for
 brief 21 meanwhile, which scripts don't disturb. Record in DECISIONS, report as usual.
@@ -62,3 +62,32 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
    club crowd, and ClubLife's own placement and movement rules govern there. Avoidance shrinks to
    not overlapping bodies. The manners switch on again at the club's exits. Other packed
    spots, like the lobby gathering rows and the bar queues, use the same crowd mode.
+
+6. Lift hall waiting (the user, 2026-10-31; capture docs/detail-captures/24-lift-hall-cluster.png:
+   "They should wait spread out in the hallway, rather than all clustering at the very end of the
+   hall - clustering at the end looks like a bug"). NPCs waiting for a passenger lift spread out
+   along the lift hall instead of all standing at the end wall under the moon panel. Each party
+   takes a free waiting spot along the hall, a step back from the lift doors and facing them,
+   with its members together, the spots spread over the hall's length and about 3 studs apart,
+   and none in front of the call panel or in the walking line down the middle. When a car
+   arrives, they walk to its doors (with item 5's manners). The spots come from the hall's
+   built geometry (Kit or the lift hall's plan), not hand-placed literals. Do this in every lift
+   hall (G, 150, 151 and the street halls).
+
+7. Group walking formations (the user, 2026-10-31; capture docs/detail-captures/24-group-blob.png:
+   "NPCs walking in a group tend to cluster together in a formation looking like a huge blob. They
+   should walk together more naturally like side by side, in staggered formation, or natural human
+   distribution while still abiding to general walking conventions"). This replaces item 5's
+   "loose cluster". A walking party keeps a formation relative to its leader's heading:
+   - 2: side by side, about 2.5 studs between centres.
+   - 3: abreast in open space; in an aisle, a pair with the third a step behind and offset
+     (staggered).
+   - 4: two pairs, one behind the other, about 3 studs apart.
+   - 5 and more: rows of 2-3, the rows staggered.
+   - Narrow places (aisles under about 6 studs, doors, stairs, lift doors): the party narrows to
+     a stagger and then single file, and widens again after.
+   Members match the slowest member's speed, and small random offsets (about 0.3-0.5 studs) and
+   slight timing lags keep it from looking drilled. The formation sits in the keep-right lane;
+   oncoming walkers make it narrow rather than overlap. Bodies never overlap inside a party.
+   In crowd mode (ECLIPSE, the gathering spots) the formation is dropped. Celebrity entourages
+   keep builder4's own follow-rule diamond (brief 23).
