@@ -945,6 +945,8 @@ Colour            No painted accent colours. Colour comes only from fire,
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
+                  SealRed (the user, brief 21 item 18) is another, on the
+                  calligraphy scrolls' seals only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -1008,6 +1010,8 @@ user's approval; built-in Material, Color3 RGB):
   Oatmeal linen      Fabric         196,182,156  main-floor upholstery
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
+  Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
+                                                seals (낙관) only
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
@@ -2534,7 +2538,13 @@ like ECLIPSE LIFE's, not building geometry.
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
-        player already seated moves. A booth seat closed by the glass is
+        player already seated is refused (stand up first). While the
+        local player is seated (any Seat or VehicleSeat), no sit prompt
+        shows for them (brief 28): ReplicatedStorage.DalbitNpcs.SeatClient
+        finds the prompts by their tag (Kit.Seats.Name, published on that
+        folder's SitPromptName attribute) and zeroes their
+        MaxActivationDistance on that client only, putting it back as
+        they stand; the menu, grill, bill and lift prompts are untouched. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
@@ -2779,7 +2789,13 @@ they stay till toggled off, death or leaving, and the toggle is lit while the
 server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
-mode changes mid-stint so the share follows the mode at once. The DANCE panel's
+mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
+ClubMin..ClubMax box, vestibule included) every stick, the Neon and its PointLight, takes
+the wash colour of the client's own ClubRig (brief 27): ClubRig writes the wash on
+ReplicatedStorage.ClubLife as the client-local attribute Kit.ClubLife.StickWashAttribute, and
+the client script StickColor (ReplicatedStorage.DalbitClub, with the pure StickTone) rescans the sticks every
+StickScan and colours them each frame; outside they are StickColor, the UvViolet. Across the
+boundary the colour fades over StickFade, at once with REDUCE MOTION on. The DANCE panel's
 JUMPSTYLE PAIR (on HARD) dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both
@@ -4009,7 +4025,8 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
-                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                call panels, no party tickets, only rider tickets: 6a
+                tickets, below) on Service.Floors, 150 and 151
                 (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
                 face and 151's west (Core.floor: unlocked, not structural,
                 on a stainless sill through the wall,
@@ -4050,10 +4067,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
+                A rider ticket (6b2's server riding to 181 with the tray):
+                Lifts.depart(floor, n, timeout, to, Service.Bank), floor
+                and to both service floors, a call on the service bank
+                toward to and the same ticket (holding, aboard, inDoor,
+                release, gone, close, landed, exits), its spots behind
+                the car's door at floor and its exits in front of the
+                door at to, each floor's own face (Lifts.serviceDoors).
+                The trays ride the same car meanwhile; assignedCar never
+                answers for it.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau, hud.luau, rumble.luau, service.luau;
                 liftbuild.py and runtime.py: the lifts built and run on
-                the build mock, the service round trip and LiftClient's
+                the build mock, the service round trip, a rider ticket
+                on the service car with a tray, and LiftClient's
                 service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
@@ -4682,16 +4709,37 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              seats. The grill is a shared pure model (ReplicatedStorage.
              DalbitFood.Grill): each piece's two sides cook by their seconds
              down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
-             server keeps the pieces' state as attributes on their models
-             under Workspace.DalbitFood/Grills/<key>, and every client colours
-             them (FoodTone over the eight meat Palette entries). NPC diners
-             place, flip and take now and then and sometimes burn one; a
-             passing server may help.
+             server keeps each piece as one slab Part (its state as
+             attributes) under Workspace.DalbitFood/Grills/<key>, and every
+             client colours it (FoodTone over the eight meat Palette
+             entries). NPC diners place, flip and take now and then and
+             sometimes burn one; a passing server may help.
+Detail       The server holds a table's setting and food as data: TableItems
+             entries (Configurations, no parts) under Workspace.DalbitFood/
+             Tables/<key> and Settings/<key>. Each client's TableDetail
+             builds them into Workspace.DalbitDetail: in full for tables on
+             its floor within 50 studs (Kit.Food.Detail; back to simple past
+             60), simple farther off (a disc, a part a dish, a slab a meat
+             piece, no cutlery); a near grill piece gets its meat on the
+             slab. A held glass or bottle is a server copy in the hand.
 Setting      While a grill table is sat its empty setting (TableSetting
-             chunks, the trench's SettingOf parts) is hidden, never
-             destroyed, the number plate kept, and the live setting is laid
-             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
-             <key>. Setting.spot places every delivered item.
+             chunks; the trench's and the west soban's SettingOf parts) is
+             hidden, never destroyed, the number plate kept, and the live
+             setting is laid (Setting, Kit.Food.Setting) as TableItems
+             entries under Workspace.DalbitFood/Settings/<key>: at each
+             diner's seat a Plate where the empty setting had one, the
+             Utensils on the right toward the grill, the place glass (a
+             SojuGlass) and the dipping Dish on the left; once a table, the
+             centre nearest the grill: the ToolRest (tongs and scissors), 6
+             Banchan (3 at a 2-top; 3 per 2 stools at the trench) and the
+             lettuce Basket. A piece goes where its circle clears the grill's
+             rim and every piece laid (SettingLayout), on the top (the field
+             and the border band 0.04 under it), else to its other side, else
+             it is left out. Setting.spot gives each delivered item the
+             nearest free spot, a ring past the rim when none is free. The
+             clients build the Utensils, Dish, ToolRest and Basket through
+             SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
+             takes the place of the house piece.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt or the panel opens MENU (MenuPanel, through HudText).
              An order goes to the kitchen as tickets (studio/npc/Kitchen):

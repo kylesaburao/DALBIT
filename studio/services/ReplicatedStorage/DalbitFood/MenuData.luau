@@ -11,7 +11,9 @@
 --             Drink, Banchan, Plate, Stew or MeatSet; MeatThin, MeatThick and Set are a MeatSet whose grill class
 --             (Kit.Food.Table.GrillClass) and cut (Kit.Food.Table.CutKind) follow from the class)
 --   places    where it may be ordered, a list of Kit.Food.Menu.Places (the tablets' Place values; 6b1 serves Grill and
---             Trench, 6b2 the rest)
+--             Trench, 6b2 the rest). Who makes it there: the place's bar where the place has one
+--             (Kit.Food.Menu.BarPlaces) and the item's class is a bar's (Kit.Food.Menu.BarClasses, the drinks), else the
+--             kitchen (MenuData.barMakes; the Kitchen's lanes follow the same values)
 --   glyph     the name of its vector shape in the panel (one of MenuData.glyphs)
 --   Optional:
 --   meat      "Beef" or "Pork", the tone ramp of a MeatThin or MeatThick item's cut (Kit.Food.Models.Tones)
@@ -252,6 +254,17 @@ function MenuData.find(items: { Item }, key: any): Item?
 		end
 	end
 	return nil
+end
+
+-- Whether `place`'s bar makes `item` (decisions 19 and 24): the place has a bar (V.BarPlaces) and the item is of a class a
+-- bar makes (V.BarClasses, the drinks). Everything else ordered there comes from the kitchen.
+function MenuData.barMakes(item: Item, place: string?, V): boolean
+	if place == nil then
+		return false
+	end
+	local _, bars = words(V.BarPlaces)
+	local _, classes = words(V.BarClasses)
+	return bars[place] == true and classes[item.class] == true
 end
 
 -- The items of `items` listed under `category` (their own, and the ones that name it in `also`) that may be ordered at
