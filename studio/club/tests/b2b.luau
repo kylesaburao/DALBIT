@@ -140,8 +140,11 @@ test("the rotation is round-robin: nobody primary twice running", function()
 	eq(seen[1] and seen[2] and seen[3], true, "each takes a turn")
 end)
 
+local SPAN, DEPTH = 4.8, 1.2 -- a DJ's body at NpcScale (Kit.ClubLife.B2B.BodySpan, BodyDepth)
+
 -- a plan with the fields B2B.route reads, and the B2B cfg's booth fields (the tests' own numbers, as Kit derives them
--- from Plan: the deck at x 232, y 170; bodies 4.8 by 1.2; the south gap y 156 to 158 across the console x 223 to 227)
+-- from Plan: the deck at the console's edge, x 227.9, y 170; the lane at x 232; bodies 4.8 by 1.2; the south gap y 156 to
+-- 158 across the console x 223 to 227)
 local PLAN = {
 	TARGETS = {
 		{ name = "club flush door (outside)", points = { { 138, 170 } } },
@@ -150,23 +153,23 @@ local PLAN = {
 	},
 }
 local BOOTH = {
-	Wait = { { 232, 165.2 }, { 232, 174.8 } },
+	Wait = { { 227.9, 165.2 }, { 227.9, 174.8 } },
 	EntrySide = 1,
 	GapY = 157,
 	Gap = { 222.4, 225, 227.6, 232 },
+	Lane = 232,
 	Inward = { 0, 1 },
 	Facing = { -1, 0 },
-	Back = 234.4,
-	TurnY = 158.47,
+	Back = 230.3,
 }
 -- the south haze machine on the club floor in front of the south speaker stack (b2's move), and the path agent's
 -- radius (Kit.ClubLife.AgentRadius)
 local HAZE = { 221.2, 152.6, 222.9, 153.4 }
 local AGENT_RADIUS = 2
 
-test("the route: the service lift, the club's door, the vestibule, the DJ's front, the south gap, the waiting spot", function()
+test("the route: the service lift, the club's door, the vestibule, the DJ's front, the south gap, the lane, the waiting spot", function()
 	local r = B2B.route({ 52, 167 }, 1, PLAN, BOOTH)
-	eq(#r, 10, "points")
+	eq(#r, 11, "points")
 	near(r[1].x, 52, "start x")
 	near(r[2].x, 138, "door x")
 	near(r[5].x, 218.5, "the last walked point: in front of the booth")
@@ -181,25 +184,27 @@ test("the route: the service lift, the club's door, the vestibule, the DJ's fron
 		near(p.y, 157, "on the gap's line")
 		eq(p.face, BOOTH.Inward, "sidestepping, facing along the booth")
 	end
-	near(r[10].x, 232, "the south waiting spot")
-	near(r[10].y, 165.2, "the south waiting spot")
-	eq(r[10].face, nil, "walking along the DJs' line, facing the way it goes")
+	near(r[10].x, 232, "up the lane")
+	near(r[10].y, 165.2, "to the south waiting spot's y")
+	eq(r[10].face, nil, "walking along the lane, facing the way it goes")
+	near(r[11].x, 227.9, "the south waiting spot, at the console's edge")
+	near(r[11].y, 165.2, "the south waiting spot")
+	eq(r[11].face, BOOTH.Facing, "a step forward, facing the crowd")
 end)
 
-test("the north DJ comes in by the same gap and along the back line", function()
+test("the north DJ comes in by the same gap and up the lane past the others", function()
 	local r = B2B.route({ 52, 167 }, 2, PLAN, BOOTH)
-	eq(#r, 13, "points")
+	eq(#r, 11, "points")
 	near(r[6].x, 222.4, "the gap's west mouth")
 	near(r[6].y, 157, "the south gap")
-	near(r[10].y, 158.47, "turns to the crowd clear of the stack")
-	eq(r[10].face, nil, "walking up the line")
-	for i = 11, 13 do
-		eq(r[i].face, BOOTH.Facing, "facing the crowd from the turn on")
-	end
-	near(r[11].x, 234.4, "the back line")
-	near(r[12].y, 174.8, "along the back line")
-	near(r[13].x, 232, "the north waiting spot")
-	near(r[13].y, 174.8, "the north waiting spot")
+	near(r[10].x, 232, "up the lane")
+	near(r[10].y, 174.8, "to the north waiting spot's y")
+	eq(r[10].face, nil, "walking up the lane")
+	near(r[11].x, 227.9, "the north waiting spot")
+	near(r[11].y, 174.8, "the north waiting spot")
+	eq(r[11].face, BOOTH.Facing, "facing the crowd")
+	-- the lane walker (span across x) passes the DJs standing on their line (depth across x)
+	eq(BOOTH.Lane - SPAN / 2 > BOOTH.Wait[1][1] + DEPTH / 2, true, "the lane clears the DJs' line")
 end)
 
 test("the walk keeps the path agent's radius off the haze machine", function()
@@ -221,9 +226,9 @@ test("the walk keeps the path agent's radius off the haze machine", function()
 	end
 end)
 
--- the entry end's booth monitor (Lower.Eclipse.DjPlatform.Monitor_1.Cabinet, collidable, as built): its plan footprint
-local MONITOR = { 226.6, 157.85, 228.4, 159.55 }
-local SPAN, DEPTH = 4.8, 1.2 -- a DJ's body at NpcScale (Kit.ClubLife.B2B.BodySpan, BodyDepth)
+-- the booth monitors (Lower.Eclipse.DjPlatform.Monitor_1 and _2's Cabinets, collidable, as built): their plan
+-- footprints, the entry end's first
+local MONITORS = { { 226.6, 157.85, 228.4, 159.55 }, { 226.6, 180.45, 228.4, 182.15 } }
 
 test("no scripted leg sweeps a DJ's body through the booth monitor", function()
 	for side = 1, 2 do
@@ -237,8 +242,10 @@ test("no scripted leg sweeps a DJ's body through the booth monitor", function()
 			for k = 0, 40 do
 				local u = k / 40
 				local x, y = a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u
-				local hit = x - hx < MONITOR[3] and x + hx > MONITOR[1] and y - hy < MONITOR[4] and y + hy > MONITOR[2]
-				eq(hit, false, "side " .. side .. " leg " .. (i - 1) .. " to " .. i .. " at (" .. x .. ", " .. y .. ")")
+				for _, m in MONITORS do
+					local hit = x - hx < m[3] and x + hx > m[1] and y - hy < m[4] and y + hy > m[2]
+					eq(hit, false, "side " .. side .. " leg " .. (i - 1) .. " to " .. i .. " at (" .. x .. ", " .. y .. ")")
+				end
 			end
 		end
 	end
@@ -261,12 +268,13 @@ test("legs in and out; turning round walks the same legs back", function()
 	eq(to, 6, "into the gap")
 	eq(walk, false, "scripted")
 	eq(face, BOOTH.Inward, "sidestepping")
-	eq(B2B.leg(r, 10, true), nil, "at the waiting spot")
-	-- out: the leg 10 -> 9 is the one walked 9 -> 10, scripted; 7 -> 6 sidesteps as it came; 6 -> 5 off the plinth;
-	-- 5 -> 4 walked
-	to, walk = B2B.leg(r, 10, false)
-	eq(to, 9, "out from the waiting spot")
+	eq(B2B.leg(r, 11, true), nil, "at the waiting spot")
+	-- out: the leg 11 -> 10 is the one walked 10 -> 11, scripted, a step back facing the crowd; 7 -> 6 sidesteps as it
+	-- came; 6 -> 5 off the plinth; 5 -> 4 walked
+	to, walk, face = B2B.leg(r, 11, false)
+	eq(to, 10, "out from the waiting spot")
 	eq(walk, false, "scripted")
+	eq(face, BOOTH.Facing, "stepping back to the lane, facing the crowd")
 	to, walk, face = B2B.leg(r, 7, false)
 	eq(to, 6, "back through the gap")
 	eq(face, BOOTH.Inward, "sidestepping as it came")
@@ -344,6 +352,45 @@ test("the gap: its legs, and two DJs arriving together take it in turn", functio
 	eq(try(north, 5), false, "still holding: the first is on its way to the east mouth")
 	using[1][2], using[1][3] = 8, 9
 	eq(try(north, 5), true, "the first is past the east mouth: the second goes in")
+end)
+
+-- the swap after a track change's mix (brief 18 item 55): mixPhrases phrases from the start, then the next phrase mark
+test("the swap waits for the mix, then falls on the next phrase mark", function()
+	-- no map, 120 BPM (a 16 s phrase): the grid from the start; one phrase of mix ends on a mark
+	local swap, mixEnd = B2B.swapAt(100, nil, 0.5, CFG, 1)
+	near(mixEnd, 16, "the mix's end")
+	near(swap :: number, 16, "on the mark at the mix's end")
+	-- a map whose first drop (20) sits off the start's grid: marks at 20, 36, ...; the mix ends at 16, the swap at 20
+	swap, mixEnd = B2B.swapAt(100, cues("20 drop, 50 drop"), 0.5, CFG, 1)
+	near(mixEnd, 16, "the mix's end")
+	near(swap :: number, 20, "the first mark after it")
+	-- two phrases of mix: the mark at or after 32 is 36
+	near(B2B.swapAt(100, cues("20 drop, 50 drop"), 0.5, CFG, 2) :: number, 36, "two phrases")
+	-- a track that ends inside the mix has no swap
+	eq(B2B.swapAt(12, nil, 0.5, CFG, 1), nil, "too short")
+end)
+
+test("a track's handovers: the swap after the mix, then every HandoverPhrases phrases after it, none before", function()
+	-- no map at 120 BPM, 100 s: marks 16, 32, 48, 64, 80, 96; the swap at 16; the second-phrase handovers 32 and 64
+	-- (96 has under a phrase left)
+	list(B2B.trackHandovers(100, nil, 0.5, CFG, 1), { 16, 32, 64 }, "handovers")
+	-- with two phrases of mix the swap is at 32, and the handover at 32 is that swap
+	list(B2B.trackHandovers(100, nil, 0.5, CFG, 2), { 32, 64 }, "two phrases of mix")
+	for _, t in B2B.trackHandovers(100, cues(MUSIC_ECLIPSE), nil, CFG, 1) do
+		eq(t >= 16 - EPS, true, "nothing before the mix completes (" .. t .. ")")
+	end
+end)
+
+test("after a handover the upcoming DJ stands beside the free player, trading with the third", function()
+	local D = "deck"
+	-- Hina (deck) hands to Yena (north, 2); Riku (south, 1) is upcoming; player A (south) is free: Riku stays, Hina
+	-- takes the north spot Yena left
+	eq(table.concat(B2B.handoverSlots({ D, 2, 1 }, 2, 1, 3, 1, D), ","), "2,deck,1", "the upcoming DJ already beside it")
+	-- the same with player B (north) free: Riku trades to the north spot, Hina to the south one
+	eq(table.concat(B2B.handoverSlots({ D, 2, 1 }, 2, 1, 3, 2, D), ","), "1,deck,2", "a trade")
+	-- two in the booth: the outgoing DJ is the upcoming one, and goes to the free player's side
+	eq(table.concat(B2B.handoverSlots({ D, 1 }, 2, 1, 1, 2, D), ","), "2,deck", "two DJs: beside the free player")
+	eq(table.concat(B2B.handoverSlots({ D, 1 }, 2, 1, 1, 1, D), ","), "1,deck", "two DJs: already there")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

@@ -14,7 +14,9 @@
 -- under half a phrase after the one before is the same boundary. Without drops the grid runs from the track's start.
 -- Break, burst and build entries mark energy within a phrase and leave the grid alone.
 -- The handovers in a track: every HandoverPhrases-th boundary from its start, except one with under a phrase of the
--- track left (the track change hands over then). A track change is itself a handover, so the count starts again.
+-- track left. A track change hands over after its mix (brief 18 item 55): the DJ at the decks mixes the new track in
+-- for mixPhrases phrases (Kit.ClubLife.Gear.MixPhrases) from its start, and the swap falls on the first boundary at or
+-- after that (swapAt); the track's later handovers (trackHandovers) are the HandoverPhrases ones after the swap.
 -- The rotation: round-robin in a fixed order (Hina, then the B2B DJs as listed): the next primary is the one who has
 -- waited longest, so nobody is primary twice running while two or more DJs are in the booth; alone, a DJ stays.
 --
@@ -24,6 +26,15 @@
 --   B2B.boundaries(length, drops, phrase)         -- the phrase boundaries inside (0, length), sorted
 --   B2B.handovers(length, cues, beat, cfg)        -- the handover times in one track (seconds of its position), and
 --                                                 -- the phrase used; cues and beat may be nil
+--   B2B.swapAt(length, cues, beat, cfg, mixPhrases) -- the swap after a track change's mix (seconds of the track's
+--                                                 -- position; nil when the track ends first), and the mix's end
+--   B2B.trackHandovers(length, cues, beat, cfg, mixPhrases) -- a track's handovers: the swap, then the handovers
+--                                                 -- after it
+--   B2B.handoverSlots(slots, inc, out, upcoming, free, deck) -- the booth's slots after a handover from DJ out to DJ
+--                                                 -- inc: inc at the deck; the upcoming DJ (the next in the rotation)
+--                                                 -- on the waiting spot of side `free` (beside the player that is
+--                                                 -- free, brief 18 items 12 and 14), trading with whoever stands
+--                                                 -- there; out on the spot left
 --   B2B.schedule(tracks, cfg)                     -- tracks { { start, length, cues?, beat? } } in play order: every
 --                                                 -- handover, absolute (each later track's start included), sorted
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
@@ -48,7 +59,7 @@
 --   B2B.inGap(route, from, to)                    -- whether the leg from -> to crosses the entry gap: between the last
 --                                                 -- walked point and the gap's east mouth (a point's gap is its index
 --                                                 -- in cfg.Gap: 1 the west mouth, 2 the console's centre, 3 the east
---                                                 -- mouth, 4 the DJs' line)
+--                                                 -- mouth, 4 the lane)
 --   B2B.gapBusy(legs)                             -- whether any of legs ({ route, from, to }: the other DJs' legs
 --                                                 -- under way) is in the gap: a DJ holds before its own gap leg until
 --                                                 -- none is, so two never share the gap
@@ -58,9 +69,9 @@
 -- the way across the club; then along the booth's front to the mouth of the gap at its entry end (cfg.EntrySide:
 -- between the console's end and that end's speaker stack), coming to it from the DJ's front, so from inside the booth's
 -- end. Scripted from there: both DJs sidestep through the gap (facing cfg.Inward, along the booth: a body is wider than
--- the gap) by its west mouth, the console's centre and its east mouth (cfg.Gap) to the DJs' line; the entry side's DJ
--- walks on along the line to its waiting spot; the other turns to face the crowd at cfg.TurnY and sidesteps along the
--- back line (cfg.Back) behind the others to its own.
+-- the gap) by its west mouth, the console's centre and its east mouth (cfg.Gap), on along the gap to the lane
+-- (cfg.Lane, its last Gap point: behind the booth monitors and the DJs' line), up the lane facing the way it goes to
+-- the waiting spot's y, and a step forward to the spot (cfg.Wait, at the console's edge) facing the crowd, either side.
 -- ModuleScript at ServerScriptService.DalbitClub.B2B. Mirror of studio/club/B2B.luau in the project folder.
 local B2B = {}
 
@@ -68,6 +79,7 @@ export type Cue = { t: number, kind: string }
 export type Track = { start: number, length: number, cues: { Cue }?, beat: number? }
 
 local SECONDS = 60 -- seconds a minute, for BPM
+local TIE = 1e-9 -- a boundary this close to the mix's end is at it (float rounding of phrases added up)
 
 function B2B.drops(cues: { Cue }?): { number }
 	local out = {}
@@ -162,6 +174,47 @@ function B2B.handovers(length: number, cues: { Cue }?, beat: number?, cfg): ({ n
 	return out, phrase
 end
 
+function B2B.swapAt(length: number, cues: { Cue }?, beat: number?, cfg, mixPhrases: number): (number?, number)
+	local _, phrase = B2B.handovers(length, cues, beat, cfg)
+	local mixEnd = mixPhrases * phrase
+	for _, b in B2B.boundaries(length, B2B.drops(cues), phrase) do
+		if b >= mixEnd - TIE then
+			return b, mixEnd
+		end
+	end
+	return if mixEnd < length then mixEnd else nil, mixEnd
+end
+
+function B2B.trackHandovers(length: number, cues: { Cue }?, beat: number?, cfg, mixPhrases: number): { number }
+	local swap = B2B.swapAt(length, cues, beat, cfg, mixPhrases)
+	local out = {}
+	if swap then
+		table.insert(out, swap)
+	end
+	for _, t in (B2B.handovers(length, cues, beat, cfg)) do
+		if swap and t > swap then
+			table.insert(out, t)
+		end
+	end
+	return out
+end
+
+function B2B.handoverSlots<S>(slots: { S }, inc: number, out: number, upcoming: number, free: S, deck: S): { S }
+	local after = table.clone(slots)
+	local left = slots[inc]
+	after[inc] = deck
+	after[out] = left
+	if upcoming ~= inc and after[upcoming] ~= free then
+		local holder = table.find(after, free)
+		local was = after[upcoming]
+		after[upcoming] = free
+		if holder then
+			after[holder] = was
+		end
+	end
+	return after
+end
+
 function B2B.schedule(tracks: { Track }, cfg): { number }
 	local out = {}
 	for i, tr in tracks do
@@ -225,7 +278,7 @@ end
 export type Point = { x: number, y: number, walk: boolean, face: { number }?, gap: number? }
 
 function B2B.route(start: { number }, side: number, plan, cfg): { Point }
-	local wait, entry, gapY, inward, crowd = cfg.Wait[side], cfg.EntrySide, cfg.GapY, cfg.Inward, cfg.Facing
+	local wait, gapY, inward, crowd = cfg.Wait[side], cfg.GapY, cfg.Inward, cfg.Facing
 	local door, vestibule = target(plan, "club flush door (outside)"), target(plan, "club vestibule")
 	local front = target(plan, "club DJ (front)")
 	local r = {
@@ -238,15 +291,8 @@ function B2B.route(start: { number }, side: number, plan, cfg): { Point }
 	for i, gx in cfg.Gap do
 		table.insert(r, { x = gx, y = gapY, walk = false, face = inward, gap = i })
 	end
-	local line = cfg.Gap[#cfg.Gap]
-	if side == entry then
-		table.insert(r, { x = line, y = wait[2], walk = false })
-	else
-		table.insert(r, { x = line, y = cfg.TurnY, walk = false })
-		table.insert(r, { x = cfg.Back, y = cfg.TurnY, walk = false, face = crowd })
-		table.insert(r, { x = cfg.Back, y = wait[2], walk = false, face = crowd })
-		table.insert(r, { x = wait[1], y = wait[2], walk = false, face = crowd })
-	end
+	table.insert(r, { x = cfg.Lane, y = wait[2], walk = false })
+	table.insert(r, { x = wait[1], y = wait[2], walk = false, face = crowd })
 	return r
 end
 
