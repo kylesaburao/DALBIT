@@ -35,14 +35,16 @@
 -- table's name, their seat's number, Away, their place's Seat and the table's numbered seats with their mats), read by
 -- their client's PlaceClient.
 -- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; then every seat's
--- empty-setting parts are taken in the layout (shown or hidden, so no centre entry or delivered item ever lands on an
--- empty place), the centre is laid, and then every table-wide part left shown is taken too. The rays that find the top
--- skip the empty setting's parts but the table number (as when they were all hidden), so the layout's circles alone
--- keep the shown parts clear: a part's circles cover its footprint (SettingPieces.circles). The table's free spots
--- (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and Setting.spot
--- hands them to the delivered food. When the sitting ends the entries go, the spots free, and every hidden part gets
--- back its exact values. An entry's Pivot is the piece's foot, turned as Kit.yaw turns its plan yaw; Seed fixes its
--- random look.
+-- empty-setting parts are reserved in the layout (shown or hidden: SettingLayout.reserve, a piece may touch them but
+-- not overlap them), the centre is laid, and then every table-wide part left shown is reserved too. A centre piece with
+-- no room otherwise goes over reserved parts (a 2-top's corners are tight), and those parts hide till the sitting ends;
+-- a seat's plate never does (its planned plate covers it). So no delivered item ever lands on a shown empty part. The
+-- rays that find the top skip the empty setting's parts but the table number (as when they were all hidden), so the
+-- reserved circles alone keep the shown parts clear: a part's circles cover its footprint (SettingPieces.circles). The
+-- table's free spots (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first,
+-- and Setting.spot hands them to the delivered food. When the sitting ends the entries go, the spots free, and every
+-- hidden part gets back its exact values. An entry's Pivot is the piece's foot, turned as Kit.yaw turns its plan yaw;
+-- Seed fixes its random look.
 --
 -- A grill's empty setting is registered under its key: by the runtime (the grill tables' TableSetting_<x>_<y> chunks,
 -- matched in ServerScriptService.DalbitFood.Food), and by start for every part, or every BasePart of a Model or Folder,
@@ -310,8 +312,9 @@ local function footprint(p: BasePart): { number }
 	return { at.X, at.Z, d.X, d.Z, 2 * hl, 2 * hw }
 end
 
--- takes parts' circles in the table's layout: a seat's parts always; a table-wide part once the centre is laid, unless
--- it stands under the grill or a centre entry (then it hides till the sitting ends; never the table number)
+-- keeps parts' circles in the table's layout (SettingLayout.reserve: touched, never overlapped): a seat's parts always;
+-- a table-wide part once the centre is laid, unless it stands under the grill or a centre entry (then it hides till
+-- the sitting ends; never the table number)
 local function reserve(s: State, key: string, parts: { any })
 	local layout = s.layout
 	if not layout then
@@ -326,7 +329,7 @@ local function reserve(s: State, key: string, parts: { any })
 			if owners[p] == nil and not keep[p.Name] and m.SettingPieces.meets(circles, s.centreAt :: any) then
 				s.under[p] = true
 			else
-				layout:takeAll(circles)
+				layout:reserve(circles, p)
 			end
 		end
 	end
@@ -649,8 +652,10 @@ local function footOn(s: State, v: Vector3, circles: { { number } }): Vector3
 end
 
 -- ---------------------------------------------------------------- laying (entries)
--- lays the centre: the tool rest, the banchan, the basket, each nearest the grill; a piece with no room is left out
--- (warned)
+-- lays the centre: the tool rest, the banchan, the basket, each nearest the grill, touching the empty setting's parts
+-- but over none; a piece with no room so goes over them (SettingLayout's over: a 2-top's corners are tight), and the
+-- empty parts it covers hide till the sitting ends (under; a seat's plate never, its planned place's plate covers it);
+-- a piece with no room even so is left out (warned)
 local function layCentre(s: State, key: string, layout)
 	local m = M()
 	local cfg = m.Kit.Food.Setting
@@ -662,8 +667,14 @@ local function layCentre(s: State, key: string, layout)
 	local laid = {}
 	local missing = {}
 	local rng = Random.new(#key)
+	local function overs(tags: { any })
+		for _, p in tags do
+			s.under[p] = true
+		end
+	end
 	local function spotFor(r: number, name: string): (Vector3?, number?)
-		local x, z = layout:nearest(r)
+		local x, z, tags = layout:nearest(r, true)
+		overs(tags)
 		if not x then
 			table.insert(missing, name)
 			return nil
@@ -688,7 +699,8 @@ local function layCentre(s: State, key: string, layout)
 		end
 		return out
 	end
-	local tx, tz = layout:nearestShape(toolShape)
+	local tx, tz, tags = layout:nearestShape(toolShape, true)
+	overs(tags)
 	if tx then
 		local v = Vector3.new(tx, s.top, tz)
 		local yaw = bearing(v - centre) + 90
