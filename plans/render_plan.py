@@ -1624,6 +1624,37 @@ def hightop_box(top):
 
 
 CLUB_HIGHTOP_STOOLS = tuple(hightop_stools(t) for t in CLUB_HIGHTOPS)   # per top: (x, y, yaw faced) of each stool
+# the west nook (brief 21 item 7): A2, the one west column bare in open floor, in the pocket between west rooms 2
+# and 3 (A3 stands inside north room 1), becomes a standing-drinks nook with a small library. The pocket keeps its
+# lit cases in its west corners; every piece stays CLEAR_COLUMN off A2 and CLEAR_AISLE off its ledges, so the two
+# east corners by the screens take one piece each
+COL_A2 = (RING[0], RING[1])
+WEST_NOOK = (LOWER_WALL[1], WEST_ROOMS[1][1], WEST_ROOM_X - HWA_SCREEN_T, WEST_ROOMS[2][0])   # (x0, y0, x1, y1) the
+                                            # pocket: perimeter wall to the screens at its mouth, room wall to room wall
+WEST_NOOK_LEDGES = (                        # (cx, cy, r0, r1, a0, a1) A2's drink ledges, as COL_LEDGE_ARCS
+    (*COL_A2, COL_R, COL_R + LEDGE_D, -30, 30),        # its east face, toward the pocket's mouth, short of the
+                                            # turns from the mouth into the north and south bands
+    (*COL_A2, COL_R, COL_R + LEDGE_D, 140, 220),       # its west face: CLEAR_AISLE stays to the perimeter wall
+)                                           # (its north and south faces stay bare: the library shelves face them)
+WEST_NOOK_TABLE = (WEST_NOOK[2] - HWA_PIECE_GAP - CLUB_HIGHTOP_R, WEST_NOOK[1] + HWA_SHELF_D + HWA_PIECE_GAP +
+                   CLUB_HIGHTOP_R)          # (x, y) a standing high-top (CLUB_HIGHTOP_R, counter height, brass foot
+                                            # ring) in the pocket's south-east corner, a piece gap off the screen
+                                            # and off the shelves' line
+WEST_NOOK_CHAIR = (WEST_NOOK[2] - CLUB_CHAIR_HALF, WEST_NOOK[3] - CLUB_CHAIR_HALF, 270)   # (x, y, facing) a deep
+                                            # cognac reading chair in the north-east corner, its back to the room
+                                            # wall, facing the pocket
+WEST_NOOK_SIDE_R = CHAIR_W / 2             # the reading chair's round side table: a chair's width across, so the
+                                            # band round A2's north-east stays an aisle wide
+WEST_NOOK_SIDE = (WEST_NOOK_CHAIR[0] - CLUB_CHAIR_HALF - CLUB_CHAIR_GAP - WEST_NOOK_SIDE_R,
+                  WEST_NOOK[3] - WEST_NOOK_SIDE_R)   # (x, y) west of the chair against the room wall, with the
+                                            # reading lamp on it
+WEST_NOOK_SHELVES = (                       # (x0, y0, x1, y1, facing) library shelving on the two room walls
+    (AGING_CABINET[2] + HWA_PIECE_GAP, WEST_NOOK[1], WEST_NOOK_TABLE[0] - CLUB_HIGHTOP_R - STAND_REACH,
+     WEST_NOOK[1] + HWA_SHELF_D, 90),       # the south wall, from the aging cabinet to the high-top's standing room
+    (SOJU_FRIDGE[2] + HWA_PIECE_GAP, WEST_NOOK[3] - HWA_SHELF_D,
+     WEST_NOOK_SIDE[0] - WEST_NOOK_SIDE_R - HWA_PIECE_GAP, WEST_NOOK[3], 270),   # the north wall, from the soju
+)                                           # fridge to the side table
+WEST_NOOK_PANEL = (COL_A2[0] + COL_R, COL_A2[1], 0)   # (x, y, facing) its art panel, over the east ledge
 CLUB_STANDING_TOPS = ((176, club_north_y), (185, club_north_y), (203.5, club_north_y))   # (x, y) standing high-tops
                                             # (CLUB_HIGHTOP_R, no stools): the north band's drink zone between the
                                             # pit's north ledges and the sunken lounge, an aisle from each. The
@@ -3056,6 +3087,36 @@ def lower_plan(v, sec_y):
     target("lower", "tea alcove (between the sobans)", [_tm])
     out.append(v.rect(*ART_SCREEN, fill=OAK_LT, stroke=INK, stroke_width=0.6, stroke_dasharray="2 1"))
     reg("lower", "art screen", *ART_SCREEN)
+    # the west nook at A2: ledges (solid, with targets, in wraps_report), the high-top (its top, as ECLIPSE's
+    # standing tops, with a target at it), the reading chair and its side table (one footprint, a target before
+    # the chair), the library shelving (targets off their faces), the panel (overhead)
+    for sec in WEST_NOOK_LEDGES:
+        cx_, cy_, r0, r1, a0, a1 = sec
+        out.append(v.poly(sector_outline(sec), fill=BRASS, opacity="0.75", stroke=INK, stroke_width=0.4))
+        reg_sector("lower", "column wrap ledge", sec, kind="solid")
+        wrap_target("column wrap ledge", cx_, cy_, (a0 + a1) / 2, r1 + CLEAR_AISLE / 2)
+    tx_, ty_ = WEST_NOOK_TABLE
+    out.append(v.circle(tx_, ty_, CLUB_HIGHTOP_R, fill=DARK_STONE, stroke=BRASS, stroke_width=0.6))
+    reg("lower", "west nook high-top", *standing_box(WEST_NOOK_TABLE))
+    target("lower", "west nook high-top", [(tx_ - CLUB_HIGHTOP_R - CLEAR_AISLE / 2 - HWA_PIECE_GAP,
+                                            ty_ + CLEAR_AISLE / 2)])   # its standing room on A2's side, above
+                                            # the shelves' end
+    hx, hy, _ = WEST_NOOK_CHAIR
+    ch = CLUB_CHAIR_HALF
+    sx_, sy_ = WEST_NOOK_SIDE
+    out.append(v.rect(hx - ch, hy - ch, hx + ch, hy + ch, fill="#8a5a3a", stroke=INK, stroke_width=0.6))
+    out.append(v.circle(sx_, sy_, WEST_NOOK_SIDE_R, fill="#3d3a37", stroke=BRASS, stroke_width=0.6))
+    reg("lower", "west nook reading chair", hx - ch, hy - ch, hx + ch, hy + ch)
+    reg("lower", "west nook side table", sx_ - WEST_NOOK_SIDE_R, sy_ - WEST_NOOK_SIDE_R, sx_ + WEST_NOOK_SIDE_R,
+        sy_ + WEST_NOOK_SIDE_R)
+    target("lower", "west nook reading chair", [(hx - ch + CLUB_CHAIR_GAP, hy - ch - CLEAR_AISLE / 2)])   # before
+                                            # its west half, clear of the screen's end
+    for (x0, y0, x1, y1, f) in WEST_NOOK_SHELVES:
+        out.append(v.rect(x0, y0, x1, y1, fill=OAK, stroke=WALNUT, stroke_width=0.5))
+        reg("lower", "west nook library shelving", x0, y0, x1, y1)
+        target("lower", "west nook library shelving", [front_point((x0, y0, x1, y1), "N" if f == 90 else "S")])
+    x, y, f = WEST_NOOK_PANEL
+    out.append(v.line(x, y - 1.5, x, y + 1.5, stroke=BRASS, stroke_width=2.2))
 
     # HWA extras: lit cases, shelving, screens, planters, sideboards and folding screens (registered; each display
     # piece and sideboard with a target off its open face); the stair-foot inlay and the trench duct (not registered)
