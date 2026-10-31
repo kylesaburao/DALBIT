@@ -311,6 +311,17 @@ test("the event ending mid-handover: Hina takes the deck, nobody else is primary
 	eq(table.concat(B2B.eventOff({ 1, D }, D), ","), "deck,1", "one B2B DJ left")
 end)
 
+test("the DJs' speed: the target during the event or on a hard track, else 1", function()
+	local hard = { EclipseHardstyle = true, EclipseDarkMatter = true }
+	eq(B2B.djSpeed(true, "EclipseDeepHouse", hard, 1.4), 1.4, "event on")
+	eq(B2B.djSpeed(false, "EclipseHardstyle", hard, 1.4), 1.4, "a hard track")
+	eq(B2B.djSpeed(true, "EclipseDarkMatter", hard, 1.4), 1.4, "both")
+	eq(B2B.djSpeed(false, "EclipseDeepHouse", hard, 1.4), 1, "neither")
+	eq(B2B.djSpeed(false, "NoSuchTrack", hard, 1.4), 1, "an unknown track")
+	eq(B2B.djSpeed(false, nil, hard, 1.4), 1, "no track playing")
+	eq(B2B.djSpeed(true, nil, hard, 1.4), 1.4, "no track, the event on")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " B2B test(s) failed: " .. table.concat(failed, "; "))
