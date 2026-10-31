@@ -1785,7 +1785,7 @@ Kit.Detail = {
 	-- the floods (brief 18 item 38, the user: "If required to accomplish flood fill, add in new floodlights at the corner
 	-- of the centre loop"; the cover test in rave.sh found the heads alone leave the pit's ends dark for long
 	-- stretches): moving heads like the rest on the halo's outer ring, at its four free cable points, each carrying that
-	-- cable on its clamp as the pars do (parametric degrees)
+	-- cable on its clamp as the pars do (parametric degrees); dark and still while Kit.ClubLife.Rave.Cones.Enabled is off
 	HALO_FLOODS = { 22.5, 157.5, 202.5, 337.5 },
 	HEAD_VIP_HEADS = 2,     -- the heads that sweep the VIP ledge: the two nearest it in plan (Build marks them Vip),
 	                        -- so the sweep reaches its target (item 13)
@@ -6083,8 +6083,12 @@ Kit.ClubLife.Rave = {
 	-- accent only DjAccentBeats from a drop, else white. Cover*: the fill's coverage test over time (rave.sh): the pit
 	-- floor at a dancer's chest (CoverZ over it), every CoverStep, lit on average at least CoverShare, no point dark
 	-- longer than the level's CoverGap seconds while roaming or CoverGapDrop through a drop (Event's at most Rave's at
-	-- most Club's: the louder levels cover at least as tightly)
+	-- most Club's: the louder levels cover at least as tightly). Enabled: whether RaveRig drives them; off (brief 18 item
+	-- 39, the user: "They're just holding position trying to maximize total coverage. It looks worse than before"),
+	-- the heads and pars run ClubRig's own show with the accent, the floods stay dark and still, the DJ front light
+	-- stays RaveRig's, until the cones' redo
 	Cones = {
+		Enabled = false,
 		ChaseSteps = 4,
 		GapBeats = 1,
 		SlamBeats = 1,
@@ -6326,6 +6330,8 @@ do
 	end
 	-- the DJ front light's brightness, the Kit.Light entry's
 	C.RaveCone_DjBrightness = Kit.Light.DjFront.Brightness
+	-- the floods: the last this many heads by number (Club.halo numbers them after every ring's heads)
+	C.RaveCone_Floods = #Kit.Detail.HALO_FLOODS
 	for level, L in CL do
 		assert(L.Kick <= 1 and L.ChaseKick <= 1 and L.DjFloor > 0 and L.DjFloor <= 1,
 			"Kit.ClubLife.Rave.Cones.Levels." .. level .. ": a kick over full or no DJ floor")
