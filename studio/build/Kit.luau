@@ -8397,12 +8397,41 @@ Kit.Detail.INK_MIN = 0.05             -- a stroke shorter than this is left out
 Kit.Detail.INK_W = 0.1                -- a stroke's width
 Kit.Detail.INK_STEP = 0.16            -- the texture strokes' pitch along a ridge
 Kit.Detail.INK_MARGIN = 0.15          -- the paper kept bare round a painting
-Kit.Detail.INK_MOON_R = 0.35
-Kit.Detail.INK_PINE_H = 1
-Kit.Detail.INK_PINE_TIERS = 4
+Kit.Detail.INK_MOON_R = 0.35          -- the moon's radius
+Kit.Detail.INK_PINE_H = 1             -- a pine's height
+Kit.Detail.INK_PINE_TIERS = 4         -- its tiers of needles
 Kit.Detail.INK_PINE_SPAN = 0.7        -- a pine's lowest tier of needles, across
+Kit.Detail.INK_PINE_S = { 0.1, 0.9 }  -- where a pine may stand across the painting (shares of its width)
+Kit.Detail.INK_PINE_VARY = { 0.8, 1.2 } -- a pine's height as a share of INK_PINE_H, drawn per pine
+Kit.Detail.INK_PINE_ROOT = 0.25       -- its trunk starts this share of INK_PINE_H below the ridge line
+-- a landscape's ranges, far to near: the ink step k, the ridge's base height and swing (shares of the painting's
+-- height; tall for a hanging scroll's one high peak and low hills, wide for the screen) and how far its texture strokes
+-- fall from the ridge (a share of the height)
+Kit.Detail.INK_RANGES = {
+	{ k = 6, tall = { 0.72, 0.22 }, wide = { 0.66, 0.12 }, fall = 0.28 },
+	{ k = 4, tall = { 0.42, 0.12 }, wide = { 0.44, 0.1 }, fall = 0.2 },
+	{ k = 2, tall = { 0.2, 0.08 }, wide = { 0.24, 0.08 }, fall = 0.14 },
+}
+Kit.Detail.INK_PEAKS = 3              -- the sine terms a ridge sums: a few soft peaks
+Kit.Detail.INK_PEAK_AMP = { 0.6, 1 }  -- each term's weight, drawn per term
+Kit.Detail.INK_PEAK_FREQ = { 1.5, 4.5 } -- its half-waves across the painting, drawn per term
+Kit.Detail.INK_RIDGE_CLAMP = { 0.05, 0.95 } -- a ridge stays within these shares of the height
+Kit.Detail.INK_FALL_VARY = 0.4        -- a texture stroke's fall swings by this share, stroke to stroke
+Kit.Detail.INK_FALL_FREQ = 37         -- how fast it swings across the painting
 Kit.Detail.INK_SEAL = 0.25            -- the seal's width
-Kit.Detail.SCROLL_CHARS = 4           -- a calligraphy scroll's characters
+Kit.Detail.INK_SEAL_H = 0.6           -- its height, a share of its width
+-- the calligraphy: one column of Hangul syllables, each built from its jamo's strokes (Build/Ink's JAMO) in a square
+-- cell of up to INK_CELL_W of the paper's width, cells INK_CELL_PITCH cells apart, strokes INK_HANGUL_W wide
+Kit.Detail.INK_CELL_W = 0.7
+Kit.Detail.INK_CELL_PITCH = 1.1
+Kit.Detail.INK_HANGUL_W = 0.09
+Kit.Detail.INK_RING_CHORDS = 12       -- ㅇ's ring: this many straight strokes
+Kit.Detail.SCROLL_MOON = { s = 0.7, b = 0.86 } -- a landscape scroll's moon: its share across and up the painting
+Kit.Detail.SCROLL_PINES = 1           -- the pines a landscape scroll draws
+Kit.Detail.ART_SCREEN_MOON = { s = 0.74, b = 0.8 } -- the art screen's moon, across its whole width
+Kit.Detail.ART_SCREEN_PINES = 3
+-- the calligraphy scrolls' lines in turn (the user, brief 21 item 17), read top to bottom
+Kit.Detail.SCROLL_LINES = { "달빛아래", "밝은달밤", "달이뜬다", "보름달빛" }
 Kit.Detail.TEA_LAMP_SET = 1           -- the tea soban's lamp: its centre in from the soban's north end
 Kit.Detail.TEA_TRAY = 2               -- the tea tray, square
 Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, small)

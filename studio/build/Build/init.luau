@@ -2750,15 +2750,16 @@ local function hangingScroll(m, x, y, th, paint)
 	Kit.light(glow, "PictureLight")
 end
 
--- The scrolls' paintings in turn: an ink landscape (a tall one, its moon high) and calligraphy, each fixed by its
--- index.
+-- The scrolls' paintings in turn: an ink landscape (a tall one, its moon high, fixed by its index) and calligraphy,
+-- the lines of SCROLL_LINES in turn.
 local function scrollPainting(i)
 	return function(m, plane)
 		if i % 2 == 1 then
 			Build.Ink.landscape(m, plane, F.InkPaper[2], 0, 1, { seed = D.HWA_TREE_SEED + i, tall = true,
-				moon = { s = 0.7, b = 0.86 }, pines = 1 })
+				moon = D.SCROLL_MOON, pines = D.SCROLL_PINES })
 		else
-			Build.Ink.calligraphy(m, plane, F.InkPaper[2], { seed = D.HWA_TREE_SEED + i, chars = D.SCROLL_CHARS })
+			local lines = D.SCROLL_LINES
+			Build.Ink.calligraphy(m, plane, F.InkPaper[2], { text = lines[(i // 2 - 1) % #lines + 1] })
 		end
 	end
 end
@@ -2846,7 +2847,7 @@ function Zones.Lower.HwaDecor(f)
 	Fitout.byeongpung(m, ar, "N", zL, { frame = F.ScreenFrame, panel = F.InkPaper }, {
 		art = function(mm, plane)
 			Build.Ink.landscape(mm, plane, F.InkPaper[2], plane.s0, plane.s1,
-				{ seed = D.HWA_TREE_SEED, moon = { s = 0.74, b = 0.8 }, pines = 3 })
+				{ seed = D.HWA_TREE_SEED, moon = D.ART_SCREEN_MOON, pines = D.ART_SCREEN_PINES })
 		end,
 	})
 	Fitout.pictureLight(m, "x", (ar[1] + ar[3]) / 2, Plan.CORE[2], -1, zL + D.BYEONG_H + D.PICTURE_PLATE,
