@@ -77,9 +77,7 @@ and NPCs, with no ordering prompts left. It's accepted when:
 2. A combined Play run on one test place, with every task merged, covers one full meal at a 6-seat grill
    table: order on the tablet, cut, grill, flip, burn one, wrap, dip, eat, feed, pour and spill, somaek,
    water on a flare-up, tipsy to level 3, CHECK with CHEF or no CHEF. It covers one Open table (the hall
-   standing table) with a scripted second diner, and an NPC party's routine at the next table. Captures:
-   the hand holding meat over the grill with the spot glows and ghost; a full grill cycle; the tablet
-   screen; tipsy level 3 from the player's camera.
+   standing table) with a scripted second diner, and an NPC party's routine at the next table. No capture set (the user, 2026-10-31: captures waste tokens; one only where the user must judge a look).
 3. The console has no errors from DalbitFood, DalbitNpcs, the hand client or Tipsy.
 4. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
    plus build_mock, joints and screen_text.
@@ -200,8 +198,7 @@ It's on while seated at a grill or Open seat, or standing still within reach of 
 turns it off.
 
 Play check: a scripted diner and the player at one table; hover, pick, place, return, eat; the glows and
-ghost; a phone emulation pass; the arm seen from the second client. Captures: hand over the grill holding
-meat, with glows and ghost.
+ghost; a phone emulation pass; the arm seen from the second client.
 
 ### 6b3-B EAT V2 (server)
 
@@ -307,7 +304,7 @@ Its MOONLIGHT turn deploys the Build changes with the usual trial-diffed swap, a
 every studio/build change on main since the last live build.
 
 Play check: every surface class has its device and the right access (member or anyone); the tablet
-screen states. Captures: a tablet on a stand at a bar and a lounge.
+screen states.
 
 ### 6b3-G ANIMATIONS (wave 0; needs nothing else)
 
