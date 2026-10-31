@@ -3,7 +3,8 @@
 -- Workspace.Dalbit, the services the runtime touches stubbed (no players; a Heartbeat stepped on a simulated server
 -- clock; BindableEvent, RemoteEvent and ProximityPrompt as plain signals; GetPartBoundsInBox empty), then the service
 -- lift's round trip: its state attributes and landing leaves, ServiceLift.stand, a load refused while the car is shut
--- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; and a passenger hall call answered.
+-- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; the cars' numbers; and a passenger hall
+-- call up from 150 (its panel's prompt for that way), locked to a car on the Halls lamps and answered by it.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
@@ -85,6 +86,12 @@ local cars = rs.DalbitLifts.Cars
 local st = cars.ServiceLift
 check(st:GetAttribute("Bank") == "Service" and st:GetAttribute("Floors") == "150,151", "service car state: Bank, Floors")
 check(cars.Lift1:GetAttribute("Floors") == "150,151", "passenger car Floors: every live floor")
+local numbered = st:GetAttribute("Number") == L.Numbers[S.CarName]
+for _, c in methods.GetChildren(cars) do
+	numbered = numbered and c:GetAttribute("Number") == L.Numbers[c.Name]
+end
+check(numbered and cars.Lift4:GetAttribute("Number") == "4" and st:GetAttribute("Number") == "S",
+	"each car state's Number (Kit.Lifts.Numbers)")
 step(0.1)
 check(st:GetAttribute("Floor") == "151" and st:GetAttribute("DoorState") == "Closed", "starts shut at 151")
 -- the landing leaves
@@ -151,14 +158,19 @@ if got == nil then
 end
 check(got == t1 and t1.Parent == nil, "unload t1 at 150")
 check(SL.rackFree("150") == S.RackSlots or st:GetAttribute("DoorState") ~= "Open", "the rack free again")
--- a passenger hall call still works: the first prompt is the West bank's at 150
+-- a passenger hall call still works: the first prompt is the West bank's at 150, up (the lowest floor's one way)
+local halls = rs.DalbitLifts[L.HallsName]
+local lamp = "West_150_" .. L.Ways[1]
+check(halls:GetAttribute(lamp) == nil, "no West 150 up lamp before the call")
 prompts[1].Triggered.fire({ GetAttribute = function() return nil end })
+step(L.Scan)
+local locked = halls:GetAttribute(lamp)
+check(type(locked) == "string" and cars[locked] ~= nil and cars[locked]:GetAttribute("Bank") == "West",
+	"the West 150 up lamp names the West car it is locked to: " .. tostring(locked))
+check(halls:GetAttribute("East_150_" .. L.Ways[1]) == nil, "the East bank's lamp stays out")
 step(L.Dwell + L.RideNear + 2 * L.SlideTime)
-local any = false
-for _, c in methods.GetChildren(cars) do
-	if c.Name ~= "ServiceLift" and c:GetAttribute("Floor") == "150" then any = true end
-end
-check(any, "a West car answered the 150 call")
+check(cars[locked]:GetAttribute("Floor") == "150", "that car answered the 150 call")
+check(halls:GetAttribute(lamp) == nil, "the lamp went out as it opened")
 
 -- ---------------------------------------------------------------- the client
 -- LiftClient (studio/lifts/client) on the same mock, over the server's built world and state: one local player, a
