@@ -1,14 +1,13 @@
 -- Offline tests for the MOON panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and
--- 29): the pure module studio/player/client/MoonRules.luau (numbers, State's decoding, the tabs, SHOP's and OWNED's
--- rows, the ALBUM's sets, STATS' lines through ProfileRules.statRows, the disc's ring, the toast queue and the layout
--- arithmetic) and Kit.Moon as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
+-- 29): the pure module studio/player/client/MoonRules.luau (numbers, the decoding of State and Config in the profile
+-- server's shapes, the tabs, SHOP's and OWNED's rows with STAFF use, the ALBUM's sets, STATS' lines, the disc's ring,
+-- the toast queue and the layout arithmetic) and Kit.Moon as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim
 -- environment (as studio/player/tests/events.luau's). Run from the repo root:
 --     luau studio/player/tests/moon.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own words and sizes (W, Kit's shape) where a value is worked by hand, so the expectations don't move when
 -- Kit's are tuned; Kit's own are checked at the end.
 local MoonRules = require("../client/MoonRules")
-local ProfileRules = require("../../services/ReplicatedStorage/DalbitProfile/ProfileRules")
 local Catalogue = require("../../build/Catalogue")
 
 local planSrc, kitSrc = ...
@@ -81,7 +80,7 @@ end
 -- the tests' own words and sizes (Kit.Moon's shape)
 local W = {
 	TotalFormat = "MOON %s", PriceFormat = "M%s", Thousands = ",", Owned = "OWNED", GiftFrom = "FROM %s",
-	CardCount = "x%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
+	DateFormat = "!%Y-%m-%d", SetFormat = "%d/%d", Yes = "Y", No = "N", YesNoStats = "umbraFound",
 	Group_Table = "TABLE", Group_Work = "WORK", Group_Night = "NIGHT",
 	PulseBreaths = 2, PulsePeriod = 3, ToastSeconds = 3, ToastFade = 1, BannerHold = 8, BannerFade = 1,
 	Unit = 4, ChipPaddingX = 12, RowGap = 8, PanelPadding = 20, PanelWidth = 384, AlbumColumns = 3, CardAspect = 4 / 3,
@@ -92,22 +91,32 @@ setmetatable(W, {
 	end,
 })
 
--- a small catalogue as the server's JSON decodes (Catalogue's Slots, Title, Played and List)
+-- a small catalogue as the server's Config JSON decodes ({ slots, title, played, items })
 local SMALL = {
-	Slots = { "CUP", "MOVE", "TITLE" },
-	Title = "TITLE",
-	Played = { MOVE = true },
-	List = {
-		{ id = "cup_a", name = "CUP A", slot = "CUP", price = 150 },
-		{ id = "cup_b", name = "CUP B", slot = "CUP", price = 250 },
-		{ id = "move_a", name = "MOVE A", slot = "MOVE", price = 300 },
-		{ id = "title_reg", name = "REGULAR", slot = "TITLE", price = 150 },
-		{ id = "title_won", name = "WON", slot = "TITLE", earn = { stat = "meals", at = 1 } },
+	slots = { "CUP", "MOVE", "TITLE" },
+	title = "TITLE",
+	played = { "MOVE" },
+	items = {
+		{ id = "cup_a", name = "CUP A", slot = "CUP", price = 150, earned = false },
+		{ id = "cup_b", name = "CUP B", slot = "CUP", price = 250, earned = false },
+		{ id = "move_a", name = "MOVE A", slot = "MOVE", price = 300, earned = false },
+		{ id = "title_reg", name = "REGULAR", slot = "TITLE", price = 150, earned = false },
+		{ id = "title_won", name = "WON", slot = "TITLE", earned = true },
 	},
 }
--- the house catalogue as its JSON would carry it
+-- the house catalogue as the server encodes it
 local function houseJson()
-	return { Slots = Catalogue.Slots, Title = Catalogue.Title, Played = Catalogue.Played, List = Catalogue.List }
+	local items, played = {}, {}
+	for _, item in Catalogue.List do
+		table.insert(items, { id = item.id, name = item.name, slot = item.slot, price = item.price,
+			earned = item.earn ~= nil })
+	end
+	for _, slot in Catalogue.Slots do
+		if Catalogue.Played[slot] then
+			table.insert(played, slot)
+		end
+	end
+	return { slots = Catalogue.Slots, title = Catalogue.Title, played = played, items = items }
 end
 
 -- ---------------------------------------------------------------- numbers
@@ -125,70 +134,68 @@ test("number: groups of three with the separator, whole, never negative", functi
 	eq(MoonRules.price(1000, W), "M1,000", "a price")
 end)
 
--- ---------------------------------------------------------------- State
-test("state: ProfileRules.view's fields, checked, with saving, welcome and held", function()
+-- ---------------------------------------------------------------- State and Config
+test("state: the server's arrays decoded, checked, with saving, welcome and staff", function()
 	local v = assert(MoonRules.state({
-		balance = 1240, earned = 2000, owned = { cup_a = true, bad = "yes" }, gifts = { cup_a = "MINA", x = 3 },
-		equipped = { CUP = "cup_a" }, album = { han = 2, bad = -1 }, stats = { meals = 4 }, shifts = { Cook = 2 },
-		best = { toastTable = 6 }, visits = { Umbra = true }, met = { han = true }, umbra = 1700000000,
-		saving = false, welcome = true, held = "han", grants = { "g1" },
+		balance = 1240, earned = 2000,
+		owned = { { id = "cup_a", from = "MINA" }, { id = "cup_b" }, { from = "X" }, "junk" },
+		equipped = { { slot = "CUP", id = "cup_a" }, { slot = "NECK" } },
+		album = { { star = "han", at = 1700000000 }, { at = 3 } },
+		statRows = { { group = "Table", name = "meals", value = 4 }, { group = "Table", name = "bad", value = -1 } },
+		saving = false, welcome = true, staff = true,
 	}), "a view")
 	eq(v.balance, 1240, "balance")
 	eq(v.owned.cup_a, true, "owned")
-	eq(v.owned.bad, nil, "an owned flag that isn't true drops")
+	eq(v.owned.cup_b, true, "owned without a ribbon")
 	eq(v.gifts.cup_a, "MINA", "the ribbon's sender")
-	eq(v.gifts.x, nil, "a sender that isn't a name drops")
+	eq(v.gifts.cup_b, nil, "no ribbon")
 	eq(v.equipped.CUP, "cup_a", "equipped")
-	eq(v.album.han, 2, "album count")
-	eq(v.album.bad, nil, "a negative count drops")
-	eq(v.stats.meals, 4, "stats")
-	eq(v.shifts.Cook, 2, "shifts")
-	eq(v.best.toastTable, 6, "best")
-	eq(v.visits.Umbra, true, "visits")
-	eq(v.met.han, true, "met")
-	eq(v.umbra, 1700000000, "umbra")
+	eq(v.equipped.NECK, nil, "an equip without an id drops")
+	eq(v.album.han, 1700000000, "a card's time")
+	eq(#v.statRows, 1, "a row with a bad value drops")
+	eq(v.statRows[1].value, 4, "a row's value")
 	eq(v.saving, false, "saving off")
 	eq(v.welcome, true, "welcome")
-	eq(v.held, "han", "held")
+	eq(v.staff, true, "staff")
 	local empty = assert(MoonRules.state({}), "an empty table is a view")
 	eq(empty.balance, 0, "no balance reads 0")
 	eq(empty.saving, true, "saving unless State says off")
 	eq(empty.welcome, false, "no welcome")
-	eq(empty.held, nil, "nothing held")
+	eq(empty.staff, false, "not staff")
 	eq(next(empty.owned), nil, "nothing owned")
-	eq(empty.umbra, nil, "no umbra")
-	local wrong = assert(MoonRules.state({ balance = "9", owned = 3, saving = "no", welcome = 1 }), "wrong types")
+	eq(#empty.statRows, 0, "no rows")
+	local wrong = assert(MoonRules.state({ balance = "9", owned = 3, saving = "no", welcome = 1, staff = "yes" }))
 	eq(wrong.balance, 0, "a balance that isn't a number")
-	eq(next(wrong.owned), nil, "owned that isn't a table")
+	eq(next(wrong.owned), nil, "owned that isn't a list")
 	eq(wrong.saving, true, "only false turns saving off")
 	eq(wrong.welcome, false, "only true is a welcome")
+	eq(wrong.staff, false, "only true is staff")
 	eq(MoonRules.state(nil), nil, "nil")
 	eq(MoonRules.state("x"), nil, "a string")
 end)
 
-test("catalogue, stat groups and stars: decoded from their JSON, nil or empty when malformed", function()
+test("catalogue and stars: decoded from Config's JSON, nil or empty when malformed", function()
 	local cat = assert(MoonRules.catalogue(SMALL), "the small catalogue")
 	eq(#cat.slots, 3, "slots")
 	eq(cat.title, "TITLE", "title slot")
 	eq(cat.played.MOVE, true, "played")
+	eq(cat.played.CUP, nil, "not played")
 	eq(#cat.list, 5, "items")
 	eq(cat.byId.title_won.price, nil, "an earned title has no price")
 	eq(cat.byId.cup_b.price, 250, "a price")
 	local house = assert(MoonRules.catalogue(houseJson()), "the house catalogue")
 	eq(#house.list, #Catalogue.List, "every house item")
 	eq(MoonRules.catalogue(nil), nil, "nil")
-	eq(MoonRules.catalogue({ Slots = "CUP", List = {} }), nil, "slots not a list")
-	eq(MoonRules.catalogue({ Slots = { "CUP" } }), nil, "no list")
-	local R = assert(MoonRules.statGroups(Kit.Profile.Stats, Kit.Profile.StatGroups), "Kit.Profile's groups")
-	eq(#R.statGroups, 3, "three groups")
-	eq(R.stats.Table[1], "meals", "the first stat")
-	eq(MoonRules.statGroups(Kit.Profile.Stats, { "Nope" }), nil, "a group with no stats")
-	eq(MoonRules.statGroups(nil, Kit.Profile.StatGroups), nil, "no stats")
-	local stars = MoonRules.stars({ a = { name = "A", kind = "actor" }, b = { kind = "chef" }, [3] = { name = "C" } })
+	eq(MoonRules.catalogue({ slots = "CUP", items = {} }), nil, "slots not a list")
+	eq(MoonRules.catalogue({ slots = { "CUP" } }), nil, "no items")
+	local stars = MoonRules.stars({ { id = "a", name = "A" }, { id = "b" }, { name = "C" },
+		{ id = "d", name = "D", group = "G" } })
 	eq(stars.a.name, "A", "a named star")
+	eq(stars.a.group, nil, "outside a group")
+	eq(stars.d.group, "G", "in a group")
 	eq(stars.b, nil, "a star without a name drops")
-	eq(stars[3], nil, "a star without an id drops")
 	eq(next(MoonRules.stars(nil)), nil, "no roster: no stars")
+	eq(next(MoonRules.stars({})), nil, "an empty roster")
 end)
 
 -- ---------------------------------------------------------------- the tabs
@@ -213,7 +220,7 @@ end)
 -- ---------------------------------------------------------------- SHOP
 test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance and what is owned", function()
 	local cat = assert(MoonRules.catalogue(SMALL))
-	local view = assert(MoonRules.state({ balance = 200, owned = { cup_a = true } }))
+	local view = assert(MoonRules.state({ balance = 200, owned = { { id = "cup_a" } } }))
 	local rows = MoonRules.shop(cat, view, W)
 	local want = {
 		{ heading = "CUP" },
@@ -231,6 +238,15 @@ test("shop: by slot, priced items only, price chips, BUY and GIFT by the balance
 		end
 	end
 	eq(rows[3].name, "CUP B", "a name")
+	for _, r in rows do
+		eq(r.equip or false, false, "no EQUIP in SHOP without STAFF")
+	end
+	-- STAFF: EQUIP on every sold item outside a played slot, lit on what's worn
+	local staff = MoonRules.shop(cat, assert(MoonRules.state({ staff = true, equipped = { { slot = "CUP", id = "cup_b" } } })), W)
+	eq(staff[2].equip, true, "cup_a usable by STAFF")
+	eq(staff[3].worn, true, "cup_b worn")
+	eq(staff[5].equip, false, "a MOVE is played, never equipped")
+	eq(staff[7].equip, true, "a bought title")
 	-- an item at exactly the balance can be bought
 	local exact = MoonRules.shop(cat, assert(MoonRules.state({ balance = 250 })), W)
 	eq(exact[3].buy, true, "250 at a balance of 250")
@@ -253,8 +269,8 @@ end)
 test("owned: by slot, EQUIP lit on what's worn, none in a played slot, a gift's ribbon, titles among them", function()
 	local cat = assert(MoonRules.catalogue(SMALL))
 	local view = assert(MoonRules.state({
-		owned = { cup_a = true, cup_b = true, move_a = true, title_won = true },
-		equipped = { CUP = "cup_b" }, gifts = { move_a = "MINA" },
+		owned = { { id = "cup_a" }, { id = "cup_b" }, { id = "move_a", from = "MINA" }, { id = "title_won" } },
+		equipped = { { slot = "CUP", id = "cup_b" } },
 	}))
 	local rows = MoonRules.owned(cat, view, W)
 	local want = {
@@ -274,32 +290,37 @@ test("owned: by slot, EQUIP lit on what's worn, none in a played slot, a gift's 
 	end
 	eq(rows[2].from, nil, "no ribbon on a bought item")
 	eq(#MoonRules.owned(cat, assert(MoonRules.state({})), W), 0, "nothing owned: no rows")
+	-- STAFF: every sold item usable, so all of SHOP's (and an earned title only once owned)
+	local staff = MoonRules.owned(cat, assert(MoonRules.state({ staff = true })), W)
+	eq(#staff, 3 + 4, "three slots and the four sold items")
+	for _, r in staff do
+		truthy(r.item ~= "title_won", "an earned title isn't sold")
+	end
 end)
 
 -- ---------------------------------------------------------------- ALBUM
-test("album: the stars by name, then a group's five as a set; silhouettes, counts and the held card", function()
+test("album: the stars by name, then a group's members as a set; silhouettes, dates and the held card", function()
 	local stars = MoonRules.stars({
-		han_seoah = { name = "HAN SEOAH", kind = "actor" },
-		oda_ryu = { name = "CHEF ODA RYU", kind = "chef" },
-		unbroken_gaeul = { name = "GAEUL", kind = "idol", group = "UNBROKEN", role = "RAPPER" },
-		unbroken_ira = { name = "IRA", kind = "idol", group = "UNBROKEN", role = "LEAD VOCAL" },
-		unbroken_haneul = { name = "HANEUL", kind = "idol", group = "UNBROKEN", role = "MAIN VOCAL" },
-		unbroken_kaede = { name = "KAEDE", kind = "idol", group = "UNBROKEN", role = "LEADER, MAIN DANCER" },
-		unbroken_suzu = { name = "SUZU", kind = "idol", group = "UNBROKEN", role = "MAKNAE" },
+		{ id = "han_seoah", name = "HAN SEOAH" },
+		{ id = "oda_ryu", name = "CHEF ODA RYU" },
+		{ id = "unbroken_gaeul", name = "GAEUL", group = "UNBROKEN" },
+		{ id = "unbroken_haneul", name = "HANEUL", group = "UNBROKEN" },
+		{ id = "unbroken_ira", name = "IRA", group = "UNBROKEN" },
+		{ id = "unbroken_kaede", name = "KAEDE", group = "UNBROKEN" },
+		{ id = "unbroken_suzu", name = "SUZU", group = "UNBROKEN" },
 	})
-	local view = assert(MoonRules.state({ album = { han_seoah = 1, unbroken_ira = 2, unbroken_suzu = 1 },
-		held = "unbroken_ira" }))
-	local sections = MoonRules.album(stars, view, W)
+	local view = assert(MoonRules.state({ album = { { star = "han_seoah", at = 0 },
+		{ star = "unbroken_ira", at = 86400 }, { star = "unbroken_suzu", at = 86400 * 365 } } }))
+	local sections = MoonRules.album(stars, view, "unbroken_ira", W)
 	eq(#sections, 2, "the solos and UNBROKEN")
 	local solo = sections[1]
 	eq(solo.group, nil, "the solos have no group")
 	eq(#solo.cards, 2, "two solos")
 	eq(solo.cards[1].id, "oda_ryu", "CHEF ODA RYU before HAN SEOAH")
 	eq(solo.cards[1].collected, false, "a silhouette")
-	eq(solo.cards[1].count, 0, "none of it")
+	eq(solo.cards[1].date, nil, "no date")
 	eq(solo.cards[2].collected, true, "HAN SEOAH collected")
-	eq(solo.cards[2].detail, "ACTOR", "a solo's kind")
-	eq(solo.cards[2].back, "x1", "its back")
+	eq(solo.cards[2].date, "1970-01-01", "its day, UTC")
 	local set = sections[2]
 	eq(set.group, "UNBROKEN", "the group")
 	eq(set.set, "2/5", "two of the five")
@@ -308,42 +329,37 @@ test("album: the stars by name, then a group's five as a set; silhouettes, count
 		table.insert(names, c.name)
 	end
 	eq(table.concat(names, ","), "GAEUL,HANEUL,IRA,KAEDE,SUZU", "the five by name")
-	eq(set.cards[3].detail, "LEAD VOCAL", "a member's role")
-	eq(set.cards[3].count, 2, "IRA twice")
+	eq(set.cards[3].group, "UNBROKEN", "a member's group")
+	eq(set.cards[3].date, "1970-01-02", "IRA a day later")
+	eq(set.cards[5].date, "1971-01-01", "SUZU a year later")
 	eq(set.cards[3].held, true, "IRA in hand")
 	eq(set.cards[5].held, false, "SUZU not in hand")
-	eq(#MoonRules.album(MoonRules.stars(nil), view, W), 0, "no roster: an empty album")
+	eq(MoonRules.album(stars, view, "oda_ryu", W)[1].cards[1].held, false, "a card not collected is never held")
+	eq(#MoonRules.album(MoonRules.stars(nil), view, nil, W), 0, "no roster: an empty album")
 end)
 
 -- ---------------------------------------------------------------- STATS
-test("stats: the three groups' lines through ProfileRules.statRows, numbers grouped, UMBRA FOUND yes or no", function()
-	local R = assert(MoonRules.statGroups(Kit.Profile.Stats, Kit.Profile.StatGroups))
-	local view = assert(MoonRules.state({
-		stats = { meals = 1240, perfectPieces = 3 }, shifts = { Cook = 2, Dj = 1 },
-		visits = { HwaMain = true, Umbra = true }, met = { han = true }, album = { han = 1, ira = 2 },
-		umbra = 1700000000,
-	}))
-	local lines = MoonRules.stats(ProfileRules.statRows(view, R), W)
-	eq(#lines, 3 + 15, "three headings and fifteen rows")
-	local read = {}
-	for _, l in lines do
-		if l.label then
-			read[l.label] = l.value
+test("stats: State's rows under their groups' headings, numbers grouped, UMBRA FOUND yes or no", function()
+	local view = assert(MoonRules.state({ statRows = {
+		{ group = "Table", name = "meals", value = 1240 }, { group = "Table", name = "toasts", value = 3 },
+		{ group = "Work", name = "shifts", value = 0 },
+		{ group = "Night", name = "umbraFound", value = 1 }, { group = "Night", name = "nightsOut", value = 12 },
+	} }))
+	local lines = MoonRules.stats(view.statRows, W)
+	local want = {
+		{ heading = "TABLE" }, { label = "meals", value = "1,240" }, { label = "toasts", value = "3" },
+		{ heading = "WORK" }, { label = "shifts", value = "0" },
+		{ heading = "NIGHT" }, { label = "umbraFound", value = "Y" }, { label = "nightsOut", value = "12" },
+	}
+	eq(#lines, #want, "lines")
+	for i, w in want do
+		for k, v in w do
+			eq(lines[i][k], v, "line " .. i .. "'s " .. k)
 		end
 	end
-	eq(lines[1].heading, "TABLE", "the first heading")
-	eq(lines[7].heading, "WORK", "the second")
-	eq(lines[13].heading, "NIGHT", "the third")
-	eq(read.meals, "1,240", "meals")
-	eq(read.perfectPieces, "3", "perfect pieces")
-	eq(read.burntPieces, "0", "none burnt")
-	eq(read.shifts, "3", "shifts sum the roles")
-	eq(read.venues, "2", "venues count the visits")
-	eq(read.celebsMet, "1", "stars met")
-	eq(read.photocards, "2", "cards in the album")
-	eq(read.umbraFound, "Y", "UMBRA found")
-	local none = MoonRules.stats(ProfileRules.statRows(assert(MoonRules.state({})), R), W)
-	eq(none[#none - 1].value, "N", "UMBRA not found")
+	local none = MoonRules.stats({ { group = "Night", name = "umbraFound", value = 0 } }, W)
+	eq(none[2].value, "N", "UMBRA not found")
+	eq(#MoonRules.stats({}, W), 0, "no rows")
 end)
 
 -- ---------------------------------------------------------------- the disc and the toast
@@ -420,7 +436,8 @@ test("Kit: every entry publishes as an attribute, the spacing system is Kit.Disp
 	end
 	eq(M.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
 	local P = Kit.Profile.Client
-	for _, name in { "Folder", "Config", "Request", "State", "Toast", "RequestGap", "ToastSeconds", "PulseBreaths" } do
+	for _, name in { "Folder", "Config", "Request", "State", "Toast", "RequestGap", "ToastSeconds", "PulseBreaths",
+		"CatalogueAttribute", "StarsAttribute" } do
 		eq(M[name], P[name], "Kit.Moon." .. name)
 	end
 	eq(M.EdgeSelf, P.EdgeName, "the disc")
@@ -437,7 +454,7 @@ end)
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
-			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "LabelFont"
+			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case
 			eq(string.upper(words), words, "Kit.Moon." .. name .. " in capitals")

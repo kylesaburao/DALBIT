@@ -4,32 +4,37 @@
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
 --   MoonRules.total(balance, T)            -- the total at the top: TotalFormat with the balance ("MOON 1,240")
 --   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")
---   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode): the player's view
---                                          -- (ProfileRules.view's fields the panel reads, each checked, a missing or
---                                          -- wrongly typed one its default) with saving, welcome and held; nil when
---                                          -- raw isn't a table
---   MoonRules.catalogue(raw)               -- the catalogue's JSON (Catalogue's Slots, Title, Played and List): { slots,
---                                          -- title, played, list, byId }; nil when it isn't one
---   MoonRules.statGroups(stats, groups)    -- Kit.Profile.Stats and StatGroups' JSON as ProfileRules.statRows' R
---                                          -- ({ stats, statGroups }); nil when either isn't one
---   MoonRules.stars(raw)                   -- the star roster's JSON (Kit.Celeb.Stars: id -> { name, kind, group?,
---                                          -- role? }): the stars with a name; empty when it isn't one
+--   MoonRules.state(raw)                   -- the one decoding of State's JSON (after JSONDecode; the profile server's
+--                                          -- shape: balance, owned [{ id, from? }], equipped [{ slot, id }], album
+--                                          -- [{ star, at }], statRows [{ group, name, value }], saving, welcome,
+--                                          -- staff): the view, each field checked, a missing or wrongly typed one its
+--                                          -- default; nil when raw isn't a table
+--   MoonRules.catalogue(raw)               -- Config's catalogue JSON ({ slots, title, played, items [{ id, name,
+--                                          -- slot, price?, earned }] }): { slots, title, played, list, byId }; nil
+--                                          -- when it isn't one
+--   MoonRules.stars(raw)                   -- Config's star roster JSON ([{ id, name, group? }]): id -> { name,
+--                                          -- group }; empty when it isn't one
 --   MoonRules.tabs(order, ready, always)   -- the tab chips in order: { name, enabled }; `always` (the EVENTS tab) is
 --                                          -- enabled always, the profile tabs once a State has arrived (`ready`)
 --   MoonRules.tab(chosen, order, ready, always)
 --                                          -- the tab shown: the player's chosen tab while it is enabled, else the
 --                                          -- first enabled one
 --   MoonRules.shop(cat, view, T)           -- SHOP's rows by slot: { heading = slot } then its priced items
---                                          -- { item, name, price, chip, owned, buy, gift }: BUY while not owned and
---                                          -- affordable, GIFT while affordable (the server refuses a gift its
---                                          -- recipient owns); an earned title (no price) isn't sold
---   MoonRules.owned(cat, view, T)          -- OWNED's rows by slot: { heading = slot } then its owned items
---                                          -- { item, name, slot, worn, equip, from }: `equip` false in a played slot
---                                          -- (MOVE, EMOTE: played, never equipped), `from` the gift's ribbon line
---   MoonRules.album(stars, view, T)        -- ALBUM's sections: the stars without a group, then each group's members
---                                          -- as a set { group, set (SetFormat), cards }; each card { id, name,
---                                          -- detail, count, back, collected, held }, ordered by name
---   MoonRules.stats(rows, T)               -- STATS' lines from ProfileRules.statRows: { heading } at each group, then
+--                                          -- { item, name, slot, price, chip, owned, buy, gift, equip, worn }: BUY
+--                                          -- while not owned and affordable, GIFT while affordable (the server refuses
+--                                          -- a gift its recipient owns), EQUIP for STAFF (view.staff: every sold item
+--                                          -- usable, ProfileRules.usable) outside a played slot; an earned title (no
+--                                          -- price) isn't sold
+--   MoonRules.owned(cat, view, T)          -- OWNED's rows by slot: { heading = slot } then the items the player may
+--                                          -- use (owned, or sold to STAFF) { item, name, slot, worn, equip, from }:
+--                                          -- `equip` false in a played slot (MOVE, EMOTE: played, never equipped),
+--                                          -- `from` the gift's ribbon line
+--   MoonRules.album(stars, view, holding, T)
+--                                          -- ALBUM's sections: the stars without a group, then each group's members
+--                                          -- as a set { group, set (SetFormat), cards }; each card { id, name, group,
+--                                          -- collected, date (DateFormat of its time), held (`holding`, the card this
+--                                          -- client last took in hand) }, ordered by name
+--   MoonRules.stats(rows, T)               -- STATS' lines from State's statRows: { heading } at each group, then
 --                                          -- { label, value }
 --   MoonRules.ring(open, live, welcome, still)
 --                                          -- the disc's ring: "Lit" while the panel is open, or an event is on or the
@@ -87,26 +92,8 @@ local function count(x: any): number?
 	end
 	return nil
 end
-local function isTrue(v: any): boolean?
-	return if v == true then true else nil
-end
 local function isString(v: any): string?
 	return if type(v) == "string" then v else nil
-end
--- the string keys of `raw` whose values pass `check`, as `check` returns them
-local function mapOf(raw: any, check: (any) -> any): { [string]: any }
-	local out = {}
-	if type(raw) == "table" then
-		for k, v in raw do
-			if type(k) == "string" then
-				local ok = check(v)
-				if ok ~= nil then
-					out[k] = ok
-				end
-			end
-		end
-	end
-	return out
 end
 -- the strings of a list, in order
 local function strings(raw: any): { string }?
@@ -128,38 +115,64 @@ export type View = {
 	owned: { [string]: boolean },
 	gifts: { [string]: string },
 	equipped: { [string]: string },
-	album: { [string]: number },
-	stats: { [string]: number },
-	shifts: { [string]: number },
-	best: { [string]: number },
-	visits: { [string]: boolean },
-	met: { [string]: boolean },
-	umbra: number?,
+	album: { [string]: number }, -- star -> the card's time
+	statRows: { { group: string, name: string, value: number } },
 	saving: boolean,
 	welcome: boolean,
-	held: string?,
+	staff: boolean,
 }
+
+-- the tables of a JSON array, in order
+local function records(raw: any): { { [string]: any } }
+	local out = {}
+	if type(raw) == "table" then
+		for _, r in ipairs(raw) do
+			if type(r) == "table" then
+				table.insert(out, r)
+			end
+		end
+	end
+	return out
+end
 
 function MoonRules.state(raw: any): View?
 	if type(raw) ~= "table" then
 		return nil
 	end
-	return {
+	local v: View = {
 		balance = count(raw.balance) or 0,
-		owned = mapOf(raw.owned, isTrue),
-		gifts = mapOf(raw.gifts, isString),
-		equipped = mapOf(raw.equipped, isString),
-		album = mapOf(raw.album, count),
-		stats = mapOf(raw.stats, count),
-		shifts = mapOf(raw.shifts, count),
-		best = mapOf(raw.best, count),
-		visits = mapOf(raw.visits, isTrue),
-		met = mapOf(raw.met, isTrue),
-		umbra = count(raw.umbra),
+		owned = {},
+		gifts = {},
+		equipped = {},
+		album = {},
+		statRows = {},
 		saving = raw.saving ~= false, -- saving unless State says it is off
 		welcome = raw.welcome == true,
-		held = isString(raw.held),
+		staff = raw.staff == true,
 	}
+	for _, r in records(raw.owned) do
+		if isString(r.id) then
+			v.owned[r.id] = true
+			v.gifts[r.id] = isString(r.from)
+		end
+	end
+	for _, r in records(raw.equipped) do
+		if isString(r.slot) and isString(r.id) then
+			v.equipped[r.slot] = r.id
+		end
+	end
+	for _, r in records(raw.album) do
+		if isString(r.star) then
+			v.album[r.star] = count(r.at) or 0
+		end
+	end
+	for _, r in records(raw.statRows) do
+		local value = count(r.value)
+		if isString(r.group) and isString(r.name) and value then
+			table.insert(v.statRows, { group = r.group, name = r.name, value = value })
+		end
+	end
+	return v
 end
 
 export type Item = { id: string, name: string, slot: string, price: number? }
@@ -175,47 +188,32 @@ function MoonRules.catalogue(raw: any): Catalogue?
 	if type(raw) ~= "table" then
 		return nil
 	end
-	local slots = strings(raw.Slots)
-	if not slots or type(raw.List) ~= "table" then
+	local slots = strings(raw.slots)
+	if not slots or type(raw.items) ~= "table" then
 		return nil
 	end
+	local played = {}
+	for _, slot in strings(raw.played) or {} do
+		played[slot] = true
+	end
 	local list, byId = {}, {}
-	for _, item in ipairs(raw.List) do
-		if type(item) == "table" and type(item.id) == "string" and type(item.name) == "string"
-			and type(item.slot) == "string" then
+	for _, item in records(raw.items) do
+		if isString(item.id) and isString(item.name) and isString(item.slot) then
 			local it = { id = item.id, name = item.name, slot = item.slot, price = count(item.price) }
 			table.insert(list, it)
 			byId[it.id] = it
 		end
 	end
-	return { slots = slots, title = isString(raw.Title), played = mapOf(raw.Played, isTrue), list = list, byId = byId }
+	return { slots = slots, title = isString(raw.title), played = played, list = list, byId = byId }
 end
 
-function MoonRules.statGroups(stats: any, groups: any)
-	local order = strings(groups)
-	if not order or type(stats) ~= "table" then
-		return nil
-	end
-	local out = {}
-	for _, group in order do
-		out[group] = strings(stats[group])
-		if not out[group] then
-			return nil
-		end
-	end
-	return { stats = out, statGroups = order }
-end
-
-export type Star = { name: string, kind: string?, group: string?, role: string? }
+export type Star = { name: string, group: string? }
 
 function MoonRules.stars(raw: any): { [string]: Star }
 	local out = {}
-	if type(raw) == "table" then
-		for id, star in raw do
-			if type(id) == "string" and type(star) == "table" and type(star.name) == "string" then
-				out[id] = { name = star.name, kind = isString(star.kind), group = isString(star.group),
-					role = isString(star.role) }
-			end
+	for _, star in records(raw) do
+		if isString(star.id) and isString(star.name) then
+			out[star.id] = { name = star.name, group = isString(star.group) }
 		end
 	end
 	return out
@@ -261,11 +259,14 @@ function MoonRules.shop(cat: Catalogue, view: View, T)
 				table.insert(rows, {
 					item = item.id,
 					name = item.name,
+					slot = slot,
 					price = item.price,
 					chip = if owned then T.Owned else MoonRules.price(item.price, T),
 					owned = owned,
 					buy = affordable and not owned,
 					gift = affordable,
+					equip = view.staff and not cat.played[slot],
+					worn = view.equipped[slot] == item.id,
 				})
 			end
 		end
@@ -278,7 +279,7 @@ function MoonRules.owned(cat: Catalogue, view: View, T)
 	for _, slot in cat.slots do
 		local headed = false
 		for _, item in cat.list do
-			if item.slot == slot and view.owned[item.id] then
+			if item.slot == slot and (view.owned[item.id] or (view.staff and item.price)) then
 				if not headed then
 					table.insert(rows, { heading = slot })
 					headed = true
@@ -300,16 +301,15 @@ end
 
 -- ---------------------------------------------------------------- ALBUM
 
-local function card(id: string, star: Star, view: View, T)
-	local n = view.album[id] or 0
+local function card(id: string, star: Star, view: View, holding: string?, T)
+	local at = view.album[id]
 	return {
 		id = id,
 		name = star.name,
-		detail = string.upper(star.role or star.kind or ""),
-		count = n,
-		back = string.format(T.CardCount, n),
-		collected = n > 0,
-		held = view.held == id,
+		group = star.group,
+		collected = at ~= nil,
+		date = if at then os.date(T.DateFormat, at) else nil,
+		held = at ~= nil and holding == id,
 	}
 end
 local function byName(a, b)
@@ -319,10 +319,10 @@ local function byName(a, b)
 	return a.id < b.id
 end
 
-function MoonRules.album(stars: { [string]: Star }, view: View, T)
+function MoonRules.album(stars: { [string]: Star }, view: View, holding: string?, T)
 	local solo, groups, names = {}, {}, {}
 	for id, star in stars do
-		local c = card(id, star, view, T)
+		local c = card(id, star, view, holding, T)
 		if star.group then
 			if not groups[star.group] then
 				groups[star.group] = {}
