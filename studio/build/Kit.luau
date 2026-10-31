@@ -324,6 +324,8 @@ do
 	D.TitleTextSize = 2 * D.ChipTextSize -- a panel's one large figure (the lift HUD's current floor)
 	D.MessageTextSize = 18    -- a message read at a glance (the staff's announcement banner): between a chip's and a
 	                          -- title's
+	D.ControlTextSize = 24    -- a control that must read over a busy scene with the HUDs hidden (photo mode's overlay):
+	                          -- the size the user approved there, still under a title's
 end
 -- The spacing system's names (a list, so not in Kit.Display, which stays flat): the Kit blocks a client reads
 -- instead of ReplicatedStorage.DalbitDisplay (the dance HUD's, the sky panel's, the settings', the emote wheel's) copy
@@ -331,7 +333,7 @@ end
 Kit.DisplaySpacing = {
 	"ReferenceHeight", "MinScale", "MaxScale", "Unit", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding",
 	"SectionGap", "RowGap", "ChipHeight", "ChipPaddingX", "LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius",
-	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize", "MessageTextSize",
+	"GlyphWeight", "ChipTextSize", "LabelTextSize", "TitleTextSize", "MessageTextSize", "ControlTextSize",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
