@@ -14,8 +14,8 @@
 -- took the camera; the subject and CFrame not when the subject has left the game, a respawn's case).
 -- The camera. Bound to the render step at Camera plus RenderAfter, after the lift rumble and ECLIPSE's shake, so it is
 -- the CFrame drawn; it starts where the camera was, at its FieldOfView clamped to FovMin..FovMax. The ControlModule's
--- move vector (WASD and the arrows, a gamepad's left stick, the touch thumbstick) flies it along the view at Speed;
--- Up and Down, a gamepad's PadUp and PadDown, or the touch UP and DOWN keys fly it straight up and down. A drag on empty
+-- move vector (WASD and the arrows, a gamepad's left stick, the touch thumbstick) flies it along the view at Speed; Up
+-- and Down, a gamepad's PadUp and PadDown, or the touch UP and DOWN keys fly it straight up and down. A drag on empty
 -- screen (mouse, either button, or one finger) or a gamepad's right stick turns it, at rates for LookFov scaled by the
 -- FieldOfView, the pitch within PitchMax. Its position stays within Radius of the HumanoidRootPart, read each frame.
 -- The wheel, or the overlay's minus and plus, steps the FieldOfView by FovStep; Slower and Faster, or the overlay's
@@ -26,7 +26,8 @@
 -- top middle (EXIT, SPEED and FOV with their minus and plus keys), the keyboard's or the touch screen's hint under
 -- it, and on touch UP over DOWN at the bottom right. A tap on empty screen (moving under TapSlop, within TapTime)
 -- shows or hides it; the mouse pointer shows only with it. Sizes are px at ReferenceHeight under a UIScale of the
--- HUD scale (the viewport's height over ReferenceHeight, clamped to MinScale..MaxScale).
+-- HUD scale (the viewport's height over ReferenceHeight, clamped to MinScale..MaxScale); the bar with its hint and
+-- the UP and DOWN pair are each a CanvasGroup at Faint.
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
@@ -170,22 +171,27 @@ end
 stroke(disc, look("Ring"), look("RingTransparency"))
 disc.Parent = gui
 
--- the overlay, faint as one group
-local overlay = Instance.new("CanvasGroup")
+-- the overlay: its pieces each a CanvasGroup at Faint, sized to its content (a group renders to a texture, so a
+-- small one stays crisp)
+local overlay = Instance.new("Frame")
 overlay.Name = "Overlay"
 overlay.Size = UDim2.fromScale(1, 1)
 overlay.BackgroundTransparency = 1
-overlay.GroupTransparency = cfg("Faint")
 overlay.Visible = false
 overlay.Parent = gui
+local function group(name: string, anchor: Vector2): CanvasGroup
+	local g = Instance.new("CanvasGroup")
+	g.Name = name
+	g.AnchorPoint = anchor
+	g.AutomaticSize = Enum.AutomaticSize.XY
+	g.BackgroundTransparency = 1
+	g.GroupTransparency = cfg("Faint")
+	g.Parent = overlay
+	return g
+end
 
 -- the top: the bar over the hint, at the top middle
-local top = Instance.new("Frame")
-top.Name = "Top"
-top.AnchorPoint = Vector2.new(0.5, 0)
-top.AutomaticSize = Enum.AutomaticSize.XY
-top.BackgroundTransparency = 1
-top.Parent = overlay
+local top = group("Top", Vector2.new(0.5, 0))
 list(top, Enum.FillDirection.Vertical)
 local topScale = Instance.new("UIScale")
 topScale.Parent = top
@@ -235,12 +241,7 @@ textOf(hint, "", LABEL_TEXT)
 hint.Parent = top
 
 -- on touch: UP over DOWN at the bottom right
-local flyPad = Instance.new("Frame")
-flyPad.Name = "Fly"
-flyPad.AnchorPoint = Vector2.new(1, 1)
-flyPad.AutomaticSize = Enum.AutomaticSize.XY
-flyPad.BackgroundTransparency = 1
-flyPad.Parent = overlay
+local flyPad = group("Fly", Vector2.new(1, 1))
 list(flyPad, Enum.FillDirection.Vertical)
 local padScale = Instance.new("UIScale")
 padScale.Parent = flyPad
@@ -577,7 +578,8 @@ UserInputService.InputChanged:Connect(function(input, processed)
 	elseif drag and ((drag.mouse and t == Enum.UserInputType.MouseMovement) or input == drag.input) then
 		local d = input.Delta
 		drag.moved += d.Magnitude
-		yaw, pitch = PhotoRules.look(yaw, pitch, d.X, d.Y, rate(cfg(if drag.mouse then "MouseLook" else "TouchLook")), PITCH_MAX)
+		local k = rate(cfg(if drag.mouse then "MouseLook" else "TouchLook"))
+		yaw, pitch = PhotoRules.look(yaw, pitch, d.X, d.Y, k, PITCH_MAX)
 	end
 end)
 

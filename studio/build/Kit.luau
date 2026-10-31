@@ -5220,7 +5220,7 @@ Kit.PhotoMode = {
 }
 -- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text
 for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
-	"PanelPadding", "RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize" } do
+	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize" } do
 	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
 end
 Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
