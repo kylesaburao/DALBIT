@@ -2139,8 +2139,6 @@ Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry 
 Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
 Kit.Detail.MOON_T = 0.4               -- the disc's depth (Build/Moon: its base discs and its tiles)
 Kit.Detail.MOON_GAP = 0.3             -- the disc's back off the hanji grid's face: its mount hides behind it
-Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the disc, as the light shaft's
-Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
 Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the disc: well inside its rim
 -- The moon as a moon jar (dalhangari; brief 15 item 33; Build/Moon builds it from MoonPlan, which
 -- studio/build/moon_plan.py paints): a Joseon white porcelain jar seen face on, glowing, its milky glaze drifting
