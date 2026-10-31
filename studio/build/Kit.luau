@@ -276,6 +276,10 @@ Kit.Display = {
 	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
 	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
+	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by
+	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
+	-- toggles its own (no close buttons).
+	EdgeOpenAttribute = "EdgeOpen",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -1143,6 +1147,10 @@ Kit.Atmosphere.Segments = {
 -- /sky's words.
 Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
+-- The night, by its keys: from the `from` key's start (dusk: Blue, when the street lamps light; Kit.Atmosphere.DayNight)
+-- to the `to` key's (dawn: Dawn, its mirror about noon), within one cycle (the server asserts it). The showers fall in it (Rain.night) and an event night's own event runs through it (EventNights).
+Kit.Atmosphere.Night = { from = "Blue", to = "Dawn" }
+
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
 -- at full strength with hard shadows, somewhere between ClockTime 19.20 and 19.23 (call it 19.21). So SkyCycle
 -- takes Lighting.Brightness (the light's only strength) to 0 across that whole bracket, whichever moment it switches
@@ -1212,7 +1220,7 @@ Kit.Atmosphere.Rain = {
 	chance = 0.35,                                   -- a shower in about one night in three (the user)
 	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five of the night's
 	                                                 -- seven minutes
-	night = { from = "Blue", to = "Dawn" },          -- the night: a shower fades in from `from` at the earliest and
+	night = Kit.Atmosphere.Night,                    -- the night: a shower fades in from `from` at the earliest and
 	                                                 -- is dry by `to` (the server asserts the longest fits)
 	inS = 45,                                        -- seconds to fade in
 	outS = 45,                                       -- seconds to fade out
@@ -1314,9 +1322,7 @@ Kit.Atmosphere.Panel = {
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
-	-- Placeholders for b2's Kit.Atmosphere.EventNights (branch auto-event), which this points at once it lands
-	LockAttribute = "EventLocked",
-	LockReason = "Event night: set by the house", -- one line at the panel's width (it is measured into it)
+	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
 }
 do
 	local C, RC = Kit.Atmosphere.Cues, Kit.Atmosphere.Rain.Cues
@@ -1377,6 +1383,38 @@ Kit.Atmosphere.Banner = {
 -- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
 -- off, it puts back what it kept. `on` and `off` are the request's values ("/event" alone flips it)
 Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
+
+-- Event nights (phase 5q, brief 18 §5 items 12, 15 and 22): every Cadence-th night of the server's count (nights 3,
+-- 6, 9 ...) is an event night. Nights follow the sky (ReplicatedStorage.DalbitSky.NightCount): one is counted each
+-- time the sky goes from day to night (Kit.Atmosphere.Night's `from`), by the cycle or a staff jump; a hold stops the
+-- count. At an event night's dusk the server turns the event mode on itself, through StaffRules.event as a staff
+-- event, but leaving the sky cue as it is, and every player's Banner shows `Banner`; when the sky leaves that night
+-- (its dawn, or a jump into the day) the event ends and puts back what it kept. While it runs it is locked: the server
+-- refuses the requests named in Locks (the event toggle and the crowd level) from staff, and sets SkySync's
+-- LockAttribute true for the STAFF panel's CROWD row, which shows LockReason (both published on the Panel under the
+-- same names). A staff event already on at an event night's dusk is taken over and ends with that night; one started
+-- on another night runs until staff end it. SkySync's CountAttribute and DarkAttribute carry the count and whether
+-- the sky is dark, for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every `tick`
+-- seconds.
+Kit.Atmosphere.EventNights = {
+	Cadence = 3,                                     -- every third night (the user)
+	Banner = "EVENT NIGHT at DALBIT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
+	CountAttribute = "NightCount",                   -- SkySync's: the nights the sky has passed into
+	DarkAttribute = "NightDark",                     -- SkySync's: true while the sky is in the night
+	LockAttribute = "EventLocked",                   -- SkySync's: true while an event night's own event runs
+	LockReason = "EVENT NIGHT: LOCKED UNTIL DAWN",   -- why the CROWD row is refused while locked: one line at the
+	                                                 -- panel's width (it is measured into it)
+	Locks = { "Crowd", "Event" },                    -- the staff requests refused while locked
+	tick = 1,                                        -- seconds between the server's checks of the clock
+}
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.CountAttribute] =
+	"the nights since the server's start: one counted each time the sky goes from day to night (NightCount)"
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.DarkAttribute] =
+	"true while the sky is in the night (Kit.Atmosphere.Night's from key up to its to key); else false"
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.LockAttribute] =
+	"true while an event night's own event runs (Kit.Atmosphere.EventNights): the CROWD row is locked; else false"
+Kit.Atmosphere.Panel.LockAttribute = Kit.Atmosphere.EventNights.LockAttribute
+Kit.Atmosphere.Panel.LockReason = Kit.Atmosphere.EventNights.LockReason
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -5693,8 +5731,17 @@ Kit.Lifts = {
 	-- slides with its leaf. name is the strip's (not ending in Door: Lifts finds the landing leaves by DoorName)
 	Seam = { name = "LiftSeam", w = Kit.Detail.SEAM_W, d = Kit.Detail.RECESS, finish = Kit.Finish.LiftDoorSeam },
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
-	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
-	                            -- in: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
+	OpenHold = 90,              -- seconds past its call's timeout an arriving party's car stays reserved at most for it
+	                            -- to come out: past a walk from it (Kit.Npc.WalkPatience) and a regroup
+	BoardHold = 12,             -- seconds the doors wait at most on a leaving party's step in (Lifts.depart's hold; it
+	                            -- ends once everyone is aboard, or at once on a rider's floor or close request): a party
+	                            -- of six strolls in from its lobby spots well within it. Past it the doors close with
+	                            -- whoever is aboard and the rest take the next car, so no NPC holds a car for long
+	ExitHold = 12,              -- seconds a landed party's doors stay held at most for its step out (Lifts.depart's
+	                            -- landed hold; it ends once no NPC is in the cab, or at once on a rider's floor or close
+	                            -- request): a party of six strolls out as it strolls in (BoardHold). Past it the doors
+	                            -- close and any guest still in the car is set out in front of them (Life), so a player
+	                            -- riding with the party is never kept there
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
@@ -5711,8 +5758,10 @@ Kit.Lifts = {
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
-	HeldAttribute = "DoorHeld", -- a car state's attribute (bool) the held strips watch: true while its doors are held
-	                            -- open; Dispatch sets none yet, so the strips stay dark
+	HeldAttribute = "DoorHeld", -- a car's state attribute (ReplicatedStorage.DalbitLifts.Cars.<car>, bool) the held
+	                            -- strips watch: true while its doors are held open (an NPC party's hold, a reserved
+	                            -- car, a reopen, open past the dwell), false once they start to close; LiftClient
+	                            -- pulses the strips while it is set
 	HeldTag = "LiftHeldStrip",  -- CollectionService tag on every held strip's member (LiftBuild), with LiftCar and,
 	                            -- at a landing, LiftFloor
 	HeldPulse = 1.2,            -- seconds a held strip's pulse takes, dark to amber and back: an unhurried throb that
@@ -5890,6 +5939,9 @@ end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
+-- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
+-- spot gap, so a spot steps aside past a body by less than a whole gap
+Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
 -- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
 -- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
@@ -6570,6 +6622,8 @@ Kit.Npc = {
 	                            -- grill table's corner chair, so a player stepping up to sit counts, the next table not
 	SeatFloorProbe = Plan.Z_MAIN - Plan.Z_LOWER, -- how far under a seat its floor is looked for: a storey, more
 	                            -- than any seat stands above its floor
+	FloorBand = Plan.Z_MAIN - Plan.Z_LOWER, -- how far a body's height may lie from a floor's and still count as on it
+	                            -- (Life: a party's floor, and a guest fallen out of the house): a storey
 	-- the house life (ServerScriptService.DalbitNpcs.Life)
 	ControlTick = 1,            -- seconds between the house's controller passes (arrivals, seating, service, the host,
 	                            -- walla): the machines' timers run in seconds, as the offline evening's 1 s step
@@ -6813,10 +6867,6 @@ Kit.Npc.JobCooldown = 30
 -- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
 -- it; only the party's deadline counts it
 Kit.Npc.WalkPatience = 45
--- seconds after its lift comes before a leaving guest still stepping from the gathered party to its spot at the door
--- is set onto it (brief 14 §5 item 6): the step is a few studs across the lobby, so only a guest held up there reaches
--- it, and the doors (Lifts.OpenHold) stay open well past it
-Kit.Npc.BoardPatience = 15
 Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
 -- leaving guests at the street floor; where it is absent, a party is removed in its shut car
@@ -6852,6 +6902,9 @@ Kit.Streets = {
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
 }
+-- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
+-- stand side by side
+Kit.Streets.LaneStep = Kit.Npc.StandRoom
 
 -- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
 -- The painting's palette: a Korean ink landscape in Jeong Seon's manner, a mosaic of single-colour tiles on the

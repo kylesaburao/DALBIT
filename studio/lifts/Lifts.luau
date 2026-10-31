@@ -11,20 +11,34 @@
 --     (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
 --     so it rides up shut, its displays counting, and opens at floor. ticket.spots = up to n CFrames inside the car, on
---     floor, facing its doors. ticket.open() yields until the doors are open at floor (at most timeout; the ride
---     included); the car stays open while reserved. ticket.done() is called when the party is out: the car is
---     released, dwells and closes.
+--     floor, facing its doors, clear of anyone in the car as it opens (Lifts.board; fewer when there is no room).
+--     ticket.open() yields until the doors are open at floor (at most timeout; the ride included) and returns whether
+--     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.done() is called when the
+--     party is out: the car is released, dwells and closes.
 --   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one bank; it yields
 --     until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
---     the door line, facing in. The ticket holds the doors open (at most OpenHold s) until ticket.close(), which shuts
---     them and yields until they are shut (at most timeout); then Life despawns the party. With to (a live floor other
---     than floor: the street), close() first gives the car a car call to to, so it rides down with the party's call
---     lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at to
---     (true; false when they did not within timeout, or there is no ride) and holds them open until nobody is left in
---     the cab (the Scan's riders; at most OpenHold s), or until ticket.out(), called when no one is stepping out. The car then serves its car calls, any player's
---     included, or stays idle.
---   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go after timeout +
---     OpenHold.
+--     the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board; fewer
+--     when there is no room). The ticket holds the doors open for the party's step in, BoardHold s at most:
+--     ticket.holding() says whether it still does; ticket.aboard(p) whether a world point is in the car (rides with
+--     it). ticket.close() ends the hold, shuts the doors with whoever is aboard and yields until they are shut (at most
+--     timeout); ticket.inDoor(root) whether a body (its root part) holds the car's doors open (the door line,
+--     Lifts.holdsDoor); ticket.release() ends the hold with nobody riding (no call; the doors close as their dwell
+--     allows); ticket.gone() says whether the car has left the floor or shut its doors there. With to (a live floor
+--     other than floor: the street), close() first gives the car a car call to to, so it rides down with the party's
+--     call lit, as theirs, and the party rides in it; ticket.landed(timeout) then yields until the car's doors open at
+--     to (true; false when they did not within timeout, or there is no ride) and holds them open until no NPC is left
+--     in the cab (at most ExitHold s), or until ticket.out(), called when no one is stepping out; ticket.exiting() says
+--     whether the car still stands open at to, and ticket.exits = n CFrames on to's floor in front of its doors
+--     (Lifts.front), facing out, where the caller sets any guest still in the car once it no longer is. The car then
+--     serves its car calls, any player's included, or stays idle.
+--   - A rider's floor or close request (LiftRequest) ends every NPC ticket's hold on that car at once, an arrival's
+--     reservation included (Dispatch.overrule), and the car takes none again till its doors shut: a player is never
+--     kept waiting on NPCs.
+--   - Someone in the doorway of open or closing doors keeps them open (Dispatch.blocked; Lifts.holdsDoor); a rider
+--     whose root is in the Cab, its body over the door line at the cab's front edge, does not. A player may hold the
+--     doors so; an NPC never past its party's boarding hold (Life sets any in the doorway off it as the hold ends).
+--   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go: a boarding hold
+--     after BoardHold, a landed one after ExitHold, an arrival after timeout + OpenHold.
 --
 -- The cars. Lifts.doors(Plan) lists the six doors in Build/Core.luau's order (the west bank from the south, then the
 -- east); car i (Kit.Lifts.CarName .. i) stands behind door i in its shaft (Lifts.shaft), built by LiftBuild into
@@ -40,8 +54,8 @@
 --   RideStart                    the hum plays; every player inside is streamed around the destination
 --   RideEnd                      the car and everyone whose root is in its Cab move by the ride's height; the hum
 --                                stops; the chime plays
--- Every Scan s: who is in each Cab (occupied; each player's LiftCar attribute) and who stands in each open or closing
--- doorway (blocked).
+-- Every Scan s: who is in each Cab (occupied; each player's LiftCar attribute; whether any NPC is) and who stands in
+-- each open or closing doorway, root outside the Cab (blocked); then the NPC tickets whose holds have ended are let go.
 -- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
 -- (Kit.Finish.LiftButtonLit, else LiftButtonRing) and the mark full Led (else dimmed by Kit.Display.LedDim). A call
 -- panel's while its bank's hall call waits at its floor; a car panel's floor button while that floor is one of the
@@ -57,7 +71,9 @@
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
---     comma-separated).
+--     comma-separated); <Kit.Lifts.HeldAttribute> (Config's HeldAttribute names it): true while the doors are held
+--     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
+--     once they start to close.
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
 --     honoured only while the player's root is inside that car's Cab.
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a
@@ -179,6 +195,73 @@ function Lifts.cab(door, s, n: number, cfg): { { number } }
 	return out
 end
 
+-- Up to n boarding spots (plan points) inside the car s behind door, each SpotGap clear of every body already there
+-- (taken: plan points, the cab's riders and other parties' spots) and of the spots chosen before it, as the party's
+-- own spots stand apart (cfg: Step, SpotGap, SpotRow, BoardPitch). The party's own spots (Lifts.cab, in order) are kept
+-- where they are clear; each that is not gives way to the nearest clear point of the cab's floor grid (BoardPitch
+-- apart, from the first spot row to Step short of the back wall, and across between the outermost spots); with no
+-- clear point left a spot is dropped, so there are fewer than n.
+function Lifts.board(door, s, n: number, taken: { { number } }, cfg): { { number } }
+	local own = Lifts.cab(door, s, n, cfg)
+	local chosen = {}
+	-- floating-point slack only: points exactly SpotGap apart (the party's own spots) count as clear
+	local least = cfg.SpotGap - 1e-6
+	local function clear(p): boolean
+		for _, list in { taken, chosen } do
+			for _, q in list do
+				if math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2) < least then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local given = {}
+	for i, p in own do
+		if clear(p) then
+			given[i] = p
+			table.insert(chosen, p)
+		end
+	end
+	local depth = math.abs(s.backIn - s.frontIn)
+	local half = (cfg.SpotRow - 1) / 2 * cfg.SpotGap
+	local grid = {}
+	for row = 0, math.max(0, (depth - 2 * cfg.Step) // cfg.BoardPitch) do
+		local x = s.frontIn + s.out * (cfg.Step + row * cfg.BoardPitch)
+		for col = 0, 2 * half // cfg.BoardPitch do
+			table.insert(grid, { x, door.mid - half + col * cfg.BoardPitch })
+		end
+	end
+	for i, p in own do
+		if not given[i] then
+			local best, bestD = nil, math.huge
+			for _, g in grid do
+				local d = math.sqrt((g[1] - p[1]) ^ 2 + (g[2] - p[2]) ^ 2)
+				if d < bestD and clear(g) then
+					best, bestD = g, d
+				end
+			end
+			if best then
+				given[i] = best
+				table.insert(chosen, best)
+			end
+		end
+	end
+	local out = {}
+	for i = 1, #own do
+		if given[i] then
+			table.insert(out, given[i])
+		end
+	end
+	return out
+end
+
+-- whether a body holds a car's doors open (the door line): its root's bounds touch the doorway and its root's centre
+-- is not in the Cab (a rider at the cab's front edge, its body over the door line, does not)
+function Lifts.holdsDoor(touchesDoorway: boolean, centreInCab: boolean): boolean
+	return touchesDoorway and not centreInCab
+end
+
 -- seconds of the ride from floor a to floor b (cfg: Floors with n, NearFloors, RideNear, RideFar)
 function Lifts.ride(cfg, a: string, b: string): number
 	local near = math.abs(cfg.Floors[a].n - cfg.Floors[b].n) <= cfg.NearFloors
@@ -213,6 +296,14 @@ local STATE_KEYS = {
 	RideDuration = "duration", DoorState = "doors", DoorT0 = "doorT0", DoorFrom = "doorFrom",
 	DoorDuration = "doorDuration",
 }
+STATE_KEYS[L.HeldAttribute] = "held"
+-- plan x and y of a world point (Kit.world's inverse on the ground plane)
+local ORIGIN = Kit.world(0, 0, 0)
+local EAST, NORTH = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN
+local function planXY(v: Vector3): { number }
+	local d = v - ORIGIN
+	return { d:Dot(EAST), d:Dot(NORTH) }
+end
 
 local started, ready = false, false
 local live = {} -- floor key -> true for the floors the lifts serve
@@ -221,7 +312,8 @@ local cars = {} -- car name -> record (LiftBuild's car plus bank, door, shaft, s
 local tickets = {} -- NPC ticket record -> true
 local clock = 0 -- the last time handed to the dispatches
 
--- the server clock, never going backwards (Dispatch asserts it)
+-- the server clock, never going backwards (Dispatch asserts it). Every Dispatch call reads it at the call: a time read
+-- earlier is never passed on, since any call in between (a ticket's finish) may have handed the dispatch a later one
 local function now(): number
 	clock = math.max(clock, workspace:GetServerTimeNow())
 	return clock
@@ -272,6 +364,18 @@ end
 
 local function stateOf(car)
 	return Dispatch.state(car.bank.d, car.name)
+end
+
+-- the roots whose bounds touch car's doorway (the door line's box: model -> root)
+local function inDoorway(car): { [Model]: BasePart }
+	return rootsIn(car.cab.CFrame * car.zone, car.zoneSize)
+end
+
+-- whether a body (its root) holds car's doors open (Lifts.holdsDoor)
+local function inDoor(car, root: BasePart): boolean
+	local model = root.Parent
+	local touches = model ~= nil and inDoorway(car)[model :: Model] == root
+	return Lifts.holdsDoor(touches, inside(car.cab, root.Position))
 end
 
 -- the car's leaves and its landing's leaves at floor collide (doors shut) or not (open, opening or closing)
@@ -404,22 +508,29 @@ local function callButtons(bank)
 	end
 end
 
--- who is in each Cab (occupied, the players' LiftCar) and who stands in each open or closing doorway (blocked)
-local function scan(t: number)
+-- who is in each Cab (occupied, the players' LiftCar, and whether any NPC is: car.npcs) and who stands in each open or
+-- closing doorway (blocked: a body in the doorway whose root is not in the Cab)
+local function scan()
 	local inCar = {}
 	for _, car in cars do
 		local riders = rootsIn(car.cab.CFrame, car.cab.Size)
 		Dispatch.occupied(car.bank.d, car.name, next(riders) ~= nil)
+		car.npcs = false
 		for model in riders do
 			local player = Players:GetPlayerFromCharacter(model)
 			if player then
 				inCar[player] = car.name
+			else
+				car.npcs = true
 			end
 		end
 		local doors = stateOf(car).doors
 		if doors == OPEN or doors == CLOSING then
-			if next(rootsIn(car.cab.CFrame * car.zone, car.zoneSize)) then
-				Dispatch.blocked(car.bank.d, car.name, t)
+			for _, root in inDoorway(car) do
+				if Lifts.holdsDoor(true, inside(car.cab, root.Position)) then
+					Dispatch.blocked(car.bank.d, car.name, now())
+					break
+				end
 			end
 		end
 	end
@@ -430,33 +541,53 @@ local function scan(t: number)
 	end
 end
 
--- the NPC tickets: a depart ticket holds its car's doors open at its floor; a ticket past its time lets its car go
-local function tend(t: number)
+-- the NPC tickets: an arrival's reservation ends at its time; a hold (Dispatch.hold: a boarding party's, BoardHold at
+-- most, or a landed party's, ExitHold at most) ends with Dispatch's (its time, or a rider's overrule), or once no NPC
+-- is left in the cab for a hold till the party is out
+local function tend()
 	local clockNow = os.clock()
 	for rec in tickets do
-		if clockNow >= rec.expires then
+		if rec.expires and clockNow >= rec.expires then
 			rec.finish()
-		elseif rec.untilEmpty and not stateOf(rec.car).occupied then
-			-- the party has stepped out (the Scan's riders): the doors may close
+		elseif rec.hold and not Dispatch.holding(rec.car.bank.d, rec.car.name, rec) then
 			rec.finish()
-		elseif rec.hold then
-			local s = stateOf(rec.car)
-			if not s.riding and s.floor == rec.floor and s.doors ~= CLOSED then
-				Dispatch.doorOpen(rec.car.bank.d, rec.car.name, t)
-			end
+		elseif rec.untilEmpty and not rec.car.npcs then
+			-- the party has stepped out (the Scan's NPC riders): the doors may close
+			rec.finish()
 		end
 	end
 end
 
--- n CFrames inside car on floor (Lifts.cab), facing its doors (out) or into the car
-local function spots(car, floor: string, n: number, out: boolean): { CFrame }
+-- a rider's request (a floor, or close): every NPC ticket's hold on the car ends now, an arrival's reservation too
+local function overrule(car)
+	for rec in tickets do
+		if rec.car == car then
+			rec.finish()
+		end
+	end
+	Dispatch.overrule(car.bank.d, car.name, now())
+end
+
+-- up to n CFrames inside car on floor (Lifts.board: clear of every body in its cab and of the spots other live tickets
+-- gave out there), facing its doors (out) or into the car; and the plan points they stand on
+local function spots(car, floor: string, n: number, out: boolean): ({ CFrame }, { { number } })
+	local taken = {}
+	for _, root in rootsIn(car.cab.CFrame, car.cab.Size) do
+		table.insert(taken, planXY(root.Position))
+	end
+	for rec in tickets do
+		if rec.car == car and rec.floor == floor and rec.spots then
+			table.move(rec.spots, 1, #rec.spots, #taken + 1, taken)
+		end
+	end
 	local z = L.Floors[floor].z
 	local toward = if out then car.door.inward else car.shaft.out
+	local points = Lifts.board(car.door, car.shaft, n, taken, L)
 	local list = {}
-	for k, p in Lifts.cab(car.door, car.shaft, n, L) do
+	for k, p in points do
 		list[k] = CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(p[1] + toward, p[2], z))
 	end
-	return list
+	return list, points
 end
 
 -- the banks in a random order
@@ -518,7 +649,8 @@ local function clientSide(floors: { string })
 	return states, remote
 end
 
--- a client's HUD request, honoured while its root is in the car's Cab
+-- a client's HUD request, honoured while its root is in the car's Cab; a floor or close request overrules every NPC
+-- hold on the car first
 local function onRequest(player: Player, carName: any, action: any, floor: any)
 	local car = type(carName) == "string" and cars[carName]
 	local character = player.Character
@@ -527,13 +659,15 @@ local function onRequest(player: Player, carName: any, action: any, floor: any)
 	if not car or not root or not inside(car.cab, root.Position) then
 		return
 	end
-	local d, t = car.bank.d, now()
+	local d = car.bank.d
 	if action == ACTION_FLOOR and type(floor) == "string" and live[floor] then
-		Dispatch.car(d, car.name, floor, t)
+		overrule(car)
+		Dispatch.car(d, car.name, floor, now())
 	elseif action == ACTION_OPEN then
-		Dispatch.doorOpen(d, car.name, t)
+		Dispatch.doorOpen(d, car.name, now())
 	elseif action == ACTION_CLOSE then
-		Dispatch.doorClose(d, car.name, t)
+		overrule(car)
+		Dispatch.doorClose(d, car.name, now())
 	end
 end
 
@@ -647,11 +781,11 @@ function Lifts.start()
 		local t = now()
 		if t >= nextScan then
 			nextScan = t + L.Scan
-			scan(t)
-			tend(t)
+			scan()
+			tend()
 		end
 		for _, bank in banks do
-			for _, e in Dispatch.step(bank.d, t) do
+			for _, e in Dispatch.step(bank.d, now()) do
 				onEvent(e)
 			end
 			for _, car in bank.cars do
@@ -706,10 +840,13 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 		if start == floor then
 			Dispatch.open(car.bank.d, car.name, now())
 		end
-		waitFor(function()
+		local opened = waitFor(function()
 			local s = stateOf(car)
 			return s.floor == floor and s.doors == OPEN
 		end, until_)
+		-- clear of anyone who stepped in as the doors opened; none when the car never opened at floor
+		ticket.spots = if opened then spots(car, floor, n, true) else {}
+		return opened
 	end
 	function ticket.done()
 		rec.finish()
@@ -749,12 +886,37 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	if not car then
 		return nil
 	end
-	local rec = { car = car, floor = floor, hold = true, expires = os.clock() + L.OpenHold }
+	-- the party's spots, clear of everyone in the car and of the spots of any other party boarding it; then its hold,
+	-- BoardHold at most (none when a rider has just overruled the car's holds: the party boards as the dwell allows)
+	local list, points = spots(car, floor, n, false)
+	local rec = { car = car, floor = floor, hold = true, spots = points }
 	function rec.finish()
-		tickets[rec] = nil
+		if tickets[rec] then
+			tickets[rec] = nil
+			Dispatch.unhold(car.bank.d, car.name, rec, now())
+		end
 	end
-	tickets[rec] = true
-	local ticket = { floor = floor, car = car.name, spots = spots(car, floor, n, false) }
+	local t = now()
+	if Dispatch.hold(car.bank.d, car.name, rec, t + L.BoardHold, t) then
+		tickets[rec] = true
+	end
+	local ticket = { floor = floor, car = car.name, spots = list, exits = {} }
+	function ticket.holding(): boolean
+		return tickets[rec] ~= nil and Dispatch.holding(car.bank.d, car.name, rec)
+	end
+	function ticket.aboard(p: Vector3): boolean
+		return inside(car.cab, p)
+	end
+	function ticket.inDoor(root: BasePart): boolean
+		return inDoor(car, root)
+	end
+	function ticket.release()
+		rec.finish()
+	end
+	function ticket.gone(): boolean
+		local s = stateOf(car)
+		return s.riding or s.floor ~= floor or s.doors == CLOSED
+	end
 	function ticket.close()
 		rec.finish()
 		if to and to ~= floor and live[to] then
@@ -779,12 +941,30 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 		if not at then
 			return false
 		end
-		held = { car = car, floor = to, hold = true, untilEmpty = true, expires = os.clock() + L.OpenHold }
-		function held.finish()
-			tickets[held] = nil
+		-- held open till no NPC is left in the cab, ExitHold at most; the landing points in front of the doors for any
+		-- guest still in the car once they stop standing open (ticket.exiting)
+		held = { car = car, floor = to, hold = true, untilEmpty = true }
+		local z = L.Floors[to].z
+		ticket.exits = {}
+		for k, p in Lifts.front(car.door, n, L) do
+			local feet = Kit.world(p[1], p[2], z)
+			ticket.exits[k] = CFrame.lookAt(feet, Kit.world(p[1] + car.door.inward, p[2], z))
 		end
-		tickets[held] = true
+		function held.finish()
+			if tickets[held] then
+				tickets[held] = nil
+				Dispatch.unhold(car.bank.d, car.name, held, now())
+			end
+		end
+		local t = now()
+		if Dispatch.hold(car.bank.d, car.name, held, t + L.ExitHold, t) then
+			tickets[held] = true
+		end
 		return true
+	end
+	function ticket.exiting(): boolean
+		local s = stateOf(car)
+		return held ~= nil and not s.riding and s.floor == to and (s.doors == OPENING or s.doors == OPEN)
 	end
 	function ticket.out()
 		if held then

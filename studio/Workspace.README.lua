@@ -1288,6 +1288,12 @@ Staff cues        The place's owner and the members of group 802018614
                   over 20 s and holds it; Cycle eases back to the
                   automatic day on the shared clock, which is set once
                   at the server's start (DECISIONS 5d-31).
+Event nights      Every third night the sky passes into (nights 3, 6,
+                  9 ..., counted from the server's start, a hold stopping
+                  the count; Kit.Atmosphere.EventNights) is an event night,
+                  from dusk (the Blue key, ClockTime 18.45) to dawn (the
+                  Dawn key, 5.55): Kit.Atmosphere.Night, the rain's night
+                  too. See section 15 (DECISIONS 5q-en).
 
 
 10. GREENERY
@@ -1881,12 +1887,19 @@ like ECLIPSE LIFE's, not building geometry.
         Cooks, bartenders, the hall DJ and ECLIPSE's door staff keep
         their posts. Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
-        stuck (no path, or no progress for StuckTime), and one to a
-        standing place that gave up ends with a reset onto it, the reason
-        warned. A leaving party gathers in the lift lobby and calls a
-        lift only once everyone is there; a guest still stepping to its
-        door spot BoardPatience after the lift came is set onto it. Club
-        guests walk back to their spot as the dancers do. Looks repeat
+        stuck (no path, tried again at gaps doubling from BlockedTime,
+        or no progress, for StuckTime), and one to a standing place that
+        gave up ends with one reset onto it, the reason warned. A guest
+        whose body is lost (a reset that did not take, a dancer whose
+        walk back gives up again soon after a reset, a body off every
+        floor) is removed. A leaving party gathers in the lift lobby and calls a
+        lift only once everyone is there; each guest steps to a spot in
+        the car clear of anyone already inside, never set onto it. The
+        doors wait on that step Kit.Lifts.BoardHold at most, and a
+        rider's floor or close request ends the wait at once; then they
+        close with whoever is aboard and the rest take the next car. Club
+        guests walk back to their spot as the dancers do, at most once
+        every BlockedTime. Looks repeat
         past their pools: a guest takes the least-worn look, one not worn
         in its party's first venue when it can; staff past a uniform's
         looks wear one from another post or floor; the dancers keep the
@@ -1894,8 +1907,8 @@ like ECLIPSE LIFE's, not building geometry.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
-        Kit.Lifts (the floors, slide time, open hold, spots); posts and
-        lift doors from Plan.
+        Kit.Lifts (the floors, slide time, open and board holds, spots);
+        posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
         (SitPrompt, the default look, a press) in every Seat of the
         Building, the ground district and the Sky Garden (Kit.Seats.Roots;
@@ -2049,8 +2062,7 @@ crowd to Busy and the club's Event true (b4's dancers). A level pressed
 while it is on ends it first, putting back what it kept with the crowd at
 that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
-LockAttribute and LockReason, placeholders for the event nights' own
-values) EVENT is lit, the levels are Disabled and take no press, and the
+LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is lit, the levels are Disabled and take no press, and the
 reason stands under the heading.
 BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
 SEND (or Enter). The server folds the text onto one line, filters it for
@@ -2068,6 +2080,34 @@ ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
 title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
 ("/event" alone flips it).
+Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
+a night each time the sky goes from day to night (the Blue key): the cycle
+running into it, a staff jump into it, or a hold's release into it. A hold
+stops the count, and a move within the night or the day counts none, so
+skipping ahead through nights counts them and a jump back within a night
+stays in it. Each server counts from its own start. SkySync's NightCount
+and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
+and whether the sky is dark, for the EVENTS dialog and the club's DJs; the
+one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at, dark,
+dusks, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
+the event mode goes on by itself at its dusk, through the same
+StaffRules.event as the EVENT chip, except that the sky cue stays as it is
+(the night's rain and moon carry on), and every player's Banner shows
+EventNights.Banner. When the sky leaves that night (its dawn, or a staff
+jump into the day) it ends and puts back what it kept, the sky staying on
+the cue in force; held in the night it goes on. While it runs it is locked:
+SkySync's EventLocked (EventNights.LockAttribute) is true and the server
+refuses the Event and Crowd requests (the EVENT chip, /event, the CROWD
+levels, /crowd, so a level can't end it either), dropped without a reply;
+the Panel carries LockAttribute and LockReason ("EVENT NIGHT: LOCKED UNTIL
+DAWN"), EventNights' own, for the CROWD row. Sky cues are never locked. A
+staff event already on at an event night's dusk is taken over (the party
+put back in force, what it kept kept) and ends with that night; one started
+on any other night runs until staff end it. A staff event holds the sky at
+Night, so the count waits while it runs. The server follows the sky at each
+cue and every EventNights.tick (1 s), when it takes StaffRules.nightEvent's
+step; the lock is StaffRules.staffEvent, staffCrowd and refused (offline
+tests studio/sky/tests/nights.luau).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
@@ -3181,14 +3221,22 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 and no sightline through. Every leaf and strip slides the
                 half door its leaf shuts plus COPLANAR_SET, the leading
                 edge parked inside the jamb, off its face (5o-33, 5o-42).
-                Door times SlideTime; Dwell open; a door line kept clear
-                reopens them, at most ReopenLimit times a closing.
+                Door times SlideTime; Dwell open; someone in the doorway
+                (root outside the Cab: a rider at the cab's front edge
+                does not count) keeps them open and reopens closing ones,
+                at most ReopenLimit times a closing. A player may hold
+                them so; an NPC never past its party's boarding hold:
+                as it ends, a guest in the doorway is set onto its car
+                spot if aboard, else its lobby point (5o-45). Each
+                car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
+                true while its doors are held open (an NPC party's hold,
+                a reserved car, a reopen, open past the dwell), false
+                once they start to close.
                 An amber LED strip (HeldStrip, tagged LiftHeldStrip) runs
                 round every lift door, on the architrave on 150 and 151,
                 and inside each car: dark at rest, it pulses amber
-                (HeldPulse) while the car's DoorHeld attribute
-                (Kit.Lifts.HeldAttribute) is set; Dispatch sets none
-                yet, so they stay dark (DECISIONS 5o-41).
+                (HeldPulse) while the car's DoorHeld attribute is set
+                (DECISIONS 5o-41).
 Dispatch        A hall call (the bank's panel) goes to the bank's
                 cheapest car by its time to the floor; car calls (the
                 HUD) add stops; each car serves the stops ahead in its
@@ -3237,10 +3285,18 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
-                give tickets with spots inside the car; a party coming in
-                from the street rides up from G, a leaving one rides down
-                to G and the doors hold until the cab is empty; every wait
-                honours its timeout. Staff never use the passenger lifts.
+                give tickets with spots inside the car, clear of anyone
+                already in it (Lifts.board); a party coming in from the
+                street rides up from G, a leaving one rides down to G and
+                the doors hold until no NPC is left in the cab,
+                Kit.Lifts.ExitHold at most; a guest still in the car as
+                they close is set out onto the landing in front of them.
+                A leaving party's hold on the doors lasts
+                Kit.Lifts.BoardHold at most, then they close with whoever
+                is aboard and the rest take the next car. A rider's floor or close request ends
+                every NPC hold on its car at once (Dispatch.overrule), so
+                a player never waits on NPCs. Every wait honours its
+                timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
@@ -3384,7 +3440,15 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 pieces, every deck column) keeps WALK_CLEAR
                 (Kit.ClubLife.AgentRadius, 2) off every leg on its level
                 and off the G hall door's exit line: district_plan.py's
-                check_walk_clear.
+                check_walk_clear. At a crossing's curb each body stands
+                in a lane of its own (StreetRoute.lanes):
+                Kit.Streets.LaneStep apart, centred on the crosswalk and
+                Kit.Npc.AgentRadius plus a bollard's radius inside its
+                edges, so no curb spot is by a bollard (DECISIONS 6a-33).
+                A piece that gives up sets the body onto its end on the
+                leg's centre line, where it walks the rest of that
+                crossing; the warning gives the plan points (from, to,
+                where it stood).
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung
@@ -3731,7 +3795,14 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               (then up the next), each column centred on the middle. A
               desktop or tablet holds all six in one column at ButtonGap; a
               landscape phone (844 x 390, the smallest supported screen)
-              holds all six at RowGap; a shorter screen spills. EVENTS has its
+              holds all six at RowGap; a shorter screen spills.
+              One disc's panel is open at a time (photo mode counts as
+              one): each client holds an EdgeSlot.panel, and the
+              LocalPlayer attribute EdgeOpen (Kit.Display.
+              EdgeOpenAttribute, set locally) names the open disc, so
+              opening one closes the other; a disc toggles its own panel
+              (no close buttons), and a disc that stops being present
+              (STAFF revoked, leaving the club) closes its panel. EVENTS has its
               slot (Kit.Events.EdgeSelf) before its client exists, so the
               column keeps its place at the top.
               Offline test: studio/player/tests/edge.luau.
