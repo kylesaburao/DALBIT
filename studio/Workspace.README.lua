@@ -2474,8 +2474,11 @@ like ECLIPSE LIFE's, not building geometry.
         waiting spots by one lift door (HouseRules.lobbySpots, from the
         hall's built geometry in every lift hall: one row
         Kit.Npc.Waiting.Back off each door wall, spots Gap apart facing
-        their door, none within Clear of a call panel or a hall piece,
-        none in the middle walking line) and calls a lift only once
+        their door, none within Clear of a call panel, the directory
+        board or a hall piece, none in the middle walking line; a door
+        with no room beside it lends its party a neighbour's spots;
+        Kit.Npc.Waiting.Trace on the stats folder prints them) and calls
+        a lift only once
         everyone is there; once its call has a car (Lifts.assignedCar) it
         moves to the spots by that car's door. Each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
