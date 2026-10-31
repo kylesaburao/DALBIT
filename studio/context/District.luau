@@ -922,41 +922,104 @@ local function pool(B)
 	end
 end
 
--- A pojangmacha tent stall on plan rect r (its counter along the south edge, facing the pit) on the floor zs: corner
--- and gable posts, a ridge pole, the canvas roof in two slopes from the eaves to the ridge, back and side flaps and a
--- front valance, a walnut counter with a stainless top set with a griddle, a pot and a tray of food, a painted menu
--- board under the valance, and counter stools. i picks its name, cloth and food.
+-- A pojangmacha tent stall on plan rect r on the floor zs, its counter along the edge facing `face` ("N" or "S", toward
+-- the pit): corner and gable posts with eave rails between them, a ridge pole, the canvas roof in two slopes from the
+-- eaves to the ridge, each in lapped panels of the stall's two cloths in turn under a ridge cap, the back flap, one
+-- side flap down and the other rolled up under a valance (in turn), the front valance with a scalloped edge, a walnut
+-- counter with a stainless top set with a griddle, a pot and a tray of food, a painted name board under the valance,
+-- counter stools, a bulb on a cord under the ridge (on at dusk), and behind the counter a stack of plastic stools,
+-- bottle crates and a strip of menu tags on the back flap. i picks its name, cloths, food and rolled side.
 local CLOTHS = { Kit.Finish.DiningWear, P.OatmealLinen, P.CharcoalWool }
 local FOODS = { P.Kimchi, P.Pork, P.Greens, P.Beef }
-local function tent(m, r, zs, i)
-	local S, T = D.market, PD.tent
+local function tent(m, r, zs, i, face)
+	local S, T, C = D.market, PD.tent, PD.canvas
 	local cloth = CLOTHS[(i - 1) % #CLOTHS + 1]
+	local cloth2 = CLOTHS[i % #CLOTHS + 1]
 	local ze, zr = zs + S.stall_h, zs + S.stall_h + T.rise
 	local ym = (r[2] + r[4]) / 2
 	local hp = T.post / 2
+	-- depths from the front edge (the counter's) toward the back, as world y spans
+	local sg = face == "S" and 1 or -1
+	local yf = face == "S" and r[2] or r[4]
+	local depth = r[4] - r[2]
+	local function Y(a, b)
+		local ya, yb = yf + sg * a, yf + sg * b
+		return math.min(ya, yb), math.max(ya, yb)
+	end
+	local sideFace = Fitout.SIDE_FACE[face]
 	for _, x in { r[1] + hp, r[3] - hp } do
 		for _, y in { r[2] + hp, r[4] - hp } do
 			W.boxAt(m, "TentPost", x, y, (zs + ze) / 2, T.post, T.post, ze - zs, 0, F.Metal)
 		end
 		W.boxAt(m, "TentPost", x, ym, (zs + zr - T.ridge) / 2, T.post, T.post, zr - T.ridge - zs, 0, F.Metal)
+		-- the side rails from the corner posts to the gable post
+		W.box(m, "TentRail", x - hp, r[2] + T.post, ze - T.post, x + hp, ym - hp, ze, F.Metal)
+		W.box(m, "TentRail", x - hp, ym + hp, ze - T.post, x + hp, r[4] - T.post, ze, F.Metal)
+	end
+	for _, y in { r[2] + hp, r[4] - hp } do
+		W.box(m, "TentRail", r[1] + T.post, y - hp, ze - T.post, r[3] - T.post, y + hp, ze, F.Metal)
 	end
 	W.box(m, "TentRidge", r[1], ym - T.ridge / 2, zr - T.ridge, r[3], ym + T.ridge / 2, zr, F.Metal)
+	-- the roof: each slope in panels across x, every other one lapped over its neighbours (lifted a cloth off the slope,
+	-- a cloth wider each side, and slid a cloth down it so no face of it lies in a neighbour's plane), a cap on the ridge
+	local wide = r[3] - r[1]
+	local n = math.max(1, math.floor(wide / C.panel))
+	local pw = wide / n
 	for _, yy in { r[2], r[4] } do
-		slope(m, "TentRoof", { (r[1] + r[3]) / 2, yy, ze }, { (r[1] + r[3]) / 2, ym, zr }, r[3] - r[1], T.cloth, cloth,
-			DECOR)
+		local dy, dz = ym - yy, zr - ze
+		local len = math.sqrt(dy * dy + dz * dz)
+		local uy, uz = dy / len, dz / len               -- up the slope
+		local ny, nz = -uz, uy                          -- off the slope, upward
+		if nz < 0 then
+			ny, nz = -ny, -nz
+		end
+		local c = T.cloth
+		for k = 1, n do
+			local xc = r[1] + (k - 1 / 2) * pw
+			if k % 2 == 1 then
+				slope(m, "TentRoof", { xc, yy, ze }, { xc, ym, zr }, pw, c, cloth, DECOR)
+			else
+				local oy, oz = c * (ny - uy), c * (nz - uz)
+				slope(m, "TentRoofLap", { xc, yy + oy, ze + oz }, { xc, ym + oy, zr + oz }, pw + 2 * c, c, cloth2, DECOR)
+			end
+		end
 	end
-	-- the flaps and valance hang inside the posts (their outer faces on the posts' inner faces), the side flaps
-	-- running from the valance's back face to the back flap's inner face
+	W.box(m, "TentRidgeCap", r[1], ym - C.cap / 2, zr, r[3], ym + C.cap / 2, zr + T.cloth, cloth2, DECOR)
+	-- the back flap and the side flaps hang inside the posts (their outer faces on the posts' inner faces), the side
+	-- flaps from the valance's back face to the back flap's inner face; one side rolled up under a valance
 	local p0, p1 = r[1] + T.post, r[3] - T.post
-	W.box(m, "TentFlap", p0, r[4] - T.post - T.cloth, ze - T.flap, p1, r[4] - T.post, ze, cloth, DECOR)
+	local b0, b1 = Y(depth - T.post - T.cloth, depth - T.post)
+	W.box(m, "TentFlap", p0, b0, ze - T.flap, p1, b1, ze, cloth, DECOR)
+	local s0, s1 = Y(T.post + T.cloth, depth - T.post - T.cloth)
+	local rolled = i % 2 == 0 and p0 or p1 - T.cloth
 	for _, x in { p0, p1 - T.cloth } do
-		W.box(m, "TentFlap", x, r[2] + T.post + T.cloth, ze - T.flap, x + T.cloth, r[4] - T.post - T.cloth, ze, cloth,
-			DECOR)
+		if x == rolled then
+			W.box(m, "TentValance", x, s0, ze - T.valance, x + T.cloth, s1, ze, cloth, DECOR)
+			local xr, zroll = x + T.cloth / 2, ze - T.valance - C.roll
+			Kit.tube(m, "TentRoll", xr, s0, GZ + zroll, xr, s1, GZ + zroll, C.roll, cloth, DECOR)
+		else
+			W.box(m, "TentFlap", x, s0, ze - T.flap, x + T.cloth, s1, ze, cloth, DECOR)
+		end
 	end
-	W.box(m, "TentValance", p0, r[2] + T.post, ze - T.valance, p1, r[2] + T.post + T.cloth, ze, cloth, DECOR)
+	local v0, v1 = Y(T.post, T.post + T.cloth)
+	W.box(m, "TentValance", p0, v0, ze - T.valance, p1, v1, ze, cloth, DECOR)
+	-- the name board under the valance at the front, and the valance's scallops either side of it, every other one
+	local Bd = PD.board
+	local xm = (r[1] + r[3]) / 2
+	local d0, d1 = Y(T.post, T.post + Bd.t)
+	local board = W.box(m, "StallBoard", xm - Bd.w / 2, d0, ze - T.valance - Bd.h, xm + Bd.w / 2, d1, ze - T.valance,
+		F.Blade, DECOR)
+	lettering(board, sideFace, PD.stall_names[(i - 1) % #PD.stall_names + 1], Bd.pps, Bd.text)
+	for k = 0, math.floor((p1 - p0) / C.scallop) - 1, 2 do
+		local x0 = p0 + k * C.scallop
+		local x1 = x0 + C.scallop
+		if x1 <= xm - Bd.w / 2 or x0 >= xm + Bd.w / 2 then
+			W.box(m, "TentScallop", x0, v0, ze - T.valance - C.drop, x1, v1, ze - T.valance, cloth2, DECOR)
+		end
+	end
 	-- the counter
-	local x0, x1 = r[1] + T.post, r[3] - T.post
-	local y0, y1 = r[2] + T.post, r[2] + T.post + S.counter_d
+	local x0, x1 = p0, p1
+	local y0, y1 = Y(T.post, T.post + S.counter_d)
 	local zc = zs + S.counter_h
 	W.box(m, "StallCounter", x0, y0, zs, x1, y1, zc - KD.TOP_T, P.Walnut)
 	W.box(m, "StallTop", x0, y0, zc - KD.TOP_T, x1, y1, zc, P.Stainless)
@@ -978,17 +1041,46 @@ local function tent(m, r, zs, i)
 	for k, x in Props.spread(x0, x1, #fittings) do
 		fittings[k](x)
 	end
-	-- the menu board, hung under the valance at the front
-	local Bd = PD.board
-	local xm = (r[1] + r[3]) / 2
-	local board = W.box(m, "StallBoard", xm - Bd.w / 2, r[2] + T.post, ze - T.valance - Bd.h, xm + Bd.w / 2,
-		r[2] + T.post + Bd.t, ze - T.valance, F.Blade, DECOR)
-	lettering(board, Fitout.SIDE_FACE.S, PD.stall_names[(i - 1) % #PD.stall_names + 1], Bd.pps, Bd.text)
-	-- counter stools along its front
-	local n = math.floor((x1 - x0) / Plan.SEAT_PITCH)
-	for _, x in Props.spread(x0, x1, n) do
-		Furniture.stool(m, "CounterStool", x, y0 - Plan.STOOL_HALF, Fitout.FACING.N, GZ + zs, GZ + zs + Plan.BAR_SEAT_Z,
-			"post", { seat = P.CharcoalWool, post = F.Metal })
+	-- counter stools along its front, facing it
+	local back = face == "S" and "N" or "S"
+	local nst = math.floor((x1 - x0) / Plan.SEAT_PITCH)
+	for _, x in Props.spread(x0, x1, nst) do
+		Furniture.stool(m, "CounterStool", x, yf - sg * Plan.STOOL_HALF, Fitout.FACING[back], GZ + zs,
+			GZ + zs + Plan.BAR_SEAT_Z, "post", { seat = P.CharcoalWool, post = F.Metal })
+	end
+	-- the bulb on its cord under the ridge, over the counter's back
+	local Bu = PD.bulb
+	local zb = zr - T.ridge - Bu.cord
+	local w2 = KD.STRING_WIRE / 2
+	W.box(m, "TentCord", xm - w2, ym - w2, zb, xm + w2, ym + w2, zr - T.ridge, P.Hood, DECOR)
+	local bulb = W.boxAt(m, "TentBulb", xm, ym, zb - KD.STRING_BULB / 2, KD.STRING_BULB, KD.STRING_BULB, KD.STRING_BULB, 0,
+		P.Glow, DECOR)
+	Kit.light(bulb, "StringLight")
+	dusk(bulb)
+	-- behind the counter: a stack of plastic stools in the back corner on the rolled side, the crates in the other
+	local St, Cr = PD.stack, PD.crate
+	local inner = depth - T.post - T.cloth       -- the back flap's inner face, from the front
+	local sx = rolled == p0 and p0 + St.r or p1 - St.r
+	local _, syc = Y(inner - St.r, inner - St.r)
+	local z = GZ + zs
+	for _ = 1, St.n do
+		z = Props.disc(m, "StoolStack", sx, syc, z, St.r, St.h, P.Hood)
+	end
+	local cx0 = rolled == p0 and p1 - T.cloth - Cr.w or p0 + T.cloth
+	local c0, c1 = Y(inner - Cr.d, inner)
+	for k = 0, Cr.n - 1 do
+		local za = zs + k * Cr.h
+		W.box(m, "Crate", cx0, c0, za, cx0 + Cr.w, c1, za + Cr.h - Cr.band, P.Oak)
+		W.box(m, "CrateBand", cx0, c0, za + Cr.h - Cr.band, cx0 + Cr.w, c1, za + Cr.h, P.Walnut)
+	end
+	-- the menu tags on the back flap's inner face, their tops at the valance's foot
+	local Mn = PD.menu
+	local nm = math.floor((p1 - p0 + Mn.gap) / (Mn.w + Mn.gap))
+	local t0, t1 = Y(inner - Mn.t, inner)
+	for k, x in Props.spread(p0, p1, nm) do
+		local tag = W.box(m, "MenuTag", x - Mn.w / 2, t0, ze - T.valance - Mn.h, x + Mn.w / 2, t1, ze - T.valance, F.Blade,
+			DECOR)
+		lettering(tag, sideFace, PD.menu_items[((i - 1) * nm + k - 1) % #PD.menu_items + 1], Mn.pps, Mn.text)
 	end
 end
 
@@ -1035,7 +1127,7 @@ local function market(B)
 	end
 	local Mk = PL.market
 	for i, r in Mk.stalls do
-		tent(B:sink(name, "PlazaProps", false, true), r, zs, i)
+		tent(B:sink(name, "PlazaProps", false, true), r, zs, i, Mk.faces[i])
 	end
 	-- tables: a stainless table with a stool at each side, a bottle, two plates and a banchan dish on it
 	local T = PD.table
