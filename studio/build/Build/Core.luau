@@ -14,7 +14,8 @@ local Core = {}
 
 -- One floor of the core. zFloor: finished floor; z0..z1: the outer walls' extent (into the
 -- slabs above and below); bands: board bands for the outer walls (Walls.bands). doors:
---   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high
+--   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high (the lift
+--                         doors are LIFT_DOOR_H high, the lobby wall filling their openings over it)
 --   service               {face = "west"/"north", a0, a1}: the service-lift door (closed)
 --   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed)
 -- seed: lobby floor tone seed.
@@ -79,10 +80,15 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	for i, w in side do
 		Walls.wall(lobby, "LobbyWall", w, zBase, zCeil, F.LobbyWall, openings(liftDoors))
 		for _, o in liftDoors do
-			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor, { leaves = 2 })
+			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor,
+				{ leaves = 2, h = Plan.LIFT_DOOR_H })
 			for _, leaf in pair do
 				liftLeaves[leaf] = true
 			end
+			-- the wall over the lift door's head, up to the opening's DOOR_H head: the wall's levels stay the
+			-- house's, so its corners meet the back wall's
+			Kit.box(lobby, "LobbyWall", w.c0, o[1], zFloor + Plan.LIFT_DOOR_H, w.c1, o[2], zFloor + Plan.DOOR_H,
+				F.LobbyWall)
 		end
 	end
 	local back = { axis = "x", a0 = lx0, a1 = lx1, c0 = ly1, c1 = ly1 + lw }

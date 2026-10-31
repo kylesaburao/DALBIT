@@ -4956,8 +4956,9 @@ Kit.Lifts = {
 	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
 	                            -- landing leaves slide into theirs
 	CarFloorT = Kit.Detail.LOBBY_CEILING_T, -- the cab's stone floor: as thick as the lobby's ceiling slab
-	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
-	                            -- reads lower than the lobby it opens onto
+	CarH = (Plan.LOBBY_H + Plan.DOOR_H) / 2, -- the cab's height, its floor to its ceiling's underside: midway between
+	                            -- the house's door head and the lobby's ceiling, so the cab reads lower than the lobby
+	                            -- it opens onto; its front wall fills the height over its door (Plan.LIFT_DOOR_H)
 	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
 	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stainless border
 	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
@@ -4997,9 +4998,11 @@ Kit.Lifts = {
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
 	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
-	-- smaller below. Its height (h) and the landing display's foot (z0) are set below the table
+	-- smaller below. The landing display's foot (z0) is set below the table
 	Display = {
-		gap = 0.15,             -- clear of the door head or architrave under it and of the car's ceiling over it
+		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
+		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
+		                        -- lobby, clear under the car's ceiling (CarH)
 		t = 0.1,                -- the faceplate's glass, proud of the wall
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
 		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
@@ -5082,13 +5085,12 @@ Kit.Lifts = {
 		SettleRoll = 0.05,      -- degrees of roll in the settle
 	},
 }
--- The displays' height: the car's band between its door head and its ceiling (CarHead), less a gap at each edge, so
--- the car's display fills it; the landing's is as tall, its foot a gap over the brass architrave's head
--- (DOOR_H + LIFT_FRAME_W).
+-- The landing display's foot over the floor: a gap over the brass architrave's head (LIFT_DOOR_H + LIFT_FRAME_W); the
+-- car's stands a gap over its door head (LiftBuild).
 do
 	local dp = Kit.Lifts.Display
-	dp.h = Kit.Lifts.CarHead - 2 * dp.gap
-	dp.z0 = Plan.DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap -- the landing display's foot over the floor
+	dp.z0 = Plan.LIFT_DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap
+	assert(Plan.LIFT_DOOR_H + dp.gap + dp.h < Kit.Lifts.CarH, "Kit: the car's display would reach its ceiling")
 end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
@@ -5150,7 +5152,7 @@ do
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
--- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
+-- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
 -- (Kit.Display.Led), not the house's warm Kit.LightColor, so the stainless cab reads silver.
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
@@ -5161,7 +5163,7 @@ Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brigh
 -- (Core.floor, so every hall), and the floor number plate, the console's vase and the planters (Circulation.lobby,
 -- 150 and 151). The exit sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a
 -- hidden carrier on the ceiling (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
--- (LOBBY_H, DOOR_H, LIFT_DOOR and the pieces' sizes). Brightnesses are starting values, set at the halls' look in
+-- (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR and the pieces' sizes). Brightnesses are starting values, set at the halls' look in
 -- the place.
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
@@ -5177,7 +5179,7 @@ LH.REACH = 0.8
 LH.MOUNT_Z = Plan.LOBBY_H - Kit.Detail.CARRIER_T / 2
 -- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
 -- beam comes down the leaves steeply, under the floor indicator over the head, onto the floor at their foot
-LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+LH.DOOR_SET = Plan.LOBBY_H - Plan.LIFT_DOOR_H
 -- the sign spot's set-out from the floor number plate's face: the mount's height over the plate's middle, so it
 -- shines at the plate 45 degrees down, its reflection thrown to the floor and not at a guest reading it
 LH.SIGN_SET = LH.MOUNT_Z - Kit.Detail.WORDMARK_CORE_Z
