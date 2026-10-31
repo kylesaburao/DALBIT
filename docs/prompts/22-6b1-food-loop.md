@@ -594,3 +594,21 @@ both rec; 6b2 goes to design1 in brief 23)
     - Animations are permitted for the actions (the user, 2026-10-31): for example the hiccup hop, the chaser
       relief, the scissors cut, the tipsy walk and the NPC routine, uploaded by the user. The hand's movement
       itself is an IK arm following the mouse, not an animation.
+
+44. **Order by tapping a device on the table, with no prompts (the user, 2026-10-31; part of 6b3).** "Transition
+    away from proximity prompt for food ordering (tablet), to a device on the table (in all zones) which can
+    be clicked/tapped for ordering. It carries a similar glow effect in the physical world."
+    - It replaces both prompts: the TABLET prompt at grill tables and the seat MENU prompt at lounges, bars
+      and carts. Every place you can order has a device, and clicking or tapping it opens the one MENU.
+    - The device is the grill tables' tablet, standing on a small brass stand where there's no grill
+      table: one per lounge table, one per two bar seats, one on each cart counter, one on each lounger's
+      side table.
+    - Glow: while you can use it, its screen glows softly (seen only by you). With the hand or mouse over
+      it, it gets the same thin warm brass outline as food.
+    - Who can use a seated table's device: a diner with a place at that table. At a free table, clicking it
+      takes you a place first, the same as sitting. Diners of other tables see no glow.
+    - Standing tables (the 4 in the main hall by the DJ, which have no seats) are open and shared, with no
+      places. Anyone within about 4 studs of the table's edge can click its tablet and order. The food is set
+      on the table for whoever is there. The hand switches on for anyone standing still within reach, and
+      walking switches it off (food goes back, a drink stays in hand). A server clears the table after 3 min
+      with nobody near. The menu is everything except GRILL and SETS. Limits: YOU 24 as usual, TABLE 24.
