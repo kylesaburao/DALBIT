@@ -2498,7 +2498,13 @@ like ECLIPSE LIFE's, not building geometry.
         furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
         (free, within Distance + Reach, and a ray from the player to the
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
-        player already seated moves. A booth seat closed by the glass is
+        player already seated is refused (stand up first). While the
+        local player is seated (any Seat or VehicleSeat), no sit prompt
+        shows for them (brief 28): ReplicatedStorage.DalbitNpcs.SeatClient
+        finds the prompts by their tag (Kit.Seats.Name, published on that
+        folder's SitPromptName attribute) and zeroes their
+        MaxActivationDistance on that client only, putting it back as
+        they stand; the menu, grill, bill and lift prompts are untouched. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
@@ -4652,11 +4658,19 @@ Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
              seats. The grill is a shared pure model (ReplicatedStorage.
              DalbitFood.Grill): each piece's two sides cook by their seconds
              down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
-             server keeps the pieces' state as attributes on their models
-             under Workspace.DalbitFood/Grills/<key>, and every client colours
-             them (FoodTone over the eight meat Palette entries). NPC diners
-             place, flip and take now and then and sometimes burn one; a
-             passing server may help.
+             server keeps each piece as one slab Part (its state as
+             attributes) under Workspace.DalbitFood/Grills/<key>, and every
+             client colours it (FoodTone over the eight meat Palette
+             entries). NPC diners place, flip and take now and then and
+             sometimes burn one; a passing server may help.
+Detail       The server holds a table's setting and food as data: TableItems
+             entries (Configurations, no parts) under Workspace.DalbitFood/
+             Tables/<key> and Settings/<key>. Each client's TableDetail
+             builds them into Workspace.DalbitDetail: in full for tables on
+             its floor within 50 studs (Kit.Food.Detail; back to simple past
+             60), simple farther off (a disc, a part a dish, a slab a meat
+             piece, no cutlery); a near grill piece gets its meat on the
+             slab. A held glass or bottle is a server copy in the hand.
 Setting      While a grill table is sat its empty setting (TableSetting
              chunks, the trench's SettingOf parts) is hidden, never
              destroyed, the number plate kept, and the live setting is laid
