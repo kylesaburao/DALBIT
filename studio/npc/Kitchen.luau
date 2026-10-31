@@ -38,6 +38,8 @@
 --   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload? }: prints the
 --                                   -- order's tickets (the fast lane's, the cooked lane's), returns them; they go to
 --                                   -- the rail at once unless the table is at its cap (then Held)
+--   Kitchen.served(k, spec, now)    -- an order already on the table (a warm-started party's): its trays as update
+--                                   -- delivers them, served now, no job posted, nothing kept
 --   Kitchen.loaded(k, id, now)      -- the runner's load has ended: the car takes the tray (InLift); update does this
 --                                   -- itself when it sees the Lift job done
 --   Kitchen.arrive(k, id, now)      -- the service car reports the tray at the pickup on 150: Arrived, its Carry posted.
@@ -172,6 +174,12 @@ local function remove(k: Kitchen, t: Ticket)
 	Service.dropTicket(k.q, t.id)
 end
 
+-- a served ticket as the tray update (and served) hands on
+local function trayOf(t: Ticket, complete: boolean)
+	return { owner = t.owner, key = t.key, ticket = t.id, batch = t.batch, isPlayer = t.isPlayer, items = t.items,
+		payload = t.payload, born = t.born, lift = t.lift, times = t.times, complete = complete }
+end
+
 function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 	local classes = k.cfg.Classes
 	local lanes = { cooked = {}, fast = {} }
@@ -219,6 +227,24 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 		t.state = stateOf(t)
 	end
 	return out
+end
+
+-- An order already on the table (a party warm-started part-way through its meal): its trays as update would deliver
+-- them, served now, with no job posted and nothing left in the kitchen. The last tray is complete.
+function Kitchen.served(k: Kitchen, spec, now: number): { any }
+	local out = Kitchen.order(k, spec, now)
+	local trays = {}
+	for i, t in out do
+		remove(k, t)
+		t.times.served = now
+		t.state = "Served"
+		table.insert(trays, trayOf(t, i == #out))
+	end
+	local b = batchOf(k, out[1].batch)
+	if b then
+		table.remove(k.batches, table.find(k.batches, b) :: number)
+	end
+	return trays
 end
 
 -- The runner has loaded the tray: the car takes it now, and rides for at most cfg.LiftRide[floor] + cfg.LiftMargin.
@@ -284,9 +310,7 @@ function Kitchen.update(k: Kitchen, now: number): ({ any }, { Ticket })
 			if complete then
 				table.remove(k.batches, table.find(k.batches, b) :: number)
 			end
-			table.insert(delivered, { owner = t.owner, key = t.key, ticket = t.id, batch = t.batch,
-				isPlayer = t.isPlayer, items = t.items, payload = t.payload, born = t.born, lift = t.lift, times = t.times,
-				complete = complete })
+			table.insert(delivered, trayOf(t, complete))
 		end
 	end
 	-- the soft cap: a table's held orders are released, oldest first, while it has fewer than cfg.OpenOrders open

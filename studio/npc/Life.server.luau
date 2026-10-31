@@ -1304,12 +1304,12 @@ local function foodFloor(g)
 	return if math.abs(z - FLOORS[LOWER].z) < math.abs(z - FLOORS[MAIN].z) then LOWER else nil
 end
 
--- a seated party's order to the kitchen (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf) or its table; no raw
--- meat where there is no grill (decision 30), a drink each instead when that leaves nothing
-orderFood = function(p, now)
+-- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf) or its table; no raw meat where
+-- there is no grill (decision 30), a drink each instead when that leaves nothing. Nil when it is not seated in an area
+local function foodSpec(p)
 	local g = p.group
 	if not g or not p.area then
-		return
+		return nil
 	end
 	p.grillKey = FoodBus.keyOf and FoodBus.keyOf(g.seats[1]) or nil
 	local items = Kitchen.partyOrder(FOOD, p.size, rng)
@@ -1319,7 +1319,15 @@ orderFood = function(p, now)
 			items.Drink = math.ceil(FOOD.PartyOrder.Drink.perGuest * p.size)
 		end
 	end
-	Kitchen.order(kitchen, { owner = p, key = p.grillKey or g.key, zone = p.area, floor = foodFloor(g), items = items }, now)
+	return { owner = p, key = p.grillKey or g.key, zone = p.area, floor = foodFloor(g), items = items }
+end
+
+-- a seated party's order to the kitchen
+orderFood = function(p, now)
+	local spec = foodSpec(p)
+	if spec then
+		Kitchen.order(kitchen, spec, now)
+	end
 end
 
 -- the party leaves the house's books: claims, jobs, the host's queue and its lift tickets (an arrival's, or a hold on a
@@ -2015,8 +2023,10 @@ local function warm(now)
 			if placed then
 				HouseRules.warm(p, now, C, rng)
 				p.entered, p.seen = true, p.state
-				if p.state == "Wait" or p.state == "Stay" then
+				if p.state == "Wait" then
 					orderFood(p, now)
+				elseif p.state == "Stay" then
+					p.warmServe = true -- its food is laid by kitchenStep once the food runtime is up (FoodBus.keyOf)
 				end
 				if isClub(venue) then
 					p.clubVenue = venue
@@ -2369,20 +2379,39 @@ end
 
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last
 -- tray sends its party Served; loads that ended go into the service lift's car where there is one
+local function deliver(tray, now, warm)
+	local owner = tray.owner
+	if partySet[owner] then
+		owner.fed = true
+		if tray.complete and not warm then
+			Machine.handle(owner, "Served", now, C, rng)
+		end
+	end
+	ticketGroup[tray.ticket] = nil
+	local out = table.clone(tray)
+	out.owner = if typeof(owner) == "Instance" then owner else nil
+	FoodBus.Delivered:Fire(out)
+end
+
 local function kitchenStep(now)
 	local delivered, loaded = Kitchen.update(kitchen, now)
 	for _, tray in delivered do
-		local owner = tray.owner
-		if partySet[owner] then
-			owner.fed = true
-			if tray.complete then
-				Machine.handle(owner, "Served", now, C, rng)
+		deliver(tray, now, false)
+	end
+	-- a warm-started party part-way through its stay has its meal on the table already (Kitchen.served), laid once
+	-- the food runtime is up to place it
+	if FoodBus.keyOf then
+		for _, p in parties do
+			if p.warmServe then
+				p.warmServe = nil
+				local spec = p.state == "Stay" and foodSpec(p)
+				if spec then
+					for _, tray in Kitchen.served(kitchen, spec, now) do
+						deliver(tray, now, true)
+					end
+				end
 			end
 		end
-		ticketGroup[tray.ticket] = nil
-		local out = table.clone(tray)
-		out.owner = if typeof(owner) == "Instance" then owner else nil
-		FoodBus.Delivered:Fire(out)
 	end
 	local lift = liftCar()
 	if lift then

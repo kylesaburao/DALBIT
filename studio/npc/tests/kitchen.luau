@@ -140,6 +140,22 @@ test("an order splits into a fast ticket and a cooked one, in one batch", functi
 	eq(pcall(Kitchen.order, k, { owner = "p", key = "T", zone = "Dining", items = {} }, 0), false, "an empty order too")
 end)
 
+test("an order already on the table: its trays served now, no job, nothing kept", function()
+	local k, q = crew()
+	local trays = Kitchen.served(k, { owner = "p1", key = "T1", zone = "Dining",
+		items = { MeatSet = 1, Drink = 2 } }, 5)
+	eq(#trays, 2, "the fast tray and the cooked one")
+	eq(trays[1].complete, false)
+	eq(trays[2].complete, true, "the last tray completes the order")
+	eq(trays[2].times.served, 5)
+	eq(trays[1].items.Drink, 2)
+	eq(#q.jobs, 0, "no job left on the queue")
+	eq(#Kitchen.of(k, "p1"), 0, "no ticket left")
+	eq(Kitchen.openOrders(k, "T1"), 0, "the table is under its cap again")
+	eq(#Kitchen.order(k, { owner = "p2", key = "T1", zone = "Dining", items = { Drink = 1 } }, 6), 1)
+	eq(Kitchen.of(k, "p2")[1].state, "Ready", "the next order goes straight on")
+end)
+
 test("fast items skip the cook: drinks and banchan go straight to the pass", function()
 	local k, q = crew()
 	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 2, Banchan = 1 } }, 0)

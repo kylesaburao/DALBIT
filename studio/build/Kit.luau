@@ -8863,9 +8863,8 @@ Kit.Food = {
 		HoldDuration = Kit.Seats.HoldDuration,
 		Distance = Kit.Seats.Distance + Plan.SEAT_PITCH,
 		Reach = Kit.Seats.Reach,
-		-- the Configuration the runtime publishes under ReplicatedStorage.DalbitFood (the grill model's values) and its
-		-- events in ServerStorage.<Eat.ServerFolder>; its folders and remotes are Eat's names (the contract's)
-		GrillConfig = "GrillConfig",
+		-- the runtime's events live in ServerStorage.<Eat.ServerFolder>; its folders and remotes are Eat's names (the
+		-- contract's)
 		-- the runtime's own names: Workspace.<Eat.WorkspaceFolder>.<TabletsFolder> holds the tablets and .<SettingsFolder>
 		-- the diners' plates; a delivered meat plate counts its raw pieces left in PiecesAttribute; SettingPlate is the
 		-- empty setting's plate part (Props.plate), whose place a diner's live plate takes
