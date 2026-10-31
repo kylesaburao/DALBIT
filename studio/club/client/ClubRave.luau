@@ -699,6 +699,22 @@ function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: num
 	local dropB = s.section == ClubRave.DROP and b - s.dropAge or nil
 	local window = math.max(C.HitBeats, cycleLen)
 	s.coneHit = false
+	-- CapMode Cone, a new look period: a group's step begun in the last period flashes nothing, and a place's group
+	-- may take an earlier turn than its last group did, so a group skips its first step in the period if it comes
+	-- before the latest turn any of its places had in the last period
+	local lookPhrases = CL.LookBars * P.BarBeats / P.PhraseBeats
+	local periodStart = b - s.beat - (s.phrase - period * lookPhrases) * P.PhraseBeats
+	local lastTurn = nil
+	if every > 1 then
+		local old = s.coneOld or { start = {}, size = {} }
+		s.coneOld = old
+		lastTurn = {}
+		for gi = 1, ClubRave.partition(old, n, period - 1 + seed, P.GroupMin, P.GroupMax) do
+			for k = old.start[gi], old.start[gi] + old.size[gi] - 1 do
+				lastTurn[k] = ((gi - 1) % every) * step
+			end
+		end
+	end
 	local glow, rise = C.Glow, CL.Peak - C.Glow
 	local P2 = CL.SweepBeats
 	for gi = 1, count do
@@ -709,6 +725,14 @@ function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: num
 		local own = math.floor((b - offset) / cycleLen)
 		local from = own * cycleLen + offset
 		local on = (own == cycle and G.on or G.prev)[gi]
+		if from < periodStart - 1e-6 then
+			-- a step begun in the last look period: no flash of this period's in it
+			on = false
+		elseif lastTurn and from < periodStart + cycleLen - 1e-6 then
+			for k = start, start + size - 1 do
+				on = on and offset >= lastTurn[k]
+			end
+		end
 		local level
 		if gap then
 			level, on = 0, false

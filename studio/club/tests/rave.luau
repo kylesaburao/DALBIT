@@ -733,6 +733,226 @@ test("DJ light: a kick at most once a beat (the beat at most FlashMaxRate); the 
 		and C.Event.Speed <= 1, "the speeds")
 end)
 
+-- ---------------------------------------------------------------- the cones (brief 18 items 39 to 42)
+-- one half of NC places (the rig's: seven heads and two pars round the halo from the DJ's end); the least time between
+-- flashes at the test's own cap of 3 a second
+local NC, FASTEST = 9, 1 / 3
+-- the cones' state at pos on CUES at `level` (into s), on parameters Q (P by default)
+local function conesAt(pos: number, level: string, s: { [string]: any }?, Q: any?): { [string]: any }
+	local st = stateAt(pos, level, CUES, s)
+	ClubRave.cones(st, Q or P, NC, FASTEST)
+	return st
+end
+-- samples the cones every dt over [from, to] at a level; fn gets the state and the beats since the grid's anchor
+local function coneSweep(level: string, from: number, to: number, dt: number, fn: (s: any, b: number) -> (), Q: any?)
+	local s = {}
+	local pos = from
+	while pos <= to do
+		conesAt(pos, level, s, Q)
+		fn(s, s.b)
+		pos += dt
+	end
+end
+-- whether a half-beat falls in (b0, b1]
+local function gridIn(b0: number, b1: number): boolean
+	return math.floor(b1 * 2 + 1e-9) > math.floor(b0 * 2 + 1e-9)
+end
+local LEVELS = { "Club", "Rave", "Event" }
+
+test("cones: each group on its own (groups differ in one frame in on and off and in aim); a group's cones together", function()
+	for _, level in LEVELS do
+		local differOn, differAim = 0, 0
+		coneSweep(level, 0, 120, BEAT / 4, function(s)
+			local G = s.coneGroups
+			for gi = 1, s.coneCount do
+				local k0 = G.start[gi]
+				for k = k0 + 1, k0 + G.size[gi] - 1 do
+					truthy(s.coneG[k] == s.coneG[k0] and s.coneU[k] == s.coneU[k0] and s.coneV[k] == s.coneV[k0]
+						and s.coneDown[k] == s.coneDown[k0] and s.coneAccent[k] == s.coneAccent[k0],
+						level .. ": group " .. gi .. "'s cones apart at beat " .. s.b)
+				end
+			end
+			local seenOn, seenAim = {}, {}
+			for gi = 1, s.coneCount do
+				local k = G.start[gi]
+				seenOn[s.coneOn[k]] = true
+				seenAim[string.format("%.6f,%.6f", s.coneU[k], s.coneV[k])] = true
+			end
+			if seenOn[true] and seenOn[false] then
+				differOn += 1
+			end
+			local aims = 0
+			for _ in seenAim do
+				aims += 1
+			end
+			if aims > 1 then
+				differAim += 1
+			end
+		end)
+		truthy(differOn > 0 and differAim > 0, level .. ": the groups never differ")
+	end
+end)
+
+test("cones: one look a look period, never the lasers'; two looks in the room at most", function()
+	for _, level in LEVELS do
+		local last, lastPhrase, lastL, changes = nil, nil, nil, 0
+		coneSweep(level, 0, 120, BEAT / 2, function(s)
+			truthy(s.coneLook ~= nil, level .. ": no look")
+			local lasers = ClubRave.laserLooks(s, P)
+			local n = 0
+			for look in lasers do
+				n += 1
+				truthy(look ~= s.coneLook, level .. ": the cones run the lasers' " .. look)
+			end
+			truthy(n <= P.LooksAtOnce and n + 1 <= 2, level .. ": " .. (n + 1) .. " looks in the room")
+			if last and s.coneLook ~= last then
+				changes += 1
+				truthy(s.phrase ~= lastPhrase or s.L ~= lastL, level .. ": the look changed inside a phrase at " .. s.b)
+			end
+			last, lastPhrase, lastL = s.coneLook, s.phrase, s.L
+		end)
+		truthy(changes > 0, level .. ": the look never changed")
+	end
+	truthy(conesAt(31, "Normal").coneLook == nil, "Normal runs no look")
+end)
+
+test("cones: every flash, on and off, snap and turn on the half-beat grid; no cone flashes within 1 / FlashMaxRate", function()
+	local function check(level: string, Q: any, rigWide: boolean)
+		local prev, lastFlash, lastRig, lastDu = nil, {}, -math.huge, {}
+		local flashes = 0
+		coneSweep(level, 0, 120, BEAT / 16, function(s, b)
+			if prev then
+				for k = 1, NC do
+					if s.coneG[k] > prev.g[k] + 1e-9 then
+						-- a flash: on the grid, and the cone's last at least FASTEST before
+						flashes += 1
+						truthy(gridIn(prev.b, b), level .. ": a flash off the grid at " .. b)
+						local at = math.floor(b * 2 + 1e-9) / 2
+						truthy(lastFlash[k] == nil or at == lastFlash[k] or (at - lastFlash[k]) * BEAT >= FASTEST - 1e-9,
+							level .. ": place " .. k .. " flashed again within the cap at " .. b)
+						truthy(not rigWide or at == lastRig or (at - lastRig) * BEAT >= FASTEST - 1e-9,
+							level .. ": the rig flashed again within the cap at " .. b)
+						lastFlash[k], lastRig = at, at
+					end
+					if s.coneOn[k] ~= prev.on[k] then
+						truthy(gridIn(prev.b, b), level .. ": on or off off the grid at " .. b)
+					end
+					local snap = s.coneLook == "stabs" or s.coneLook == "alternate" or s.coneLook == "chase"
+					if snap and s.coneLook == prev.look and (s.coneU[k] ~= prev.u[k] or s.coneV[k] ~= prev.v[k]) then
+						truthy(gridIn(prev.b, b), level .. ": a snap off the grid at " .. b)
+					end
+					-- a sweep's turn: its across aim's direction reversing, a grid point within the last two samples
+					local du = s.coneU[k] - prev.u[k]
+					if not snap and s.coneLook == prev.look and lastDu[k] and du * lastDu[k] < -1e-12 then
+						truthy(gridIn(prev.b - BEAT / 16 / BEAT, b), level .. ": a turn off the grid at " .. b)
+					end
+					lastDu[k] = math.abs(du) > 1e-12 and du or lastDu[k]
+				end
+			end
+			prev = prev or { g = {}, on = {}, u = {}, v = {} }
+			for k = 1, NC do
+				prev.g[k], prev.on[k], prev.u[k], prev.v[k] = s.coneG[k], s.coneOn[k], s.coneU[k], s.coneV[k]
+			end
+			prev.b, prev.look = b, s.coneLook
+		end, Q)
+		truthy(flashes > 0, level .. ": no flash")
+	end
+	for _, level in LEVELS do
+		check(level, P, true)
+	end
+	-- CapMode Cone (Kit's switch): Event keeps its half-beat steps, each cone within the cap
+	local attrs = attrsOf()
+	attrs[ClubRave.CONE_PREFIX .. "CapMode"] = ClubRave.CAP_CONE
+	local PC = assert(ClubRave.params(attrs))
+	local step, every = ClubRave.coneGrid(PC.cones.levels.Event, PC.cones, BEAT, FASTEST)
+	truthy(step == PC.cones.levels.Event.Step and every > 1, "Cone: Event's half-beat steps kept")
+	check("Event", PC, false)
+end)
+
+test("cones: Club half time, Rave on the beat, Event double time within the cap", function()
+	local C = P.cones
+	for _, case in { { bpm = 120, club = 2, rave = 1, event = 1 }, { bpm = 80, club = 2, rave = 1, event = 0.5 } } do
+		local beatLen = ClubRave.tempoBeat(case.bpm, 1 / FASTEST)
+		truthy(ClubRave.coneGrid(C.levels.Club, C, beatLen, FASTEST) == case.club, case.bpm .. ": Club's step")
+		truthy(ClubRave.coneGrid(C.levels.Rave, C, beatLen, FASTEST) == case.rave, case.bpm .. ": Rave's step")
+		truthy(ClubRave.coneGrid(C.levels.Event, C, beatLen, FASTEST) == case.event, case.bpm .. ": Event's step")
+	end
+	truthy(C.levels.Club.Peak < C.levels.Rave.Peak and C.levels.Club.SweepBeats > C.levels.Rave.SweepBeats
+		and C.levels.Rave.SweepBeats > C.levels.Event.SweepBeats, "Club softer and slower, Event fastest")
+end)
+
+test("cones: the density cap per level; every cone lit only in a drop's hit, on every drop", function()
+	local most = {}
+	for _, level in LEVELS do
+		local cap = math.max(math.round(P.cones.levels[level].Cap * NC), P.GroupMax)
+		most[level] = 0
+		coneSweep(level, 0, 120, BEAT / 4, function(s)
+			local lit = 0
+			for k = 1, NC do
+				lit += s.coneOn[k] and 1 or 0
+			end
+			truthy(s.coneHit or lit <= cap, level .. ": " .. lit .. " lit over the cap at " .. s.b)
+			truthy(lit < NC or s.coneHit, level .. ": every cone lit off a hit at " .. s.b)
+			most[level] = math.max(most[level], s.coneHit and 0 or lit)
+		end)
+		for _, drop in { 10, 46, 76 } do
+			local s = conesAt(drop + BEAT / 8, level)
+			truthy(s.coneHit, level .. ": no hit at the drop at " .. drop)
+			for k = 1, NC do
+				truthy(s.coneOn[k] and s.coneG[k] > P.cones.Glow, level .. ": place " .. k .. " not in the hit at " .. drop)
+			end
+		end
+	end
+	truthy(most.Club <= most.Rave and most.Rave <= most.Event, "Club not the fewest, Event not the most")
+end)
+
+test("cones: dark on the gap beat; a flash snaps to Peak and fades into the glow within its beat; the glow between", function()
+	for _, level in LEVELS do
+		local L = P.cones.levels[level]
+		local s = conesAt(46 - BEAT / 2, level)
+		for k = 1, NC do
+			truthy(s.coneG[k] == 0, level .. ": the gap beat lit")
+		end
+		local prevOn = {}
+		coneSweep(level, 0, 120, BEAT / 8, function(st, b)
+			local gap = st.beatsToDrop > 0 and st.beatsToDrop <= P.cones.GapBeats
+			local waiting = st.section == "drop" and st.dropAge < math.max(P.cones.HitBeats, st.coneStep * st.coneEvery)
+			for k = 1, NC do
+				truthy(gap or waiting or st.coneG[k] >= P.cones.Glow - 1e-9, level .. ": under the glow at " .. b)
+				truthy(st.coneG[k] <= L.Peak + 1e-9, level .. ": over Peak at " .. b)
+				-- a flash's start: its Peak
+				if st.coneOn[k] and not gap and math.abs(b % (st.coneStep * st.coneEvery)) < 1e-6 then
+					near(st.coneG[k], L.Peak, level .. ": the flash's peak")
+				end
+			end
+		end)
+		truthy((L.Peak - P.cones.Glow) * math.exp(-1 / L.Decay) < P.cones.Glow, level .. ": a flash outlasts its beat")
+	end
+end)
+
+test("cones: a group white or the room's accent, about AccentLit of them, all in a peak's red; aims mostly up", function()
+	local accented, down, total = 0, 0, 0
+	for period = 0, 400 do
+		local s = conesAt(10 + period * P.PhraseBeats * BEAT + BEAT / 4, "Rave", nil)
+		for k = 1, NC do
+			total += 1
+			accented += (s.coneAccent[k] and not s.allRed) and 1 or 0
+			down += s.coneDown[k] and 1 or 0
+			truthy(math.abs(s.coneU[k]) <= 1 and math.abs(s.coneV[k]) <= 1, "an aim off the box")
+		end
+	end
+	truthy(math.abs(accented / total - P.AccentLit) <= SHARE_TOLERANCE, "the accent's share " .. accented / total)
+	truthy(math.abs(down / total - P.cones.Down) <= SHARE_TOLERANCE and down / total < 1 / 2, "the down share " .. down / total)
+	-- a peak drop's red: every group in the accent (the room's red)
+	local peak = ClubCues.parse("10 drop peak")
+	local s = stateAt(10 + BEAT / 4, "Rave", peak)
+	ClubRave.cones(s, P, NC, FASTEST)
+	truthy(s.allRed, "a peak drop's red")
+	for k = 1, NC do
+		truthy(s.coneAccent[k], "a white cone in the peak's red")
+	end
+end)
+
 -- the Kit's own rave values
 local KP = assert(ClubRave.params(CLIENT))
 
