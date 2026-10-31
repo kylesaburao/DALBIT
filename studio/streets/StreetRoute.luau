@@ -8,8 +8,13 @@
 -- what the walker walks; the crosswalk's rect is kept on the leg.
 --
 -- At a crossing each body waiting or crossing holds a lane of its own: an offset across the crossing (to the right of
--- its way across), step apart and inside its crosswalk's width, from the rightmost in, so bodies at one curb stand side
--- by side rather than on one point, and walkers crossing from the two curbs keep to their own right-hand halves.
+-- its way across), step apart and centred on its crosswalk, from the rightmost in, so bodies at one curb stand side by
+-- side rather than on one point, and walkers crossing from the two curbs keep to their own right-hand halves. Every
+-- lane keeps margin inside the crosswalk's two edges: the plan stands a bollard on each edge at both curbs, so the
+-- margin is the path agent's radius plus a bollard's (Streets: Kit.Npc.AgentRadius + GROUND.D.bollard.r), and a lane's
+-- curb spot is a point a path can reach. A body that gives up on a piece in a lane is set onto the piece's end on the
+-- leg's centre line and walks the rest of that crossing there (giveUp: lane index CENTRE, offset 0), so one bad spot
+-- costs one reset, not one per piece.
 --
 -- A walker is { route, leg, s }: its route's index, the leg it is on and the studs walked along it. Without a body it
 -- moves by advance: at the start of a crossing it waits for the walk (StreetSignal.waitFor), otherwise it walks at
@@ -18,8 +23,13 @@
 --
 --   StreetRoute.build(plan, cfg)        -- { Route }: Route = { name, legs = { Leg }, length }; Leg = { a, b, len,
 --                                       -- crossing, crosswalk (its rect { x0, y0, x1, y1 }, a crossing's only) }
---   StreetRoute.lanes(leg, step)        -- a crossing's lane offsets (studs to the right of a to b), rightmost first,
---                                       -- step apart, each a step-wide body inside the crosswalk; { 0 } when none fits
+--   StreetRoute.lanes(leg, step, margin) -- a crossing's lane offsets (studs to the right of a to b), rightmost first,
+--                                       -- step apart, centred on the crosswalk, each at least margin inside both its
+--                                       -- edges; { 0 } when none fits
+--   StreetRoute.giveUp(route, w, d, key) -- a body that gave up on the piece of w's leg ending d along it: the plan
+--                                       -- point it is set onto (that end on the leg's centre line) and, when the
+--                                       -- piece was in a lane of the crossing keyed key, the lane it takes instead:
+--                                       -- { key, i = CENTRE, off = 0 } (nil without key: its lane is unchanged)
 --   StreetRoute.shift(leg, p, off)      -- plan point p moved off studs to the right of leg's way (a to b)
 --   StreetRoute.lane(free, n)           -- the first of n lanes free(i) says is free, else 1 (the rightmost, shared
 --                                       -- when every lane is held)
@@ -164,7 +174,7 @@ local function rightOf(leg: Leg): (number, number)
 	return dy, -dx
 end
 
-function StreetRoute.lanes(leg: Leg, step: number): { number }
+function StreetRoute.lanes(leg: Leg, step: number, margin: number): { number }
 	local r = leg.crosswalk
 	if not r then
 		return { 0 }
@@ -175,14 +185,15 @@ function StreetRoute.lanes(leg: Leg, step: number): { number }
 		local v = (c[1] - leg.a[1]) * rx + (c[2] - leg.a[2]) * ry
 		lo, hi = math.min(lo, v), math.max(hi, v)
 	end
-	local out = {}
-	local off = hi - step / 2
-	while off >= lo + step / 2 do
-		table.insert(out, off)
-		off -= step
+	local room = hi - lo - 2 * margin
+	if room < 0 then
+		return { 0 }
 	end
-	if #out == 0 then
-		out[1] = 0
+	local n = math.floor(room / step + 1e-9) + 1
+	local first = (lo + hi) / 2 + (n - 1) * step / 2
+	local out = {}
+	for k = 1, n do
+		out[k] = first - (k - 1) * step
 	end
 	return out
 end
@@ -199,6 +210,14 @@ function StreetRoute.lane(free: (number) -> boolean, n: number): number
 		end
 	end
 	return 1
+end
+
+-- the lane index of a body set back on a crossing's centre line (giveUp): held by no other body, offset 0
+StreetRoute.CENTRE = 0
+
+function StreetRoute.giveUp(route: Route, w: Walker, d: number, key: string?): ({ number }, any)
+	local at = StreetRoute.at(route, { route = w.route, leg = w.leg, s = d })
+	return at, if key then { key = key, i = StreetRoute.CENTRE, off = 0 } else nil
 end
 
 function StreetRoute.stops(leg: Leg, s: number, step: number): { number }

@@ -2802,7 +2802,15 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 24 (5o-peds, b4): positions on the
                 server, bodies within Kit.Streets.StreamRadius (1024,
                 mirroring DALBIT's StreamingTargetRadius) plus a margin of
-                a player. The street walk had no falls.
+                a player. The street walk had no falls. At a crossing's
+                curb each body stands in a lane of its own
+                (StreetRoute.lanes): Kit.Streets.LaneStep apart, centred
+                on the crosswalk and Kit.Npc.AgentRadius plus a bollard's
+                radius inside its edges, so no curb spot is by a bollard
+                (DECISIONS 6a-33). A piece that gives up sets the body
+                onto its end on the leg's centre line, where it walks the
+                rest of that crossing; the warning gives the plan points
+                (from, to, where it stood).
 Furniture       Street lamps (StreetLamp, on from blue hour: Kit
                 dayNight), benches with Seats, trees, bollards, the
                 transit stop, the pool, signals' poles; uprights at street
