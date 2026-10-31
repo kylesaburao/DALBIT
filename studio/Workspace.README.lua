@@ -160,11 +160,13 @@ Lift lobby        Brass architraves round the lift doors (the call panels and
                   exit sign (section 15). Lit dramatic and dim (brief 13
                   item 23, Kit.LiftHall; every lift hall, G, 150, 151 and
                   181, the same way): mostly dark under a dim fill from
-                  the ceiling (the Kit's darkest floor value), with tight
-                  warm spots, shadowed, from hidden carriers on the
-                  ceiling: one on each lift door and the floor in front of
-                  it, one on the floor number, one on the vase and one on
-                  each planter. The exit sign glows on its own (Neon), and
+                  the ceiling (the Kit's darkest floor value) and an
+                  interior zone that darkens the ambient (section 9,
+                  "Interiors"), on a polished pale stone floor, with
+                  tight warm spots, shadowed, each in a small glowing
+                  downlight disc on the ceiling: one on each lift door
+                  and the floor in front of it, one on the floor number,
+                  one on the vase and one on each planter. The exit sign glows on its own (Neon), and
                   LiftBuild's call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   an oatmeal sofa against the core with an armchair at each
@@ -859,7 +861,9 @@ user's approval; built-in Material, Color3 RGB):
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
-BlackStone with Brass lift doors; lower HWA board-formed Charcoal walls,
+BlackStone walls with Brass lift doors and a LiftHallFloor floor (the Stone
+colour in Marble, no Reflectance: a polished pale stone that shows the spots'
+pools; brief 13 item 24); the lift cars' floors LobbyFloor (BlackStone); lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
 (UmbraCeiling), Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
 private rooms Walnut; kitchen wall, counter wall and back upstand Stainless;
@@ -959,7 +963,10 @@ Rule             All architectural light is hidden: coves, wall washers,
                   terrace only, its string lights and patio heaters
                   (below); in UMBRA only, its chandeliers, sconces, fringed
                   lamps and fireplace (U2);
-                  in ECLIPSE only, its light rig and table pucks. One warm
+                  in ECLIPSE only, its light rig and table pucks; in the
+                  lift halls, the small Glow downlight disc round each
+                  spot (Kit.LiftHall), so a guest sees where each pool
+                  comes from. One warm
                   colour temperature everywhere except inside ECLIPSE
                   (below).
 Mood by zone      Main floor bright and open; lower floor dark and intimate;
@@ -1048,11 +1055,14 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   every grill table; oak-raft downlights (0.3 / 25); the
                   portal soffit lines; the lift halls (Kit.LiftHall, all
                   shadowed: the ceiling's fill LiftHallFill SurfaceLight
-                  0.5 / 24, the darkest floor value; a LiftDoorSpot
-                  SpotLight at 2 on each lift door; LiftSignSpot,
-                  LiftVaseSpot and LiftPlanterSpot at the picture light's
-                  brightness; each spot's Angle and Range follow from
-                  the hall's geometry); the light
+                  0.12 / 24, the darkest floor value; a LiftDoorSpot
+                  SpotLight at a grill hood's 3 on each lift door, its
+                  cone from the leaves at a standing guest's height to
+                  the floor a door's width out; LiftSignSpot, LiftVaseSpot
+                  and LiftPlanterSpot at the same; each spot's Angle and
+                  Range follow from the hall's geometry, its target at
+                  half its Range, REACH, in the beam's core; each spot in
+                  a LiftDownlight disc, Glow, DOWNLIGHT across); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -1129,15 +1139,36 @@ Sky cycle         At runtime only, nothing saved (phase 5d, Kit.Atmosphere;
                   at 0 across the moonrise and moonset brackets
                   (Kit.Atmosphere.Moonrise, the moonset its mirror) and
                   eased back either side.
-                  Held at every hour: Ambient, Bloom, ColorCorrection's
+                  Held at every hour (Ambient outside the interior
+                  zones): Ambient, Bloom, ColorCorrection's
                   tuning, ShadowSoftness, EnvironmentSpecularScale,
                   LightingStyle and GeographicLatitude. The lower floor
                   keeps its tuned exposure at every hour (no daylight
                   reaches its rooms, LS14); SkyCycle blends it into the
                   main floor's by the camera's height across the stair
-                  and the lifts. At night a field of stars shows above
+                  and the lifts. Inside an interior zone the ambient is
+                  darkened on top of the hour (Interiors, below). At
+                  night a field of stars shows above
                   the haze, and the skyline's lit windows warm toward
                   Context.Finish.NightGlow (section 13).
+Interiors         (brief 13 item 24, the user's yes to a local per-zone
+                  Lighting change.) The frozen Ambient and OutdoorAmbient
+                  light every surface evenly, even in a windowless room,
+                  so on each client SkyCycle darkens them inside an
+                  interior zone: hidden parts tagged DalbitInterior
+                  (Kit.Atmosphere.Interiors, Kit.interior), each naming
+                  its entry. With the camera inside a zone's box, both
+                  ambients are multiplied by the entry's AmbientScale and
+                  its Exposure is added to the exposure, on top of the
+                  hour, the floor's exposure and the rain; where zones
+                  overlap the darkest entry holds; every change eases
+                  over EaseS (1 s). Entries: LiftHall (AmbientScale 0.3,
+                  Exposure 0), on every lift hall (Core.floor's
+                  LiftHallZone, floor to ceiling over the ceiling's
+                  footprint) and every lift cab (LiftBuild's Cab, riding
+                  with the car). The pure part (the box test, the pick,
+                  the ease) is ReplicatedStorage.DalbitSky.Interior, with
+                  its offline test studio/sky/tests/interior.luau.
 Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
                   Kit.Atmosphere.Rain), planned by the server and shared
                   by every player. On the main floor and outside the sky
@@ -2642,7 +2673,8 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 flush with the landing: stainless walls, ceiling and
                 door leaves on a stone floor, a brass handrail, a Glow
                 diffuser with the LiftCar light, the operating panel, and
-                the Cab (an invisible region: inside). Nothing in it is
+                the Cab (an invisible region: inside; a LiftHall interior
+                zone, section 9 "Interiors"). Nothing in it is
                 structural. The operating panel mirrors the HUD (the HUD
                 works the lift): a black glass plate in a brass bezel
                 beside the door, a round button per floor (its key

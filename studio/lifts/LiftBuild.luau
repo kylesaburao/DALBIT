@@ -31,7 +31,7 @@
 --                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
 --                  floor to ceiling; it carries the AudioEmitter (the lobby zone's roll-off) and the Hum and Chime
---                  AudioPlayers wired to it
+--                  AudioPlayers wired to it, and is a LiftHall interior zone (Kit.interior)
 -- A landing (Model Landing_<floor>), against each bank's lobby wall (Lifts.doors' faces) at the floor's level:
 --   CallPanel      per bank, the black glass faceplate centred between its first two doors at CallPanel.z, tagged
 --                  CallTag, with a ProximityPrompt (PromptText) in an Attachment on its face; its brass bezel
@@ -288,6 +288,8 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	local cab = Kit.box(m, "Cab", s.backIn, s.yIn0, z, s.frontIn, s.yIn1, zTop, P.Invisible, { decor = true })
 	cab.CanQuery = false
 	cab.AudioCanCollide = false
+	-- the cab is an interior zone with the halls it opens onto, so a rider sees the hall as a guest in it does
+	Kit.interior(cab, Kit.Atmosphere.Interiors.Entries.LiftHall)
 	m.PrimaryPart = cab
 	local emitter = Kit.Audio.emitter(cab, Kit.Sound.Zones[L.HumZone])
 	-- the hum loops while Lifts plays it, through a ride
