@@ -6627,7 +6627,8 @@ Kit.Streets = {
 	OutMargin = 96,             -- studs further where it loses its body: a player pacing at the edge does not churn
 	                            -- bodies
 	SegmentStep = 48,           -- studs per path piece along a leg: short paths re-plan cheaply round the market stalls
-	                            -- and deck columns between waypoints (b1's advice: path between them, never straight)
+	                            -- and deck columns between waypoints (b1's advice: path between them); a piece is
+	                            -- walked straight only on a direct leg where no path is found (StreetRoute.direct)
 	Reach = 2,                  -- a crossing's curb reached within this: about a body's width (every other piece's end
 	                            -- is walked through, handed on within Kit.Npc.WaypointLookahead)
 	SpawnProbe = 8,             -- studs above a walker's plan point the floor raycast starts, to find the paving's top
