@@ -8397,7 +8397,8 @@ end
 -- the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED, ALBUM, STATS and EVENTS (Kit.Events).
 -- The points toast is a small black-glass pill under the top bar. The profile's own values and the server's contract
 -- are Kit.Profile.Client's (copied here, so the disc, the panel and its EVENTS tab stand without the profile server);
--- the catalogue, the stat groups and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>.
+-- the catalogue and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>, the player's view
+-- (with its STATS rows) on State.
 -- ServerScriptService.DalbitPlayer.Moon publishes this table on ReplicatedStorage.DalbitPlayer.Moon (a Configuration,
 -- one attribute per entry). The pure rules are ReplicatedStorage.DalbitPlayer.MoonRules (offline tests
 -- studio/player/tests/moon.luau).
@@ -8422,24 +8423,20 @@ Kit.Moon = {
 	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
 	-- group's members as a set under its name
 	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
-	CardCount = "%d COLLECTED",     -- a flipped card's back: string.format with the album's count
+	Collected = "COLLECTED",        -- a flipped card's back, over the day it was collected
+	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
 	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
 	Missing = "?",                  -- a silhouette's one glyph
 	AlbumColumns = 3,               -- cards across the panel
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
-	-- STATS (decision 21): plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES or NO
+	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
+	-- or NO
 	Yes = "YES",
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
 	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
 	-- the tab chips need it (MoonRules.panelWidth)
 	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
-	-- the attributes of ReplicatedStorage.<Folder>.<Config> the panel reads, each JSON: the catalogue (Catalogue's Slots,
-	-- Title, Played and List), Kit.Profile.Stats and StatGroups, and the star roster (Kit.Celeb.Stars)
-	CatalogueAttribute = "Catalogue",
-	StatsAttribute = "Stats",
-	StatGroupsAttribute = "StatGroups",
-	StarsAttribute = "Stars",
 }
 do
 	local V, P = Kit.Moon, Kit.Profile.Client
@@ -8458,6 +8455,8 @@ do
 	assert(table.find(P.Tabs, V.EventsTab), "Kit.Moon: no tab " .. V.EventsTab)
 	V.Folder, V.Config, V.Request, V.State, V.Toast = P.Folder, P.Config, P.Request, P.State, P.Toast
 	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
+	-- Config's JSON attributes the panel reads: the catalogue and the star roster
+	V.CatalogueAttribute, V.StarsAttribute = P.CatalogueAttribute, P.StarsAttribute
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {

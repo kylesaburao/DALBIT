@@ -19,14 +19,17 @@
 -- on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
 -- short, its scroll bar drawn only then:
 --   SHOP: the priced items by slot (MoonRules.shop), each its name and its price chip (OWNED once owned; Disabled when
---     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done); GIFT opens a
---     picker of the other players in this server, a tap on one sending the gift.
---   OWNED: the owned items by slot (MoonRules.owned), EQUIP lit on what's worn (a tap takes it off; on another item,
---     wears it), none in a played slot (MOVE, EMOTE), a gift's ribbon line under it; NOTHING YET when empty.
+--     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done), and for STAFF
+--     (State's staff: every sold item usable without buying) EQUIP; GIFT opens a picker of the other players in this
+--     server, a tap on one sending the gift.
+--   OWNED: the items the player may use by slot (MoonRules.owned: owned, or every sold item for STAFF), EQUIP lit on
+--     what's worn (a tap takes it off; on another item, wears it), none in a played slot (MOVE, EMOTE), a gift's
+--     ribbon line under it; NOTHING YET when empty.
 --   ALBUM: the star roster's cards in a grid AlbumColumns across (MoonRules.album, MoonRules.grid), a group's members
---     as a set under its name and SetFormat; a collected card flips on a tap (its name and part, or its count), a
---     missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit while it is in hand.
---   STATS: the stat groups' lines (ProfileRules.statRows through MoonRules.stats), plain rows.
+--     as a set under its name and SetFormat; a collected card flips on a tap (its name and group, or COLLECTED and its
+--     day), a missing one an empty silhouette; under the grid the tapped card's name and HOLD, lit on the card this
+--     client last took in hand (State doesn't carry it), a tap on it putting the card away.
+--   STATS: State's statRows (MoonRules.stats), plain rows under their groups' headings.
 --   EVENTS: the event (EVENT, ON or OFF; while on STARTED BY over when it ends), the SCHEDULE (EVERY 3 NIGHTS, one row
 --     per event night: EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words;
 --     while shown it updates every Refresh seconds and at once when SkySync's Event, EventLocked or night count changes.
@@ -35,9 +38,9 @@
 -- The toast. Each Toast (the server's words, "+20 MOON MEAL") shows as a small black-glass pill (the Panel plate role,
 -- fully round) ScreenMargin under the top bar, centred, fading in and out over ToastFade and shown ToastSeconds; one at
 -- a time in order, and none while the staff's banner holds the top of the screen (MoonRules.push).
--- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue, the
--- stat groups and the star roster, each JSON), State (the player's view as JSON, decoded by MoonRules.state), Toast and
--- Request. None of it is waited on: until State arrives the profile tabs are Disabled and EVENTS is shown, so the disc
+-- The profile. ReplicatedStorage.<Folder> (Kit.Profile.Client) is the profile server's: its Config (the catalogue and
+-- the star roster, each JSON, by Kit.Profile.Client's CatalogueAttribute and StarsAttribute), State (the player's view
+-- as JSON, decoded by MoonRules.state), Toast (finished words) and Request. None of it is waited on: until State arrives the profile tabs are Disabled and EVENTS is shown, so the disc
 -- and its EVENTS tab stand in a place without the server. Requests go out in order, at most one each RequestGap.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale).
@@ -293,9 +296,8 @@ end
 -- ---------------------------------------------------------------- the profile's data
 local view: MoonRules.View? = nil
 local catalogue: MoonRules.Catalogue? = nil
-local statR = nil -- ProfileRules.statRows' groups (MoonRules.statGroups)
+local catalogueJson: any = nil -- the catalogue's JSON as last read: decoded and its price chips measured once a change
 local stars: { [string]: MoonRules.Star } = {}
-local ProfileRules = nil -- ReplicatedStorage.<Folder>.ProfileRules, once its folder is here
 local request: RemoteEvent? = nil
 
 -- the panel's own state
@@ -306,6 +308,7 @@ local pickedItem: string? = nil -- SHOP's tapped item
 local giftFor: string? = nil -- the item the gift picker is open for
 local pickedCard: string? = nil -- ALBUM's tapped card
 local flipped: { [string]: boolean } = {}
+local holding: string? = nil -- the card this client last asked to take in hand
 -- the measured widths (HudText.width yields, so they arrive a moment after the GUI): every tab chip's, every action
 -- chip's (BUY, GIFT, EQUIP, HOLD), every price chip's (the catalogue's widest)
 local actionW: number?, priceW: number? = nil, nil
@@ -401,8 +404,14 @@ local function renderShop(b: Frame)
 		if not picked then
 			continue
 		end
-		-- the tapped item's BUY and GIFT, and the gift picker while open
+		-- the tapped item's BUY and GIFT (and EQUIP for STAFF, lit while worn), and the gift picker while open
 		local act = row(sec, chipH)
+		if r.equip then
+			rightChip(act, cfg("Equip"), actionW, if r.worn then "Lit" else "Rest", 2 * (actionW + rowGap)).Activated
+				:Connect(function()
+					send("Equip", r.slot, if r.worn then nil else r.item)
+				end)
+		end
 		rightChip(act, cfg("Buy"), actionW, if r.buy then "Rest" else "Disabled", actionW + rowGap).Activated
 			:Connect(function()
 				if r.buy then
@@ -482,7 +491,7 @@ local function cardWords(card: TextButton, role: string, words: string)
 end
 
 local function renderAlbum(b: Frame)
-	local album = MoonRules.album(stars, view :: MoonRules.View, V)
+	local album = MoonRules.album(stars, view :: MoonRules.View, holding, V)
 	if #album == 0 then
 		note(b, "Secondary", cfg("NothingOwned"))
 		return
@@ -524,8 +533,11 @@ local function renderAlbum(b: Frame)
 			if not c.collected then
 				cardWords(card, "Disabled", cfg("Missing"))
 			else
-				cardWords(card, "Primary", if flipped[c.id] then c.back else c.name)
-				cardWords(card, "Secondary", c.detail)
+				cardWords(card, "Primary", if flipped[c.id] then cfg("Collected") else c.name)
+				local under = if flipped[c.id] then c.date else c.group
+				if under then
+					cardWords(card, "Secondary", under)
+				end
 			end
 			card.Activated:Connect(function()
 				if c.collected then
@@ -541,19 +553,17 @@ local function renderAlbum(b: Frame)
 		local f = row(nextSection(), chipH)
 		label(f, LEFT, "Primary", picked.name, actionW + rowGap)
 		rightChip(f, cfg("Hold"), actionW, if picked.held then "Lit" else "Rest").Activated:Connect(function()
-			send("Hold", if picked.held then nil else picked.id)
+			holding = if picked.held then nil else picked.id
+			send("Hold", holding)
+			render()
 		end)
 	end
 end
 
 local function renderStats(b: Frame)
-	if not (ProfileRules and statR) then
-		note(b, "Disabled", cfg("Unavailable"))
-		return
-	end
 	local nextSection = sections(b)
 	local sec = nil
-	for _, l in MoonRules.stats(ProfileRules.statRows(view, statR), V) do
+	for _, l in MoonRules.stats((view :: MoonRules.View).statRows, V) do
 		if l.heading then
 			sec = nextSection()
 			note(sec, "Primary", l.heading)
@@ -768,7 +778,7 @@ local function measurePrices()
 	if not catalogue then
 		return
 	end
-	local cat = catalogue
+	local cat, json = catalogue, catalogueJson
 	task.spawn(function()
 		local w = MoonRules.chipWidth(HudText.width(cfg("Owned"), "Chip"), V)
 		for _, item in cat.list do
@@ -776,7 +786,7 @@ local function measurePrices()
 				w = math.max(w, MoonRules.chipWidth(HudText.width(MoonRules.price(item.price, V), "Chip"), V))
 			end
 		end
-		if catalogue == cat then
+		if catalogueJson == json then
 			priceW = w
 			render()
 		end
@@ -902,18 +912,15 @@ local function onState(json: any)
 	render()
 end
 
-local catalogueJson: any = nil -- the catalogue's JSON as last read, so the price chips are measured once per change
 local function readConfig(c: Instance)
 	local json = c:GetAttribute(cfg("CatalogueAttribute"))
-	catalogue = MoonRules.catalogue(decode(json))
-	statR = MoonRules.statGroups(decode(c:GetAttribute(cfg("StatsAttribute"))),
-		decode(c:GetAttribute(cfg("StatGroupsAttribute"))))
-	stars = MoonRules.stars(decode(c:GetAttribute(cfg("StarsAttribute"))))
 	if json ~= catalogueJson then
 		catalogueJson = json
+		catalogue = MoonRules.catalogue(decode(json))
 		priceW = nil
 		measurePrices()
 	end
+	stars = MoonRules.stars(decode(c:GetAttribute(cfg("StarsAttribute"))))
 	render()
 end
 
@@ -929,9 +936,6 @@ local function attachChild(c: Instance)
 		c.OnClientEvent:Connect(toast)
 	elseif c.Name == cfg("Request") and c:IsA("RemoteEvent") then
 		request = c
-	elseif c.Name == "ProfileRules" and c:IsA("ModuleScript") then
-		ProfileRules = require(c) :: any
-		render()
 	end
 end
 
