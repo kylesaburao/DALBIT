@@ -27,13 +27,20 @@
 --       player's HumanoidRootPart within cfg.PlayerNear (flat) of its centre. players: the Players to count.
 --   SeatGroups.seats(group)                    -- its seats in seating order (along a run, round a table)
 --
--- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg)[1], NpcWalk.approaches passed in)
--- is not near it (within its longest half-side + ApproachGap + SitReach, flat), such as a booth seat closed by the
--- glass, is taken from the nearest seat of its bench that has a near one, sliding along the bench (NpcWalk.slide).
--- Its bench: the Seats under the same parent facing the same way, in line with it (within half its depth and half its
--- height), joined side by side (less than StandRoom, a body's width, between neighbours' edges).
+-- Benches (brief 14 §5 item 7): a seat whose first approach (approaches(seat, cfg, extra)[1], NpcWalk.approaches passed
+-- in) is not near it (within its longest half-side + ApproachGap + SitReach, flat), such as a booth seat closed by the
+-- glass or the back of a horseshoe (brief 20), is taken from the nearest seat of its bench that has a near one, sliding
+-- along the bench through the seats between (NpcWalk.slide). Its bench: the Seats under the same parent, within half
+-- its height of it, joined side by side (less than StandRoom, a body's width, between neighbours' edges along the
+-- bench), either straight (facing the same way, in line with it: within half its depth) or, when no other seat is in
+-- line with it, curved (facing one centre, each at its distance from it within half its depth: SeatGroups.ring), in
+-- order round the centre from the bench's widest gap (its opening) and measured along the arc. A curved bench's end
+-- seats are also approached from its opening (SeatGroups.mouth: points on the seats' circle past the end, the extra
+-- offsets approaches tries first), so a horseshoe is taken through its opening.
 --   SeatGroups.bench(seat, cfg, approaches)    -- nil when seat is sat on from the floor, else { from (the bench's
---       seat it is taken from), seat, path (the seats from from to seat, both included), points (from's approaches) }
+--       seat it is taken from), seat, path (the seats from from to seat, both included, in order along the bench),
+--       points (from's approaches) }
+--   SeatGroups.approaches(seat, cfg, approaches) -- seat's approaches, with its opening's when it ends a curved bench
 --   SeatGroups.clear(bench, humanoid)          -- no one but humanoid sits on its path
 -- Pure, on plain numbers (a point is { x, y }):
 --   SeatGroups.chunk(n, size)          -- 1..n in contiguous runs of size; the last run holds the remainder
@@ -46,6 +53,17 @@
 --   SeatGroups.entry(row, j, gap)      -- a bench's seats in order along it, each { a (along it), w (its width), near };
 --                                      -- the index of the nearest near seat seat j is taken from, joined to it
 --                                      -- (neighbours' edges less than gap apart), or nil when j is near or none is
+--   SeatGroups.ring(seats, j, tol)     -- seats { p = { x, y }, look = { x, y } (flat, unit) }: the curved bench
+--                                      -- through seat j: { centre, radius, members (indices, j among them) } for the
+--                                      -- centre the most others' looks meet j's at (in front of both, each that far
+--                                      -- from it within tol), or nil when fewer than two others do (three seats make
+--                                      -- a curve)
+--   SeatGroups.mouth(centre, radius, angle, side, from, gap, step, open) -- the points on the circle (centre, radius)
+--                                      -- past a curved bench's end seat (at angle, radians) into its opening (side 1:
+--                                      -- the way angles grow, -1 the other), from + gap along the arc past the
+--                                      -- seat's middle, then every step, up to the opening's middle (open: the
+--                                      -- opening's angle between the end seats' middles); each as an offset { x, y }
+--                                      -- from the seat
 -- Mirror of studio/npc/SeatGroups.luau in the project folder.
 local SeatGroups = {}
 
@@ -61,6 +79,7 @@ local COFFEE = "^CoffeeTable_" -- a sunken-lounge coffee table
 local TOPS = { TableTop = true, Top = true } -- a table's top: a plain round table's, an A7 top's field
 
 local TURN = 2 * math.pi
+local FACING_TOL = 1e-3 -- two seats' looks within this (1 - their dot product) face the same way
 
 -- ---------------------------------------------------------------- pure
 function SeatGroups.chunk(n: number, size: number): { { number } }
@@ -179,6 +198,63 @@ function SeatGroups.entry(row: { { a: number, w: number, near: boolean } }, j: n
 		end
 	end
 	return best
+end
+
+local function dist(a: { number }, b: { number }): number
+	return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+end
+
+function SeatGroups.ring(seats: { { p: { number }, look: { number } } }, j: number, tol: number): any
+	local a = seats[j]
+	local cands = {}
+	for i, b in seats do
+		-- where a's look meets b's: a.p + t a.look = b.p + s b.look
+		local den = a.look[1] * b.look[2] - a.look[2] * b.look[1]
+		if i ~= j and math.abs(den) > FACING_TOL then
+			local dx, dy = b.p[1] - a.p[1], b.p[2] - a.p[2]
+			local t = (dx * b.look[2] - dy * b.look[1]) / den
+			local s = (dx * a.look[2] - dy * a.look[1]) / den
+			if t > 0 and s > 0 and math.abs(t - s) <= tol then
+				table.insert(cands, { i = i, c = { a.p[1] + t * a.look[1], a.p[2] + t * a.look[2] }, r = t })
+			end
+		end
+	end
+	local best, most = nil, 0
+	for _, c in cands do
+		local n = 0
+		for _, d in cands do
+			if dist(c.c, d.c) <= tol then
+				n += 1
+			end
+		end
+		if n > most then
+			best, most = c, n
+		end
+	end
+	if not best or most < 2 then
+		return nil
+	end
+	local members = { j }
+	for _, d in cands do
+		if dist(best.c, d.c) <= tol then
+			table.insert(members, d.i)
+		end
+	end
+	table.sort(members)
+	return { centre = best.c, radius = best.r, members = members }
+end
+
+function SeatGroups.mouth(centre: { number }, radius: number, angle: number, side: number, from: number, gap: number,
+	step: number, open: number): { { number } }
+	local seat = { centre[1] + radius * math.cos(angle), centre[2] + radius * math.sin(angle) }
+	local out = {}
+	local d = from + gap
+	while d / radius <= open / 2 do
+		local t = angle + side * d / radius
+		table.insert(out, { centre[1] + radius * math.cos(t) - seat[1], centre[2] + radius * math.sin(t) - seat[2] })
+		d += step
+	end
+	return out
 end
 
 -- ---------------------------------------------------------------- the place
@@ -506,31 +582,90 @@ local function near(seat, points, cfg): boolean
 		<= math.max(seat.Size.X, seat.Size.Z) / 2 + cfg.ApproachGap + cfg.SitReach
 end
 
-function SeatGroups.bench(seat, cfg, approaches): any
-	if near(seat, approaches(seat, cfg), cfg) then
-		return nil
-	end
+-- seat's bench (the module header): its seats in order along it, each { seat, a (along it), w (its width), extra (a
+-- curved bench's end seat: its opening's offsets, SeatGroups.mouth, as flat Vector3s) }, seat among them
+local function benchRow(seat, cfg)
 	local cf = seat.CFrame
-	local row = {}
+	local row, level = {}, {}
 	for _, s in seat.Parent:GetChildren() do
 		local off = s:IsA("Seat") and s.Position - seat.Position
-		if
-			off
-			and s.CFrame.LookVector:Dot(cf.LookVector) > 1 - 1e-3
-			and math.abs(off:Dot(cf.LookVector)) <= seat.Size.Z / 2
-			and math.abs(off:Dot(cf.UpVector)) <= seat.Size.Y / 2
-		then
-			local points = if s == seat then {} else approaches(s, cfg)
-			table.insert(row, { a = off:Dot(cf.RightVector), w = s.Size.X, near = s ~= seat and near(s, points, cfg),
-				seat = s, points = points })
+		if off and math.abs(off:Dot(cf.UpVector)) <= seat.Size.Y / 2 then
+			table.insert(level, s)
+			if
+				s.CFrame.LookVector:Dot(cf.LookVector) > 1 - FACING_TOL
+				and math.abs(off:Dot(cf.LookVector)) <= seat.Size.Z / 2
+			then
+				table.insert(row, { a = off:Dot(cf.RightVector), w = s.Size.X, seat = s })
+			end
 		end
 	end
-	table.sort(row, function(u, v)
-		return u.a < v.a
-	end)
-	local j = 1
-	while row[j].seat ~= seat do
-		j += 1
+	if #row > 1 then
+		table.sort(row, function(u, v)
+			return u.a < v.a
+		end)
+		return row
+	end
+	-- no seat in line with it: a curved bench, if its siblings face one centre with it
+	local recs, j = {}, nil
+	for i, s in level do
+		local look = Vector3.new(s.CFrame.LookVector.X, 0, s.CFrame.LookVector.Z).Unit
+		recs[i] = { p = pointOf(s.Position), look = { look.X, look.Z } }
+		if s == seat then
+			j = i
+		end
+	end
+	local ring = SeatGroups.ring(recs, j, seat.Size.Z / 2)
+	if not ring then
+		return row
+	end
+	local members = pick(level, ring.members)
+	local order = pick(members, SeatGroups.around(pointsOf(members), ring.centre))
+	local c, r = ring.centre, ring.radius
+	local angles = {}
+	for k, s in order do
+		local p = pointOf(s.Position)
+		angles[k] = math.atan2(p[2] - c[2], p[1] - c[1])
+	end
+	-- the opening: the turn from the last seat round to the first
+	local open = (angles[1] - angles[#order]) % TURN
+	row = {}
+	for k, s in order do
+		local entry = { a = r * ((angles[k] - angles[1]) % TURN), w = s.Size.X, seat = s }
+		if k == 1 or k == #order then
+			entry.extra = {}
+			for _, o in SeatGroups.mouth(c, r, angles[k], if k == 1 then -1 else 1, s.Size.X / 2, cfg.ApproachGap,
+				cfg.StandRoom, open) do
+				table.insert(entry.extra, Vector3.new(o[1], 0, o[2]))
+			end
+		end
+		table.insert(row, entry)
+	end
+	return row
+end
+
+local function indexIn(row, seat)
+	for k, e in row do
+		if e.seat == seat then
+			return k
+		end
+	end
+	return nil
+end
+
+function SeatGroups.approaches(seat, cfg, approaches): { any }
+	local row = benchRow(seat, cfg)
+	return approaches(seat, cfg, row[indexIn(row, seat)].extra)
+end
+
+function SeatGroups.bench(seat, cfg, approaches): any
+	local row = benchRow(seat, cfg)
+	local j = indexIn(row, seat)
+	if near(seat, approaches(seat, cfg, row[j].extra), cfg) then
+		return nil
+	end
+	for _, e in row do
+		e.points = if e.seat == seat then {} else approaches(e.seat, cfg, e.extra)
+		e.near = e.seat ~= seat and near(e.seat, e.points, cfg)
 	end
 	local i = SeatGroups.entry(row, j, cfg.StandRoom)
 	if not i then

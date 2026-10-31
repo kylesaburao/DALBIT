@@ -1514,13 +1514,6 @@ local function communal()
 	return C
 end
 
--- A bar-lounge group's four seats round its table centred on g, each {x, y, back}: LOUNGE_SEAT_OFF
--- out on each side, its back on the side away from the table.
-local function loungeSeats(g)
-	local o = Plan.LOUNGE_SEAT_OFF
-	return { { g[1], g[2] + o, "N" }, { g[1], g[2] - o, "S" }, { g[1] + o, g[2], "E" }, { g[1] - o, g[2], "W" } }
-end
-
 -- A U booth's square rect with its south-west corner at plan (x0, y0); the lower floor's booths
 -- open north, their back arm on the south side.
 local function booth(x0, y0)
@@ -2135,24 +2128,19 @@ local HWA_LOW_TABLE = {
 	legs = { frame = F.LowerSeat, trim = F.HwaTrim, joinery = F.HwaJoinery },
 }
 
--- Bar lounge (phase 5c2): per group a square dark-stone low table on walnut legs (HWA_LOW_TABLE) with a detailed
--- brass lamp LAMP_INSET in from its north-east corner, and four club lounge chairs (Fitout.loungeChair, HWA_LOUNGE,
--- LOUNGE_ARM_W arms, tufted, a throw on each) facing it, each with its back on the side away from the table.
+-- The bar lounge's horseshoe booths (brief 20): charcoal wool (HwaSeat) on a walnut plinth (LowerSeat) with brass
+-- piping (HwaTrim), round a round dark-stone low table (HWA_LOW_TABLE's top) on a walnut pedestal with brass collars.
+local HWA_BOOTH = {
+	frame = F.LowerSeat, seat = F.HwaSeat, piping = F.HwaTrim, table = F.LowerSeat, top = HWA_LOW_TABLE.top,
+	trim = F.HwaTrim,
+}
+
+-- Bar lounge (brief 20): per group (LOUNGE_GROUPS) a horseshoe booth (Fitout.horseshoe, HWA_BOOTH) open toward its
+-- LOUNGE_BOOTH_OPEN, its seats on one model (one bench to the NPCs' SeatGroups), with its table and brass lamp.
 function Zones.Lower.BarLounge(f)
-	local zTop = zL + Plan.LOUNGE_TABLE_H
-	local arms = { w = D.LOUNGE_ARM_W, z = zL + D.SOFA_ARM_H }
-	for _, g in Plan.LOUNGE_GROUPS do
-		local m, flush = Kit.chunk("LoungeGroup_" .. g[1] .. "_" .. g[2])
-		Fitout.loungeTable(m, square(g[1], g[2], Plan.LOUNGE_LOW_HALF), zL, zTop, F.HwaTop, HWA_LOW_TABLE)
-		local c = Plan.LOUNGE_LOW_HALF - D.LAMP_INSET
-		Fitout.lamp(m, g[1] + c, g[2] + c, zTop, F.HwaTrim, { kind = "brass" })
-		for _, s in loungeSeats(g) do
-			local seat = Instance.new("Model")
-			seat.Name = "LoungeChair_" .. s[3]
-			Fitout.loungeChair(seat, square(s[1], s[2], Plan.LOUNGE_SEAT_HALF), s[3], zL, zL + Plan.SEAT_Z,
-				zL + Plan.LOUNGE_SOFA_H, HWA_LOUNGE, { shape = "club", arms = arms, tuft = true, throw = true })
-			seat.Parent = m
-		end
+	for i, g in Plan.LOUNGE_GROUPS do
+		local m, flush = Kit.chunk("LoungeBooth_" .. g[1] .. "_" .. g[2])
+		Fitout.horseshoe(m, g[1], g[2], Plan.LOUNGE_BOOTH_OPEN[i], zL, HWA_BOOTH)
 		flush(f)
 	end
 end
@@ -4107,21 +4095,32 @@ local function hwaTeaLight(m, x, y, z)
 	Props.teaLight(m, x, y, z, F.HwaTrim, P.Ceramic, P.Glow)
 end
 
--- Bar lounge: on each table a soju bottle in the middle and a tumbler toward each seat, half way to the table's
--- edge (B4); a tea light (B9) in the corner opposite the lamp; a standing menu card (B6) in the north-west corner,
--- facing west.
+-- Bar lounge: on each booth's round table (Fitout.horseshoeLayout) a soju bottle in the middle and a tumbler toward
+-- each seat, half way to the table's edge (B4); a tea light (B9) and a standing menu card (B6) on the lamp's circle
+-- (LAMP_INSET in from the edge) at the seams either side of the middle seat, across the table from the lamp, the card
+-- facing the opening.
 function PropZones.Lower.BarLounge(f)
 	local z = zL + Plan.LOUNGE_TABLE_H
-	local h = Plan.LOUNGE_LOW_HALF / 2
-	local c = Plan.LOUNGE_LOW_HALF - D.LAMP_INSET
-	for _, g in Plan.LOUNGE_GROUPS do
+	local h = Plan.LOUNGE_BOOTH_TABLE_R / 2
+	local c = Plan.LOUNGE_BOOTH_TABLE_R - D.LAMP_INSET
+	for i, g in Plan.LOUNGE_GROUPS do
+		local L = Fitout.horseshoeLayout(g[1], g[2], Plan.LOUNGE_BOOTH_OPEN[i])
+		local function on(r, a)
+			return g[1] + r * math.cos(math.rad(a)), g[2] + r * math.sin(math.rad(a))
+		end
 		local m, flush = Kit.chunk("Drinks_" .. g[1] .. "_" .. g[2])
 		Props.bottle(m, g[1], g[2], z, P.SojuGlass)
-		for _, s in loungeSeats(g) do
-			Props.tumbler(m, g[1] + math.sign(s[1] - g[1]) * h, g[2] + math.sign(s[2] - g[2]) * h, z)
+		for _, s in L.seats do
+			local x, y = on(h, s.angle)
+			Props.tumbler(m, x, y, z)
 		end
-		hwaTeaLight(m, g[1] - c, g[2] - c, z)
-		Props.menuCard(m, g[1] - c, g[2] + c, z, FACING.W)
+		-- the middle seat's seams: half a seat's turn either side of the banquette's middle
+		local far = (L.a0 + L.a1) / 2
+		local x, y = on(c, far - L.per / 2)
+		hwaTeaLight(m, x, y, z)
+		x, y = on(c, far + L.per / 2)
+		-- facing the opening: a card facing east (plan direction 0) turned by the opening's direction
+		Props.menuCard(m, x, y, z, FACING.E + L.open)
 		flush(f)
 	end
 end

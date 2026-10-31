@@ -102,4 +102,23 @@ Answers to builder2's stage A points (2026-10-31)
 5. Grill timings (the director's call, rec): decision 42's values as Kit constants now, cook
    rates by class; flips play 6a's Grill animation until B4's tongs animations exist.
 6. The communal trench stays out of stage A; it is part of 6b1's stage B build.
+
+Expediting 6b (the user, 2026-10-31: "Split 6b1 three ways", "Animations first, in one batch",
+both rec; 6b2 goes to design1 in brief 23)
+7. Owners within 6b1. builder2 owns the core loop and integration (grill A1, kitchen A3, menu
+   and panel A4 and B2-B3's panel, eating, pouring and the toast A6, the merge to main) and is
+   the interface owner other builders build against.
+   - builder3, after brief 20's booths: B1 (the working service lift and car on 150 and 151,
+     decisions 26, 28, 60, 61, the lock change, call panels, with the car built to take 6b2's
+     181 stop) and the communal trench's grill and setting.
+   - builder1, after brief 21's decor: A5 and B3's live table setting (43), built from
+     builder2's FoodModels pieces. The trays, ceramics and table tablet (39, 40) stay with
+     builder2, whose A2 slice already builds them.
+   (The user, 2026-10-31: design1 stays a design session; builder4 builds 6b2, brief 23.)
+   - builder2 says which of these its running slices already cover; those stay with it.
+8. Animations first: builder2 dispatches one subagent now to keyframe every 6b1 animation in
+   decision 44 (core grill, service, reaction except the dancing override) as .rbxmx in
+   studio/anim/out/Food (the user named the folder), merged to main as soon as they pass their
+   offline import check, so the user uploads them in one pass early. 6b2's go in
+   studio/anim/out/Celeb (brief 23).
 ```
