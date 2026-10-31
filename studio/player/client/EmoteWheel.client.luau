@@ -65,23 +65,12 @@ if #pages == 0 then
 end
 
 -- ---------------------------------------------------------------- the look (Kit.Display)
-local RING_WIDTH = look("RingWidth")
 local LABEL_PAD = cfg("LabelPad")
 
 local function round(inst: Instance)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = inst
-end
-
-local function stroke(parent: Instance, color: Color3, transparency: number): UIStroke
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Transparency = transparency
-	s.Thickness = RING_WIDTH
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-	return s
 end
 
 -- a text line through HudText (`opts` its HudText.new options), placed in shares of its parent
@@ -94,8 +83,8 @@ local function text(parent: Instance, y: number, h: number, x: number, w: number
 end
 
 -- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
--- through to the wheel), a Ring, and its one name line, LabelShare of its height, starting top of its height, scaled to
--- that line unless `size` names a HudText size. lit() rings it in RingLit.
+-- through to the wheel), a ring in the Rest ring role, and its one name line, LabelShare of its height, starting top of
+-- its height, scaled to that line unless `size` names a HudText size. lit() switches the ring to Lit.
 type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
 local function chip(class: string, face: Color3, faceTransparency: number, top: number, size: string?): Chip
 	local disc = if class == "TextButton" then HudText.new("TextButton") else Instance.new(class)
@@ -105,7 +94,7 @@ local function chip(class: string, face: Color3, faceTransparency: number, top: 
 	round(disc)
 	local opts = if size then { size = size } else { scaled = true }
 	local name = text(disc, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD, opts)
-	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { name } }
+	return { disc = disc, ring = HudText.ring(disc, "Rest"), texts = { name } }
 end
 
 local function setName(c: Chip, name: string)
@@ -113,8 +102,7 @@ local function setName(c: Chip, name: string)
 end
 
 local function lit(c: Chip, on: boolean)
-	c.ring.Color = if on then look("RingLit") else look("Ring")
-	c.ring.Transparency = if on then 0 else look("RingTransparency")
+	HudText.ringRole(c.ring, if on then "Lit" else "Rest")
 	for _, t in c.texts do
 		HudText.role(t, if on then "Primary" else "Secondary")
 	end
@@ -143,13 +131,10 @@ disc.AnchorPoint = Vector2.new(0.5, 0.5)
 disc.Position = UDim2.fromScale(0.5, 0.5)
 disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
 disc.Size = UDim2.fromScale(cfg("WheelHeight"), cfg("WheelHeight"))
-disc.BackgroundColor3 = look("Glass")
-disc.BackgroundTransparency = look("GlassTransparency")
-disc.BorderSizePixel = 0
+HudText.plate(disc, "Panel")
 disc.Visible = false
 disc.ZIndex = 2
 round(disc)
-stroke(disc, look("GlassEdge"), look("GlassEdgeTransparency"))
 disc.Parent = gui
 
 local function place(c: Chip, share: number, dx: number, dy: number, ring: number)
@@ -211,7 +196,7 @@ local function rescale()
 		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
 		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	button.texts[1].TextSize = cfg("LabelTextSize") * s
+	HudText.scale(button.texts[1], s)
 end
 EdgeSlot.watch(player, PRESENCE, rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)

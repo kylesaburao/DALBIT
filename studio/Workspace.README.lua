@@ -1836,8 +1836,19 @@ sizes (Chip 14, Label 12, Title 28, Message 18), in one of its text
 roles, each a colour and a TextTransparency: Primary (lit, active, a
 value: Led at 0), Secondary (at rest: Led at LedDim), Disabled (Led at
 0.8) and Inverted (InvertInk on InvertField). A state change switches the
-role. Screen glyphs (the lift HUD's arrow and door symbols, the settings
-gear) are round-ended bars GlyphWeight thick in a role's colour. Spacing
+role. HudText also scales an edge disc's word to the HUD scale
+(HudText.scale) and sets a label of several lines (its `lines` option:
+AutomaticSize Y, LineHeight 1.2). Rings and plates have roles too, set
+through HudText: ring roles (a RingWidth line round a disc, key or chip,
+Ring<Role> at Ring<Role>Transparency): Rest (Ring at 0.6), Lit (RingLit at
+0), Strong (at rest over a busy scene, photo mode's keys: Ring at 0.2) and
+Disabled (Ring at 0.8), by HudText.ring and HudText.ringRole; plate roles
+(Glass with its GlassEdge line): Panel (0.15, the edge at 0.7) and Solid
+(near opaque behind text over a busy scene, photo mode's overlay: 0.05, the
+edge at 0.3), by HudText.plate. Screen glyphs (the lift HUD's arrow and
+door symbols) are round-ended bars GlyphWeight thick in a role's colour;
+the settings gear is a ring GlyphWeight thick with six square-ended teeth.
+Spacing
 (the spacing system): every screen UI's spacing and box sizes are whole
 multiples of Kit.Display.Unit (4 px at ReferenceHeight 720), scaled
 together by each UI's UIScale (the viewport's height over 720, within 0.7
@@ -1846,7 +1857,8 @@ PanelPadding 20, SectionGap 16, RowGap 8, ChipHeight 36, ChipPaddingX 12,
 LabelHeight 16, SliderHitHeight 32, KnobSize 20, CornerRadius 12,
 GlyphWeight 4. The HUDs' Kit blocks copy them (Kit.displaySpacing) and
 keep only what is theirs. studio/gates/tests/screen_text_test.py checks
-offline that no screen client makes or sets text outside HudText (the 3D
+offline that no screen client makes or sets text (its size and line
+height too) outside HudText (the 3D
 displays' lines in LiftClient are marked "3D display" and skipped).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
@@ -1863,8 +1875,9 @@ HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
 AUTO in one row; the staff tools (below); TELEPORT, a chip per lift floor lowest first, three to a
-row: G STREET 150 LOWER 151 DALBIT over 181 GARDEN (Panel.Teleports and
-TeleportLabels, from Kit.Lifts.Floors' keys and short names). The panel is
+row: G STREET 150 LOWER 151 DALBIT over 181 SKY GARDEN (Panel.Teleports
+and TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the
+lift HUD shows each floor). The panel is
 as wide as its widest set of chips (the longest track title, one to a
 row); the list stands at most Panel.MaxHeight (0.65) of the screen, never
 past its top, and scrolls beyond that, so on a phone TIME shows and the
@@ -3355,7 +3368,7 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, under EVENTS
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
               stays in place dimmed (its word in the Disabled text role,
-              its ring at DisabledTransparency, 0.8) and takes no press
+              its ring in the Disabled ring role) and takes no press
               until the player leaves the car.
 Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               Keep's (TeleportFade, clear but for a fade; TouchGui, whose
@@ -3392,12 +3405,12 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
 Overlay       The house UI kit (Kit.Display, English only), every text
-              through HudText. One plate of black glass (Glass at
-              PlateTransparency 0.05, near opaque; its GlassEdge line at 0.3
-              on all four sides, square) ScreenMargin (16 px) under the top
-              middle, holding the controls row (EXIT, SPEED and FOV with
-              minus and plus keys, each ringed in Ring at 0.2, stronger than
-              RingTransparency for readability) over the keyboard's or the
+              through HudText. One plate of black glass in the Solid plate
+              role (near opaque, its GlassEdge line plain on all four sides,
+              square) ScreenMargin (16 px) under the top middle, holding the
+              controls row (EXIT, SPEED and FOV with minus and plus keys,
+              each ring in the Strong ring role, stronger than Rest for
+              readability) over the keyboard's or the
               touch screen's hint; on touch UP over DOWN on a plate of their
               own at the bottom right. Every text, the hint's too, is in the
               Primary role (full Led, keys at rest too) at HudText's Control
@@ -3440,8 +3453,8 @@ Changes       SettingsChange (name, value): a known name, its type, a
               attribute on the LocalPlayer) and sends it at that rate,
               always ending on its last value.
 Panel         A gear disc in the house UI kit's look (Kit.Display: black
-              glass, a ring lit while open, the gear a ring and eight
-              teeth in round-ended bars, Secondary until the player's
+              glass, a ring lit while open, the gear a ring and six
+              square-ended teeth proud of it, Secondary until the player's
               settings arrive, then Primary) on the
               right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons: first, so lowest in the column),

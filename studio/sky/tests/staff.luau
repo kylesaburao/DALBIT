@@ -370,6 +370,15 @@ test("Kit: the banner fits its limit on a phone and shows long enough to fade", 
 	eq(B.ReferenceHeight, Kit.ClubLife.Client.ReferenceHeight, "scaled as the panel")
 end)
 
+test("Kit: each teleport chip reads its floor as the lift HUD does, its key and its English name", function()
+	local keys = string.split(Kit.Atmosphere.Panel.Teleports, ",")
+	local labels = string.split(Kit.Atmosphere.Panel.TeleportLabels, ",")
+	eq(#labels, #keys, "a label per teleport")
+	for i, key in keys do
+		eq(labels[i], key .. " " .. Kit.Lifts.Floors[key].en, "the label of " .. key)
+	end
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
