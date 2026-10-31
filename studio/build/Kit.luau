@@ -81,6 +81,8 @@ Kit.Palette = {
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
+	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
+	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
 	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
 	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
 	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
@@ -222,6 +224,9 @@ Kit.LightColorUv = rgb(140, 80, 255)
 -- The colour wash's deep blue (item 17): the club's other wash colour, saturated toward blue as the violet is; the
 -- lasers' one colour (the user: blue only).
 Kit.LightColorBlue = rgb(24, 64, 255)
+-- The rave's red (brief 18 item 35): the energy accent of the rave's levels (README "ECLIPSE rave"), lit in its own colour
+-- as the white LEDs are.
+Kit.LightColorRed = Kit.Palette.LaserRed[2]
 
 -- The house UI kit (docs/ops/rules.md "Screen UI"): every screen UI and every digital display draws its look from
 -- these values: black glass, cool-white LED type, flush glass buttons with thin rings, the active option lit. Colours
@@ -5690,6 +5695,24 @@ Kit.ClubLife.Rave = {
 	GroupSpacing = 0.06,
 	LooksAtOnce = 2,
 	PeakAllBeats = 1,   -- beats every beam is lit for, on a peak drop only
+	-- the room's colours (the user, brief 18 item 35): white is structure (beams, the halo's body, flashes), and one
+	-- accent at a time, violet (atmosphere) or red (energy), never both; the accent changes only on a phrase or a drop.
+	-- Its colours: violet is ClubRig's own (WashA, LensA: LightColorUv, UvViolet), red these. RaveRig hands ClubRig's
+	-- wash its accent through the rig attributes AccentAttr (the light's colour) and AccentLensAttr (the lenses')
+	RedLight = Kit.LightColorRed,
+	RedLens = Kit.Palette.LaserRed[2],
+	AccentAttr = "RaveAccent",
+	AccentLensAttr = "RaveAccentLens",
+	ClubAccents = "Violet,Red", -- Club's wash accent, a phrase each in turn: a little red, in the washes only
+	ClubFixtures = "Wash",      -- what takes the accent at Club besides the lasers (the halo stays white)
+	-- Club's lasers (ClubRig's motion and timing, unchanged): their colour, Accent (the phrase's accent, as the washes),
+	-- White or Blue (the built blue); the accent toned, ClubLaserTone of the way from white to it, under Rave's full
+	ClubLaserColor = "Accent",
+	ClubLaserTone = 0.6,
+	PeakRedBeats = 2,           -- beats the whole room is red, from a peak drop (Rave and Event): briefly
+	-- the room's light at Rave and Event: about this share white, the accent and dark (of the lit, two thirds white
+	-- and a third the accent; the dark follows from the lasers' caps), within Tolerance (rave.sh, halo.luau)
+	Mix = { White = 0.6, Accent = 0.3, Dark = 0.1, Tolerance = 0.1 },
 	Levels = {
 		Rave = {
 			LaserWidth = 1.5,     -- a lit beam's width, times LASER_WIDTH: bolder lines
@@ -5714,6 +5737,10 @@ Kit.ClubLife.Rave = {
 			RampDoublings = 2,    -- times the build's chase doubles its speed on the way into the drop
 			FlashBoost = 1.15,    -- the heads' and strobes' beat flashes (RaveRig's, not a drop's own) at this many times
 			                      -- their flash brightness: slightly brighter for hard music (the user)
+			Accent = "Red",       -- the accent: red the main one at Rave...
+			DropAccent = "Red",   -- ...and on its drops
+			DropPhrases = 1,      -- phrases from a drop through which DropAccent holds (to the next phrase change after)
+			AccentFixtures = "Wash,Lasers,Halo",
 		},
 		Event = {
 			LaserWidth = 2,
@@ -5736,6 +5763,10 @@ Kit.ClubLife.Rave = {
 			FlashBeats = 32,      -- a whole phrase
 			RampDoublings = 2,
 			FlashBoost = 1.3,     -- over Rave's
+			Accent = "Violet",    -- violet-led...
+			DropAccent = "Red",   -- ...red taking over on drops and peaks
+			DropPhrases = 1,
+			AccentFixtures = "Wash,Lasers,Halo",
 		},
 	},
 	-- HaloShow's values (the overhead loop's show): its shared ones, and each level's own show, Club (a club track on a
@@ -5875,6 +5906,12 @@ do
 	publish("Rave_", R)
 	publish("RaveHalo_", R.Halo)
 	C.Rave_Hard = table.concat(R.Hard, ",")
+	-- the red's colours, by name (a Color3 is a value, never a table, but say so where the loop's test could skip it)
+	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens
+	-- the accent's share of the lit beams: the Mix's accent of its lit
+	C.Rave_AccentLit = R.Mix.Accent / (R.Mix.White + R.Mix.Accent)
+	assert(math.abs(R.Mix.White + R.Mix.Accent + R.Mix.Dark - 1) < 1e-9, "Kit.ClubLife.Rave.Mix: not whole")
+	assert(R.PeakRedBeats >= R.PeakAllBeats, "Kit.ClubLife.Rave.PeakRedBeats: under PeakAllBeats")
 end
 do
 	-- the loop's levels: Event at least as strong as Rave, and Rave as Club, in every way; the flashes, shares and

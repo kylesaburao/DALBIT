@@ -63,7 +63,6 @@ local cache = nil
 
 local function build(m)
 	local cs = m:FindFirstChild("ClubRig")
-	local violetOf = cs:GetAttribute("LensA")
 	local function a(name)
 		return cs:GetAttribute(name)
 	end
@@ -72,7 +71,9 @@ local function build(m)
 		dim = a("Dim"), glowMin = a("GlowMin"), coronaGlow = a("CoronaGlow"), coronaBright = a("CoronaBrightness"),
 		flashOn = a("FlashOn"), fastest = 1 / a("FlashMaxRate"), laserT = a("LaserT"), laserFan = math.rad(a("LaserFan")),
 		laserRise = math.rad(a("LaserRise")), laserTilt = math.rad(a("LaserTilt")), laserSweep = math.rad(a("LaserSweep")),
-		laserMax = a("LaserMax"), laserMinY = a("LaserMinY"), steps = a("BeamFadeSteps"), violet = violetOf,
+		laserMax = a("LaserMax"), laserMinY = a("LaserMinY"), steps = a("BeamFadeSteps"),
+		-- the room's white and violet, ClubRig's own (lights and lenses)
+		white = a("White"), violet = a("WashA"), violetLens = a("LensA"),
 	}
 	c.rays.FilterType = Enum.RaycastFilterType.Exclude
 	-- the loop's segments: each Glow part with its ring, its plan angle u (0..1, counter-clockwise from plan +x)
@@ -109,7 +110,7 @@ local function build(m)
 		local list = {}
 		for _, p in rings[name] do
 			table.insert(list, { part = p, u = around(p.Position), ring = name,
-				scale = name == CORONA and c.coronaGlow or 1, built = p.Color, ramp = {}, step = nil })
+				scale = name == CORONA and c.coronaGlow or 1, built = p.Color, ramp = {}, step = nil, accent = nil })
 		end
 		table.sort(list, function(p, q)
 			return p.u < q.u
@@ -123,7 +124,7 @@ local function build(m)
 	for _, l in corona and corona:GetDescendants() or {} do
 		if l:IsA("Light") and l.Parent:IsA("BasePart") then
 			table.insert(c.lights, { light = l, u = around(l.Parent.Position), i = #c.lights + 1, built = l.Color, ramp = {},
-				step = nil })
+				step = nil, accent = nil })
 		end
 	end
 	-- the lasers in name order, each beam by its Target's Index, with its width as built
@@ -139,7 +140,8 @@ local function build(m)
 			for _, b in lens:GetChildren() do
 				local k = b:IsA("Beam") and b.Attachment1 and b.Attachment1:GetAttribute("Index")
 				if k then
-					l.beams[k] = { beam = b, target = b.Attachment1, w0 = b.Width0, w1 = b.Width1 }
+					l.beams[k] = { beam = b, target = b.Attachment1, w0 = b.Width0, w1 = b.Width1, built = b.Color,
+						colour = nil }
 				end
 			end
 			table.insert(c.lasers, l)
@@ -175,6 +177,9 @@ local lastDropAt, detDrops, detDropAt = nil, nil, nil
 local flashUntil, flashKey, flashDrop, flashing = -math.huge, nil, nil, false
 local level = ClubRave.NORMAL
 
+-- the accent ClubRig's wash was last handed (nil: none set)
+local washAccent = nil
+
 -- hands back what this script no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
 -- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash
 local function handBack(loop: boolean, lasers: boolean)
@@ -205,13 +210,27 @@ local function handBack(loop: boolean, lasers: boolean)
 					else
 						e.light.Color = e.built
 					end
-					e.step = nil
+					e.step, e.accent = nil, nil
+				end
+			end
+		end
+		-- the beams' built colour, and the wash's own colours back to ClubRig
+		for _, l in cache.lasers do
+			for _, e in l.beams do
+				if e.colour ~= nil then
+					e.beam.Color = e.built
+					e.colour = nil
 				end
 			end
 		end
 	end
 	if not loop then
 		ownedLoop = false
+		if washAccent and rig and P then
+			rig:SetAttribute(P.AccentAttr, nil)
+			rig:SetAttribute(P.AccentLensAttr, nil)
+		end
+		washAccent = nil
 	end
 end
 
@@ -224,17 +243,56 @@ local function release()
 	asking = nil
 end
 
--- e's colour at violet step `step` of `steps`: its built colour lerped toward the violet, made once
-local function tint(e, step: number, steps: number)
+-- the accents' colours (lights and lenses): violet ClubRig's, red Kit's (rebuilt with the values)
+local accentLight, accentLens = {}, {}
+local function accents()
+	accentLight[ClubRave.VIOLET], accentLens[ClubRave.VIOLET] = cache.violet, cache.violetLens
+	accentLight[ClubRave.RED], accentLens[ClubRave.RED] = P.RedLight, P.RedLens
+end
+
+-- e's colour at accent step `step` of `steps` toward `accent`: its built colour lerped toward the accent's lens
+-- colour, made once
+local function tint(e, accent: string, step: number, steps: number)
 	if step == 0 then
 		return e.built
 	end
-	local col = e.ramp[step]
+	local ramp = e.ramp[accent]
+	if not ramp then
+		ramp = {}
+		e.ramp[accent] = ramp
+	end
+	local col = ramp[step]
 	if not col then
-		col = e.built:Lerp(cache.violet, step / steps)
-		e.ramp[step] = col
+		col = e.built:Lerp(accentLens[accent], step / steps)
+		ramp[step] = col
 	end
 	return col
+end
+
+-- the beams' colour sequences by key: White, an accent, or Club's toned accent (Club_<accent>), made once
+local beamSeqs = {}
+local function beamSeq(key: string, accent: string?)
+	local seq = beamSeqs[key]
+	if not seq then
+		local col = cache.white
+		if accent and key == accent then
+			col = accentLight[accent]
+		elseif accent then
+			col = cache.white:Lerp(accentLight[accent], P.ClubLaserTone)
+		end
+		seq = ColorSequence.new(col)
+		beamSeqs[key] = seq
+	end
+	return seq
+end
+local CLUB_KEY = { Violet = "Club_Violet", Red = "Club_Red" }
+
+-- a beam's colour by key, written on a change
+local function colourBeam(e, key: string, accent: string?)
+	if e.colour ~= key then
+		e.colour = key
+		e.beam.Color = beamSeq(key, accent)
+	end
 end
 
 -- a lit beam's transparency at level values L and lit step q, made once each and written every frame (so a ClubRig
@@ -256,37 +314,60 @@ end
 
 -- the loop, and with writeAll the lasers, for this frame's state
 local writeAll, writeOver = false, false
+local accentDirty = true
 local function write()
 	local c = cache
 	if not (c and rig and rig.Parent and P) then
 		return
 	end
 	ownedLoop = true
-	local steps = P.ColorSteps
-	-- the loop
+	local steps, accent = P.ColorSteps, state.accent
+	local L = state.L
+	local fixtures = L and L.fixtures or P.clubFixtures
+	-- the wash's accent, through ClubRig's hook. ClubRig takes a new one on its next frame, or this one, whichever
+	-- order the two run in, so for the frame the accent is handed over this script's own fixtures show white: the old
+	-- and the new accent never show together
+	local wash = fixtures.Wash and accent or nil
+	if wash ~= washAccent then
+		washAccent = wash
+		rig:SetAttribute(P.AccentAttr, wash and accentLight[wash])
+		rig:SetAttribute(P.AccentLensAttr, wash and accentLens[wash])
+		accent = nil
+	end
+	-- the loop: HaloShow's glow, its accent share toward the room's accent (none where the halo takes no accent)
+	local haloAccent = fixtures.Halo == true
 	for _, e in c.loop do
-		local g, violet = HaloShow.glow(state, haloP, e.u, e.i, e.ring)
+		local g, share = HaloShow.glow(state, haloP, e.u, e.i, e.ring)
 		e.part.Transparency = c.dim * (1 - g * e.scale)
-		local step = math.round((violet or 0) * steps)
-		if step ~= e.step then
-			e.step = step
-			e.part.Color = tint(e, step, steps)
+		local step = haloAccent and accent and math.round((share or 0) * steps) or 0
+		if step ~= e.step or (step > 0 and accent ~= e.accent) then
+			e.step, e.accent = step, accent
+			e.part.Color = tint(e, accent, step, steps)
 		end
 	end
 	for _, e in c.lights do
-		local g, violet = HaloShow.glow(state, haloP, e.u, e.i, CORONA)
+		local g, share = HaloShow.glow(state, haloP, e.u, e.i, CORONA)
 		e.light.Brightness = c.coronaBright * c.coronaGlow * g
-		local step = math.round((violet or 0) * steps)
-		if step ~= e.step then
-			e.step = step
-			e.light.Color = tint(e, step, steps)
+		local step = haloAccent and accent and math.round((share or 0) * steps) or 0
+		if step ~= e.step or (step > 0 and accent ~= e.accent) then
+			e.step, e.accent = step, accent
+			e.light.Color = tint(e, accent, step, steps)
 		end
 	end
 	if not writeAll then
+		-- Club: the lasers stay ClubRig's but for their colour (Rave_ClubLaserColor)
+		if P.ClubLaserColor ~= "Blue" then
+			local toned = P.ClubLaserColor == "Accent" and accent or nil
+			local key = toned and CLUB_KEY[toned] or "White"
+			for _, l in c.lasers do
+				for _, e in l.beams do
+					colourBeam(e, key, toned)
+				end
+			end
+		end
 		return
 	end
 	ownedLasers, overLasers = true, writeOver
-	local L = state.L
 	ClubRave.lasers(state, P, c.lasers[1] and #c.lasers[1].beams or 0)
 	-- the lasers: the fan full, swept and tilted on the beat
 	-- a beam's yaw of 1 is the fan's half and the level's sweep either side of the unit's aim (Kit keeps it inside a
@@ -307,8 +388,13 @@ local function write()
 		local from = cf * o
 		local safe = from.Y >= c.laserMinY
 		for k, e in l.beams do
-			local g, yaw, tilt = ClubRave.beam(state, i, k, n)
+			local g, yaw, tilt, accented = ClubRave.beam(state, i, k, n)
 			local q = safe and math.round(g * c.steps) / c.steps or 0
+			if accented and accent and L.fixtures.Lasers then
+				colourBeam(e, accent, accent)
+			else
+				colourBeam(e, "White", nil)
+			end
 			e.beam.Enabled = q > 0
 			if q > 0 then
 				local phi = span * math.clamp(yaw, -1, 1)
@@ -341,6 +427,8 @@ RunService.RenderStepped:Connect(function(dt)
 		P = ClubRave.params(attrs)
 		haloP = P and HaloShow.params(attrs)
 		table.clear(seqs)
+		table.clear(beamSeqs)
+		accentDirty = true
 		dirty = false
 	end
 	if rig and not rig.Parent then
@@ -348,6 +436,8 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	if rig and not cache and rig:FindFirstChild("ClubRig") then
 		cache = build(rig)
+		table.clear(beamSeqs)
+		accentDirty = true
 	end
 	local music = cache and cache.script:FindFirstChild("Music") and cache.script.Music.Value
 	if not (cache and P and haloP and life and music) then
@@ -425,6 +515,10 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	if mode ~= "own" and mode ~= "over" then
 		return
+	end
+	if accentDirty then
+		accents()
+		accentDirty = false
 	end
 	local breath = cache.glowMin + (1 - cache.glowMin) * (rig:GetAttribute("Swell") or 0)
 	ClubRave.frame(state, P, level, b, beatLen, sec, breath, base, phraseBase, lsec)

@@ -987,7 +987,10 @@ ClubPlaque Black; ClubHalo Fin (the halo's dark bronze); ClubSeat ClubLeather;
 ClubPiping Hood; ClubTrim Brass; ClubTop PolishedBlack; ClubSteel Stainless;
 ClubIce Crystal; ClubAcoustic Hood; ClubMirror Water (a smoked mirror);
 ClubLoungeFloor PolishedBlack; ClubThrow the cream Fabric, opaque; ClubBottles
-(soju, brown and crystal glass) and Coats, in turn.
+(soju, brown and crystal glass) and Coats, in turn. The rave's red (brief 18
+item 35, the user's yes to the frozen Palette): LaserRed (Neon, rgb 255, 26,
+52), no Finish entry; the rave lights its accent in it (Kit.LightColorRed, the
+"ECLIPSE rave" section).
 HWA lower and UMBRA (phase 5c2): HwaSeat CharcoalWool; HwaPiping Hood; HwaTrim
 Brass; HwaJoinery Oak; HwaTop BlackStone; HwaThrow and UmbraThrow the cream
 Fabric, opaque; HwaMirror and UmbraMirror Water; SaltBrick Pork; UmbraPiping
@@ -1501,8 +1504,8 @@ ECLIPSE           The one exception to slow and small, inside the club
                   control. Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
-ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29 and
-                  30; Kit.ClubLife.Rave, published on
+ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
+                  and 35; Kit.ClubLife.Rave, published on
                   ReplicatedStorage.ClubLife as Rave_* and RaveHalo_*).
                   Normal, under a staff cue other than Music or with the
                   player's reduce motion on (and with no hook or values), is
@@ -1578,13 +1581,36 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29 and
                   black on a break then a dim ember, and a build that speeds
                   the chase and fills to full on the drop; Event spirals,
                   rings and strobes, violet-led with white flashes, double
-                  time, with every drop moment. RaveRig colours each glow part
-                  and corona light from its built white toward the ClubUv
-                  lens's violet (ClubRig's LensA) by HaloShow's violet, in
-                  Rave_ColorSteps steps. Every colour is the rig's own.
-                  Offline tests: studio/club/tests/rave.sh (ClubRave, Kit, and
-                  ClubRig with RaveRig on a mock rig against today's ClubRig)
-                  and halo.luau.
+                  time, with every drop moment. The room's colours (brief 18
+                  item 35): white is structure (the beams, the halo's body,
+                  flashes); one accent at a time is the rest, violet
+                  (atmosphere, Kit.LightColorUv and Palette UvViolet) or red
+                  (energy, Kit.LightColorRed and Palette LaserRed, rgb 255,
+                  26, 52), never both at once anywhere in the room. ClubRave
+                  decides it (the state's accent and allRed), changing it only
+                  on a phrase change or a drop: Club alternates
+                  Rave_ClubAccents (violet, red) a phrase each; Rave is red;
+                  Event is violet, red from each drop to the next phrase
+                  change; a peak drop at Rave or Event turns the whole room
+                  red for Rave_PeakRedBeats. RaveRig hands it to ClubRig's
+                  wash (the heads' wash and lenses, their beams, the haze, the
+                  pars) through the rig attributes RaveAccent and
+                  RaveAccentLens, which take the place of the wash's violet
+                  and blue; colours its own lasers (at Rave and Event each
+                  group white or the accent, about a third of the lit beams
+                  accent (Rave_AccentLit, from Kit.ClubLife.Rave.Mix: 60%
+                  white, 30% accent, 10% dark), the units always alike; at
+                  Club the whole fan in the accent toned to Rave_ClubLaserTone
+                  of it, ClubRig's motion unchanged); and lerps each glow part
+                  and corona light from its built white toward the accent's
+                  lens colour by HaloShow's accent share (none at Club, where
+                  the halo stays white), in Rave_ColorSteps steps. For the
+                  frame a new accent is handed to ClubRig its own fixtures
+                  show white, so the old and new never show together. Back at
+                  Normal every colour is put back as built. Offline tests:
+                  studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig with
+                  RaveRig on a mock rig against today's ClubRig) and
+                  halo.luau.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
