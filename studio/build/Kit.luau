@@ -930,6 +930,16 @@ function Kit.clubBox()
 	return a:Min(b), a:Max(b)
 end
 
+-- UMBRA as a world box (min, max): east of the faces of its west wall (INT_X, the HWA bar lounge's bookcase door in
+-- it) to the plate's east edge, from the plate's south edge (plan y 0) to the partition's north face (its doorway from
+-- ECLIPSE included), from the lower floor to the lower ceiling. UMBRA's room for MusicRooms (its plan footprint) and
+-- the profile's UMBRA area (ReplicatedStorage.DalbitProfile.ProfileAreas).
+function Kit.umbraBox()
+	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, 0, Plan.Z_LOWER)
+	local b = Kit.world(Plan.PLATE, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
 -- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
 -- listener in by its footprint (Kit.Sound.Rooms).
 function Kit.worldRect(x0, y0, x1, y1)
@@ -7664,9 +7674,52 @@ Kit.Profile = {
 		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
 		TitleAttribute = "Profile_Title",       -- public: the equipped title's id, "" for none (decision 23)
 		UmbraAttribute = "Profile_UmbraFound",  -- public: UMBRA FOUND held; builder2's MENU unlocks AFTER DARK on it
+		-- Config's JSON attributes: the catalogue { slots, title, played, items = [{ id, name, slot, price (absent for
+		-- an earned title), earned }] } in the panel's order; the stats { groups, stats = { [group] = names } }; the
+		-- star roster [{ id, name, group (absent outside a group) }] (Kit.Celeb.Stars, empty until it lands)
+		CatalogueAttribute = "Catalogue",
+		StatsAttribute = "Stats",
+		StarsAttribute = "Stars",
 		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
 		Tabs = { "Shop", "Owned", "Album", "Stats", "Events" }, -- the panel's tabs in order; EVENTS folded in (brief 25
 		                             -- Answers 1)
+	},
+	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
+	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
+	-- is negligible beside a frame's work
+	AreaTick = 1,
+	-- the Roblox badge UMBRA FOUND (decision 30), awarded on first entry to UMBRA: 0 until the user creates the badge
+	-- in the Creator Hub and passes its id (no badge is awarded while it is 0)
+	UmbraBadgeId = 0,
+	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
+	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name, all in capitals
+	PointsToast = "+%d MOON %s",
+	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
+	GiftToast = "GIFT FROM %s",
+	-- the table flair slots (Catalogue) by builder2's Setting.equip keys: the four sent to the table setting
+	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
+	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
+	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
+	-- on the night sky. Sizes in studs: Width fits the longest title (UMBRA INITIATE) at a size read across a table;
+	-- Height a line of it, about a sixth of an avatar's height (Plan.AVATAR_H); Offset above the head's centre puts it
+	-- just over the head, under the name Roblox draws higher still; MaxDistance Roblox's default NameDisplayDistance,
+	-- so the title shows as far as the name does; HeadWait the seconds a new character's head is waited for at most (a
+	-- character is whole within a few seconds; one without a head shows no title rather than holding a thread)
+	Title = { Name = "ProfileTitle", Width = 8, Height = 0.9, Offset = 1.6, MaxDistance = 100, HeadWait = 10 },
+	-- 6b's events and modules the profile hooks (builder2's docs/detail-notes/6b/interfaces.md, builder4's
+	-- docs/detail-notes/6b2/interfaces.md items 9-11), each a dotted path from its service; the server watches for each
+	-- to appear and hooks it then, so none needs to be there. ReplicatedStorage.SkySync is the sky server's
+	-- Configuration (its night count, Kit.Atmosphere.EventNights)
+	Hooks = {
+		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
+		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
+		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
+		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip, flairBuilder
+		CardGranted = "ServerStorage.DalbitCeleb.CardGranted",  -- (player, starId)
+		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
+		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
+		Sky = "ReplicatedStorage.SkySync",
 	},
 }
 -- (section end: Kit.Profile)
