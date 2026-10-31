@@ -1,7 +1,8 @@
 # Adding music
 
 Open when a music track is added to or removed from a zone's playlist (`Kit.Sound.Playlists`: Dj, Dining, Hwa,
-Umbra, Eclipse). Every ECLIPSE track also gets a cue map: the drop, break and burst times its light rig fires on.
+Umbra, Eclipse) or party list (`Kit.Sound.Party`). Every ECLIPSE track, on the club's playlist or its party set, also
+gets a cue map: the drop, break and burst times its light rig fires on.
 A track with no map still plays; the rig runs it on its loudness detector, which trails the music (the fallback is in
 `studio/build/Build/ClubRig.client.luau`, the "Cue maps" comment at its head: "A track with no map ... keeps the
 detector"). The cues test warns about every unmapped track; mapping it is the normal step.
@@ -74,7 +75,7 @@ section 0):
 It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist or party list
 (`Kit.Sound.Playlists.Eclipse`, `Kit.Sound.Party.Eclipse`), a Kit string that is not its cues.md high-confidence
 string, an entry that doesn't read, or a count that differs from cues.md's high-confidence rows. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
-`<key>.csv`, and a cues.md section or log of a key off the playlist. Review every warning: an unmapped track ships
+`<key>.csv`, and a cues.md section or log of a key off the playlist and party list. Review every warning: an unmapped track ships
 only by choice. Each new track also has its audition row and the user's yes.
 
 ## 5. Removing a track
