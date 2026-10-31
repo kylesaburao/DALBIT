@@ -74,6 +74,33 @@ local function toPlan(v)
 	return V3.Dot(d, ex), V3.Dot(d, ey), V3.Dot(d, ez)
 end
 
+-- 3. the garden's jeongja tablet place (decision 18): one Attachment on the tea table's top, tagged, with its Place;
+-- its CFrame the tablet foot's centre at the plan's side, the tablet's inset in, looking out that side
+do
+	local tp, pv = SG.PAVILION.tablet, SG.PAVILION
+	local found = {}
+	for _, d in (okGarden and garden:GetDescendants() or {}) do
+		if d:HasTag(tp.tag) then
+			table.insert(found, d)
+		end
+	end
+	local a = found[1]
+	local ok = #found == 1 and a.ClassName == "Attachment" and a.Name == tp.name and a:GetAttribute("Place") == tp.place
+		and a.Parent and a.Parent.Name == "TeaTable"
+	if ok then
+		local cf = a.Parent.CFrame * a.CFrame
+		local x, y, z = toPlan(cf.Position)
+		local out = pv.sides[tp.side]
+		local inset = pv.tea.s / 2 - D.HOST_TABLET_W
+		local lx, ly = toPlan(cf.Position + cf.LookVector)
+		ok = math.abs(x - (pv.c[1] + out[1] * inset)) < D.JOINT and math.abs(y - (pv.c[2] + out[2] * inset)) < D.JOINT
+			and math.abs(z - (SG.Z + pv.maru_z + pv.tea.z + pv.tea.t)) < D.JOINT
+			and math.abs(lx - x - out[1]) < D.JOINT and math.abs(ly - y - out[2]) < D.JOINT
+	end
+	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s) on the tea table's top, "
+		.. "looking out its %s side", #found, tp.tag, tp.place, tp.side))
+end
+
 local counts, roles = { tile = 0, Seam = 0, BrassLine = 0, Collar = 0, Spill = 0, other = 0 }, {}
 for _, r in SC.ROLES do
 	roles[r] = true
