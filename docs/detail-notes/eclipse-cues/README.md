@@ -14,8 +14,9 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/peaks.py`: each mapped track's drops ranked by their post-drop level (pick.py's window), with the peak
   candidates (within its margin of the highest, at most `Kit.ClubLife.CuePeaks`) and the map's first drop marked for the
   musical check (cues.md's "Peaks").
-- `tools/tempo.py [key ...]`: each mapped track's loud sections' BPM from its log's kick period, with the fold drift, and
-  the main section (the top peak's) marked: its BPM is the track's `Kit.ClubLife.Tempo` (cues.md's "Tempo").
+- `tools/tempo.py [key ...]` (needs numpy; the other tools are the standard library's): each mapped track's loud
+  sections' BPM from its log's kick period, with the fold drift, and the main section (the top peak's) marked: its BPM
+  is the track's `Kit.ClubLife.Tempo` (cues.md's "Tempo").
 - `tools/rates.py`: the detector's drops and peaks a minute replayed on each ECLIPSE track's log (`<key>.csv`, b4's),
   against the cue maps' drops and the peaks the rig shows with them (the map's burst cues, and the detector's away from
   them), with the burst signal's rate (drops and peaks) for each set.
