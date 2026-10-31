@@ -48,11 +48,13 @@
 -- door symbol drawn in Led dots; dimmed by LedDim until lit. The rings and caps are decor (no collision or touch).
 -- An LED floor display (Kit.Lifts.Display; over every landing door and in every car): a black glass faceplate as wide
 -- as the door in its brass bezel (DisplayGlass, DisplayGlassBezel), and Display, the screen (Finish.LiftScreen) inset
--- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows), carrying a self-lit
--- SurfaceGui that LiftClient fills: ArrowBox, Kit.Display's arrow box (1 + ArrowTravel arrows tall) in the top band,
--- holding Up and Down, the arrow drawn in dots each way (LiftClient shows the car's way and steps it while the car
--- rides); Number, the floor in the LED digit face (Kit.Display.Font); Name, the floor's Korean and English names
--- smaller below (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
+-- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows) and, over a landing door,
+-- LiftFloor (that landing's floor), carrying a self-lit SurfaceGui that LiftClient fills: Field, behind the rest,
+-- Kit.Display's InvertField, clear until LiftClient fades it in for the inverted look (Kit.Lifts.InvertStates);
+-- ArrowBox, Kit.Display's arrow box (1 + ArrowTravel arrows tall) in the top band, holding Up and Down, the arrow
+-- drawn in dots each way (LiftClient shows the car's way and steps it while the car rides); Number, the floor in the
+-- LED digit face (Kit.Display.Font); Name, the floor's Korean and English names smaller below (LabelFont). Cool white
+-- (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -210,6 +212,10 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 	screen:SetAttribute("LiftCar", carName)
 	CollectionService:AddTag(screen, L.DisplayTag)
 	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dp.pps)
+	-- the inverted look's field, behind everything, clear until LiftClient fades it in
+	local field = frame(gui, "Field", 0, 0, 1, 1)
+	field.BackgroundColor3 = UI.InvertField
+	field.ZIndex = 0
 	local band, ar, nb, nm = dp.band, dp.arrow, dp.number, dp.name
 	-- the arrow's box: the top band tall and the arrow's width (its columns over its rows of its own height, which is
 	-- the box's over 1 + ArrowTravel), centred in the arrow's column; the arrows each way in it, one arrow tall, hidden
@@ -380,7 +386,9 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		out.panels[b] = { part = panel, buttons = buttons, prompt = prompt }
 	end
 	for i, door in doors do
-		display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0, L.CarName .. i, L.MAIN)
+		local screen = display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0,
+			L.CarName .. i, L.MAIN)
+		screen:SetAttribute("LiftFloor", floor)
 	end
 	flush(folder)
 	return out

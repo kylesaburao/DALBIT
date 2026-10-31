@@ -50,7 +50,7 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar; every Kit.Lifts.Hud and Kit.Lifts.Rumble
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, InvertStates; every Kit.Lifts.Hud and Kit.Lifts.Rumble
 --     entry. The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay, Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
@@ -59,8 +59,8 @@
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
 --     honoured only while the player's root is inside that car's Cab.
 --   Leaves (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a landing's) or LiftShut
---     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels (tagged
---     CallTag): Lit.
+--     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar, and LiftFloor (a
+--     landing's). Call panels (tagged CallTag): Lit.
 --   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab (the Scan).
 --     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
 --     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
@@ -490,7 +490,7 @@ local function clientSide(floors: { string })
 		config:SetAttribute("En_" .. key, f.en)
 	end
 	for _, name in {
-		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar",
+		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar", "InvertStates",
 	} do
 		config:SetAttribute(name, L[name])
 	end

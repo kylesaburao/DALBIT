@@ -2689,7 +2689,12 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 a brass bezel, cool white dot-matrix digits for the car's
                 floor and its dotted arrow (marching while the car rides), the
                 floor's Korean and English names below. Each car has the
-                same display inside, over its doors. No calls from inside a
+                same display inside, over its doors. While a car's doors
+                open or stand open (Kit.Lifts.InvertStates), its display
+                and the one over its door where it stands fade to the
+                inverted look: a solid cool white field, black digits,
+                arrow and names (Kit.Display.InvertField, InvertInk,
+                InvertFade; DECISIONS 5o-39). No calls from inside a
                 car: while a player's LiftCar attribute is set, their
                 client turns the call panels' prompts (tagged LiftCall)
                 off, and the server ignores a call they trigger
