@@ -167,16 +167,20 @@ test("a tap is a short, still press", function()
 end)
 
 test("the disc dims and takes no press in a lift car, and comes back at rest after", function()
-	local rest, ringRest = Kit.Display.LedDim, Kit.Display.RingTransparency
-	local label, ring, responds = PhotoRules.disc(true, rest, ringRest, M.DisabledTransparency)
-	near(label, M.DisabledTransparency, "label dimmed")
+	local rest = { role = "Secondary", ring = Kit.Display.RingTransparency }
+	local off = { role = "Disabled", ring = M.DisabledTransparency }
+	local role, ring, responds = PhotoRules.disc(true, rest, off)
+	truthy(role == "Disabled", "word Disabled in a car")
 	near(ring, M.DisabledTransparency, "ring dimmed")
 	truthy(not responds, "no press in a car")
-	truthy(M.DisabledTransparency > rest and M.DisabledTransparency > ringRest, "dimmer than at rest")
-	label, ring, responds = PhotoRules.disc(false, rest, ringRest, M.DisabledTransparency)
-	near(label, rest, "label at rest")
-	near(ring, ringRest, "ring at rest")
+	truthy(M.DisabledTransparency > Kit.Display.RingTransparency, "dimmer than at rest")
+	role, ring, responds = PhotoRules.disc(false, rest, off)
+	truthy(role == "Secondary", "word at rest")
+	near(ring, Kit.Display.RingTransparency, "ring at rest")
 	truthy(responds, "a press out of the car")
+	for _, r in { "Secondary", "Disabled" } do
+		truthy(table.find(string.split(Kit.Display.TextRoles, ","), r), r .. " is a text role")
+	end
 end)
 
 -- ---------------------------------------------------------------- the bookkeeping
@@ -306,16 +310,17 @@ test("every entry publishes as an attribute (a number, string, boolean or Color3
 	end
 end)
 
-test("the overlay's text reads on a phone and holds over a bright scene", function()
-	-- on a phone the HUD scale is MinScale; the hint at least 16 px at ReferenceHeight (the director's floor)
-	truthy(M.TextSize >= 16, "TextSize under 16")
-	truthy(M.HintTextSize == nil, "the hint at TextSize, as the buttons")
+test("the overlay's text reads on a phone and its plate hides the scene", function()
+	-- every overlay text is HudText's Control size; on a phone the HUD scale is MinScale
+	truthy(Kit.Display.ControlTextSize * Kit.Display.MinScale >= 16, "Control text under 16 px on a phone")
+	truthy(M.KeyHeight > Kit.Display.ControlTextSize, "a key taller than its text")
+	near(M.KeyHeight % Kit.Display.Unit, 0, "KeyHeight on the Unit grid")
 	truthy(M.PlateTransparency <= 0.1, "the plate near opaque")
-	truthy(M.KeyRingTransparency < Kit.Display.RingTransparency, "key rings brighter than the faint ring")
-	truthy(M.KeyHeight > M.TextSize, "a key taller than its text")
-	truthy(M.TextStrokeWidth > 0 and M.TextStrokeTransparency < 1, "a visible stroke round the letters")
-	truthy(M.TextStroke == Kit.Display.Glass, "the stroke is the plate's glass")
-	truthy(M.Faint == nil, "no fade over the overlay")
+	truthy(M.KeyRingTransparency < Kit.Display.RingTransparency, "key rings brighter than the resting ring")
+	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
+		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth" } do
+		truthy(M[gone] == nil, gone .. " is HudText's or measured now")
+	end
 end)
 
 test("the ranges hold together", function()
