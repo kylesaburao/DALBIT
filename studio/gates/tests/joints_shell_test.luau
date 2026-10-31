@@ -985,8 +985,9 @@ end
 -- Every block part pairs with its old self unchanged, except: the sloped guards (plumb ends), the
 -- void balustrade's glass at its corners and the south shoe at the SE corner (by GLASS_T / 2 steps
 -- of a shoe or glass), the facade's corner posts, the glass, sills and heads ending at a corner (by
--- half a post), and the fins (their roots); the one new block is the west inner guard's end. No
--- height changes but the sloped guards'. The lists printed are the snapshot rows to expect.
+-- half a post), and the fins (their roots); the west flight's waist stands COPLANAR_SET in from its
+-- steps' sides (5j-48); the one new block is the west inner guard's end. No height changes but the
+-- sloped guards'. The lists printed are the snapshot rows to expect.
 if old then
 	local function nm(path)
 		path = string.gsub(path, "^Root%.", "")
@@ -1037,14 +1038,24 @@ if old then
 				or near(d[5], Plan.GUARD_JOINT_E - Plan.LANDING_N))
 		end
 	end
+	-- the west waist: COPLANAR_SET in from the steps' sides on both, nothing else
+	local waist = by["MonolithicStair.WestWaist"]
+	local waistOk = waist and waist.n == 1
+	for _, c in changed do
+		if c.name == "MonolithicStair.WestWaist" then
+			local d = c.d
+			waistOk = waistOk and near(d[1], D.COPLANAR_SET) and near(d[4], -D.COPLANAR_SET) and near(d[2], 0)
+				and near(d[3], 0) and near(d[5], 0) and near(d[6], 0)
+		end
+	end
 	table.sort(unpaired)
-	check(#changed == #SLOPED + 4 + 1 + 3 and sloped == #SLOPED and glassN == 4 and shoeN == 1 and landingOk
-		and #unpaired == 2 and unpaired[1] == "new MonolithicStair.Guards.EastFlightInnerLanding"
+	check(#changed == #SLOPED + 4 + 1 + 3 + 1 and sloped == #SLOPED and glassN == 4 and shoeN == 1 and landingOk
+		and waistOk and #unpaired == 2 and unpaired[1] == "new MonolithicStair.Guards.EastFlightInnerLanding"
 		and unpaired[2] == "new MonolithicStair.Guards.WestFlightInnerEnd" and onGrid(changed, function(n)
-			return string.find(n, "Flight") ~= nil or string.find(n, "Landing") ~= nil
+			return string.find(n, "Flight") ~= nil or string.find(n, "Landing") ~= nil or n == "MonolithicStair.WestWaist"
 		end), "stair footprints: only the sloped guards, the landing U (a riser lower, its ends on the guard "
-		.. "joints), the balustrade's glass at three corners and its SE shoe move; the new blocks are the inner "
-		.. "guards' end and start pieces")
+		.. "joints), the balustrade's glass at three corners, its SE shoe and the west waist (COPLANAR_SET in from "
+		.. "the steps' sides) move; the new blocks are the inner guards' end and start pieces")
 	local fa, fb = facade(old.Facade), facade(Facade)
 	changed, unpaired = footprintChanges(partRecords(fa), partRecords(fb), nm)
 	lines, by = changeSummary(changed)

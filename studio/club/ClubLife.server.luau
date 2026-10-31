@@ -67,6 +67,7 @@ local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 local Claims = require(DalbitNpcs:WaitForChild("Claims"))
+local HouseRules = require(DalbitNpcs:WaitForChild("HouseRules"))
 local ClubSpots = require(DalbitNpcs:WaitForChild("ClubSpots"))
 local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
 
@@ -607,14 +608,20 @@ local function hinaLoop(npc)
 end
 
 -- ---------------------------------------------------------------- start
-local dancerLooks, hinaLook = {}, nil
+local dancerPool, hinaLook = {}, nil
 for _, look in ClubLooks.LOOKS do
 	if look.role == ClubLooks.DJ then
 		hinaLook = look
-	elseif look.role == ClubLooks.DANCER and #dancerLooks < C.Dancers then
-		table.insert(dancerLooks, look)
+	elseif look.role == ClubLooks.DANCER then
+		table.insert(dancerPool, look)
 	end
 end
+-- a look's presentation for HouseRules.roster: the build's head (women's and men's differ)
+local function presentation(look)
+	return look.head
+end
+-- C.Dancers of them, worn again past the pool: women and men keep the pool's share
+local dancerLooks = HouseRules.roster(dancerPool, C.Dancers, presentation, rng)
 
 if hinaLook then
 	local npc = spawnNpc(hinaLook)
@@ -666,10 +673,13 @@ for k, look in dancerLooks do
 	end
 end
 
--- the VIP floor's dancers, in EventLooks' looks (round again when there are fewer looks), each on a free VIP spot
-local vipLooks = EventLooks.LOOKS
-for k = 1, if #vipLooks > 0 then C.VipDancers else 0 do
-	local npc = spawnNpc(vipLooks[(k - 1) % #vipLooks + 1])
+-- the VIP floor's dancers, C.VipDancers of EventLooks' looks (HouseRules.roster: each look once before any twice,
+-- women and men keeping the pool's share), each on a free VIP spot (VipPreferred first)
+local vipLooks = if #EventLooks.LOOKS > 0
+	then HouseRules.roster(EventLooks.LOOKS, C.VipDancers, presentation, rng)
+	else {}
+for _, look in vipLooks do
+	local npc = spawnNpc(look)
 	if npc then
 		npc.area = vipArea
 		local spot = freeSpot(npc)
