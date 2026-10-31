@@ -545,7 +545,8 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 	local shared = {
 		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
-		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
+		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "SlidingAttribute", "FloorProbe",
+		"SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
 		"VipEventDancers",
@@ -591,6 +592,8 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	} do
 		eq(type(cfg[name]), "number", "the bench cfg's " .. name)
 	end
+	-- NpcWalk.slide marks the body with SlidingAttribute (the food's Setting claims no seat for a sliding diner)
+	eq(type(cfg.SlidingAttribute), "string", "the bench cfg's SlidingAttribute")
 	eq(type(cfg.FloorExclude), "table", "the bench cfg's FloorExclude (NpcWalk's raycasts and box checks)")
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
@@ -675,8 +678,9 @@ test("party spacing is the lifts' spot spacing", function()
 end)
 
 -- ---------------------------------------------------------------- timings
-test("Kit.Npc.ArriveLimit == LiftWait + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
-	eq(N.ArriveLimit, N.LiftWait + N.WalkPatience, "ArriveLimit")
+test("Kit.Npc.ArriveLimit == LiftWait + ArriveEntryWait + SettleHold + WalkPatience; JobCooldown > 0; ThinFloor <= Cap", function()
+	assert(N.ArriveEntryWait > 0, "ArriveEntryWait")
+	eq(N.ArriveLimit, N.LiftWait + N.ArriveEntryWait + L.SettleHold + N.WalkPatience, "ArriveLimit")
 	truthy(N.JobCooldown > 0, "JobCooldown is " .. tostring(N.JobCooldown))
 	truthy(N.ThinFloor <= N.Cap, string.format("ThinFloor %s exceeds Cap %s", tostring(N.ThinFloor), tostring(N.Cap)))
 end)
