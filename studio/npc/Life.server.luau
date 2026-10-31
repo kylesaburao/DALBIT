@@ -57,9 +57,9 @@
 -- only stops them until the house has thinned to the new ceiling (Population.settle keeps the leavers' ceiling at the
 -- old level till then), so nobody is sent home or removed for it.
 -- The club event (phase 5q): while ServerStorage.<Kit.Npc.Event.folder>'s Event attribute is true, EventDancers
--- event-only dancers for the pit and VipEventDancers for the VIP floor (its spots ClubLife's VIP dancers share: Kit's
--- VipFloor, VipLane, VipClear) arrive as ECLIPSE parties (Population.eventArrival, EventGap apart), by lift and
--- through the club's flush door and vestibule as its customers do, in EventLooks' looks
+-- event-only dancers for the pit and VipEventDancers for the VIP floor (the dance inlay's tile centres, the spots
+-- ClubLife's VIP dancers share: Plan's CLUB_VIP_DANCE_SPOTS) arrive as ECLIPSE parties (Population.eventArrival,
+-- EventGap apart), by lift and through the club's flush door and vestibule as its customers do, in EventLooks' looks
 -- (ServerScriptService.DalbitClub.EventLooks); they stay dancing, outside the customer ceiling and the leavers, till
 -- Event turns false, then leave as any club party does (regroup inside the club's door, the lobby, a lift down) and
 -- are removed out of sight. The folder's EventDancers attribute carries the count of them alive (written each pass).
@@ -329,11 +329,10 @@ end
 -- the club: its pit spots (shared with ClubLife), the DJ console the dancers face, and where a leaving party regroups:
 -- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
 local spots = ClubSpots.spots(Plan, Kit.world, C)
--- the dancing spot sets, each { spots, key (a spot's key in Claims), usable ({ [i] = true }, or nil for all) }: the
--- pit's, and the VIP floor's (ClubSpots.vipSpots, shared with ClubLife's VIP dancers) for the club event's VIP party,
--- those VipClear from a VIP seat's approach, found again with the seat groups
-local PIT = { spots = spots, key = ClubSpots.key, usable = nil }
-local VIP = { spots = ClubSpots.vipSpots(Plan, Kit.world, C), key = ClubSpots.vipKey, usable = {}, of = nil }
+-- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
+-- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for the club event's VIP party
+local PIT = { spots = spots, key = ClubSpots.key }
+local VIP = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
 local function spotSet(p)
 	return if p.vip then VIP else PIT
 end
@@ -700,33 +699,12 @@ local function spotClear(set, i, roots)
 	return true
 end
 
--- the VIP floor's usable spots, for the seat groups found now: those VipClear from every VIP ledge seat's approach
-local function vipUsable()
-	if VIP.of == groups then
-		return
-	end
-	local approaches = {}
-	for _, seat in clubSeats do
-		local x, y = planOf(seat.Position)
-		local v = Plan.VIP_LEDGE
-		if x >= v[1] and x <= v[3] and y >= v[2] and y <= v[4] then
-			for _, a in NpcWalk.approaches(seat, cfg) do
-				table.insert(approaches, a)
-			end
-		end
-	end
-	VIP.usable, VIP.of = ClubSpots.clearOf(VIP.spots, approaches, C.VipClear), groups
-end
-
--- the free spots of a set (the pit's when none is given): usable, unclaimed, no player standing on them
+-- the free spots of a set (the pit's when none is given): unclaimed, no player standing on them
 local function freeSpots(set)
 	set = set or PIT
-	if set == VIP then
-		vipUsable()
-	end
 	local roots, out = NpcWalk.playerRoots(), {}
 	for i in set.spots do
-		if (not set.usable or set.usable[i]) and Claims.isFree(set.key(i)) and spotClear(set, i, roots) then
+		if Claims.isFree(set.key(i)) and spotClear(set, i, roots) then
 			table.insert(out, i)
 		end
 	end

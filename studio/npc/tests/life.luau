@@ -95,6 +95,8 @@ local PLAN = {
 	SECURITY_PODIUM = { 149, 159, 153, 162 },
 	COAT_CHECK = { 148, 178, 160, 181 },
 	VIP_RISE = 1,
+	CLUB_VIP_DANCE_SPOTS = { { 180, 107 }, { 184, 107 }, { 188, 107 }, { 192, 107 }, { 180, 111 }, { 184, 111 },
+		{ 188, 111 }, { 192, 111 } },
 }
 
 -- standing places checked against the plan: a 1.2x body reaches about this far from its middle
@@ -485,46 +487,16 @@ test("ClubSpots: ECLIPSE's pit and its 85 spots, as ClubLife lays them out", fun
 	eq(ClubSpots.key(12), "Pit:12")
 end)
 
-test("ClubSpots.vipGrid: row by row from the south, each from the west, the lane's columns skipped", function()
-	-- a 0..8 by 0..4 rect at spacing 2, lane 3..5 (open: x 3 and 5 would stay, but the grid is at 0, 2, 4, 6, 8)
-	same(ClubSpots.vipGrid({ 0, 0, 8, 4 }, { 3, 5 }, 2),
-		"(0,0) (2,0) (6,0) (8,0) (0,2) (2,2) (6,2) (8,2) (0,4) (2,4) (6,4) (8,4)")
-	-- a column on the lane's edge stays
-	same(ClubSpots.vipGrid({ 0, 0, 4, 0 }, { 2, 3 }, 2), "(0,0) (2,0) (4,0)")
-end)
-
-test("ClubSpots: the VIP floor's 32 spots on the ledge, clear of the booths, the stools and the gap's walk", function()
-	-- Kit.ClubLife.VipFloor and VipLane from Plan's VIP data (VIP_LEDGE 166..206 x 82..126, booths 16 deep from y 82,
-	-- stools at y 121 of half 1.1, the gap 186..192) with SpotInset 2, ApproachGap 1.5 and SpotSpacing 4:
-	-- x 166 + 2 = 168 to 206 - 2 = 204; y 82 + 16 + 1.5 + 2 = 101.5 to 121 - 1.1 - 1.5 - 2 = 116.4; lane 184..194
-	local cfg = { VipFloor = { 168, 101.5, 204, 116.4 }, VipLane = { 184, 194 }, SpotSpacing = 4 }
+test("ClubSpots: the VIP floor's 8 spots, the dance inlay's tile centres in Plan's order, on the ledge", function()
 	local spots = ClubSpots.vipSpots(PLAN, function(x, y, z)
 		return { x, y, z }
-	end, cfg)
-	-- columns 168, 172, 176, 180, 184 and 196, 200, 204 (188 and 192 in the lane); rows 101.5, 105.5, 109.5, 113.5
-	eq(#spots, 32, "the VIP floor's spots")
-	same({ spots[1] }, "(168,101.5)", "the first: the south row's westmost")
-	same({ spots[5] }, "(184,101.5)", "the lane's west edge kept")
-	same({ spots[6] }, "(196,101.5)", "past the lane")
-	same({ spots[32] }, "(204,113.5)", "the last: the north row's eastmost")
-	eq(spots[1][3], 1, "on the ledge, VIP_RISE up")
+	end)
+	eq(#spots, 8, "the VIP floor's spots")
+	same(spots, "(180,107) (184,107) (188,107) (192,107) (180,111) (184,111) (188,111) (192,111)", "Plan's order")
 	for i, p in spots do
-		truthy(p[2] - BODY > 98 + 1.5, "spot " .. i .. " clear of the booths' fronts and their approach")
-		truthy(p[2] + BODY < 121 - 1.1 - 1.5, "spot " .. i .. " clear of the stools and their approach")
-		truthy(p[1] + BODY < 186 or p[1] - BODY > 192, "spot " .. i .. " clear of the gap's walk")
-		truthy(p[1] - BODY > 166 and p[1] + BODY < 206, "spot " .. i .. " on the ledge")
+		eq(p[3], 1, "spot " .. i .. " on the ledge, VIP_RISE up")
 	end
 	eq(ClubSpots.vipKey(7), "Vip:7")
-end)
-
-test("ClubSpots.clearOf: the points further than the gap across the floor from every avoided point", function()
-	local pts = { { X = 0, Y = 0, Z = 0 }, { X = 3, Y = 9, Z = 0 }, { X = 10, Y = 0, Z = 10 } }
-	local out = ClubSpots.clearOf(pts, { { X = 0, Y = 5, Z = 1 }, { X = 3, Y = 0, Z = 2.5 } }, 2)
-	eq(out[1], nil, "1 across the floor from the first: dropped (height ignored)")
-	eq(out[2], true, "2.5 from the second: kept")
-	eq(out[3], true, "far from both: kept")
-	local edge = ClubSpots.clearOf({ { X = 2, Y = 0, Z = 0 } }, { { X = 0, Y = 0, Z = 0 } }, 2)
-	eq(edge[1], nil, "exactly the gap away: dropped")
 end)
 
 -- ---------------------------------------------------------------- totals

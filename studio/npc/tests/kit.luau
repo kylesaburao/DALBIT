@@ -393,7 +393,7 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
-		"VipEventDancers", "VipFloor", "VipLane", "VipClear",
+		"VipEventDancers",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
@@ -422,16 +422,34 @@ test("the club event: its parties go to club venues, its dancers and gap are set
 	end
 end)
 
-test("the VIP floor: on the VIP ledge, its lane over the rail's gap, room for its dancers", function()
+test("the VIP floor: the dance inlay on the VIP ledge, a tile for every VIP dancer, the preferred spots first", function()
 	local Plan = require("./.kitcheck/Plan")
-	local f, v, lane = CL.VipFloor, Plan.VIP_LEDGE, CL.VipLane
+	local f, v = CL.VipFloor, Plan.VIP_LEDGE
+	eq(f, Plan.CLUB_VIP_DANCE, "VipFloor is Plan.CLUB_VIP_DANCE")
 	truthy(f[1] > v[1] and f[3] < v[3] and f[2] > v[2] and f[4] < v[4], "VipFloor inside VIP_LEDGE")
-	truthy(f[1] < f[3] and f[2] < f[4], "VipFloor a rect")
-	truthy(lane[1] < Plan.VIP_GAP[1] and lane[2] > Plan.VIP_GAP[2], "VipLane covers VIP_GAP")
 	local spots = ClubSpots.vipSpots(Plan, function(x, y, z)
 		return { x, y, z }
-	end, CL)
-	truthy(#spots >= CL.VipDancers + CL.VipEventDancers, "spots for the VIP dancers and the event's: " .. #spots)
+	end)
+	eq(#spots, #Plan.CLUB_VIP_DANCE_SPOTS, "a spot per inlay tile")
+	for i, p in spots do
+		truthy(p[1] > f[1] and p[1] < f[3] and p[2] > f[2] and p[2] < f[4], "spot " .. i .. " on VipFloor")
+	end
+	-- every VIP dancer live at once (the always-on and the event's) has a tile
+	truthy(CL.VipDancers + CL.VipEventDancers <= #spots,
+		"VipDancers + VipEventDancers (" .. CL.VipDancers + CL.VipEventDancers .. ") within the " .. #spots .. " spots")
+	truthy(#CL.VipPreferred >= CL.VipDancers, "a preferred spot for each always-on VIP dancer")
+	local seen = {}
+	for _, i in CL.VipPreferred do
+		truthy(spots[i] ~= nil and not seen[i], "VipPreferred " .. i .. " a distinct spot")
+		seen[i] = true
+	end
+	-- no spot within a dancer's room (half a SpotSpacing) of a VIP seat's approach (ApproachGap past its edge): the
+	-- inlay keeps that clear of the booths' open fronts and the rail stools
+	local room = CL.ApproachGap + CL.SpotSpacing / 2
+	for i, p in spots do
+		truthy(p[2] - (Plan.VIP_BOOTH_Y + Plan.BOOTH) > room, "spot " .. i .. " clear of the booths' approaches")
+		truthy(Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF - p[2] > room, "spot " .. i .. " clear of the stools' approaches")
+	end
 end)
 
 test("the NPCs walk at their walking paces: each under RunSpeed, and the walk and run both have ids", function()
