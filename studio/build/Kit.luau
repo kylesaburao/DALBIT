@@ -98,6 +98,8 @@ Kit.Palette = {
 	                                                   -- cabana cream so the seats read against the pale Oak
 	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
 	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
+	SealRed = { M.SmoothPlastic, rgb(178, 40, 30) },   -- the calligraphy scrolls' seals (낙관) only (the user, brief 21
+	                                                   -- item 18): a vermilion that still reads red in HWA's low light
 	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
 	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
 	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
@@ -2399,7 +2401,10 @@ Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on t
 -- seat's Fabric)
 Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
 Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
-Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- water pitchers
+-- every grill's well plate: a dark charcoal steel a shade over the cabinet's Hood black, so the well still reads as
+-- metal (the user, brief 22 item 24; Kit.Finish.LiftDoorDark is the dark Metal precedent)
+Kit.Finish.GrillWell = { M.Metal, rgb(48, 48, 50) }
 Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
 -- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
 Kit.Finish.DiningBench = Kit.Palette.Oak
@@ -4741,8 +4746,13 @@ function Joint.coplanar(records, opts)
 	local buckets, nFaces = {}, 0
 	-- per normal key, per axis: the least and greatest of its faces' normals (lo, hi) and of their sizes (absLo, absHi)
 	local spread = {}
+	-- the string keys' numbers (the normal's, the slab's) have "+ 0": a negated axis carries -0 components, and a
+	-- face's offset can come out -0, which round and floor keep and tostring writes "-0", a bucket apart from its
+	-- 0 twin (and one no lookup reaches, as slab + ds comes out 0). The cell keys floor c +- e with e at least tol,
+	-- never -0, and the levelGrids' number keys hold -0 and 0 as one
 	local function nkey(n)
-		return math.round(n[1] / tol) .. "," .. math.round(n[2] / tol) .. "," .. math.round(n[3] / tol)
+		local x, y, z = math.round(n[1] / tol) + 0, math.round(n[2] / tol) + 0, math.round(n[3] / tol) + 0
+		return x .. "," .. y .. "," .. z
 	end
 	local faces = {}
 	for idx, r in records do
@@ -4755,7 +4765,7 @@ function Joint.coplanar(records, opts)
 					local f = { rec = idx, n = n, c = c, u = r.axes[j], v = r.axes[k], hu = r.size[j] / 2,
 						hv = r.size[k] / 2, d = vdot(n, c) }
 					f.key = nkey(n)
-					f.slab = math.floor(f.d / tol)
+					f.slab = math.floor(f.d / tol) + 0
 					nFaces += 1
 					f.id = nFaces
 					table.insert(faces, f)
@@ -5370,6 +5380,11 @@ Kit.ClubLife = {
 	StickLightColor = Kit.LightColorUv, -- the accent's light colour, as the door leak and the pars
 	StickLightRange = 4,        -- studs: a small glow round the hands, not a floor light
 	StickLightBrightness = 0.5, -- dim: one per dancer (in the right-hand stick), never shadowed
+	-- inside ECLIPSE (clubBox, vestibule included) every stick takes ClubRig's wash colour (StickColor, below, and
+	-- StickLightColor are the colours it fades back to outside)
+	StickFade = 0.6,            -- seconds a stick takes to fade between its own colour and the wash across the boundary
+	StickScan = 1,              -- seconds between the client's looks for sticks (StickColor, each client)
+	StickWashAttribute = "WashColor", -- the client-local attribute ClubRig writes on ReplicatedStorage.ClubLife: its wash
 	-- the chance a crowd dancer who is no clubber picks the sticks up as a dancing stint starts, keeping them for the
 	-- stint: a few lit hands across a normal night's floor (about one dancer in seven), about one in three in the
 	-- event, its peak night (ClubDance.stickChance). A stint already running when the event starts keeps its draw;
@@ -5697,6 +5712,8 @@ Kit.ClubLife.BounceDepth = 0.08
 Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
+-- the sticks' own colour outside ECLIPSE, the Neon stick's (StickFinish is { material, colour }); the clients read it
+Kit.ClubLife.StickColor = Kit.ClubLife.StickFinish[2]
 -- no bounce for the DJs' deck loops: their hands work the decks or rest on the console's top, and the root's dip would
 -- sink them into it; each gear loop dips on the beat itself (studio/anim/build_anims.py checks every gear loop is here)
 Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
@@ -5737,12 +5754,14 @@ do
 	for _, name in CL.BounceSkip do
 		assert(CL.Anim[name], "Kit.ClubLife.BounceSkip." .. name .. ": not a Kit.ClubLife.Anim key")
 	end
+	assert(CL.StickFade > 0 and CL.StickScan > 0, "Kit.ClubLife.StickFade, StickScan: not positive seconds")
 	CL.Client.BounceSkip = table.concat(CL.BounceSkip, ",")
 	-- for the clients' DanceTempo and DanceBounce (attributes hold no tables: HardCycle as name=beats, BounceSkip
 	-- comma-joined)
 	CL.Client.HardCycle = table.concat(joined, ",")
 	for _, key in { "MaxRate", "DoubleStep", "LockGain", "LockClamp", "LockTick", "LockTolerance", "BounceDepth", "BounceAttack",
-		"BounceDecay", "BounceScan", "CrowdFolder" } do
+		"BounceDecay", "BounceScan", "CrowdFolder", "StickName", "StickFade", "StickScan", "StickWashAttribute",
+		"StickColor", "StickLightColor" } do
 		CL.Client[key] = CL[key]
 	end
 end
@@ -6951,7 +6970,8 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down): the way's arrow
+	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
+	-- a one-way panel's row centred): the way's arrow
 	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
 	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
 	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
@@ -7118,13 +7138,13 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
 -- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
 -- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
--- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
--- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
--- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
--- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
--- spans), too little to park a sliding leaf in.
+-- floors and call panels, no party tickets, only Lifts.depart's rider tickets), the passenger lifts' stationary ride and
+-- teleport (README section 22); anyone may ride. Runners load trays onto its rack on one floor and servers unload
+-- them on another (ServiceLift). Its landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise
+-- into the wall over the door by DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door
+-- (SVC_LIFT against the doors' spans), too little to park a sliding leaf in.
 Kit.Lifts.Service = {
-	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute; Lifts.depart's bank for a rider)
 	CarName = "ServiceLift",    -- its car's model and state name
 	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
 	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
@@ -7861,11 +7881,21 @@ Kit.Npc = {
 	-- which role may take which job (Service.takeAs; a Kit.Npc.Staff role): the servers wait tables and carry
 	-- trays, the cooks cook, the pass plates, and the pass or a runner (a server flagged runner in the roster, who
 	-- also covers Food.Kitchen.Zone) loads the service lift, so the pass does not hold up the plating with every
-	-- lower-floor tray. A clocked-in player (6c) takes a job by the role they work
+	-- lower-floor tray. A bartender whose roster entry covers a bar's lane (Food.Kitchen.Bar) makes that bar's drinks
+	-- at its post (Plate) and carries them to the seat (Carry); one with no zones keeps its post's work loop. A
+	-- clocked-in player (6c) takes a job by the role they work
 	JobRoles = {
-		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true }, Carry = { Server = true },
-		Cook = { Cook = true }, Plate = { Pass = true }, Lift = { Pass = true, Server = true },
+		Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+		Carry = { Server = true, Bartender = true },
+		Cook = { Cook = true }, Plate = { Pass = true, Bartender = true }, Lift = { Pass = true, Server = true },
 	},
+	-- job priorities (Service: the higher is taken first, then the oldest): an NPC party's jobs and tickets; a player's
+	-- tickets, always ahead of the NPCs' (decisions 13 and 45); a player's check (FoodBus.bill) above every other job
+	-- (the director, brief 22: a guest's bill beats clearing and carrying). A worker with nothing in hand, walking to a
+	-- job (to a pickup, waiting at one, or to a table) or back to its post, turns for a waiting job above Player's and
+	-- above its own (the bill), dropping its job back open (Staff.update); a player's ticket turns nobody, so the NPCs'
+	-- trays keep moving at a full house
+	Priority = { Party = 0, Player = 1, Bill = 2 }, -- Party stays 0: Service.post's default for a job with none given
 	GreetTime = 3,              -- the host's bow and line, one arrival at a time
 	-- the seat reserve (the user's round 1: players always get seats) and the thinning (round 3)
 	Cap = 47,                   -- NPC customers at most (brief 14 §5 item 8)
@@ -8005,8 +8035,9 @@ Kit.Npc = {
 	-- the staff (the user's round 2 roster and brief 14 §5 item 8's: two more main-floor servers, a third lower
 	-- server, a second bartender at the glass bar and at ECLIPSE's service bar). name; role: Host, Server or a post's
 	-- worker; post: a key of the Life script's posts (from Plan), staff sharing one spread along it in this order;
-	-- zones (servers): the service areas covered; pickup (servers): where a tray is fetched (Pass: the kitchen pass's
-	-- dining side; ServiceLift: in front of the lower service lift door); work (posted staff): a key of Work; look: the
+	-- zones (servers): the service areas covered, and for a bartender its bar's lane (Food.Kitchen.Bar); pickup (servers
+	-- and lane bartenders): where a tray is fetched (Pass: the kitchen pass's dining side; ServiceLift: in front of the
+	-- lower service lift door; Cart: the terrace cart's, where Plan has it); work (posted staff): a key of Work; look: the
 	-- uniform, a key of HouseLooks.STAFF, its looks worn in roster order and again by the staff furthest from their
 	-- wearers (HouseRules.staffLooks); runner (servers): also loads the service lift (JobRoles)
 	-- (the user's round 2: HWA front of house in black with a long charcoal apron, the host in a black suit, the
@@ -8556,7 +8587,11 @@ Kit.Seats = {
 	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
 	-- whose "Seat" parts are plain Parts) has no Seat
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
-	Name = "SitPrompt",         -- the prompt's name in its seat
+	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
+	                            -- prompts by it: SeatClient)
+	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
+	-- seated player sees no sit prompt
+	ClientAttribute = "SitPromptName",
 	ActionText = "Sit",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
@@ -8776,6 +8811,7 @@ Kit.Food = {
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {
 		Zone = "Kitchen",       -- the service zone of the cooks' and the pass's jobs: the cooks and the pass cover it
+		Priority = Kit.Npc.Priority, -- a ticket's jobs: Player for a player's ticket, else Party
 		OpenOrders = 3,         -- orders a table may have released at once (decision 13, "a few"): a first round, a
 		                        -- top-up and a dessert; more queue on the rail
 		-- the item classes the menu maps its items to: cook (seconds a cook takes; none for a fast class, which goes
@@ -8812,8 +8848,16 @@ Kit.Food = {
 			Plate = { chance = 0.5, perGuest = 0.25 },
 			Stew = { chance = 0.4, perGuest = 0.25 },
 		},
+		-- the bars' lanes (decisions 19, 24, 29; Kitchen.lane): at a place with a bar (Kit.Food.Menu.BarPlaces) what its
+		-- bar makes (Kit.Food.Menu.BarClasses) is a ticket in the lane Prefix .. place, made at the bar (a Plate job, no
+		-- cook or lift stage) and carried to the seat (a Carry), both jobs in that lane's zone, taken by Role (a
+		-- Kit.Npc.JobRoles role covering the lane in its roster zones). Places and Classes are set below from the menu
+		Bar = {
+			Prefix = "Bar:",
+			Role = "Bartender",
+		},
 	},
-	-- The food models' sizes and finishes (ServerScriptService.DalbitFood.FoodModels). Sizes are studs; most hang off
+	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
 	-- the Detail value of the prop the model replaces, so a model drops into the same footprint.
 	Models = (function()
 		local P, D = Kit.Palette, Kit.Detail
@@ -9127,16 +9171,19 @@ Kit.Food = {
 		Categories = "GRILL,SETS,PLATES,DRINKS,DESSERTS,SIGNATURE,AFTER DARK", -- the panel's chips, in order (decision 38; AFTER DARK, 6c-design 31, is a tab MenuData.tabs gates and shows on UMBRA's tablet only)
 		Classes = "Drink,Banchan,Plate,Stew,Dessert,MeatThin,MeatThick,Set", -- the kitchen classes a ticket's jobs follow
 		Places = "Grill,Trench,GlassBar,Umbra,Eclipse,Cart,Jeongja", -- where an item may be ordered: the tablets' Place values (decision 30)
+		BarPlaces = "GlassBar,Umbra,Eclipse,Cart", -- the places with a bar of their own (decisions 24, 29): the glass bar,
+		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
+		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
+		                    -- (decision 19)
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
-		-- the remotes: the folder, the Configuration and the five RemoteEvents (ReplicatedStorage.DalbitFood)
+		-- the remotes: the folder, the Configuration and its RemoteEvents (ReplicatedStorage.DalbitFood)
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
-		RemoteRefill = "Refill",     -- client to server: the table's key
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
@@ -9150,14 +9197,12 @@ Kit.Food = {
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
-		RefillGap = 10,     -- seconds between one player's banchan refills: a refill takes the kitchen longer than this
 		CheckGap = 10,      -- seconds between one player's checks
 		GiftGap = 5,        -- seconds between one player's gifts: a gift order is a whole ticket for another table
 		GiftMaxTargets = 60, -- tables the server lists for a gift: the nearest numbers first
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
-		RefillText = "REFILL BANCHAN",
 		CheckText = "CHECK",
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
@@ -9244,6 +9289,17 @@ Kit.Food = {
 		-- from the top's edge (its slab's width: the foot and the slab stay on the top), turned as a diner facing that
 		-- end. Tuned in Play
 		TabletInset = Kit.Detail.HOST_TABLET_W,
+		-- a tablet place (decisions 24-30; a place with no grill: the glass bar, UMBRA, ECLIPSE, the cart, the jeongja): an
+		-- Attachment named TabletPlaceName and tagged TabletPlaceTag, anywhere in the Workspace; its WorldCFrame is the
+		-- tablet's foot centre turned as its diners face (a grill's TabletAt), its TabletPlaceAttribute a
+		-- Kit.Food.Menu.Places entry (the menu it lists), its TabletPlaceKeyAttribute its key (unique among the grills
+		-- and places: its orders' table key), and its ObjectValue TabletPlaceSeats names its seats (a Folder of
+		-- ObjectValues to the Seats, a grill's Kit.Grills.SeatList shape, or a Folder or Model holding the Seats)
+		TabletPlaceTag = "DalbitTabletPlace",
+		TabletPlaceName = "TabletPlace",
+		TabletPlaceAttribute = "Place",
+		TabletPlaceKeyAttribute = "Key",
+		TabletPlaceSeats = "Seats",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
@@ -9364,6 +9420,87 @@ Kit.Food = {
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
+-- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
+-- grill piece; each client builds an entry in full while its table is near (same floor, within Radius) and simple
+-- otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail, FoodRecipes and the TableDetailClient script).
+do
+	local E, T, M, P = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Models, Kit.Palette
+	local D = {}
+	D.Radius = 50 -- studs from the player to a table's centre within which it is built in full (the user's DetailRadius)
+	D.Hysteresis = 10 -- a near table goes simple only past Radius + Hysteresis: a step or two back and forth at the edge
+	                  -- swaps nothing
+	D.ScanSeconds = T.Tick -- seconds between the client's near and far scans (not per frame): the runtime's own beat
+	D.ClientFolder = "DalbitDetail" -- Workspace.<ClientFolder>: the models a client builds, its own, never replicated
+	-- an entry's attributes (TableItems), the table folders' and the client models'. Level, Fill, FoodKind, FoodItem,
+	-- MeatClass, Pieces, GiftFrom and GiftName are the runtime's names; Cut and Class are as Grill.ATTR names them (the
+	-- pure Grill takes no Kit; tests/food.luau checks they agree)
+	D.Attr = {
+		Recipe = "Recipe",   -- the TableDetail recipe that builds the entry
+		Pivot = "Pivot",     -- a CFrame: the piece's foot, turned as Kit.yaw turns a plan yaw
+		Seed = "Seed",       -- the random seed of its build, so every client builds the same piece
+		Held = "Held",       -- true while a server copy of it is in a diner's hand (the clients hide it)
+		Food = "Food",       -- a banchan's food: an index into Kit.Finish.Banchan
+		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
+		Cut = "Cut", Class = "Class",
+		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
+		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point
+		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
+		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
+		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
+	}
+	D.SeatRef = "Seat" -- an entry's ObjectValue naming its diner's Seat
+	-- the flair slots the food's recipes wear (6c's set keys, Setting.equip's): the place glass a Cup, the plate a Plate
+	D.CupSlot, D.PlateSlot = "Cup", "Plate"
+	-- a grill piece's slab (the server's one Part per piece, the far recipe): the cut's L by W by the cut's own
+	-- thickness (its crusts and bands), so the near meat built on it fills it and its flip turns about the meat's middle
+	D.SlabT = {}
+	for name, cut in M.Cuts do
+		local t = 2 * cut.SideT
+		for _, band in cut.Bands do
+			t += band[2]
+		end
+		D.SlabT[name] = t
+	end
+	-- the simple recipes far off: one plain part each, sized from the full model's values, in its main finish (a
+	-- Kit.Food.Models finish: a Palette entry or a composition FoodModels resolves)
+	D.Simple = {
+		Plate = { R = M.Plate.R + M.Plate.BeadT, H = M.Plate.T, Finish = M.Finish.Ceramic },
+		Banchan = { R = M.Banchan.R + M.Banchan.Lip.T - M.Banchan.WallT, H = M.Banchan.H, Finish = M.Finish.Ceramic },
+		SojuGlass = { R = M.Shot.R, H = M.Shot.H, Finish = M.Finish.Glass },
+		BeerGlass = { R = M.BeerGlass.R, H = M.BeerGlass.H, Finish = M.Finish.Glass },
+		SojuBottle = { R = M.Soju.R, H = M.Soju.H, Finish = P.SojuGlass },
+		StewPot = { R = M.Pot.R, H = M.Pot.H, Finish = M.Finish.Pot },
+		-- the stone slab and its inset, one part; a slab per raw piece on it
+		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
+	}
+	Kit.Food.Detail = D
+end
+do
+	-- the bars' lanes (Kit.Food.Kitchen.Bar): the menu's bar places as a set, and its bar classes as the kitchen's
+	local Bar, V, T = Kit.Food.Kitchen.Bar, Kit.Food.Menu, Kit.Food.Table
+	local places, barClasses = string.split(V.Places, ","), string.split(V.BarClasses, ",")
+	Bar.Places, Bar.Classes = {}, {}
+	for _, place in string.split(V.BarPlaces, ",") do
+		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
+		Bar.Places[place] = true
+	end
+	for _, class in barClasses do
+		local kitchen = T.KitchenClass[class]
+		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
+		assert(not Kit.Food.Kitchen.Classes[kitchen].cook, "Kit.Food.Kitchen.Bar: a bar has no cook for " .. kitchen)
+		Bar.Classes[kitchen] = true
+	end
+	-- the kitchen routes by its classes, so a kitchen class is the bar's for every menu class mapped to it, or for none
+	for class, kitchen in T.KitchenClass do
+		assert(not Bar.Classes[kitchen] or table.find(barClasses, class),
+			"Kit.Food.Menu: " .. class .. " shares the bar's kitchen class " .. kitchen)
+	end
+	local roles = Kit.Npc.JobRoles
+	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
+end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
@@ -9380,6 +9517,111 @@ do
 	for _, state in string.split(V.States, ",") do
 		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
 	end
+end
+
+-- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
+-- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
+-- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
+-- centre (the tongs and scissors on their rest, the banchan, the lettuce basket); delivered food takes the free spots
+-- left (Setting.spot). Pieces are FoodModels' where it has them (plate, banchan, the glass) and SettingModels' for the
+-- rest. Sizes are studs at avatar scale (a plate's radius Kit.Detail.PLATE_R).
+Kit.Food.Setting = {
+	-- the table's layout (SettingLayout): every piece and delivered item a circle on the top, Gap clear of the others
+	-- and of the grill's pan by its rim (Kit.Detail.RIM_T); free spots come from a square grid Pitch apart, nearest the
+	-- grill first; a spot is on the top when rays from Lift above the top, reaching Drop below it, meet an up-facing
+	-- face at its centre and at Rays points round its rim, each at most TopTolerance above the top and TopStep plus
+	-- TopTolerance below it (a table number, the grill, an edge or a gap fails it); a piece stands on the highest face
+	-- under it
+	Gap = 0.06,
+	RimT = Kit.Detail.RIM_T,
+	Pitch = 0.2,
+	Lift = 0.3,
+	Drop = 0.3,
+	TopTolerance = 0.03,
+	-- the table's border band sits this far under the field (Furniture.wellTop: TopBorder tops out 2 INLAY_STEP under
+	-- TopField); a 2-top's field is too narrow past the grill for the centre without it
+	TopStep = 2 * Kit.Detail.INLAY_STEP,
+	Level = 0.9, -- a face counts as the top when its normal's up part is at least this (about 25 degrees off level)
+	Rays = 8,
+	-- the centre: Banchan dishes at a table; at the communal trench TrenchBanchan dishes for every TrenchStools stools
+	-- (decision 43: "banchan every few stools"; the user, brief 22 item 15: 3 for 2)
+	Banchan = 6,
+	-- a table of at most SmallSeats seats takes SmallBanchan (the user, brief 22 item 21: a 2-top's top fits 3 standard
+	-- dishes beside the tool tray and the basket)
+	SmallSeats = 2,
+	SmallBanchan = 3,
+	TrenchBanchan = 3,
+	TrenchStools = 2,
+	BanchanItem = Kit.Food.Table.KitchenClass.Banchan, -- the FoodItem of the setting's dishes (an NPC refill's item)
+	-- a place round its plate, seen by the diner: the utensils on the right lying toward the grill, the glass on the
+	-- left toward the grill, the dipping dish on the left toward the diner (Fore: how far toward the grill or the diner,
+	-- a share of the plate's radius); a piece that will not fit there tries the other side
+	Fore = 0.5,
+	Pieces = {
+		-- Korean flat stainless chopsticks: a grip and a tapered tip each, a fine band near the top
+		Chopsticks = { L = 0.95, GripW = 0.045, TipW = 0.025, T = 0.018, GripShare = 0.42, Gap = 0.025,
+			BandAt = 0.06, BandL = 0.03 },
+		-- the long stainless spoon: an oval bowl (two overlapping discs) on a neck widening to the handle's end
+		Spoon = { L = 0.95, BowlR = 0.075, BowlStep = 0.035, BowlT = 0.02, NeckW = 0.028, EndW = 0.045, T = 0.016,
+			NeckShare = 0.25, NeckBowl = 0.8 }, -- NeckBowl: the bowl's narrower disc, toward the neck, a share of BowlR
+		-- the ceramic utensil rest under the eating ends (Under: its place from their tips, a share of their length): a
+		-- bar with a raised end each side
+		Rest = { L = 0.3, W = 0.07, H = 0.03, EndL = 0.05, EndH = 0.02, Under = 0.2 },
+		-- the dipping dish: two round wells joined, sesame oil with salt in one, a mound of ssamjang in the other
+		Dish = { R = 0.13, H = 0.05, FloorT = 0.015, Bridge = 0.12, OilR = 0.1, OilT = 0.008, SaltR = 0.012, Salt = 4,
+			MoundR = { 0.085, 0.055 }, MoundT = 0.022, Seeds = 3, SeedL = 0.022, SeedW = 0.012 },
+		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
+		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
+		Tongs = { L = 1, ShaftW = 0.06, HeadW = 0.09, HeadShare = 0.3, T = 0.02, Spread = 6, HingeR = 0.035,
+			Ridges = 3, RidgeW = 0.015, RidgeH = 0.008 },
+		Scissors = { L = 0.7, BladeW = 0.05, TipW = 0.02, T = 0.015, BladeShare = 0.55, Open = 10, PivotR = 0.02,
+			LoopR = 0.07, LoopT = 0.018, LoopN = 6 },
+		-- the lettuce basket (ssam): a rattan bowl of slats and a rim, lettuce and perilla leaves standing in it, sliced
+		-- garlic and green chilli on top
+		Basket = { R = Kit.Detail.BASKET_R, H = 0.18, BaseT = 0.025, SlatN = 12, SlatT = 0.025, RimH = 0.03,
+			RimT = 0.035, Lettuce = 6, Perilla = 3, LeafL = 0.32, LeafW = 0.3, LeafT = 0.012, LeafTilt = 36,
+			Garlic = 3, GarlicR = 0.03, GarlicT = 0.01, Chilli = 2, ChilliL = 0.14, ChilliR = 0.015 },
+	},
+	Finish = {
+		Stainless = Kit.Palette.Stainless,
+		Ceramic = Kit.Palette.Ceramic,
+		Band = { Base = Kit.Palette.Stainless, Toward = Kit.Palette.Hood, Mix = 0.35 }, -- the chopsticks' fine band
+		Handle = Kit.Palette.Hood, -- the scissors' loops
+		Tray = Kit.Palette.Walnut, -- the tool rest's board: dark under the stainless tools
+		Oil = { Base = Kit.Palette.Brass, Toward = Kit.Palette.Oak, Mix = 0.4, Material = Kit.Palette.Ceramic[1],
+			Transparency = 0.15, Reflectance = 0.2 }, -- sesame oil: Brass's gold toward Oak, a glossy film
+		Salt = Kit.Palette.Ceramic,
+		Ssamjang = { Base = Kit.Palette.Kimchi, Toward = Kit.Palette.Hood, Mix = 0.55 }, -- a deep red-brown paste
+		Seed = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.5 }, -- toasted sesame
+		Rattan = { Base = Kit.Palette.Oak, Toward = Kit.Palette.Brass, Mix = 0.25 },
+		Lettuce = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Ceramic, Mix = 0.3 },
+		Perilla = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.35 },
+		Garlic = { Base = Kit.Palette.Ceramic, Toward = Kit.Palette.Oak, Mix = 0.2 },
+		Chilli = { Base = Kit.Palette.Greens, Toward = Kit.Palette.Hood, Mix = 0.15 },
+	},
+	-- flair (6c): the slots a player's set may fill at their place, in the order a place lays them; TableSlot is the
+	-- table's, from the earliest-seated diner who has it
+	Slots = { "Chopsticks", "Cup", "Plate" },
+	TableSlot = "Tongs",
+	-- the simple recipes far off (brief 22 item 22; SettingRecipes): one part a piece in these finishes (the utensils
+	-- none)
+	Simple = {
+		Dish = Kit.Palette.Ceramic,
+		ToolRest = Kit.Palette.Walnut,
+		Basket = Kit.Palette.Greens,
+	},
+}
+do
+	-- each flair slot's house piece, its size (X along its length, Y up, Z across) for 6c's builders to match
+	local S, M = Kit.Food.Setting, Kit.Food.Models
+	local c, t = S.Pieces.Chopsticks, S.Pieces.Tongs
+	local shot = M.Shot
+	local cupR = math.max(shot.R * (1 + shot.FootR), shot.R + shot.LipR)
+	local plateR = M.Plate.R + M.Plate.BeadT
+	S.Chopsticks = Vector3.new(c.L, c.T, 2 * c.GripW + c.Gap)
+	S.Cup = Vector3.new(2 * cupR, shot.H, 2 * cupR)
+	S.Plate = Vector3.new(2 * plateR, M.Plate.T, 2 * plateR)
+	S.Tongs = Vector3.new(t.L, 2 * t.HingeR, 2 * t.HeadW)
 end
 -- ===== section end: phase 6b1 =====
 
