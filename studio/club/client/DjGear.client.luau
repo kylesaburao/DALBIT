@@ -13,7 +13,10 @@
 --     yielding to the server's drop move round each drop; nothing reachable free, nothing here (it hypes);
 --   * every other DJ (the third, a walking or leaving one): nothing here.
 -- A one-shot starts at its event less its hit; a client that comes to it late starts it that far in, and skips it once
--- past its hit (DjPlan.late). A loop (the idle, the prep, the filter) plays at DanceTempo.rate from
+-- past its hit (DjPlan.late; the mix's CUE and PLAY are never skipped). Every gear animation (and the idle's dances)
+-- is preloaded (ContentProvider) and loaded on each DJ's Animator as the DJ appears, so no first use waits on the
+-- asset; a one-shot whose track is still loading is placed once it has loaded, at the shared clock's seconds into
+-- its step then. A new plan (a track change, a new NextStart) fades out a one-shot it no longer has. A loop (the idle, the prep, the filter) plays at DanceTempo.rate from
 -- DanceTempo.position and is steered every LockTick (brief 18 item 33's rule) for a name DanceBeats has; else at its
 -- authored speed. Paused music: the deck DJ idles. Reduce motion leaves these alone (they are character animations).
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client: the Gear* ones from Kit.ClubLife.Gear).
@@ -21,6 +24,7 @@
 -- in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ContentProvider = game:GetService("ContentProvider")
 
 local life = ReplicatedStorage:WaitForChild("ClubLife")
 local playerFolder = ReplicatedStorage:WaitForChild("DalbitPlayer")
@@ -74,9 +78,40 @@ local cfg = readCfg()
 local FADE: number = a("GearFade")
 local IDLE_REST: string = a("GearIdleRest")
 
+-- the Animation for each name played here (DjGearTimes' and the idle's dances), made once; none for an id of 0 or no
+-- id. Looped: DjGearTimes' loop, else an idle dance's (a loop)
+local anims: { [string]: Animation } = {}
+local looped: { [string]: boolean } = {}
+do
+	local names = {}
+	for name, t in TIMES do
+		names[name] = t.loop
+	end
+	for name in cfg.idle do
+		if not TIMES[name] and name ~= DjPlan.FREE_DECK then
+			names[name] = true
+		end
+	end
+	for name, loop in names do
+		local id = a("Anim_" .. name)
+		if type(id) == "number" and id ~= 0 then
+			local anim = Instance.new("Animation")
+			anim.AnimationId = "rbxassetid://" .. id
+			anims[name], looped[name] = anim, loop
+		end
+	end
+	local list = {}
+	for _, anim in anims do
+		table.insert(list, anim)
+	end
+	task.spawn(function()
+		ContentProvider:PreloadAsync(list)
+	end)
+end
+
 -- each animator's gear tracks by name, loaded once at Action3 (none for an id of 0 or no id)
 local loaded = setmetatable({}, { __mode = "k" }) -- Animator -> { [name] = AnimationTrack | false }
-local function trackFor(model: Model, name: string, loop: boolean): AnimationTrack?
+local function trackFor(model: Model, name: string): AnimationTrack?
 	local animator = model:FindFirstChildWhichIsA("Animator", true)
 	if not animator then
 		return nil
@@ -84,23 +119,34 @@ local function trackFor(model: Model, name: string, loop: boolean): AnimationTra
 	local set = loaded[animator] or {}
 	loaded[animator] = set
 	if set[name] == nil then
-		local id = a("Anim_" .. name)
-		if type(id) ~= "number" or id == 0 then
+		local anim = anims[name]
+		if not anim then
 			set[name] = false
 		else
-			local anim = Instance.new("Animation")
-			anim.AnimationId = "rbxassetid://" .. id
 			local track = animator:LoadAnimation(anim)
 			track.Priority = Enum.AnimationPriority.Action3
-			track.Looped = loop -- a name is always played one way: DjGearTimes' loop, or an idle dance's (looped)
+			track.Looped = looped[name]
 			set[name] = track
 		end
 	end
 	return set[name] or nil
 end
 
--- what a DJ model shows: the step's key (its name and start, or the loop's name), its track and name
-type Showing = { key: string?, track: AnimationTrack?, name: string?, loop: boolean }
+-- every track loaded on a DJ's Animator up front, as the scan first finds it
+local warmed = setmetatable({}, { __mode = "k" }) -- Model -> true
+local function warm(model: Model)
+	if warmed[model] or not model:FindFirstChildWhichIsA("Animator", true) then
+		return
+	end
+	warmed[model] = true
+	for name in anims do
+		trackFor(model, name)
+	end
+end
+
+-- what a DJ model shows: the step's key (its name and start, or the loop's name), its track and name; a one-shot,
+-- whether its track has been placed at its seconds in (not while its asset is loading: Length 0)
+type Showing = { key: string?, track: AnimationTrack?, name: string?, loop: boolean, placed: boolean? }
 local showing: { [Model]: Showing } = setmetatable({}, { __mode = "k" }) :: any
 local skipped: { [string]: boolean } = {} -- the one-shots this client came to too late
 
@@ -163,7 +209,7 @@ local function showLoop(model: Model, name: string, m: Music?, into: number)
 		return
 	end
 	stop(model)
-	local track = trackFor(model, name, true)
+	local track = trackFor(model, name)
 	showing[model] = { key = name, track = track, name = name, loop = true }
 	if track then
 		local hyped = DanceTempo.hyped(eventOn(), m and m.key)
@@ -179,6 +225,11 @@ local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Mus
 	local key = step.name .. "@" .. step.start
 	local s = showing[model]
 	if s and s.key == key then
+		-- a one-shot whose asset was loading: placed now, at the shared clock's seconds into its step
+		if not s.placed and s.track and s.track.Length > 0 then
+			s.track.TimePosition = math.min(elapsed, s.track.Length)
+			s.placed = true
+		end
 		return true
 	end
 	if skipped[key] then
@@ -197,11 +248,14 @@ local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Mus
 		return false
 	end
 	stop(model)
-	local track = trackFor(model, step.name, false)
-	showing[model] = { key = key, track = track, name = step.name, loop = false }
+	local track = trackFor(model, step.name)
+	local placed = track ~= nil and track.Length > 0
+	showing[model] = { key = key, track = track, name = step.name, loop = false, placed = placed }
 	if track then
 		track:Play(FADE)
-		track.TimePosition = elapsed
+		if placed then
+			track.TimePosition = elapsed
+		end
 		if step.prio == DjPlan.PRIO.drop then
 			model:SetAttribute(a("DjGearUntil"), step.start + step.length)
 		end
@@ -283,6 +337,7 @@ task.spawn(function()
 				local slot = model:GetAttribute(a("DjSlot"))
 				if model:GetAttribute(a("DjRole")) ~= nil then
 					roles += 1
+					warm(model)
 				end
 				if model:GetAttribute(a("DjRole")) == a("DjPrimary") and slot == a("DjDeck") then
 					deck = model
