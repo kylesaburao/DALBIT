@@ -1640,26 +1640,27 @@ WEST_NOOK_LEDGES = (                        # (cx, cy, r0, r1, a0, a1) A2's drin
                                             # turns from the mouth into the north and south bands
     (*COL_A2, COL_R, COL_R + LEDGE_D, 150, 210),       # its west face, short of the corner pieces; CLEAR_AISLE stays
 )                                           # to the perimeter wall (north and south faces bare: the shelves face them)
-WEST_NOOK_TABLES = tuple((x, WEST_NOOK[1] + HWA_SHELF_D + HWA_PIECE_GAP + CLUB_HIGHTOP_R)
+WEST_NOOK_TABLES = tuple((round(x, 2), round(WEST_NOOK[1] + HWA_SHELF_D + HWA_PIECE_GAP + CLUB_HIGHTOP_R, 2))
                          for x in (WEST_NOOK[0] + HWA_PIECE_GAP + CLUB_HIGHTOP_R,
                                    WEST_NOOK[2] - HWA_PIECE_GAP - CLUB_HIGHTOP_R))   # (x, y) the two standing
                                             # high-tops (CLUB_HIGHTOP_R, counter height, brass foot ring), a piece gap
                                             # off the wall or screen and off the shelves' line
-WEST_NOOK_FLOAT = 1.5                       # a reading chair's back and side off the walls (seating floats off the
-                                            # walls, rules.md); a literal: the most the pocket gives, as a chair any
-                                            # further out comes within CLEAR_COLUMN of A2
-WEST_NOOK_CHAIRS = tuple((x, WEST_NOOK[3] - WEST_NOOK_FLOAT - CLUB_CHAIR_HALF, 270)
+WEST_NOOK_FLOAT = 1.5                       # a reading chair's back and side off the walls: the user's exception to
+                                            # seating off walls (rules.md; DECISIONS b21-15), a snug reading corner;
+                                            # a literal: the most the pocket gives, as a chair any further out comes
+                                            # within CLEAR_COLUMN of A2
+WEST_NOOK_CHAIRS = tuple((round(x, 2), round(WEST_NOOK[3] - WEST_NOOK_FLOAT - CLUB_CHAIR_HALF, 2), 270)
                          for x in (WEST_NOOK[0] + WEST_NOOK_FLOAT + CLUB_CHAIR_HALF,
                                    WEST_NOOK[2] - WEST_NOOK_FLOAT - CLUB_CHAIR_HALF))   # (x, y, facing) facing the
                                             # pocket, south
 WEST_NOOK_SIDE_R = CHAIR_W / 2             # a reading chair's round side table: a chair's width across
-WEST_NOOK_SIDES = tuple((x + s_ * (CLUB_CHAIR_HALF + CLUB_CHAIR_GAP + WEST_NOOK_SIDE_R),
-                         WEST_NOOK[3] - WEST_NOOK_FLOAT - WEST_NOOK_SIDE_R)
+WEST_NOOK_SIDES = tuple((round(x + s_ * (CLUB_CHAIR_HALF + CLUB_CHAIR_GAP + WEST_NOOK_SIDE_R), 2),
+                         round(WEST_NOOK[3] - WEST_NOOK_FLOAT - WEST_NOOK_SIDE_R, 2))
                         for (x, _, _), s_ in zip(WEST_NOOK_CHAIRS, (1, -1)))   # (x, y) each on its chair's A2 side,
                                             # its back line with the chair's, the reading lamp on it
 WEST_NOOK_SHELVES = (                       # (x0, y0, x1, y1, facing) library shelving on the south room wall,
-    (WEST_NOOK_TABLES[0][0] + CLUB_HIGHTOP_R + STAND_REACH, WEST_NOOK[1],   # between the high-tops' standing room;
-     WEST_NOOK_TABLES[1][0] - CLUB_HIGHTOP_R - STAND_REACH, WEST_NOOK[1] + HWA_SHELF_D, 90),   # the north wall
+    (round(WEST_NOOK_TABLES[0][0] + CLUB_HIGHTOP_R + STAND_REACH, 2), WEST_NOOK[1],   # between the high-tops' standing
+     round(WEST_NOOK_TABLES[1][0] - CLUB_HIGHTOP_R - STAND_REACH, 2), WEST_NOOK[1] + HWA_SHELF_D, 90),   # room; the north wall
 )                                           # stays bare: the band behind the reading chairs to it is narrower than
                                             # an aisle where it passes them, so no shelf there could be reached
 WEST_NOOK_PANEL = (COL_A2[0] + COL_R, COL_A2[1], 0)   # (x, y, facing) its art panel, over the east ledge
@@ -3110,8 +3111,9 @@ def lower_plan(v, sec_y):
     for (tx_, ty_) in WEST_NOOK_TABLES:
         out.append(v.circle(tx_, ty_, CLUB_HIGHTOP_R, fill=DARK_STONE, stroke=BRASS, stroke_width=0.6))
         reg("lower", "west nook high-top", *standing_box((tx_, ty_)))
-        target("lower", "west nook high-top", [(tx_ - math.copysign(CLUB_HIGHTOP_R + CLEAR_AISLE / 2 + HWA_PIECE_GAP,
-                                                                   tx_ - COL_A2[0]), ty_ + CLEAR_AISLE / 2)])   # its
+        target("lower", "west nook high-top", [(round(tx_ - math.copysign(CLUB_HIGHTOP_R + CLEAR_AISLE / 2
+                                                                         + HWA_PIECE_GAP, tx_ - COL_A2[0]), 2),
+                                                ty_ + CLEAR_AISLE / 2)])   # its
                                             # standing room on A2's side, above the shelves' end
     ch = CLUB_CHAIR_HALF
     for (hx, hy, _), (sx_, sy_) in zip(WEST_NOOK_CHAIRS, WEST_NOOK_SIDES):
