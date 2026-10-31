@@ -3,8 +3,8 @@
 -- source text and loaded in a shim environment (as studio/player/tests/edge.luau's). Run from the repo root:
 --     luau studio/club/tests/halo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rings' segments
--- are the tests' own (evenly spread), not the built halo's; RaveRig's state and its Normal and reduce motion paths
--- are covered by studio/club/tests/rave.luau.
+-- are the tests' own (evenly spread), not the built halo's; the state and the Normal and reduce motion paths are
+-- RaveRig's, not this module's.
 local HaloShow = require("../client/HaloShow")
 
 local planSrc, kitSrc = ...
