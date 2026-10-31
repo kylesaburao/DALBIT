@@ -29,12 +29,21 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   ObjectValue "Seats" on the Part points at (the trench's sections);
   for the grill tables the runtime tags at start from each table model's SizzleAt.
 - FoodModels (exists; builder2 owns): tray, plate, meatPlate, meat, stewPot, sojuBottle, sojuGlass, beerGlass,
-  banchan, tablet; setLevel, setFill, recolour.
+  banchan, tablet; setLevel, setFill, recolour; footprint(kind) -> radius on the table top (MeatPlate, StewPot, Plate,
+  Banchan, SojuBottle, SojuGlass, BeerGlass).
 - Setting (builder1 builds it, A5; the integration slice ships a stub with these names):
   Setting.register(grillKey, parts) -- the empty setting's parts for that grill (the grill tables' are found by
   the runtime from TableSetting_<x>_<y>; the trench's owner registers each section's parts at build);
   Setting.seat(grillKey) / Setting.clear(grillKey) -- hide the empty setting and lay the live one, and put it back;
-  Setting.plateOf(grillKey, seat) -> Model?.
+  Setting.plateOf(grillKey, seat) -> Model? (the shown plate, a flair one when equipped);
+  Setting.spot(grillKey, r) -> x, y, z, yaw: the plan point and bearing for the next delivered item of footprint
+  radius r (FoodModels.footprint(kind)), clear of the places; Setting.clear frees them. The setting owns the table's
+  layout; the runtime lays every delivered item through it.
+  The live setting's pieces live under Workspace.DalbitFood/Settings/<grillKey> with FoodKind, FoodItem and
+  Level/Fill as delivered food carries them: Eat's reach (glasses, bottles, dishes) and the banchan refill read both
+  Settings/<key> and Tables/<key>; "food on the table" (FoodBus.hasFood) reads Tables/<key> only. An ordered Banchan
+  item or a REFILL fills every Banchan dish back to full; new dishes are laid only when the table has none. A Glass
+  of any Fill can be poured into.
   Flair (6c, stored by the stub, placed by A5): Setting.equip(player, set?) ({Chopsticks?, Cup?, Plate?, Tongs?}; nil
   clears); Setting.flairOf(player) -> set?; Setting.flairBuilder(slot, fn).
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
@@ -66,6 +75,9 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - Grill (client -> server): ("place", grillKey, sourceModel) | ("flip", grillKey, pieceId) | ("take", grillKey, pieceId)
 - Act (client -> server): ("pick", model) | ("bite") | ("sip") | ("pour", targetGlass) | ("toast") | ("drop")
 - ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model}, opts {anim, clink})
+- ToastDone (ServerStorage.DalbitFood, BindableEvent; 6c's earning): (key, players {Player}, count, kind) once per
+  toast at its cue. key is the table's GrillKey (or the opts.key a caller gives Toast.start; nil standing), count is
+  everyone who clinked, NPCs included, kind is "Toast" unless Toast.start's opts.kind says otherwise (6b2's tower).
 
 ## Held items (on the character Model)
 - attributes HeldItem (item key), HeldKind ("Glass"|"Bottle"|"Food"|"Card"), SipAt (server time of last sip/bite);

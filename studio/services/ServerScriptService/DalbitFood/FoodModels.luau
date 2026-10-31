@@ -366,7 +366,8 @@ function FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)
 		fleck("bottom")
 	end
 
-	-- grill-bar sear marks across each face: dark stripes, shown by the client once the side browns
+	-- grill-bar sear marks on each face: short dashes of different lengths, off the middle and clear of the edges,
+	-- shown by the client once the side browns
 	if opts.sear ~= false then
 		local sv = V.Sear
 		local bar = with(V.Sear)
@@ -377,7 +378,9 @@ function FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)
 				local lx = n == 1 and jitter(sv.Wobble) or ((j - 1) / (n - 1) - 0.5) * sv.Spread * sg.len / cut.Overlap
 				for _, side in { "top", "bottom" } do
 					local zc = (side == "top" and 1 or -1) * (face + sv.T * sv.Proud)
-					mark(boxIn(m, "Sear", sg.frame, lx, jitter(sv.Drift), zc, sv.W, sg.w * sv.Reach, sv.T, jitter(sv.Yaw), bar), side, "sear")
+					local reach = between(sv.Reach)
+					local ly = jitter((1 - reach) / 2 * sv.Slack) * sg.w
+					mark(boxIn(m, "Sear", sg.frame, lx, ly, zc, sv.W, sg.w * reach, sv.T, jitter(sv.Yaw), bar), side, "sear")
 				end
 			end
 		end
@@ -388,6 +391,35 @@ function FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)
 	FoodModels.recolour(r, "top", "raw", 0)
 	r.z = z + top
 	return r
+end
+
+-- ----------------------------------------------------------------------------------------- footprints
+-- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
+-- keeps the delivered items this far apart). A MeatPlate's depends on its cut and its pieces (meatPlate's cutKind, n).
+function FoodModels.footprint(kind: string, cutKind: string?, n: number?): number
+	if kind == "MeatPlate" then
+		local v, cut = V.StonePlate, V.Cuts[cutKind :: string]
+		local rows = math.ceil((n :: number) / v.Cols)
+		local L = v.Cols * cut.L + (v.Cols - 1) * v.Gap + 2 * v.Margin
+		local W = rows * cut.W + (rows - 1) * v.Gap + 2 * v.Margin
+		return math.sqrt(L * L + W * W) / 2
+	elseif kind == "StewPot" then
+		local v = V.Pot
+		return v.R * v.WallR + v.EarW - v.WallT / 2 -- out to the ears' ends
+	elseif kind == "Plate" then
+		return V.Plate.R + V.Plate.BeadT
+	elseif kind == "Banchan" then
+		local v = V.Banchan
+		return v.R + v.Lip.T - v.WallT
+	elseif kind == "SojuBottle" then
+		return V.Soju.R
+	elseif kind == "SojuGlass" then
+		local v = V.Shot
+		return math.max(v.R * (1 + v.FootR), v.R + v.LipR)
+	elseif kind == "BeerGlass" then
+		return V.BeerGlass.R + V.BeerGlass.LipR
+	end
+	error("FoodModels.footprint: no footprint for " .. tostring(kind))
 end
 
 -- ----------------------------------------------------------------------------------------- plates
@@ -449,7 +481,7 @@ end
 -- ----------------------------------------------------------------------------------------- banchan dishes
 -- The piece builders: each places one piece standing on pz at plan (px, py), its parts carrying Keep k (the last level
 -- at which they show: 1 full, 2 half, 3 little). ctx: pc (the kind's sizes), food (the Banchan entry), tone(step),
--- jit() (a random tone step), rng.
+-- jit() (a random tone step), rng, zBase (the dish's lining top), x, y and ri (the dish's middle and inner radius).
 local PIECES = {}
 
 -- kimchi: a leaf piece with a pale rib and a curled far end
@@ -465,28 +497,71 @@ function PIECES.leaf(ctx, px, py, pz, k)
 	keep(boxIn(ctx.m, "FoodCurl", frame2, curl / 2, 0, c.T / 2, curl, c.W * c.CurlW, c.T, 0, with(ctx.food, ctx.tone(ctx.jit() + c.CurlStep))), k)
 end
 
--- bean sprouts: a thin pale stick lying up off the dish with a yellow head at its high end
+-- bean sprouts: a pale stem of two tubes with a bend between, lying up off the dish, a yellow head at its high end
 function PIECES.sprout(ctx, px, py, pz, k)
 	local c, rng = ctx.pc, ctx.rng
 	local len = c.L * (c.Size[1] + (c.Size[2] - c.Size[1]) * rng:NextNumber())
 	local a = rng:NextNumber() * 2 * math.pi
-	local dx, dy = math.cos(a) * len / 2, math.sin(a) * len / 2
-	local dz = math.sin(math.rad(c.Lift)) * len
+	local bend = (rng:NextNumber() < 0.5 and -1 or 1) * (c.Bend[1] + (c.Bend[2] - c.Bend[1]) * rng:NextNumber())
+	local a2 = a + math.rad(bend)
+	local l1, l2 = len * c.Split, len * (1 - c.Split)
+	local rise = math.sin(math.rad(c.Lift))
+	-- the elbow and the tip, from the stem's low end; the stem is centred on (px, py)
+	local ex, ey, ez = l1 * math.cos(a), l1 * math.sin(a), l1 * rise
+	local tx, ty, tz = ex + l2 * math.cos(a2), ey + l2 * math.sin(a2), ez + l2 * rise
+	local ox, oy = px - tx / 2, py - ty / 2
+	local z0 = pz + c.R
 	local stem = fin("Sprout")
-	local p = Kit.tube(ctx.m, "Food", px - dx, py - dy, pz + c.R, px + dx, py + dy, pz + c.R + dz, c.R, with(stem, Kit.tone(stem[2], ctx.jit())))
-	keep(p, k)
+	local finish = with(stem, Kit.tone(stem[2], ctx.jit()))
+	keep(Kit.tube(ctx.m, "Food", ox, oy, z0, ox + ex, oy + ey, z0 + ez, c.R, finish, props()), k)
+	keep(Kit.tube(ctx.m, "Food", ox + ex, oy + ey, z0 + ez, ox + tx, oy + ty, z0 + tz, c.R, finish, props()), k)
 	local head = fin("SproutHead")
-	keep(ball(ctx.m, "FoodHead", px + dx, py + dy, pz + c.R + dz, c.Head, head), k)
+	keep(ball(ctx.m, "FoodHead", ox + tx, oy + ty, z0 + tz, c.Head, with(head, Kit.tone(head[2], c.HeadStep))), k)
 end
 
--- spinach: a small dark heap of lumps
+-- spinach: a loose low heap of wilted leaves and stems, glossy with sesame oil, a few sesame seeds. A cluster is a
+-- leaf with a wilted tip curled off it, a second leaf, a thin stem and a seed on the first leaf; the heap's height is
+-- pressed down by Squash.
 function PIECES.heap(ctx, px, py, pz, k)
 	local c, rng = ctx.pc, ctx.rng
-	for _ = 1, c.Lumps do
-		local a, rr = rng:NextNumber() * 2 * math.pi, rng:NextNumber() * c.Spread * c.R
-		local r = c.R * (c.Size[1] + (c.Size[2] - c.Size[1]) * rng:NextNumber())
-		keep(ball(ctx.m, "Food", px + rr * math.cos(a), py + rr * math.sin(a), pz + r * c.Sit, r, with(ctx.food, ctx.tone(c.Dark + ctx.jit()))), k)
+	local function between(range)
+		return range[1] + (range[2] - range[1]) * rng:NextNumber()
 	end
+	-- a spot near the cluster, pulled in so a piece of length `len` stays within the dish's lining
+	local function spot(len)
+		local a, rr = rng:NextNumber() * 2 * math.pi, rng:NextNumber() * c.Spread * c.R
+		local x, y = px + rr * math.cos(a) - ctx.x, py + rr * math.sin(a) - ctx.y
+		local d, limit = math.sqrt(x * x + y * y), ctx.ri - len * c.Fit
+		local pull = d > limit and limit / d or 1
+		return ctx.x + x * pull, ctx.y + y * pull
+	end
+	local z = ctx.zBase + (pz - ctx.zBase) * c.Squash
+	local spinach = fin("Spinach")
+	local function leafFinish(step)
+		return with(spinach, Kit.tone(spinach[2], step + ctx.jit()))
+	end
+	-- a leaf lying at a spot, turned and tipped, its frame returned with its length and width
+	local function leaf(len, w)
+		local x, y = spot(len)
+		local pitch, roll = (rng:NextNumber() - 0.5) * 2 * c.Tilt, (rng:NextNumber() - 0.5) * 2 * c.Tilt
+		local lift = len / 2 * math.sin(math.rad(math.abs(pitch))) + w / 2 * math.sin(math.rad(math.abs(roll)))
+		return CFrame.new(Kit.world(x, y, z + c.T / 2 + lift)) * Kit.yaw(rng:NextNumber() * 360)
+			* CFrame.Angles(math.rad(roll), 0, math.rad(pitch))
+	end
+	local len, w = between(c.Blade), between(c.BladeW)
+	local frame = leaf(len, w)
+	keep(boxIn(ctx.m, "Food", frame, 0, 0, 0, len, w, c.T, 0, leafFinish(0)), k)
+	-- the wilted tip: hinged at the blade's far end, turned off its line and curled up
+	local tip = len * c.Tip
+	local hinge = frame * CFrame.new(len / 2, 0, 0) * CFrame.Angles(0, math.rad((rng:NextNumber() - 0.5) * 2 * c.Turn), math.rad(between(c.Curl)))
+	keep(boxIn(ctx.m, "Food", hinge, tip / 2, 0, 0, tip, w * c.TipW, c.T, 0, leafFinish(c.Stem.Step / 2)), k)
+	local len2, w2 = between(c.Blade), between(c.BladeW)
+	keep(boxIn(ctx.m, "Food", leaf(len2, w2), 0, 0, 0, len2, w2, c.T, 0, leafFinish(0)), k)
+	local sv = c.Stem
+	keep(boxIn(ctx.m, "Food", leaf(sv.L, sv.W), 0, 0, 0, sv.L, sv.W, sv.T, 0, leafFinish(sv.Step)), k)
+	local sd = c.Seed
+	local sx, sy = (rng:NextNumber() - 0.5) * (len - sd.L), (rng:NextNumber() - 0.5) * (w - sd.W)
+	keep(boxIn(ctx.m, "FoodSeed", frame, sx, sy, c.T / 2 + sd.T / 2, sd.L, sd.W, sd.T, rng:NextNumber() * 180, fin("Sesame")), k)
 end
 
 -- radish or potato: a cube turned and tipped
@@ -507,8 +582,9 @@ local function pile(m, x, y, zFloor, ri, food, kind, rng)
 	local function tone(step)
 		return Kit.tone(food[2], step)
 	end
+	local zBase = zFloor + pv.BaseH
 	local ctx = {
-		m = m, pc = pc, food = food, rng = rng, tone = tone,
+		m = m, pc = pc, food = food, rng = rng, tone = tone, zBase = zBase, x = x, y = y, ri = ri,
 		jit = function()
 			return rng:NextInteger(-pv.Jitter, pv.Jitter)
 		end,
@@ -518,9 +594,9 @@ local function pile(m, x, y, zFloor, ri, food, kind, rng)
 		local a, rr = rng:NextNumber() * 2 * math.pi, math.sqrt(rng:NextNumber()) * reach * ri
 		return x + rr * math.cos(a), y + rr * math.sin(a), rr
 	end
-	local _, juice = disc(m, "Juice", x, y, zFloor, ri - D.FOOT_H / 2, pv.BaseH, with(food, tone(pv.JuiceStep)))
+	local liner = pc.Liner and fin(pc.Liner) or with(food, tone(pv.JuiceStep))
+	local _, juice = disc(m, "Juice", x, y, zFloor, ri - D.FOOT_H / 2, pv.BaseH, liner)
 	keep(juice, 2)
-	local zBase = zFloor + pv.BaseH
 	for _ = 1, counts.Layer do
 		local px, py = scatter(pv.LayerReach)
 		build(ctx, px, py, zBase, 2)
@@ -532,7 +608,7 @@ local function pile(m, x, y, zFloor, ri, food, kind, rng)
 	-- the last bits and the smear they leave, off the middle on one side
 	local a = rng:NextNumber() * 2 * math.pi
 	local sx, sy = x + pv.SmearAt * ri * math.cos(a), y + pv.SmearAt * ri * math.sin(a)
-	local _, smear = disc(m, "Smear", sx, sy, zFloor, pv.SmearR * ri, D.COPLANAR_SET, with(food, tone(pv.JuiceStep)))
+	local _, smear = disc(m, "Smear", sx, sy, zFloor, pv.SmearR * ri, D.COPLANAR_SET, liner)
 	keep(smear, 3)
 	for _ = 1, counts.Little do
 		build(ctx, sx + (rng:NextNumber() - 0.5) * ri * pv.LittleSpread, sy + (rng:NextNumber() - 0.5) * ri * pv.LittleSpread, zFloor + D.COPLANAR_SET, 3)

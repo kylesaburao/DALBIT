@@ -259,7 +259,7 @@ function Eat.core(world, cfg, Interact, toast)
 				table.remove(members, i)
 			end
 		end
-		toast.start(char, members)
+		toast.start(char, members, { key = key })
 		emit(char, "toast", held[char] and held[char].item)
 		return true
 	end
@@ -628,21 +628,24 @@ local function robloxWorld(V, Kit, Tables, FoodModels, Grill)
 		local h = seat.Occupant
 		return h and h.Parent
 	end
-	-- the items of a kind lying free under Workspace.DalbitFood/Tables/<key>, nearest the character first
+	-- the items of a kind lying free on the table: the delivered food under Workspace.DalbitFood/Tables/<key> and the
+	-- live setting's pieces under Settings/<key>; nearest the character first
 	local function nearest(key, char, kind: string, best: ((Model) -> number)?)
-		local folder = foodFolder(V.TablesFolder)
-		local mine = folder and folder:FindFirstChild(key)
 		local r = root(char)
-		if not mine or not r then
+		if not r then
 			return nil
 		end
 		local pick, score = nil, math.huge
-		for _, d in mine:GetDescendants() do
-			if d:IsA("Model") and d:GetAttribute(V.KindAttribute) == kind then
-				local dist = (d:GetPivot().Position - r.Position).Magnitude
-				local s = if best then best(d) else dist
-				if dist <= V.Reach and s < score then
-					pick, score = d, s
+		for _, name in { V.TablesFolder, Kit.Food.Table.SettingsFolder } do
+			local folder = foodFolder(name)
+			local mine = folder and folder:FindFirstChild(key)
+			for _, d in if mine then mine:GetDescendants() else {} do
+				if d:IsA("Model") and d:GetAttribute(V.KindAttribute) == kind then
+					local dist = (d:GetPivot().Position - r.Position).Magnitude
+					local s = if best then best(d) else dist
+					if dist <= V.Reach and s < score then
+						pick, score = d, s
+					end
 				end
 			end
 		end
@@ -714,12 +717,25 @@ function Eat.connect(remotes, Tables, Setting)
 	end
 	local cfg = table.clone(V)
 	cfg.Levels = Kit.Food.Models.Levels
+	-- ServerStorage.<ServerFolder>: the toast's done event (6c's) and, below, the command-bar bridge
+	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
+	if not serverFolder then
+		serverFolder = Instance.new("Folder")
+		serverFolder.Name = V.ServerFolder
+		serverFolder.Parent = ServerStorage
+	end
+	local doneEvent = serverFolder:FindFirstChild(V.ToastEvent)
+	if not doneEvent then
+		doneEvent = Instance.new("BindableEvent")
+		doneEvent.Name = V.ToastEvent
+		doneEvent.Parent = serverFolder
+	end
 	local runner = Toast.bind(remotes[V.RemoteToastCue], {
 		anim = Kit.Npc.Anim[V.Anims.toast],
 		clink = V.Clink.id,
 		lead = V.ToastLead,
 		settle = V.ToastSettle,
-	})
+	}, doneEvent)
 	local world = robloxWorld(V, Kit, Tables, FoodModels, Grill)
 	world.gesture = Toast.gesture
 	-- Setting is the contract's; the live setting's dishes and glasses are found under Workspace.DalbitFood/Tables
@@ -778,12 +794,6 @@ function Eat.connect(remotes, Tables, Setting)
 	end)
 
 	-- the command-bar bridge: a command-bar require is not the game's, so a Play run reaches the live Eat through it
-	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
-	if not serverFolder then
-		serverFolder = Instance.new("Folder")
-		serverFolder.Name = V.ServerFolder
-		serverFolder.Parent = ServerStorage
-	end
 	local old = serverFolder:FindFirstChild(V.CallName)
 	if old then
 		old:Destroy()

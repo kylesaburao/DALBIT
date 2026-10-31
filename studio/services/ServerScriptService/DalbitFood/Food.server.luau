@@ -105,6 +105,7 @@ end
 local root = fresh(workspace, E.WorkspaceFolder)
 local grillsRoot, tablesRoot, tabletsRoot = folder(root, E.GrillsFolder), folder(root, E.TablesFolder),
 	folder(root, T.TabletsFolder)
+local settingsRoot = folder(root, T.SettingsFolder) -- the live setting's pieces (Setting's), each table's under its key
 
 local remotes = shared:WaitForChild(Kit.Food.Menu.RemotesName)
 local grillRemote = remotes:FindFirstChild(E.RemoteGrill)
@@ -128,13 +129,13 @@ end
 local mealEvent, giftEvent = event(T.MealEvent), event(T.GiftEvent)
 
 -- ---------------------------------------------------------------- per grill state
--- key -> { sat, lastSat, occupied (count), slot (the next food ring spot), pieces { [id] = Model }, shownDown
+-- key -> { sat, lastSat, occupied (count), pieces { [id] = Model }, shownDown
 -- { [id] = side }, spots { [id] = slot index }, nextPlace, tablet }
 local state = {}
 local function stateOf(key: string)
 	local s = state[key]
 	if not s then
-		s = { sat = false, lastSat = 0, occupied = 0, slot = 0, pieces = {}, shownDown = {}, spots = {}, nextPlace = 0 }
+		s = { sat = false, lastSat = 0, occupied = 0, pieces = {}, shownDown = {}, spots = {}, nextPlace = 0 }
 		state[key] = s
 	end
 	return s
@@ -162,24 +163,10 @@ local function seatOf(player: Player): (string?, Seat?)
 end
 
 -- ---------------------------------------------------------------- the food on the table
--- the next spot on the food ring round the grill, a plan point on the table top; a full ring starts another further out
-local function ringSpot(key: string): (number, number, number, number)
-	local plane, r = Tables.plane(key)
-	local s = stateOf(key)
-	local ringR = (r :: number) + T.FoodRing
-	local i = s.slot
-	local perRing = math.max(1, math.floor(2 * math.pi * ringR / T.FoodPitch))
-	while i >= perRing do
-		i -= perRing
-		ringR += T.FoodPitch
-		perRing = math.max(1, math.floor(2 * math.pi * ringR / T.FoodPitch))
-	end
-	s.slot += 1
-	local a = 2 * math.pi * i / perRing
-	local centre = (plane :: CFrame).Position + Vector3.new(0, Kit.Detail.GRATE_DROP, 0)
-	local at = centre + Vector3.new(math.cos(a), 0, -math.sin(a)) * ringR
-	local x, y, z = planOf(at)
-	return x, y, z, math.deg(a)
+-- the next spot on the table for a delivered model of a kind (FoodModels.footprint: its radius on the table top): the
+-- setting's to give (Setting.spot), clear of the places
+local function spotFor(key: string, kind: string, cutKind: string?, n: number?): (number, number, number, number)
+	return Setting.spot(key, FoodModels.footprint(kind, cutKind, n))
 end
 
 -- the models laid by the tray being laid now (a gift's are marked with its giver)
@@ -211,28 +198,28 @@ end
 local LAY = {}
 function LAY.MeatSet(key: string, item: string, grillClass: string)
 	local f = tableFolder(key)
-	local x, y, z, yaw = ringSpot(key)
+	local x, y, z, yaw = spotFor(key, "MeatPlate", T.CutKind[grillClass], T.PlatePieces)
 	local built = FoodModels.meatPlate(f, x, y, z, yaw, T.CutKind[grillClass], T.PlatePieces, { seed = rng:NextInteger(1, 1e6) })
 	tag(built.model, item, "Meat")
 	built.model:SetAttribute(Grill.ATTR.Class, grillClass)
 	built.model:SetAttribute(T.PiecesAttribute, T.PlatePieces)
 end
 function LAY.Stew(key: string, item: string)
-	local x, y, z, yaw = ringSpot(key)
+	local x, y, z, yaw = spotFor(key, "StewPot")
 	local built = FoodModels.stewPot(tableFolder(key), x, y, z, yaw, { seed = rng:NextInteger(1, 1e6) })
 	tag(built.model, item, "Stew")
 	built.model:SetAttribute(E.LevelAttribute, MODELS.Levels[1])
 end
 function LAY.Plate(key: string, item: string)
-	local x, y, z, yaw = ringSpot(key)
+	local x, y, z, yaw = spotFor(key, "Plate")
 	local built = FoodModels.plate(tableFolder(key), x, y, z, yaw)
 	tag(built.model, item, "Plate")
 	built.model:SetAttribute(E.LevelAttribute, MODELS.Levels[1])
 end
-function LAY.Banchan(key: string, item: string, n: number)
+local function layBanchan(key: string, item: string, n: number)
 	local foods = Kit.Finish.Banchan
 	for i = 1, n * T.BanchanPer do
-		local x, y, z, yaw = ringSpot(key)
+		local x, y, z, yaw = spotFor(key, "Banchan")
 		local built = FoodModels.banchan(tableFolder(key), x, y, z, yaw, foods[(i - 1) % #foods + 1],
 			{ seed = rng:NextInteger(1, 1e6) })
 		tag(built.model, item, "Banchan")
@@ -240,32 +227,37 @@ function LAY.Banchan(key: string, item: string, n: number)
 end
 function LAY.Drink(key: string, item: string, n: number)
 	for _ = 1, math.ceil(n / T.GlassesPerBottle) do
-		local x, y, z, yaw = ringSpot(key)
+		local x, y, z, yaw = spotFor(key, "SojuBottle")
 		local built = FoodModels.sojuBottle(tableFolder(key), x, y, z, yaw, { seed = rng:NextInteger(1, 1e6) })
 		tag(built.model, item, "Bottle")
 		built.model:SetAttribute(E.FillAttribute, 1)
 	end
 	for _ = 1, n do
-		local x, y, z, yaw = ringSpot(key)
+		local x, y, z, yaw = spotFor(key, "SojuGlass")
 		local built = FoodModels.sojuGlass(tableFolder(key), x, y, z, yaw)
 		tag(built.model, item, "Glass")
 		built.model:SetAttribute(E.FillAttribute, 1)
 	end
 end
 
--- a refill: the banchan dishes on the table full again, or new ones when there are none
+-- banchan, ordered or a refill: the table's dishes full again (the setting's, under Settings/<key>, and any laid under
+-- Tables/<key>), or new ones laid when the table has none
 local function refill(key: string, item: string, n: number)
 	local any = false
-	for _, m in tableFolder(key):GetChildren() do
-		if m:GetAttribute(E.KindAttribute) == "Banchan" then
-			FoodModels.setLevel(m, MODELS.Levels[1])
-			any = true
+	for _, root in { tablesRoot, settingsRoot } do
+		local f = root:FindFirstChild(key)
+		for _, m in if f then f:GetDescendants() else {} do
+			if m:IsA("Model") and m:GetAttribute(E.KindAttribute) == "Banchan" then
+				FoodModels.setLevel(m, MODELS.Levels[1])
+				any = true
+			end
 		end
 	end
 	if not any then
-		LAY.Banchan(key, item, n)
+		layBanchan(key, item, n)
 	end
 end
+LAY.Banchan = refill
 
 local menuItems = MenuServer.items
 local function menuItem(itemKey: string)
@@ -734,7 +726,6 @@ local function clearTable(key: string)
 	for id in table.clone(s.pieces) do
 		forget(key, id)
 	end
-	s.slot = 0
 	local f = tablesRoot:FindFirstChild(key)
 	if f then
 		f:ClearAllChildren()
