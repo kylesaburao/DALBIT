@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Dalbit animations: the one source of truth for the 13 club animations (phase 6e) and the
-11 restaurant NPC animations (phase 6a, "the 6a set" below).
+"""Dalbit animations: the one source of truth for the 23 club animations (phase 6e and
+brief 18 item 16) and the 11 restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx,
-each file one KeyframeSequence for an R15 rig. Generated files are never hand-edited;
-change the pose data here and re-run.
+each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
+each club animation's loop length, beats and beat phase (see BEATS). Generated files are
+never hand-edited; change the data here and re-run.
 
 Rig model
 ---------
@@ -76,6 +77,10 @@ JOINT_LIMIT = {
     "UpperLeg": 115, "LowerLeg": 140, "Foot": 50,
 }
 FOOT_TOLERANCE = 0.02   # IK feet must land within this of their targets (studs)
+FOOT_HALF = 0.5         # half a block foot's length: its toe and heel either side of the ankle,
+                        # which the floor check keeps above the floor when a foot pitches
+FLOOR_SLACK = 0.05      # between keyframes a toe or heel may graze this far into the floor (the
+                        # joint blend drifts a planted foot by a few hundredths)
 EAR_REACH = 0.25        # DjHeadphone: hand centre within this of the headphone cup
 
 PRIORITY_ACTION = 2     # Enum.AnimationPriority.Action
@@ -229,12 +234,15 @@ def arm_rotations(spec, side):
     return shoulder, rx(elbow), rx(wrist)
 
 
-def leg_ik(side, root_pos, root_rot, foot, feet_yaw):
+def leg_ik(side, root_pos, root_rot, foot, feet_yaw, turn=0.0):
     """Hip, knee and ankle rotations that put this ankle at its target with the foot flat.
 
     foot = (dx, dy, dz) offset of the ankle from its rest spot, in the ground frame turned
-    by feet_yaw (degrees, about the vertical through the Root pivot)."""
+    by feet_yaw (degrees, about the vertical through the Root pivot). turn (degrees) turns
+    this foot, and the knee with it, further about the vertical without moving the ankle:
+    + turns it to the character's left."""
     ground = ry(feet_yaw)
+    facing = ry(feet_yaw + turn)
     rest_ankle = (side * HIP_X, -LEG, 0.0)
     target = app(ground, add(rest_ankle, foot))
     hip = add(root_pos, app(root_rot, (side * HIP_X, 0.0, 0.0)))
@@ -246,17 +254,23 @@ def leg_ik(side, root_pos, root_rot, foot, feet_yaw):
     bend = 180.0 - math.degrees(math.acos(cos_int))
     knee = rx(-bend)
     # Keep the knee pointing the way the feet face, relative to the pelvis.
-    face = mul(tr(root_rot), ground)
+    face = mul(tr(root_rot), facing)
     rest_leg = app(face, add((0.0, -THIGH, 0.0), app(knee, (0.0, -SHIN, 0.0))))
     hip_rot = mul(align(rest_leg, v), face)
-    ankle = mul(tr(mul(mul(root_rot, hip_rot), knee)), ground)
+    ankle = mul(tr(mul(mul(root_rot, hip_rot), knee)), facing)
     return hip_rot, knee, ankle
 
 
 def frame(t, *, root=(0.0, -0.1, 0.0), root_rot=(0.0, 0.0, 0.0), waist=(0.0, 0.0, 0.0),
           neck=(0.0, 0.0, 0.0), left=None, right=None, lfoot=(0.0, 0.0, 0.0),
-          rfoot=(0.0, 0.0, 0.0), feet_yaw=0.0, root_ease="Cubic"):
-    """One keyframe. root is the body offset in studs (default: knees just soft)."""
+          rfoot=(0.0, 0.0, 0.0), feet_yaw=0.0, root_ease="Cubic", lpitch=0.0, rpitch=0.0,
+          lturn=0.0, rturn=0.0, ease="Cubic"):
+    """One keyframe. root is the body offset in studs (default: knees just soft). lpitch and
+    rpitch tip each foot about its ankle from flat (degrees): + lifts the toe (a heel strike),
+    - points it down (a toe tap); lturn and rturn turn each foot and its knee (leg_ik's
+    turn). An arm is an arm() spec or a Reach (its hand placed by IK, kept clear of the
+    body). ease is the limbs' easing into the next keyframe ("Cubic" eases in and out of
+    every key; "Linear" keeps a flowing path moving through them); root_ease the Root's."""
     relax = arm(5, 8, 0, 15)
     left = left if left is not None else relax
     right = right if right is not None else relax
@@ -266,17 +280,26 @@ def frame(t, *, root=(0.0, -0.1, 0.0), root_rot=(0.0, 0.0, 0.0), waist=(0.0, 0.0
             "UpperTorso": (angles(*waist), (0.0, 0.0, 0.0)),
             "Head": (angles(*neck), (0.0, 0.0, 0.0))}
     for name, side in SIDES:
-        s, e, w = arm_rotations(right if side > 0 else left, side)
+        spec = right if side > 0 else left
+        s, e, w = arm_rotations(relax if isinstance(spec, Reach) else spec, side)
         pose[name + "UpperArm"] = (s, (0.0, 0.0, 0.0))
         pose[name + "LowerArm"] = (e, (0.0, 0.0, 0.0))
         pose[name + "Hand"] = (w, (0.0, 0.0, 0.0))
-        h, k, a = leg_ik(side, root, rr, rfoot if side > 0 else lfoot, feet_yaw)
+        h, k, a = leg_ik(side, root, rr, rfoot if side > 0 else lfoot, feet_yaw, rturn if side > 0 else lturn)
         pose[name + "UpperLeg"] = (h, (0.0, 0.0, 0.0))
         pose[name + "LowerLeg"] = (k, (0.0, 0.0, 0.0))
-        pose[name + "Foot"] = (a, (0.0, 0.0, 0.0))
+        pose[name + "Foot"] = (mul(a, rx(rpitch if side > 0 else lpitch)), (0.0, 0.0, 0.0))
+    trunk = fk(pose)
+    for name, side in SIDES:
+        spec = right if side > 0 else left
+        if isinstance(spec, Reach):
+            Rf, pf = trunk[spec.frame]
+            spec = solve_arm(side, add(pf, app(Rf, spec.point)), pose, spec.hint, spec.wrist, (), spec.pole)
+            s, e, w = arm_rotations(spec, side)
+            pose[name + "UpperArm"], pose[name + "LowerArm"], pose[name + "Hand"] = (s, ZERO), (e, ZERO), (w, ZERO)
     targets = {"Left": app(ry(feet_yaw), add((-HIP_X, -LEG, 0.0), lfoot)),
                "Right": app(ry(feet_yaw), add((HIP_X, -LEG, 0.0), rfoot))}
-    return {"t": t, "pose": pose, "root_ease": root_ease, "feet": targets}
+    return {"t": t, "pose": pose, "root_ease": root_ease, "ease": ease, "feet": targets}
 
 
 # Shared arm poses
@@ -290,7 +313,7 @@ def mirror_feet(f):
     return (-f[0], f[1], f[2])
 
 
-# ---------------------------------------------------------------- the 13 animations
+# ---------------------------------------------------------------- the phase 6e animations
 def bounce():
     """Easy groove. Knees dip on each beat, two dips per loop; shoulders rock toward a
     different side on each dip and the arms bob bent at the elbows."""
@@ -500,6 +523,250 @@ def dj_wave():
     ]
 
 
+# ---------------------------------------------------------------- brief 18 item 16: the hard and club moves
+# Authored at NOMINAL_BPM, each hit (the dip, the landing, the stomp) on a beat from t = 0; the
+# club plays them at the track's tempo (DanceBeats).
+NOMINAL_BPM = 120     # every club animation is authored at this tempo (Bounce: two dips in 1.0 s);
+                      # the club's tempo fold carries them to a track's 125 to 150 BPM
+BEAT = 60 / NOMINAL_BPM
+EIGHTH = BEAT / 2
+MIRROR_X = ((-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+CUT_POLE = (0.35, -0.5, -0.35)   # CuttingShapes' arm IK: the elbows a little out, forward and down, so
+                                 # the forearms lie flat across the chest
+GLOW_POLE = (0.45, -0.45, -0.3)  # Glowsticks' arm IK: the elbows out and down under the raised hands
+GLOW_KEY_FRAMES = 5              # Glowsticks keys every 5 frames: on the 60 fps grid, dense enough that
+                                 # linear easing between them reads as a curve
+
+
+def swap_side(name):
+    if name.startswith("Left"):
+        return "Right" + name[len("Left"):]
+    if name.startswith("Right"):
+        return "Left" + name[len("Right"):]
+    return name
+
+
+def mirror_frame(f):
+    """The keyframe reflected through the body's midline (left and right swapped): each joint
+    rotation conjugated by the x reflection, offsets and foot targets mirrored in x."""
+    pose = {swap_side(k): (mul(mul(MIRROR_X, R), MIRROR_X), mirror_feet(p)) for k, (R, p) in f["pose"].items()}
+    feet = {swap_side(k): mirror_feet(v) for k, v in f["feet"].items()}
+    return dict(f, pose=pose, feet=feet)
+
+
+def mirrored(build):
+    """The builder of build's animation with left and right swapped, for a face-to-face partner."""
+    def build_mirror():
+        period, loop, frames = build()
+        return period, loop, [mirror_frame(f) for f in frames]
+    return build_mirror
+
+
+def hakken():
+    """Gabber footwork, one kick per eighth on a bouncing standing leg: on the beat the right
+    heel kicks forward with the toe up, on the and the right toe flicks back, then the left
+    does the same. The body leans in and dips on every beat; the fists pump low in front,
+    one driving down on each kick."""
+    heel_up, toe_down = 30, -35
+    heel = (0.05, FOOT_HALF * math.sin(math.radians(heel_up)) + 0.05, -0.75)    # the heel clears the floor
+    toe = (0.0, FOOT_HALF * math.sin(math.radians(-toe_down)) + 0.05, 0.4)      # the pointed toe clears it
+    pump, cock = arm(15, 18, 0, 60), arm(25, 18, 0, 105)
+
+    def kick(t, s, down):  # s = +1 the right foot kicks, -1 the left; down: the heel on the beat
+        f, pitch = (heel, heel_up) if down else (toe, toe_down)
+        f = (s * f[0], f[1], f[2])
+        right_pumps = down == (s < 0)   # on the beat the fist against the kick drives down
+        return frame(t, root=(-0.06 * s, -0.3 if down else -0.12, 0), waist=(-12 if down else -8, 0, 0),
+                     neck=(-14 if down else -2, 0, 0),
+                     lfoot=f if s < 0 else ZERO, rfoot=f if s > 0 else ZERO,
+                     lpitch=pitch if s < 0 else 0, rpitch=pitch if s > 0 else 0,
+                     left=cock if right_pumps else pump, right=pump if right_pumps else cock)
+    return 2 * BEAT, True, [kick(0, 1, True), kick(EIGHTH, 1, False), kick(2 * EIGHTH, -1, True),
+                            kick(3 * EIGHTH, -1, False), kick(4 * EIGHTH, 1, True)]
+
+
+def jumpstyle():
+    """The hardstyle jump: a hop on every and, and on every beat a landing on one foot with
+    the other leg kicked out nearly straight: right forward, right back, left forward, left
+    back. The body leans back over a forward kick and forward over a back kick; the arms
+    swing against the kicking leg."""
+    fwd, back = (0.0, 0.6, -1.35), (0.0, 0.55, 0.85)
+    point = -45   # a back kick's foot points, in line with the shin
+
+    def land(t, s, forward):  # s = +1 the right leg kicks, -1 the left
+        kick, pitch = (fwd, 0) if forward else (back, point)
+        swing_fwd, swing_back = arm(55, 15, 0, 70), arm(-35, 15, 0, 35)
+        own, other = (swing_back, swing_fwd) if forward else (swing_fwd, swing_back)
+        return frame(t, root=(0, -0.3, 0), root_rot=(6 if forward else -8, 0, 0),
+                     waist=(6 if forward else -14, 0, 0), neck=(-6 if forward else 4, 0, 0),
+                     lfoot=kick if s < 0 else ZERO, rfoot=kick if s > 0 else ZERO,
+                     lpitch=pitch if s < 0 else 0, rpitch=pitch if s > 0 else 0,
+                     left=own if s < 0 else other, right=own if s > 0 else other)
+
+    def hop(t, s):  # in the air, the kicking leg (s) drawn back under the body
+        tuck, stand = (0.0, 0.5, -0.1), (0.0, 0.25, 0.0)
+        return frame(t, root=(0, 0.15, 0), waist=(-4, 0, 0), neck=(-4, 0, 0),
+                     lfoot=tuck if s < 0 else stand, rfoot=tuck if s > 0 else stand,
+                     left=arm(15, 15, 0, 55), right=arm(15, 15, 0, 55))
+    return 4 * BEAT, True, [land(0, 1, True), hop(EIGHTH, 1), land(BEAT, 1, False), hop(3 * EIGHTH, -1),
+                            land(2 * BEAT, -1, True), hop(5 * EIGHTH, -1), land(3 * BEAT, -1, False),
+                            hop(7 * EIGHTH, 1), land(4 * BEAT, 1, True)]
+
+
+def running_man():
+    """The Melbourne shuffle's running man: on the beat the raised foot steps down in front
+    while the standing foot slides back; on the and the back foot's knee comes up as the
+    front foot slides back under the body. The arms pump against the legs."""
+    front, back, knee, under = (0, 0, -0.4), (0, 0, 0.4), (0, 0.65, -0.2), ZERO
+    fwd, bwd = arm(50, 12, 0, 95), arm(-25, 12, 0, 95)
+
+    def step(t, s):  # s = +1 the right foot steps down in front, -1 the left
+        return frame(t, root=(0, -0.32, 0), waist=(-8, 6 * s, 0), neck=(-10, 0, 0),
+                     lfoot=front if s < 0 else back, rfoot=front if s > 0 else back,
+                     left=fwd if s > 0 else bwd, right=fwd if s < 0 else bwd)
+
+    def lift(t, s):  # s = +1 the right knee comes up
+        return frame(t, root=(0, -0.1, 0), waist=(-6, -4 * s, 0), neck=(-2, 0, 0),
+                     lfoot=knee if s < 0 else under, rfoot=knee if s > 0 else under,
+                     left=arm(20, 12, 0, 95), right=arm(20, 12, 0, 95))
+    return 2 * BEAT, True, [step(0, 1), lift(EIGHTH, -1), step(BEAT, -1), lift(3 * EIGHTH, 1), step(2 * BEAT, 1)]
+
+
+def t_step():
+    """The Melbourne shuffle's T-step: standing on the right foot with the left knee lifted
+    and turned out to the side, the standing foot swivels toe out on the beat and heel out
+    on the and while the lifted foot kicks out and in; after two beats the left lands and
+    the right lifts. The arms swing loose against the swivel."""
+    out_kick, in_kick, toe_out, heel_out = (-0.4, 0.5, 0.0), (-0.15, 0.6, -0.1), -22, 12
+    knee_out = 70   # the lifted knee turned out to the side: the T
+
+    def swivel(t, s, beat):  # s = +1 standing on the right foot, -1 on the left
+        lifted = out_kick if beat else in_kick
+        lifted = (s * lifted[0], lifted[1], lifted[2])
+        yaw = s * (toe_out if beat else heel_out)
+        return frame(t, root=(0.12 * s, -0.3 if beat else -0.15, 0), root_rot=(0, yaw / 2, -3 * s),
+                     feet_yaw=yaw, waist=(-6, -yaw / 2, 3 * s), neck=(-10 if beat else 0, 0, 0),
+                     lfoot=lifted if s > 0 else ZERO, rfoot=lifted if s < 0 else ZERO,
+                     lturn=knee_out if s > 0 else 0, rturn=-knee_out if s < 0 else 0,
+                     left=arm(40, 25, 0, 85) if beat else arm(15, 30, 0, 70),
+                     right=arm(15, 30, 0, 70) if beat else arm(40, 25, 0, 85))
+    return 4 * BEAT, True, [swivel(0, 1, True), swivel(EIGHTH, 1, False), swivel(BEAT, 1, True),
+                            swivel(3 * EIGHTH, 1, False), swivel(2 * BEAT, -1, True), swivel(5 * EIGHTH, -1, False),
+                            swivel(3 * BEAT, -1, True), swivel(7 * EIGHTH, -1, False), swivel(4 * BEAT, 1, True)]
+
+
+def stomp():
+    """The fist-pump stomp: on the and a knee comes up high with that fist cocked at the
+    shoulder; on the beat the foot stomps down, the body drops and the fist punches up.
+    Right, then left."""
+    knee = (0, 0.75, -0.3)
+    up, cocked, low = arm(165, 15, 0, 15), arm(95, 25, 0, 115), arm(30, 15, 0, 95)
+
+    def hit(t, s):  # s = +1 the right foot stomps and the right fist punches
+        return frame(t, root=(0, -0.42, 0), waist=(-10, 0, 3 * s), neck=(-14, 0, 0),
+                     left=up if s < 0 else low, right=up if s > 0 else low)
+
+    def lift(t, s):  # s = +1 the right knee comes up
+        return frame(t, root=(-0.08 * s, -0.1, 0), waist=(2, 0, -2 * s), neck=(6, 0, 0),
+                     lfoot=knee if s < 0 else ZERO, rfoot=knee if s > 0 else ZERO,
+                     left=cocked if s < 0 else low, right=cocked if s > 0 else low)
+    return 2 * BEAT, True, [hit(0, 1), lift(EIGHTH, -1), hit(BEAT, -1), lift(3 * EIGHTH, 1), hit(2 * BEAT, 1)]
+
+
+def jacking():
+    """House jacking: on every beat the chest pumps forward and down with the knees bending
+    and the hips going back, on the and it rolls up as the hips come through; the roll leans
+    to the left on beats one and two and to the right on three and four. The arms hang bent
+    and loose, swinging with the jack, the head nodding."""
+    def jack(t, s):  # s = +1 rolling to the left
+        return frame(t, root=(0.04 * s, -0.36, 0.12), root_rot=(-6, 0, 2 * s), waist=(-18, 6 * s, 5 * s),
+                     neck=(-10, 0, 0), left=arm(40, 15, 0, 95), right=arm(40, 15, 0, 95))
+
+    def roll(t, s):
+        return frame(t, root=(0.06 * s, -0.08, -0.04), root_rot=(2, 0, 3 * s), waist=(4, 10 * s, 6 * s),
+                     neck=(4, 0, 0), left=arm(15, 18, 0, 65), right=arm(15, 18, 0, 65))
+    return 4 * BEAT, True, [jack(0, 1), roll(EIGHTH, 1), jack(BEAT, 1), roll(3 * EIGHTH, -1),
+                            jack(2 * BEAT, -1), roll(5 * EIGHTH, -1), jack(3 * BEAT, -1), roll(7 * EIGHTH, 1),
+                            jack(4 * BEAT, 1)]
+
+
+def cutting_shapes():
+    """Cutting shapes: the right foot crosses in front of the left on the beat, the hips
+    turning into it; on the and it kicks out to the side, lands home on the next beat, and
+    the left crosses on the beat after. The forearms cut flat across the chest against the
+    step, one hand slicing in past the midline while the other opens out to the side."""
+    cross, kick = (-0.55, 0, -0.45), (0.35, 0.35, -0.1)
+
+    def cut(side, inward):   # a hand at chest height (waist frame): across the midline, or out wide
+        point = (-0.3, 0.95, -1.05) if inward else (1.75, 1.1, -0.55)
+        return Reach("waist", (side * point[0], point[1], point[2]), arm(70, 10 if inward else 50, 0, 60),
+                     pole=CUT_POLE)
+
+    def crossed(t, s):  # s = +1 the right foot crosses over
+        c = (s * cross[0], cross[1], cross[2])
+        return frame(t, root=(0, -0.32, 0), root_rot=(0, 18 * s, 0), waist=(-6, 8 * s, 0), neck=(-10, -12 * s, 0),
+                     lfoot=c if s < 0 else ZERO, rfoot=c if s > 0 else ZERO,
+                     left=cut(-1, s > 0), right=cut(1, s < 0))
+
+    def kicked(t, s):
+        k = (s * kick[0], kick[1], kick[2])
+        return frame(t, root=(-0.08 * s, -0.12, 0), root_rot=(0, -6 * s, 0), waist=(-4, -6 * s, 0),
+                     lfoot=k if s < 0 else ZERO, rfoot=k if s > 0 else ZERO,
+                     left=cut(-1, s < 0), right=cut(1, s > 0))
+
+    def home(t):  # both feet home, the dip of the landing, both hands in front
+        return frame(t, root=(0, -0.3, 0), waist=(-6, 0, 0), neck=(-10, 0, 0),
+                     left=Reach("waist", (-0.75, 0.9, -1.05), arm(60, 20, 0, 70), pole=CUT_POLE),
+                     right=Reach("waist", (0.75, 0.9, -1.05), arm(60, 20, 0, 70), pole=CUT_POLE))
+    return 4 * BEAT, True, [crossed(0, 1), kicked(EIGHTH, 1), home(BEAT), kicked(3 * EIGHTH, -1),
+                            crossed(2 * BEAT, -1), kicked(5 * EIGHTH, -1), home(3 * BEAT),
+                            kicked(7 * EIGHTH, 1), crossed(4 * BEAT, 1)]
+
+
+def berlin_sway():
+    """Minimal techno: the weight sways onto the right foot for two beats and onto the left
+    for two, the free heel lifting off the floor; the knees give and the head nods on every
+    beat. Arms low and loosely bent, the hands by the hips, the shoulders rolling a little
+    with the sway."""
+    heel = (0, FOOT_HALF * math.sin(math.radians(20)) + 0.04, 0.05)
+
+    def nod(t, s, second):  # s = +1 weight on the right foot
+        h = (s * -0.04, heel[1], heel[2]) if second else ZERO
+        return frame(t, root=(0.1 * s, -0.24, 0), root_rot=(0, -3 * s, -2 * s), waist=(-3, -4 * s, -3 * s),
+                     neck=(-12, 0, 0), lfoot=h if s > 0 else ZERO, rfoot=h if s < 0 else ZERO,
+                     lpitch=-20 if second and s > 0 else 0, rpitch=-20 if second and s < 0 else 0,
+                     left=arm(12, 10, 0, 45), right=arm(18, 10, 0, 60))
+
+    def rise(t, s):
+        return frame(t, root=(0.08 * s, -0.12, 0), root_rot=(0, -2 * s, -1 * s), waist=(0, -2 * s, -2 * s),
+                     neck=(2, 0, 0), left=arm(8, 10, 0, 40), right=arm(12, 10, 0, 50))
+    return 4 * BEAT, True, [nod(0, 1, False), rise(EIGHTH, 1), nod(BEAT, 1, True), rise(3 * EIGHTH, 0),
+                            nod(2 * BEAT, -1, False), rise(5 * EIGHTH, -1), nod(3 * BEAT, -1, True),
+                            rise(7 * EIGHTH, 0), nod(4 * BEAT, 1, False)]
+
+
+def glowsticks():
+    """Liquid glowstick arms: the hands orbit each other in front of the chest and face, one
+    turn per bar: both sweep across together, the near hand rising over as the far one
+    passes under it, the sticks crossing and parting. Many keys with linear easing keep the
+    path flowing; the body bobs on every beat and the chest turns toward the hands. The
+    wrists stay straight, so each stick (held in the fist) runs along its forearm."""
+    keys = round(4 * BEAT * FPS / GLOW_KEY_FRAMES)
+    wide, rise, centre_x, centre_y, reach, depth = 0.6, 0.5, 0.45, 1.35, -1.15, 0.15
+
+    def at(k):
+        a = 2 * math.pi * k / keys
+        bob = -0.2 - 0.08 * math.cos(2 * math.pi * k * GLOW_KEY_FRAMES / FPS / BEAT)   # lowest on the beat
+        right = (centre_x + wide * math.cos(a), centre_y + rise * math.sin(a), reach + depth * math.cos(a))
+        left = (-centre_x + wide * math.cos(a), centre_y - rise * math.sin(a), reach - depth * math.cos(a))
+        return frame(k * GLOW_KEY_FRAMES / FPS, root=(0, bob, 0), waist=(0, -8 * math.cos(a), 0),
+                     neck=(-6 - 6 * math.cos(2 * math.pi * k * GLOW_KEY_FRAMES / FPS / BEAT), -6 * math.cos(a), 0),
+                     right=Reach("waist", right, arm(80, 20, 0, 70), pole=GLOW_POLE),
+                     left=Reach("waist", left, arm(80, 20, 0, 70), pole=GLOW_POLE),
+                     root_ease="Linear", ease="Linear")
+    return 4 * BEAT, True, [at(k) for k in range(keys + 1)]
+
+
 # Name -> builder. Names are final: the club keys its Kit ids as Anim_<Name>.
 ANIMATIONS = {
     "Bounce": bounce, "TwoStep": two_step, "ArmSway": arm_sway,
@@ -507,9 +774,35 @@ ANIMATIONS = {
     "Spin": spin, "HandsUpWave": hands_up_wave,
     "DjDecks": dj_decks, "DjHeadphone": dj_headphone, "DjHandsUp": dj_hands_up,
     "DjPoint": dj_point, "DjWave": dj_wave,
+    "Hakken": hakken, "Jumpstyle": jumpstyle, "JumpstyleMirror": mirrored(jumpstyle),
+    "RunningMan": running_man, "TStep": t_step, "Stomp": stomp, "Jacking": jacking,
+    "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Glowsticks": glowsticks,
 }
 # Moves allowed to lift both feet / rise above the spot.
-AIRBORNE = {"Jump"}
+AIRBORNE = {"Jump", "Jumpstyle", "JumpstyleMirror"}
+
+# Name -> the beats in one loop as authored, and its phase: the seconds into the loop where
+# beat 0 (a hit: a dip, a landing, a stomp) falls; the club lines that beat up with the
+# track's (DanceBeats). Counted from each move's keyframes at NOMINAL_BPM.
+BEATS = {
+    "Bounce": dict(beats=2, phase=0.25), "TwoStep": dict(beats=4, phase=0.0),
+    "ArmSway": dict(beats=4, phase=0.0), "FistPump": dict(beats=2, phase=0.25),
+    "Shuffle": dict(beats=2, phase=0.25), "Jump": dict(beats=2, phase=0.2),
+    "Spin": dict(beats=4, phase=0.25), "HandsUpWave": dict(beats=4, phase=0.0),
+    "DjDecks": dict(beats=2, phase=0.25), "DjHeadphone": dict(beats=4, phase=0.25),
+    "DjHandsUp": dict(beats=4, phase=0.2), "DjPoint": dict(beats=3, phase=0.1),
+    "DjWave": dict(beats=4, phase=0.2),
+    "Hakken": dict(beats=2, phase=0.0), "Jumpstyle": dict(beats=4, phase=0.0),
+    "JumpstyleMirror": dict(beats=4, phase=0.0), "RunningMan": dict(beats=2, phase=0.0),
+    "TStep": dict(beats=4, phase=0.0), "Stomp": dict(beats=2, phase=0.0),
+    "Jacking": dict(beats=4, phase=0.0), "CuttingShapes": dict(beats=4, phase=0.0),
+    "BerlinSway": dict(beats=4, phase=0.0), "Glowsticks": dict(beats=4, phase=0.0),
+}
+# Hina's DjHandsUp and DjPoint pulse 0.6 s apart, a little slower than NOMINAL_BPM's beat: their
+# phase puts the first pulse's run-up on a beat, and the beat-check of their dips is waived.
+LOOSE_HITS = {"DjHandsUp", "DjPoint"}
+TEMPO_FOLD = 2     # a base tempo may sit at NOMINAL_BPM, half it or double it (a move counted
+                   # in half or double time)
 
 # ---------------------------------------------------------------- forward kinematics
 def fk(pose):
@@ -552,6 +845,49 @@ def interpolate(a, b, u):
     return {k: (slerp(a[k][0], b[k][0], u), add(a[k][1], scale(sub(b[k][1], a[k][1]), u))) for k in a}
 
 
+def sole(world, side):
+    """The ankle and the foot's toe and heel ends (FOOT_HALF either side, along the foot)."""
+    _, pa, Rf = world[side + "Leg"]
+    return [pa] + [add(pa, app(Rf, (0.0, 0.0, d))) for d in (-FOOT_HALF, FOOT_HALF)]
+
+
+def on_frame(t):
+    return abs(t * FPS - round(t * FPS)) < 1e-6
+
+
+def check_beats(name, period, loop, frames):
+    """BEATS: a whole number of beats per loop, its base tempo NOMINAL_BPM or a TEMPO_FOLD
+    fold of it, each beat on a 60 fps frame, the phase on a frame in [0, period), and every
+    dip of the body (a keyframe lower than both its neighbours) on a beat."""
+    entry = BEATS.get(name)
+    if entry is None:
+        return ["no BEATS entry"], None
+    errs = []
+    beats, phase = entry["beats"], entry["phase"]
+    if not isinstance(beats, int) or beats < 1:
+        return [f"beats {beats!r} is not a whole number"], None
+    beat = period / beats
+    base = 60 / beat
+    if not any(abs(base - NOMINAL_BPM * f) < 1e-6 for f in (1 / TEMPO_FOLD, 1, TEMPO_FOLD)):
+        errs.append(f"base tempo {base:g} BPM is not {NOMINAL_BPM} or a fold of it")
+    if not on_frame(beat):
+        errs.append(f"a beat of {beat:g} s is not on {FPS} fps frames")
+    if not (0 <= phase < period) or not on_frame(phase):
+        errs.append(f"phase {phase} is not a {FPS} fps frame in [0, {period})")
+    if name not in LOOSE_HITS:
+        ys = [f["pose"]["LowerTorso"][1][1] for f in frames]
+        n = len(frames) - 1 if loop else len(frames)
+        for i in range(n):
+            if not loop and i in (0, len(frames) - 1):
+                continue
+            before, after = ys[(i - 1) % n], ys[(i + 1) % n]
+            if ys[i] < before - 1e-9 and ys[i] < after - 1e-9:
+                k = (frames[i]["t"] - phase) / beat
+                if abs(k - round(k)) > 1e-6:
+                    errs.append(f"the dip at t={frames[i]['t']} is off the beat (phase {phase})")
+    return errs, base
+
+
 def check(name, period, loop, frames):
     errs = []
     times = [f["t"] for f in frames]
@@ -574,7 +910,7 @@ def check(name, period, loop, frames):
         for side in ("Left", "Right"):
             pa = w[side + "Leg"][1]
             worst_foot = max(worst_foot, norm(sub(pa, f["feet"][side])))
-            if pa[1] < -LEG - 1e-6:
+            if min(p[1] for p in sole(w, side)) < -LEG - 1e-6:
                 errs.append(f"t={f['t']}: {side} foot below the floor")
         for jn, (R, _) in f["pose"].items():
             kind = jn.replace("Left", "").replace("Right", "")
@@ -608,6 +944,8 @@ def check(name, period, loop, frames):
                                             f" inside {ARM_RADIUS} of the {fr} box")
                     if abs(ws[side + "Leg"][0][0]) < 0.2:
                         errs.append(f"t={f['t']}->{frames[i + 1]['t']}: {side} knee crosses the midline")
+                    if min(p[1] for p in sole(ws, side)) < -LEG - FLOOR_SLACK:
+                        errs.append(f"t={f['t']}->{frames[i + 1]['t']}: {side} foot dips into the floor")
     if worst_foot > FOOT_TOLERANCE:
         errs.append(f"feet miss their targets by {worst_foot:.3f}")
     drift = norm((frames[-1]["pose"]["LowerTorso"][1][0] - frames[0]["pose"]["LowerTorso"][1][0], 0,
@@ -1242,13 +1580,13 @@ def subtree_keyed(name, children, keyed):
     return name in keyed or any(subtree_keyed(c, children, keyed) for c in children.get(name, ()))
 
 
-def pose_xml(lines, refs, name, pose, children, depth, ease, keyed=None):
+def pose_xml(lines, refs, name, pose, children, depth, ease, keyed=None, limb_ease=("Cubic", "InOut")):
     """keyed=None writes every pose at Weight 1. Otherwise only the named poses are keyed
     (Weight 1); their ancestors are written as Weight 0 containers, which Roblox ignores at
     playback, and every other pose is left out, so a lower-priority track drives it."""
     ind = "  " * depth
     R, p = pose[name]
-    style, direction = ease if name == "LowerTorso" else ("Cubic", "InOut")
+    style, direction = ease if name == "LowerTorso" else limb_ease
     lines.append(f'{ind}<Item class="Pose" referent="{refs.next()}">')
     lines.append(f"{ind}  <Properties>")
     lines.append(f'{ind}    <string name="Name">{name}</string>')
@@ -1263,7 +1601,7 @@ def pose_xml(lines, refs, name, pose, children, depth, ease, keyed=None):
     lines.append(f"{ind}  </Properties>")
     for child in children.get(name, ()):
         if keyed is None or subtree_keyed(child, children, keyed):
-            pose_xml(lines, refs, child, pose, children, depth + 1, ease, keyed)
+            pose_xml(lines, refs, child, pose, children, depth + 1, ease, keyed, limb_ease)
     lines.append(f"{ind}</Item>")
 
 
@@ -1287,10 +1625,27 @@ def to_rbxmx(name, loop, frames, keyed=None):
         lines.append(f'        <float name="Time">{num(f["t"])}</float>')
         lines.append("      </Properties>")
         ease = ("Linear", "InOut") if f["root_ease"] == "Linear" else ("Cubic", "InOut")
-        pose_xml(lines, refs, "HumanoidRootPart", f["pose"], children, 3, ease, keyed)
+        limb = ("Linear", "InOut") if f.get("ease") == "Linear" else ("Cubic", "InOut")
+        pose_xml(lines, refs, "HumanoidRootPart", f["pose"], children, 3, ease, keyed, limb)
         lines.append("    </Item>")
     lines += ["  </Item>", "</roblox>", ""]
     return "\n".join(lines)
+
+
+DANCE_BEATS = os.path.join(REPO, "studio", "club", "client", "DanceBeats.luau")
+
+
+def dance_beats_luau(periods):
+    """DanceBeats.luau: each club animation's authored loop length, beats and phase."""
+    lines = ["-- DanceBeats: generated by studio/anim/build_anims.py from its BEATS table; never edit by hand,",
+             "-- change BEATS there and re-run it. For each club animation (ANIMATIONS there): period, the",
+             "-- seconds of one loop as authored; beats, the beats in it; phase, the seconds into the loop where",
+             "-- beat 0 (the move's hit) falls. A move's base tempo is 60 * beats / period BPM.",
+             "return {"]
+    for name in ANIMATIONS:
+        e = BEATS[name]
+        lines.append(f"\t{name} = {{ period = {num(periods[name])}, beats = {e['beats']}, phase = {num(e['phase'])} }},")
+    return "\n".join(lines + ["}", ""])
 
 
 def self_test():
@@ -1302,27 +1657,50 @@ def self_test():
     s, _, _ = arm_rotations(arm(0, 90), -1)
     assert norm(sub(app(s, down), (-1, 0, 0))) < 1e-9, "out must raise the left arm to -X"
     assert norm(sub(app(ry(90), (0, 0, -1)), (-1, 0, 0))) < 1e-9, "+yaw must turn to the left"
+    f = frame(0.0, root=(0.1, -0.2, 0.05), root_rot=(5, 10, 3), waist=(-4, 7, 2), rfoot=(0.1, 0.3, -0.4),
+              rpitch=20, left=arm(40, 20, 10, 60), right=arm(90, -10, 5, 30))
+    twice = mirror_frame(mirror_frame(f))
+    assert all(rot_angle(mul(tr(f["pose"][k][0]), twice["pose"][k][0])) < 1e-4 and
+               norm(sub(f["pose"][k][1], twice["pose"][k][1])) < 1e-12 for k in f["pose"]), \
+        "mirroring twice must give the keyframe back"
+    once = mirror_frame(f)
+    built = frame(0.0, root=(-0.1, -0.2, 0.05), root_rot=(5, -10, -3), waist=(-4, -7, -2), lfoot=(-0.1, 0.3, -0.4),
+                  lpitch=20, right=arm(40, 20, 10, 60), left=arm(90, -10, 5, 30))
+    assert all(rot_angle(mul(tr(once["pose"][k][0]), built["pose"][k][0])) < 1e-4 for k in f["pose"]), \
+        "a mirrored keyframe must equal the one built with left and right swapped"
 
 
 def main():
     self_test()
     os.makedirs(OUT_DIR, exist_ok=True)
     failed = False
+    periods = {}
+    for extra in sorted(set(BEATS) - set(ANIMATIONS)):
+        print(f"BEATS has {extra}, which is not in ANIMATIONS  FAIL")
+        failed = True
     for name, build in ANIMATIONS.items():
         period, loop, frames = build()
+        periods[name] = period
         errs, info = check(name, period, loop, frames)
+        beat_errs, base = check_beats(name, period, loop, frames)
+        errs += beat_errs
+        if base is not None:
+            info += f", {BEATS[name]['beats']} beats at {base:g} BPM"
         status = "ok" if not errs else "FAIL"
-        print(f"{name:12s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {info}  {status}")
+        print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {info}  {status}")
         for e in errs:
             print("    " + e)
         failed |= bool(errs)
         with open(os.path.join(OUT_DIR, name + ".rbxmx"), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(name, loop, frames))
+    if all(name in BEATS for name in ANIMATIONS):
+        with open(DANCE_BEATS, "w", encoding="utf-8") as fh:
+            fh.write(dance_beats_luau(periods))
     for name, (build, body, keys) in NPC_ANIMATIONS.items():
         period, loop, frames = build()
         errs, info = check_npc(name, body, keys, period, loop, frames)
         status = "ok" if not errs else "FAIL"
-        print(f"{name:12s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {body}, {len(keys)} poses"
+        print(f"{name:15s} {period:.2f}s loop={str(loop).lower():5s} keys={len(frames):2d}  {body}, {len(keys)} poses"
               f"  {info}  {status}")
         for e in errs:
             print("    " + e)
