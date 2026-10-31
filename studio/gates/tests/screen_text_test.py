@@ -10,7 +10,7 @@ capitals. This fails on, outside HudText.luau:
   - Instance.new of a TextLabel, TextButton or TextBox;
   - a set of Text, Font, FontFace, TextColor3, TextTransparency, TextSize, LineHeight, TextStrokeColor3,
     TextStrokeTransparency, PlaceholderText or PlaceholderColor3 (an assignment, or a key of a tween's goal table);
-  - Enum.Font, or a read of Kit.Display's dot font ("Font"): no screen text in any other face;
+  - Enum.Font: no screen text in any face but Kit.Display's LabelFont;
   - a UIStroke that could draw round text: every file makes no more UIStrokes than it sets ApplyStrokeMode.Border,
     and none sets ApplyStrokeMode.Contextual;
   - a keep that isn't HudText.Keep.Typed or HudText.Keep.Track (or a helper's own `keep` parameter passed on).
@@ -38,7 +38,7 @@ TEXT_CLASS = re.compile(r'Instance\.new\(\s*"(TextLabel|TextButton|TextBox)"\s*\
 PROPERTY = re.compile(
     r"(?<![\w.])(?:[\w\]\)]+\.)?(Text|Font|FontFace|TextColor3|TextTransparency|TextSize|LineHeight|TextStrokeColor3|"
     r"TextStrokeTransparency|PlaceholderText|PlaceholderColor3)\s*=(?!=)")
-DOT_FONT = re.compile(r'Enum\.Font\b|\(\s*"Font"\s*\)')
+ENUM_FONT = re.compile(r"Enum\.Font\b")
 KEEP = re.compile(r"\bkeep\s*=(?!=)\s*([^,}\n]+)")
 # a keep is one of HudText.Keep's reasons, or `keep` itself: a helper's parameter passed on (HudText.new asserts its
 # value is one of the reasons when it is made)
@@ -81,7 +81,7 @@ def check(path, rel, failures):
             failures.append(where + "a text instance made outside HudText.new")
         for m in PROPERTY.finditer(code):
             failures.append(where + "%s set outside HudText" % m.group(1))
-        if DOT_FONT.search(code):
+        if ENUM_FONT.search(code):
             failures.append(where + "a face other than LabelFont")
         for m in KEEP.finditer(code):
             if m.group(1).strip() not in KEEP_OK:

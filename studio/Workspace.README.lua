@@ -2462,9 +2462,9 @@ ReplicatedStorage.DalbitDisplay: black glass (Palette.Water's colour) at
 GlassTransparency with a faint LED edge, cool-white LED text and lit rings
 (Palette.LedWhite's colour), unlit text at LedDim, flush black-glass buttons
 with a thin ring (RingWidth px) that lights on the selected, queued or active
-option. On the lifts' 3D displays (SurfaceGuis): digits in the dot font
-(Press Start 2P, Latin only), the direction arrow and the car panels' door
-symbols drawn as dot bitmaps (Arrow, DoorOpen, DoorClose), the arrow
+option. On the lifts' 3D displays (SurfaceGuis): digits and names in the
+label font (LabelFont, as on screen), the direction arrow and the car panels'
+door symbols drawn as dot bitmaps (Arrow, DoorOpen, DoorClose), the arrow
 stepping ArrowTravel of its height each ArrowPeriod while its car moves.
 Screen UI has no dots and one face: every screen text is made and set
 through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
