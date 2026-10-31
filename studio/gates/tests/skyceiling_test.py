@@ -3,7 +3,7 @@
 
 It reuses build_mock_test.luau's Roblox mock (the file up to its build) and appends the test, then bundles the
 sources of studio/build (keyed by their paths under studio/build, as build_mock_test.py does) and studio/context
-(keyed context/<file>) into one chunk in a temporary folder, runs it with luau and exits with its status. Run from
+(keyed context/<file>; with a stand-in BuildRoot when the repo has none yet) into one chunk in a temporary folder, runs it with luau and exits with its status. Run from
 the repo root:
     python3 studio/gates/tests/skyceiling_test.py
 """
@@ -16,6 +16,9 @@ import tempfile
 from build_mock_test import BUILD, HERE, REPO, long_string
 
 MOCK_END = "-- ---------------------------------------------------------------- the build and its counts"
+# studio/context/BuildRoot.luau (the context constructors' DalbitBuild) when the repo has none yet: the live kit in
+# ServerStorage, its documented fallback
+BUILD_ROOT_STUB = 'return game:GetService("ServerStorage").DalbitBuild\n'
 
 
 def main():
@@ -25,9 +28,13 @@ def main():
         key = os.path.relpath(path, BUILD).replace(os.sep, "/")
         with open(path, encoding="utf-8") as f:
             entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
-    for path in sorted(glob.glob(os.path.join(REPO, "studio", "context", "*.luau"))):
+    context = sorted(glob.glob(os.path.join(REPO, "studio", "context", "*.luau")))
+    for path in context:
         with open(path, encoding="utf-8") as f:
             entries.append("[ %s ] = %s," % (long_string("context/" + os.path.basename(path)), long_string(f.read())))
+    if not any(os.path.basename(p) == "BuildRoot.luau" for p in context):
+        print("skyceiling_test: no studio/context/BuildRoot.luau; a stub returns ServerStorage.DalbitBuild")
+        entries.append("[ %s ] = %s," % (long_string("context/BuildRoot.luau"), long_string(BUILD_ROOT_STUB)))
     with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
         mock = f.read()
     assert mock.count(MOCK_END) == 1, "build_mock_test.luau: the build's heading moved"

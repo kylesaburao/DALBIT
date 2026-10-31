@@ -5,7 +5,8 @@
 -- It builds SkyGarden.build (the garden with its ceiling, through SkyGarden's optional hook) and SkyCeiling.build on
 -- a bare stand-in garden, and checks: the hook built a SkyCeiling model; the tiles are one per SkyCeilingPlan
 -- rectangle, the seams one per SEAMS row, the collars one per column and the spill lights one per SPILL point; every
--- tile's top face lies at SkyGardenPlan.CEIL (the Deck slab's underside) and it is SKY_TILE_T thick; no tile overlaps
+-- tile's top face lies at SkyGardenPlan.CEIL (the Deck slab's underside) and it is SKY_TILE_T thick; every tile and
+-- seam is built in Kit.SkyArt.DayMaterial (the unlit painting; the client turns the night's Neon); no tile overlaps
 -- a cut-out (the core's rect, or a column with its brass ring, Plan.COL_R + ContextPlan's junction ring_out), nor
 -- another tile, nor leaves the plate; every sub-model holds at most about SkyGardenPlan.CHUNK parts and streams
 -- Atomic. Prints the counts, then "ALL PASS" or the failures; errors on a failure.
@@ -78,13 +79,16 @@ for _, r in SC.ROLES do
 	roles[r] = true
 end
 local tol = D.JOINT_TOL / 10
-local topBad, thickBad, cutBad, plateBad = 0, 0, 0, 0
+local topBad, thickBad, cutBad, plateBad, matBad = 0, 0, 0, 0, 0
 local cover = {}
 local overlapBad = 0
 local colCut = Plan.COL_R + CP.DETAIL.junction.ring_out
 local lights = 0
 for _, p in methods.GetDescendants(ceiling) do
 	if BASEPART[p.ClassName] then
+		if (roles[p.Name] or p.Name == "Seam") and p.Material ~= KitM.SkyArt.DayMaterial then
+			matBad += 1
+		end
 		if roles[p.Name] then
 			counts.tile += 1
 			local cx, cy, cz = toPlan(p.CFrame.p)
@@ -160,6 +164,7 @@ check(counts.Spill == #SC.SPILL and lights == #SC.SPILL,
 check(counts.other == 0, "no part outside the tiles, seams, frame, collars and spill")
 check(topBad == 0, string.format("every tile's top face at SkyGardenPlan.CEIL %g (%d off)", SG.CEIL, topBad))
 check(thickBad == 0, string.format("every tile Kit.Detail.SKY_TILE_T %g thick (%d off)", D.SKY_TILE_T, thickBad))
+check(matBad == 0, string.format("every tile and seam built in Kit.SkyArt.DayMaterial (%d not)", matBad))
 check(cutBad == 0,
 	string.format("no tile overlaps a cut-out (the core, or a column within %g) (%d do)", colCut, cutBad))
 check(overlapBad == 0, string.format("no two tiles overlap (%d cells twice)", overlapBad))
@@ -168,7 +173,9 @@ check(chunkBad == 0 and atomicBad == 0, string.format("%d sub-models, each at mo
 	.. "(%d over) and Atomic (%d not)", chunks, SG.CHUNK, chunkBad, atomicBad))
 check(glow ~= nil and glow.ClassName == "Script" and glow.Enabled == true,
 	"the SkyCeilingGlow client script, enabled, in the model")
-check(ceiling:GetAttribute("NightGain") == KitM.SkyArt.NightGain and ceiling:GetAttribute("Tag") == KitM.SkyArt.Tag,
+check(ceiling:GetAttribute("NightGain") == KitM.SkyArt.NightGain and ceiling:GetAttribute("Tag") == KitM.SkyArt.Tag
+	and ceiling:GetAttribute("NightScale") == KitM.SkyArt.NightScale
+	and ceiling:GetAttribute("NightNeon") == table.concat(KitM.SkyArt.NightNeon, ","),
 	"Kit.SkyArt's values on the model as attributes")
 if #failures > 0 then
 	error("skyceiling_test: " .. #failures .. " failure(s)")
