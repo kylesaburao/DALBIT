@@ -2295,15 +2295,75 @@ Kit.Detail.WALL_DATUM = Plan.DOOR_H + Kit.Detail.BAND
 Kit.Detail.MOON_D = 16                -- across (item 23)
 Kit.Detail.MOON_X = (Plan.CORE_DOOR[1] + Plan.CORE_DOOR[2]) / 2 -- on the entry axis: centred over the core door
 Kit.Detail.MOON_Z0 = Plan.Z_RAFT - Plan.Z_MAIN -- its bottom on the line the hall's rafts float on
-Kit.Detail.MOON_T = 0.4               -- the cream core's thickness
-Kit.Detail.MOON_GAP = 0.3             -- the core's back off the hanji grid's face: its mount hides behind it
-Kit.Detail.MOON_SKIN_GAP = 0.1        -- the glass skin in front of the core, as the light shaft's
-Kit.Detail.MOON_SKIN_T = 0.1          -- the skin's thickness
-Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the core: well inside its rim
--- maria on the core's face, each {across, up, radius} as fractions of the moon's radius: a few soft darker patches
-Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
-Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
-Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+Kit.Detail.MOON_T = 0.4               -- the disc's depth (Build/Moon: its base discs and its tiles)
+Kit.Detail.MOON_GAP = 0.3             -- the disc's back off the hanji grid's face: its mount hides behind it
+Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the disc: well inside its rim
+-- The moon as a moon jar (dalhangari; brief 15 item 33; Build/Moon builds it from MoonPlan, which
+-- studio/build/moon_plan.py paints): a Joseon white porcelain jar seen face on, glowing, its milky glaze drifting
+-- between ivory and milk-white, cool where it pools, a fine crackle, a faint kiln blush and stain, a join round the
+-- belly, a hand-thrown outline of two halves, and the maria as faint soft shadows in the porcelain. The glaze colours
+-- are sampled from museum photographs (the generator's header names them), at the moon's lightness. Positions and
+-- sizes are in the disc's radius (u across from the viewer's left, v up, from its centre). moon_plan.py reads this
+-- table's numbers, lists and colours from this file, one entry to a line; the Luau-only entries follow it.
+Kit.Moon = {
+	Cells = { 32, 48, 64, 96 },    -- the plans MoonPlan holds: cells across the disc, so a tile is 2R / Cells and a
+	                               -- moon's part count is its plan's, whatever its radius
+	Tones = 8,                     -- the palette (k-means over the largest plan's cells), shared by every plan
+	Seed = 2100,                   -- the noise's seed: the plan paints the same jar on every run
+	Smooth = 0.5,                  -- the Gaussian blur before quantizing, its sigma in cells: one tone runs on
+	-- the two halves (thrown separately, joined at the waist, sagged in the kiln): {u, v, radius} discs, each inside
+	-- the unit circle; their union is the outline, lopsided by a percent or two of the radius
+	Upper = { 0.014, 0.012, 0.972 },
+	Lower = { -0.016, -0.013, 0.968 },
+	-- the glaze: milk-white (the Met's jar, photo DP231901), drifting to ivory (the jars of National Treasures 309
+	-- and 262) over low-frequency noise, cool where it pools (the British Museum's, 1999,0302.1), more in the lower
+	-- half
+	Milk = rgb(231, 231, 225),
+	Ivory = rgb(234, 230, 214),
+	Pool = rgb(216, 222, 224),
+	Drift = 2.2,                   -- the drift noise's frequency: cycles across the diameter, slow
+	DriftSpread = 0.2,             -- the noise band round its middle (0.5) that runs milk to ivory
+	PoolAt = 0.64,                 -- the pool noise's level at which the glaze turns cool (0 to 1)
+	PoolSoft = 0.12,               -- the band round PoolAt the turn spans
+	PoolFall = 0.35,               -- the pools' strength at the waist and above, against the whole at the foot
+	-- the kiln blush (the Met's jar's apricot flush) and a warm stain (Leeum's jar's), each {u, v, radius, strength}
+	Blush = rgb(240, 218, 191),
+	BlushAt = {
+		{ -0.52, 0.18, 0.22, 0.55 },
+		{ 0.38, -0.46, 0.14, 0.35 },
+	},
+	Stain = rgb(232, 222, 188),
+	PatchDetail = 6,               -- the noise breaking the patches' edges: cycles across the diameter
+	StainAt = {
+		{ 0.44, 0.40, 0.18, 0.4 },
+	},
+	-- the maria: LROC's near side (SOURCE in moon_plan.py), blurred to soft shadows and at most MariaDrop darker
+	MariaBlur = 0.05,              -- the blur's sigma, a share of the radius: no craters, no rays
+	MariaLo = 2,                   -- the blurred luminance percentiles over the disc that map to the full drop (the
+	MariaHi = 90,                  -- darkest maria) and to none (the highlands)
+	MariaDrop = 0.12,              -- the darkest mare's luminance drop, a share of the glaze's: about two tones
+	-- the crackle (bingnyeol): a craze of wavy Voronoi edges, one tone darker than the glaze round it
+	CrackCells = 13,               -- craze cells across the diameter
+	CrackW = 0.02,                 -- a crack's half width, a share of the radius
+	CrackWarp = 0.03,              -- the cracks' waviness: a noise warp, a share of the radius
+	CrackDrop = 0.022,             -- its luminance drop: one tone
+	CrackMin = 96,                 -- the fewest cells a plan paints the crackle at: at 64 it reads as cobbles
+	-- the join round the belly between the halves: a faint wavy line at the waist
+	JoinV = -0.02,                 -- its height
+	JoinWave = 0.012,              -- its rise and fall, over one turn across the jar
+	JoinW = 0.014,                 -- its half width
+	JoinDrop = 0.04,               -- its luminance drop: one tone
+	Limb = 0.07,                   -- the glow's fall toward the outline: the colour times 1 - Limb * (1 - mu)
+	TileT = 0.05,                  -- a tile's thickness on the base discs
+}
+-- every tile's and base disc's material: Neon, a steady soft glow (the user, brief 15 item 32), each colour times
+-- its use's Scale (Neon at the full colour blows out to white, as the Sky Garden ceiling's); SmoothPlastic instead
+-- shows the plan's colours as they are, lit by the caller's light
+Kit.Moon.Material = Enum.Material.Neon
+-- per use: the plan (Cells, a Kit.Moon.Cells entry) and the Neon colour scale (Scale; a Play look calibrates it)
+Kit.Moon.Hall = { Cells = 96, Scale = 0.5 }      -- the main hall's moon and G's (Hall.moonField), 16 across
+Kit.Moon.LiftHall = { Cells = 64, Scale = 0.45 } -- the lift halls' (Core.floor's moonDisc): their ambient zone is
+                                                 -- dimmer (ambient times 0.25), so a touch under the hall's
 -- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
 Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
                                       -- of architecture's crown ring there
@@ -2494,8 +2554,8 @@ Kit.Detail.TURNBUCKLE_NUT_H = 0.12
 -- the living wall's washer in its trough's lip, shining up the planting to the raft line
 Kit.Light.LivingWash = { class = "SurfaceLight", Face = Enum.NormalId.Top, Brightness = 1,
 	Range = Plan.Z_RAFT - Plan.Z_MAIN - Plan.DOOR_H, Angle = 45, Shadows = false }
--- the moon's core lights its glass skin like the light shaft (item 23), with the shaft's brightness and reach;
--- nothing stands in front of it to shadow
+-- the moon's base disc lights the hall from its face like the light shaft (item 23), with the shaft's brightness
+-- and reach; nothing stands in front of it to shadow
 Kit.Light.Moon = { class = "SurfaceLight", Brightness = Kit.Light.Shaft.Brightness, Range = Kit.Light.Shaft.Range,
 	Shadows = false }
 -- a seokdeung's fire: half an ember light, a small pool on the water
@@ -5298,6 +5358,8 @@ Kit.Lifts = {
 	InvertStates = "Opening,Open", -- the door states (comma-separated) in which a car's displays take Kit.Display's
 	                            -- inverted look: the landing's while the car stands there, and the car's own; the
 	                            -- doors opening or open, waiting for passengers, until they start to close
+	CallDistance = 10,          -- studs from the player to a call panel's prompt (its MaxActivationDistance, the
+	                            -- ProximityPrompt default); Kit.Seats.CallClear keeps sit prompts out of its reach
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
 	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
@@ -5550,6 +5612,98 @@ Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
 -- (Kit.Display.Led), not the house's warm Kit.LightColor, so the stainless cab reads silver.
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
 	Color = Kit.Display.Led }
+
+-- Photo mode (phase 5q, README section 28; studio/player/client/PhotoCamera.client.luau): a free camera for shots. Key
+-- or the PHOTO disc (Kit.Display.EdgeButtons' Photo, placed by ReplicatedStorage.DalbitPlayer.EdgeSlot) turns it on;
+-- Key again, the overlay's EXIT, a death, a respawn or boarding a lift turns it off. While it is on, the core UI and
+-- every ScreenGui but Keep's are hidden, the character stands still and the camera flies within Radius of the
+-- character's root. ServerScriptService.DalbitPlayer.PhotoMode publishes this table on ReplicatedStorage.DalbitPlayer.
+-- PhotoMode (a Configuration, one attribute per entry). The look is Kit.Display's.
+Kit.PhotoMode = {
+	Key = "P",                  -- the Enum.KeyCode that turns photo mode on and off: no script here and no Roblox
+	                            -- default binds it
+	Up = "E",                   -- held: fly straight up
+	Down = "Q",                 -- held: fly straight down
+	Slower = "Z",               -- a press steps the speed down
+	Faster = "X",               -- a press steps it up
+	PadUp = "ButtonR1",         -- a gamepad's up and down; its left stick flies, its right stick looks
+	PadDown = "ButtonL1",
+	Radius = 40,                -- studs: the camera stays within this of the character's root, read each frame
+	Speed = 8,                  -- studs/s at the start: slow, half the walk, for framing a shot
+	SpeedMin = 2,
+	SpeedMax = 24,
+	SpeedStep = 2,              -- per press of Slower, Faster or the overlay's minus and plus
+	FovMin = 20,                -- degrees of vertical FieldOfView: a long lens ...
+	FovMax = 90,                -- ... to a wide one; photo mode starts at the camera's own, clamped into this range
+	FovStep = 5,                -- degrees per wheel notch or press of the overlay's minus and plus
+	MouseLook = 0.25,           -- degrees of turn per px of mouse drag, at a FieldOfView of LookFov
+	TouchLook = 0.3,            -- degrees per px of touch drag, at LookFov
+	PadLook = 120,              -- degrees per second at a full right stick, at LookFov
+	LookFov = 70,               -- the FieldOfView the look rates are for (Roblox's default camera's); a narrower view
+	                            -- turns slower in proportion, so a long lens stays steady
+	PadDeadzone = 0.15,         -- a stick's travel under this share is rest
+	PitchMax = 80,              -- degrees above or below level the camera may look
+	TapSlop = 10,               -- px: a press on empty screen that moves less than this ...
+	TapTime = 0.3,              -- seconds: ... and ends within this is a tap, which shows or hides the overlay
+	RenderAfter = 2,            -- the camera is set at Enum.RenderPriority.Camera plus this: after the lift rumble and
+	                            -- ECLIPSE's shake (both laid on at Camera + 1), so the photo camera holds still
+	Attribute = "PhotoMode",    -- true on the LocalPlayer (set locally) while photo mode is on; the dance HUD leaves its
+	                            -- ScreenGui as photo mode set it
+	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
+	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
+	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "PHOTO",       -- the edge disc
+	ExitText = "EXIT",
+	MinusText = "-",
+	PlusText = "+",
+	SpeedText = "SPEED",
+	FovText = "FOV",
+	UpText = "UP",
+	DownText = "DOWN",
+	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
+	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the dance HUD's grid: one plate
+	-- of Kit.Display's black glass (Glass, its edge GlassEdge, square as the lift HUD's panel) ScreenMargin under the
+	-- screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
+	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
+	-- button stands (hidden while the jump is off). Every text in LabelFont at full Led (transparency 0, keys at rest
+	-- too), with a dark stroke round its letters. The text values (TextSize, TextStroke*) move to Kit.Display's text
+	-- roles when they land (hud-space); clients then stop setting text colour, transparency and strokes themselves
+	TextSize = 24,              -- every text, the hint's too: 16.8 px on a phone at MinScale, over the lift HUD's
+	                            -- floor names there (half a 30-px button row, about 15 px; 18 px at ReferenceHeight)
+	TextStrokeWidth = 1.5,      -- px round each letter (Contextual), so the text holds over a bright scene
+	TextStrokeTransparency = 0.2,
+	PlateTransparency = 0.05,   -- the plates' glass: near opaque, so no bright or busy scene shows through the text
+	                            -- (Kit.Display.GlassTransparency's hint of the scene is too much behind small type)
+	PlateEdgeTransparency = 0.3, -- the plates' GlassEdge line: plain on every side, not the faint frame of a panel
+	KeyRingTransparency = 0.2,  -- a key's Ring at rest: a clear outline round EXIT, minus and plus; lit, it is RingLit
+	                            -- at 0
+	KeyHeight = 48,             -- every key: a thumb's target at MinScale (34 px)
+	ExitWidth = 96,             -- fits EXIT at TextSize
+	ReadoutWidth = 144,         -- fits "SPEED 24" and "FOV 90" at TextSize
+	StepWidth = 48,             -- a minus or plus key: square at KeyHeight
+	FlyWidth = 104,             -- UP and DOWN: fits DOWN at TextSize
+}
+-- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
+-- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
+-- lift car, dimmer than at rest)
+for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
+	"RowGap", "LabelTextSize", "DisabledTransparency" } do
+	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
+end
+Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
+Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
+-- the DANCE disc stands below PHOTO in Kit.Display.EdgeButtons and shows only in the club, so PHOTO counts it only while
+-- the LocalPlayer's DanceShown is true (DanceHud sets it)
+Kit.PhotoMode.EdgeDance = Kit.ClubLife.Client.EdgeName
+Kit.PhotoMode.DanceShown = Kit.ClubLife.Client.ShownAttribute
+Kit.PhotoMode.TextStroke = Kit.Display.Glass -- the letters' stroke: the plate's own black glass
+Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
+-- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
+Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
+	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
+	Kit.PhotoMode.Key)
+-- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife
+Kit.ClubLife.Client.PhotoAttribute = Kit.PhotoMode.Attribute
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
@@ -5852,7 +6006,7 @@ Kit.Sound.CarHum = {
 	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
 }
 
--- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 28): each player's volume for three sound
+-- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 29): each player's volume for three sound
 -- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
 -- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
 -- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a
@@ -6520,6 +6674,11 @@ Kit.Seats = {
 	-- the way does not hide a bench's open end
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
+-- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
+-- sit prompt (SeatPrompt.nearCall): the call prompt's own reach, so a seat a player can stand at while in reach of the
+-- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
+-- taking E where the two reaches overlap
+Kit.Seats.CallClear = Kit.Lifts.CallDistance
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
@@ -6560,7 +6719,7 @@ do
 		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
 	end
 end
--- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/Loading.client.luau): the 달빛 DALBIT wordmark
+-- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 DALBIT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
 -- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
 -- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
@@ -6572,6 +6731,8 @@ Kit.Loading = {
 	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
 	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
 	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
+	                    -- to read, so the screen never flashes past
 	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
 	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
 	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
