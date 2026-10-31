@@ -5141,6 +5141,37 @@ Kit.ClubLife = {
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop)
 		DjPoint = 134957542423636,     -- Hina: points at the crowd (once)
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
+		-- brief 18 item 52's gear animations (studio/anim/out/DJ; studio/club/client/DjGearTimes.luau has their
+		-- lengths and contact times): 0 until uploaded
+		DjgLoad = 0,
+		DjgMixCueA = 0,
+		DjgMixCueB = 0,
+		DjgPhonesUp = 0,
+		DjgJogFindA = 0,
+		DjgJogFindB = 0,
+		DjgCueA = 0,
+		DjgCueB = 0,
+		DjgPlayA = 0,
+		DjgPlayB = 0,
+		DjgNudgeA = 0,
+		DjgNudgeB = 0,
+		DjgFaderA = 0,
+		DjgFaderB = 0,
+		DjgEqSwapA = 0,
+		DjgEqSwapB = 0,
+		DjgFilter = 0,
+		DjgRide = 0,
+		DjgDropBass = 0,
+		DjgDropSlamA = 0,
+		DjgDropSlamB = 0,
+		DjgDropFilter = 0,
+		DjgStintJog = 0,
+		DjgStintLaptop = 0,
+		DjgPrepJogA = 0,
+		DjgPrepJogB = 0,
+		DjgPrepLaptop = 0,
+		DjgPrepPhonesS = 0,
+		DjgPrepPhonesN = 0,
 	},
 	-- the crowd (ClubLife, on the server)
 	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
@@ -5548,6 +5579,9 @@ Kit.ClubLife.HardCycle = {
 	TwoStep = 4, ArmSway = 4, Spin = 4, HandsUpWave = 4, Jumpstyle = 4, JumpstyleMirror = 4, TStep = 4, Jacking = 4,
 	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
 	DjPoint = 3,
+	-- the DJs' gear loops (brief 18 item 52), on their own beats
+	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgStintJog = 4, DjgStintLaptop = 4, DjgPrepJogA = 8, DjgPrepJogB = 8,
+	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
 }
 -- the fastest any animation plays (DanceTempo.rate): a cycle that would run faster at the track's tempo takes the next
 -- longer one (twice the beats). Double time of the fold's top: a move goes double only at a tempo a normal night would
@@ -5584,11 +5618,20 @@ Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
 -- no bounce for the DJs' deck loops: their hands work the decks, and the root's dip would sink them into the deck top
-Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone" }
+Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgStintJog",
+	"DjgStintLaptop", "DjgPrepJogA", "DjgPrepJogB", "DjgPrepLaptop", "DjgPrepPhonesS", "DjgPrepPhonesN" }
+-- the DJs' gear one-shots (brief 18 item 52), each timed to its event (DjGearTimes' hit), not to the tempo: no
+-- HardCycle and no DanceBeats entry; studio/anim/build_anims.py checks this list against the one-shots it builds
+Kit.ClubLife.GearOnce = { "DjgLoad", "DjgMixCueA", "DjgMixCueB", "DjgJogFindA", "DjgJogFindB", "DjgCueA", "DjgCueB",
+	"DjgPlayA", "DjgPlayB", "DjgNudgeA", "DjgNudgeB", "DjgFaderA", "DjgFaderB", "DjgEqSwapA", "DjgEqSwapB", "DjgDropBass",
+	"DjgDropSlamA", "DjgDropSlamB", "DjgDropFilter" }
 do
 	local CL = Kit.ClubLife
+	for _, name in CL.GearOnce do
+		assert(CL.Anim[name] and not CL.HardCycle[name], "Kit.ClubLife.GearOnce." .. name .. ": no Anim key, or a HardCycle")
+	end
 	for name in CL.Anim do
-		assert(CL.HardCycle[name], "Kit.ClubLife.HardCycle: no entry for " .. name)
+		assert(CL.HardCycle[name] or table.find(CL.GearOnce, name), "Kit.ClubLife.HardCycle: no entry for " .. name)
 	end
 	local joined = {}
 	for name, beats in CL.HardCycle do
@@ -5750,6 +5793,22 @@ do
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
 	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
 end
+-- The booth gear the DJs work (brief 18 item 52): Build.Club's djGear builds it on the club console and
+-- Club.djGearPoints names the points their hands touch; studio/anim/build_anims.py authors the gear animations on them
+-- (through studio/anim/gear_points.luau) for a DJ standing WorkGap out from the console's edge, facing it
+Kit.ClubLife.Gear = {
+	-- studs between the torso's front and the console's edge: the stand at a work top (CounterGap's, and
+	-- build_anims' COUNTER_STAND_GAP)
+	WorkClear = 0.3,
+	TouchTol = 0.05,          -- studs: a fingertip lands within this of its control's top at a contact frame
+	KnobRows = { "Filter", "Low", "High" }, -- the mixer's knob rows from the DJ outward (Club.djGearPoints' Knob<ch>_<Row>)
+	-- the players: A at the gear row's start (the south one on the club's console), B at its end (north)
+	Players = { A = "south", B = "north" },
+	Channel = { A = 2, B = 3 }, -- the mixer channel each player feeds (1 to 4 from the row's start): the middle two
+}
+-- WorkGap: plan studs from the console's DJ edge (Plan.DJ_CLUB[3]) to a working DJ's root: half the body's depth
+-- (the torso's front is half a depth ahead of the root) and WorkClear
+Kit.ClubLife.Gear.WorkGap = Kit.ClubLife.B2B.BodyDepth / 2 + Kit.ClubLife.Gear.WorkClear
 -- ECLIPSE's tempos: per track ECLIPSE plays (both lists, as Cues), the BPM of its main section (its top peak drop's),
 -- measured from its loudness log's kick period, two decimals (docs/detail-notes/eclipse-cues/cues.md, each section's
 -- Tempo line, from tools/tempo.py; studio/club/tests/cues.luau checks them against it). Each is published as the client

@@ -245,7 +245,7 @@ test("HardCycle: every DanceBeats animation has one, its beats or half of them, 
 		truthy(DanceBeats[name], "HardCycle." .. name .. ": not in DanceBeats")
 	end
 	for name in CL.Anim do
-		truthy(DanceBeats[name], "Anim." .. name .. ": not in DanceBeats")
+		truthy(DanceBeats[name] or table.find(CL.GearOnce, name), "Anim." .. name .. ": not in DanceBeats")
 	end
 	truthy(n > 0, "DanceBeats is empty")
 end)
