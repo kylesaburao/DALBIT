@@ -1,0 +1,125 @@
+-- The catalogue items the looks tests keep out of a pool, by catalogue id with its name (phases 5o and 5q), shared by
+-- studio/npc/tests/looks.luau and studio/streets/tests/looks.luau. Test data only: nothing at run time reads it.
+--
+--   LOGO      -- items with a visible logo, patch or print; no look anywhere wears them
+--   DAYTIME   -- daytime and streetwear pieces (the user, 2026-10-30, "Upscale Nightlife": no bucket hats, no cargo;
+--             -- ECLIPSE never draws daytime looks): hoodies, parkas and puffers, denim jackets, flannels, cargo,
+--             -- sweats, the raglan tee, backpacks, casual hats, sneakers, canvas shoes, high tops, work boots and the
+--             -- classic pants that paint sneakers. The club's, the event's and the house customers' looks wear none.
+--   SAME_FACE -- faces whose catalogue ids carry the same picture (byte-identical catalogue thumbnails): a look with
+--             -- either wears the same face, so the twin checks count them as one
+--   CLUB_ONLY -- daytime colours kept out of ECLIPSE's pools only (the club's dancers and the event's looks), on top of
+--             -- DAYTIME: the grey tee, the olive trousers, the pale floral skirt, the cream knit, the light trenches
+local LookRules = {}
+
+LookRules.LOGO = table.freeze({
+	[7193165925] = "Shoes-Sneakers-Left-Gray (Roblox Sneakers - Gray, a Roblox square on the side)",
+	[7193166879] = "Shoes-Sneakers-Right-Gray (Roblox Sneakers - Gray, a Roblox square on the side)",
+	[8722159299] = "Shoes-Running-Left-Black (a Roblox square on the side)",
+	[8722157748] = "Shoes-Running-Right-Black (a Roblox square on the side)",
+	[9620971739] = "Roblox Button Down - White (a ROBLOX chest patch)",
+	[6929524630] = "Shirt-LongSleeve-Gray (a ROBLOX chest patch)",
+	[7272485361] = "Jacket-CroppedBomber-Black (a ROBLOX patch)",
+	[7272484162] = "Jacket-CroppedBomber-Cream (a ROBLOX patch)",
+	[6984737673] = "LC_Shirt_LongSleeve-Black_001_Accessory (a ROBLOX chest patch)",
+	[7193181030] = "Outerwear-Pullover-Hoodie-Blue (ROBLOX across the chest)",
+	[7192554838] = "Outerwear-Hoodie-White (ROBLOX across the chest)",
+	[7192669177] = "Pants-Jeans-BlackFeminine (a ROBLOX label at the waist)",
+	[18536299665] = "Jacket of Inspiration (a logo, text and emblem print across the back)",
+	[14533533493] = "Dave - Jacket (a logo square on the chest)",
+	[6984763785] = "Casual Sweats - Black (ROBLOX down the leg)",
+	[7192664790] = "Casual Sweats - Gray (ROBLOX down the leg)",
+	[9301128680] = "VIP Black T-Shirt (logo trim)",
+	[9301180307] = "Black Boot - Left (VIP Black Boots, Roblox logos on the sole)",
+	[9301178231] = "Black Boot - Right (VIP Black Boots, Roblox logos on the sole)",
+})
+
+LookRules.DAYTIME = table.freeze({
+	-- hoodies and hooded jackets
+	[7192553841] = "Zip Hoodie - Black",
+	[6984765766] = "Zip Hoodie - Orange",
+	[8648389231] = "Zip Hoodie - Teal",
+	[7272475646] = "Outerwear-Jacket-Hoodie-Black",
+	[7272474751] = "Outerwear-Jacket-Hoodie-White",
+	[7272487528] = "Outerwear-Jacket-Hoodie-Teal",
+	[7192554838] = "Outerwear-Hoodie-White",
+	[7193181030] = "Outerwear-Pullover-Hoodie-Blue",
+	[8516620262] = "Hooded Jacket - Gray",
+	-- parkas and puffers
+	[7192536563] = "Parka - Blue",
+	[8648397446] = "Parka - Brown",
+	[7192537374] = "Parka - Green",
+	[7192543873] = "Shiny Puffer - Blue",
+	[7192544729] = "Shiny Puffer - Gold",
+	[7192539415] = "Shiny Puffer - Purple",
+	-- denim jackets
+	[8516609675] = "Denim Jacket - Light Wash",
+	[8516612751] = "Denim Jacket - White",
+	-- flannels
+	[9284547327] = "Flannel - Gray",
+	[9284557034] = "Flannel - Tan",
+	[7178743190] = "Flannel - Green",
+	[7178744611] = "Flannel - Red",
+	[7272479528] = "Shirt-LongSleeveFlannel-Grey",
+	[7272478690] = "Shirt-LongSleeveFlannel-Tan",
+	-- cargo and sweats
+	[6984740059] = "Cargo Pants - Brown",
+	[7193193754] = "Pants-Cargo-BlueCamo",
+	[7192666711] = "Pants-Cargo-LightCamo",
+	[7192681239] = "Textured Leather Pants - White (cargo pockets)",
+	[6984763785] = "Casual Sweats - Black",
+	[7192664790] = "Casual Sweats - Gray",
+	[7272469572] = "Pants-Sweatpants-Blue",
+	[7272466394] = "Pants-Sweatpants-Green",
+	[7272468644] = "Pants-Sweatpants-Pink",
+	-- casual tops
+	[7178738792] = "T-Shirt-LongSleeve_Raglan-GrayBlue",
+	-- backpacks and casual hats
+	[6485156628] = "Backpack",
+	[6472409311] = "Nick the Philosopher - Backpack",
+	[6444979472] = "Ray the Hiker - Backpack",
+	[18755913627] = "Safari Backpack",
+	[100425085] = "Olive Trilby (a bucket hat)",
+	[10648578070] = "Beret",
+	-- sneakers, canvas shoes, high tops and work boots (each bundle's left and right)
+	[9482987287] = "Sneakers - White - Left",
+	[9482991343] = "Sneakers - White - Right",
+	[9481782649] = "Canvas Shoes - White - Left",
+	[9481786623] = "Canvas Shoes - White - Right",
+	[9483690316] = "Canvas Shoes - Gray - Left",
+	[9483697460] = "Canvas Shoes - Gray - Right",
+	[7192843096] = "Shoes-Skate-Left-Blue",
+	[7192846003] = "Shoes-Skate-Right-Blue",
+	[9542380884] = "High Tops - White - Left",
+	[9542391112] = "High Tops - White - Right",
+	[9614791602] = "High Tops - Black - Left",
+	[9614793581] = "High Tops - Black",
+	[9542395442] = "Work Boots - Black - Left",
+	[9542450828] = "Work Boots - Black - Right",
+	[7193168012] = "Shoes-Workboots-Left-Brown",
+	[7193169059] = "Shoes-Workboots-Right-Brown",
+	[7193170137] = "Shoes-Workboots-Left-Tan",
+	[7193171232] = "Shoes-Workboots-Right-Tan",
+	[7193165925] = "Shoes-Sneakers-Left-Gray",
+	[7193166879] = "Shoes-Sneakers-Right-Gray",
+	-- classic pants that paint sneakers on the feet
+	[398633812] = "Black Jeans with White Shoes",
+	[382538503] = "Black Jeans with Sneakers",
+})
+
+LookRules.CLUB_ONLY = table.freeze({
+	[9112474888] = "Basic T-Shirt - Gray",
+	[7272483155] = "Pants-StraightLeg-Green",
+	[9274520393] = "Chiffon Skirt - Light Yellow",
+	[6984769289] = "Knit Sweater - Beige",
+	[7192532009] = "Trench Coat - Beige",
+	[8648380153] = "Trench Coat - White",
+})
+
+LookRules.SAME_FACE = table.freeze({
+	[76385104] = 86487766, -- Honey Face, Woman Face
+	[76383635] = 86487722, -- Kate Face, Kate Face
+	[76382978] = 86487660, -- Dr. Smyth Face, Dr. Smyth Face
+})
+
+return table.freeze(LookRules)

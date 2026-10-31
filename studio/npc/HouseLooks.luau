@@ -3,7 +3,7 @@
 -- describe and build are NpcLooks', so a house look and a club look are made the same way, and a uniform's Part
 -- garments (Garments) go on after.
 --
---   HouseLooks.CUSTOMERS  -- { Look }: the curated pool of smart-casual evening looks (the user's round 2, Q8); the
+--   HouseLooks.CUSTOMERS  -- { Look }: the curated pool of polished evening looks (round 2, Q8; 5q's going-out); the
 --                         -- Life script gives each guest the least-worn, away from its twin (HouseRules.takeLook)
 --   HouseLooks.STAFF      -- { [uniform] = { Look } }: per uniform key (a Kit.Npc.Staff entry's look: HwaHost,
 --                         -- HwaFront, Kitchen, UmbraBar, EclipseStaff, EclipseSecurity, HallDj), the looks in that
