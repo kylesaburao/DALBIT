@@ -40,10 +40,10 @@
 -- party then regroups inside the club's door before it goes on.
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
--- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again every BlockedTime, or no
--- progress for StuckTime); one to a standing place (the lift, the host desk, a pit spot, a post) that gave up is reset
--- onto its goal, the reason warned, so nobody is left stuck, and a walker making progress is never reset; a guest is
--- removed only at a lift (or after LiftTries calls with no lift).
+-- it lasts. A walk gives up only when truly stuck (NpcWalk: no path, or no progress for StuckTime); one to a standing
+-- place (the lift, the host desk, a pit spot, a post) that gave up is reset onto its goal, the reason warned, so nobody
+-- is left stuck, and a walker making progress is never reset; a guest is removed only at a lift (or after LiftTries
+-- calls with no lift).
 --
 -- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
@@ -344,8 +344,7 @@ local coreMin, coreMax = box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CO
 	FLOORS[MAIN].z + Plan.LOBBY_H)
 
 -- ---------------------------------------------------------------- bodies and animation
--- a body for look (a plain one named name when nil), counted in NpcWalk.stats under group ("house" or "staff")
-local function makeBody(look, name, group)
+local function makeBody(look, name)
 	local npc, err
 	if look then
 		npc, err = NpcBody.spawn(look, HouseLooks.build, cfg)
@@ -359,7 +358,6 @@ local function makeBody(look, name, group)
 		return nil
 	end
 	CollectionService:AddTag(npc.model, C.Tag)
-	npc.group = group
 	npc.overlays = {}
 	npc.wholeTracks = {}
 	return npc
@@ -439,9 +437,7 @@ local function holdDoors(venues)
 end
 
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`; true on arrival, else
--- false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is tried again every BlockedTime
--- (a re-plan's gap) until StuckTime has passed, as the street's guests' walk out is: the navmesh may be rebuilding
--- round a door or a car that moved
+-- false and why (NpcWalk.walkTo's reason, or the error)
 local function go(r, goal, reach, to)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
@@ -450,16 +446,7 @@ local function go(r, goal, reach, to)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
-	local since = os.clock()
-	local ok, arrived, why
-	repeat
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach)
-		local retry = ok and not arrived and why == "NoPath" and os.clock() - since < C.StuckTime and alive
-			and npc.model.Parent ~= nil
-		if retry then
-			task.wait(C.BlockedTime)
-		end
-	until not retry
+	local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach)
 	npc.cfg = cfg
 	r.walking, r.doorVenues = false, nil
 	if not ok then
@@ -869,7 +856,7 @@ end
 
 -- a guest's thread: build, wait for its place (the lift's or its seat's), enter, then walk its wants
 local function guestMain(m)
-	local npc = makeBody(m.look, m.name, "house")
+	local npc = makeBody(m.look, m.name)
 	if not npc then
 		m.failed = true
 		return
@@ -1513,8 +1500,7 @@ local function serverWant(s, goal)
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
-	-- floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
-	-- the walk on from there finds a path) before those with room for a body alone
+	-- floor behind), each kind nearest first
 	local job = s.m.job
 	local group = job and (if type(job.party) == "table" then job.party.group else visitGroup[job.party])
 	local behind, beside = {}, {}
@@ -1538,22 +1524,8 @@ local function serverWant(s, goal)
 		table.sort(behind, nearer)
 		table.sort(beside, nearer)
 	end
-	local wide = 2 * (if group and C.NarrowVenues[group.venue] then narrowCfg else cfg).AgentRadius
-	local function split(list)
-		local roomy, tight = {}, {}
-		for _, p in list do
-			table.insert(if NpcWalk.clear(p, cfg, wide) then roomy else tight, p)
-		end
-		return roomy, tight
-	end
-	local behindRoomy, behindTight = split(behind)
-	local besideRoomy, besideTight = split(beside)
-	local points = HouseRules.interleave(behindRoomy, besideRoomy)
-	for _, p in HouseRules.interleave(behindTight, besideTight) do
-		table.insert(points, p)
-	end
-	return { kind = "Walk", points = points, reach = C.SitReach, to = group and group.venue,
-		face = group and group.centre }
+	return { kind = "Walk", points = HouseRules.interleave(behind, beside), reach = C.SitReach,
+		to = group and group.venue, face = group and group.centre }
 end
 
 -- the animation over a server's walk or stand: the tray from the pickup to the table, the tablet while acting
@@ -1621,7 +1593,7 @@ local function workLoop(r)
 end
 
 local function staffMain(r, look)
-	local npc = makeBody(look, r.name, "staff")
+	local npc = makeBody(look, r.name)
 	if not npc or not alive then
 		return
 	end

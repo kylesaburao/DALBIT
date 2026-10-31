@@ -237,8 +237,6 @@ local function spawnNpc(look)
 		warn("ClubLife: skipping " .. tostring(look.name) .. ": " .. tostring(err))
 		return nil
 	end
-	-- counted in NpcWalk.stats as the club's
-	npc.group = "club"
 	table.insert(npcs, npc)
 	return npc
 end

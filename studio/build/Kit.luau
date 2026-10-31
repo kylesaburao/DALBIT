@@ -5711,8 +5711,5 @@ Kit.Streets = {
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
 }
--- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
--- stand side by side
-Kit.Streets.LaneStep = Kit.Npc.StandRoom
 
 return Kit
