@@ -38,7 +38,7 @@ local function build(playerGui: Instance)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "HudRolesDemo"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 100
+	gui.DisplayOrder = look:WaitForChild("Loading"):GetAttribute("DisplayOrder") -- the loading screen's: over every HUD
 	local panel = Instance.new("Frame")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
