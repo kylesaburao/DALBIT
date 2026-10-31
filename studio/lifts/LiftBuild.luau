@@ -13,7 +13,7 @@
 --   CarWall (2)    the side walls, CarWall thick, from the back to the front wall, floor to ceiling; stainless
 --   CarBack        the back wall between them; stainless
 --   CarCeiling     stainless (Finish.LiftCarCeiling), CarCeilingT thick, DOOR_H + CarHead over the floor
---   CarDiffuser    a Glow panel under the ceiling, DiffuserInset in from the walls, with the LiftCar light
+--   CarDiffuser    a cool-white LED panel under the ceiling, DiffuserInset in from the walls, with the LiftCar light
 --   DiffuserFrame  its brass ring (Kit.trimRect, 4 members)
 --   Handrail       brass along the side and back walls (Kit.trimRun, 3 members, the free ends butting the front wall)
 --   CarPanel       the operating panel on the front wall's inner face beside the door, centred on the jamb beside the
@@ -254,7 +254,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	local inset, ring = L.DiffuserInset, L.DiffuserRing
 	local zDiff = zTop - D.DIFFUSER_T
 	local diffuser = Kit.box(m, "CarDiffuser", inner[1] + inset, inner[2] + inset, zDiff, inner[3] - inset,
-		inner[4] - inset, zTop, P.Glow, { decor = true, CastShadow = false })
+		inner[4] - inset, zTop, Kit.Finish.LiftCarDiffuser, { decor = true, CastShadow = false })
 	Kit.light(diffuser, "LiftCar")
 	Kit.trimRect(m, "DiffuserFrame", { inner[1] + inset - ring, inner[2] + inset - ring, inner[3] - inset + ring,
 		inner[4] - inset + ring }, zDiff, zTop, ring, brass, { decor = true })

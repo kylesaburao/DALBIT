@@ -3,7 +3,7 @@
 -- character. Server only. Built the same way as a house look (NpcLooks.build, then a look's Part garments, as
 -- HouseLooks.build does: the shopkeepers' aprons).
 --
---   StreetLooks.PEDESTRIANS -- { Look }: the street pool; the k-th walker wears the k-th look
+--   StreetLooks.PEDESTRIANS -- { Look }: the street pool; the k-th walker wears the k-th look, round again past it
 --   StreetLooks.SHOPKEEPERS -- { [kind] = Look }: one per enterable shop, by its DistrictPlan SHOPS kind
 --   StreetLooks.build(look) -- a fresh character, unparented, at rest pose (NpcLooks.build over NpcLooks.BASE_LAYER),
 --                           -- dressed in the look's garments (Garments.dress with Kit.Npc.Garments)
