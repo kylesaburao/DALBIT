@@ -6323,7 +6323,7 @@ Kit.ClubLife.Rave = {
 	-- of their build rate and a field over the whole club carries the rest, densest over the pit and thinning into the
 	-- room; the puffs glow softly in the colour (low Glow and Emission: overlapping additive puffs washed to white)
 	Haze = {
-		Density = 3,          -- all the haze, the pit's emitters and the field, as a multiple of the pit's build rate
+		Density = 1.25,       -- all the haze, the pit's emitters and the field, as a multiple of the pit's build rate
 		                      -- (HAZE_WASH_DENSITY and its rings), at every level
 		Base = 0.5,           -- the pit's own emitters at this share of their build rate (the field carries the rest)
 		Cell = 2 * Kit.Detail.HAZE_SIZE,   -- the field's columns, about this many studs across, floor to ceiling: fine
