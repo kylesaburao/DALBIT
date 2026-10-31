@@ -46,18 +46,22 @@ end
 local LEVEL = {
 	Rave = {
 		LaserWidth = 1.5, LaserT = 0.1, LaserBrightness = 1.5, SweepScale = 1.5, SweepBeats = 8, TiltBeats = 16,
-		ChaseSteps = 1, PulseBeats = 0.5, LowFireBeats = 0, DropFanBeats = 4, FlashEvery = 2, FlashBeats = 16,
-		RampDoublings = 2, FlashBoost = 1.15,
+		PulseBeats = 0.5, LowFireBeats = 0, DropFanBeats = 4, FlashEvery = 2, FlashBeats = 16,
+		RampDoublings = 2, FlashBoost = 1.15, Looks = "cross,alternate,scan,fan,stabs,alternate,chase,scan",
+		LookBars = 16, Density = 0.5, SpeedSteps = 1, Cap = 0.5, LitFloor = 0.3, LowShare = 0,
 	},
 	Event = {
 		LaserWidth = 2, LaserT = 0.05, LaserBrightness = 2, SweepScale = 2, SweepBeats = 4, TiltBeats = 8,
-		ChaseSteps = 2, PulseBeats = 0.35, LowFireBeats = 4, DropFanBeats = 8, FlashEvery = 1, FlashBeats = 32,
-		RampDoublings = 2, FlashBoost = 1.3,
+		PulseBeats = 0.35, LowFireBeats = 4, DropFanBeats = 8, FlashEvery = 1, FlashBeats = 32,
+		RampDoublings = 2, FlashBoost = 1.3, Looks = "cross,stabs,alternate,cross,scan,stabs,fan,cross,chase,stabs",
+		LookBars = 8, Density = 0.75, SpeedSteps = 1, Cap = 0.75, LitFloor = 0.45, LowShare = 0.35,
 	},
 }
 local SHARED = {
-	Hard = "HardA,HardB", Own = "RaveOwn", Yield = "RaveYield", Flash = "RaveFlash", PhraseBeats = 32, RampBeats = 16,
-	HookWait = 1, OnsetSlowest = 1, NominalBeat = 0.5,
+	Hard = "HardA,HardB", Own = "RaveOwn", Yield = "RaveYield", Flash = "RaveFlash", OwnLoop = "Loop", OwnAll = "All",
+	ColorSteps = 16, PhraseBeats = 32, RampBeats = 16,
+	HookWait = 1, OnsetSlowest = 1, NominalBeat = 0.5, BarBeats = 4, GroupMin = 2, GroupMax = 4, GroupSpacing = 0.06,
+	LooksAtOnce = 2, PeakAllBeats = 1,
 }
 local function attrsOf(): { [string]: any }
 	local attrs = {}
@@ -77,13 +81,21 @@ local BEAT = 60 / BPM
 local MAP = "10 drop, 30 break, 40 build, 46 drop, 60 break, 76 drop"
 local CUES = ClubCues.parse(MAP)
 
--- the state at pos on the tempo grid of MAP at BPM, at `level`
-local function stateAt(pos: number, level: string?, cues: { any }?): ({ [string]: any }, any)
+-- the beams a laser unit has (Kit's LASER_BEAMS)
+local N = 7
+
+-- the state at pos on the tempo grid of MAP at BPM, at `level`, its lasers' section on the half-beat grid as RaveRig's
+local function stateAt(pos: number, level: string?, cues: { any }?, into: { [string]: any }?): ({ [string]: any }, any)
 	local c = cues or CUES
-	local sec = ClubRave.newSection()
+	local sec, lsec = ClubRave.newSection(), ClubRave.newSection()
+	local b = (pos - ClubRave.anchor(c)) / BEAT
 	ClubRave.section(sec, c, pos, BEAT, P.RampBeats)
-	local s = {}
-	ClubRave.frame(s, P, level or ClubRave.RAVE, (pos - ClubRave.anchor(c)) / BEAT, BEAT, sec, 0.5, 0, 0)
+	ClubRave.section(lsec, c, pos - (b * 2 % 1) / 2 * BEAT, BEAT, P.RampBeats)
+	local s = into or {}
+	ClubRave.frame(s, P, level or ClubRave.RAVE, b, BEAT, sec, 0.5, 0, 0, lsec)
+	if s.L then
+		ClubRave.lasers(s, P, N)
+	end
 	return s, sec
 end
 
@@ -94,15 +106,21 @@ test("params: nil until every value is there, then each level's values and the h
 	attrs = attrsOf()
 	attrs[ClubRave.PREFIX .. "HookWait"] = nil
 	truthy(ClubRave.params(attrs) == nil, "params with a shared value missing")
-	truthy(P.levels.Event.ChaseSteps == 2 and P.levels.Rave.ChaseSteps == 1, "level values")
+	truthy(P.levels.Event.Cap == 0.75 and P.levels.Rave.Cap == 0.5, "level values")
+	truthy(#P.levels.Rave.looks == 8 and P.levels.Rave.looks[1] == "cross", "the looks list")
+	local bad = attrsOf()
+	bad[ClubRave.PREFIX .. "Rave_Looks"] = "cross,spin"
+	truthy(ClubRave.params(bad) == nil, "an unknown look")
 	truthy(P.hard.HardA and P.hard.HardB and not P.hard.ClubA, "hard set")
 end)
 
-test("levels: club tracks Normal, hard tracks Rave, the event Event; other cues and reduce motion Normal", function()
+test("levels: club tracks Club, hard tracks Rave, the event Event; other cues and reduce motion Normal", function()
 	local L = ClubRave.level
-	truthy(L("ClubA", P.hard, false, nil, false) == "Normal", "club track")
-	truthy(L("ClubA", P.hard, false, "Music", false) == "Normal", "club track, Music")
-	truthy(L(nil, P.hard, false, nil, false) == "Normal", "no track")
+	truthy(L("ClubA", P.hard, false, nil, false) == "Club", "club track")
+	truthy(L("ClubA", P.hard, false, "Music", false) == "Club", "club track, Music")
+	truthy(L(nil, P.hard, false, nil, false) == "Club", "no track")
+	truthy(L("ClubA", P.hard, false, nil, true) == "Normal", "reduce motion, club track")
+	truthy(L("ClubA", P.hard, false, "Scan", false) == "Normal", "cue Scan, club track")
 	truthy(L("HardA", P.hard, false, nil, false) == "Rave", "hard track")
 	truthy(L("HardA", P.hard, true, nil, false) == "Event", "hard track, event")
 	truthy(L("ClubA", P.hard, true, "Music", false) == "Event", "club track, event")
@@ -113,15 +131,18 @@ test("levels: club tracks Normal, hard tracks Rave, the event Event; other cues 
 	truthy(L("HardA", P.hard, true, nil, true) == "Normal", "reduce motion, event")
 end)
 
-test("ownership: Normal never asks; the rig is written only once ClubRig yields, or over it after HookWait", function()
-	local ask, mode = ClubRave.drive("Normal", true, 5, 1)
-	truthy(not ask and mode == "none", "Normal: " .. mode)
-	ask, mode = ClubRave.drive("Rave", false, 0.5, 1)
-	truthy(ask and mode == "wait", "asked, no answer: " .. mode)
-	ask, mode = ClubRave.drive("Event", true, 0, 1)
-	truthy(ask and mode == "own", "yielded: " .. mode)
-	ask, mode = ClubRave.drive("Rave", false, 1, 1)
-	truthy(ask and mode == "over", "no hook: " .. mode)
+test("ownership: the scope by level; written only once ClubRig answers it; over it only for the lasers", function()
+	truthy(ClubRave.scope("Normal", P) == nil, "Normal asks nothing")
+	truthy(ClubRave.scope("Club", P) == "Loop", "Club asks the loop")
+	truthy(ClubRave.scope("Rave", P) == "All" and ClubRave.scope("Event", P) == "All", "Rave and Event ask all")
+	local D = ClubRave.drive
+	truthy(D(nil, "All", 5, 1, P) == "none", "Normal")
+	truthy(D("All", false, 0.5, 1, P) == "wait", "asked, no answer")
+	truthy(D("All", "Loop", 0.5, 1, P) == "wait", "the old scope's answer")
+	truthy(D("All", "All", 0, 1, P) == "own", "answered")
+	truthy(D("Loop", "Loop", 0, 1, P) == "own", "the loop answered")
+	truthy(D("All", nil, 1, 1, P) == "over", "no hook, lasers")
+	truthy(D("Loop", nil, 1, 1, P) == "none", "no hook, the loop: ClubRig's show")
 end)
 
 test("phrases: 32 beats on the tempo grid from the first drop, negative before it", function()
@@ -136,34 +157,6 @@ test("phrases: 32 beats on the tempo grid from the first drop, negative before i
 	truthy(s.phrase == 1 and s.beat < 1e-9, "the second phrase")
 	s = stateAt(9.99)
 	truthy(s.phrase == -1 and s.beat > 31.9, "before the first drop")
-end)
-
-test("direction reverses each phrase: the laser chase runs one way, then the other", function()
-	-- the chase is LASER_PATTERNS' second: phrases 1 and 6 (dir -1 and +1); a drop section through both
-	local cues = ClubCues.parse("10 drop")
-	local function litBeams(pos)
-		local s = stateAt(pos, nil, cues)
-		truthy(s.laserPattern == "chase", "pattern " .. s.laserPattern .. " at " .. pos)
-		local out = {}
-		for k = 1, 7 do
-			if ClubRave.beam(s, 1, k, 7) > 0 then
-				table.insert(out, k)
-			end
-		end
-		truthy(#out == 1, "one beam lit at " .. pos .. ": " .. #out)
-		return out[1], s.dir
-	end
-	local phrase = P.PhraseBeats * BEAT
-	for _, p in { 1, 6 } do
-		local start = 10 + p * phrase + BEAT / 4
-		local k1, dir = litBeams(start)
-		local k2 = litBeams(start + BEAT)
-		truthy(dir == (p % 2 == 0 and 1 or -1), "phrase " .. p .. " dir " .. dir)
-		truthy((k2 - k1) % 7 == (dir > 0 and 1 or 6), "phrase " .. p .. ": beam " .. k1 .. " then " .. k2)
-		-- the second laser mirrors the first
-		local s = stateAt(start, nil, cues)
-		truthy(ClubRave.beam(s, 2, 8 - k1, 7) > 0, "laser 2 mirrors")
-	end
 end)
 
 test("sections: drop to break, break, the build cue's ramp landing at 1 on the drop, the default ramp", function()
@@ -186,6 +179,13 @@ test("sections: drop to break, break, the build cue's ramp landing at 1 on the d
 	truthy(sec.buildProgress > 0.9999, "the ramp lands at 1: " .. sec.buildProgress)
 	_, sec = stateAt(46)
 	truthy(sec.section == "drop" and sec.dropAge == 0, "the drop on its time")
+	-- the beats to the next drop, and the build's length in beats
+	_, sec = stateAt(41)
+	near(sec.beatsToDrop, 10, "beats to the drop at 46")
+	near(sec.buildBeats, 12, "the build cue's build: 40 to 46")
+	_, sec = stateAt(78)
+	truthy(sec.beatsToDrop == math.huge, "no drop ahead")
+	near(sec.buildBeats, P.RampBeats, "outside a build")
 	-- no build cue before 76: the ramp is RampBeats before it (68 at 120 BPM), after the break at 60
 	_, sec = stateAt(67.9)
 	truthy(sec.section == "break", "before the default ramp: " .. sec.section)
@@ -231,40 +231,217 @@ test("a peak drop runs at the Event level's values through its section", functio
 	truthy(stateAt(12, "Rave").L == P.levels.Rave, "a plain drop")
 end)
 
-test("lasers: the whole fan on the drop, dark in a Rave break, Event's singles, the build's ramp", function()
-	local s = stateAt(10)
-	for i = 1, 2 do
-		for k = 1, 7 do
-			truthy(ClubRave.beam(s, i, k, 7) == 1, "drop fan " .. i .. "," .. k)
-		end
+-- a long drop section: a drop at 10 s, a break at 400 s
+local LONG = ClubCues.parse("10 drop, 400 break, 410 drop")
+-- samples at dt over [from, to] at a level, each with the state's copy of what the tests read
+local function sweep(level: string, from: number, to: number, dt: number, cues: { any }?, fn: (s: any, pos: number) -> ())
+	local s = {}
+	local pos = from
+	while pos <= to do
+		stateAt(pos, level, cues or LONG, s)
+		fn(s, pos)
+		pos += dt
 	end
-	s = stateAt(35)
-	for k = 1, 7 do
-		truthy(ClubRave.beam(s, 1, k, 7) == 0, "Rave break " .. k)
-	end
-	for _, pos in { 32, 34, 36 } do
-		s = stateAt(pos, "Event")
-		for i = 1, 2 do
-			local lit = 0
-			for k = 1, 7 do
-				lit += ClubRave.beam(s, i, k, 7) > 0 and 1 or 0
+end
+
+test("lasers: the second unit mirrors the first, beam for beam", function()
+	for _, level in { "Rave", "Event" } do
+		sweep(level, 10, 200, 0.37, nil, function(s)
+			for k = 1, N do
+				local g1, y1, t1 = ClubRave.beam(s, 1, N + 1 - k, N)
+				local g2, y2, t2 = ClubRave.beam(s, 2, k, N)
+				truthy(g1 == g2 and y1 == -y2 and t1 == t2, level .. ": beam " .. k .. " not mirrored")
 			end
-			truthy(lit == 1, "Event break: one single per laser at " .. pos .. ", got " .. lit)
+		end)
+	end
+end)
+
+test("lasers: groups of GroupMin to GroupMax move together, each beam a fixed spacing from its group's angle", function()
+	for _, level in { "Rave", "Event" } do
+		sweep(level, 15, 300, 0.11, nil, function(s)
+			local G = s.groups
+			local total = 0
+			for gi = 1, s.groupCount do
+				local size = G.size[gi]
+				truthy(size >= P.GroupMin and size <= P.GroupMax, level .. ": group of " .. size)
+				total += size
+				local first = G.start[gi]
+				for k = first, first + size - 1 do
+					truthy(s.groupOf[k] == gi and (s.beamG[k] > 0) == (s.beamG[first] > 0), level .. ": on/off split in a group")
+					-- off the clamp, a beam's offset from the group's first is fixed
+					if math.abs(s.beamYaw[k]) < 1 and math.abs(s.beamYaw[first]) < 1 then
+						near(s.beamYaw[k] - s.beamYaw[first], (k - first) * P.GroupSpacing, level .. ": offset in a group")
+					end
+				end
+			end
+			truthy(total == N, "groups cover the unit")
+		end)
+	end
+end)
+
+test("lasers: groups differ (angles, sweep directions); at most two looks at once; each look held its bars", function()
+	for _, level in { "Rave", "Event" } do
+		local L = P.levels[level]
+		local spread, bothWays = 0, 0
+		local periodPhrases = L.LookBars * P.BarBeats / P.PhraseBeats
+		local seen, lastPeriod = {}, nil
+		sweep(level, 15, 390, 0.13, nil, function(s, pos)
+			local G = s.groups
+			local looks, angles = {}, {}
+			for gi = 1, s.groupCount do
+				looks[G.look[gi]] = true
+				seen[G.look[gi]] = true
+				angles[gi] = s.beamYaw[G.start[gi]]
+			end
+			local nLooks = 0
+			for _ in looks do
+				nLooks += 1
+			end
+			truthy(nLooks <= P.LooksAtOnce, level .. ": " .. nLooks .. " looks at once")
+			truthy(s.lookPeriod == math.floor(s.phrase / periodPhrases), level .. ": a look's period is not whole phrases")
+			if lastPeriod and s.lookPeriod ~= lastPeriod then
+				truthy(s.beat < 0.13 / BEAT + 1e-9, level .. ": the looks changed mid-phrase")
+			end
+			lastPeriod = s.lookPeriod
+			-- the groups' angles now and a tenth of a beat on
+			local later = stateAt(pos + BEAT / 10, level, LONG)
+			local up, down, distinct = false, false, {}
+			for gi = 1, s.groupCount do
+				distinct[math.round(angles[gi] * 100)] = true
+				if later.lookPeriod == s.lookPeriod then
+					local d = later.beamYaw[later.groups.start[gi]] - angles[gi]
+					up, down = up or d > 1e-6, down or d < -1e-6
+				end
+			end
+			local n = 0
+			for _ in distinct do
+				n += 1
+			end
+			spread += n >= 2 and 1 or 0
+			bothWays += (up and down) and 1 or 0
+		end)
+		truthy(spread > 0 and bothWays > 0, level .. ": groups never differ: " .. spread .. ", " .. bothWays)
+		for _, look in L.looks do
+			truthy(seen[look], level .. ": look " .. look .. " never shown")
 		end
 	end
-	local before = 0
-	for _, pos in { 41, 43, 45.9 } do
-		s = stateAt(pos)
-		local lit, top = 0, 0
-		for k = 1, 7 do
-			local g = ClubRave.beam(s, 1, k, 7)
-			lit += g > 0 and 1 or 0
-			top = math.max(top, g)
-		end
-		truthy(lit == 1, "build: one beam lit at " .. pos)
-		truthy(top <= s.buildProgress + 1e-9 and s.buildProgress > before, "build brightens at " .. pos)
-		before = s.buildProgress
+end)
+
+test("lasers: every start, stop and turn falls on the half-beat grid", function()
+	for _, level in { "Rave", "Event" } do
+		local prev, prevB = nil, nil
+		local dt = BEAT / 23
+		sweep(level, 5, 120, dt, CUES, function(s, pos)
+			local b = (pos - ClubRave.anchor(CUES)) / BEAT
+			local now = { on = {}, dir = {} }
+			local later = stateAt(pos + dt / 4, level, CUES)
+			for k = 1, N do
+				now.on[k] = s.beamG[k] > 0
+				now.dir[k] = math.sign(later.beamYaw[k] - s.beamYaw[k])
+			end
+			if prev then
+				local crossed = math.floor(b * 2) ~= math.floor(prevB * 2)
+				for k = 1, N do
+					if now.on[k] ~= prev.on[k] then
+						truthy(crossed, level .. ": beam " .. k .. " switched off the grid at " .. pos)
+					end
+					if now.dir[k] ~= 0 and prev.dir[k] ~= 0 and now.dir[k] ~= prev.dir[k] then
+						-- a turn's sample pair spans a half-beat
+						local laterB = b + dt / 4 / BEAT
+						truthy(crossed or math.floor(laterB * 2) ~= math.floor(b * 2) or math.abs(b * 2 - math.round(b * 2)) < dt / BEAT * 2,
+							level .. ": beam " .. k .. " turned off the grid at " .. pos)
+					end
+				end
+			end
+			prev, prevB = now, b
+		end)
 	end
+end)
+
+test("lasers: lit within each level's cap; all lit only on a peak drop's first beat; mean over LitFloor", function()
+	local peak = { { t = 10, kind = "drop", peak = true }, { t = 200, kind = "break", peak = false },
+		{ t = 210, kind = "drop", peak = false } }
+	local means = {}
+	for _, level in { "Rave", "Event" } do
+		local L = P.levels[level]
+		local sum, count, allLit = 0, 0, 0
+		sweep(level, 10, 260, BEAT / 7, peak, function(s, pos)
+			if s.litShare == 1 then
+				truthy(s.lpeak and s.ldropAge < P.PeakAllBeats, level .. ": all lit off a peak's first beat")
+				allLit += 1
+			else
+				-- the level's cap (Event's through a peak drop's section)
+				local cap = math.max(math.round(s.L.Cap * N), P.GroupMax) / N
+				truthy(s.litShare <= cap + 1e-9, level .. ": " .. s.litShare .. " lit over the cap at " .. pos .. " " .. s.lsection
+					.. " " .. s.ldropAge .. " " .. tostring(s.lpeak))
+			end
+			if s.lsection == "drop" then
+				sum += s.litShare
+				count += 1
+			end
+		end)
+		-- seven samples a beat: a beat's span holds at most eight (both its ends)
+		truthy(allLit > 0 and allLit <= 8, level .. ": all lit for " .. allLit .. " samples (a beat is 7 gaps)")
+		means[level] = sum / count
+		truthy(means[level] >= L.LitFloor, level .. ": mean lit " .. means[level] .. " under " .. L.LitFloor)
+	end
+	truthy(means.Event > means.Rave, "Event's mean lit " .. means.Event .. " not over Rave's " .. means.Rave)
+end)
+
+test("lasers: a group's stabs and starts at most one a beat (the beat at most FlashMaxRate); never below level", function()
+	for _, level in { "Rave", "Event" } do
+		local lastOn, lastStart = {}, {}
+		sweep(level, 10, 300, BEAT / 9, nil, function(s, pos)
+			for gi = 1, s.groupCount do
+				local on = s.groups.on[gi]
+				if on and not lastOn[gi] then
+					truthy(not lastStart[gi] or pos - lastStart[gi] >= BEAT - 1e-6, level .. ": two starts in a beat")
+					lastStart[gi] = pos
+				end
+				lastOn[gi] = on
+			end
+			for k = 1, N do
+				truthy(s.beamTilt[k] >= 0 and s.beamTilt[k] <= 1, "tilt " .. s.beamTilt[k])
+				truthy(s.beamYaw[k] >= -1 and s.beamYaw[k] <= 1, "yaw " .. s.beamYaw[k])
+			end
+		end)
+	end
+	-- a random run over levels and sections
+	local x = 7
+	local function rand()
+		x = (x * 1103515245 + 12345) % 2 ^ 31
+		return x / 2 ^ 31
+	end
+	for _ = 1, 3000 do
+		local s = stateAt(rand() * 500, rand() < 0.5 and "Rave" or "Event", CUES)
+		for i = 1, 2 do
+			for k = 1, N do
+				local _, yaw, tilt = ClubRave.beam(s, i, k, N)
+				truthy(tilt >= 0 and tilt <= 1 and yaw >= -1 and yaw <= 1, "beam out of range")
+			end
+		end
+	end
+end)
+
+test("lasers: a Rave break dark, Event's breaks a sparse multi-beam texture, the build rising into the drop", function()
+	sweep("Rave", 31, 39, BEAT / 3, CUES, function(s)
+		truthy(s.litShare == 0, "Rave break lit " .. s.litShare)
+	end)
+	local most, lit = 0, 0
+	sweep("Event", 31, 39, BEAT / 3, CUES, function(s)
+		most = math.max(most, s.litShare)
+		lit += s.litShare > 0 and 1 or 0
+	end)
+	truthy(most * N >= P.GroupMin and lit > 0, "Event break: " .. most)
+	local early, late = 0, 0
+	sweep("Rave", 40, 45.9, BEAT / 5, CUES, function(s)
+		if s.lbuildProgress < 0.5 then
+			early = math.max(early, s.litShare)
+		else
+			late = math.max(late, s.litShare)
+		end
+	end)
+	truthy(late >= early and late > 0, "build: " .. early .. " then " .. late)
 end)
 
 test("the flash cap: a beat faster than maxRate is counted half time, on the grid and on onsets", function()
@@ -352,8 +529,8 @@ test("Kit: the published values read as the rave's and the loop's, the hard trac
 		truthy(KP.levels[level].LaserT < Kit.Detail.LASER_T, level .. ": not stronger")
 		truthy(KP.levels[level].FlashEvery >= 1, level .. ": flashes")
 	end
-	truthy(KP.levels.Event.SweepBeats <= KP.levels.Rave.SweepBeats and KP.levels.Event.ChaseSteps
-		>= KP.levels.Rave.ChaseSteps, "Event at least Rave")
+	truthy(KP.levels.Event.SweepBeats <= KP.levels.Rave.SweepBeats and KP.levels.Event.Cap >= KP.levels.Rave.Cap
+		and KP.levels.Event.LitFloor > KP.levels.Rave.LitFloor, "Event at least Rave")
 	truthy(KP.levels.Rave.FlashBoost > 1 and KP.levels.Event.FlashBoost >= KP.levels.Rave.FlashBoost,
 		"FlashBoost: Rave over 1, Event at least Rave")
 end)
@@ -664,6 +841,9 @@ local RIG_ATTRS = {
 	LaserFade = 1, LaserT = Kit.Detail.LASER_T, BurstRatio = 1.3, BurstSwell = 0.5, BurstHold = 4, BurstCool = 8,
 }
 
+-- the loop's built colour (the LED white), one object, so a restore is checked by identity
+local LED_WHITE = color(1, 1, 1)
+
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
 	local game = new("DataModel", "game")
@@ -705,7 +885,18 @@ local function world(opts)
 	data[sky].attrs.Event = opts.event == true
 	data[lp].attrs[CLIENT.ReduceMotion] = opts.calm == true
 	local club = new("Folder", "DalbitClub", rs)
-	for name, m in { ClubCues = ClubCues, ClubRave = ClubRave, HaloShow = HaloShow } do
+	-- with opts.violet, HaloShow's violet is at least that (so the colour runs whatever its patterns give)
+	local haloModule = HaloShow
+	if opts.violet then
+		haloModule = {
+			params = HaloShow.params,
+			glow = function(...)
+				local g, v = HaloShow.glow(...)
+				return g, math.max(v or 0, opts.violet)
+			end,
+		}
+	end
+	for name, m in { ClubCues = ClubCues, ClubRave = ClubRave, HaloShow = haloModule } do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
@@ -745,18 +936,19 @@ local function world(opts)
 		local ring = new("Model", "Ring_" .. r, halo)
 		for k = 0, 7 do
 			local a = k * math.pi / 4
-			new("Part", "Glow", ring, { Position = v3(radius * math.cos(a), 13, -radius * math.sin(a)) })
+			new("Part", "Glow", ring, { Position = v3(radius * math.cos(a), 13, -radius * math.sin(a)),
+				Color = LED_WHITE })
 			new("Part", "Band", ring, { Position = v3(radius * math.cos(a), 13, -radius * math.sin(a)) })
 		end
 	end
 	local corona = new("Model", "Corona", rig)
 	for k = 0, 7 do
 		local a = k * math.pi / 4
-		new("Part", "Glow", corona, { Position = v3(19 * math.cos(a), 16, -19 * math.sin(a)) })
+		new("Part", "Glow", corona, { Position = v3(19 * math.cos(a), 16, -19 * math.sin(a)), Color = LED_WHITE })
 	end
 	for k = 0, 1 do
 		local carrier = new("Part", "Carrier", corona, { Position = v3(19 * math.cos(k * math.pi), 16, 0) })
-		new("SurfaceLight", "Light", carrier)
+		new("SurfaceLight", "Light", carrier, { Color = LED_WHITE })
 	end
 	local washModel = new("Model", "Wash", rig)
 	new("ParticleEmitter", "Haze", washModel, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
@@ -767,6 +959,7 @@ local function world(opts)
 	for k, v in RIG_ATTRS do
 		data[cs].attrs[k] = v
 	end
+	data[rig].attrs.Cue = opts.cue
 	local music = new("AudioPlayer", "Music", nil, { TimePosition = 0, PlaybackSpeed = 1 })
 	data[music].attrs.Track = opts.track
 	new("ObjectValue", "Music", cs, { Value = music })
@@ -904,15 +1097,18 @@ test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for
 	sameLogs(lines, base, "stripped ClubRig vs today's")
 end)
 
-test("Normal: club tracks write exactly what today's ClubRig writes, with RaveRig running", function()
+test("Normal: reduce motion and staff cues write exactly what today's ClubRig writes, with RaveRig running", function()
 	for _, opts in {
-		{ track = TRACK_CLUB },
-		{ track = TRACK_CLUB, tempo = 128 },
+		{ track = TRACK_CLUB, calm = true },
+		{ track = TRACK_CLUB, tempo = 128, calm = true },
 		{ track = TRACK_HARD, calm = true },
 		{ track = TRACK_CLUB, event = true, calm = true },
+		{ track = TRACK_CLUB, cue = "Scan" },
+		{ track = TRACK_HARD, cue = "Hold" },
+		{ track = TRACK_HARD, event = true, cue = "Strobe" },
 	} do
 		local what = (opts.track or "-") .. (opts.tempo and " tempo" or "") .. (opts.event and " event" or "")
-			.. (opts.calm and " calm" or "")
+			.. (opts.calm and " calm" or "") .. (opts.cue and " " .. opts.cue or "")
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
 		sameLogs(writes(opts, { "ClubRig", "RaveRig" }), base, what)
@@ -954,7 +1150,12 @@ test("Rave with the hook: RaveRig drives the lasers and the loop once ClubRig yi
 				end
 			end
 			truthy(raveLoop > 0 and raveBeam > 0, "RaveRig drove the loop " .. raveLoop .. ", beams " .. raveBeam)
-			truthy(data[w.rig].attrs[CLIENT.Rave_Yield] == true, "ClubRig yields")
+			-- every beam end at or above its lens (the mock's lenses are level): never below level
+			for _, line in lines do
+				local y = string.match(line, "Target%.Position=%(%S-,(%S-),")
+				truthy(not y or tonumber(y) >= 0, "a beam below level: " .. line)
+			end
+			truthy(data[w.rig].attrs[CLIENT.Rave_Yield] == CLIENT.Rave_OwnAll, "ClubRig yields all")
 		end
 	end
 end)
@@ -1014,6 +1215,132 @@ test("FlashBoost: the beat flashes RaveRig starts are brighter; a drop's own fla
 	end
 end)
 
+-- a write's target is the loop's (a halo glow line or the corona)
+local function isLoop(target: string): boolean
+	return string.find(target, "%.Halo%.") ~= nil or string.find(target, "%.Corona%.") ~= nil
+end
+-- the lines that are not the rave's rig attributes (and, with offTheLoop, not the loop's)
+local function without(lines: { string }, offTheLoop: boolean): { string }
+	local out = {}
+	for _, line in lines do
+		local target = string.match(line, "^%d+ %S+ ([^=]+)=")
+		local rave = string.find(target, "@" .. CLIENT.Rave_Own, 1, true) or string.find(target, "@" .. CLIENT.Rave_Yield, 1, true)
+		if not (offTheLoop and isLoop(target)) and not rave then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
+local function offLoop(lines: { string }): { string }
+	return without(lines, true)
+end
+
+test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's (HaloShow), never ClubRig's", function()
+	for _, opts in { { track = TRACK_CLUB }, { track = TRACK_CLUB, tempo = 128 }, { track = TRACK_CLUB, violet = 0.5 } } do
+		local base = baseWrites(opts)
+		for _, reversed in { false, true } do
+			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
+			sameLogs(offLoop(lines), offLoop(base), "Club, off the loop" .. (reversed and ", reversed" or ""))
+			local raveLoop = 0
+			for _, line in lines do
+				local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
+				if isLoop(target) and not string.find(target, "@") then
+					if who == "RaveRig" then
+						raveLoop += 1
+					else
+						truthy(tonumber(f) <= 1, "ClubRig wrote " .. target .. " in frame " .. f)
+					end
+				end
+				truthy(not string.find(target, "@" .. CLIENT.Rave_Flash, 1, true), "RaveFlash at Club")
+			end
+			truthy(raveLoop > 0, "RaveRig lit the loop")
+			truthy(data[w.rig].attrs[CLIENT.Rave_Yield] == CLIENT.Rave_OwnLoop, "ClubRig yields the loop")
+		end
+	end
+	-- a ClubRig without the hook keeps its own show at Club
+	sameLogs(without(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" }), false), baseWrites({ track = TRACK_CLUB }),
+		"Club, no hook")
+end)
+
+test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
+	local w = world({ track = TRACK_CLUB, tempo = 120, violet = 0.6 })
+	run(w, "ClubRig", rigSrc)
+	run(w, "RaveRig", raveSrc)
+	local glows = {}
+	for _, d in methods.GetDescendants(w.rig) do
+		if (d.Name == "Glow" and d.ClassName == "Part") or (d.ClassName == "SurfaceLight" and d.Parent.Name == "Carrier") then
+			table.insert(glows, d)
+		end
+	end
+	local function violetSeen()
+		for _, g in glows do
+			if g.Color ~= LED_WHITE then
+				return true
+			end
+		end
+		return false
+	end
+	local function allWhite(what)
+		for _, g in glows do
+			truthy(rawequal(g.Color, LED_WHITE), what .. ": " .. tostring(g) .. " " .. tostring(g.Color))
+		end
+	end
+	log = {}
+	local steps = {
+		{ "Club", function() end },
+		{ "Rave", function()
+			data[w.music].attrs.Track = TRACK_HARD
+		end },
+		{ "Event", function()
+			data[w.sky].attrs.Event = true
+		end },
+		{ "Club again", function()
+			data[w.sky].attrs.Event = false
+			data[w.music].attrs.Track = TRACK_CLUB
+		end },
+		{ "Normal", function()
+			data[w.lp].attrs[CLIENT.ReduceMotion] = true
+		end },
+	}
+	local seg = 8 * 60
+	for k, step in steps do
+		step[2]()
+		play(w, (k - 1) * seg, seg)
+		if step[1] ~= "Normal" then
+			truthy(violetSeen(), step[1] .. ": no violet")
+		end
+	end
+	allWhite("after Normal")
+	for _, l in w.rig.Lasers:GetChildren() do
+		for _, b in l.Lens:GetChildren() do
+			if b.ClassName == "Beam" then
+				truthy(b.Width0 == 0.05 and b.Width1 == 0.05, "beam width " .. b.Width0)
+			end
+		end
+	end
+	local lines = log
+	log = nil
+	for f, targets in byFrame(lines) do
+		for target, who in targets do
+			truthy(not (who.ClubRig and who.RaveRig), "frame " .. f .. ": both wrote " .. target)
+		end
+	end
+	-- the flashes across it all: at most FlashMaxRate a second
+	local last, lit = -math.huge, false
+	for _, line in lines do
+		local f, v = string.match(line, "^(%d+) %S+ %S-Strobe_1%.Lens%.SpotLight%.Brightness=(%S+)")
+		if f then
+			local on = tonumber(v) > RIG_ATTRS.StrobeBrightness * 0.5
+			if on and not lit then
+				truthy((tonumber(f) - last) * DT >= 1 / RIG_ATTRS.FlashMaxRate - 1e-9, "flash at frame " .. f)
+				last = tonumber(f)
+			end
+			lit = on
+		end
+	end
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == false, "RaveRig stopped asking at Normal")
+end)
+
 test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each frame, past HookWait", function()
 	for _, reversed in { false, true } do
 		local lines = writes({ track = TRACK_HARD }, { "Base", "RaveRig" }, reversed)
@@ -1037,7 +1364,7 @@ test("no hook: RaveRig writes the lasers and the loop after today's ClubRig each
 	end
 end)
 
-test("back to Normal: the beams get their built widths and ClubRig takes the lasers and loop again", function()
+test("Rave to Club: the beams get their built widths and ClubRig takes the lasers back; RaveRig keeps the loop", function()
 	local w = world({ track = TRACK_HARD })
 	run(w, "ClubRig", rigSrc)
 	run(w, "RaveRig", raveSrc)
@@ -1048,15 +1375,16 @@ test("back to Normal: the beams get their built widths and ClubRig takes the las
 	play(w, 10 * 60, 10 * 60)
 	local lines = log
 	log = nil
-	local clubLoop = false
+	local clubLasers = false
 	for _, line in lines do
 		local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 		if who == "RaveRig" and tonumber(f) > 10 * 60 then
-			truthy(string.find(target, "@") ~= nil, "RaveRig wrote " .. target .. " in frame " .. f)
+			truthy(string.find(target, "@") ~= nil or isLoop(target), "RaveRig wrote " .. target .. " in frame " .. f)
 		end
-		clubLoop = clubLoop or (who == "ClubRig" and string.find(target, "Ring_") ~= nil)
+		clubLasers = clubLasers or (who == "ClubRig" and string.find(target, "Lasers") ~= nil)
+		truthy(not (who == "ClubRig" and isLoop(target) and tonumber(f) > 10 * 60 + 1), "ClubRig wrote the loop")
 	end
-	truthy(clubLoop, "ClubRig lit the loop again")
+	truthy(clubLasers, "ClubRig ran the lasers again")
 	for _, l in w.rig.Lasers:GetChildren() do
 		for _, b in l.Lens:GetChildren() do
 			if b.ClassName == "Beam" then
@@ -1064,7 +1392,7 @@ test("back to Normal: the beams get their built widths and ClubRig takes the las
 			end
 		end
 	end
-	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == false, "RaveRig stopped asking")
+	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "RaveRig asks the loop alone")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -385,16 +385,20 @@ RunService.RenderStepped:Connect(function(dt)
 	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 	-- ---- rave hook (begin) ----
 	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
-	-- ClubLife's Rave_Own names, set on this client only), this script leaves the lasers, the halo's glow and the corona
-	-- to it and answers on the rig attribute Rave_Yield names; the heads and strobes flash, as on a drop (within
+	-- ClubLife's Rave_Own names, set on this client only, to a scope), this script leaves it the halo's glow and the
+	-- corona (Rave_OwnLoop), or those and the lasers (Rave_OwnAll), and answers the scope it leaves on the rig attribute
+	-- Rave_Yield names; under Rave_OwnAll the heads and strobes flash, as on a drop (within
 	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names to its level's FlashBoost: a beat flash that the cap holds
 	-- back is left out, so the heads never go dark for it, and the flashes it starts (not a drop's or the Strobe cue's)
 	-- light the heads and strobes FlashBoost times as bright. Unasked, every line below runs as without this block.
 	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
 	local flashName = life and life:GetAttribute("Rave_Flash")
-	local raving = ownName ~= nil and rig:GetAttribute(ownName) == true
-	if yieldName and (rig:GetAttribute(yieldName) == true) ~= raving then
-		rig:SetAttribute(yieldName, raving)
+	local owns = ownName ~= nil and rig:GetAttribute(ownName) or nil
+	local raving = owns ~= nil and owns == life:GetAttribute("Rave_OwnAll")
+	local looping = raving or owns ~= nil and owns == life:GetAttribute("Rave_OwnLoop")
+	local answer = looping and owns or false
+	if yieldName and (rig:GetAttribute(yieldName) or false) ~= answer then
+		rig:SetAttribute(yieldName, answer)
 	end
 	local boostAt = raving and flashName ~= nil and rig:GetAttribute(flashName)
 	local raveFlash = type(boostAt) == "number"
@@ -686,7 +690,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local on = glow * (1 + math.cos(TURN * (t / glassChase - q[2] / lineCount))) / 2
 		q[1].Transparency = dim * (1 - on)
 	end
-	if not raving then -- rave hook
+	if not looping then -- rave hook
 	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
 	local haloGlow = breath
 	for _, p in glows do

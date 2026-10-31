@@ -1,19 +1,25 @@
--- ECLIPSE's rave (brief 18 item 21, README "ECLIPSE rave"), on each client: at the Rave and Event levels it fires the
--- lasers beam by beam on the beat, wider and faster than the club show, and runs the overhead loop's patterns (the
--- halo's two glow lines and the corona, HaloShow), and it flashes the heads and strobes on the beat through ClubRig.
--- At Normal (a club track on a normal night, a staff cue other than Music, or the player's reduce motion on) it writes
--- nothing and ClubRig's show runs as it is. The pure half (the levels, the clock, the sections, the laser patterns) is
--- ClubRave's; the loop's patterns are HaloShow's.
+-- ECLIPSE's rave (brief 18 items 21 and 29, README "ECLIPSE rave"), on each client. At Club (a club track on a normal
+-- night) it runs HaloShow's calm patterns on the overhead loop (the halo's two glow lines and the corona); at Rave and
+-- Event it also drives every laser beam on its own (its on and off, angle, sweep direction and speed), wider and faster than the club show, and flashes the heads
+-- and strobes on the beat through ClubRig. At Normal (a staff cue other than Music, or the player's reduce motion on)
+-- it writes nothing and ClubRig's show runs as it is. The pure half (the levels, the clock, the sections, the laser
+-- patterns) is ClubRave's; the loop's patterns and colour are HaloShow's.
 -- The level: Event while ReplicatedStorage.SkySync's Event is on (the staff's event mode), Rave while the club set's
--- Track is one of the hard tracks (ClubLife's Rave_Hard), else Normal.
--- Ownership: at Rave and Event it sets the rig attribute ClubLife's Rave_Own names (on this client only); a ClubRig
--- with the rave hook then leaves the lasers, the halo's glow and the corona to this script and answers on the one
--- Rave_Yield names, and only then does this script write them ("own"), so the two never write one property in the same
--- frame; it flashes the heads and strobes by setting the one Rave_Flash names to the level's FlashBoost for FlashOn
--- seconds on each flash beat (ClubRig keeps FlashMaxRate and lights those flashes FlashBoost times as bright). With no answer after Rave_HookWait seconds (a ClubRig without the hook) it writes the
--- lasers and the loop after ClubRig each frame instead ("over"): deferred from its RenderStepped handler, so they run
--- once every RenderStepped handler has, before the frame renders; no beat flashes then. Back at Normal it puts the
--- beams' widths and transparency back as built and stops asking; ClubRig takes them again on its next frame.
+-- Track is one of the hard tracks (ClubLife's Rave_Hard), else Club.
+-- Ownership: it sets the rig attribute ClubLife's Rave_Own names (on this client only) to a scope: Rave_OwnLoop at
+-- Club, Rave_OwnAll at Rave and Event. A ClubRig with the rave hook leaves it the loop (and, under Rave_OwnAll, the
+-- lasers) and answers the scope on the attribute Rave_Yield names; only then does this script write them ("own"), so
+-- the two never write one property in the same frame. Under Rave_OwnAll it flashes the heads and strobes by setting
+-- the attribute Rave_Flash names to the level's FlashBoost for FlashOn seconds on each flash beat (ClubRig keeps
+-- FlashMaxRate and lights those flashes FlashBoost times as bright); at Club it never does. With no answer after
+-- Rave_HookWait seconds (a ClubRig without the hook): at Rave and Event it writes the lasers and the loop after ClubRig
+-- each frame instead ("over"), deferred from its RenderStepped handler, so they run once every RenderStepped handler
+-- has, before the frame renders, with no beat flashes; at Club it leaves ClubRig's show.
+-- The loop's colour: each Glow part (and each corona light) takes its built Color lerped toward ClubRig's LensA (the
+-- ClubUv lens's violet) by HaloShow's violet, in Rave_ColorSteps steps, each colour made once, written only on a step
+-- change. Handing anything back, in the frame it stops asking for it: the loop's built colours exactly (ClubRig never
+-- writes them) and the beams' built widths (nor those), and, after "over", the beams' club transparency; ClubRig
+-- takes the rest again on its next frame.
 -- The clock: a track with a published tempo (ClubLife's Tempo_<key>, BPM) runs on a beat grid anchored on its cue
 -- map's first drop (the track's start with no drop in the map), beats = (TimePosition - anchor) * BPM / 60; any other
 -- runs on ClubRig's Beat onsets (the rig's Beat reaching 1), the beat's length the last onset gap (Rave_NominalBeat
@@ -21,7 +27,8 @@
 -- FlashMaxRate is counted half time (ClubRave.tempoBeat, ClubRave.onset), so every once-a-beat flash keeps the cap. The sections come from the track's
 -- cue map (ClubLife's CueMap_<key>, ClubCues.parse, a drop's peak flag where the map carries one) against the set's
 -- TimePosition, else from ClubRig's detector (its Drop count and Burst). While the player carries PausedAt the music's
--- TimePosition holds, so the grid and the sections hold too.
+-- TimePosition holds, so the grid and the sections hold too. A seek (TimePosition jumping more than a beat) moves the
+-- grid and the sections with it and starts the onset clock's phrase there.
 -- The lasers keep the club show's rules (DECISIONS "ECLIPSE detail" 10b): the fan tilts between LaserRise and
 -- LaserTilt above level, never down; each lit beam ends where a ray along it hits (characters and the lasers
 -- excluded), at most LaserMax; an emitter whose lens stands under LaserMinY stays dark. Each beam's transparency
@@ -56,6 +63,7 @@ local cache = nil
 
 local function build(m)
 	local cs = m:FindFirstChild("ClubRig")
+	local violetOf = cs:GetAttribute("LensA")
 	local function a(name)
 		return cs:GetAttribute(name)
 	end
@@ -64,7 +72,7 @@ local function build(m)
 		dim = a("Dim"), glowMin = a("GlowMin"), coronaGlow = a("CoronaGlow"), coronaBright = a("CoronaBrightness"),
 		flashOn = a("FlashOn"), fastest = 1 / a("FlashMaxRate"), laserT = a("LaserT"), laserFan = math.rad(a("LaserFan")),
 		laserRise = math.rad(a("LaserRise")), laserTilt = math.rad(a("LaserTilt")), laserSweep = math.rad(a("LaserSweep")),
-		laserMax = a("LaserMax"), laserMinY = a("LaserMinY"), steps = a("BeamFadeSteps"),
+		laserMax = a("LaserMax"), laserMinY = a("LaserMinY"), steps = a("BeamFadeSteps"), violet = violetOf,
 	}
 	c.rays.FilterType = Enum.RaycastFilterType.Exclude
 	-- the loop's segments: each Glow part with its ring, its plan angle u (0..1, counter-clockwise from plan +x)
@@ -101,7 +109,7 @@ local function build(m)
 		local list = {}
 		for _, p in rings[name] do
 			table.insert(list, { part = p, u = around(p.Position), ring = name,
-				scale = name == CORONA and c.coronaGlow or 1 })
+				scale = name == CORONA and c.coronaGlow or 1, built = p.Color, ramp = {}, step = nil })
 		end
 		table.sort(list, function(p, q)
 			return p.u < q.u
@@ -114,7 +122,8 @@ local function build(m)
 	-- the corona's lights, each on its carrier at its own u
 	for _, l in corona and corona:GetDescendants() or {} do
 		if l:IsA("Light") and l.Parent:IsA("BasePart") then
-			table.insert(c.lights, { light = l, u = around(l.Parent.Position), i = #c.lights + 1 })
+			table.insert(c.lights, { light = l, u = around(l.Parent.Position), i = #c.lights + 1, built = l.Color, ramp = {},
+				step = nil })
 		end
 	end
 	-- the lasers in name order, each beam by its Target's Index, with its width as built
@@ -155,36 +164,77 @@ building.DescendantAdded:Connect(take)
 local life, P, haloP, dirty = nil, nil, nil, true
 local lifeConn = nil
 
--- the frame's state: the clock, the asking, the sections, the flash
-local clock, asked, asking, owned = 0, 0, false, false
-local state, sec = {}, ClubRave.newSection()
+-- the frame's state: the clock, the scope asked and for how long, what this script has written (the loop, the
+-- lasers, and those over a ClubRig without the hook), the sections, the flash
+local clock, asked, asking = 0, 0, nil
+local ownedLoop, ownedLasers, overLasers = false, false, false
+local state, sec, lsec, lastHalf, lastPos = {}, ClubRave.newSection(), ClubRave.newSection(), nil, nil
 local onsets, lastEnv = nil, 0
 local cueTrack, cueMap, cues, anchor = nil, nil, {}, 0
 local lastDropAt, detDrops, detDropAt = nil, nil, nil
 local flashUntil, flashKey, flashDrop, flashing = -math.huge, nil, nil, false
 local level = ClubRave.NORMAL
 
--- back to the build's widths and the club show's beam transparency, and stop asking
-local function release()
-	if cache and owned then
-		local rest = NumberSequence.new(cache.laserT)
+-- hands back what this script no longer keeps (loop, lasers: whether it may go on writing each): the loop's built
+-- colours, the beams' built widths (and, after "over", the club show's beam transparency), the beat flash
+local function handBack(loop: boolean, lasers: boolean)
+	if cache and ownedLasers and not lasers then
+		local rest = overLasers and NumberSequence.new(cache.laserT)
 		for _, l in cache.lasers do
 			for _, e in l.beams do
 				e.beam.Width0, e.beam.Width1 = e.w0, e.w1
-				e.beam.Transparency = rest
+				if rest then
+					e.beam.Transparency = rest
+				end
 			end
 		end
 	end
-	owned = false
-	if rig and P then
-		if asking then
-			rig:SetAttribute(P.Own, false)
-		end
-		if flashing then
+	if not lasers then
+		ownedLasers, overLasers = false, false
+		if flashing and rig and P then
 			rig:SetAttribute(P.Flash, false)
 		end
+		flashing = false
 	end
-	asking, flashing = false, false
+	if cache and ownedLoop and not loop then
+		for _, list in { cache.loop, cache.lights } do
+			for _, e in list do
+				if e.step ~= nil then
+					if e.part then
+						e.part.Color = e.built
+					else
+						e.light.Color = e.built
+					end
+					e.step = nil
+				end
+			end
+		end
+	end
+	if not loop then
+		ownedLoop = false
+	end
+end
+
+-- hands everything back and stops asking
+local function release()
+	handBack(false, false)
+	if asking and rig and P then
+		rig:SetAttribute(P.Own, false)
+	end
+	asking = nil
+end
+
+-- e's colour at violet step `step` of `steps`: its built colour lerped toward the violet, made once
+local function tint(e, step: number, steps: number)
+	if step == 0 then
+		return e.built
+	end
+	local col = e.ramp[step]
+	if not col then
+		col = e.built:Lerp(cache.violet, step / steps)
+		e.ramp[step] = col
+	end
+	return col
 end
 
 -- a lit beam's transparency at level values L and lit step q, made once each and written every frame (so a ClubRig
@@ -204,25 +254,44 @@ local function seq(L, q)
 	return s
 end
 
--- the lasers and the loop for this frame's state
+-- the loop, and with writeAll the lasers, for this frame's state
+local writeAll, writeOver = false, false
 local function write()
 	local c = cache
 	if not (c and rig and rig.Parent and P) then
 		return
 	end
-	owned = true
-	local L = state.L
+	ownedLoop = true
+	local steps = P.ColorSteps
 	-- the loop
 	for _, e in c.loop do
-		local g = HaloShow.glow(state, haloP, e.u, e.i, e.ring)
+		local g, violet = HaloShow.glow(state, haloP, e.u, e.i, e.ring)
 		e.part.Transparency = c.dim * (1 - g * e.scale)
+		local step = math.round((violet or 0) * steps)
+		if step ~= e.step then
+			e.step = step
+			e.part.Color = tint(e, step, steps)
+		end
 	end
 	for _, e in c.lights do
-		e.light.Brightness = c.coronaBright * c.coronaGlow * HaloShow.glow(state, haloP, e.u, e.i, CORONA)
+		local g, violet = HaloShow.glow(state, haloP, e.u, e.i, CORONA)
+		e.light.Brightness = c.coronaBright * c.coronaGlow * g
+		local step = math.round((violet or 0) * steps)
+		if step ~= e.step then
+			e.step = step
+			e.light.Color = tint(e, step, steps)
+		end
 	end
+	if not writeAll then
+		return
+	end
+	ownedLasers, overLasers = true, writeOver
+	local L = state.L
+	ClubRave.lasers(state, P, c.lasers[1] and #c.lasers[1].beams or 0)
 	-- the lasers: the fan full, swept and tilted on the beat
-	local pitch = c.laserRise + (c.laserTilt - c.laserRise) * state.tilt
-	local sweep = c.laserSweep * L.SweepScale * state.sweep
+	-- a beam's yaw of 1 is the fan's half and the level's sweep either side of the unit's aim (Kit keeps it inside a
+	-- quarter turn); its tilt runs from LaserRise to LaserTilt, never down
+	local span = c.laserFan / 2 + c.laserSweep * L.SweepScale
 	table.clear(c.exclude)
 	table.insert(c.exclude, c.lasersModel or script)
 	for _, p in Players:GetPlayers() do
@@ -238,11 +307,12 @@ local function write()
 		local from = cf * o
 		local safe = from.Y >= c.laserMinY
 		for k, e in l.beams do
-			local g = safe and ClubRave.beam(state, i, k, n) or 0
-			local q = math.round(g * c.steps) / c.steps
+			local g, yaw, tilt = ClubRave.beam(state, i, k, n)
+			local q = safe and math.round(g * c.steps) / c.steps or 0
 			e.beam.Enabled = q > 0
 			if q > 0 then
-				local phi = c.laserFan * (k - 1) / math.max(n - 1, 1) - c.laserFan / 2 + sweep
+				local phi = span * math.clamp(yaw, -1, 1)
+				local pitch = c.laserRise + (c.laserTilt - c.laserRise) * math.clamp(tilt, 0, 1)
 				local dir = Vector3.new(math.cos(pitch) * math.cos(phi), math.sin(pitch), -math.cos(pitch) * math.sin(phi))
 				local hit = workspace:Raycast(from, cf:VectorToWorldSpace(dir) * c.laserMax, c.rays)
 				e.target.Position = o + dir * (hit and (hit.Position - from).Magnitude or c.laserMax)
@@ -291,14 +361,16 @@ RunService.RenderStepped:Connect(function(dt)
 	local calm = calmName ~= nil and player:GetAttribute(calmName) == true
 	level = ClubRave.level(track, P.hard, sky ~= nil and sky:GetAttribute(SKY_EVENT) == true, rig:GetAttribute("Cue"),
 		calm)
-	asked = level == ClubRave.NORMAL and 0 or asked + dt
-	local ask, mode = ClubRave.drive(level, rig:GetAttribute(P.Yield) == true, asked, P.HookWait)
-	if not ask then
-		release()
-	elseif not asking then
-		asking = true
-		rig:SetAttribute(P.Own, true)
+	local scope = ClubRave.scope(level, P)
+	if scope ~= asking then
+		asking, asked = scope, 0
+		rig:SetAttribute(P.Own, scope or false)
 	end
+	asked += dt
+	local mode = ClubRave.drive(scope, rig:GetAttribute(P.Yield), asked, P.HookWait, P)
+	-- what may stay this script's: the scope asked, while ClubRig answers it or the answer is awaited
+	local holding = mode ~= "none"
+	handBack(holding, holding and scope == P.OwnAll)
 	-- the clock (kept through Normal, so a level change lands on the beat)
 	local map = track and life:GetAttribute("CueMap_" .. track)
 	if track ~= cueTrack or map ~= cueMap then
@@ -314,6 +386,10 @@ RunService.RenderStepped:Connect(function(dt)
 	lastEnv = env
 	local bpm = track and life:GetAttribute(TEMPO .. track)
 	local pos = music.TimePosition
+	-- a seek (the set's TimePosition jumping more than a beat off its run): the onset clock starts a phrase there (the
+	-- tempo grid and the sections follow the position by themselves)
+	local jumped = lastPos ~= nil and math.abs(pos - lastPos - dt * music.PlaybackSpeed) > onsets.len
+	lastPos = pos
 	local b, beatLen, base, phraseBase
 	if bpm then
 		beatLen = ClubRave.tempoBeat(bpm, 1 / cache.fastest)
@@ -325,6 +401,8 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the sections: the cue map's, else the detector's; on the onset clock each drop starts a phrase
 	if #cues > 0 then
 		ClubRave.section(sec, cues, pos, beatLen, P.RampBeats)
+		-- the lasers' section, on the half-beat grid: every laser start and stop falls on it
+		ClubRave.section(lsec, cues, pos - (b * 2 % 1) / 2 * beatLen, beatLen, P.RampBeats)
 	else
 		local drops = rig:GetAttribute("Drop") or 0
 		if detDrops and drops > detDrops then
@@ -332,10 +410,15 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		detDrops = drops
 		ClubRave.detected(sec, clock, detDropAt, rig:GetAttribute("Burst") == true, beatLen)
+		-- the lasers take the detector's section at each half-beat only
+		if math.floor(b * 2) ~= lastHalf then
+			lastHalf = math.floor(b * 2)
+			lsec.section, lsec.dropAge, lsec.buildProgress, lsec.peak = sec.section, sec.dropAge, sec.buildProgress, sec.peak
+		end
 	end
-	if sec.dropAt ~= lastDropAt then
+	if sec.dropAt ~= lastDropAt or jumped then
 		lastDropAt = sec.dropAt
-		if sec.dropAt and not bpm then
+		if (sec.dropAt or jumped) and not bpm then
 			ClubRave.reanchor(onsets, clock, P.PhraseBeats)
 			base, phraseBase = onsets.base, onsets.phrases
 		end
@@ -344,18 +427,21 @@ RunService.RenderStepped:Connect(function(dt)
 		return
 	end
 	local breath = cache.glowMin + (1 - cache.glowMin) * (rig:GetAttribute("Swell") or 0)
-	ClubRave.frame(state, P, level, b, beatLen, sec, breath, base, phraseBase)
-	-- the beat flashes, through ClubRig (one with the hook)
+	ClubRave.frame(state, P, level, b, beatLen, sec, breath, base, phraseBase, lsec)
+	writeAll, writeOver = scope == P.OwnAll, mode == "over"
+	-- the beat flashes, through ClubRig (one with the hook), under Rave_OwnAll only
 	if mode == "own" then
-		if state.flashKey and (state.flashKey ~= flashKey or sec.dropAt ~= flashDrop) then
-			flashUntil = clock + cache.flashOn
-		end
-		flashKey, flashDrop = state.flashKey, sec.dropAt
-		-- the flag carries the level's FlashBoost while on (false while off)
-		local on = clock < flashUntil and state.L.FlashBoost
-		if on ~= flashing then
-			flashing = on
-			rig:SetAttribute(P.Flash, on)
+		if writeAll then
+			if state.flashKey and (state.flashKey ~= flashKey or sec.dropAt ~= flashDrop) then
+				flashUntil = clock + cache.flashOn
+			end
+			flashKey, flashDrop = state.flashKey, sec.dropAt
+			-- the flag carries the level's FlashBoost while on (false while off)
+			local on = clock < flashUntil and state.L.FlashBoost
+			if on ~= flashing then
+				flashing = on
+				rig:SetAttribute(P.Flash, on)
+			end
 		end
 		write()
 	else

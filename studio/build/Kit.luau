@@ -5441,21 +5441,26 @@ assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Ki
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
 	"Kit.ClubLife.Client.VipDanceFlash: not between the LED walls' peak and full")
 
--- ECLIPSE's rave (brief 18 item 21, README "ECLIPSE rave"): three levels of the rig's show. Normal (a club track on a
--- normal night) is ClubRig's show as it is; Rave (a hard track, one of Kit.Sound.Party.Eclipse, on a normal night) and
--- Event (the staff's event mode, SkySync's Event) hand the lasers and the overhead loop (the halo's glow lines and the
--- corona) to ReplicatedStorage.DalbitClub.RaveRig, which fires the lasers beam by beam on the beat and runs the loop's
--- patterns (HaloShow), and flash the heads and strobes on the beat through ClubRig (at most FLASH_MAX_RATE a second,
--- the user's cap, at every level). Reduce motion keeps a player at Normal. Every colour is the rig's own (the Palette
--- is frozen). Published on ReplicatedStorage.ClubLife as Rave_<Name> and Rave_<Level>_<Name> (HaloShow's own values,
+-- ECLIPSE's rave (brief 18 items 21 and 29, README "ECLIPSE rave"): four levels of the rig's show. Normal (reduce
+-- motion on, or a staff cue other than Music) is ClubRig's show as it is; Club (a club track on a normal night) hands
+-- the overhead loop (the halo's glow lines and the corona) to ReplicatedStorage.DalbitClub.RaveRig, which runs
+-- HaloShow's calm patterns on it, the rest staying ClubRig's; Rave (a hard track, one of Kit.Sound.Party.Eclipse, on a
+-- normal night) and Event (the staff's event mode, SkySync's Event) hand it the lasers too, which it fires beam by beam
+-- on the beat, and flash the heads and strobes on the beat through ClubRig (at most FLASH_MAX_RATE a second, the
+-- user's cap, at every level). Every colour is the rig's own (the Palette is frozen): the loop's violet is the ClubUv
+-- lens's. Published on ReplicatedStorage.ClubLife as Rave_<Name> and Rave_<Level>_<Name> (HaloShow's own values,
 -- Halo, as RaveHalo_<Name> and RaveHalo_<Level>_<Name>), so tuning needs no rebuild.
 Kit.ClubLife.Rave = {
 	Hard = Kit.Sound.Party.Eclipse,   -- the hard tracks: Rave on a normal night
-	-- the rig attributes RaveRig and ClubRig talk through, on each client only: RaveRig asks for the lasers and the loop
-	-- (Own), ClubRig answers while it leaves them (Yield), and RaveRig's beat flashes for the heads and strobes (Flash)
+	-- the rig attributes RaveRig and ClubRig talk through, on each client only: RaveRig asks for a scope (Own: OwnLoop,
+	-- the loop alone, at Club; OwnAll, the loop and the lasers with the beat flashes, at Rave and Event), ClubRig answers
+	-- the scope it leaves (Yield), and RaveRig's beat flashes for the heads and strobes (Flash, its level's FlashBoost)
 	Own = "RaveOwn",
 	Yield = "RaveYield",
 	Flash = "RaveFlash",
+	OwnLoop = "Loop",
+	OwnAll = "All",
+	ColorSteps = 16,    -- steps of the loop's violet (HaloShow's), each a colour made once: finer than the eye splits
 	PhraseBeats = 32,   -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
 	RampBeats = 16,     -- the build into a mapped drop with no build cue before it: 4 bars, the usual riser
 	HookWait = 1,       -- seconds RaveRig asks before it takes ClubRig for one without the hook and writes after it
@@ -5463,6 +5468,15 @@ Kit.ClubLife.Rave = {
 	-- have come, a beat at the club set's nominal tempo; an onset gap over two of those is a pause, not a beat
 	NominalBeat = 60 / Kit.Detail.WASH_BPM,
 	OnsetSlowest = 2 * 60 / Kit.Detail.WASH_BPM,
+	-- the lasers' beams (the user, brief 18 items 31 and 32: each beam on its own control, but in order): each unit's
+	-- beams move in groups of GroupMin to GroupMax, each group one rigid fan GroupSpacing (of the yaw's span) between
+	-- its beams; the second unit mirrors the first; LooksAtOnce looks run at once
+	BarBeats = Kit.Detail.WASH_BEATS,
+	GroupMin = 2,
+	GroupMax = 4,
+	GroupSpacing = 0.06,
+	LooksAtOnce = 2,
+	PeakAllBeats = 1,   -- beats every beam is lit for, on a peak drop only
 	Levels = {
 		Rave = {
 			LaserWidth = 1.5,     -- a lit beam's width, times LASER_WIDTH: bolder lines
@@ -5471,10 +5485,17 @@ Kit.ClubLife.Rave = {
 			SweepScale = 1.5,     -- the sweep either way of the aim, times LASER_SWEEP: wider
 			SweepBeats = 8,       -- beats for a sweep there and back: two bars, faster than LASER_PERIOD
 			TiltBeats = 16,       -- beats for a tilt up and back (between LASER_RISE and LASER_TILT, never down)
-			ChaseSteps = 1,       -- the beam patterns' steps a beat
-			PulseBeats = 0.5,     -- beats a fired beam takes to fall (an exponential's time constant)
-			LowFireBeats = 0,     -- between drops: a single beam every this many beats; 0 keeps the fan dark there
-			DropFanBeats = 4,     -- beats after a drop the whole fan fires on each beat, before the phrase's pattern
+			PulseBeats = 0.5,     -- beats a stab takes to fall to half (an exponential's time constant)
+			LowFireBeats = 0,     -- between drops: a sparse stab every this many beats; 0 keeps the fan dark there
+			LowShare = 0,         -- the groups each such stab fires
+			DropFanBeats = 4,     -- beats after a drop every group stabs on each beat (under Cap), before the looks
+			-- the looks, two at a time in this order, each pair held LookBars bars (README "ECLIPSE rave")
+			Looks = "cross,alternate,scan,fan,stabs,alternate,chase,scan",
+			LookBars = 16,
+			Density = 0.5,        -- the share of the groups a stab fires
+			SpeedSteps = 1,       -- a group's sweep takes SweepBeats halved or doubled up to this many times
+			Cap = 0.5,            -- the beams lit at once at most, a share of a unit's: about half
+			LitFloor = 0.3,       -- the beams lit at once on average through a drop, at least (rave.sh)
 			FlashEvery = 2,       -- the heads and strobes flash every this many beats from a drop...
 			FlashBeats = 16,      -- ...through this many beats of it: 4 bars
 			RampDoublings = 2,    -- times the build's chase doubles its speed on the way into the drop
@@ -5488,10 +5509,16 @@ Kit.ClubLife.Rave = {
 			SweepScale = 2,
 			SweepBeats = 4,       -- one bar
 			TiltBeats = 8,
-			ChaseSteps = 2,       -- two steps a beat
 			PulseBeats = 0.35,
-			LowFireBeats = 4,     -- a single beam each bar between drops
+			LowFireBeats = 4,     -- a sparse multi-beam stab each bar between drops
+			LowShare = 0.35,
 			DropFanBeats = 8,
+			Looks = "cross,stabs,alternate,cross,scan,stabs,fan,cross,chase,stabs",
+			LookBars = 8,         -- a phrase: the looks change twice as often as Rave's
+			Density = 0.75,
+			SpeedSteps = 1,
+			Cap = 0.75,           -- up to about three quarters
+			LitFloor = 0.45,
 			FlashEvery = 1,       -- every beat (FLASH_MAX_RATE still caps it)
 			FlashBeats = 32,      -- a whole phrase
 			RampDoublings = 2,
@@ -5605,6 +5632,19 @@ do
 		assert(L.FlashBoost >= 1, "Kit.ClubLife.Rave.Levels." .. level .. ".FlashBoost: dimmer than a flash")
 	end
 	assert(R.Levels.Event.FlashBoost >= R.Levels.Rave.FlashBoost, "Kit.ClubLife.Rave.Levels: Event's FlashBoost under Rave's")
+	local Ra, Ev = R.Levels.Rave, R.Levels.Event
+	assert(Ev.Cap >= Ra.Cap and Ev.LitFloor > Ra.LitFloor and Ev.Density >= Ra.Density and Ev.SweepBeats <= Ra.SweepBeats,
+		"Kit.ClubLife.Rave.Levels: Event's lasers under Rave's")
+	assert(R.GroupMin >= 2 and R.GroupMax <= 4 and R.GroupMin <= R.GroupMax and R.LooksAtOnce <= 2,
+		"Kit.ClubLife.Rave: the beam groups (2 to 4) or the looks at once (2 at most)")
+	for level, L in R.Levels do
+		local where = "Kit.ClubLife.Rave.Levels." .. level
+		assert(L.LitFloor < L.Cap and L.Cap <= 1, where .. ": LitFloor over Cap")
+		assert(L.LookBars * R.BarBeats % R.PhraseBeats == 0, where .. ".LookBars: not whole phrases")
+		-- every sweep period a whole number of beats, so each turn falls on a beat or half-beat
+		assert(L.SweepBeats % 2 ^ L.SpeedSteps == 0 and L.SweepBeats / 2 ^ L.SpeedSteps >= 1 and L.TiltBeats % 1 == 0,
+			where .. ": a sweep period off the beat grid")
+	end
 	-- the published attributes: plain values as they are, the hard tracks comma-joined
 	local function publish(prefix, t)
 		for name, value in t do
