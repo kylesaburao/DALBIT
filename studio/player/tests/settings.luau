@@ -5,6 +5,7 @@
 -- values below are the tests' own (Kit.Settings.Client's shape, not its numbers), except the HUD geometry, which takes
 -- the dance HUD's and the topbar's sizes as published, so the clearance checks follow Kit.
 local SettingsRules = require("../client/SettingsRules")
+local EdgeSlot = require("../client/EdgeSlot")
 local MixerGraph = require("../client/MixerGraph")
 
 local passed, failed = 0, {}
@@ -134,56 +135,29 @@ test("the change gap", function()
 	truthy(SettingsRules.wait(-math.huge, 0, 0.25) == 0, "never applied: now")
 end)
 
--- ---------------------------------------------------------------- the gear's place
--- the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order (Kit.Display.EdgeButtons)
+-- ---------------------------------------------------------------- the panel beside the gear
+-- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it); here the panel beside it. The dance HUD's
+-- sizes (Kit.ClubLife.Client) and the edge discs' order (Kit.Display.EdgeButtons) as published: copied because the
+-- luau command line can't load Kit (studio/npc/tests/kit.luau's header says why). Keep them equal to Kit.
 local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
-local EDGE = "Staff,Emote,Settings"
-local function staffOrNot(staff: boolean)
-	return function(name: string): boolean
-		return name ~= "Staff" or staff
-	end
-end
+local EDGE = "Staff,Emote,Settings,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
 local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
 	{ 1366, 768, 36 } }
+local PANEL_H = 400 -- the tests' own: a panel's content height (px at ReferenceHeight), taller than a phone's screen
 
-test("gear: its step among the discs the player has", function()
-	truthy(SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(true)) == 3, "staff: three steps up")
-	truthy(SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(false)) == 2, "everyone else: two")
-	truthy(SettingsRules.edgeStep(EDGE, "Staff", staffOrNot(true)) == 1, "the STAFF disc's own: one, as SkyPanel's")
-	truthy(not pcall(SettingsRules.edgeStep, EDGE, "Gear", staffOrNot(true)), "a name not in the list")
-end)
-
-test("gear: on screen, in reach, clear of every other edge disc", function()
+test("panel: beside the gear and on screen", function()
 	for _, screen in SCREENS do
 		local w, h = screen[1], screen[2] - screen[3]
 		local s = SettingsRules.scale(screen[2], P)
 		for _, staff in { true, false } do
-			local step = SettingsRules.edgeStep(EDGE, "Settings", staffOrNot(staff))
-			local right, centre, size = SettingsRules.gear(w, h, step, s, P)
+			local slot = EdgeSlot.place(EDGE, "Settings", { Staff = staff }, h, s, P) :: EdgeSlot.Slot
+			local right, centre, size = w - slot.inset, h / 2 - slot.rise, slot.size
 			local where = w .. "x" .. screen[2] .. (if staff then " staff" else "")
-			near(size, P.ButtonSize * s, "the dance disc's size")
-			truthy(centre - size / 2 >= P.ScreenMargin * s - 1e-9 and centre + size / 2 <= h, "on screen at " .. where)
-			truthy(right <= w and right - size >= 0, "inside the width at " .. where)
-			-- every other disc in the column (the dance disc's spot and the steps under the gear's): no overlap
-			for k = 0, step - 1 do
-				local other = h / 2 - k * (P.ButtonSize + P.ButtonGap) * s
-				local column = w - P.ScreenMargin * s
-				local apartY = math.abs(other - centre) >= size
-				local apartX = column - size >= right or right - size >= column
-				truthy(apartY or apartX, "clear of disc " .. k .. " at " .. where)
-			end
-			local pRight, top, ph = SettingsRules.panel(right, centre, size, 400 * s, h, s, P)
+			local pRight, top, ph = SettingsRules.panel(right, centre, size, PANEL_H * s, h, s, P)
 			truthy(pRight <= right - size and top >= 0 and top + ph <= h, "the panel beside it, on screen at " .. where)
 		end
 	end
-end)
-
-test("gear: the rule's place where the screen allows it", function()
-	local w, h, s = 1920, 1080 - 58, SettingsRules.scale(1080, P)
-	local right, centre = SettingsRules.gear(w, h, 3, s, P)
-	near(right, w - P.ScreenMargin * s, "the right edge")
-	near(centre, h / 2 - 3 * (P.ButtonSize + P.ButtonGap) * s, "three steps up")
 end)
 
 test("gear: its dots", function()

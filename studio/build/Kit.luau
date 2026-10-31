@@ -1110,6 +1110,7 @@ Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
 	                -- rain cues' one row
 	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
@@ -5558,11 +5559,11 @@ Kit.Settings = {
 		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
 			.. "..#######..,.#########.,.##.###.##.,....###....",
 		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
-		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons): EdgeSelf is its name there; EdgeStaff the
-		-- STAFF disc's, which only staff have (the player attribute StaffAttribute, Kit.Atmosphere.Staff); every other
-		-- disc there every player has
+		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeSelf is its
+		-- name there; EdgeStaff the STAFF disc's (SkyPanel's), which only staff have (the player attribute
+		-- StaffAttribute, Kit.Atmosphere.Staff); every other disc there every player has
 		EdgeSelf = "Settings",
-		EdgeStaff = "Staff",
+		EdgeStaff = Kit.Atmosphere.Panel.EdgeName,
 		StaffAttribute = Kit.Atmosphere.Staff.attribute,
 		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
 		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and

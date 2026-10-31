@@ -4,8 +4,8 @@
 -- (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
 -- Place: the dance HUD's disc form (Kit.ClubLife.Client's sizes), at its step among the right-edge discs this player
 -- has (Kit.Display.EdgeButtons upward from the dance disc's spot at the edge's middle: the STAFF disc only for staff,
--- the player attribute StaffAttribute; SettingsRules.edgeStep and gear), so it stands over the others, clear of the
--- lift HUD on the left; on a screen too short for that step, one column further in at the top. The panel stands
+-- the player attribute StaffAttribute; EdgeSlot.place), so it stands over the others, clear of the lift HUD on the
+-- left; on a screen too short for the column, EdgeSlot's overflow puts it one column further in. The panel stands
 -- beside it, centred on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone
 -- every control stays in reach. Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's
 -- height).
@@ -25,6 +25,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local folder = script.Parent
 local SettingsRules = require(folder:WaitForChild("SettingsRules"))
+local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local settings = folder:WaitForChild("Config"):WaitForChild("Settings")
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local function cfg(name: string): any
@@ -33,7 +34,7 @@ end
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
-local P = setmetatable({}, { -- the sizes, read by name for SettingsRules' layout
+local P = setmetatable({}, { -- the sizes, read by name for SettingsRules' and EdgeSlot's layout
 	__index = function(_, name)
 		return cfg(name)
 	end,
@@ -360,15 +361,15 @@ end)
 -- ---------------------------------------------------------------- the layout
 local EDGE: string = kit("EdgeButtons")
 local SELF: string, STAFF_DISC: string, STAFF: string = cfg("EdgeSelf"), cfg("EdgeStaff"), cfg("StaffAttribute")
-local function has(name: string): boolean
-	return name ~= STAFF_DISC or player:GetAttribute(STAFF) == true
-end
+local has = {} -- EdgeSlot's: the STAFF disc only for staff, every other disc for everyone
 
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(camera and camera.ViewportSize.Y or cfg("ReferenceHeight"), P)
-	local right, centre, size = SettingsRules.gear(screen.X, screen.Y, SettingsRules.edgeStep(EDGE, SELF, has), s, P)
+	has[STAFF_DISC] = player:GetAttribute(STAFF) == true
+	local slot = EdgeSlot.place(EDGE, SELF, has, screen.Y, s, P) :: EdgeSlot.Slot
+	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
 	-- the list as tall as its content and its padding, at most the screen less its margins
