@@ -1100,9 +1100,9 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   instances), breathing with the set's swell (the raw
                   level smoothed twice over HALO_SWELL_TAU, mapped over
                   HALO_LEVEL_LO..HI, the swell's own p5..p95), lifted by
-                  HAZE_WASH_BURST on a burst, at ClubLife's RaveHaze_Density
-                  times its build rate (the silhouette haze, "ECLIPSE
-                  rave"); the mist is a steady faint
+                  HAZE_WASH_BURST on a burst, at ClubLife's RaveHaze_Base of
+                  its build rate under a room-wide field (the silhouette
+                  haze, "ECLIPSE rave"); the mist is a steady faint
                   white. At rest the eight moving heads (ClubHead
                   SpotLights, shadowed: the user's choice) open wide and
                   dim (WASH_ANGLE, WASH_LEVEL, their light dying out at the
@@ -1600,14 +1600,22 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   pars) through the rig attributes RaveAccent and
                   RaveAccentLens, which take the place of the wash's violet
                   and blue; the silhouette haze (brief 18 item 50, DECISIONS
-                  rave-9; Kit.ClubLife.Rave.Haze, ClubLife's RaveHaze_
-                  attributes, read each frame so they tune live): ClubRig's
-                  hook runs the pit's haze at Density times its build rate
-                  at every level; with an accent, AccentShare of it drifts
-                  in Patches accent patches (PatchSize across, as tall as
-                  the column, PatchDrift times Billow studs a second on
-                  the shared clock) and the rest takes the accent toned
-                  Tone of the way from white, so the haze shows white and
+                  rave-9 and rave-10; Kit.ClubLife.Rave.Haze, ClubLife's
+                  RaveHaze_ attributes, read each frame so they tune
+                  live): ClubRig's hook runs the pit's own haze at Base of
+                  its build rate and adds a field of client-local emitters
+                  over the whole club less the vestibule
+                  (ClubRave.hazeField: columns Cell across, floor to
+                  ceiling, full over the pit and thinning as
+                  exp(-d / Spread) with distance from it), Density times
+                  the pit's build rate in all, at every level; the field's
+                  puffs ParticleSize across at Opacity; every haze puff at
+                  Glow of the wash haze's brightness with LightEmission
+                  Emission, so it glows in the colour, never white; with
+                  an accent the haze takes it toned Tone from white and
+                  AccentShare of the field drifts in Patches patches at
+                  the full accent (PatchSize across, PatchDrift times
+                  Billow studs a second on the shared clock), white and
                   one accent only; on each drop's start (not at Normal)
                   RaveRig puffs Burst puffs from each haze machine's nozzle
                   (PeakBurst times as many on a peak drop); colours its own lasers (at Rave and Event each

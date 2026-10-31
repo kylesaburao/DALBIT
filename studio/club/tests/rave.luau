@@ -1304,6 +1304,14 @@ local seqMeta = {
 }
 local NumberSequence = {
 	new = function(a, b)
+		if type(a) == "table" then
+			-- keypoints (the mock's are their values)
+			local parts = {}
+			for _, v in a do
+				table.insert(parts, fmt(v))
+			end
+			return setmetatable({ text = "NS(" .. table.concat(parts, ",") .. ")" }, seqMeta)
+		end
 		return setmetatable({ text = "NS(" .. fmt(a) .. "," .. fmt(b or a) .. ")" }, seqMeta)
 	end,
 }
@@ -1373,6 +1381,8 @@ local function world(opts)
 		-- Kit's colours (the shim's plain tables) as the mock's Color3
 		data[life].attrs[k] = type(v) == "table" and v.R and color(v.R, v.G, v.B) or v
 	end
+	-- the club's box (ClubLife.server's), round the mock's pit, for the silhouette haze's field
+	data[life].attrs.ClubMin, data[life].attrs.ClubMax = v3(-60, -2, -80), v3(60, 18, 80)
 	-- the cones' bus is the module's, shared by every world: none carried over from the last
 	ClubRave.bus.active = false
 	for _, t in { ClubRave.bus.heads, ClubRave.bus.aim, ClubRave.bus.headWhite, ClubRave.bus.pars, ClubRave.bus.parWhite } do
@@ -1523,6 +1533,11 @@ local function run(w, name: string, src: string)
 		},
 		Vector3 = Vector3, Color3 = { new = color }, NumberSequence = NumberSequence, ColorSequence = ColorSequence,
 		CFrame = { new = cframe },
+		NumberSequenceKeypoint = {
+			new = function(_, v)
+				return v
+			end,
+		},
 		RaycastParams = {
 			new = function()
 				return {}
@@ -1613,7 +1628,7 @@ local function offHaze(lines: { string }): { string }
 	for _, line in lines do
 		-- (a patch's writes before it is parented read from its own name)
 		local target = string.match(line, "^%d+ %S+ ([^=]+)=") or ""
-		if not (string.find(target, "%.Wash%.") or string.find(target, "^HazePatch%.")) then
+		if not (string.find(target, "%.Wash%.") or string.find(target, "^Haze%a+%.")) then
 			table.insert(out, line)
 		end
 	end
@@ -1672,11 +1687,13 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		local lines = writes(opts, { "ClubRig", "RaveRig" })
 		sameLogs(offHaze(lines), offHaze(base), what)
 		sameLogs(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)), offHaze(base), what .. ", handlers reversed")
-		-- the haze: today's, its rate Density times today's, and no patch lit
+		-- the pit's haze: today's, its rate Base of today's and its glow Glow of today's, and no patch lit
 		local was, now = hazeWrites(base), hazeWrites(lines)
 		for key, v in was do
 			if string.find(key, " Rate$") then
-				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Density, what .. ": haze rate at " .. key)
+				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Base, what .. ": haze rate at " .. key)
+			elseif string.find(key, " Brightness$") then
+				near(tonumber(now[key]), tonumber(v) * CLIENT.RaveHaze_Glow, what .. ": haze glow at " .. key)
 			else
 				truthy(now[key] == v, what .. ": haze " .. key .. " " .. tostring(now[key]) .. " vs " .. v)
 			end
@@ -2280,6 +2297,33 @@ test("the silhouette haze: its patches lit at Club, Rave and Event, never violet
 		check(last)
 		truthy(lit, what .. ": no patch lit")
 		truthy(opts.track ~= TRACK_CLUB or opts.event or (seen.red and seen.violet), what .. ": Club's accents not both seen")
+	end
+end)
+
+test("the silhouette haze's field: full over the pit, thinning with distance from it into the room, the vestibule left out", function()
+	local H = Kit.ClubLife.Rave.Haze
+	local pit, skip = { -19, -36, 19, 36 }, { 40, 60, 60, 80 }
+	local cells = ClubRave.hazeField(-60, -80, 60, 80, pit, H.Cell, H.Spread, skip)
+	truthy(#cells > 0, "no field")
+	local function dist(c)
+		local dx, dz = math.max(pit[1] - c[1], 0, c[1] - pit[3]), math.max(pit[2] - c[2], 0, c[2] - pit[4])
+		return math.sqrt(dx * dx + dz * dz)
+	end
+	local far = 0
+	for _, a in cells do
+		truthy(not (a[1] > skip[1] and a[1] < skip[3] and a[2] > skip[2] and a[2] < skip[4]), "a column in the vestibule")
+		truthy(dist(a) > 0 or a[5] == 1, "a column over the pit under full")
+		for _, b in cells do
+			truthy(dist(a) >= dist(b) or a[5] >= b[5], "a nearer column thinner than a farther one")
+		end
+		far = math.max(far, dist(a))
+	end
+	-- the room's far corner thinner, but never cut off: e-folded over Spread
+	for _, a in cells do
+		if dist(a) == far then
+			truthy(far > H.Spread, "the room within one Spread of the pit")
+			near(a[5], math.exp(-far / H.Spread), "the far corner's weight")
+		end
 	end
 end)
 
