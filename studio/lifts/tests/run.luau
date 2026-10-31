@@ -523,6 +523,27 @@ test("a hold keeps the doors open past the dwell to its time (BoardHold), then t
 	same(lines(ofKind(f:step(30), "DoorsClosing")), { "DoorsClosing A t=18 151 from=1 d=2" }, "the second's end")
 end)
 
+test("a landed party's exit hold ends at its cap (ExitHold) with a body still inside; the car goes on with its rider", function()
+	-- the tests' own exit cap, from the doors' open at 2
+	local exitHold = 12
+	local d = openAt151()
+	d:car("A", "181", 2) -- a player rides on: their call is lit
+	d:occupied("A", true) -- the player and a guest that did not step out
+	eq(d:hold("A", "landed", 2 + exitHold, 2), true, "taken: the doors are open")
+	same(lines(d:step(13.9)), {}, "held past the dwell's end at 8")
+	truthy(d:state("A").held, "held")
+	same(lines(d:step(25)), {
+		"DoorsClosing A t=14 151 from=1 d=2",
+		"DoorsClosed A t=16 151",
+		"RideStart A t=16 151>181 d=3.75",
+		"RideEnd A t=19.75 181",
+		"DoorsOpening A t=19.75 181 from=0 d=2",
+		"CarCallServed A t=19.75 181",
+		"DoorsOpen A t=21.75 181",
+	}, "the cap reached with someone inside: the doors close at once and the car takes its rider on")
+	eq(d:holding("A", "landed"), false, "the hold is over")
+end)
+
 test("a hold is taken only while the doors open, stand open or close; a closing door reopens for it", function()
 	local d = bank({ "A" }, { A = "151" })
 	eq(d:hold("A", "party", 20, 0), false, "doors shut: no hold")
