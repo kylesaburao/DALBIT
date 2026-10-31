@@ -18,7 +18,7 @@ user asks the director to stop, or before the session ends or compacts.
   TestPlace3 3b5e083e (26-item12), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
 - **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
-  d20c6985, and again with main at 65740a0e (menu batch, item 38 both sides, DoorWords). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
+  d20c6985, again with main at 65740a0e (menu batch, item 38 both sides, DoorWords), and again with main at da915cb2 (lift item 12, the jeongja ride-along CHECK). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
   653df91f, the streets fix). Turn order: builder4 6b2 (after its TestPlace4 Play check), then builder1
   (brief 30 wall removal, item 33 lower table numbers 52-64, item 36 empty-table props, brief 29 door
   plates), then builder5 6c1 last. **Push a notification on every save request.**
