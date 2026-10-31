@@ -8,7 +8,7 @@
 -- screen UI and keep their own.
 -- API:
 --   HudText.new(class, parent, opts) -> the instance: class "TextLabel", "TextButton" or "TextBox"; opts (all
---     optional): text, role (default "Primary"), size ("Chip", "Label" or "Title": Kit.Display's <size>TextSize;
+--     optional): text, role (default "Primary"), size ("Chip", "Label", "Title", "Message" or "Control": Kit.Display's <size>TextSize;
 --     default "Chip"), scaled (true: TextScaled to its box instead of a size), keep (a Keep reason). A TextLabel's
 --     background is clear; a button's or box's is its caller's.
 --   HudText.text(inst, text): its words, in capitals unless it was made with `keep`.
