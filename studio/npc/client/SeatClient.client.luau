@@ -25,7 +25,9 @@ while not name do
 end
 
 local seated = false
-local kept = setmetatable({}, { __mode = "k" }) -- a hidden prompt -> its own MaxActivationDistance
+-- a hidden prompt -> its own MaxActivationDistance. A strong table: a weak-keyed one loses a prompt whose userdata
+-- proxy is collected, and its distance would never come back. showAll empties it as the player stands.
+local kept = {}
 
 local function hide(prompt: Instance)
 	if prompt:IsA("ProximityPrompt") and kept[prompt] == nil then
