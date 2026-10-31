@@ -5,6 +5,20 @@ check it. It was prepared offline against 6c-builder5 at 542c48a5, with origin/m
 Builder5 reruns part 1 on the final head. The rules behind it are in `docs/ops/rojo.md`, `place.md`, `build.md` and
 `gates.md`. The single Rojo restart is brief 25 answer 2 (the user: "delete and I will reconnect").
 
+**The director's calls (2026-10-31), which override the options below where they differ:**
+- **One delete commit with four deletes:** EventsHud.client.luau and EventsHud.meta.json, the ProfileParts stub
+  (`ServerScriptService/DalbitProfile/ProfileParts.luau`), builder2's FoodModels stub and builder1's SettingModels
+  stub (`ServerScriptService/DalbitFood/`, both marked "Removed at 6c1's merge"). Check first that nothing requires the
+  old paths.
+- **Restart order: the serve stops first (step 2.3).** At builder5's turn the director stops 34872 and the main
+  auto-pull loop, builder5 merges, the director restarts 34872 and the user reconnects. Then builder5's Studio
+  subagent deletes by hand in MOONLIGHT every orphan the four deletes leave (step 2.8). The director handles the
+  test-place checkouts.
+- **District: the whole district, trial-diffed (part 4).** Build it as an unparented sibling and diff it against the
+  live district. Swap only if every difference is expected (Market_1 and Shop_boutique). Name the backup
+  `DalbitDistrict_Pre6c1`. If an old `DalbitDistrict_Pre5o` backup is in the way, report what it holds to the
+  director before anything deletes it.
+
 ## 1. Before the merge (builder5, offline, on the final 6c-builder5 head)
 
 1. Merge origin/main into 6c-builder5. In the trial merge, only `docs/DECISIONS.md` conflicted (both sides appended
