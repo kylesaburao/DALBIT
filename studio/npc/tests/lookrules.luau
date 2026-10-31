@@ -4,12 +4,13 @@
 --   LOGO      -- items with a visible logo, patch or print; no look anywhere wears them
 --   DAYTIME   -- daytime and streetwear pieces (the user, 2026-10-30, "Upscale Nightlife": no bucket hats, no cargo;
 --             -- ECLIPSE never draws daytime looks): hoodies, parkas and puffers, denim jackets, flannels, cargo,
---             -- sweats, the raglan tee, backpacks, casual hats, sneakers, canvas shoes, high tops, work boots and the
---             -- classic pants that paint sneakers. The club's, the event's and the house customers' looks wear none.
+--             -- sweats, the raglan tee, light and printed skirts, green trousers, backpacks, casual hats, sneakers,
+--             -- canvas shoes, high tops, work boots and the classic pants that paint sneakers. The club's, the
+--             -- event's and the house customers' looks wear none.
 --   SAME_FACE -- faces whose catalogue ids carry the same picture (byte-identical catalogue thumbnails): a look with
 --             -- either wears the same face, so the twin checks count them as one
 --   CLUB_ONLY -- daytime colours kept out of ECLIPSE's pools only (the club's dancers and the event's looks), on top of
---             -- DAYTIME: the grey tee, the olive trousers, the pale floral skirt, the cream knit, the light trenches
+--             -- DAYTIME: the grey tee, the cream knit, the light trenches
 local LookRules = {}
 
 LookRules.LOGO = table.freeze({
@@ -32,6 +33,8 @@ LookRules.LOGO = table.freeze({
 	[9301128680] = "VIP Black T-Shirt (logo trim)",
 	[9301180307] = "Black Boot - Left (VIP Black Boots, Roblox logos on the sole)",
 	[9301178231] = "Black Boot - Right (VIP Black Boots, Roblox logos on the sole)",
+	[12851649932] = "Karlie Kloss Boot - Left (Chunky Boots, a white bracketed K tag on the back cuff)",
+	[12851653223] = "Karlie Kloss Boot - Right (Chunky Boots, a white bracketed K tag on the back cuff)",
 })
 
 LookRules.DAYTIME = table.freeze({
@@ -74,6 +77,15 @@ LookRules.DAYTIME = table.freeze({
 	[7272468644] = "Pants-Sweatpants-Pink",
 	-- casual tops
 	[7178738792] = "T-Shirt-LongSleeve_Raglan-GrayBlue",
+	-- light and printed skirts and green trousers (the 5q look-check: they read as daywear)
+	[9274520393] = "Chiffon Skirt - Light Yellow (a pale floral print)",
+	[9240776381] = "Long Ruffle Skirt - White",
+	[10012149231] = "Floral Skirt - Blue",
+	[10012165008] = "Floral Skirt - Forest",
+	[10012135826] = "Floral Skirt - Watermelon",
+	[9913439164] = "Floral Skirt - Yellow",
+	[9913441788] = "Long Flowy Skirt - Red (a printed border)",
+	[7272483155] = "Pants-StraightLeg-Green",
 	-- backpacks and casual hats
 	[6485156628] = "Backpack",
 	[6472409311] = "Nick the Philosopher - Backpack",
@@ -109,8 +121,6 @@ LookRules.DAYTIME = table.freeze({
 
 LookRules.CLUB_ONLY = table.freeze({
 	[9112474888] = "Basic T-Shirt - Gray",
-	[7272483155] = "Pants-StraightLeg-Green",
-	[9274520393] = "Chiffon Skirt - Light Yellow",
 	[6984769289] = "Knit Sweater - Beige",
 	[7192532009] = "Trench Coat - Beige",
 	[8648380153] = "Trench Coat - White",

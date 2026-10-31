@@ -124,7 +124,7 @@ local GARMENT_ENTRIES = {
 	Apron = { "Cloth", "Apron" },
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
-	Harness = { "Harness", "HarnessRing" },
+	Harness = { "Harness", "HarnessRing", "HarnessFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }

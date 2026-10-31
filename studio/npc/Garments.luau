@@ -10,9 +10,10 @@
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
 -- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing. A cloth piece takes its
--- entry's colour in Cloth; a button, a harness strap and its ring take their entry's material and colour.
+-- entry's colour in Cloth; a button, a harness strap and its ring take their entry's material and colour. HarnessFit:
+-- the harness's fit fractions.
 --
--- Fit: every size and offset is a fraction (CONSTANTS) of the rig's own parts at rest (UpperTorso, LowerTorso,
+-- Fit: every size and offset is a fraction (CONSTANTS, the harness's HarnessFit) of the rig's own parts at rest (UpperTorso, LowerTorso,
 -- LeftUpperLeg), so a garment fits any body and any body scale. Each piece is welded (a Weld, C0 its place in the
 -- torso part's frame) to the torso part it hangs from: the apron to LowerTorso (it moves with the hips), the chef
 -- front, the waistcoat and the harness to UpperTorso. Pieces are massless and take no collision, query or touch, and cast shadows.
@@ -53,13 +54,6 @@ local CONSTANTS = table.freeze({
 	-- buttons: a short cylinder facing out
 	BUTTON = 0.07, -- across, of UpperTorso's width
 	BUTTON_DEPTH = 0.5, -- of its own width: a flat disc
-	-- the harness (on UpperTorso): a band round the ribs, two straps from it up the front, over the shoulders and down
-	-- the back to the band, and a short chest strap between the front straps with a metal ring at its middle
-	HARNESS_STRAP = 0.07, -- every strap's width, of UpperTorso's width
-	HARNESS_BAND = 0.3, -- of UpperTorso's height from its bottom: the band's centre, under the chest
-	HARNESS_X = 0.22, -- of UpperTorso's width, each side of the centre: the shoulder straps
-	HARNESS_CHEST = 0.68, -- of UpperTorso's height from its bottom: the chest strap's centre
-	HARNESS_RING = 0.13, -- the ring's width, of UpperTorso's width
 })
 
 type Ctx = { folder: Instance, cfg: any }
@@ -198,39 +192,57 @@ local function waistcoat(ctx: Ctx, model: Model)
 	end
 end
 
--- the harness on UpperTorso: straps in cfg.Harness, the ring in cfg.HarnessRing (each its entry's material)
+-- a strap piece from a to b in part's frame (both points on its centre line): the part's Z runs along the strap, its Y
+-- along `normal` (the strap's thin side faces the body), so size is (width, thickness, length)
+local function strapBetween(ctx: Ctx, part: BasePart, name: string, a: Vector3, b: Vector3, normal: Vector3,
+	width: number, thick: number, entry)
+	local at = CFrame.lookAt((a + b) / 2, b, normal)
+	return piece(ctx, part, name, Vector3.new(width, thick, (b - a).Magnitude), at, entry, nil)
+end
+
+-- the harness on UpperTorso (cfg.HarnessFit's fractions of the part): a band round the ribs, two straps from it up the
+-- chest, over the top of each shoulder (on the trapezius, out from the neck) and down the back to the band, and a short
+-- chest strap between the front straps with a ring at its middle; straps in cfg.Harness, the ring in cfg.HarnessRing
+-- (each its entry's material)
 local function harness(ctx: Ctx, model: Model)
-	local C, cfg = CONSTANTS, ctx.cfg
+	local cfg = ctx.cfg
+	local fit = cfg.HarnessFit
 	local upper = rigPart(model, "UpperTorso")
 	local s = upper.Size
-	local off, thick = C.STANDOFF * s.Z, C.CLOTH * s.Z
-	local strap = C.HARNESS_STRAP * s.X
+	local thick = CONSTANTS.CLOTH * s.Z
+	local off = fit.Standoff * s.Z
+	local strap = fit.Strap * s.X
 	local entry = cfg.Harness
-	local top = s.Y / 2
-	local band = -s.Y / 2 + C.HARNESS_BAND * s.Y
-	local front = -(s.Z / 2 + off + thick / 2)
-	local back = s.Z / 2 + off + thick / 2
-	local side = s.X / 2 + off + thick / 2
-	-- the band: front, back and both sides, as the apron's tie
-	piece(ctx, upper, "BandFront", Vector3.new(s.X + 2 * off, strap, thick), CFrame.new(0, band, front), entry, nil)
-	piece(ctx, upper, "BandBack", Vector3.new(s.X + 2 * off, strap, thick), CFrame.new(0, band, back), entry, nil)
+	local band = -s.Y / 2 + fit.Band * s.Y
+	local shoulder = -s.Y / 2 + fit.Shoulder * s.Y
+	-- the band hugs the narrower waist: its own width and depth, a cloth thickness off them
+	local bw, bd = fit.BandWidth * s.X, fit.BandDepth * s.Z
+	local bandFront = -(bd / 2 + off + thick / 2)
+	local bandBack = bd / 2 + off + thick / 2
+	piece(ctx, upper, "BandFront", Vector3.new(bw + 2 * off, strap, thick), CFrame.new(0, band, bandFront), entry, nil)
+	piece(ctx, upper, "BandBack", Vector3.new(bw + 2 * off, strap, thick), CFrame.new(0, band, bandBack), entry, nil)
+	-- the straps run from the band up to the chest's and the back's full depth
+	local chestFront = -(s.Z / 2 + off + thick / 2)
+	local chestBack = s.Z / 2 + off + thick / 2
 	for _, sx in { -1, 1 } do
 		local tag = if sx < 0 then "Left" else "Right"
-		piece(ctx, upper, "Band" .. tag, Vector3.new(thick, strap, s.Z + 2 * off), CFrame.new(sx * side, band, 0), entry,
-			nil)
-		-- each shoulder strap: up the front from the band, over the shoulder, down the back to the band
-		local x, rise = sx * C.HARNESS_X * s.X, top - band
-		piece(ctx, upper, "Front" .. tag, Vector3.new(strap, rise, thick), CFrame.new(x, (band + top) / 2, front), entry,
-			nil)
-		piece(ctx, upper, "Back" .. tag, Vector3.new(strap, rise, thick), CFrame.new(x, (band + top) / 2, back), entry, nil)
-		piece(ctx, upper, "Shoulder" .. tag, Vector3.new(strap, thick, back - front + thick),
-			CFrame.new(x, top + off + thick / 2, 0), entry, nil)
+		piece(ctx, upper, "Band" .. tag, Vector3.new(thick, strap, bd + 2 * off),
+			CFrame.new(sx * (bw / 2 + off + thick / 2), band, 0), entry, nil)
+		local x = sx * fit.StrapX * s.X
+		strapBetween(ctx, upper, "Front" .. tag, Vector3.new(x, band, bandFront), Vector3.new(x, shoulder, chestFront),
+			-Vector3.zAxis, strap, thick, entry)
+		strapBetween(ctx, upper, "Back" .. tag, Vector3.new(x, band, bandBack), Vector3.new(x, shoulder, chestBack),
+			Vector3.zAxis, strap, thick, entry)
+		-- over the shoulder's top, front to back, lying on it
+		strapBetween(ctx, upper, "Shoulder" .. tag, Vector3.new(x, shoulder, chestFront),
+			Vector3.new(x, shoulder, chestBack), Vector3.yAxis, strap, thick, entry)
 	end
 	-- the chest strap between the front straps, one thickness out, and the ring at its middle facing out
-	local chest = -s.Y / 2 + C.HARNESS_CHEST * s.Y
-	local span = 2 * C.HARNESS_X * s.X
-	piece(ctx, upper, "Chest", Vector3.new(span, strap, thick), CFrame.new(0, chest, front - thick), entry, nil)
-	button(ctx, upper, "Ring", 0, chest, front - thick - thick / 2, C.HARNESS_RING * s.X, cfg.HarnessRing)
+	local chest = -s.Y / 2 + fit.Chest * s.Y
+	local reach = (chest - band) / (shoulder - band) -- how far up the front straps the chest strap crosses
+	local z = bandFront + (chestFront - bandFront) * reach - thick
+	piece(ctx, upper, "Chest", Vector3.new(2 * fit.StrapX * s.X, strap, thick), CFrame.new(0, chest, z), entry, nil)
+	button(ctx, upper, "Ring", 0, chest, z - thick / 2, fit.Ring * s.X, cfg.HarnessRing)
 end
 
 local DRESS = table.freeze({
