@@ -268,7 +268,7 @@ function Systems.Core(f)
 		south = { Plan.CORE_DOOR },
 		service = { face = "north", sl[1], sl[2] },
 		fire = { face = "north", fl[1], fl[2] },
-	}, D.LOWER_LOBBY_SEED)
+	}, D.LOWER_LOBBY_SEED, Kit.Lifts.LOWER)
 	local m0 = Plan.Z_MAIN - D.FINISH_T
 	local sm, fm = Plan.SVC_DOOR_MAIN, Plan.FIRE_DOOR_MAIN
 	Build.Core.floor(f, "CoreMain", Plan.Z_MAIN, m0, Plan.Z_SOFFIT, Walls.bands(Plan.Z_MAIN, Plan.Z_SOFFIT, m0,
@@ -276,7 +276,7 @@ function Systems.Core(f)
 		south = { Plan.CORE_DOOR },
 		service = { face = "west", sm[1], sm[2] },
 		fire = { face = "lobby", fm[1], fm[2] },
-	}, D.LOBBY_SEED)
+	}, D.LOBBY_SEED, Kit.Lifts.MAIN)
 end
 
 function Systems.Stair(f)

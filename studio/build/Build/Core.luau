@@ -1,24 +1,161 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
--- the lift lobby inside (dark stone walls, floor and low ceiling with its dim fill, brass lift
--- doors, a spot on each lift door: Kit.LiftHall). Structure, locked (Kit.structural): the walls,
--- the lift lobby, the lobby floor and the closed service-lift and fire doors; the core door's
--- pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts switches
--- their collision and each client slides them) and the spots' carriers stay editable.
+-- the lift lobby inside (dark stone walls and low ceiling, a polished pale stone floor, graphite
+-- lift doors, a spot in a downlight disc on each lift door: Kit.LiftHall), with its interior zone
+-- (Kit.Atmosphere.Interiors LiftHall) and the hall's Korean modern look (Kit.LiftHall: the walls'
+-- wainscot and walnut slats, the slat ceiling with its glowing slots carrying the fill, the end
+-- wall's hanji panel and, on the MoonFloors, its moon). Structure, locked (Kit.structural): the
+-- walls, the lift lobby, its zone, the lobby floor, the closed service-lift and fire doors, and
+-- the hall's cladding (wainscot, slats, backing, ceiling slats, the panel's frame and hanji); the
+-- core door's pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts
+-- switches their collision and each client slides them), the spots' carriers and discs, and the
+-- lit pieces (the glowing slots, the panel's glow, the moon and its ring) stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
 local Surfaces = require(script.Parent.Surfaces)
+local Circulation = require(script.Parent.Circulation)
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
+local LH = Kit.LiftHall
 
 local Core = {}
 
+-- A box in m across plan `axis` ("x": the wall runs along x at plan y = c; "y": along y at plan x = c), from a0 to a1
+-- along the wall, o0 to o1 out from c toward `out` (+1/-1), z0 to z1.
+local function onWall(m, name, axis, c, out, a0, a1, o0, o1, z0, z1, finish, opts)
+	local c0, c1 = c + out * o0, c + out * o1
+	c0, c1 = math.min(c0, c1), math.max(c0, c1)
+	if axis == "x" then
+		return Kit.box(m, name, a0, c0, z0, a1, c1, z1, finish, opts)
+	end
+	return Kit.box(m, name, c0, a0, z0, c1, a1, z1, finish, opts)
+end
+
+-- A lift hall wall's cladding (Kit.LiftHall) on the wall face at c (across `axis`, facing `out`) from a0 to a1 along
+-- it, floor zF to zTop, round holes ({a0, z0, a1, z1}: what is set into the wall, its reveal included): the dark stone
+-- wainscot (LiftHallStone) up to WAINSCOT_H, and over it the walnut slats (LiftHallWalnut) BACK_T off the wall, about
+-- SLAT_PITCH apart over the whole wall so they line through over every hole; a slat stops at each hole its width
+-- crosses, and a stub shorter than a slat is wide is left out. A dark stone wall is its own backing; with `backing`
+-- (a pale wall), a LiftHallBacking sheet BACK_T thick fills behind the slats: a band over the holes' heads across the
+-- wall, on full-height columns between the holes. Wall cladding: the caller locks it.
+local function cladWall(m, axis, c, out, a0, a1, zF, zTop, holes, backing)
+	local zW = zF + LH.WAINSCOT_H
+	for _, q in Surfaces.minus({ a0, zF, a1, zW }, holes) do
+		onWall(m, "Wainscot", axis, c, out, q[1], q[3], 0, LH.CLAD_D, q[2], q[4], F.LiftHallStone)
+	end
+	if backing then
+		local zBand = zW
+		for _, h in holes do
+			zBand = math.max(zBand, h[4])
+		end
+		onWall(m, "SlatBacking", axis, c, out, a0, a1, 0, LH.BACK_T, zBand, zTop, F.LiftHallBacking)
+		for _, q in Surfaces.minus({ a0, zW, a1, zBand }, holes) do
+			onWall(m, "SlatBacking", axis, c, out, q[1], q[3], 0, LH.BACK_T, q[2], q[4], F.LiftHallBacking)
+		end
+	end
+	local n = math.max(1, math.floor((a1 - a0) / LH.SLAT_PITCH))
+	for i = 1, n do
+		local a = a0 + (i - 1 / 2) * (a1 - a0) / n
+		local s0, s1 = a - LH.SLAT_W / 2, a + LH.SLAT_W / 2
+		local runs = { { zW, zTop } }
+		for _, h in holes do
+			if h[1] < s1 and h[3] > s0 then
+				local rest = {}
+				for _, r in runs do
+					if h[2] > r[1] then
+						table.insert(rest, { r[1], math.min(r[2], h[2]) })
+					end
+					if h[4] < r[2] then
+						table.insert(rest, { math.max(r[1], h[4]), r[2] })
+					end
+				end
+				runs = rest
+			end
+		end
+		for _, r in runs do
+			if r[2] - r[1] >= LH.SLAT_W then
+				onWall(m, "Slat", axis, c, out, s0, s1, LH.BACK_T, LH.CLAD_D, r[1], r[2], F.LiftHallWalnut)
+			end
+		end
+	end
+end
+
+-- The lift hall's ceiling (Kit.LiftHall) under the slab at zCeil over plan rect r: walnut slats CEIL_D deep along the
+-- hall's length (plan y), about SLAT_PITCH apart across it, and GLOW_SLOTS of the slots between them, evenly across,
+-- each with a LiftHallGlow strip against the slab carrying a share of the hall's fill (LiftHallFill). Returns the
+-- slats (cladding: the caller locks them) and the strips (lit: left editable).
+local function slatCeiling(m, r, zCeil)
+	local x0, y0, x1, y1 = r[1], r[2], r[3], r[4]
+	local n = math.max(2, math.floor((x1 - x0) / LH.SLAT_PITCH))
+	local pitch = (x1 - x0) / n
+	local slats, strips = {}, {}
+	for i = 1, n do
+		local a = x0 + (i - 1 / 2) * pitch
+		table.insert(slats, Kit.box(m, "CeilingSlat", a - LH.SLAT_W / 2, y0, zCeil - LH.CEIL_D, a + LH.SLAT_W / 2, y1,
+			zCeil, F.LiftHallWalnut))
+	end
+	-- slot k lies between slats k and k + 1, its middle at x0 + k * pitch; each glowing slot is the one nearest an
+	-- even share of the width (symmetric, as the slats are)
+	for g = 1, LH.GLOW_SLOTS do
+		local k = math.clamp(math.floor(g * n / (LH.GLOW_SLOTS + 1) + 1 / 2), 1, n - 1)
+		local mid = x0 + k * pitch
+		local half = (pitch - LH.SLAT_W) / 2
+		local strip = Kit.box(m, "CeilingGlow", mid - half, y0, zCeil - D.DIFFUSER_T, mid + half, y1, zCeil,
+			F.LiftHallGlow, { decor = true, CastShadow = false })
+		Kit.light(strip, "LiftHallFill")
+		table.insert(strips, strip)
+	end
+	return slats, strips
+end
+
+-- The moon's disc (the one place a moon constructor plugs in): centred on plan point `centre` ({x, y, z}, the disc's
+-- back face), `radius` across, its face toward `facing` (+1/-1 along plan y), standing from the back to the front
+-- plan y `front`: a LiftHallMoon disc with its Moon light toward the hall. Returns it.
+local function moonDisc(parent, centre, radius, facing, front)
+	-- the disc's axis runs from the wall out, so its Right face is the front
+	local disc = Kit.tube(parent, "Moon", centre[1], centre[2], centre[3], centre[1], front, centre[3], radius,
+		F.LiftHallMoon, { decor = true, CastShadow = false })
+	Kit.light(disc, "Moon", Enum.NormalId.Right)
+	return disc
+end
+
+-- The end wall's hanji panel over plan span a0..a1 on the back wall's face at c (facing `out`), PANEL_Z0 to PANEL_Z1
+-- over the floor zF: a walnut frame FRAME_W wide and CLAD_D deep round a LiftHallGlow sheet on the wall (its Panel
+-- light toward the hall) and a hanji pane (Finish.Hanji) at the frame's mid-depth; with `moon`, the moon (moonDisc,
+-- sized and placed by Kit.LiftHall.moon) in a walnut ring MOON_RING wide. The frame and pane are wall cladding
+-- (locked); the lit sheet, the disc and its ring are left editable.
+local function hanjiPanel(m, a0, a1, c, out, zF, moon)
+	local z0, z1 = zF + LH.PANEL_Z0, zF + LH.PANEL_Z1
+	local w, d = LH.FRAME_W, LH.CLAD_D
+	local frame = Kit.trimFrame(m, "HanjiFrame", "x", a0, a1, c + out * d / 2, z0, z1, w, d, F.LiftHallWalnut)
+	local glow = onWall(m, "HanjiGlow", "x", c, out, a0 + w, a1 - w, 0, D.DIFFUSER_T, z0 + w, z1 - w, F.LiftHallGlow,
+		{ decor = true, CastShadow = false })
+	Kit.light(glow, "Panel", out < 0 and Enum.NormalId.Back or Enum.NormalId.Front)
+	local hanji = onWall(m, "Hanji", "x", c, out, a0 + w, a1 - w, d / 2 - D.FABRIC_T / 2, d / 2 + D.FABRIC_T / 2,
+		z0 + w, z1 - w, F.Hanji)
+	local locked = { hanji }
+	for _, p in frame do
+		table.insert(locked, p)
+	end
+	if moon then
+		local x, zm, R = LH.moon(a0, a1)
+		local zc = zF + zm
+		local back, front = c + out * (d / 2 + D.FABRIC_T / 2), c + out * d
+		Kit.tube(m, "MoonRing", x, back, zc, x, front, zc, R + LH.MOON_RING, F.LiftHallWalnut, { decor = true })
+		moonDisc(m, { x, back, zc }, R, out, front + out * D.COPLANAR_SET)
+	end
+	return locked
+end
+
 -- One floor of the core. zFloor: finished floor; z0..z1: the outer walls' extent (into the
 -- slabs above and below); bands: board bands for the outer walls (Walls.bands). doors:
---   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high
+--   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high (the lift
+--                         doors are LIFT_DOOR_H high, the lobby wall filling their openings over it)
 --   service               {face = "west"/"north", a0, a1}: the service-lift door (closed)
 --   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed)
--- seed: lobby floor tone seed.
-function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
+-- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER, STREET or GARDEN),
+-- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors).
+function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
+	assert(type(key) == "string", "Core.floor: " .. name .. " needs its floor's Kit.Lifts key")
 	local m, flush = Kit.chunk(name)
 	local x0, y0, x1, y1 = Plan.CORE[1], Plan.CORE[2], Plan.CORE[3], Plan.CORE[4]
 	local t = Plan.CORE_WALL
@@ -79,10 +216,15 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	for i, w in side do
 		Walls.wall(lobby, "LobbyWall", w, zBase, zCeil, F.LobbyWall, openings(liftDoors))
 		for _, o in liftDoors do
-			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor, { leaves = 2 })
+			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoorDark,
+				{ leaves = 2, h = Plan.LIFT_DOOR_H })
 			for _, leaf in pair do
 				liftLeaves[leaf] = true
 			end
+			-- the wall over the lift door's head, up to the opening's DOOR_H head: the wall's levels stay the
+			-- house's, so its corners meet the back wall's
+			Kit.box(lobby, "LobbyWall", w.c0, o[1], zFloor + Plan.LIFT_DOOR_H, w.c1, o[2], zFloor + Plan.DOOR_H,
+				F.LiftHeadInfill)
 		end
 	end
 	local back = { axis = "x", a0 = lx0, a1 = lx1, c0 = ly1, c1 = ly1 + lw }
@@ -97,31 +239,117 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 			Kit.structural(leaf)
 		end
 	end
-	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
+	Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
 		F.LobbyWall)
-	Kit.light(ceiling, "LiftHallFill")
+	-- the hall's interior zone: a hidden box over the ceiling's footprint (the lift doors' wall openings included, so
+	-- a camera in a doorway stays in the hall), floor to ceiling; no collision, touch, query, sound or shadow
+	local zone = Kit.box(lobby, "LiftHallZone", lx0 - lw, ly0, zFloor, lx1 + lw, ly1, zCeil, P.Invisible,
+		{ decor = true, CastShadow = false })
+	zone.CanQuery = false
+	zone.AudioCanCollide = false
+	Kit.interior(zone, Kit.Atmosphere.Interiors.Entries.LiftHall)
 	for _, part in lobby:GetChildren() do
 		if not liftLeaves[part] then
 			Kit.structural(part)
 		end
 	end
-	-- a door spot over each lift door (Kit.LiftHall; light, so after the lock): on the ceiling DOOR_SET out from the
-	-- leaves' hall face (they stand on the wall's centre line), aimed at the door's foot on that face
-	local LH = Kit.LiftHall
+	-- a door spot over each lift door (Kit.LiftHall; a fitting, so after the lock): on the ceiling DOOR_SET out from
+	-- the leaves' hall face (they stand on the wall's centre line), aimed at the floor DOOR_AIM out from that face
 	for _, w in side do
 		local out = w.c0 < lx0 and 1 or -1
 		local face = (w.c0 + w.c1) / 2 + out * D.LEAF_T / 2
 		for _, o in liftDoors do
 			local a = (o[1] + o[2]) / 2
 			LH.spot(lobby, "LiftDoorSpot", Kit.world(face + out * LH.DOOR_SET, a, zFloor + LH.MOUNT_Z),
-				Kit.world(face, a, zFloor))
+				Kit.world(face + out * LH.DOOR_AIM, a, zFloor))
 		end
+	end
+	-- the hall's look (Kit.LiftHall): the walls clad, the slat ceiling, the end wall's hanji panel and moon
+	local hall = Instance.new("Model")
+	hall.Name = "LiftHall"
+	local locked = {}
+	local function lock(list)
+		for _, p in list do
+			table.insert(locked, p)
+		end
+	end
+	local zTop = zCeil
+	local R, fw = LH.REVEAL, D.LIFT_FRAME_W
+	local L = Kit.Lifts
+	local dp, cp = L.Display, L.CallPanel
+	-- the side walls: each lift door in its architrave (LIFT_FRAME_W round it, up to its LIFT_DOOR_H head), its display
+	-- over it and the bank's call panel between its first two doors, each in a reveal
+	for _, sw in { { lx0, 1 }, { lx1, -1 } } do
+		local holes = {}
+		for _, o in liftDoors do
+			table.insert(holes, { o[1] - fw - R, zFloor, o[2] + fw + R, zFloor + Plan.LIFT_DOOR_H + fw + R })
+			table.insert(holes, { o[1] - R, zFloor + dp.z0 - R, o[2] + R, zFloor + dp.z0 + dp.h + R })
+		end
+		local y = (liftDoors[1][2] + liftDoors[2][1]) / 2
+		table.insert(holes, { y - cp.w / 2 - R, zFloor + cp.z - cp.h / 2 - R, y + cp.w / 2 + R, zFloor + cp.z + cp.h / 2 + R })
+		local before = #hall:GetChildren()
+		cladWall(hall, "y", sw[1], sw[2], ly0, ly1, zFloor, zTop, holes)
+		lock(table.move(hall:GetChildren(), before + 1, #hall:GetChildren(), 1, {}))
+	end
+	-- the south wall (the core's concrete, so with a backing, round the core door) and the back wall, between the side
+	-- walls' cladding
+	local a0, a1 = lx0 + LH.CLAD_D, lx1 - LH.CLAD_D
+	local southHoles = {}
+	for _, o in doors.south or {} do
+		table.insert(southHoles, { o[1] - R, zFloor, o[2] + R, zFloor + Plan.DOOR_H + R })
+	end
+	local before = #hall:GetChildren()
+	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles, true)
+	-- the back wall: the fire door when it opens here, and the hanji panel from PANEL_Z0 to the ceiling (the cladding
+	-- runs on under it, behind any console): over the console's span where the floor's lobby has one (Circulation's
+	-- layout named in Kit.LiftHall.Console), else as wide as the lower layout's console, centred in the longest
+	-- stretch of the back wall clear of the fire door
+	local function consoleOf(level)
+		for _, piece in Circulation.lobbyPieces(level) do
+			if piece.name == "console" then
+				return piece.rect
+			end
+		end
+		error("Core: Circulation.lobbyPieces(" .. level .. ") has no console")
+	end
+	local fireHole = f.face == "lobby" and { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R } or nil
+	local p0, p1
+	local layout = LH.Console[key]
+	if layout then
+		local r = consoleOf(layout)
+		p0, p1 = r[1], r[3]
+	else
+		local r = consoleOf(LH.CONSOLE_LOWER)
+		local width = r[3] - r[1]
+		local best = { a0, a1 }
+		if fireHole then
+			best = (fireHole[1] - a0 >= a1 - fireHole[3]) and { a0, fireHole[1] } or { fireHole[3], a1 }
+		end
+		assert(best[2] - best[1] >= width + 2 * R, "Core: no stretch of the back wall takes the hanji panel")
+		local mid = (best[1] + best[2]) / 2
+		p0, p1 = mid - width / 2, mid + width / 2
+	end
+	local backHoles = { { p0 - R, zFloor + LH.PANEL_Z0, p1 + R, zTop } }
+	if fireHole then
+		table.insert(backHoles, fireHole)
+	end
+	cladWall(hall, "x", ly1, -1, a0, a1, zFloor, zTop, backHoles)
+	lock(table.move(hall:GetChildren(), before + 1, #hall:GetChildren(), 1, {}))
+	-- the ceiling, inside the walls' cladding
+	local slats = slatCeiling(hall, { a0, ly0 + LH.CLAD_D, a1, ly1 - LH.CLAD_D }, zCeil)
+	lock(slats)
+	-- the moon on the MoonFloors
+	lock(hanjiPanel(hall, p0, p1, ly1, -1, zFloor, table.find(LH.MoonFloors, key) ~= nil))
+	for _, p in locked do
+		Kit.structural(p)
 	end
 	leaves.Parent = m
 	lobby.Parent = m
+	hall.Parent = m
 	flush(folder)
-	-- the lobby floor runs out through the core door to the south face
-	Surfaces.tileField(m, "LobbyFloor", { lx0, y0, lx1, ly1 }, zFloor, F.LobbyFloor, seed, "rows", {}, false)
+	-- the lobby floor in the hall's polished stone, running out through the core door's threshold (the south wall's
+	-- depth) to the south face
+	Surfaces.tileField(m, "LobbyFloor", { lx0, y0, lx1, ly1 }, zFloor, F.LiftHallFloor, seed, "rows", {}, false)
 	return m
 end
 

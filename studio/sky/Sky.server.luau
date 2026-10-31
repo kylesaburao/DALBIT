@@ -13,7 +13,8 @@
 -- Moonrise (Kit.Atmosphere.Moonrise) and Moonset (its mirror about noon, by Sun) are child Configurations of early,
 -- late and fade, all ClockTimes: the server turns fadeS into ClockTime at the pace of the segment each bracket falls
 -- in. Cues (Kit.Atmosphere.Cues) and Panel
--- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and the staff's RemoteEvent
+-- (Kit.Atmosphere.Panel) are child Configurations too, for the sky panel, and so is Interiors
+-- (Kit.Atmosphere.Interiors), the interior zones SkyCycle darkens the ambient in; the staff's RemoteEvent
 -- (Kit.Atmosphere.Staff.remote) is a child of SkySync (see Staff below).
 -- For the sky clients (ReplicatedStorage.DalbitSky), four more Configurations, each with what the server derives:
 --   City: ContextPlan.CITY (the city's lights), with Towers, one Configuration per skyline tower named as its
@@ -457,6 +458,7 @@ fill(config, A.Client)
 fill(config, {
 	Keys = A.Keys, Segments = A.Segments, City = city, Clouds = clouds, Rain = rain,
 	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun, DayNight = dayNight,
+	Interiors = A.Interiors,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
