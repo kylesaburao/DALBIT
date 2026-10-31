@@ -104,7 +104,7 @@ function SkyGarden.core(garden)
 		south = { Plan.CORE_DOOR },
 		service = { face = "west", c.service[1], c.service[2] },
 		fire = { face = "lobby", c.fire[1], c.fire[2] },
-	}, c.seed)
+	}, c.seed, Kit.Lifts.GARDEN)
 	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return m
 end

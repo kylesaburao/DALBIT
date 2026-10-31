@@ -50,17 +50,19 @@
 --
 -- To the clients (ReplicatedStorage.DalbitLifts; the cars stream, so their state is not on their models):
 --   Config (Configuration): Floors (the live floor keys, lowest first, comma-separated), N_<key>, Ko_<key>, En_<key>
---     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, ArrowUp, ArrowDown, OpenText, CloseText, RideFar;
---     every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; Font, PanelColor (the lobby's stone),
---     TextColor (its brass).
+--     per floor; LeafTag, DisplayTag, CallTag, PlayerAttribute, RideFar, HeldAttribute, HeldTag, HeldPulse,
+--     InvertStates; every Kit.Lifts.Hud and Kit.Lifts.Rumble entry; HeldOff and HeldLit (the held strips' colours,
+--     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
+--     Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
 --     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
 --     comma-separated).
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
 --     honoured only while the player's root is inside that car's Cab.
---   Leaves (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a landing's) or LiftShut
---     (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar. Call panels (tagged
+--   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a
+--     landing's) or LiftShut (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar, and
+--     LiftFloor (a landing's). Held strips (tagged HeldTag): LiftCar, and LiftFloor (a landing's). Call panels (tagged
 --     CallTag): Lit.
 --   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab (the Scan).
 --     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
@@ -134,9 +136,10 @@ end
 --   front, back    the car's outer faces (x); frontIn: the front wall's inner face, the door line; backIn: the back
 --                  wall's inner face
 --   y0, y1         the car's sides (y), yIn0 and yIn1 the side walls' inner faces
---   leaves         the car's two door leaves along y, { {a0, mid}, {mid, a1} }: butted at the door's middle with no
---                  joint, so the shut doors leave no sightline out of the cab; each as wide as the jamb beside it
---                  (open, it parks in that jamb, COPLANAR_SET past it: LiftBuild.slide)
+--   leaves         the spans of the car's two door leaves along y, { {a0, mid}, {mid, a1} }: meeting at the door's
+--                  middle, so the shut doors leave no sightline out of the cab (LiftBuild stops the first leaf
+--                  Kit.Lifts.Seam's w short of it and fills the gap with the seam strip); each as wide as the jamb
+--                  beside it (open, it parks in that jamb, COPLANAR_SET past it: LiftBuild.slide)
 function Lifts.shaft(plan, door, cfg)
 	local out = -door.inward
 	local front = door.face + out * (plan.LOBBY_WALL + cfg.CarGap)
@@ -491,19 +494,19 @@ local function clientSide(floors: { string })
 		config:SetAttribute("En_" .. key, f.en)
 	end
 	for _, name in {
-		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "ArrowUp", "ArrowDown", "OpenText", "CloseText",
-		"RideFar",
+		"LeafTag", "DisplayTag", "CallTag", "PlayerAttribute", "RideFar", "HeldAttribute", "HeldTag", "HeldPulse",
+		"InvertStates",
 	} do
 		config:SetAttribute(name, L[name])
 	end
+	-- the held strips' colours, dark and amber (their Neon is LiftBuild's)
+	config:SetAttribute("HeldOff", Kit.Finish.LiftHeldOff[2])
+	config:SetAttribute("HeldLit", Kit.Finish.LiftHeldLit[2])
 	for _, entries in { L.Hud, L.Rumble } do
 		for name, value in entries do
 			config:SetAttribute(name, value)
 		end
 	end
-	config:SetAttribute("Font", Kit.Detail.SIGN_FONT)
-	config:SetAttribute("PanelColor", Kit.Finish.LobbyWall[2])
-	config:SetAttribute("TextColor", Kit.Finish.LiftDoor[2])
 	local states = Instance.new("Folder")
 	states.Name = "Cars"
 	local remote = Instance.new("RemoteEvent")
@@ -607,12 +610,15 @@ function Lifts.start()
 		banks[b] = bank
 	end
 
-	-- the landing leaves: each lobby's DoorName leaves, each to the door whose middle is nearest, tagged for the clients
+	-- the landing leaves and their seam strips: each lobby's DoorName and Seam.name parts, each to the door whose
+	-- middle is nearest, tagged for the clients, each sliding the half of the door its leaf shuts; the leaves collide
+	-- while the doors are shut (the strips are decor)
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
 	for floor, lobby in lobbies do
 		local z = L.Floors[floor].z
 		for _, leaf in lobby:GetDescendants() do
-			if leaf.Name == L.DoorName and leaf:IsA("BasePart") then
+			local isLeaf = leaf.Name == L.DoorName
+			if (isLeaf or leaf.Name == L.Seam.name) and leaf:IsA("BasePart") then
 				local best, bestD = nil, math.huge
 				for i, door in DOORS do
 					local d = (leaf.Position - Kit.world(door.x, door.mid, z)).Magnitude
@@ -620,12 +626,15 @@ function Lifts.start()
 						best, bestD = i, d
 					end
 				end
-				local car = cars[built.cars[best].name]
+				local car, door = cars[built.cars[best].name], DOORS[best]
 				car.landing[floor] = car.landing[floor] or {}
-				table.insert(car.landing[floor], leaf)
+				if isLeaf then
+					table.insert(car.landing[floor], leaf)
+				end
 				leaf:SetAttribute("LiftCar", car.name)
 				leaf:SetAttribute("LiftFloor", floor)
-				leaf:SetAttribute("LiftSlide", LiftBuild.slide(leaf, Kit.world(DOORS[best].x, DOORS[best].mid, z), axis))
+				leaf:SetAttribute("LiftSlide", LiftBuild.slide(leaf, Kit.world(door.x, door.mid, z), axis,
+					(door.a1 - door.a0) / 2))
 				CollectionService:AddTag(leaf, L.LeafTag)
 			end
 		end

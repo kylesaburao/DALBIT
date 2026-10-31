@@ -16,21 +16,28 @@
 -- every cue: a jump holds a key (never in a fade), and an ease through a bracket passes it softly.
 -- Rain: the rain level (RainLevel, 0..1) times the floor's weight takes the look by Rain.Shift (added) and
 -- Rain.Scale (multiplied at full rain), so a shower greys and dims the main floor and outside, never the club.
+-- Interiors (Kit.Atmosphere.Interiors): the parts tagged Interiors.Tag are zones, each naming its entry in its
+-- Interiors.Attribute. With the camera inside a zone's oriented box (the darkest entry where zones overlap; Interior
+-- picks it), Ambient and OutdoorAmbient are multiplied by the entry's AmbientScale and its Exposure is added to
+-- ExposureCompensation, on top of the look, the floor's exposure and the rain; Interior eases every change of zone
+-- over Interiors.EaseS. A zone's CFrame is read every frame, so a zone on a lift cab rides with it.
 -- Cues: when CueAt changes, the look eases from the one shown to the new one over Ease seconds (ClockTime the
 -- shorter way round the day); a client that joins during an ease starts it from the look at CueFrom.
 -- Each group of values is set on the instance of its name's class, the Lighting service or Lighting's first child
 -- of that class; one that is missing is left alone. A property the rain changes that no key sets would rest at
 -- the instance's own value, read before the first write.
--- It updates every UpdateInterval seconds, and every frame while an ease runs or the camera moves between the
--- floors. SkySync's values are read again after any of its attributes changes.
+-- It updates every UpdateInterval seconds, and every frame while an ease runs, the camera moves between the
+-- floors or an interior's ease runs. SkySync's values are read again after any of its attributes changes.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSky.SkyCycle. Mirror of studio/sky/client/SkyCycle.client.luau in
 -- the project folder.
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local read = require(script.Parent:WaitForChild("SkyRead"))
 local rainLevel = require(script.Parent:WaitForChild("RainLevel"))
+local Interior = require(script.Parent:WaitForChild("Interior"))
 
 local sync = ReplicatedStorage:WaitForChild("SkySync")
 
@@ -151,7 +158,16 @@ local function each(out, changes, how)
 	end
 end
 
-local function apply(look, w, r)
+-- base multiplied by f: a number, or a Color3 channel by channel (Color3 has no arithmetic)
+local function scaled(base, f)
+	if type(base) == "number" then
+		return base * f
+	end
+	return Color3.new(base.R * f, base.G * f, base.B * f)
+end
+
+-- the look shown with the floor's weight w, the rain level r and the interior's ambient scale and exposure step
+local function apply(look, w, r, scale, exposure)
 	-- the look's groups, copied so the published tables are never written
 	local out = {}
 	for group, props in look do
@@ -166,11 +182,13 @@ local function apply(look, w, r)
 			return base + d * k
 		end)
 		each(out, rain.Scale, function(base, s)
-			return base * (1 + (s - 1) * k)
+			return scaled(base, 1 + (s - 1) * k)
 		end)
 	end
+	-- the interior: both ambients scaled (Ambient from its own value, as no key sets it)
+	each(out, { [Lighting.ClassName] = { Ambient = scale, OutdoorAmbient = scale } }, scaled)
 	local l = out[Lighting.ClassName]
-	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w)
+	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w) + exposure
 	-- the moonrise and the moonset: the light's strength 0 across each switch, eased to and from it over `fade`
 	local c = look.ClockTime
 	for _, moon in { v.Moonrise, v.Moonset } do
@@ -200,12 +218,46 @@ local function floorWeight()
 	return math.clamp((camera.CFrame.Position.Y - lo) / (hi - lo), 0, 1)
 end
 
+-- ---------------------------------------------------------------- the interior zones
+local zones = {} -- the tagged zone parts, as a set
+local function addZone(part)
+	if part:IsA("BasePart") then
+		zones[part] = true
+	end
+end
+local zoneTag = v.Interiors.Tag
+for _, part in CollectionService:GetTagged(zoneTag) do
+	addZone(part)
+end
+CollectionService:GetInstanceAddedSignal(zoneTag):Connect(addZone)
+CollectionService:GetInstanceRemovedSignal(zoneTag):Connect(function(part)
+	zones[part] = nil
+end)
+
+-- the entry of the darkest zone holding the camera, or nil
+local function interiorEntry()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return nil
+	end
+	local I = v.Interiors
+	local list = {}
+	for part in zones do
+		local cf = part.CFrame
+		table.insert(list, { pos = cf.Position, x = cf.XVector, y = cf.YVector, z = cf.ZVector, size = part.Size,
+			name = part:GetAttribute(I.Attribute) })
+	end
+	return Interior.pick(camera.CFrame.Position, list, I.Entries)
+end
+local inside = Interior.new()
+
 -- ---------------------------------------------------------------- the update
 local shown = nil -- the look last applied, before the floor's weight
 local easeAt, easeFrom = nil, nil -- the CueAt being eased from, and the look the ease starts at
 local lastAt, lastW = -math.huge, nil
+local lastScale, lastExposure = nil, nil
 
-RunService.Heartbeat:Connect(function()
+RunService.Heartbeat:Connect(function(dt)
 	if dirty then
 		dirty = false
 		load()
@@ -227,14 +279,16 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 	local w = floorWeight()
-	if k or w ~= lastW or os.clock() - lastAt >= v.UpdateInterval then
+	local scale, exposure = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
+	if k or w ~= lastW or scale ~= lastScale or exposure ~= lastExposure or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
 		if k then
 			local clock = nearer(easeFrom.ClockTime, look.ClockTime, k)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
 		end
-		apply(look, w, rainLevel(sync, now))
+		apply(look, w, rainLevel(sync, now), scale, exposure)
 		shown, lastW, lastAt = look, w, os.clock()
+		lastScale, lastExposure = scale, exposure
 	end
 end)

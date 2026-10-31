@@ -22,16 +22,16 @@
 -- of the HumanoidRootPart, read each frame. The wheel, or the overlay's minus and plus, steps the FieldOfView by
 -- FovStep; Slower and Faster, or the overlay's keys, step the speed by SpeedStep. No collision.
 -- The UI, in the house UI kit's look (Kit.Display, its LabelFont for every text). The PHOTO disc on the right edge, its
--- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or the
--- staff attribute changes; hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
--- stays in place dimmed, label and ring at DisabledTransparency, and takes no press until they leave the car. While
--- photo mode is on, one overlay, each piece on Kit.Display's black glass plate (the lift HUD panel's Glass,
--- GlassTransparency and GlassEdge ring): a bar at the top middle (EXIT, SPEED and FOV with their minus and plus keys),
--- the keyboard's or the touch screen's hint under it, and on touch UP over DOWN at the bottom right. Its text is
--- LabelFont at TextSize (the hint at HintTextSize) in full Led, each letter ringed by a TextStroke stroke so it holds
--- over a bright scene. A tap on empty screen (moving under TapSlop, within TapTime) shows or hides it; the mouse
--- pointer shows only with it. Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height
--- over ReferenceHeight, clamped to MinScale..MaxScale).
+-- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen, the
+-- staff attribute or DanceShown (the dance disc below it, shown only in the club) changes; hidden while photo mode is
+-- on; while the player is in a lift car (LiftAttribute set) it stays in place dimmed, label and ring at
+-- DisabledTransparency, and takes no press until they leave the car. While photo mode is on, one overlay, each piece on
+-- Kit.Display's black glass plate (the lift HUD panel's Glass, GlassTransparency and GlassEdge ring): a bar at the top
+-- middle (EXIT, SPEED and FOV with their minus and plus keys), the keyboard's or the touch screen's hint under it, and
+-- on touch UP over DOWN at the bottom right. Its text is LabelFont at TextSize (the hint at HintTextSize) in full Led,
+-- each letter ringed by a TextStroke stroke so it holds over a bright scene. A tap on empty screen (moving under
+-- TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px at ReferenceHeight
+-- under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
@@ -68,6 +68,7 @@ local UP, DOWN = Enum.KeyCode[cfg("Up")], Enum.KeyCode[cfg("Down")]
 local SLOWER, FASTER = Enum.KeyCode[cfg("Slower")], Enum.KeyCode[cfg("Faster")]
 local PAD_UP, PAD_DOWN = Enum.KeyCode[cfg("PadUp")], Enum.KeyCode[cfg("PadDown")]
 local ATTRIBUTE, LIFT, STAFF = cfg("Attribute"), cfg("LiftAttribute"), cfg("StaffAttribute")
+local DANCE_SHOWN = cfg("DanceShown")
 local RADIUS, PITCH_MAX = cfg("Radius"), math.rad(cfg("PitchMax"))
 local STEP_NAME = "PhotoCamera" -- the render step binding's name
 local KEEP = {}
@@ -289,6 +290,7 @@ local function place()
 	local s = hudScale()
 	local slot = EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), {
 		[cfg("EdgeStaff")] = player:GetAttribute(STAFF) == true,
+		[cfg("EdgeDance")] = player:GetAttribute(DANCE_SHOWN) == true,
 	}, gui.AbsoluteSize.Y, s, P)
 	disc.Visible = slot ~= nil and not active
 	if slot then
@@ -302,6 +304,7 @@ local function place()
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
 player:GetAttributeChangedSignal(STAFF):Connect(place)
+player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 local function watchViewport()
 	local camera = workspace.CurrentCamera

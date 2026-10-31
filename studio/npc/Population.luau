@@ -5,16 +5,28 @@
 -- Customers number at most customersMax: cfg.Cap (the user's 30 to 40) less cfg.ThinPerPlayer for each player, never
 -- under cfg.ThinFloor (the house thins as players arrive, the user's round 3), and never more than the house's
 -- customer seats less cfg.SeatsPerPlayer for each player (the seat reserve, the user's round 1; Seating keeps each
--- zone's free tables). Parties arrive one at a time, cfg.ArrivalGap apart, a size drawn from cfg.PartySizes and an
+-- zone's free tables). The crowd level (phase 5q) scales Cap and ThinFloor by cfg.CrowdScale[level] (an unknown
+-- level reads as cfg.Crowd.default's); the seat reserve and the thinning per player stay as they are. A lower level
+-- only stops arrivals: the leavers' ceiling holds at the old scale (settle) until the customers have fallen under the
+-- new one, so nobody is sent home for it. Parties arrive one at a time, cfg.ArrivalGap apart, a size drawn from cfg.PartySizes and an
 -- itinerary from cfg.Itineraries ("Hwa>Umbra": HWA, then UMBRA); one that can't be seated in its first venue now is
 -- tried again after cfg.RetryGap. At server start the house fills at once (warm), each party placed part-way
 -- through its stay by the runtime, so the evening is already going.
+-- The club event's dancers (phase 5q): while the event is on, parties of EventItinerary arrive cfg.EventGap apart
+-- until cfg.VipEventDancers are in or on their way to the VIP floor and cfg.EventDancers to the pit (the VIP floor's
+-- first); they are outside the customers and the leavers (the runtime keeps them apart), and leave when the event
+-- ends.
 --
 --   Population.new(now)                         -- the controller's state
---   Population.customersMax(players, seats, cfg) -- the customer ceiling
+--   Population.crowdScale(level, cfg)           -- a crowd level's factor; unknown or missing -> the default level's
+--   Population.customersMax(players, seats, cfg, scale) -- the customer ceiling at scale (default 1)
+--   Population.settle(state, scale, view, cfg)  -- the leavers' scale after a level change (the view's leaveScale)
+--   Population.eventArrival(state, view, now, cfg, rng) -- the next event party { size, itinerary, vip } or nil
+--       view = { event (on), extras, vipExtras (the pit's and the VIP floor's event guests in or on their way),
+--                canSeat = function(venue, size, vip) -> boolean }
 --   Population.itinerary(key)                   -- "Hwa>Umbra" -> { "Hwa", "Umbra" }
 --   Population.arrival(state, view, now, cfg, rng, warm) -- the next party { size, itinerary } or nil
---       view = { players, customers, seats, canSeat = function(venue, size) -> boolean }
+--       view = { players, customers, seats, canSeat = function(venue, size) -> boolean, scale, leaveScale }
 --   Population.leavers(parties, view, evictions, cfg)    -- the parties to send home early, in order
 --       parties: the party records (Machine); evictions: Seating.evictions; zoneOf(party) gives a party's zone
 -- Mirror of studio/npc/Population.luau in the project folder.
@@ -24,26 +36,62 @@ local Population = {}
 local Machine = require(if script then script.Parent.Machine else "./Machine")
 local pick = Machine.pick
 
-export type State = { nextArrival: number }
+export type State = { nextArrival: number, nextEvent: number, leaveScale: number? }
 export type View = {
 	players: number,
-	customers: number, -- guests in the house now (every party not Gone, by size)
+	customers: number, -- guests in the house now (every party not Gone, by size; the event's left out)
 	seats: number, -- the house's customer seats
 	canSeat: (string, number) -> boolean,
 	zoneOf: ((any) -> string?)?,
+	scale: number?, -- the crowd level's factor for arrivals (default 1)
+	leaveScale: number?, -- the factor the leavers' ceiling uses (settle's; default scale)
+}
+export type EventView = {
+	event: boolean, -- the club event is on
+	extras: number, -- its pit guests in the house or on their way (every staying event party's, by size)
+	vipExtras: number, -- its VIP floor guests, the same way
+	canSeat: (string, number, boolean) -> boolean, -- room in the venue for size; vip: on the VIP floor
 }
 
 function Population.new(now: number): State
-	return { nextArrival = now }
+	return { nextArrival = now, nextEvent = now }
 end
 
-function Population.customersMax(players: number, seats: number, cfg): number
-	local thinned = math.max(cfg.ThinFloor, cfg.Cap - players * cfg.ThinPerPlayer)
+function Population.crowdScale(level: any, cfg): number
+	return cfg.CrowdScale[level] or cfg.CrowdScale[cfg.Crowd.default]
+end
+
+function Population.customersMax(players: number, seats: number, cfg, scale: number?): number
+	local k = scale or 1
+	local thinned = math.max(math.round(cfg.ThinFloor * k), math.round(cfg.Cap * k) - players * cfg.ThinPerPlayer)
 	return math.max(0, math.min(thinned, seats - players * cfg.SeatsPerPlayer))
+end
+
+-- The leavers' scale for this pass: a rise takes effect at once; after a drop the old (higher) scale holds until the
+-- customers fit under the new level's ceiling, so the house thins by fewer arrivals, not by early leavers.
+function Population.settle(state: State, scale: number, view: View, cfg): number
+	local held = state.leaveScale
+	if not held or scale >= held or view.customers <= Population.customersMax(view.players, view.seats, cfg, scale)
+	then
+		held = scale
+	end
+	state.leaveScale = held
+	return held
 end
 
 function Population.itinerary(key: string): { string }
 	return string.split(key, ">")
+end
+
+-- a party size that fits room: drawn from cfg.PartySizes among the sizes no larger than room
+local function sizeFor(room: number, cfg, rng): number?
+	local sizes = {}
+	for size, w in cfg.PartySizes do
+		if size <= room then
+			sizes[size] = w
+		end
+	end
+	return pick(sizes, rng)
 end
 
 -- The next party, or nil (not time yet, the house full, or nowhere to seat it). warm ignores the arrival timing.
@@ -52,19 +100,12 @@ function Population.arrival(state: State, view: View, now: number, cfg, rng, war
 	if not warm and now < state.nextArrival then
 		return nil
 	end
-	local room = Population.customersMax(view.players, view.seats, cfg) - view.customers
+	local room = Population.customersMax(view.players, view.seats, cfg, view.scale) - view.customers
 	if room <= 0 then
 		state.nextArrival = now + cfg.RetryGap
 		return nil
 	end
-	-- a size that fits the room left: the drawn size, else the largest smaller one with weight
-	local sizes = {}
-	for size, w in cfg.PartySizes do
-		if size <= room then
-			sizes[size] = w
-		end
-	end
-	local size = pick(sizes, rng)
+	local size = sizeFor(room, cfg, rng)
 	local route = pick(cfg.Itineraries, rng)
 	if not size or not route then
 		state.nextArrival = now + cfg.RetryGap
@@ -79,9 +120,30 @@ function Population.arrival(state: State, view: View, now: number, cfg, rng, war
 	return { size = size, itinerary = itinerary }
 end
 
+-- The next event party, or nil (the event off, not time yet, every dancer wanted already in or on their way, or no
+-- room for one): for the VIP floor while it wants dancers and has room, else for the pit; a size from cfg.PartySizes
+-- that fits the dancers still wanted there, cfg.EventGap after the last.
+function Population.eventArrival(state: State, view: EventView, now: number, cfg, rng): { size: number,
+	itinerary: { string }, vip: boolean }?
+	if not view.event or now < state.nextEvent then
+		return nil
+	end
+	local itinerary = Population.itinerary(cfg.EventItinerary)
+	for _, vip in { true, false } do
+		local wanted = if vip then cfg.VipEventDancers - view.vipExtras else cfg.EventDancers - view.extras
+		local size = sizeFor(wanted, cfg, rng)
+		if size and view.canSeat(itinerary[1], size, vip) then
+			state.nextEvent = now + rng:NextNumber(cfg.EventGap[1], cfg.EventGap[2])
+			return { size = size, itinerary = itinerary, vip = vip }
+		end
+	end
+	state.nextEvent = now + cfg.RetryGap
+	return nil
+end
+
 -- The parties to send home early: first in each zone Seating.evictions names, as many as it names, those furthest
 -- into their stay first (they would leave soonest anyway); then, while the house holds more customers than
--- customersMax allows, the seated parties furthest into their stay anywhere. Parties already going are not chosen
+-- customersMax allows (at view.leaveScale), the seated parties furthest into their stay anywhere. Parties already going are not chosen
 -- again, and what they will give back (their guests, their table's zone) counts against what is asked for.
 function Population.leavers(parties: { any }, view: View, evictions: { [string]: number }, cfg): { any }
 	local candidates = {}
@@ -106,7 +168,8 @@ function Population.leavers(parties: { any }, view: View, evictions: { [string]:
 	local zoneOf = view.zoneOf
 	-- parties already going early still count in customers and still hold their tables until they are gone: what
 	-- they will give back is taken off what is asked for, so they are not replaced by more leavers every pass
-	local excess = view.customers - Population.customersMax(view.players, view.seats, cfg)
+	local excess = view.customers
+		- Population.customersMax(view.players, view.seats, cfg, view.leaveScale or view.scale)
 	for _, p in parties do
 		if p.early and p.state ~= "Gone" then
 			excess -= p.size
