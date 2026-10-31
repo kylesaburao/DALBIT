@@ -50,11 +50,13 @@
 -- shoulder either side of the deck, and the three share the booth in turn, Hina first:
 -- the primary stands at the deck (Hina's spot) and plays the DJ loops; the others dance the club's Dances at their
 -- waiting spots, react to the crowd, and play DropMove on each drop; the primary hands over every HandoverPhrases
--- phrases (B2B's grid on the playing track's published tempo, cue map or NominalBpm) or at a track change, round-robin,
--- a short sidestep (the outgoing DJ by the back line to the waiting spot the incoming one left); now and then
--- (StintChance every StintGap) a waiting DJ leans in at the decks from its spot for StintTime, playing StintMove. When the event ends any stint ends, Hina takes the deck
--- back, and the B2B DJs walk back out to the service lift and are removed there, unseen; an event that changes while
--- they walk turns them round. Each DJ model in the booth carries DjRole (Kit.ClubLife.Client) for the clients.
+-- phrases (B2B's grid on the playing track's published tempo, cue map or NominalBpm) and after a track change, once
+-- the DJ at the decks has mixed the new track in (B2B.swapAt), round-robin, a short sidestep (the outgoing DJ by the
+-- back line to the waiting spot the incoming one left). The next DJ in the rotation (DjNext) stands beside the free
+-- player (B2B.handoverSlots) and preps on the free gear (each client's DjGear); the third hypes. Every DJ at a spot
+-- faces the crowd exactly (Kit.ClubLife.B2B.Facing, plan -x). When the event ends Hina takes the deck back, and the B2B DJs walk back out to the service lift and are removed there, unseen; an event that changes while
+-- they walk turns them round. Each DJ model in the booth carries DjRole, DjSlot and DjNext (Kit.ClubLife.Client) for
+-- the clients, and ReplicatedStorage.ClubLife carries DjOnAir, DjMixEnd and DjHandoverAt (dropLoop, b2bLoop).
 -- The drop signal: ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, a BindableEvent this script alone fires,
 -- once per cue entry of the playing ECLIPSE track's map (Kit.ClubLife.Cues) as its time passes, with { track, kind,
 -- time, peak } (CueClock steps the map each Tick at the player's place in its track: Track, TrackStart, PausedAt;
@@ -64,7 +66,8 @@
 --
 -- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
 -- player walking into one pushes it a little; FallingDown and Ragdoll are off, so a push never topples one. A sitter is
--- welded to its anchored seat. The DJs' roots are anchored behind the club console, facing the pit, and move by CFrame.
+-- welded to its anchored seat. The DJs' roots are anchored at the club console's edge, facing the crowd, and move by
+-- CFrame.
 --
 -- Animation runs here, so it replicates: dances from Kit.ClubLife.Anim, the move changing every MoveChange seconds;
 -- ClubDance picks each move (by the set mix for the kind of track, at the track's tempo and on its beat, with the
@@ -663,17 +666,27 @@ end
 -- ---------------------------------------------------------------- the DJs
 local CL = C.Client
 local SECONDS_A_MINUTE = 60 -- a BPM's minute, for a beat period
-local PRIMARY, HYPE, STINT, LEAVING = CL.DjPrimary, CL.DjHype, CL.DjStint, CL.DjLeaving
+local PRIMARY, HYPE, LEAVING = CL.DjPrimary, CL.DjHype, CL.DjLeaving
 
 local function setRole(npc, role)
 	npc.role = role
 	npc.model:SetAttribute(CL.DjRole, role)
 end
 
+-- where a DJ stands for the clients (DjSlot): its slot, or DjWalking while a scripted walk moves it
+local function showSlot(npc)
+	npc.model:SetAttribute(CL.DjSlot, if npc.moving then CL.DjWalking else npc.slot)
+end
+
+-- a DJ at a spot faces the crowd exactly (B.Facing, plan -x), so its gear animations' targets hold
+local function atSpot(feet)
+	return facing(feet, feet + boothFacing)
+end
+
 -- A DJ's act, by its role, each Tick: the primary rotates the DjLoops every DjLoopTime seconds (never the same twice
 -- running); a hype DJ dances (the club's Dances, its move changing every MoveChange seconds); either reacts now and
--- then (a DjReacts move, DjReactChance at each DjReactGap); a DJ on a stint plays StintMove. A walking DJ (moving)
--- leaves its animation to the walk, and picks again once it stops.
+-- then (a DjReacts move, DjReactChance at each DjReactGap). A walking DJ (moving) leaves its animation to the walk, and
+-- picks again once it stops. These are the base layer: each client's DjGear plays the gear over them (Action3).
 local function djLoop(npc)
 	local loops = NpcBody.loadSet(npc, C.DjLoops, Enum.AnimationPriority.Action, true)
 	local reacts = NpcBody.loadSet(npc, C.DjReacts, Enum.AnimationPriority.Action2, false)
@@ -692,7 +705,7 @@ local function djLoop(npc)
 	end
 	animate(npc)
 	local current, acting, stop, nextReact, nextLock = nil, nil, 0, 0, 0
-	-- the DJ's own loop playing (a DjLoops move or the stint's), started on the beat and locked to it every LockTick; a
+	-- the DJ's own loop playing (a DjLoops move), started on the beat and locked to it every LockTick; a
 	-- hype DJ's dances are ClubDance's, which plays and locks them
 	local playing, playingName = nil, nil
 	local function play(track, name)
@@ -710,10 +723,7 @@ local function djLoop(npc)
 			local now = os.clock()
 			if npc.role ~= acting or now >= stop then
 				acting = npc.role
-				if acting == STINT then
-					play(loops[B.StintMove], B.StintMove)
-					stop = math.huge
-				elseif acting == HYPE then
+				if acting == HYPE then
 					danceTrack(npc)
 					playing, playingName = nil, nil
 					stop = now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
@@ -732,7 +742,7 @@ local function djLoop(npc)
 				end
 				nextReact = now + rng:NextNumber(C.DjReactGap[1], C.DjReactGap[2])
 			end
-			if acting ~= STINT and now >= nextReact then
+			if now >= nextReact then
 				nextReact = now + rng:NextNumber(C.DjReactGap[1], C.DjReactGap[2])
 				if #reactNames > 0 and rng:NextNumber() < C.DjReactChance then
 					local name = reactNames[rng:NextInteger(1, #reactNames)]
@@ -752,11 +762,12 @@ end
 
 -- Walk a DJ along pts (feet positions, the first where it stands) at WalkSpeed, its walk playing at the stride's
 -- rate, facing the way it goes, or the world direction face throughout when given (a sidestep: the booth is narrower
--- than a body is wide); then it faces the pit. Its root is anchored: it moves by CFrame.
+-- than a body is wide); then it faces the crowd (atSpot). Its root is anchored: it moves by CFrame.
 local function djWalk(npc, pts, face)
 	local id = (npc.walkId or 0) + 1 -- a later walk (cancelWalk) supersedes this one
 	npc.walkId = id
 	npc.moving = true
+	showSlot(npc)
 	setAction(npc, nil)
 	local name, rate = NpcBody.gait(C.WalkSpeed, npc.humanoid.HipHeight / C.StrideHipHeight, false, npc.cfg)
 	NpcBody.setBase(npc, name)
@@ -782,10 +793,11 @@ local function djWalk(npc, pts, face)
 		end
 	end
 	if npc.model.Parent then
-		npc.root.CFrame = facing(pts[#pts], pitCenter) + up
+		npc.root.CFrame = atSpot(pts[#pts]) + up
 	end
 	NpcBody.setBase(npc, "Idle")
 	npc.moving = false
+	showSlot(npc)
 end
 
 -- stop a DJ's scripted walk where it is (the walk returns; the next one takes over)
@@ -816,60 +828,71 @@ end
 local DECK = "deck"
 local djs = {}
 local primary = 1
-local stint = nil -- { npc, side, stop } while a waiting DJ leans in at the decks
-
-local function endStint()
-	if not stint then
-		return
-	end
-	setRole(stint.npc, HYPE)
-	stint = nil
+-- the player on air (DjOnAir: PLAYERS[1] the south's, A; PLAYERS[2] the north's, B), alternating per track change
+local PLAYERS = string.split(CL.DjPlayers, ",")
+local onAir = PLAYERS[1]
+-- the waiting spot's side beside the player that is free (not on air): side i stands by PLAYERS[i]
+local function freeSide()
+	return if onAir == PLAYERS[1] then 2 else 1
 end
 
--- a stint: a waiting DJ leans in at the decks from its spot (djLoop plays StintMove for the role)
-local function startStint()
-	local waiting = {}
-	for _, d in djs do
-		if d.slot ~= DECK and not d.moving then
-			table.insert(waiting, d)
+-- the upcoming DJ (B2B.upcoming: the next in the rotation, none when solo) carries DjNext for the clients' prep
+local function markNext()
+	local up = B2B.upcoming(eventOn, primary, #djs)
+	for i, d in djs do
+		local want = i == up or nil
+		if d.model:GetAttribute(CL.DjNext) ~= want then
+			d.model:SetAttribute(CL.DjNext, want)
 		end
 	end
-	if #waiting == 0 then
-		return
-	end
-	local d = waiting[rng:NextInteger(1, #waiting)]
-	setRole(d, STINT)
-	stint = { npc = d, side = d.slot, stop = os.clock() + rng:NextNumber(B.StintTime[1], B.StintTime[2]) }
 end
 
--- hand the deck to djs[to], a short sidestep: any stint ends first; the outgoing DJ steps back to the back line, then
+-- hand the deck to djs[to], a short sidestep (B2B.handoverSlots): the outgoing DJ steps back to the back line, then
 -- the incoming one sidesteps from its waiting spot to the deck while the outgoing one sidesteps along the back line
--- and in to the waiting spot just freed, all facing the crowd
+-- and in to the waiting spot just freed, all facing the crowd. The next upcoming DJ takes the waiting spot beside the
+-- free player: when it stands on the other, it trades with the outgoing DJ, sidestepping along the back line while the
+-- outgoing one steps back further, to the lane, and goes along that to the spot it left
 local function handover(to)
 	local inc, out = djs[to], djs[primary]
 	if not inc or inc == out then
 		return
 	end
-	endStint()
 	local gen = eventGen
-	local side, deck = inc.slot, B.Deck
-	local wait = B.Wait[side]
-	local behind = { B.Back, deck[2] }
-	djWalk(out, { djSpot(deck), djSpot(behind) }, boothFacing)
+	local slots = {}
+	for i, d in djs do
+		slots[i] = d.slot
+	end
+	local up = B2B.nextPrimary(to, #djs)
+	local after = B2B.handoverSlots(slots, to, primary, up, freeSide(), DECK)
+	local trader = if up ~= to and up ~= primary and after[up] ~= slots[up] then djs[up] else nil
+	local deck, wait = B.Deck, B.Wait[slots[to]]
+	local line = if trader then B.Lane else B.Back
+	local into = B.Wait[after[primary]]
+	-- the slots first: each DJ's DjSlot shows its new one as its walk ends
+	for i, d in djs do
+		d.slot = after[i]
+	end
+	djWalk(out, { djSpot(deck), djSpot({ line, deck[2] }) }, boothFacing)
 	if gen ~= eventGen then
 		return -- the event changed under it (eventEnded takes over)
 	end
-	djWalks({
+	local walks = {
 		{ inc, { djSpot(wait), djSpot(deck) }, boothFacing },
-		{ out, { djSpot(behind), djSpot({ B.Back, wait[2] }), djSpot(wait) }, boothFacing },
-	})
+		{ out, { djSpot({ line, deck[2] }), djSpot({ line, into[2] }), djSpot(into) }, boothFacing },
+	}
+	if trader then
+		local from, to2 = B.Wait[slots[up]], B.Wait[after[up]]
+		table.insert(walks, { trader, { djSpot(from), djSpot({ B.Back, from[2] }), djSpot({ B.Back, to2[2] }),
+			djSpot(to2) }, boothFacing })
+	end
+	djWalks(walks)
 	if gen ~= eventGen then
 		return
 	end
-	inc.slot, out.slot = DECK, side
 	setRole(inc, PRIMARY)
 	setRole(out, HYPE)
 	primary = to
+	markNext()
 end
 
 -- a DJ's feet now, as plan (x, y)
@@ -879,15 +902,13 @@ local function feetPlan(npc)
 	return { v:Dot(east), v:Dot(north) }
 end
 
--- The event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was; any stint ends
--- and any handover under way stops where it is; the B2B DJs are Leaving. The one holding the deck steps back to the
+-- The event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was; any handover under way stops where it is; the B2B DJs are Leaving. The one holding the deck steps back to the
 -- back line and, with the others, sidesteps along it to its waiting spot (the one Hina leaves), facing the crowd, while
 -- Hina sidesteps to the deck once the deck's holder is clear of it; then their trips take them out.
 local function eventEnded()
 	if #djs == 0 then
 		return
 	end
-	endStint()
 	local slots = {}
 	for i, d in djs do
 		slots[i] = d.slot
@@ -911,9 +932,11 @@ local function eventEnded()
 			else
 				NpcBody.setBase(d, "Idle")
 				d.moving = false
+				showSlot(d)
 			end
 		end
 	end
+	markNext()
 	hina.slot = DECK
 	local at = feetPlan(hina)
 	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
@@ -923,13 +946,14 @@ local function eventEnded()
 	else
 		NpcBody.setBase(hina, "Idle")
 		hina.moving = false
+		showSlot(hina)
 	end
 end
 onEventEnd = eventEnded
 
 -- the ECLIPSE set's player (Kit.ClubLife.SoundZone's, named by its playlist's first key), found again after a
 -- Building swap; and where its track is: key, seconds into it (Transport.at: GetServerTimeNow() - TrackStart, or
--- PausedAt while paused), the server time, whether paused, and its length (0 until loaded)
+-- PausedAt while paused), the server time, whether paused, its length (0 until loaded) and its TrackStart
 local SOUND_ZONE = C.SoundZone
 local function music()
 	local b = dalbit:FindFirstChild("Building")
@@ -942,13 +966,13 @@ local function music()
 	end
 	local paused = p:GetAttribute("PausedAt")
 	local now = workspace:GetServerTimeNow()
-	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength
+	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength, start
 end
 
 -- The DJs' tempo, the rule every dancer plays by (DanceTempo, brief 18 item 33) at the track's BPM (its published
 -- Tempo_<key>, else Kit.ClubLife.Tempo) and DanceTempo.hyped (the event on, or a hard track): djRate(moveName) is
 -- DanceTempo.rate, the speed of a one-shot (the DjReacts, the drop's DropMove), played from its start; djStart(track,
--- moveName) plays a DJ's own loop (the DjLoops, StintMove) at that rate from DanceTempo.position, on the beat; and
+-- moveName) plays a DJ's own loop (the DjLoops) at that rate from DanceTempo.position, on the beat; and
 -- djSteer(track, moveName), every LockTick, sets it again and phase-locks it while hyped (DanceTempo.steer). ClubDance
 -- plays and locks a hype DJ's dances itself. An animation DanceBeats lacks plays at 1, unlocked.
 local function trackTempo()
@@ -995,17 +1019,38 @@ local function cuesOf(key)
 	return parsed[key]
 end
 
+-- a track's beat period for B2B: its published tempo (the BPM attribute <TempoAttribute><key> on
+-- ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue map, or NominalBpm)
+local function beatOf(key)
+	local bpm = config:GetAttribute(C.TempoAttribute .. key)
+	return if type(bpm) == "number" and bpm > 0 then SECONDS_A_MINUTE / bpm else nil
+end
+
 -- the drop signal (Kit.ClubLife.DropSignal): each Tick the cue clock (CueClock) takes the playing track's cues
 -- whose time this tick passed, and the signal fires once for each, in time order, with
 -- { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its seconds, peak = a
--- drop's peak flag, false for the rest }. A track with an empty map fires nothing.
+-- drop's peak flag, false for the rest }. A track with an empty map fires nothing. The same clock's track changes
+-- switch the player on air (DjOnAir, the other one at each new track), in every mode; and each start publishes when
+-- its mix completes (DjMixEnd: TrackStart plus Gear.MixPhrases phrases, B2B.swapAt), for the clients' DjGear.
 local function dropLoop()
 	local clock = CueClock.new()
+	local mixFor = nil -- the TrackStart DjMixEnd was published for
+	config:SetAttribute(CL.DjOnAir, onAir)
 	while script.Parent do
-		local key, pos, now, paused = music()
+		local key, pos, now, paused, length, start = music()
 		if key then
-			for _, cue in (CueClock.step(clock, key, pos, now, paused, cuesOf(key), CL.SeekJump)) do
+			local cues, change = CueClock.step(clock, key, pos, now, paused, cuesOf(key), CL.SeekJump)
+			if change == "new" then
+				onAir = if onAir == PLAYERS[1] then PLAYERS[2] else PLAYERS[1]
+				config:SetAttribute(CL.DjOnAir, onAir)
+			end
+			for _, cue in cues do
 				dropSignal:Fire({ track = key, kind = cue.kind, time = cue.t, peak = cue.peak == true })
+			end
+			if not paused and start ~= mixFor then
+				mixFor = start
+				local _, mixEnd = B2B.swapAt(length or 0, cuesOf(key), beatOf(key), B, C.Gear.MixPhrases)
+				config:SetAttribute(CL.DjMixEnd, start + mixEnd)
 			end
 		end
 		task.wait(C.Tick)
@@ -1040,13 +1085,6 @@ dropSignal.Event:Connect(function(cue)
 		end
 	end
 end)
-
--- a track's beat period for B2B: its published tempo (the BPM attribute <TempoAttribute><key> on
--- ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue map, or NominalBpm)
-local function beatOf(key)
-	local bpm = config:GetAttribute(C.TempoAttribute .. key)
-	return if type(bpm) == "number" and bpm > 0 then SECONDS_A_MINUTE / bpm else nil
-end
 
 -- The B2B DJs' way in and out (the user's answer): they appear in front of the lower service lift's door (a fixed
 -- closed door: Life's ServiceLift pickup, HouseRules.post on its door's north face, AisleGap out), walk to the club's
@@ -1125,7 +1163,7 @@ local VESTIBULE, FRONT = 3, 4 -- B2B.route's points: the lounge is reached from 
 
 -- A B2B DJ's trip: appear unseen at the service lift; walk to the booth while the event is on, or to the lounge while
 -- it is early (EarlyDjs) and the event not yet on, or out otherwise, turning round at the next route point when that
--- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back and any stint is over; in the
+-- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back; in the
 -- lounge it stands on a claimed VIP spot (one while the inlay is under VipMax) facing the pit and now and then plays a LoungeMoves gesture; out at the lift
 -- it is removed once no player sees it.
 local function trip(look, side)
@@ -1175,18 +1213,20 @@ local function trip(look, side)
 		elseif want == "booth" and pos == #route then
 			if not booth then
 				hold(npc, true)
-				npc.root.CFrame = facing(routeFeet(route[pos]), pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
+				npc.root.CFrame = atSpot(routeFeet(route[pos])) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
 				npc.slot = side
+				showSlot(npc)
 				setRole(npc, HYPE)
 				table.insert(djs, npc)
+				markNext()
 				if not looping then
 					looping = true
 					task.spawn(djLoop, npc)
 				end
 			end
 			task.wait(C.Tick)
-		elseif booth and (npc.slot == DECK or npc.moving or (stint and stint.npc == npc)) then
-			-- the controller gives the deck back and ends a stint first
+		elseif booth and (npc.slot == DECK or npc.moving) then
+			-- the controller gives the deck back first
 			task.wait(C.Tick)
 		elseif want == "gone" and pos == 1 then
 			if unseen(start) then
@@ -1217,6 +1257,8 @@ local function trip(look, side)
 					primary -= 1
 				end
 				setRole(npc, LEAVING)
+				npc.model:SetAttribute(CL.DjNext, nil)
+				markNext()
 			end
 			local inward = want == "booth" or (want == "lounge" and pos < VESTIBULE)
 			local to, walk, face = B2B.leg(route, pos, inward)
@@ -1284,14 +1326,22 @@ end
 
 -- The B2B, each Tick. Each B2B DJ wanted in the club (the event on, or early: EarlyDjs on nightClock) and without a
 -- trip starts one (trip). While the event is on the primary follows B2B's
--- schedule for the playing track: a new track hands over at once (the next DJ in turn); within a track the handovers
--- fall on B2B.handovers (its cue map's drops, or NominalBpm from its start), counted from where the track was when its
--- schedule was made; now and then (StintChance at each StintGap) a waiting DJ leans in at the decks for StintTime.
--- Off the event: any stint ends and Hina takes the deck back; the B2B DJs' trips take them out.
+-- schedule for the playing track (B2B.trackHandovers, on its cue map's drops, or NominalBpm from its start): a new
+-- track is mixed in by the DJ at the decks, who hands over (to the next DJ in turn) at the first phrase mark after
+-- the mix completes (Gear.MixPhrases phrases from its start, B2B.swapAt), and then every HandoverPhrases phrases,
+-- counted from where the track was when its schedule was made; the next swap's server time is published as
+-- DjHandoverAt, and the upcoming DJ carries DjNext (markNext). Off the event: Hina takes the deck back, nobody is
+-- upcoming and no swap is coming; the B2B DJs' trips take them out.
 local function b2bLoop(b2bLooks)
 	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
 	local track = nil -- { key, times, base } for the playing track
-	local nextStint = 0
+	local handoverAt = nil -- the DjHandoverAt published
+	local function publishHandover(at)
+		if at ~= handoverAt then
+			handoverAt = at
+			config:SetAttribute(CL.DjHandoverAt, at)
+		end
+	end
 	local earlyState = EarlyDjs.new()
 	while script.Parent do
 		-- early arrivals before an auto event night (EarlyDjs; a dark event night with no auto event running is
@@ -1314,40 +1364,43 @@ local function b2bLoop(b2bLooks)
 			if key and n > 1 then
 				local _, change = CueClock.step(clock, key, pos, now, paused, {}, CL.SeekJump)
 				if change or not track then
-					if change == "new" and track then
-						handover(B2B.nextPrimary(primary, n))
-					end
 					track = { key = key, times = nil, base = primary, n = n }
 				end
 				if not track.times and length > 0 then
-					track.times = B2B.handovers(length, cuesOf(key), beatOf(key), B)
+					track.times = B2B.trackHandovers(length, cuesOf(key), beatOf(key), B, C.Gear.MixPhrases)
 					-- the primary now is the one at pos: the schedule's base is that many handovers back
 					track.base = (primary - 1 - B2B.passed(track.times, pos)) % n + 1
 					track.n = n
 				end
+				local nextAt = nil
+				if track.times then
+					for _, t in track.times do
+						if t > pos then
+							nextAt = now - pos + t
+							break
+						end
+					end
+				end
+				publishHandover(nextAt)
 				if track.times then
 					local want = B2B.primaryAt(track.times, pos, track.base, n)
 					if want ~= primary then
 						handover(want)
 					end
 				end
+			else
+				publishHandover(nil)
 			end
-			if stint and os.clock() >= stint.stop then
-				endStint()
-				nextStint = os.clock() + rng:NextNumber(B.StintGap[1], B.StintGap[2])
-			elseif not stint and n > 1 and os.clock() >= nextStint then
-				if rng:NextNumber() < B.StintChance then
-					startStint()
-				end
-				nextStint = os.clock() + rng:NextNumber(B.StintGap[1], B.StintGap[2])
-			end
+			markNext()
 		else
 			track = nil
+			publishHandover(nil)
 			clock = CueClock.new()
 			-- off the event nobody but Hina is primary (eventEnded runs on the change; this catches a start without one)
 			if B2B.primaryFor(false, primary, #djs) ~= primary then
 				eventEnded()
 			end
+			markNext()
 		end
 		task.wait(C.Tick)
 	end
@@ -1387,9 +1440,10 @@ end
 if hinaLook then
 	local npc = spawnNpc(hinaLook)
 	if npc then
-		enter(npc, facing(djFeet, pitCenter))
+		enter(npc, atSpot(djFeet))
 		hold(npc, true)
 		npc.slot = DECK
+		showSlot(npc)
 		setRole(npc, PRIMARY)
 		table.insert(djs, npc)
 		task.spawn(djLoop, npc)
