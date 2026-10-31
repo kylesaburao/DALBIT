@@ -304,15 +304,28 @@ test("the mix: each set's share of many draws is Kit.ClubLife.Mix's, on a hard a
 	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "club track")
 end)
 
-test("the mix after a drop: the hard share lifted by DropLift for DropBoost phrases, then back", function()
+test("the mix after a drop: on a hard track or in the event the hard share is lifted for DropBoost phrases, then back", function()
 	local w = world()
-	w.key = CLUB_KEY
+	w.key = HARD_KEY
+	w.crowd:cue({ track = HARD_KEY, kind = "drop", time = w.seconds, peak = false })
+	within(shares(w, npc(0), DRAWS), ClubDance.weights(CL, "Hard", true, false), "a hard track, boosted")
+	w.now += CL.DropBoost * CL.PhraseBeats * 60 / BPM[HARD_KEY]
+	within(shares(w, npc(0), DRAWS), CL.Mix.Hard, "a hard track, after the boost")
+	w = world()
+	w.key, w.event = CLUB_KEY, true
 	w.crowd:cue({ track = CLUB_KEY, kind = "drop", time = w.seconds, peak = false })
 	local boosted = ClubDance.weights(CL, "Club", true, false)
 	near(boosted.Hard, CL.Mix.Club.Hard + CL.DropLift, "lifted hard share")
-	within(shares(w, npc(0), DRAWS), boosted, "boosted")
+	within(shares(w, npc(0), DRAWS), boosted, "a club track in the event, boosted")
 	w.now += CL.DropBoost * CL.PhraseBeats * 60 / BPM[CLUB_KEY]
-	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "after the boost")
+	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "a club track in the event, after the boost")
+end)
+
+test("a club track's drop on a normal night lifts nothing", function()
+	local w = world()
+	w.key = CLUB_KEY
+	w.crowd:cue({ track = CLUB_KEY, kind = "drop", time = w.seconds, peak = false })
+	within(shares(w, npc(0), DRAWS), CL.Mix.Club, "a club track on a normal night")
 end)
 
 test("hype DJs draw Mix.Hype: hard and arm moves only", function()

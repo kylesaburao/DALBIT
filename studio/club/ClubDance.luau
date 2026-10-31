@@ -29,8 +29,9 @@
 -- a third of the crowd) weighs the hard set ClubberHard times as much on every track. A set is drawn by its Mix share
 -- among the sets the npc has a loaded move in (an id of 0 is not loaded), then a move of that set: one of the dancer's
 -- favourites of the set (FavouriteCount of its loaded moves, picked on first use) at FavouriteShare, else another. For DropBoost phrases
--- after a drop (PhraseBeats beats at the track's tempo; a track with no tempo has no boost) the hard share is lifted
--- by DropLift, and every free dancer draws again at the drop.
+-- after a drop on a hard track or in the event (DanceTempo.hyped; PhraseBeats beats at the track's tempo; a track
+-- with no tempo has no boost) the hard share is lifted by DropLift, and every free dancer draws again at the drop; a
+-- club track's drop on a normal night lifts nothing.
 -- Tempo: every move, a hype DJ's too, plays at DanceTempo.lock for the track's tempo (Kit.ClubLife.Tempo; none, speed
 -- 1) and DanceTempo.hype's target (faster in the event or on a hard track), from DanceTempo.offset at that speed, so
 -- its beat 0 lands on the track's beat grid, counted from its cue map's first cue.
@@ -320,7 +321,7 @@ function Crowd:cue(cue)
 	end
 	local env, C = self.env, self.env.C
 	local bpm = C.Tempo and C.Tempo[cue.track]
-	if bpm then
+	if bpm and env.tempo.hyped(env.eventOn(), cue.track) then
 		self.boostUntil = env.clock() + C.DropBoost * C.PhraseBeats * SECONDS_A_MINUTE / bpm
 		for _, npc in self:free() do
 			self:play(npc)
