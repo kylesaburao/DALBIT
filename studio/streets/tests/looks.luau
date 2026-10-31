@@ -99,9 +99,9 @@ local CITY_WOMEN, CITY_MEN, NIGHT_WOMEN, NIGHT_MEN = 12, 12, 4, 4
 -- catalogue thumbnails of each pair, which are byte-identical.
 local SAME_FACE_ART = LookRules.SAME_FACE
 
--- ECLIPSE's looks (ClubLookData: the pit dancers, Hina and the event's looks): name, face id, hair id, skin
+-- ECLIPSE's looks (ClubLookData: the pit dancers, Hina, the B2B DJs and the event's looks): name, face id, hair id, skin
 local CLUB = {}
-for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+for _, pool in { ClubLookData.LOOKS, ClubLookData.B2B_LOOKS, ClubLookData.EVENT_LOOKS } do
 	for _, l in pool do
 		local c = l.skin
 		table.insert(CLUB, {

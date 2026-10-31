@@ -1,8 +1,8 @@
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): pure Luau, plain numbers and strings, so ClubRig
 -- fires its looks from it on each client and the offline tests (studio/club/tests/cues.luau) drive it. A track's cue
 -- map is a string of comma-separated entries "t kind" (the form of cues.md, copied verbatim), t in seconds of the
--- track's TimePosition (two decimals), kind one of ClubCues.KINDS; spaces round an entry are allowed, and the entries
--- need not be in order.
+-- track's TimePosition (two decimals), kind one of ClubCues.KINDS, a drop optionally flagged "peak" after its kind
+-- ("76.10 drop peak"); spaces round an entry are allowed, and the entries need not be in order.
 --   ClubCues.parse(map)        -- the map's cues sorted by time (equal times keep their order), and the entries it
 --                              -- could not read (each trimmed)
 --   ClubCues.new(warn)         -- a reader: the track it follows, that track's cues and the next cues due; warn
@@ -27,8 +27,11 @@ local ClubCues = {}
 -- the kinds a cue may be (ClubRig: drop, the drop look; break, the drop and burst looks end; burst, a peak's
 -- burst; build, accepted and ignored: the rig has no look for it)
 ClubCues.KINDS = { drop = true, ["break"] = true, build = true, burst = true }
+-- the flag a drop entry may carry after its kind: a peak, the set's biggest drops ("76.10 drop peak"); each cue's
+-- peak is true for those and false for every other
+ClubCues.PEAK = "peak"
 
-export type Cue = { t: number, kind: string }
+export type Cue = { t: number, kind: string, peak: boolean }
 export type Reader = {
 	track: string?,
 	map: string?,
@@ -43,15 +46,17 @@ export type Reader = {
 function ClubCues.parse(map: string?): ({ Cue }, { string })
 	local cues, bad = {}, {}
 	for entry in string.gmatch(map or "", "[^,]+") do
-		local t, kind = string.match(entry, "^%s*(%S+)%s+(%a+)%s*$")
+		-- "t kind", or a drop's "t drop peak" (ClubCues.PEAK)
+		local t, kind, flag = string.match(entry, "^%s*(%S+)%s+(%a+)%s*(%a*)%s*$")
 		local time = tonumber(t)
-		if time and time >= 0 and time < math.huge and ClubCues.KINDS[kind] then
+		local peak = flag == ClubCues.PEAK and kind == "drop"
+		if time and time >= 0 and time < math.huge and ClubCues.KINDS[kind] and (flag == "" or peak) then
 			-- after every cue at or before its time, so equal times keep their order
 			local at = #cues + 1
 			while at > 1 and cues[at - 1].t > time do
 				at -= 1
 			end
-			table.insert(cues, at, { t = time, kind = kind })
+			table.insert(cues, at, { t = time, kind = kind, peak = peak })
 		elseif string.match(entry, "%S") then
 			table.insert(bad, string.match(entry, "^%s*(.-)%s*$"))
 		end

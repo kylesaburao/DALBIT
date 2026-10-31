@@ -691,6 +691,32 @@ test("the emote wheel's stop states and priority are real names, and its button 
 	eq(E.ScreenMargin, CL.Client.ScreenMargin, "ScreenMargin")
 end)
 
+test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every body clear of the booth", function()
+	local B = Kit.ClubLife.B2B
+	eq(#ClubLookData.B2B_LOOKS, B.Djs - 1, "B2B looks")
+	for _, l in ClubLookData.B2B_LOOKS do
+		eq(l.role, ClubLookData.DJ, l.name .. "'s role")
+	end
+	truthy(Kit.ClubLife.Anim[B.DropMove] ~= 0, "the drop move has an id")
+	truthy(Kit.ClubLife.Anim[B.StintMove] ~= 0, "the stint move has an id")
+	for side, gap in B.Clearance do
+		truthy(gap >= 0, "overlaps the booth's " .. side)
+	end
+	eq(#B.Wait, B.Djs - 1, "a waiting spot per DJ beside the primary")
+	for _, w in B.Wait do
+		truthy(math.abs(math.abs(w[2] - B.Deck[2]) - B.BodySpan) < 1e-9, "waiting shoulder to shoulder with the primary")
+	end
+	truthy(B.Wait[B.EntrySide] ~= nil, "the entry side is a waiting spot's side")
+	truthy(B.HandoverPhrases >= 1 and B.PhraseBeats > 0, "the phrase and the handover count")
+	truthy(B.TempoRange[2] == 2 * B.TempoRange[1], "the tempo range is one octave")
+	truthy(B.NominalBpm >= B.TempoRange[1] and B.NominalBpm < B.TempoRange[2], "the nominal tempo is in the range")
+	for _, name in B.LoungeMoves do
+		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "lounge move " .. name .. " has an id in Kit.Npc.Anim")
+	end
+	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
+	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

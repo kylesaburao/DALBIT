@@ -5282,23 +5282,29 @@ Kit.Atmosphere.Panel.FadeTime = Kit.ClubLife.Client.FadeTime
 Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
--- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
--- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
--- rig's loudness detector. Each string is its track's measured "High confidence only (no builds)" list, verbatim from
--- docs/detail-notes/eclipse-cues/cues.md (studio/club/tests/cues.luau checks them against it); its low-confidence
--- rows and builds wait for the user's check in Play.
+-- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst; a drop
+-- may carry the flag peak ("t drop peak"): the track's biggest drops, 1 to CuePeaks of them in every map (the drops
+-- with the highest post-drop level in the track's loudness log, a second only within a small margin of the first;
+-- cues.md's "Kinds and confidence"). Each is published as the client attribute CueMap_<key>, so retiming needs no
+-- rebuild; an empty map leaves the track to the rig's loudness detector. Each string is its track's measured "High
+-- confidence only (no builds)" list, verbatim from docs/detail-notes/eclipse-cues/cues.md
+-- (studio/club/tests/cues.luau checks them against it); its low-confidence rows and builds wait for the user's check
+-- in Play.
 Kit.ClubLife.Cues = {
-	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
-	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop, 362.60 break",
-	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
-	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
-	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
-	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop, 241.90 drop, 299.65 break",
-	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop",
-	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop, 248.25 break",
-	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
-	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop, 118.10 break",
+	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop peak, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
+	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop peak, 362.60 break",
+	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop peak, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
+	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop peak, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop peak, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
+	EclipseMinimalTechno = "27.45 break, 30.25 drop peak, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop peak, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
+	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop peak, 241.90 drop peak, 299.65 break",
+	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop peak",
+	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop peak, 248.25 break",
+	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop peak, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
+	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop peak, 118.10 break",
 }
+-- the most drops a cue map flags as peaks: the main drop, and a second only when it is all but as big (every map
+-- has 1 to CuePeaks, each on a drop: studio/club/tests/cues.luau, which reads the maps with ClubCues)
+Kit.ClubLife.CuePeaks = 2
 for key in Kit.ClubLife.Cues do
 	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
 		"Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist or party list")
@@ -5323,6 +5329,186 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
+-- the club's server-side cue signal (agreed with b1): a BindableEvent of this name in ServerStorage.<Event.folder>,
+-- fired by ClubLife alone, once per cue entry of the playing ECLIPSE track's map (Cues above) as its time passes, with
+-- { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its seconds, peak = a drop's
+-- peak flag ("t drop peak"), false otherwise }; timed on the server from the ECLIPSE player's Track, TrackStart and
+-- PausedAt (ClubLife's CueClock). A track with an empty map fires nothing. The B2B hype DJs' drop move listens to it
+Kit.ClubLife.DropSignal = "Drop"
+-- a track's tempo: the BPM attribute <TempoAttribute><key> beside CueMap_<key> on ReplicatedStorage.ClubLife, one per
+-- ECLIPSE track (Tempo, below); the B2B phrases the track at it, ahead of its cue map's drop spacing
+Kit.ClubLife.TempoAttribute = "Tempo_"
+-- the Kit.Sound playlist zone that plays the club's set: its player (named by the list's first key) is the one whose
+-- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
+Kit.ClubLife.SoundZone = "Eclipse"
+assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not a Kit.Sound.Playlists zone")
+
+-- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
+-- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth, standing next to
+-- each other (the user: "like they are ready to take over, not spread out evenly"): one at a time is the primary at
+-- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; now and then one
+-- leans in at the decks from its spot for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure);
+-- ClubLife runs it.
+Kit.ClubLife.B2B = {
+	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
+	PhraseBeats = 32,         -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
+	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
+	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
+	                          -- tempo the club plays; every Kit.ClubLife.Tempo is in it (asserted there)
+	NominalBpm = 140,         -- the tempo a track with no published tempo and under two drops in its map is phrased
+	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
+	                          -- own). The event's party list is hard techno, 133 to 151 BPM (Kit.ClubLife.Tempo)
+	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
+	StintMove = "DjDecks",    -- a stint, leant in at the decks from its waiting spot: hands on the decks, the head
+	                          -- nodding (Hina's own loop)
+	StintGap = { 20, 40 },    -- seconds between the chances one waiting DJ leans in beside the primary
+	StintChance = 0.5,        -- the chance it does at each one
+	StintTime = { 8, 16 },    -- seconds a stint lasts: a few bars' contribution
+	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
+	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
+	BodySpan = 4 * Kit.ClubLife.NpcScale,
+	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+	-- the booth end both B2B DJs step in at, sidestepping through the gap between the console's end and that end's
+	-- speaker stack (1 south, 2 north): the south, the side they come from (the service lift is south of the club's
+	-- axis; the club's door is on it)
+	EntrySide = 1,
+	-- early arrivals (brief 18 item 24, the user: "Occasionally, a DJ should already have entered earlier and is just
+	-- lounging in the club waiting for the event to start"): before an auto event night, each B2B DJ comes in early
+	-- with EarlyChance (the director's about 0.4), EarlyHours in-game hours before its dusk (EarlyWindow, below), and
+	-- lounges on the VIP floor, now and then playing one of LoungeMoves (Kit.Npc.Anim's) every LoungeGap seconds
+	EarlyChance = 0.4,
+	EarlyHours = { 1, 3 },    -- a few in-game hours before the dusk (the director's window)
+	LoungeMoves = { "Drink", "Toast" },
+	LoungeGap = { 8, 20 },    -- seconds between gestures: as often as a seated guest's (Kit.Npc's activity gaps)
+}
+do
+	local B, D = Kit.ClubLife.B2B, Kit.Detail
+	local console, speakers = Plan.DJ_CLUB, Plan.DJ_CLUB_SPEAKERS
+	-- the deck's centre, Hina's spot: midway between the console's back and the DJ platform's east edge (where the
+	-- booth monitors aim), on the console's middle; plan (x, y), on the DJ_PLINTH
+	local x, y = (console[3] + Plan.DJ_PLATFORM[3]) / 2, (console[2] + console[4]) / 2
+	local span, depth = B.BodySpan, B.BodyDepth
+	B.Deck = { x, y }
+	-- the waiting spots (side 1 south, 2 north), shoulder to shoulder with the primary, at the players or the FX
+	-- laptop: a stint leans in at the decks from here
+	B.Wait = { { x, y - span }, { x, y + span } }
+	-- the way the booth faces: toward the pit, along x
+	local pitX = (Plan.DANCE[1] + Plan.DANCE[3]) / 2
+	B.Facing = { math.sign(pitX - x), 0 }
+	-- the back line, half a span behind the DJs' line: a DJ facing the crowd sidesteps along it past the others (a
+	-- handover's outgoing primary, the north DJ walking in)
+	B.Back = x + span / 2
+	-- the way in: the gap between the console's end and the entry side's speaker stack, crossed sidestepping (facing
+	-- along the booth, Inward: the body's depth across the gap) from its west mouth past the console's centre to its
+	-- east mouth, each mouth half a depth beyond the console's face, and on along the gap to the DJs' line
+	local e = B.EntrySide
+	local stackFace = if e == 1 then speakers[1][4] else speakers[2][2]
+	local consoleEnd = if e == 1 then console[2] else console[4]
+	local inward = math.sign(consoleEnd - stackFace)
+	B.Inward = { 0, inward }
+	B.GapY = (stackFace + consoleEnd) / 2
+	B.Gap = { console[1] - depth / 2, (console[1] + console[3]) / 2, console[3] + depth / 2, x }
+	-- a body turning in place sweeps a circle of its half diagonal: the far side's DJ turns to face the crowd that
+	-- far in from the stack's face, on the DJs' line, before sidestepping along the back line
+	local turn = math.sqrt(span ^ 2 + depth ^ 2) / 2
+	B.TurnY = stackFace + inward * turn
+	-- the fit (the booth is not changed for it): every body clear of the speaker stacks closing the platform's ends,
+	-- the console, its monitors and the LED wall (its glass side MULLION_D / 2 in from the glass line,
+	-- CLUB_LED_WALL_T deep). A booth monitor (Build's, at each end of the console on the DJ's side) is a wedge turned
+	-- toward the deck: in plan within MonitorReach of its centre, half the diagonal of its tilted footprint (its depth
+	-- and height leant back MONITOR_TILT, its horn's throat two GRILLE_T proud, across its width). The entry end's
+	-- overhangs the console's end toward the gap, so the sidestep goes on along the gap past it to the DJs' line before
+	-- turning up the booth. A body walking along the DJs' line faces along it (its span across x); one standing,
+	-- sidestepping or on the back line faces the crowd (its depth across x); one in the gap faces along the booth
+	local tilt = math.rad(D.MONITOR_TILT)
+	local monitorLong = D.MONITOR_D * math.cos(tilt) + D.MONITOR_H * math.sin(tilt) + 2 * D.GRILLE_T
+	B.MonitorReach = math.sqrt(monitorLong ^ 2 + D.MONITOR_W ^ 2) / 2
+	B.Monitor = { console[3] + D.MONITOR_D / 2, consoleEnd + inward * D.MONITOR_W / 2 } -- the entry end's, plan centre
+	local reach, mx, my = B.MonitorReach, B.Monitor[1], B.Monitor[2]
+	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
+	local entryWait = B.Wait[e]
+	B.Clearance = {
+		gap = (math.abs(consoleEnd - stackFace) - depth) / 2,
+		stacks = math.min((y - span - span / 2) - speakers[1][4], speakers[2][2] - (y + span + span / 2)),
+		monitors = (x - span / 2) - (console[3] + D.MONITOR_D / 2 + reach),
+		gapMonitor = inward * ((my - inward * reach) - (B.GapY + inward * depth / 2)),
+		turnMonitor = math.sqrt((x - mx) ^ 2 + (B.TurnY - my) ^ 2) - turn - reach,
+		led = ledFace - (x + span / 2),
+		back = ledFace - (B.Back + depth / 2),
+		turn = inward * ((entryWait[2] - inward * span / 2) - (B.TurnY + inward * turn)),
+	}
+	-- the haze machines on the club floor in front of the speaker stacks (Plan.CLUB_HAZE_FLOOR, within the body's
+	-- reach of their centre: half its length and its nozzle): the walk's last navmesh point, in front of the gap's west
+	-- mouth on the DJ's front's line, keeps the path agent's radius off each
+	local front
+	for _, target in Plan.TARGETS do
+		if target.name == "club DJ (front)" then
+			front = target.points[1]
+		end
+	end
+	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
+	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
+	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
+		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
+			- Kit.ClubLife.AgentRadius
+	end
+	for side, gap in B.Clearance do
+		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
+	end
+	-- EarlyWindow: EarlyHours as seconds of running sky, a cycle of Kit.Atmosphere.Segments being a day
+	local cycle = 0
+	for _, seg in Kit.Atmosphere.Segments do
+		cycle += seg.seconds
+	end
+	local HOURS_A_DAY = 24 -- a cycle is one in-game day
+	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
+	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
+	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
+end
+-- ECLIPSE's tempos: per track ECLIPSE plays (both lists, as Cues), the BPM of its main section (its top peak drop's),
+-- measured from its loudness log's kick period, two decimals (docs/detail-notes/eclipse-cues/cues.md, each section's
+-- Tempo line, from tools/tempo.py; studio/club/tests/cues.luau checks them against it). Each is published as the client
+-- attribute <TempoAttribute><key> beside CueMap_<key>; the B2B phrases the track at it. Every track on both lists has
+-- one, in B2B.TempoRange
+Kit.ClubLife.Tempo = {
+	MusicEclipse = 120.00,
+	EclipseDarkTechno = 122.00,
+	EclipseDarkHouse = 122.00,
+	EclipseTechnoPulse = 126.17,
+	EclipseMinimalTechno = 127.21,
+	EclipseIndustrialHeartbeat = 133.02,
+	EclipseGravityPulse = 144.18,
+	EclipseDarkMatter = 150.00,
+	EclipseAcidWasteland = 138.90,
+	EclipseHardstyle = 151.00,
+}
+for key in Kit.ClubLife.Tempo do
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
+		"Kit.ClubLife.Tempo." .. key .. ": not on ECLIPSE's playlist or party list")
+end
+for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
+	for _, key in list do
+		local bpm = Kit.ClubLife.Tempo[key]
+		assert(bpm and bpm >= Kit.ClubLife.B2B.TempoRange[1] and bpm < Kit.ClubLife.B2B.TempoRange[2],
+			"Kit.ClubLife.Tempo." .. key .. ": missing, or not in Kit.ClubLife.B2B.TempoRange")
+		Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key] = bpm
+	end
+end
+-- the hard speed target (the user, brief 18: "the DJs themselves should be animated 1.4x speed during events or
+-- hardstyle songs", then: snapped to the beat; item 28: the crowd and the players' dances by the same rule): while the
+-- club event is on or the playing ECLIPSE track is one of Kit.Sound.Party.Eclipse (the hard set), every DJ animation
+-- (DjLoops, DjReacts, StintMove, DropMove, a DJ's dances) and every dance plays at the beat-locked multiple of the
+-- track's tempo nearest this (DanceTempo.lock: 1.5 for Kit.ClubLife's beat locks); otherwise at 1 (B2B.hardTarget)
+Kit.ClubLife.HardSpeed = 1.4
+assert(Kit.Sound.Party[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: no Kit.Sound.Party list (the DJs' hard set)")
+-- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
+-- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
+-- DjPrimary and nobody else's is
+Kit.ClubLife.Client.DjRole = "DjRole"
+Kit.ClubLife.Client.DjPrimary = "Primary"
+Kit.ClubLife.Client.DjHype = "Hype"
+Kit.ClubLife.Client.DjStint = "Stint"
+Kit.ClubLife.Client.DjLeaving = "Leaving"
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is
