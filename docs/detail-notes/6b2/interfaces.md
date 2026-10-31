@@ -92,3 +92,8 @@ against them in its offline tests.
    Car number (builder3, brief 26): the service lift's displays and call panels show "S"
    (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
    151 becomes a middle floor and its service call panel gets up and down prompts by itself.
+16. Tablet places (6b2's tablets; pending builder2's yes): an Attachment named "TabletPlace",
+   tagged "DalbitTabletPlace", with the attribute Place (a Kit.Food.Menu.Places key); its
+   CFrame is the tablet's stand point facing the guest, as the grill tables' TabletAt.
+   builder2's runtime places FoodModels.tablet at each. The jeongja's is on TeaTable
+   (23-builder4-garden 6659576); the cart's on the cart; the three bars' next.
