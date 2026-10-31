@@ -36,8 +36,9 @@
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
 --                                   -- grill's rim
 --   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks)
---   Setting.report(key)             -- how it fitted: { places = { ["<chair>.<seat>"] = "laid"|"mirrored"|"over" },
---                                   -- missing, entries, ring }
+--   Setting.report(key)             -- how it fitted: { places = { [<the seat's path under the table>] =
+--                                   -- "laid"|"mirrored"|"over" }, missing, entries, ring }
+--   Setting.supports(y, ny, top, cfg) -- whether a face at height y, normal up part ny, counts as the top (pure)
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
 -- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
@@ -58,6 +59,7 @@ type State = {
 	memo: Memo?,
 	layout: any?,
 	top: number?, -- the table top's world Y
+	restOn: ((circles: { { number } }) -> number)?, -- the highest top face under a piece's circles (topFor)
 	plans: { [any]: any }, -- seat -> its place's planned pieces
 	places: { [any]: Place },
 	occupants: { [any]: Occupant },
@@ -250,28 +252,55 @@ local function topOf(s: State, key: string, plane: CFrame, panR: number): number
 	return y or c.Y
 end
 
--- onTop for the layout: rays down from cfg.Lift above the top at the circle's centre and cfg.Rays points round its
--- rim must each meet an up-facing face within TopTolerance of the top (rayParams' skips; the table number is
--- queryable and fails it)
-local function onTopFor(top: number, cfg): (number, number, number) -> boolean
+-- whether a face at height y (its normal's up part ny) counts as the table's top `top`: level, at most TopTolerance
+-- above it and at most TopStep plus TopTolerance under it (the border band round the field)
+function Setting.supports(y: number, ny: number, top: number, cfg): boolean
+	return ny > cfg.Level and y <= top + cfg.TopTolerance and y >= top - cfg.TopStep - cfg.TopTolerance
+end
+
+-- the table top's faces under (x, z), from rays down from cfg.Lift above the top (rayParams' skips; the table number
+-- is queryable and fails): onTop(x, z, r) for the layout, every ray at the circle's centre and Rays points round its rim
+-- meeting a face that supports; restOn(circles) the height of the highest face under a piece's circles (its foot)
+local function topFor(top: number, cfg)
 	local params = rayParams()
 	local down = Vector3.new(0, -(cfg.Lift + cfg.Drop), 0)
-	local function meets(x: number, z: number): boolean
+	local function face(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, top + cfg.Lift, z), down, params)
-		return hit ~= nil and math.abs(hit.Position.Y - top) <= cfg.TopTolerance and hit.Normal.Y > cfg.Level
+		if hit and Setting.supports(hit.Position.Y, hit.Normal.Y, top, cfg) then
+			return hit.Position.Y
+		end
+		return nil
 	end
-	return function(x: number, z: number, r: number): boolean
-		if not meets(x, z) then
+	local function round(x: number, z: number, r: number, each: (number?) -> boolean): boolean
+		if not each(face(x, z)) then
 			return false
 		end
 		for k = 0, cfg.Rays - 1 do
 			local a = 2 * math.pi * k / cfg.Rays
-			if not meets(x + r * math.cos(a), z + r * math.sin(a)) then
+			if not each(face(x + r * math.cos(a), z + r * math.sin(a))) then
 				return false
 			end
 		end
 		return true
 	end
+	local function onTop(x: number, z: number, r: number): boolean
+		return round(x, z, r, function(y)
+			return y ~= nil
+		end)
+	end
+	local function restOn(circles: { { number } }): number
+		local high = nil
+		for _, c in circles do
+			round(c[1], c[2], c[3], function(y)
+				if y and (high == nil or y > high) then
+					high = y
+				end
+				return true
+			end)
+		end
+		return high or top
+	end
+	return onTop, restOn
 end
 
 local ORDER = { "Plate", "Utensils", "Cup", "Dish" }
@@ -390,7 +419,9 @@ local function layoutOf(s: State, key: string)
 	for _, seat in m.Tables.seatsOf(key) do
 		reach = math.max(reach, (Vector3.new(seat.Position.X, s.top, seat.Position.Z) - centre).Magnitude)
 	end
-	s.layout = m.SettingLayout.new(cfg, centre.X, centre.Z, panR, reach, onTopFor(s.top :: number, cfg))
+	local onTop, restOn = topFor(s.top :: number, cfg)
+	s.restOn = restOn
+	s.layout = m.SettingLayout.new(cfg, centre.X, centre.Z, panR, reach, onTop)
 	planPlaces(s, key, centre)
 	m.TableItems.table(settingsFolder(key), key, centre)
 	return s.layout
@@ -399,6 +430,12 @@ end
 -- a piece's pivot: its foot at the world point v on the top, turned by plan yaw
 local function pivotAt(v: Vector3, yaw: number): CFrame
 	return CFrame.new(v) * M().Kit.yaw(yaw)
+end
+
+-- the point v lowered or raised onto the highest top face under the piece's circles: a piece over the border band
+-- stands on it, one reaching the field stands on the field
+local function footOn(s: State, v: Vector3, circles: { { number } }): Vector3
+	return Vector3.new(v.X, if s.restOn then s.restOn(circles) else v.Y, v.Z)
 end
 
 -- ---------------------------------------------------------------- laying (entries)
@@ -426,7 +463,7 @@ local function layCentre(s: State, key: string, layout)
 	-- the tool rest lies across the line from the grill (its length tangent to the grill): a row of circles its half
 	-- width across, along it
 	local tl, tw = m.SettingModels.half("Tools")
-	local tx, tz = layout:nearestShape(function(px: number, pz: number)
+	local function toolShape(px: number, pz: number)
 		local out = {}
 		local d = Vector3.new(px, 0, pz) - Vector3.new(centre.X, 0, centre.Z)
 		if d.Magnitude < tw then
@@ -439,10 +476,12 @@ local function layCentre(s: State, key: string, layout)
 			table.insert(out, { q.X, q.Z, tw })
 		end
 		return out
-	end)
+	end
+	local tx, tz = layout:nearestShape(toolShape)
 	if tx then
 		local v = Vector3.new(tx, s.top, tz)
-		laid.ToolRest = m.TableItems.add(folder, "ToolRest", pivotAt(v, bearing(v - centre) + 90), {})
+		local yaw = bearing(v - centre) + 90
+		laid.ToolRest = m.TableItems.add(folder, "ToolRest", pivotAt(footOn(s, v, toolShape(tx, tz)), yaw), {})
 	else
 		table.insert(missing, "ToolRest")
 	end
@@ -455,9 +494,10 @@ local function layCentre(s: State, key: string, layout)
 	end
 	local foods = #m.Kit.Finish.Banchan
 	for i = 1, n do
-		local v, yaw = spotFor(m.FoodModels.footprint("Banchan"), "Banchan")
+		local r = m.FoodModels.footprint("Banchan")
+		local v, yaw = spotFor(r, "Banchan")
 		if v then
-			m.TableItems.add(folder, "Banchan", pivotAt(v, yaw :: number), {
+			m.TableItems.add(folder, "Banchan", pivotAt(footOn(s, v, { { v.X, v.Z, r } }), yaw :: number), {
 				Seed = rng:NextInteger(1, 1e6),
 				Food = (i - 1) % foods + 1,
 				[E.KindAttribute] = "Banchan",
@@ -466,9 +506,11 @@ local function layCentre(s: State, key: string, layout)
 			})
 		end
 	end
-	local v, yaw = spotFor((m.SettingModels.half("Basket")), "Basket")
+	local basketR = (m.SettingModels.half("Basket"))
+	local v, yaw = spotFor(basketR, "Basket")
 	if v then
-		laid.Basket = m.TableItems.add(folder, "Basket", pivotAt(v, yaw :: number), { Seed = rng:NextInteger(1, 1e6) })
+		laid.Basket = m.TableItems.add(folder, "Basket", pivotAt(footOn(s, v, { { v.X, v.Z, basketR } }), yaw :: number),
+			{ Seed = rng:NextInteger(1, 1e6) })
 	end
 	if #missing > 0 then
 		warn("Setting: no room at " .. key .. " for " .. table.concat(missing, ", "))
@@ -491,14 +533,17 @@ local function layPlace(s: State, key: string, seat: BasePart)
 	local place = {}
 	place.Plate = m.TableItems.add(folder, "Plate", pivotAt(plan.Plate.at, 0), {})
 	m.TableItems.seat(place.Plate, seat)
-	place.Chopsticks = m.TableItems.add(folder, "Utensils", pivotAt(plan.Utensils.at, yawF), {})
-	place.Cup = m.TableItems.add(folder, "SojuGlass", pivotAt(plan.Cup.at, yawF), {
+	local function foot(name: string): Vector3
+		return footOn(s, plan[name].at, plan[name].circles)
+	end
+	place.Chopsticks = m.TableItems.add(folder, "Utensils", pivotAt(foot("Utensils"), yawF), {})
+	place.Cup = m.TableItems.add(folder, "SojuGlass", pivotAt(foot("Cup"), yawF), {
 		[E.KindAttribute] = "Glass",
 		[E.FillAttribute] = 0,
 	})
 	m.TableItems.seat(place.Cup, seat)
 	-- its wells along the diner's line, the ssamjang nearer the diner
-	place.Dish = m.TableItems.add(folder, "Dish", pivotAt(plan.Dish.at, yawF + 180), { Seed = rng:NextInteger(1, 1e6) })
+	place.Dish = m.TableItems.add(folder, "Dish", pivotAt(foot("Dish"), yawF + 180), { Seed = rng:NextInteger(1, 1e6) })
 	s.places[seat] = place
 end
 
@@ -594,7 +639,7 @@ function Setting.preview(key: string)
 	end
 end
 
--- How the table's setting fitted (after seat or preview): { places = { ["<chair>.<seat>"] = "laid"|"mirrored"|"over" },
+-- How the table's setting fitted (after seat or preview): { places = { [<the seat's path under the table>] = "laid"|"mirrored"|"over" },
 -- missing = { centre pieces with no room }, entries = the entries laid, ring = the spots handed out on the fallback
 -- ring (no free spot left) }.
 function Setting.report(key: string)
@@ -605,7 +650,10 @@ function Setting.report(key: string)
 	end
 	out.ring = s.ring
 	for seat, plan in s.plans do
-		out.places[seat.Parent.Name .. "." .. seat.Name] = plan.fit
+		-- the seat's path under the table (chairs, benches and the soban's cushions repeat their names)
+		local full = seat:GetFullName()
+		local at = string.find(full, "." .. key .. ".", 1, true)
+		out.places[if at then string.sub(full, at + #key + 2) else full] = plan.fit
 	end
 	out.missing = s.missing or {}
 	local food = workspace:FindFirstChild(M().Kit.Food.Eat.WorkspaceFolder)
@@ -630,7 +678,7 @@ function Setting.clear(key: string)
 			M().TableItems.remove(entry)
 		end
 	end
-	s.layout, s.top, s.centre, s.missing, s.tongs, s.ring = nil, nil, nil, nil, nil, 0
+	s.layout, s.top, s.restOn, s.centre, s.missing, s.tongs, s.ring = nil, nil, nil, nil, nil, nil, 0
 	table.clear(s.plans)
 	table.clear(s.places)
 	table.clear(s.occupants)

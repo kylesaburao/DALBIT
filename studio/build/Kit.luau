@@ -9300,14 +9300,19 @@ end
 Kit.Food.Setting = {
 	-- the table's layout (SettingLayout): every piece and delivered item a circle on the top, Gap clear of the others
 	-- and of the grill's pan by its rim (Kit.Detail.RIM_T); free spots come from a square grid Pitch apart, nearest the
-	-- grill first; a spot is on the top when rays from Lift above the top, reaching Drop below it, meet it within
-	-- TopTolerance at its centre and at Rays points round its rim (a table number, the grill, an edge or a gap fails it)
+	-- grill first; a spot is on the top when rays from Lift above the top, reaching Drop below it, meet an up-facing
+	-- face at its centre and at Rays points round its rim, each at most TopTolerance above the top and TopStep plus
+	-- TopTolerance below it (a table number, the grill, an edge or a gap fails it); a piece stands on the highest face
+	-- under it
 	Gap = 0.06,
 	RimT = Kit.Detail.RIM_T,
 	Pitch = 0.2,
 	Lift = 0.3,
 	Drop = 0.3,
 	TopTolerance = 0.03,
+	-- the table's border band sits this far under the field (Furniture.wellTop: TopBorder tops out 2 INLAY_STEP under
+	-- TopField); a 2-top's field is too narrow past the grill for the centre without it
+	TopStep = 2 * Kit.Detail.INLAY_STEP,
 	Level = 0.9, -- a face counts as the top when its normal's up part is at least this (about 25 degrees off level)
 	Rays = 8,
 	-- the centre: Banchan dishes at a table; at the communal trench TrenchBanchan dishes for every TrenchStools stools

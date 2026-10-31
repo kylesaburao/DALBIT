@@ -131,6 +131,18 @@ test("Setting without a game: no plate for an unknown table; equip with no sitti
 	eq(Setting.flairOf(p), nil, "cleared")
 end)
 
+test("Setting.supports: the field and the border band under it count as the top; the edge and a raised face do not", function()
+	-- a stand-in cfg: TopTolerance 0.03, TopStep 0.04 (the border band two 0.02 steps under the field), Level 0.9
+	local c = { TopTolerance = 0.03, TopStep = 0.04, Level = 0.9 }
+	eq(Setting.supports(10, 1, 10, c), true, "the field")
+	eq(Setting.supports(9.96, 1, 10, c), true, "the border band, 0.04 under")
+	eq(Setting.supports(9.935, 1, 10, c), true, "within the band's tolerance, 0.065 under")
+	eq(Setting.supports(9.92, 1, 10, c), false, "0.08 under: the edge's step")
+	eq(Setting.supports(10.025, 1, 10, c), true, "0.025 over")
+	eq(Setting.supports(10.04, 1, 10, c), false, "0.04 over: a table number's plate")
+	eq(Setting.supports(10, 0.5, 10, c), false, "a slope")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
