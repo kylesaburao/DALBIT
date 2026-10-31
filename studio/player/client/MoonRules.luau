@@ -29,11 +29,13 @@
 --                                          -- use (owned, or sold to STAFF) { item, name, slot, worn, equip, from }:
 --                                          -- `equip` false in a played slot (MOVE, EMOTE: played, never equipped),
 --                                          -- `from` the gift's ribbon line
---   MoonRules.album(stars, view, holding, T)
+--   MoonRules.heldCard(kind, item, T)      -- the star whose photocard the character holds: its HeldItem attribute
+--                                          -- while its HeldKind is HeldCard (Kit.Profile.Held); nil otherwise
+--   MoonRules.album(stars, view, held, T)
 --                                          -- ALBUM's sections: the stars without a group, then each group's members
 --                                          -- as a set { group, set (SetFormat), cards }; each card { id, name, group,
---                                          -- collected, date (DateFormat of its time), held (`holding`, the card this
---                                          -- client last took in hand) }, ordered by name
+--                                          -- collected, date (DateFormat of its time), held (its star is `held`,
+--                                          -- MoonRules.heldCard's) }, ordered by name
 --   MoonRules.stats(rows, T)               -- STATS' lines from State's statRows: { heading } at each group, then
 --                                          -- { label, value }
 --   MoonRules.ring(open, live, welcome, still)
@@ -301,7 +303,7 @@ end
 
 -- ---------------------------------------------------------------- ALBUM
 
-local function card(id: string, star: Star, view: View, holding: string?, T)
+local function card(id: string, star: Star, view: View, held: string?, T)
 	local at = view.album[id]
 	return {
 		id = id,
@@ -309,7 +311,7 @@ local function card(id: string, star: Star, view: View, holding: string?, T)
 		group = star.group,
 		collected = at ~= nil,
 		date = if at then os.date(T.DateFormat, at) else nil,
-		held = at ~= nil and holding == id,
+		held = at ~= nil and held == id,
 	}
 end
 local function byName(a, b)
@@ -319,10 +321,17 @@ local function byName(a, b)
 	return a.id < b.id
 end
 
-function MoonRules.album(stars: { [string]: Star }, view: View, holding: string?, T)
+function MoonRules.heldCard(kind: any, item: any, T): string?
+	if kind == T.HeldCard and type(item) == "string" then
+		return item
+	end
+	return nil
+end
+
+function MoonRules.album(stars: { [string]: Star }, view: View, held: string?, T)
 	local solo, groups, names = {}, {}, {}
 	for id, star in stars do
-		local c = card(id, star, view, holding, T)
+		local c = card(id, star, view, held, T)
 		if star.group then
 			if not groups[star.group] then
 				groups[star.group] = {}

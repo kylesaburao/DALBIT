@@ -338,6 +338,18 @@ test("album: the stars by name, then a group's members as a set; silhouettes, da
 	eq(#MoonRules.album(MoonRules.stars(nil), view, nil, W), 0, "no roster: an empty album")
 end)
 
+test("the card in hand: HeldItem while HeldKind is the card value, else none", function()
+	local T = { HeldCard = "Card" }
+	eq(MoonRules.heldCard("Card", "unbroken_ira", T), "unbroken_ira", "a photocard in hand")
+	eq(MoonRules.heldCard("Drink", "soju", T), nil, "a drink in hand")
+	eq(MoonRules.heldCard(nil, nil, T), nil, "nothing in hand")
+	eq(MoonRules.heldCard("Card", nil, T), nil, "a card kind without its star")
+	eq(MoonRules.heldCard("Card", 3, T), nil, "a star that isn't an id")
+	eq(MoonRules.heldCard(Kit.Profile.Held.card, "han_seoah", M), "han_seoah", "Kit's card value")
+	eq(M.HeldItemAttribute, Kit.Profile.Held.item, "Kit's item attribute")
+	eq(M.HeldKindAttribute, Kit.Profile.Held.kind, "Kit's kind attribute")
+end)
+
 -- ---------------------------------------------------------------- STATS
 test("stats: State's rows under their groups' headings, numbers grouped, UMBRA FOUND yes or no", function()
 	local view = assert(MoonRules.state({ statRows = {
@@ -454,7 +466,7 @@ end)
 test("Kit: the words are upper-case English, no middle dot, every tab and stat has its words", function()
 	for name, value in M do
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
-			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat"
+			and name ~= "EventsTab" and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case
 			eq(string.upper(words), words, "Kit.Moon." .. name .. " in capitals")
