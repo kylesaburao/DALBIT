@@ -13,7 +13,7 @@
 -- the pavilion hold; the moon and the seal take MoonNight and SealNight; the halo is MoonNight over the paper at Halo;
 -- a seam is the paper darkened by Seam. Night rain (RainLevel, the sky's shower) dims them by RainDim and draws them
 -- RainSoft of the way to the paper at a full shower, and dims the spill with them. Then every night colour is times
--- NightScale (Neon's emissive calibration), the moon's times MoonScale. The spill lights are tinted
+-- NightScale (Neon's emissive calibration), the moon's times MoonScale and its halo's times HaloScale. The spill lights are tinted
 -- with the night paper and run at their built Brightness times the wake.
 -- The garden's own lights (the Lights named in GardenLights anywhere in the Sky Garden outside this model) run at
 -- their built Brightness eased to GardenDim of it with the wake, so the ceiling leads; asleep, exactly their built
@@ -54,9 +54,11 @@ local GARDEN_LIGHT = {} -- the garden's own light kinds, dimmed while the ceilin
 for kind in string.gmatch(A.GardenLights, "[^,]+") do
 	GARDEN_LIGHT[kind] = true
 end
--- each role's night scale: the moon MoonScale, the rest (its halo too, so the disc stands out of its ring) NightScale
+-- each role's night scale: the moon MoonScale, its halo HaloScale (a band between the paper and the disc), the rest
+-- NightScale
+local NIGHT_SCALE = { Moon = A.MoonScale, Halo = A.HaloScale }
 local function nightScale(role)
-	return if role == "Moon" then A.MoonScale else A.NightScale
+	return NIGHT_SCALE[role] or A.NightScale
 end
 
 -- ---------------------------------------------------------------- colours

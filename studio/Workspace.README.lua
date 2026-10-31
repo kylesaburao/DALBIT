@@ -2964,10 +2964,12 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 full colour blows the ceiling out to white (b2's Play
                 look), so every night colour is times NightScale, the
                 emissive calibration (its value and why: Kit.SkyArt),
-                and the moon's times MoonScale, the brightest tile (its halo
-                keeps NightScale, so the disc stands out). The night paper drifts
-                on the clock, Dusk to Deep at midnight to Predawn, times
-                NightGain (each channel clamped); the inks are K over it,
+                the moon's times MoonScale, the brightest tile, and its
+                halo's times HaloScale, between the two, so the ring
+                glows as a band and the disc stands out of it. The night
+                paper drifts on the clock, Dusk to Deep at midnight to
+                Predawn, times NightGain (each channel clamped); the inks
+                are K over it,
                 the indigo keeps its day ratio to it, the ochre and the
                 pavilion hold, the moon and the seal take their night
                 values, the halo and the seams follow it. Night rain

@@ -5778,8 +5778,11 @@ Kit.SkyArt = {
 	                                -- TestPlace2): Neon at the full colour blows the ceiling out to white; at 0.35 it is
 	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as a luminous panel with clear
 	                                -- strokes. The ink kept matte (NightNeon) takes it too
-	MoonScale = 0.8,                -- the moon's night colour times this instead, so the moon stays the brightest thing
-	                                -- on the ceiling; its halo takes NightScale, so the disc stands out of its ring
+	MoonScale = 0.7,                -- the moon's night colour times this instead, so the moon stays the brightest thing
+	                                -- on the ceiling with a body under the bloom (at 0.8 the disc blooms flat white)
+	HaloScale = 0.6,                -- the halo's night colour times this, between NightScale and MoonScale, so the ring
+	                                -- glows as a band brighter than the paper and the disc stands out of it (the user:
+	                                -- "slightly stronger halo"; at NightScale the ring sits at the paper's brightness)
 	GardenDim = 0.8,                -- the garden's own lights (GardenLights) at this share of their built Brightness
 	                                -- while the ceiling is awake, ramping with it (the user: "dimmed a touch at night"
 	                                -- so the ceiling leads, still bright enough to walk by)
