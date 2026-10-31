@@ -237,7 +237,8 @@ check("the call panels: tagged, banked, a prompt per way with its own keys, the 
 		local keys = {}
 		for _, way in c.ways do
 			local prompt = p.prompts[way]
-			assert(prompt.ObjectText == L.Ways[way] and prompt.ActionText == L.PromptText, where .. ": its way's words")
+			assert(prompt.ObjectText == L.WayWords[way] and prompt.ActionText == L.PromptText, where .. ": its way's words")
+			assert(prompt.ObjectText == string.upper(prompt.ObjectText), where .. ": its way's word in capitals")
 			assert(prompt.MaxActivationDistance == L.CallDistance, where .. ": its reach")
 			local k = tostring(prompt.KeyboardKeyCode)
 			assert(not keys[k], where .. ": a key of its own")
