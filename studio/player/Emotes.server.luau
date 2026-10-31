@@ -3,8 +3,9 @@
 -- panel's tabs) as JSON. List is Kit.Emotes.List with each anim key resolved to its id from Kit.Npc.Anim, which holds
 -- the club's Kit.ClubLife.Anim ids too, one source (an entry whose id is 0 or missing, not uploaded yet, is left out:
 -- EmoteList); EmoteWheel and DanceHud, the client scripts, read it. After Kit.Emotes' own come the shop's played items
--- (decision 25; EmoteList.shop from ServerStorage.DalbitBuild.Catalogue): the dances on a DANCE tab and the emotes on a
--- wheel page of their own (Kit.MoonPanel's DanceTab and EmotePage, each named its ButtonText), every item listed
+-- (decision 25; EmoteList.shop from ServerStorage.DalbitBuild.Catalogue): the dances among the free ones on their
+-- style's DANCE tab (Catalogue.Style; brief 25 answer 4), after that tab's own, and the emotes on a wheel page of their
+-- own (Kit.MoonPanel's EmotePage, named its ButtonText), every item listed
 -- whether the player owns it or not (the clients dim one they may not use, through ProfileState).
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
 -- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks), and the server
@@ -46,22 +47,21 @@ for name, value in E do
 		config:SetAttribute(name, value)
 	end
 end
--- Kit.Emotes' entries, then the shop's on their own tab and page
+-- Kit.Emotes' entries, then the shop's: the dances on their styles' tabs, the emotes on their own page
 local M = Kit.MoonPanel
 local list = EmoteList.resolve(E, Kit.Npc.Anim)
-local shop = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, M.DanceTab, M.EmotePage)
+local shop = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, E.DanceTabs, M.EmotePage)
 local onPage = 0
 for _, slice in shop do
 	table.insert(list, slice)
 	onPage += if slice.group == M.EmotePage then 1 else 0
 end
 assert(onPage <= E.MaxSlices, "Emotes: the shop's wheel page holds more than Kit.Emotes.MaxSlices")
-local groups, tabs = table.clone(E.Groups), table.clone(E.DanceTabs)
+local groups = table.clone(E.Groups)
 table.insert(groups, { key = M.EmotePage, name = M.ButtonText })
-table.insert(tabs, { key = M.DanceTab, name = M.ButtonText })
 config:SetAttribute("List", HttpService:JSONEncode(list))
 config:SetAttribute("Groups", HttpService:JSONEncode(groups))
-config:SetAttribute("DanceTabs", HttpService:JSONEncode(tabs))
+config:SetAttribute("DanceTabs", HttpService:JSONEncode(E.DanceTabs))
 
 local function remote(name: string): RemoteEvent
 	local r = Instance.new("RemoteEvent")
