@@ -660,8 +660,8 @@ function Setting.preview(key: string)
 end
 
 -- How the table's setting fitted (after seat or preview): { places = { ["<seat's parent>.<seat>"] = "laid"|"mirrored"|
--- "over" }, missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the fallback ring
--- (no free spot left) }.
+-- "over" }, missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the
+-- fallback ring (no free spot left) }.
 function Setting.report(key: string)
 	local s = states[key]
 	local out = { places = {}, missing = {}, parts = 0, ring = 0 }
