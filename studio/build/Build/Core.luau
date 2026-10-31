@@ -3,17 +3,18 @@
 -- lift doors, a spot in a downlight disc on each lift door: Kit.LiftHall), with its interior zone
 -- (Kit.Atmosphere.Interiors LiftHall) and the hall's Korean modern look (Kit.LiftHall: the walls'
 -- wainscot and walnut slats, the slat ceiling with its glowing slots carrying the fill, the end
--- wall's hanji panel and, on the MoonFloors, its moon). Structure, locked (Kit.structural): the
+-- wall's hanji panel and, on the MoonFloors, its moon: Build/Moon's moon jar). Structure, locked (Kit.structural): the
 -- walls, the lift lobby, its zone, the lobby floor, the closed service-lift and fire doors, and
 -- the hall's cladding (wainscot, slats, backing, ceiling slats, the panel's frame and hanji); the
 -- core door's pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts
 -- switches their collision and each client slides them), the spots' carriers and discs, and the
--- lit pieces (the glowing slots, the panel's glow, the moon and its ring) stay editable.
+-- lit pieces (the glowing slots, the panel's glow, the moon's MoonDisc and its ring) stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
 local Surfaces = require(script.Parent.Surfaces)
 local Circulation = require(script.Parent.Circulation)
+local Moon = require(script.Parent.Moon)
 local Plan, P, D, F = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish
 local LH = Kit.LiftHall
 
@@ -107,22 +108,21 @@ local function slatCeiling(m, r, zCeil)
 	return slats, strips
 end
 
--- The moon's disc (the one place a moon constructor plugs in): centred on plan point `centre` ({x, y, z}, the disc's
--- back face), `radius` across, its face toward `facing` (+1/-1 along plan y), standing from the back to the front
--- plan y `front`: a LiftHallMoon disc with its Moon light toward the hall. Returns it.
+-- The moon's disc: Build/Moon's moon jar (Kit.Moon.LiftHall), centred on plan point `centre` ({x, y, z}, the disc's
+-- back face), `radius` its radius, its face toward `facing` (+1/-1 along plan y), standing from the back to its tiles'
+-- faces at plan y `front`. Moon.build adds no light: its upper base disc carries the Moon light toward the hall (its
+-- Right face is the front at either facing), as the main hall's moon (Hall.moonField). Returns the MoonDisc model.
 local function moonDisc(parent, centre, radius, facing, front)
-	-- the disc's axis runs from the wall out, so its Right face is the front
-	local disc = Kit.tube(parent, "Moon", centre[1], centre[2], centre[3], centre[1], front, centre[3], radius,
-		F.LiftHallMoon, { decor = true, CastShadow = false })
-	Kit.light(disc, "Moon", Enum.NormalId.Right)
-	return disc
+	local base, model = Moon.build(parent, centre, radius, facing, front, Kit.Moon.LiftHall)
+	Kit.light(base, "Moon", Enum.NormalId.Right)
+	return model
 end
 
 -- The end wall's hanji panel over plan span a0..a1 on the back wall's face at c (facing `out`), PANEL_Z0 to PANEL_Z1
 -- over the floor zF: a walnut frame FRAME_W wide and CLAD_D deep round a LiftHallGlow sheet on the wall (its Panel
 -- light toward the hall) and a hanji pane (Finish.Hanji) at the frame's mid-depth; with `moon`, the moon (moonDisc,
--- sized and placed by Kit.LiftHall.moon) in a walnut ring MOON_RING wide. The frame and pane are wall cladding
--- (locked); the lit sheet, the disc and its ring are left editable.
+-- Build/Moon's moon jar, sized and placed by Kit.LiftHall.moon) in a walnut ring MOON_RING wide. The frame and pane
+-- are wall cladding (locked); the lit sheet, the moon and its ring are left editable.
 local function hanjiPanel(m, a0, a1, c, out, zF, moon)
 	local z0, z1 = zF + LH.PANEL_Z0, zF + LH.PANEL_Z1
 	local w, d = LH.FRAME_W, LH.CLAD_D

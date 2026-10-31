@@ -185,10 +185,12 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   back wall's longest stretch clear of the fire door),
                   and on the
                   MoonFloors (150, 151, 181; G's concourse has its own
-                  moon) a lit moon disc in a walnut ring above the floor
-                  number. Lit dramatic and dim (brief 13 items 23, 24):
-                  mostly dark under the slots' faint fill (the Kit's
-                  darkest floor value shared among them) and an interior
+                  moon) the moon jar (Build/Moon, Kit.Moon.LiftHall, 64
+                  cells, about 435 parts; section 5) in a walnut ring
+                  above the floor number, its upper base disc carrying
+                  the hall's Moon light. Lit dramatic and dim (brief 13
+                  items 23, 24): mostly dark under the slots' faint fill
+                  (the Kit's darkest floor value shared among them) and an interior
                   zone that darkens the ambient (section 9,
                   "Interiors"), on a polished pale stone floor, with
                   tight warm spots, shadowed, each in a small glowing
@@ -939,8 +941,8 @@ LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in
 Marble, no Reflectance: a polished pale stone that shows the spots' pools;
 brief 13 item 24), the end wall's hanji (Hanji) in a walnut frame with the
-LiftHallMoon disc, LiftHallBacking (PanelBack) behind the slats on the core's
-concrete face, LiftHallGlow (Glow) in the ceiling slots (brief 15 item 27); the
+moon jar (Build/Moon's Kit.Moon tones), LiftHallBacking (PanelBack) behind the
+slats on the core's concrete face, LiftHallGlow (Glow) in the ceiling slots (brief 15 item 27); the
 lift cars' floors LobbyFloor (BlackStone); lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
 (UmbraCeiling), Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
@@ -1047,8 +1049,8 @@ Rule             All architectural light is hidden: coves, wall washers,
                   lift halls (Kit.LiftHall), the small Glow downlight disc
                   round each spot, so a guest sees where each pool comes
                   from, the glowing ceiling slots, the backlit hanji panel
-                  and its moon (LiftHallMoon: the Glow's Neon in the Oak
-                  colour, brighter than the hanji, never white). One warm
+                  and its moon (Build/Moon's jar, Neon at Kit.Moon.LiftHall's
+                  Scale). One warm
                   colour temperature everywhere except inside ECLIPSE
                   (below) and the Sky Garden's ceiling art (section 27).
 Mood by zone      Main floor bright and open; lower floor dark and intimate;
