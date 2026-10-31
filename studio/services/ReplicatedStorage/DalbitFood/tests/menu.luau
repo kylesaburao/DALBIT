@@ -939,6 +939,19 @@ test("the kept basket: kept over a close, shown again at its table, emptied at a
 	eq(next(basket), nil, "the meal's table after its end starts empty")
 end)
 
+test("the kept basket follows a moved place (a SWITCH): kept at the new table; one kept elsewhere is left alone", function()
+	local kept = MenuData.kept()
+	local basket = MenuData.keepOpen(kept, "A")
+	basket.Broth = 2
+	MenuData.keepMove(kept, "A", "B")
+	eq(kept.key, "B", "kept at the new table")
+	eq(MenuData.keepOpen(kept, "B"), basket, "the same basket")
+	eq(basket.Broth, 2, "its items kept")
+	MenuData.keepMove(kept, "C", "D")
+	eq(kept.key, "B", "a move from another table leaves it")
+	eq(basket.Broth, 2)
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))

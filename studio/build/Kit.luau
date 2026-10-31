@@ -9287,7 +9287,8 @@ Kit.Food = {
 		Folder = "DalbitFood",
 		ConfigName = "Menu",
 		RemotesName = "Remotes",
-		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
+		RemoteOpen = "OpenMenu",     -- server to client: the table's key, its place and where, or nil to close; a fourth
+		                             -- value, the table a moved place left, re-points an open panel (MenuServer.follow)
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for

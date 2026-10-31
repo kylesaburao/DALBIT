@@ -402,3 +402,132 @@ both rec; 6b2 goes to design1 in brief 23)
     The rule: a place re-taken after a CHECK, with no order since, ends when the diner stands, with no
     hold. The table returns to its empty setting (item 40) at once. Once the diner orders again, the
     usual hold applies. Owner: builder1 (Setting), with builder2's food clear.
+
+42. **Bug: servers don't visibly carry a tray (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Servers don't appear to be walking with tray of food. I thought I had asked for this." The design
+    has it: the Carry job (A1), the tray and ceramics (B3, item 40 of the design) and the tray set-down
+    service animation. In play, servers walk to the table with no tray in hand. Expected: a server on a
+    Carry walks from the pickup to the table holding the tray, with the order's dishes on it, sets it
+    down, and walks back empty. The same applies to two trays a trip (item 10) and the lower floor's
+    ride-along trays. Owner when assigned: builder2 (food and service).
+43. **Feature: pick up and eat at the table (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Currently, it looks like clicking on the table seems to randomly pick something to eat." This
+    replaces the hold-then-click in A6 and design decision 8 with explicit picks.
+    - Seated at a grill table, you click a single item to pick it up. Anything in reach of your seat
+      counts: your own drink and plate, and the shared dishes near you (banchan, cooked meat on the
+      grill, stew). Clicking the table itself picks nothing.
+    - With an item in hand, clicking it again plays a bite or sip (6a's Eat or Drink), and it empties
+      in visible steps. Clicking another item puts the first one back in its spot and picks the new one.
+    - **Food** you're holding goes back to its spot on the table when you leave your seat.
+    - **Drinks are exempt:** a drink you're holding stays in your hand when you stand, as today. You can
+      walk around with it and dance with it in ECLIPSE (design decision 22).
+    Owner when assigned: builder2 (Eat, FoodModels), with builder1 for the place's spots.
+    Interview answers (the user, 2026-10-31):
+    - Hint: an item in your reach glows faintly while the mouse is over it. On a phone a tap works,
+      with no glow.
+    - Everyone sees it: other players see the item in your hand, each bite or sip, and the dish
+      emptying.
+    - Empties go back to their spot on the table, and a server clears them on the next visit. A refill
+      is ordered from the menu.
+    - What comes into your hand from a shared dish (banchan, stew, grill meat): open, the user will
+      discuss.
+    The hand (the user, 2026-10-31, in their words): "the player has chopsticks in their hand, and their
+    hand moves with the mouse. When they click on a piece of meat, the player picks up with their
+    chopstick and is able to move their hand around with the mouse. They can then place the meat on the
+    grill to cook it ... Something similar should exist for other foods, and for drinks. A user which has
+    something in their hand can place it back on the table, by clicking back on the relevant (hinted,
+    only for dishes, not the entire table) spot like a plate/tray with space for meat, or the table for
+    bowls and drinks." This supersedes "click again to bite" above.
+    - Camera: the normal camera. While seated, the hand follows wherever the mouse points on the table.
+    - Utensil, picked by the item: raw meat with tongs; cooked meat, banchan and rice with chopsticks;
+      stew with a spoon; a drink is held by the glass.
+    - Eating: move the hand onto your own character and click. You take the bite or sip, and the hand
+      comes back with the empty utensil or glass.
+    - Phone: tap only. Tap an item to pick it up and tap a spot to place it; the hand jumps there.
+    - Placing: only valid spots glow while you hold something. That's a plate or tray with room, the grill
+      for raw meat, the dipping dish, the lettuce, another diner's plate or glass, and the table spots
+      for bowls and drinks. Never the whole table.
+    - Cooking: the underside browns. Pick the piece up and place it back to flip it. When both sides are
+      done it shows cooked; left too long it burns black, and a burnt piece can still be eaten.
+    - Cutting: long meat on the grill is cut into pieces with the scissors before chopsticks can pick it.
+    - Lettuce wrap: hold a lettuce leaf, place meat (and banchan if you like) on it, and eat it in one
+      bite.
+    - Dip: touch a cooked piece to the dipping dish before eating.
+    - Others: everyone sees your arm reach and move, smoothed. The first click wins a contested piece.
+      You can put food on another diner's plate, pour into their glass from a bottle, and feed them by
+      clicking on them with food in hand.
+    - Lift whole: only your own rice bowl and drinks. From banchan, stew and grill meat you take a piece
+      or a spoonful, and the dish stays.
+    - Reward: +10 MOON "CHEF" at CHECK if you grilled at least 3 pieces and none burnt, one per meal (the
+      6c earning table: MEAL 20, toast +5).
+    - Reach: the whole table.
+    - A click that isn't a valid spot does nothing, with a soft tick sound. Nothing drops.
+    - Uncooked meat waits raw on its platter until a player grills it, and clears at the end of the meal.
+      Servers never grill for players.
+    - The grill holds a fixed number of pieces (about 8 on a 6-seat grill, 4 on a 2-seat). Full spots
+      stop glowing.
+    - Timing: about 20 s to brown each side; about 20 s more after both sides turns it burnt.
+    - Portion: one grill order is 2 long strips, each cut into 4 bite pieces with the scissors.
+    - Grate: after a few burnt pieces the grate darkens, and a server comes to swap in a clean one.
+    - Sounds: a sizzle when meat touches the grill (louder on a flip); soft clinks putting down a glass,
+      bowl or utensil, and a pour; a quiet crunch for a wrap and a sip for drinks.
+    Grilling round (the user, 2026-10-31):
+    - Utensils auto-swap at the tool rest. Your hand rests holding chopsticks; clicking raw meat swaps to
+      the tongs, which go back on the rest when you next need chopsticks. Same for the scissors and the
+      spoon.
+    - Scissors: pick them up and click a strip on the grill. Each click cuts where your hand is, so 3
+      clicks make 4 pieces.
+    - Lettuce wrap: put a leaf from the basket on your plate, place meat (and banchan) on it, then click
+      the leaf. It folds into a wrap in your hand.
+    - Feeding another diner just happens, with no confirm.
+    - Pouring (the user's words): "Hold the click over a glass to fill. If it spills, a waiter eventually
+      comes up to clean. Spill too much -> lose moon points. Additional statement: you can directly
+      drink from soju bottle, or pour soju bottle into a glass. Therefore, there should be glass cups on
+      the table." So you hold the click over a glass and it fills while held. Overfilling spills, and a
+      server comes to wipe it up. You can also drink straight from a soju bottle. Empty glasses sit on
+      the table to pour into (the empty-setting shot glasses and water cups serve).
+    - One thing in hand at a time; a carried drink takes the hand.
+    - NPC diners visibly grill, flip, cut, wrap, pour and eat in a scripted routine, and occasionally burn
+      a piece (10 to 30% of NPC parties).
+    - A bar drink carried to a grill table stays in your hand when you sit, and can be put down at an
+      empty drink spot.
+    - Spills: the first two in a meal are just wiped up by a server. The 3rd costs 5 MOON ("-5 MOON
+      SPILL"), once per meal, never below 0.
+    - Fill speed: a shot glass in about 1 s, a beer glass in about 2 s. Holding about 0.5 s past full
+      spills.
+    - Glasses: every place's empty setting has its own shot glass beside the water cup. A beer order
+      brings beer glasses with the bottle, and the table's 2 extra shot glasses stay for guests.
+    - Somaek: a shot of soju poured into a beer glass makes a somaek, slightly paler, drunk like beer.
+    - Portions: shot 1 sip, beer glass 3, a swig from the soju bottle uses 1 shot. Rice bowl 5 bites,
+      stew pot 8 spoonfuls for the table, a banchan dish 6 pieces. A grill piece or a wrap is 1 bite.
+    - Water: a steel water bottle on every table, poured like any bottle. When it empties, a server
+      comes by to replace it. Its other uses are being asked.
+    - Toast: you raise what you're holding. Glasses clink in the middle, and everyone who raised a drink
+      sips after the clink. A diner with no drink raises an empty hand.
+    - No teaching hints; the glow is enough.
+    - Water's other uses: putting out a flare-up; thinning the stew (a splash brings it back and adds 2
+      spoonfuls); a chaser, where a water sip within about 5 s of a soju shot plays a small relief
+      animation (an exhale and a head shake).
+    - Flare-ups: only fatty meats (pork belly, jowl, galbi), about once every 2 min of grilling. Flames
+      show over that spot and pieces there burn twice as fast. Water puts it out, or it dies down after
+      about 10 s.
+    - Stew boils down on its burner, losing a spoonful a minute. When it runs dry the pot scorches dark,
+      a server takes it away, and it can be reordered.
+    - Grill sides: kimchi (a piece from the banchan), garlic and king oyster mushrooms can be grilled.
+    - Garlic and king oyster mushrooms are both GRILL menu items: a dish of sliced garlic, and a plate of
+      6 mushroom slices. Kimchi comes from the banchan.
+    - Sides cook faster with no flip: kimchi and garlic in about 15 s; mushrooms flip like meat. All
+      burn if left. They don't count toward CHEF.
+    - Plates are open: any diner can take from any plate, and the grill and shared dishes are open too.
+    - A cooked piece can be eaten straight off the grill; the plate is optional.
+    - Standing up leaves the grill running: pieces keep cooking and can burn while you're away, and
+      tablemates can tend them.
+    - Doneness shows by look and sound only. The top starts raw pink and gets browned edges; a flip shows
+      the browned side; cooked is golden on both sides; burnt is black with a smoke wisp. The sizzle
+      softens when a side is done. No bars or numbers.
+    - The hand plays everywhere food is served: lounge low tables, bar counters and the carts' seats use
+      it for drinks and snacks (pick, eat, drink, pour, put down; no grill there).
+    - Plates and desserts are shared, eaten like banchan, with the utensil chosen by dish: noodles and
+      tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
+    - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
+      rescued and finished counts for them.
