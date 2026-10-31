@@ -1776,7 +1776,7 @@ Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4): four more sections
 in the panel's list, between RAIN and TELEPORT, every word English. MUSIC
 HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
 paused), then a chip per track of the zone's list in force, by its short
-title (Kit.Sound.title: the library name without its credit), the playing
+title (Kit.trackTitle: the library name without its credit), the playing
 one lit (section 14). CROWD: LOW NORMAL BUSY, the level in force lit; it
 sets ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
 owns it). EVENT: one chip, lit while the event mode is on. On, the server

@@ -733,8 +733,9 @@ end
 for _, zone in Kit.Sound.Staff.zones do
 	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
 end
--- a track's short title, its Assets name up to the credit in brackets: its pick chip in the STAFF panel
-function Kit.Sound.title(key)
+-- a track's short title, its Kit.Sound.Assets name up to the credit in brackets (the library's English title): its
+-- pick chip in the STAFF panel
+function Kit.trackTitle(key)
 	local name = Kit.Sound.Assets[key].name
 	return string.match(name, "^(.-)%s*%(") or name
 end
@@ -6123,7 +6124,7 @@ do
 		labels[i] = M.labels[zone]
 		for _, list in { Kit.Sound.Playlists[zone], Kit.Sound.Party[zone] or {} } do
 			for _, key in list do
-				titles[key] = Kit.Sound.title(key)
+				titles[key] = Kit.trackTitle(key)
 			end
 		end
 	end
