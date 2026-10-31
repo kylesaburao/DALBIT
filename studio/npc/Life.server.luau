@@ -68,7 +68,7 @@
 -- floor, else its venue's. An arriving guest whose car spot has no floor under it (the car did not come) never enters.
 --
 -- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post; place moves one off furniture along its side, to room for
--- the path agent where it can, never onto another's). Servers walk the service queue (Staff): to the pickup (the
+-- the path agent where it can, never onto another's or a pickup). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
 -- bill or a visit; CarryTray from the pickup), and back to their station. The host greets parties in turn and players
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
@@ -657,7 +657,7 @@ local function go(r, goal, reach, to, keep)
 		if not ok or arrived or why ~= "NoPath" then
 			break
 		end
-		if not out and alive and npc.model.Parent then
+		if not out and alive and npc.model.Parent and (not keep or keep()) then
 			out = true
 			local room = NpcWalk.roomNear(npc)
 			if room then
@@ -2149,7 +2149,7 @@ local function staffMain(r, look)
 end
 
 local function spawnStaff()
-	-- per post key: its staff count, how many are placed, and their places' plan points (place's taken)
+	-- per post key: its staff count, how many are placed, and the plan points given out on it (place's taken)
 	local counts, seen, given = {}, {}, {}
 	for _, e in C.Staff do
 		counts[e.post] = (counts[e.post] or 0) + 1
@@ -2162,6 +2162,13 @@ local function spawnStaff()
 		local spec = POSTS[e.post]
 		return { post = e.post, floor = spec and spec.floor }
 	end)
+	-- the servers' pickups count as given out on their posts' keys, so no post lands on a pickup
+	for _, e in C.Staff do
+		local pickup = PICKUPS[e.pickup]
+		if pickup and not given[e.post] then
+			given[e.post] = { place(pickup, 1, 1).plan }
+		end
+	end
 	for idx, e in C.Staff do
 		local spec = POSTS[e.post]
 		if not spec then

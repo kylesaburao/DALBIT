@@ -2453,7 +2453,8 @@ like ECLIPSE LIFE's, not building geometry.
         that gave up ends with one reset onto it, the reason warned
         with the walk's purpose and plan x and y. A walker already at
         its goal has arrived without a plan. The servers' stations
-        stand where the path agent has room, clear of each other. A guest
+        stand where the path agent has room, clear of each other and of
+        the pickups. A guest
         whose body is lost (a reset that did not take, a dancer whose
         walk back gives up again soon after a reset, a body off every
         floor) is removed. A leaving party gathers in the lift lobby and calls a
@@ -3927,10 +3928,10 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 street rides up from G and its car stays open until none
                 of its guests is left in it (the ticket's aboard; the
                 reservation's Kit.Lifts.OpenHold at most), a leaving one
-                rides down to G and
-                the doors hold until no NPC is left in the cab,
-                Kit.Lifts.ExitHold at most; a guest still in the car as
-                they close is set out onto the landing in front of them.
+                rides down to G and the doors hold until no NPC is left
+                in the cab, Kit.Lifts.ExitHold at most; a guest still in
+                the car as they close is set out onto the landing in
+                front of them.
                 A leaving party's hold on the doors lasts
                 Kit.Lifts.BoardHold at most, then they close with whoever
                 is aboard and the rest take the next car. A rider's floor or close request ends
