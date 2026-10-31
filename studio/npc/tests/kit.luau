@@ -638,9 +638,12 @@ local NOT_EMOTES = { Cook = true, Pour = true, CarryTray = true, Tablet = true, 
 -- Roblox's default emotes: the names of the Animate script's default emote StringValues
 local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true, dance3 = true, cheer = true, laugh = true }
 
-test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
+test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation (the gear chip is checked below)", function()
 	for i, e in Kit.Emotes.List do
 		local what = string.format("List[%d] %s", i, tostring(e.name))
+		if e.gear then
+			continue
+		end
 		truthy((e.anim == nil) ~= (e.emote == nil), what .. " names one of anim and emote")
 		if e.anim then
 			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
@@ -674,10 +677,10 @@ test("the emote groups are unique, each used, and no page holds more than MaxSli
 	end
 end)
 
-test("no emote is listed twice, by animation or default name (the pair entry is its own)", function()
+test("no emote is listed twice, by animation or default name (the pair entry and the gear chip are their own)", function()
 	local seen = {}
 	for _, e in Kit.Emotes.List do
-		local key = (e.anim or e.emote) .. (if e.pair then "+" .. e.pair else "")
+		local key = (e.anim or e.emote or (if e.gear then "gear" else "nothing")) .. (if e.pair then "+" .. e.pair else "")
 		truthy(not seen[key], key .. " is listed twice")
 		seen[key] = true
 	end
@@ -693,12 +696,12 @@ test("the HARD and CLUB pages hold the new dances, each at most MaxSlices, label
 	local function anims(group)
 		local names = {}
 		for _, e in pages[group] do
-			table.insert(names, e.anim .. (if e.pair then "+" .. e.pair else ""))
+			table.insert(names, if e.gear then "gear" else e.anim .. (if e.pair then "+" .. e.pair else ""))
 		end
 		return table.concat(names, ",")
 	end
 	eq(anims("Hard"), "Hakken,Jumpstyle,Jumpstyle+JumpstyleMirror,RunningMan,TStep,Stomp", "the Hard page")
-	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Liquid", "the Club page")
+	eq(anims("Club"), "Jacking,CuttingShapes,BerlinSway,Liquid,gear", "the Club page, its glowsticks chip last")
 	eq(anims("Dances"), "Bounce,TwoStep,ArmSway,FistPump,Shuffle,Jump,Spin,HandsUpWave", "the Dances page stays")
 	local order = {}
 	for _, g in E.Groups do
@@ -727,22 +730,41 @@ test("exactly one pair entry, a Hard page dance whose partner half is its own an
 	eq(pairs_, 1, "pair entries")
 end)
 
-test("the dance groups, sticks dance and the pair's numbers are real and consistent", function()
+test("the glowsticks toggle chip: one, on the CLUB page with that page still within MaxSlices, playing nothing", function()
 	local E = Kit.Emotes
-	local groups, sticks = {}, false
+	local gear, onPage = {}, 0
+	for _, e in E.List do
+		if e.gear then
+			table.insert(gear, e)
+		end
+	end
+	eq(#gear, 1, "gear chips")
+	local chip = gear[1]
+	eq(chip.group, "Club", "the chip's page")
+	truthy(chip.gear == true and chip.anim == nil and chip.emote == nil and chip.pair == nil, "the chip plays nothing")
+	for _, e in E.List do
+		if e.group == chip.group then
+			onPage += 1
+		end
+	end
+	truthy(onPage <= E.MaxSlices, string.format("the CLUB page holds %d with its chip (MaxSlices %d)", onPage, E.MaxSlices))
+	truthy(type(E.RemoteSticks) == "string" and #E.RemoteSticks > 0, "Kit.Emotes.RemoteSticks")
+	truthy(type(E.SticksAttribute) == "string" and #E.SticksAttribute > 0, "Kit.Emotes.SticksAttribute")
+	local remotes = { E.RemotePlaying, E.RemoteStart, E.RemoteSolo, E.RemoteStop }
+	truthy(not table.find(remotes, E.RemoteSticks), "RemoteSticks shares another remote's name")
+	truthy(E.SticksAttribute ~= E.SpeedAttribute, "SticksAttribute is the speed slider's")
+	truthy(not string.find(chip.name, "\194\183", 1, true), "no middle dot")
+end)
+
+test("the dance groups and the pair's numbers are real and consistent", function()
+	local E = Kit.Emotes
+	local groups = {}
 	for _, g in E.Groups do
 		groups[g.key] = true
 	end
 	for _, key in string.split(E.DanceGroups, ",") do
 		truthy(groups[key], "DanceGroups names the unknown group " .. key)
 	end
-	for _, e in E.List do
-		if e.anim == E.Sticks then
-			sticks = true
-			truthy(table.find(string.split(E.DanceGroups, ","), e.group), "the sticks dance is not in a dance group")
-		end
-	end
-	truthy(sticks, "no List entry dances " .. E.Sticks)
 	truthy(E.PairRange > 0 and E.PairSlack >= 0 and E.PairGap > 0, "the pair's distances")
 	truthy(E.PairGap < E.PairRange, "the joiner is set inside the prompt's range")
 	eq(E.SpeedDefault, CL.Client.SliderDefault, "SpeedDefault is the slider's")

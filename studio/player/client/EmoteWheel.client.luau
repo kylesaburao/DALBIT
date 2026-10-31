@@ -9,7 +9,10 @@
 -- MaxSlices slices shows at a time; the hub, which shows the group's name and its place in the order (Primary), steps
 -- to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
--- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
+-- playing stops it; a press outside the wheel, the button or the key again closes it. The CLUB page's GLOWSTICKS chip
+-- (the List's gear entry) is a toggle, not an emote: a press asks the server for the glowsticks on or off (the Sticks
+-- remote) and leaves the wheel open; the chip is lit while the server's Player attribute Kit.Emotes.SticksAttribute is
+-- true, as the DANCE panel's toggle is, over whatever the player dances. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
 -- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
 -- (EdgeSlot: above STAFF and DANCE when present), sized and scaled with the viewport as the dance HUD's, its word at
@@ -22,8 +25,8 @@
 -- flat root speed is over StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
 -- Dances. A dance (a slice of a DanceGroups group) plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE at
 -- the playing track's tempo times the DANCE disc's speed slider, started on the beat. The wheel tells the server which
--- dance it plays (the Playing remote on the Emotes Configuration) and when it ends, so the server can show a Glowsticks
--- dancer's sticks to everyone and run the paired Jumpstyle (Emotes.server): the pair slice dances the first half; when a
+-- dance it plays (the Playing remote on the Emotes Configuration) and when it ends, so the server can run the paired
+-- Jumpstyle (Emotes.server): the pair slice dances the first half; when a
 -- player joins, the server sets the second in front, and both start on the server's clock (Start), the joiner on the
 -- partner half; when the other leaves, the server says Solo and the player swaps to the first half; Stop is the server
 -- ending the dance. The pair's JOIN prompt on the player's own character is drawn by the others only (its Style is Custom
@@ -46,6 +49,8 @@ local HudText = require(folder:WaitForChild("HudText"))
 local DancePlay = require(folder:WaitForChild("DancePlay"))
 local DanceTempo = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("DanceTempo"))
 local life = ReplicatedStorage:WaitForChild("ClubLife")
+-- the Player attribute DanceHud keeps true while the DANCE disc shows: the player is in ECLIPSE (Kit.ClubLife.Client)
+local DANCE_SHOWN: string = life:GetAttribute("ShownAttribute")
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -250,13 +255,19 @@ local root: BasePart? = nil
 local tracks: { [string]: AnimationTrack } = {} -- the emotes loaded on this character, by AnimationId
 local connections = {}
 
+local STICKS = cfg("SticksAttribute")
+
 local function refresh()
+	local held = player:GetAttribute(STICKS) == true
 	for i, c in chips do
-		lit(c, page.slices[i] ~= nil and (i == hovered or page.slices[i] == playing))
+		local slice = page.slices[i]
+		lit(c, slice ~= nil and (i == hovered or slice == playing or (slice.gear and held)))
 	end
 end
+player:GetAttributeChangedSignal(STICKS):Connect(refresh)
 
 local playingRemote = emotes:WaitForChild(cfg("RemotePlaying")) :: RemoteEvent
+local sticksRemote = emotes:WaitForChild(cfg("RemoteSticks")) :: RemoteEvent
 
 -- tells the server the dance now playing (a slice, with whether it is the pair) or that none is
 local function report(slice, pair: boolean)
@@ -531,7 +542,8 @@ sheet.InputChanged:Connect(function(input)
 		end
 	end
 end)
--- a press on the sheet is outside the hub (the hub takes its own): a slice's wedge plays it, anywhere else closes
+-- a press on the sheet is outside the hub (the hub takes its own): a slice's wedge plays it (the gear chip toggles the
+-- glowsticks, the wheel staying open), anywhere else closes
 sheet.InputBegan:Connect(function(input)
 	local kind = input.UserInputType
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
@@ -542,8 +554,13 @@ sheet.InputBegan:Connect(function(input)
 		return
 	end
 	local i = sliceAt(input.Position)
-	edge.close()
 	local slice = i and page.slices[i]
+	if slice and slice.gear then
+		-- the glowsticks toggle: the server's attribute lights the chip once it has them on or off
+		sticksRemote:FireServer(player:GetAttribute(STICKS) ~= true)
+		return
+	end
+	edge.close()
 	if slice then
 		if slice == playing then
 			stopEmote()

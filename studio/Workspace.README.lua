@@ -2146,8 +2146,15 @@ DanceTempo.speed (the playing track's Tempo_<key> bpm) times the disc's speed
 slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
 (DanceTempo.offset); elsewhere unchanged. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration) to the server's
-DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes): a
-Glowsticks dancer gets ClubDance.sticks until the dance ends; the wheel's "Jump
+DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
+glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
+toggle and the wheel's CLUB page chip ask the server (the Sticks RemoteEvent) to
+put a stick in each hand (ClubDance.sticks, seen by everyone) over whatever the
+player dances, or none; they stay till toggled off, death or leaving, and both
+toggles are lit while the server's Player attribute Kit.Emotes.SticksAttribute is
+true. The crowd's dancers pick them up as a dancing stint starts
+(Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
+clubber, never a hype DJ) and keep them for the stint. The wheel's "Jump
 pair" dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both

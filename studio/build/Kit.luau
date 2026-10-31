@@ -5645,12 +5645,16 @@ Kit.Emotes = {
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
 	-- the dances: the groups whose anim entries are dances (ECLIPSE's tempo applies to them, and the player reports them
-	-- to the server), the Player attribute the DANCE disc's speed slider publishes (a number, the wheel's dances read
-	-- it too; its default is the slider's), and the dance that shows the glow sticks (Kit.ClubLife.StickMove, ClubDance.sticks)
+	-- to the server), and the Player attribute the DANCE disc's speed slider publishes (a number, the wheel's dances read
+	-- it too; its default is the slider's)
 	DanceGroups = "Dances,Hard,Club",
 	SpeedAttribute = "DanceSpeed",
 	SpeedDefault = Kit.ClubLife.Client.SliderDefault,
-	Sticks = Kit.ClubLife.StickMove,
+	-- the glowsticks, gear over any dance or none (brief 18 item 27): the GLOWSTICKS toggle in the DANCE panel and the
+	-- List's gear chip ask the server (RemoteSticks) to put a stick in each hand (ClubDance.sticks, so everyone sees
+	-- them) or take them off; they stay till toggled off, death or leaving. The server sets the boolean Player
+	-- attribute SticksAttribute while they are held, which lights both toggles
+	SticksAttribute = "Glowsticks",
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
 	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
 	-- TempoAttribute and CueMapAttribute, for the clients
@@ -5675,11 +5679,12 @@ Kit.Emotes = {
 	-- the RemoteEvents, children of ReplicatedStorage.DalbitPlayer.Emotes: Playing (client to server: the dance key now
 	-- playing or nil, and whether it is the pair), Start (server to client: whether to play the partner half, and the
 	-- server time the pair started), Solo (the pair ended and the player carries on alone, as the picker) and Stop
-	-- (the server ended the player's dance)
+	-- (the server ended the player's dance), and Sticks (client to server: whether the player wants the glowsticks)
 	RemotePlaying = "Playing",
 	RemoteStart = "Start",
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
+	RemoteSticks = "Sticks",
 	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
 	Groups = {
 		{ key = "Gestures", name = "Gestures" },
@@ -5692,7 +5697,8 @@ Kit.Emotes = {
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
 	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
 	-- (the StringValue of that name; looped as loop says, as the anim ones); pair: on the one pair entry, the anim key of
-	-- the partner half (see PairRange). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- the partner half (see PairRange); gear: on the one glowsticks toggle chip (see SticksAttribute), which plays
+	-- nothing. The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
 		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
@@ -5721,6 +5727,7 @@ Kit.Emotes = {
 		{ group = "Club", name = "Shapes", anim = "CuttingShapes", loop = true },
 		{ group = "Club", name = "Berlin", anim = "BerlinSway", loop = true },
 		{ group = "Club", name = "Liquid", anim = "Liquid", loop = true },
+		{ group = "Club", name = "Glowsticks", gear = true },
 		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
 		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
 		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
