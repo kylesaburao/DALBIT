@@ -5310,6 +5310,7 @@ Kit.ClubLife = {
 	                            -- back have none (NpcWalk.approaches): out to a bench's open end
 	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
 	SlideTime = 1,              -- seconds a sitter slides along a bench between its open end and a seat further in
+	SlidingAttribute = "Sliding", -- on a character while it slides along a bench (NpcWalk.slide): not yet in its seat
 	                            -- (SeatGroups.bench, NpcWalk.slide), like shuffling into a booth
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
@@ -6880,10 +6881,19 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
-	ArrivalLoadMax = 10,        -- seconds a car that has landed with players aboard keeps its doors shut at most while
-	                            -- their destination streams in (each rider's RequestStreamAroundAsync, made as the ride
-	                            -- starts): the user's choice (brief 18 item 44a); the HUD shows Hud.LoadingText meanwhile
-	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
+	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most: while its players'
+	                            -- destination streams in (each rider's RequestStreamAroundAsync, made as the ride
+	                            -- starts) and its carried NPCs and trays settle (SettleHold): the user's choice (brief 18
+	                            -- item 44a); the HUD shows Hud.LoadingText meanwhile
+	SettleHold = 1,             -- seconds a car's doors stay shut past the NPC riders' placing before they open (brief
+	                            -- 26 item 11, the user: every rider stands in the car before its doors open): the
+	                            -- carried riders and trays from the ride's move (the car lands loading, the HUD showing
+	                            -- Hud.LoadingText), an arrival's party from ticket.open (Life calls it once every guest
+	                            -- stands idling in the shut car). It covers the bodies' replication to every client and
+	                            -- their idle track's first blend, a few network round trips and an animation's fade in:
+	                            -- a second, short enough not to read as a stalled car. Below ArrivalLoadMax (asserted at
+	                            -- Lifts.start), which still caps a landing
+	Step = 2,                  -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
 	SpotRow = 3,                -- spots a row: a party of six stands in two rows
@@ -6970,16 +6980,21 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
-	-- a one-way panel's row centred): the way's arrow
-	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
-	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
-	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
-	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
-	-- than the row, the face's own line padding keeping the digit inside it
+	-- glass) with a self-lit SurfaceGui, a line per way the panel offers (the up line over the down, a one-way panel's
+	-- line centred), each one row (brief 26 item 9, the world-display rule in docs/ops/rules.md): the way's arrow and
+	-- the assigned car's number (Kit.Lifts.Numbers) after it, LiftGui.ledRows' layout. Its spacing is in Kit.Display's
+	-- Unit at the displays' resolution (Display.pps; LiftBuild scales it to led.pps, so a unit is one length in studs on
+	-- every lift display): margin inside the window's edge, rowGap between the two lines, space between the arrow and
+	-- the number. The arrow is as tall as the digits (Display.cap of their size) and every line as tall as a two-way
+	-- window's, so every LED's arrow and digit are one size; the digits as large as that fits. The number in LabelFont
+	-- at led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight)
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
-		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
-			numberWeight = "Bold", numberH = 1.2 } },
+		led = { h = 0.6, gap = 0.12, inset = 0.12, numberWeight = "Bold",
+			margin = Kit.Display.Unit, -- a unit: the window is small and its glass border (inset) frames it already
+			rowGap = Kit.Display.Unit, -- the two lines a unit apart: two rows of digits as large as the window holds
+			space = Kit.Display.Unit, -- the arrow a unit clear of its number: one reading, "▲ 3"
+		} },
 	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
 	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
 	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
@@ -7005,32 +7020,51 @@ Kit.Lifts = {
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
-	-- SurfaceGui; brief 26 item 2): at the left the car's number (Kit.Lifts.Numbers) large with a small CarUnit label
-	-- after it, a thin rule, then on the right the car's floor with a small FloorUnit after the numeral (none after G:
-	-- LiftGui.floor) and its direction arrow on the top band, the floor's Korean and English names smaller below. The
-	-- columns are shares of the screen's width. The landing display's foot (z0) is set below the table
+	-- SurfaceGui; brief 26 items 2 and 9): one row, read left to right (the user: "Text should be on 1 row, not
+	-- stacked ... There should be margin and padding between sections and within sections"; the world-display rule in
+	-- docs/ops/rules.md): the car's section, its number (Kit.Lifts.Numbers) with a small CarUnit after it; a thin rule;
+	-- the floor's section, the direction arrow (its column kept while it is hidden, so the row never moves), the floor's
+	-- figure with a small FloorUnit after a numeral (none after G: LiftGui.floor) and the floor's Korean and English
+	-- names, every text on one baseline. LiftGui.displayRow lays it out from the texts' measured widths
+	-- (LiftBuild.measure) over every live floor, every car number and every figure a ride passes, so it is the same for
+	-- every floor and never reflows. Its spacing is in Kit.Display's Unit, px of the screen's SurfaceGui (at pps):
+	-- margin inside the screen's edge, pad inside each section, ruleGap either side of the rule (equal), space between a
+	-- section's pieces, unitGap from a number to its unit. The type is one scale (type, shares of the car number's size)
+	-- as large as fits the row on the widest names and the screen's height, the car's number the largest. The landing
+	-- display's foot (z0) is set below the table
 	Display = {
 		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
-		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
-		                        -- lobby, clear under the car's ceiling (CarH)
+		h = 1.7,                -- the faceplate's height: the row read across the lobby, clear under the car's ceiling
+		                        -- (CarH)
 		t = 0.1,                -- the faceplate's glass, proud of the wall
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
-		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
-		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
-		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
-		                        -- take the rest
-		car = { 0.02, 0.14 },   -- the car number's column, the screen's full height: one large figure
-		carUnit = { 0.14, 0.25 }, -- its CarUnit label's column, on the lower part of the screen's height (unitY)
-		rule = 0.265,           -- the rule's centre between the car's side and the floor's
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: twice the signs' resolution
+		                        -- keeps the names crisp across the lobby
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside each section, all round
+		ruleGap = 2 * Kit.Display.Unit, -- either side of the rule: with pad, the car's side and the floor's equally clear
+		space = 3 * Kit.Display.Unit,  -- between a section's pieces (the arrow, the floor, the names): more than a word
+		                               -- space, so each reads as its own
+		unitGap = Kit.Display.Unit,    -- from a number to its unit: one reading, "151층", the glyphs still apart
 		ruleW = 0.03,           -- the rule's width, studs: a thin line, a few of the screen's pixels at pps
-		ruleY = { 0.12, 0.88 }, -- the rule's run, shares of the screen's height
-		arrow = { 0.28, 0.42 }, -- the arrow's column: its box (the top band tall, the arrow 1 / (1 + ArrowGlide) of it)
-		                        -- stands centred in it
-		number = { 0.42, 0.8 }, -- the floor's column, its figure against the unit's
-		unit = { 0.8, 0.9 },    -- the floor's FloorUnit column
-		unitY = { 0.5, 0.9 },   -- the small labels' (FloorUnit and CarUnit) run down their row (the top band, the screen):
-		                        -- the lower part, as a counter word sits after a numeral
-		name = { 0.28, 0.98 },  -- the names' line
+		-- the type, shares of the car number's size: the floor's figure a step under it, the units and the names one
+		-- small size
+		type = { car = 1, figure = 0.75, unit = 0.4, names = 0.4 },
+		-- LabelFont's metrics, shares of a TextSize, for the one baseline: cap, the height of a figure or capital over
+		-- the baseline (an arrow is as tall as its figures); descent, the line's foot under the baseline (a label
+		-- bottom-aligned in a box its TextSize tall has its baseline descent of the size over the box's foot). Measured
+		-- in the place (TestPlace3 captures of the 151 LED and a riding door display, 2026-10-31): a figure's ink is 0.59
+		-- of its TextSize at Medium and at Bold alike (the engine's TextSize is the line, about 1.2 of Gotham's em, and
+		-- Gotham's cap height 0.7 of the em), and the figures' feet sit on the arrows' at descent 0.2
+		cap = 0.59,
+		descent = 0.2,
+		textMax = 100,          -- px: Roblox's largest TextSize (an engine limit, not a choice): the type's ceiling,
+		                        -- and the size LiftBuild.measure measures at, the largest, so its rounding is least
+		-- the width model, em shares of a TextSize, where TextService cannot measure (the offline build mock; a server
+		-- whose TextService fails warns and uses it): wider than Gotham Medium's own advances (a Hangul syllable 1 em,
+		-- capitals and figures about 0.6 to 0.7, M and W about 0.85 to 0.95, a space about 0.3), so a row laid out from
+		-- it is never short of room
+		estimate = { hangul = 1.05, wide = 1, wideLetters = "MW", cap = 0.8, digit = 0.7, space = 0.35, other = 1 },
 		FloorUnit = "층",       -- after a floor's numeral (the user: "so it's clear what the numbers mean"); G has none
 		CarUnit = "호기",       -- after the car's number: the Korean term for a lift car's number (the user's)
 	},
@@ -7039,7 +7073,11 @@ Kit.Lifts = {
 	-- SurfaceGui, Kit.Display's Led and fonts) listing every live floor top to bottom, each a row: its key (the LED
 	-- digit face), its Korean and English names and its venues (Kit.Venues); the hall's own floor lit. The board's
 	-- width is the wall between the two doors less each door's architrave (Detail.LIFT_FRAME_W) and Margin; its
-	-- height is its title and rows, so it is as tall as the floors that are live
+	-- height is its title and rows with the spacing round them, so it is as tall as the floors that are live. Its
+	-- spacing follows the world-display rule (docs/ops/rules.md): in Kit.Display's Unit, px of the screen's SurfaceGui
+	-- (at pps), as a display's: margin inside the screen's edge, pad inside the title's row and each floor's row,
+	-- titleGap between the title and the floors, space between the key and the names, rowGap between a row's names
+	-- and its venues (LiftBuild.directoryLayout)
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
@@ -7051,14 +7089,19 @@ Kit.Lifts = {
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round
 		title = 0.7,            -- studs: the title's row
 		row = 0.8,              -- studs: a floor's row
-		key = { 0.04, 0.26 },   -- the key's column, shares of the screen's width
-		text = { 0.3, 0.97 },   -- the names' column
-		nameShare = 0.5,        -- the share of a row the floor's name takes over its venues' line (a floor with no
-		                        -- venues has its name alone, centred)
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside the title's row and each floor's row, all round
+		titleGap = 2 * Kit.Display.Unit, -- between the title's row and the first floor's: the two sections apart
+		space = 3 * Kit.Display.Unit,  -- between the key and the names: each reads as its own
+		rowGap = Kit.Display.Unit,     -- between a row's names and its venues: two lines, the glyphs apart
+		key = 0.22,             -- the key's column, a share of a row's width inside its pad; the names take the rest
+		nameShare = 0.5,        -- the share of a row's two lines the floor's name takes over its venues' line (a floor
+		                        -- with no venues has its name alone, centred)
 		Rest = 0.35,            -- transparency over Led of a floor that is not the hall's own: it reads dimmer than the
 		                        -- lit one
 		HereTint = 0.85,        -- transparency of the lit row's backing (Display.RingLit): the hall's own floor
-		HereBar = 0.02,         -- width of the lit bar at the lit row's left edge, a share of the screen's width
+		HereBar = Kit.Display.Unit, -- px: the lit bar's width at the lit row's left edge, inside the row's pad, so the
+		                        -- key stands clear of it
 	},
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
@@ -7222,8 +7265,10 @@ end
 -- Hall calls by direction (brief 26): a call panel's way 1 (up) or -1 (down), named in attributes by Ways. Lifts
 -- publishes every bank's lit hall calls as attributes of ReplicatedStorage.DalbitLifts' HallsName Configuration, one
 -- per bank, floor and way, named <bank>_<floor>_<Ways[way]> (West_150_Up): the assigned car's name (its state's
--- name under Cars), or "" while the call is lit with no car assigned yet; absent while not lit. An assignment, once
--- made, never changes until that car opens there (Dispatch's locked hall calls). Each call panel part carries LiftBank
+-- name under Cars) from its assignment until that car's doors begin to close there after serving it (a call taken at
+-- once by a car standing open names it too: brief 26 item 10), or "" while the call is lit with no car assigned yet;
+-- absent otherwise. An assignment, once made, never changes until that car opens there (Dispatch's locked hall
+-- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
 Kit.Lifts.HallsName = "Halls"
@@ -8361,6 +8406,7 @@ Kit.Npc.StandStep = Kit.ClubLife.StandStep
 Kit.Npc.StandRings = Kit.ClubLife.StandRings
 Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
 Kit.Npc.SlideTime = Kit.ClubLife.SlideTime
+Kit.Npc.SlidingAttribute = Kit.ClubLife.SlidingAttribute
 Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
 Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
 Kit.Npc.StartMin = Kit.ClubLife.StartMin
@@ -8403,9 +8449,12 @@ Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
 -- leaving guests at the street floor; where it is absent, a party is removed in its shut car
 Kit.Npc.StreetScripts = "DalbitStreets"
--- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
--- so none waits in Arrive for ever (seconds)
-Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
+-- the longest an arrival's shut car waits for its guests to enter before Life opens it (seconds): an entry is a parent,
+-- one frame and the base tracks' load, so this covers a busy server with room to spare
+Kit.Npc.ArriveEntryWait = 5
+-- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
+-- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
@@ -9387,6 +9436,8 @@ Kit.Food = {
 		SettingsFolder = "Settings",
 		PiecesAttribute = "Pieces",
 		SettingPlate = "Plate",
+		NumberPlate = "NumberPlate", -- the table number plate's part in its empty setting (Props.tableNumber): seat 1 is
+		                            -- the seat nearest it (Kit.Food.Place)
 		MealEvent = "MealComplete",
 		-- a gift (6c's): the event in ServerStorage.<Eat.ServerFolder> fired as it is delivered, and the attributes on
 		-- the delivered models naming its giver
@@ -9403,6 +9454,59 @@ Kit.Food = {
 		-- every NpcPlaceGap seconds, while a raw meat plate has any
 		NpcOnGrill = 4,
 		NpcPlaceGap = { 3, 6 },
+	},
+	-- A diner's place, and telling a player their table and seat (brief 22 items 27-29, the user; ServerScriptService.
+	-- DalbitFood.Setting, the pure PlaceRules, the client ReplicatedStorage.DalbitFood.PlaceClient). A player's place
+	-- holds until they pay the CHECK, leave the server, or have been off the table's seats for Hold; an NPC's for
+	-- Kit.Food.Table.SittingGrace. Setting publishes a dining player's state under the Player as the Folder DineFolder
+	-- (attributes Table: the table's name, FoodRules.tableName, or "" when its plate has no number; Seat: their place's seat number; Away; the ObjectValue
+	-- Place: their place's Seat; the Folder Seats: an ObjectValue per seat of the table named by its number, with Mat
+	-- and MatSize, the place's mat round its pieces, and Held, another diner's place there). Seats are numbered
+	-- clockwise seen from above from the seat nearest the table's number plate (Kit.Food.Table.NumberPlate), or from
+	-- the seat furthest plan north at a table without one.
+	Place = {
+		Hold = 180,                 -- seconds a player's place holds while they are away (the user: 3 minutes)
+		DineFolder = "Dine",
+		SeatsFolder = "Seats",
+		PlaceRef = "Place",
+		TableAttribute = "Table",
+		KeyAttribute = "Key",       -- the table's GrillKey: its tablet's prompt shows to this player alone (item 32)
+		SeatAttribute = "Seat",
+		AwayAttribute = "Away",
+		MatAttribute = "Mat",       -- a CFrame: the mat's centre on the top, X along the diner's right, -Z toward the grill
+		MatSizeAttribute = "MatSize", -- a Vector3: X across the place, Z along it
+		HeldAttribute = "Held",
+		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
+		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
+		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
+		-- cool-white type, one row, over the near edge of the place, facing the camera
+		LabelFormat = "%s | SEAT %d",      -- the table's name and the seat's number, on first sitting
+		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
+		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
+		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
+		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
+		LabelFadeIn = 0.3,          -- seconds
+		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
+		LabelFadeOut = 0.6,         -- seconds
+		FrameColor = Kit.Palette.Brass[2], -- the lift displays' brass, as the label's and the disc's hairline frame
+		-- the lit place: a thin cool-white line round the player's own mat, shown only with the labels (their fades and
+		-- hold) and on a return to the place (item 34)
+		HairlineWidth = 0.01,       -- studs: an outline at a diner's distance, not a selection box
+		HairlineLift = 0.01,        -- studs over the top, clear of it
+		HairlineTransparency = 0.6, -- at rest: present, quiet
+		-- the way-back disc over the player's chair while they are away
+		DiscSize = 0.5,             -- studs across: marks the chair, small beside the grill
+		DiscLift = 0.4,             -- studs over the top of the chair's back, over its far side from the grill
+		-- the switch card (item 29): bottom centre, above the jump button's zone
+		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
+		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
+		-- height, just above a phone's jump button
+		CardBottom = Kit.Display.ScreenMargin + Kit.Display.ButtonSize,
+		AskFormat = "SWITCH TO SEAT %d?",
+		SwitchText = "SWITCH",
+		KeepFormat = "KEEP SEAT %d",
+		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
 	-- ReplicatedStorage.DalbitFood.Interact, the client ReplicatedStorage.DalbitFood.FoodClient). Eat publishes these on
