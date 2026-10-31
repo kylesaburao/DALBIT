@@ -68,6 +68,13 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   `studio/snapshots/vertical-slice.sums`. Recipes in [build.md](build.md).
 - Never rebuild the live `Workspace.Dalbit.Building` in place: build a
   sibling, gate it, swap it in ([place.md](place.md)).
+- **Build code on main isn't live until its root is rebuilt.** Rojo syncs the constructors, but the built
+  parts change only at a MOONLIGHT turn that rebuilds them, so live can drift behind main. A rebuild's
+  expected diff therefore lists every commit to `studio/build` and `studio/context` on main since that root
+  was last built live (`git log <its last sums commit>..main -- studio/build studio/context`;
+  building.sums for the Building, context.sums for the context and district), other builders' included.
+  Found 2026-10-31, when 6c1's district swap met two approved directory-sign commits that had never gone
+  live.
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
   place through Rojo when merged into main ([rojo.md](rojo.md)); never retype
