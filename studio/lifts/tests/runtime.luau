@@ -396,6 +396,16 @@ local function frames(a)
 	return out
 end
 check(up.Visible == false and down.Visible == false, "client: no arrow while the car stands with no way")
+-- the row's boxes before the ride: the counter's numbers and the destination's names fill them, never move them
+local function boxes(gui)
+	local out = {}
+	for _, name in { "Car", "CarUnit", "Rule", "ArrowBox", "Number", "Unit", "Name" } do
+		local o = methods.FindFirstChild(gui, name) -- not gui[name]: "Name" is the gui's own property
+		out[name] = { o.Position[1], o.Position[2], o.Size[1], o.Size[2], o.TextSize }
+	end
+	return out
+end
+local rowBefore = boxes(gui1)
 lift1:SetAttribute("Riding", true)
 lift1:SetAttribute("Dir", 1)
 lift1:SetAttribute("RideFrom", "150")
@@ -415,6 +425,14 @@ clock = cycle + D.ArrowPeriod / 2
 frame()
 check(math.abs(up.Position[2] - rest) < 1e-9 and same(frames(up)[1].BackgroundColor3, D.Led),
 	"client: mid-cycle at its rest, full Led")
+local rowRiding, still = boxes(gui1), true
+for name, b in rowBefore do
+	for k = 1, 5 do
+		still = still and rowRiding[name][k] == b[k]
+	end
+end
+check(still and methods.FindFirstChild(gui1, "Name").Text == L.Floors["151"].ko .. " " .. L.Floors["151"].en,
+	"client: riding, the row holds its layout, the destination's names in it")
 clock = cycle + D.ArrowPeriod * 0.9
 frame()
 check(up.Position[2] < rest - 1e-9, "client: late in the cycle ahead of its rest (up)")

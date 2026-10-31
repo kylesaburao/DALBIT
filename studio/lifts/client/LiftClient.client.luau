@@ -15,12 +15,13 @@
 -- floors' numbers: G counts as GroundN and shows G; LiftGui.floor puts the display's FloorUnit after a numeral), its
 -- direction arrow (LiftGui's triangle: gliding the way the car goes and fading in and out while it rides, LiftGui.glide
 -- on the shared clock; still and full otherwise, or while the player has reduce motion on), and the Korean and English
--- names of that floor (the destination's during a ride) on one line below. A landing display (LiftFloor) whose car is
--- the one assigned to a hall call at its floor (its Halls, read in ReplicatedStorage.DalbitLifts' Halls) pulses its
--- car's number while the car comes (LiftGui.pulse; steady with reduce motion on). While its car's doors are in a
--- Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display whose car stands at its
--- floor, and the car's own, fade over Kit.Display.InvertFade (on the clock) to the inverted look: the Field solid
--- InvertField, the words, the rule and the arrow InvertInk; back to black glass and Led as the doors start to close.
+-- names of that floor (the destination's during a ride) after it on the same baseline (one row, laid out by
+-- LiftBuild). A landing display (LiftFloor) whose car is the one assigned to a hall call at its floor (its Halls, read
+-- in ReplicatedStorage.DalbitLifts' Halls) pulses its car's number while the car comes (LiftGui.pulse; steady with
+-- reduce motion on). While its car's doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for
+-- passengers), a landing display whose car stands at its floor, and the car's own, fade over Kit.Display.InvertFade
+-- (on the clock) to the inverted look: the Field solid InvertField, the words, the rule and the arrow InvertInk; back
+-- to black glass and Led as the doors start to close.
 -- The arrow fades and the number pulses by colour, toward the screen's field (its part's colour, or InvertField), as
 -- the arrow's frames overlap. The displays are SurfaceGuis, not screen UI: their own font and colours, their lines
 -- marked "3D display" for the screen-text check (studio/gates/tests/screen_text_test.py).
@@ -358,7 +359,7 @@ local function boards(t: number, still: boolean)
 			setText(rec.number, figure)
 			setText(rec.unit, unit)
 			local ko, en = names(floor)
-			setText(rec.name, if floor then ko .. " " .. en else "")
+			setText(rec.name, if floor then LiftGui.names(ko, en) else "")
 			-- the arrow: the car's way, gliding and fading while it rides
 			local dir = s:GetAttribute("Dir") or 0
 			local offset, glow = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true and not still, PERIOD, GLIDE)

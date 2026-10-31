@@ -271,7 +271,17 @@ check("the call panels: the LED window over the buttons inside the faceplate, a 
 			assert(row and row:GetAttribute("Hall") == L.hallName(c.bank, c.floor, way), where .. ": its row's Hall")
 			local arrow = methods.FindFirstChild(row, "Arrow")
 			assert(arrow and arrow.Visible == false and #methods.GetChildren(arrow) > 0, where .. ": its arrow, hidden")
-			assert(methods.FindFirstChild(row, "Number").Text == "", where .. ": no number yet")
+			local number = methods.FindFirstChild(row, "Number")
+			assert(number.Text == "", where .. ": no number yet")
+			-- one row: the number sized, after the arrow
+			assert(number.TextScaled == false and number.TextSize > 0, where .. ": its number sized")
+			assert(number.Position[1] > arrow.Position[1] + arrow.Size[1], where .. ": its number after the arrow")
+		end
+		-- the lines down the window in order, the up line over the down
+		if #c.ways > 1 then
+			local first = methods.FindFirstChild(gui, L.Ways[c.ways[1]])
+			local second = methods.FindFirstChild(gui, L.Ways[c.ways[2]])
+			assert(first.Position[2] + first.Size[2] < second.Position[2], where .. ": the lines apart, in order")
 		end
 		-- every panel one outline: as tall as the others on its kind of wall
 		c.height = plate[6] - plate[3]
@@ -321,7 +331,7 @@ check("the call panels: clear of the service doors' heads, the staff plates and 
 	end
 end)
 
-check("the displays: the car's number and unit, the rule, the arrow each way, the floor's figure and unit", function()
+check("the displays: one row: the car's number and unit, the rule, the arrow each way, the floor's figure, unit and names", function()
 	local n = 0
 	for _, screen in methods.GetDescendants(folder) do
 		if screen.__tags and screen.__tags[L.DisplayTag] then
@@ -340,6 +350,27 @@ check("the displays: the car's number and unit, the rule, the arrow each way, th
 				assert(arrow and arrow:GetAttribute("Dir") == dir and arrow.Visible == false, car .. ": its " .. way)
 				assert(#methods.GetChildren(arrow) > 0, car .. ": its " .. way .. " drawn")
 			end
+			-- one row (brief 26 item 9): every text sized, not scaled, bottom-aligned on one baseline (its box's foot the
+			-- face's descent of its size under it), left to right with the arrow's box and the rule between, the car's
+			-- number the largest
+			local dp = L.Display
+			local H = (dp.h - 2 * (L.Bezel + dp.inset)) * dp.pps -- the screen's px
+			local baseline, left = nil, -math.huge
+			for _, name in { "Car", "CarUnit", "Rule", "ArrowBox", "Number", "Unit", "Name" } do
+				local o = methods.FindFirstChild(gui, name)
+				assert(o.Position[1] >= left - 1e-9, car .. ": " .. name .. " after the one before it")
+				left = o.Position[1] + o.Size[1]
+				if o.ClassName == "TextLabel" then
+					assert(o.TextScaled == false and o.TextSize > 0, car .. ": " .. name .. " sized")
+					assert(o.TextYAlignment == env.Enum.TextYAlignment.Bottom, car .. ": " .. name .. " bottom-aligned")
+					local b = (o.Position[2] + o.Size[2]) * H - dp.descent * o.TextSize
+					baseline = baseline or b
+					assert(math.abs(b - baseline) < 1e-6, car .. ": " .. name .. " on the row's baseline")
+					assert(o.TextSize <= methods.FindFirstChild(gui, "Car").TextSize, car .. ": " .. name .. " no larger")
+				end
+			end
+			local f = L.Floors[L.MAIN]
+			assert(methods.FindFirstChild(gui, "Name").Text == f.ko .. " " .. f.en, car .. ": the floor's names, one text")
 			local floor = screen:GetAttribute("LiftFloor")
 			if floor then
 				local halls = screen:GetAttribute("Halls")

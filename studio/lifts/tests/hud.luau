@@ -1,7 +1,9 @@
 -- Offline test of the lift HUD's layout and glyphs, the one lift arrow's geometry and motion, the car number's pulse and
--- the displays' floor readout (the pure module studio/lifts/client/LiftGui.luau), and of the house spacing system it is
--- drawn on, on Kit's own values (Kit.Lifts.Hud, Kit.Lifts.Display and Kit.Display): the px at a landscape phone
--- (844 x 390) and a desktop (1920 x 1080), every box clear of its parent's edges, every spacing value on the grid. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- the displays' floor readout and the 3D displays' and call LEDs' one-row layouts (the pure module
+-- studio/lifts/client/LiftGui.luau), and of the house spacing system it is drawn on, on Kit's own values (Kit.Lifts.Hud,
+-- Kit.Lifts.Display and Kit.Display): the px at a landscape phone (844 x 390) and a desktop (1920 x 1080), every box
+-- clear of its parent's edges, every spacing value on the grid; every display row and LED line, for every live floor,
+-- every figure a ride passes and every car number, clear of the frame, the rule and every other text by the base unit. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- architecture_test.luau's). Run from the repo root:
 --     luau studio/lifts/tests/hud.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -24,9 +26,22 @@ local function vector(x, y, z)
 	return { X = x or 0, Y = y or 0, Z = z or 0 }
 end
 local modules = {}
+-- the context plan (generated data, required as a file), so Kit's live floors include the street and the Sky Garden as
+-- in the place: Kit finds it as script.Parent.Parent's DalbitContext.ContextPlan
+modules.ContextPlan = require("../../context/ContextPlan")
+local context = {
+	FindFirstChild = function(_, name)
+		return if name == "ContextPlan" then "ContextPlan" else nil
+	end,
+}
+local up = {
+	FindFirstChild = function(_, name)
+		return if name == "DalbitContext" then context else nil
+	end,
+}
 local function load(src, name)
 	local env = setmetatable({
-		script = { Parent = { Plan = "Plan" } },
+		script = { Parent = { Plan = "Plan", Parent = up } },
 		require = function(m)
 			return assert(modules[m], "no module " .. tostring(m))
 		end,
@@ -535,40 +550,167 @@ test("the floor readout: a numeral takes FloorUnit after it, G none", function()
 	eq(u, "", "G's unit")
 end)
 
--- the 3D display's screen (Kit.Lifts.Display over a lift door, Plan.LIFT_DOOR wide), studs
-local SCREEN_W = Kit.Plan.LIFT_DOOR - 2 * (Kit.Lifts.Bezel + DP.inset)
-local SCREEN_H = DP.h - 2 * (Kit.Lifts.Bezel + DP.inset)
-
-test("the display's layout: its columns in order inside the screen, the arrow and its glide inside its column", function()
-	local function column(c, what: string)
-		truthy(c[1] >= 0 and c[2] <= 1 and c[1] < c[2], what .. " inside the screen")
-	end
-	for _, name in { "car", "carUnit", "arrow", "number", "unit", "name" } do
-		column(DP[name], name)
-	end
-	truthy(DP.car[2] <= DP.carUnit[1] + EPS, "the car's unit after its number")
-	local rule0, rule1 = DP.rule - DP.ruleW / 2 / SCREEN_W, DP.rule + DP.ruleW / 2 / SCREEN_W
-	truthy(DP.carUnit[2] <= rule0 + EPS, "the rule after the car's side")
-	for _, name in { "arrow", "name" } do
-		truthy(rule1 <= DP[name][1] + EPS, "the " .. name .. " after the rule")
-	end
-	truthy(DP.arrow[2] <= DP.number[1] + EPS and DP.number[2] <= DP.unit[1] + EPS, "arrow, floor, unit in order")
-	-- the arrow: the top band tall with its glide, as wide as LiftGui's triangle at that height
-	local a = DP.band * SCREEN_H / (1 + D.ArrowGlide)
-	local w = LiftGui.width(a, D)
-	print(string.format("      the display's arrow: %.3f x %.3f studs in a %.3f-stud column", w, a,
-		(DP.arrow[2] - DP.arrow[1]) * SCREEN_W))
-	truthy(w <= (DP.arrow[2] - DP.arrow[1]) * SCREEN_W + EPS, "the arrow inside its column")
-	truthy(DP.unitY[1] >= 0 and DP.unitY[2] <= 1 and DP.unitY[1] < DP.unitY[2], "the units' run inside their row")
+-- ---------------------------------------------------------------- the 3D displays' rows
+-- Offline the texts' widths come from Kit.Lifts.Display.estimate's model (LiftGui.estimate: wider than the face's own,
+-- as LiftBuild uses it where TextService cannot measure); in the place LiftBuild measures them with TextService. The
+-- live floors are all four (G, 150, 151, 181: the context plan loaded), so the longest names, 하늘정원 SKY GARDEN, are
+-- in the row.
+local L = Kit.Lifts
+local KEYS = {}
+for key in L.Floors do
+	table.insert(KEYS, key)
+end
+table.sort(KEYS, function(a, b)
+	return L.Floors[a].n < L.Floors[b].n
+end)
+local function widthOf(text: string): number
+	return LiftGui.estimate(text, DP.estimate)
+end
+local NUMBERS = {}
+for _, number in L.Numbers do
+	table.insert(NUMBERS, number)
+end
+table.sort(NUMBERS)
+local FIGURES = LiftGui.figures(KEYS, function(key)
+	return L.Floors[key].n
 end)
 
-test("the call LED: its arrow inside its column, its number clear of it", function()
-	local led, cp = Kit.Lifts.CallPanel.led, Kit.Lifts.CallPanel
-	local ledW = cp.w - 2 * (Kit.Lifts.Bezel + led.inset)
-	-- a two-way window's row, the smaller
-	local a = led.arrowH * led.h / 2
-	truthy(LiftGui.width(a, D) <= (led.arrow[2] - led.arrow[1]) * ledW + EPS, "the arrow inside its column")
-	truthy(led.arrow[2] <= led.number[1] and led.number[2] <= 1 and led.arrow[1] >= 0, "the columns in order")
+-- a display's screen (over a lift door, Plan.LIFT_DOOR wide, and in the car, as wide), its SurfaceGui's px
+local SCREEN_W = (Kit.Plan.LIFT_DOOR - 2 * (L.Bezel + DP.inset)) * DP.pps
+local SCREEN_H = (DP.h - 2 * (L.Bezel + DP.inset)) * DP.pps
+local ROW = LiftGui.displayRow(LiftGui.rowWidths(KEYS, L.Floors, L.Numbers, DP, widthOf), SCREEN_W, SCREEN_H,
+	DP.ruleW * DP.pps, D, DP)
+
+-- a text's ink in piece (a label of a row whose baseline is `baseline`): across, the text's width at the piece's size
+-- from its alignment's side; down, a figure on the baseline to the cap height, any other text its whole line
+local function inkOf(piece, text: string, width: number, baseline: number)
+	local w = width * piece.size
+	local x = if piece.align == "Right" then piece.x + piece.w - w else piece.x
+	if LiftGui.isFigure(text) then
+		return box(x, baseline - DP.cap * piece.size, w, DP.cap * piece.size)
+	end
+	return box(x, baseline - (1 - DP.descent) * piece.size, w, piece.size)
+end
+
+-- every ink of `inks` ({ name, box }) inside a frame W by H at least `edge` from its sides, and every two at least
+-- `unit` apart across or down
+local function clear(inks, W: number, H: number, edge: number, unit: number, what: string)
+	for _, a in inks do
+		local b = a[2]
+		truthy(b.x >= edge - EPS and b.y >= edge - EPS and b.x + b.w <= W - edge + EPS and b.y + b.h <= H - edge + EPS,
+			string.format("%s: %s %.2f, %.2f, %.2f x %.2f within %.2f of the frame (%.0f x %.0f)", what, a[1], b.x, b.y,
+				b.w, b.h, edge, W, H))
+	end
+	for i = 1, #inks do
+		for j = i + 1, #inks do
+			local p, q = inks[i][2], inks[j][2]
+			local across = math.max(q.x - (p.x + p.w), p.x - (q.x + q.w))
+			local down = math.max(q.y - (p.y + p.h), p.y - (q.y + q.h))
+			truthy(math.max(across, down) >= unit - EPS, string.format("%s: %s and %s %.2f apart, under the unit %d", what,
+				inks[i][1], inks[j][1], math.max(across, down), unit))
+		end
+	end
+end
+
+test("the display's row: the sizes one scale, the car's number the largest, the units and names smaller", function()
+	local z = ROW.sizes
+	print(string.format("      the row on %.0f x %.0f px: car %d, figure %d, units %d, names %d px (the car's %.2f studs)",
+		SCREEN_W, SCREEN_H, z.car, z.figure, z.unit, z.names, z.car / DP.pps))
+	for name, share in DP.type do
+		truthy(z[name] == math.floor(z.car / DP.type.car * share + EPS) or math.abs(z[name] / z.car - share / DP.type.car)
+			< 1 / z.car, name .. ": its share of the car's size")
+	end
+	truthy(z.car > z.figure and z.figure > z.unit and z.figure > z.names, "the car's number the largest, then the figure")
+	truthy(z.car <= DP.textMax, "within Roblox's largest TextSize")
+	-- as large as fits: the row fills the width inside its margins, but for the sizes' rounding
+	truthy(ROW.left >= DP.margin - EPS and ROW.right <= SCREEN_W - DP.margin + EPS, "the row inside its margins")
+	local spare = SCREEN_W - 2 * DP.margin - (ROW.right - ROW.left)
+	print(string.format("      the row %.1f px wide, %.1f px to spare", ROW.right - ROW.left, spare))
+end)
+
+test("the display's row: one baseline, the sections' padding and an equal gap either side of the rule", function()
+	for _, name in { "car", "carUnit", "number", "unit", "name" } do
+		local p = ROW[name]
+		near(p.y + p.h - DP.descent * p.size, ROW.baseline, 9, name .. "'s baseline")
+	end
+	local before = ROW.rule.x - (ROW.carUnit.x + ROW.carUnit.w)
+	local after = ROW.arrowBox.x - (ROW.rule.x + ROW.rule.w)
+	near(before, DP.pad + DP.ruleGap, 9, "the car's section to the rule")
+	near(after, before, 9, "the rule to the floor's section, as far")
+	near(ROW.car.x - ROW.left, DP.pad, 9, "the car's section's padding")
+	near(ROW.right - (ROW.name.x + ROW.name.w), DP.pad, 9, "the floor's section's padding")
+	for _, name in { "margin", "pad", "ruleGap", "space", "unitGap" } do
+		truthy(DP[name] > 0 and DP[name] % D.Unit == 0, name .. ": a whole multiple of the unit")
+	end
+	-- the arrow: as tall as the figures, its glide box (1 + ArrowGlide) of it, as wide as LiftGui's triangle
+	near(ROW.arrow, DP.cap * ROW.sizes.figure, 9, "the arrow as tall as the figures")
+	near(ROW.arrowBox.h, ROW.arrow * (1 + D.ArrowGlide), 9, "its glide box")
+	near(ROW.arrowBox.w, LiftGui.width(ROW.arrow, D), 9, "its width")
+end)
+
+test("the display's row: every car, every figure a ride passes, every floor's names clear of the frame, the rule and each other", function()
+	local n = 0
+	local B = ROW.baseline
+	for _, number in NUMBERS do
+		for _, text in FIGURES do
+			local figure, unit = LiftGui.floor(text, DP.FloorUnit)
+			for _, key in KEYS do
+				local names = LiftGui.names(L.Floors[key].ko, L.Floors[key].en)
+				local inks = {
+					{ "the car's number " .. number, inkOf(ROW.car, number, widthOf(number), B) },
+					{ "호기", inkOf(ROW.carUnit, DP.CarUnit, widthOf(DP.CarUnit), B) },
+					{ "the rule", ROW.rule },
+					{ "the arrow's glide", ROW.arrowBox },
+					{ "the figure " .. figure, inkOf(ROW.number, figure, LiftGui.figureWidth(figure, widthOf), B) },
+					{ "the names " .. names, inkOf(ROW.name, names, widthOf(names), B) },
+				}
+				if unit ~= "" then
+					table.insert(inks, { "층", inkOf(ROW.unit, unit, widthOf(unit), B) })
+				end
+				-- each text inside its own column
+				for _, pair in { { ROW.car, 1 }, { ROW.number, 5 }, { ROW.name, 6 } } do
+					local p, ink = pair[1], inks[pair[2]][2]
+					truthy(ink.x >= p.x - EPS and ink.x + ink.w <= p.x + p.w + EPS, inks[pair[2]][1] .. " in its column")
+				end
+				clear(inks, SCREEN_W, SCREEN_H, DP.margin, D.Unit, "car " .. number .. " at " .. text .. ", " .. key)
+				n += 1
+			end
+		end
+	end
+	print(string.format("      %d rows: %d cars x %d figures (%s to %s) x %d floors' names", n, #NUMBERS, #FIGURES,
+		FIGURES[1], FIGURES[#FIGURES], #KEYS))
+end)
+
+test("the call LED: each line one row, clear of the frame and of the other line, for every car", function()
+	local led, cp = L.CallPanel.led, L.CallPanel
+	local W, H = (cp.w - 2 * (L.Bezel + led.inset)) * led.pps, led.h * led.pps
+	local px = led.pps / DP.pps
+	local slots = 0
+	for _ in L.Ways do
+		slots += 1
+	end
+	local l = LiftGui.ledRows(LiftGui.rowWidths(KEYS, L.Floors, L.Numbers, DP, widthOf).car, W, H, slots, px, D, led, DP)
+	print(string.format("      the LED on %.0f x %.0f px: its digits %d px (%.2f studs), the arrow %.1f px tall", W, H,
+		l.size, l.size / led.pps, l.rowH))
+	near(l.number.y + l.number.h - DP.descent * l.size, l.rowH, 9, "the digits' baseline the line's foot")
+	near(l.rowH, DP.cap * l.size, 9, "the arrow as tall as the digits")
+	for _, name in { "margin", "rowGap", "space" } do
+		truthy(led[name] > 0 and led[name] % D.Unit == 0, name .. ": a whole multiple of the unit")
+	end
+	for n = 1, slots do
+		for _, number in NUMBERS do
+			local inks = {}
+			for k = 1, n do
+				local top = LiftGui.ledTop(l, k, n, H)
+				local a, w = l.arrow, widthOf(number) * l.size
+				table.insert(inks, { "line " .. k .. "'s arrow", box(a.x, top + a.y, a.w, a.h) })
+				table.insert(inks, { "line " .. k .. "'s " .. number, box(l.number.x, top + l.rowH - DP.cap * l.size, w,
+					DP.cap * l.size) })
+				truthy(w <= l.number.w + EPS, number .. " in its column")
+			end
+			clear(inks, W, H, led.margin * px, D.Unit * px, n .. " lines, car " .. number)
+		end
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

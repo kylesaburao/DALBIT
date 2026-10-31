@@ -66,21 +66,23 @@
 -- its hall call waits; a ProximityPrompt per way (PromptText, its way's name as ObjectText, the way's CallKeys,
 -- CallDistance) in an Attachment (Prompt_<way>) CallPrompt over the faceplate's top (up) or under its foot (down); and
 -- over the buttons the LED window, CallLed: a screen (Finish.LiftScreen) inset in the faceplate, COPLANAR_SET proud of
--- the glass, tagged CallLedTag with LiftBank and LiftFloor, its self-lit SurfaceGui a row per way (named the way, with
--- Hall: Kit.Lifts.hallName's attribute for that call), each the way's arrow (Arrow, hidden) and the car's number
--- (Number, empty), which LiftClient shows from ReplicatedStorage.DalbitLifts' Halls.
+-- the glass, tagged CallLedTag with LiftBank and LiftFloor, its self-lit SurfaceGui a line per way (a frame named the
+-- way, with Hall: Kit.Lifts.hallName's attribute for that call), each one row (LiftGui.ledRows): the way's arrow
+-- (Arrow, hidden) and the car's number after it (Number, empty), which LiftClient shows from
+-- ReplicatedStorage.DalbitLifts' Halls.
 -- An LED floor display (Kit.Lifts.Display; over every landing door and in every car): a black glass faceplate as wide
 -- as the door in its brass bezel (DisplayGlass, DisplayGlassBezel), and Display, the screen (Finish.LiftScreen) inset
 -- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows), FloorUnit (Display's,
 -- for LiftGui.floor) and, over a landing door, LiftFloor (that landing's floor) and Halls (the Halls attributes of the
 -- hall calls at that floor in its car's bank, comma-separated), carrying a self-lit SurfaceGui that LiftClient fills:
 -- Field, behind the rest, Kit.Display's InvertField, clear until LiftClient fades it in for the inverted look
--- (Kit.Lifts.InvertStates); at the left Car, the car's number (Kit.Lifts.Numbers) the screen's full height, and
--- CarUnit, Display.CarUnit small after it; Rule, a thin Led line; then ArrowBox in the top band, holding the arrow each
--- way (frames named by Kit.Lifts.Ways with Dir, 1 or -1; LiftClient shows the car's way and glides it while the car
--- rides), Number, the floor's figure, and Unit, its FloorUnit small after a numeral; and Name, the floor's Korean and
--- English names smaller below. Every text in Kit.Display's label face (LabelFont). Cool white (the user's lit-sign
--- exception for the lift displays, DECISIONS 5o-35).
+-- (Kit.Lifts.InvertStates); then one row, left to right (LiftGui.displayRow, from the texts' widths LiftBuild.measure
+-- takes with TextService at server start): Car, the car's number (Kit.Lifts.Numbers), and CarUnit, Display.CarUnit
+-- small after it; Rule, a thin Led line; ArrowBox, holding the arrow each way (frames named by Kit.Lifts.Ways with
+-- Dir, 1 or -1; LiftClient shows the car's way and glides it while the car rides), its column kept while hidden;
+-- Number, the floor's figure, and Unit, its FloorUnit small after a numeral; and Name, the floor's Korean and English
+-- names, every text on the figure's baseline. Every text in Kit.Display's label face (LabelFont). Cool white (the
+-- user's lit-sign exception for the lift displays, DECISIONS 5o-35).
 -- A directory board (Kit.Lifts.Directory; one on every landing, in every lift hall): the displays' look, wider and
 -- taller, on the wall between two doors of one bank, clear of their architraves, the call panels and the lobby's
 -- console (the back wall), over the lobby's bench on that wall (its foot clear over the seat). The screen lists every
@@ -114,6 +116,40 @@ local DOOR_OPEN, DOOR_CLOSE = string.split(UI.DoorOpen, ","), string.split(UI.Do
 local WAYS = 0
 for _ in L.Ways do
 	WAYS += 1
+end
+
+-- text's width per px of TextSize in font (a lift text's face): TextService's measure at Kit.Lifts.Display.textMax,
+-- once per text and face; where TextService cannot measure (the offline build mock, or a failure, which warns once),
+-- LiftGui.estimate's width model, wider than the face's own, so a row laid out from it still fits
+local TextService = game:GetService("TextService")
+local measured = {} -- font -> { [text] = width }
+local measureFails = false
+function LiftBuild.measure(text: string, font: Font): number
+	local cache = measured[font]
+	if not cache then
+		cache = {}
+		measured[font] = cache
+	end
+	if cache[text] == nil then
+		local dp = L.Display
+		local ok, size = false, nil
+		if not measureFails then
+			ok, size = pcall(function()
+				local params = Instance.new("GetTextBoundsParams")
+				params.Text = text
+				params.Font = font
+				params.Size = dp.textMax
+				return TextService:GetTextBoundsAsync(params)
+			end)
+			if not ok then
+				measureFails = true
+				warn("LiftBuild: TextService cannot measure the lift texts (" .. tostring(size)
+					.. "); the displays are laid out from the width model")
+			end
+		end
+		cache[text] = if ok then size.X / dp.textMax else LiftGui.estimate(text, dp.estimate)
+	end
+	return cache[text]
 end
 
 -- the world offset that slides part (a leaf, or the seam strip riding one) fully open: width (the span its leaf
@@ -289,11 +325,23 @@ function LiftBuild.light(button, lit: boolean)
 	end
 end
 
+-- a text label of a row in parent (a frame W by H px): piece's box (LiftGui's, px) as shares of the parent, its
+-- TextSize and alignment, bottom-aligned (so its baseline is the row's), in font, Led
+local function rowText(parent: Instance, name: string, piece, W: number, H: number, font: Font, text: string): TextLabel
+	local t = label(parent, name, piece.x / W, piece.w / W, piece.y / H, piece.h / H, font, text)
+	t.TextScaled = false
+	t.TextSize = piece.size
+	t.TextXAlignment = Enum.TextXAlignment[piece.align]
+	t.TextYAlignment = Enum.TextYAlignment.Bottom
+	return t
+end
+
 -- An LED floor display showing car carName on the wall plane at plan x = face, facing out (+1 or -1 along plan x), as
--- wide as span (a door's { a0, a1 }) and Display.h tall from z0, showing floor until LiftClient fills it. Returns the
+-- wide as span (a door's { a0, a1 }) and Display.h tall from z0, showing floor until LiftClient fills it; its row
+-- (LiftGui.displayRow) laid out for floors (the live floor keys), so every display of a build is the same. Returns the
 -- screen.
 local function display(m: Instance, prefix: string, face: number, out: number, span: { number }, z0: number,
-	carName: string, floor: string): BasePart
+	carName: string, floor: string, floors: { string }): BasePart
 	local dp = L.Display
 	local y, w, zc = (span[1] + span[2]) / 2, span[2] - span[1], z0 + dp.h / 2
 	local _, front = faceplate(m, prefix .. "Glass", face, out, y, zc, w, dp.h, dp.t)
@@ -308,40 +356,37 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 	local field = frame(gui, "Field", 0, 0, 1, 1)
 	field.BackgroundColor3 = UI.InvertField
 	field.ZIndex = 0
-	local sw, sh = w - 2 * e, dp.h - 2 * e -- the screen's size, studs
-	local band, unitY = dp.band, dp.unitY
-	-- the car's side: its number the screen's full height, its unit small after it on the lower part
-	label(gui, "Car", dp.car[1], dp.car[2] - dp.car[1], 0, 1, FACE, L.Numbers[carName])
-	local carUnit = label(gui, "CarUnit", dp.carUnit[1], dp.carUnit[2] - dp.carUnit[1], unitY[1], unitY[2] - unitY[1],
-		FACE, dp.CarUnit)
-	carUnit.TextXAlignment = Enum.TextXAlignment.Left
-	-- the rule between the car's side and the floor's
-	local rw = dp.ruleW / sw
-	local rule = frame(gui, "Rule", dp.rule - rw / 2, dp.ruleY[1], rw, dp.ruleY[2] - dp.ruleY[1])
+	-- the screen in its SurfaceGui's px, and its row
+	local W, H = (w - 2 * e) * dp.pps, (dp.h - 2 * e) * dp.pps
+	local widths = LiftGui.rowWidths(floors, L.Floors, L.Numbers, dp, function(text)
+		return LiftBuild.measure(text, FACE)
+	end)
+	local row = LiftGui.displayRow(widths, W, H, dp.ruleW * dp.pps, UI, dp)
+	-- the car's section: its number, CarUnit after it
+	rowText(gui, "Car", row.car, W, H, FACE, L.Numbers[carName])
+	rowText(gui, "CarUnit", row.carUnit, W, H, FACE, dp.CarUnit)
+	-- the rule between the car's section and the floor's
+	local rb = row.rule
+	local rule = frame(gui, "Rule", rb.x / W, rb.y / H, rb.w / W, rb.h / H)
 	rule.BackgroundColor3 = UI.Led
 	rule.BackgroundTransparency = 0
-	-- the arrow's box: the top band tall and the arrow's width, centred in the arrow's column; the arrow each way in it,
-	-- 1 / (1 + ArrowGlide) of it tall at its middle, hidden until LiftClient shows the car's way
+	-- the arrow's box, its column kept while the arrow is hidden; the arrow each way in it, 1 / (1 + ArrowGlide) of it
+	-- tall at its middle, hidden until LiftClient shows the car's way
 	local tall = 1 + UI.ArrowGlide
-	local a = band * sh / tall -- the arrow's height, studs
-	local bw = LiftGui.width(a, UI) / sw
-	local ar = dp.arrow
-	local box = frame(gui, "ArrowBox", (ar[1] + ar[2] - bw) / 2, 0, bw, band)
+	local ab = row.arrowBox
+	local box = frame(gui, "ArrowBox", ab.x / W, ab.y / H, ab.w / W, ab.h / H)
 	for dir, way in L.Ways do
 		local arrow = frame(box, way, 0, (1 - 1 / tall) / 2, 1, 1 / tall)
 		arrow:SetAttribute("Dir", dir)
 		arrow.Visible = false
-		LiftGui.draw(arrow, LiftGui.triangle(a, dir, UI), UI.Led)
+		LiftGui.draw(arrow, LiftGui.triangle(row.arrow, dir, UI), UI.Led)
 	end
-	-- the floor's figure against its unit, small after it on the band's lower part
+	-- the floor's section: its figure, its unit after a numeral, its names, every text on the row's baseline
 	local figure, unit = LiftGui.floor(floor, dp.FloorUnit)
-	local nb, un = dp.number, dp.unit
-	local number = label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, FACE, figure)
-	number.TextXAlignment = Enum.TextXAlignment.Right
-	local unitLabel = label(gui, "Unit", un[1], un[2] - un[1], band * unitY[1], band * (unitY[2] - unitY[1]), FACE, unit)
-	unitLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local f, nm = L.Floors[floor], dp.name
-	label(gui, "Name", nm[1], nm[2] - nm[1], band, 1 - band, FACE, f.ko .. " " .. f.en)
+	rowText(gui, "Number", row.number, W, H, FACE, figure)
+	rowText(gui, "Unit", row.unit, W, H, FACE, unit)
+	local f = L.Floors[floor]
+	rowText(gui, "Name", row.name, W, H, FACE, LiftGui.names(f.ko, f.en))
 	return screen
 end
 
@@ -560,24 +605,22 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 	screen:SetAttribute("LiftFloor", floor)
 	CollectionService:AddTag(screen, L.CallLedTag)
 	local gui = ledGui(screen, faceOut(axis, out), led.pps)
-	-- a row per way the panel offers, each as tall as a two-way window's (a share of the window per way of L.Ways), so
-	-- every LED's arrow and digit are one size; a one-way window's row stands centred
-	local rows = 0
-	for _ in L.Ways do
-		rows += 1
+	-- a line per way the panel offers (LiftGui.ledRows: the arrow and the car's number, one row), each as tall as a
+	-- two-way window's, so every LED's arrow and digit are one size; a one-way window's line stands centred
+	local W, H = ledW * led.pps, led.h * led.pps -- the window in its SurfaceGui's px
+	local numberW = 0
+	for _, number in L.Numbers do
+		numberW = math.max(numberW, LiftBuild.measure(number, LED_FACE))
 	end
-	local a = led.arrowH * led.h / rows -- the arrow's height, studs
+	local l = LiftGui.ledRows(numberW, W, H, WAYS, led.pps / L.Display.pps, UI, led, L.Display)
 	for k, way in ways do
-		local row = frame(gui, L.Ways[way], 0, (1 - #ways / rows) / 2 + (k - 1) / rows, 1, 1 / rows)
+		local row = frame(gui, L.Ways[way], 0, LiftGui.ledTop(l, k, #ways, H) / H, 1, l.rowH / H)
 		row:SetAttribute("Hall", L.hallName(bank, floor, way))
-		local tri = LiftGui.triangle(a, way, UI)
-		local aw = tri.w / ledW
-		local arrow = frame(row, "Arrow", (led.arrow[1] + led.arrow[2] - aw) / 2, (1 - led.arrowH) / 2, aw, led.arrowH)
+		local ab = l.arrow
+		local arrow = frame(row, "Arrow", ab.x / W, ab.y / l.rowH, ab.w / W, ab.h / l.rowH)
 		arrow.Visible = false
-		LiftGui.draw(arrow, tri, UI.Led)
-		local number = label(row, "Number", led.number[1], led.number[2] - led.number[1], (1 - led.numberH) / 2,
-			led.numberH, LED_FACE, "")
-		number.TextXAlignment = Enum.TextXAlignment.Left
+		LiftGui.draw(arrow, LiftGui.triangle(l.rowH, way, UI), UI.Led)
+		rowText(row, "Number", l.number, W, l.rowH, LED_FACE, "")
 	end
 	return { part = panel, buttons = buttons, prompts = prompts, led = screen }
 end
@@ -629,7 +672,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	local buttons = carPanel(m, "x", s.frontIn, s.out, (door.a1 + s.yIn1) / 2, z, floors)
 	-- the floor display over the doors, a gap over the door head
 	display(m, "CarDisplay", s.frontIn, s.out, { door.a0, door.a1 }, z + Plan.LIFT_DOOR_H + L.Display.gap, m.Name,
-		L.MAIN)
+		L.MAIN, floors)
 	-- the held strip round the doorway, tight round it
 	heldStrip(m, s.frontIn, s.out, { door.a0, door.a1 }, z, L.HeldStrip.w / 2, m.Name)
 	-- the inside, and its sound
@@ -678,7 +721,7 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 	end
 	for i, door in doors do
 		local screen = display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0,
-			L.CarName .. i, L.MAIN)
+			L.CarName .. i, L.MAIN, floors)
 		screen:SetAttribute("LiftFloor", floor)
 		-- the hall calls its car may come to here: its bank's at this floor, each way
 		local bank, halls = L.Banks[(i - 1) // Plan.LIFTS_PER_BANK + 1], {}

@@ -6965,16 +6965,21 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
-	-- a one-way panel's row centred): the way's arrow
-	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
-	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
-	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
-	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
-	-- than the row, the face's own line padding keeping the digit inside it
+	-- glass) with a self-lit SurfaceGui, a line per way the panel offers (the up line over the down, a one-way panel's
+	-- line centred), each one row (brief 26 item 9, the world-display rule in docs/ops/rules.md): the way's arrow and
+	-- the assigned car's number (Kit.Lifts.Numbers) after it, LiftGui.ledRows' layout. Its spacing is in Kit.Display's
+	-- Unit at the displays' resolution (Display.pps; LiftBuild scales it to led.pps, so a unit is one length in studs on
+	-- every lift display): margin inside the window's edge, rowGap between the two lines, space between the arrow and
+	-- the number. The arrow is as tall as the digits (Display.cap of their size) and every line as tall as a two-way
+	-- window's, so every LED's arrow and digit are one size; the digits as large as that fits. The number in LabelFont
+	-- at led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight)
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
-		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
-			numberWeight = "Bold", numberH = 1.2 } },
+		led = { h = 0.6, gap = 0.12, inset = 0.12, numberWeight = "Bold",
+			margin = Kit.Display.Unit, -- a unit: the window is small and its glass border (inset) frames it already
+			rowGap = Kit.Display.Unit, -- the two lines a unit apart: two rows of digits as large as the window holds
+			space = Kit.Display.Unit, -- the arrow a unit clear of its number: one reading, "▲ 3"
+		} },
 	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
 	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
 	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
@@ -7000,32 +7005,49 @@ Kit.Lifts = {
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
-	-- SurfaceGui; brief 26 item 2): at the left the car's number (Kit.Lifts.Numbers) large with a small CarUnit label
-	-- after it, a thin rule, then on the right the car's floor with a small FloorUnit after the numeral (none after G:
-	-- LiftGui.floor) and its direction arrow on the top band, the floor's Korean and English names smaller below. The
-	-- columns are shares of the screen's width. The landing display's foot (z0) is set below the table
+	-- SurfaceGui; brief 26 items 2 and 9): one row, read left to right (the user: "Text should be on 1 row, not
+	-- stacked ... There should be margin and padding between sections and within sections"; the world-display rule in
+	-- docs/ops/rules.md): the car's section, its number (Kit.Lifts.Numbers) with a small CarUnit after it; a thin rule;
+	-- the floor's section, the direction arrow (its column kept while it is hidden, so the row never moves), the floor's
+	-- figure with a small FloorUnit after a numeral (none after G: LiftGui.floor) and the floor's Korean and English
+	-- names, every text on one baseline. LiftGui.displayRow lays it out from the texts' measured widths
+	-- (LiftBuild.measure) over every live floor, every car number and every figure a ride passes, so it is the same for
+	-- every floor and never reflows. Its spacing is in Kit.Display's Unit, px of the screen's SurfaceGui (at pps):
+	-- margin inside the screen's edge, pad inside each section, ruleGap either side of the rule (equal), space between a
+	-- section's pieces, unitGap from a number to its unit. The type is one scale (type, shares of the car number's size)
+	-- as large as fits the row on the widest names and the screen's height, the car's number the largest. The landing
+	-- display's foot (z0) is set below the table
 	Display = {
 		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
-		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
-		                        -- lobby, clear under the car's ceiling (CarH)
+		h = 1.7,                -- the faceplate's height: the row read across the lobby, clear under the car's ceiling
+		                        -- (CarH)
 		t = 0.1,                -- the faceplate's glass, proud of the wall
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
-		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
-		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
-		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
-		                        -- take the rest
-		car = { 0.02, 0.14 },   -- the car number's column, the screen's full height: one large figure
-		carUnit = { 0.14, 0.25 }, -- its CarUnit label's column, on the lower part of the screen's height (unitY)
-		rule = 0.265,           -- the rule's centre between the car's side and the floor's
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: twice the signs' resolution
+		                        -- keeps the names crisp across the lobby
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside each section, all round
+		ruleGap = 2 * Kit.Display.Unit, -- either side of the rule: with pad, the car's side and the floor's equally clear
+		space = 3 * Kit.Display.Unit,  -- between a section's pieces (the arrow, the floor, the names): more than a word
+		                               -- space, so each reads as its own
+		unitGap = Kit.Display.Unit,    -- from a number to its unit: one reading, "151층", the glyphs still apart
 		ruleW = 0.03,           -- the rule's width, studs: a thin line, a few of the screen's pixels at pps
-		ruleY = { 0.12, 0.88 }, -- the rule's run, shares of the screen's height
-		arrow = { 0.28, 0.42 }, -- the arrow's column: its box (the top band tall, the arrow 1 / (1 + ArrowGlide) of it)
-		                        -- stands centred in it
-		number = { 0.42, 0.8 }, -- the floor's column, its figure against the unit's
-		unit = { 0.8, 0.9 },    -- the floor's FloorUnit column
-		unitY = { 0.5, 0.9 },   -- the small labels' (FloorUnit and CarUnit) run down their row (the top band, the screen):
-		                        -- the lower part, as a counter word sits after a numeral
-		name = { 0.28, 0.98 },  -- the names' line
+		-- the type, shares of the car number's size: the floor's figure a step under it, the units and the names one
+		-- small size
+		type = { car = 1, figure = 0.75, unit = 0.4, names = 0.4 },
+		-- LabelFont's metrics, shares of a TextSize, for the one baseline: cap, the height of a figure or capital over
+		-- the baseline (an arrow is as tall as its figures); descent, the line's foot under the baseline (a label
+		-- bottom-aligned in a box its TextSize tall has its baseline descent of the size over the box's foot). Gotham's
+		-- (GothamSSm) cap height is 0.7 of the em, rounded up so a figure's ink box is never short
+		cap = 0.72,
+		descent = 0.2,
+		textMax = 100,          -- px: Roblox's largest TextSize (an engine limit, not a choice): the type's ceiling,
+		                        -- and the size LiftBuild.measure measures at, the largest, so its rounding is least
+		-- the width model, em shares of a TextSize, where TextService cannot measure (the offline build mock; a server
+		-- whose TextService fails warns and uses it): wider than Gotham Medium's own advances (a Hangul syllable 1 em,
+		-- capitals and figures about 0.6 to 0.7, M and W about 0.85 to 0.95, a space about 0.3), so a row laid out from
+		-- it is never short of room
+		estimate = { hangul = 1.05, wide = 1, wideLetters = "MW", cap = 0.8, digit = 0.7, space = 0.35, other = 1 },
 		FloorUnit = "층",       -- after a floor's numeral (the user: "so it's clear what the numbers mean"); G has none
 		CarUnit = "호기",       -- after the car's number: the Korean term for a lift car's number (the user's)
 	},
