@@ -1040,6 +1040,10 @@ Kit.Atmosphere.Segments = {
 -- /sky's words.
 Kit.Atmosphere.Jumps = { "Sunrise", "Noon", "Golden", "Sunset", "Blue", "Night" }
 
+-- The night, by its keys: from the `from` key's start (dusk: Blue, when the street lamps light; Kit.Atmosphere.DayNight)
+-- to the `to` key's (dawn: Dawn, its mirror about noon), within one cycle (the server asserts it). The showers fall in it (Rain.night) and an event night's own event runs through it (EventNights).
+Kit.Atmosphere.Night = { from = "Blue", to = "Dawn" }
+
 -- The moonrise (DECISIONS 5d-22). The Lighting test measured the moon's directional light switching on at once,
 -- at full strength with hard shadows, somewhere between ClockTime 19.20 and 19.23 (call it 19.21). So SkyCycle
 -- takes Lighting.Brightness (the light's only strength) to 0 across that whole bracket, whichever moment it switches
@@ -1109,7 +1113,7 @@ Kit.Atmosphere.Rain = {
 	chance = 0.35,                                   -- a shower in about one night in three (the user)
 	length = { min = 4 * MINUTE, max = 6 * MINUTE }, -- seconds from RainStart to RainEnd: about five of the night's
 	                                                 -- seven minutes
-	night = { from = "Blue", to = "Dawn" },          -- the night: a shower fades in from `from` at the earliest and
+	night = Kit.Atmosphere.Night,                    -- the night: a shower fades in from `from` at the earliest and
 	                                                 -- is dry by `to` (the server asserts the longest fits)
 	inS = 45,                                        -- seconds to fade in
 	outS = 45,                                       -- seconds to fade out
@@ -1270,6 +1274,26 @@ Kit.Atmosphere.Banner = {
 -- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
 -- off, it puts back what it kept. `on` and `off` are the request's values ("/event" alone flips it)
 Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
+
+-- Event nights (phase 5q, brief 18 §5 items 12 and 15): every Cadence-th night of the server's clock (night numbers
+-- from 1, counted from CycleStart, so nights 3, 6, 9 ...) is an event night. At its dusk (Kit.Atmosphere.Night's
+-- `from`) the server turns the event mode on itself, through StaffRules.event as a staff event, but leaving the sky
+-- cue as it is (the cycle is already at night), and every player's Banner shows `Banner`; at its dawn (`to`) the
+-- event ends and puts back what it kept. While it runs it is locked: the server refuses the requests named in Locks
+-- (the event toggle and the crowd level) from staff, and sets SkySync's LockAttribute true for the STAFF panel's CROWD
+-- row, which shows `Reason` (both published on the Panel as EventLock and EventLockReason). A staff event already on
+-- at an event night's dusk is taken over and ends at that dawn; one started on another night runs until staff end
+-- it. The count runs on whatever staff do. The server checks the clock every `tick` seconds.
+Kit.Atmosphere.EventNights = {
+	Cadence = 3,                                     -- every third night (the user)
+	Banner = "EVENT NIGHT at DALBIT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
+	LockAttribute = "EventLocked",                   -- SkySync's: true while an event night's own event runs
+	Reason = "EVENT NIGHT: LOCKED UNTIL DAWN",       -- why the CROWD row is refused while locked
+	Locks = { "Crowd", "Event" },                    -- the staff requests refused while locked
+	tick = 1,                                        -- seconds between the server's checks of the clock
+}
+Kit.Atmosphere.Attributes[Kit.Atmosphere.EventNights.LockAttribute] =
+	"true while an event night's own event runs (Kit.Atmosphere.EventNights): the CROWD row is locked; else false"
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -6641,6 +6665,8 @@ do
 	assert(Kit.Npc.CrowdScale[E.crowd], "Kit.Atmosphere.Event.crowd: not a crowd level")
 	assert(table.find(Kit.Atmosphere.Jumps, E.sky), "Kit.Atmosphere.Event.sky: not a jump")
 	P.EventOn, P.EventOff = E.on, E.off
+	-- the event night's lock: SkySync's attribute naming it and the reason the CROWD row shows while it is set
+	P.EventLock, P.EventLockReason = Kit.Atmosphere.EventNights.LockAttribute, Kit.Atmosphere.EventNights.Reason
 	P.BannerMax = Kit.Atmosphere.Banner.Max
 	-- the banner's scale by the viewport's height: the panel's
 	for _, name in { "ReferenceHeight", "MinScale", "MaxScale", "DisplayOrder" } do
