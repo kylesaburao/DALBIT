@@ -29,6 +29,11 @@
 --   B2B.passed(times, t)                          -- how many of the sorted times are at or before t
 --   B2B.nextPrimary(current, n)                   -- the DJ after current of n
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
+--   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
+--                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
+--   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
+--                                                 -- or a waiting spot's side; Hina first): Hina at the deck at once,
+--                                                 -- whoever held it (mid-handover too) on the waiting spot she left
 --   B2B.route(start, side, plan, cfg)             -- a B2B DJ's way between the service lift and its waiting spot on
 --                                                 -- side `side` (1 south, 2 north): plan points { x, y, walk, face },
 --                                                 -- from start ({ x, y }: in front of the lower service lift's door)
@@ -180,6 +185,25 @@ end
 
 function B2B.primaryAt(times: { number }, t: number, first: number, n: number): number
 	return (first - 1 + B2B.passed(times, t)) % n + 1
+end
+
+function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number
+	if not eventOn or n <= 1 then
+		return 1
+	end
+	return scheduled
+end
+
+function B2B.eventOff<S>(slots: { S }, deck: S): { S }
+	local out = table.clone(slots)
+	if out[1] ~= deck then
+		local holder = table.find(out, deck)
+		if holder then
+			out[holder] = out[1]
+		end
+		out[1] = deck
+	end
+	return out
 end
 
 local function target(plan, name: string): { number }

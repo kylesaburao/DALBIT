@@ -5473,11 +5473,13 @@ for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
--- DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary
+-- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
+-- DjPrimary and nobody else's is
 Kit.ClubLife.Client.DjRole = "DjRole"
 Kit.ClubLife.Client.DjPrimary = "Primary"
 Kit.ClubLife.Client.DjHype = "Hype"
 Kit.ClubLife.Client.DjStint = "Stint"
+Kit.ClubLife.Client.DjLeaving = "Leaving"
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is

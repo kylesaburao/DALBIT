@@ -132,7 +132,7 @@ end
 local function worldDir(d)
 	return Kit.world(d[1], d[2], 0) - Kit.world(0, 0, 0)
 end
-local crowd = worldDir(B.Facing)
+local boothFacing = worldDir(B.Facing)
 local djFeet = djSpot(B.Deck)
 local pitCenter = Kit.world(pitX, pitY, zPit)
 
@@ -200,8 +200,15 @@ if clubState:GetAttribute(EVENT.count) == nil then
 	clubState:SetAttribute(EVENT.count, 0)
 end
 local eventOn = clubState:GetAttribute(EVENT.event) == true
+local eventGen = 0 -- counts the event's changes: a handover under way gives up when it moves on
+local onEventEnd -- the B2B's (eventEnded, below): Hina takes the deck at once
 clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
+	local was = eventOn
 	eventOn = clubState:GetAttribute(EVENT.event) == true
+	eventGen += 1
+	if was and not eventOn and onEventEnd then
+		task.spawn(onEventEnd)
+	end
 end)
 -- the club's drop signal (Kit.ClubLife.DropSignal), made when missing; its listeners keep it across a restart of
 -- this script
@@ -616,7 +623,7 @@ end
 -- ---------------------------------------------------------------- the DJs
 local CL = C.Client
 local SECONDS_A_MINUTE = 60 -- a BPM's minute, for a beat period
-local PRIMARY, HYPE, STINT = CL.DjPrimary, CL.DjHype, CL.DjStint
+local PRIMARY, HYPE, STINT, LEAVING = CL.DjPrimary, CL.DjHype, CL.DjStint, CL.DjLeaving
 
 local function setRole(npc, role)
 	npc.role = role
@@ -646,7 +653,7 @@ local function djLoop(npc)
 	animate(npc)
 	local current, acting, stop, nextReact = nil, nil, 0, 0
 	while npc.model.Parent do
-		if npc.moving or npc.role == nil then
+		if npc.moving or npc.role == nil or npc.role == LEAVING then
 			-- walking, or on its way in or out: the walk animates it
 			acting = nil
 		else
@@ -689,6 +696,8 @@ end
 -- rate, facing the way it goes, or the world direction face throughout when given (a sidestep: the booth is narrower
 -- than a body is wide); then it faces the pit. Its root is anchored: it moves by CFrame.
 local function djWalk(npc, pts, face)
+	local id = (npc.walkId or 0) + 1 -- a later walk (cancelWalk) supersedes this one
+	npc.walkId = id
 	npc.moving = true
 	setAction(npc, nil)
 	local name, rate = NpcBody.gait(C.WalkSpeed, npc.humanoid.HipHeight / C.StrideHipHeight, false, npc.cfg)
@@ -706,8 +715,12 @@ local function djWalk(npc, pts, face)
 			npc.root.CFrame = CFrame.lookAt(a, a + dir) + up
 			local tween = TweenService:Create(npc.root, TweenInfo.new(d / C.WalkSpeed, Enum.EasingStyle.Linear),
 				{ CFrame = CFrame.lookAt(b, b + dir) + up })
+			npc.tween = tween
 			tween:Play()
 			tween.Completed:Wait()
+			if npc.walkId ~= id then
+				return
+			end
 		end
 	end
 	if npc.model.Parent then
@@ -715,6 +728,15 @@ local function djWalk(npc, pts, face)
 	end
 	NpcBody.setBase(npc, "Idle")
 	npc.moving = false
+end
+
+-- stop a DJ's scripted walk where it is (the walk returns; the next one takes over)
+local function cancelWalk(npc)
+	npc.walkId = (npc.walkId or 0) + 1
+	if npc.tween then
+		npc.tween:Cancel()
+		npc.tween = nil
+	end
 end
 
 -- run each walk at once and wait for them all
@@ -771,19 +793,81 @@ local function handover(to)
 		return
 	end
 	endStint()
+	local gen = eventGen
 	local side, deck = inc.slot, B.Deck
 	local wait = B.Wait[side]
 	local behind = { B.Back, deck[2] }
-	djWalk(out, { djSpot(deck), djSpot(behind) }, crowd)
+	djWalk(out, { djSpot(deck), djSpot(behind) }, boothFacing)
+	if gen ~= eventGen then
+		return -- the event changed under it (eventEnded takes over)
+	end
 	djWalks({
-		{ inc, { djSpot(wait), djSpot(deck) }, crowd },
-		{ out, { djSpot(behind), djSpot({ B.Back, wait[2] }), djSpot(wait) }, crowd },
+		{ inc, { djSpot(wait), djSpot(deck) }, boothFacing },
+		{ out, { djSpot(behind), djSpot({ B.Back, wait[2] }), djSpot(wait) }, boothFacing },
 	})
+	if gen ~= eventGen then
+		return
+	end
 	inc.slot, out.slot = DECK, side
 	setRole(inc, PRIMARY)
 	setRole(out, HYPE)
 	primary = to
 end
+
+-- a DJ's feet now, as plan (x, y)
+local origin, east, north = Kit.world(0, 0, 0), worldDir({ 1, 0 }), worldDir({ 0, 1 })
+local function feetPlan(npc)
+	local v = npc.root.Position - origin
+	return { v:Dot(east), v:Dot(north) }
+end
+
+-- The event ends (B2B.primaryFor, B2B.eventOff): Hina is primary at once, whatever the rotation was; any stint ends
+-- and any handover under way stops where it is; the B2B DJs are Leaving. The one holding the deck steps back to the
+-- back line and, with the others, sidesteps along it to its waiting spot (the one Hina leaves), facing the crowd, while
+-- Hina sidesteps to the deck once the deck's holder is clear of it; then their trips take them out.
+local function eventEnded()
+	if #djs == 0 then
+		return
+	end
+	endStint()
+	local slots = {}
+	for i, d in djs do
+		slots[i] = d.slot
+		cancelWalk(d)
+	end
+	local after = B2B.eventOff(slots, DECK)
+	primary = B2B.primaryFor(false, primary, #djs)
+	local hina, clear = djs[1], 0
+	setRole(hina, PRIMARY)
+	for i, d in djs do
+		if i > 1 then
+			setRole(d, LEAVING)
+			local at, wait = feetPlan(d), B.Wait[after[i]]
+			if slots[i] == DECK then
+				clear = math.abs(B.Back - at[1]) / C.WalkSpeed
+			end
+			d.slot = after[i]
+			if math.abs(at[1] - wait[1]) + math.abs(at[2] - wait[2]) > 0 then
+				task.spawn(djWalk, d, { djSpot(at), djSpot({ B.Back, at[2] }), djSpot({ B.Back, wait[2] }), djSpot(wait) },
+					boothFacing)
+			else
+				NpcBody.setBase(d, "Idle")
+				d.moving = false
+			end
+		end
+	end
+	hina.slot = DECK
+	local at = feetPlan(hina)
+	if math.abs(at[1] - B.Deck[1]) + math.abs(at[2] - B.Deck[2]) > 0 then
+		hina.moving = true
+		task.wait(clear)
+		djWalk(hina, { djSpot(at), djSpot(B.Deck) }, boothFacing)
+	else
+		NpcBody.setBase(hina, "Idle")
+		hina.moving = false
+	end
+end
+onEventEnd = eventEnded
 
 -- the ECLIPSE set's player (Kit.ClubLife.SoundZone's, named by its playlist's first key), found again after a
 -- Building swap; and where its track is: key, seconds into it (Transport.at: GetServerTimeNow() - TrackStart, or
@@ -1001,7 +1085,7 @@ local function trip(look, side)
 				if primary > booth then
 					primary -= 1
 				end
-				setRole(npc, nil)
+				setRole(npc, LEAVING)
 			end
 			local inward = want == "booth" or (want == "lounge" and pos < VESTIBULE)
 			local to, walk, face = B2B.leg(route, pos, inward)
@@ -1121,9 +1205,9 @@ local function b2bLoop(b2bLooks)
 		else
 			track = nil
 			clock = CueClock.new()
-			if #djs > 1 then
-				endStint()
-				handover(1)
+			-- off the event nobody but Hina is primary (eventEnded runs on the change; this catches a start without one)
+			if B2B.primaryFor(false, primary, #djs) ~= primary then
+				eventEnded()
 			end
 		end
 		task.wait(C.Tick)
