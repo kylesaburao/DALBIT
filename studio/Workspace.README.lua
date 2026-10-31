@@ -559,7 +559,15 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (HWA_LOUVRES) in its underside and the seven trench
                   downlights flush in it between them. Twenty-one square
                   stools with backs a side (COMMUNAL_STOOLS,
-                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. Both lanes
+                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. The trench
+                  grills as eleven sections (Kit.Grills; brief 22 item 7),
+                  one per NPC seat group (SeatGroups.rows over
+                  Kit.Npc.CommunalRun): an invisible Part on the grate
+                  tagged DalbitGrill (GrillKey Communal_1 to 11 west to
+                  east, GrillSize Trench) holding its seats (a Seats
+                  ObjectValue to a SeatList Folder) and its tablet's place
+                  (TabletAt, on the south edge); each setting piece carries
+                  SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
                   room fronts). A place at every stool and the shared
                   spread between them, beef and pork along the grate.
@@ -3355,7 +3363,7 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1604 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 584
              (counter, ember trench, the duct with its louvres, 42 stools;
              places, the shared spread, meat), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
