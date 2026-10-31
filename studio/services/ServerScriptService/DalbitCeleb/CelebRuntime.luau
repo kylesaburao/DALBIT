@@ -305,7 +305,8 @@ function CelebRuntime.new(deps)
 				table.insert(members, player.Character)
 			end
 		end
-		local handle = origin and deps.toast(origin, members, { anim = cfg.ToastAnim, clink = true, key = key })
+		-- the animation by its id (Toast.start's opts.anim); the clink is the toast's own (its bound default)
+		local handle = origin and deps.toast(origin, members, { anim = cfg.ToastId, key = key })
 		if not handle then
 			for _, v in withVisits do
 				v.handle.play(cfg.ToastAnim)

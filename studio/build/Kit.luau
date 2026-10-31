@@ -10798,6 +10798,9 @@ end
 for name in Kit.Celeb.Once do
 	Kit.Npc.Once[name] = true
 end
+-- the meeting's toast's animation as builder2's Toast.start takes it (opts.anim: an id): ToastAnim's in Kit.Npc.Anim
+Kit.Celeb.ToastId = Kit.Npc.Anim[Kit.Celeb.ToastAnim]
+assert(type(Kit.Celeb.ToastId) == "number", "Kit.Celeb.ToastAnim: no id in Kit.Npc.Anim")
 
 
 -- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========

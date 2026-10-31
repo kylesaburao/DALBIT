@@ -50,7 +50,8 @@ against them in its offline tests.
    defaults to "Toast". At the cue every toast fires ServerStorage.DalbitFood.ToastDone
    (key, players, count, kind), which 6c pays out on. The champagne tower's pour calls it
    with the VIP booth's Seats, kind "Tower" and the booth's key; celebrities toasting
-   (57, 72) call it too. builder2's contract: docs/detail-notes/6b/interfaces.md on b2-food.
+   (57, 72) call it too, with opts.anim the Toast animation's id (Kit.Celeb.ToastId, from
+   Kit.Npc.Anim) and the clink left to the toast's bound default. builder2's contract: docs/detail-notes/6b/interfaces.md on b2-food.
 6. Held items. Attributes on the character model: HeldItem (the menu item key, or absent),
    HeldKind ("Glass", "Bottle", "Food", or "Card" for the photocards) and SipAt (the server
    time of the last sip or bite; its change interrupts the dance move). The held model is
