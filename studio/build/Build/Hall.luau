@@ -907,12 +907,12 @@ function Hall.seokdeung(m, c, zFloor, side, zBed)
 	return m, seokdeung(m, { c[1] - h, c[2] - h, c[1] + h, c[2] + h }, zFloor, zBed or zFloor)
 end
 
--- The hanji field and the moon on the core's south face. The field: glow sheets on the wall (their Panel lights
--- toward the hall; the moon's bay dark), the hanji at the grid's mid-depth and the oak grid (Kit.run); the grid and
--- hanji are wall cladding, locked (DECISIONS 5s-3), the lit sheets not. The moon (item 23, round and backlit, a
--- README section 8 exception): Build/Moon's moon jar on a dark mount off the grid, its upper base carrying the Moon
--- light toward the hall like the light shaft's; art with a light,
--- unlocked. zFloor, zTop, zMoon: Hall.hanji's (default the main floor's); exported for the G lobby hall.
+-- The hanji field and the moon on the core's south face. The field: glow sheets on the wall (their Panel lights toward
+-- the hall; the moon's bay dark), the hanji at the grid's mid-depth and the oak grid (Kit.run); the grid and hanji are
+-- wall cladding, locked (DECISIONS 5s-3), the lit sheets not. The moon (item 23, round and backlit, a README section 8
+-- exception): Build/Moon's moon jar in its bezel on a dark mount off the grid, sized (MOON_R) so the bezel clears the
+-- bay's oak members by MOON_CLEAR, its upper base carrying the Moon light toward the hall like the light shaft's; art
+-- with a light, unlocked. zFloor, zTop, zMoon: Hall.hanji's (default the main floor's); exported for the G lobby hall.
 function Hall.moonField(f, zFloor, zTop, zMoon)
 	local H = Hall.hanji(zFloor, zTop, zMoon)
 	local face = H.face
@@ -933,7 +933,7 @@ function Hall.moonField(f, zFloor, zTop, zMoon)
 	end
 	flush(f)
 	m, flush = Kit.chunk("Moon")
-	local R = D.MOON_D / 2
+	local R = D.MOON_R
 	local x, zc = D.MOON_X, (H.moon[3] + H.moon[4]) / 2
 	local yBack = face - d - D.MOON_GAP
 	local yFront = yBack - D.MOON_T

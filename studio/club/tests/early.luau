@@ -1,0 +1,124 @@
+-- Offline tests for the B2B DJs' early arrivals (the pure module studio/club/EarlyDjs.luau): the draw inside the
+-- window, the lead, a server starting inside it, a jump of the sky clock, a held sky, the dark night, a cancelled
+-- night and early arrivals off. Run from the repo root:
+--     luau studio/club/tests/early.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The cfg and the
+-- random numbers are the tests' own, so the expectations don't move when Kit is tuned.
+local EarlyDjs = require("../EarlyDjs")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a, b, what: string)
+	if a ~= b then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+
+local CFG = { EarlyChance = 0.4, EarlyWindow = { 100, 300 } }
+
+-- a scripted rng: NextNumber() takes the next of `draws`; NextNumber(a, b) maps it into [a, b]
+local function rng(draws: { number })
+	local i = 0
+	return {
+		NextNumber = function(_, a: number?, b: number?)
+			i += 1
+			local u = draws[(i - 1) % #draws + 1]
+			return if a and b then a + (b - a) * u else u
+		end,
+	}
+end
+
+local function both(w)
+	return tostring(w[1]) .. "," .. tostring(w[2])
+end
+
+test("outside the window nobody is early, and nothing is drawn", function()
+	local s = EarlyDjs.new()
+	eq(both(EarlyDjs.step(s, 1000, false, rng({ 0 }), CFG, 2)), "false,false", "far off")
+	eq(s.leads, nil, "no draw")
+end)
+
+test("inside the window: a DJ drawn early comes at its lead, one drawn not stays away", function()
+	local s = EarlyDjs.new()
+	-- DJ 1: 0.1 < 0.4, early, lead 100 + 200 * 0.5 = 200; DJ 2: 0.9, not early
+	local r = rng({ 0.1, 0.5, 0.9 })
+	eq(both(EarlyDjs.step(s, 290, false, r, CFG, 2)), "false,false", "before the lead")
+	eq(both(EarlyDjs.step(s, 200, false, r, CFG, 2)), "true,false", "at the lead")
+	eq(both(EarlyDjs.step(s, 50, false, r, CFG, 2)), "true,false", "after")
+end)
+
+test("the draw is made once a night: a held sky or a long wait changes nothing", function()
+	local s = EarlyDjs.new()
+	local r = rng({ 0.1, 0.5, 0.1, 0.5 })
+	EarlyDjs.step(s, 250, false, r, CFG, 2)
+	local first = s.leads
+	for _ = 1, 5 do
+		EarlyDjs.step(s, 250, false, rng({ 0.99 }), CFG, 2) -- frozen while the sky is held
+	end
+	eq(s.leads, first, "kept")
+end)
+
+test("a server starting inside the window brings an early DJ at once when its lead has passed", function()
+	local s = EarlyDjs.new()
+	eq(both(EarlyDjs.step(s, 120, false, rng({ 0.1, 0.5, 0.1, 0.9 }), CFG, 2)), "true,true", "both due at once")
+end)
+
+test("a jump of the sky clock: past the lead brings it, back out of the window sends it away and redraws", function()
+	local s = EarlyDjs.new()
+	local r = rng({ 0.1, 0.5, 0.9 })
+	eq(both(EarlyDjs.step(s, 290, false, r, CFG, 2)), "false,false", "drawn")
+	eq(both(EarlyDjs.step(s, 10, false, r, CFG, 2)), "true,false", "jumped past the lead")
+	eq(both(EarlyDjs.step(s, 5000, false, r, CFG, 2)), "false,false", "jumped back out")
+	eq(s.leads, nil, "forgotten")
+end)
+
+test("through the dark night an early DJ stays; a cancelled night sends it away", function()
+	local s = EarlyDjs.new()
+	local r = rng({ 0.1, 0.5, 0.9 })
+	EarlyDjs.step(s, 150, false, r, CFG, 2)
+	eq(both(EarlyDjs.step(s, 0, false, r, CFG, 2)), "true,false", "dark, the event on")
+	eq(both(EarlyDjs.step(s, 0, true, r, CFG, 2)), "false,false", "cancelled")
+end)
+
+test("unknown (no night clock): early arrivals off", function()
+	local s = EarlyDjs.new()
+	EarlyDjs.step(s, 150, false, rng({ 0.1, 0.5 }), CFG, 2)
+	eq(both(EarlyDjs.step(s, nil, false, rng({ 0.1 }), CFG, 2)), "false,false", "off")
+	eq(s.leads, nil, "forgotten")
+end)
+
+test("about EarlyChance of the DJs are early over many nights", function()
+	-- a seeded generator (the command line has no Random): a linear congruential one
+	local seed = 7
+	local r = {
+		NextNumber = function(_, a: number?, b: number?)
+			seed = (seed * 1103515245 + 12345) % 2147483648
+			local u = seed / 2147483648
+			return if a and b then a + (b - a) * u else u
+		end,
+	}
+	local early, nights = 0, 2000
+	for _ = 1, nights do
+		local s = EarlyDjs.new()
+		local w = EarlyDjs.step(s, 0, false, r, CFG, 2)
+		early += (if w[1] then 1 else 0) + (if w[2] then 1 else 0)
+	end
+	local share = early / (2 * nights)
+	eq(math.abs(share - CFG.EarlyChance) < 0.05, true, "share " .. share)
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error(#failed .. " early arrival test(s) failed: " .. table.concat(failed, "; "))
+end
