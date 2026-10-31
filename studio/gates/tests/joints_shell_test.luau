@@ -1027,13 +1027,17 @@ if old then
 	local glassN = by["MonolithicStair.VoidBalustrade.Glass"] and by["MonolithicStair.VoidBalustrade.Glass"].n or 0
 	local shoeN = by["MonolithicStair.VoidBalustrade.Shoe"] and by["MonolithicStair.VoidBalustrade.Shoe"].n or 0
 	-- the landing U: every member a riser lower at its foot, the west one ending at GUARD_JOINT_W and
-	-- the east one at GUARD_JOINT_E (from LANDING_N), nothing else
+	-- the east one at GUARD_JOINT_E (from LANDING_N), the west outer plane COPLANAR_SET west (off the slab's and the
+	-- HWA ceiling's edge faces, DECISIONS j0-5), nothing else
 	local landing = by["MonolithicStair.Guards.Landing"]
 	local landingOk = landing and landing.n == 3
 	for _, c in changed do
 		if c.name == "MonolithicStair.Guards.Landing" then
 			local d = c.d
-			landingOk = landingOk and near(d[3], -Plan.STAIR_RISER) and near(d[1], 0) and near(d[2], 0) and near(d[4], 0)
+			local function west(v)
+				return near(v, 0) or near(v, -D.COPLANAR_SET)
+			end
+			landingOk = landingOk and near(d[3], -Plan.STAIR_RISER) and west(d[1]) and near(d[2], 0) and west(d[4])
 				and near(d[6], 0) and (near(d[5], 0) or near(d[5], Plan.GUARD_JOINT_W - Plan.LANDING_N)
 				or near(d[5], Plan.GUARD_JOINT_E - Plan.LANDING_N))
 		end
@@ -1054,7 +1058,7 @@ if old then
 		and unpaired[2] == "new MonolithicStair.Guards.WestFlightInnerEnd" and onGrid(changed, function(n)
 			return string.find(n, "Flight") ~= nil or string.find(n, "Landing") ~= nil or n == "MonolithicStair.WestWaist"
 		end), "stair footprints: only the sloped guards, the landing U (a riser lower, its ends on the guard "
-		.. "joints), the balustrade's glass at three corners, its SE shoe and the west waist (COPLANAR_SET in from "
+		.. "joints, its west plane COPLANAR_SET west), the balustrade's glass at three corners, its SE shoe and the west waist (COPLANAR_SET in from "
 		.. "the steps' sides) move; the new blocks are the inner guards' end and start pieces")
 	local fa, fb = facade(old.Facade), facade(Facade)
 	changed, unpaired = footprintChanges(partRecords(fa), partRecords(fb), nm)
