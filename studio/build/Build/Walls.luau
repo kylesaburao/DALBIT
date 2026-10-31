@@ -131,8 +131,11 @@ end
 --             it lies flat against the wall face on `side` (+1/-1 across the wall)
 --             beyond that jamb, clear of the opening and the route through it
 --   "pocket"  two leaves slid into the wall beside the opening, wholly in its pockets
---   "closed"  `leaves` leaves (default 1) filling the opening at the wall's centre line
--- Returns m and the list of leaves.
+--   "closed"  `leaves` leaves (default 1) filling the opening at the wall's centre line, JOINT
+--             apart; with opts.seam (Kit.Lifts.Seam: name, w, d, finish) seam.w apart, each
+--             gap filled by a seam.name strip of seam.finish on the leaf before it, seam.d back
+--             from both of the leaves' faces: a dark reveal with no sightline through
+-- Returns m and the list of leaves, then the seam strips.
 function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
 	opts = opts or {}
 	local t = D.LEAF_T
@@ -152,11 +155,20 @@ function Walls.door(m, name, kind, w, a0, a1, zFloor, finish, opts)
 		table.insert(leaves, onAxis(m, name, w.axis, a0 - half - e, a0 - e, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
 		table.insert(leaves, onAxis(m, name, w.axis, a1 + e, a1 + half + e, mid - t / 2, mid + t / 2, zFloor, zTop, finish))
 	else
-		local n = opts.leaves or 1
+		local n, seam = opts.leaves or 1, opts.seam
+		local gap = if seam then seam.w else D.JOINT
 		local step = (a1 - a0) / n
 		for i = 0, n - 1 do
 			table.insert(leaves, onAxis(m, name, w.axis, a0 + i * step,
-				a0 + (i + 1) * step - (i < n - 1 and D.JOINT or 0), mid - t / 2, mid + t / 2, zFloor, zTop, finish))
+				a0 + (i + 1) * step - (i < n - 1 and gap or 0), mid - t / 2, mid + t / 2, zFloor, zTop, finish))
+		end
+		if seam then
+			local c = t / 2 - seam.d
+			for i = 1, n - 1 do
+				local e = a0 + i * step
+				table.insert(leaves, onAxis(m, seam.name, w.axis, e - gap, e, mid - c, mid + c, zFloor, zTop,
+					seam.finish, { decor = true }))
+			end
 		end
 	end
 	return m, leaves
