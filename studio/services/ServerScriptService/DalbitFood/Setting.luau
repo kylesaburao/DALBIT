@@ -7,8 +7,8 @@
 --   (FoodModels.sojuGlass, empty: FoodKind Glass, Fill 0) on the left toward the grill and the dipping dish on the left
 --   toward the diner (SettingModels); a place that does not fit so takes its side pieces to the other side;
 --   the centre once: the tongs and scissors on their rest, the banchan dishes (FoodModels.banchan: FoodKind Banchan,
---   FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, TrenchBanchan for every TrenchStools stools
---   at a trench section) and the lettuce basket, each in the free spot nearest the grill.
+--   FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a 2-top, TrenchBanchan for
+--   every TrenchStools stools at a trench section) and the lettuce basket, each in the free spot nearest the grill.
 -- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; the table's free
 -- spots (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and
 -- Setting.spot hands them to the delivered food. When the sitting ends everything laid goes, the spots free, and every
@@ -455,9 +455,12 @@ local function layCentre(s: State, key: string, layout)
 		table.insert(missing, "ToolRest")
 	end
 	local x, y, z, yaw
+	local seats = #m.Tables.seatsOf(key)
 	local n = cfg.Banchan
 	if m.Tables.size(key) == m.Kit.Grills.Communal.Size then
-		n = math.ceil(#m.Tables.seatsOf(key) * cfg.TrenchBanchan / cfg.TrenchStools)
+		n = math.ceil(seats * cfg.TrenchBanchan / cfg.TrenchStools)
+	elseif seats <= cfg.SmallSeats then
+		n = cfg.SmallBanchan
 	end
 	local foods = m.Kit.Finish.Banchan
 	local rng = Random.new(#key)

@@ -9036,6 +9036,10 @@ Kit.Food.Setting = {
 	-- the centre: Banchan dishes at a table; at the communal trench TrenchBanchan dishes for every TrenchStools stools
 	-- (decision 43: "banchan every few stools"; the user, brief 22 item 15: 3 for 2)
 	Banchan = 6,
+	-- a table of at most SmallSeats seats takes SmallBanchan (the user, brief 22 item 21: a 2-top's top fits 3 standard
+	-- dishes beside the tool tray and the basket)
+	SmallSeats = 2,
+	SmallBanchan = 3,
 	TrenchBanchan = 3,
 	TrenchStools = 2,
 	BanchanItem = Kit.Food.Table.KitchenClass.Banchan, -- the FoodItem of the setting's dishes (an NPC refill's item)
