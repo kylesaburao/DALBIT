@@ -8415,6 +8415,9 @@ Kit.Streets = {
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
+	MannersOff = "MannersOff_street", -- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, true, has every
+	                            -- street walk walk as before brief 24 (NpcWalk.walkTo's legacy), read at each piece: off
+	                            -- unless a Play run sets it, for an A/B of the manners on the street
 }
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side

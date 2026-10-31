@@ -13,8 +13,10 @@
 --                                    -- the walk stops where it is once it answers false; direct: with no path, walk
 --                                    -- straight to goal instead of giving up (unplanned); opts (optional table):
 --                                    -- manners (default true; false for an exact scripted move: a booth slide's step,
---                                    -- lift boarding, a DJ's booth sidestep) and party (a NpcWalk.party handle: walk
---                                    -- in its formation, below)
+--                                    -- lift boarding, a DJ's booth sidestep), party (a NpcWalk.party handle: walk
+--                                    -- in its formation, below) and legacy (true: walk as before brief 24, for an A/B
+--                                    -- Play run: no manners, no sight gate, no room gate on a player sidestep, a new
+--                                    -- waypoint counted as progress, no wider plan or step back)
 --   NpcWalk.party(members, opts)     -- a handle for one walk a party takes together: members (npc records, the first
 --                                    -- leads) each call walkTo with opts.party = it, from their own threads, to their
 --                                    -- own goals (one table's seats, one set of spots); opts: seed (a number: the
@@ -27,6 +29,11 @@
 --   NpcWalk.advance(points, index, at, cfg, sees) -- the waypoint to head for from at (pure): on past each one within
 --                                    -- WaypointLookahead whose next one sees(p) answers in sight, else held on it until
 --                                    -- within WaypointReach; and whether it was held
+--   NpcWalk.progressLegacy(st, index, d, cfg) -- the progress rule before brief 24 (pure): a new waypoint, or
+--                                    -- ProgressMin closer to this one
+--   NpcWalk.pocket(points, from, goal, cfg, fits) -- whether a path has a waypoint without a body's room (pure), past
+--                                    -- WaypointLookahead from from and goal
+--   NpcWalk.stepBack(npc, p)         -- a plain walk onto a waypoint passed, StandTime at most
 --   NpcWalk.progress(st, index, d, g, cfg) -- whether a walk update made progress (pure; st is the walk's record):
 --                                    -- ProgressMin closer to its waypoint (d) since that waypoint's first update, or
 --                                    -- ProgressMin closer to its goal (g) since the last progress; a new waypoint
@@ -73,8 +80,12 @@
 -- CanCollide, past bodies) reaches the next one at the same height, so it walks through the path's waypoints without
 -- stopping at any and never heads for one through a glass guard (counted as sightHolds; held, it moves on within
 -- WaypointReach); only goal is reached within reach. A walker with no progress (NpcWalk.progress) for BlockedTime
--- re-plans. It gives up only when it is truly stuck: no path (a direct walk walks straight instead), or no progress
--- for StuckTime (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking;
+-- re-plans. A walk with manners whose plan passes through a pocket narrower than a body (NpcWalk.pocket: the strip
+-- behind the hall's vase plinths, which the navmesh's coarse voxels can pass) plans again with an agent Manners.Body
+-- wider, kept when that finds a path (counted as widened). A re-plan that finds no path (the walker pushed or steered
+-- off the navmesh) first steps back onto the last waypoint it passed, once a walk, and plans again (stepBacks). It
+-- gives up only when it is truly stuck: no path (a direct walk walks straight instead), or no progress for StuckTime
+-- (one clock across its re-plans). However long a walk takes, a walker making progress keeps walking;
 -- nothing here moves an NPC without walking except setOnto, which callers use only after a walk gave up, and slide,
 -- which moves a sitter along a bench. It steps AvoidStep aside from the nearest player within AvoidRadius ahead of it
 -- (the dot product over AvoidCone) when that step fits (else counted as sidestepRefused). It updates every Tick seconds.
@@ -138,7 +149,7 @@
 -- manners' and parties' (each also per group): sidesteps, yields and follows (a walker starting to step round a body,
 -- to give way to a carrier, or to slow behind a slower walker), crowd (senses in a crowd zone), plain (steering dropped
 -- for the plain path), narrowed (a party's layout narrowing), released (members leaving the formation), stalls
--- (members wedged in the formation), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
+-- (members wedged in the formation), widened and stepBacks (above), sightHolds (a waypoint held for want of sight of the next) and sidestepRefused
 -- (steered targets turning to no room, a member's aim losing its way, player sidesteps without room).
 --
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
@@ -185,6 +196,8 @@ NpcWalk.stats = {
 	sightHolds = 0,
 	sidestepRefused = 0,
 	stalls = 0,
+	widened = 0,
+	stepBacks = 0,
 }
 
 -- every seat's floorBy points, as found
@@ -514,9 +527,9 @@ function NpcWalk.slide(npc, from, to, path): boolean
 	return npc.humanoid.SeatPart == to
 end
 
-function NpcWalk.newPath(cfg)
+function NpcWalk.newPath(cfg, radius: number?)
 	return PathfindingService:CreatePath({
-		AgentRadius = cfg.AgentRadius,
+		AgentRadius = radius or cfg.AgentRadius,
 		AgentHeight = cfg.AgentHeight,
 		WaypointSpacing = cfg.WaypointSpacing,
 		AgentCanJump = false,
@@ -537,7 +550,7 @@ function NpcWalk.waypoints(cfg, from, to)
 end
 
 -- a step aside from the nearest player within AvoidRadius ahead of the walker, or nil
-function NpcWalk.sidestep(npc, toward)
+function NpcWalk.sidestep(npc, toward, legacy: boolean?)
 	local cfg = npc.cfg
 	local pos = flat(npc.root.Position)
 	local dir = flat(toward) - pos
@@ -561,7 +574,7 @@ function NpcWalk.sidestep(npc, toward)
 		side = -side
 	end
 	local target = npc.root.Position + side * cfg.AvoidStep + dir
-	if not NpcWalk.fits(target, npc.root.Position.Y - NpcBody.rootHeight(npc), cfg) then
+	if not legacy and not NpcWalk.fits(target, npc.root.Position.Y - NpcBody.rootHeight(npc), cfg) then
 		NpcWalk.count("sidestepRefused", npc.group)
 		return nil
 	end
@@ -630,6 +643,44 @@ function NpcWalk.progress(st, index: number, d: number, g: number, cfg): boolean
 		st.goal, gained = g, true
 	end
 	return gained
+end
+
+-- the progress rule before brief 24 (a legacy walk's, for an A/B Play run): a new waypoint, or ProgressMin closer to
+-- this one
+function NpcWalk.progressLegacy(st, index: number, d: number, cfg): boolean
+	if index ~= st.index then
+		local first = st.index == nil
+		st.index, st.dist = index, d
+		return not first
+	elseif d < st.dist - cfg.ProgressMin then
+		st.dist = d
+		return true
+	end
+	return false
+end
+
+-- whether a planned path passes through a pocket narrower than a body (pure; points' Position need only X, Y and Z):
+-- a waypoint without room (fits(p) false), past WaypointLookahead from both the walk's start and its goal (a start
+-- by a stool's side or a goal at a seat stands where only a body fits, by design)
+function NpcWalk.pocket(points, from, goal, cfg, fits): boolean
+	for i = 2, #points - 1 do
+		local p = points[i].Position
+		if flatGap(p, from) > cfg.WaypointLookahead and flatGap(p, goal) > cfg.WaypointLookahead and not fits(p) then
+			return true
+		end
+	end
+	return false
+end
+
+-- back onto a waypoint it passed (on the navmesh): a plain walk there for StandTime at most, then on as it stands
+function NpcWalk.stepBack(npc, p)
+	local cfg = npc.cfg
+	npc.humanoid:MoveTo(p)
+	local t0 = os.clock()
+	while os.clock() - t0 < cfg.StandTime and flatGap(npc.root.Position, p) > cfg.WaypointReach do
+		task.wait(cfg.Tick)
+		NpcBody.animate(npc)
+	end
 end
 
 -- ---------------------------------------------------------------- manners: the bodies and crowd zones near walkers
@@ -1110,7 +1161,8 @@ end
 local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local cfg = npc.cfg
 	local h = npc.humanoid
-	local M = if opts and opts.manners == false then nil else cfg.Manners
+	local legacy = opts ~= nil and opts.legacy == true
+	local M = if legacy or (opts and opts.manners == false) then nil else cfg.Manners
 	local party = opts and opts.party
 	if not (M and party and party.on) then
 		party = nil
@@ -1162,14 +1214,21 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	local sv = if M then { M = M, next = -math.huge, party = if leads then party else nil, leads = leads,
 		avoid = NO_AVOID } else nil
 	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
-	-- the next waypoint is in sight from the root at the same height over it, past bodies, respecting CanCollide
+	-- the next waypoint is in sight from the root at the same height over it, past bodies, respecting CanCollide (a
+	-- legacy walk moves on by distance alone)
 	local function sees(p)
+		if legacy then
+			return true
+		end
 		local from = npc.root.Position
 		return castFixed(from, p + up - from, cfg, true) == nil
 	end
-	local path = nil
+	local path, widePath = nil, nil
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
+	-- the last waypoint passed (on the navmesh), and whether the walk has stepped back onto one after a re-plan found no
+	-- path (NpcWalk.stepBack)
+	local lastOn, steppedBack = nil, false
 	while true do
 		if keep and not keep() then
 			h:MoveTo(npc.root.Position)
@@ -1186,9 +1245,30 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
 			if ok and path.Status == Enum.PathStatus.Success then
 				points, planned = path:GetWaypoints(), path
+				-- a path through a pocket narrower than a body (the strip behind the hall's vase plinths, which the
+				-- navmesh's coarse voxels can pass) is planned again with a wider agent; kept when that finds one
+				if M and NpcWalk.pocket(points, npc.root.Position, goal, cfg, function(p)
+					return NpcWalk.fits(p, p.Y, cfg)
+				end) then
+					widePath = widePath or NpcWalk.newPath(cfg, cfg.AgentRadius + M.Body)
+					NpcWalk.stats.paths += 1
+					local wideOk = pcall(widePath.ComputeAsync, widePath, npc.root.Position, goal)
+					if wideOk and widePath.Status == Enum.PathStatus.Success then
+						points, planned = widePath:GetWaypoints(), widePath
+						NpcWalk.count("widened", npc.group)
+					end
+				end
 			else
 				points = NpcWalk.unplanned(goal, direct)
 				if not points then
+					-- a re-plan from off the navmesh (pushed, or steered into a place the path agent has no room):
+					-- back to the last waypoint it passed, once a walk, and plan again from there
+					if lastOn and not steppedBack and not legacy then
+						steppedBack = true
+						NpcWalk.count("stepBacks", npc.group)
+						NpcWalk.stepBack(npc, lastOn)
+						continue
+					end
 					NpcWalk.count("noPath", npc.group)
 					h:MoveTo(npc.root.Position)
 					return false, "NoPath"
@@ -1246,6 +1326,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 				heldAt = index
 				NpcWalk.count("sightHolds", npc.group)
 			end
+			if index > 1 then
+				lastOn = points[index - 1].Position
+			end
 			local wp = points[index].Position
 			local target = wp
 			if sv then
@@ -1254,12 +1337,15 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					reach, through, base)
 				h.WalkSpeed = speed
 			end
-			h:MoveTo(NpcWalk.sidestep(npc, target) or target)
+			h:MoveTo(NpcWalk.sidestep(npc, target, legacy) or target)
 			NpcBody.animate(npc)
-			-- progress (NpcWalk.progress); none for BlockedTime re-plans; a steered walker with none for PlainTime
-			-- follows its plain path to its next waypoint
+			-- progress (NpcWalk.progress, or a legacy walk's: a new waypoint counts); none for BlockedTime re-plans; a
+			-- steered walker with none for PlainTime follows its plain path to its next waypoint
 			local at = flat(npc.root.Position)
-			if NpcWalk.progress(st, index, (at - flat(wp)).Magnitude, (at - flat(goal)).Magnitude, cfg) then
+			local gained = if legacy
+				then NpcWalk.progressLegacy(st, index, (at - flat(wp)).Magnitude, cfg)
+				else NpcWalk.progress(st, index, (at - flat(wp)).Magnitude, (at - flat(goal)).Magnitude, cfg)
+			if gained then
 				lastTime, progressed = os.clock(), os.clock()
 			elseif os.clock() - lastTime > cfg.BlockedTime then
 				blocked = true
