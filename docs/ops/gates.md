@@ -8,7 +8,9 @@ open with `HoldOpen` first), `clearances.luau` (built clearances, Edit mode),
 coplanar faces, Edit mode). Offline tests are in `studio/gates/tests/`, each
 described in its header; `python3 studio/gates/tests/build_mock_test.py`
 (from the repo root) is the offline smoke build of `Build.building` and
-`Build.slice` on a mock of the Roblox API.
+`Build.slice` on a mock of the Roblox API, and
+`python3 studio/gates/tests/joints_mock_test.py` runs `joints.luau` on that
+build (below).
 
 What runs when:
 
@@ -195,8 +197,15 @@ the script's header; each exemption is also a row in DECISIONS (5j). Brief:
 `docs/prompts/12-joints.md`.
 
 On 5o's place run it gates the Building only, offline (no long non-yielding
-run in Studio, the user, 2026-10-30; below); the district, the Sky Garden, the
+run in Studio, the user, 2026-10-30); the district, the Sky Garden, the
 towers from the ground and the lifts are not gated (DECISIONS 5o-29).
+
+Offline: `python3 studio/gates/tests/joints_mock_test.py` (from the repo root,
+a few seconds) builds `Build.building` on `build_mock_test`'s mock and runs
+`joints.luau` on it, printing the gate's report and the joint offenders grouped
+by kind and name pair; it exits nonzero on a FAIL. Both scripts take their
+source list from `build_mock_test.py`'s `bundle()`; details in the header of
+`studio/gates/tests/joints_mock_test.luau`.
 
 ## 5o offline harnesses
 
@@ -223,17 +232,14 @@ In the repo, run from the repo root:
   tile's top at SkyGardenPlan.CEIL, none over a cut-out, another tile or the
   plate's edge, sub-models at most CHUNK and Atomic; ends `ALL PASS`.
 
+- `python3 studio/gates/tests/joints_mock_test.py`: `studio/gates/joints.luau`
+  on the Building built on build_mock_test's mock (the Building only; the
+  other families have no harness).
+
 In session scratchpads (not kept: the scratchpad goes with its session).
 **Proposed**: move each into the repo as a test with its runner, the context
-and district ones into `studio/context/tests/`, the joints one into
-`studio/gates/tests/`:
+and district ones into `studio/context/tests/`:
 
-- b2's 5o joints and coplanar harness, `gate5o.py <repo>
-  own|skyline|traffic|lifts|garden|district`
-  (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3429d6c0-d70e-4251-a8ca-49ce7756dbf8/scratchpad/h/`):
-  builds each family on build_mock_test's mock and runs
-  `studio/gates/joints.luau` on it. 5o's place run uses it for the Building
-  only.
 - b1's step G mock
   (`/private/tmp/claude-501/-Users-kyle-Desktop-k-bbq-roblox-5c2/3d80ea50-b050-4dc0-9a2b-c0415608037d/scratchpad/b5o/run.sh <repo>`):
   the real Kit and every DalbitContext module on count-b's Roblox mock,

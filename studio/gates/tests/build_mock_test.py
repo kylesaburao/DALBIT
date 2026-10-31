@@ -3,8 +3,7 @@
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
 studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau (keyed by their paths under studio/build)
-with the test into one
-chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -56,28 +55,42 @@ def duplicate_kit_names(path):
     return {k: v for k, v in defs.items() if len(v) > 1}
 
 
+def bundle(extra=None, repo=REPO):
+    """The one chunk the luau CLI runs: build_mock_test.luau wrapped in a function whose arguments are the sources
+    (the single owner of the source list) and, for a harness, EXTRA = {harness, gate} Luau sources."""
+    build = os.path.join(repo, "studio", "build")
+    paths = sorted(glob.glob(os.path.join(build, "*.luau")) + glob.glob(os.path.join(build, "Build", "*.luau")))
+    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module)
+    paths.append(os.path.join(repo, "studio", "npc", "ClubSpots.luau"))
+    entries = []
+    for path in paths:
+        key = os.path.relpath(path, build).replace(os.sep, "/")
+        with open(path, encoding="utf-8") as f:
+            entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
+    with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
+        test = f.read()
+    args = "{\n" + "\n".join(entries) + "\n}"
+    if extra:
+        args += ", { harness = %s, gate = %s }" % (long_string(extra["harness"]), long_string(extra["gate"]))
+    return "return (function(...)\n" + test + "\nend)(" + args + ")\n"
+
+
+def run(chunk, flags=()):
+    """Run the chunk with luau (plus flags such as -O2) from a temporary folder; the exit status."""
+    with tempfile.TemporaryDirectory() as tmp:
+        bundle_path = os.path.join(tmp, "build_mock_bundle.luau")
+        with open(bundle_path, "w", encoding="utf-8") as f:
+            f.write(chunk)
+        return subprocess.run(["luau", *flags, bundle_path]).returncode
+
+
 def main():
     dups = duplicate_kit_names(os.path.join(BUILD, "Kit.luau"))
     for key, lines in sorted(dups.items()):
         print("FAIL duplicate Kit.%s at Kit.luau lines %s" % (key, ", ".join(map(str, lines))))
     if dups:
         return 1
-    paths =sorted(glob.glob(os.path.join(BUILD, "*.luau")) + glob.glob(os.path.join(BUILD, "Build", "*.luau")))
-    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module)
-    paths.append(os.path.join(REPO, "studio", "npc", "ClubSpots.luau"))
-    entries = []
-    for path in paths:
-        key = os.path.relpath(path, BUILD).replace(os.sep, "/")
-        with open(path, encoding="utf-8") as f:
-            entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
-    with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
-        test = f.read()
-    chunk = "return (function(...)\n" + test + "\nend)({\n" + "\n".join(entries) + "\n})\n"
-    with tempfile.TemporaryDirectory() as tmp:
-        bundle = os.path.join(tmp, "build_mock_bundle.luau")
-        with open(bundle, "w", encoding="utf-8") as f:
-            f.write(chunk)
-        return subprocess.run(["luau", bundle]).returncode
+    return run(bundle())
 
 
 if __name__ == "__main__":
