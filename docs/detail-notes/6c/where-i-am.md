@@ -74,9 +74,10 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   offline tests pass. The director accepted both deviations and said carry on with the re-check.
   - Running: the boutique look subagent in the 6c-shops worktree (black glass and walnut with Palette brass, mirrors,
     lighting, readable item scale, the MOONLIGHT BOUTIQUE fascia laid out like LiftBuild.directoryLayout, the vitrine's
-    light throw and ObjectText). Merge it into 6c-builder5 when it reports.
-  - Then: DR check against bdbd9108 (empty, tests/ excluded), push, send the director the sha to move TestPlace5,
-    and run the re-check: flair at the table, scroll units (CANVAS_PX may need scale.Scale), DeepBow first play,
+    light throw and ObjectText): merged at 956d0209.
+  - TestPlace5 is at 956d0209 (the director restarted its serve after the tests/parts.luau rename crashed it; the DR
+    check is reported with no exclusions). After the director confirms the reconnect, run the re-check:
+    flair at the table, scroll units (CANVAS_PX may need scale.Scale), DeepBow first play,
     DANCE width on a phone, the boutique capture (the director wants it before the merge), the item look-check, and
     the Bloom A/B frames for the glowing head (report only; Lighting is frozen).
   - MOONLIGHT turn: moonlight-turn.md (stop the serve first; one commit with four deletes: EventsHud script and meta,
