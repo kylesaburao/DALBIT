@@ -8052,10 +8052,9 @@ Kit.Npc = {
 -- plainly). The body and walking values come from Kit.ClubLife, their one source (Kit.Npc's copies are set after this
 -- block). Lateral studs are across a walker's heading.
 Kit.Npc.Manners = {
-	-- the attributes on an NPC's model that other walkers read; builder2's food loop sets them (it will add
-	-- Kit.Npc.BusyAttribute and CarryAttribute, which must stay equal to these)
-	Busy = "NpcBusy",           -- working at a post: stands still, avoided like furniture
-	Carry = "NpcCarry",         -- carrying a tray: right of way, never slowed (the food loop has ~5 s of slack at full load)
+	-- the attributes on an NPC's model that other walkers read are Kit.Npc.BusyAttribute (a still body, avoided like
+	-- furniture) and CarryAttribute (right of way, never slowed: the food loop has ~5 s of slack at full load), which
+	-- Life sets
 	Body = Kit.ClubLife.StandRoom / 2, -- a standing body's half-width (StandRoom is a 1.2x body's width)
 	WallBuffer = 2,             -- studs between a walker's side and a wall, furniture or railing (the user: "buffer
 	                            -- against walls"); shrinks to what the way's width leaves, so no route closes

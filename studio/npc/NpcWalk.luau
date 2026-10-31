@@ -84,7 +84,8 @@
 -- side, past bodies) for the free width, whether it stands in a crowd zone (Manners.Crowd, the boxes re-read every
 -- ZoneRefresh), and the bodies near it (every model tagged cfg.Tag and every walker in a walkTo, bucketed by Cell once
 -- per SenseTick for all walkers, so each walker reads its own and the eight round it). Seated bodies (Humanoid.Sit)
--- and those with the Busy attribute stand still; Carry marks a carrier, read on the walker's own model too. It then
+-- and those with cfg.BusyAttribute set stand still; cfg.CarryAttribute marks a carrier, read on the walker's own
+-- model too. It then
 -- steers: its target is its waypoint moved across the path's line to NpcManners.lane plus NpcManners.avoid's side
 -- (NpcManners.steer; faded to the line within FadeNear of goal, unless through), at avoid's slow share of its WalkSpeed; a target off
 -- the line is taken only when it fits (else the waypoint, counted as sidestepRefused), checked at each sense and new
@@ -655,8 +656,8 @@ local function bodyCells(cfg, M)
 		end
 		table.insert(list, {
 			model = model, x = p.X, y = p.Y, z = p.Z, vx = v.X, vz = v.Z,
-			still = h.Sit or model:GetAttribute(M.Busy) == true,
-			carry = model:GetAttribute(M.Carry) == true,
+			still = h.Sit or model:GetAttribute(cfg.BusyAttribute) == true,
+			carry = model:GetAttribute(cfg.CarryAttribute) == true,
 		})
 	end
 	if cfg.Tag then
@@ -978,7 +979,7 @@ local function steer(sv, npc, from, wp, index, goal, reach, through, base)
 			NpcWalk.count("crowd", npc.group)
 		end
 		local me = { x = pos.X, z = pos.Z, dx = dir.X, dz = dir.Z, speed = base,
-			carry = npc.model:GetAttribute(M.Carry) == true }
+			carry = npc.model:GetAttribute(cfg.CarryAttribute) == true }
 		sv.avoid = NpcManners.avoid(me, nearBodies(cfg, M, npc.model, pos), M, sv.crowd)
 		local kind = sv.avoid.kind
 		if kind and kind ~= sv.kind then

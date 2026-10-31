@@ -32,10 +32,10 @@
 --
 -- avoid's rules (outside crowd mode), for the bodies ahead (forward of the walker, within Look) whose lateral distance
 -- is under Pass (two bodies and a passing gap: their shoulders would touch):
---   a still body (seated, busy (M.Busy attribute), or under Moving): a sidestep round it, to its right when it stands
+--   a still body (seated, busy (Kit.Npc.BusyAttribute), or under Moving): a sidestep round it, to its right when it stands
 --     on the walker's left or dead ahead (keep right), else to its left; carriers do this too.
 --   an oncoming walker: each steps right by half of what clears it (both follow the rule, so they pass left shoulder
---     to left shoulder); a carrier (M.Carry attribute) keeps its lane and pace while the other steps the whole way
+--     to left shoulder); a carrier (Kit.Npc.CarryAttribute) keeps its lane and pace while the other steps the whole way
 --     and slows to YieldSlow (a yield); two carriers share it as two walkers do.
 --   a walker ahead going the same way, slower: the walker slows to its pace (a follow) and never shoves; a carrier
 --     does not slow (it has right of way, and the one ahead steps aside, below).
