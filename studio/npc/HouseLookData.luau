@@ -6,9 +6,10 @@
 --
 --   HouseLookData.CUSTOMERS  -- { Look }: the 40 smart-casual evening looks (the user's round 2, Q8;
 --                            -- docs/detail-notes/6a/catalog.md section 4, with shoes)
---   HouseLookData.STAFF      -- { [uniform] = { Look } }: per uniform key (a Kit.Npc.Staff entry's look), as many looks
---                            -- as the roster has staff in it; each look's role is its uniform key. Within a uniform
---                            -- the looks share the uniform's pieces and differ in face, hair, skin and build.
+--   HouseLookData.STAFF      -- { [uniform] = { Look } }: per uniform key (a Kit.Npc.Staff entry's look), its looks,
+--                            -- worn again where the roster has more staff in it (HouseRules.staffLooks); each look's
+--                            -- role is its uniform key. Within a uniform the looks share the uniform's pieces and
+--                            -- differ in face, hair, skin and build.
 --
 -- Items: any Roblox-made catalogue item, priced, free or off sale (the user's round 4, Q13), never an upload or a
 -- third party's; the uniforms' apron, chef coat front and waistcoat are Part garments (Q14); shoes are a shoe bundle's

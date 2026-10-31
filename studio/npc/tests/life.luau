@@ -32,6 +32,12 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
+local function truthy(v, what: string?)
+	if not v then
+		error(what or "expected a truthy value", 2)
+	end
+end
+
 local EPS = 1e-9
 
 local function near(actual: number, expected: number, what: string?)
@@ -239,12 +245,123 @@ test("floorAt: the nearest floor by height", function()
 	eq(HouseRules.floorAt(9, floors), "Lower")
 end)
 
-test("takeLook: a free look at random, none when all are worn", function()
-	eq(HouseRules.takeLook(3, { [1] = true, [3] = true }, fixed(0.5)), 2, "the only free one")
-	eq(HouseRules.takeLook(3, { [1] = true }, fixed(0)), 2, "lowest draw of 2 and 3")
-	eq(HouseRules.takeLook(3, { [1] = true }, fixed(0.999)), 3, "highest draw")
-	eq(HouseRules.takeLook(2, { [1] = true, [2] = true }, fixed(0)), nil, "all worn")
+test("takeLook: the least worn at random, then the least near; none with no looks", function()
+	eq(HouseRules.takeLook(3, { [1] = 1, [3] = 1 }, fixed(0.5)), 2, "the only unworn one")
+	eq(HouseRules.takeLook(3, { [1] = 1 }, fixed(0)), 2, "lowest draw of 2 and 3")
+	eq(HouseRules.takeLook(3, { [1] = 1 }, fixed(0.999)), 3, "highest draw")
+	eq(HouseRules.takeLook(2, { [1] = 1, [2] = 1 }, fixed(0)), 1, "all worn: worn again")
+	eq(HouseRules.takeLook(3, { [1] = 2, [2] = 1, [3] = 1 }, fixed(0.999)), 3, "the least worn of the worn")
+	eq(HouseRules.takeLook(3, { [1] = 1, [2] = 1, [3] = 1 }, fixed(0), { [1] = 1, [2] = 1 }), 3,
+		"all worn once: the one not worn nearby")
+	eq(HouseRules.takeLook(2, { [1] = 1 }, fixed(0), { [1] = 1, [2] = 1 }), 2, "unworn before near counts")
+	eq(HouseRules.takeLook(2, { [1] = 1, [2] = 2 }, fixed(0), { [1] = 1 }), 1, "worn less beats near")
+	eq(HouseRules.takeLook(3, { [1] = 1, [2] = 1, [3] = 1 }, nil, { [1] = 2, [2] = 1 }), 3, "no rng: the lowest index")
+	eq(HouseRules.takeLook(3, { [1] = 1, [2] = 1, [3] = 1 }, nil, { [1] = 2, [2] = 1, [3] = 1 }), 2,
+		"no rng, a tie: the lowest index")
 	eq(HouseRules.takeLook(0, {}, fixed(0)), nil, "no looks yet")
+end)
+
+test("takeLook: 47 guests from 40 looks, every look once before any twice", function()
+	local uses = {}
+	for _ = 1, 47 do
+		local k = HouseRules.takeLook(40, uses, fixed(0.3)) :: number
+		uses[k] = (uses[k] or 0) + 1
+	end
+	local twice, once = 0, 0
+	for i = 1, 40 do
+		if uses[i] == 2 then
+			twice += 1
+		elseif uses[i] == 1 then
+			once += 1
+		end
+	end
+	eq(once + twice, 40, "every look worn")
+	eq(twice, 7, "seven worn twice")
+end)
+
+-- a look list of n women ("W1"..) then m men ("M1"..), each kind its own head
+local function pool(n: number, m: number)
+	local out = {}
+	for i = 1, n do
+		table.insert(out, { name = "W" .. i, head = "Woman" })
+	end
+	for i = 1, m do
+		table.insert(out, { name = "M" .. i, head = "Man" })
+	end
+	return out
+end
+local function headOf(l)
+	return l.head
+end
+local function tally(looks)
+	local kinds, names = {}, {}
+	for _, l in looks do
+		kinds[l.head] = (kinds[l.head] or 0) + 1
+		names[l.name] = (names[l.name] or 0) + 1
+	end
+	return kinds, names
+end
+
+test("roster: 16 dancers from 8 women's and 4 men's looks keep the 2:1 share, each look once before twice", function()
+	local out = HouseRules.roster(pool(8, 4), 16, headOf, fixed(0.5))
+	eq(#out, 16, "dancers")
+	local kinds, names = tally(out)
+	eq(kinds.Woman, 11, "women: 16 x 8/12 = 10.67, the larger remainder")
+	eq(kinds.Man, 5, "men: 16 x 4/12 = 5.33")
+	for i = 1, 8 do
+		truthy((names["W" .. i] or 0) >= 1 and names["W" .. i] <= 2, "W" .. i .. " worn once or twice")
+	end
+	for i = 1, 4 do
+		truthy((names["M" .. i] or 0) >= 1 and names["M" .. i] <= 2, "M" .. i .. " worn once or twice")
+	end
+end)
+
+test("roster: n within the pool takes no look twice; n of 0 is none", function()
+	local _, names = tally(HouseRules.roster(pool(8, 4), 12, headOf, fixed(0.2)))
+	for name, n in names do
+		eq(n, 1, name .. " once")
+	end
+	eq(#HouseRules.roster(pool(8, 4), 0, headOf, fixed(0)), 0, "none")
+	local kinds = tally(HouseRules.roster(pool(8, 4), 9, headOf, fixed(0)))
+	eq(kinds.Woman, 6, "nine: six women")
+	eq(kinds.Man, 3, "nine: three men")
+end)
+
+test("staffLooks: each uniform in roster order, then again by the staff furthest from the wearers", function()
+	local FLOORS = { Station = "Main", ServiceLift = "Lower", GlassBar = "Lower", ServiceBar = "Lower",
+		CoatCheck = "Lower", VipStand = "Lower", Kitchen = "Main" }
+	local roster = {
+		{ name = "S1", look = "Front", post = "Station" },
+		{ name = "S2", look = "Front", post = "Station" },
+		{ name = "L1", look = "Front", post = "ServiceLift" },
+		{ name = "G1", look = "Front", post = "GlassBar" },
+		{ name = "Cook", look = "Chef", post = "Kitchen" },
+		{ name = "B1", look = "Club", post = "ServiceBar" },
+		{ name = "C1", look = "Club", post = "CoatCheck" },
+		{ name = "S3", look = "Front", post = "Station" },
+		{ name = "L2", look = "Front", post = "ServiceLift" },
+		{ name = "G2", look = "Front", post = "GlassBar" },
+		{ name = "B2", look = "Club", post = "ServiceBar" },
+		{ name = "Nobody", look = "None", post = "Station" },
+	}
+	local sizes = { Front = 4, Chef = 1, Club = 2, None = 0 }
+	local out = HouseRules.staffLooks(roster, function(key)
+		return sizes[key]
+	end, function(e)
+		return { post = e.post, floor = FLOORS[e.post] }
+	end)
+	eq(out[1], 1, "S1: the first look")
+	eq(out[2], 2, "S2: the second")
+	eq(out[3], 3, "L1: the third")
+	eq(out[4], 4, "G1: the fourth")
+	eq(out[5], 1, "the cook: its own uniform's first")
+	eq(out[6], 1, "B1: the club's first")
+	eq(out[7], 2, "C1: the club's second")
+	eq(out[8], 3, "S3 at the station: a lower-floor look (L1's), not S1's or S2's")
+	eq(out[9], 1, "L2 at the service lift: a main-floor look (S1's)")
+	eq(out[10], 2, "G2 at the glass bar: the other main-floor look (S2's)")
+	eq(out[11], 2, "B2 at the service bar: C1's look, from another post, not B1's beside it")
+	eq(out[12], nil, "a uniform with no looks: none")
 end)
 
 test("pickOther: never the current one while another has weight", function()
