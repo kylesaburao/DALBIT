@@ -50,7 +50,8 @@ against them in its offline tests.
    defaults to "Toast". At the cue every toast fires ServerStorage.DalbitFood.ToastDone
    (key, players, count, kind), which 6c pays out on. The champagne tower's pour calls it
    with the VIP booth's Seats, kind "Tower" and the booth's key; celebrities toasting
-   (57, 72) call it too. builder2's contract: docs/detail-notes/6b/interfaces.md on b2-food.
+   (57, 72) call it too, with opts.anim the Toast animation's id (Kit.Celeb.ToastId, from
+   Kit.Npc.Anim) and the clink left to the toast's bound default. builder2's contract: docs/detail-notes/6b/interfaces.md on b2-food.
 6. Held items. Attributes on the character model: HeldItem (the menu item key, or absent),
    HeldKind ("Glass", "Bottle", "Food", or "Card" for the photocards) and SipAt (the server
    time of the last sip or bite; its change interrupts the dance move). The held model is
@@ -122,6 +123,11 @@ against them in its offline tests.
    Every HEXA visit reaches ECLIPSE (decision 56): CelebRules.route draws a party with a guest
    set's star (CelebRules.setStar) only from Kit.Celeb.StarItineraries' entries that take in
    Kit.Celeb.GuestSet.venue, at their own weights; the other stars keep their odds.
+   The ECLIPSE leg always lands while the club has room anywhere (Life's Visit.clubSeek,
+   HouseRules.clubRoom): the dancers on the VIP inlay's free tiles (stars first), the
+   bodyguards and the dancers left on the VIP ledge's standing places (Kit.Celeb.ClubStands,
+   claimed as "VipStand:<i>", a SpotSpacing clear of every tile and rail spot), whoever is
+   left in the pit; with too few even there the party moves on, warned through Visit.loss.
    Car number (builder3, brief 26): the service lift's displays and call panels show "S"
    (Kit.Lifts.Service.Number) at every floor in Service.Floors, 181 included; with 181 live,
    151 becomes a middle floor and its service call panel gets up and down prompts by itself.

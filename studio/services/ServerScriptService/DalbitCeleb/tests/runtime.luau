@@ -344,7 +344,10 @@ test("meeting: a walking star passing a seated star's table toasts once; its pla
 	eq(#toasts, 1, "passing her table: a toast")
 	local t = toasts[1]
 	eq(t.opts.key, "Table:7", "at the seated star's table's key")
-	eq(t.opts.anim, C.ToastAnim, "the toast animation")
+	-- Toast.start's opts.anim is an animation id (Toast.gesture loads rbxassetid://<anim>), never a name
+	eq(type(t.opts.anim), "number", "the toast animation's id")
+	eq(t.opts.anim, Kit.Npc.Anim[C.ToastAnim], "ToastAnim's id in Kit.Npc.Anim")
+	eq(t.opts.clink, nil, "the clink left to the toast's own default (an asset id)")
 	eq(t.origin, "Model:hexa", "the passer's star starts it")
 	eq(#t.members, 4, "both stars and both players")
 	eq(#events.ToastedWith.fired, 4, "each player with each star")

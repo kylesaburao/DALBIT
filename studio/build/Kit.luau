@@ -8848,10 +8848,12 @@ Kit.Npc = {
 		TeamZip = Kit.Palette.Stainless,   -- the open zip's teeth
 		-- on UpperTorso (the body, the collar, the shoulder stripes) and each arm part (the sleeves and their stripes)
 		TeamJacketFit = {
-			Opening = 0.2,    -- the open front's width, of the width: the white tank shows between the panels
+			Opening = 0.3,    -- the open front's width, of the width: the white tank shows between the panels, the
+			                  -- collar's front ends beside the chin, not under it
 			Standoff = 0.08,  -- off the body or the arm, of its depth
 			Drop = 0.6,       -- the hem below UpperTorso's bottom, of LowerTorso's height: a short jacket
-			Collar = 0.14,    -- the stand collar's height, of the height
+			Collar = 0.05,    -- the stand collar's height, of the height: a low band round the neck's base, its top
+			                  -- under the lip line (the chin sits just under UpperTorso's top)
 			CollarX = 0.28,   -- the collar's sides each side of the centre
 			Stripe = 0.16,    -- a stripe's width, of the width (on an arm, of the arm's)
 			StripeX = 0.38,   -- the shoulder stripes each side of the centre, along the shoulder's top
@@ -11000,10 +11002,14 @@ Kit.Celeb = {
 		thick = 0.02,                   -- studs: card stock, thin enough to read as paper from the side
 		canvas = 400,                   -- px across a face's width (its height in proportion): sharp at arm's length
 		                                -- in photo mode, light enough for a card per player
-		-- the hand that holds it: R15's right hand (R6's right arm) and its grip attachment, the card's top edge in the
-		-- fingers (down: a share of the card's height below the grip) and its face a hair in front of the palm (out,
-		-- studs), so the card hangs from the fingers facing out of the hand
-		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", down = 0.5, out = 0.1 },
+		-- the hand that holds it, shown the way a photocard is: R15's right hand (R6's right arm), the card pinched
+		-- at the grip attachment's point (the fingers; the hand's foot without one) and turned with the hand itself
+		-- (the attachment's own turn is a tool's, lying forward), standing up from the fingers with its front facing
+		-- ahead of the holder. out: studs ahead of the fingers; up: the share of the card's height above them (its
+		-- lower edge just inside the pinch); tilt: degrees its top leans back toward the holder, the front turned up
+		-- to a standing viewer's eyes
+		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", out = 0.1, up = 0.4,
+			tilt = 15 },
 		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
 		                                -- card's subject, room under it for the name and the signature
 	},
@@ -11119,9 +11125,10 @@ Kit.Celeb = {
 	-- the table (48): its top found from its seats' middles, inset by a chair's gap and half its depth (the seats'
 	-- centres stand that far off the top's edge), for TableGap's posts
 	SeatInset = Plan.CHAIR_GAP + Plan.CHAIR_DEPTH / 2,
-	-- the photographer's post beside the host desk (49): its east side, off the core door's route to the hall, half an
-	-- aisle out, facing the core door the star came out of
-	PhotoPost = { side = "E", gap = Plan.CLEAR_AISLE / 2 },
+	-- the photographer's post beside the host desk (49): half an aisle out from the south face of the meat display
+	-- fridge, the desk's east neighbour (Plan.MEAT_FRIDGE), off the core door's route to the hall and the host desk's
+	-- approach; Life faces it toward where the star stops for the host's bow
+	PhotoPost = { rect = Plan.MEAT_FRIDGE, side = "S", gap = Plan.CLEAR_AISLE / 2 },
 	LobbyFloor = Kit.Lifts.MAIN,        -- the fans' floor: the main lift lobby by the host desk (49)
 	-- the runtime (ServerScriptService.DalbitCeleb.Celeb): ServerStorage.<Folder> holds the CardGranted BindableEvent
 	-- (6b2 interfaces 9); a session's card is the player attribute CardPrefix .. star id
@@ -11263,6 +11270,74 @@ do
 		gap = G.RailGap,
 	}
 end
+-- A visit party's standing places on the VIP ledge in its ECLIPSE leg (Life, HouseRules.clubRoom): its bodyguards',
+-- and its dancers' when the dance inlay's tiles are taken (ClubLife's VipDancers hold most of them). A column each
+-- side of the inlay, a body's room (the rail spots' Room) in from an aisle kept along the west rail (the way to the
+-- restroom door) and the east rail; on the tiles' rows and a row either side, each place kept where it stands a
+-- SpotSpacing from every tile, rail spot (the rail group's walk, 56) and VIP speaker, a body's room off the ledge's
+-- edge, the booths and the host stand, and clear of a booth's approach (its Plan target's half aisle and a body's
+-- room). at: plan points on the ledge; key: a place's key in Claims with its index
+do
+	local G, L, inlay = Kit.ClubLife.GuestSet, Plan.VIP_LEDGE, Plan.CLUB_VIP_DANCE
+	local room, spacing = G.Room, Kit.ClubLife.SpotSpacing
+	local function dist(p, q)
+		return math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2)
+	end
+	local function rectGap(r, p)
+		local dx = math.max(r[1] - p[1], 0, p[1] - r[3])
+		local dy = math.max(r[2] - p[2], 0, p[2] - r[4])
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	local avoid = {}
+	for _, list in { Plan.CLUB_VIP_DANCE_SPOTS, G.Rail, Plan.CLUB_VIP_SPEAKERS } do
+		for _, q in list do
+			table.insert(avoid, q)
+		end
+	end
+	local rects = { Plan.VIP_HOST_STAND }
+	for _, x in Plan.VIP_BOOTH_X do
+		table.insert(rects, { x, Plan.VIP_BOOTH_Y, x + Plan.BOOTH, Plan.VIP_BOOTH_Y + Plan.BOOTH })
+	end
+	local approaches = {}
+	for _, t in Plan.TARGETS do
+		if t.name == "club VIP booth" then
+			table.insert(approaches, t.points[1])
+		end
+	end
+	assert(#approaches == #Plan.VIP_BOOTH_X, "Kit.Celeb.ClubStands: a VIP booth without its Plan target")
+	local ys, seen = {}, {}
+	for _, q in Plan.CLUB_VIP_DANCE_SPOTS do
+		if not seen[q[2]] then
+			seen[q[2]] = true
+			table.insert(ys, q[2])
+		end
+	end
+	table.sort(ys)
+	table.insert(ys, 1, ys[1] - spacing)
+	table.insert(ys, ys[#ys] + spacing)
+	local at = {}
+	for _, x in { L[1] + Plan.CLEAR_AISLE + room, L[3] - Plan.CLEAR_AISLE - room } do
+		assert(x + room <= inlay[1] or x - room >= inlay[3], "Kit.Celeb.ClubStands: a column on the dance inlay")
+		for _, y in ys do
+			local p = { x, y }
+			local ok = y - room >= L[2] and y + room <= L[4]
+			for _, q in avoid do
+				ok = ok and dist(p, q) >= spacing
+			end
+			for _, r in rects do
+				ok = ok and rectGap(r, p) >= room
+			end
+			for _, q in approaches do
+				ok = ok and dist(p, q) >= Plan.CLEAR_AISLE / 2 + room
+			end
+			if ok then
+				table.insert(at, p)
+			end
+		end
+	end
+	assert(#at > 0, "Kit.Celeb.ClubStands: no standing place on the VIP ledge")
+	Kit.Celeb.ClubStands = { at = at, key = "VipStand:" }
+end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all
 Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal
@@ -11276,6 +11351,9 @@ end
 for name in Kit.Celeb.Once do
 	Kit.Npc.Once[name] = true
 end
+-- the meeting's toast's animation as builder2's Toast.start takes it (opts.anim: an id): ToastAnim's in Kit.Npc.Anim
+Kit.Celeb.ToastId = Kit.Npc.Anim[Kit.Celeb.ToastAnim]
+assert(type(Kit.Celeb.ToastId) == "number", "Kit.Celeb.ToastAnim: no id in Kit.Npc.Anim")
 
 
 -- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========
