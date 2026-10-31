@@ -6316,6 +6316,41 @@ Kit.ClubLife.Rave = {
 			},
 		},
 	},
+	-- the silhouette haze (brief 18 item 50, the user: "Not a hard smoke but more akin to really drawing out
+	-- silhouettes", then of a first pass: "It looks like an amorphous blob - it should naturally diffuse into the club";
+	-- README "ECLIPSE rave"): published as RaveHaze_<Name> (with AccentShare and Fade, derived below), read each frame by
+	-- ClubRig's rave hook and RaveRig, so each tunes live from ClubLife's attributes. The pit's own emitters run at Base
+	-- of their build rate and a field over the whole club carries the rest, densest over the pit and thinning into the
+	-- room; the puffs glow softly in the colour (low Glow and Emission: overlapping additive puffs washed to white)
+	Haze = {
+		Density = 3,          -- all the haze, the pit's emitters and the field, as a multiple of the pit's build rate
+		                      -- (HAZE_WASH_DENSITY and its rings), at every level
+		Base = 0.5,           -- the pit's own emitters at this share of their build rate (the field carries the rest)
+		Cell = 2 * Kit.Detail.HAZE_SIZE,   -- the field's columns, about this many studs across, floor to ceiling: fine
+		                      -- enough that the falloff's steps never read
+		Spread = 3 * Kit.Detail.HAZE_SIZE, -- studs from the pit's edge over which the field thins to 1/e: it reaches
+		                      -- the booth, the rails and the tables, fading with no edge
+		ParticleSize = 1.5 * Kit.Detail.HAZE_SIZE, -- the field's puffs: larger and fainter than the pit's own
+		Opacity = 0.06,       -- a field puff's opacity at full (the pit's own puffs: 1 - HAZE_WASH_T)
+		Glow = 0.5,           -- every haze puff's brightness, a share of the wash haze's (HAZE_WASH_BRIGHTNESS)
+		Emission = 0.3,       -- every haze puff's LightEmission: low, so the haze reads as colour, not white
+		Tone = 0.9,           -- the haze's accent toned this far from white: near-full, so it reads red or violet
+		MistShare = 1,        -- the white mist (17o) at this share of its build rate (HAZE_MIST_DENSITY); it takes Glow,
+		                      -- Emission and, with an accent, the haze's colour
+		Patches = 3,          -- the accent's drifting patches over the pit's column, at the full accent
+		PatchSize = 3 * Kit.Detail.HAZE_SIZE, -- a patch's width (studs); it is as tall as the pit's column
+		PatchDrift = 1,       -- studs a second a patch drifts at Billow 1: a slow wander across the pit
+		Billow = 1,           -- the patches' drift speed, a multiple of PatchDrift
+		-- the haze machines' puff on each drop (RaveRig, at Club, Rave and Event): Burst puffs out of each machine's
+		-- nozzle, PeakBurst times as many on a peak drop, at PuffSpeed studs a second slowed by PuffDrag, growing from
+		-- the haze's puff size to PuffGrow times it over the haze's life, in the haze's colour and glow
+		Burst = 24,
+		PeakBurst = 2,
+		PuffSpeed = 12,
+		PuffDrag = 1,
+		PuffSpread = 20,      -- degrees either side of the nozzle's aim
+		PuffGrow = 2,
+	},
 }
 do
 	local R, D, C = Kit.ClubLife.Rave, Kit.Detail, Kit.ClubLife.Client
@@ -6425,6 +6460,15 @@ do
 	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens
 	-- the accent's share of the lit beams: the Mix's accent of its lit
 	C.Rave_AccentLit = R.Mix.Accent / (R.Mix.White + R.Mix.Accent)
+	-- the silhouette haze's: its plain values; the accent's patches the Mix's accent share of the field; its puffs'
+	-- fade in and out the wash haze's (HAZE_WASH_FADE)
+	for name, value in R.Haze do
+		C["RaveHaze_" .. name] = value
+	end
+	C.RaveHaze_AccentShare = C.Rave_AccentLit
+	C.RaveHaze_Fade = D.HAZE_WASH_FADE
+	assert(R.Haze.Base <= R.Haze.Density and R.Haze.Opacity > 0 and R.Haze.Opacity < 1,
+		"Kit.ClubLife.Rave.Haze: Base over Density or Opacity out of range")
 	assert(math.abs(R.Mix.White + R.Mix.Accent + R.Mix.Dark - 1) < 1e-9, "Kit.ClubLife.Rave.Mix: not whole")
 	assert(R.PeakRedBeats >= R.PeakAllBeats, "Kit.ClubLife.Rave.PeakRedBeats: under PeakAllBeats")
 end
