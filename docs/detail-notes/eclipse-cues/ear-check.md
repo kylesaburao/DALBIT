@@ -21,8 +21,12 @@ The first drops of each track, to watch for (minutes:seconds into the track):
 | [Industrial Heartbeat (Dark Techno)](https://create.roblox.com/store/asset/140420168611046) | 0:15, 1:43, 2:05 | none | 3:19 to 4:02, the kick out under loud pads, with no cue at its start |
 | [Gravity Pulse Through Endless Darkness](https://create.roblox.com/store/asset/80998757630565) | 0:26, 0:53, 1:19 | none | 1:19 to the end, one loud stretch with no cues; 0:37 to 0:53, a breakdown of short stabs |
 | [DARK MATTER Hard Techno](https://create.roblox.com/store/asset/135249159607746) | 0:26, 0:51, 1:17 | none | 2:34 to 3:49, mid and then full energy with no cues |
-| [Industrial Techno : Acid Wasteland](https://create.roblox.com/store/asset/96098552379356) | 0:14, 1:55, 2:12 | none | 0:14 to 1:45, one steady section with no cues; 1:55, the kick alone (the full mix comes at 2:12) |
+| [Industrial Techno : Acid Wasteland](https://create.roblox.com/store/asset/96098552379356) | 0:14, 1:55, 2:12 | 0:28, 0:42, 0:56, 1:10, 1:24, 1:38, 2:26, 2:39, 2:53, 3:07 | the bursts: placed every 8 bars on the beat, not on heard moments; 1:55, the kick alone (the full mix comes at 2:12) |
 | [Hardstyle](https://create.roblox.com/store/asset/1839246774) | 0:10, 0:29, 0:54 | none | 1:18 to 1:33, half energy with the kick, no cues |
+
+Acid Wasteland's bursts are placed, not heard: one on every 8-bar phrase start of its two loud sections, counted on
+its beat from the first kick. Say if they land off the phrase (early or late against a fill or a new line), or feel
+too many or too few; every 16 bars halves them.
 
 What to tell us, per track if it differs:
 - **On the kick:** done, nothing to change.

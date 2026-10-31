@@ -32,6 +32,16 @@ against the `Track` attribute).
   `pick.py` reads a window's level as at least the rig's own silence level (its header). Entries moved or added by hand there: Gravity Pulse 157.70, Dark Matter 25.85, 170.25 and 192.30,
   Hardstyle 118.10; the confidence of 3 (Gravity Pulse 42.60, Dark Matter 1.55, Acid Wasteland 25.70) was set low
   by hand. Each says why in its note.
+- Placed bursts (Acid Wasteland, the director's call): its loud sections are steady, so nothing is detected in them and
+  the rig's swell never opens its peaks there. A burst is set on every 8-bar phrase start of its two full sections,
+  counted from each section's first loud kick (13.80, 131.80). The beat is the log's own kick period: the
+  autocorrelation of the rms (on a 5 ms grid) summed at 32 beat multiples, best at 0.4363 s (137.5 BPM) over 14 to
+  104 s and 0.4320 s (138.9 BPM) over 132 to 189 s; the level folded on that beat peaks 0.02 to 0.08 s after the grid
+  in every quarter of a section, so it does not drift. 8 bars = 32 beats = 13.96 s and 13.82 s; each time is rounded
+  to 0.05 s. The first phrase start, 27.75, falls on the kick's return after the 25.70 gap (27.80), which the tool
+  found on its own. Every 8 bars gives 10 bursts and with the 3 drops 13 cues in 3.23 min, 4.0 a minute (rates.py);
+  every 16 bars would give 5 bursts and 2.5 a minute. No burst within 8 bars after the 114.70 drop (the 129.80 gap
+  would cut it).
 - The logger is `tools/log_relay.server.luau` and `tools/log_tracks.client.luau` with `tools/recv.py`; the automatic
   part of the analysis is `tools/pick.py` (its rows, before the hand moves and confidences above).
 - jump = the mean rms over the 2 s after the cue (0.6 s guard) divided by the mean over the 2 s before. For a drop it
@@ -57,7 +67,8 @@ advanced in step with the wired one (11.051 vs 11.051 at the end of the check).
 - drop: the energy jumps up (the first loud kick hit back after a breakdown).
 - break: the energy falls back (the first sample after the last loud kick hit; the kick or the bass drops out).
 - build: a riser before a drop or burst; informational only, always low confidence (short, 1 to 3 s).
-- burst: a short loud block of 1 to 2 s with quiet before and after.
+- burst: a short loud block of 1 to 2 s with quiet before and after; or a phrase start placed on the beat (Acid
+  Wasteland, "Placed bursts" above; high, so it is in the map, and its note says placed).
 - confidence high: the peak-hold or the mean rms changes by a clear factor (about 1.6x or 0.62x or more) and the
   timeline agrees. Low: the step is gradual or small (a mid-energy shuffle), or the time was placed by eye.
 
@@ -342,20 +353,30 @@ High confidence only (no builds): `"25.85 drop, 38.40 break, 51.45 drop, 73.65 b
 
 Industrial Techno : Acid Wasteland (EclipseAcidWasteland, length 194.00 s)
 
-All: `"13.80 drop, 25.70 break, 27.80 drop, 104.65 break, 108.85 break, 114.70 drop, 129.80 break, 131.80 drop, 191.20 break"`
+All: `"13.80 drop, 25.70 break, 27.75 burst, 27.80 drop, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 108.85 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break"`
 
-High confidence only (no builds): `"13.80 drop, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 191.20 break"`
+High confidence only (no builds): `"13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break"`
 
 | time | kind | confidence | jump | note |
 |---|---|---|---|---|
 | 13.80 | drop | high | x1.79 | the kick comes in after the intro |
 | 25.70 | break | low | x0.81 | a 2 s kick gap in the steady first section; its drop back is small, so the pair stays out (set low by hand) |
-| 27.80 | drop | low | x1.19 | kick back after the 2 s gap |
+| 27.75 | burst | high |  | placed, not detected: the phrase start 1 x 8 bars after 13.80 (13.80 + 1 x 32 x 0.4363 s) |
+| 27.80 | drop | low | x1.19 | kick back after the 2 s gap, on the 27.75 phrase start |
+| 41.70 | burst | high |  | placed, not detected: the phrase start 2 x 8 bars after 13.80 (13.80 + 2 x 32 x 0.4363 s) |
+| 55.70 | burst | high |  | placed, not detected: the phrase start 3 x 8 bars after 13.80 (13.80 + 3 x 32 x 0.4363 s) |
+| 69.65 | burst | high |  | placed, not detected: the phrase start 4 x 8 bars after 13.80 (13.80 + 4 x 32 x 0.4363 s) |
+| 83.60 | burst | high |  | placed, not detected: the phrase start 5 x 8 bars after 13.80 (13.80 + 5 x 32 x 0.4363 s) |
+| 97.55 | burst | high |  | placed, not detected: the phrase start 6 x 8 bars after 13.80 (13.80 + 6 x 32 x 0.4363 s) |
 | 104.65 | break | high | x0.21 | a 10 s near-silent breakdown |
 | 108.85 | break | low | x0.88 | step down inside the breakdown |
 | 114.70 | drop | high | x6.21 | the kick alone comes back after the breakdown |
 | 129.80 | break | high | x0.49 | a 2 s gap |
 | 131.80 | drop | high | x2.18 | the full mix back after the gap |
+| 145.60 | burst | high |  | placed, not detected: the phrase start 1 x 8 bars after 131.80 (131.80 + 1 x 32 x 0.4320 s) |
+| 159.45 | burst | high |  | placed, not detected: the phrase start 2 x 8 bars after 131.80 (131.80 + 2 x 32 x 0.4320 s) |
+| 173.25 | burst | high |  | placed, not detected: the phrase start 3 x 8 bars after 131.80 (131.80 + 3 x 32 x 0.4320 s) |
+| 187.10 | burst | high |  | placed, not detected: the phrase start 4 x 8 bars after 131.80 (131.80 + 4 x 32 x 0.4320 s) |
 | 191.20 | break | high | x0.32 | outro fades to silence |
 
 ### EclipseHardstyle
@@ -402,9 +423,8 @@ High confidence only (no builds): `"8.30 break, 9.90 drop, 22.50 break, 29.00 dr
   contrast than the club set's, and many of its steps are small. The least sure, by track: Industrial Heartbeat's
   198.60 to 241.90 (kick out, pads loud, its break low) and 285.25 (back after a stutter); Gravity Pulse's whole
   stretch after 79.40 (one long loud part whose dips are all low) and its 37.15 to 52.75 breakdown of stabs; Dark
-  Matter's 153.65 to 228.75 (mid energy, then full, its steps low or placed by eye); Acid Wasteland's 13.80 to 104.65
-  (one steady 91 s section, with only a 2 s kick gap at 25.70, kept out) and its 114.70 drop (the kick alone back,
-  the full mix only at 131.80); Hardstyle's 78.35 to 92.60 (half energy with the kick).
+  Matter's 153.65 to 228.75 (mid energy, then full, its steps low or placed by eye); Acid Wasteland's placed bursts (phrase
+  starts in steady sections, not heard moments) and its 114.70 drop (the kick alone back, the full mix only at 131.80); Hardstyle's 78.35 to 92.60 (half energy with the kick).
 - Short fills of about 1 s (the kick gone for a beat or two, as Hardstyle 66 and 104) are not marked: the 2 s step
   windows smooth them away.
 - Track lengths are the AudioPlayer's TimeLength (Dark Techno 367.68, Dark House 304.44, Techno Pulse 300.36, Minimal 219.92,
