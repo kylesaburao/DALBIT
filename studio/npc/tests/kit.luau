@@ -512,8 +512,12 @@ test("a lift's door stays open past a party's walk to or from it", function()
 	truthy(L.OpenHold > N.WalkPatience, string.format("Lifts.OpenHold %s <= WalkPatience %s", tostring(L.OpenHold), tostring(N.WalkPatience)))
 end)
 
-test("a lift's door stays open past a leaving guest's step to it", function()
-	truthy(N.BoardPatience > 0 and L.OpenHold > N.BoardPatience, string.format("BoardPatience %s, Lifts.OpenHold %s", tostring(N.BoardPatience), tostring(L.OpenHold)))
+test("a boarding party holds a lift's doors briefly: under OpenHold and a party's patience on one call", function()
+	truthy(L.BoardHold > 0 and L.BoardHold < L.OpenHold and L.BoardHold < N.LiftWait, string.format(
+		"BoardHold %s, OpenHold %s, LiftWait %s", tostring(L.BoardHold), tostring(L.OpenHold), tostring(N.LiftWait)))
+	truthy(N.BoardPatience == nil, "Kit.Npc still has BoardPatience (BoardHold replaces it)")
+	truthy(L.BoardPitch > 0 and L.BoardPitch < L.SpotGap, "BoardPitch is a finer grid than the spots'")
+	eq(L.HeldAttribute, "DoorHeld", "the cars' held attribute (the door frames' amber strip reads it)")
 end)
 
 test("a walker re-plans before it is stuck; no walk timeout is left", function()
