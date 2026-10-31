@@ -88,7 +88,7 @@
 -- steers: its target is its waypoint moved across the path's line to NpcManners.lane plus NpcManners.avoid's side
 -- (NpcManners.steer; faded to the line within FadeNear of goal, unless through), at avoid's slow share of its WalkSpeed; a target off
 -- the line is taken only when it fits (else the waypoint, counted as sidestepRefused), checked at each sense and new
--- waypoint. A steered walker with no progress for PlainTime follows its plain path until its next waypoint (plain).
+-- waypoint against the floor under the waypoint. A steered walker with no progress for PlainTime follows its plain path until its next waypoint (plain).
 -- Per walker and update: at most Rays rays and box queries for the manners (a member in formation: its two probes and
 -- one fits), plus a sight ray for each waypoint it may move on past (one, a few at a tight corner).
 --
@@ -103,7 +103,10 @@
 -- formation (counted as released) and walks its own path to its goal with manners, by the same rules as any walk, once
 -- it is within Release of its goal, the leader within Release of its own, the leader's walk has ended, it stands in a
 -- crowd zone (no formation there), or it is more than CatchUp off its slot; a member whose leader never starts walks
--- alone. So each member's walkTo returns as any walk does, for its own goal.
+-- alone. A released member walking its own way rejoins (released again, it re-plans) once the leader walks out of a
+-- crowd zone with its slots laid out, both are further than Release from their goals, and it is within CatchUp of its
+-- slot, at most once a BlockedTime: a party walking out of a lift lobby forms up on the open floor. So each member's
+-- walkTo returns as any walk does, for its own goal.
 --
 -- A seat's floorBy points come from its furniture, floor and walls, which stay put, so each is found once (SeatMemo, per
 -- seat, offset and cfg) and kept while the seat's CFrame and Size are unchanged; a moved seat's are found again, and a
@@ -923,6 +926,26 @@ local function follow(npc, party, goal, reach, keep, M)
 	end
 end
 
+-- whether a released member may rejoin its party's formation (pure arithmetic, no rays): the leader walking with
+-- slots out of a crowd zone, both further than Release from their goals, and the member within CatchUp of its slot
+local function mayRejoin(npc, party, goal)
+	local F = npc.cfg.Manners.Formation
+	if not (party.walking and party.slots and not party.crowd and #party.trail > 0) then
+		return false
+	end
+	local pos = npc.root.Position
+	if (flat(pos) - flat(goal)).Magnitude <= F.Release
+		or (flat(party.members[1].root.Position) - flat(party.goal)).Magnitude <= F.Release
+	then
+		return false
+	end
+	local slot = party.slots[party.index[npc]]
+	local tp, dir = trailAt(party, slot.back)
+	local rx, rz = NpcManners.right(dir.X, dir.Z)
+	local spot = tp + Vector3.new(rx, 0, rz) * slot.side
+	return (flat(spot) - flat(pos)).Magnitude <= F.CatchUp
+end
+
 -- ---------------------------------------------------------------- the walk
 
 -- a walk update's target and speed with manners (the header's Manners): from is the path's line's start (the last
@@ -983,8 +1006,14 @@ local function steer(sv, npc, from, wp, index, goal, reach, through, base)
 	local target = wp
 	if math.abs(t) > 1e-3 then
 		if sensed or sv.checked ~= index then
+			if sv.checked ~= index then
+				-- the waypoint's own floor (a path's waypoint may stand off the floor's top): once per waypoint
+				local f = NpcWalk.floorUnder(wp, cfg.AgentHeight / 2, cfg)
+				sv.floorY = if f then f.Y else wp.Y
+				budget -= 1
+			end
 			sv.checked = index
-			sv.fit = budget >= 2 and NpcWalk.fits(wp + across * t, wp.Y, cfg)
+			sv.fit = budget >= 2 and NpcWalk.fits(wp + across * t, sv.floorY, cfg)
 			if not sv.fit then
 				NpcWalk.count("sidestepRefused", npc.group)
 			end
@@ -1033,9 +1062,15 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	end
 	NpcBody.hold(npc, false)
 	local leads = party ~= nil and party.members[1] == npc
-	if party and not leads then
-		local ok, res = pcall(follow, npc, party, goal, reach, keep, M)
-		party.lagging[party.index[npc]] = nil
+	-- a member's party (it walks in the formation, or its own way after a release until it may rejoin)
+	local member = if party and not leads then party else nil
+	-- not before this may a released member rejoin (a release's BlockedTime later, so it does not thrash)
+	local rejoinAt = -math.huge
+	-- the member's turn in the formation: nil once released (counted), else its end, true on arrival or false and
+	-- "Halted"
+	local function inFormation()
+		local ok, res = pcall(follow, npc, member, goal, reach, keep, M)
+		member.lagging[member.index[npc]] = nil
 		h.WalkSpeed = base
 		if not ok then
 			error(res, 0)
@@ -1051,12 +1086,20 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			return true
 		end
 		NpcWalk.count("released", npc.group)
-		party = nil
+		rejoinAt = os.clock() + cfg.BlockedTime
+		return nil
+	end
+	if member then
+		local arrived, why = inFormation()
+		if arrived ~= nil then
+			return arrived, why
+		end
 	end
 	if leads then
 		party.walking, party.done, party.goal, party.trail = true, false, goal, {}
 	end
-	local sv = if M then { M = M, next = -math.huge, party = party, leads = leads, avoid = NO_AVOID } else nil
+	local sv = if M then { M = M, next = -math.huge, party = if leads then party else nil, leads = leads,
+		avoid = NO_AVOID } else nil
 	local up = Vector3.new(0, NpcBody.rootHeight(npc), 0)
 	-- the next waypoint is in sight from the root at the same height over it, past bodies, respecting CanCollide
 	local function sees(p)
@@ -1111,6 +1154,20 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			end
 			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
 				arrived = true
+				break
+			end
+			-- a released member (out of a crowd zone, past a door) back within reach of its slot rejoins; released
+			-- again, it plans afresh from where it stands
+			if member and os.clock() >= rejoinAt and not sv.crowd and mayRejoin(npc, member, goal) then
+				if conn then
+					conn:Disconnect()
+					conn = nil
+				end
+				local done, why = inFormation()
+				if done ~= nil then
+					return done, why
+				end
+				progressed = os.clock()
 				break
 			end
 			NpcWalk.count("walkTicks", npc.group)

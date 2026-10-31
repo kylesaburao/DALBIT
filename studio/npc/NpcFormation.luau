@@ -105,6 +105,8 @@ local function stream(seed: number)
 	end
 end
 
+-- the directions a member's jitter tries, a sixteenth of a turn apart: fine enough that one keeps it Body clear of
+-- every member before it at the formation's spacings (Pair, Step and RowGap over Body)
 local DIRS = 16
 
 function NpcFormation.slots(n: number, width: number, seed: number, F)

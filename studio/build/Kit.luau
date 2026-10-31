@@ -7939,8 +7939,9 @@ Kit.Npc.Manners = {
 	Cone = 0.5,                 -- the share of a body's speed along the heading past which it counts as coming the
 	                            -- other way or going the same way (60 degrees); between, it is crossing
 	YieldSlow = 0.5,            -- the share of its pace a walker keeps while it yields to a carrier
-	Rays = 4,                   -- raycasts (and clearance queries) a walker may make in one update: the two side probes,
-	                            -- a steered target's room and floor; past it a check fails safe (the plain path)
+	Rays = 5,                   -- raycasts (and clearance queries) a walker may make in one update: the two side probes,
+	                            -- its waypoint's floor, a steered target's floor and room; past it a check fails safe
+	                            -- (the plain path)
 	ZoneRefresh = 10,           -- seconds between re-reads of the crowd zones' boxes (a swapped Building moves them)
 	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
 	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
