@@ -9381,6 +9381,9 @@ Kit.Food = {
 		DiscLift = 3,               -- studs over the seat: about head height of a seated diner
 		-- the switch card (item 29): bottom centre, above the jump button's zone
 		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
+		-- px at ReferenceHeight from the screen's bottom edge to the card: two edge discs up, clear of a phone's jump
+		-- button
+		CardBottom = Kit.Display.ScreenMargin + 2 * Kit.Display.ButtonSize,
 		AskFormat = "SWITCH TO SEAT %d?",
 		SwitchText = "SWITCH",
 		KeepFormat = "KEEP SEAT %d",
