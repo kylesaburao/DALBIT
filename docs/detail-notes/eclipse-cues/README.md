@@ -11,6 +11,11 @@ chosen fix (per-track cue maps, approved for after the publish). Run the tools f
 - `tools/recv.py`, `tools/log_relay.server.luau`, `tools/log_tracks.client.luau`: the loudness logger (a receiver on
   this machine, then a Server and a Client call in TestPlace's Play), writing `<key>.csv`.
 - `tools/pick.py <key>.csv`: a track's cues from its log, as a cues.md section (the draft before the hand checks).
+- `tools/peaks.py`: each mapped track's drops ranked by their post-drop level (pick.py's window), with the peak
+  candidates (within its margin of the highest, at most `Kit.ClubLife.CuePeaks`) and the map's first drop marked for the
+  musical check (cues.md's "Peaks").
+- `tools/tempo.py [key ...]`: each mapped track's loud sections' BPM from its log's kick period, with the fold drift, and
+  the main section (the top peak's) marked: its BPM is the track's `Kit.ClubLife.Tempo` (cues.md's "Tempo").
 - `tools/rates.py`: the detector's drops and peaks a minute replayed on each ECLIPSE track's log (`<key>.csv`, b4's),
   against the cue maps' drops and the peaks the rig shows with them (the map's burst cues, and the detector's away from
   them), with the burst signal's rate (drops and peaks) for each set.
@@ -25,11 +30,16 @@ Kit's strings against `cues.md` and is the release check's gate on the maps. Add
 - **Where:** `Kit.ClubLife.Cues` in `studio/build/Kit.luau`, one string per track ECLIPSE plays: the club's playlist
   (`Kit.Sound.Playlists.Eclipse`) and its party set (`Kit.Sound.Party.Eclipse`), keyed by its `Kit.Sound.Assets` key. ClubLife publishes each as the attribute `CueMap_<key>` of
   ReplicatedStorage.ClubLife when the server starts, so new times need no Building rebuild.
+- **Tempo:** `Kit.ClubLife.Tempo`, one BPM per track ECLIPSE plays (both lists; Kit asserts each is there, inside
+  `Kit.ClubLife.B2B.TempoRange`), its main section's, from cues.md's section `Tempo:` line (two decimals). ClubLife
+  publishes it with the maps, as `Tempo_<key>` (`Kit.ClubLife.TempoAttribute`) beside `CueMap_<key>`; the B2B phrases
+  the track at it.
 - **Data:** each track's "High confidence only (no builds)" string from `cues.md`, copied verbatim. The
   low-confidence rows and the builds stay out until the user's check in Play.
 - **Format:** `cues.md`'s own: comma-separated `t kind` entries, for example `"11.65 break, 16.05 drop, 76.10 burst"`.
   `t` is seconds of the track's TimePosition, two decimals; spaces round an entry are allowed and the order is free.
-  A drop may carry the flag `peak` after its kind (`"76.10 drop peak"`): the set's biggest drops, published as
+  A drop may carry the flag `peak` after its kind (`"76.10 drop peak"`): the track's biggest drop, and a second only
+  when all but level with it (1 to `Kit.ClubLife.CuePeaks` in every map; cues.md's "Peaks"), published as
   `peak = true` on the club's server cue signal (`Kit.ClubLife.DropSignal`); any other trailing word is unreadable.
   An entry that doesn't read is skipped, with one warning per track key and map in the client's output:
   `ClubCues: <key> entry '<text>' skipped`.

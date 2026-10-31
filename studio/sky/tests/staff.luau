@@ -186,10 +186,12 @@ test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable",
 		end
 	end
 	-- every track ECLIPSE plays publishes its cue map, empty until mapped (the rig's loudness detector meanwhile;
-	-- docs/ops/adding-music.md): an unmapped track is the fallback, not a failure (the cues gate warns)
+	-- docs/ops/adding-music.md): an unmapped track is the fallback, not a failure (the cues gate warns); and its
+	-- tempo, which every one has (Kit asserts it)
 	for _, list in { Kit.Sound.Playlists.Eclipse, P.Eclipse } do
 		for _, key in list do
 			eq(Kit.ClubLife.Client["CueMap_" .. key], Kit.ClubLife.Cues[key] or "", key .. "'s published cue map")
+			eq(Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key], Kit.ClubLife.Tempo[key], key .. "'s published tempo")
 		end
 	end
 end)
