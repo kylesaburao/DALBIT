@@ -17,28 +17,29 @@ against them in its offline tests.
    job-role table) at that bar, and its Carry goes to the seat. Kitchen (builder2) adds it;
    6b2 builds the bartenders' posts, the cart's post and their roster entries, and gives
    builder2 each bar's post and pickup point.
-4. 181 delivery (27). A 181 ticket's lift stage is a Lift job a server takes and rides with;
-   LiftRide["181"] the fallback. The service car stops at 181 (item 14); the ride is not wired
-   (builder4, 2026-10-31). Kitchen needs no change: a ticket rides once
-   Kit.Food.Kitchen.LiftRide[Kit.Lifts.GARDEN] exists, which stays unset until the rest lands, so
-   no tray is left on the rack at 181 with nobody to carry it. What it waits on:
-   - Staff (builder2): the Lift flow is AtPost -> ToLift -> Acting -> Returning, and a Carry's
-     pickup is the server's one fixed s.pickup. A ride-along needs a Lift whose taker rides with
-     the tray and then holds that ticket's Carry: a Riding state between the load's Acting and
-     ToTable (the runtime reports Arrived when the car opens at the tray's floor), or
-     Kitchen.arrive posting the Carry already taken by the Lift's taker, with Staff taking it on
-     in ToTable. Kitchen also posts every Lift in cfg.Zone, so the pass may take it; a 181 Lift
-     needs a server as its taker (the ticket's zone, or a Server-only role for that floor).
-   - builder3: the service bank has tickets = false (Lifts.banks), so an NPC gets no rider
-     ticket, spots or aboard in the service car.
-   - Life (6b2's): FoodBus.order finds no seat group for the jeongja's cushions (SeatGroups
-     scans the Building) and no server covers a garden area, so an order at Jeongja_1 makes no
-     ticket today (Food warns "Jeongja_1 is at no table the house serves"); Food.foodFloor knows
-     only 150; the Carry's walk needs JeongjaRoute's scripted legs (stones, plinth, maru),
-     which NpcWalk does not walk.
-   An option for the director, not built: a garden server posted at the 181 landing (zones the
-   jeongja, pickup the 181 service door) takes the Carry when the car reports the tray there,
-   with no ride-along; that needs no Staff change, only the Life items above.
+4. 181 delivery (27). A server rides up with the jeongja's tray (builder2's b2-food d79e15f2,
+   merged on 23-builder4-ride; the contract is docs/detail-notes/6b/interfaces.md's Jobs:
+   "Riding along", "The ride itself", "Routes"). Kit sets Kit.Food.Kitchen.LiftRide[GARDEN] =
+   { Seconds, RideAlong = true } itself while Kit.Lifts.Service.Floors holds GARDEN (ours does),
+   and asserts some roster entry able to take a Lift covers Kit.Food.Kitchen.RideZone
+   (DiningSouth: ServerSouth, ServerFloater, ServerDining). That server takes the Lift, rides the
+   service car with the tray (Life's Food.ride: Lifts.depart(MAIN, 1, LiftWait, GARDEN,
+   Kit.Lifts.Service.Bank), builder3's rider tickets), carries the Carry it already holds to the
+   table and rides home; set onto the landing only when depart gives nothing. Jeongja_1 orders
+   as a one-seat table whose area is its place, "Jeongja", covered by the ride-along servers: no
+   garden roster entry and no "Jeongja" zone.
+   The walk on 181: ServerScriptService.DalbitBars.Bars registers
+   FoodBus.setRoute(Kit.Lifts.GARDEN, fn). fn(npc, from, to) is JeongjaRoute.path (pure,
+   studio/context/JeongjaRoute.luau): for a walk from off the pavilion's plinth to on it, from,
+   the route from its navmesh point nearest from (the pad, the deck, the garden walk, the pool
+   landing), the eleven stones, the plinth, the maru's entry, the stand, then to; the walk back
+   the reverse; nil when both ends are on the same side, so pathfinding walks it (an error in fn
+   warns and falls back the same way, FoodBus.route). Each point is returned as a
+   { Position = Vector3 } record, not a bare Vector3 as FoodBus's header says, because
+   NpcWalk.walkTo reads a path's waypoints by .Position and skips the first (the walker's own
+   place): builder2 to settle which shape the contract names. Every leg is a straight walk
+   (walkTo follows the points with no planning), so the route's face (the maru's sidestep)
+   is not acted.
 5. Toast (e, 73). ServerScriptService.DalbitFood.Toast: Toast.start(origin, members, opts
    {anim, clink}) -> handle. origin a Player or an NPC model; members characters, or a set
    of Seats whose occupants holding a glass join. One cue time, everyone plays Toast on it,
@@ -176,6 +177,17 @@ against them in its offline tests.
    loungers, Cart_Lounge's sofas), which is decision 68's walk; CartDrinks stays off (its
    targets are Kit.Cart.Serves). A cart seat is in no seat group, so an order with anything the
    bar does not make (the cart's cooked plates and desserts) has no server to carry it and
-   FoodBus.order refuses it, at the stools as at the other seats. A tray with no top in front
-   of its seat (a lounger) is laid beside its place's Attachment (Kit.Bars.Lay), which for
-   Cart_Garden is on the floor at the loungers' centre.
+   FoodBus.order refuses it, at the stools as at the other seats.
+   Laying (DalbitBars.Bars, on FoodBus.Delivered for a TabletPlace key with a seat): what a tray
+   lays is builder2's FoodRules.layPieces(tray, MenuServer.items, Kit, false, pick), the grill
+   tables' one rule, with the champagne tower taken out of the basket first (BarRules.trayOf;
+   Tower lays it as before). Each piece is a TableItems entry (its attrs and a Seed) under
+   Tables/<key>, made by TableItems.table(Tables, key, nil) (no Centre, so each entry is near or
+   far by its own Pivot), naming its seat, spaced by FoodModels.footprint(kind, cutKind, count);
+   an item with no rule is warned about. Where: on the top in front of the seat (Kit.Bars.Lay);
+   with none there (a lounger), on the nearest top within Kit.Food.Eat.Reach (BarRules.nearest,
+   the seat's own Model left out); failing that, beside the tablet of its key, or for a
+   Tablet = false group (its Attachment only a floor mark) its place's first key with a tablet
+   (BarRules.tabletKey: Cart_Garden and Cart_Lounge at Cart_1's, GlassBar_Lounge at
+   GlassBar_1's). lay returns the seat and its entries in layPieces' order, for builder2's call
+   that puts the first glass in the diner's hand.

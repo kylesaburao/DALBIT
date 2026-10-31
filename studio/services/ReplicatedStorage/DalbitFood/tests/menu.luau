@@ -1,7 +1,8 @@
 -- Offline tests for the menu (phase 6b1, decisions 3, 30 to 38 and 66; 6c-design 31): the pure modules
 -- studio/services/ReplicatedStorage/DalbitFood/MenuData.luau (the item schema, listing by category, a basket's shape)
--- and studio/services/ServerScriptService/DalbitFood/MenuRules.luau (a table's key, a basket against the limits and the
--- place, the orders list, the per-player rate limit), and Kit.Food.Menu as published. Plan.luau and Kit.luau are
+-- and studio/services/ServerScriptService/DalbitFood/MenuRules.luau (a table's key, a basket against the limits, the
+-- place and the open-items caps, the orders list with each order's step, the per-player rate limit), and Kit.Food.Menu
+-- as published (brief 22 items 30 and 31: the open-items caps and the step words). Plan.luau and Kit.luau are
 -- passed in as source text and loaded in a shim environment (as studio/player/tests/events.luau's). Run from the repo
 -- root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
@@ -83,13 +84,18 @@ local function truthy(v, what: string)
 end
 
 -- the tests' own vocabulary and limits (Kit.Food.Menu's shape, not its numbers)
+-- Pace: Drink first, then MeatThin, and Stew and Dessert finished together (a tie the Steps order breaks)
 local V = {
-	Categories = "SOUP,MEAT", Classes = "Stew,MeatThin", Places = "Grill,Trench", States = "Sent,Cooking,OnItsWay",
-	MaxPerItem = 3, MaxLines = 2, MaxPerOrder = 4, MaxKeyLength = 8, OrderGap = 2, CheckGap = 10, GiftGap = 5,
+	Categories = "SOUP,MEAT", Classes = "Stew,MeatThin,Drink,Dessert", Places = "Grill,Trench",
+	States = "Sent,Cooking,OnItsWay", Steps = "Pouring,Preparing,Cooking", StepState = "Cooking",
+	Pace = { Drink = 0, MeatThin = 1, Stew = 2, Dessert = 2 },
+	MaxPerItem = 3, MaxLines = 2, MaxPerOrder = 4, MaxOpenPerPlayer = 5, MaxOpenPerDiner = 4, MaxKeyLength = 8,
+	OrderGap = 2, CheckGap = 10, GiftGap = 5,
 }
+local STEP = { Stew = "Cooking", MeatThin = "Preparing", Drink = "Pouring", Dessert = "Preparing" }
 local function item(key, category, class, places, extra)
 	local it = { key = key, name = string.upper(key), english = "ENGLISH " .. string.upper(key), category = category,
-		class = class, places = places or { "Grill" }, glyph = MenuData.glyphs[1] }
+		class = class, places = places or { "Grill" }, glyph = MenuData.glyphs[1], step = STEP[class] }
 	for field, value in extra or {} do
 		it[field] = value
 	end
@@ -131,6 +137,9 @@ test("MenuData.check: a missing field, a wrong category, class or place, lower c
 	bad("no places", function(it) it.places = {} end)
 	bad("unknown place", function(it) it.places = { "Roof" } end)
 	bad("places not a list", function(it) it.places = "Grill" end)
+	bad("no step", function(it) it.step = nil end)
+	bad("an unknown step", function(it) it.step = "Frying" end)
+	bad("a step in lower case", function(it) it.step = "cooking" end)
 	eq((MenuData.check("Broth", V)), false, "not a table")
 end)
 
@@ -666,8 +675,9 @@ end)
 test("Kit: the words are upper-case ASCII with no middle dot; the lists and limits agree", function()
 	-- the words the panel shows (every other string is a name or a list of names)
 	local WORDS = { "Categories", "Title", "OrderFormat", "CheckText", "OrdersHeading", "NoOrders",
-		"NoItems", "PlusText", "MinusText", "OrderLineFormat", "OrderLineSeparator", "StateSent", "StateCooking",
-		"StateOnItsWay" }
+		"NoItems", "PlusText", "MinusText", "OrderLineFormat", "OrderLineSeparator", "StateSent", "StateOnItsWay",
+		"StateChefPlate", "StepPouring", "StepPreparing", "StepCooking", "CountFormat", "OpenPlayerFormat",
+		"OpenTableFormat", "HeldWordPlayerFull", "HeldWordTableFull" }
 	for _, name in WORDS do
 		local value = K[name]
 		eq(type(value), "string", "Kit.Food.Menu." .. name .. " is a text")
@@ -687,8 +697,16 @@ test("Kit: the words are upper-case ASCII with no middle dot; the lists and limi
 	truthy(K.OrderGap > 0 and K.CheckGap > 0 and K.GiftGap > 0, "the rate gaps")
 	truthy(K.PanelWidth % Kit.Display.Unit == 0 and K.PanelHeight % Kit.Display.Unit == 0, "the panel on the grid")
 	for _, state in string.split(K.States, ",") do
-		eq(type(K["State" .. state]), "string", "a word for " .. state)
+		eq(type(K["State" .. state]) == "string" or state == K.StepState, true, "a word for " .. state)
 	end
+	truthy(table.find(string.split(K.States, ","), K.StepState), "the step state is a state")
+	for _, step in string.split(K.Steps, ",") do
+		eq(type(K["Step" .. step]), "string", "a word for step " .. step)
+	end
+	for _, reason in { MenuData.Reason.PlayerFull, MenuData.Reason.TableFull } do
+		eq(type(K["HeldWord" .. reason]), "string", "a held word for " .. reason)
+	end
+	eq(K.StateCooking, nil, "the cooking state's word is its step's")
 end)
 
 test("Kit: the rules run on Kit's own limits", function()
@@ -725,6 +743,158 @@ test("MenuData.barMakes: a bar makes the drinks at its own place; food, the gril
 			end
 		end
 	end
+end)
+
+-- ---------------------------------------------------------------- open-items caps (brief 22 item 30)
+local function open(player, all, seated)
+	return { player = player, table = all, seated = seated }
+end
+
+test("MenuData.caps: the player's cap, and the table's per seated diner", function()
+	local mine, all = MenuData.caps(1, V)
+	eq(mine, V.MaxOpenPerPlayer, "the player's")
+	eq(all, V.MaxOpenPerDiner, "one diner")
+	eq(select(2, MenuData.caps(3, V)), 3 * V.MaxOpenPerDiner, "three diners")
+	eq(select(2, MenuData.caps(0, V)), 0, "nobody seated: nothing fits")
+end)
+
+test("MenuData.full: at the player's cap, over it, and freed on delivery", function()
+	local cap = V.MaxOpenPerPlayer
+	eq(MenuData.full(cap, open(0, 0, 6), V), nil, "a basket up to the cap fits")
+	eq(MenuData.full(1, open(cap - 1, cap - 1, 6), V), nil, "the last item to the cap fits")
+	eq(MenuData.full(1, open(cap, cap, 6), V), MenuData.Reason.PlayerFull, "one over the cap")
+	eq(MenuData.full(2, open(cap - 1, cap - 1, 6), V), MenuData.Reason.PlayerFull, "a basket over the cap")
+	-- a delivered tray frees its items: the open count drops and the same basket fits
+	eq(MenuData.full(2, open(cap - 2, cap - 2, 6), V), nil, "freed by a delivery")
+end)
+
+test("MenuData.full: the table's cap follows its seated diners", function()
+	local per = V.MaxOpenPerDiner
+	-- one diner: the table's cap is one diner's share, under the player's cap
+	eq(MenuData.full(1, open(0, per, 1), V), MenuData.Reason.TableFull, "one diner, the table full")
+	eq(MenuData.full(1, open(0, per - 1, 1), V), nil, "one diner, one item left")
+	-- a second diner sits: the same table has twice the room
+	eq(MenuData.full(1, open(0, per, 2), V), nil, "a second diner doubles it")
+	eq(MenuData.full(1, open(0, 2 * per, 2), V), MenuData.Reason.TableFull, "two diners, full")
+	eq(MenuData.full(per, open(0, per, 2), V), nil, "two diners, a basket to the cap")
+	eq(MenuData.full(per + 1, open(0, per, 2), V), MenuData.Reason.TableFull, "two diners, a basket over")
+	-- a diner stands: the cap drops with them, and what is open may now be over it
+	eq(MenuData.full(1, open(0, 2 * per - 1, 1), V), MenuData.Reason.TableFull, "a diner left")
+	-- the player's cap answers first when both are passed
+	eq(MenuData.full(1, open(V.MaxOpenPerPlayer, per, 1), V), MenuData.Reason.PlayerFull, "both: the player's")
+end)
+
+test("MenuData.held: ORDER's reason, for the basket or for one more item while it is empty", function()
+	local cap = V.MaxOpenPerPlayer
+	eq(MenuData.held({}, open(0, 0, 2), V), nil, "an empty basket with room: not held")
+	eq(MenuData.held({}, open(cap, cap, 2), V), MenuData.Reason.PlayerFull, "empty, at the player's cap: wait")
+	eq(MenuData.held({}, open(0, 2 * V.MaxOpenPerDiner, 2), V), MenuData.Reason.TableFull, "empty, the table full")
+	eq(MenuData.held({ Broth = 2 }, open(cap - 2, cap - 2, 2), V), nil, "a basket to the cap goes")
+	eq(MenuData.held({ Broth = 2 }, open(cap - 1, cap - 1, 2), V), MenuData.Reason.PlayerFull, "a basket over")
+end)
+
+test("MenuData.open: whole counts of none or more, as a copy", function()
+	local o = open(1, 2, 3)
+	local clean = MenuData.open(o)
+	truthy(clean and clean ~= o, "a copy")
+	eq(clean and clean.table, 2, "the table's")
+	eq(MenuData.open(nil), nil, "nil")
+	eq(MenuData.open(open(1, 2)), nil, "no seated")
+	eq(MenuData.open(open(-1, 2, 3)), nil, "negative")
+	eq(MenuData.open(open(1.5, 2, 3)), nil, "fractional")
+	eq(MenuData.open(open("1", 2, 3)), nil, "a string")
+end)
+
+test("MenuRules.basket: the open-items caps when the counts are given", function()
+	local cap = V.MaxOpenPerPlayer
+	truthy(rules.basket({ Broth = 2 }, "Grill", nil, open(cap - 2, cap - 2, 2)), "at the player's cap")
+	eq(select(2, rules.basket({ Broth = 2 }, "Grill", nil, open(cap - 1, cap - 1, 2))), MenuRules.Reason.PlayerFull,
+		"over the player's cap")
+	eq(select(2, rules.basket({ Broth = 1 }, "Grill", nil, open(0, V.MaxOpenPerDiner, 1))), MenuRules.Reason.TableFull,
+		"the table full")
+	truthy(rules.basket({ Broth = 1 }, "Grill", nil, open(0, V.MaxOpenPerDiner, 2)), "a second diner seated")
+	truthy(rules.basket({ Broth = 2 }, "Grill", nil, open(cap - 3, cap - 3, 2)), "freed on delivery")
+	truthy(rules.basket({ Broth = 3 }, "Grill"), "no counts: no caps")
+	eq(MenuRules.Reason.PlayerFull, MenuData.Reason.PlayerFull, "one reason for both sides")
+	eq(MenuRules.Reason.TableFull, MenuData.Reason.TableFull, "one reason for both sides")
+	truthy(not pcall(rules.basket, { Broth = 1 }, "Grill", nil, { player = 0 }), "bad counts are the server's fault")
+end)
+
+-- ---------------------------------------------------------------- the step words (brief 22 item 31)
+local STEP_ITEMS = {
+	item("Tea", "SOUP", "Drink"),
+	item("Belly", "MEAT", "MeatThin"),
+	item("Broth", "SOUP", "Stew"),
+	item("Pudding", "SOUP", "Dessert"),
+}
+
+test("MenuData.step: each kind's own word", function()
+	eq(MenuData.step(STEP_ITEMS, { Tea = 2 }, V), "Pouring", "a drink")
+	eq(MenuData.step(STEP_ITEMS, { Belly = 1 }, V), "Preparing", "a raw cut")
+	eq(MenuData.step(STEP_ITEMS, { Broth = 1 }, V), "Cooking", "a stew")
+	eq(MenuData.step(STEP_ITEMS, { Pudding = 1 }, V), "Preparing", "a dessert")
+	eq(MenuData.step(STEP_ITEMS, {}, V), nil, "nothing")
+end)
+
+test("MenuData.step: a mixed order shows its slowest item's word", function()
+	eq(MenuData.step(STEP_ITEMS, { Tea = 3, Belly = 1 }, V), "Preparing", "a drink and a cut: the cut")
+	eq(MenuData.step(STEP_ITEMS, { Tea = 1, Belly = 1, Broth = 1 }, V), "Cooking", "and a stew: the stew")
+	-- the stew and the dessert finish together (one Pace): the later step in Steps wins, whichever is listed first
+	eq(MenuData.step(STEP_ITEMS, { Pudding = 1, Broth = 1 }, V), "Cooking", "a tie: the later step")
+	eq(MenuData.step(STEP_ITEMS, { Tea = 1, Pudding = 5 }, V), "Preparing", "a drink and a dessert: the dessert")
+end)
+
+test("MenuRules.orders: each order carries its step", function()
+	local clean = rules.orders({ { id = 1, items = { Broth = 1, Belly = 1 }, state = "Cooking" },
+		{ id = 2, items = { Belly = 2 }, state = "Sent" }, { id = 3, items = {}, state = "Cooking" } }) :: any
+	eq(clean[1].step, "Cooking", "a stew and a cut")
+	eq(clean[2].step, "Preparing", "a cut")
+	eq(clean[3].step, nil, "no items, no step")
+end)
+
+test("Kit: every item's step is its kind's (drinks pouring; cuts, sets, desserts, banchan preparing; plates, stews cooking)", function()
+	local want = { Drink = "Pouring", Banchan = "Preparing", MeatThin = "Preparing", MeatThick = "Preparing",
+		Set = "Preparing", Dessert = "Preparing", Plate = "Cooking", Stew = "Cooking" }
+	for _, it in MenuData.items do
+		eq(it.step, want[it.class], it.key .. "'s step")
+	end
+	eq(MenuData.find(MenuData.items, "RefillBanchan").step, "Preparing", "the banchan refill")
+	eq(MenuData.find(MenuData.items, "ChampagneTower").step, "Pouring", "the tower")
+end)
+
+test("Kit: Pace follows the kitchen: cooked lane after fast, then cook and plate times; a dessert with the plates", function()
+	local P = K.Pace
+	truthy(P.Drink < P.Banchan, "a drink before the banchan (both fast lane)")
+	truthy(P.Banchan < P.MeatThin and P.Banchan < P.Set, "the fast lane before the cooked")
+	eq(P.MeatThin, P.MeatThick, "the cuts alike")
+	eq(P.MeatThin, P.Set, "a set like a cut")
+	truthy(P.MeatThick < P.Plate, "meat before a plate")
+	eq(P.Dessert, P.Plate, "a dessert is a plate to the kitchen")
+	truthy(P.Plate < P.Stew, "the stew last")
+	for _, class in string.split(K.Classes, ",") do
+		eq(type(P[class]), "number", "a pace for " .. class)
+	end
+end)
+
+test("Kit: a real mixed order's word", function()
+	local real = MenuData.items
+	eq(MenuData.step(real, { Soju = 2, Beer = 1 }, K), "Pouring", "drinks")
+	eq(MenuData.step(real, { Soju = 2, RefillBanchan = 1 }, K), "Preparing", "drinks and the refill (the fast lane)")
+	eq(MenuData.step(real, { Samgyeopsal = 2, MoonlightSet = 1 }, K), "Preparing", "cuts and a set")
+	eq(MenuData.step(real, { Samgyeopsal = 2, KimchiJjigae = 1 }, K), "Cooking", "a cut and a stew")
+	eq(MenuData.step(real, { Hotteok = 1, Japchae = 1 }, K), "Cooking", "a dessert and a plate together")
+	eq(MenuData.step(real, { Hotteok = 2, Bulgogi = 1 }, K), "Preparing", "a dessert and a cut")
+end)
+
+test("Kit: the open-items caps (24 a player, 24 a diner: 144 at a full 6-top)", function()
+	eq(K.MaxOpenPerPlayer, 24, "the player's")
+	eq(select(2, MenuData.caps(Kit.Food.Table.LargeSeats, K)), 144, "a full 6-top")
+	truthy(K.MaxPerOrder <= K.MaxOpenPerPlayer, "a full order fits an empty slate")
+	local real = MenuRules.new(MenuData, MenuData.items, K)
+	local first = MenuData.items[1].key
+	truthy(real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 4, 0, 1)), "to the cap")
+	eq(select(2, real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 3, 0, 1))),
+		MenuRules.Reason.PlayerFull, "over the cap")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

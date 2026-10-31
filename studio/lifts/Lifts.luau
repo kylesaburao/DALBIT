@@ -7,9 +7,10 @@
 -- the spots' spacing, the service lift's floors, doors and look), the doors and shafts from Plan.
 --
 -- The banks (Lifts.banks): each bank is its cars, the live floors it serves (lowest first), its own Dispatch on those
--- floors, a call panel on each of them, and whether 6a's tickets ride it. The passenger banks (West, East) serve every
--- live floor and take tickets; the service bank serves Kit.Lifts.Service.Floors that are live (150, 151 and 181)
--- and takes none. A car meets each of its floors' landings through a door: a passenger car through its one door
+-- floors, a call panel on each of them, and whether 6a's tickets ride it (arrive, and depart without a bank, choose
+-- among those). The passenger banks (West, East) serve every live floor and take tickets; the service bank serves
+-- Kit.Lifts.Service.Floors that are live (150, 151 and 181) and takes only the rider tickets depart names it for. A
+-- car meets each of its floors' landings through a door: a passenger car through its one door
 -- (Lifts.doors) on every floor, the service car through the core face's service door its floor's landing names
 -- (Lifts.serviceDoors: 150's north face, 151's and 181's west), a door wall of its own for each face.
 --
@@ -25,13 +26,14 @@
 --     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.aboard(p) says whether a
 --     world point is in the car (as depart's). ticket.done() is called when the party is out (none of its guests
 --     aboard): the car is released, dwells and closes.
---   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one passenger bank,
---     its way (Lifts.way) toward to when given, else down (the street), or up on the lowest floor. Every party
---     departing one floor one way shares one call on one bank (a new one goes to the bank whose lamp that way is lit,
---     else one with a car free there, else either), so they wait for one car: the car Dispatch locks the call to. It
---     yields until that car has served the call and stands there with its doors open (not another car of the bank
---     opening there); when it served the call but left, shut its doors there or is kept for a player, the call is
---     pressed again. ticket.spots = up to n CFrames inside the car, past the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board; fewer
+--   - Lifts.depart(floor, n, timeout, to?, bank?) -> ticket (or nil on timeout). Without bank: a hall call at floor
+--     on one passenger bank, its way (Lifts.way) toward to when given, else down (the street), or up on the lowest
+--     floor. Every party departing one floor one way shares one call on one bank (a new one goes to the bank whose
+--     lamp that way is lit, else one with a car free there, else either), so they wait for one car: the car Dispatch
+--     locks the call to. It yields until that car has served the call and stands there with its doors open (not
+--     another car of the bank opening there); when it served the call but left, shut its doors there or is kept for a
+--     player, the call is pressed again. ticket.spots = up to n CFrames inside the car, past the door line, facing in,
+--     clear of every body in the cab and every other party's spots there (Lifts.board; fewer
 --     when there is no room). The ticket holds the doors open for the party's step in, BoardHold s at most:
 --     ticket.holding() says whether it still does; ticket.aboard(p) whether a world point is in the car (rides with
 --     it). ticket.close() ends the hold, shuts the doors with whoever is aboard and yields until they are shut (at most
@@ -45,6 +47,12 @@
 --     whether the car still stands open at to, and ticket.exits = n CFrames on to's floor in front of its doors
 --     (Lifts.front), facing out, where the caller sets any guest still in the car once it no longer is. The car then
 --     serves its car calls, any player's included, or stays idle.
+--     With bank = Kit.Lifts.Service.Bank (a rider ticket: a server riding the service car, 6b2's 181), floor and to
+--     must both be Kit.Lifts.Service.Floors (else an error; nil when either is not live): the call is the service
+--     bank's, way toward to, every rider leaving floor that way sharing it, and the ticket is the same, its spots
+--     inside the service car behind its landing door at floor (that floor's face: Lifts.serviceDoors) and its exits
+--     in front of the door at to. The kitchen's trays (ServiceLift) ride the same car meanwhile: a tray's car call and
+--     the rider's go to the one car, and a load during the boarding hold leaves the hold as it is.
 --   - A rider's floor or close request (LiftRequest) ends every NPC ticket's hold on that car at once, an arrival's
 --     reservation included (Dispatch.overrule), and the car takes none again till its doors shut: a player is never
 --     kept waiting on NPCs.
@@ -58,7 +66,8 @@
 --   - Lifts.assignedCar(floor, dir) -> string? the number (Kit.Lifts.Numbers) of the car the NPC parties' own call at
 --     floor way dir is locked to (or served by, while a party still waits for its doors to open), nil while no party's
 --     call waits there or it has no car yet. A passenger car's number is its door's index in Lifts.doors; never the
---     service lift's: tickets ride the passenger banks only. A party waits by that car's door (HouseRules.lobbySpots).
+--     service lift's: it reads the passenger banks' party calls only, never a rider ticket's. A party waits by that
+--     car's door (HouseRules.lobbySpots).
 --
 -- The cars. Lifts.doors(Plan) lists the six doors in Build/Core.luau's order (the west bank from the south, then the
 -- east); car i (Kit.Lifts.CarName .. i) stands behind door i in its shaft (Lifts.shaft), built by LiftBuild into
@@ -220,7 +229,7 @@ end
 --                  Kit.Lifts.Seam's w short of it and fills the gap with the seam strip); each as wide as the jamb
 --                  beside it (open, it parks in that jamb, COPLANAR_SET past it: LiftBuild.slide)
 --   outer, inner   the car's plan rect {x0, y0, x1, y1} (its outer faces) and its cab's (the walls' inner faces), as
---                  every car's (Lifts.serviceShaft): what Lifts.inShaft and Lifts.aboard read
+--                  every car's (Lifts.serviceShaft): what Lifts.inShaft, Lifts.aboard and Lifts.depth read
 function Lifts.shaft(plan, door, cfg)
 	local out = -door.inward
 	local front = door.face + out * (plan.LOBBY_WALL + cfg.CarGap)
@@ -244,23 +253,37 @@ function Lifts.shaft(plan, door, cfg)
 	}
 end
 
--- Up to n plan points inside the car s behind door (cfg: Step, SpotGap, SpotRow): rows across the car (along y), the
--- first Step in from the door line, each next row SpotGap further in, as many rows as stand Step clear of the back
--- wall; across, SpotGap apart about the door's middle.
+-- The cab of the car s (Lifts.shaft's or Lifts.serviceShaft's: its inner rect) seen through door, one of its landing
+-- doors, along the door's normal (u, as Lifts.at's): out (+1 or -1, from the landing into the car: -door.inward),
+-- frontIn (the door wall's inner face, the door line) and backIn (the opposite wall's inner face)
+function Lifts.depth(door, s): (number, number, number)
+	-- the inner rect's low and high edges along the normal: {x0, y0, x1, y1}
+	local edge = if door.axis == "y" then 2 else 1
+	local lo, hi = s.inner[edge], s.inner[edge + 2]
+	if door.inward > 0 then
+		return -1, hi, lo
+	end
+	return 1, lo, hi
+end
+
+-- Up to n plan points inside the car s behind door (cfg: Step, SpotGap, SpotRow): rows across the car (along the
+-- door's wall), the first Step in from the door line, each next row SpotGap further in, as many rows as stand Step
+-- clear of the back wall; across, SpotGap apart about the door's middle.
 function Lifts.cab(door, s, n: number, cfg): { { number } }
-	local depth = math.abs(s.backIn - s.frontIn)
+	local out, frontIn, backIn = Lifts.depth(door, s)
+	local depth = math.abs(backIn - frontIn)
 	local rows = math.max(1, (depth - 2 * cfg.Step) // cfg.SpotGap + 1)
 	n = math.min(n, rows * cfg.SpotRow)
-	local out = {}
+	local list = {}
 	for i = 1, n do
 		local row = (i - 1) // cfg.SpotRow
 		local inRow = math.min(cfg.SpotRow, n - row * cfg.SpotRow)
 		local col = (i - 1) % cfg.SpotRow
-		local x = s.frontIn + s.out * (cfg.Step + row * cfg.SpotGap)
-		local y = door.mid + s.out * (col - (inRow - 1) / 2) * cfg.SpotGap
-		table.insert(out, { x, y })
+		local u = frontIn + out * (cfg.Step + row * cfg.SpotGap)
+		local v = door.mid + out * (col - (inRow - 1) / 2) * cfg.SpotGap
+		table.insert(list, Lifts.at(door, u, v))
 	end
-	return out
+	return list
 end
 
 -- Up to n boarding spots (plan points) inside the car s behind door, each SpotGap clear of every body already there
@@ -291,13 +314,14 @@ function Lifts.board(door, s, n: number, taken: { { number } }, cfg): { { number
 			table.insert(chosen, p)
 		end
 	end
-	local depth = math.abs(s.backIn - s.frontIn)
+	local out, frontIn, backIn = Lifts.depth(door, s)
+	local depth = math.abs(backIn - frontIn)
 	local half = (cfg.SpotRow - 1) / 2 * cfg.SpotGap
 	local grid = {}
 	for row = 0, math.max(0, (depth - 2 * cfg.Step) // cfg.BoardPitch) do
-		local x = s.frontIn + s.out * (cfg.Step + row * cfg.BoardPitch)
+		local u = frontIn + out * (cfg.Step + row * cfg.BoardPitch)
 		for col = 0, 2 * half // cfg.BoardPitch do
-			table.insert(grid, { x, door.mid - half + col * cfg.BoardPitch })
+			table.insert(grid, Lifts.at(door, u, door.mid - half + col * cfg.BoardPitch))
 		end
 	end
 	for i, p in own do
@@ -315,13 +339,13 @@ function Lifts.board(door, s, n: number, taken: { { number } }, cfg): { { number
 			end
 		end
 	end
-	local out = {}
+	local list = {}
 	for i = 1, #own do
 		if given[i] then
-			table.insert(out, given[i])
+			table.insert(list, given[i])
 		end
 	end
-	return out
+	return list
 end
 
 -- whether a body holds a car's doors open (the door line): its root's bounds touch the doorway and its root's centre
@@ -464,11 +488,11 @@ function Lifts.serviceShaft(plan, cfg)
 end
 
 -- The banks Lifts.start runs on the live floors (keys, lowest first): each { name, cars (its car names, in order),
--- floors (the live floors it serves, lowest first), tickets (6a's NPC tickets ride it), home (where its cars start,
--- cfg.MAIN), doors (a passenger bank's: its cars' Lifts.doors indices), service (the service bank) }. The passenger
--- banks (cfg.Banks, plan.LIFTS_PER_BANK cars each, cfg.CarName .. i behind door i) serve every live floor and take
--- tickets; the service bank (cfg.Service: one car) serves its own floors that are live, takes none, and is left out
--- while fewer than two of them are live.
+-- floors (the live floors it serves, lowest first), tickets (6a's NPC party tickets, arrive and a passenger depart,
+-- choose among it), home (where its cars start, cfg.MAIN), doors (a passenger bank's: its cars' Lifts.doors indices),
+-- service (the service bank) }. The passenger banks (cfg.Banks, plan.LIFTS_PER_BANK cars each, cfg.CarName .. i behind
+-- door i) serve every live floor and take tickets; the service bank (cfg.Service: one car) serves its own floors that
+-- are live, takes only the rider tickets depart names it for, and is left out while fewer than two of them are live.
 function Lifts.banks(plan, cfg, live: { string }): { any }
 	local out = {}
 	for b, name in cfg.Banks do
@@ -563,17 +587,24 @@ end
 local started, ready = false, false
 local live = {} -- floor key -> true for the floors the lifts serve
 -- { name, d (Dispatch), cars, panels (floor -> panel record), floors (its live floors, lowest first), serves (floor ->
--- true for those), levels (floor -> its level, for Lifts.void and Lifts.nearest), tickets (6a's ride it), opened (the
--- service bank's BindableEvent: (floor) as its car's doors finish opening) }
+-- true for those), levels (floor -> its level, for Lifts.void and Lifts.nearest), tickets (arrive and a passenger depart
+-- choose among it), service (the service bank), opened (the service bank's BindableEvent: (floor) as its car's doors
+-- finish opening) }
 local banks = {}
 -- car name -> record (LiftBuild's car plus bank, doors (floor -> its landing door, Lifts.doors' or Lifts.serviceDoors'),
--- door (a passenger car's one door), shaft, state, shown, at, landing)
+-- shaft, state, shown, at, landing)
 local cars = {}
 local tickets = {} -- NPC ticket record -> true
--- the NPC parties' hall calls on the passenger banks, "<floor>_<Ways[dir]>" -> { bank, floor, dir, car (its name, once
--- known), t0 (when it was last pressed), parties (how many parties wait on it) }: every party departing one floor one
--- way shares one call, on one bank (Lifts.depart)
+-- the NPC parties' hall calls, callKey -> { key, bank, floor, dir, car (its name, once known), t0 (when it was last
+-- pressed), parties (how many parties wait on it) }: every party departing one floor one way shares one call, on one
+-- passenger bank, or on the service bank for its riders (Lifts.depart)
 local partyCalls = {}
+
+-- a party call's key: "<floor>_<Ways[dir]>" on the passenger banks (one call across both, Lifts.assignedCar's), the
+-- service bank's lamp name (Kit.Lifts.hallName) for its riders, which Lifts.assignedCar never reads
+local function callKey(service, floor: string, dir: number): string
+	return if service then L.hallName(service.name, floor, dir) else floor .. "_" .. L.Ways[dir]
+end
 local halls = nil -- ReplicatedStorage.DalbitLifts' HallsName Configuration (clientSide)
 local carried = {} -- player -> { car, floor, offset (their root in the Cab's frame) }: carried by a ride's move
 local clock = 0 -- the last time handed to the dispatches
@@ -853,7 +884,7 @@ local function onEvent(e)
 		setOut(car, e.floor)
 	elseif e.kind == "HallServed" then
 		-- a party call's car, when it was locked and served in one input (the lamp never named it)
-		local rec = partyCalls[e.floor .. "_" .. L.Ways[e.dir]]
+		local rec = partyCalls[callKey(if car.bank.service then car.bank else nil, e.floor, e.dir)]
 		if rec and rec.bank == car.bank and rec.car == nil and e.t >= rec.t0 then
 			rec.car = e.car
 		end
@@ -1038,8 +1069,9 @@ local function overrule(car)
 	Dispatch.overrule(car.bank.d, car.name, now())
 end
 
--- up to n CFrames inside car on floor (Lifts.board: clear of every body in its cab and of the spots other live tickets
--- gave out there), facing its doors (out) or into the car; and the plan points they stand on
+-- up to n CFrames inside car on floor, behind its landing door there (Lifts.board: clear of every body in its cab and
+-- of the spots other live tickets gave out there), facing that door (out) or into the car; and the plan points they
+-- stand on
 local function spots(car, floor: string, n: number, out: boolean): ({ CFrame }, { { number } })
 	local taken = {}
 	for _, root in rootsIn(car.cab.CFrame, car.cab.Size) do
@@ -1051,11 +1083,13 @@ local function spots(car, floor: string, n: number, out: boolean): ({ CFrame }, 
 		end
 	end
 	local z = L.Floors[floor].z
-	local toward = if out then car.door.inward else car.shaft.out
-	local points = Lifts.board(car.door, car.shaft, n, taken, L)
+	local door = car.doors[floor]
+	local o = Lifts.outward(door)
+	local toward = if out then 1 else -1
+	local points = Lifts.board(door, car.shaft, n, taken, L)
 	local list = {}
 	for k, p in points do
-		list[k] = CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(p[1] + toward, p[2], z))
+		list[k] = CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(p[1] + toward * o[1], p[2] + toward * o[2], z))
 	end
 	return list, points
 end
@@ -1205,7 +1239,7 @@ function Lifts.start()
 			arrivalLoadMax = L.ArrivalLoadMax,
 		}
 		local bank = { name = spec.name, cars = {}, panels = {}, floors = spec.floors, serves = {}, levels = {},
-			tickets = spec.tickets, halls = {} }
+			tickets = spec.tickets, service = spec.service == true, halls = {} }
 		for _, key in spec.floors do
 			bank.serves[key] = true
 			bank.levels[key] = L.Floors[key].z
@@ -1225,7 +1259,7 @@ function Lifts.start()
 			for k, i in spec.doors do
 				local car = built.cars[i]
 				assert(car.name == spec.cars[k], "Lifts: car " .. car.name .. " is not its bank's " .. spec.cars[k])
-				car.door, car.doors, car.shaft = DOORS[i], {}, shafts[i]
+				car.doors, car.shaft = {}, shafts[i]
 				for _, key in spec.floors do
 					car.doors[key] = DOORS[i]
 				end
@@ -1448,32 +1482,35 @@ local function press(call)
 	call.car = if id ~= "" then id else nil
 end
 
--- the party call at floor way dir, joined: the one parties already wait on, else a new one, pressed, on the bank whose
--- lamp that way is lit (a player's call), else a bank with a car free there (not riding, reserved or kept), else
--- either (of the banks the tickets ride)
-local function joinCall(floor: string, dir: number)
-	local key = floor .. "_" .. L.Ways[dir]
+-- the party call at floor way dir, joined: the one parties already wait on, else a new one, pressed: on the service
+-- bank when given, else on the passenger bank whose lamp that way is lit (a player's call), else one with a car free
+-- there (not riding, reserved or kept), else either (of the banks the tickets ride)
+local function joinCall(floor: string, dir: number, service)
+	local key = callKey(service, floor, dir)
 	local call = partyCalls[key]
 	if call then
 		call.parties += 1
 		return call
 	end
-	local choices = shuffled()
-	local bank = choices[1]
-	for _, b in choices do
-		for _, c in b.cars do
-			local s = stateOf(c)
-			if not s.reserved and not s.kept and not s.riding and s.floor == floor then
+	local bank = service
+	if not bank then
+		local choices = shuffled()
+		bank = choices[1]
+		for _, b in choices do
+			for _, c in b.cars do
+				local s = stateOf(c)
+				if not s.reserved and not s.kept and not s.riding and s.floor == floor then
+					bank = b
+				end
+			end
+		end
+		for _, b in choices do
+			if Dispatch.lit(b.d, floor, dir) then
 				bank = b
 			end
 		end
 	end
-	for _, b in choices do
-		if Dispatch.lit(b.d, floor, dir) then
-			bank = b
-		end
-	end
-	call = { bank = bank, floor = floor, dir = dir, car = nil, t0 = 0, parties = 1 }
+	call = { key = key, bank = bank, floor = floor, dir = dir, car = nil, t0 = 0, parties = 1 }
 	partyCalls[key] = call
 	press(call)
 	return call
@@ -1483,7 +1520,7 @@ end
 local function leaveCall(call)
 	call.parties -= 1
 	if call.parties == 0 then
-		partyCalls[call.floor .. "_" .. L.Ways[call.dir]] = nil
+		partyCalls[call.key] = nil
 	end
 end
 
@@ -1525,15 +1562,33 @@ function Lifts.assignedCar(floor: string, dir: number): string?
 	return if call.car then L.Numbers[call.car] else nil
 end
 
-function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
+function Lifts.depart(floor: string, n: number, timeout: number, to: string?, bankName: string?)
+	assert(bankName == nil or bankName == L.Service.Bank, "Lifts.depart: bank is nil or " .. L.Service.Bank)
+	assert(bankName == nil or (table.find(L.Service.Floors, floor) and to and to ~= floor
+		and table.find(L.Service.Floors, to)), "Lifts.depart: a service ride is between two of Kit.Lifts.Service.Floors")
 	local deadline = os.clock() + timeout
 	if not waitFor(function()
 		return ready
 	end, deadline) or not live[floor] then
 		return nil
 	end
-	-- every passenger bank serves the same live floors
-	local call = joinCall(floor, Lifts.way(shuffled()[1].floors, floor, to))
+	local call
+	if bankName then
+		-- the service car's riders: its bank's own call, toward to (both of its live floors)
+		local service = nil
+		for _, bank in banks do
+			if bank.service then
+				service = bank
+			end
+		end
+		if not (service and service.serves[floor] and service.serves[to :: string]) then
+			return nil
+		end
+		call = joinCall(floor, Lifts.way(service.floors, floor, to), service)
+	else
+		-- every passenger bank serves the same live floors
+		call = joinCall(floor, Lifts.way(shuffled()[1].floors, floor, to))
+	end
 	local car = nil
 	waitFor(function()
 		car = boardable(call)

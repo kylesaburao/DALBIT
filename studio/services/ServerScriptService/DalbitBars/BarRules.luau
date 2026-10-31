@@ -1,14 +1,13 @@
--- The lower bars' and the tablet places' pure rules (phase 6b2, decisions 19, 24, 34, 73; Kit.Bars): what a delivered
--- tray lays at a seat, where on the top in front of the seat it lays it, and the champagne tower's coupes. Plain Luau on
--- plan numbers (x east, y north, z up, Kit.world's), no game access, so the offline tests drive it
--- (studio/services/ServerScriptService/DalbitBars/tests).
+-- The lower bars' and the tablet places' pure rules (phase 6b2, decisions 19, 24, 34, 73; Kit.Bars): where on the top
+-- in front of a seat a delivered tray's pieces stand (builder2's FoodRules.layPieces says what it lays), and the
+-- champagne tower's coupes. Plain Luau on plan numbers (x east, y north, z up, Kit.world's), no game access, so the
+-- offline tests drive it (studio/services/ServerScriptService/DalbitBars/tests).
 --
---   BarRules.items(lines, T, L, towerItem) -> { piece }, towers
---       lines { { item, class, n } }: the tray's menu items (item key, MenuData class, count), or for an NPC party's
---       tray its kitchen classes with item = class. T: Kit.Food.Table; L: Kit.Bars.Lay; towerItem: Kit.Bars.Tower.Item.
---       A piece { recipe, kind (FoodKind), item, fill? } per thing to lay, in order: per drink a glass, with a bottle for
---       every T.GlassesPerBottle drinks of an item (before its glasses); a plate or dessert a Plate; a stew a StewPot.
---       Raw meat and banchan are the grill tables' (none). towers: how many of towerItem the tray brought (laid apart)
+--   BarRules.trayOf(tray, towerItem) -> tray', towers
+--       a delivered tray (FoodBus.Delivered's: items { [class] = n }, payload? { basket }) without the champagne tower
+--       (towerItem, Kit.Bars.Tower.Item), which Tower lays apart: tray' is the tray for FoodRules.layPieces (a copy
+--       whose basket leaves the tower out; the tray itself when it has none), towers how many the basket brought. An
+--       NPC party's tray (no basket) brings none
 --   BarRules.top(seat, cast, L) -> z, d0, d1 or nil
 --       the top a diner at `seat` eats at: seat { x, y, z (its top), lx, ly (the way the sitter faces, a unit plan
 --       vector) }; cast(x, y) -> the z of the first surface straight down from seat.z + L.Over at (x, y), or nil. It
@@ -19,6 +18,15 @@
 --       item's width (2 r), at most at the run's middle; the first of L.Slots places side by side (0, +w, -w, +2w, ...,
 --       w the item's width) that is on the same top and clear of everything in `taken` ({ x, y, r }, which grows with
 --       each place given); false where none is. yaw: the seat's facing (Kit.yaw's degrees, a FACE_* yaw)
+--   BarRules.nearest(seat, cast, reach, L) -> lx, ly or nil
+--       where a seat with no top in front of it eats: the way (a unit plan vector) from the seat to the nearest point
+--       within `reach` (Kit.Food.Eat.Reach) whose first surface down is above the seat's top, looked for on rings every
+--       L.Step out, points about L.Step apart round each; nil when there is none. spots with the seat turned that way
+--       and L's Reach as `reach` lays on that top
+--   BarRules.tabletKey(key, places) -> key or nil
+--       whose tablet a tray for `key` is laid beside when its seat has no top within reach: places { [key] = { place,
+--       tablet } } (tablet false for a group with no tablet, Kit.Food.Table.TabletPlaceTabletAttribute); its own key
+--       when it has a tablet, else the first key (by name) of the same place that has one (Cart_Garden: Cart_1)
 --   BarRules.beside(at, radii, taken, L) -> { { x, y, z, yaw } | false }
 --       the fallback where a seat has no top: places beside a tablet place's tablet, at { x, y, z (the counter's top),
 --       lx, ly (the way its diners face) }, one, two, ... item widths either side along the counter (L.Slots tries),
@@ -31,28 +39,18 @@
 --       coupes' rims; C: Kit.Bars.Coupe
 local BarRules = {}
 
-function BarRules.items(lines, T, L, towerItem: string)
-	local out, towers = {}, 0
-	for _, line in lines do
-		local class = T.KitchenClass[line.class] or line.class
-		if line.item == towerItem then
-			towers += line.n
-		elseif class == "Drink" then
-			local b = L.Bottle
-			for _ = 1, math.ceil(line.n / T.GlassesPerBottle) do
-				table.insert(out, { recipe = b.recipe, kind = b.kind, item = line.item, fill = b.fill })
-			end
-			local g = L.Recipes.Drink
-			for _ = 1, line.n do
-				table.insert(out, { recipe = g.recipe, kind = g.kind, item = line.item, fill = g.fill })
-			end
-		elseif L.Recipes[class] then
-			local r = L.Recipes[class]
-			for _ = 1, line.n do
-				table.insert(out, { recipe = r.recipe, kind = r.kind, item = line.item, fill = r.fill })
-			end
-		end
+function BarRules.trayOf(tray, towerItem: string)
+	local payload = tray.payload
+	local basket = type(payload) == "table" and payload.basket
+	local towers = if type(basket) == "table" then basket[towerItem] or 0 else 0
+	if towers == 0 then
+		return tray, 0
 	end
+	local rest = table.clone(basket)
+	rest[towerItem] = nil
+	local out = table.clone(tray)
+	out.payload = table.clone(payload)
+	out.payload.basket = rest
 	return out, towers
 end
 
@@ -110,6 +108,46 @@ function BarRules.spots(seat, radii: { number }, cast, taken, L)
 		end
 	end
 	return out
+end
+
+function BarRules.nearest(seat, cast, reach: number, L): (number?, number?)
+	local rings = math.floor(reach / L.Step + EPS)
+	for k = 1, rings do
+		local d = k * L.Step
+		local n = math.max(1, math.ceil(2 * math.pi * d / L.Step))
+		local best, bx, by = nil, nil, nil
+		for i = 0, n - 1 do
+			local a = 2 * math.pi * i / n
+			local ux, uy = math.cos(a), math.sin(a)
+			local z = cast(seat.x + ux * d, seat.y + uy * d)
+			-- the ring's highest top, so a table edge beats a seat's arm at the same distance
+			if z and z > seat.z + EPS and (best == nil or z > best + EPS) then
+				best, bx, by = z, ux, uy
+			end
+		end
+		if best then
+			return bx, by
+		end
+	end
+	return nil, nil
+end
+
+function BarRules.tabletKey(key: string, places): string?
+	local own = places[key]
+	if not own then
+		return nil
+	end
+	if own.tablet ~= false then
+		return key
+	end
+	local keys = {}
+	for k, p in places do
+		if p.place == own.place and p.tablet ~= false then
+			table.insert(keys, k)
+		end
+	end
+	table.sort(keys)
+	return keys[1]
 end
 
 function BarRules.beside(at, radii: { number }, taken, L)

@@ -16,6 +16,14 @@
 --   JeongjaRoute.legs(route)                 -- every leg in, in order: { from, to, walk, face }
 --   JeongjaRoute.firstScripted(route)        -- the index of the first scripted point (the first stepping stone)
 --   JeongjaRoute.planZ(plan, point)          -- the point's plan z: the garden's floor plus its level
+--   JeongjaRoute.path(route, plan, from, to) -- a walk's whole way as plan points { x, y, z }, or nil: from a point
+--                                            -- off the pavilion's plinth (plan.PAVILION.plinth) to one on it, from
+--                                            -- (x, y, z) itself, then the route from its navmesh point nearest from
+--                                            -- to the stand, then to; from the plinth to off it, the reverse (the
+--                                            -- stand back to the navmesh point nearest to), ending at to. nil when
+--                                            -- both or neither are on the plinth (no water to cross), so pathfinding
+--                                            -- takes the walk. The runtime gives it as FoodBus's route on the
+--                                            -- garden's floor (ServerScriptService.DalbitBars.Bars)
 -- ModuleScript at ServerStorage.DalbitContext.JeongjaRoute. Mirror of studio/context/JeongjaRoute.luau in the project
 -- folder.
 local JeongjaRoute = {}
@@ -74,6 +82,43 @@ end
 
 function JeongjaRoute.planZ(plan, point: Point): number
 	return plan.Z + point.level
+end
+
+export type At = { x: number, y: number, z: number }
+
+local function onPlinth(plan, p: At): boolean
+	local r = plan.PAVILION.plinth
+	return p.x >= r[1] and p.x <= r[3] and p.y >= r[2] and p.y <= r[4]
+end
+
+-- the navmesh point (before the first scripted one) nearest p in plan
+local function nearestWalk(route: { Point }, p: At): number
+	local best, bestD = 1, math.huge
+	for i = 1, (JeongjaRoute.firstScripted(route) or #route + 1) - 1 do
+		local d = (route[i].x - p.x) ^ 2 + (route[i].y - p.y) ^ 2
+		if d < bestD then
+			best, bestD = i, d
+		end
+	end
+	return best
+end
+
+function JeongjaRoute.path(route: { Point }, plan, from: At, to: At): { At }?
+	local inward = onPlinth(plan, to)
+	if inward == onPlinth(plan, from) then
+		return nil
+	end
+	local out = { { x = from.x, y = from.y, z = from.z } }
+	local a, b, step = nearestWalk(route, from), #route, 1
+	if not inward then
+		a, b, step = #route, nearestWalk(route, to), -1
+	end
+	for i = a, b, step do
+		local p = route[i]
+		table.insert(out, { x = p.x, y = p.y, z = JeongjaRoute.planZ(plan, p) })
+	end
+	table.insert(out, { x = to.x, y = to.y, z = to.z })
+	return out
 end
 
 return table.freeze(JeongjaRoute)
