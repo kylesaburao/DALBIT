@@ -9388,6 +9388,9 @@ Kit.Food = {
 		-- portioned on the line); a dessert is plated from the line like a plate
 		KitchenClass = { Drink = "Drink", Banchan = "Banchan", Plate = "Plate", Stew = "Stew", Dessert = "Plate",
 			MeatThin = "MeatSet", MeatThick = "MeatSet", Set = "MeatSet" },
+		-- the kitchen classes that are personal (brief 22 item 38): a player's own drinks follow them to another table;
+		-- every other class is the table's (shared), and stays while anyone is seated there
+		PersonalClasses = { Drink = true },
 		-- the menu's meat classes as the grill's (Kit.Food.Grill.Classes): a set's cuts grill as the thick ones
 		GrillClass = { MeatThin = "Thin", MeatThick = "Thick", Set = "Thick" },
 		CutKind = { Thin = "thin", Thick = "thick" }, -- a grill class's cut model (Kit.Food.Models.Cuts)
@@ -9649,6 +9652,7 @@ do
 		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
 		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
 		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
+		Owner = "Owner",       -- the UserId of the player whose order laid it (a player's tray's entries only)
 	}
 	D.SeatRef = "Seat" -- an entry's ObjectValue naming its diner's Seat
 	-- the flair slots the food's recipes wear (6c's set keys, Setting.equip's): the place glass a Cup, the plate a Plate

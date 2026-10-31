@@ -10,6 +10,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 
 ## Shared pure modules (ReplicatedStorage.DalbitFood)
 - Grill (exists): cfg = Kit.Food.Grill. ATTR names: PieceId, Cut, Class, Down, DownAt, Secs1, Secs2, Frozen.
+  Grill.adopt(grill, piece, now) -> piece?, "full"?: a piece taken from another grill cooks on here (a new id, its
+  sides' seconds kept, the down side cooking from now); nil at capacity (item 38's move).
 - FoodTone: tone(tones, class, stage, fraction) -> Color3, material; fatTone(...); sear(...); glaze(...);
   part(tones, class, role, stage, fraction) -> Color3, material, transparency; STAGES; publish(tones) -> attributes;
   fromAttributes(Configuration:GetAttributes()) -> tones. Tones come from Kit.Palette's Beef*/Pork* entries; the
@@ -64,6 +66,23 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Flair (6c, stored by Setting, written as the entries' FlairId by A5, worn by the clients' recipes):
   Setting.equip(player, set?) ({Chopsticks?, Cup?, Plate?, Tongs?}; nil clears); Setting.flairOf(player) -> set?;
   the builders are TableDetail.flair(slot, fn) (item 22).
+- Moving a place (brief 22 item 38; builder1's Setting side, builder2's food side). Setting.placeOf(player) -> key?,
+  seat?: the player's place wherever they sit. A player holding a place who settles at another table gets an offer
+  (Dine's Offer*); SWITCH moves the personal setting (Plate, Utensils, place glass, Dish, the pieces on the plate) and
+  then fires Setting.onMoved(fn(player, fromKey, toKey, toSeat, info { oldEmpty, newOccupied, shared })) (task.spawn,
+  so it runs before Setting.move returns); KEEP, or the card's timeout, fires nothing. Food's handler:
+  - the meal: at a grill seat a player's meal is keyed by Setting.placeOf (so it stays at the old table on an offer or
+    after KEEP); onMoved re-keys it to toKey. A tablet place keeps its seated rule.
+  - personal, always moved: the held glass or bottle (its entry re-laid at the new table, the held copy's TableKey
+    set to toKey; the put-back lands at the entry's Pivot as it is then), the player's own drinks (FoodRules.personal:
+    Owner = their UserId and a Kit.Food.Table.PersonalClasses class), and their open drink orders
+    (FoodRules.ticketMove: whole when a ticket holds only drinks, else its drinks split off with Kitchen.split).
+  - shared (FoodRules.shared: info.shared and no other player's place still Setting.held at the old table): every
+    player's and gift's open ticket at the old table, its grill pieces (Grill.take, then Grill.adopt at the new grill
+    while it has room, the rest onto the mover's plate as taken pieces), its table food (re-laid at Setting.spot by
+    FoodRules.footprintOf; its banchan dropped where the new table has dishes); then Setting.clear and the food
+    cleared at the old table. Otherwise the shared things stay and clear as usual.
+  - an entry moves by TableItems.set(Pivot) at a Setting.spot of the new table and a reparent to Tables/<toKey>.
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
@@ -111,6 +130,13 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   player's tray, else nil; it also carries lane, place and seat. Food fills FoodBus.keyOf(seat) (grills only),
   FoodBus.placeOf(seat) -> key?, place? (a grill's key and its tablet's Place, or a TabletPlace's Key and Place),
   FoodBus.hasFood(key), FoodBus.npcGrill(key, rng) -> actions, FoodBus.help(key) -> action?, FoodBus.sendGift.
+  Life fills FoodBus.move(ticket, classes?, key, seat, place) -> ticket? (item 38): classes split off the ticket first
+  (Kitchen.split; nil moves it whole), then Kitchen.rekey to key and seat with the area and floor an order from that
+  seat gets (Life's Food.orderAt, shared with FoodBus.order) and its Carry's walk group; a server already walking the
+  tray plans its walk again. Kitchen.rekey: a posted Carry moves zone in place (taker and age kept); a new floor is
+  taken only before the tray is plated, else refused (nil: the tray rides where it was going); the batch's key
+  follows once all its tickets have. Kitchen.split: a ticket and batch of their own at the old ticket's step, its job
+  posted (none while held; a riding part arrives by the ride timer).
   Routes: FoodBus.setRoute(floor, fn), FoodBus.route(floor, npc, from, to) (Jobs, "Routes").
   Gifts: FoodBus.setGiftRule(fn(from, toKey, itemKey) -> ok, reason?); FoodBus.gift(from, toKey, itemKey) -> ok,
   reason? ("NoRule" without a rule); a player-priority ticket for a table with a seated party, payload {giftFrom,
@@ -163,7 +189,8 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 ## Events
 - ServerStorage.DalbitFood.MealComplete (BindableEvent): (player, mealId, {items={[key]=n}, bites=n, checked=bool});
   mealId = "<tableKey>:<userId>:<sitting start server ms>". A meal completes when a player's sitting ends after at least
-  one served ticket and one bite or sip.
+  one served ticket and one bite or sip. A meal moved to another table (item 38) keeps its start, and its id names the table it ends at; a
+  player's tray counts toward their meal wherever it was laid.
 
 ## Empty settings and tablets (agreed with builder3)
 - Setting registers every part (or every BasePart of a Model or Folder) carrying the attribute SettingOf =
@@ -285,8 +312,8 @@ ScanSeconds, ClientFolder, Attr (every attribute name below), SeatRef, SlabT, Si
 - TableItems (ReplicatedStorage.DalbitFood.TableItems), the one writer and reader of entries. An entry is a
   Configuration named by a unique id under Tables/<key> or Settings/<key>, with Recipe, Pivot (CFrame: the foot,
   turned as Kit.yaw turns a plan yaw), Seed, and where they apply Food (a Kit.Finish.Banchan index), Cut, Class,
-  Pieces, Level, Fill, FoodKind, FoodItem, MeatClass, GiftName, GiftFrom, FlairId; Held while a server copy is in a
-  hand; an ObjectValue child "Seat" for a diner's piece.
+  Pieces, Level, Fill, FoodKind, FoodItem, MeatClass, GiftName, GiftFrom, FlairId, Owner (the UserId of the player
+  whose tray laid it); Held while a server copy is in a hand; an ObjectValue child "Seat" for a diner's piece.
   add(folder, recipe, pivot, attrs) -> entry; set(entry, attrs) (TableItems.NONE clears one); remove(entry);
   read(entry) -> attrs (with Seat when it has one); entries(folder); seat(entry, seat); find(key, id) -> entry?;
   table(parent, key, centre?) -> the table folder with Centre (Vector3) and Floor (parent the root, or the table folder

@@ -26,7 +26,9 @@
 --   seat's key. OpenMenu's `where` at a tablet place is hooks.whereOf's (its title and the seat's number); A place's key has no grill and no setting: no sitting, grill act, laying of a
 --   delivered tray, banchan or refill runs for it; its orders, open orders, CHECK, note and meals run as a grill's;
 --   meals: a player's sitting at a grill table, from their first sit there to Kit.Food.Place.Hold after they last sat
---   there (their place's hold; SittingGrace at a tablet place, which holds no place);
+--   there (their place's hold; SittingGrace at a tablet place, which holds no place); seated at any grill, the meal is
+--   their place's table (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or
+--   after KEEP, and follows a SWITCH (brief 22 item 38);
 --   when it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a served ticket and a bite
 --   or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops the player's open
 --   tickets and closes their panel;
@@ -58,6 +60,12 @@
 -- FoodBus.help (Life calls them); FoodBus.keyOf(seat) is a seat's grill key only (Tables.grillKeyOf: a party with
 -- none orders no raw meat) and FoodBus.placeOf(seat) its table's key and place, a grill's or a tablet place's. Grill time is workspace:GetServerTimeNow() (the clients decode by it); the kitchen's
 -- is Life's os.clock().
+-- A player's tray lays its entries with Owner (their UserId). Moving a place to another table (Setting.onMoved, brief 22
+-- item 38): the meal, the held glass or bottle, the player's own drinks (Owner theirs, a Kit.Food.Table.PersonalClasses
+-- class) and their open drink orders follow (FoodBus.move: a ticket holding other classes too is split); when the old
+-- table is left with nobody seated or held and nobody else sits at the new one (FoodRules.shared), all its open orders,
+-- its grill pieces (as many as the new grill holds, the rest onto the player's plate) and its table food follow, and
+-- the old table resets to its empty setting. Otherwise the shared things stay and clear as usual.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
 local Players = game:GetService("Players")
@@ -289,6 +297,13 @@ local function lay(tray)
 	end
 	for _, piece in pieces do
 		layEntry(key, piece)
+	end
+	-- a player's tray: each entry carries its orderer's UserId (their own drinks follow them to another table)
+	local owner = tray.owner
+	if typeof(owner) == "Instance" and owner:IsA("Player") then
+		for _, entry in laid do
+			TableItems.set(entry, { [A.Owner] = owner.UserId })
+		end
 	end
 end
 
@@ -814,7 +829,8 @@ local function endMeal(player: Player)
 			{ items = meal.items, bites = meal.bites, checked = meal.checked })
 	end
 	if FoodBus.kitchen then
-		Kitchen.drop(FoodBus.kitchen, player)
+		-- only the meal's table's: food orders left at another table by a move of their place are that table's (item 38)
+		Kitchen.drop(FoodBus.kitchen, player, meal.key)
 	end
 	if player.Parent then
 		MenuServer.showMenu(player, nil)
@@ -931,7 +947,10 @@ end
 local function mealsStep(t: number)
 	local says, rows, tables = {}, nil, {}
 	for _, player in Players:GetPlayers() do
-		local key = seatOf(player)
+		-- at a grill the meal is the player's place's (Setting.placeOf), so it follows a SWITCH and stays at their table
+		-- while they sit in another's chair on an offer or after KEEP (item 38); a tablet place keeps the seated rule
+		local seatKey = seatOf(player)
+		local key = if seatKey and not Tables.placeOf(seatKey) then Setting.placeOf(player) or seatKey else seatKey
 		local meal = meals[player]
 		if key and meal and meal.key ~= key then
 			endMeal(player)
@@ -1124,15 +1143,123 @@ FoodBus.Delivered.Event:Connect(function(tray)
 		local itemKey = type(payload.basket) == "table" and next(payload.basket)
 		giftEvent:Fire(payload.giftFrom, tray.key, itemKey, seatedPlayers(tray.key))
 	end
+	-- a player's tray counts toward their meal wherever it was laid (an order left at the old table after a move)
 	local player = tray.owner
 	local meal = typeof(player) == "Instance" and meals[player]
-	if meal and meal.key == tray.key then
+	if meal then
 		meal.served += 1
 		if type(tray.payload) == "table" and type(tray.payload.basket) == "table" then
 			for itemKey, n in FoodRules.basketOf(tray.payload.basket, menuItems, tray.items, T) do
 				meal.items[itemKey] = (meal.items[itemKey] or 0) + n
 			end
 		end
+	end
+end)
+
+-- ---------------------------------------------------------------- moving a place (brief 22 item 38)
+-- An entry laid again on another table: under its Tables folder, at the spot Setting gives its footprint
+-- (FoodRules.footprintOf, as layPieces gives it), its Pivot there; a later put-back of a held one lands there. One with
+-- no footprint (FoodModels.footprint knows no such kind) stays where it is, with a warning.
+local function relayEntry(entry: Instance, toKey: string)
+	local kind, cutKind, n = FoodRules.footprintOf(entry:GetAttributes(), T, A)
+	local ok, x, y, z, yaw = pcall(spotFor, toKey, kind, cutKind, n)
+	if not ok then
+		warn("Food: " .. tostring(kind) .. " " .. entry.Name .. " has no spot at " .. toKey .. ": " .. tostring(x))
+		return
+	end
+	TableItems.set(entry, { [A.Pivot] = TableItems.pivot(x, y, z, yaw) })
+	entry.Parent = tableFolder(toKey)
+end
+
+-- Setting.onMoved: the player's place went from table fromKey to toSeat at table toKey (Setting moved the setting and
+-- the pieces on their plate). Their meal follows; what is in their hand and their own drinks (FoodRules.personal) go
+-- to the new table; their open drink orders follow (FoodRules.ticketMove, FoodBus.move). When the old table's shared
+-- things follow too (FoodRules.shared): every open order there, the grill's pieces (Grill.adopt while the new grill has
+-- room, the rest onto the player's plate as taken pieces), and the table's food at the new table's spots (banchan
+-- only where it has no dishes); then the old table resets to its empty setting.
+local function placeMoved(player: Player, fromKey: string, toKey: string, toSeat: Seat, info)
+	local meal = meals[player]
+	if meal and meal.key == fromKey then
+		meal.key = toKey
+		meal.sent, meal.giftSent = nil, nil
+	end
+	local shared = FoodRules.shared(info, Setting.held(fromKey))
+	-- open orders
+	local k = FoodBus.kitchen
+	if k and FoodBus.move then
+		local place = hooks.placeOf(toKey)
+		for _, ticket in table.clone(k.tickets) do
+			if ticket.key == fromKey then
+				local how, classes = FoodRules.ticketMove(ticket, player, shared, T)
+				if how then
+					FoodBus.move(ticket, classes, toKey, toSeat, place)
+				end
+			end
+		end
+	end
+	-- what is in their hand: a glass or bottle from the old table's food goes with them (the place glass went with
+	-- the setting); the held copy names the table its entry is at now
+	local character = player.Character
+	local copy = character and character:FindFirstChild(E.HeldName)
+	local heldId = copy and copy:GetAttribute(A.ItemId)
+	if heldId then
+		local fromFolder = tablesRoot:FindFirstChild(fromKey)
+		local entry = fromFolder and fromFolder:FindFirstChild(heldId)
+		if entry then
+			relayEntry(entry, toKey)
+		end
+		entry = TableItems.find(toKey, heldId)
+		if entry then
+			copy:SetAttribute(A.TableKey, toKey)
+		end
+	end
+	-- their own drinks (not in another diner's hand)
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(fromKey)) do
+		if entry:GetAttribute(A.Held) ~= true
+			and FoodRules.personal(entry:GetAttributes(), player.UserId, menuItems, T, A) then
+			relayEntry(entry, toKey)
+		end
+	end
+	if not shared then
+		return
+	end
+	local fromRec, toRec = Tables.grillOf(fromKey), Tables.grillOf(toKey)
+	if fromRec and toRec then
+		spotsOf(toKey) -- the new grill's cap: no more pieces than its spots
+		local t = now()
+		local ids = {}
+		for _, piece in fromRec.pieces do
+			table.insert(ids, piece.id)
+		end
+		table.sort(ids)
+		for _, id in ids do
+			local piece = Grill.take(fromRec, id, t)
+			forget(fromKey, id)
+			local adopted = piece and Grill.adopt(toRec, piece, t)
+			if adopted then
+				mirrorPlace(toKey, adopted)
+			elseif piece then
+				onPlate(toKey, piece, toSeat)
+			end
+		end
+	end
+	local hasDishes = #banchanOf(toKey) > 0
+	for _, entry in TableItems.entries(tablesRoot:FindFirstChild(fromKey)) do
+		local kind = entry:GetAttribute(A.FoodKind)
+		if entry:GetAttribute(A.Held) ~= true and kind ~= E.Piece and not (kind == "Banchan" and hasDishes) then
+			relayEntry(entry, toKey)
+		end
+	end
+	stateOf(fromKey).sat = false
+	Setting.clear(fromKey)
+	clearTable(fromKey)
+end
+
+Setting.onMoved(function(player, fromKey, toKey, toSeat, info)
+	local ok, err = pcall(placeMoved, player, fromKey, toKey, toSeat, info)
+	if not ok then
+		warn("Food: moving " .. tostring(player) .. "'s place from " .. tostring(fromKey) .. " to " .. tostring(toKey)
+			.. ": " .. tostring(err))
 	end
 end)
 

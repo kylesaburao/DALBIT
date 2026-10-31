@@ -2814,10 +2814,12 @@ end
 -- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
 -- the bar does not make it all). A seat in no seat group (the jeongja's cushions in the Sky Garden) is a one-seat table
 -- (Food.seatGroup) whose area is its place (spec.place): a roster entry covering that place serves it
-FoodBus.order = function(spec)
+-- where an order from a seat goes: its seat group (a one-seat one for a seat in none), service area, floor, whether
+-- its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks
+function Food.orderAt(seat, specPlace)
 	local g = nil
 	for _, group in groups do
-		if table.find(group.seats, spec.seat) then
+		if table.find(group.seats, seat) then
 			g = group
 			break
 		end
@@ -2826,13 +2828,18 @@ FoodBus.order = function(spec)
 	if g then
 		local _, y = planOf(g.centre)
 		area = HouseRules.area(g.zone, y, C)
-	elseif spec.seat then
-		g = Food.seatGroup(spec.seat, nil)
-		area = spec.place
+	elseif seat then
+		g = Food.seatGroup(seat, nil)
+		area = specPlace
 	end
 	local floor = g and Food.foodFloor(g)
 	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
-	local place = if spec.seat then Food.barPlace(spec.place) else nil
+	local place = if seat then Food.barPlace(specPlace) else nil
+	return g, area, floor, rides, place
+end
+
+FoodBus.order = function(spec)
+	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
 	for class in spec.items do
 		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
 			return nil
@@ -2846,6 +2853,37 @@ FoodBus.order = function(spec)
 		Food.ticketGroup[t.id] = if t.lane == Food.FOOD.Zone then g else Food.seatGroup(spec.seat, g)
 	end
 	return tickets
+end
+
+-- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
+-- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
+-- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
+-- those classes, or a plated tray for another floor)
+FoodBus.move = function(t, classes, key, seat, specPlace)
+	local now = os.clock()
+	local moving = if classes then Kitchen.split(Food.kitchen, t, classes, now) else t
+	if not moving then
+		return nil
+	end
+	if moving ~= t then
+		Food.ticketGroup[moving.id] = Food.ticketGroup[t.id]
+	end
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
+	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
+	if not zone or not Kitchen.rekey(Food.kitchen, moving, { key = key, seat = seat, zone = zone, floor = floor,
+		place = place }, now) then
+		return nil
+	end
+	Food.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	local job = moving.job
+	if job and job.kind == "Carry" then
+		for _, s in servers do
+			if s.m.state == "ToTable" and table.find(s.m.carry, job) then
+				s.since = nil -- its walk is planned again, to the new table
+			end
+		end
+	end
+	return moving
 end
 
 -- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job above every other job (Kit.Npc.Priority.Bill:

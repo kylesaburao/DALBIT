@@ -4803,6 +4803,22 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              Setting.onMoved for Food, which moves the meal and own
              drinks, and the table's shared food and orders when the old
              table is left empty and the new one is unoccupied.
+Moving       Moving a place to another table (brief 22 item 38; Food's
+             Setting.onMoved). Personal things always go: the setting
+             (Setting), the glass or bottle in hand, the player's own drinks
+             (entries carry Owner, the UserId whose tray laid them;
+             Kit.Food.Table.PersonalClasses) and their open drink orders
+             (FoodBus.move: re-keyed, or split off a ticket that also holds
+             the table's food). Shared things (grill pieces, banchan,
+             platters, stews, the table's open orders) stay while anyone is
+             seated or a player's place is held there. When the old table is
+             left with nobody and nobody else sits at the new one, they
+             follow: its orders, its grill pieces up to what the new grill
+             holds (the rest onto the player's plate), its table food at the
+             new table's spots; then the old table resets. At a grill seat the
+             meal is the player's place's, so it stays at their table while
+             they sit elsewhere on an offer or after KEEP, and follows a
+             SWITCH.
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
              22 item 32; a bar's tablet place keeps its seated rule) or the
