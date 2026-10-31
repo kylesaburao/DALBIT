@@ -107,12 +107,24 @@ local function slatCeiling(m, r, zCeil)
 	return slats, strips
 end
 
--- The end wall's hanji panel over plan span a0..a1 on the back wall's face at c (facing `out`), from z0 to z1: a
--- walnut frame FRAME_W wide and CLAD_D deep round a LiftHallGlow sheet on the wall (its Panel light toward the hall)
--- and a hanji pane (Finish.Hanji) at the frame's mid-depth; with `moon`, a moon disc (LiftHallMoon, its Moon light
--- toward the hall) in a walnut ring MOON_RING wide, MOON_GAP clear of the frame and over zClear, as large as fits.
--- The frame and pane are wall cladding (locked); the lit sheet, the disc and its ring are left editable.
-local function hanjiPanel(m, a0, a1, c, out, z0, z1, moon, zClear)
+-- The moon's disc (the one place a moon constructor plugs in): centred on plan point `centre` ({x, y, z}, the disc's
+-- back face), `radius` across, its face toward `facing` (+1/-1 along plan y), standing from the back to the front
+-- plan y `front`: a LiftHallMoon disc with its Moon light toward the hall. Returns it.
+local function moonDisc(parent, centre, radius, facing, front)
+	-- the disc's axis runs from the wall out, so its Right face is the front
+	local disc = Kit.tube(parent, "Moon", centre[1], centre[2], centre[3], centre[1], front, centre[3], radius,
+		F.LiftHallMoon, { decor = true, CastShadow = false })
+	Kit.light(disc, "Moon", Enum.NormalId.Right)
+	return disc
+end
+
+-- The end wall's hanji panel over plan span a0..a1 on the back wall's face at c (facing `out`), PANEL_Z0 to PANEL_Z1
+-- over the floor zF: a walnut frame FRAME_W wide and CLAD_D deep round a LiftHallGlow sheet on the wall (its Panel
+-- light toward the hall) and a hanji pane (Finish.Hanji) at the frame's mid-depth; with `moon`, the moon (moonDisc,
+-- sized and placed by Kit.LiftHall.moon) in a walnut ring MOON_RING wide. The frame and pane are wall cladding
+-- (locked); the lit sheet, the disc and its ring are left editable.
+local function hanjiPanel(m, a0, a1, c, out, zF, moon)
+	local z0, z1 = zF + LH.PANEL_Z0, zF + LH.PANEL_Z1
 	local w, d = LH.FRAME_W, LH.CLAD_D
 	local frame = Kit.trimFrame(m, "HanjiFrame", "x", a0, a1, c + out * d / 2, z0, z1, w, d, F.LiftHallWalnut)
 	local glow = onWall(m, "HanjiGlow", "x", c, out, a0 + w, a1 - w, 0, D.DIFFUSER_T, z0 + w, z1 - w, F.LiftHallGlow,
@@ -125,17 +137,11 @@ local function hanjiPanel(m, a0, a1, c, out, z0, z1, moon, zClear)
 		table.insert(locked, p)
 	end
 	if moon then
-		local g = LH.MOON_GAP
-		local lo, hi = math.max(z0 + w, zClear) + g, z1 - w - g
-		local R = math.min((a1 - a0) / 2 - w - g, (hi - lo) / 2) - LH.MOON_RING
-		assert(R > 0, "Core: no room for the hall's moon on the end wall")
-		local x, zc = (a0 + a1) / 2, (lo + hi) / 2
+		local x, zm, R = LH.moon(a0, a1)
+		local zc = zF + zm
 		local back, front = c + out * (d / 2 + D.FABRIC_T / 2), c + out * d
 		Kit.tube(m, "MoonRing", x, back, zc, x, front, zc, R + LH.MOON_RING, F.LiftHallWalnut, { decor = true })
-		-- the disc's axis runs from the wall out, so its Right face is the front
-		local disc = Kit.tube(m, "Moon", x, back, zc, x, front + out * D.COPLANAR_SET, zc, R, F.LiftHallMoon,
-			{ decor = true, CastShadow = false })
-		Kit.light(disc, "Moon", Enum.NormalId.Right)
+		moonDisc(m, { x, back, zc }, R, out, front + out * D.COPLANAR_SET)
 	end
 	return locked
 end
@@ -295,7 +301,8 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	local before = #hall:GetChildren()
 	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles, true)
 	-- the back wall: the fire door when it opens here (the main floor's layout, Circulation.lobbyPieces "main"), and
-	-- the hanji panel over the console's span, from the console's top to the ceiling line
+	-- the hanji panel over the console's span, from the console's top to the ceiling (the cladding runs on behind
+	-- the console under it) line
 	local level = f.face == "lobby" and "main" or "lower"
 	local console
 	for _, piece in Circulation.lobbyPieces(level) do
@@ -303,7 +310,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 			console = piece.rect
 		end
 	end
-	local backHoles = { { console[1] - R, zFloor, console[3] + R, zTop } }
+	local backHoles = { { console[1] - R, zFloor + D.CONSOLE_Z, console[3] + R, zTop } }
 	if f.face == "lobby" then
 		table.insert(backHoles, { f[1] - R, zFloor, f[2] + R, zFloor + Plan.DOOR_H + R })
 	end
@@ -312,11 +319,8 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	-- the ceiling, inside the walls' cladding
 	local slats = slatCeiling(hall, { a0, ly0 + LH.CLAD_D, a1, ly1 - LH.CLAD_D }, zCeil)
 	lock(slats)
-	-- the moon on the MoonFloors, clear of the floor number plate over the console's middle (Circulation.lobby:
-	-- WORDMARK_CORE_Z, its two FLOOR_SIGN_LINE lines)
-	local plateH = 2 * D.FLOOR_SIGN_LINE * D.SIGN_LEADING + 2 * D.SIGN_MARGIN
-	lock(hanjiPanel(hall, console[1], console[3], ly1, -1, zFloor + D.CONSOLE_Z, zTop - LH.CEIL_D,
-		table.find(LH.MoonFloors, key) ~= nil, zFloor + D.WORDMARK_CORE_Z + plateH / 2))
+	-- the moon on the MoonFloors
+	lock(hanjiPanel(hall, console[1], console[3], ly1, -1, zFloor, table.find(LH.MoonFloors, key) ~= nil))
 	for _, p in locked do
 		Kit.structural(p)
 	end

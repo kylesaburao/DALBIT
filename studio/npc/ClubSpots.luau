@@ -11,6 +11,12 @@
 --   ClubSpots.grid(rect, inset, spacing) -- plan points { x, y } on the grid inside rect's oval, in spot order
 --   ClubSpots.spots(plan, world, cfg)   -- the spots as world points, world(x, y, z) for each grid point on the pit floor
 --   ClubSpots.key(i)                    -- spot i's key in Claims
+-- The VIP floor (phase 5q): ECLIPSE's VIP ledge's lit dance inlay (Plan.CLUB_VIP_DANCE), a small dancing platform
+-- between its booths and its rail stools. Its spots are the inlay's tile centres (Plan.CLUB_VIP_DANCE_SPOTS), in Plan's
+-- order, on the ledge's top (Z_LOWER plus VIP_RISE); keyed "Vip:" .. index in that order.
+--
+--   ClubSpots.vipSpots(plan, world)     -- the VIP spots as world points
+--   ClubSpots.vipKey(i)                 -- VIP spot i's key in Claims
 -- Mirror of studio/npc/ClubSpots.luau in the project folder.
 local ClubSpots = {}
 
@@ -52,6 +58,19 @@ end
 
 function ClubSpots.key(i: number): string
 	return "Pit:" .. i
+end
+
+function ClubSpots.vipSpots(plan, world: (number, number, number) -> any): { any }
+	local z = plan.Z_LOWER + plan.VIP_RISE
+	local out = {}
+	for _, p in plan.CLUB_VIP_DANCE_SPOTS do
+		table.insert(out, world(p[1], p[2], z))
+	end
+	return out
+end
+
+function ClubSpots.vipKey(i: number): string
+	return "Vip:" .. i
 end
 
 return ClubSpots
