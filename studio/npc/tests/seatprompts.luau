@@ -2,7 +2,8 @@
 -- the repo root:
 --     luau studio/npc/tests/seatprompts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. A stand-in seat is a
--- plain table with the fields the rules read (ClassName, Occupant, Disabled, Parent).
+-- plain table with the fields the rules read (ClassName, Occupant, Disabled, Parent), a point a table of X, Y and Z.
+-- The bench cfg against the real Kit.Npc and Kit.Seats.CallClear against Kit.Lifts are checked in kit.luau.
 local SeatPrompt = require("../SeatPrompt")
 local Claims = require("../Claims")
 
@@ -158,6 +159,42 @@ test("ignore: the bodies and the seat's furniture, not a copy of the caller's li
 	eq(out[1], body, "the body")
 	eq(out[2], group, "the furniture")
 	eq(#bodies, 1, "the caller's list unchanged")
+end)
+
+-- ---------------------------------------------------------------- lift call panels
+-- a stand-in reach (the place's is Kit.Seats.CallClear, checked against Kit in kit.luau)
+local CLEAR = 15
+
+test("nearCall: a seat's point under a call panel's is within reach, one past the reach is not", function()
+	local panel = point(58.1, 5, -128.25)
+	eq(SeatPrompt.nearCall(point(59, 3, -128.25), { panel }, CLEAR), true, "the bench under the panel")
+	eq(SeatPrompt.nearCall(point(58.1 + CLEAR + 1, 5, -128.25), { panel }, CLEAR), false, "a seat past the reach")
+	eq(SeatPrompt.nearCall(point(CLEAR, 5, 0), { point(0, 5, 0) }, CLEAR), true, "a seat at the reach")
+end)
+
+test("nearCall: any one panel in the list counts; none keeps every seat", function()
+	local far, near = point(0, 0, 0), point(77.9, 5, -128.25)
+	eq(SeatPrompt.nearCall(point(77, 3, -128.25), { far, near }, CLEAR), true, "the second panel")
+	eq(SeatPrompt.nearCall(point(77, 3, -128.25), {}, CLEAR), false, "no panels")
+end)
+
+test("offered: a free seat far from the panels is offered; under a panel or taken it is not", function()
+	local panels = { point(58.1, 5, -128.25) }
+	eq(SeatPrompt.offered(seat(), point(200, 3, 0), panels, CLEAR), true, "free and far")
+	eq(SeatPrompt.offered(seat(), point(59, 3, -128.25), panels, CLEAR), false, "free under a panel")
+	eq(SeatPrompt.offered(seat({ Occupant = {} }), point(200, 3, 0), panels, CLEAR), false, "taken and far")
+end)
+
+-- ---------------------------------------------------------------- benchCfg
+test("benchCfg: a copy of the values with an empty FloorExclude, the source untouched", function()
+	local npc = { AgentHeight = 5, StandRoom = 3 }
+	local cfg = SeatPrompt.benchCfg(npc)
+	eq(cfg.AgentHeight, 5, "AgentHeight carried")
+	eq(cfg.StandRoom, 3, "StandRoom carried")
+	eq(type(cfg.FloorExclude), "table", "FloorExclude")
+	eq(#cfg.FloorExclude, 0, "FloorExclude empty")
+	eq(npc.FloorExclude, nil, "the source has no FloorExclude")
+	eq(cfg == npc, false, "a copy")
 end)
 
 -- ---------------------------------------------------------------- Claims.watch
