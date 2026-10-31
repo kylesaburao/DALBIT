@@ -2757,6 +2757,7 @@ Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDiffuser = Kit.Palette.LedWhite   -- the cab's ceiling diffuser, the same cool white as its light (Kit.Light.LiftCar)
 Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
