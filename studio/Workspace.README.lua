@@ -2749,7 +2749,13 @@ they stay till toggled off, death or leaving, and the toggle is lit while the
 server's Player attribute Kit.Emotes.SticksAttribute is true. The crowd's dancers pick them up as a dancing stint starts
 (Kit.ClubLife.StickShare, more in the event, StickClubber times as likely for a
 clubber, never a hype DJ) and keep them for the stint, drawn again when the event
-mode changes mid-stint so the share follows the mode at once. The DANCE panel's
+mode changes mid-stint so the share follows the mode at once. Inside ECLIPSE (the
+ClubMin..ClubMax box, vestibule included) every stick, the Neon and its PointLight, takes
+the wash colour of the client's own ClubRig (brief 27): ClubRig writes the wash on
+ReplicatedStorage.ClubLife as the client-local attribute Kit.ClubLife.StickWashAttribute, and
+the client script StickColor (ReplicatedStorage.DalbitClub, with the pure StickTone) rescans the sticks every
+StickScan and colours them each frame; outside they are StickColor, the UvViolet. Across the
+boundary the colour fades over StickFade, at once with REDUCE MOTION on. The DANCE panel's
 JUMPSTYLE PAIR (on HARD) dances Jumpstyle and shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName
 on its HumanoidRootPart, Kit.Emotes.PairRange studs) to the others. A player who
 triggers it is set Kit.Emotes.PairGap in front of the picker, facing them, both
