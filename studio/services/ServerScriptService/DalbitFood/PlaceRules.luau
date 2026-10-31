@@ -1,11 +1,18 @@
 -- A diner's place at a table, the pure rules (brief 22 items 27-29, the user; Setting runs them, the offline tests
 -- tests/places.luau drive them with stand-ins). No Roblox API.
 --
---   PlaceRules.claim(owners, seated, now, holdOf) -> claims, dropped
---       The one-place rule. owners { [diner] = { seat, lastAt } } is the table's, kept between passes; seated
---       { [seat] = diner } is who sits there this pass. A seated diner with no place takes their seat as it (a claim
---       { diner, seat }); every seated diner's lastAt is now; a diner off the table's seats for holdOf(diner) seconds
---       or more is dropped. Moving to another seat changes nothing: the place stays the first seat's.
+--   PlaceRules.claim(owners, seated, now, holdOf, present?, checked?) -> claims, dropped
+--       The one-place rule. owners { [diner] = { seat, lastAt, checked? } } is the table's, kept between passes;
+--       seated { [seat] = diner } is who has settled there this pass; present { [diner] = true } every other diner on
+--       one of the table's seats this pass (just sat, or sliding along a bench). A seated diner with no place takes
+--       their seat as it (a claim { diner, seat }); every seated or present diner's lastAt is now; a diner neither, off
+--       the table's seats for holdOf(diner) seconds or more, is dropped, and at once when their place is checked
+--       (item 41: a place re-taken after the CHECK with no order since has no hold). checked { [diner] = true }: the
+--       diners whose place the CHECK released (Setting.release); a claim by one is a checked place, and the mark goes
+--       with it, or when that diner is neither seated nor present. Moving to another seat changes nothing: the place
+--       stays the first seat's.
+--   PlaceRules.ordered(owners, checked, diner)
+--       The diner ordered (item 41): their checked place, or the claim they make next (checked), holds as usual again.
 --   PlaceRules.number(seats, centre, from) -> { [seat] = n }
 --       Numbers a table's seats 1..n clockwise seen from above (plan x east, plan y north), from the seat nearest the
 --       plan point `from` (the number plate). seats { { seat, x, y } } in plan; centre { x, y }. Seats at one bearing
@@ -19,26 +26,43 @@
 -- Mirror of studio/services/ServerScriptService/DalbitFood/PlaceRules.luau in the project folder.
 local PlaceRules = {}
 
-export type Owner = { seat: any, lastAt: number, at: number? }
+export type Owner = { seat: any, lastAt: number, at: number?, checked: boolean? }
 
-function PlaceRules.claim(owners: { [any]: Owner }, seated: { [any]: any }, now: number, holdOf: (any) -> number)
+function PlaceRules.claim(owners: { [any]: Owner }, seated: { [any]: any }, now: number, holdOf: (any) -> number,
+	present: { [any]: boolean }?, checked: { [any]: boolean }?)
 	local claims, dropped = {}, {}
+	local here = table.clone(present or {})
+	checked = checked or {}
 	for seat, diner in seated do
-		local o = owners[diner]
-		if o then
-			o.lastAt = now
-		else
-			owners[diner] = { seat = seat, lastAt = now }
+		here[diner] = true
+		if not owners[diner] then
+			owners[diner] = { seat = seat, lastAt = now, checked = checked[diner] }
+			checked[diner] = nil
 			table.insert(claims, { diner = diner, seat = seat })
 		end
 	end
+	for diner in checked do
+		if not here[diner] then
+			checked[diner] = nil
+		end
+	end
 	for diner, o in owners do
-		if now - o.lastAt >= holdOf(diner) then
+		if here[diner] then
+			o.lastAt = now
+		elseif o.checked or now - o.lastAt >= holdOf(diner) then
 			owners[diner] = nil
 			table.insert(dropped, diner)
 		end
 	end
 	return claims, dropped
+end
+
+function PlaceRules.ordered(owners: { [any]: Owner }, checked: { [any]: boolean }, diner: any)
+	checked[diner] = nil
+	local o = owners[diner]
+	if o then
+		o.checked = nil
+	end
 end
 
 function PlaceRules.number(seats: { { any } }, centre: { number }, from: { number }): { [any]: number }
