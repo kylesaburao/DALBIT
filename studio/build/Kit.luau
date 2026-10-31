@@ -9056,7 +9056,7 @@ Kit.Food.Setting = {
 		-- the dipping dish: two round wells joined, sesame oil with salt in one, a mound of ssamjang in the other
 		Dish = { R = 0.13, H = 0.05, FloorT = 0.015, Bridge = 0.12, OilR = 0.1, OilT = 0.008, SaltR = 0.012, Salt = 4,
 			MoundR = { 0.085, 0.055 }, MoundT = 0.022, Seeds = 3, SeedL = 0.022, SeedW = 0.012 },
-		-- the tongs and scissors' rest: a stainless tray with a raised lip, the two tools side by side on it
+		-- the tongs and scissors' rest: a walnut tray with a raised stainless lip, the two tools side by side on it
 		ToolRest = { L = 1.15, W = 0.5, T = 0.03, Lip = 0.02, LipW = 0.025 },
 		Tongs = { L = 1, ShaftW = 0.06, HeadW = 0.09, HeadShare = 0.3, T = 0.02, Spread = 6, HingeR = 0.035,
 			Ridges = 3, RidgeW = 0.015, RidgeH = 0.008 },
@@ -9065,7 +9065,7 @@ Kit.Food.Setting = {
 		-- the lettuce basket (ssam): a rattan bowl of slats and a rim, lettuce and perilla leaves standing in it, sliced
 		-- garlic and green chilli on top
 		Basket = { R = Kit.Detail.BASKET_R, H = 0.18, BaseT = 0.025, SlatN = 12, SlatT = 0.025, RimH = 0.03,
-			RimT = 0.035, Lettuce = 6, Perilla = 3, LeafL = 0.42, LeafW = 0.3, LeafT = 0.012, LeafTilt = 28,
+			RimT = 0.035, Lettuce = 6, Perilla = 3, LeafL = 0.32, LeafW = 0.3, LeafT = 0.012, LeafTilt = 36,
 			Garlic = 3, GarlicR = 0.03, GarlicT = 0.01, Chilli = 2, ChilliL = 0.14, ChilliR = 0.015 },
 	},
 	Finish = {
@@ -9073,6 +9073,7 @@ Kit.Food.Setting = {
 		Ceramic = Kit.Palette.Ceramic,
 		Band = { Base = Kit.Palette.Stainless, Toward = Kit.Palette.Hood, Mix = 0.35 }, -- the chopsticks' fine band
 		Handle = Kit.Palette.Hood, -- the scissors' loops
+		Tray = Kit.Palette.Walnut, -- the tool rest's board: dark under the stainless tools
 		Oil = { Base = Kit.Palette.Brass, Toward = Kit.Palette.Oak, Mix = 0.4, Material = Kit.Palette.Ceramic[1],
 			Transparency = 0.15, Reflectance = 0.2 }, -- sesame oil: Brass's gold toward Oak, a glossy film
 		Salt = Kit.Palette.Ceramic,
