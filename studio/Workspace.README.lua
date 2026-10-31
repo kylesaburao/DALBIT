@@ -2568,8 +2568,9 @@ like ECLIPSE LIFE's, not building geometry.
         A player hold: a table held for players is claimed in Claims by an
         owner HostRules marks as one; NPC parties (and celebrities,
         through Seating.choose) skip its table, every player's Sit still
-        shows on it, and it counts as a taken table for the seat reserve
-        (it can send an NPC party home early, as a sat table can).
+        shows on it; nobody sitting there, it counts as free for the seat
+        reserve (SeatGroups.view's kept seats), so a reservation never
+        uses up a zone's free tables nor sends an NPC party home.
         TABLE FOR N: players at the desk (within DeskReach of the
         reservation tablet, where HostDesk puts the tagged Attachment
         HostDeskPoint) who share a Roblox party (Player.PartyId) or are
