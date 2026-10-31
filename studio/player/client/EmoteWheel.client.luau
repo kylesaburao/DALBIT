@@ -332,6 +332,7 @@ end
 
 local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
 
+local eventOn, eventChanged = DancePlay.eventOf(life)
 local dance = DancePlay.new({
 	tempo = DanceTempo,
 	life = life,
@@ -341,6 +342,8 @@ local dance = DancePlay.new({
 		return player:GetAttribute(DANCE_SHOWN) == true
 	end,
 	clubChanged = player:GetAttributeChangedSignal(DANCE_SHOWN),
+	eventOn = eventOn,
+	eventChanged = eventChanged,
 	now = function()
 		return workspace:GetServerTimeNow()
 	end,

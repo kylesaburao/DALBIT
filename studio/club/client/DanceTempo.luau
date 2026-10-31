@@ -19,15 +19,22 @@
 --   DanceTempo.snap(multiplier)                 -- the nearest of Kit.ClubLife.BeatLocks (the larger on a tie): a
 --                                               -- speed rule's multiple that keeps a move's beats on the track's
 --   DanceTempo.lock(name, bpm, target)          -- speed(name, bpm) * snap(target): the tempo-synced speed times the
---                                               -- beat-locked multiple nearest target (the DJs' speed rule)
+--                                               -- beat-locked multiple nearest target
+--   DanceTempo.hype(eventOn, key)               -- the speed target every dancer plays at (brief 18 item 28):
+--                                               -- Kit.ClubLife.HardSpeed while the event is on or track key is in the
+--                                               -- club's hard set, else 1; lock(name, bpm, hype(...)) is a dance's speed
+--                                               -- (the crowd's, the DJs' and the players' in ECLIPSE, a player's slider
+--                                               -- times it)
 --   DanceTempo.use(deps)                        -- offline only (the tests): { beats = DanceBeats, cues = ClubCues,
 --                                               -- transport = Transport, fold = { min, max }, locks = BeatLocks,
+--                                               -- hard = the hard set's keys, hardSpeed = HardSpeed,
 --                                               -- now = () -> server time }
 -- At speed s the loop's beats run at base * s BPM, which is bpm times a power of two, so each of its beats lands on a
 -- beat of the track (half or double time included) once its phase is on one.
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
--- Transport and ReplicatedStorage.ClubLife's TempoFoldMin and TempoFoldMax (Kit.ClubLife.TempoFold) and BeatLocks
--- (Kit.ClubLife.BeatLocks, comma-joined), published by ClubLife, read on first use.
+-- Transport and ReplicatedStorage.ClubLife's TempoFoldMin and TempoFoldMax (Kit.ClubLife.TempoFold), BeatLocks
+-- (Kit.ClubLife.BeatLocks, comma-joined), HardTracks (comma-joined) and HardSpeed, published by ClubLife, read on first
+-- use.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
 local DanceTempo = {}
@@ -42,6 +49,8 @@ export type Deps = {
 	transport: { at: (number, number?, number) -> number },
 	fold: { number },
 	locks: { number },
+	hard: { string },
+	hardSpeed: number,
 	now: () -> number,
 }
 
@@ -69,6 +78,8 @@ local function get(): Deps
 			transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport")),
 			fold = { life:GetAttribute("TempoFoldMin"), life:GetAttribute("TempoFoldMax") },
 			locks = locks(life:GetAttribute("BeatLocks")),
+			hard = string.split(life:GetAttribute("HardTracks") or "", ","),
+			hardSpeed = life:GetAttribute("HardSpeed"),
 			now = function()
 				return workspace:GetServerTimeNow()
 			end,
@@ -140,6 +151,14 @@ end
 
 function DanceTempo.lock(name: string, bpm: number?, target: number): number
 	return DanceTempo.speed(name, bpm) * DanceTempo.snap(target)
+end
+
+function DanceTempo.hype(eventOn: boolean, key: string?): number
+	local d = get()
+	if eventOn or (key ~= nil and table.find(d.hard, key) ~= nil) then
+		return d.hardSpeed
+	end
+	return 1
 end
 
 return DanceTempo

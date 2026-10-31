@@ -5479,6 +5479,17 @@ Kit.ClubLife.TempoAttribute = "Tempo_"
 -- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
 Kit.ClubLife.SoundZone = "Eclipse"
 assert(Kit.Sound.Playlists[Kit.ClubLife.SoundZone], "Kit.ClubLife.SoundZone: not a Kit.Sound.Playlists zone")
+-- the dances' hype (brief 18 item 28, the user: "hardstyle songs dance faster, event songs dance faster in
+-- general"): every dancer (the crowd, the DJs and the players in ECLIPSE) plays at DanceTempo.lock with
+-- DanceTempo.hype's target, HardSpeed while the event is on or the playing track is in the club's hard set
+-- (Kit.Sound.Party's list for SoundZone) and 1 otherwise; the lock snaps it to the nearest BeatLocks multiple (3/2)
+Kit.ClubLife.HardSpeed = 1.4
+-- for the clients' DanceTempo: HardSpeed, the hard set's keys comma-joined, and the ReplicatedStorage.SkySync
+-- attribute that is true while the event is on (Kit.Atmosphere.Attributes)
+Kit.ClubLife.Client.HardSpeed = Kit.ClubLife.HardSpeed
+Kit.ClubLife.Client.HardTracks = table.concat(Kit.Sound.Party[Kit.ClubLife.SoundZone], ",")
+Kit.ClubLife.Client.EventAttribute = "Event"
+assert(Kit.Atmosphere.Attributes[Kit.ClubLife.Client.EventAttribute], "Kit.ClubLife.Client.EventAttribute: not on SkySync")
 
 -- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
 -- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth; one at a time is

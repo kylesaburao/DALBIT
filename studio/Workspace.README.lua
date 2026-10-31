@@ -2142,9 +2142,14 @@ the values on ReplicatedStorage.DalbitPlayer.Emotes.
 Players' dances (brief 18 item 16): the wheel's dances and the DANCE disc's moves
 (a heading per Kit.ClubLife.Moves set, scrolling when the panel is taller than the
 screen) play through ReplicatedStorage.DalbitPlayer.DancePlay: in ECLIPSE at
-DanceTempo.speed (the playing track's Tempo_<key> bpm) times the disc's speed
-slider (the player attribute Kit.Emotes.SpeedAttribute), started on the beat
-(DanceTempo.offset); elsewhere unchanged. Each client reports the dance it plays
+DanceTempo.lock (the playing track's Tempo_<key> bpm and DanceTempo.hype's target,
+as the crowd's) times the disc's speed slider (the player attribute
+Kit.Emotes.SpeedAttribute), started on the beat (DanceTempo.offset at the lock's
+speed); elsewhere unchanged. The dances' hype (brief 18 item 28): every dancer in
+ECLIPSE, the crowd, the hype DJs and the players, plays at DanceTempo.lock with
+DanceTempo.hype's target, Kit.ClubLife.HardSpeed while the event is on (SkySync's
+Event on the clients) or a hard-set track plays (HardTracks), else 1; the lock
+snaps it to the nearest beat lock, so hard tracks and the event dance at 3/2. Each client reports the dance it plays
 (the Playing RemoteEvent under the Emotes Configuration) to the server's
 DanceSession (ServerScriptService.DalbitPlayer.DanceSession, run by Emotes). The
 glowsticks are gear, not a dance (brief 18 item 27): the DANCE panel's GLOWSTICKS
