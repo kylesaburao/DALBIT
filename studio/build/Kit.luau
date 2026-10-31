@@ -7581,6 +7581,58 @@ end
 -- (and of a lit strobe lens): dim enough to read as a cue, not a light show, and never a flash (ClubRig)
 Kit.ClubLife.Client.CalmFlash = 0.15
 
+-- ======== phase 6c1, the player profile: Kit.Profile (docs/detail-notes/6c-design.md decisions 17-22, 25, 29-30) ========
+-- Each player's MOON points, cosmetics, stats, album and UMBRA discovery, kept by the profile server in the DataStore
+-- Store (key KeyPrefix .. UserId). The server holds the value stored at load plus this session's ledger of deltas and
+-- saves by merging the ledger onto whatever UpdateAsync hands it (ReplicatedStorage.DalbitProfile.ProfileRules, which
+-- is passed this table, never requires it). The catalogue is its own module, ServerStorage.DalbitBuild.Catalogue.
+Kit.Profile = {
+	Store = "DalbitProfile",   -- its own store: settings are values the player sets, the profile values the server
+	                           -- grants; a bad write to one can't take the other with it
+	KeyPrefix = Kit.Settings.KeyPrefix, -- the same per-player key as the settings
+	Version = 1,               -- the stored table's v: this format
+	LoadTries = Kit.Settings.LoadTries, -- as the settings' load: a DataStore hiccup has usually passed by the retry
+	LoadRetry = Kit.Settings.LoadRetry,
+	SaveDelay = 8,             -- seconds from the first unsaved change to its save: a burst (a meal's end, its toast,
+	                           -- a title it unlocks) makes one write, and a key is written at most once each 8 s,
+	                           -- clear of the DataStore's limit of one write to a key each 6 s
+	AutosaveEvery = 120,       -- seconds between saves at most while anything is unsaved: a failed write is tried
+	                           -- again within two minutes, one write per player each two minutes, a small share of a
+	                           -- server's budget (60 plus 10 per player a minute)
+	RetryEvery = 60,           -- seconds between background loads after a failed load (decision 22): an outage passes
+	                           -- in minutes, and one read a minute is a tenth of a player's share of the read budget
+	DaySeconds = 86400,        -- a UTC day: os.time counts seconds from 00:00 UTC, so floor(os.time() / DaySeconds) is
+	                           -- the UTC day number and turns at 00:00 UTC (DAILY, decision 18)
+	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
+	                           -- session's grants merged at once after a failed load, about 60 KB of a key's 4 MB
+	-- MOON earned per grant (decision 17); Welcome once, on a first-ever profile
+	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	-- MEAL (decision 18): MinBites bites or sips at least; one per seating, and a new seating at the same seat only
+	-- after AwaySeconds away from it
+	Meal = { MinBites = 3, AwaySeconds = 120 },
+	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
+	Shift = { MinMinutes = 15, MinJobs = 3 },
+	-- VISIT (decision 18): each area once ever, as the area tests name them
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
+	-- photocards and umbraFound are read from the visits, the stars met, the album and the UMBRA discovery; the rest
+	-- are Counters
+	Stats = {
+		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
+		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed" },
+		Night = { "venues", "celebsMet", "photocards", "umbraFound", "nightsOut" },
+	},
+	StatGroups = { "Table", "Work", "Night" },
+	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
+	-- not shown
+	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
+		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
+	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
+	Best = { "toastTable" },
+}
+-- (section end: Kit.Profile)
+-- ======================================================================================================
+
 -- The outdoor lights on the day (the district's street lamps, the transit shelter and the market stalls; the Sky
 -- Garden's lanterns, step lights, bollards and uplights): a part tagged `tag` (Kit.dayNight) is lit from a ClockTime
 -- to its dawn mirror (Kit.Atmosphere.Sun) by ReplicatedStorage.DalbitSky.DayNight on each client: its attribute

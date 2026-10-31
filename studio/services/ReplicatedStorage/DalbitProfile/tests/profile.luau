@@ -1,0 +1,693 @@
+-- Offline tests for the player profile (phase 6c1): the pure module
+-- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau, the catalogue studio/build/Catalogue.luau and
+-- Kit.Profile as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- studio/player/tests/events.luau's). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests run
+-- on their own copy of the design's values (K: decisions 17 and 18), the real catalogue (its prices are the user's)
+-- and a stand-in star roster with builder4's ids; every expected number is worked by hand from those. Kit.Profile is
+-- checked against the design at the end.
+local ProfileRules = require("../ProfileRules")
+local Catalogue = require("../../../../build/Catalogue")
+
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return { R = r / 255, G = g / 255, B = b / 255 }
+			end,
+			new = function(r, g, b)
+				return { R = r, G = g, B = b }
+			end,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+-- a refusal and its reason
+local function refused(reason: string, what: string, ok, why)
+	if ok then
+		error(what .. ": granted, expected refused (" .. reason .. ")", 2)
+	end
+	if why ~= reason then
+		error(string.format("%s: expected reason %s, got %s", what, reason, tostring(why)), 2)
+	end
+end
+
+-- the tests' own copy of the design's values (6c-design 17, 18, 21), in Kit.Profile's shape
+local K = {
+	Version = 1,
+	DaySeconds = 86400,
+	GrantMemory = 1000,
+	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	Meal = { MinBites = 3, AwaySeconds = 120 },
+	Shift = { MinMinutes = 15, MinJobs = 3 },
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	Stats = {
+		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
+		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed" },
+		Night = { "venues", "celebsMet", "photocards", "umbraFound", "nightsOut" },
+	},
+	StatGroups = { "Table", "Work", "Night" },
+	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
+		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
+	Best = { "toastTable" },
+}
+-- builder4's star ids (Kit.Celeb.Stars on 23-builder4), the five UNBROKEN members in their group
+local STARS = {
+	han_seoah = {}, oda_ryu = {}, glitch_moon = {}, lena_kwon = {}, hexa = {}, mara_jung = {},
+	unbroken_gaeul = { group = "UNBROKEN" }, unbroken_ira = { group = "UNBROKEN" },
+	unbroken_haneul = { group = "UNBROKEN" }, unbroken_kaede = { group = "UNBROKEN" },
+	unbroken_suzu = { group = "UNBROKEN" },
+}
+local UNBROKEN = { "unbroken_gaeul", "unbroken_ira", "unbroken_haneul", "unbroken_kaede", "unbroken_suzu" }
+local R = ProfileRules.new(K, Catalogue, STARS)
+
+local DAY = 86400
+local T0 = 20000 * DAY -- 00:00 UTC of day 20000
+
+-- a stored profile: a fresh one with `fields` over it
+local function stored(fields)
+	local p = ProfileRules.fresh()
+	for k, v in fields or {} do
+		p[k] = v
+	end
+	return p
+end
+-- a session that loaded `s` (nil: nothing stored)
+local function loaded(s, id)
+	return ProfileRules.session(id or "jobA:1:0", s, true)
+end
+local function view(session)
+	return ProfileRules.view(session, R)
+end
+local function meal(session, mealId, seat, bites, start, now)
+	return ProfileRules.meal(session, { id = mealId, seat = seat, bites = bites, start = start }, now, R)
+end
+
+-- ---------------------------------------------------------------- the catalogue
+test("catalogue: 65 items by slot, in the panel's order", function()
+	eq(#Catalogue.List, 65, "items (decision 25)")
+	local per = {}
+	for _, item in Catalogue.List do
+		per[item.slot] = (per[item.slot] or 0) + 1
+	end
+	local expect = { CHOPSTICKS = 4, CUP = 6, TONGS = 4, PLATE = 3, PIN = 4, NECK = 7, HEAD = 5, FACE = 3, POCKET = 1,
+		HAND = 3, MOVE = 6, EMOTE = 4, TITLE = 15 }
+	for slot, n in expect do
+		eq(per[slot], n, "items in " .. slot)
+	end
+	eq(table.concat(Catalogue.Slots, ","), "CHOPSTICKS,CUP,TONGS,PLATE,PIN,NECK,HEAD,FACE,POCKET,HAND,MOVE,EMOTE,TITLE",
+		"slot order")
+	local last = 0
+	for _, item in Catalogue.List do
+		local at = table.find(Catalogue.Slots, item.slot)
+		truthy(at >= last, item.id .. " is out of slot order")
+		last = at
+	end
+end)
+
+test("catalogue: names, ids, prices and earn rules", function()
+	local middleDot = "\u{B7}"
+	for id, item in Catalogue.Items do
+		truthy(not string.find(item.name, middleDot, 1, true), id .. ": a middle dot in its name")
+		truthy(not string.find(item.look or "", middleDot, 1, true), id .. ": a middle dot in its look")
+		eq(item.id, id, "keyed by its id")
+	end
+	eq(Catalogue.Items.title_maitre_d.name, "MAITRE D'", "MAITRE D' with an apostrophe")
+	eq(Catalogue.Items.title_vip.price, 1000, "VIP")
+	eq(Catalogue.Items.face_hexa_mask.price, 600, "HEXA MASK")
+	eq(Catalogue.Items.tongs_copper.price, 100, "COPPER TONGS")
+	eq(Catalogue.Items.hand_unbroken_lightstick.price, 500, "UNBROKEN LIGHTSTICK")
+	eq(Catalogue.Items.neck_scarf_royal_blue.price, 300, "a silk scarf")
+	eq(Catalogue.Items.move_steel_stomp.price, 300, "a move")
+	local earned, bought = 0, 0
+	for _, item in Catalogue.List do
+		if item.slot == "TITLE" then
+			if item.earn then
+				earned += 1
+				eq(item.price, nil, item.id .. ": earned, not sold")
+			else
+				bought += 1
+			end
+		end
+	end
+	eq(earned, 10, "earned titles")
+	eq(bought, 5, "bought titles")
+	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
+	eq(next(Catalogue.Parts), nil, "Parts empty until the wearables step")
+	eq(next(Catalogue.Anims), nil, "Anims empty until the upload")
+end)
+
+-- ---------------------------------------------------------------- decode and encode
+test("decode: nothing, junk, wrong types, unknown fields", function()
+	eq(ProfileRules.decode(nil, R), nil, "nothing stored")
+	local junk = ProfileRules.decode("junk", R)
+	truthy(junk and junk.balance == 0 and next(junk.owned) == nil, "a string: a fresh profile")
+	local p = ProfileRules.decode({
+		v = 1, balance = "lots", earned = -5, owned = { cup_brass_soju = true, tongs_gilt = "yes", [3] = true },
+		gifts = { cup_brass_soju = "MINA", x = 4 }, stats = { meals = 7, toasts = 0 / 0, refills = math.huge },
+		visits = { HwaMain = true }, album = { hexa = 123, oda_ryu = "now" }, umbra = "found", lastDaily = 19999,
+		grants = { "a", 5, "b" }, future = { nested = { 1, 2 } }, moonDust = 9,
+	}, R)
+	eq(p.balance, 0, "a string balance")
+	eq(p.earned, 0, "a negative earned")
+	truthy(p.owned.cup_brass_soju and p.owned.tongs_gilt == nil and p.owned[3] == nil, "owned: true by id only")
+	eq(p.gifts.cup_brass_soju, "MINA", "a gift's name")
+	eq(p.gifts.x, nil, "a gift's name not a string")
+	eq(p.stats.meals, 7, "a counter")
+	truthy(p.stats.toasts == nil and p.stats.refills == nil, "NaN and infinity dropped")
+	eq(p.album.hexa, 123, "a card's time")
+	eq(p.album.oda_ryu, nil, "a card's time not a number")
+	eq(p.umbra, nil, "umbra not a time")
+	eq(p.lastDaily, 19999, "lastDaily")
+	eq(table.concat(p.grants, ","), "a,b", "grant ids: strings in order")
+	local back = ProfileRules.encode(p, R)
+	eq(back.v, 1, "encode's v")
+	eq(back.moonDust, 9, "an unknown field written back")
+	eq(back.future.nested[2], 2, "an unknown table written back")
+	eq(back.extra, nil, "no extra field of its own")
+	local again = ProfileRules.decode(back, R)
+	eq(again.stats.meals, 7, "round trip")
+	eq(again.extra.moonDust, 9, "round trip of an unknown field")
+end)
+
+test("decode: an older format runs the upgrade steps", function()
+	local R2 = ProfileRules.new(table.clone(K), Catalogue, STARS)
+	R2.version = 3
+	local steps = {}
+	ProfileRules.Upgrades[1] = function(raw)
+		table.insert(steps, 1)
+		raw.balance = raw.points -- format 1 kept the balance as `points`
+		return raw
+	end
+	ProfileRules.Upgrades[2] = function(raw)
+		table.insert(steps, 2)
+		return raw
+	end
+	local p = ProfileRules.decode({ v = 1, points = 70 }, R2)
+	local fromTwo = ProfileRules.decode({ v = 2, balance = 40 }, R2)
+	ProfileRules.Upgrades[1], ProfileRules.Upgrades[2] = nil, nil
+	eq(table.concat(steps, ","), "1,2,2", "steps 1 and 2, then 2 alone")
+	eq(p.balance, 70, "upgraded")
+	eq(fromTwo.balance, 40, "one step")
+	eq(ProfileRules.encode(p, R2).v, 3, "written in the current format")
+end)
+
+-- ---------------------------------------------------------------- the merge
+test("merge: the welcome only on a first-ever profile from a loaded session", function()
+	local s = loaded(nil)
+	local v = view(s)
+	eq(v.balance, 100, "a first-ever profile")
+	eq(v.earned, 100, "the welcome is earned")
+	local failed = ProfileRules.session("jobA:1:0", nil, false)
+	eq(view(failed).balance, 0, "a failed load: no welcome")
+	eq(ProfileRules.merge(stored({ balance = 40, earned = 40 }), s.ledger, R).balance, 40, "a stored profile: none")
+	eq(ProfileRules.merge(ProfileRules.fresh(), s.ledger, R).balance, 0, "a stored empty profile: none")
+	local first = ProfileRules.merge(nil, s.ledger, R)
+	eq(ProfileRules.merge(first, s.ledger, R).balance, 100, "merged again: once")
+end)
+
+test("merge: counters add, sets union, earned only grows", function()
+	local s = loaded(stored({ balance = 300, earned = 900, stats = { meals = 4 }, visits = { HwaMain = true },
+		album = { hexa = 11 }, met = { hexa = true } }))
+	meal(s, "t1:1:0", "t1", 3, T0, T0 + 600)
+	ProfileRules.visit(s, "Eclipse", T0, R)
+	ProfileRules.card(s, "oda_ryu", T0 + 5, R)
+	ProfileRules.celeb(s, "oda_ryu", "jobA", 1, T0, R)
+	ProfileRules.buy(s, "tongs_copper", T0, R)
+	local v = view(s)
+	eq(v.stats.meals, 5, "meals 4 + 1")
+	truthy(v.visits.HwaMain and v.visits.Eclipse, "visits unioned")
+	eq(v.album.hexa, 11, "an old card keeps its time")
+	eq(v.album.oda_ryu, T0 + 5, "a new card with its time")
+	truthy(v.met.hexa and v.met.oda_ryu, "stars met unioned")
+	eq(v.balance, 300 + 20 + 25 + 15 - 100, "balance + earned - spent")
+	eq(v.earned, 900 + 20 + 25 + 15, "earned grows by earnings, never down by a spend")
+	truthy(v.owned.tongs_copper, "bought")
+end)
+
+test("merge: idempotent per grant id", function()
+	local base = stored({ balance = 50, earned = 50 })
+	local s = loaded(base)
+	meal(s, "t1:1:0", "t1", 4, T0, T0 + 600)
+	ProfileRules.toast(s, { sitting = "t1:1:0", atTable = 2 }, T0, R)
+	local once = ProfileRules.merge(base, s.ledger, R)
+	local twice = ProfileRules.merge(once, s.ledger, R)
+	eq(once.balance, 75, "50 + 20 + 5")
+	eq(twice.balance, 75, "the same ledger merged again")
+	eq(twice.stats.meals, 1, "meals once")
+	eq(twice.stats.toasts, 1, "toasts once")
+	eq(#twice.grants, 2, "two grant ids")
+	-- a grant id the store already holds (an earlier save landed though its reply was lost)
+	local s2 = loaded(stored({ balance = 10, grants = { "meal:t9:1:0" } }))
+	refused("granted", "the meal id is stored", meal(s2, "t9:1:0", "t9", 5, T0, T0 + 900))
+	local s3 = loaded(stored({ balance = 10 }))
+	meal(s3, "t9:1:0", "t9", 5, T0, T0 + 900)
+	eq(ProfileRules.merge(stored({ balance = 10, grants = { "meal:t9:1:0" } }), s3.ledger, R).balance, 10,
+		"merged onto a value holding its id: not again")
+end)
+
+test("merge: onto a newer stored value saved by another server", function()
+	local atLoad = stored({ balance = 50, earned = 50, owned = { cup_brass_soju = true } })
+	local s = loaded(atLoad)
+	meal(s, "t1:1:0", "t1", 3, T0, T0 + 600) -- 50 + 20
+	truthy(ProfileRules.visit(s, "HwaMain", T0, R), "a visit") -- + 25: 95
+	refused("balance", "95 is short of 100", ProfileRules.buy(s, "tongs_copper", T0, R))
+	ProfileRules.equip(s, "CUP", "cup_brass_soju", T0, R)
+	-- meanwhile another server: earned 200 (250 in all), bought tongs_gilt for 300 (balance 0), visited HwaMain,
+	-- equipped tongs_gilt
+	local newer = stored({ balance = 0, earned = 250, owned = { cup_brass_soju = true, tongs_gilt = true },
+		visits = { HwaMain = true }, equipped = { TONGS = "tongs_gilt", CUP = "cup_brass_soju" }, stats = { meals = 2 } })
+	local out = ProfileRules.merge(newer, s.ledger, R)
+	eq(out.balance, 20, "0 + the meal's 20; the visit was already stored")
+	eq(out.earned, 270, "250 + 20")
+	eq(out.stats.meals, 3, "2 + 1")
+	truthy(out.owned.tongs_gilt and out.owned.cup_brass_soju, "the other server's items kept")
+	eq(out.equipped.TONGS, "tongs_gilt", "a slot this session left alone")
+	eq(out.equipped.CUP, "cup_brass_soju", "this session's equip")
+	-- a purchase both servers made: charged once
+	local s2 = loaded(stored({ balance = 500 }))
+	ProfileRules.buy(s2, "head_black_cap", T0, R)
+	local both = ProfileRules.merge(stored({ balance = 250, owned = { head_black_cap = true } }), s2.ledger, R)
+	eq(both.balance, 250, "already owned in the newer value: no second charge")
+end)
+
+test("merge: a failed-load session merged later floors at 0 and keeps its items", function()
+	local s = ProfileRules.session("jobA:1:0", nil, false)
+	for _, area in { "HwaMain", "HwaLower", "Umbra", "Eclipse" } do
+		truthy(ProfileRules.visit(s, area, T0, R), "visit " .. area)
+	end
+	eq(view(s).balance, 100, "four visits, no welcome")
+	truthy(ProfileRules.buy(s, "tongs_copper", T0, R), "bought with the session's points")
+	eq(view(s).balance, 0, "spent")
+	-- the store returns: it already held three of the visits and 30 MOON
+	local real = stored({ balance = 30, earned = 400, visits = { HwaMain = true, HwaLower = true, Umbra = true } })
+	local out = ProfileRules.merge(real, s.ledger, R)
+	eq(out.balance, 0, "30 + 25 (Eclipse) - 100, floored at 0")
+	eq(out.earned, 425, "only the new visit earned")
+	truthy(out.owned.tongs_copper, "the item kept")
+	truthy(out.visits.Eclipse, "the new visit")
+	-- nothing stored at all, yet the load had failed: no welcome
+	eq(ProfileRules.merge(nil, s.ledger, R).balance, 0, "100 - 100, no welcome")
+	-- the background load succeeds: the view is the stored value plus the ledger
+	ProfileRules.loaded(s, real)
+	eq(view(s).balance, 0, "after the late load")
+	truthy(s.ledger.loaded, "the ledger knows the load succeeded")
+end)
+
+test("merge: a save drops the entries it covered", function()
+	local s = loaded(stored({ balance = 10 }))
+	meal(s, "t1:1:0", "t1", 3, T0, T0 + 600)
+	ProfileRules.visit(s, "Street", T0, R)
+	local covered = #s.ledger.entries
+	local out = ProfileRules.merge(s.stored, s.ledger, R)
+	ProfileRules.toast(s, { sitting = "t2", atTable = 2 }, T0, R) -- lands while the save is in flight
+	ProfileRules.saved(s, out, covered)
+	eq(#s.ledger.entries, 1, "the toast stays")
+	eq(view(s).balance, 10 + 20 + 25 + 5, "nothing counted twice")
+	local next = ProfileRules.merge(out, s.ledger, R)
+	eq(next.balance, 60, "the next save adds the toast alone")
+end)
+
+test("merge: the grant-id memory keeps the newest", function()
+	local small = table.clone(K)
+	small.GrantMemory = 3
+	local R3 = ProfileRules.new(small, Catalogue, STARS)
+	local s = loaded(stored({ grants = { "old1", "old2" } }))
+	for i = 1, 2 do
+		ProfileRules.count(s, "refills", 1, T0, R3)
+	end
+	local out = ProfileRules.merge(s.stored, s.ledger, R3)
+	eq(#out.grants, 3, "bounded")
+	eq(out.grants[1], "old2", "the oldest dropped")
+	eq(out.grants[3], "jobA:1:0:count:2", "the newest kept")
+	eq(out.stats.refills, 2, "both counted")
+end)
+
+-- ---------------------------------------------------------------- the grants
+test("meal: bites and the seating", function()
+	local s = loaded(stored())
+	refused("bites", "2 bites", meal(s, "a:1:0", "a", 2, T0, T0 + 600))
+	local s2 = loaded(stored())
+	local ok, e = meal(s2, "a:1:0", "a", 3, T0, T0 + 600)
+	truthy(ok and e.points == 20 and e.kind == "Meal", "3 bites: a MEAL of 20")
+	refused("granted", "the same meal id again", meal(s2, "a:1:0", "a", 3, T0, T0 + 600))
+	refused("seating", "back 119 s after leaving", meal(s2, "a:1:719", "a", 5, T0 + 719, T0 + 900))
+	truthy(meal(s2, "a:1:1020", "a", 5, T0 + 1020, T0 + 1500), "120 s after the last sitting ended: a new seating")
+	truthy(meal(s2, "b:1:1500", "b", 5, T0 + 1500, T0 + 1800), "another seat at once")
+	local s3 = loaded(stored())
+	meal(s3, "a:1:0", "a", 3, T0, T0 + 600)
+	truthy(meal(s3, "a:1:720", "a", 3, T0 + 720, T0 + 900), "exactly 120 s away")
+	-- a sitting with too few bites doesn't use the seating up: back within the 2 minutes, a meal still counts
+	local s4 = loaded(stored())
+	refused("bites", "a sip", meal(s4, "a:1:0", "a", 1, T0, T0 + 300))
+	truthy(meal(s4, "a:1:330", "a", 4, T0 + 330, T0 + 900), "the same seating's first meal")
+	eq(view(s4).stats.meals, 1, "one meal")
+	refused("event", "no seat", ProfileRules.meal(s4, { id = "x" }, T0, R))
+end)
+
+test("toast: the first of each sitting earns, every one counts", function()
+	local s = loaded(stored())
+	local _, e1 = ProfileRules.toast(s, { sitting = "a:1:0", atTable = 2 }, T0, R)
+	local _, e2 = ProfileRules.toast(s, { sitting = "a:1:0", atTable = 3 }, T0, R)
+	local _, e3 = ProfileRules.toast(s, { atTable = 4 }, T0, R)
+	local _, e4 = ProfileRules.toast(s, { sitting = "b:1:0", atTable = 5 }, T0, R)
+	eq(e1.points, 5, "during the meal")
+	eq(e2.points, 0, "the same sitting again")
+	eq(e3.points, 0, "not at a meal")
+	eq(e4.points, 5, "the next sitting")
+	local v = view(s)
+	eq(v.balance, 10, "5 + 5")
+	eq(v.stats.toasts, 4, "every toast counted")
+	eq(v.best.toastTable, 5, "the most at one table")
+	truthy(not v.owned.title_full_table, "5 at the table: no FULL TABLE")
+	ProfileRules.toast(s, { atTable = 6 }, T0, R)
+	truthy(view(s).owned.title_full_table, "6 at one table: FULL TABLE")
+	local kept = ProfileRules.merge(stored({ best = { toastTable = 8 } }), s.ledger, R)
+	eq(kept.best.toastTable, 8, "a best keeps the higher")
+end)
+
+test("job and shift: on shift, minutes and jobs", function()
+	local s = loaded(stored())
+	refused("shift", "a job off shift", ProfileRules.job(s, {}, T0, R))
+	refused("shift", "clock out off shift", ProfileRules.clockOut(s, T0, R))
+	truthy(ProfileRules.clockIn(s, "Cook", T0), "clock in")
+	refused("shift", "clock in twice", ProfileRules.clockIn(s, "Pass", T0))
+	for _ = 1, 3 do
+		truthy(ProfileRules.job(s, {}, T0, R), "a job")
+	end
+	refused("short", "14 min 59 s", ProfileRules.clockOut(s, T0 + 899, R))
+	eq(view(s).balance, 15, "the jobs still count")
+	ProfileRules.clockIn(s, "Cook", T0 + 1000)
+	ProfileRules.job(s, {}, T0, R)
+	ProfileRules.job(s, {}, T0, R)
+	refused("jobs", "15 min with 2 jobs", ProfileRules.clockOut(s, T0 + 1900, R))
+	ProfileRules.clockIn(s, "Bartender", T0 + 2000)
+	refused("stat", "an unknown stat", ProfileRules.job(s, { stat = "cocktails" }, T0, R))
+	for _ = 1, 3 do
+		ProfileRules.job(s, { stat = "drinksMixed" }, T0, R)
+	end
+	local ok, e = ProfileRules.clockOut(s, T0 + 2900, R)
+	truthy(ok and e.points == 50, "15 min with 3 jobs: a SHIFT of 50")
+	local v = view(s)
+	eq(v.shifts.Bartender, 1, "counted for the role")
+	eq(v.shifts.Cook, nil, "the short shifts aren't")
+	eq(v.stats.drinksMixed, 3, "drinks mixed")
+	eq(v.balance, 15 + 10 + 15 + 50, "8 jobs and a shift")
+end)
+
+test("visit: each area once ever", function()
+	local s = loaded(stored({ visits = { Umbra = true } }))
+	refused("area", "not an area", ProfileRules.visit(s, "Kitchen", T0, R))
+	refused("once", "stored already", ProfileRules.visit(s, "Umbra", T0, R))
+	local ok, e = ProfileRules.visit(s, "Terrace", T0, R)
+	truthy(ok and e.points == 25, "first time: 25")
+	refused("once", "the second time", ProfileRules.visit(s, "Terrace", T0 + 60, R))
+	eq(ProfileRules.stat(view(s), "venues"), 2, "venues")
+end)
+
+test("daily: the first join each UTC day, at 00:00 UTC", function()
+	local before = T0 - 1 -- 23:59:59 of day 19999
+	local s = loaded(stored({ lastDaily = 19998 }))
+	local ok, e = ProfileRules.daily(s, before, R)
+	truthy(ok and e.points == 10 and e.day == 19999, "day 19999's first join")
+	refused("day", "again that day", ProfileRules.daily(s, before, R))
+	truthy(ProfileRules.daily(s, T0, R), "00:00 UTC: day 20000")
+	refused("day", "later on day 20000", ProfileRules.daily(s, T0 + DAY - 1, R))
+	eq(view(s).stats.nightsOut, 2, "two nights out")
+	eq(ProfileRules.day(T0 + DAY - 1, R), 20000, "23:59:59 is still day 20000")
+	refused("day", "stored on this day", ProfileRules.daily(loaded(stored({ lastDaily = 20000 })), T0 + 5, R))
+	-- a failed-load session grants it locally; the stored day decides at the merge
+	local f = ProfileRules.session("jobB:1:0", nil, false)
+	truthy(ProfileRules.daily(f, T0 + 5, R), "unknown store: granted for the session")
+	local out = ProfileRules.merge(stored({ balance = 7, lastDaily = 20000 }), f.ledger, R)
+	eq(out.balance, 7, "the store had today's: not again")
+	eq(out.stats.nightsOut, nil, "nor its night out")
+end)
+
+test("celeb: once per star per server night", function()
+	local s = loaded(stored())
+	refused("star", "not a star", ProfileRules.celeb(s, "someone", "jobA", 3, T0, R))
+	local ok, e = ProfileRules.celeb(s, "han_seoah", "jobA", 3, T0, R)
+	truthy(ok and e.points == 15, "met: 15")
+	refused("night", "again that night", ProfileRules.celeb(s, "han_seoah", "jobA", 3, T0, R))
+	truthy(ProfileRules.celeb(s, "hexa", "jobA", 3, T0, R), "another star that night")
+	truthy(ProfileRules.celeb(s, "han_seoah", "jobA", 4, T0, R), "the next night")
+	truthy(ProfileRules.celeb(s, "han_seoah", "jobB", 3, T0, R), "another server's night 3")
+	-- a rejoin on the same server and night, after a save
+	local saved = ProfileRules.merge(s.stored, s.ledger, R)
+	refused("night", "a rejoin the same night", ProfileRules.celeb(loaded(saved, "jobA:1:9"), "han_seoah", "jobA", 3,
+		T0, R))
+	eq(ProfileRules.stat(saved, "celebsMet"), 2, "two stars met")
+	eq(saved.balance, 60, "four meetings")
+end)
+
+test("umbra: once ever, with its title", function()
+	local s = loaded(stored())
+	local ok, e = ProfileRules.umbra(s, T0, R)
+	truthy(ok and e.points == 100, "found: 100")
+	refused("once", "found again", ProfileRules.umbra(s, T0 + 9, R))
+	local v = view(s)
+	truthy(v.owned.title_umbra_initiate, "UMBRA INITIATE")
+	eq(v.umbra, T0, "when")
+	eq(ProfileRules.stat(v, "umbraFound"), 1, "the stat")
+	refused("once", "stored", ProfileRules.umbra(loaded(stored({ umbra = 5 })), T0, R))
+	local f = ProfileRules.session("jobB:1:0", nil, false)
+	ProfileRules.umbra(f, T0, R)
+	eq(ProfileRules.merge(stored({ umbra = 5, balance = 1 }), f.ledger, R).balance, 1,
+		"a failed-load session's find, stored already: no second 100")
+end)
+
+test("cards: once per star; STEEL and STARSTRUCK", function()
+	local s = loaded(stored())
+	refused("star", "not a star", ProfileRules.card(s, "nobody", T0, R))
+	for i = 1, 4 do
+		truthy(ProfileRules.card(s, UNBROKEN[i], T0 + i, R), "card " .. UNBROKEN[i])
+	end
+	refused("once", "a card again", ProfileRules.card(s, UNBROKEN[1], T0, R))
+	truthy(not view(s).owned.title_steel, "four of five: no STEEL")
+	ProfileRules.card(s, UNBROKEN[5], T0, R)
+	truthy(view(s).owned.title_steel, "all five: STEEL")
+	eq(view(s).balance, 0, "cards earn no MOON")
+	eq(ProfileRules.stat(view(s), "photocards"), 5, "photocards")
+	local ids = {}
+	for id in STARS do
+		table.insert(ids, id)
+	end
+	local m = loaded(stored())
+	for i = 1, 10 do
+		ProfileRules.celeb(m, ids[i], "jobA", 1, T0, R)
+	end
+	truthy(not view(m).owned.title_starstruck, "ten of eleven: no STARSTRUCK")
+	ProfileRules.celeb(m, ids[11], "jobA", 1, T0, R)
+	truthy(view(m).owned.title_starstruck, "every star: STARSTRUCK")
+	-- no roster yet: no star rule holds
+	local none = ProfileRules.new(K, Catalogue, nil)
+	local all = stored({ album = { unbroken_gaeul = 1 }, met = { hexa = true } })
+	truthy(not ProfileRules.holds(all, Catalogue.Items.title_steel.earn, none), "STEEL with no roster")
+	truthy(not ProfileRules.holds(all, Catalogue.Items.title_starstruck.earn, none), "STARSTRUCK with no roster")
+end)
+
+test("titles from stats, unlocked in the merge", function()
+	local s = loaded(stored({ stats = { perfectPieces = 95 }, shifts = { Cook = 24 } }))
+	ProfileRules.count(s, "perfectPieces", 4, T0, R)
+	truthy(not view(s).owned.title_grill_master, "99 pieces")
+	ProfileRules.count(s, "perfectPieces", 1, T0, R)
+	truthy(view(s).owned.title_grill_master, "100 pieces: GRILL MASTER")
+	-- a failed-load session sees 5 pieces; the stored 95 makes 100 at the merge
+	local f = ProfileRules.session("jobB:1:0", nil, false)
+	ProfileRules.count(f, "perfectPieces", 5, T0, R)
+	truthy(not view(f).owned.title_grill_master, "the session alone: 5")
+	truthy(ProfileRules.merge(stored({ stats = { perfectPieces = 95 } }), f.ledger, R).owned.title_grill_master,
+		"stored 95 + 5 at the merge")
+	ProfileRules.clockIn(s, "Cook", T0)
+	for _ = 1, 3 do
+		ProfileRules.job(s, {}, T0, R)
+	end
+	ProfileRules.clockOut(s, T0 + 900, R)
+	truthy(view(s).owned.title_head_chef, "the 25th cook shift: HEAD CHEF")
+	refused("stat", "not a counter", ProfileRules.count(s, "balance", 1, T0, R))
+	refused("stat", "nothing to count", ProfileRules.count(s, "refills", 0, T0, R))
+	local d = loaded(stored({ shifts = { Dj = 9 }, stats = { drinksMixed = 49, guestsSeated = 100 } }))
+	truthy(view(d).owned.title_maitre_d, "100 guests seated: MAITRE D'")
+	truthy(not view(d).owned.title_barkeep and not view(d).owned.title_selecta, "49 drinks, 9 DJ shifts")
+end)
+
+test("sky garden nights: once per server night, CLOUD WATCHER at 10", function()
+	local s = loaded(stored())
+	for night = 1, 9 do
+		truthy(ProfileRules.skyGarden(s, "jobA", night, T0, R), "night " .. night)
+	end
+	refused("night", "the same night", ProfileRules.skyGarden(s, "jobA", 9, T0, R))
+	truthy(not view(s).owned.title_cloud_watcher, "9 nights")
+	ProfileRules.skyGarden(s, "jobA", 10, T0, R)
+	truthy(view(s).owned.title_cloud_watcher, "10 nights: CLOUD WATCHER")
+end)
+
+-- ---------------------------------------------------------------- the shop
+test("buy: refusals and the balance", function()
+	local s = loaded(stored({ balance = 250, owned = { cup_brass_soju = true } }))
+	refused("item", "unknown", ProfileRules.buy(s, "cup_gold", T0, R))
+	refused("earned", "an earned title", ProfileRules.buy(s, "title_grill_master", T0, R))
+	refused("owned", "owned", ProfileRules.buy(s, "cup_brass_soju", T0, R))
+	refused("balance", "300 > 250", ProfileRules.buy(s, "tongs_gilt", T0, R))
+	local ok, e = ProfileRules.buy(s, "cup_crystal_tumbler", T0, R)
+	truthy(ok and e.price == 250, "exactly the balance")
+	eq(view(s).balance, 0, "spent")
+	refused("owned", "bought now", ProfileRules.buy(s, "cup_crystal_tumbler", T0, R))
+end)
+
+test("gift: the sender pays, the recipient gets it with a ribbon", function()
+	local a = loaded(stored({ balance = 400 }), "jobA:1:0")
+	local b = loaded(stored({ balance = 0, owned = { pin_hexa = true } }), "jobA:2:0")
+	refused("self", "to oneself", ProfileRules.gift(a, a, "pin_brass_moon", "JUN", T0, R))
+	refused("owned", "the recipient owns it", ProfileRules.gift(a, b, "pin_hexa", "JUN", T0, R))
+	refused("earned", "an earned title", ProfileRules.gift(a, b, "title_steel", "JUN", T0, R))
+	refused("balance", "600 > 400", ProfileRules.gift(a, b, "face_hexa_mask", "JUN", T0, R))
+	local ok, paid, got = ProfileRules.gift(a, b, "neck_pearl_strand", "JUN", T0, R)
+	truthy(ok and paid.price == 400 and got.from == "JUN", "given")
+	local va, vb = view(a), view(b)
+	eq(va.balance, 0, "the sender paid 400")
+	truthy(not va.owned.neck_pearl_strand, "the sender doesn't get it")
+	truthy(vb.owned.neck_pearl_strand, "the recipient owns it")
+	eq(vb.gifts.neck_pearl_strand, "JUN", "the ribbon")
+	eq(vb.balance, 0, "the recipient paid nothing")
+	refused("owned", "given twice", ProfileRules.gift(loaded(stored({ balance = 999 }), "jobA:3:0"), b,
+		"neck_pearl_strand", "MINA", T0, R))
+end)
+
+test("equip: owned, one per slot, titles too", function()
+	local s = loaded(stored({ owned = { head_black_cap = true, head_dj_headset = true, move_tutting = true,
+		title_regular = true } }))
+	refused("slot", "not a slot", ProfileRules.equip(s, "FEET", "head_black_cap", T0, R))
+	refused("slot", "a move is played, not worn", ProfileRules.equip(s, "MOVE", "move_tutting", T0, R))
+	refused("item", "the wrong slot", ProfileRules.equip(s, "FACE", "head_black_cap", T0, R))
+	refused("owned", "not owned", ProfileRules.equip(s, "HEAD", "head_club_visor", T0, R))
+	truthy(ProfileRules.equip(s, "HEAD", "head_black_cap", T0, R), "the cap")
+	truthy(ProfileRules.equip(s, "HEAD", "head_dj_headset", T0, R), "then the headset")
+	truthy(ProfileRules.equip(s, "TITLE", "title_regular", T0, R), "a title")
+	local v = view(s)
+	eq(v.equipped.HEAD, "head_dj_headset", "one per slot: the latest")
+	eq(v.equipped.TITLE, "title_regular", "the title")
+	refused("owned", "an earned title not unlocked", ProfileRules.equip(s, "TITLE", "title_umbra_initiate", T0, R))
+	ProfileRules.umbra(s, T0, R)
+	truthy(ProfileRules.equip(s, "TITLE", "title_umbra_initiate", T0, R), "unlocked, then worn")
+	truthy(ProfileRules.equip(s, "HEAD", nil, T0, R), "taken off")
+	local out = ProfileRules.merge(stored({ owned = { head_black_cap = true, head_dj_headset = true, title_regular = true },
+		equipped = { HEAD = "head_black_cap", PIN = "pin_hexa" } }), s.ledger, R)
+	eq(out.equipped.HEAD, nil, "the session's latest: off")
+	eq(out.equipped.TITLE, "title_umbra_initiate", "the unlocked title worn")
+	eq(out.equipped.PIN, "pin_hexa", "a slot the session didn't touch")
+end)
+
+test("stats: the three groups' rows", function()
+	local p = stored({ stats = { meals = 3, nightsOut = 2 }, shifts = { Cook = 2, Dj = 1 }, visits = { Umbra = true },
+		album = { hexa = 1, oda_ryu = 2 }, met = { hexa = true } })
+	local rows = ProfileRules.statRows(p, R)
+	eq(#rows, 15, "five rows in each group")
+	eq(rows[1].name, "meals", "first")
+	eq(rows[1].value, 3, "meals")
+	eq(rows[6].name, "shifts", "the work group's first")
+	eq(rows[6].value, 3, "shifts summed over roles")
+	eq(rows[11].group, "Night", "the night group")
+	eq(rows[11].value, 1, "venues")
+	eq(rows[12].value, 1, "celebrities met")
+	eq(rows[13].value, 2, "photocards")
+	eq(rows[14].value, 0, "UMBRA not found")
+	eq(rows[15].value, 2, "nights out")
+end)
+
+-- ---------------------------------------------------------------- Kit, as published
+test("Kit.Profile: the design's values", function()
+	local P = Kit.Profile
+	eq(P.Store, "DalbitProfile", "the store")
+	eq(P.KeyPrefix, Kit.Settings.KeyPrefix, "the settings' key")
+	eq(P.Version, 1, "the format")
+	truthy(P.SaveDelay >= 6, "clear of the 6 s write limit")
+	eq(P.DaySeconds, 86400, "a UTC day")
+	local E = P.Earn
+	eq(table.concat({ E.Welcome, E.Meal, E.Toast, E.Job, E.Shift, E.Visit, E.Daily, E.Celeb, E.Umbra }, ","),
+		"100,20,5,5,50,25,10,15,100", "the earnings (decision 17)")
+	eq(P.Meal.MinBites, 3, "MEAL bites")
+	eq(P.Meal.AwaySeconds, 120, "MEAL away")
+	eq(P.Shift.MinMinutes, 15, "SHIFT minutes")
+	eq(P.Shift.MinJobs, 3, "SHIFT jobs")
+	eq(table.concat(P.VisitAreas, ","), "HwaMain,HwaLower,Umbra,Eclipse,Terrace,SkyGarden,Street", "the areas")
+	for _, group in P.StatGroups do
+		eq(#P.Stats[group], 5, "stats in " .. group)
+	end
+	local KR = ProfileRules.new(P, Catalogue, STARS) -- asserts the names the rules write are Kit's
+	for _, item in Catalogue.List do
+		local rule = item.earn
+		if rule and rule.stat then
+			truthy(KR.counters[rule.stat], item.id .. ": its stat is a Kit.Profile counter")
+		elseif rule and rule.best then
+			truthy(KR.best[rule.best], item.id .. ": its best is Kit.Profile's")
+		end
+	end
+	local roles = {}
+	for _, staff in Kit.Npc.Staff do
+		roles[staff.role] = true
+	end
+	truthy(roles[Catalogue.Items.title_head_chef.earn.shifts], "HEAD CHEF's role is Kit.Npc.Staff's")
+	truthy(roles[Catalogue.Items.title_selecta.earn.shifts], "SELECTA's role is Kit.Npc.Staff's")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, "; "))
+end
