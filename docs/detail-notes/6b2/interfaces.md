@@ -71,3 +71,10 @@ against them in its offline tests.
    LiftBuild's service landing; the car's west gate (151's) serves it. The doors rise into
    the head: the landing needs 1.9 of wall on one side and 0.9 on the other and headroom over
    the opening. 181's core is Core.floor with the same SVC_DOOR_MAIN span, so it matches 151.
+   Casing (builder3, 22-builder3 cfb4e25, brief 22 item 18): Core.floor builds a stainless
+   casing (jambs and head CASING_W wide, mitred by Kit.run, with the sill through the wall)
+   on every service floor. For 181 add "181" to Kit.Lifts.Service.Floors and a
+   Landings["181"] entry: face west, side, clad, trim = CASING_W, and casing = CASING_PROUD
+   on a bare wall or SKIRTING_D + CASING_PROUD where panelling and skirting cover the wall's
+   foot (as 151). Any wall covering on 181's west face needs a cut of the door span plus
+   CASING_W either side, as Architecture does for 151's panelling.
