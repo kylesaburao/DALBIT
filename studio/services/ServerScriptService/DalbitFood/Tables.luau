@@ -17,7 +17,9 @@
 --   Tables.size(key)            -- its GrillSize
 --   Tables.seatsOf(key)         -- its Seats
 --   Tables.ofSeat(seat)         -- the grill key a Seat belongs to, or nil
---   Tables.plane(key)           -- the cooking plane's centre (a CFrame, +Y up) and its radius
+--   Tables.plane(key)           -- the cooking plane's centre (a CFrame, +Y up), its inscribed radius, its half
+--                               -- extents (X, Z in the plane's frame) and whether it is round (a grill table's pan)
+--                               -- or its rectangle (a trench section)
 --   Tables.partOf(key)          -- the grill's Part
 --   Tables.modelOf(key)         -- the table's Model (the Seats' holder), or nil for a trench section
 --   Tables.plateOf(key, seat)   -- the diner's plate Model (Setting.plateOf)
@@ -114,13 +116,14 @@ function Tables.modelOf(key: string): any?
 	return e and e.model
 end
 
-function Tables.plane(key: string): (CFrame?, number?)
+function Tables.plane(key: string): (CFrame?, number?, Vector2?, boolean?)
 	local e = entries[key]
 	if not e then
-		return nil, nil
+		return nil, nil, nil, nil
 	end
 	local p = e.part
-	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), math.min(p.Size.X, p.Size.Z) / 2
+	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), math.min(p.Size.X, p.Size.Z) / 2,
+		Vector2.new(p.Size.X / 2, p.Size.Z / 2), p:GetAttribute(T.RoundAttribute) == true
 end
 
 function Tables.plateOf(key: string, seat: any): Model?
@@ -211,6 +214,7 @@ local function tagTable(m: Model, D)
 		part.Transparency, part.CastShadow = 1, false
 		part:SetAttribute(N.Key, m.Name)
 		part:SetAttribute(N.Size, FoodRules.sizeOf(#seatsUnder(m), T))
+		part:SetAttribute(T.RoundAttribute, true) -- the pan's circle; a built grill Part (the trench's) is its rectangle
 		part.Parent = m
 	end
 	if not part:HasTag(N.Tag) then
