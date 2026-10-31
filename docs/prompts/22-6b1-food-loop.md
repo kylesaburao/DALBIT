@@ -620,3 +620,14 @@ both rec; 6b2 goes to design1 in brief 23)
       tables, the lounges and every other area. The seated-or-standing rule is open: ECLIPSE's high tables
       don't all have stools ("don't assume"), so I'm taking an inventory of every surface before proposing
       a rule.
+    - **Table classes (the user, 2026-10-31).** Every surface where people eat or drink is one of two
+      classes. The user's words: "Bookable, Grill/Lounge (the semicircle table)" and "Open area seating, not
+      bookable, standing tables with no seats". Named Assigned and Open here, so "book" stays for private
+      rooms; the naming is to be confirmed.
+      - **Assigned** (grill tables, the semicircle lounge tables): "they require you to be a member to
+        order." Only a member (a diner with a place at that table, or a member of the party leading it) can
+        use its ordering device. Places, holds, the switch card and party seating apply.
+      - **Open** (open-area seating, side tables, standing tables): "anyone can access the ordering device."
+        No places. Anyone within reach can order, the food is shared, and a server clears it after 3 min with
+        nobody near.
+      - Which class each surface is: pending the inventory of every surface.
