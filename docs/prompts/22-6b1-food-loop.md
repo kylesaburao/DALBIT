@@ -514,3 +514,9 @@ both rec; 6b2 goes to design1 in brief 23)
     - Stew boils down on its burner, losing a spoonful a minute. When it runs dry the pot scorches dark,
       a server takes it away, and it can be reordered.
     - Grill sides: kimchi (a piece from the banchan), garlic and king oyster mushrooms can be grilled.
+    - Garlic and king oyster mushrooms are both GRILL menu items: a dish of sliced garlic, and a plate of
+      6 mushroom slices. Kimchi comes from the banchan.
+    - Sides cook faster with no flip: kimchi and garlic in about 15 s; mushrooms flip like meat. All
+      burn if left. They don't count toward CHEF.
+    - Plates are open: any diner can take from any plate, and the grill and shared dishes are open too.
+    - A cooked piece can be eaten straight off the grill; the plate is optional.
