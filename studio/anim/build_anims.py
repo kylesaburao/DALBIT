@@ -3,7 +3,8 @@
 brief 18 item 16) and the 11 restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
-It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx,
+It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
+item 16 dances, DANCES, in out/Dances: Rojo maps that folder to ServerStorage.DalbitAnims.Dances),
 each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
 each club animation's loop length, beats and beat phase (see BEATS). Generated files are
 never hand-edited; change the data here and re-run.
@@ -46,6 +47,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "out")
+DANCES_DIR = os.path.join(OUT_DIR, "Dances")   # the item 16 dances (DANCES), apart from the uploaded ones
 
 FPS = 60  # Animation Editor frame rate; every keyframe time sits on a frame.
 
@@ -774,10 +776,14 @@ ANIMATIONS = {
     "Spin": spin, "HandsUpWave": hands_up_wave,
     "DjDecks": dj_decks, "DjHeadphone": dj_headphone, "DjHandsUp": dj_hands_up,
     "DjPoint": dj_point, "DjWave": dj_wave,
+}
+# The brief 18 item 16 dances (hard, club and arm moves), written to DANCES_DIR.
+DANCES = {
     "Hakken": hakken, "Jumpstyle": jumpstyle, "JumpstyleMirror": mirrored(jumpstyle),
     "RunningMan": running_man, "TStep": t_step, "Stomp": stomp, "Jacking": jacking,
     "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Glowsticks": glowsticks,
 }
+ANIMATIONS.update(DANCES)
 # Moves allowed to lift both feet / rise above the spot.
 AIRBORNE = {"Jump", "Jumpstyle", "JumpstyleMirror"}
 
@@ -1672,7 +1678,7 @@ def self_test():
 
 def main():
     self_test()
-    os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(DANCES_DIR, exist_ok=True)
     failed = False
     periods = {}
     for extra in sorted(set(BEATS) - set(ANIMATIONS)):
@@ -1691,7 +1697,8 @@ def main():
         for e in errs:
             print("    " + e)
         failed |= bool(errs)
-        with open(os.path.join(OUT_DIR, name + ".rbxmx"), "w", encoding="utf-8") as fh:
+        out = DANCES_DIR if name in DANCES else OUT_DIR
+        with open(os.path.join(out, name + ".rbxmx"), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(name, loop, frames))
     if all(name in BEATS for name in ANIMATIONS):
         with open(DANCE_BEATS, "w", encoding="utf-8") as fh:
