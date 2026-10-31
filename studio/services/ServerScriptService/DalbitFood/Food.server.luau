@@ -1017,6 +1017,11 @@ local hooks = MenuServer.hooks
 function hooks.mayOrderAt(player: Player, key: string): boolean
 	return (seatOf(player)) == key
 end
+-- the check: seated there, or their place is there (a CHECK the server takes just after its diner stood still reaches
+-- the meal, item 41)
+function hooks.mayCheckAt(player: Player, key: string): boolean
+	return (seatOf(player)) == key or Setting.assigned(player, key)
+end
 local function toKitchen(player: Player, key: string, items, payload)
 	local _, seat = seatOf(player)
 	if not FoodBus.order then
@@ -1083,6 +1088,12 @@ function hooks.onCheck(player: Player, key: string)
 	if not (meal and meal.key == key) then
 		return
 	end
+	-- where the check is brought: their seat there, or, stood already, their place's seat (read before the release)
+	local seatKey, seat = seatOf(player)
+	if seatKey ~= key then
+		local placeKey, placeSeat = Setting.placeOf(player)
+		seat = if placeKey == key then placeSeat else nil
+	end
 	if not meal.checked then
 		meal.checked = true
 		meal.sent = nil
@@ -1090,7 +1101,6 @@ function hooks.onCheck(player: Player, key: string)
 		clearFinished(key)
 	end
 	if not meal.billed then
-		local _, seat = seatOf(player)
 		meal.billed = FoodBus.bill ~= nil and seat ~= nil and FoodBus.bill(seat) == true
 	end
 end

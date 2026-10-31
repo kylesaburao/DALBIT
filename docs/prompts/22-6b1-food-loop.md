@@ -531,3 +531,7 @@ both rec; 6b2 goes to design1 in brief 23)
       tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
     - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
       rescued and finished counts for them.
+    - A small scrap dish on every table takes burnt pieces and lettuce stems, and a server empties it.
+    - Drinking has a tipsy effect (the user). Its details are being asked. A note for the maturity label,
+      which the user handles (design decision 35): showing drinking with an effect is alcohol
+      consumption, which the questionnaire asks about.
