@@ -19,6 +19,24 @@ Builder5 reruns part 1 on the final head. The rules behind it are in `docs/ops/r
   `DalbitDistrict_Pre6c1`. If an old `DalbitDistrict_Pre5o` backup is in the way, report what it holds to the
   director before anything deletes it.
 
+## The final numbers (2026-10-31, branch 6c1-moonlight at the delete commit over origin/main 6ed72903)
+
+These replace parts 3 and 4's counts, which predate the look fixes. Both come from the mocks, main against this head.
+- **Deletes** (`git diff --name-status --diff-filter=DR origin/main HEAD`): `D EventsHud.client.luau`,
+  `EventsHud.meta.json` (git pairs it as R100 with the new, identical `MoonHud.meta.json`; it is a delete and an add),
+  `D DalbitFood/FoodModels.luau`, `D DalbitFood/SettingModels.luau`. The ProfileParts stub was never on main, so it
+  leaves no file there; in MOONLIGHT it exists only if a test place's sync put it there, which it did not.
+- **Building** (`build_mock_test.py`): 56,746 parts, 448 lights, 268 shadowed becomes 56,732, 448, 267. Only
+  `Main/Lobby` moves: 101 parts, 4 lights, 4 shadowed becomes 87, 4, 3 (LiftPlanterSpot 3 to 2 in the whole Building,
+  LiftVitrineGlow 0 to 1, unshadowed). Every other zone row is identical.
+- **District** (`district_counts.py`): 104,142 parts, 485 lights becomes 104,463, 501. Only `Block_DALBIT` moves
+  (13,583 parts, 108 lights becomes 13,904, 124), and in it only `Market_1` (159 parts becomes 122) and the new
+  `Shop_boutique` (358 parts, 16 lights). Every other region model, Traffic and the sound models are identical.
+  The whole-district trial diff must show exactly that; anything else means the live district isn't main's build.
+- **Offline gates on this head:** build_mock ALL PASS, joints_mock JOINTS PASS, circulation build ALL PASS and joints ALL
+  PASS, boutique 9 passed, liftbuild 14 passed, screen_text ALL PASS, npc kit 54 passed, render_plan 0 unreachable on
+  both levels, export_luau equals Plan.luau, district_plan checks PASS and equals DistrictPlan.luau.
+
 ## 1. Before the merge (builder5, offline, on the final 6c-builder5 head)
 
 1. Merge origin/main into 6c-builder5. In the trial merge, only `docs/DECISIONS.md` conflicted (both sides appended
