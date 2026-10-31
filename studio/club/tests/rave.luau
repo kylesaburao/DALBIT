@@ -1803,6 +1803,96 @@ test("cones off: the floods dark and still at Club, Rave, Event and Normal; the 
 	end
 end)
 
+test("cones on: ClubRig's pars take the bus's levels and colours, the mirrored pair alike; Normal hands them back", function()
+	for _, opts in { { track = TRACK_CLUB, tempo = 120 }, { track = TRACK_HARD, tempo = 120 },
+		{ track = TRACK_CLUB, tempo = 120, event = true } } do
+		local w = world(opts)
+		run(w, "ClubRig", rigSrc)
+		run(w, "RaveRig", raveSrc)
+		local pars = {}
+		for i = 1, 3 do
+			pars[i] = w.rig.Pars["Par_" .. i].Lens
+		end
+		-- ClubRig runs first each frame, so it shows the bus RaveRig left the frame before: seen the frame before
+		local bus, seen, driven, whites, accents = ClubRave.bus, nil, 0, 0, 0
+		play(w, 0, FRAMES, false, function()
+			if seen then
+				driven += 1
+				for _, lens in pars do
+					near(lens.Transparency, RIG_ATTRS.Dim * (1 - seen.level[lens]), "a par off its bus level")
+					if seen.white[lens] then
+						whites += 1
+						truthy(rawequal(lens.Color, RIG_ATTRS.LensWhite), "a white par not white")
+					else
+						accents += 1
+						truthy(not rawequal(lens.Color, RIG_ATTRS.LensWhite), "an accent par white")
+					end
+				end
+			end
+			seen = nil
+			if bus.active then
+				-- Par_1 and Par_2 mirror each other across the middle line (Par_3 is on it)
+				truthy(bus.pars[pars[1]] == bus.pars[pars[2]] and bus.parWhite[pars[1]] == bus.parWhite[pars[2]],
+					"the mirrored pars apart")
+				seen = { level = table.clone(bus.pars), white = table.clone(bus.parWhite) }
+			end
+		end)
+		truthy(driven > 0 and whites > 0 and accents > 0, "the cones never driven, or one colour only")
+		-- reduce motion: Normal, the bus off and the pars ClubRig's own
+		data[w.lp].attrs[CLIENT.ReduceMotion] = true
+		play(w, FRAMES, 2)
+		truthy(not bus.active and next(bus.pars) == nil, "the bus at Normal")
+	end
+end)
+
+test("cones: RaveRig mirrors the heads and runs them by place round the rig; VipJoin off keeps the VIP ledge sweep", function()
+	-- heads in mirrored pairs about the middle line (z 0), one on it, the first pair VIP
+	local places = { { 10, 0 }, { 8, -10 }, { 8, 10 }, { 0, -14 }, { 0, 14 }, { -8, -10 }, { -8, 10 } }
+	for _, vipJoin in { true, false } do
+		local w = world({ track = TRACK_HARD, tempo = 120 })
+		data[w.life].attrs[ClubRave.CONE_PREFIX .. "VipJoin"] = vipJoin
+		for i, q in places do
+			local h = new("Model", "Head_" .. i, w.rig.Heads)
+			local tilt = new("Model", "Tilt", new("Model", "Pan", h))
+			data[tilt].attrs.Pivot = cframe(v3(q[1], 13, q[2]))
+			if i == 2 or i == 3 then
+				data[h].attrs.VipLo = v3(0, 0, 0)
+			end
+		end
+		run(w, "RaveRig", raveSrc)
+		local bus, mid, ledge, joined = ClubRave.bus, (RIG_ATTRS.PitMin + RIG_ATTRS.PitMax) / 2, 0, 0
+		play(w, 0, FRAMES, false, function()
+			-- ClubRig's answer, as a hooked ClubRig gives it
+			data[w.rig].attrs[CLIENT.Rave_Yield] = data[w.rig].attrs[CLIENT.Rave_Own]
+			if not bus.active then
+				return
+			end
+			for _, pair in { { 2, 3 }, { 4, 5 }, { 6, 7 } } do
+				local a, b = pair[1], pair[2]
+				truthy(bus.heads[a] == bus.heads[b] and bus.headWhite[a] == bus.headWhite[b], "a mirrored pair apart")
+				local pa, pb = bus.aim[a], bus.aim[b]
+				truthy((pa == nil) == (pb == nil), "one of a VIP pair on the ledge")
+				if pa then
+					near(pa.X, pb.X, "the pair's aims across")
+					near(pa.Y, pb.Y, "the pair's aims' heights")
+					near(pa.Z - mid.Z, -(pb.Z - mid.Z), "the pair's aims not mirrored")
+				end
+			end
+			near(bus.aim[1].Z, mid.Z, "the head on the middle line off it")
+			if bus.aim[2] == nil then
+				ledge += 1
+			else
+				joined += 1
+			end
+		end)
+		if vipJoin then
+			truthy(ledge == 0 and joined > 0, "VipJoin: a VIP head off the looks")
+		else
+			truthy(ledge > 0 and joined > 0, "VipJoin off: the VIP heads never on their ledge, or never in the looks")
+		end
+	end
+end)
+
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
 	local w = world({ track = TRACK_CLUB, tempo = 120, violet = 0.6 })
 	run(w, "ClubRig", rigSrc)
