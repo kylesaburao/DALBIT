@@ -1,5 +1,6 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front and Lifts.ride). Run from the repo root:
+-- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, and the void net's Lifts.inShaft, Lifts.void
+-- and Lifts.nearest). Run from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
@@ -184,6 +185,30 @@ test("holdsDoor: a body in the doorway holds the doors unless its centre is in t
 	eq(Lifts.holdsDoor(true, true), false, "a rider at the front edge, its body over the door line: does not")
 	eq(Lifts.holdsDoor(false, false), false, "clear of the doorway (in the lobby)")
 	eq(Lifts.holdsDoor(false, true), false, "clear of the doorway (in the cab)")
+end)
+
+test("void: a root in a shaft with no cab at its level is in the void; in the cab, the doorway or the lobby it is not", function()
+	local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- x 46.1 to 56.9, y 118 to 128
+	local reach = 12 -- the tests' own cab height
+	local carZ = 20 -- the car stands at the main floor
+	eq(Lifts.inShaft(s, { 50, 123 }), true, "the car's middle is in the shaft")
+	eq(Lifts.inShaft(s, { 56.5, 123 }), true, "on the car's sill, past the lobby wall")
+	eq(Lifts.inShaft(s, { 57.5, 123 }), false, "in the landing's doorway, inside the lobby wall")
+	eq(Lifts.inShaft(s, { 50, 129 }), false, "beside the shaft")
+	eq(Lifts.void(s, { 50, 123 }, 23.8, carZ, reach), false, "standing in the cab (root 3.8 over its floor)")
+	eq(Lifts.void(s, { 50, 123 }, 31, carZ, reach), false, "mid-jump in the cab, under its ceiling")
+	eq(Lifts.void(s, { 50, 123 }, 3.8, carZ, reach), true, "at the lower floor's level, the cab gone up to the main floor")
+	eq(Lifts.void(s, { 50, 123 }, 19, carZ, reach), true, "under the cab's floor: fell through")
+	eq(Lifts.void(s, { 64, 123 }, 3.8, carZ, reach), false, "in the lobby: never")
+end)
+
+test("nearest: the floor whose level is nearest the root's, the lower on a tie", function()
+	local levels = { G = -2700, ["150"] = 0, ["151"] = 20, ["181"] = 600 }
+	eq(Lifts.nearest(levels, 3.8), "150", "just over the lower floor")
+	eq(Lifts.nearest(levels, 16), "151", "nearer the main floor")
+	eq(Lifts.nearest(levels, 10), "150", "midway: the lower")
+	eq(Lifts.nearest(levels, -1500), "G", "falling toward the street")
+	eq(Lifts.nearest(levels, 900), "181", "over the Sky Garden")
 end)
 
 test("ride: about 4 s between adjacent floors, about 9 s for the rest, either way", function()

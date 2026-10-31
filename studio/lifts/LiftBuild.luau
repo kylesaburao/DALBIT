@@ -4,7 +4,7 @@
 -- matches the live code and the floors whose lobbies are built; LiftBuild.build can also be called in Edit (the joints
 -- and locks gates). Nothing here is structural: the cars move, the panels and displays are fittings.
 --
--- A car (Model CarName .. i, ModelStreamingMode Atomic, PrimaryPart its Cab) at its shaft behind door i (Lifts.shaft
+-- A car (Model CarName .. i, ModelStreamingMode Persistent, PrimaryPart its Cab) at its shaft behind door i (Lifts.shaft
 -- s), its floor flush with the floor's lobby floor:
 --   CarFloor       stone, behind the front wall, CarFloorT thick
 --   CarSill        brass, in the doorway under the leaves, the front wall's depth
@@ -324,7 +324,9 @@ end
 -- (each button { ring, marks }, as button() returns).
 function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: { string })
 	local m, flush = Kit.chunk(L.CarName .. i)
-	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	-- Persistent: every client always has every car, so the cab a rider stands in is there wherever the server moves it,
+	-- before the floor round it has streamed in
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	local wall, ceiling, carDoor, brass = F.LiftCarWall, F.LiftCarCeiling, F.LiftCarDoor, F.LiftDoor
 	local zBase = z - L.CarFloorT
 	local zTop = z + L.CarH -- the ceiling's underside
