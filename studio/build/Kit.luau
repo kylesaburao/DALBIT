@@ -268,13 +268,13 @@ Kit.Display = {
 	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
 	                                      -- arrow's glide
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
-	-- bottom of the column), DANCE (only in ECLIPSE), STAFF (staff only), the emote wheel, the photo mode. They stack
-	-- upward in ButtonSize + ButtonGap steps (the spacing system's) from one step under the right edge's middle,
-	-- so in ECLIPSE the gear stands under DANCE and DANCE at the middle; a disc the player lacks or that is hidden
-	-- takes no place, so elsewhere the gear keeps that lowest spot and the rest close up over it. On a screen too short
-	-- for them under ScreenMargin they continue in a second column further in, from its top down.
-	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
-	EdgeButtons = "Settings,Dance,Staff,Emote,Photo",
+	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE (only in ECLIPSE), the emote wheel,
+	-- the photo mode, the events. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
+	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
+	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
+	-- short for them inside ScreenMargin the rest continue in a second column further in, from its top down, centred
+	-- too. ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
+	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -5107,18 +5107,29 @@ Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
 -- its authored rate. Every NPC's walking pace is under it.
 Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
--- the dance disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeName is its name there,
--- second after the settings gear, which every player has. The disc shows only in the club: DanceHud sets the
--- LocalPlayer's ShownAttribute true while it shows and false while not, so the discs above it in EdgeButtons (STAFF,
--- the emote wheel, PHOTO) count it only then. The HUD's look beyond ECLIPSE's own colours is the house UI kit's
--- (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
+-- the dance disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeName is its name there.
+-- The disc shows only in the club: DanceHud sets the LocalPlayer's ShownAttribute true while it shows and false while
+-- not, so the column counts it only then (Kit.Display.EdgePresence). The HUD's look beyond ECLIPSE's own colours is the
+-- house UI kit's (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
 Kit.ClubLife.Client.EdgeName = "Dance"
 Kit.ClubLife.Client.ShownAttribute = "DanceShown"
-assert(table.find(string.split(Kit.Display.EdgeButtons, ","), Kit.ClubLife.Client.EdgeName),
-	"Kit.ClubLife.Client: no edge disc " .. Kit.ClubLife.Client.EdgeName)
--- the sky panel's STAFF disc stands above DANCE, so it counts DANCE only while it shows (ShownAttribute)
-Kit.Atmosphere.Panel.EdgeDance = Kit.ClubLife.Client.EdgeName
-Kit.Atmosphere.Panel.DanceShown = Kit.ClubLife.Client.ShownAttribute
+-- The right-edge discs that come and go ("<disc>=<attribute>", comma-separated): each counts in the column only while
+-- that LocalPlayer attribute is true; every other disc in EdgeButtons is always present. STAFF for staff (the server
+-- sets Kit.Atmosphere.Staff.attribute), DANCE in the club (DanceHud sets ShownAttribute). Published with Kit.Display;
+-- EdgeSlot reads it.
+Kit.Display.EdgePresence = table.concat({
+	Kit.Atmosphere.Panel.EdgeName .. "=" .. Kit.Atmosphere.Staff.attribute,
+	Kit.ClubLife.Client.EdgeName .. "=" .. Kit.ClubLife.Client.ShownAttribute,
+}, ",")
+-- The events disc (brief 18 item 19): its name in Kit.Display.EdgeButtons, the top of the column; the dialog it opens
+-- keeps its values in this block.
+Kit.Events = { EdgeSelf = "Events" }
+do
+	local order = string.split(Kit.Display.EdgeButtons, ",")
+	for _, name in { Kit.Atmosphere.Panel.EdgeName, Kit.ClubLife.Client.EdgeName, Kit.Events.EdgeSelf } do
+		assert(table.find(order, name), "Kit.Display.EdgeButtons: no edge disc " .. name)
+	end
+end
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
 -- the sky panel's spacing and scale (published on SkySync's Panel): the house spacing system's (Kit.Display); its
@@ -5202,12 +5213,8 @@ end
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
 	ButtonLabel = "Emote",      -- the on-screen button's label
-	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has
-	-- (EdgeSlot), in steps of ButtonSize + ButtonGap up the column
-	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
-	-- the dance disc (below this one in EdgeButtons): its name there and the LocalPlayer attribute true while it shows
-	EdgeDance = Kit.ClubLife.Client.EdgeName,
-	DanceShown = Kit.ClubLife.Client.ShownAttribute,
+	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
+	                            -- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.ClubLife.Client.DisplayOrder,
 	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
@@ -5650,12 +5657,6 @@ Kit.displaySpacing(Kit.PhotoMode)
 -- disabled control (the PHOTO disc's ring while the player is in a lift car; its word takes the Disabled text role)
 Kit.PhotoMode.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 Kit.PhotoMode.DisabledTransparency = Kit.ClubLife.Client.DisabledTransparency
-Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
-Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
--- the DANCE disc stands below PHOTO in Kit.Display.EdgeButtons and shows only in the club, so PHOTO counts it only while
--- the LocalPlayer's DanceShown is true (DanceHud sets it)
-Kit.PhotoMode.EdgeDance = Kit.ClubLife.Client.EdgeName
-Kit.PhotoMode.DanceShown = Kit.ClubLife.Client.ShownAttribute
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
 -- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
 Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
@@ -6002,12 +6003,8 @@ Kit.Settings = {
 		-- teeth round it, GearShare of the disc's diameter across, so it stands clear of the disc's ring
 		GearTeeth = 8,
 		GearShare = 0.5,
-		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeSelf is its
-		-- name there; EdgeStaff the STAFF disc's (SkyPanel's), which only staff have (the player attribute
-		-- StaffAttribute, Kit.Atmosphere.Staff); the discs after the gear in the list don't move it
+		-- the gear disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs (EdgeSlot)
 		EdgeSelf = "Settings",
-		EdgeStaff = Kit.Atmosphere.Panel.EdgeName,
-		StaffAttribute = Kit.Atmosphere.Staff.attribute,
 		PanelWidth = 60 * Kit.Display.Unit, -- the panel's glass (240 px at ReferenceHeight): a slider's comfortable
 		                           -- throw on a phone
 		RailHeight = 3 * Kit.Display.Unit, -- a slider's glass rail, its LED fill inside the ring: reads as a level,
@@ -6054,9 +6051,8 @@ do
 			assert(Kit.Sound.Assets[key], "Kit.Settings.Groups." .. group .. ": no asset " .. key)
 		end
 	end
-	for _, name in { C.EdgeSelf, C.EdgeStaff } do
-		assert(table.find(string.split(Kit.Display.EdgeButtons, ","), name), "Kit.Settings.Client: no edge disc " .. name)
-	end
+	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), C.EdgeSelf),
+		"Kit.Settings.Client: no edge disc " .. C.EdgeSelf)
 	for _, name in { C.MusicGroup, C.CharacterGroup, C.DefaultGroup, C.LegacyGroup } do
 		assert(table.find(S.Sliders, name), "Kit.Settings.Client: " .. name .. " is not a slider")
 	end

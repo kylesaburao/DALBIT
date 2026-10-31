@@ -1705,7 +1705,8 @@ does not build them, so the Building snapshot is unchanged.
         by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
-        DanceShown is true, so the discs above it count it only then.
+        DanceShown is true, so the edge column counts it only then
+        (Kit.Display.EdgePresence).
   Rig signal   ClubRig sets client-local attributes on the Rig model: Swell
         (0..1), Beat (0..1 bass envelope), Burst (boolean) and Drop (+1 per
         drop); ClubShake reads them. The shake is club-only (not the
@@ -1855,8 +1856,7 @@ session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
-(above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 29)
+(right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -1927,8 +1927,8 @@ Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
 disc EMOTE on the right edge (its place in Kit.Display.EdgeButtons,
-over the gear, DANCE while the dance HUD shows it (the DanceShown attribute)
-and STAFF for staff; placed by EdgeSlot) or by the key B (Kit.Emotes.Key); a tap works on
+over the gear, STAFF for staff and DANCE while the dance HUD shows it;
+placed by EdgeSlot, section 29) or by the key B (Kit.Emotes.Key); a tap works on
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
@@ -3348,10 +3348,9 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
               the tap and the restore bookkeeping). Offline tests:
               studio/player/tests/photo.luau.
-On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
-              the right-edge discs (Kit.Display.EdgeButtons, placed by
-              EdgeSlot), counting STAFF only for staff and DANCE only
-              while it shows (the LocalPlayer's DanceShown, in the club). Off: P again, the overlay's EXIT, a death, a
+On and off    P (Key; nothing else binds it) or the PHOTO disc, under EVENTS
+              among the right-edge discs (Kit.Display.EdgeButtons, placed
+              by EdgeSlot, section 29). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
@@ -3445,28 +3444,34 @@ Panel         A gear disc in the house UI kit's look (Kit.Display: black
               teeth in round-ended bars, Secondary until the player's
               settings arrive, then Primary) on the
               right edge at its place among the edge discs the player has
-              (Kit.Display.EdgeButtons: first, so lowest, one step under
-              the edge's middle), in the edge discs' form and the HUD scale, placed by
+              (Kit.Display.EdgeButtons: first, so lowest in the column),
+              in the edge discs' form and the HUD scale, placed by
               EdgeSlot (below). The panel opens to its left: SETTINGS,
               three sliders (drag or tap, LED fill, percent as "100%" in
               the label font) and the REDUCE MOTION chip (lit while on);
               it scrolls when the screen is shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Dance, Staff, Emote, Photo) are all placed
-              by one pure module, ReplicatedStorage.DalbitPlayer.EdgeSlot:
-              rows ButtonSize + ButtonGap apart from one step under the
-              edge's middle up, as many as stay ScreenMargin under the
-              screen's top, a disc the player lacks or that is hidden
-              taking no place (STAFF, for everyone but staff; DANCE,
-              outside the club, which the discs above it read from the
-              LocalPlayer's DanceShown). So in ECLIPSE the gear stands
-              under DANCE, which is at the edge's middle; elsewhere the
-              gear keeps that lowest spot and the rest close up over it.
-              When the rows run out the order continues one column further
-              in, from its top down (then up the next): a desktop or
-              tablet holds every disc in one column (five rows); on a
-              landscape phone (four rows) only staff in the club see PHOTO
-              one column in, beside EMOTE.
+              first: Settings, Staff, Dance, Emote, Photo, Events) are all
+              placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
+              which owns which discs are present too: Kit.Display.
+              EdgePresence names the ones that come and go and the
+              LocalPlayer attribute that shows each (STAFF by SkyStaff, for
+              staff; DANCE by DanceShown, in the club); every other disc is
+              always present. Each disc's client calls EdgeSlot.watch once
+              (re-placing when a presence attribute changes) and
+              EdgeSlot.place with EdgeSlot.shown on every rescale. The
+              present discs stand in rows ButtonSize + ButtonGap apart, in
+              order upward, the column centred on the edge's vertical
+              middle, so the rest close up and recentre when one goes. A
+              column holds the rows that stay ScreenMargin inside the
+              screen's top and bottom; when the present discs need more,
+              the edge column fills and the rest continue one column
+              further in, from its top down (then up the next), each column
+              centred on the middle. A desktop or tablet holds all six in
+              one column; on a landscape phone (five rows) only staff in the
+              club see EVENTS one column in, at the middle. EVENTS has its
+              slot (Kit.Events.EdgeSelf) before its client exists, so the
+              column keeps its place at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local

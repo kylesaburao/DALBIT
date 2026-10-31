@@ -24,8 +24,8 @@
 -- The UI, in the house UI kit's look (Kit.Display), every text through HudText (ReplicatedStorage.DalbitPlayer.HudText:
 -- LabelFont, capitals, a text role and size). The PHOTO disc on the right edge, its word in the Secondary role at
 -- LabelTextSize as the other discs', its place among the discs this player has from
--- ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen, the staff attribute or DanceShown (the dance disc
--- below it, shown only in the club) changes; hidden while photo mode is on; while the player is in a lift car
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen changes or a disc comes or goes
+-- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car
 -- (LiftAttribute set) it stays in place dimmed, its word Disabled and its ring at DisabledTransparency, and takes no
 -- press until they leave the car. While photo mode is on, one overlay: one plate of Kit.Display's black glass at
 -- PlateTransparency with its GlassEdge line at PlateEdgeTransparency, ScreenMargin under the top middle, holding the
@@ -71,8 +71,8 @@ local KEY = Enum.KeyCode[cfg("Key")]
 local UP, DOWN = Enum.KeyCode[cfg("Up")], Enum.KeyCode[cfg("Down")]
 local SLOWER, FASTER = Enum.KeyCode[cfg("Slower")], Enum.KeyCode[cfg("Faster")]
 local PAD_UP, PAD_DOWN = Enum.KeyCode[cfg("PadUp")], Enum.KeyCode[cfg("PadDown")]
-local ATTRIBUTE, LIFT, STAFF = cfg("Attribute"), cfg("LiftAttribute"), cfg("StaffAttribute")
-local DANCE_SHOWN = cfg("DanceShown")
+local ATTRIBUTE, LIFT = cfg("Attribute"), cfg("LiftAttribute")
+local PRESENCE = look("EdgePresence")
 local RADIUS, PITCH_MAX = cfg("Radius"), math.rad(cfg("PitchMax"))
 local STEP_NAME = "PhotoCamera" -- the render step binding's name
 local KEEP = {}
@@ -302,10 +302,8 @@ local active = false
 
 local function place()
 	local s = hudScale()
-	local slot = EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), {
-		[cfg("EdgeStaff")] = player:GetAttribute(STAFF) == true,
-		[cfg("EdgeDance")] = player:GetAttribute(DANCE_SHOWN) == true,
-	}, gui.AbsoluteSize.Y, s, P)
+	local slot = EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y,
+		s, P)
 	disc.Visible = slot ~= nil and not active
 	if slot then
 		disc.Size = UDim2.fromOffset(slot.size, slot.size)
@@ -317,8 +315,7 @@ local function place()
 	top.Position = UDim2.new(0.5, 0, 0, margin)
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
-player:GetAttributeChangedSignal(STAFF):Connect(place)
-player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(place)
+EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 local function watchViewport()
 	local camera = workspace.CurrentCamera
