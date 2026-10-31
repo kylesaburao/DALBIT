@@ -192,7 +192,7 @@ Catalogue.Parts = {
 			k = 16, f = "Brass" },
 		{ "ring", "Lip", p = { 0, 0.74, 0 }, d = 1.2, h = 0.06, t = 0.08, k = 16, f = "Brass" },
 		{ "ring", "Band", p = { 0, 0.45, 0 }, d = 1.12, h = 0.08, t = 0.03, k = 16, f = "BrassShade" },
-		{ "liquid", "Liquid", p = { 0, 0.16, 0 }, d = 0.9, h = 0.5, f = "Liquid" },
+		{ "liquid", "Liquid", p = { 0, 0.16, 0 }, d = 0.84, h = 0.5, f = "Liquid" },
 	} },
 	-- a squat onggi cup: an unglazed foot, a glazed body swelling and closing to a rolled rim, two scored lines
 	cup_onggi_shot = { pieces = {
@@ -203,7 +203,7 @@ Catalogue.Parts = {
 		{ "ring", "Rim", p = { 0, 0.8, 0 }, d = 1.12, h = 0.06, t = 0.1, k = 14, f = "Onggi" },
 		{ "ring", "Line", p = { 0, 0.3, 0 }, d = 1.15, h = 0.025, t = 0.03, k = 14, f = "OnggiClay" },
 		{ "ring", "Line", p = { 0, 0.5, 0 }, d = 1.17, h = 0.025, t = 0.03, k = 14, f = "OnggiClay" },
-		{ "liquid", "Liquid", p = { 0, 0.2, 0 }, d = 0.9, h = 0.45, f = "Liquid" },
+		{ "liquid", "Liquid", p = { 0, 0.2, 0 }, d = 0.78, h = 0.45, f = "Liquid" },
 	} },
 	-- a smoked-glass soju cup: a thick base, an eight-sided wall flaring to a lip
 	cup_smoke_glass_soju = { pieces = {
@@ -217,12 +217,12 @@ Catalogue.Parts = {
 	-- six inlaid cloud dots round its side
 	cup_celadon_makgeolli = { pieces = join({
 		{ "lathe", "Foot", p = { 0, 0, 0 }, steps = { { 0.1, 0.8 } }, f = "Celadon" },
-		{ "lathe", "Floor", p = { 0, 0.1, 0 }, steps = { { 0.1, 1 } }, f = "Celadon" },
+		{ "lathe", "Floor", p = { 0, 0.1, 0 }, steps = { { 0.12, 1 } }, f = "Celadon" },
 		{ "lathe", "Bowl", p = { 0, 0.1, 0 }, steps = { { 0.12, 1.1 }, { 0.26, 1.45 }, { 0.42, 1.7 }, { 0.56, 1.86 } },
 			wall = 0.1, k = 18, f = "Celadon" },
 		{ "ring", "Lip", p = { 0, 0.69, 0 }, d = 1.9, h = 0.05, t = 0.1, k = 18, f = "Celadon" },
 		{ "ring", "Inlay", p = { 0, 0.6, 0 }, d = 1.89, h = 0.04, t = 0.03, k = 18, f = "Ceramic" },
-		{ "liquid", "Liquid", p = { 0, 0.2, 0 }, d = 1.4, h = 0.4, f = "Liquid" },
+		{ "liquid", "Liquid", p = { 0, 0.22, 0 }, d = 1.2, h = 0.38, f = "Liquid" },
 	}, around(6, 0.85, 0.44, { "ball", "Cloud", d = 0.06, f = "Ceramic" })) },
 	-- a cut-crystal tumbler: a thick base, a twelve-sided wall, a band of cuts and a fine rim
 	cup_crystal_tumbler = { pieces = {

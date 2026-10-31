@@ -464,6 +464,36 @@ test("every flair piece builds anchored at its house piece's foot, within its fo
 	end
 end)
 
+test("every cup's liquid fits inside the hollow walls round it", function()
+	for id, spec in Catalogue.Parts do
+		if Catalogue.Items[id].slot == "CUP" then
+			local liquid
+			for _, op in spec.pieces do
+				if op[1] == "liquid" then
+					liquid = op
+				end
+			end
+			local lo, hi = liquid.p[2], liquid.p[2] + liquid.h
+			local function inside(y0, y1, inner, what)
+				if y1 > lo + EPS and y0 < hi - EPS then
+					check(inner > liquid.d, `{id}: the liquid ({liquid.d} across) pokes through {what} ({inner} inside)`)
+				end
+			end
+			for _, op in spec.pieces do
+				if op[1] == "lathe" and op.wall then
+					local y0 = op.p[2]
+					for _, st in op.steps do
+						inside(y0, op.p[2] + st[1], st[2] - 2 * op.wall, op[2])
+						y0 = op.p[2] + st[1]
+					end
+				elseif op[1] == "ring" then
+					inside(op.p[2] - op.h / 2, op.p[2] + op.h / 2, op.d - 2 * op.t, op[2])
+				end
+			end
+		end
+	end
+end)
+
 test("no item without parts builds, and a missing rig part builds nothing", function()
 	check(ProfileParts.wear(rig(), "title_vip", Kit, Catalogue) == nil, "a title built")
 	check(ProfileParts.flair("pin_brass_moon", Kit, Catalogue) == nil, "a pin built as flair")
