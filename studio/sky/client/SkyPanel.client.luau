@@ -7,40 +7,43 @@
 -- the day's order (Kit.Atmosphere.Jumps: Sunrise, Noon, Golden, Sunset, Blue, Night, three to a row: go to that time
 -- and hold it), then Cycle across the full row (the automatic day on the shared clock); RAIN, On, Off and Auto in one
 -- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
--- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, Low,
--- Normal and Busy in one row, the level in force lit; EVENT, one chip lit while the event mode is on; BANNER, a text
--- box and SEND; then TELEPORT, a chip per lift floor lowest first (the Panel's Teleports, labelled by its
--- TeleportLabels: the key and a short name, as "181 GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
+-- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
+-- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
+-- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; then TELEPORT, a chip per
+-- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
+-- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
--- "<zone> Pick <key>"), ("Crowd", its level), ("Event", On or Off), ("Banner", the box's text) or ("Teleport", its
+-- "<zone> Pick <key>"), ("Crowd", its level), ("Event", On), ("Banner", the box's text) or ("Teleport", its
 -- floor key). The chip of what is in force is lit (SkySync's Cue, RainCue and Event; ReplicatedStorage.SoundSync's
 -- Track_<zone> and Paused_<zone>; the crowd level's Configuration, Kit.Npc.Crowd), and the headings show it on their
--- right (TIME: the held key's name, or Cycle; a music zone: Paused); all follow the state, never the tap. Teleport,
--- SKIP and SEND chips light for nothing. Every word is English (docs/ops/rules.md, "Screen UI").
+-- right (TIME: the held key's name, or CYCLE; a music zone: PAUSED; CROWD: BUSY, EVENT and so on); all follow the
+-- state, never the tap. Teleport, SKIP and SEND chips light for nothing. Every word is English (docs/ops/rules.md,
+-- "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText: LabelFont, capitals (a track's title and the
+-- banner box's typed words keep their own case), a text role.
 -- The teleport's fade: the server fires Request back with ("Fade", "Out") once it takes a teleport (from a chip or
 -- /tp in chat) and ("Fade", "In") once the character stands on the new floor; a full-screen black sheet in its own
 -- ScreenGui (TeleportFade, over the whole screen and above the panel) fades in over the Panel's TeleportFadeOut and
 -- out over its TeleportFadeIn.
 -- Look: the house UI kit's (ReplicatedStorage.DalbitDisplay, Kit.Display): a black-glass disc with a ring (its label
 -- Kit.Atmosphere.Panel.Title, the panel's first heading too), lit while the panel is open; a black-glass panel with a
--- faint LED edge and LED rules; tracked-capital headings and every word in the label font, in LED; flush black-glass
--- pill chips with thin rings, the cue in force lit (its ring RingLit, its label full Led), the rest at rest (the ring
--- Ring, the label LedDim). Its spacing, grid, fade and UIScale by viewport height are the dance HUD's, published with
--- the chips' order and the jumps' columns in SkySync's Panel Configuration (Kit.Atmosphere.Panel); the other sky cues
--- share one row, as do the rain cues and the crowd levels; the teleports fill KeyColumns to a row, a music zone's SKIP and
--- PAUSE two to a row, and its tracks, EVENT and SEND one. The panel is as wide as its widest set,
+-- faint LED edge and LED rules; headings Primary with what is in force Secondary on their right; flush black-glass
+-- pill chips with thin rings, the cue in force lit (its ring RingLit, its label Primary), the rest at rest (the ring
+-- Ring, the label Secondary). Its spacing and UIScale by viewport height are Kit.Display's spacing system, its fade the
+-- dance HUD's, published with the chips' order and the jumps' columns in SkySync's Panel Configuration
+-- (Kit.Atmosphere.Panel); the other sky cues share one row, as do the rain cues and the crowd row; the teleports fill
+-- KeyColumns to a row, a music zone's SKIP and PAUSE two to a row, and its tracks and SEND one. The panel is as wide as its widest set,
 -- each chip there as wide as that set's longest label plus ChipPaddingX each side, and every row's chips are a
 -- column's width (rows are horizontal lists, which never wrap). The list stands as tall as its content, at most the
 -- Panel's MaxHeight of the screen and never past the screen's top or bottom ScreenMargin clear of them, and scrolls
 -- beyond that.
 -- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
 -- (the Panel's EdgeName), from ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed; its panel opens to
--- its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
+-- its left, centred on it as far as the screen's margins allow, as the dance panel does on the dance disc. It shows
+-- everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
@@ -76,35 +79,30 @@ local TITLES = panelCfg:WaitForChild("TrackTitles") -- each track's pick chip la
 local SKIP: string, PAUSE: string, RESUME: string, PICK: string =
 	cfg("MusicSkip"), cfg("MusicPause"), cfg("MusicResume"), cfg("MusicPick")
 local CROWD_LEVELS = string.split(cfg("CrowdLevels"), ",")
-local EVENT_ON: string, EVENT_OFF: string = cfg("EventOn"), cfg("EventOff")
+local EVENT_ON: string = cfg("EventOn")
+local LOCK: string, LOCK_REASON: string = cfg("LockAttribute"), cfg("LockReason") -- an automatic event night's lock
+local CrowdRow = require(script.Parent:WaitForChild("CrowdRow"))
 local BANNER_MAX: number = cfg("BannerMax")
 -- the words of the tools' own chips and box
 local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = "Event", "Send", "Message for everyone", "Paused"
 local maxShare: number = panelCfg:GetAttribute("MaxHeight")
 
 local glass, glassAlpha = kit("Glass"), kit("GlassTransparency")
-local ledColor, ledDim = kit("Led"), kit("LedDim")
 local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit("RingLit")
 local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
 local stroke: number = kit("RingWidth")
 local margin: number, buttonSize: number, buttonGap: number = cfg("ScreenMargin"), cfg("ButtonSize"), cfg("ButtonGap")
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
-local chipH: number, chipPadX: number, chipText: number = cfg("ChipHeight"), cfg("ChipPaddingX"), cfg("ChipTextSize")
-local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight")
+local chipH: number, chipPadX: number = cfg("ChipHeight"), cfg("ChipPaddingX")
+local labelH: number = cfg("LabelHeight")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
+local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText")) -- every word
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
--- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale). It
--- is the staff disc, and this panel runs only for staff; the DANCE disc under it counts only while it shows (the
--- LocalPlayer's DanceShown, set by DanceHud in the club).
+-- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale),
+-- among the discs present by Kit.Display.EdgePresence.
 local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
-local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
-local DANCE: string, DANCE_SHOWN: string = cfg("EdgeDance"), cfg("DanceShown")
+local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
 local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
-
-local function tracked(text: string): string
-	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
-end
 
 -- GUI ------------------------------------------------------------------------------------------
 
@@ -135,36 +133,20 @@ local function hairline(inst, color: Color3, transparency: number)
 	return s
 end
 
--- LED text at a fixed size on one line.
-local function styled(inst, size: number)
-	inst.TextColor3 = ledColor
-	inst.FontFace = FONT
-	inst.TextSize = size
-	inst.TextScaled = false
-	inst.TextWrapped = false
-end
-
-local function label(parent, text: string, size, textSize: number)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
+-- A heading-sized label (LabelTextSize) in `role`, `size` its box.
+local function label(parent, text: string, size, role: string)
+	local l = HudText.new("TextLabel", parent, { text = text, size = "Label", role = role })
 	l.Size = size
-	l.Text = text
-	styled(l, textSize)
-	l.Parent = parent
 	return l
 end
 
--- A pill: a flush black-glass button with its ring at rest, its text in capitals at LedDim, ChipPaddingX clear of
--- each end.
-local function pill(parent, text: string)
-	local b = Instance.new("TextButton")
-	b.Text = string.upper(text)
-	b.AutoButtonColor = false
+-- A pill: a flush black-glass button with its ring at rest, its label at rest (Secondary), ChipPaddingX clear of each
+-- end; `keep` a HudText.Keep reason for a label in its own case.
+local function pill(parent, text: string, keep: string?)
+	local b = HudText.new("TextButton", nil, { text = text, role = "Secondary", keep = keep })
 	b.BackgroundColor3 = kit("Button")
 	b.BackgroundTransparency = kit("ButtonTransparency")
 	b.BorderSizePixel = 0
-	styled(b, chipText)
-	b.TextTransparency = ledDim
 	corner(b, ROUND)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, chipPadX), UDim.new(0, chipPadX)
@@ -179,9 +161,7 @@ end
 
 -- The disc: the dance disc's form at its EdgeSlot place (set by rescale), in black glass. Its label is the panel's
 -- first heading (TITLE) in the heading's style, one line, in full Led; its ring lights while the panel is open.
-local toggle = Instance.new("TextButton")
-toggle.Text = ""
-toggle.AutoButtonColor = false
+local toggle = HudText.new("TextButton", nil)
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
 toggle.BackgroundColor3 = glass
@@ -190,38 +170,37 @@ toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle, ringColor, ringAlpha)
-label(toggle, tracked(TITLE), UDim2.fromScale(1, 1), labelText)
+label(toggle, TITLE, UDim2.fromScale(1, 1), "Primary")
 
 -- Each set's columns: the jumps and the teleports KeyColumns to a row; the other sky cues one row, as the rain cues.
 local keyCols: number = panelCfg:GetAttribute("KeyColumns")
 local cueCols, rainCols = #CUES, #RAIN_CUES
 -- The panel's content width: the widest set, each its columns of chips as wide as its longest label at ChipTextSize
--- plus ChipPaddingX each side (rounded up to the Grid), RowGap between.
-local fineStep: number = cfg("Grid")
+-- plus ChipPaddingX each side (rounded up to the Unit), RowGap between. The crowd row's segments are the levels and
+-- EVENT.
+local fineStep: number = cfg("Unit")
 local contentW = 0
-local bounds = Instance.new("GetTextBoundsParams")
-bounds.Font = FONT
-bounds.Size = chipText
+local crowdSegments = table.clone(CROWD_LEVELS)
+table.insert(crowdSegments, EVENT_CHIP)
 local titleList = {}
 for _, title in TITLES:GetAttributes() do
 	table.insert(titleList, title)
 end
 for _, set in {
 	{ KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols }, { TELEPORT_LABELS, keyCols },
-	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { CROWD_LEVELS, #CROWD_LEVELS }, { { EVENT_CHIP, SEND_CHIP }, 1 },
+	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { crowdSegments, #crowdSegments }, { { SEND_CHIP, LOCK_REASON }, 1 },
 } do
 	local labels, columns = set[1], set[2]
 	local chipW = 0
 	for _, text in labels do
-		bounds.Text = string.upper(text)
-		chipW = math.max(chipW, TextService:GetTextBoundsAsync(bounds).X)
+		chipW = math.max(chipW, HudText.width(text, "Chip"))
 	end
 	chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
 	contentW = math.max(contentW, chipW * columns + rowGap * (columns - 1))
 end
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness;
--- left of the disc and centred on it.
+-- left of the disc and centred on it as far as the screen's margins allow.
 local panel = Instance.new("CanvasGroup")
 panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -289,22 +268,22 @@ local function rule(parent)
 	r.Parent = g
 end
 
--- A heading row: the left label tracked capitals, with a quieter one on the right when `right` is given (returned).
+-- A heading row: the left label (Primary), with a quieter one on the right (Secondary) when `right` is given
+-- (returned): what is in force.
 local function row(parent, left: string, right: string?)
 	local f = Instance.new("Frame")
 	f.BackgroundTransparency = 1
 	f.Size = UDim2.new(1, 0, 0, labelH)
 	f.LayoutOrder = nextOrder()
 	f.Parent = parent
-	local l = label(f, tracked(left), UDim2.fromScale(0.5, 1), labelText)
+	local l = label(f, left, UDim2.fromScale(0.5, 1), "Primary")
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	if right == nil then
 		return nil
 	end
-	local r = label(f, right, UDim2.fromScale(0.5, 1), labelText)
+	local r = label(f, right, UDim2.fromScale(0.5, 1), "Secondary")
 	r.Position = UDim2.fromScale(0.5, 0)
 	r.TextXAlignment = Enum.TextXAlignment.Right
-	r.TextTransparency = ledDim
 	return r
 end
 
@@ -326,8 +305,10 @@ end
 -- Rows of chips in `parent`, `columns` to a row. Each row is a horizontal list, which never wraps (a grid layout
 -- whose cells fill its width exactly may put one fewer on a row), and each chip is (content width less the RowGaps)
 -- / columns wide, so every full row fills the content width. Each chip shows its label (labels[i], else the cue) and
--- asks for (attribute, its cue). Returns the chips by cue.
-local function chips(parent, cues: { string }, columns: number, attribute: string, labels: { string }?)
+-- asks for (attribute, its cue), or, when `attribute` is a function, for what it returns for the cue (nothing when it
+-- returns nil). Returns the chips by cue.
+local function chips(parent, cues: { string }, columns: number, attribute: string | (string) -> (string, string),
+	labels: { string }?)
 	local cellW = (contentW - rowGap * (columns - 1)) / columns
 	local out = {}
 	local line = nil
@@ -339,7 +320,14 @@ local function chips(parent, cues: { string }, columns: number, attribute: strin
 		b.Size = UDim2.fromOffset(cellW, chipH)
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
-			remote:FireServer(attribute, cue)
+			if type(attribute) == "function" then
+				local name, value = attribute(cue)
+				if name then
+					remote:FireServer(name, value)
+				end
+			else
+				remote:FireServer(attribute, cue)
+			end
 		end)
 		out[cue] = { button = b, stroke = s }
 	end
@@ -349,7 +337,7 @@ end
 row(section(sheet), TITLE)
 rule(sheet)
 
--- The list: TIME, RAIN, the staff tools and TELEPORT in one ScrollingFrame, its canvas as tall as they are. Its scroll bar, Grid wide,
+-- The list: TIME, RAIN, the staff tools and TELEPORT in one ScrollingFrame, its canvas as tall as they are. Its scroll bar, Unit wide,
 -- stands in the sheet's right padding (the frame reaches that far past the content width), so the chips keep the
 -- content width whether it shows or not. The frame clips what it holds, and a chip's hairline is drawn outside the
 -- chip, so the frame reaches clip px past the content on every side (into the sheet's padding) and pads it back in:
@@ -421,41 +409,41 @@ for i, zone in MUSIC_ZONES do
 	rule(list)
 end
 
--- CROWD: the levels in a row, the one in force (Kit.Npc.Crowd's Level) lit and named on the right
+-- CROWD: one choice in one row, the crowd levels and EVENT. A level asks for ("Crowd", it), which ends the event mode
+-- first while it is on (the server's StaffRules.crowd); EVENT asks for ("Event", On): the night, the party music and
+-- the full club. One segment is lit: EVENT while the event mode is on (SkySync's Event), else the level in force
+-- (Kit.Npc.Crowd's Level), and the heading names it on the right (CrowdRow.state). While SkySync's lock is true (an
+-- automatic event night, which staff can't end) EVENT is lit, the levels are Disabled and take no press, and the
+-- lock's reason stands under the heading in the Disabled role.
 local crowdBox = section(list)
 local crowdNow = row(crowdBox, "Crowd", "")
-local crowdChips = chips(crowdBox, CROWD_LEVELS, #CROWD_LEVELS, "Crowd")
-rule(list)
-
--- EVENT: one chip across the row, lit while the event mode is on (SkySync's Event); it asks for ("Event", On or Off)
-local eventBox = section(list)
-local eventNow = row(eventBox, "Event", "")
-local eventChip = { button = nil, stroke = nil }
-do
-	local line = chipRow(eventBox)
-	local b, ring = pill(line, EVENT_CHIP)
-	b.Size = UDim2.fromOffset(contentW, chipH)
-	eventChip.button, eventChip.stroke = b, ring
-	b.Activated:Connect(function()
-		remote:FireServer("Event", if sync:GetAttribute("Event") then EVENT_OFF else EVENT_ON)
-	end)
-end
+local crowdReason = label(crowdBox, LOCK_REASON, UDim2.new(1, 0, 0, labelH), "Disabled")
+crowdReason.TextXAlignment = Enum.TextXAlignment.Left
+crowdReason.LayoutOrder = nextOrder()
+crowdReason.Visible = false
+local crowdOpen = {} -- each segment: whether it takes a press now
+local crowdChips = chips(crowdBox, crowdSegments, #crowdSegments, function(segment: string)
+	if not crowdOpen[segment] then
+		return nil
+	end
+	if segment == EVENT_CHIP then
+		return "Event", EVENT_ON
+	end
+	return "Crowd", segment
+end)
 rule(list)
 
 -- BANNER: a black-glass box with its ring, for at most BannerMax characters, and SEND below it; SEND or Enter asks
 -- for ("Banner", the text) and clears the box (the server filters it and shows it to everyone)
 local bannerBox = section(list)
 row(bannerBox, "Banner")
-local box = Instance.new("TextBox")
+local box = HudText.new("TextBox", nil, { keep = HudText.Keep.Typed }) -- the staff's own words, in their case
 box.Size = UDim2.fromOffset(contentW, chipH)
 box.LayoutOrder = nextOrder()
 box.BackgroundColor3 = kit("Button")
 box.BackgroundTransparency = kit("ButtonTransparency")
 box.BorderSizePixel = 0
-styled(box, chipText)
-box.Text = ""
-box.PlaceholderText = BANNER_HINT
-box.PlaceholderColor3 = ledColor:Lerp(glass, ledDim) -- the hint at rest: Led at LedDim over the glass
+HudText.placeholder(box, BANNER_HINT)
 box.ClearTextOnFocus = false
 box.TextXAlignment = Enum.TextXAlignment.Left
 box.TextTruncate = Enum.TextTruncate.AtEnd
@@ -470,13 +458,13 @@ box.Parent = bannerBox
 box:GetPropertyChangedSignal("Text"):Connect(function()
 	local n = utf8.len(box.Text)
 	if n and n > BANNER_MAX then
-		box.Text = string.sub(box.Text, 1, (utf8.offset(box.Text, BANNER_MAX + 1) :: number) - 1)
+		HudText.text(box, string.sub(box.Text, 1, (utf8.offset(box.Text, BANNER_MAX + 1) :: number) - 1))
 	end
 end)
 local function sendBanner()
 	if string.match(box.Text, "%S") then
 		remote:FireServer("Banner", box.Text)
-		box.Text = ""
+		HudText.text(box, "")
 	end
 end
 box.FocusLost:Connect(function(enter)
@@ -499,27 +487,28 @@ chips(teleportBox, TELEPORTS, keyCols, "Teleport", TELEPORT_LABELS)
 -- The panel round the list: the hairline inset and PanelPadding top and bottom, the heading and its rule.
 local chrome = (stroke + panelPad) * 2 + labelH + sectionGap
 -- The UIScale by the viewport's height, and the list's height: its content's, at most MaxHeight of the screen less
--- the chrome, and at most what keeps the panel (centred on the disc, its rise off the middle) ScreenMargin inside
--- the screen's top and bottom. The disc and the panel stand where EdgeSlot puts the disc on this screen. All in the GUI's own
--- units (screen pixels over the scale).
+-- the chrome, and at most the screen less ScreenMargin over and under the panel. The disc stands where EdgeSlot puts
+-- it on this screen; the panel beside it, centred on it, moved to stay ScreenMargin inside the screen's top and
+-- bottom. All in the GUI's own units (screen pixels over the scale).
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local has = { [DANCE] = player:GetAttribute(DANCE_SHOWN) == true }
-	local slot = EdgeSlot.place(EDGE, DISC, has, screenH, 1, SPACING) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, DISC, EdgeSlot.shown(player, PRESENCE), screenH, 1, SPACING) :: EdgeSlot.Slot
 	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
-	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -slot.rise)
-	local panelMax = math.min(maxShare * screenH, screenH - 2 * (math.abs(slot.rise) + margin))
+	local panelMax = math.min(maxShare * screenH, screenH - 2 * margin)
 	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
 	local h = math.max(0, math.min(contentH, panelMax - chrome))
 	holder.Size = UDim2.new(1, 0, 0, h)
 	list.Size = UDim2.new(1, barW + clip * 2, 0, h)
+	local room = math.max(0, screenH / 2 - margin - (h + chrome) / 2) -- how far the panel's centre may stand off
+	                                                                  -- the middle
+	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -math.clamp(slot.rise, -room, room))
 end
 listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
-player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(rescale)
+EdgeSlot.watch(player, PRESENCE, rescale)
 
 -- The teleport's fade: a black sheet over the whole screen, above the panel, clear until the server fires it.
 local fadeGui = Instance.new("ScreenGui")
@@ -545,10 +534,10 @@ end)
 
 -- State ----------------------------------------------------------------------------------------
 
--- Lit (the ring RingLit, the label full Led) or at rest (the ring Ring, the label LedDim) look for a pill.
+-- Lit (the ring RingLit, the label Primary) or at rest (the ring Ring, the label Secondary) look for a pill.
 local function pillState(chip, active: boolean)
 	tween(chip.stroke, { Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha })
-	tween(chip.button, { TextTransparency = if active then 0 else ledDim })
+	HudText.role(chip.button, if active then "Primary" else "Secondary", fade)
 end
 
 -- the playlists' state (ReplicatedStorage.SoundSync, the server's Playlists) and the crowd level's Configuration,
@@ -570,7 +559,7 @@ local function buildPicks(zone: string)
 	end
 	for _, key in string.split(keys, ",") do
 		local line = chipRow(m.pickBox)
-		local b, ring = pill(line, TITLES:GetAttribute(key) or key)
+		local b, ring = pill(line, TITLES:GetAttribute(key) or key, HudText.Keep.Track) -- a track's title, its own case
 		b.Size = UDim2.fromOffset(contentW, chipH)
 		b.Activated:Connect(function()
 			remote:FireServer("Music", zone .. " " .. PICK .. " " .. key)
@@ -588,32 +577,36 @@ local function refresh()
 	for c, chip in rainChips do
 		pillState(chip, c == rainCue)
 	end
-	timeNow.Text = tostring(cue or "")
-	rainNow.Text = tostring(rainCue or "")
+	HudText.text(timeNow, tostring(cue or ""))
+	HudText.text(rainNow, tostring(rainCue or ""))
 	for zone, m in musicRows do
 		m.paused = soundSync ~= nil and soundSync:GetAttribute("Paused_" .. zone) == true
 		local track = soundSync and soundSync:GetAttribute("Track_" .. zone)
-		m.now.Text = if m.paused then PAUSED else ""
-		m.hold.button.Text = string.upper(if m.paused then RESUME else PAUSE)
+		HudText.text(m.now, if m.paused then PAUSED else "")
+		HudText.text(m.hold.button, if m.paused then RESUME else PAUSE)
 		pillState(m.hold, m.paused)
 		for key, chip in m.picks do
 			pillState(chip, key == track)
 		end
 	end
-	local level = crowdCfg and crowdCfg:GetAttribute(CROWD_ATTRIBUTE)
+	-- the crowd row (CrowdRow.state): its one lit segment, each segment's role and whether it takes a press, the reason
+	local crowd = CrowdRow.state(CROWD_LEVELS, EVENT_CHIP, crowdCfg and crowdCfg:GetAttribute(CROWD_ATTRIBUTE),
+		sync:GetAttribute("Event") == true, sync:GetAttribute(LOCK) == true)
 	for c, chip in crowdChips do
-		pillState(chip, c == level)
+		pillState(chip, c == crowd.lit)
+		HudText.role(chip.button, crowd.roles[c], fade)
+		chip.button.Interactable = crowd.open[c]
+		crowdOpen[c] = crowd.open[c]
 	end
-	crowdNow.Text = tostring(level or "")
-	local eventOn = sync:GetAttribute("Event") == true
-	pillState(eventChip, eventOn)
-	eventNow.Text = if eventOn then EVENT_ON else ""
+	crowdReason.Visible = crowd.reason
+	HudText.text(crowdNow, tostring(crowd.lit or ""))
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
 end
 sync:GetAttributeChangedSignal("Cue"):Connect(refresh)
 sync:GetAttributeChangedSignal("RainCue"):Connect(refresh)
 sync:GetAttributeChangedSignal("Event"):Connect(refresh)
+sync:GetAttributeChangedSignal(LOCK):Connect(refresh)
 task.spawn(function()
 	soundSync = ReplicatedStorage:WaitForChild("SoundSync")
 	for _, zone in MUSIC_ZONES do

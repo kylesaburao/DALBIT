@@ -85,7 +85,8 @@
 -- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' module
 -- (ServerScriptService.DalbitSound.Playlists; nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
 -- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
--- (nothing where it is absent); ("Banner", text) folds the text onto one line of at most Banner.Max characters,
+-- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
+-- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
 -- filters it for broadcast (TextService:FilterStringAsync, then GetNonChatStringForBroadcastAsync) and sets SkySync's
 -- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. ("Event", On|Off) is the
 -- event mode (Kit.Atmosphere.Event): on, it keeps what is in force (the sky cue, the Kit.Sound.Party zones' lists, the
@@ -912,6 +913,20 @@ local function event(value)
 end
 put("Event", false)
 
+-- The crowd level (request's entry point for "Crowd"): while the event mode is on it ends it first, putting back what
+-- it kept (the sky, the party zones' lists, the club) with the crowd at `level` (StaffRules.crowd), so LOW, NORMAL,
+-- BUSY and EVENT are one choice
+local function crowd(level)
+	local restore
+	restore, kept = StaffRules.crowd(level, kept)
+	if restore then
+		enforce(restore)
+		put("Event", false)
+	else
+		setCrowd(level)
+	end
+end
+
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
 -- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
 -- requesting player)
@@ -929,7 +944,7 @@ targets.RainCue = { set = setRainCue }
 targets.RainCue.ok, targets.RainCue.chat = cues(rainCues)
 targets.Teleport = { set = teleport }
 targets.Teleport.ok, targets.Teleport.chat = cues(floors)
-targets.Crowd = { set = setCrowd }
+targets.Crowd = { set = crowd }
 targets.Crowd.ok, targets.Crowd.chat = cues(crowdLevels)
 targets.Music = {
 	set = music,

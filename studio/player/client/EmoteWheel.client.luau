@@ -3,15 +3,17 @@
 -- DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and Groups as JSON).
 -- Wheel. A black glass disc, centred, with a hub and a ring of slice chips round it, in the lift HUD's design language:
 -- every colour, transparency, font and line width is an attribute of ReplicatedStorage.DalbitDisplay (Kit.Display).
--- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name
--- is LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
--- with their text at full Led. One group of at most MaxSlices slices shows at a time; the hub, which shows the group's
--- name and its place in the order (LabelFont), steps to the next. A press or tap anywhere in a
+-- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its English name goes through
+-- HudText (studio/player/client/HudText.luau: LabelFont, capitals), in the Secondary role while unlit; the slice the
+-- pointer is on, and the emote playing, are ringed in RingLit with their name in the Primary role. One group of at most
+-- MaxSlices slices shows at a time; the hub, which shows the group's name and its place in the order (Primary), steps
+-- to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
 -- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
 -- Button. A black glass disc at the right edge, at its place in Kit.Display.EdgeButtons among the discs the player has
--- (below the staff disc for staff), sized and scaled with the viewport as the dance HUD's; lit while the wheel is open.
+-- (EdgeSlot: above STAFF and DANCE when present), sized and scaled with the viewport as the dance HUD's, its word at
+-- the spacing system's LabelTextSize as the other discs' are; lit while the wheel is open.
 -- Playing. On the local character's Animator, so it replicates as the player's own: a custom emote (a Kit.Npc.Anim id)
 -- or a default one (an Animation under the Animate script's StringValue of its name, one picked when it has several;
 -- skipped when there is none) is loaded once and played at Priority, looped as the List says, so every emote ends the
@@ -32,6 +34,7 @@ local emotes = folder:WaitForChild("Emotes")
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local Wheel = require(folder:WaitForChild("Wheel"))
 local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
+local HudText = require(folder:WaitForChild("HudText"))
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -62,9 +65,6 @@ if #pages == 0 then
 end
 
 -- ---------------------------------------------------------------- the look (Kit.Display)
-local LED, LED_DIM = look("Led"), look("LedDim")
-local LABEL_FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
-local RING_WIDTH = look("RingWidth")
 local LABEL_PAD = cfg("LabelPad")
 
 local function round(inst: Instance)
@@ -73,56 +73,38 @@ local function round(inst: Instance)
 	corner.Parent = inst
 end
 
-local function stroke(parent: Instance, color: Color3, transparency: number): UIStroke
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Transparency = transparency
-	s.Thickness = RING_WIDTH
-	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	s.Parent = parent
-	return s
-end
-
-local function text(parent: Instance, font: Font, y: number, h: number, x: number, w: number): TextLabel
-	local t = Instance.new("TextLabel")
-	t.BackgroundTransparency = 1
+-- a text line through HudText (`opts` its HudText.new options), placed in shares of its parent
+local function text(parent: Instance, y: number, h: number, x: number, w: number, opts: { [string]: any }): TextLabel
+	local t = HudText.new("TextLabel", nil, opts)
 	t.Position = UDim2.fromScale(x, y)
 	t.Size = UDim2.fromScale(w, h)
-	t.FontFace = font
-	t.TextColor3 = LED
-	t.TextScaled = true
-	t.Text = ""
 	t.Parent = parent
 	return t
 end
 
 -- A round chip in the shared look: a disc of the given face (a class: a TextButton takes presses, a Frame lets them
--- through to the wheel), a Ring, and its one name line, LabelShare of its height, starting top of its height. lit() rings
--- it in RingLit.
+-- through to the wheel), a ring in the Rest ring role, and its one name line, LabelShare of its height, starting top of
+-- its height, scaled to that line unless `size` names a HudText size. lit() switches the ring to Lit.
 type Chip = { disc: GuiObject, ring: UIStroke, texts: { TextLabel } }
-local function chip(class: string, face: Color3, faceTransparency: number, top: number): Chip
-	local disc = Instance.new(class)
+local function chip(class: string, face: Color3, faceTransparency: number, top: number, size: string?): Chip
+	local disc = if class == "TextButton" then HudText.new("TextButton") else Instance.new(class)
 	disc.BackgroundColor3 = face
 	disc.BackgroundTransparency = faceTransparency
 	disc.BorderSizePixel = 0
-	if class == "TextButton" then
-		disc.Text = ""
-		disc.AutoButtonColor = false
-	end
 	round(disc)
-	local name = text(disc, LABEL_FONT, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD)
-	return { disc = disc, ring = stroke(disc, look("Ring"), look("RingTransparency")), texts = { name } }
+	local opts = if size then { size = size } else { scaled = true }
+	local name = text(disc, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD, opts)
+	return { disc = disc, ring = HudText.ring(disc, "Rest"), texts = { name } }
 end
 
 local function setName(c: Chip, name: string)
-	c.texts[1].Text = name
+	HudText.text(c.texts[1], name)
 end
 
 local function lit(c: Chip, on: boolean)
-	c.ring.Color = if on then look("RingLit") else look("Ring")
-	c.ring.Transparency = if on then 0 else look("RingTransparency")
+	HudText.ringRole(c.ring, if on then "Lit" else "Rest")
 	for _, t in c.texts do
-		t.TextTransparency = if on then 0 else LED_DIM
+		HudText.role(t, if on then "Primary" else "Secondary")
 	end
 end
 
@@ -134,12 +116,10 @@ gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 -- a full-screen sheet under the wheel: it takes the pointer's hover, press and tap, and a press outside the wheel
-local sheet = Instance.new("TextButton")
+local sheet = HudText.new("TextButton")
 sheet.Name = "Sheet"
 sheet.Size = UDim2.fromScale(1, 1)
 sheet.BackgroundTransparency = 1
-sheet.Text = ""
-sheet.AutoButtonColor = false
 sheet.Visible = false
 sheet.ZIndex = 1
 sheet.Parent = gui
@@ -151,13 +131,10 @@ disc.AnchorPoint = Vector2.new(0.5, 0.5)
 disc.Position = UDim2.fromScale(0.5, 0.5)
 disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
 disc.Size = UDim2.fromScale(cfg("WheelHeight"), cfg("WheelHeight"))
-disc.BackgroundColor3 = look("Glass")
-disc.BackgroundTransparency = look("GlassTransparency")
-disc.BorderSizePixel = 0
+HudText.plate(disc, "Panel")
 disc.Visible = false
 disc.ZIndex = 2
 round(disc)
-stroke(disc, look("GlassEdge"), look("GlassEdgeTransparency"))
 disc.Parent = gui
 
 local function place(c: Chip, share: number, dx: number, dy: number, ring: number)
@@ -185,17 +162,17 @@ hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
-	LABEL_FONT,
 	hubTop + cfg("LabelShare") + cfg("HubPageGap"),
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
-	1 - 2 * cfg("HubPagePad")
+	1 - 2 * cfg("HubPagePad"),
+	{ scaled = true }
 )
 place(hub, cfg("HubShare"), 0, 0, 0)
 lit(hub, false)
 
 -- the on-screen button
-local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED)
+local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED, "Label")
 button.disc.Name = "Button"
 button.disc.AnchorPoint = Vector2.new(1, 0.5)
 button.disc.ZIndex = 3
@@ -204,27 +181,24 @@ lit(button, false)
 button.disc.Parent = gui
 
 -- the button's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
--- discs this player has (the staff disc comes and goes with the Player attribute StaffAttribute, as the sky panel's,
--- and the dance disc below it with DanceShown, set by the dance HUD), on the screen under the topbar's inset at the HUD
--- scale; re-placed when either changes and when the viewport does
-local EDGE = look("EdgeButtons")
-local STAFF = cfg("StaffAttribute")
-local DANCE, DANCE_SHOWN = cfg("EdgeDance"), cfg("DanceShown")
+-- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale, its word at
+-- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
+-- does
+local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg("EdgeSelf")
 local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
 	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
-	local has = { Staff = player:GetAttribute(STAFF) == true, [DANCE] = player:GetAttribute(DANCE_SHOWN) == true }
-	local slot = EdgeSlot.place(EDGE, "Emote", has, gui.AbsoluteSize.Y, s, SPACING)
+	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
 	if slot then
 		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
 		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
+	HudText.scale(button.texts[1], s)
 end
-player:GetAttributeChangedSignal(STAFF):Connect(rescale)
-player:GetAttributeChangedSignal(DANCE_SHOWN):Connect(rescale)
+EdgeSlot.watch(player, PRESENCE, rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
@@ -370,7 +344,7 @@ local function showPage()
 	page = pages[pageIndex]
 	local n = #page.slices
 	setName(hub, page.group.name)
-	hubPage.Text = pageIndex .. "/" .. #pages
+	HudText.text(hubPage, pageIndex .. "/" .. #pages)
 	for i, c in chips do
 		local slice = page.slices[i]
 		c.disc.Visible = slice ~= nil
