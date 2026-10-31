@@ -7,6 +7,7 @@
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
 local CelebLookData = require("../CelebLookData")
 local CelebRules = require("../CelebRules")
+local CelebPrompts = require("../CelebPrompts")
 local HouseLookData = require("../../../../npc/HouseLookData")
 local Garments = require("../../../../npc/Garments")
 local LookRules = require("../../../../npc/tests/lookrules")
@@ -215,6 +216,22 @@ test("the chips: decision 70's row, every named act once", function()
 	for _, act in CelebRules.acts(C) do
 		check(acts[act], act .. ": no chip")
 	end
+end)
+
+test("the star's prompts: a column on the screen, Stack apart and centred, TOAST at its end", function()
+	local P = C.Prompts
+	check(P.order[#P.order] == "Toast", "TOAST is not the column's end, so hiding it leaves a hole")
+	check(P.Stack > 0, "no Stack")
+	local sum = 0
+	for i = 1, #P.order do
+		local y = CelebPrompts.rise(i, #P.order, P.Stack)
+		sum += y
+		if i > 1 then
+			local step = CelebPrompts.rise(i - 1, #P.order, P.Stack) - y
+			check(math.abs(step - P.Stack) < 1e-9, P.order[i] .. " is not Stack from " .. P.order[i - 1])
+		end
+	end
+	check(math.abs(sum) < 1e-9, "the column is not centred on the Attachment")
 end)
 
 test("where they go: Kit.Npc's zones and venues; Who's kinds are CelebRules'", function()
