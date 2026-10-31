@@ -883,9 +883,9 @@ local function lay(sv, npc, party, dir)
 end
 
 -- a member's walk in its party's formation (the header's Parties): "Arrived" (within reach of its goal), "Halted"
--- (keep() came false) or "Released" (it walks its own way from here); and the last time it moved ProgressMin (its
--- walk's stuck clock carries on from there)
-local function follow(npc, party, goal, reach, keep, M)
+-- (keep() came false) or "Released" (it walks its own way from here); and the last time it moved ProgressMin, since
+-- when (its walk's last progress before the formation) when it never did: its walk's stuck clock carries on from there
+local function follow(npc, party, goal, reach, keep, M, since)
 	local cfg, F = npc.cfg, M.Formation
 	local h = npc.humanoid
 	local i = party.index[npc]
@@ -893,10 +893,10 @@ local function follow(npc, party, goal, reach, keep, M)
 	local t0 = os.clock()
 	while not (party.walking and party.slots and #party.trail > 0) do
 		if keep and not keep() then
-			return "Halted", t0
+			return "Halted", since
 		end
 		if party.done or os.clock() - t0 > F.StartWait then
-			return "Released", t0
+			return "Released", since
 		end
 		task.wait(cfg.Tick)
 	end
@@ -905,8 +905,8 @@ local function follow(npc, party, goal, reach, keep, M)
 	end
 	local leader = party.members[1]
 	local senseAt, left, right, way = -math.huge, nil, nil, nil
-	-- the stall guard: where it last moved ProgressMin from, and when
-	local movedFrom, movedAt = npc.root.Position, os.clock()
+	-- the stall guard: where it last moved ProgressMin from, and when (this stint's start at first); and its last move
+	local movedFrom, stallAt, movedAt = npc.root.Position, os.clock(), since
 	while true do
 		if keep and not keep() then
 			return "Halted", movedAt
@@ -917,8 +917,8 @@ local function follow(npc, party, goal, reach, keep, M)
 		local pos = npc.root.Position
 		local now = os.clock()
 		if (flat(pos) - flat(movedFrom)).Magnitude >= cfg.ProgressMin then
-			movedFrom, movedAt = pos, now
-		elseif now - movedAt > cfg.BlockedTime then
+			movedFrom, stallAt, movedAt = pos, now, now
+		elseif now - stallAt > cfg.BlockedTime then
 			-- wedged short of its slot (a plinth's corner): its own path from here
 			NpcWalk.count("stalls", npc.group)
 			return "Released", movedAt
@@ -1127,8 +1127,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 	-- the member's turn in the formation: nil once released (counted), else its end, true on arrival or false and
 	-- "Halted"
 	local lastMove = os.clock()
-	local function inFormation()
-		local ok, res, moved = pcall(follow, npc, member, goal, reach, keep, M)
+	-- since: the walk's last progress before this stint
+	local function inFormation(since)
+		local ok, res, moved = pcall(follow, npc, member, goal, reach, keep, M, since)
 		member.lagging[member.index[npc]] = nil
 		h.WalkSpeed = base
 		if not ok then
@@ -1150,7 +1151,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		return nil
 	end
 	if member then
-		local arrived, why = inFormation()
+		local arrived, why = inFormation(os.clock())
 		if arrived ~= nil then
 			return arrived, why
 		end
@@ -1223,7 +1224,7 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					conn:Disconnect()
 					conn = nil
 				end
-				local done, why = inFormation()
+				local done, why = inFormation(progressed)
 				if done ~= nil then
 					return done, why
 				end
