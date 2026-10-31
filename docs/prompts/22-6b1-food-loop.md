@@ -135,4 +135,10 @@ both rec; 6b2 goes to design1 in brief 23)
      and condensation; glasses with a visible rim and base;
    - plates, tray and tablet: rim profiles, the tray's walnut grain strips and brass corners.
    Keep within the part cap (sum the per-table cost and report it). Recapture after the fixes.
+10. Lower-floor capacity (the user, 2026-10-31, rec: "Two trays a trip"): a server carries
+   up to two trays a trip when both go to tables in the same area; no new NPCs.
+11. Player priority (the director's call, keeping decisions 13 and 45): players' tickets always
+   go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
+   item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
+   question.
 ```
