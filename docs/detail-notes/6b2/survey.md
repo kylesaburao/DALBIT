@@ -84,3 +84,23 @@ studio/context/skygarden_plan.py; heights over the 181 floor (RISER 1).
   entry is about 3.7 clear inside the railing; the west floor cushion (x about 131-133.4,
   y 54.8-57.2) sits in the entry line and is not in the obstacle mask. The pool is wadeable
   (water 0.6 deep, the Water part decor).
+
+## The terrace cart's place (decisions 29, 59)
+
+plans/render_plan.py, the portal's south end (x 144-200):
+- Loungers one rect (148.4, 10, 179.6, 18), centres x 150/157/164/171/178; umbrellas only in
+  Kit (Kit.luau L2917-2925) at x 153.5 and 174.5; bench (156, 26, 184, 30); lean rail
+  (144, 0.8, 200, 1.6); telescopes at x 185 and 192 (targets y 6.2, width 6); planters
+  (191, 14, 198, 26), (191, 28, 198, 40), (191, 46, 198, 57), herb bay (191, 59, 198, 71),
+  pine (191, 73, 198, 84); southmost grill (156.2, 58, 167.8, 70); cabana (175, 60, 187, 72);
+  lawn (174, 46, 188, 194), walkable. Every south-end target is width 6; the portal's one
+  width-12 target is (152, 97) inside the door (PORTAL_DOOR y 90-104 on x 144).
+- Gaps: lounger east end to planters 11.4 (the way to the telescopes); bench east end to
+  planters 7; loungers to bench 8.
+- The spot literally beside the loungers (180.4, 14, 191, 24) closes the telescope way to
+  4.4: rejected. Candidate A (179.9, 36, 191, 46): a 3-wide bartender strip x 188-191, a
+  4-deep counter x 184-188, stools centred on x 181; 6.00 off the bench, back on the planters
+  at the 28-40 bay and the 40-46 break, 14 from the cabana; 0 unreachable with its target
+  (176.9, 41); visible from the door. Candidate B (y 31-41) closes the bench passage.
+- Register: `reg("main", "drinks cart", ...)` (L711) and
+  `target("main", "drinks cart", [...], CLEAR_AISLE)` (L795) in `extras_main` (L461-546).
