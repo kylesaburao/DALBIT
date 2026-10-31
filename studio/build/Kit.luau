@@ -5294,6 +5294,148 @@ assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Ki
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
 	"Kit.ClubLife.Client.VipDanceFlash: not between the LED walls' peak and full")
 
+-- ECLIPSE's rave (brief 18 item 21, README "ECLIPSE rave"): three levels of the rig's show. Normal (a club track on a
+-- normal night) is ClubRig's show as it is; Rave (a hard track, one of Kit.Sound.Party.Eclipse, on a normal night) and
+-- Event (the staff's event mode, SkySync's Event) hand the lasers and the overhead loop (the halo's glow lines and the
+-- corona) to ReplicatedStorage.DalbitClub.RaveRig, which fires the lasers beam by beam on the beat and runs the loop's
+-- patterns (HaloShow), and flash the heads and strobes on the beat through ClubRig (at most FLASH_MAX_RATE a second,
+-- the user's cap, at every level). Reduce motion keeps a player at Normal. Every colour is the rig's own (the Palette
+-- is frozen). Published on ReplicatedStorage.ClubLife as Rave_<Name> and Rave_<Level>_<Name> (HaloShow's own values,
+-- Halo, as RaveHalo_<Name> and RaveHalo_<Level>_<Name>), so tuning needs no rebuild.
+Kit.ClubLife.Rave = {
+	Hard = Kit.Sound.Party.Eclipse,   -- the hard tracks: Rave on a normal night
+	-- the rig attributes RaveRig and ClubRig talk through, on each client only: RaveRig asks for the lasers and the loop
+	-- (Own), ClubRig answers while it leaves them (Yield), and RaveRig's beat flashes for the heads and strobes (Flash)
+	Own = "RaveOwn",
+	Yield = "RaveYield",
+	Flash = "RaveFlash",
+	PhraseBeats = 32,   -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
+	RampBeats = 16,     -- the build into a mapped drop with no build cue before it: 4 bars, the usual riser
+	HookWait = 1,       -- seconds RaveRig asks before it takes ClubRig for one without the hook and writes after it
+	-- the fallback clock (a track with no published tempo) on ClubRig's Beat onsets: the beat's length until two onsets
+	-- have come, a beat at the club set's nominal tempo; an onset gap over two of those is a pause, not a beat
+	NominalBeat = 60 / Kit.Detail.WASH_BPM,
+	OnsetSlowest = 2 * 60 / Kit.Detail.WASH_BPM,
+	Levels = {
+		Rave = {
+			LaserWidth = 1.5,     -- a lit beam's width, times LASER_WIDTH: bolder lines
+			LaserT = Kit.Detail.LASER_T / 2,   -- a lit beam's transparency: half the club show's, stronger
+			LaserBrightness = 1.5, -- a beam's Brightness (the club show's is at most 1)
+			SweepScale = 1.5,     -- the sweep either way of the aim, times LASER_SWEEP: wider
+			SweepBeats = 8,       -- beats for a sweep there and back: two bars, faster than LASER_PERIOD
+			TiltBeats = 16,       -- beats for a tilt up and back (between LASER_RISE and LASER_TILT, never down)
+			ChaseSteps = 1,       -- the beam patterns' steps a beat
+			PulseBeats = 0.5,     -- beats a fired beam takes to fall (an exponential's time constant)
+			LowFireBeats = 0,     -- between drops: a single beam every this many beats; 0 keeps the fan dark there
+			DropFanBeats = 4,     -- beats after a drop the whole fan fires on each beat, before the phrase's pattern
+			FlashEvery = 2,       -- the heads and strobes flash every this many beats from a drop...
+			FlashBeats = 16,      -- ...through this many beats of it: 4 bars
+			RampDoublings = 2,    -- times the build's chase doubles its speed on the way into the drop
+		},
+		Event = {
+			LaserWidth = 2,
+			LaserT = Kit.Detail.LASER_T / 4,
+			LaserBrightness = 2,
+			SweepScale = 2,
+			SweepBeats = 4,       -- one bar
+			TiltBeats = 8,
+			ChaseSteps = 2,       -- two steps a beat
+			PulseBeats = 0.35,
+			LowFireBeats = 4,     -- a single beam each bar between drops
+			DropFanBeats = 8,
+			FlashEvery = 1,       -- every beat (FLASH_MAX_RATE still caps it)
+			FlashBeats = 32,      -- a whole phrase
+			RampDoublings = 2,
+		},
+	},
+	-- HaloShow's values (the overhead loop's patterns): its shared ones, and Levels as above
+	Halo = {
+		-- the patterns over the chase, one each phrase in this order (HaloShow.PATTERNS: all, halves, alternate,
+		-- quarters, rings, sparkle); "all" first, so phrase 0, the first drop's, shows the chase whole
+		Patterns = "all,halves,alternate,quarters,rings,sparkle",
+		RingLag = 0.5,        -- lobe spacings each ring's chase runs behind the one outside it: the rings interleave
+		SparkleShare = 0.3,   -- the share of the segments sparkle lights each beat: scattered, the chase still reads
+		PumpCurve = 2,        -- the power a drop's beat pump falls by over its beat: a punch, then most of the beat calm
+		BuildSpeed = 4,       -- the build's chase reaches this many times its rate on the drop: two doublings, as the
+		                      -- lasers' RampDoublings
+		BuildCurve = 2,       -- the power the build's crests climb to full by: slow at first, rushing into the drop
+		PeakFlash = 1,        -- a peak drop's flash: the whole loop to full
+		PeakHold = 2,         -- a peak drop's flash lasts this many times a drop's
+		BlackBeats = 4,       -- a break's blackout before its ember: one bar
+		EmberBeats = 4,       -- beats the break's ember takes to fade in: one bar
+		Levels = {
+			Rave = {
+				Lobes = 2,        -- bright lobes round each ring: two, opposite
+				Sharp = 2,        -- the lobes' sharpness (a raised cosine's power): soft-edged
+				Rate = 0.5,       -- lobe spacings the chase steps a beat: a lobe crosses a spacing every two beats
+				Lift = 0.5,       -- a crest lifts the swell this share of the way to full
+				Floor = 0.35,     -- a trough's glow, a share of the swell: the loop never goes dark between lobes
+				MaskFloor = 0.5,  -- an unlit segment of the phrase's pattern glows at this share of its chase
+				Pump = 0.15,      -- a drop's beat pump, of the way to full: a gentle kick
+				Flash = 0.7,      -- a drop's flash, of the way to full: under a peak's
+				FlashDecay = 1,   -- beats, a drop's flash's time constant: gone in about a bar
+				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
+			},
+			Event = {
+				Lobes = 3,
+				Sharp = 4,        -- tighter lobes: more contrast
+				Rate = 1,         -- a spacing a beat: twice Rave's
+				Lift = 1,         -- crests at full
+				Floor = 0.15,     -- deeper troughs
+				MaskFloor = 0.25,
+				Pump = 0.3,
+				Flash = 0.9,
+				FlashDecay = 1.5,
+				Ember = 0.1,      -- a darker break
+			},
+		},
+	},
+}
+do
+	local R, D, C = Kit.ClubLife.Rave, Kit.Detail, Kit.ClubLife.Client
+	for level, L in R.Levels do
+		-- the fan's half and the sweep stay inside a quarter turn of the aim, so no beam turns back toward the DJ
+		assert(D.LASER_FAN / 2 + D.LASER_SWEEP * L.SweepScale < 90,
+			"Kit.ClubLife.Rave.Levels." .. level .. ".SweepScale: the sweep turns a beam past a quarter turn")
+		assert(L.LaserT >= 0 and L.LaserT < D.LASER_T, "Kit.ClubLife.Rave.Levels." .. level .. ".LaserT: not stronger")
+	end
+	-- the published attributes: plain values as they are, the hard tracks comma-joined
+	local function publish(prefix, t)
+		for name, value in t do
+			if type(value) ~= "table" then
+				C[prefix .. name] = value
+			end
+		end
+		for level, L in t.Levels do
+			for name, value in L do
+				C[prefix .. level .. "_" .. name] = value
+			end
+		end
+	end
+	publish("Rave_", R)
+	publish("RaveHalo_", R.Halo)
+	C.Rave_Hard = table.concat(R.Hard, ",")
+end
+do
+	-- the loop's levels: Event at least as strong as Rave in every way, a peak's flash over both levels' drop flashes
+	local H = Kit.ClubLife.Rave.Halo
+	local rave, event = H.Levels.Rave, H.Levels.Event
+	for _, name in { "Lobes", "Sharp", "Rate", "Lift", "Pump", "Flash", "FlashDecay" } do
+		assert(event[name] >= rave[name], "Kit.ClubLife.Rave.Halo.Levels.Event." .. name .. ": under Rave's")
+	end
+	for _, name in { "Floor", "MaskFloor", "Ember" } do
+		assert(event[name] <= rave[name], "Kit.ClubLife.Rave.Halo.Levels.Event." .. name .. ": over Rave's")
+	end
+	for level, L in H.Levels do
+		for _, name in { "Lift", "Floor", "MaskFloor", "Pump", "Flash", "Ember" } do
+			assert(L[name] >= 0 and L[name] <= 1, "Kit.ClubLife.Rave.Halo.Levels." .. level .. "." .. name .. ": not 0..1")
+		end
+		assert(H.PeakFlash > L.Flash, "Kit.ClubLife.Rave.Halo.PeakFlash: not over Levels." .. level .. ".Flash")
+	end
+	assert(H.PeakFlash <= 1 and H.PeakHold >= 1 and H.BuildSpeed >= 1,
+		"Kit.ClubLife.Rave.Halo: PeakFlash over full, or PeakHold or BuildSpeed under 1")
+end
+
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
 -- lobbies' doors, one dispatch per bank (studio/lifts/Dispatch.luau), run by ServerScriptService.DalbitLifts (Lifts,
 -- started by LiftServer; LiftBuild builds the cars, call panels and landing displays into Workspace.DalbitLifts at

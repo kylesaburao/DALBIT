@@ -383,6 +383,19 @@ RunService.RenderStepped:Connect(function(dt)
 	-- reduce motion, this player's (the player attribute ClubLife's ReduceMotion names)
 	local calmName = life and life:GetAttribute("ReduceMotion")
 	local calm = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
+	-- ---- rave hook (begin) ----
+	-- The rave (README "ECLIPSE rave"): while ReplicatedStorage.DalbitClub.RaveRig asks for the rig (the rig attribute
+	-- ClubLife's Rave_Own names, set on this client only), this script leaves the lasers, the halo's glow and the corona
+	-- to it and answers on the rig attribute Rave_Yield names; the heads and strobes flash, as on a drop (within
+	-- FlashMaxRate), while RaveRig sets the one Rave_Flash names. Unasked, every line below runs as without this block.
+	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
+	local flashName = life and life:GetAttribute("Rave_Flash")
+	local raving = ownName ~= nil and rig:GetAttribute(ownName) == true
+	if yieldName and (rig:GetAttribute(yieldName) == true) ~= raving then
+		rig:SetAttribute(yieldName, raving)
+	end
+	local raveFlash = raving and flashName ~= nil and rig:GetAttribute(flashName) == true
+	-- ---- rave hook (end) ----
 	local holdDrops, holdPeaks = false, false
 	if music and music:GetAttribute("PausedAt") ~= nil then
 		-- the staff's pause: the reader is not stepped, so it fires nothing while the track holds and carries on from
@@ -429,6 +442,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- the burst: a drop (or a mapped drop's rise), or a peak (the lasers fire on it)
 	local burst = clock < dropUntil or clock < peakUntil or clock < rampUntil
 	local down = cue == "Strobe" or (cue == "Music" and clock < dropUntil)
+	down = down or raveFlash -- rave hook
 	-- the flashes: none with reduce motion on, the heads holding their wash instead
 	local strobing = down and not calm
 	if strobing and clock - lastFlash >= flashGap then
@@ -621,6 +635,7 @@ RunService.RenderStepped:Connect(function(dt)
 			w.light.Brightness = ledBright * ledGlow * lift
 		end
 	end
+	if raving then fanT = nil else -- rave hook
 	-- the lasers: the fan from above
 	local tr = 1 - (1 - laserT) * (1 - math.cos(TURN / 2 * fan)) / 2
 	local fade = tr ~= fanT and NumberSequence.new(tr)
@@ -658,11 +673,13 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	end -- rave hook
 	-- the north glass: a wave chasing along its lines
 	for _, q in lines do
 		local on = glow * (1 + math.cos(TURN * (t / glassChase - q[2] / lineCount))) / 2
 		q[1].Transparency = dim * (1 - on)
 	end
+	if not raving then -- rave hook
 	-- the halo's glow: from glowMin of full to full as the swell runs from levelLo to levelHi
 	local haloGlow = breath
 	for _, p in glows do
@@ -676,6 +693,7 @@ RunService.RenderStepped:Connect(function(dt)
 	for _, l in coronaLights do
 		l.Brightness = coronaBright * coronaOn
 	end
+	end -- rave hook
 	-- the light under the flush door (it streams in with HWA, so it may not be here yet)
 	local leak = script.Door.Value
 	if leak then
