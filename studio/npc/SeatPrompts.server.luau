@@ -30,7 +30,7 @@
 -- between the check and the sit) Seat:Sit. A
 -- bench seat with no near place to stand (SeatGroups.bench: a booth seat closed by the glass) is sat at its bench's open
 -- end and slid along to it with the NPCs' NpcWalk.slide, over Kit.Npc.SlideTime, when every seat on the way is empty
--- and unreserved (SeatPrompt.pathFree); otherwise the player is sat on it directly. The bench lookup's cfg is
+-- and unreserved, a player hold counting as free (SeatPrompt.pathFree with HostRules.isPlayerHold); otherwise the player is sat on it directly. The bench lookup's cfg is
 -- SeatPrompt.benchCfg(Kit.Npc) (every field NpcWalk and SeatGroups read on that path; studio/npc/tests/kit.luau checks
 -- them); a seat whose bench lookup throws (geometry it cannot resolve) is warned about once and sat on directly from
 -- then on. The slide claims its target seat
@@ -185,7 +185,7 @@ local function sit(player, seat)
 			warn("SeatPrompts: bench for " .. seat:GetFullName() .. " (sat on directly from now on): " .. tostring(found))
 		end
 	end
-	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid) then bench.from else seat
+	local from = if bench and SeatPrompt.pathFree(bench.path, humanoid, HostRules.isPlayerHold) then bench.from else seat
 	from:Sit(humanoid)
 	if from == seat then
 		return

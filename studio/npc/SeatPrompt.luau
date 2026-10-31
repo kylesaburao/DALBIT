@@ -15,9 +15,9 @@
 --   SeatPrompt.ignore(seat, bodies, boundaries) -- what a press's line of sight to the seat leaves out: bodies (a
 --                                        -- list: every character and NPC folder) and the seat's furniture
 --   SeatPrompt.within(from, to, limit)   -- whether two points (X, Y, Z) are at most limit apart
---   SeatPrompt.pathFree(path, humanoid)  -- whether a bench slide along path (SeatGroups.bench's, from the open end to
---                                        -- the seat) passes no one: every seat on it empty or humanoid's and free in
---                                        -- Claims
+--   SeatPrompt.pathFree(path, humanoid, open?) -- whether a bench slide along path (SeatGroups.bench's, from the open
+--                                        -- end to the seat) passes no one: every seat on it empty or humanoid's and
+--                                        -- free in Claims, or held by an owner open(owner) passes (a player hold)
 --   SeatPrompt.nearCall(point, calls, clear) -- whether a seat's prompt point is within clear (Kit.Seats.CallClear) of
 --                                        -- any lift call prompt's point in calls (a list), so the call keeps its key
 --   SeatPrompt.offered(seat, point, calls, clear, open?) -- whether a seat's prompt is enabled and a press on it is
@@ -60,9 +60,10 @@ function SeatPrompt.within(from, to, limit: number): boolean
 	return dx * dx + dy * dy + dz * dz <= limit * limit
 end
 
-function SeatPrompt.pathFree(path: { any }, humanoid: any): boolean
+function SeatPrompt.pathFree(path: { any }, humanoid: any, open: ((any) -> boolean)?): boolean
 	for _, s in path do
-		if (s.Occupant ~= nil and s.Occupant ~= humanoid) or Claims.owner(s) ~= nil then
+		local owner = Claims.owner(s)
+		if (s.Occupant ~= nil and s.Occupant ~= humanoid) or (owner ~= nil and not (open ~= nil and open(owner))) then
 			return false
 		end
 	end
