@@ -3,8 +3,11 @@
 -- Workspace.Dalbit, the services the runtime touches stubbed (no players; a Heartbeat stepped on a simulated server
 -- clock; BindableEvent, RemoteEvent and ProximityPrompt as plain signals; GetPartBoundsInBox empty), then the service
 -- lift's round trip: its state attributes and landing leaves, ServiceLift.stand, a load refused while the car is shut
--- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; the cars' numbers; and a passenger hall
--- call up from 150 (its panel's prompt for that way), locked to a car on the Halls lamps and answered by it.
+-- (it calls the car), the load at 151, the ride, Arrived at 150, the unload; the cars' numbers; a passenger hall
+-- call up from 150 (its panel's prompt for that way), locked to a car on the Halls lamps and answered by it; and an NPC
+-- rider's ticket on the service car (Lifts.depart with its bank, driven in a coroutine on the simulated clock: the
+-- module's task.wait yields and its os.clock is that clock) from 151 to 150, a tray loaded at the same stop riding
+-- with it.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
@@ -52,6 +55,12 @@ local InstanceProxy = { new = function(cls, parent)
 	end
 	return realNew(cls, parent)
 end }
+-- task.wait yields a coroutine the test drives (drive, below); elsewhere it returns at once, as the mock's
+local taskProxy = setmetatable({ wait = function()
+	if coroutine.isyieldable() then
+		coroutine.yield()
+	end
+end }, { __index = env.task })
 -- the scripts' folder: script.Parent:WaitForChild(name) -> a marker the custom require loads
 local loaded = {}
 local folder = { WaitForChild = function(_, name) return { __module = name } end }
@@ -61,7 +70,8 @@ local function req(m)
 		if loaded[name] == nil then
 			local f = assert(loadstring(srcs[name], name))
 			setfenv(f, setmetatable({ script = { Parent = folder }, game = gameProxy, Instance = InstanceProxy,
-				require = req, OverlapParams = { new = function() return {} end } }, { __index = env }))
+				require = req, OverlapParams = { new = function() return {} end }, task = taskProxy,
+				os = setmetatable({ clock = function() return clock end }, { __index = os }) }, { __index = env }))
 			loaded[name] = f()
 		end
 		return loaded[name]
@@ -173,6 +183,68 @@ check(halls:GetAttribute("East_150_" .. L.Ways[1]) == nil, "the East bank's lamp
 step(L.Dwell + L.RideNear + 2 * L.SlideTime)
 check(cars[locked]:GetAttribute("Floor") == "150", "that car answered the 150 call")
 check(halls:GetAttribute(lamp) == nil, "the lamp went out as it opened")
+
+-- ---------------------------------------------------------------- a service rider
+-- 6b2's server riding to 181 (6b design decision 27) on the service car's floors here: Lifts.depart with the service
+-- bank from 151 to 150, a tray loaded during the boarding hold
+-- runs fn(...) (what: its name) in a coroutine, stepping the world a Scan between resumes, till it returns (limit
+-- simulated seconds at most); its results
+local function drive(what, limit, fn, ...)
+	local co = coroutine.create(fn)
+	local res = table.pack(coroutine.resume(co, ...))
+	local t1 = clock + limit
+	while res[1] and coroutine.status(co) == "suspended" and clock < t1 do
+		step(L.Scan)
+		res = table.pack(coroutine.resume(co))
+	end
+	check(res[1] and coroutine.status(co) == "dead", what .. " returned within " .. limit .. " s")
+	return table.unpack(res, 2, res.n)
+end
+local limit = 2 * (L.Dwell + L.RideNear + 2 * L.SlideTime) -- the test's own: a car's whole round trip
+local svcDoors = Lifts.serviceDoors(Kit.Plan, L)
+local svcCab = Lifts.serviceShaft(Kit.Plan, L).inner
+step(limit) -- the service car shut and idle after the trays' round trip
+check(st:GetAttribute("Floor") == "150" and st:GetAttribute("DoorState") == "Closed", "the service car shut at 150")
+local riderLamp = L.hallName(S.Bank, "151", -1)
+local departing = coroutine.create(Lifts.depart)
+local ok, ticket = coroutine.resume(departing, "151", 1, limit, "150", S.Bank)
+check(ok and coroutine.status(departing) == "suspended", "depart waits for the service car")
+step(L.Scan)
+check(halls:GetAttribute(riderLamp) == S.CarName, "its call down at 151 lit on the service bank, locked to the car")
+check(Lifts.assignedCar("151", -1) == nil, "assignedCar never answers for the service bank")
+local t1 = clock + limit
+while ok and coroutine.status(departing) == "suspended" and clock < t1 do
+	step(L.Scan)
+	ok, ticket = coroutine.resume(departing)
+end
+check(ok and type(ticket) == "table" and ticket.car == S.CarName and #ticket.spots == 1,
+	"the ticket: the service car, one spot")
+check(st:GetAttribute("Floor") == "151" and st:GetAttribute("DoorState") == "Open" and ticket.holding(),
+	"the car open at 151, its doors held for the step in")
+local spot = ticket.spots[1]
+check(math.abs(spot.Position.X - (svcCab[1] + L.Step)) < 1e-6
+	and math.abs(-spot.Position.Z - svcDoors["151"].mid) < 1e-6 and spot.LookVector.X > 0.99,
+	"the spot inside the cab, Step past the west door line, on the door's middle, facing in (east)")
+check(ticket.aboard(spot.Position) and not ticket.gone(), "the spot is aboard; the car not gone")
+local t2 = tray("T2")
+check(SL.load("151", "150", t2, "t2") == true, "a tray loaded at the same stop")
+step(L.Scan)
+check(ticket.holding() and st:GetAttribute("Calls") == "150", "the hold kept; the tray's car call to 150 lit")
+step(L.Dwell + L.SlideTime)
+check(st:GetAttribute("DoorState") == "Open" and ticket.holding(), "the doors held past their dwell")
+drive("close", limit, ticket.close)
+check(ticket.gone() and not ticket.holding(), "close: the hold ended, the doors shut or the car riding")
+check(drive("landed", limit, ticket.landed, limit) == true, "landed at 150")
+check(st:GetAttribute("Floor") == "150" and ticket.exiting(), "the car standing open at 150")
+local exit = ticket.exits[1]
+check(#ticket.exits == 1 and math.abs(exit.Position.X - svcDoors["150"].mid) < 1e-6
+	and math.abs(-exit.Position.Z - (Kit.Plan.CORE[4] + L.FrontStep)) < 1e-6 and exit.LookVector.Z < -0.99,
+	"the exit in front of 150's north door, FrontStep out, facing the hall (north)")
+step(L.SlideTime + L.Scan)
+check(table.find(arrivedLog, "t2@150") ~= nil, "Arrived t2 at 150")
+check(SL.unload("t2") == t2 and t2.Parent == nil, "unload t2 at 150")
+step(limit)
+check(halls:GetAttribute(riderLamp) == nil and st:GetAttribute("DoorState") == "Closed", "the call out; the car shut")
 
 -- ---------------------------------------------------------------- the client
 -- LiftClient (studio/lifts/client) on the same mock, over the server's built world and state: one local player, a

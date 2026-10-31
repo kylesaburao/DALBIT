@@ -10,8 +10,12 @@
 - TestPlace (a5-b1 0b1e6b91, Sonnet subagents): every place laid at the 2-, 4- and 6-tops, the sobans (the west one
   with its SobanSetting registered) and the terrace; nothing missing; a delivered meat plate's nearest corner 2.04 or
   more from a Large pan's centre (rim edge 1.39). Captures in docs/food-captures/a5/ (item22-*).
-- Not covered there: the trench sections (TestPlace's build has no SettingOf marks) and flair (no 6c system in
-  TestPlace); both come with a MOONLIGHT Play check.
+- MOONLIGHT Play check (main 239b5406, a Sonnet subagent): a real sitting at GrillTable_100_229 laid the diner's place
+  and the centre (12 entries, Plate and SojuGlass with the seat, 111 of 114 empty-setting parts hidden, the number
+  kept); a thick 8-piece meat plate from Setting.spot on Large GrillTable_80_229 sat 2.93 from the pan's centre at its
+  nearest point (rim edge 1.392); trench sections Communal_1 (4 stools: 4 places, 6 banchan) and Communal_11 (2 stools:
+  2 places, 3 banchan) all laid; no Setting, TableItems or TableDetail warnings. Captures docs/food-captures/a5/
+  moonlight-*.png. Flair waits for 6c in MOONLIGHT (no flair system there yet).
 
 ## How the layout works
 Each grill's top is searched as a grid (Kit.Food.Setting.Pitch) round the grill, nearest first; a circle is free when
