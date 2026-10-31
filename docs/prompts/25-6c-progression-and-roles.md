@@ -71,3 +71,11 @@ Answers (2026-10-31)
    the director. The director then restarts 34872 right after the merge and asks the user to
    reconnect MOONLIGHT. The test-place checkouts can't fast-forward past a delete, so the
    director handles them at the same time.
+3. STAFF and the shop (the user, 2026-10-31: "users with STAFF access should be able to use all
+   shop items without buying"): a player with STAFF access (the admin STAFF panel's grant, not
+   clocked-in shift roles) can equip and use every catalogue item for free while they have
+   access: wearables, table flair, the 10 moves and emotes, and bought titles. Nothing is
+   undimmed in DANCE or the emote wheel. These items are not written to their profile as owned,
+   and no MOON is spent, so revoking STAFF takes them away again. Earned things stay earned
+   (UMBRA's title, celebrity cards and the album). GIFT still costs the giver MOON, so staff
+   can't mint free gifts.

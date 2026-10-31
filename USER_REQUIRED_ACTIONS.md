@@ -11,13 +11,14 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+| What | For | Where | Ids go to |
+|---|---|---|---|
+| Upload 10 shop dances and emotes (on main since e1813c5), in this order: Tutting, Waacking, ShuffleKick, HeelTurn, SteelStomp, HardstyleKick, FingerHeart, CapFlick, DeepBow, CheersToAll. Contact sheets: `docs/detail-notes/6c/anim-sheets/` | 6c (brief 25) | MOONLIGHT's `ServerStorage.DalbitAnims.Shop` | builder5 (send the director each name and id) |
 
 ## Coming (not ready yet)
 
 | What | For | Where it will be | Ids go to |
 |---|---|---|---|
-| Upload 10 shop dances and emotes: TUTTING, WAACKING, SHUFFLE KICK, HEEL TURN, STEEL STOMP, HARDSTYLE KICK, FINGER HEART, CAP FLICK, DEEP BOW, CHEERS TO ALL | 6c (brief 25) | `ServerStorage.DalbitAnims.Shop` | builder5 |
 | Create the Roblox badge UMBRA FOUND in the Creator Hub (MOONLIGHT's experience). Name: UMBRA FOUND. Description: "You found the bar behind the bookcase. Welcome to the shadow." Icon: a brass keyhole in a walnut panel on black (the icon image is yours to make or have made) | 6c (brief 25, decision 30) | Creator Hub, the experience's Badges | builder5 (the badge id) |
 
 ## Done
