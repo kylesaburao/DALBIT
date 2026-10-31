@@ -836,6 +836,46 @@ test("NpcBody.gait: a taller rig strides further, so its rate and run threshold 
 	near(rate, 1, "rate at the run's stride times the height scale")
 end)
 
+test("NpcBody.facing: toward straight over feet gives an unturned CFrame, never lookAt's NaN", function()
+	-- stand-ins for Roblox's Vector3 (equal by value) and CFrame (lookAt NaN from a point to itself, as Roblox's is)
+	local V = {}
+	V.__index = V
+	V.__eq = function(a, b)
+		return a.X == b.X and a.Y == b.Y and a.Z == b.Z
+	end
+	local function v3(x, y, z)
+		return setmetatable({ X = x, Y = y, Z = z }, V)
+	end
+	local stubs = {
+		Vector3 = { new = v3 },
+		CFrame = {
+			new = function(p)
+				return { at = p, look = v3(0, 0, -1) }
+			end,
+			lookAt = function(p, t)
+				local d = v3(t.X - p.X, t.Y - p.Y, t.Z - p.Z)
+				local len = math.sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z)
+				return { at = p, look = v3(d.X / len, d.Y / len, d.Z / len) }
+			end,
+		},
+	}
+	local env = getfenv(NpcBody.facing)
+	local saved = { Vector3 = rawget(env, "Vector3"), CFrame = rawget(env, "CFrame") }
+	env.Vector3, env.CFrame = stubs.Vector3, stubs.CFrame
+	local ok, err = pcall(function()
+		local feet = v3(10, 2, 30)
+		local cf = NpcBody.facing(feet, v3(10, 5, 30)) -- a seat's middle straight over its base
+		truthy(cf.look.X == cf.look.X and cf.look.Z == cf.look.Z, "NaN facing straight over feet")
+		eq(cf.at, feet, "not at feet")
+		cf = NpcBody.facing(feet, v3(10, 9, 40)) -- toward a point off to the side: looks along the floor at it
+		eq(cf.look, v3(0, 0, 1), "not looking along the floor toward the point")
+	end)
+	env.Vector3, env.CFrame = saved.Vector3, saved.CFrame
+	if not ok then
+		error(err, 0)
+	end
+end)
+
 -- ---------------------------------------------------------------- an evening, simulated
 -- The pure modules together over three hours of server time at 1 s steps: parties arrive, are seated by Seating,
 -- served by servers through Service, and leave; players arrive in the second hour and take tables. The runtime's
