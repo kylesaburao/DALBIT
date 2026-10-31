@@ -6,11 +6,15 @@
 -- The luau CLI has no file IO and the kit's sources outgrow the command line, so a driver bundles them with this file:
 -- run from the repo root:
 --   python3 studio/gates/tests/build_mock_test.py
--- (the driver passes the sources of studio/build/*.luau and studio/build/Build/*.luau, keyed by their paths under
--- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
--- folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights per light name,
--- and Build.slice's; errors on any constructor failure.
-local SOURCES = ...
+-- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau, keyed
+-- by their paths under studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the
+-- parts per system folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights
+-- per light name, and Build.slice's; errors on any constructor failure.
+-- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
+-- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
+-- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
+-- this chunk's.
+local SOURCES, EXTRA = ...
 
 -- ---------------------------------------------------------------- Vector3
 local V3 = {}
@@ -202,6 +206,38 @@ function CFrame.fromMatrix(pos, vx, vy, vz)
 end
 CFrame.identity = CFrame.new()
 
+-- ---------------------------------------------------------------- Enum and Color3
+-- Enum: every path is an enum item standing for itself; its Name is the last segment, as an EnumItem's (Enum.Material.Glass
+-- is "Glass"), and tostring gives the whole path.
+local function proxy(path)
+	return setmetatable({ Name = string.match(path, "([^%.]+)$") }, {
+		__index = function(t, k)
+			local v = proxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+		__tostring = function()
+			return path
+		end,
+	})
+end
+local Enum = proxy("Enum")
+-- Color3 with ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
+local Color3Methods = { __index = { ToHex = function(c)
+	local function channel(v)
+		return math.floor(math.clamp(v, 0, 1) * 255 + 0.5)
+	end
+	return string.format("%02x%02x%02x", channel(c.R), channel(c.G), channel(c.B))
+end } }
+local Color3 = {
+	new = function(r, g, b)
+		return setmetatable({ R = r, G = g, B = b, __kind = "Color3" }, Color3Methods)
+	end,
+	fromRGB = function(r, g, b)
+		return setmetatable({ R = r / 255, G = g / 255, B = b / 255, __kind = "Color3" }, Color3Methods)
+	end,
+}
+
 -- ---------------------------------------------------------------- Instances
 local BASEPART = { Part = true, Seat = true, WedgePart = true, UnionOperation = true, SpawnLocation = true,
 	CornerWedgePart = true, TrussPart = true, VehicleSeat = true, MeshPart = true }
@@ -242,6 +278,12 @@ Inst.__index = function(o, k)
 		return c and c.p or V3.new(0, 0, 0)
 	elseif k == "Anchored" or k == "Locked" or k == "Enabled" or k == "Disabled" then
 		return false
+	elseif k == "Shape" and methods.IsA(o, "Part") then -- Part, Seat and SpawnLocation have a Shape
+		return Enum.PartType.Block
+	elseif k == "Material" and BASEPART[o.ClassName] then
+		return Enum.Material.Plastic
+	elseif k == "Color" and BASEPART[o.ClassName] then
+		return Color3.fromRGB(163, 162, 165) -- Medium stone grey, a new part's color
 	elseif k == "Transparency" or k == "Reflectance" then
 		return 0
 	elseif k == "CanCollide" or k == "CanTouch" or k == "CastShadow" or k == "Shadows" then
@@ -437,20 +479,6 @@ local Instance = { new = function(cls, parent)
 	return o
 end }
 
-local function proxy(path)
-	return setmetatable({ Name = path }, {
-		__index = function(t, k)
-			local v = proxy(path .. "." .. tostring(k))
-			rawset(t, k, v)
-			return v
-		end,
-		__tostring = function()
-			return path
-		end,
-	})
-end
-local Enum = proxy("Enum")
-
 local services = {}
 local game = new("DataModel")
 game.Name = "game"
@@ -476,14 +504,6 @@ local function ctor(kind)
 		return { __kind = kind, ... }
 	end }
 end
-local Color3 = {
-	new = function(r, g, b)
-		return { R = r, G = g, B = b, __kind = "Color3" }
-	end,
-	fromRGB = function(r, g, b)
-		return { R = r / 255, G = g / 255, B = b / 255, __kind = "Color3" }
-	end,
-}
 
 local function typeOf(v)
 	if type(v) == "table" then
@@ -597,6 +617,15 @@ root.Name = "Building"
 local ok, err = xpcall(Build.building, debug.traceback, root)
 if not ok then
 	table.insert(failures, "Build.building: " .. tostring(err))
+end
+if EXTRA then
+	if #failures > 0 then
+		error("FAILED: " .. table.concat(failures, "\n"))
+	end
+	local harness = assert(loadstring(EXTRA.harness, "harness"))
+	setfenv(harness, setmetatable({}, { __index = env }))
+	return harness({ root = root, methods = methods, env = env, requireModule = requireModule, kit = kit,
+		BASEPART = BASEPART, Enum = Enum }, EXTRA.gate)
 end
 local parts, lights, shadowed = count(root)
 print(string.format("Building%s: %d parts, %d lights, %d shadowed", ok and "" or " (incomplete)", parts, lights,
