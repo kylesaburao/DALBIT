@@ -311,20 +311,84 @@ every studio/build change on main since the last live build.
 Play check: every surface class has its device and the right access (member or anyone); the tablet
 screen states. Captures: a tablet on a stand at a bar and a lounge.
 
-## Dependencies and bottlenecks
+## Work order: maximum parallelism, with 6c2 alongside
 
-- 6b3-0 blocks every merge, though offline groundwork can start against its draft.
-- The critical path is 6b3-B and 6b3-C. 6b3-A and 6b3-E build against stubs and test against B and C.
-- 6b3-D's NPC walk feeds 6b3-E.
-- 6b3-F's devices need 6b2's TabletPlace anchors on main, and its Build waits for a MOONLIGHT turn
-  (serial).
-- The user's uploads (sounds, animations) gate those effects. Ship stand-ins named in Kit until the ids
-  arrive.
-- SPILL's debit needs 6c1's profile on main.
-- Two-diner checks need the scripted second participant.
-- Shared files have one owner each: Eat and Interact belong to B, Grill to C, Life.server to E, and
-  FoodModels and Setting to F, with Setting confirmed at dispatch against brief 22's owner. Changes go
-  through the owner.
+The user, 2026-10-31: "restructure the work order to permit maximum parallelization possible, and identify
+where the chokepoints and contracts lie." 6b3 and 6c2 (shifts and social, `docs/prompts/25-6c-progression-and-roles.md`,
+offline build on origin/6c2-builder5) run side by side; 6c2 doesn't depend on 6b3.
+
+**Wave 0, at session start.** Nothing below waits on anything else:
+- 6b3-0 CONTRACTS (writes C1 to C8 below).
+- 6b3-C GRILL V2 AND STEW: pure Luau, offline. It owns the Grill v2 record, so it drafts contract C4
+  itself and publishes it into 6b3-0's section.
+- 6b3-D TIPSY: the pure level machine and its offline tests. It drafts C5.
+- 6b3-F, models only: the new dishes, glasses, water bottle, scrap dish and tablet stand, plus the sound
+  and animation lists to the director for USER_REQUIRED_ACTIONS on day one, so the user's uploads start
+  early.
+- 6c2-S SEAMS, independent of each other and of 6b3:
+  - the player-mixed drink's tint (FoodModels' owner, coordinated with 6b3-F);
+  - Playlists.queue and MusicSync reading SoundSync.Crossfade (the sound owner);
+  - ClubLife reading PlayerDj, a cheer on Hype, and ClubShakeScale into Kit (the club owner).
+- 6c2-T: the 6c2 owner's test-place check of the offline build, with the seams stubbed.
+- On request only: brief 32 (whole-codebase review) on idle capacity, and the sign-spacing rebuild if the
+  user approves builder3's list.
+
+**Wave 1, once C1 to C8 are signed off:**
+- 6b3-B EAT V2;
+- 6b3-A HAND CLIENT (offline against the draft since wave 0; it integrates now);
+- 6b3-E NPC DINING;
+- 6b3-F DEVICES AND SPOTS;
+- 6c2's merge of anything touching the job registry or the drink in hand (C6, C3).
+
+**Wave 2, integration:**
+- the per-task Play runs;
+- the MOONLIGHT turns, serial: 6c2's turn, then 6b3-F's, then the sign-spacing rebuild if approved;
+- the combined meal run;
+- GO.
+
+### Contracts (where the tasks meet)
+
+| # | Contract | Writer | Readers | Blocks |
+|---|---|---|---|---|
+| C1 | Spot schema: every placeable spot, its capacity, what it accepts, its table and class | 6b3-0 | A, B, E, F | B, A's integration, F's spots |
+| C2 | Hand intent protocol and the hand's replication rate | 6b3-0 | A, B | A's integration, B |
+| C3 | Held state, including a drink in hand: one model for 6b3's pour-hold, 6c2's player bartender, and dancing with a drink in ECLIPSE | 6b3-0, with the 6c2 owner | B, E, 6c2, club | B, 6c2's bar work |
+| C4 | Grill v2 piece record: cuts, last placer, flare-ups, grate dirt | 6b3-C (drafted in wave 0) | B, E, A's visuals | B's grill acts, E's routine |
+| C5 | Tipsy events and levels | 6b3-D (drafted in wave 0) | B (the drink source), E (the NPC walk), A (none) | E's tipsy walk |
+| C6 | Job registry: the new kinds (TrayCarry, WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable), each takeable by a clocked-in player | 6b3-0, with the 6c2 owner | E, 6c2 shifts | E's jobs, 6c2's job merge |
+| C7 | MOON hooks: CHEF +10, SPILL -5 (a debit, never below 0) | 6b3-0, with the 6c1 profile owner | B, C | B's CHEF and SPILL only |
+| C8 | Tablet and table class API: isMember, an Open table's reach, the screen-state attribute, device anchors; 6c2's HOST desk reads the same membership | 6b3-0 | F, B, menu, 6c2's host desk | F's devices |
+
+The HostDesk contract between 6c2 and brief 29 is already agreed (setPicker, isHost, openHost, pending,
+freeTables, assign); C8 must stay consistent with it.
+
+### Chokepoints
+
+1. **Contract sign-off (C1, C2, C3, C6, C8).** It's the one gate for every wave 1 merge. Keep wave 0
+   short: the 6b3-0 owner writes first and the others reply within their own wave 0 work.
+2. **6b3-B and 6b3-C, the critical path.** Everyone's Play runs test against them. C starts in wave 0 for
+   this reason.
+3. **MOONLIGHT turns are serial:** 6c2's turn, 6b3-F's turn, and the optional sign-spacing rebuild. Order
+   them by readiness; the director releases one at a time.
+4. **The director's own serial work:** checkout moves and Rojo restarts.
+5. **Test places:** five for about eight streams. Suggested split:
+   - TestPlace: 6b3-B with 6b3-C (and later the combined run);
+   - TestPlace2: 6b3-A;
+   - TestPlace3: 6b3-E;
+   - TestPlace4: 6c2;
+   - TestPlace5: 6b3-F, with 6b3-D's checks riding on it.
+6. **The user:** uploads (requested on day one), answers, saves, reconnects and the publish. Ship stand-ins
+   named in Kit until upload ids arrive.
+7. **Shared files**, one owner each:
+   - Eat and Interact: B;
+   - Grill: C;
+   - Life.server, Staff, Service and Kitchen: E (6c2's shift code sends its changes through E);
+   - FoodModels and Setting: F, with Setting confirmed at dispatch;
+   - Playlists and MusicSync: the sound owner;
+   - ClubLife: the club owner.
+8. **External prerequisites already met by this session's turns:** 6b2's TabletPlace anchors (F's
+   devices) and 6c1's profile on main (C7). Confirm both are on main before wave 1.
+9. **Two-diner checks** need the scripted second participant.
 
 ## Stopping condition
 
