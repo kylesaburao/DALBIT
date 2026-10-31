@@ -1088,12 +1088,12 @@ Kit.Atmosphere.Staff = {
 	                                                 -- group service fails
 }
 
--- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look and spacing are
--- the dance HUD's own (ReplicatedStorage.ClubLife, Kit.ClubLife.Client); its chips are the cues themselves, in
--- these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a row; the other
--- sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's full width. The
--- teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too. TIME, RAIN and
--- TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
+-- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
+-- kit's (Kit.Display); its spacing is the dance HUD's (set from Kit.ClubLife.Client below it); its chips are the cues
+-- themselves, in these orders (each comma-joined, as Kit.ClubLife.Client.Dances). The jumps fill KeyColumns to a
+-- row; the other sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's
+-- full width. The teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too.
+-- TIME, RAIN and TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
 	                -- rain cues' one row
@@ -4862,6 +4862,15 @@ Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
 Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
+-- the sky panel's spacing and scale (published on SkySync's Panel): the dance HUD's, as its disc stands directly above
+-- the dance disc and its panel opens the same way; its look is the house UI kit's (Kit.Display)
+for _, name in {
+	"Grid", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight",
+	"ChipPaddingX", "ChipTextSize", "LabelTextSize", "LabelHeight", "CornerRadius", "FadeTime", "Tracking",
+	"DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale",
+} do
+	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
+end
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
 -- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
@@ -4977,6 +4986,8 @@ Kit.Lifts = {
 	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
 	                            -- over a down button, the up one left off the top floor and the down one off the bottom
 	                            -- floor; the bank's one hall call has no direction, so both light while it waits
+	CallPrompt = 1,             -- the call prompt's attachment, this far over the call panel's top edge: the prompt
+	                            -- stands above the panel, clear of the buttons' rings, so their lit and dim state reads
 	-- the button plates' parts (both panels): a black glass faceplate (Finish.LiftButtonPlate) in a brass bezel, and
 	-- flush round buttons, each a cap (Finish.LiftButton) with its LED mark (a SurfaceGui on the cap, Kit.Display's
 	-- Led, dimmed by LedDim until lit) in a thin ring (Finish.LiftButtonRing at rest, LiftButtonLit lit). The ring
@@ -5014,22 +5025,21 @@ Kit.Lifts = {
 		number = { 0.35, 0.85 }, -- the floor's column
 		name = { 0.05, 0.95 },  -- the names' line
 	},
-	ArrowUp = "▲",
-	ArrowDown = "▼",
-	OpenText = "◀|▶",           -- the HUD's door open and door close buttons
-	CloseText = "▶|◀",
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient): shown while the player's character is in a car; shares of the usable screen (the
-	-- ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the usable height in px.
+	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
+	-- while the player's character is in a car; its look is the house UI kit's (Kit.Display), its sizes these, shares
+	-- of the usable screen (the ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the
+	-- usable height in px.
 	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
 	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
 	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
 	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
 	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
-	--     31.9 px at S = 600 (the Play viewport)
+	--     31.9 px at S = 600 (the Play viewport), in a panel 270 px tall and 0.55 x 270 = 148.5 px wide, the button
+	--     0.92 x 148.5 = 136.6 px wide
 	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
 	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
 	Hud = {
@@ -5061,8 +5071,8 @@ Kit.Lifts = {
 		TitleSplit = 0.7,       -- the title's floor takes this share of its width, the arrow the rest
 		NumberShare = 0.4,      -- a floor button's number takes this share of its width, its names the rest
 		DoorGap = 0.04,         -- between the door open and door close buttons, a share of the row's width
-		Stroke = 2,             -- px: the brass hairline round the panel and each button
-		Transparency = 0.1,     -- the panel's dark stone, nearly opaque
+		DoorSymbol = 0.6,       -- a door button's symbol (Kit.Display's DoorOpen or DoorClose), this share of the
+		                        -- button's height tall: clear of its ring, as large as the floor numbers read
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
@@ -5151,6 +5161,9 @@ do
 	Kit.Atmosphere.Panel.Teleports = table.concat(keys, ",")
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
+-- the staff signal and the request remote, for the panel's client (Kit.Atmosphere.Staff)
+Kit.Atmosphere.Panel.StaffAttribute = Kit.Atmosphere.Staff.attribute
+Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white

@@ -1646,6 +1646,18 @@ ExitSign) over the core door and the far sides of the sliding openings and by
 the fire stair; and each grill place's number
 (L2). ECLIPSE is named in English only (the user, item 23.7, against rec);
 nothing names UMBRA.
+House UI kit (the user, 2026-10-30; docs/ops/rules.md "Screen UI"): every
+screen UI and the lifts' digital displays take their look from Kit.Display,
+published by ServerScriptService.DalbitDisplay.Display as attributes of
+ReplicatedStorage.DalbitDisplay: black glass (Palette.Water's colour) at
+GlassTransparency with a faint LED edge, cool-white LED text and lit rings
+(Palette.LedWhite's colour), unlit text at LedDim, flush black-glass buttons
+with a thin ring (RingWidth px) that lights on the selected, queued or active
+option; digits in the dot font (Press Start 2P, Latin only), words and
+Korean in the label font (the sign type's family, GothamSSm Medium); the
+direction arrow and the door symbols drawn as dot bitmaps (Arrow, DoorOpen,
+DoorClose), the arrow stepping ArrowTravel of its height each ArrowPeriod
+while its car moves. Each UI keeps its own sizes in its own Kit block.
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.
@@ -1653,9 +1665,11 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in ECLIPSE directly above the
-dance disc) and opens the panel to its left, in the dance HUD's look and
-spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in
+ECLIPSE directly above the dance disc) and opens the panel to its left, in
+the house UI kit's look (Kit.Display: a black-glass disc and panel, every
+word in LED in the label font, flush chips with thin rings) and the dance
+HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
 AUTO in one row; TELEPORT, a chip per lift floor lowest first, three to a
@@ -1667,7 +1681,8 @@ beyond that, so on a phone TIME shows and RAIN and TELEPORT scroll up. A
 time chip jumps to that time and holds it; CYCLE returns to the automatic
 20-minute day on the shared clock, where it stands now. TIME's heading
 shows the held time's name, or Cycle; the chips of the cues in force are
-lit violet, read from SkySync's Cue and RainCue. A tap fires
+lit (the ring and label full LED), read from SkySync's Cue and RainCue; the
+disc's ring lights while the panel is open. A tap fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue) or ("Teleport", a floor key); the server drops any request that isn't
 a known cue or floor, comes within 0.5 s of the same player's last, or
@@ -2092,7 +2107,9 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    root maps the module and Script templates of ServerStorage.DalbitBuild
    and ServerStorage.DalbitContext, this README, the lifts
    (ServerScriptService.DalbitLifts: Lifts, Dispatch, LiftBuild,
-   LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble; section 22), the
+   LiftServer; ReplicatedStorage.DalbitLifts LiftClient, Rumble, LiftGui;
+   section 22), the house UI kit's publisher (ServerScriptService.
+   DalbitDisplay Display; section 15), the
    ECLIPSE and house life scripts, the shared NPC modules
    and ServerStorage.DalbitAnims (section 14), the sound scripts (studio/sound/,
    section 14) and the sky scripts (studio/sky/: ServerScriptService.DalbitSky
@@ -2366,9 +2383,12 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held
 a player's WalkSpeed is its spawn WalkSpeed times Kit.Player.SprintScale,
 published on ReplicatedStorage.DalbitPlayer.Config; Shift Lock is off,
-StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's), and the ECLIPSE life
-scripts (section 14); at run time the servers make ReplicatedStorage.SoundSync
-and ReplicatedStorage.SkySync. ServerStorage also holds the 5c1 backups,
+StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's),
+ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
+house UI kit, as an attribute of ReplicatedStorage.DalbitDisplay), and the
+ECLIPSE life scripts (section 14); at run time the servers make
+ReplicatedStorage.SoundSync, ReplicatedStorage.SkySync and
+ReplicatedStorage.DalbitDisplay. ServerStorage also holds the 5c1 backups,
 deleted under docs/prompts/10-preview-publish.md after the director's review:
 Building_Phase5b (7931 / 259199450), Building_5c1Rig (9276 / 750619669),
 Building_5c1Furniture (13286 / 591439003), Building_5c1Waves
@@ -2638,9 +2658,12 @@ Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 displays), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
-                camera rumble while riding) and Rumble (the rumble's pure
+                camera rumble while riding), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
-                settle). Values in Kit.Lifts.
+                settle) and LiftGui (the HUD's pure layout and the dot
+                arrow's march; tested offline by studio/lifts/tests/
+                hud.luau). Values in Kit.Lifts; the HUD's look in
+                Kit.Display.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
                 move: Lift1 to Lift6 (the west bank from the south, then
@@ -2692,19 +2715,29 @@ The ride        Stationary and seamless (the user's short ride): the doors
                 (RequestStreamAroundAsync); then the car and everyone in
                 its Cab move by PivotTo to the destination, the chime
                 sounds and the doors open. Everyone inside rides together.
-HUD             A black-and-brass panel at the screen's left (Kit.Lifts.Hud.
-                Side), centred in the usable height (under the topbar's
-                inset) and 0.45 of it tall, shown only while the player's
-                attribute LiftCar names a car: the current floor and arrow,
-                a button per floor (number, Korean over English, lit while
-                called; one column, the highest first), door open and
-                close. Under Hud.SmallBelow (420 px of usable height: a
-                phone) the small layout: the floors in 2 columns, 0.55 of
-                the height, 0.35 up from the bottom (clear of the
-                thumbstick's ring), a floor button about 31 px tall at 324
-                px of height. Re-chosen while the HUD is open. Buttons fire
-                LiftRequest; the server honours it only from inside that
-                car. Sized in shares of the screen.
+HUD             A panel at the screen's left (Kit.Lifts.Hud.Side),
+                centred in the usable height (under the topbar's inset)
+                and 0.45 of it tall, shown only while the player's
+                attribute LiftCar names a car, in the house UI kit's look
+                (Kit.Display, section 15): black glass with a faint LED
+                edge; the current floor in the dot font (Press Start 2P)
+                and the dot-drawn arrow, which steps two dot rows a second
+                in the car's direction while it rides, every arrow in step
+                on the shared clock, and stands still otherwise; a flush
+                black-glass button per floor (its number in the dot font,
+                Korean over English in the label font; one column, the
+                highest first), lit while called (its ring and labels full
+                LED; the rest a dim ring and dim labels); door open and
+                close, their symbols in the arrow's dots. Under
+                Hud.SmallBelow (420 px of usable height: a phone) the small
+                layout: the floors in 2 columns, 0.55 of the height, 0.35
+                up from the bottom (clear of the thumbstick's ring): at 324
+                px a panel 178 x 196 px, a floor button 30.8 x 87 px (on
+                the desktop at 600 px, 270 x 148.5 and 31.9 x 136.6),
+                computed offline, not yet measured in Studio. Re-chosen
+                while the HUD is open. Buttons fire LiftRequest; the server
+                honours it only from inside that car. Sized in shares of
+                the screen.
 Staff teleport  Staff also reach every floor's lift lobby, just outside
                 the west bank's doors, by the sky panel's TELEPORT chips
                 or /tp (section 15); never from inside a car.

@@ -20,7 +20,7 @@ with 6a is agreed with b4 (below).
      rides, about 4 s for 150↔151.
   3. A chime, and the doors open on the destination floor.
   - Everyone inside rides together.
-- **The HUD.** A black-and-brass panel at the screen's left (Kit.Lifts.Hud.Side), centred, 0.45 of the screen's
+- **The HUD.** A black-glass panel in the house UI kit's look (Kit.Display: LED type, flush ringed buttons) at the screen's left (Kit.Lifts.Hud.Side), centred, 0.45 of the screen's
   usable height (under Roblox's topbar inset), shown only while your character is inside a car. It has:
   - a button per floor (the number, plus the Korean and English names), in one column, the highest first;
   - door open and door close;
