@@ -278,7 +278,7 @@ committed there and merged to main appears in MOONLIGHT as a KeyframeSequence un
 **ServerStorage > DalbitAnims**, named after its file; a subfolder of `out` becomes a Folder of the same name there (the brief
 18 item 16 dances are in `out/Hardstyle`, the DJ gear set in `out/DJ`, the food set in `out/Food`, the Celeb set in `out/Celeb`). The DJ gear set's off-gear five (`Kit.ClubLife.Gear.OffGear`) are
 waiting to be uploaded (their ids are 0 in Kit; until then the idle leaves them out and ClubShake plays
-DjHandsUp); the Celeb set waits for its first upload; every other file is uploaded, its id in Kit (below). For a new animation, or one whose data
+DjHandsUp); the food and Celeb sets wait for their uploads; every other file is uploaded, its id in Kit (below). For a new animation, or one whose data
 changed:
 
 1. In the Explorer, open **ServerStorage > DalbitAnims** (the item 16 dances: its
