@@ -60,7 +60,7 @@ end
 local function look(name: string): any
 	return display:GetAttribute(name)
 end
--- the values EdgeSlot reads by name (ScreenMargin, ButtonSize, ButtonGap)
+-- the values EdgeSlot reads by name (ScreenMargin, ButtonSize, ButtonGap, RowGap)
 local P = setmetatable({}, {
 	__index = function(_, name)
 		return cfg(name)
