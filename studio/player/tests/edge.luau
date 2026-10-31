@@ -1,5 +1,5 @@
 -- Offline tests for the right-edge discs' places (the pure module studio/player/client/EdgeSlot.luau), on Kit's own
--- values: Kit.Display.EdgeButtons, Kit.ClubLife.Client's spacing and scale clamp, Kit.Atmosphere.Panel.EdgeName (the
+-- values: Kit.Display.EdgeButtons, Kit.Display's spacing and scale clamp, Kit.Atmosphere.Panel.EdgeName (the
 -- STAFF disc, the one only some players have) and Kit.ClubLife.Client.EdgeName (the DANCE disc, shown only in the
 -- club). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -73,7 +73,7 @@ local function near(a: number, b: number, what: string)
 	end
 end
 
-local P = Kit.ClubLife.Client
+local P = Kit.Display
 local EDGE: string = Kit.Display.EdgeButtons
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -311,6 +311,21 @@ test("a landscape phone: the overflow goes one column in, from the top down", fu
 	end
 	near(discs[1].slot.rise, -pitch, "the first disc one pitch under the middle")
 	near(discs[rows + 1].slot.rise, (rows - 2) * pitch, "the first overflow beside the edge column's top")
+end)
+
+test("the spacing system: every disc's inset, rise and size whole Units at scale 1, on every screen", function()
+	for _, screen in SCREENS do
+		local discs = placeAll(EDGE, true, true, screen[1], screen[2])
+		for _, d in discs do
+			-- at the HUD scale s every length is s times a whole number of Units
+			local s = scale(screen[2])
+			for _, v in { d.slot.inset, d.slot.rise, d.slot.size } do
+				local units = v / s / P.Unit
+				near(units, math.round(units), d.name .. " on the grid at " .. screen[1] .. "x" .. screen[2])
+			end
+		end
+	end
+	near((P.ButtonSize + P.ButtonGap) % P.Unit, 0, "the pitch on the grid")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

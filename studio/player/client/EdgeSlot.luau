@@ -2,7 +2,7 @@
 -- plain values, shared by every disc's client (the STAFF disc, SkyPanel; the emote disc, EmoteWheel; the settings gear,
 -- Settings; the dance disc, DanceHud; the photo disc) and driven by the offline tests (studio/player/tests/edge.luau).
 -- The discs stand in rows ButtonSize + ButtonGap apart (a pitch), ScreenMargin in from the right edge
--- (Kit.ClubLife.Client's sizes at the HUD scale), the lowest one pitch under the dance disc's spot at the screen's
+-- (Kit.Display's spacing system, whole Units, at the HUD scale), the lowest one pitch under the dance disc's spot at the screen's
 -- middle (so in ECLIPSE the settings gear, first in EdgeButtons, stands under DANCE, second, at that spot). The rows
 -- are those whose disc stays ScreenMargin under the screen's top, at least one. The discs this player has take them
 -- in EdgeButtons' order, upward in the edge column from the lowest; when the rows run out the order continues in the
@@ -48,7 +48,7 @@ function EdgeSlot.rows(screenH: number, s: number, p): number
 end
 
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
--- scale s, with `p` Kit.ClubLife.Client's ScreenMargin, ButtonSize and ButtonGap (read by name): see Slot. nil when
+-- scale s, with `p` Kit.Display's ScreenMargin, ButtonSize and ButtonGap (read by name): see Slot. nil when
 -- `name` isn't in `order`. The screen's width doesn't enter: the columns grow inward from the right edge.
 function EdgeSlot.place(order: string, name: string, has: { [string]: boolean }, screenH: number, s: number, p): Slot?
 	local i = EdgeSlot.index(order, name, has)

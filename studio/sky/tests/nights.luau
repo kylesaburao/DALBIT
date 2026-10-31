@@ -31,7 +31,7 @@ local PERIOD, DUSK, DAWN, CADENCE = 100, 30, 70, 3
 local CYCLE = "Cycle"
 local E = { sky = "Night", crowd = "Busy" }
 local PARTY = { Club = { "PartyA", "PartyB" } }
-local N = { Locks = { "Crowd", "Event" }, Reason = "LOCKED" }
+local N = { Locks = { "Crowd", "Event" }, LockReason = "LOCKED" }
 local NORMAL = { sky = CYCLE, crowd = "Normal", lists = { Club = { "HouseA" } }, club = false }
 
 -- the night's dusk and dawn, seconds of the clock, for night `number`
@@ -77,13 +77,19 @@ local function server()
 		end
 		return target ~= nil
 	end
-	-- a staff crowd request
+	-- a staff crowd request: refused while locked; ends a staff event first (StaffRules.crowd)
 	function sv.crowd(level)
 		if StaffRules.refused("Crowd", sv.mode, N) then
 			return false
 		end
-		sv.state.crowd = level
-		return true
+		local ok, restore, mode = StaffRules.staffCrowd(level, sv.mode)
+		sv.mode = mode
+		if restore then
+			sv.state = restore
+		elseif ok then
+			sv.state.crowd = level
+		end
+		return ok
 	end
 	function sv.on()
 		return sv.mode.kept ~= nil
@@ -144,8 +150,8 @@ end)
 test("the lock: staff can't end an event night's event or change the crowd; other requests go ahead", function()
 	local sv = server()
 	sv.to(duskOf(3) + 5)
-	eq(StaffRules.refused("Event", sv.mode, N), N.Reason, "the event toggle refused, with the reason")
-	eq(StaffRules.refused("Crowd", sv.mode, N), N.Reason, "the crowd level refused, with the reason")
+	eq(StaffRules.refused("Event", sv.mode, N), N.LockReason, "the event toggle refused, with the reason")
+	eq(StaffRules.refused("Crowd", sv.mode, N), N.LockReason, "the crowd level refused, with the reason")
 	eq(StaffRules.refused("Cue", sv.mode, N), nil, "a sky cue goes ahead")
 	eq(StaffRules.refused("Banner", sv.mode, N), nil, "a banner goes ahead")
 	eq(sv.event(false), false, "staff end refused")
@@ -155,6 +161,7 @@ test("the lock: staff can't end an event night's event or change the crowd; othe
 	eq(sv.state.crowd, E.crowd, "the crowd kept")
 	local target = StaffRules.staffEvent(false, sv.mode, sv.state, E, PARTY)
 	eq(target, nil, "staffEvent itself does nothing while locked")
+	eq((StaffRules.staffCrowd("Low", sv.mode)), false, "staffCrowd itself refuses while locked (no event end)")
 	sv.to(dawnOf(3))
 	eq(StaffRules.refused("Crowd", sv.mode, N), nil, "after dawn: the crowd free")
 	eq(sv.crowd("Low"), true, "and changed")
@@ -166,7 +173,6 @@ test("a staff event already on at an event night's dusk is taken over, locked, a
 	eq(sv.event(true), true, "staff turn the event on before night 3's dusk")
 	eq(sv.state.sky, E.sky, "a staff event holds the event's sky")
 	eq(sv.locked(), false, "not locked: staff own it")
-	eq(sv.crowd("Low"), true, "staff may change the crowd in their own event")
 	sv.to(duskOf(3))
 	eq(sv.locked(), true, "taken over and locked at dusk")
 	eq(sv.state.crowd, E.crowd, "the event's crowd back in force")
@@ -192,6 +198,19 @@ test("a staff event on a normal night runs past dawn until staff end it", functi
 	eq(sv.event(false), true, "staff end it")
 	eq(sv.state.sky, CYCLE, "the sky they had put back")
 	eq(sv.state.crowd, NORMAL.crowd, "the crowd put back")
+end)
+
+test("a crowd level in a staff event ends it (one choice); in an event night's, it is refused", function()
+	local sv = server()
+	sv.to(duskOf(1) + 5)
+	sv.event(true)
+	eq(sv.crowd("Low"), true, "the level goes ahead")
+	eq(sv.on(), false, "and ends the staff event")
+	eq(sv.state.sky, CYCLE, "what it kept put back")
+	eq(sv.state.crowd, "Low", "with the crowd at the level")
+	sv.to(duskOf(3) + 5)
+	eq(sv.crowd("Low"), false, "refused in the event night's")
+	eq(sv.on(), true, "which stays on")
 end)
 
 test("a staff hold on another cue stays at dawn; a hold at the event's sky goes back to the cycle", function()
