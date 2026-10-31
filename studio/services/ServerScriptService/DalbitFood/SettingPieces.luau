@@ -9,7 +9,7 @@
 --       `toward` past it along (fx, fz). A piece no anchor takes is table-wide (no entry).
 --   SettingPieces.hidden(owners, laid, under) -> { [key] = true }
 --       The pieces hidden while the table is sat: every piece of an anchor in laid ({ [i] = true }: a diner's place is
---       laid at its seat), and the table-wide pieces in under ({ [key] = true }: they stand where the centre is laid).
+--       laid at its seat), and every piece in under ({ [key] = true }: it stands where the centre is laid).
 --       Every other piece shows; when a place ends its anchor leaves laid and its pieces show again.
 --   SettingPieces.circles(shape) -> { { x, z, r } }
 --       Circles covering a piece's footprint: shape { x, z, r } a disc (one circle), or { x, z, ux, uz, l, w } a
@@ -49,9 +49,7 @@ function SettingPieces.hidden(owners: { [any]: number }, laid: { [number]: boole
 		end
 	end
 	for key in under do
-		if owners[key] == nil then
-			out[key] = true
-		end
+		out[key] = true
 	end
 	return out
 end

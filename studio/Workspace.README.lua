@@ -4893,10 +4893,12 @@ Setting      An unsat grill table's empty setting (TableSetting chunks; the
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
              and the border band 0.04 under it), else to its other side, else
-             it is left out. Every seat's empty parts are kept clear before
+             it is left out. Every seat's empty parts are reserved before
              the centre is laid, the shown table-wide parts after it (each
-             part's footprint in circles), so nothing is laid on a shown
-             empty part. Setting.spot gives each delivered item the
+             part's footprint in circles: touched, never overlapped), so
+             nothing is laid on a shown empty part; a centre piece with no
+             room otherwise (a 2-top's corners) goes over them, and the
+             parts it covers hide till the sitting ends (never a plate). Setting.spot gives each delivered item the
              nearest free spot, a ring past the rim when none is free. The
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
