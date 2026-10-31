@@ -10312,6 +10312,9 @@ do
 		assert(B.Lay.Recipes[k] or k == "MeatSet" or k == "Banchan", "Kit.Bars.Lay: no recipe for " .. k)
 	end
 	assert(B.Coupe.Wall < B.Coupe.BowlR and B.Coupe.StemR < B.Coupe.FootR, "Kit.Bars.Coupe: its parts nest")
+	for name, f in B.Coupe.Finish do
+		assert(type(f) == "table", "Kit.Bars.Coupe.Finish." .. name .. ": no finish")
+	end
 end
 
 
