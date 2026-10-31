@@ -108,10 +108,14 @@ both rec; 6b2 goes to design1 in brief 23)
 7. Owners within 6b1. builder2 owns the core loop and integration (grill A1, kitchen A3, menu
    and panel A4 and B2-B3's panel, eating, pouring and the toast A6, the merge to main) and is
    the interface owner other builders build against.
-   - builder3, after brief 20's booths: B1 (the working service lift and car on 150 and 151,
-     the lock change, call panels) and the communal trench's grill and setting.
-   - builder1, after brief 21's decor: A5 and B3's live table setting (43), and the trays and
+   - builder4 (new session, TestPlace4, placeId 132261704591630, port 34876), now: B1 (the
+     working service lift and car on 150 and 151, decisions 26, 28, 60, 61, the lock change,
+     call panels, with the 181 stop left for 6b2 but the car built to take it) and the communal
+     trench's grill and setting.
+   - builder3, after brief 20's booths: A5 and B3's live table setting (43), and the trays and
      ceramics (40).
+   - builder1, after brief 21's decor: 6b2's terrace cart and the Sky Garden's 181 stop (brief
+     23 items 2 and 4), for design1.
    - builder2 says which of these its running slices already cover; those stay with it.
 8. Animations first: builder2 dispatches one subagent now to keyframe every 6b1 animation in
    decision 44 (core grill, service, reaction except the dancing override) as .rbxmx in

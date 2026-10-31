@@ -20,7 +20,9 @@ Scope (6b-design.md's 6b2 split and addenda 2-4):
    autograph), the per-star photocards held for the session (6c saves them), CHEF ODA RYU at
    the pass, HEXA's guest set. Looks pass the outfit look-check.
 2. The terrace pojangmacha cart and its bartender (25, 29, 59, 68), placed through
-   render_plan.py with both checks passing; crop to the director before building.
+   render_plan.py with both checks passing; crop to the director before building. builder1
+   builds the cart and item 4's geometry after its brief 21 decor (brief 22 item 7); design1
+   owns the bartender's behaviour and the ordering.
 3. The three lower bar tablets with seat delivery (24, 19) and the place filter for them (30).
 4. The Sky Garden: the service lift's 181 stop with a new service door via skygarden_plan.py
    and its checks (27), the jeongja tablet (18) and the PINE CLOUD TEA SET.
@@ -38,8 +40,8 @@ Rules
 - Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-23-design1), on a branch;
   nothing merges to main until the director releases MOONLIGHT for 6b2 (main reaches MOONLIGHT
   through Rojo).
-- Offline first. Studio: no test place is free yet; ask the director for a slot (it will be
-  TestPlace3 after builder3's booth Play run). Never move a checkout; write sources via MCP.
+- Offline first. Studio: no test place is free yet; the director gives design1 the first one
+  that frees up. Never move a checkout; write sources via MCP.
 - Standing yes within this brief and 6b-design.md. Anything else goes to the director, who asks
   the user. No "builder proposes" leftovers: propose concrete answers through the director.
 - Keep it fun, no player restrictions; detail over low poly; no middle dot in game text;
