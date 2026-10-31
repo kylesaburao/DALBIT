@@ -63,14 +63,22 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   merging, and merge only after the director releases MOONLIGHT for 6c.
 - The UMBRA FOUND badge id is in Kit.Profile.UmbraBadgeId (272749317585306, the user's, 2026-10-31).
 
-## Running (after compaction, 2026-10-31)
+## State (2026-10-31, later)
 
-- 24-steer: DONE at 7124b0e. Holds the steering core with items 3-4, Kit.Npc.Manners (with Crowd zones), NpcWalk.party,
-  `opts.manners`, and the new stats. Its gaps for the Play run: ClubLife's NPCs are untagged and have no Manners cfg;
-  check Streets' KeepRight against the crosswalk lanes; compare sidestepRefused with sidesteps.
-- 24-spots (worktree k-bbq-roblox-24-spots): item 6 (per-door spots, with a stub Lifts.assignedCar). It then merges
-  24-steer and does item 7's Life side. It is Life's only writer.
-- 6c-parts: wearables and flair. 6c-played: dimmed MOVE and EMOTE that open SHOP. 6c-shops: the boutique and vitrine
-  plans (crops to the director).
-- Then: the TestPlace5 Play run for brief 24 (build the Building first), then merge 24 to main.
-
+- 6c1 offline is complete on 6c1-builder5 (56f23c92):
+  - the profile server, the MOON panel (Kit.MoonPanel), ProfileState and the dimmed MOVE/EMOTE entries (dances
+    mixed in by style: Catalogue.Style, answer 4)
+  - wearables and flair (ProfileParts, Catalogue.Parts)
+  - the UMBRA badge id
+  - the boutique (answers 5-7: the north-south table 7.39 x 3) and the 151 vitrine, both built
+  - Displays (the featured six by UTC day)
+  - origin/main merged at fed3f821
+  Next: 6c1's Studio run, which needs a test place. It deletes EventsHud, so moving a served checkout needs the
+  director's restart. Ask the director. Then DECISIONS and the merge after the MOONLIGHT release.
+- Brief 24: origin/24-spots holds items 3-7 and main. The first Play run (e6bb7f22) didn't pass:
+  - the plinth-3 stills
+  - street stuck 41
+  - sidestepRefused at 10x sidesteps
+  - waiters nose-to-wall at the 150 hall's directory sign
+  The steering-core subagent is fixing these in the 24-spots worktree and merging main (builder3's assignedCar,
+  77272eef). Then a second Play run (watch a far-car regather), its captures to the director, and the merge to main.
