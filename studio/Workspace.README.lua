@@ -3647,7 +3647,14 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               (then up the next), each column centred on the middle. A
               desktop or tablet holds all six in one column at ButtonGap; a
               landscape phone (844 x 390, the smallest supported screen)
-              holds all six at RowGap; a shorter screen spills. EVENTS has its
+              holds all six at RowGap; a shorter screen spills.
+              One disc's panel is open at a time (photo mode counts as
+              one): each client holds an EdgeSlot.panel, and the
+              LocalPlayer attribute EdgeOpen (Kit.Display.
+              EdgeOpenAttribute, set locally) names the open disc, so
+              opening one closes the other; a disc toggles its own panel
+              (no close buttons), and a disc that stops being present
+              (STAFF revoked, leaving the club) closes its panel. EVENTS has its
               slot (Kit.Events.EdgeSelf) before its client exists, so the
               column keeps its place at the top.
               Offline test: studio/player/tests/edge.luau.
