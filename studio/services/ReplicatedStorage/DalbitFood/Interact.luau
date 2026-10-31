@@ -78,10 +78,9 @@ function Interact.click(state, target, cfg)
 		return { remote = "Act", args = { "sip" }, anim = "sip" }
 	elseif held == "Food" then
 		return { remote = "Act", args = { "bite" }, anim = "bite" }
-	elseif held ~= nil then
-		return nil
 	end
-	-- an empty hand at the table picks up food (with chopsticks), a glass or a bottle
+	-- an empty hand at the table picks up food (with chopsticks), a glass or a bottle; so does a hand holding another
+	-- system's item (6b2's photocard), which the pick replaces (its owner drops it as HeldKind changes)
 	if state.seated and state.near and (kind == "food" or kind == "glass" or kind == "bottle") then
 		return { remote = "Act", args = { "pick", target.model }, anim = nil }
 	end
