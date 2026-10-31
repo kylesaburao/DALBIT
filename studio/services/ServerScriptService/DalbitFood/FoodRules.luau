@@ -7,6 +7,11 @@
 --                                                -- its name carries no <x>_<y> (a singleton: matched by distance)
 --   FoodRules.classes(basket, items, T)          -- a basket { [itemKey] = n } as the kitchen's { [class] = n }
 --   FoodRules.basketOf(basket, items, classes, T) -- the part of a basket whose items fall in classes (a ticket's lane)
+--   FoodRules.grillSpots(round, r, hx, hz, L, W) -- the spots for pieces L by W (L along the plane's X) wholly on a
+--                                                -- cooking area: the pan's circle of radius r (round) or the
+--                                                -- rectangle of half extents hx, hz; a lattice L by W apart, shifted
+--                                                -- by half a cell where that fits more; { {x, z} } in the plane's
+--                                                -- frame, nearest the centre first
 --   FoodRules.stateWord(state, T, chefPlate?)    -- a ticket's state as the MENU panel's ("Sent", "Cooking", "OnItsWay");
 --                                                -- T.ChefPlateState for a plate the chef claimed (Kitchen.claimPlate)
 --   FoodRules.mealId(key, userId, startMs)       -- "<tableKey>:<userId>:<sitting start server ms>"
@@ -138,6 +143,43 @@ function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string 
 		return { M.TabletOnItsWay }
 	end
 	return nil
+end
+
+function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }
+	local function fits(x: number, z: number): boolean
+		local ax, az = math.abs(x) + L / 2, math.abs(z) + W / 2
+		if round then
+			return ax * ax + az * az <= r * r
+		end
+		return ax <= hx and az <= hz
+	end
+	local rx, rz = if round then r else hx, if round then r else hz
+	local best = {}
+	for _, ox in { 0, L / 2 } do
+		for _, oz in { 0, W / 2 } do
+			local out = {}
+			local ni, nj = math.ceil(rx / L) + 1, math.ceil(rz / W) + 1
+			for i = -ni, ni do
+				for j = -nj, nj do
+					local x, z = ox + i * L, oz + j * W
+					if fits(x, z) then
+						table.insert(out, { x = x, z = z })
+					end
+				end
+			end
+			if #out > #best then
+				best = out
+			end
+		end
+	end
+	table.sort(best, function(a, b)
+		local da, db = a.x * a.x + a.z * a.z, b.x * b.x + b.z * b.z
+		if da ~= db then
+			return da < db
+		end
+		return if a.x ~= b.x then a.x < b.x else a.z < b.z
+	end)
+	return best
 end
 
 return FoodRules
