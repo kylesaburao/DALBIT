@@ -545,3 +545,13 @@ both rec; 6b2 goes to design1 in brief 23)
       the levels are being asked.
     - Only alcoholic drinks count (soju, beer, somaek, alcoholic cocktails). Non-alcoholic drinks and
       water never count.
+    - Tipsy levels, adding up, never beyond 4:
+      1. TIPSY: rosy cheeks.
+      2. MERRY: adds hiccups and a slight camera sway.
+      3. WOBBLY: adds a wobbly walk and a soft blurred edge on the screen.
+      4. SPINNING: everything stronger, plus a gentle swirl distortion.
+    - Compounding: level 1 takes 3 shots, level 2 two more, level 3 two more, level 4 one more. Drinks
+      within 30 s of each other count 1.5 each, so a fast round hits harder.
+    - Others see only the look (cheeks, walk, hiccups). There's no label or icon, and the screen effects
+      are only your own.
+    - Level 4 adds nothing more. No falling, passing out or being sent home; it just fades.
