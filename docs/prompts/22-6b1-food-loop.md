@@ -377,3 +377,12 @@ both rec; 6b2 goes to design1 in brief 23)
     - KEEP leaves your place where it is. Nothing is laid at the new seat, and the note reads YOUR
       PLACE IS TABLE 12, SEAT 3.
     Builder: builder1, scripts, with builder2 for moving orders and food entries.
+39. Menu spacing answers (the user, 2026-10-31, on builder2's spacing audit, all as builder2
+    recommended):
+    - On a short phone screen (844x390), the category chips sit in one horizontally scrolling row,
+      so 2-3 item rows show.
+    - A long open order reads its first item plus +N MORE on one line.
+    - The gift card reads FROM on one row and the name on the row below, each padded.
+    - Every ProximityPrompt we own uses upper-case ActionText and ObjectText (MENU, TABLET, SIT,
+      POUR), matching the HUD.
+    - While a tablet note shows, the tablet's faint menu rows behind it hide.
