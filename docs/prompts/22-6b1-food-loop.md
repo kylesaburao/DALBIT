@@ -612,3 +612,11 @@ both rec; 6b2 goes to design1 in brief 23)
       on the table for whoever is there. The hand switches on for anyone standing still within reach, and
       walking switches it off (food goes back, a drink stays in hand). A server clears the table after 3 min
       with nobody near. The menu is everything except GRILL and SETS. Limits: YOU 24 as usual, TABLE 24.
+    - With something in hand, clicking the tablet makes your free fingers tap the screen with a small reach.
+      The MENU opens, and what you hold stays in your hand.
+    - The tablet's screen shows the table number over MENU (for example TABLE 12 over MENU), then ON ITS WAY
+      while an order is coming and THANK YOU after CHECK. Everyone nearby can read it.
+    - Coverage (the user): every seating and standing area gets devices, including the long horizontal side
+      tables, the lounges and every other area. The seated-or-standing rule is open: ECLIPSE's high tables
+      don't all have stools ("don't assume"), so I'm taking an inventory of every surface before proposing
+      a rule.
