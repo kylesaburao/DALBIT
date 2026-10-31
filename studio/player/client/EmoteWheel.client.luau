@@ -301,15 +301,20 @@ local function trackOf(slice, character: Model, loader: Animator): AnimationTrac
 	return track
 end
 
+local latest = nil -- the newest play call's token: an older call that yielded (LoadAnimation) in between gives up
+
 local function play(slice)
 	stopEmote()
 	local who, loader = humanoid, animator
 	local character = who and who.Parent
-	if not who or not loader or not character then
+	-- no emote while seated, jumping, falling or dead: the states that end one
+	if not who or not loader or not character or STOP_STATES[who:GetState()] then
 		return
 	end
+	local token = {}
+	latest = token
 	local track = trackOf(slice, character, loader)
-	if not track then
+	if not track or latest ~= token or humanoid ~= who then
 		return
 	end
 	track:Play(FADE)
@@ -324,6 +329,7 @@ local function play(slice)
 end
 
 local function unbind()
+	latest = nil
 	stopEmote()
 	for _, c in connections do
 		c:Disconnect()
@@ -383,6 +389,19 @@ local function setOpen(open: boolean)
 	end
 end
 
+-- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
+local function onHub(position: Vector3): boolean
+	local d = hub.disc
+	local centre = d.AbsolutePosition + d.AbsoluteSize / 2
+	return (Vector2.new(position.X, position.Y) - centre).Magnitude <= d.AbsoluteSize.X / 2
+end
+
+local function onButton(position: Vector3): boolean
+	local d = button.disc
+	local at, size = d.AbsolutePosition, d.AbsoluteSize
+	return position.X >= at.X and position.X <= at.X + size.X and position.Y >= at.Y and position.Y <= at.Y + size.Y
+end
+
 -- the slice under a pointer position, in screen pixels (the GUI's own space, below the topbar's inset)
 local function sliceAt(position: Vector3): number?
 	local size = disc.AbsoluteSize.X
@@ -404,6 +423,10 @@ end)
 sheet.InputBegan:Connect(function(input)
 	local kind = input.UserInputType
 	if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then
+		return
+	end
+	-- the hub and the open button take their own presses (a page step; a toggle): the sheet, behind them, leaves them be
+	if onHub(input.Position) or onButton(input.Position) then
 		return
 	end
 	local i = sliceAt(input.Position)

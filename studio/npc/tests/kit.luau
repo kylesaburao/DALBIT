@@ -423,7 +423,7 @@ end)
 -- ---------------------------------------------------------------- shared values
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
-		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "WalkSpeed", "MovingSpeed",
+		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",

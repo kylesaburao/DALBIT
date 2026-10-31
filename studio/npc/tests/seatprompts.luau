@@ -80,11 +80,13 @@ test("shown: hidden while Disabled or out of the place", function()
 	eq(SeatPrompt.shown(gone), false, "unparented")
 end)
 
-test("shown: hidden while a prompt-sit slides toward it, not for other seats", function()
-	local s, other = seat(), seat()
-	local heading = { [s] = {} }
-	eq(SeatPrompt.shown(s, heading), false, "heading")
-	eq(SeatPrompt.shown(other, heading), true, "other")
+test("shown: hidden while a prompt-sit's slide holds it in Claims, not for other seats", function()
+	local s, other, me = seat(), seat(), {}
+	Claims.claim(s, me)
+	eq(SeatPrompt.shown(s), false, "held by the slide")
+	eq(SeatPrompt.shown(other), true, "other")
+	Claims.release(s, me)
+	eq(SeatPrompt.shown(s), true, "released")
 end)
 
 -- ---------------------------------------------------------------- within
@@ -109,13 +111,56 @@ test("pathFree: another sitter on the way blocks it; the player's own seat does 
 	eq(SeatPrompt.pathFree({ seat({ Occupant = me }), seat(), seat() }, me), true, "the player's own")
 end)
 
-test("pathFree: a seat on the way held in Claims or by another slide blocks it", function()
+test("pathFree: a seat on the way held in Claims (an NPC's, or another slide's) blocks it", function()
 	local a, b, c = seat(), seat(), seat()
 	Claims.claim(b, {})
 	eq(SeatPrompt.pathFree({ a, b, c }, {}), false, "claimed")
 	Claims.reset()
-	eq(SeatPrompt.pathFree({ a, b, c }, {}, { [c] = {} }), false, "heading")
-	eq(SeatPrompt.pathFree({ a, b, c }, {}, {}), true, "none")
+	eq(SeatPrompt.pathFree({ a, b, c }, {}), true, "none")
+end)
+
+-- ---------------------------------------------------------------- Claims.watch
+test("Claims.watch: told each change of a key's holder, once, and not an unchanged claim", function()
+	local seen = {}
+	local stop = Claims.watch(function(key)
+		table.insert(seen, key)
+	end)
+	local a, b = {}, {}
+	Claims.claim("k1", a)
+	Claims.claim("k1", a)
+	eq(#seen, 1, "claim, then the same claim again")
+	Claims.claim("k1", b)
+	eq(#seen, 1, "a refused claim")
+	Claims.release("k1", b)
+	eq(#seen, 1, "another owner's release")
+	Claims.release("k1", a)
+	Claims.release("k1", a)
+	eq(#seen, 2, "release, then nothing to release")
+	eq(seen[2], "k1")
+	stop()
+	Claims.claim("k2", a)
+	eq(#seen, 2, "stopped")
+end)
+
+test("Claims.watch: releaseAll and reset tell each key they free, after it is free", function()
+	local seen, freeAtCall = {}, {}
+	local stop = Claims.watch(function(key)
+		table.insert(seen, key)
+		table.insert(freeAtCall, Claims.isFree(key))
+	end)
+	local a, b = {}, {}
+	Claims.claim("x", a)
+	Claims.claim("y", a)
+	Claims.claim("z", b)
+	seen, freeAtCall = {}, {}
+	Claims.releaseAll(a)
+	eq(#seen, 2, "x and y")
+	eq(freeAtCall[1] and freeAtCall[2], true, "free when told")
+	seen = {}
+	Claims.reset()
+	eq(#seen, 1, "z")
+	eq(seen[1], "z")
+	stop()
 end)
 
 -- ---------------------------------------------------------------- totals
