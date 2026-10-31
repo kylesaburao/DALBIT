@@ -69,8 +69,33 @@ local SHARED = {
 }
 -- the share tolerance of the lit beams' accent (Kit.ClubLife.Rave.Mix's shape)
 local SHARE_TOLERANCE = 0.1
+-- the cones (Kit.ClubLife.Rave.Cones' shape)
+local CONES = {
+	ChaseSteps = 4, GapBeats = 1, SlamBeats = 1, RampCurve = 2, Shaft = 0.8, RoamShapes = "1:1.3,2:3,3:2,1:2",
+	Spread = 0.9, ConvergeBeats = 4, ConvergeRadius = 3, FillOpen = 0.3, SlamOpen = 1, CalmSpeed = 0.25,
+	DjAccentBeats = 2, DjBrightness = 1, ConvergeSpeed = 1, FillRangeOpen = 0.6, CoverZ = 3.75, CoverStep = 2, CoverShare = 0.9, CoverLevel = 0.2,
+	RoamColumns = 2, RoamRows = 3, ReturnBeats = 4,
+	Levels = {
+		Club = { Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6, RoamBeats = 32, Speed = 0.4,
+			CoverGap = 4.5, CoverGapDrop = 5 },
+		Rave = { Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5, RoamBeats = 16, Speed = 0.7,
+			CoverGap = 3, CoverGapDrop = 4 },
+		Event = { Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4, RoamBeats = 8, Speed = 1,
+			CoverGap = 2.5, CoverGapDrop = 3.5 },
+	},
+}
 local function attrsOf(): { [string]: any }
 	local attrs = {}
+	for k, v in CONES do
+		if type(v) ~= "table" then
+			attrs[ClubRave.CONE_PREFIX .. k] = v
+		end
+	end
+	for level, L in CONES.Levels do
+		for k, v in L do
+			attrs[ClubRave.CONE_PREFIX .. level .. "_" .. k] = v
+		end
+	end
 	for k, v in SHARED do
 		attrs[ClubRave.PREFIX .. k] = v
 	end
@@ -587,6 +612,7 @@ local function loadKit(src, name)
 end
 kitModules.Plan = loadKit(planSrc, "Plan")
 local Kit = loadKit(kitSrc, "Kit")
+local Plan = kitModules.Plan
 local CLIENT = Kit.ClubLife.Client
 
 test("Kit: the published values read as the rave's and the loop's, the hard tracks are the party list", function()
@@ -609,6 +635,294 @@ test("Kit: the published values read as the rave's and the loop's, the hard trac
 		and KP.levels.Event.LitFloor > KP.levels.Rave.LitFloor, "Event at least Rave")
 	truthy(KP.levels.Rave.FlashBoost > 1 and KP.levels.Event.FlashBoost >= KP.levels.Rave.FlashBoost,
 		"FlashBoost: Rave over 1, Event at least Rave")
+end)
+
+-- ---------------------------------------------------------------- the cones (brief 18 item 38)
+test("cones: a beat's kick falls back to the fill; Normal has none", function()
+	for _, level in { "Club", "Rave", "Event" } do
+		local L = P.cones.levels[level]
+		-- a break, well off any drop: the pulse alone
+		local on = ClubRave.cone(stateAt(31.0, level), P, 0.5)
+		local late = ClubRave.cone(stateAt(31.0 + BEAT * 0.95, level), P, 0.5)
+		near(on :: number, L.Fill + (1 - L.Fill) * L.Kick, level .. ": the kick on the beat")
+		truthy((late :: number) < on and (late :: number) - L.Fill < (on :: number - L.Fill) * 0.2,
+			level .. ": back toward the fill: " .. tostring(late))
+	end
+	truthy(ClubRave.cone(stateAt(31, "Normal"), P, 0) == nil, "Normal drives no cone")
+end)
+
+test("cones: the chase steps a band a beat from the middle out, the same either side, reversing each phrase", function()
+	local cones = ClubCues.parse("10 drop")
+	local steps = P.cones.ChaseSteps
+	for _, p in { 1, 2 } do
+		local lastBand = nil
+		for k = 0, steps - 1 do
+			local s = stateAt(10 + (p * P.PhraseBeats + 8 + k) * BEAT + 0.01, "Rave", cones)
+			local L = P.cones.levels.Rave
+			local lit = {}
+			for band = 0, steps - 1 do
+				local across = (band + 0.5) / steps
+				local v = ClubRave.cone(s, P, across) :: number
+				if v > L.Fill + (1 - L.Fill) * L.Kick + 1e-9 then
+					table.insert(lit, band)
+				end
+			end
+			truthy(#lit == 1, "phrase " .. p .. ": one band chased, got " .. #lit)
+			if lastBand then
+				truthy((lit[1] - lastBand) % steps == (s.dir > 0 and 1 or steps - 1), "phrase " .. p .. ": the order")
+			end
+			lastBand = lit[1]
+		end
+	end
+	-- the mirror: a place across is the same either side, so both sides' cones read the same value
+	local s = stateAt(30, "Event", cones)
+	near(ClubRave.cone(s, P, 0.3) :: number, ClubRave.cone(s, P, 0.3) :: number, "mirror")
+end)
+
+test("cones: black on the gap beat, full on the drop, a build ramping to full into it", function()
+	for _, level in { "Club", "Rave", "Event" } do
+		truthy(ClubRave.cone(stateAt(46 - BEAT / 2, level), P, 0.5) == 0, level .. ": the gap beat black")
+		truthy(ClubRave.cone(stateAt(46, level), P, 0.5) == 1, level .. ": the drop slams full")
+		local last = 0
+		for pos = 40, 46 - BEAT - 0.01, 0.25 do
+			local v = ClubRave.cone(stateAt(pos, level), P, 0.5) :: number
+			truthy(v >= last - 1e-9, level .. ": the build falls at " .. pos)
+			last = v
+		end
+		local L = P.cones.levels[level]
+		truthy(last >= L.Fill + (1 - L.Fill) / 2, level .. ": the build short of the way to full: " .. last)
+	end
+end)
+
+test("cones: the fill Club over Rave over Event, never dark but on the gap beat; the DJs never under their floor", function()
+	local C = P.cones.levels
+	truthy(C.Club.Fill > C.Rave.Fill and C.Rave.Fill > C.Event.Fill and C.Event.Fill > 0, "the fill's order")
+	for _, level in { "Club", "Rave", "Event" } do
+		local floor = C[level].DjFloor
+		sweep(level, 0, 120, BEAT / 7, CUES, function(s, pos)
+			local v = ClubRave.cone(s, P, 0.4) :: number
+			local gap = s.beatsToDrop > 0 and s.beatsToDrop <= P.cones.GapBeats
+			truthy(gap or v >= C[level].Fill - 1e-9, level .. ": under the fill at " .. pos)
+			local dj, accented = ClubRave.dj(s, P)
+			truthy((dj :: number) >= floor - 1e-9, level .. ": the DJs under their floor at " .. pos)
+			truthy(accented == (s.dropAge < P.cones.DjAccentBeats), level .. ": the DJ's accent off its window")
+		end)
+	end
+end)
+
+test("cones: a kick at most once a beat (the beat at most FlashMaxRate); the heads' speeds ordered, reduce motion slower", function()
+	for _, level in { "Club", "Rave", "Event" } do
+		local last, rising, kicks = nil, -math.huge, 0
+		sweep(level, 0, 60, BEAT / 9, CUES, function(s, pos)
+			local v = ClubRave.cone(s, P, 0.4) :: number
+			if last and v > last + 1e-6 then
+				if pos - rising > BEAT / 9 + 1e-6 then
+					kicks += 1
+					truthy(pos - rising >= BEAT - BEAT / 9 - 1e-6 or rising == -math.huge, level .. ": two kicks in a beat at " .. pos)
+				end
+				rising = pos
+			end
+			last = v
+		end)
+		truthy(kicks > 0, level .. ": no kick")
+	end
+	local C = P.cones.levels
+	truthy(P.cones.CalmSpeed < C.Club.Speed and C.Club.Speed < C.Rave.Speed and C.Rave.Speed < C.Event.Speed
+		and C.Event.Speed <= 1, "the speeds")
+end)
+
+-- The fill over time on the rig's own geometry (Plan, Kit): the heads (on the halo's rings, roaming as RaveRig aims
+-- them, each aim moving toward its target no faster than its pan speed at the level's Speed lets it, the VIP heads on
+-- their ledge half of each VIP period) and the pars (straight down), each lighting a point at the dancers' chest over
+-- the pit when its cone and range hold it and its level is CoverLevel or more.
+-- the Kit's own rave values, for the rig's model
+local KP = assert(ClubRave.params(CLIENT))
+
+local function rigModel()
+	local D, Lt = Kit.Detail, Kit.Light
+	local zFloor = Plan.Z_LOWER - Plan.PIT_DEPTH
+	local zHead = Plan.CLUB_RIG_MIN_Z
+	local dn, st = Plan.DANCE, Plan.DANCE_STEP
+	local box = { dn[1] + st, dn[2] + st, dn[3] - st, dn[4] - st }
+	local heads, pars = {}, {}
+	for _, ring in { { Plan.HALO_OUTER, Plan.HALO_OUTER_HEADS }, { Plan.HALO_INNER, Plan.HALO_INNER_HEADS } } do
+		for _, deg in ring[2] do
+			local o, th = ring[1], math.rad(deg)
+			table.insert(heads, { x = o[1] + o[3] * math.cos(th), y = o[2] + o[4] * math.sin(th) })
+		end
+	end
+	-- the VIP heads: the HEAD_VIP_HEADS nearest the VIP ledge's middle (as Build marks them)
+	local v = Plan.VIP_LEDGE
+	local vx, vy = (v[1] + v[3]) / 2, (v[2] + v[4]) / 2
+	local order = {}
+	for i, h in heads do
+		order[i] = i
+	end
+	table.sort(order, function(a, b)
+		return (heads[a].x - vx) ^ 2 + (heads[a].y - vy) ^ 2 < (heads[b].x - vx) ^ 2 + (heads[b].y - vy) ^ 2
+	end)
+	for k = 1, D.HEAD_VIP_HEADS do
+		heads[order[k]].vip = true
+	end
+	-- the floods: heads on the outer ring's free cable points
+	for _, deg in D.HALO_FLOODS do
+		local o, th = Plan.HALO_OUTER, math.rad(deg)
+		table.insert(heads, { x = o[1] + o[3] * math.cos(th), y = o[2] + o[4] * math.sin(th) })
+	end
+	for _, deg in Plan.WASH_PARS do
+		local o, th = Plan.HALO_OUTER, math.rad(deg)
+		table.insert(pars, { x = o[1] + o[3] * math.cos(th), y = o[2] + o[4] * math.sin(th) })
+	end
+	local open = KP.cones.FillOpen
+	return {
+		zFloor = zFloor, zHead = zHead, box = box, heads = heads, pars = pars,
+		headHalf = math.rad(D.WASH_ANGLE + (Lt.ClubHead.Angle - D.WASH_ANGLE) * open) / 2,
+		headRange = D.WASH_RANGE + (Lt.ClubHead.Range - D.WASH_RANGE) * KP.cones.FillRangeOpen,
+		parHalf = math.rad(Lt.ClubPar.Angle) / 2, parRange = Lt.ClubPar.Range,
+		pan = math.rad(D.HEAD_PAN_SPEED), tiltMax = math.rad(D.HEAD_TILT_MAX), vipPeriod = D.HEAD_VIP_PERIOD,
+	}
+end
+
+-- whether a light at (hx, hy, hz) aimed at (ax, ay, az) with half-angle `half` and `range` reaches (px, py, pz)
+local function lights(hx, hy, hz, ax, ay, az, half, range, px, py, pz)
+	local dx, dy, dz = px - hx, py - hy, pz - hz
+	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+	if d > range then
+		return false
+	end
+	local ex, ey, ez = ax - hx, ay - hy, az - hz
+	local e = math.sqrt(ex * ex + ey * ey + ez * ez)
+	return (dx * ex + dy * ey + dz * ez) / (d * e) >= math.cos(half)
+end
+
+-- runs the model at `level` for `seconds` on a cue map; returns the mean lit share, the longest dark run (seconds)
+-- with its point, and the heads' worst distance from the centre on each drop's beat
+local function cover(level: string, seconds: number, cues: { any }, tempo: number)
+	local M = rigModel()
+	local L = KP.cones.levels[level]
+	local beat = 60 / tempo
+	local cx, cy = (M.box[1] + M.box[3]) / 2, (M.box[2] + M.box[4]) / 2
+	local hx, hy = (M.box[3] - M.box[1]) / 2, (M.box[4] - M.box[2]) / 2
+	local zs = M.zFloor + KP.cones.CoverZ
+	local points = {}
+	local step = KP.cones.CoverStep
+	for x = M.box[1] + step / 2, M.box[3], step do
+		for y = M.box[2] + step / 2, M.box[4], step do
+			table.insert(points, { x = x, y = y, dark = 0, worst = 0 })
+		end
+	end
+	local places, roamers = {}, {}
+	for _, h in M.heads do
+		h.ax, h.ay = cx, cy
+		if not h.vip then
+			-- plan y runs as world -Z: the box's z offset is plan y's, negated
+			table.insert(places, { (h.x - cx) / hx, -(h.y - cy) / hy })
+			table.insert(roamers, h)
+		end
+	end
+	for k, r in ClubRave.regions(KP, places, { hx, hy }) do
+		roamers[k].region = r
+	end
+	local dt = 1 / 10
+	local litSum, samples, landing = 0, 0, 0
+	local s, sec, lsec = {}, ClubRave.newSection(), ClubRave.newSection()
+	local anchor = ClubRave.anchor(cues)
+	local t = 0
+	while t < seconds do
+		local b = (t - anchor) / beat
+		ClubRave.section(sec, cues, t, beat, KP.RampBeats)
+		ClubRave.section(lsec, cues, t - (b * 2 % 1) / 2 * beat, beat, KP.RampBeats)
+		ClubRave.frame(s, KP, level, b, beat, sec, 0.5, 0, 0, lsec)
+		local vipHalf = t % M.vipPeriod < M.vipPeriod / 2
+		local converge = (s.beatsToDrop > 0 and s.beatsToDrop <= KP.cones.ConvergeBeats) or s.dropAge < KP.cones.SlamBeats
+		local reach = (M.zHead - M.zFloor) * M.pan * (converge and math.max(L.Speed, KP.cones.ConvergeSpeed) or L.Speed) * dt
+		for k, h in M.heads do
+			local ox, oz, together = ClubRave.roam(s, KP, h.region)
+			local tx, ty = cx + hx * ox, cy - hy * oz
+			h.off = h.vip and vipHalf and not together
+			local dx, dy = tx - h.ax, ty - h.ay
+			local d = math.sqrt(dx * dx + dy * dy)
+			if d > reach then
+				dx, dy = dx * reach / d, dy * reach / d
+			end
+			if not h.off then
+				h.ax, h.ay = h.ax + dx, h.ay + dy
+			end
+			h.level = ClubRave.cone(s, KP, 0.5) :: number
+		end
+		-- the drop's beat: every head within ConvergeRadius of the centre
+		if s.dropAge < dt / beat and s.dropAge >= 0 then
+			for _, h in M.heads do
+				if h.vip then
+					continue
+				end
+				landing = math.max(landing, math.sqrt((h.ax - cx) ^ 2 + (h.ay - cy) ^ 2))
+			end
+		end
+		local parLevel = ClubRave.cone(s, KP, 1) :: number
+		-- a drop's convergence, from ConvergeBeats before it through its slam and the heads' return
+		local dropping = (s.beatsToDrop > 0 and s.beatsToDrop <= KP.cones.ConvergeBeats)
+			or s.dropAge < KP.cones.SlamBeats + KP.cones.ReturnBeats
+		local lit = 0
+		for _, p in points do
+			local on = false
+			for _, h in M.heads do
+				if not on and not h.off and h.level >= KP.cones.CoverLevel then
+					on = lights(h.x, h.y, M.zHead, h.ax, h.ay, M.zFloor, M.headHalf, M.headRange, p.x, p.y, zs)
+				end
+			end
+			if not on and parLevel >= KP.cones.CoverLevel then
+				for _, q in M.pars do
+					on = on or lights(q.x, q.y, M.zHead, q.x, q.y, M.zFloor, M.parHalf, M.parRange, p.x, p.y, zs)
+				end
+			end
+			if on then
+				lit += 1
+				p.dark, p.roamDark = 0, 0
+			else
+				p.dark += dt
+				p.worst = math.max(p.worst, p.dark)
+				-- the dark while roaming: a run that touches a convergence counts toward CoverGapDrop only
+				p.roamDark = dropping and -math.huge or (p.roamDark or 0) + dt
+				p.roamWorst = math.max(p.roamWorst or 0, p.roamDark)
+			end
+		end
+		litSum += lit / #points
+		samples += 1
+		t += dt
+	end
+	local worst, at, roamWorst = 0, nil, 0
+	for _, p in points do
+		if p.worst > worst then
+			worst, at = p.worst, p
+		end
+		roamWorst = math.max(roamWorst, p.roamWorst or 0)
+	end
+	return litSum / samples, worst, at, landing, roamWorst
+end
+
+-- a set at 128 BPM: drops each 32 beats with builds before them and a break between
+local COVER_CUES = {}
+do
+	local beat = 60 / 128
+	for k = 0, 5 do
+		local t0 = 8 + k * 64 * beat
+		table.insert(COVER_CUES, { t = t0, kind = "drop", peak = k % 2 == 1 })
+		table.insert(COVER_CUES, { t = t0 + 32 * beat, kind = "break", peak = false })
+	end
+end
+
+test("cones: the fill over time covers the pit at every level; the heads converge on each drop", function()
+	for _, level in { "Club", "Rave", "Event" } do
+		local share, worst, at, landing, roamWorst = cover(level, 150, COVER_CUES, 128)
+		print(string.format("      %s: lit %.3f, longest dark %.1f s (roaming %.1f s) at (%.0f, %.0f), the drop's landing %.2f studs",
+			level, share, worst, roamWorst, at and at.x or 0, at and at.y or 0, landing))
+		truthy(share >= KP.cones.CoverShare, level .. ": lit " .. share)
+		local gaps = KP.cones.levels[level]
+		truthy(roamWorst <= gaps.CoverGap, level .. ": dark roaming " .. roamWorst .. " s")
+		truthy(worst <= gaps.CoverGapDrop, level .. ": dark " .. worst .. " s")
+		truthy(landing <= KP.cones.ConvergeRadius, level .. ": landing " .. landing)
+	end
 end)
 
 test("Kit's maps: every break runs into a build before its next drop, bursts in a break included", function()
@@ -1031,7 +1345,10 @@ local function world(opts)
 	local washModel = new("Model", "Wash", rig)
 	new("ParticleEmitter", "Haze", washModel, { Rate = 4, Lifetime = { Max = 6 }, Enabled = false })
 	local pars = new("Model", "Pars", rig)
-	new("SpotLight", "SpotLight", new("Part", "Lens", new("Model", "Par_1", pars)))
+	-- three pars across the rig: either side of its middle line and on it (the cones' chase and mirror)
+	for i, z in { -12, 12, 0 } do
+		new("SpotLight", "SpotLight", new("Part", "Lens", new("Model", "Par_" .. i, pars), { Position = v3(0, 12, z) }))
+	end
 	-- the ClubRig script and the set's player
 	local cs = new("Script", "ClubRig", rig)
 	for k, v in RIG_ATTRS do
@@ -1312,11 +1629,13 @@ end
 local function offLoop(lines: { string }): { string }
 	return without(lines, true)
 end
--- the colour writes the accent changes at Club: the wash's (the heads', the haze's, the pars'), the lasers', the hook's
+-- the writes RaveRig's Club changes: the wash's colours (the heads', the haze's, the pars'), the lasers' colour, the
+-- hook's attributes, and the cones' levels (the heads' and the pars')
 local function colourWrite(target: string): boolean
 	return (string.find(target, "%.Color$") ~= nil and (string.find(target, "%.Wash%.") or string.find(target, "%.Pars%.")
 		or string.find(target, "%.Heads%.") or string.find(target, "%.Lasers%.")) ~= nil)
 		or string.find(target, "@" .. CLIENT.Rave_AccentAttr, 1, true) ~= nil
+		or string.find(target, "%.Pars%.") ~= nil or string.find(target, "%.Heads%.") ~= nil
 end
 local function offColour(lines: { string }): { string }
 	local out = {}

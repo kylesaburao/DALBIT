@@ -389,7 +389,8 @@ end
 -- at each cable angle that carries no fixture. The heads (Club.movingHead) go into a chunk Heads in rig and
 -- the strobes (Club.strobe) into Strobes, each on a ring clamp at its angle, its run along the ring's tangent;
 -- a fixture at a cable angle carries that cable on its clamp. Heads and strobes are numbered on through the
--- rings in order. Returns the Halo model.
+-- rings in order; a ring's floods (optional: moving heads like the rest, filling the pit, brief 18 item 38) are
+-- numbered on after every ring's heads. Returns the Halo model.
 function Club.halo(rig, rings, zUnder, zCeil)
 	local halo, flushHalo = Kit.chunk("Halo")
 	flushHalo(rig)
@@ -402,6 +403,7 @@ function Club.halo(rig, rings, zUnder, zCeil)
 	local w, dd, ct, g = D.HALO_W, D.HALO_D, D.CLAMP_T, D.CLUB_LINE
 	local zCable = zCeil - zUnder
 	local nHead, nStrobe, nPar = 0, 0, 0
+	local floods = {}
 	for i, ring in rings do
 		local o = ring.oval
 		local m, flush = Kit.chunk("Ring_" .. i)
@@ -448,6 +450,11 @@ function Club.halo(rig, rings, zUnder, zCeil)
 			local x, y, yaw, mount = fixture(deg)
 			flushInto(Club.washPar("Par_" .. nPar, x, y, zUnder, yaw, mount), pars)
 		end
+		-- the floods (brief 18 item 38): moving heads like the rest, numbered after every ring's heads
+		for _, deg in ring.floods or {} do
+			local x, y, yaw, mount = fixture(deg)
+			table.insert(floods, { x = x, y = y, yaw = yaw, mount = mount })
+		end
 		for _, deg in ring.cables do
 			if cabled[deg] then
 				local x, y, yaw = oval(o, math.rad(deg))
@@ -455,6 +462,10 @@ function Club.halo(rig, rings, zUnder, zCeil)
 			end
 		end
 		flush(halo)
+	end
+	for _, q in floods do
+		nHead += 1
+		flushInto(Club.movingHead("Head_" .. nHead, q.x, q.y, zUnder, q.yaw, q.mount), heads)
 	end
 	return halo
 end

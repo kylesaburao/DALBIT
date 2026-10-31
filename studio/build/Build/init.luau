@@ -3093,7 +3093,7 @@ local function clubRig(f)
 	flushRig(f)
 	local rings = {
 		{ oval = Plan.HALO_OUTER, heads = Plan.HALO_OUTER_HEADS, strobes = Plan.HALO_OUTER_STROBES,
-			cables = Plan.HALO_OUTER_CABLES, pars = Plan.WASH_PARS },
+			cables = Plan.HALO_OUTER_CABLES, pars = Plan.WASH_PARS, floods = D.HALO_FLOODS },
 		{ oval = Plan.HALO_INNER, heads = Plan.HALO_INNER_HEADS, strobes = Plan.HALO_INNER_STROBES,
 			cables = Plan.HALO_INNER_CABLES },
 	}
@@ -3191,9 +3191,12 @@ local function clubRig(f)
 	} do
 		motion:SetAttribute(k, val)
 	end
-	-- VipDance: the VIP dance inlay Systems.Lower built in this zone's system folder (none in a zone built alone)
+	-- VipDance: the VIP dance inlay Systems.Lower built in this zone's system folder (none in a zone built alone);
+	-- DjLight: the DJ front light on the console (RaveRig drives it)
+	local platform = f:FindFirstChild("DjPlatform")
+	local consoleBody = platform and platform:FindFirstChild("Console")
 	for k, val in { Music = f.Parent.Parent.Sound["Sound_" .. CLUB_SOUND[1]][CLUB_SOUND[2]], Door = leak,
-		VipDance = f.Parent:FindFirstChild("VipDance") } do
+		VipDance = f.Parent:FindFirstChild("VipDance"), DjLight = consoleBody and consoleBody:FindFirstChild("DjFront") } do
 		local ref = Instance.new("ObjectValue")
 		ref.Name = k
 		ref.Value = val
@@ -3413,6 +3416,8 @@ function Zones.Lower.Eclipse(f)
 	-- the plinth is a raised floor: structure, locked; the console, stacks and monitors stay editable
 	Kit.structural(Kit.box(m, "Plinth", p[1], p[2], zL, p[3], p[4], zP, F.ClubFurniture))
 	Fitout.block(m, "Console", console, zP, zConsole, F.ClubFurniture, { kick = ALL_SIDES, led = "W" })
+	-- the DJ front light (brief 18 item 38) on the console's DJ side, lighting the DJs' faces; RaveRig drives it
+	Kit.light(m:FindFirstChild("Console"), "DjFront", Fitout.SIDE_FACE.E)
 	for i, q in Plan.DJ_CLUB_SPEAKERS do
 		Club.speakerStack("Speaker_" .. i, inMullions(q), zP, zP + Plan.SPEAKER_H, "W").Parent = m
 	end

@@ -1610,7 +1610,35 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   Normal every colour is put back as built. Offline tests:
                   studio/club/tests/rave.sh (ClubRave, Kit, and ClubRig with
                   RaveRig on a mock rig against today's ClubRig) and
-                  halo.luau.
+                  halo.luau. The cones (brief 18 item 38): at Club, Rave and
+                  Event RaveRig sets the moving heads' and the pars' levels
+                  and the heads' aims, opening and speed through ClubRave.bus,
+                  which ClubRig's hook reads while it answers RaveRig: each
+                  cone sits at its level's fill (Kit.ClubLife.Rave.Cones: Club
+                  0.7, Rave 0.45, Event 0.25 of its full), kicks on the beat
+                  and falls back, chases across the rig a band a beat through
+                  a drop (mirrored either side of the pit's long axis), ramps
+                  up through a build, goes black on the gap beat and slams
+                  full on the drop. The heads keep moving: all but the VIP
+                  heads (which keep their ledge sweep) roam a region of the
+                  pit each (the nearest; RoamColumns by RoamRows) along a
+                  figure that changes each phrase, at Speed of their pan and
+                  tilt caps (Club 0.4, Rave 0.7, Event 1), converge on the
+                  pit's centre from ConvergeBeats before a drop through its
+                  slam, and return; their cones open wide (FillOpen) with a
+                  long reach (FillRangeOpen) to fill. Four floods, moving
+                  heads like the rest, hang on the halo's outer ring at its
+                  free cable points (Kit.Detail.HALO_FLOODS), Head_9 to
+                  Head_12: rave.sh's cover test found the heads alone left the
+                  pit's south end dark; with them the pit at a dancer's chest
+                  is lit 98% of the time, no point dark longer than the
+                  level's CoverGap while roaming (Club 4.5 s, Rave 3, Event
+                  2.5) or CoverGapDrop through a drop. With reduce motion the heads move at most CalmSpeed
+                  (0.25) of their speeds. The DJ front light (DjFront, a
+                  SurfaceLight on the console's DJ side in the LED white)
+                  lights the DJs' faces: RaveRig keeps it at the cones' fill,
+                  never under the level's DjFloor, in the accent only
+                  DjAccentBeats from a drop; at Normal it stays as built.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
