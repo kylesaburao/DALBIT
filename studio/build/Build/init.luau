@@ -29,6 +29,7 @@ local Build = {
 	Service = require(script.Service),
 	Circulation = require(script.Circulation),
 	Architecture = require(script.Architecture),
+	Ink = require(script.Ink),
 }
 
 -- Temporary bounds on the slice's cut edges and its spawn; removed as the rest of the
@@ -425,7 +426,7 @@ local function barNorthLine()
 		if b.line.axis == "x" then
 			return b.line,
 				{ endA0 = true, endA1 = true, mullions = { origin = bg[1], pitch = Plan.BAR_MULLION }, panelSide = -1,
-					stackHi = true }
+					stackHi = true, glass = F.BarGlass }
 		end
 	end
 	error("barNorthLine: Club.glassBarLines has no north line")
@@ -566,8 +567,8 @@ function Systems.Lower(f)
 		roomWall("WestRoom" .. i .. "_Front", "y", b, d, wx - rw, wx, { door({ b + ri, d - ri }) })
 	end
 	flushRooms(f)
-	-- glass bar: glass on three sides to the ceiling, double glass door with both leaves parked
-	-- inside beside the opening
+	-- glass bar: smoked-bronze glass (F.BarGlass) on three sides to the ceiling, double glass door with both leaves
+	-- parked inside beside the opening
 	-- (Club.glassBarLines sizes the three lines so their glass meets at the corners)
 	local bg = Plan.BAR_GLASS
 	local bar = Kit.folder(f, "GlassBar")
@@ -576,7 +577,7 @@ function Systems.Lower(f)
 	for _, b in barLines() do
 		if b.line.axis == "y" then
 			Facade.glassLine(bar, b.name, b.line, z0, zC, zL, {},
-				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1 })
+				{ mullions = { origin = bg[2], pitch = Plan.BAR_MULLION }, panelSide = -1, glass = F.BarGlass })
 		end
 	end
 	-- ceilings: a finish skin under the slab per zone
@@ -1500,25 +1501,74 @@ local function lowerBar(f, name, b)
 end
 
 -- The communal counter (F19): its rect and top (table height), its ember trench (TRENCH_W wide on
--- the centreline, TRENCH_INSET in from each end), and its two rows of stools, each {side, stools}
--- with the stools' centres COMMUNAL_STOOL_SET out from that long side.
+-- the centreline, TRENCH_INSET in from each end) and the grate's top (GRATE_DROP under the counter's), and its two rows
+-- of stools, south then north, each {side, sign (-1 south, +1 north), edge (the counter's long side it sits along),
+-- stools} with the stools' centres COMMUNAL_STOOL_SET out from that long side, west to east.
 local function communal()
 	local c = rect(Plan.COMMUNAL)
 	local mid, w = (c[2] + c[4]) / 2, Plan.TRENCH_W / 2
+	local zTop = zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T
 	local C = {
 		counter = c,
-		zTop = zL + Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T,
+		zTop = zTop,
+		zGrate = zTop - D.GRATE_DROP,
 		trench = { c[1] + Plan.TRENCH_INSET, mid - w, c[3] - Plan.TRENCH_INSET, mid + w },
 		rows = {},
 	}
-	for _, row in { { "S", c[2] - Plan.COMMUNAL_STOOL_SET }, { "N", c[4] + Plan.COMMUNAL_STOOL_SET } } do
+	for _, row in { { "S", -1, c[2] }, { "N", 1, c[4] } } do
 		local stools = {}
 		for _, x in Plan.COMMUNAL_STOOLS do
-			table.insert(stools, { x, row[2] })
+			table.insert(stools, { x, row[3] + row[2] * Plan.COMMUNAL_STOOL_SET })
 		end
-		table.insert(C.rows, { side = row[1], stools = stools })
+		table.insert(C.rows, { side = row[1], sign = row[2], edge = row[3], stools = stools })
 	end
 	return C
+end
+
+-- The communal counter's grill sections (6b1, brief 22 item 7): the NPCs' seat groups at the counter, so a section and
+-- a party's group are the same stools. SeatGroups.rows (ServerScriptService.DalbitNpcs.SeatGroups, the one owner of
+-- the grouping) over the rows' stools along the counter, Kit.Npc.CommunalRun facing pairs a section, as
+-- SeatGroups.scan groups the built Stools_S and Stools_N. Returns the sections west to east, each {key (Kit.Grills
+-- Communal key and its number), members ({row, stool} indices into C.rows), x0, x1 (its span along the trench: the
+-- trench's ends at the counter's ends, else half way between its end stools and its neighbours')}, and of[row][stool],
+-- the stool's section number.
+local function communalSections(C)
+	local npcs = game:GetService("ServerScriptService"):FindFirstChild("DalbitNpcs")
+	local module = npcs and npcs:FindFirstChild("SeatGroups")
+	assert(module, "communalSections: no ServerScriptService.DalbitNpcs.SeatGroups (the grill sections are its groups)")
+	local SeatGroups = require(module)
+	local positions, of = {}, {}
+	for r, row in C.rows do
+		positions[r], of[r] = {}, {}
+		for i, s in row.stools do
+			positions[r][i] = s[1]
+		end
+	end
+	local sections = {}
+	for k, group in SeatGroups.rows(positions, Kit.Npc.CommunalRun) do
+		local lo, hi = math.huge, -math.huge
+		for _, ri in group do
+			of[ri[1]][ri[2]] = k
+			local x = positions[ri[1]][ri[2]]
+			lo, hi = math.min(lo, x), math.max(hi, x)
+		end
+		sections[k] = { key = Kit.Grills.Communal.Key .. k, members = group, lo = lo, hi = hi }
+	end
+	local t = C.trench
+	for k, s in sections do
+		s.x0 = k == 1 and t[1] or (sections[k - 1].hi + s.lo) / 2
+		s.x1 = k == #sections and t[3] or (s.hi + sections[k + 1].lo) / 2
+	end
+	return sections, of
+end
+
+-- The free span along the counter between a row's places at its stools i and i + 1: from one place's reach to the
+-- next's (Build.Props.placeReach); a diner on the south row faces north, their right hand east, the other way round on
+-- the north.
+local function communalGap(row, i)
+	local reach = Build.Props.placeReach()
+	local east, west = row.sign < 0 and reach.right or reach.left, row.sign < 0 and reach.left or reach.right
+	return row.stools[i][1] + east, row.stools[i + 1][1] - west
 end
 
 -- A U booth's square rect with its south-west corner at plan (x0, y0); the lower floor's booths
@@ -2084,11 +2134,71 @@ local function hwaDuct()
 	return duct
 end
 
+-- A built stool's one Seat.
+local function stoolSeat(stool)
+	local found
+	for _, d in stool:GetDescendants() do
+		if d:IsA("Seat") then
+			assert(not found, "stoolSeat: more than one Seat in " .. stool.Name)
+			found = d
+		end
+	end
+	return assert(found, "stoolSeat: no Seat in " .. stool.Name)
+end
+
+-- The communal trench's grill sections (6b1, brief 22 item 7; communalSections, Kit.Grills): per section an invisible
+-- Part over the grate (Transparency 1, no collisions, touches, queries or shadow) from the grate bars' bottom to their
+-- top (the cooking plane), the section's span along the trench and the trench's width across, named and keyed by its
+-- key, tagged and sized as a trench grill; its tablet's place (TabletAt): on the first row's (the south's) counter edge,
+-- the foot's south face on the edge, in the free span (communalGap) west of the section's last stool on that row,
+-- between the places, clear of the trench and the slices on the grate; turned as the row's stools, so its screen tips
+-- back toward the diners; and its seats: a Folder of ObjectValues, one per Seat of its stools on both rows, named by
+-- the row's side and the stool's number, which the Part's Seats ObjectValue names. seats[row][stool]: the built Seats.
+local function communalGrills(f, C, seats)
+	local G = Kit.Grills
+	local t, zg = C.trench, C.zGrate
+	local first = C.rows[1]
+	local m, flush = Kit.chunk("Grills")
+	for _, s in communalSections(C) do
+		local grill = Kit.box(m, s.key, s.x0, t[2], zg - D.GRATE_BAR, s.x1, t[4], zg, P.Invisible, { decor = true })
+		grill.CanQuery = false
+		grill:AddTag(G.Tag)
+		grill:SetAttribute(G.Key, s.key)
+		grill:SetAttribute(G.Size, G.Communal.Size)
+		local last = 0
+		for _, ri in s.members do
+			if ri[1] == 1 then
+				last = math.max(last, ri[2])
+			end
+		end
+		assert(last > 1, "communalGrills: " .. s.key .. " has no stool on the first row with a place west of it")
+		local lo, hi = communalGap(first, last - 1)
+		local y = first.edge - first.sign * D.HOST_TABLET_STAND / 2
+		grill:SetAttribute(G.TabletAt,
+			CFrame.new(Kit.world((lo + hi) / 2, y, C.zTop)) * Kit.yaw(FACING[OPPOSITE[first.side]]))
+		local list = Instance.new("Folder")
+		list.Name = G.SeatList
+		for _, ri in s.members do
+			local v = Instance.new("ObjectValue")
+			v.Name = C.rows[ri[1]].side .. "_" .. ri[2]
+			v.Value = seats[ri[1]][ri[2]]
+			v.Parent = list
+		end
+		list.Parent = grill
+		local ref = Instance.new("ObjectValue")
+		ref.Name = G.Seats
+		ref.Value = list
+		ref.Parent = grill
+	end
+	flush(f)
+end
+
 -- Communal grill (F19, E2, E5, E7): the dark-stone counter at table height, built round its ember trench (no CSG),
 -- a brass line along both long faces under its top, the top in the A7 edge profile along them (its lower half set in
 -- TOP_EDGE_IN); the trench with its grate, brass rim and downdraft slots, a stainless liner, a raised plate ledge and
 -- the cooks' tongs on a rail at each end; the shallow duct over it (hwaDuct; structure, locked by its constructors, its
--- own chunk); a row of low detailed stools with backs along each long side, facing it.
+-- own chunk); a row of low detailed stools with backs along each long side, facing it; the trench's grill sections
+-- (communalGrills, their own chunk).
 function Zones.Lower.Communal(f)
 	local C = communal()
 	local m, flush = Kit.chunk("CommunalCounter")
@@ -2114,14 +2224,18 @@ function Zones.Lower.Communal(f)
 		Fitout.louvre(m, q, duct.zUnder, HWA_LOUVRE_FINISH)
 	end
 	flush(f)
-	for _, row in C.rows do
+	local seats = {}
+	for r, row in C.rows do
 		m, flush = Kit.chunk("Stools_" .. row.side)
+		seats[r] = {}
 		for i, s in row.stools do
-			Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z, "counter",
-				HWA_STOOL, { back = true, stretchers = false })
+			local stool = Furniture.stool(m, "Stool_" .. i, s[1], s[2], FACING[OPPOSITE[row.side]], zL, zL + Plan.SEAT_Z,
+				"counter", HWA_STOOL, { back = true, stretchers = false })
+			seats[r][i] = stoolSeat(stool)
 		end
 		flush(f)
 	end
+	communalGrills(f, C, seats)
 end
 
 -- HWA lower's lounge seating (phase 5c2): the lounge chairs (A13, A14, A5, A6) in charcoal wool on walnut with brass
@@ -2455,8 +2569,8 @@ local function saltBricks(m, r, back, L)
 end
 
 -- HWA lower's extras (phase 5c2, furniture-design §3.6): the E6 inlay at the stair foot (floor: structure, its own
--- chunk first); the lit dry-aging cabinet (AGING_CABINET: hanging rails, a salt-brick back), the lit soju and kimchi
--- fridges (SOJU_FRIDGE, KIMCHI_FRIDGE), each against the wall behind its approach; the slatted screens (HWA_SCREENS)
+-- chunk first); the lit dry-aging cabinet (AGING_CABINET: hanging rails, a salt-brick back) and the lit soju fridge
+-- (SOJU_FRIDGE) on the core's south face, the kimchi fridge (KIMCHI_FRIDGE), each against the wall behind its approach; the slatted screens (HWA_SCREENS)
 -- up to the door head; the planters with their trees (HWA_PLANTERS); the wall shelving (HWA_SHELVES, the two in the
 -- A1 pocket meeting in its corner: one height, one board step).
 function Zones.Lower.HwaExtras(f)
@@ -2466,8 +2580,8 @@ function Zones.Lower.HwaExtras(f)
 	flush(f)
 	m, flush = Kit.chunk("AgingCabinet")
 	local ac = Plan.AGING_CABINET
-	local L = Fitout.vitrine(m, ac, "S", zL, zL + D.VITRINE_H, AGING_CASE, nil, { rails = D.AGING_RAILS })
-	saltBricks(m, ac, "S", L)
+	local L = Fitout.vitrine(m, ac, "N", zL, zL + D.VITRINE_H, AGING_CASE, nil, { rails = D.AGING_RAILS })
+	saltBricks(m, ac, "N", L)
 	flush(f)
 	for _, c in { { "SojuFridge", Plan.SOJU_FRIDGE, "N" }, { "KimchiFridge", Plan.KIMCHI_FRIDGE, "E" } } do
 		m, flush = Kit.chunk(c[1])
@@ -2490,6 +2604,305 @@ function Zones.Lower.HwaExtras(f)
 		Fitout.wallShelves(m, s.axis, s.a0, s.a1, s.c, s.out, zL, shelvingTop(), HWA_SHELVING, { depth = Plan.HWA_SHELF_D })
 		flush(f)
 	end
+end
+
+-- HWA lower's decor in its empty spots (brief 21: docs/prompts/21-hwa-lower-decor.md):
+-- - the column wraps: on A1 and B1 walnut benches following the round (COL_BENCH_ARCS, one Seat a bay) and drink
+--   ledges (COL_LEDGE_ARCS, Fitout.ledgeRing's arc); on B2 an L of bench in each inside corner (COL_CROSS_BENCHES,
+--   one Seat a leg) round a walnut corner table (COL_CROSS_CORNERS) and a ledge on its north arm's end
+--   (COL_CROSS_LEDGES); every bench's back plane and every ledge's on the cladding's face (CLAD_PROUD);
+-- - a hanging scroll at each of COL_ART_PANELS and WEST_NOOK_PANEL, ink landscapes and calligraphy in turn
+--   (Build/Ink), each with its picture light;
+-- - the tea alcove under the landing: its platform (structure, locked, its own chunk first), the soban without a
+--   grill, four floor cushions facing it, a brass table lamp at its north end;
+-- - the art screen at the stair foot: a byeongpung painted with an ink landscape under the moon, its picture light
+--   on the core's south face;
+-- - the west nook at A2: its two ledges, two standing high-tops, two cognac wing chairs facing the pocket with round
+--   side tables and reading lamps, the library shelving with its ladder on the south room wall;
+-- - A1's lounge pocket: two cognac wing chairs face to face across a round low table, a floor lamp on its glass side.
+local HWA_WRAP = { kick = F.HwaPiping, body = F.LowerSeat, seat = F.HwaSeat, back = F.HwaSeat, trim = F.HwaTrim }
+local HWA_LEDGE = { top = F.LowerSeat, frame = F.HwaPiping, trim = F.HwaTrim } -- walnut on charcoal, as the wraps
+local HWA_STANDING = { field = F.HwaTop, border = F.LowerSeat, inlay = F.HwaTrim, frame = F.LowerSeat, trim = F.HwaTrim }
+local HWA_SIDE_TABLE = { collar = F.HwaTrim, base = { trim = F.HwaTrim } }
+local SCROLL = { mount = F.ScrollMount, paper = F.InkPaper, rod = F.LowerSeat, trim = F.HwaTrim, glow = P.Glow }
+
+-- A plan facing (degrees anticlockwise from plan east) as a seat's FACING yaw.
+local function facingYaw(th)
+	return th - 90
+end
+
+-- One bay of a wrap bench: its back plane through plan (x, y), facing out along plan angle th (degrees anticlockwise
+-- from plan east), width(o) its width at o out from the back plane (an arc's bays meet at their outer corners; a
+-- straight bench's are its whole width): the back pad COL_BENCH_BACK deep up WRAP_BACK_H over the seat; in front of
+-- it the walnut body on its kick (set back KICK_D) up to the cushion, the cushion to the seat, the brass line on the
+-- body's front under it (lift lower: an arc's every other bay sets its line COPLANAR_SET down, so the neighbours'
+-- lines, lapping at their inner corners, don't share a plane), and the Seat in the cushion's top.
+local function wrapBay(m, x, y, th, width, depth, zFloor, lift)
+	local nx, ny = math.cos(math.rad(th)), math.sin(math.rad(th))
+	local zSeat = zFloor + Plan.SEAT_Z
+	local zc = zSeat - D.WRAP_CUSHION_T
+	local function piece(name, o0, o1, z0, z1, finish, opts)
+		local o = (o0 + o1) / 2
+		return Kit.boxAt(m, name, x + nx * o, y + ny * o, (z0 + z1) / 2, o1 - o0, width(o1), z1 - z0, th, finish, opts)
+	end
+	local b = Plan.COL_BENCH_BACK
+	piece("WrapBack", 0, b, zSeat, zSeat + D.WRAP_BACK_H, HWA_WRAP.back)
+	piece("WrapBackBase", 0, b, zFloor + D.KICK_H, zSeat, HWA_WRAP.body)
+	piece("WrapKick", 0, depth - D.KICK_D, zFloor, zFloor + D.KICK_H, HWA_WRAP.kick)
+	piece("WrapBody", b, depth, zFloor + D.KICK_H, zc, HWA_WRAP.body)
+	piece("WrapCushion", b, depth, zc, zSeat, HWA_WRAP.seat)
+	piece("WrapEdge", depth, depth + D.BRASS_LINE_D, zc - D.BRASS_LINE - lift, zc - lift, HWA_WRAP.trim, { decor = true })
+	-- the Seat turned as a seat facing out (its own x along the bench), not as the bay's pieces (their x out)
+	local o = (b + depth) / 2
+	Kit.boxAt(m, "Seat", x + nx * o, y + ny * o, zSeat - D.PANEL_T / 2, width(depth), depth - b, D.PANEL_T,
+		facingYaw(th), HWA_WRAP.seat, { className = "Seat", Transparency = P.Invisible.Transparency })
+end
+
+-- A wrap bench along an arc sector {cx, cy, r0, r1, a0, a1} (COL_BENCH_ARCS): one bay a seat, as many as whole
+-- SEAT_PITCH fit along its front.
+local function arcBench(m, sec, zFloor)
+	local cx, cy, r0, r1, a0, a1 = table.unpack(sec)
+	local rb = r0 + D.CLAD_PROUD
+	local n = math.max(1, math.floor(math.rad(a1 - a0) * r1 / Plan.SEAT_PITCH))
+	local half = math.rad(a1 - a0) / n / 2
+	for k = 0, n - 1 do
+		local th = a0 + (a1 - a0) * (k + 1 / 2) / n
+		local t = math.rad(th)
+		wrapBay(m, cx + rb * math.cos(t), cy + rb * math.sin(t), th, function(o)
+			return 2 * (rb + o) * math.sin(half)
+		end, r1 - rb, zFloor, k % 2 * D.COPLANAR_SET)
+	end
+end
+
+-- A straight wrap bench over rect {x0, y0, x1, y1, facing} (COL_CROSS_BENCHES), its back on the side away from its
+-- facing: one bay a whole SEAT_PITCH of its length.
+local function rectBench(m, b, zFloor)
+	local x0, y0, x1, y1, th = table.unpack(b)
+	local alongX = th == 90 or th == 270
+	local len = alongX and x1 - x0 or y1 - y0
+	local n = math.max(1, math.floor(len / Plan.SEAT_PITCH))
+	local w = len / n
+	local back = ({ [90] = y0, [270] = y1, [0] = x0, [180] = x1 })[th]
+	local s = (th == 90 or th == 0) and 1 or -1
+	local bp = back + s * D.CLAD_PROUD
+	local depth = (alongX and y1 - y0 or x1 - x0) - D.CLAD_PROUD
+	for k = 0, n - 1 do
+		local a = (alongX and x0 or y0) + w * (k + 1 / 2)
+		-- an L's two legs' lines lap in the corner before its table: the leg along y sets its line down
+		wrapBay(m, alongX and a or bp, alongX and bp or a, th, function()
+			return w
+		end, depth, zFloor, alongX and 0 or D.COPLANAR_SET)
+	end
+end
+
+-- A hanging scroll on a column's face at plan (x, y), facing plan angle th (COL_ART_PANELS): the mount, the paper
+-- inset with its painting (paint(m, plane), Build/Ink), the rods, the two cords up to their ceiling plates; over it a
+-- picture light on an arm from the column.
+local function hangingScroll(m, x, y, th, paint)
+	local nx, ny = math.cos(math.rad(th)), math.sin(math.rad(th))
+	local ux, uy = -ny, nx -- to the right, seen from the front
+	local o0 = D.CLAD_PROUD + D.SCROLL_GAP
+	local hw, zC = D.SCROLL_W / 2, Plan.Z_LOWER_CEIL
+	local z0 = zL + D.SCROLL_Z0
+	local z1 = z0 + D.SCROLL_H
+	local function at(a, o)
+		return x + ux * a + nx * o, y + uy * a + ny * o
+	end
+	local mx, my = at(0, o0 + D.SCROLL_T / 2)
+	Kit.boxAt(m, "ScrollMount", mx, my, (z0 + z1) / 2, D.SCROLL_T, D.SCROLL_W, D.SCROLL_H, th, SCROLL.mount,
+		{ decor = true })
+	local pw = D.SCROLL_W - 2 * D.SCROLL_SIDE
+	local pz0, pz1 = z0 + D.SCROLL_FOOT, z1 - D.SCROLL_TOP
+	local px, py = at(0, o0 + D.SCROLL_T + D.INK_T / 2)
+	Kit.boxAt(m, "ScrollPaper", px, py, (pz0 + pz1) / 2, D.INK_T, pw, pz1 - pz0, th, SCROLL.paper, { decor = true })
+	local ox, oy = at(-pw / 2, o0 + D.SCROLL_T + D.INK_T)
+	paint(m, {
+		origin = Kit.world(ox, oy, pz0), u = Kit.world(ux, uy, 0) - Kit.world(0, 0, 0),
+		n = Kit.world(nx, ny, 0) - Kit.world(0, 0, 0), width = pw, height = pz1 - pz0,
+	})
+	local oc = o0 + D.SCROLL_T / 2
+	local rr = D.SCROLL_ROD_R
+	for _, rod in { { "ScrollRod", z1 + rr, rr, hw + rr }, { "ScrollFootRod", z0 - 2 * rr, 2 * rr, hw + 2 * rr } } do
+		local ax, ay = at(-rod[4], oc)
+		local bx, by = at(rod[4], oc)
+		Kit.tube(m, rod[1], ax, ay, rod[2], bx, by, rod[2], rod[3], SCROLL.rod, { decor = true })
+		for _, e in { -1, 1 } do
+			local cx0, cy0 = at(e * rod[4], oc)
+			local cx1, cy1 = at(e * (rod[4] + rod[3]), oc)
+			Kit.tube(m, "ScrollRodCap", cx0, cy0, rod[2], cx1, cy1, rod[2], rod[3] + D.COLLAR_D, SCROLL.trim, { decor = true })
+		end
+	end
+	for _, e in { -1, 1 } do
+		local cx, cy = at(e * (hw - D.SCROLL_SIDE), oc)
+		Kit.tube(m, "ScrollCord", cx, cy, z1 + 2 * rr, cx, cy, zC - D.PICTURE_PLATE / 2, D.SCROLL_CORD_R, SCROLL.trim,
+			{ decor = true })
+		Kit.boxAt(m, "ScrollHanger", cx, cy, zC - D.PICTURE_PLATE / 4, D.PICTURE_PLATE, D.PICTURE_PLATE,
+			D.PICTURE_PLATE / 2, th, SCROLL.trim, { decor = true })
+	end
+	-- the picture light: a plate on the cladding's face, an arm out over the scroll's top, a bar across its end with
+	-- the lit strip under it
+	local zl = z1 + D.SCROLL_LIGHT_RISE
+	local px0, py0 = at(0, D.PICTURE_PLATE / 4) -- on the column's face (no cladding band at this height)
+	Kit.boxAt(m, "PictureLightPlate", px0, py0, zl, D.PICTURE_PLATE / 2, D.PICTURE_PLATE, D.PICTURE_PLATE, th,
+		SCROLL.trim, { decor = true })
+	local ae = o0 + D.PICTURE_ARM
+	local ax, ay = at(0, D.PICTURE_PLATE / 2)
+	local bx, by = at(0, ae)
+	Kit.segment(m, "PictureLightArm", ax, ay, zl, bx, by, zl, D.PICTURE_BAR / 2, SCROLL.trim, { decor = true })
+	local cx, cy = at(0, ae + D.PICTURE_BAR / 2)
+	Kit.boxAt(m, "PictureLightBar", cx, cy, zl, D.PICTURE_BAR, D.SCROLL_W, D.PICTURE_BAR, th, SCROLL.trim,
+		{ decor = true })
+	local glow = Kit.boxAt(m, "PictureLightGlow", cx, cy, zl - D.PICTURE_BAR / 2 - D.INK_T / 2, D.PICTURE_BAR / 2,
+		D.SCROLL_W - D.PICTURE_BAR, D.INK_T, th, SCROLL.glow, { decor = true, CastShadow = false })
+	Kit.light(glow, "PictureLight")
+end
+
+-- The scrolls' paintings in turn: an ink landscape (a tall one, its moon high, fixed by its index) and calligraphy,
+-- the lines of SCROLL_LINES in turn.
+local function scrollPainting(i)
+	return function(m, plane)
+		if i % 2 == 1 then
+			Build.Ink.landscape(m, plane, F.InkPaper[2], 0, 1, { seed = D.HWA_TREE_SEED + i, tall = true,
+				moon = D.SCROLL_MOON, pines = D.SCROLL_PINES })
+		else
+			local lines = D.SCROLL_LINES
+			Build.Ink.calligraphy(m, plane, F.InkPaper[2], { text = lines[(i // 2 - 1) % #lines + 1] })
+		end
+	end
+end
+
+-- A chair's back side from the plan facing it looks toward.
+local function backOf(th)
+	return ({ [0] = "W", [90] = "S", [180] = "E", [270] = "N" })[th % 360]
+end
+
+-- A cognac wing chair at plan (x, y) facing plan angle th, as the reading nook's.
+local function wingChair(m, name, x, y, th)
+	local chair = Instance.new("Model")
+	chair.Name = name
+	Fitout.loungeChair(chair, square(x, y, Plan.CLUB_CHAIR_HALF), backOf(th), zL, zL + Plan.SEAT_Z, zL + D.NOOK_WING_H,
+		NOOK_CHAIR, { shape = "wing", seatD = D.CLUB_SEAT_D, tuft = true, throw = true })
+	chair.Parent = m
+	return chair
+end
+
+function Zones.Lower.HwaDecor(f)
+	-- the column wraps
+	for i, sec in Plan.COL_BENCH_ARCS do
+		local m, flush = Kit.chunk("WrapBench_" .. i)
+		arcBench(m, sec, zL)
+		flush(f)
+	end
+	for i, b in Plan.COL_CROSS_BENCHES do
+		local m, flush = Kit.chunk("CrossBench_" .. i)
+		rectBench(m, b, zL)
+		flush(f)
+	end
+	local m, flush = Kit.chunk("CrossCornerTables")
+	local zt = zL + Plan.SEAT_Z + D.WRAP_TABLE_RISE
+	local arm, cx, cy = Plan.CROSS_ARM / 2, Plan.CROSS[1], Plan.CROSS[2]
+	for _, c in Plan.COL_CROSS_CORNERS do
+		-- off the cladding's face on its two sides against the arms
+		local r = { c[1], c[2], c[3], c[4] }
+		local sx, sy = c[1] > cx and 1 or -1, c[2] > cy and 1 or -1
+		local ix, iy = sx > 0 and 1 or 3, sy > 0 and 2 or 4
+		r[ix] = cx + sx * (arm + D.CLAD_PROUD)
+		r[iy] = cy + sy * (arm + D.CLAD_PROUD)
+		Kit.box(m, "CornerKick", r[1] + D.KICK_D, r[2] + D.KICK_D, zL, r[3] - D.KICK_D, r[4] - D.KICK_D, zL + D.KICK_H,
+			HWA_WRAP.kick)
+		Kit.box(m, "CornerTable", r[1], r[2], zL + D.KICK_H, r[3], r[4], zt, HWA_WRAP.body)
+		Kit.trimRect(m, "CornerTableInlay", r, zt, zt + D.INLAY_STEP, D.INLAY_W, HWA_WRAP.trim, { decor = true })
+	end
+	flush(f)
+	for i, sec in Plan.COL_LEDGE_ARCS do
+		m, flush = Kit.chunk("WrapLedge_" .. i)
+		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, { arc = { sec[5], sec[6] } })
+		flush(f)
+	end
+	for i, l in Plan.COL_CROSS_LEDGES do
+		m, flush = Kit.chunk("CrossLedge_" .. i)
+		local face = ({ [90] = FACING.N, [270] = FACING.S, [0] = FACING.E, [180] = FACING.W })[l[5]]
+		local s = l[5] == 90 and 1 or -1
+		local yLine = (s > 0 and l[2] or l[4]) + s * D.CLAD_PROUD -- on the cladding's face
+		Fitout.ledge(m, l[1], yLine, l[3], yLine, face, zL, HWA_LEDGE)
+		flush(f)
+	end
+	-- the scrolls
+	local panels = table.clone(Plan.COL_ART_PANELS)
+	table.insert(panels, Plan.WEST_NOOK_PANEL)
+	for i, q in panels do
+		m, flush = Kit.chunk("Scroll_" .. i)
+		hangingScroll(m, q[1], q[2], q[3], scrollPainting(i))
+		flush(f)
+	end
+	-- the tea alcove
+	m, flush = Kit.chunk("TeaPlatform")
+	local zP = Fitout.platform(m, Plan.TEA_ALCOVE, zL, Plan.TEA_ALCOVE_RISE,
+		{ kick = F.HwaPiping, riser = F.RoomWall, deck = P.Oak, nosing = F.HwaTrim },
+		{ open = { W = true, E = true, S = true, N = true } })
+	flush(f)
+	m, flush = Kit.chunk("TeaSoban")
+	local g = Fitout.soban(m, Plan.TEA_SOBAN, zP, HWA_SOBAN, {})
+	for _, c in Plan.TEA_CUSHIONS do
+		Fitout.floorCushion(m, c[1], c[2], facingYaw(c[3]), zP, HWA_CUSHION)
+	end
+	Fitout.lamp(m, g.cx, Plan.TEA_SOBAN[4] - D.TEA_LAMP_SET, g.zTop, F.HwaTrim, { kind = "brass" })
+	flush(f)
+	-- the art screen and its light
+	m, flush = Kit.chunk("ArtScreen")
+	local ar = Plan.ART_SCREEN
+	Fitout.byeongpung(m, ar, "N", zL, { frame = F.ScreenFrame, panel = F.InkPaper }, {
+		art = function(mm, plane)
+			Build.Ink.landscape(mm, plane, F.InkPaper[2], plane.s0, plane.s1,
+				{ seed = D.HWA_TREE_SEED, moon = D.ART_SCREEN_MOON, pines = D.ART_SCREEN_PINES })
+		end,
+	})
+	Fitout.pictureLight(m, "x", (ar[1] + ar[3]) / 2, Plan.CORE[2], -1, zL + D.BYEONG_H + D.PICTURE_PLATE,
+		{ frame = F.HwaTrim, glow = P.Glow })
+	flush(f)
+	-- the west nook
+	for i, sec in Plan.WEST_NOOK_LEDGES do
+		m, flush = Kit.chunk("NookLedge_" .. i)
+		Fitout.ledgeRing(m, sec[1], sec[2], sec[3] + D.CLAD_PROUD, sec[4], zL, HWA_LEDGE, { arc = { sec[5], sec[6] } })
+		flush(f)
+	end
+	for i, t in Plan.WEST_NOOK_TABLES do
+		m, flush = Kit.chunk("NookHighTop_" .. i)
+		Furniture.highTop(m, "StandingTop", t[1], t[2], Plan.CLUB_HIGHTOP_R, zL, zL + Plan.COUNTER_Z, HWA_STANDING)
+		flush(f)
+	end
+	for i, c in Plan.WEST_NOOK_CHAIRS do
+		m, flush = Kit.chunk("NookReading_" .. i)
+		wingChair(m, "WingChair", c[1], c[2], c[3])
+		local sx, sy = Plan.WEST_NOOK_SIDES[i][1], Plan.WEST_NOOK_SIDES[i][2]
+		local zs = zL + Plan.LOUNGE_TABLE_H
+		local side = table.clone(HWA_SIDE_TABLE)
+		side.base = { r = Plan.WEST_NOOK_SIDE_R / 2, trim = F.HwaTrim }
+		Fitout.roundTable(m, sx, sy, Plan.WEST_NOOK_SIDE_R, zL, zs, D.LOUNGE_TOP_T, F.LowerSeat, F.HwaTrim, side)
+		Fitout.lamp(m, sx, sy, zs, F.HwaTrim, { kind = "brass" })
+		flush(f)
+	end
+	for i, r in Plan.WEST_NOOK_SHELVES do
+		m, flush = Kit.chunk("NookLibrary_" .. i)
+		Fitout.wallShelves(m, "x", r[1], r[3], r[2], 1, zL, shelvingTop(), HWA_SHELVING, {
+			depth = Plan.HWA_SHELF_D, ladder = { a = (r[1] + r[3]) / 2, frame = F.LowerSeat, trim = F.HwaTrim },
+		})
+		flush(f)
+	end
+	-- A1's lounge pocket
+	m, flush = Kit.chunk("A1Lounge")
+	for i, c in Plan.A1_LOUNGE_CHAIRS do
+		wingChair(m, "WingChair_" .. i, c[1], c[2], c[3])
+	end
+	local t = Plan.A1_LOUNGE_TABLE
+	local low = table.clone(HWA_SIDE_TABLE)
+	low.base = { r = Plan.CLUB_TABLE_HALF / 2, trim = F.HwaTrim }
+	Fitout.roundTable(m, t[1], t[2], Plan.CLUB_TABLE_HALF, zL, zL + Plan.LOUNGE_TABLE_H, D.LOUNGE_TOP_T, F.LowerSeat,
+		F.HwaTrim, low)
+	local lp = Plan.A1_LOUNGE_LAMP
+	Fitout.floorLamp(m, (lp[1] + lp[3]) / 2, (lp[2] + lp[4]) / 2, zL,
+		{ frame = F.HwaPiping, trim = F.HwaTrim, shade = F.Upholstery })
+	flush(f)
 end
 
 -- HWA ceiling coves (F21), each Fitout.cove under the lower ceiling: along the bar-lounge wall's
@@ -2913,6 +3326,46 @@ function Zones.Lower.HwaDetail(f)
 			pull(q, away)
 		end
 	end
+	flush(f)
+	-- the glass bar's door portal (brief 21 item 12): brass casings on the walkway side of the north line, the jambs on
+	-- the opening's edges from the floor to the door head and the head across both, meeting flush on the head's
+	-- underside; the lit line centred in the reveal (the jambs' inner faces and the head's soffit), the jambs' runs
+	-- meeting the head's flush; the BAR plaque over the head on the transom glass, its halo behind it
+	m, flush = Kit.chunk("BarPortal")
+	local pw, pd, lw, lt = D.BAR_PORTAL_W, D.BAR_PORTAL_D, D.BAR_PORTAL_LED_W, D.BAR_PORTAL_LED_T
+	local o0, o1 = h, h + pd -- off the line's centre, walkway side (the parked leaves are on the other)
+	local l0 = o0 + (pd - lw) / 2
+	local zHead = zDoor + pw
+	local function side(name, a0, a1, z0, z1, oo0, oo1, finish)
+		return Fitout.offFace(m, name, "x", a0, a1, line.c, 1, oo0, oo1, z0, z1, finish, decor)
+	end
+	side("PortalJambW", bd[1] - pw, bd[1], zL, zDoor, o0, o1, F.BarPortal)
+	side("PortalJambE", bd[2], bd[2] + pw, zL, zDoor, o0, o1, F.BarPortal)
+	side("PortalHead", bd[1] - pw, bd[2] + pw, zDoor, zHead, o0, o1, F.BarPortal)
+	side("PortalLineW", bd[1], bd[1] + lt, zL, zDoor - lt, l0, l0 + lw, F.BarPortalLed)
+	side("PortalLineE", bd[2] - lt, bd[2], zL, zDoor - lt, l0, l0 + lw, F.BarPortalLed)
+	Kit.light(side("PortalLineHead", bd[1], bd[2], zDoor - lt, zDoor, l0, l0 + lw, F.BarPortalLed), "BarPortal")
+	local pcx, phw, pha = (bd[1] + bd[2]) / 2, D.BAR_PLAQUE_W / 2, D.BAR_PLAQUE_HALO
+	local pz0 = zHead + D.BAR_PLAQUE_SET
+	local pz1 = pz0 + D.BAR_PLAQUE_H
+	local g = D.GLASS_T / 2 -- the transom glass's walkway face
+	local halo = side("PlaqueHalo", pcx - phw - pha, pcx + phw + pha, pz0 - pha, pz1 + pha, g, g + lt, F.BarPortalLed)
+	Kit.light(halo, "BarPlaque", Fitout.SIDE_FACE[Fitout.outSide("x", 1)])
+	local face = side("BarPlaque", pcx - phw, pcx + phw, pz0, pz1, g + lt, g + lt + D.PLAQUE_T, F.BarPlaque)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Fitout.SIDE_FACE[Fitout.outSide("x", 1)]
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = D.PLAQUE_PPS
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = P.Invisible.Transparency
+	label.Text = "BAR"
+	label.Font = D.SIGN_FONT
+	label.TextSize = D.BAR_PLAQUE_TEXT * D.PLAQUE_PPS
+	label.TextColor3 = Kit.LightColor
+	label.Parent = gui
+	gui.Parent = face
 	flush(f)
 	-- exit signs
 	m, flush = Kit.chunk("ExitSigns")
@@ -3745,7 +4198,7 @@ Build.ZONES = {
 	{ "Main", "Hall" }, { "Main", "Lounge" }, { "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" },
 	{ "Portal", "Terrace" }, { "Portal", "Lawn" }, { "Portal", "Garden" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
-	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaDetail" }, { "Lower", "HwaCoves" },
+	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaDecor" }, { "Lower", "HwaDetail" }, { "Lower", "HwaCoves" },
 	{ "Lower", "HwaCeiling" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 	{ "Main", "Restrooms" }, { "Lower", "Restrooms" }, { "Main", "Lobby" }, { "Lower", "Lobby" }, { "Main", "Stair" },
 	{ "Main", "Architecture" },
@@ -4027,51 +4480,65 @@ function PropZones.Lower.Bar(f)
 	flush(f)
 end
 
+-- Build into a scratch Model with build(scratch), then move its pieces into m, each marked as a piece of grill key's
+-- empty setting (Kit.Grills.SettingOf; the food runtime's Setting hides them while a party sits there).
+local function settingOf(m, key, build)
+	local scratch = Instance.new("Model")
+	build(scratch)
+	for _, piece in scratch:GetChildren() do
+		piece:SetAttribute(Kit.Grills.SettingOf, key)
+		piece.Parent = m
+	end
+	scratch:Destroy()
+end
+
 -- Communal counter: at each stool its place (Props.places: plate, rice bowl, spoon, chopsticks on a rest, water cup);
--- in the free span between neighbouring places on a side (from one's reach to the next's, Props.placeReach), the shared
--- spread side by side along the counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn)
--- and the sauce trio across the counter, then the ssam basket and the tongs across it; beef and pork slices in turn
--- along the trench's grate, either side of its centreline.
+-- in the free span between neighbouring places on a side (communalGap), the shared spread side by side along the
+-- counter, SETTING_GAP apart, centred, in turn: a banchan (Kit.Finish.Banchan in turn) and the sauce trio across the
+-- counter, then the ssam basket and the tongs across it; beef and pork slices in turn along the trench's grate, either
+-- side of its centreline. Every piece is its grill section's empty setting (settingOf, communalSections): a place its
+-- stool's section's; a span's spread, whole, the section of the stool west of it; a slice the section whose span along
+-- the trench holds its centre.
 function PropZones.Lower.Communal(f)
 	local C = communal()
 	local c, z = C.counter, C.zTop
-	local reach = Props.placeReach()
+	local sections, of = communalSections(C)
 	local foods = F.Banchan
 	local k = 0
-	for _, row in C.rows do
+	for r, row in C.rows do
 		local m, flush = Kit.chunk("Settings_" .. row.side)
-		-- a diner on the south row faces north, their right hand east; the other way round on the north
-		local sign = row.side == "N" and 1 or -1
+		local sign = row.sign
 		local g = {
 			cx = (c[1] + c[3]) / 2, cy = (c[2] + c[4]) / 2, along = { 1, 0 }, depth = c[4] - c[2], zTop = z, places = {},
 		}
-		for _, s in row.stools do
-			table.insert(g.places, { a = s[1] - g.cx, sign = sign })
+		for i, s in row.stools do
+			settingOf(m, sections[of[r][i]].key, function(into)
+				g.places = { { a = s[1] - g.cx, sign = sign } }
+				Props.places(into, g)
+			end)
 		end
-		Props.places(m, g)
 		local py = g.cy + sign * (g.depth / 2 - D.PLATE_EDGE - D.PLATE_R)
-		local east, west = sign < 0 and reach.right or reach.left, sign < 0 and reach.left or reach.right
 		for i = 1, #row.stools - 1 do
-			local lo, hi = row.stools[i][1] + east, row.stools[i + 1][1] - west
+			local lo, hi = communalGap(row, i)
 			local items
 			if Props.alternate(i) < 0 then
 				k += 1
 				local food = foods[(k - 1) % #foods + 1]
 				items = {
-					{ 2 * D.BANCHAN_R, function(x)
-						Props.banchan(m, x, py, z, food)
+					{ 2 * D.BANCHAN_R, function(into, x)
+						Props.banchan(into, x, py, z, food)
 					end },
-					{ 2 * D.SAUCE_R, function(x)
-						Props.sauceTrio(m, x, py, z, 90)
+					{ 2 * D.SAUCE_R, function(into, x)
+						Props.sauceTrio(into, x, py, z, 90)
 					end },
 				}
 			else
 				items = {
-					{ 2 * D.BASKET_R, function(x)
-						Props.ssam(m, x, py, z)
+					{ 2 * D.BASKET_R, function(into, x)
+						Props.ssam(into, x, py, z)
 					end },
-					{ D.TONGS_W, function(x)
-						Props.tongs(m, x, py, z, 90)
+					{ D.TONGS_W, function(into, x)
+						Props.tongs(into, x, py, z, 90)
 					end },
 				}
 			end
@@ -4079,11 +4546,13 @@ function PropZones.Lower.Communal(f)
 			for _, it in items do
 				w += it[1]
 			end
-			local x = (lo + hi - w) / 2
-			for _, it in items do
-				it[2](x + it[1] / 2)
-				x += it[1] + D.SETTING_GAP
-			end
+			settingOf(m, sections[of[r][i]].key, function(into)
+				local x = (lo + hi - w) / 2
+				for _, it in items do
+					it[2](into, x + it[1] / 2)
+					x += it[1] + D.SETTING_GAP
+				end
+			end)
 		end
 		flush(f)
 	end
@@ -4092,7 +4561,15 @@ function PropZones.Lower.Communal(f)
 	local mid, q = (t[2] + t[4]) / 2, (t[4] - t[2]) / 2 / 2 -- half way from the centreline to the rim
 	for i, x in Props.spread(t[1], t[3], D.TRENCH_SLICES) do
 		local s = Props.alternate(i)
-		Props.slice(m, x, mid + s * q, z - D.GRATE_DROP, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
+		local key
+		for _, section in sections do
+			if x >= section.x0 and x < section.x1 then
+				key = section.key
+			end
+		end
+		settingOf(m, assert(key, "PropZones.Lower.Communal: a trench slice outside every grill section"), function(into)
+			Props.slice(into, x, mid + s * q, C.zGrate, s * D.CUT_YAW, s < 0 and P.Beef or P.Pork)
+		end)
 	end
 	flush(f)
 end
@@ -4191,7 +4668,7 @@ end
 -- and the boards above kept bare.
 function PropZones.Lower.HwaExtras(f)
 	local m, flush = Kit.chunk("AgingCuts")
-	local L = Fitout.vitrineLayout(Plan.AGING_CABINET, "S", zL, zL + D.VITRINE_H, { rails = D.AGING_RAILS })
+	local L = Fitout.vitrineLayout(Plan.AGING_CABINET, "N", zL, zL + D.VITRINE_H, { rails = D.AGING_RAILS })
 	local k = 0
 	for _, q in L.rails do
 		local alongX = q[2] == q[4]
@@ -4259,6 +4736,45 @@ function PropZones.Lower.HwaExtras(f)
 		end
 		flush(f)
 	end
+end
+
+-- HWA lower's decor (brief 21): on the west nook's library shelving, per bay, every board a row of books over most of
+-- the bay and an onggi jar at its end; on the tea soban a tray with a celadon teapot and a cup at each cushion; a tea
+-- light on each standing high-top and each of B2's corner tables.
+function PropZones.Lower.HwaDecor(f)
+	for i, r in Plan.WEST_NOOK_SHELVES do
+		local m, flush = Kit.chunk("LibraryBooks_" .. i)
+		local S = Fitout.wallShelvesLayout(r[1], r[3], zL, shelvingTop(), { depth = Plan.HWA_SHELF_D })
+		local y = r[2] + Plan.HWA_SHELF_D / 2
+		for _, lv in S.levels do
+			local b0, b1 = lv.b0, lv.b1
+			local jar = b1 - D.PROP_PITCH / 2
+			local end0 = jar - D.PROP_PITCH / 2
+			for n, a in Props.spread(b0, end0, math.max(1, math.floor((end0 - b0) / D.BOOK_W))) do
+				Props.book(m, a, y, lv.z, D.BOOK_H - (n - 1) % D.BOOK_SIZES * D.BOOK_DROP, FACING.N,
+					F.Books[(n - 1) % #F.Books + 1])
+			end
+			smallOnggi(m, jar, y, lv.z)
+		end
+		flush(f)
+	end
+	local m, flush = Kit.chunk("TeaSet")
+	local g = Fitout.sobanGeometry(Plan.TEA_SOBAN, zL + Plan.TEA_ALCOVE_RISE)
+	Props.tray(m, g.cx, g.cy, g.zTop, D.TEA_TRAY, D.TEA_TRAY, 0)
+	Props.onggi(m, g.cx, g.cy, g.zTop + D.TRAY_T, D.TEAPOT_R, D.TEAPOT_H, P.Celadon)
+	for _, c in Plan.TEA_CUSHIONS do
+		local dx = c[1] < g.cx and 1 or -1
+		Props.waterCup(m, c[1] + dx * (Plan.FLOOR_CUSHION / 2 + D.TEA_CUP_IN), c[2], g.zTop)
+	end
+	flush(f)
+	m, flush = Kit.chunk("DecorTeaLights")
+	for _, t in Plan.WEST_NOOK_TABLES do
+		hwaTeaLight(m, t[1], t[2], zL + Plan.COUNTER_Z)
+	end
+	for _, c in Plan.COL_CROSS_CORNERS do
+		hwaTeaLight(m, (c[1] + c[3]) / 2, (c[2] + c[4]) / 2, zL + Plan.SEAT_Z + D.WRAP_TABLE_RISE + D.INLAY_STEP)
+	end
+	flush(f)
 end
 
 -- Private rooms: the full spread (B1, B4, B6-B8) on every table and the soban (on the platform), and a framed
@@ -4585,7 +5101,7 @@ end
 Build.PROPS = {
 	{ "Main", "Dining" }, { "EastWing", "Dining" }, { "Main", "Kitchen" }, { "Main", "Hall" }, { "Portal", "Terrace" },
 	{ "Lower", "Bar" }, { "Lower", "Communal" }, { "Lower", "BarLounge" }, { "Lower", "Rooms" }, { "Lower", "HwaOpen" },
-	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
+	{ "Lower", "Nook" }, { "Lower", "HwaExtras" }, { "Lower", "HwaDecor" }, { "Lower", "Eclipse" }, { "Lower", "Umbra" },
 }
 
 function Build.props(root, system, name)

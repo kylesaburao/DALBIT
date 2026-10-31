@@ -121,4 +121,48 @@ both rec; 6b2 goes to design1 in brief 23)
    studio/anim/out/Food (the user named the folder), merged to main as soon as they pass their
    offline import check, so the user uploads them in one pass early. 6b2's go in
    studio/anim/out/Celeb (brief 23).
+
+9. Food detail (the user, 2026-10-31, on the A2 captures: "Increase the detail"; the
+   director's specifics): every food model gets more parts and shape:
+   - meat: irregular cut outlines (not rectangles), a fat cap and layered fat seams on pork
+     belly, finer marbling flecks on beef, edges that curl as it cooks, grill-bar sear marks on
+     the cooked side, a glossy glaze on marinated cuts (galbi, bulgogi, MOONRISE CUT);
+   - banchan: real pieces (kimchi leaves and stems, bean-sprout strands, spinach with sesame,
+     radish cubes, fish cake strips, a potato salad mound), not flat discs;
+   - stew: tofu cubes, zucchini half-moons, scallion rings, a chili-oil sheen and a rim of
+     bubbles in the ttukbaegi, steam;
+   - drinks: the soju bottle with a cap, a label band and shoulders; the beer with a foam head
+     and condensation; glasses with a visible rim and base;
+   - plates, tray and tablet: rim profiles, the tray's walnut grain strips and brass corners.
+   Keep within the part cap (sum the per-table cost and report it). Recapture after the fixes.
+10. Lower-floor capacity (the user, 2026-10-31, rec: "Two trays a trip"): a server carries
+   up to two trays a trip when both go to tables in the same area; no new NPCs.
+11. Player priority (the director's call, keeping decisions 13 and 45): players' tickets always
+   go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
+   item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
+   question.
+12. A fourth lower-floor server (the user, 2026-10-31: "Add in the fourth lower-floor server",
+   after the full-load check left 6 of 217 NPC parties without food at 40 player tables): add a
+   fourth lower server to the staff roster (6a's look and uniform rules, the outfit look-check),
+   alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
+   fallback, then stop.
 ```
+13. 6c hooks (agreed by builder2 and builder5, within 6c-design 28; the director accepts the small
+    scope addition):
+    - Table flair: Setting.equip(player, slots) and Setting.flairBuilder(slot, fn); builder1 builds them in A5.
+    - Gift orders: builder2 owns the menu's SEND chip, the ticket and the FROM <NAME> card, in the B3
+      panel pass. 6c owns the rule through FoodBus.setGiftRule; gifts stay off until the rule is
+      registered, and a GiftDelivered event goes to 6c.
+14. Food part budget (the user, 2026-10-31, against the director's rec of client-side detail: "Keep
+    detail, accept risk"): food keeps builder2's detail pass, with a fully set 6-top at about
+    1,750 parts, built the same everywhere. A full house may pass the 250,000 part cap; the user
+    accepts that risk. builder2's fixes still go ahead (spinach, bean sprouts, sear stripes, the
+    empty banchan dish, the thin cut). Report the measured peak part count at a full house in the Play run.
+15. A5's table centre (the user, as builder1 recommended): every grill table gets the same centre,
+    with 6 banchan, the tongs and scissors on a rest, and the lettuce basket. The per-seat pieces
+    scale with the seats. builder1 checks the fit at every table type, the 2-top included. The
+    communal counter gets a place per stool and 3 banchan per 2 stools.
+16. Duplicate Seats (a bug, assigned to builder1 by the director for its MOONLIGHT turn): four grill
+    tables have two Seats at nearly the same spot and count 7 seats: GrillTable_208.5_39,
+    GrillTable_40_229 and two more 11.8 x 1.3 tops. Find the code that places them, fix it, and
+    rebuild only those zones. Report the cause.

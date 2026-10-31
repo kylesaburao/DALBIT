@@ -80,6 +80,9 @@ Kit.Palette = {
 	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
 	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
 	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
+	SmokedBronze = { M.Glass, rgb(92, 66, 42), Reflectance = 0.15, Transparency = 0.5 }, -- the glass bar's walls and door
+	                                                   -- (brief 21 item 11, the user): warm dark bronze, the lit back-bar and
+	                                                   -- the people inside still showing through
 	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
 	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE only: the rave's red, its energy accent (lasers, washes,
 	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35)
@@ -8216,6 +8219,21 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
 
+-- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
+-- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
+-- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
+Kit.Grills = {
+	Tag = "DalbitGrill",          -- CollectionService tag on every grill Part
+	Key = "GrillKey",             -- attribute: the grill's key, unique in the house
+	Size = "GrillSize",           -- attribute: its size class (a key of the runtime's grill capacities)
+	TabletAt = "TabletAt",        -- attribute (a CFrame): its tablet's foot centre on the counter top, turned as the
+	                              -- diners it serves face (the tablet's screen tips back toward them)
+	SettingOf = "SettingOf",      -- attribute on a piece of an empty setting: the GrillKey whose setting it is
+	Seats = "Seats",              -- the ObjectValue on a grill Part naming the Folder of its seats
+	SeatList = "SeatList",        -- that Folder's name (under the Part): one ObjectValue per Seat
+	Communal = { Key = "Communal_", Size = "Trench" }, -- the trench's sections: keys Communal_<i> west to east, size
+}
+
 -- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
 -- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
 -- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
@@ -8398,5 +8416,96 @@ do
 	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
 end
+
+-- ======== brief 21: HWA lower decor (Build/init.luau Zones.Lower.HwaDetail; docs/prompts/21-hwa-lower-decor.md) ========
+-- the glass bar (items 11 and 12): smoked-bronze glass in its three lines and its door; a brass portal frame round its
+-- double door on the walkway side, a warm lit line in the frame's inner reveal, a backlit BAR plaque over it
+Kit.Finish.BarGlass = Kit.Palette.SmokedBronze
+Kit.Finish.BarPortal = Kit.Palette.Brass       -- the portal frame's casings
+Kit.Finish.BarPortalLed = Kit.Palette.Glow     -- the reveal's lit line and the plaque's halo: warm Glow, recessed
+Kit.Finish.BarPlaque = Kit.Palette.Hood        -- the plaque's dark face, its letters lit
+Kit.Detail.BAR_PORTAL_W = 0.5         -- a casing's face width, jambs and head
+Kit.Detail.BAR_PORTAL_D = 0.4         -- its depth proud of the glass line's mullion face
+Kit.Detail.BAR_PORTAL_LED_W = 0.12    -- the reveal's lit line, across the casing's depth (centred in it)
+Kit.Detail.BAR_PORTAL_LED_T = 0.04    -- its thickness proud of the reveal
+Kit.Detail.BAR_PLAQUE_W = 4           -- the BAR plaque's face, read from across the walkway
+Kit.Detail.BAR_PLAQUE_H = 1.3
+Kit.Detail.BAR_PLAQUE_SET = 0.4       -- the plaque's foot over the head casing's top
+Kit.Detail.BAR_PLAQUE_HALO = 0.12     -- the halo panel's margin round the plaque (behind it, on the transom glass)
+Kit.Detail.BAR_PLAQUE_TEXT = 0.9      -- its letters' height
+Kit.Light.BarPortal = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.6, Range = 6, Angle = 60,
+	Shadows = false }                 -- the head's lit line, down into the doorway: the house's warm white
+Kit.Light.BarPlaque = { class = "SurfaceLight", Brightness = 0.4, Range = 3, Angle = 90, Shadows = false }   -- the
+                                      -- halo's glow out onto the walkway side
+
+-- the column wraps (COL_BENCH_ARCS, COL_CROSS_BENCHES): a walnut bench on a charcoal kick, a charcoal wool cushion, a
+-- brass line along its front under the cushion, a charcoal back pad on the column; their back plane on the cladding's
+-- face (CLAD_PROUD off the column)
+Kit.Detail.WRAP_CUSHION_T = 0.4       -- the cushion, its top the seat (SEAT_Z)
+Kit.Detail.WRAP_BACK_H = 2            -- the back pad's height over the seat
+Kit.Detail.WRAP_TABLE_RISE = 0.6      -- B2's corner tables: their tops this far over the seat
+-- the hanging scrolls (COL_ART_PANELS, WEST_NOOK_PANEL): a charcoal mount with cream paper inset, walnut rods with
+-- brass caps, hung on two cords from brass ceiling plates CLAD_PROUD + SCROLL_GAP off the column's face; a picture
+-- light on an arm from the column over each
+Kit.Detail.SCROLL_W = 2.6
+Kit.Detail.SCROLL_H = 6.4
+Kit.Detail.SCROLL_Z0 = 5.2            -- its foot over the floor: over a seated head
+Kit.Detail.SCROLL_GAP = 0.15          -- its back off the cladding's face
+Kit.Detail.SCROLL_T = 0.06            -- the mount's thickness
+Kit.Detail.SCROLL_SIDE = 0.2          -- the mount's border beside the paper
+Kit.Detail.SCROLL_TOP = 0.7           -- above it (천)
+Kit.Detail.SCROLL_FOOT = 0.9          -- below it (지)
+Kit.Detail.SCROLL_ROD_R = 0.08        -- the top rod; the foot rod (축) twice it
+Kit.Detail.SCROLL_CORD_R = 0.02
+Kit.Detail.SCROLL_LIGHT_RISE = 0.5    -- the picture light's arm over the scroll's top
+Kit.Finish.ScrollMount = Kit.Palette.CharcoalWool
+Kit.Finish.InkPaper = { Kit.Palette.Fabric[1], Kit.Palette.Fabric[2] }   -- the scrolls' and the art screen's paper:
+                                      -- the cream fabric, opaque
+-- the ink (Build/Ink, Kit.SkyArt's ink steps over the paper)
+Kit.Detail.INK_T = 0.02               -- a stroke's thickness; each layer of a painting lies this much further out
+Kit.Detail.INK_MIN = 0.05             -- a stroke shorter than this is left out
+Kit.Detail.INK_W = 0.1                -- a stroke's width
+Kit.Detail.INK_STEP = 0.16            -- the texture strokes' pitch along a ridge
+Kit.Detail.INK_MARGIN = 0.15          -- the paper kept bare round a painting
+Kit.Detail.INK_MOON_R = 0.35          -- the moon's radius
+Kit.Detail.INK_PINE_H = 1             -- a pine's height
+Kit.Detail.INK_PINE_TIERS = 4         -- its tiers of needles
+Kit.Detail.INK_PINE_SPAN = 0.7        -- a pine's lowest tier of needles, across
+Kit.Detail.INK_PINE_S = { 0.1, 0.9 }  -- where a pine may stand across the painting (shares of its width)
+Kit.Detail.INK_PINE_VARY = { 0.8, 1.2 } -- a pine's height as a share of INK_PINE_H, drawn per pine
+Kit.Detail.INK_PINE_ROOT = 0.25       -- its trunk starts this share of INK_PINE_H below the ridge line
+-- a landscape's ranges, far to near: the ink step k, the ridge's base height and swing (shares of the painting's
+-- height; tall for a hanging scroll's one high peak and low hills, wide for the screen) and how far its texture strokes
+-- fall from the ridge (a share of the height)
+Kit.Detail.INK_RANGES = {
+	{ k = 6, tall = { 0.72, 0.22 }, wide = { 0.66, 0.12 }, fall = 0.28 },
+	{ k = 4, tall = { 0.42, 0.12 }, wide = { 0.44, 0.1 }, fall = 0.2 },
+	{ k = 2, tall = { 0.2, 0.08 }, wide = { 0.24, 0.08 }, fall = 0.14 },
+}
+Kit.Detail.INK_PEAKS = 3              -- the sine terms a ridge sums: a few soft peaks
+Kit.Detail.INK_PEAK_AMP = { 0.6, 1 }  -- each term's weight, drawn per term
+Kit.Detail.INK_PEAK_FREQ = { 1.5, 4.5 } -- its half-waves across the painting, drawn per term
+Kit.Detail.INK_RIDGE_CLAMP = { 0.05, 0.95 } -- a ridge stays within these shares of the height
+Kit.Detail.INK_FALL_VARY = 0.4        -- a texture stroke's fall swings by this share, stroke to stroke
+Kit.Detail.INK_FALL_FREQ = 37         -- how fast it swings across the painting
+Kit.Detail.INK_SEAL = 0.25            -- the seal's width
+Kit.Detail.INK_SEAL_H = 0.6           -- its height, a share of its width
+-- the calligraphy: one column of Hangul syllables, each built from its jamo's strokes (Build/Ink's JAMO) in a square
+-- cell of up to INK_CELL_W of the paper's width, cells INK_CELL_PITCH cells apart, strokes INK_HANGUL_W wide
+Kit.Detail.INK_CELL_W = 0.7
+Kit.Detail.INK_CELL_PITCH = 1.1
+Kit.Detail.INK_HANGUL_W = 0.09
+Kit.Detail.INK_RING_CHORDS = 12       -- ㅇ's ring: this many straight strokes
+Kit.Detail.SCROLL_MOON = { s = 0.7, b = 0.86 } -- a landscape scroll's moon: its share across and up the painting
+Kit.Detail.SCROLL_PINES = 1           -- the pines a landscape scroll draws
+Kit.Detail.ART_SCREEN_MOON = { s = 0.74, b = 0.8 } -- the art screen's moon, across its whole width
+Kit.Detail.ART_SCREEN_PINES = 3
+-- the calligraphy scrolls' lines in turn (the user, brief 21 item 17), read top to bottom
+Kit.Detail.SCROLL_LINES = { "달빛아래", "밝은달밤", "달이뜬다", "보름달빛" }
+Kit.Detail.TEA_LAMP_SET = 1           -- the tea soban's lamp: its centre in from the soban's north end
+Kit.Detail.TEA_TRAY = 2               -- the tea tray, square
+Kit.Detail.TEAPOT_R = 0.35            -- the celadon teapot (an onggi's shape, small)
+Kit.Detail.TEAPOT_H = 0.6
+Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before its cushion
 
 return Kit
