@@ -24,8 +24,9 @@ local OUT_W, OUT_E, OUT_S = { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }
 local ALONG_X, ALONG_Y = { 1, 0, 0 }, { 0, 1, 0 }
 -- C4: the two-tap tower's invented brands (item 23), one a tap, the Korean name over the English
 local TAP_BRANDS = { "한빛\nHANBIT", "구름\nGURUM" }
--- L5's panels, top and foot: "달빛" one character over the other, then "MOONLIGHT" (README section 15)
-local LANTERN_TEXT = { "달\n빛", "MOONLIGHT" }
+-- L5's panels, top and foot: "달빛" one character over the other, then "MOON" over "LIGHT" (README section 15; brief
+-- 19 item 14, the user: on two lines, this lantern only, so the English reads across the hall)
+local LANTERN_TEXT = { "달\n빛", "MOON\nLIGHT" }
 local TURN = 2 * math.pi -- a full turn, in radians
 
 -- A run spec (Kit.run's arguments): its part name, finish, points, section and opts.
@@ -947,7 +948,7 @@ function Hall.moonField(f, zFloor, zTop, zMoon)
 end
 
 -- L5: the hanji lantern wordmark hung over the waiting lounge's front: four oak posts and three rings of rails
--- (Kit.run), the paper lit inside (its Lantern light), lettered "달빛" over "MOONLIGHT" in ink on its south and north
+-- (Kit.run), the paper lit inside (its Lantern light), lettered "달빛" over "MOON" and "LIGHT" in ink on its south and north
 -- faces, an oak lid and foot, and two fine cables to the soffit. Above head height: decor.
 local function lantern(f)
 	local L = Hall.lantern()

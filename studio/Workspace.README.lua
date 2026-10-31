@@ -205,8 +205,13 @@ Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
                   end of an A7 table on slim legs, on a rug. Over the
                   lounge's front hangs the hanji lantern wordmark (L5): four
                   oak posts and three rings of rails round lit hanji,
-                  lettered "달빛" over "MOONLIGHT" on its north and south
-                  faces, its foot on the wall datum (WALL_DATUM, one board
+                  lettered on its north and south faces: "달" over "빛" in
+                  the upper panel, "MOON" over "LIGHT" in the foot panel
+                  (brief 19 item 14, the user: two lines, this lantern
+                  only, so the English reads across the hall; every other
+                  wordmark keeps one line), at the wordmark's pixels per
+                  stud (LANTERN_PPS) and clear of the corner posts, its
+                  foot on the wall datum (WALL_DATUM, one board
                   band over the door heads). A stud east of the host desk,
                   against the core, the meat display fridge (MEAT_FRIDGE,
                   G3): a stainless and glass vitrine with its glow and
@@ -2434,7 +2439,7 @@ clean sans-serif with a Korean typeface for headings, food-photograph item
 cards. The brand is a discreet brass wordmark, "달빛 MOONLIGHT" (Korean +
 Latin), at the core door and on the host desk (brass text on a dark-stone
 plate) and on the mega-deck band facing the city, and in the hall the hanji
-lantern (L5) lettered "달빛" over "MOONLIGHT". It is the house's only brand sign.
+lantern (L5) lettered "달빛" over "MOON" and "LIGHT" (section 5). It is the house's only brand sign.
 The venues' names stay quiet: ECLIPSE shows its name on a small backlit plaque
 beside its flush door and on the lit wordmark photo wall in its vestibule
 (DECISIONS "ECLIPSE detail" 9b). HWA lower has the brass "화 HWA" floor inlay

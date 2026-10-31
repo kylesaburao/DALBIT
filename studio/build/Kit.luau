@@ -2555,8 +2555,8 @@ Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
 Kit.Detail.LANTERN_SPLIT = 2.5        -- the "MOONLIGHT" panel's height at the foot, under the middle rail
 Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
 Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
-Kit.Detail.LANTERN_PPS = Kit.Detail.WORDMARK_PPS -- its SurfaceGui pixels per stud: as sharp as the wordmark's, as
-                                      -- "MOONLIGHT" is about half a stud tall across the face
+Kit.Detail.LANTERN_PPS = Kit.Detail.WORDMARK_PPS -- its SurfaceGui pixels per stud: as sharp as the wordmark's
+                                      -- ("MOON" over "LIGHT" about a stud tall each, crisp across the hall)
 -- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
 Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
 Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
