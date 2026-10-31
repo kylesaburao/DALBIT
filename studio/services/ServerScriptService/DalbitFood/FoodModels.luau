@@ -18,6 +18,7 @@
 --   FoodModels.plate / banchan(parent, x, y, z, yaw, food, opts)   FoodModels.setLevel(model, stage)
 --   FoodModels.tray(parent, x, y, z, yaw)                   the walnut tray with its brass edge and corners
 --   FoodModels.tablet(parent, x, y, z, yaw)                 the table tablet; .screen for a SurfaceGui
+--   FoodModels.giftCard(parent, x, y, z, yaw, name)         a folded paper tent card reading FROM <NAME> on both faces
 --
 -- Every meat part that belongs to a side carries the attributes the client reads (Kit.Food.Models.SideAttribute and
 -- RoleAttribute): FoodSide 1 (the Grill side that is down when the piece is placed) or 2, and FoodRole "tone", "fat",
@@ -418,6 +419,9 @@ function FoodModels.footprint(kind: string, cutKind: string?, n: number?): numbe
 		return math.max(v.R * (1 + v.FootR), v.R + v.LipR)
 	elseif kind == "BeerGlass" then
 		return V.BeerGlass.R + V.BeerGlass.LipR
+	elseif kind == "GiftCard" then
+		local v = V.GiftCard
+		return math.sqrt((v.Base / 2 + v.T) ^ 2 + (v.W / 2) ^ 2)
 	end
 	error("FoodModels.footprint: no footprint for " .. tostring(kind))
 end
@@ -999,6 +1003,45 @@ function FoodModels.tablet(parent, x, y, z, yaw)
 	end
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zLow + v.D * math.sin(alpha), tablet = slab, screen = screen }
+end
+
+-- ----------------------------------------------------------------------------------------- the gift card
+-- A folded paper tent card (6c-design 28): two cream panels meeting at a fold Base apart at their feet, each foot edged
+-- in a brass strip, FROM <NAME> in dark lettering (a SurfaceGui, the house sign type as the table numbers') on each
+-- panel's outer face so a diner on either side reads it. Its local +x is the way its front faces; yaw turns it.
+function FoodModels.giftCard(parent, x, y, z, yaw, name)
+	local v = V.GiftCard
+	local m = newModel(parent, "GiftCard", x, y, z, yaw)
+	local paper, brass = with(v.Paper), with(v.Brass)
+	local frame = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	local half = v.Base / 2
+	local len = math.sqrt(v.H * v.H + half * half) -- a panel's slope length
+	local lean = math.atan2(half, v.H) -- how far a panel tips off vertical
+	local text = string.upper(string.format(v.Format, name))
+	for _, side in { 1, -1 } do
+		-- the panel's centre is a quarter of the base off the fold; its top tips toward the fold
+		local panel = Kit.boxAt(m, "CardPanel", 0, 0, 0, v.T, v.W, len, 0, paper, props())
+		panel.CFrame = frame * CFrame.new(side * half / 2, v.H / 2, 0) * CFrame.Angles(0, 0, side * lean)
+		local strip = Kit.boxAt(m, "CardTrim", 0, 0, 0, v.Trim.T, v.W, v.Trim.H, 0, brass, props())
+		strip.CFrame = frame * CFrame.new(side * (half - v.Trim.T / 2), v.Trim.H / 2, 0) * CFrame.Angles(0, 0, side * lean)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = v.GuiName
+		gui.Face = if side > 0 then Enum.NormalId.Right else Enum.NormalId.Left
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = v.Pps
+		gui.LightInfluence = D.WORDMARK_LIGHT
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Text = text
+		label.Font = D.SIGN_FONT
+		label.TextColor3 = v.Ink[2]
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		Kit.fitLine(label, v.Text * v.Pps, len * v.Pps)
+		label.Parent = gui
+		gui.Parent = panel
+	end
+	seal(m, x, y, z, yaw)
+	return { model = m, z = z + v.H }
 end
 
 return FoodModels

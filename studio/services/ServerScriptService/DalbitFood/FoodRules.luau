@@ -11,6 +11,15 @@
 --                                                -- T.ChefPlateState for a plate the chef claimed (Kitchen.claimPlate)
 --   FoodRules.mealId(key, userId, startMs)       -- "<tableKey>:<userId>:<sitting start server ms>"
 --   FoodRules.mealComplete(meal)                 -- a sitting that ended is a meal: a served ticket and a bite or sip
+--   FoodRules.tableName(number, key, M)          -- a gift list's name for a table: M.TableFormat with its number, else its key
+--   FoodRules.giftTargets(rows, ownKey, M)       -- the tables a gift may go to from rows { key, seated, number? }: seated,
+--                                                -- not ownKey, numbered tables by number then the rest by key, at most
+--                                                -- M.GiftMaxTargets, each { key, name, seated }
+--   FoodRules.giftSignature(on, targets)         -- text that changes when the panel's gift state does
+--   FoodRules.giftRefusal(ownKey, toKey)         -- why a gift from the table ownKey (nil: not seated) to toKey is refused
+--   FoodRules.finished(level, fill, pieces, levels) -- a delivered dish, glass or plate with nothing left (levels: the
+--                                                -- dish levels, the last the empty one)
+--   FoodRules.tabletNote(onItsWay, checked, M)   -- the lines a table's tablet shows, nil for none
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
 
@@ -68,6 +77,67 @@ end
 
 function FoodRules.mealComplete(meal: { served: number, bites: number }): boolean
 	return meal.served >= 1 and meal.bites >= 1
+end
+
+function FoodRules.tableName(number: number?, key: string, M): string
+	if number ~= nil then
+		return string.format(M.TableFormat, tostring(number))
+	end
+	return string.upper((string.gsub(key, "_", " ")))
+end
+
+function FoodRules.giftTargets(rows: { { key: string, seated: number, number: number? } }, ownKey: string?, M)
+	local list = {}
+	for _, row in rows do
+		if row.seated > 0 and row.key ~= ownKey then
+			table.insert(list, row)
+		end
+	end
+	table.sort(list, function(a, b)
+		if (a.number ~= nil) ~= (b.number ~= nil) then
+			return a.number ~= nil
+		end
+		if a.number ~= b.number then
+			return a.number < b.number
+		end
+		return a.key < b.key
+	end)
+	local out = {}
+	for i = 1, math.min(#list, M.GiftMaxTargets) do
+		local row = list[i]
+		out[i] = { key = row.key, name = FoodRules.tableName(row.number, row.key, M), seated = row.seated }
+	end
+	return out
+end
+
+function FoodRules.giftSignature(on: boolean, targets: { { key: string, seated: number } }): string
+	local parts = { if on then "on" else "off" }
+	for _, t in targets do
+		table.insert(parts, t.key .. "=" .. t.seated)
+	end
+	return table.concat(parts, ",")
+end
+
+function FoodRules.giftRefusal(ownKey: string?, toKey: string): string?
+	if ownKey == nil then
+		return "NotSeated"
+	elseif ownKey == toKey then
+		return "OwnTable"
+	end
+	return nil
+end
+
+function FoodRules.finished(level: string?, fill: number?, pieces: number?, levels: { string }): boolean
+	return (level ~= nil and level == levels[#levels]) or (fill ~= nil and fill <= 0) or (pieces ~= nil and pieces <= 0)
+end
+
+function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string }?
+	if checked then
+		return { M.CheckThanks, M.CheckTotal }
+	elseif onItsWay then
+		return { M.TabletOnItsWay }
+	end
+	return nil
 end
 
 return FoodRules
