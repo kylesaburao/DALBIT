@@ -198,11 +198,39 @@ Core south face   From the wall datum to two bands under the soffit, a
                   lit from behind by glow sheets. In it, on the entry axis
                   over the core door, the moon (the user, item 23.3): a
                   round disc 16 across, its foot on the rafts' line 24
-                  above the main floor and its top 40 above it, its cream
-                  core (Kit.Finish.Moon) with faint maria on a dark mount
-                  behind a glass skin, lit from inside like the light shaft
-                  (section 8's third round form). The four grid cells it
-                  covers are one bay, dark behind the moon.
+                  above the main floor and its top 40 above it: the lunar
+                  near side as seen from Earth (Build/Moon, below) on a
+                  dark mount behind a glass skin, its Moon light inside
+                  like the light shaft's (section 8's third round form).
+                  The four grid cells it covers are one bay, dark behind
+                  the moon.
+The moon          Build/Moon.build(parent, centre, radius, facing, front,
+                  use), the one constructor for every moon (the hall's and
+                  G's through Hall.moonField; the lift halls'): NASA's LROC
+                  colour map (public domain) in orthographic projection,
+                  north up, Mare Crisium on the right, as
+                  studio/build/moon_plan.py projects, colours and
+                  quantizes it into MoonPlan (generated; its checks print
+                  PASS). True lunar colour, gently enhanced (Kit.Moon):
+                  cool blue-grey maria to warm grey-white highlands on a
+                  luminance gradient, the source's own hue amplified,
+                  slight limb darkening, 14 tones. Tiles: greedy
+                  rectangles of one tone over the cells wholly inside the
+                  circle, on a base disc in the limb tone whose round rim
+                  is the edge; maria at the base depth, highlands
+                  Kit.Moon.Step proud, the brightest rims and rays two.
+                  A plan is a number of cells across, so a moon's part
+                  count is its plan's at any radius: 32 cells 429 parts,
+                  48 967, 64 1,679, 96 3,701. The hall's moon uses
+                  Kit.Moon.Hall (96 cells, 0.167-stud tiles on its 16),
+                  the lift halls' Kit.Moon.LiftHall (64). Neon (the
+                  section 9 exception), each tone times its use's Scale;
+                  Kit.Moon.Material SmoothPlastic shows the tones as they
+                  are. No collision, touch or shadow; unlocked, art with
+                  a light. The joints gate exempts the tiles from the
+                  pairing (a mosaic, not runs) and keeps their faces in
+                  the coplanar check; studio/gates/tests/moon_test.py
+                  builds every plan offline.
 Entrance hall     48 tall. The monolithic stair and light shaft sit on the
                   entry axis, 24 in front of the core door. Two water
                   channels (x 32-36 and 100-104) flank the stair and run
@@ -897,7 +925,8 @@ SmoothPlastic (a dark brown glaze); Banchan, Sauces and Stew the food tones.
 Main floor and portal (phase 5c3; each names an existing entry unless said):
 MainSeat OatmealLinen (main-floor chairs, stools, booths, banquettes, cushions,
 the lounge's and waiting lounge's sofas); Vase Celadon (the hall's vases, the
-2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core.
+2-tops' bud vases, the lobby console's vase); Moon the light shaft's cream core
+(no part takes it: the moon is in Kit.Moon's tones, MoonPlan's TONES, in Neon).
 Dining: DiningFrame Walnut, DiningPiping CognacLeather, DiningTrim Brass,
 DiningJoinery Oak (the tenon ends), DiningWear the OatmealLinen's Fabric in the
 Concrete colour (a composition, as ShaftCore: the A6 sit-zones a shade darker),
@@ -936,8 +965,8 @@ turned off the grid (UMBRA_TILT_S/M/L 12, 20, 25 degrees); ECLIPSE
 tables and stools that echo the halo's rings and the corona overhead, and the
 drink-ledge rings round its columns. The third recorded exception is the
 hall's moon (the user, item 23.3): a round disc 16 across on the core's south
-face, from 24 to 40 above the main floor, in Kit.Finish.Moon, backlit through a
-glass skin like the light shaft; the brand is moonlight, and a true circle over
+face, from 24 to 40 above the main floor, the detailed lunar near side
+(Build/Moon, section 5), backlit through a glass skin like the light shaft; the brand is moonlight, and a true circle over
 the entrance is the one place on the main floor a curve earns. The stair's
 landing pendant echoes it in opal globes (balls). The rest of the building
 stays square.
@@ -1038,7 +1067,10 @@ Neon              The only self-lit material. Use it only recessed and at low
                   exceptions are ECLIPSE's exposed LED (the halo's glow
                   lines, the corona, its LED lines, panels, lenses and
                   pucks), UMBRA's chandelier cores, and the terrace's
-                  string-light bulbs and heater Embers (above). The stair's
+                  string-light bulbs and heater Embers (above), and the
+                  moons (Build/Moon, section 5: the hall's, G's and the
+                  lift halls'), Neon at a calibrated scale of their tones
+                  (Kit.Moon), a steady soft glow. The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -2215,7 +2247,7 @@ inside them, props in each zone's Props folder:
              hangers, G2), the kitchen's east wall (12 high) with its door
              leaf open flat against it; no Furniture folder (the slice's
              two tables build in Main/Dining). Zones (parts, offline): Hall
-             991 + Props 400 (host desk and wordmarks, DJ, channels with
+             4,687 + Props 400 (host desk and wordmarks, DJ, channels with
              cubes, standing tables, the waiting lounge, meat fridge,
              coffee bar, living and wine walls, head planters, vase
              plinths, seokdeung, the hanji field and moon, the hanji
