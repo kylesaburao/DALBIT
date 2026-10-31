@@ -237,12 +237,15 @@ In the repo, run from the repo root:
   car's checks and `studio/gates/joints.luau` on `Workspace.DalbitLifts`, the
   service car's gates shut and raised (8 passed).
 - `python3 studio/lifts/tests/runtime.py`: `Lifts.start` and `ServiceLift` on the
-  mock, no players: the service lift's round trip (load at 151, ride, Arrived
-  and unload at 150) and a passenger hall call; then `LiftClient` on the same
-  world for one local player: the service doors rising only where the car
-  stands open (landing leaves by LiftFloor, car gates by LiftServes, halfway
-  through an opening, shut while riding) and the HUD's floor buttons from the
-  car's Floors (29 passed).
+  mock: the service lift's round trip (load at 151, ride, Arrived and unload
+  at 150) and a passenger hall call; the riders standing in the car before
+  its doors open (b26-16); a stand-in player's rides (the destination an added
+  focus, the doors shut till their Loaded for that ride, a stale one ignored,
+  ArrivalLoadMax with none, b26-18); then `LiftClient` on the same world for
+  one local player: the service doors rising only where the car stands open
+  (landing leaves by LiftFloor, car gates by LiftServes, halfway through an
+  opening, shut while riding), the HUD's floor buttons from the car's Floors,
+  the displays and LEDs, and its Loaded (158 passed).
 - `python3 studio/gates/tests/skyceiling_test.py` (phase 5g): the Sky
   Garden's ceiling art on build_mock_test's mock, through SkyGarden.build's
   hook and on a bare garden: a tile per SkyCeilingPlan rectangle, every
