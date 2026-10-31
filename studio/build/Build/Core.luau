@@ -29,16 +29,25 @@ end
 
 -- A lift hall wall's cladding (Kit.LiftHall) on the wall face at c (across `axis`, facing `out`) from a0 to a1 along
 -- it, floor zF to zTop, round holes ({a0, z0, a1, z1}: what is set into the wall, its reveal included): the dark stone
--- wainscot (LiftHallStone) up to WAINSCOT_H, and over it the dark backing and the walnut slats (LiftHallWalnut),
--- about SLAT_PITCH apart over the whole wall so they line through over every hole; a slat stops at each hole its
--- width crosses, and a stub shorter than a slat is wide is left out. Wall cladding: the caller locks it.
-local function cladWall(m, axis, c, out, a0, a1, zF, zTop, holes)
+-- wainscot (LiftHallStone) up to WAINSCOT_H, and over it the walnut slats (LiftHallWalnut) BACK_T off the wall, about
+-- SLAT_PITCH apart over the whole wall so they line through over every hole; a slat stops at each hole its width
+-- crosses, and a stub shorter than a slat is wide is left out. A dark stone wall is its own backing; with `backing`
+-- (a pale wall), a LiftHallBacking sheet BACK_T thick fills behind the slats: a band over the holes' heads across the
+-- wall, on full-height columns between the holes. Wall cladding: the caller locks it.
+local function cladWall(m, axis, c, out, a0, a1, zF, zTop, holes, backing)
 	local zW = zF + LH.WAINSCOT_H
 	for _, q in Surfaces.minus({ a0, zF, a1, zW }, holes) do
 		onWall(m, "Wainscot", axis, c, out, q[1], q[3], 0, LH.CLAD_D, q[2], q[4], F.LiftHallStone)
 	end
-	for _, q in Surfaces.minus({ a0, zW, a1, zTop }, holes) do
-		onWall(m, "SlatBacking", axis, c, out, q[1], q[3], 0, LH.BACK_T, q[2], q[4], F.LiftHallBacking)
+	if backing then
+		local zBand = zW
+		for _, h in holes do
+			zBand = math.max(zBand, h[4])
+		end
+		onWall(m, "SlatBacking", axis, c, out, a0, a1, 0, LH.BACK_T, zBand, zTop, F.LiftHallBacking)
+		for _, q in Surfaces.minus({ a0, zW, a1, zBand }, holes) do
+			onWall(m, "SlatBacking", axis, c, out, q[1], q[3], 0, LH.BACK_T, q[2], q[4], F.LiftHallBacking)
+		end
 	end
 	local n = math.max(1, math.floor((a1 - a0) / LH.SLAT_PITCH))
 	for i = 1, n do
@@ -271,14 +280,15 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 		cladWall(hall, "y", sw[1], sw[2], ly0, ly1, zFloor, zTop, holes)
 		lock(table.move(hall:GetChildren(), before + 1, #hall:GetChildren(), 1, {}))
 	end
-	-- the south wall (the core's, round the core door) and the back wall, between the side walls' cladding
+	-- the south wall (the core's concrete, so with a backing, round the core door) and the back wall, between the side
+	-- walls' cladding
 	local a0, a1 = lx0 + LH.CLAD_D, lx1 - LH.CLAD_D
 	local southHoles = {}
 	for _, o in doors.south or {} do
 		table.insert(southHoles, { o[1] - R, zFloor, o[2] + R, zFloor + Plan.DOOR_H + R })
 	end
 	local before = #hall:GetChildren()
-	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles)
+	cladWall(hall, "x", ly0, 1, a0, a1, zFloor, zTop, southHoles, true)
 	-- the back wall: the fire door when it opens here (the main floor's layout, Circulation.lobbyPieces "main"), and
 	-- the hanji panel over the console's span, from the console's top to the ceiling line
 	local level = f.face == "lobby" and "main" or "lower"
