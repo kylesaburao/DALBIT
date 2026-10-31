@@ -97,9 +97,9 @@ Kit.Palette = {
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
-	LobbyFloor = Kit.Palette.BlackStone,      -- lift lobby: dark stone, brass lift doors
+	LobbyFloor = Kit.Palette.BlackStone,      -- lift lobby: dark stone, graphite lift doors (Finish.LiftDoorDark)
 	LobbyWall = Kit.Palette.BlackStone,
-	LiftDoor = Kit.Palette.Brass,
+	LiftDoor = Kit.Palette.Brass,             -- the lifts' brass: car sills, handrails, diffuser rings, bezels
 	CoreDoor = Kit.Palette.Brass,
 	ServiceDoor = Kit.Palette.Stainless,
 	FireDoor = Kit.Palette.Fin,
@@ -2754,13 +2754,17 @@ Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (c
 Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
-Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+-- the lift door leaves, landing and car: dark graphite stainless, brushed (the user's, 2026-10-30)
+Kit.Finish.LiftDoorDark = { M.Metal, rgb(62, 64, 67) }
+Kit.Finish.LiftFrame = Kit.Finish.LiftDoorDark      -- the lift doors' architraves: the leaves' graphite, one dark portal
+Kit.Finish.LiftHeadInfill = Kit.Finish.LobbyWall    -- the lobby wall over each landing door's head (Core.floor)
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
-Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
+Kit.Finish.LiftCarDoor = Kit.Finish.LiftDoorDark   -- the lift cars' door leaves: one part each, so dark on both faces
+Kit.Finish.LiftJamb = Kit.Finish.LiftCarWall        -- the car's front wall beside its door (CarJamb)
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
-Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
+Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lifts' brass
 -- the displays' screens and the button caps: Kit.Display.Glass in a plain material (Hood's), as their LED marks are
 -- SurfaceGuis drawn on them
 Kit.Finish.LiftScreen = { Kit.Palette.Hood[1], Kit.Display.Glass }

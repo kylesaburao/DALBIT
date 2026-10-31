@@ -1,5 +1,5 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
--- the lift lobby inside (dark stone walls, floor and low ceiling with its dim fill, brass lift
+-- the lift lobby inside (dark stone walls, floor and low ceiling with its dim fill, graphite lift
 -- doors, a spot on each lift door: Kit.LiftHall). Structure, locked (Kit.structural): the walls,
 -- the lift lobby, the lobby floor and the closed service-lift and fire doors; the core door's
 -- pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts switches
@@ -80,7 +80,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 	for i, w in side do
 		Walls.wall(lobby, "LobbyWall", w, zBase, zCeil, F.LobbyWall, openings(liftDoors))
 		for _, o in liftDoors do
-			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoor,
+			local _, pair = Walls.door(lobby, "LiftDoor", "closed", w, o[1], o[2], zFloor, F.LiftDoorDark,
 				{ leaves = 2, h = Plan.LIFT_DOOR_H })
 			for _, leaf in pair do
 				liftLeaves[leaf] = true
@@ -88,7 +88,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 			-- the wall over the lift door's head, up to the opening's DOOR_H head: the wall's levels stay the
 			-- house's, so its corners meet the back wall's
 			Kit.box(lobby, "LobbyWall", w.c0, o[1], zFloor + Plan.LIFT_DOOR_H, w.c1, o[2], zFloor + Plan.DOOR_H,
-				F.LobbyWall)
+				F.LiftHeadInfill)
 		end
 	end
 	local back = { axis = "x", a0 = lx0, a1 = lx1, c0 = ly1, c1 = ly1 + lw }
