@@ -1,5 +1,5 @@
 -- Offline tests for the players' dances (Kit.Emotes): the wheel's slices resolved against uploaded ids
--- (studio/player/EmoteList.luau), the server's dance session with the paired Jumpstyle and the glow sticks
+-- (studio/player/EmoteList.luau), the server's dance session with the paired Jumpstyle and the glowsticks toggle
 -- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
 --     luau studio/player/tests/dance.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
@@ -75,8 +75,18 @@ test("the pair entry needs both halves uploaded", function()
 	eq(pair.key, "Jumpstyle", "key")
 end)
 
+test("the gear chip always stays: no id, no dance, its gear flag", function()
+	local list = EmoteList.resolve({
+		DanceGroups = "Club",
+		List = { { group = "Club", name = "Glowsticks", gear = true } },
+	}, {})
+	eq(#list, 1, "kept")
+	eq(list[1].gear, true, "gear")
+	eq(list[1].dance, false, "not a dance")
+	eq(list[1].id, nil, "no id")
+end)
+
 -- ---------------------------------------------------------------- the session
-local STICKS = "Glowsticks"
 local PAIR = "Jumpstyle"
 
 -- a session over stand-in effects that log what the world was told
@@ -104,7 +114,7 @@ local function world()
 		solo = function(p)
 			note("solo", p.name)
 		end,
-	}, STICKS)
+	})
 	return w
 end
 local function player(name: string)
@@ -121,26 +131,60 @@ test("a dance is the key reported; none ends it", function()
 	eq(w.session:key(a), nil, "ended")
 end)
 
-test("the sticks go on with Glowsticks and come off when the dance ends or changes", function()
+test("the sticks toggle on and off without a dance", function()
 	local w = world()
 	local a = player("a")
-	w.session:report(a, STICKS, false)
+	w.session:sticks(a, true)
 	eq(w.sticks[a], 1, "on")
-	w.session:report(a, "Hakken", false)
-	eq(w.sticks[a], 0, "off after a change")
-	w.session:report(a, STICKS, false)
-	w.session:report(a, nil, false)
-	eq(w.sticks[a], 0, "off after the end")
-	w.session:report(a, STICKS, false)
-	w.session:leave(a)
-	eq(w.sticks[a], 0, "off after a leave")
+	eq(w.session:holding(a), true, "holding")
+	eq(w.session:key(a), nil, "no dance")
+	w.session:sticks(a, true)
+	eq(w.sticks[a], 1, "on twice is one pair")
+	w.session:sticks(a, false)
+	eq(w.sticks[a], 0, "off")
+	eq(w.session:holding(a), false, "not holding")
+	w.session:sticks(a, false)
+	eq(w.sticks[a], 0, "off twice changes nothing")
 end)
 
-test("another dance does not wear the sticks", function()
+test("the sticks stay over a dance, its changes and its end, and toggle off during one", function()
 	local w = world()
 	local a = player("a")
+	w.session:report(a, "Hakken", false)
+	w.session:sticks(a, true)
+	eq(w.sticks[a], 1, "on over a dance")
+	w.session:report(a, "Liquid", false)
 	w.session:report(a, "Stomp", false)
+	eq(w.sticks[a], 1, "on across dance changes")
+	w.session:report(a, nil, false)
+	eq(w.sticks[a], 1, "on after the dance ended")
+	w.session:report(a, "Jacking", false)
+	w.session:sticks(a, false)
+	eq(w.sticks[a], 0, "off during a dance")
+	eq(w.session:key(a), "Jacking", "the dance carries on")
+end)
+
+test("a dance alone never puts the sticks on", function()
+	local w = world()
+	local a = player("a")
+	w.session:report(a, "Liquid", false)
 	eq(w.sticks[a], nil, "never")
+end)
+
+test("death or leaving takes the sticks off and ends the dance; a walk-off from a pair keeps them", function()
+	local w = world()
+	local a, b = player("a"), player("b")
+	w.session:report(a, "Hakken", false)
+	w.session:sticks(a, true)
+	w.session:gone(a)
+	eq(w.sticks[a], 0, "off at death")
+	eq(w.session:key(a), nil, "the dance ended")
+	w.session:sticks(b, true)
+	w.session:report(b, PAIR, true)
+	w.session:leave(b)
+	eq(w.sticks[b], 1, "on after a walk-off")
+	w.session:gone(b)
+	eq(w.sticks[b], 0, "off at leaving")
 end)
 
 test("a pair report offers the pair: a prompt, the role offer", function()
@@ -178,13 +222,15 @@ test("a join needs an offer, another player and no pair of the joiner's", functi
 	eq(w.session:join(b, c), false, "the joiner is already paired")
 end)
 
-test("a joiner's own earlier dance and offer end when they join", function()
+test("a joiner's own earlier dance and offer end when they join; their sticks stay", function()
 	local w = world()
 	local a, b = player("a"), player("b")
-	w.session:report(b, STICKS, false)
+	w.session:report(b, "Liquid", false)
+	w.session:sticks(b, true)
 	w.session:report(a, PAIR, true)
 	w.session:join(b, a)
-	eq(w.sticks[b], 0, "sticks off")
+	eq(w.session:key(b), PAIR, "the joiner dances the pair")
+	eq(w.sticks[b], 1, "sticks on")
 	local c, d = player("c"), player("d")
 	w.session:report(d, PAIR, true)
 	w.session:report(c, PAIR, true)

@@ -6,7 +6,9 @@
 -- the Dances attribute), a
 -- DANCE chip for random mode (a random uploaded move, then a different one every RandomMin..RandomMax
 -- seconds, like the club's dancers; picking a move, tapping DANCE again or anything that stops a dance ends
--- it), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
+-- it), a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever move plays, or none; it asks the
+-- server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute Kit.Emotes.SticksAttribute
+-- is true, as the emote wheel's CLUB page chip is; the sticks stay till toggled off, death or leaving), a speed slider (SliderMin..SliderMax in SliderStep steps) and a
 -- camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local
 -- player's attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is
 -- no shake; ClubShake reads it). Both sliders come from one helper and look alike. A move plays looped at
@@ -15,8 +17,8 @@
 -- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- A move plays as ReplicatedStorage.DalbitPlayer.DancePlay says: at the playing track's tempo times the speed slider (the
 -- slider sets the player attribute Kit.Emotes.SpeedAttribute, which the emote wheel's dances read too), started on the
--- beat. The server is told the move playing (the Playing remote on ReplicatedStorage.DalbitPlayer.Emotes), so it shows a
--- Glowsticks dancer's sticks to everyone. The panel is as tall as its content, up to the screen's height inside
+-- beat. The server is told the move playing (the Playing remote on ReplicatedStorage.DalbitPlayer.Emotes), for the
+-- paired Jumpstyle. The panel is as tall as its content, up to the screen's height inside
 -- ScreenMargin; beyond that it scrolls.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black, thin
 -- LedWhite hairlines like the halo's glow lines and the door's LED frame, every word through HudText
@@ -100,6 +102,8 @@ local knobSize: number, hitH: number = cfg("KnobSize"), cfg("SliderHitHeight")
 local SPEED_ATTRIBUTE: string = emotes:GetAttribute("SpeedAttribute")
 player:SetAttribute(SPEED_ATTRIBUTE, cfg("SliderDefault"))
 local playingRemote = emotes:WaitForChild(emotes:GetAttribute("RemotePlaying")) :: RemoteEvent
+local sticksRemote = emotes:WaitForChild(emotes:GetAttribute("RemoteSticks")) :: RemoteEvent
+local STICKS: string = emotes:GetAttribute("SticksAttribute")
 local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
@@ -371,6 +375,8 @@ end
 local actions = section()
 local randomButton, randomStroke = pill(actions, "Dance", UDim2.new(1, 0, 0, chipH))
 randomButton.LayoutOrder = nextOrder()
+local sticksButton, sticksStroke = pill(actions, "Glowsticks", UDim2.new(1, 0, 0, chipH))
+sticksButton.LayoutOrder = nextOrder()
 gapBetween(true)
 
 -- A slider section: a quieter heading (Secondary) with its value lit (Primary, as "1.0×") on the right, RowGap
@@ -485,6 +491,7 @@ local function refresh()
 	local none = available == 0
 	randomButton.Active = not none
 	pillState(randomButton, randomStroke, randomOn, not none)
+	pillState(sticksButton, sticksStroke, player:GetAttribute(STICKS) == true, true)
 	hint.Visible = none and gui.Enabled
 	toggle.Active = not none
 	HudText.role(toggleEn, if none then "Disabled" else "Primary", fade)
@@ -621,6 +628,11 @@ for _, m in MOVES do
 		play(m[1])
 	end)
 end
+-- the glowsticks toggle: the server's attribute lights it once it has them on or off
+sticksButton.Activated:Connect(function()
+	sticksRemote:FireServer(player:GetAttribute(STICKS) ~= true)
+end)
+player:GetAttributeChangedSignal(STICKS):Connect(refresh)
 randomButton.Activated:Connect(function()
 	if randomOn then
 		stopDance()

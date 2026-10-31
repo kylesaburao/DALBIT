@@ -4,9 +4,10 @@
 -- entry whose id is 0 or missing, not uploaded yet, is left out: EmoteList); EmoteWheel and DanceHud, the client scripts,
 -- read it.
 -- Its RemoteEvents (Kit.Emotes.Remote*) keep the server's picture of the players' dances (DanceSession): the client
--- reports the dance it plays (Playing), and the server
---   puts the glow sticks in the hands of a player dancing Kit.Emotes.Sticks, for everyone to see (ClubDance.sticks,
---   ServerScriptService.DalbitClub.ClubDance), until the dance ends;
+-- reports the dance it plays (Playing) and whether it wants the glowsticks (Sticks), and the server
+--   puts the glowsticks in the hands of a player who toggles them on, over any dance or none, for everyone to see
+--   (ClubDance.sticks, ServerScriptService.DalbitClub.ClubDance), setting the Player attribute
+--   Kit.Emotes.SticksAttribute true while they are held, till the player toggles them off, dies or leaves;
 --   shows a JOIN ProximityPrompt (Kit.Emotes.PairPromptName on the picker's HumanoidRootPart, to players within PairRange)
 --   while a player dances the pair offered. A player who triggers it within PairRange + PairSlack is set PairGap in front
 --   of the picker, facing them; both are told (Start) to begin on the server's clock, the picker dancing the first half
@@ -50,6 +51,7 @@ local function remote(name: string): RemoteEvent
 	return r
 end
 local playing, start, solo, stop = remote(E.RemotePlaying), remote(E.RemoteStart), remote(E.RemoteSolo), remote(E.RemoteStop)
+local sticksRemote = remote(E.RemoteSticks)
 
 -- the dances a client may report, and the one that is a pair (its pair entry's anim key)
 local dances, pairKey = {}, nil
@@ -82,18 +84,24 @@ end
 local warnedSticks = false
 local function noSticks() end
 
+-- the parts in the character's hands (none without ClubDance or a character), and the attribute that lights the
+-- toggles while they are held
 local function sticks(player: Player): () -> ()
 	local character = player.Character
 	local club = ServerScriptService:FindFirstChild("DalbitClub")
 	local module = club and club:FindFirstChild("ClubDance")
-	if not (character and module) then
-		if character and not warnedSticks then
-			warnedSticks = true
-			warn("Emotes: no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
-		end
-		return noSticks
+	local remove = noSticks
+	if character and module then
+		remove = require(module).sticks(character)
+	elseif character and not warnedSticks then
+		warnedSticks = true
+		warn("Emotes: no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
 	end
-	return require(module).sticks(character)
+	player:SetAttribute(E.SticksAttribute, true)
+	return function()
+		remove()
+		player:SetAttribute(E.SticksAttribute, false)
+	end
 end
 
 local session
@@ -160,7 +168,7 @@ session = DanceSession.new({
 	solo = function(player)
 		solo:FireClient(player)
 	end,
-}, E.Sticks)
+})
 
 -- ---------------------------------------------------------------- the clients
 playing.OnServerEvent:Connect(function(player, key, pair)
@@ -174,18 +182,30 @@ playing.OnServerEvent:Connect(function(player, key, pair)
 	session:report(player, key, pair == true and key == pairKey)
 end)
 
+-- the toggle: on needs a living character; off always goes through
+sticksRemote.OnServerEvent:Connect(function(player, on)
+	if type(on) ~= "boolean" then
+		return
+	end
+	local who = humanoidOf(player)
+	if on and (not who or who.Health <= 0) then
+		return
+	end
+	session:sticks(player, on)
+end)
+
 local function watch(player: Player)
 	local function bind(character: Model)
 		local who = character:WaitForChild("Humanoid", 10)
 		if who then
 			(who :: Humanoid).Died:Once(function()
-				session:leave(player)
+				session:gone(player)
 			end)
 		end
 	end
 	player.CharacterAdded:Connect(bind)
 	player.CharacterRemoving:Connect(function()
-		session:leave(player)
+		session:gone(player)
 	end)
 	if player.Character then
 		task.spawn(bind, player.Character)
@@ -196,7 +216,7 @@ for _, player in Players:GetPlayers() do
 	watch(player)
 end
 Players.PlayerRemoving:Connect(function(player)
-	session:leave(player)
+	session:gone(player)
 end)
 
 -- a player offering the pair or in one who moves ends their dance (the client's own stop rule agrees, but a player

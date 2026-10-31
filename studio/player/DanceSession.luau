@@ -1,10 +1,13 @@
--- The server's picture of who is dancing what (Kit.Emotes: the Playing report, the paired Jumpstyle, the glow sticks):
+-- The server's picture of who is dancing what and who holds the glowsticks (Kit.Emotes: the Playing report, the paired
+-- Jumpstyle, the Sticks toggle):
 -- pure Luau on plain tables, with every effect on the world passed in, so Emotes.server runs it and the offline tests
 -- (studio/player/tests/dance.luau) drive it with stand-in players. A player's dance is the key the client reports (the
 -- Playing remote); no key ends it. A report with pair set offers the dance as a pair: nobody has joined, and join()
 -- pairs the joiner with the picker (the picker plays the first half, the joiner the partner half). A player who leaves
 -- a pair (leave: a report of no dance, a walk-off, death, quitting) ends their dance; the other carries on alone,
--- offering the pair again. A dance of the sticks key wears the sticks until it ends.
+-- offering the pair again. The glowsticks are gear apart from the dance: sticks(player, on) puts them on or takes them
+-- off, whatever the player dances or not, and they stay over every dance change and pair until toggled off or
+-- gone(player) (death, a new character, quitting), which ends the dance too.
 -- Effects (fx):
 --   sticks(player) -> off   puts the sticks in the player's hands; off() takes them off
 --   offer(player, on)       shows or hides the player's JOIN prompt
@@ -15,11 +18,14 @@
 local DanceSession = {}
 DanceSession.__index = DanceSession
 
-export type State = { key: string, off: (() -> ())?, offering: boolean, partner: any?, first: boolean? }
-export type Session = typeof(setmetatable({} :: { fx: any, sticks: string, states: { [any]: State } }, DanceSession))
+export type State = { key: string, offering: boolean, partner: any?, first: boolean? }
+export type Session = typeof(setmetatable(
+	{} :: { fx: any, states: { [any]: State }, held: { [any]: () -> () } },
+	DanceSession
+))
 
-function DanceSession.new(fx: any, sticks: string): Session
-	return setmetatable({ fx = fx, sticks = sticks, states = {} }, DanceSession)
+function DanceSession.new(fx: any): Session
+	return setmetatable({ fx = fx, states = {}, held = {} }, DanceSession)
 end
 
 -- the player's dance key, or nil when not dancing
@@ -55,16 +61,13 @@ function DanceSession.paired(self: Session): { any }
 	return list
 end
 
--- the player's dance ends: sticks off, prompt hidden; a partner carries on alone
+-- the player's dance ends: prompt hidden; a partner carries on alone (the sticks stay)
 function DanceSession.leave(self: Session, player: any)
 	local s = self.states[player]
 	if not s then
 		return
 	end
 	self.states[player] = nil
-	if s.off then
-		s.off()
-	end
 	if s.offering then
 		self.fx.offer(player, false)
 	end
@@ -84,9 +87,6 @@ function DanceSession.report(self: Session, player: any, key: string?, pair: boo
 		return
 	end
 	local s: State = { key = key, offering = pair == true }
-	if key == self.sticks then
-		s.off = self.fx.sticks(player)
-	end
 	self.states[player] = s
 	if s.offering then
 		self.fx.offer(player, true)
@@ -110,6 +110,28 @@ function DanceSession.join(self: Session, joiner: any, owner: any): boolean
 	self.fx.offer(owner, false)
 	self.fx.start(owner, joiner)
 	return true
+end
+
+-- the player's glowsticks on or off, whatever they dance; asking for the state they are in changes nothing
+function DanceSession.sticks(self: Session, player: any, on: boolean)
+	local off = self.held[player]
+	if on and not off then
+		self.held[player] = self.fx.sticks(player)
+	elseif not on and off then
+		self.held[player] = nil
+		off()
+	end
+end
+
+-- whether the player holds the glowsticks
+function DanceSession.holding(self: Session, player: any): boolean
+	return self.held[player] ~= nil
+end
+
+-- the player is gone (death, a new character, quitting): their dance ends and the sticks come off
+function DanceSession.gone(self: Session, player: any)
+	self:leave(player)
+	self:sticks(player, false)
 end
 
 return DanceSession
