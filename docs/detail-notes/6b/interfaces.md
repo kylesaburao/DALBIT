@@ -10,8 +10,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 
 ## Shared pure modules (ReplicatedStorage.DalbitFood)
 - Grill (exists): cfg = Kit.Food.Grill. ATTR names: PieceId, Cut, Class, Down, DownAt, Secs1, Secs2, Frozen.
-- FoodTone (new, models slice): tone(tones, class, stage, fraction) -> Color3, material; fatTone(...);
-  fromConfig(config) -> tones. Tones come from Kit.Palette's Beef*/Pork* entries.
+- FoodTone: tone(tones, class, stage, fraction) -> Color3, material; fatTone(...); sear(...); glaze(...);
+  part(tones, class, role, stage, fraction) -> Color3, material, transparency; STAGES; publish(tones) -> attributes;
+  fromAttributes(Configuration:GetAttributes()) -> tones. Tones come from Kit.Palette's Beef*/Pork* entries; the
+  server publishes them as the Configuration "Tones" (FoodModels.publishTones).
 - MenuData (exists).
 
 ## Server modules (ServerScriptService.DalbitFood)
@@ -54,7 +56,7 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 
 ## Workspace
 - Workspace.DalbitFood/Grills/<GrillKey>/Piece_<id>: a Model from FoodModels.meat; the Grill.encode attributes on
-  the Model; each tone and fat part carries attributes FoodSide (1 or 2, the Grill side) and FoodRole ("tone"|"fat").
+  the Model; each meat part carries attributes FoodSide (1 or 2, the Grill side) and FoodRole ("tone"|"fat"|"sear"|"glaze").
   The server places and turns the model (a flip turns it over); clients only recolour.
 - Workspace.DalbitFood/Tables/<GrillKey>/: delivered plates, pots, bottles, glasses (FoodModels), each Model
   carrying FoodItem (menu item key), FoodKind ("Meat"|"Plate"|"Stew"|"Bottle"|"Glass"|"Banchan"), Level/Fill.
@@ -63,7 +65,7 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
 - From Menu: OpenMenu, Order, Refill, Check, Orders (as built).
 - Grill (client -> server): ("place", grillKey, sourceModel) | ("flip", grillKey, pieceId) | ("take", grillKey, pieceId)
 - Act (client -> server): ("pick", model) | ("bite") | ("sip") | ("pour", targetGlass) | ("toast") | ("drop")
-- ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model})
+- ToastCue (server -> clients): (cueServerTime, centre Vector3, members {Model}, opts {anim, clink})
 
 ## Held items (on the character Model)
 - attributes HeldItem (item key), HeldKind ("Glass"|"Bottle"|"Food"|"Card"), SipAt (server time of last sip/bite);
