@@ -89,6 +89,14 @@ test("click: an empty hand picks up food, a glass, a bottle", function()
 	end
 end)
 
+test("click: a hand holding another system's item (a photocard) picks up as an empty one, and clicks nothing else", function()
+	local glass = {}
+	local i = Interact.click(seated({ held = "Card" }), { kind = "glass", key = "T1", model = glass }, CFG)
+	eq(i.args[1], "pick")
+	eq(i.args[2], glass)
+	eq(Interact.click(seated({ held = "Card" }), nil, CFG), nil, "no target: nothing")
+end)
+
 test("click: standing with an empty hand picks up nothing (no seat)", function()
 	eq(Interact.click(seated({ seated = false }), { kind = "glass", key = "T1" }, CFG), nil)
 end)

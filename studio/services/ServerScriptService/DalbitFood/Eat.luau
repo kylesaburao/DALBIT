@@ -505,12 +505,13 @@ local function robloxWorld(V, Kit, Tables, FoodModels, Grill)
 			return nil
 		end
 		local home = { parent = model.Parent, pivot = model:GetPivot(), name = model.Name, primary = model.PrimaryPart,
-			props = {} }
+			held = primary, offset = primary.PivotOffset, props = {} }
 		for _, p in parts(model) do
 			home.props[p] = { p.Anchored, p.Massless, p.CanCollide, p.CanTouch }
 		end
+		-- the held part leads, and the model's pivot stays where it was on it (a part's PivotOffset)
 		model.PrimaryPart = primary
-		model.PivotOffset = primary.CFrame:ToObjectSpace(home.pivot)
+		primary.PivotOffset = primary.CFrame:ToObjectSpace(home.pivot)
 		local height = model:GetExtentsSize().Y
 		model:PivotTo(grip.CFrame * CFrame.new(0, -height * V.GripDown, -V.GripOut))
 		attach(char, model, grip, primary)
@@ -592,6 +593,7 @@ local function robloxWorld(V, Kit, Tables, FoodModels, Grill)
 			if home.parent and home.parent.Parent then
 				-- moved while the pivot still follows the held PrimaryPart, then the model's own pivot is restored
 				model:PivotTo(home.pivot)
+				home.held.PivotOffset = home.offset
 				model.PrimaryPart = home.primary
 				if not home.primary then
 					model.WorldPivot = home.pivot

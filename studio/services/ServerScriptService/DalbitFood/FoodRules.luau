@@ -7,7 +7,8 @@
 --                                                -- its name carries no <x>_<y> (a singleton: matched by distance)
 --   FoodRules.classes(basket, items, T)          -- a basket { [itemKey] = n } as the kitchen's { [class] = n }
 --   FoodRules.basketOf(basket, items, classes, T) -- the part of a basket whose items fall in classes (a ticket's lane)
---   FoodRules.stateWord(state, T)                -- a ticket's state as the MENU panel's ("Sent", "Cooking", "OnItsWay")
+--   FoodRules.stateWord(state, T, chefPlate?)    -- a ticket's state as the MENU panel's ("Sent", "Cooking", "OnItsWay");
+--                                                -- T.ChefPlateState for a plate the chef claimed (Kitchen.claimPlate)
 --   FoodRules.mealId(key, userId, startMs)       -- "<tableKey>:<userId>:<sitting start server ms>"
 --   FoodRules.mealComplete(meal)                 -- a sitting that ended is a meal: a served ticket and a bite or sip
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
@@ -53,8 +54,12 @@ function FoodRules.basketOf(basket: { [string]: number }, items, classes: { [str
 	return out
 end
 
-function FoodRules.stateWord(state: string, T): string?
-	return T.TicketState[state]
+function FoodRules.stateWord(state: string, T, chefPlate: boolean?): string?
+	local word = T.TicketState[state]
+	if chefPlate and word ~= nil then
+		return T.ChefPlateState
+	end
+	return word
 end
 
 function FoodRules.mealId(key: string, userId: number, startMs: number): string

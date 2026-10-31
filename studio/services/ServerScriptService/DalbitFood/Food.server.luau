@@ -782,7 +782,7 @@ local function openOrders(player: Player, meal)
 		for _, ticket in Kitchen.of(FoodBus.kitchen, player) do
 			local payload = ticket.payload
 			if ticket.key == meal.key and type(payload) == "table" and type(payload.basket) == "table" then
-				local word = FoodRules.stateWord(ticket.state, T)
+				local word = FoodRules.stateWord(ticket.state, T, ticket.chefPlate)
 				if word then
 					table.insert(list, { id = ticket.id, items = FoodRules.basketOf(payload.basket, menuItems, ticket.items, T),
 						state = word })
@@ -951,6 +951,12 @@ do
 	end
 end
 FoodBus.keyOf = Tables.ofSeat
+-- a tray for the service car's rack (ServiceLift.load wants a Model with a PrimaryPart): the board is its base
+FoodBus.trayFor = function(ticketId: number): Model
+	local built = FoodModels.tray(nil, 0, 0, 0, 0, { seed = ticketId })
+	built.model.PrimaryPart = built.model:FindFirstChild("Board") :: BasePart
+	return built.model
+end
 FoodBus.hasFood = hasFood
 FoodBus.npcGrill = npcGrill
 FoodBus.help = help
