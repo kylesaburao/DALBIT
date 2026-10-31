@@ -4,7 +4,7 @@
 -- from ServerStorage.DalbitContext as they are); the street values are Kit.Streets'; bodies and walking are 6a's
 -- (ServerScriptService.DalbitNpcs: NpcBody, NpcWalk) with Kit.Npc's values, so a pedestrian walks, steps round players
 -- and is set onto its way only when truly stuck, as the house's NPCs are. Looks are the street pool (StreetLooks): the
--- k-th walker wears the k-th look, none of them the house's.
+-- k-th walker wears the k-th look, round again past the pool, none of them the house's.
 --
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
 -- round its route at start, WALK.per_route a route. Every Tick the walkers without bodies move on (StreetRoute.advance:
@@ -97,9 +97,12 @@ for kind, k in DistrictPlan.KEEPERS do
 	end
 end
 local guests = {} -- the house's leaving guests on the street: walker records with a body from the start
+-- the k-th walker wears the k-th look, round again past the pool: walkers are listed route by route, so every look is
+-- worn once before any twice and a look worn again is on a later route, never twice on one (while a route has no more
+-- walkers than there are looks, which is warned)
 local looks = StreetLooks.PEDESTRIANS
-if #looks < #walkers then
-	warn(string.format("Streets: %d looks for %d walkers; some walkers share a look", #looks, #walkers))
+if #looks < DistrictPlan.WALK.per_route then
+	warn(string.format("Streets: %d looks for %d walkers a route; a route has twins", #looks, DistrictPlan.WALK.per_route))
 end
 for k, wk in walkers do
 	wk.name = "Pedestrian" .. k
