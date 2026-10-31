@@ -40,10 +40,10 @@ function PhotoRules.look(yaw: number, pitch: number, dx: number, dy: number, k: 
 end
 
 -- the PHOTO disc's look and whether it responds: in a lift car (inCar) the `off` look (its word's text role and its
--- ring's transparency) and no press; else the `rest` look and a press. Returns the role, the ring's transparency and
--- whether it responds.
-type Look = { role: string, ring: number }
-function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, number, boolean)
+-- ring's ring role) and no press; else the `rest` look and a press. Returns the text role, the ring role and whether
+-- it responds.
+type Look = { role: string, ring: string }
+function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, string, boolean)
 	local l = if inCar then off else rest
 	return l.role, l.ring, not inCar
 end

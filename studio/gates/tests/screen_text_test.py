@@ -2,13 +2,14 @@
 """Offline check that every screen text goes through the one text helper (studio/player/client/HudText.luau).
 
 Every screen UI client (studio/*/client/*.luau and studio/first/*.luau) makes its TextLabels, TextButtons and
-TextBoxes with HudText.new and sets their words, font, colour and transparency only through HudText, which sets every
+TextBoxes with HudText.new and sets their words, font, colour, transparency, size and line height only through
+HudText, which sets every
 word in Kit.Display.LabelFont, in capitals unless the text is marked with one of HudText.Keep's reasons, and in one of
 Kit.Display's text roles. So a Kit string reaches a screen label only through HudText.text or HudText.new's text, in
 capitals. This fails on, outside HudText.luau:
   - Instance.new of a TextLabel, TextButton or TextBox;
-  - a set of Text, Font, FontFace, TextColor3, TextTransparency, TextStrokeColor3, TextStrokeTransparency,
-    PlaceholderText or PlaceholderColor3 (an assignment, or a key of a tween's goal table);
+  - a set of Text, Font, FontFace, TextColor3, TextTransparency, TextSize, LineHeight, TextStrokeColor3,
+    TextStrokeTransparency, PlaceholderText or PlaceholderColor3 (an assignment, or a key of a tween's goal table);
   - Enum.Font, or a read of Kit.Display's dot font ("Font"): no screen text in any other face;
   - a UIStroke that could draw round text: every file makes no more UIStrokes than it sets ApplyStrokeMode.Border,
     and none sets ApplyStrokeMode.Contextual;
@@ -35,7 +36,7 @@ PENDING = {}
 
 TEXT_CLASS = re.compile(r'Instance\.new\(\s*"(TextLabel|TextButton|TextBox)"\s*\)')
 PROPERTY = re.compile(
-    r"(?<![\w.])(?:[\w\]\)]+\.)?(Text|Font|FontFace|TextColor3|TextTransparency|TextStrokeColor3|"
+    r"(?<![\w.])(?:[\w\]\)]+\.)?(Text|Font|FontFace|TextColor3|TextTransparency|TextSize|LineHeight|TextStrokeColor3|"
     r"TextStrokeTransparency|PlaceholderText|PlaceholderColor3)\s*=(?!=)")
 DOT_FONT = re.compile(r'Enum\.Font\b|\(\s*"Font"\s*\)')
 KEEP = re.compile(r"\bkeep\s*=(?!=)\s*([^,}\n]+)")
