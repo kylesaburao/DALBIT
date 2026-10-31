@@ -133,8 +133,8 @@ function Ink.landscape(m, plane, paper, s0, s1, spec)
 	end
 end
 
--- Calligraphy down the middle of the plane: chars characters in one column, each a few brush strokes (horizontal,
--- vertical, falling left and right, a dot) on a 3 by 3 grid fixed by the seed, in the darkest ink; and a seal (낙관)
+-- Calligraphy down the middle of the plane: chars characters in one column, each five to eight brush strokes
+-- (mostly level and upright, some falling left and right, a dot) on a 3 by 3 grid fixed by the seed, in the darkest ink; and a seal (낙관)
 -- under them to the left, in the seal's red.
 function Ink.calligraphy(m, plane, paper, spec)
 	local paint = Ink.painter(m, plane, paper)
@@ -149,20 +149,27 @@ function Ink.calligraphy(m, plane, paper, spec)
 	for i = 1, n do
 		local yTop = H - D.INK_MARGIN - (i - 1) * cell * 1.15
 		local cx, cy = x0 + g, yTop - g
-		local strokes = rng:NextInteger(3, 5)
+		-- a character's strokes: mostly level and upright ones (as hanja and hangul are built), a few falling ones
+		-- and a dot, each on the 3 by 3 grid; a level one short or long, an upright one through a third or the whole
+		local strokes = rng:NextInteger(5, 8)
 		for _ = 1, strokes do
-			local kind = rng:NextInteger(1, 5)
+			local r = rng:NextNumber()
 			local u, v = rng:NextInteger(-1, 1) * g / 2, rng:NextInteger(-1, 1) * g / 2
-			if kind == 1 then
-				paint.stroke(cx - g * 0.8, cy + v, cx + g * 0.8, cy + v + g * 0.05, w)
-			elseif kind == 2 then
-				paint.stroke(cx + u, cy + g * 0.85, cx + u, cy - g * 0.85, w)
-			elseif kind == 3 then
-				paint.stroke(cx + u, cy + g * 0.5, cx + u - g * 0.6, cy - g * 0.8, w)
-			elseif kind == 4 then
-				paint.stroke(cx + u, cy + g * 0.2, cx + u + g * 0.7, cy - g * 0.8, w)
+			if r < 0.4 then
+				local half = g * (rng:NextNumber() < 0.5 and 0.45 or 0.85)
+				paint.stroke(cx + u / 2 - half, cy + v, cx + u / 2 + half, cy + v + g * 0.04, w)
+			elseif r < 0.7 then
+				local top, bottom = cy + g * 0.85, cy - g * 0.85
+				if rng:NextNumber() < 0.5 then
+					top, bottom = cy + v + g * 0.4, cy + v - g * 0.4
+				end
+				paint.stroke(cx + u, top, cx + u, bottom, w)
+			elseif r < 0.8 then
+				paint.stroke(cx + u, cy + g * 0.4, cx + u - g * 0.55, cy - g * 0.75, w)
+			elseif r < 0.9 then
+				paint.stroke(cx + u, cy + g * 0.1, cx + u + g * 0.6, cy - g * 0.75, w)
 			else
-				paint.stroke(cx + u, cy + v + g * 0.15, cx + u + g * 0.15, cy + v - g * 0.1, w * 1.3)
+				paint.stroke(cx + u, cy + v + g * 0.12, cx + u + g * 0.12, cy + v - g * 0.08, w * 1.3)
 			end
 		end
 	end
