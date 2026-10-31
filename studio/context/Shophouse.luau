@@ -47,6 +47,9 @@ local PAINTED = { { P.Stone, P.Hood }, { P.Oak, P.Hood }, { F.Upholstery, P.Waln
 	{ P.Fin, P.Stone } }
 local BANNER = { { F.Upholstery, P.Walnut }, { P.Charcoal, P.Stone }, { P.CharcoalWool, P.Oak } }
 local AWNING = { P.Fabric, P.CharcoalWool, F.Upholstery, P.Charcoal }
+-- the G hall's runner field: the dark stone's slate in the Charcoal walls' colour (no new colour, as District's road),
+-- a mid-dark stone that reads as stone under the hall's warm light
+local RUNNER = { P.BlackStone[1], P.Charcoal[2] }
 -- goods on shelves, in turn: colour from the goods (README section 7)
 local GOODS = { P.Kimchi, P.Greens, P.Oak, F.Upholstery, P.Walnut, P.Brass, P.Pork, P.Ceramic, P.Stainless, P.Bark,
 	P.Charcoal }
@@ -1303,7 +1306,7 @@ local function concourse(parent, m, desk, zc, zbm)
 	end
 	-- water channels on a low kerb (the slab under the hall has no recess), cubes and seokdeung
 	local zK = zF + X5.rill
-	local zWater = zK - Plan.CHANNEL_DROP
+	local zWater = zK + X5.coping.t - Plan.CHANNEL_DROP   -- the house's drop under the visible edge: the coping's top
 	local hc = X5.cube / 2
 	for k, ch in X5.channels do
 		local cm, flush = Kit.chunk("WaterChannel_" .. k)
@@ -1313,7 +1316,11 @@ local function concourse(parent, m, desk, zc, zbm)
 				table.insert(cubes, { c[1] - hc, c[2] - hc, c[1] + hc, c[2] + hc })
 			end
 		end
-		-- the channel stands on the floor: structure, locked, its cubes included
+		-- the channel stands on the floor: structure, locked, its cubes included; a pale stone coping on its kerb, proud
+		-- of the kerb's outer faces, its ring's inner faces on the kerb's
+		local Cp = X5.coping
+		local o = Cp.over
+		Kit.trimRect(cm, "Coping", { ch[1] - o, ch[2] - o, ch[3] + o, ch[4] + o }, zK, zK + Cp.t, D.KERB + o, P.Paving)
 		Kit.structural(Fitout.channel(cm, ch, zK, zWater, G, cubes))
 		flush(parent)
 	end
@@ -1478,15 +1485,17 @@ function Shophouse.hall(parentAt, folder)
 	end
 	local l = D.INLAY_LINE
 	box(m, "Mat", mat[1] + l, mat[2] + l, 0, mat[3] - l, mat[4] - l, FT + D.INLAY_STEP, F.Mat)
-	-- stone slabs with joints (X5.tile), the channels and the mat cut out; the runner in dark-stone paving with its
-	-- brass edges from the mat to the core
+	-- stone slabs with joints (X5.tile), the channels and the mat cut out; the runner from the mat to the core: a field
+	-- of mid-dark slate paving inlaid in a dark-stone border as wide as the hall's, between brass edges
 	local holes = { { rx0, iy0, rx1, iy1 }, mat }
 	for _, ch in X5.channels do
 		table.insert(holes, ch)
 	end
 	Surfaces.tileField(m, "HallFloor", { ix0, iy0, ix1, iy1 }, G + FT, P.Stone, B.seed, "rows", holes, false, X5.tile)
-	Surfaces.tileField(m, "Runner", { rx0 + MW, mat[4], rx1 - MW, iy1 }, G + FT, P.BlackStone, B.seed, "rows", {},
-		false)
+	Surfaces.tileField(m, "Runner", { rx0 + MW + H.border, mat[4], rx1 - MW - H.border, iy1 }, G + FT, RUNNER, B.seed,
+		"rows", {}, false)
+	box(m, "RunnerBorder", rx0 + MW, mat[4], 0, rx0 + MW + H.border, iy1, FT, P.BlackStone, true)
+	box(m, "RunnerBorder", rx1 - MW - H.border, mat[4], 0, rx1 - MW, iy1, FT, P.BlackStone, true)
 	box(m, "RunnerBrass", rx0, mat[4], 0, rx0 + MW, iy1, FT, P.Brass, true)
 	box(m, "RunnerBrass", rx1 - MW, mat[4], 0, rx1, iy1, FT, P.Brass, true)
 	-- walls: the side walls behind the glass front's mullions, the north wall either side of the core
