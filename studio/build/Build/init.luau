@@ -1339,9 +1339,10 @@ local HWA_CHAIR = {
 	wear = F.HwaPiping,
 }
 local HWA_TABLE = {
-	field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim, well = P.Stainless, cabinet = P.Hood, trim = F.HwaTrim,
+	field = F.HwaTop, border = F.HwaTop, inlay = F.HwaTrim, well = F.GrillWell, cabinet = P.Hood, trim = F.HwaTrim,
 }
-local HWA_SOBAN = { field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = P.Stainless, frame = F.LowerSeat }
+local HWA_SOBAN =
+	{ field = F.LowerSeat, border = F.LowerSeat, inlay = F.HwaTrim, well = F.GrillWell, frame = F.LowerSeat }
 local WEST_SOBAN = "Soban" -- the west platform's soban: its chunk's name, which the food runtime keys its grill by
 local HWA_CUSHION = { seat = F.HwaSeat, piping = F.HwaPiping, tassel = F.HwaTrim }
 -- HWA lower's detailed stools (communal, glass bar; phase 5c2): charcoal wool on walnut frames, brass trim
