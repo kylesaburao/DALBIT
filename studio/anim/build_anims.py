@@ -3,8 +3,8 @@
 brief 18 item 16) and the 11 restaurant NPC animations (phase 6a, "the 6a set" below).
 
 Run:  python3 studio/anim/build_anims.py
-It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
-item 16 dances, DANCES, in out/Dances: Rojo maps that folder to ServerStorage.DalbitAnims.Dances),
+It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the ones still to
+upload, TO_UPLOAD, in out/ToUpload: Rojo maps that folder to ServerStorage.DalbitAnims.ToUpload),
 each file one KeyframeSequence for an R15 rig, and studio/club/client/DanceBeats.luau,
 each club animation's loop length, beats and beat phase (see BEATS). Generated files are
 never hand-edited; change the data here and re-run.
@@ -47,7 +47,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "out")
-DANCES_DIR = os.path.join(OUT_DIR, "Dances")   # the item 16 dances (DANCES), apart from the uploaded ones
+TO_UPLOAD_DIR = os.path.join(OUT_DIR, "ToUpload")   # the animations in TO_UPLOAD, apart from the uploaded ones
 
 FPS = 60  # Animation Editor frame rate; every keyframe time sits on a frame.
 
@@ -776,14 +776,13 @@ ANIMATIONS = {
     "Spin": spin, "HandsUpWave": hands_up_wave,
     "DjDecks": dj_decks, "DjHeadphone": dj_headphone, "DjHandsUp": dj_hands_up,
     "DjPoint": dj_point, "DjWave": dj_wave,
-}
-# The brief 18 item 16 dances (hard, club and arm moves), written to DANCES_DIR.
-DANCES = {
     "Hakken": hakken, "Jumpstyle": jumpstyle, "JumpstyleMirror": mirrored(jumpstyle),
     "RunningMan": running_man, "TStep": t_step, "Stomp": stomp, "Jacking": jacking,
     "CuttingShapes": cutting_shapes, "BerlinSway": berlin_sway, "Glowsticks": glowsticks,
 }
-ANIMATIONS.update(DANCES)
+# The animations not uploaded yet (the brief 18 item 16 dances), written to TO_UPLOAD_DIR.
+TO_UPLOAD = ["Hakken", "Jumpstyle", "JumpstyleMirror", "RunningMan", "TStep", "Stomp", "Jacking",
+             "CuttingShapes", "BerlinSway", "Glowsticks"]
 # Moves allowed to lift both feet / rise above the spot.
 AIRBORNE = {"Jump", "Jumpstyle", "JumpstyleMirror"}
 
@@ -1676,11 +1675,19 @@ def self_test():
         "a mirrored keyframe must equal the one built with left and right swapped"
 
 
+def out_path(name):
+    """The .rbxmx file an animation is written to: in TO_UPLOAD_DIR while it is listed in TO_UPLOAD."""
+    return os.path.join(TO_UPLOAD_DIR if name in TO_UPLOAD else OUT_DIR, name + ".rbxmx")
+
+
 def main():
     self_test()
-    os.makedirs(DANCES_DIR, exist_ok=True)
+    os.makedirs(TO_UPLOAD_DIR, exist_ok=True)
     failed = False
     periods = {}
+    for extra in sorted(set(TO_UPLOAD) - set(ANIMATIONS) - set(NPC_ANIMATIONS)):
+        print(f"TO_UPLOAD has {extra}, which is in neither ANIMATIONS nor NPC_ANIMATIONS  FAIL")
+        failed = True
     for extra in sorted(set(BEATS) - set(ANIMATIONS)):
         print(f"BEATS has {extra}, which is not in ANIMATIONS  FAIL")
         failed = True
@@ -1697,8 +1704,7 @@ def main():
         for e in errs:
             print("    " + e)
         failed |= bool(errs)
-        out = DANCES_DIR if name in DANCES else OUT_DIR
-        with open(os.path.join(out, name + ".rbxmx"), "w", encoding="utf-8") as fh:
+        with open(out_path(name), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(name, loop, frames))
     if all(name in BEATS for name in ANIMATIONS):
         with open(DANCE_BEATS, "w", encoding="utf-8") as fh:
@@ -1712,7 +1718,7 @@ def main():
         for e in errs:
             print("    " + e)
         failed |= bool(errs)
-        with open(os.path.join(OUT_DIR, name + ".rbxmx"), "w", encoding="utf-8") as fh:
+        with open(out_path(name), "w", encoding="utf-8") as fh:
             fh.write(to_rbxmx(name, loop, frames, set(keys)))
     if failed:
         sys.exit(1)
