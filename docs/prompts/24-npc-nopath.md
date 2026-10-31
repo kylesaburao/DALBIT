@@ -38,3 +38,21 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
    missing from the path costs. Fix it in scripts if you can (path agent size, costs, modifiers or
    a waypoint). If the plinths or their gaps must move, report it as a layout item with plan
    positions; the director queues it. Include it in the brief 24 Play run.
+
+5. NPC walking manners (the user, 2026-10-31: "NPCs should try to route to avoid each other, and to
+   buffer against walls ... walk on the left/right ... like car traffic"; both answers as the
+   director recommended). A light steering layer over Roblox pathfinding, used by every walking
+   NPC (Life, ClubLife and staff):
+   - Keep right: in aisles, halls and on stairs, NPCs drift to their own right of the path's
+     centreline, so opposing streams pass left shoulder to left shoulder and form two lanes. This
+     follows Seoul's keep-right walking.
+   - Wall buffer: paths keep about 2 studs off walls, furniture and railings. Use a wider agent
+     radius and/or path costs near edges, whichever passes the narrowest routes in render_plan's
+     walkability (6-stud clearances). Named constants in Kit.Npc.
+   - Avoidance: walkers sidestep and slow for one another, and never push. Groups walk as a
+     loose cluster and open a gap for oncoming walkers. Seated, queued and working NPCs stand
+     still and are avoided like furniture.
+   - It must not slow the food loop measurably (no Wait fallbacks at full load) or strand
+     anyone: on a blocked sidestep, fall back to the plain path.
+   This also covers items 3 and 4's class. Offline tests for the lane and sidestep rules; check it in
+   the same Play run with a crowd (a full Evening).
