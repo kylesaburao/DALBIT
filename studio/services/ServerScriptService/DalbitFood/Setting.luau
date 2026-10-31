@@ -187,24 +187,8 @@ local function platePart(s: State, seat: BasePart): BasePart?
 	return best
 end
 
--- the table top's world Y: the empty setting's plates' feet (a Kit.cylinder's local X is its height), else the grill's
--- cooking plane
-local function topOf(s: State, plane: CFrame): number
-	local plateName = M().Kit.Food.Table.SettingPlate
-	local y = nil
-	for _, p in s.parts do
-		if p.Name == plateName and alive(p) then
-			local foot = p.Position.Y - p.Size.X / 2
-			y = if y then math.min(y, foot) else foot
-		end
-	end
-	return y or plane.Position.Y
-end
-
--- onTop for the layout: rays down from cfg.Lift above the top at the circle's centre and cfg.Rays points round its
--- rim must each meet an up-facing face within TopTolerance of the top (the laid food, the diners and the NPCs are
--- left out; the hidden empty setting is not queryable, the table number is and fails it)
-local function onTopFor(top: number, cfg): (number, number, number) -> boolean
+-- rays that skip the laid food, the diners and the NPCs (the hidden empty setting is not queryable)
+local function rayParams(): RaycastParams
 	local m = M()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -222,6 +206,48 @@ local function onTopFor(top: number, cfg): (number, number, number) -> boolean
 		table.insert(skip, npc)
 	end
 	params.FilterDescendantsInstances = skip
+	return params
+end
+
+-- the table top's world Y: the empty setting's plates' feet (a Kit.cylinder's local X is its height); without them,
+-- the highest level face rays find within Lift and Drop of the grill's cooking plane where each seat's plate would
+-- stand (a plate's width past the grill's rim toward the seat); else the cooking plane
+local function topOf(s: State, key: string, plane: CFrame, panR: number): number
+	local m = M()
+	local plateName = m.Kit.Food.Table.SettingPlate
+	local y = nil
+	for _, p in s.parts do
+		if p.Name == plateName and alive(p) then
+			local foot = p.Position.Y - p.Size.X / 2
+			y = if y then math.min(y, foot) else foot
+		end
+	end
+	if y then
+		return y
+	end
+	local cfg = m.Kit.Food.Setting
+	local params = rayParams()
+	local c = plane.Position
+	local d = panR + cfg.RimT + cfg.Gap + m.FoodModels.footprint("Plate")
+	for _, seat in m.Tables.seatsOf(key) do
+		local toward = Vector3.new(seat.Position.X - c.X, 0, seat.Position.Z - c.Z)
+		if toward.Magnitude > 0 then
+			local at = c + toward.Unit * d
+			local hit = workspace:Raycast(Vector3.new(at.X, c.Y + cfg.Lift, at.Z),
+				Vector3.new(0, -(cfg.Lift + cfg.Drop), 0), params)
+			if hit and hit.Normal.Y > cfg.Level then
+				y = if y then math.max(y, hit.Position.Y) else hit.Position.Y
+			end
+		end
+	end
+	return y or c.Y
+end
+
+-- onTop for the layout: rays down from cfg.Lift above the top at the circle's centre and cfg.Rays points round its
+-- rim must each meet an up-facing face within TopTolerance of the top (rayParams' skips; the table number is
+-- queryable and fails it)
+local function onTopFor(top: number, cfg): (number, number, number) -> boolean
+	local params = rayParams()
 	local down = Vector3.new(0, -(cfg.Lift + cfg.Drop), 0)
 	local function meets(x: number, z: number): boolean
 		local hit = workspace:Raycast(Vector3.new(x, top + cfg.Lift, z), down, params)
@@ -347,7 +373,7 @@ local function layoutOf(s: State, key: string)
 		return nil
 	end
 	local cfg = m.Kit.Food.Setting
-	s.top = topOf(s, plane)
+	s.top = topOf(s, key, plane, panR)
 	local centre = Vector3.new(plane.Position.X, s.top, plane.Position.Z)
 	local reach = 0
 	for _, seat in m.Tables.seatsOf(key) do
@@ -633,8 +659,8 @@ function Setting.preview(key: string)
 	end
 end
 
--- How the table's setting fitted (after seat or preview): { places = { [seat name] = "laid"|"mirrored"|"over" },
--- missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the fallback ring
+-- How the table's setting fitted (after seat or preview): { places = { ["<seat's parent>.<seat>"] = "laid"|"mirrored"|
+-- "over" }, missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the fallback ring
 -- (no free spot left) }.
 function Setting.report(key: string)
 	local s = states[key]
@@ -644,7 +670,7 @@ function Setting.report(key: string)
 	end
 	out.ring = s.ring
 	for seat, plan in s.plans do
-		out.places[seat.Name] = plan.fit
+		out.places[seat.Parent.Name .. "." .. seat.Name] = plan.fit
 	end
 	out.missing = s.missing or {}
 	local food = workspace:FindFirstChild(M().Kit.Food.Eat.WorkspaceFolder)
