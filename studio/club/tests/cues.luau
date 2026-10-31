@@ -131,6 +131,27 @@ test("no double fire: a still or slow player fires a cue once early and once due
 	truthy(e4 == "" and d4 == "", "fired again after it")
 end)
 
+test("the staff's pause: a reader not stepped while paused carries on from the same place, each cue once", function()
+	-- ClubRig skips the step while the player carries PausedAt; the resume's first frame is one frame on from the last
+	local p = player("A", MAP)
+	local early, due = p.play(0, 19.95)
+	truthy(#early == 2 and early[2]:find("drop") and #due == 1, "before the pause: " .. table.concat(early, "; "))
+	local e, d = p.at(19.95 + DT, DT)
+	truthy(e == "" and d == "", "the resume's first frame fired the early drop again")
+	early, due = p.play(19.95 + 2 * DT, 20.5)
+	truthy(#early == 0 and #due == 1 and due[1]:find("drop"), "the drop due once on its time: " .. table.concat(due, "; "))
+end)
+
+test("the staff's pause with a seek on the resume: what the seek passes is skipped", function()
+	local p = player("A", MAP)
+	p.play(0, 19)
+	-- a copy that lost its place past tolerance seeks back to PausedAt on the resume (beyond the seek limit)
+	local e, d = p.at(19.5, DT)
+	truthy(e == "" and d == "", "fired across the resume's seek")
+	local early, due = p.play(19.5 + DT, 20.5)
+	truthy(#early == 1 and early[1]:find("drop") and #due == 1, "the drop once: " .. table.concat(early, "; "))
+end)
+
 test("cues together in one frame fire in time order", function()
 	local p = player("A", "20 drop, 20.05 burst, 20.08 break")
 	p.at(19.8)

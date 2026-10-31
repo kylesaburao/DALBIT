@@ -1585,17 +1585,34 @@ shared moment, late joiners included. The next track is loaded 20 s
 its NextAsset attribute, on every client, so the change has no gap; one that
 doesn't load is dropped and the next drawn. The tracks were picked by
 length, library and title; the user's Play review is the audition.
+Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
+ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
+and resume, and pick a track, server-wide, from the STAFF panel or /music
+(section 15). A pause sets the player's PausedAt (the seconds reached) and
+stops it, and calls off the next track's preload; every client holds its
+copy there. A resume sets TrackStart that far before now and clears
+PausedAt, so every copy plays on in step, and the next track loads on time
+from the new start. A skip or pick plays at once, paused or not. ClubRig
+doesn't step ECLIPSE's cue reader while PausedAt is set, so no cue fires in
+a pause and the map carries on from the same place. The event mode swaps
+the hall's and ECLIPSE's lists for Kit.Sound.Party (ECLIPSE:
+EclipseDarkTechno, EclipseDarkHouse, EclipseTechnoPulse; the hall:
+ECLIPSE's set until the user's audition of house tracks) and back; a track off a zone's own list plays at
+that zone's built track's volume.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
-  ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle, and
-        skip, pick and current for a phase 6 DJ), Ambience (ModuleScript:
-        the walla, the rain faders, the one-shots; publishes Footsteps) and
-        Sound (the Script that starts both).
+  ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
+        skip, pick, pause, resume and setList for the staff and a phase 6
+        DJ), Ambience (ModuleScript: the walla, the rain faders, the
+        one-shots; publishes Footsteps) and Sound (the Script that starts
+        both).
   ReplicatedStorage.DalbitSound    MusicSync and Footsteps (Scripts with
-        RunContext Client).
+        RunContext Client) and Transport (ModuleScript: the pause and
+        resume arithmetic MusicSync and Playlists share).
   ReplicatedStorage.SoundSync      the values the clients read: the
         playlist tag and seek tolerance, and the Footsteps Configuration;
-        each playlist player carries its Track, TrackStart and NextAsset
-        attributes.
+        each playlist player carries its Track, TrackStart, PausedAt
+        (while paused) and NextAsset attributes; for the STAFF panel,
+        Track_<zone>, Paused_<zone> and List_<zone> per zone.
 
 
 ECLIPSE LIFE (phase 6e)
@@ -1792,12 +1809,13 @@ word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
-AUTO in one row; TELEPORT, a chip per lift floor lowest first, three to a
+AUTO in one row; the staff tools (below); TELEPORT, a chip per lift floor lowest first, three to a
 row: G STREET 150 LOWER 151 DALBIT over 181 GARDEN (Panel.Teleports and
 TeleportLabels, from Kit.Lifts.Floors' keys and short names). The panel is
-as wide as its widest set of chips (the teleports'); the list stands at
-most Panel.MaxHeight (0.65) of the screen, never past its top, and scrolls
-beyond that, so on a phone TIME shows and RAIN and TELEPORT scroll up. A
+as wide as its widest set of chips (the longest track title, one to a
+row); the list stands at most Panel.MaxHeight (0.65) of the screen, never
+past its top, and scrolls beyond that, so on a phone TIME shows and the
+rest scroll up. A
 time chip jumps to that time and holds it; CYCLE returns to the automatic
 20-minute day on the shared clock, where it stands now. TIME's heading
 shows the held time's name, or Cycle; the chips of the cues in force are
@@ -1817,6 +1835,34 @@ car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
+Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4): four more sections
+in the panel's list, between RAIN and TELEPORT, every word English. MUSIC
+HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
+paused), then a chip per track of the zone's list in force, by its short
+title (Kit.trackTitle: the library name without its credit), the playing
+one lit (section 14). CROWD: LOW NORMAL BUSY, the level in force lit; it
+sets ReplicatedStorage.DalbitNpcs.Crowd's Level (the NPCs' server makes and
+owns it). EVENT: one chip, lit while the event mode is on. On, the server
+keeps the sky cue, the hall's and ECLIPSE's lists, the crowd level and
+ServerStorage.DalbitClub's Event, then sets the sky to Night, both zones to
+their party lists, the crowd to Busy and the club's Event true (b4's
+dancers); pressed again, it puts back what it kept (Kit.Atmosphere.Event).
+BANNER: a text box (at most Kit.Atmosphere.Banner.Max, 100, characters) and
+SEND (or Enter). The server folds the text onto one line, filters it for
+broadcast (TextService FilterStringAsync, then
+GetNonChatStringForBroadcastAsync; a failure refuses it) and sets SkySync's
+BannerText and BannerAt; every player's Banner (ReplicatedStorage.DalbitSky,
+RunContext Client) shows it as an LED strip at the top centre (black glass,
+a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
+that fades in and out over Fade (1 s) round Hold (8 s); a player joining
+while one is up sees the time it has left. The requests are ("Music",
+"<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
+("Event", On or Off) and ("Banner", text), through the same request as
+the sky's: staff only, 0.5 s apart, values read by
+ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
+(hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
+title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
+("/event" alone flips it).
 Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
 in the lift HUD's look (every colour, transparency, font and line width read
 from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
