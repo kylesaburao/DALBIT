@@ -152,7 +152,7 @@ Core door         South face on the entry axis (x = 68). West of the door
                   walnut holder of oak-bound menus (G8). The service lift
                   opens west into the kitchen's door on the main floor and
                   north toward the communal counter on the lower floor.
-Lift lobby        Brass architraves round the lift doors (the call panels and
+Lift lobby        Graphite architraves round the lift doors (the call panels and
                   displays at them are LiftBuild's); two walnut benches
                   facing across the lobby, a walnut console with a celadon vase of white
                   flowers at its west end, clear of the floor number plate
@@ -861,7 +861,7 @@ user's approval; built-in Material, Color3 RGB):
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
-BlackStone with Brass lift doors; lower HWA board-formed Charcoal walls,
+BlackStone with graphite lift doors; lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
 (UmbraCeiling), Walnut boards; ECLIPSE Black throughout (the pit PolishedBlack);
 private rooms Walnut; kitchen wall, counter wall and back upstand Stainless;
@@ -2199,7 +2199,7 @@ inside them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14 with its dim fill, six pairs of brass lift door
+             ceiling at +14 with its dim fill, six pairs of graphite lift door
              leaves, shut in Edit, not structural, slid open by the lifts:
              section 22, a spot over each pair on a hidden carrier), the
              service lift door (west on the main floor, north below) and the

@@ -8,7 +8,7 @@
 -- s), its floor flush with the floor's lobby floor:
 --   CarFloor       stone, behind the front wall, CarFloorT thick
 --   CarSill        brass, in the doorway under the leaves, the front wall's depth
---   CarJamb (2)    the front wall beside the door, CarFront thick, floor slab to roof; stainless (Finish.LiftCarWall)
+--   CarJamb (2)    the front wall beside the door, CarFront thick, floor slab to roof; stainless (Finish.LiftJamb)
 --   CarHead        the front wall over the door (Plan.LIFT_DOOR_H high); stainless
 --   CarWall (2)    the side walls, CarWall thick, from the back to the front wall, floor to ceiling; stainless
 --   CarBack        the back wall between them; stainless
@@ -27,7 +27,7 @@
 --                  close
 --   CarDisplay     the LED floor display over the doors on the front wall's inner face (below), a gap
 --                  (Display.gap) over the door head
---   CarDoor (2)    the stainless leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
+--   CarDoor (2)    the graphite leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
 --                  Lifts.shaft's leaves: butted at the door's middle, so the shut car is light-tight; tagged LeafTag
 --                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
@@ -249,8 +249,8 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	-- the floor and the front wall: sill, jambs, head
 	Kit.box(m, "CarFloor", s.back, s.y0, zBase, s.frontIn, s.y1, z, F.LobbyFloor)
 	Kit.box(m, "CarSill", s.frontIn, door.a0, zBase, s.front, door.a1, z, brass)
-	Kit.box(m, "CarJamb", s.frontIn, s.y0, zBase, s.front, door.a0, zRoof, wall)
-	Kit.box(m, "CarJamb", s.frontIn, door.a1, zBase, s.front, s.y1, zRoof, wall)
+	Kit.box(m, "CarJamb", s.frontIn, s.y0, zBase, s.front, door.a0, zRoof, F.LiftJamb)
+	Kit.box(m, "CarJamb", s.frontIn, door.a1, zBase, s.front, s.y1, zRoof, F.LiftJamb)
 	Kit.box(m, "CarHead", s.frontIn, door.a0, z + Plan.LIFT_DOOR_H, s.front, door.a1, zRoof, wall)
 	-- the side and back walls on the floor, the ceiling on them
 	Kit.box(m, "CarWall", s.back, s.y0, z, s.frontIn, s.yIn0, zTop, wall)
