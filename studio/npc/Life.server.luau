@@ -26,9 +26,10 @@
 -- slides back and steps off there. A party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
--- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby on spots
--- claimed for it (HouseRules.lobbySpots), each guest walking there; once everyone is there it calls a lift
--- (Lifts.depart, down to the street floor where there is one: the doors open). Each guest given one of the ticket's
+-- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift hall on waiting spots
+-- claimed for it by one lift door (HouseRules.lobbySpots and waitSpots), each guest walking there; once everyone is
+-- there it calls a lift (Lifts.depart, down to the street floor where there is one: the doors open), and once its call
+-- has a car (Lifts.assignedCar) it moves to the spots by that car's door. Each guest given one of the ticket's
 -- spots (clear of anyone already in the car) steps to it, never set onto it; the rest stand. The doors wait on the step
 -- while the ticket holds them (Kit.Lifts.BoardHold at most, ended at once by a rider's floor or close request); then,
 -- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them; a guest then in
@@ -53,7 +54,10 @@
 -- ClubberUmbra.chance (clubbers skip dinner: a party that dines at HWA first never wears one). The guests wear only
 -- the guests' part of the looks (Clubbers.partition; ClubLife's clubber dancers wear the other). Every clubber's body
 -- carries npc.clubber, which b1's ClubDance weights the moves by.
--- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
+-- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10),
+-- with the walking manners (Kit.Npc.Manners) but for the exact moves: boarding the car, and the walk to a bench seat's
+-- open end before its slide. A party walks together, in formation (NpcWalk.party, setWants' together): from the lift to
+-- the host's bow, to its table, from the table to the lift hall's waiting spots and on to its car's door.
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path for StuckTime, tried again after
 -- HouseRules.retryWait's gaps, BlockedTime doubled each try; or no progress for StuckTime; one that found no path from
@@ -109,6 +113,8 @@
 -- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
 -- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
+-- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
+-- (plan x and y, door) as it gathers and where a halted Board walk stopped.
 --
 -- Walla: each walla zone's Building.Sound.Sound_<zone> gets WallaLevel (0..1) from its seat zones' seated count (5d's
 -- beds read it); a missing model is skipped. Every NPC here carries the CollectionService tag Kit.Npc.Tag.
@@ -122,6 +128,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
 local Plan = require(DalbitBuild:WaitForChild("Plan"))
+local Circulation = require(DalbitBuild:WaitForChild("Build"):WaitForChild("Circulation"))
 local DalbitNpcs = script.Parent
 local Machine = require(DalbitNpcs:WaitForChild("Machine"))
 local Service = require(DalbitNpcs:WaitForChild("Service"))
@@ -221,6 +228,10 @@ local stats = Instance.new("Folder")
 stats.Name = C.StatsFolder
 stats.Parent = ServerStorage
 NpcWalk.publish(stats, C.StatsTick)
+-- whether the waiting trace is on: Kit.Npc.Waiting.Trace true on the stats folder (a Play run's switch, off unless set)
+local function tracing(): boolean
+	return stats:GetAttribute(C.Waiting.Trace) == true
+end
 
 -- the modules' values: Kit.Npc's, with the floor raycast ignoring the NPCs (the house's and
 -- ClubLife's crowd, set each pass); narrowCfg for walks into or out of a narrow venue
@@ -460,20 +471,31 @@ end
 local dj = Plan.DJ_CLUB
 local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
--- where leaving parties gather in each floor's lift lobby (HouseRules.lobbySpots), the main floor's off its spawn pad
-local SPAWN_PAD = { Plan.LOBBY_SPAWN[1] - Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] - Kit.Detail.SPAWN / 2,
-	Plan.LOBBY_SPAWN[1] + Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] + Kit.Detail.SPAWN / 2 }
--- and clear of where riders stand at every lift door (Lifts.front, a full party's), by the path agent's radius
-local liftSpots = {}
-for _, door in Lifts.doors(Plan) do
-	for _, p in Lifts.front(door, C.PartyMax, Kit.Lifts) do
-		table.insert(liftSpots, p)
-	end
-end
+-- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
+-- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
 local lobbySpots = {}
 for key in FLOORS do
-	lobbySpots[key] = HouseRules.lobbySpots(Plan, C.PartyGap, C.PartyRow, if key == MAIN then SPAWN_PAD else nil,
-		liftSpots, C.AgentRadius)
+	lobbySpots[key] = HouseRules.lobbySpots(HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at,
+		Circulation.lobbyPieces), C.Waiting)
+end
+-- The car assigned to the parties' call at floor in dir (1 up, -1 down): its number (Kit.Lifts.Numbers, "1" to "6",
+-- its door's index in Lifts.doors), or nil while none is. Lifts.assignedCar (brief 26) where the lifts have it.
+local function assignedCar(floor: string, dir: number): string?
+	return if Lifts.assignedCar then Lifts.assignedCar(floor, dir) else nil
+end
+-- the way a leaving party's call goes from floor (Lifts.depart's): toward the street where there is one, else down,
+-- or up from the lowest floor
+local function leaveDir(floor: string): number
+	local to = C.StreetFloor
+	if to and FLOORS[to] and to ~= floor then
+		return if FLOORS[to].z > FLOORS[floor].z then 1 else -1
+	end
+	for _, f in FLOORS do
+		if f.z < FLOORS[floor].z then
+			return -1
+		end
+	end
+	return 1
 end
 local CLUB_FLOOR = LOWER
 
@@ -723,6 +745,11 @@ local function holdDoors(venues)
 	end
 end
 
+-- walk opts without the party's handle: a try after the party's walk walks alone, with the same manners
+local function alone(opts)
+	return if opts and opts.party then { manners = opts.manners } else opts
+end
+
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so, along path (a route's waypoints to goal, FoodBus.route) instead of a planned one when given; true on
 -- arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is tried again after
@@ -730,8 +757,9 @@ end
 -- a door or a car that moved. Its caller sets it onto its place once after that, where it does. A walker already there
 -- (standing within reach of goal, StandStep of its height) has arrived without a plan, as a plan from its goal can find
 -- no path. One that found no path from a pocket narrower than the path agent (a chair's end against a rail) steps out
--- of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once
-local function go(r, goal, reach, to, keep, path)
+-- of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
+-- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone
+local function go(r, goal, reach, to, keep, opts, path)
 	local npc = r.npc
 	if not npc.humanoid.SeatPart then
 		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
@@ -748,8 +776,9 @@ local function go(r, goal, reach, to, keep, path)
 	local since, tries, out = os.clock(), 0, false
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, path, keep)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, path, keep, nil, opts)
 		tries += 1
+		opts = alone(opts)
 		if not ok or arrived or why ~= "NoPath" then
 			break
 		end
@@ -871,7 +900,7 @@ end
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
 -- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
 -- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
-local function takeSeat(r, seat, force, to)
+local function takeSeat(r, seat, force, to, opts)
 	local npc = r.npc
 	if not seat.Parent then
 		return false
@@ -883,10 +912,11 @@ local function takeSeat(r, seat, force, to)
 	local at = nil
 	if not force then
 		for k = 1, math.min(#points, C.TargetTries) do
-			if go(r, points[k], C.SitReach, to) then
+			if go(r, points[k], C.SitReach, to, nil, opts) then
 				at = points[k]
 				break
 			end
+			opts = alone(opts)
 		end
 	end
 	if not at then
@@ -929,23 +959,37 @@ local function takeSeat(r, seat, force, to)
 	return false
 end
 
+-- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
+local function walkOpts(want)
+	return { manners = want.manners, party = want.party }
+end
+
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
 -- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
 -- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
 -- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
--- waypoints to the first point: FoodBus.route) }
+-- waypoints to the first point: FoodBus.route), manners (false: an exact move, NpcWalk.walkTo's), party (the party's
+-- walk handle, setWants')
 local function walkWant(r, want)
 	local ok, why = false, nil
 	local keep = if want.halt then function()
 		return r.want == (want.parent or want)
 	end else nil
+	local opts = walkOpts(want)
 	for k = 1, math.min(#want.points, C.TargetTries) do
-		ok, why = go(r, want.points[k], want.reach, want.to, keep, if k == 1 then want.path else nil)
+		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then want.path else nil)
 		if ok or why == "Halted" then
 			break
 		end
+		opts = alone(opts)
 	end
 	if why == "Halted" then
+		if want.what == "Board" and tracing() then
+			local x, y = planOf(r.npc.root.Position)
+			local tx, ty = planOf(want.points[1])
+			print(string.format("Life: %s's Board walk halted at plan %.1f,%.1f (to plan %.1f,%.1f)", tostring(r.name),
+				x, y, tx, ty))
+		end
 		return false
 	end
 	if not ok and want.reset and want.points[1] then
@@ -1242,7 +1286,7 @@ local function runWant(r, want)
 	elseif want.kind == "Ride" then
 		return Food.ride(r, want)
 	elseif want.kind == "Seat" then
-		return takeSeat(r, want.seat, want.force, want.to)
+		return takeSeat(r, want.seat, want.force, want.to, walkOpts(want))
 	elseif want.kind == "Club" then
 		clubCycle(r, want)
 		return true
@@ -1384,6 +1428,8 @@ local function guestMain(m)
 		npc.model:Destroy()
 		return
 	end
+	-- its base track before it counts as entered: an arrival's doors open only once every guest stands in the car idling
+	animate(npc)
 	m.entered = true
 	walkerLoop(m, guestIdle)
 end
@@ -1561,13 +1607,26 @@ local function removeParty(p, keepGuests)
 	end
 end
 
--- a new walk for every guest: make(m, k) gives guest k's want
-local function setWants(p, make)
+-- a new walk for every guest: make(m, k) gives guest k's want. together: the party walks it together, in formation
+-- (brief 24 item 7, NpcWalk.party; the first member walking with manners leads, the party's id seeds its jitter): every
+-- Walk or Seat want with manners shares one handle, the party's walk
+local function setWants(p, make, together)
 	p.epoch += 1
+	local walkers, wants = {}, {}
 	for k, m in p.members do
 		local w = make(m, k)
 		w.epoch = p.epoch
 		m.want = w
+		if together and m.npc and (w.kind == "Walk" or w.kind == "Seat") and w.manners ~= false then
+			table.insert(walkers, m.npc)
+			table.insert(wants, w)
+		end
+	end
+	if #walkers > 1 then
+		local handle = NpcWalk.party(walkers, { seed = p.id })
+		for _, w in wants do
+			w.party = handle
+		end
 	end
 end
 
@@ -1614,19 +1673,36 @@ local function standing(at, dir, n, floor)
 	return out
 end
 
--- the lobby spots a leaving party gathers on, n of them on its floor (p.leaveFloor): free ones, claimed for the party
--- (Claims) till its lift comes, so two parties never head for one spot; with too few free, the rest shared
+-- the waiting spots a leaving party gathers on, n of them in its floor's lift hall (p.leaveFloor), together by the door
+-- of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with room
+-- (HouseRules.waitSpots): free ones, claimed for the party (Claims) till its lift comes, so two parties never head for
+-- one spot; with too few free, the rest shared. Each { at, face } (world points)
 local function lobbyPoints(p, n)
-	local list = lobbySpots[p.leaveFloor]
-	local function key(i)
-		return "Lobby:" .. p.leaveFloor .. ":" .. i
+	local byDoor = lobbySpots[p.leaveFloor]
+	local function key(door, k)
+		return "Lobby:" .. p.leaveFloor .. ":" .. door .. ":" .. k
 	end
-	local out = {}
-	for _, i in HouseRules.takeFree(n, #list, function(i)
-		return Claims.isFree(key(i))
-	end) do
-		Claims.claim(key(i), p)
-		table.insert(out, floorPoint(list[i], p.leaveFloor))
+	local from = nil
+	for _, m in p.members do
+		if m.npc and m.npc.model.Parent and not m.lost then
+			local x, y = planOf(m.npc.root.Position)
+			from = { x, y }
+			break
+		end
+	end
+	local out, trace = {}, {}
+	for _, pick in HouseRules.waitSpots(byDoor, if p.waitCar then tonumber(p.waitCar) else nil, n, from,
+		function(door, k)
+			return Claims.isFree(key(door, k))
+		end) do
+		Claims.claim(key(pick.door, pick.k), p)
+		local s = byDoor[pick.door].spots[pick.k]
+		table.insert(out, { at = floorPoint(s.at, p.leaveFloor), face = floorPoint(s.toward, p.leaveFloor) })
+		table.insert(trace, string.format("door %d at %.1f,%.1f", pick.door, s.at[1], s.at[2]))
+	end
+	if tracing() then
+		print(string.format("Life: party %s waits on %s (car %s): %s", tostring(p.id), tostring(p.leaveFloor),
+			tostring(p.waitCar), table.concat(trace, "; ")))
 	end
 	return out
 end
@@ -1678,7 +1754,12 @@ local function arrive(p)
 		if ok and res then
 			ticket = res
 			p.arrival = ticket
-			pcall(ticket.open)
+			-- the car at the floor with its doors shut (ticket.ready); a Lifts without it opens first, as before
+			if ticket.ready then
+				pcall(ticket.ready)
+			else
+				pcall(ticket.open)
+			end
 		elseif not ok then
 			warn("Life: party " .. p.id .. " could not call a lift: " .. tostring(res))
 		end
@@ -1704,6 +1785,24 @@ local function arrive(p)
 		for _, m in ready do
 			m.failed = true
 		end
+	end
+	if ticket and ticket.ready then
+		-- the doors open once every guest has entered (or failed), so nobody appears in an open car; Lifts opens the
+		-- car anyway at its own cap, and LiftWait bounds the wait here
+		local deadline = os.clock() + C.LiftWait
+		local waiting = true
+		while waiting and alive and os.clock() < deadline do
+			waiting = false
+			for _, m in ready do
+				if not (m.entered or m.failed or m.dead) then
+					waiting = true
+				end
+			end
+			if waiting then
+				task.wait(C.Tick)
+			end
+		end
+		pcall(ticket.open)
 	end
 	p.entered = true
 end
@@ -1752,7 +1851,7 @@ local function arriveStep(p, now)
 		setWants(p, function(_, k)
 			return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, face = hostPost.at,
 				what = "Greet" }
-		end)
+		end, true)
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)
@@ -1823,10 +1922,13 @@ local function seek(p, view, now)
 	local _, y = planOf(group.centre)
 	p.area = HouseRules.area(group.zone, y, C)
 	local seats = SeatGroups.seats(group)
+	-- together to the table; a bench seat taken from the bench's open end (SeatGroups.bench, then the slide) is an
+	-- exact move, without manners or the formation
 	setWants(p, function(m, k)
 		m.seatTarget, m.forcedSeat = seats[k], nil
-		return { kind = "Seat", seat = seats[k], to = venue }
-	end)
+		local bench = SeatGroups.bench(seats[k], cfg, NpcWalk.approaches)
+		return { kind = "Seat", seat = seats[k], to = venue, manners = if bench then false else nil }
+	end, true)
 	Machine.handle(p, "Found", now, C, rng)
 end
 
@@ -1865,10 +1967,12 @@ end
 
 -- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule
 local function gather(p)
+	p.waitCar = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
-		return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, what = "Gather" }
-	end)
+		return { kind = "Walk", points = { pts[k].at }, reach = C.SpotReach, reset = true, face = pts[k].face,
+			what = "Gather" }
+	end, true)
 end
 
 -- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the step in: guest k walks to
@@ -1904,7 +2008,7 @@ local function callLift(p)
 		if not spot then
 			return { kind = "Stand" }
 		end
-		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true,
+		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true, manners = false,
 			face = spot.Position + spot.LookVector, what = "Board" }
 	end)
 end
@@ -2051,6 +2155,12 @@ local function leaveStep(p, now)
 	end
 	if not p.depart then
 		if p.calling then
+			-- its call's car assigned (or another): over to that car's door
+			local car = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
+			if car and car ~= p.waitCar then
+				Claims.releaseAll(p)
+				gather(p)
+			end
 			return
 		end
 		if not p.leaveFloor then

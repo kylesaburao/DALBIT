@@ -2474,8 +2474,19 @@ like ECLIPSE LIFE's, not building geometry.
         the pickups. A guest
         whose body is lost (a reset that did not take, a dancer whose
         walk back gives up again soon after a reset, a body off every
-        floor) is removed. A leaving party gathers in the lift lobby and calls a
-        lift only once everyone is there; each guest steps to a spot in
+        floor) is removed. A leaving party gathers in the lift hall on
+        waiting spots by one lift door (HouseRules.lobbySpots, from the
+        hall's built geometry in every lift hall: each door flanked by
+        two spots Kit.Npc.Waiting.Back off its wall (a bench's depth
+        plus Clear on a wall with benches) on its opening's jamb
+        lines, facing the opening's middle, the riders' lane between them
+        the opening less a body; a jamb whose body would stand in front
+        of a call panel or the directory board moves just clear toward
+        the middle; a spot within Clear of a hall piece or an end wall is
+        left out, its door keeping the other; Kit.Npc.Waiting.Trace on
+        the stats folder prints them) and calls a lift only once
+        everyone is there; once its call has a car (Lifts.assignedCar) it
+        moves to the spots by that car's door. Each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
         doors wait on that step Kit.Lifts.BoardHold at most, and a
         rider's floor or close request ends the wait at once; then they
@@ -2486,6 +2497,31 @@ like ECLIPSE LIFE's, not building geometry.
         in its party's first venue when it can; staff past a uniform's
         looks wear one from another post or floor; the dancers keep the
         women-to-men share of their looks.
+  Manners  (brief 24 items 3-5 and 7; NpcWalk, NpcManners, NpcFormation,
+        Kit.Npc.Manners) every walk with Kit.Npc's cfg (the house, staff
+        and the street) keeps right of the way's centre, about
+        WallBuffer off walls and furniture (shrunk to what the way
+        leaves), and gives way: round still bodies (seated, or the
+        BusyAttribute), slowing behind slower walkers, stepping right for
+        oncoming ones, and aside for a tray carrier (CarryAttribute),
+        which never slows. The free width comes from two swept columns
+        across the heading (table tops and the hall's vase plinths
+        count); a target off the path is taken only with a body's Room
+        and a clear way at Low (a table top's middle), else the plain
+        path. A walker moves on to the next waypoint only in sight of
+        it (the stair's glass guards); a path through a pocket narrower
+        than a body (the strip behind the hall's vase plinths) is planned
+        again with a wider agent, and a re-plan that finds no path first
+        steps back onto the last waypoint passed. While MannersOff_street
+        (Kit.Streets.MannersOff) is true on the stats folder, the street
+        walks as before brief 24 (an A/B switch, off by default). Inside the crowd zones (ECLIPSE,
+        the lift lobbies, the lower floor's bars) only bodies are kept
+        apart. A party walks in formation behind its first member (2
+        side by side, 3 abreast, pairs, staggered rows), narrowing to a
+        stagger and single file in narrow ways; a member whose way to
+        its slot is blocked, or that stops moving, walks its own path.
+        Exact moves (boarding a car, the street's crossing lanes and
+        curb spots) walk without manners.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and

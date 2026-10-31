@@ -8161,6 +8161,152 @@ Kit.Npc = {
 		HostLine = "어서 오세요\nWelcome to MOONLIGHT", -- the host's greeting (the user's round 3), two lines
 	},
 }
+
+-- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
+-- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
+-- built geometry (the doors, the signs on their walls, the hall's pieces, its entry), grouped by the door they face.
+Kit.Npc.Waiting = {
+	-- each lift door's two waiting spots stand at least this far back from its wall, flanking its opening (the user's
+	-- choice, brief 24 item 8; HouseRules.lobbySpots): where a party's first row stands in front of a door
+	-- (Lifts.front), so a path can start there; further out on a wall with a bench between its doors, by the bench's
+	-- depth plus Clear
+	Back = Kit.Lifts.FrontStep,
+	-- a waiting body's half-width (StandRoom is a 1.2x body's width, as Kit.Npc.Manners.Body): a spot's body is
+	-- kept off a sign's span (a call panel, the directory board), and the riders' lane between a door's two waiters is
+	-- its opening less two of these
+	Body = Kit.ClubLife.StandRoom / 2,
+	-- a spot's centre stays this far from the hall's end walls and from every piece standing in the hall: the path
+	-- agent's radius (Kit.Npc.AgentRadius's source), so the body is clear
+	Clear = Kit.ClubLife.AgentRadius,
+	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
+	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
+	Trace = "WaitTrace",
+}
+-- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
+-- hall, the strip from the door wall's face out to the spots' row at its deepest (Back, or past the lobby's benches
+-- between the doors: Plan.LOBBY_BENCH_D plus Clear) and their clearance (Clear), the hall's whole length. Plan rects
+-- { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+do
+	local l, w = Plan.LOBBY, Kit.Npc.Waiting
+	local depth = math.max(w.Back, Plan.LOBBY_BENCH_D + w.Clear) + w.Clear
+	w.Zones = {
+		{ l[1], l[2], l[1] + depth, l[4] },
+		{ l[3] - depth, l[2], l[3], l[4] },
+	}
+end
+-- ======== brief 24 items 5 and 7: NPC walking manners and party formations (NpcWalk, NpcManners, NpcFormation) ========
+-- Read from cfg.Manners by NpcWalk (Life's and Streets' cfg clone Kit.Npc, so they carry it; a cfg without it walks
+-- plainly). The body and walking values come from Kit.ClubLife, their one source (Kit.Npc's copies are set after this
+-- block). Lateral studs are across a walker's heading.
+Kit.Npc.Manners = {
+	-- the attributes on an NPC's model that other walkers read are Kit.Npc.BusyAttribute (a still body, avoided like
+	-- furniture) and CarryAttribute (right of way, never slowed: the food loop has ~5 s of slack at full load), which
+	-- Life sets
+	Body = Kit.ClubLife.StandRoom / 2, -- a standing body's half-width (StandRoom is a 1.2x body's width)
+	WallBuffer = 2,             -- studs between a walker's side and a wall, furniture or railing (the user: "buffer
+	                            -- against walls"); shrinks to what the way's width leaves, so no route closes
+	PassGap = 1,                -- studs between two passing walkers' shoulders: they pass close, never touching
+	CrowdGap = 0.25,            -- studs between bodies in crowd mode: packed, brushing past (the user's club crowd)
+	Probe = 6,                  -- studs a clearance probe looks to each side: half a primary route (12, README section
+	                            -- 4); past it the side is open
+	ProbeWidth = 0.2,           -- studs across a probe's swept column: thin, so it starts clear of what stands by the
+	                            -- walker
+	LookTime = 1,               -- seconds of a stroll ahead in which another body is given way to
+	Cone = 0.5,                 -- the share of a body's speed along the heading past which it counts as coming the
+	                            -- other way or going the same way (60 degrees); between, it is crossing
+	YieldSlow = 0.5,            -- the share of its pace a walker keeps while it yields to a carrier
+	Rays = 6,                   -- casts (and clearance queries) a walker may make in one update: the two side probes,
+	                            -- its waypoint's floor, a steered target's floor, room and way (a member's: its aim's
+	                            -- floor, room and way, and the way to its trail point); past it a check fails safe (the
+	                            -- plain path)
+	ZoneRefresh = 10,           -- seconds between re-reads of the crowd zones' boxes (a swapped Building moves them)
+	TrailStep = 0.5,            -- studs a party leader walks between the points of the trail its members follow
+	-- crowd mode (the user: "Obvious walking exception for crowded locations like clubbing (ECLIPSE)"): inside these
+	-- no keep-right, no wide buffer and no formation; avoidance only keeps bodies apart. Each is a name and how its
+	-- box comes from Plan or Kit: box, a function giving the world box (min, max); or lobby, a lift lobby's path as
+	-- Kit.Lifts.Floors gives it, whose model's bounding box it is, found at run time as Lifts finds it (under
+	-- Workspace.Dalbit.Building, else under Workspace)
+	Crowd = {
+		{ name = "Eclipse", box = function()
+			return Kit.clubBox()
+		end },
+	},
+	-- a walking party (NpcFormation; slots across and behind the leader)
+	Formation = {
+		Cols = 3,               -- at most this many abreast (the user: "3: abreast in open space")
+		Pair = 2.5,             -- studs between the centres of two side by side (the user: "about 2.5")
+		RowGap = 3,             -- studs between rows (the user: "two pairs ... about 3 studs apart")
+		Step = 2.5,             -- studs between members of a file: a step behind the last, past a body's width
+		Margin = 0.5,           -- studs a formation keeps inside the free width each side
+		StaggerMin = 1,         -- studs of shift under which a file is single file rather than staggered
+		Staggered = 5,          -- parties this large stagger their full rows (the user: "5 and more: ... staggered")
+		Jitter = { 0.3, 0.5 },  -- studs a member strays from its slot (the user: "about 0.3-0.5"), so it is not drilled
+		LagMax = 0.4,           -- seconds at most a member's moves trail the leader's: a slight, seeded lag
+		CatchUp = 8,            -- studs off its slot past which a member leaves the formation and walks its own path
+		StartWait = 2,          -- seconds a member waits for its leader to start before it walks alone
+		LeaderPace = 0.9,       -- the leader's share of the party's pace, so members behind can close up
+		LeaderWait = 0.5,       -- the leader's share while a member is more than SlotSlack behind its slot
+		SlotSlack = 1.5,        -- studs a member may be off its slot along the way before it hurries or slows
+		AheadSlow = 0.5,        -- the share of the pace a member ahead of its slot walks at, so it drops back
+	},
+}
+do
+	local M, C = Kit.Npc.Manners, Kit.ClubLife
+	-- two passing bodies' centres: their half-widths and the gap
+	M.Pass = 2 * M.Body + M.PassGap
+	-- the room a steered target needs: a body's width and half a passing gap, so the 2-stud gaps between the hall's
+	-- vase plinths (Plan.VASE_PLINTHS) and the 1.4 strip behind them stay refused with a margin
+	M.Room = 2 * M.Body + M.PassGap / 2
+	-- the height over the feet at which a steered body's straight way is checked: a table top's middle, so it meets
+	-- table tops, every vase plinth (under the lowest top, Kit.Detail.VASE_PLINTH_H) and benches' backs, which a ray at
+	-- a root's height passes over, and clears a stair's nosings (half a riser over the line between two treads)
+	M.Low = Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T / 2
+	-- the keep-right lane's centre, right of the way's centre: half a pass, so two opposing lanes pass clear
+	M.KeepRight = M.Pass / 2
+	-- in crowd mode bodies keep only their own widths and CrowdGap apart
+	M.Contact = 2 * M.Body + M.CrowdGap
+	-- a still body's speed: under the walk's own threshold
+	M.Moving = C.MovingSpeed
+	-- studs ahead given way to: a stroll's LookTime
+	M.Look = C.WalkSpeed * M.LookTime
+	-- the nearby bodies' buckets: a cell and the eight round it hold everything within Look
+	M.Cell = M.Look
+	-- a walker senses (clearance rays, nearby bodies) every other walk update
+	M.SenseTick = 2 * C.Tick
+	-- within a waypoint's lookahead of its goal a walker heads straight for it, so it arrives within its reach
+	M.FadeNear = C.WaypointLookahead
+	-- a steered walker with no progress for half the re-plan time drops its steering and follows its plain path, so
+	-- the path has its own chance before a re-plan
+	M.PlainTime = C.BlockedTime / 2
+	-- a party's members keep a body's width apart; within two waypoints' gap of its goal a member walks its own last
+	-- leg (round its table, to its spot)
+	M.Formation.Body = C.StandRoom
+	M.Formation.Release = 2 * C.WaypointSpacing
+	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
+	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
+	-- hall's ceiling; the hall's middle walking line keeps its manners
+	for key, floor in Kit.Lifts.Floors do
+		for i, r in Kit.Npc.Waiting.Zones do
+			table.insert(M.Crowd, { name = "Lobby" .. key .. "_" .. i, box = function()
+				local a = Kit.world(r[1], r[2], floor.z)
+				local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
+				return a:Min(b), a:Max(b)
+			end })
+		end
+	end
+	-- the bar queues on the lower floor: each counter with its stools' row (BAR_STOOL_SET out) and a standing body
+	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling
+	local reach = Plan.BAR_STOOL_SET + C.StandRoom
+	for name, r in { BarHwa = Plan.BAR_COUNTER, BarUmbra = Plan.UMBRA_BAR } do
+		table.insert(M.Crowd, { name = name, box = function()
+			local a = Kit.world(r[1] - reach, r[2] - reach, Plan.Z_LOWER)
+			local b = Kit.world(r[3] + reach, r[4] + reach, Plan.Z_LOWER_CEIL)
+			return a:Min(b), a:Max(b)
+		end })
+	end
+end
+-- (section end: NPC walking manners and party formations)
+-- ======================================================================================================
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
 Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
@@ -8300,6 +8446,9 @@ Kit.Streets = {
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
+	MannersOff = "MannersOff_street", -- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, true, has every
+	                            -- street walk walk as before brief 24 (NpcWalk.walkTo's legacy), read at each piece: off
+	                            -- unless a Play run sets it, for an A/B of the manners on the street
 }
 -- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
 -- stand side by side
