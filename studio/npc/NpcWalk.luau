@@ -5,9 +5,11 @@
 --   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil
---   NpcWalk.walkTo(npc, goal, reach, through, points) -- walk to goal (a floor point); true on arrival within reach,
---                                    -- else false and why ("NoPath" or "Stuck"); through: arrive still walking; points:
---                                    -- a kept path's waypoints to goal, followed instead of planning one
+--   NpcWalk.walkTo(npc, goal, reach, through, points, keep) -- walk to goal (a floor point); true on arrival within
+--                                    -- reach, else false and why ("NoPath", "Stuck", or "Halted": keep() came false);
+--                                    -- through: arrive still walking; points: a kept path's waypoints to goal, followed
+--                                    -- instead of planning one; keep: asked every update, the walk stops where it is
+--                                    -- once it answers false
 --   NpcWalk.waypoints(cfg, from, to) -- a path's waypoints from from to to, for a caller to keep, or nil when none
 --   NpcWalk.stats                    -- counts since the server started (below), for the Play run
 --   NpcWalk.publish(folder, period)  -- write stats onto folder's attributes every period seconds while it is parented
@@ -333,8 +335,9 @@ end
 -- walking. A seated walker is unseated (its seat's claim is the caller's to release). Arrival stops the walker, except
 -- through: it walks on toward goal, so a caller walking on at once (the next piece of a longer way) never stops it.
 -- points (a kept path to goal, NpcWalk.waypoints) is followed first instead of a planned path; having no live path, it
--- is re-planned only by the no-progress rule (BlockedTime), not by a path's Blocked event.
-function NpcWalk.walkTo(npc, goal, reach, through, points)
+-- is re-planned only by the no-progress rule (BlockedTime), not by a path's Blocked event. keep (optional) is asked
+-- before each plan and every update: once it answers false the walker stops where it stands, false and "Halted".
+function NpcWalk.walkTo(npc, goal, reach, through, points, keep)
 	local cfg = npc.cfg
 	if npc.humanoid.SeatPart then
 		NpcBody.unseat(npc)
@@ -344,6 +347,10 @@ function NpcWalk.walkTo(npc, goal, reach, through, points)
 	-- the stuck clock: the last progress, kept across re-plans
 	local progressed = os.clock()
 	while true do
+		if keep and not keep() then
+			npc.humanoid:MoveTo(npc.root.Position)
+			return false, "Halted"
+		end
 		if points then
 			NpcWalk.stats.pathHits += 1
 		else
@@ -366,6 +373,13 @@ function NpcWalk.walkTo(npc, goal, reach, through, points)
 		local lastIndex, lastDist, lastTime = index, nil, os.clock()
 		local arrived, first = false, true
 		while not blocked do
+			if keep and not keep() then
+				if conn then
+					conn:Disconnect()
+				end
+				npc.humanoid:MoveTo(npc.root.Position)
+				return false, "Halted"
+			end
 			if (flat(npc.root.Position) - flat(goal)).Magnitude <= reach then
 				arrived = true
 				break

@@ -27,12 +27,14 @@
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
 -- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby on spots
 -- claimed for it (HouseRules.lobbySpots), each guest walking there; once everyone is there it calls a lift
--- (Lifts.depart, down to the street floor where there is one: the doors open), steps to the ticket's spots (a guest still stepping BoardPatience
--- after the lift came is set onto its spot, brief 14 §5 item 6), and is removed once the ticket's close has shut the
--- doors; a call that times out is made again, LiftTries in all, and after that the party is removed where it stands, in
--- the lobby. Riding down to the street, once its car has opened there (the ticket's landed) it is handed to the street
--- (StreetGuests, 5o's), which walks it off and removes it out of sight; with no street, or no room there, it is removed
--- in the shut car.
+-- (Lifts.depart, down to the street floor where there is one: the doors open). Each guest given one of the ticket's
+-- spots (clear of anyone already in the car) steps to it, never set onto it; the rest stand. The doors wait on the step
+-- while the ticket holds them (Kit.Lifts.BoardHold at most, ended at once by a rider's floor or close request); then,
+-- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them) and the rest stand
+-- back on the lobby's spots and call the next car once this one has gone (LiftWait at most). LiftTries calls in all,
+-- and after that the party is removed where it stands, in the lobby. Riding down to the street, once its car has
+-- opened there (the ticket's landed) it is handed to the street (StreetGuests, 5o's), which walks it off and removes it
+-- out of sight; with no street, or no room there, it is removed in the shut car.
 -- At server start the house fills at once, each party placed in its seats part-way through its stay (HouseRules.warm),
 -- without walking.
 -- ECLIPSE (a club venue): Seek claims a free pit spot (ClubSpots, shared with ClubLife's dancers) for each guest; then
@@ -41,9 +43,9 @@
 -- Walking: NpcWalk.walkTo, AgentRadius on the aisles and AgentRadiusUmbra for walks into or out of a narrow venue (U10).
 -- A walk into or out of a venue behind swing doors (Kit.Npc.Doors) holds them open with their HoldOpen attribute while
 -- it lasts. A walk gives up only when truly stuck (NpcWalk: no path, or no progress for StuckTime); one to a standing
--- place (the lift, the host desk, a pit spot, a post) that gave up is reset onto its goal, the reason warned, so nobody
--- is left stuck, and a walker making progress is never reset; a guest is removed only at a lift (or after LiftTries
--- calls with no lift).
+-- place (the host desk, a pit spot, a post, a lobby spot) that gave up is reset onto its goal, the reason warned, so
+-- nobody is left stuck, and a walker making progress is never reset; the step into a lift is never reset, and stops
+-- when the doors stop waiting. A guest is removed only at a lift (or after LiftTries calls).
 --
 -- Staff (Kit.Npc.Staff): posts from Plan (HouseRules.post). Servers walk the service queue (Staff): to the pickup (the
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
@@ -209,7 +211,7 @@ script.Destroying:Connect(function()
 		end
 		finishArrival(p)
 		if p.depart then
-			task.spawn(pcall, p.depart.close)
+			pcall(p.depart.release)
 		end
 	end
 	house:Destroy()
@@ -436,9 +438,9 @@ local function holdDoors(venues)
 	end
 end
 
--- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`; true on arrival, else
--- false and why (NpcWalk.walkTo's reason, or the error)
-local function go(r, goal, reach, to)
+-- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
+-- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error)
+local function go(r, goal, reach, to, keep)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
 	r.doorVenues, r.walking = venues, true
@@ -446,7 +448,7 @@ local function go(r, goal, reach, to)
 		holdDoors(venues)
 	end
 	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then narrowCfg else cfg
-	local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach)
+	local ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
 	npc.cfg = cfg
 	r.walking, r.doorVenues = false, nil
 	if not ok then
@@ -457,7 +459,7 @@ local function go(r, goal, reach, to)
 end
 
 -- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
--- after a walk gave up or at a leaving party's step into its lift (why, warned when given)
+-- after a walk gave up (why, warned when given); never into a lift car
 local function setOnto(r, feet, toward, why)
 	if why then
 		local p = r.npc.root.Position
@@ -584,14 +586,21 @@ local function takeSeat(r, seat, force, to)
 end
 
 -- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
--- first point when no walk got there), face (a point to face on arrival) }
+-- first point when no walk got there), face (a point to face on arrival), halt (the walk stops where it is once a newer
+-- want replaces it, never reset then) }
 local function walkWant(r, want)
 	local ok, why = false, nil
+	local keep = if want.halt then function()
+		return r.want == want
+	end else nil
 	for k = 1, math.min(#want.points, C.TargetTries) do
-		ok, why = go(r, want.points[k], want.reach, want.to)
-		if ok then
+		ok, why = go(r, want.points[k], want.reach, want.to, keep)
+		if ok or why == "Halted" then
 			break
 		end
+	end
+	if why == "Halted" then
+		return false
 	end
 	if not ok and want.reset and want.points[1] then
 		setOnto(r, want.points[1], want.face, why)
@@ -756,8 +765,9 @@ local function clubCycle(r, want)
 end
 
 -- ---------------------------------------------------------------- walkers
--- a want: { kind = "Walk" (walkWant), "Seat" ({ seat, force, to }) or "Club", epoch (the party's walk it belongs to) };
--- the walker sets done, ok and at (when it ended) on it
+-- a want: { kind = "Walk" (walkWant), "Seat" ({ seat, force, to }), "Club" or "Stand" (stay where it is: a guest
+-- with no spot in its lift, or aboard as the doors close), epoch (the party's walk it belongs to) }; the walker sets
+-- done, ok and at (when it ended) on it
 local function runWant(r, want)
 	if r.npc.humanoid.SeatPart or r.seat then
 		standUp(r)
@@ -768,6 +778,8 @@ local function runWant(r, want)
 		return takeSeat(r, want.seat, want.force, want.to)
 	elseif want.kind == "Club" then
 		clubCycle(r, want)
+		return true
+	elseif want.kind == "Stand" then
 		return true
 	end
 	return false
@@ -924,8 +936,8 @@ local function newParty(a, now)
 	return p
 end
 
--- the party leaves the house's books: claims, jobs, the host's queue and its arrival's lift ticket; its guests go too
--- unless a lift takes them
+-- the party leaves the house's books: claims, jobs, the host's queue and its lift tickets (an arrival's, or a hold on a
+-- car it was boarding); its guests go too unless a lift takes them
 local function removeParty(p, keepGuests)
 	if not partySet[p] then
 		return
@@ -939,6 +951,10 @@ local function removeParty(p, keepGuests)
 	Service.drop(q, p)
 	Staff.leave(host.m, p)
 	finishArrival(p)
+	if p.depart then
+		pcall(p.depart.release)
+		p.depart = nil
+	end
 	if not keepGuests then
 		for _, m in p.members do
 			despawn(m)
@@ -1223,7 +1239,17 @@ local function seatStragglers(p)
 	end
 end
 
--- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the walk to its spots
+-- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule
+local function gather(p)
+	local pts = lobbyPoints(p, #p.members)
+	setWants(p, function(_, k)
+		return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true }
+	end)
+end
+
+-- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the step in: guest k walks to
+-- the ticket's spot k (never set onto it; the walk halts once the doors stop waiting), a guest past the last spot
+-- stands. A car with no room for anyone is let go, and the party calls again once it has gone
 local function callLift(p)
 	local ok, ticket = pcall(Lifts.depart, p.leaveFloor, #p.members, C.LiftWait, C.StreetFloor)
 	p.calling = false
@@ -1233,29 +1259,108 @@ local function callLift(p)
 	end
 	if not partySet[p] then
 		if ticket then
-			task.spawn(pcall, ticket.close)
+			pcall(ticket.release)
 		end
 		return
 	end
 	p.liftCalls = (p.liftCalls or 0) + 1
-	if not ticket or #ticket.spots == 0 then
+	if not ticket then
+		return
+	end
+	if #ticket.spots == 0 then
+		ticket.release()
+		p.missed, p.missedAt = ticket, os.clock()
 		return
 	end
 	-- out of the lobby to the lift: its lobby spots are free for the next party
 	Claims.releaseAll(p)
-	p.depart, p.departAt, p.departLate = ticket, os.clock(), false
+	p.depart = ticket
 	setWants(p, function(_, k)
-		local spot = ticket.spots[(k - 1) % #ticket.spots + 1]
-		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, reset = true,
+		local spot = ticket.spots[k]
+		if not spot then
+			return { kind = "Stand" }
+		end
+		return { kind = "Walk", points = { snap(spot.Position) }, reach = C.SpotReach, halt = true,
 			face = spot.Position + spot.LookVector }
 	end)
 end
 
+-- guests riding down: the ticket's close shuts the doors on them; at the street (the ticket's landed, with the street
+-- there to take them) they are handed to it, else removed in the car. Any of the party's stragglers (p.members) found
+-- in the shut car after all rides with them
+local function ride(p, leaving, ticket)
+	local guests = if ticket.landed then streetGuests() else nil
+	task.spawn(function()
+		local ok, err = pcall(ticket.close)
+		if not ok then
+			warn("Life: party " .. p.id .. "'s lift would not close: " .. tostring(err))
+		end
+		if partySet[p] and ticket.gone() then
+			for i = #p.members, 1, -1 do
+				local m = p.members[i]
+				if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
+					table.remove(p.members, i)
+					m.want = { kind = "Stand" }
+					table.insert(leaving, m)
+				end
+			end
+		end
+		if guests ~= nil and guests.room(#leaving) then
+			local landedOk, landed = pcall(ticket.landed, C.LiftWait)
+			local handed = 0
+			if landedOk and landed then
+				for _, m in leaving do
+					if handOver(m, guests) then
+						handed += 1
+					end
+				end
+			end
+			if handed == 0 then
+				-- nobody steps out: the doors need not wait (with guests out, Lifts holds them till no NPC is in the cab)
+				pcall(ticket.out)
+			end
+		end
+		for _, m in leaving do
+			despawn(m)
+		end
+	end)
+end
+
+-- The doors stop waiting (the ticket's hold is over, or every step is): whoever is aboard rides; a guest still
+-- stepping there stops where it stands. The rest are stragglers: they stand back on the lobby's spots and take the
+-- next car once this one has gone. Nobody is set onto a spot in a car, so nobody lands in a closing one, and the
+-- doors' door-line check keeps them open while a straggler steps back out through the doorway
+local function board(p, ticket, now)
+	local aboard, left = {}, {}
+	for _, m in p.members do
+		if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
+			m.want = { kind = "Stand" }
+			table.insert(aboard, m)
+		else
+			table.insert(left, m)
+		end
+	end
+	p.depart = nil
+	if #aboard > 0 then
+		ride(p, aboard, ticket)
+	else
+		ticket.release()
+	end
+	if #left == 0 then
+		p.boarding = true
+		Machine.handle(p, "Arrived", now, C, rng)
+		return
+	end
+	p.members = left
+	p.missed, p.missedAt = ticket, now
+	gather(p)
+end
+
 -- The walk out (brief 14 §5 item 6): the party gathers in its floor's lift lobby, each guest walking under the stuck
--- rule (reset onto its place only when stuck); only once everyone is there does it call a lift, so the doors never
--- shut on a missing guest. The lift come, each steps to its spot at the door, the doors shut on them. The one deadline
--- is on that short step: a guest still stepping BoardPatience after the lift came is set onto its spot (its walk then
--- arrives at once)
+-- rule (reset onto its place only when stuck); only once everyone is there does it call a lift. The lift come, each
+-- guest with a spot steps in; the doors wait on the step while the ticket holds them (BoardHold at most, or till a
+-- rider's request), then close with whoever is aboard (board). Stragglers let that car go before they call the next
+-- (LiftWait at most), LiftTries calls in all
 local function leaveStep(p, now)
 	if not p.entered or regroupStep(p, now) then
 		return
@@ -1273,18 +1378,19 @@ local function leaveStep(p, now)
 			Claims.releaseAll(p)
 			p.group, p.area = nil, nil
 			p.leaveFloor = floorOf(p)
-			local pts = lobbyPoints(p, #p.members)
-			setWants(p, function(_, k)
-				return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true }
-			end)
+			gather(p)
 			return
 		end
 		if not verdict(p, now, math.huge) then
 			return -- still gathering in the lobby
 		end
+		if p.missed and not p.missed.gone() and now - p.missedAt < C.LiftWait then
+			return -- letting the car it missed go
+		end
+		p.missed = nil
 		if (p.liftCalls or 0) >= C.LiftTries then
-			-- no lift came: the last resort, out of the house where it stands
-			warn("Life: no lift came for party " .. p.id .. "; removed where it stood")
+			-- no lift took it: the last resort, out of the house where it stands
+			warn("Life: no lift took party " .. p.id .. "; removed where it stood")
 			Machine.handle(p, "Failed", now, C, rng)
 			return
 		end
@@ -1292,48 +1398,11 @@ local function leaveStep(p, now)
 		task.spawn(callLift, p)
 		return
 	end
-	if not p.departLate and now - p.departAt >= C.BoardPatience then
-		p.departLate = true
-		for _, m in p.members do
-			local w = m.want
-			if w and w.epoch == p.epoch and not w.done and m.npc and m.npc.model.Parent then
-				setOnto(m, w.points[1], w.face, "still stepping to its lift after BoardPatience")
-			end
-		end
+	-- the step in: the doors wait while the ticket holds them and a guest is still stepping
+	if p.depart.holding() and not verdict(p, now, math.huge) then
+		return
 	end
-	if verdict(p, now, math.huge) then
-		local leaving = table.clone(p.members)
-		local ticket = p.depart
-		-- riding down to the street, with the street there to take them: out at the street, else removed in the car
-		local guests = if ticket.landed then streetGuests() else nil
-		local handing = guests ~= nil and guests.room(#leaving)
-		task.spawn(function()
-			local ok, err = pcall(ticket.close)
-			if not ok then
-				warn("Life: party " .. p.id .. "'s lift would not close: " .. tostring(err))
-			end
-			if handing then
-				local landedOk, landed = pcall(ticket.landed, C.LiftWait)
-				local handed = 0
-				if landedOk and landed then
-					for _, m in leaving do
-						if handOver(m, guests) then
-							handed += 1
-						end
-					end
-				end
-				if handed == 0 then
-					-- nobody steps out: the doors need not wait (with guests out, Lifts holds them till the cab is empty)
-					pcall(ticket.out)
-				end
-			end
-			for _, m in leaving do
-				despawn(m)
-			end
-		end)
-		p.boarding = true
-		Machine.handle(p, "Arrived", now, C, rng)
-	end
+	board(p, p.depart, now)
 end
 
 -- what changes with the party's state: the host's queue, the service queue, the club's guests, removal
