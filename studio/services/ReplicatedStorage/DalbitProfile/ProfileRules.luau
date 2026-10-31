@@ -1,0 +1,647 @@
+-- The player profile's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17-30): pure Luau on plain values,
+-- no Roblox API. Shared by the profile server (what a grant, a purchase or an equip may be; what a save writes) and the
+-- MOON panel (the stats rows, what is owned), and driven by the offline tests
+-- (studio/services/ReplicatedStorage/DalbitProfile/tests/profile.luau). Its values come in through `new` (Kit.Profile,
+-- ServerStorage.DalbitBuild.Catalogue and Kit.Celeb.Stars); it requires nothing.
+--
+-- The model: a session is the value stored at load (or nil: nothing stored, or the load failed) plus this session's
+-- LEDGER of deltas: entries (each with a grant id: points earned or spent, an item gained, stat increments, a set
+-- addition) and the latest equip per slot. `merge(stored, ledger, R)` is the one function the save's UpdateAsync
+-- transform calls, on whatever value the store hands it: counters add, sets union, `earned` only grows, equips take
+-- the session's latest, the balance is the stored balance plus the session's earnings less its spends, floored at 0.
+-- Every entry's id is remembered in the stored `grants` (newest GrantMemory kept), so a ledger merged twice, or an
+-- entry already merged by an earlier save, counts once. Once-ever grants (a visit, a card, UMBRA, the day's DAILY) are
+-- also checked against the stored sets, so a session whose load failed can't earn them a second time. A successful
+-- save drops the entries it covered (`saved`). What the player sees is `view`: the ledger merged onto the stored value.
+--
+-- The grant rules each take the session, the event, the time and R, add an entry when the grant holds and return
+-- (true, entry) or (false, reason). Reasons: "event" (a malformed event), "granted" (that grant id already counted),
+-- "bites", "seating", "shift", "short", "jobs", "stat", "area", "once", "day", "star", "night", "item", "earned",
+-- "owned", "balance", "self", "slot".
+-- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
+-- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
+local ProfileRules = {}
+
+-- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw) -> raw in format v + 1
+ProfileRules.Upgrades = {}
+
+-- the stats the rules themselves write (each must be one of Kit.Profile.Counters or Best; `new` checks)
+local MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS = "meals", "toasts", "nightsOut", "skyGardenNights"
+local TOAST_TABLE = "toastTable"
+local MINUTE = 60 -- seconds in a minute: Kit.Profile.Shift.MinMinutes against os.time's seconds
+
+-- the stored table's fields this format knows; any other is kept as it is (a newer server's data)
+local KNOWN = {
+	v = true, balance = true, earned = true, owned = true, gifts = true, equipped = true, stats = true, shifts = true,
+	best = true, visits = true, album = true, met = true, umbra = true, lastDaily = true, grants = true,
+}
+
+local function set(list)
+	local s = {}
+	for _, v in list do
+		s[v] = true
+	end
+	return s
+end
+
+local function deepCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local t = {}
+	for k, x in v do
+		t[k] = deepCopy(x)
+	end
+	return t
+end
+
+-- a finite number at or above 0, else nil
+local function count(x)
+	if type(x) == "number" and x == x and x >= 0 and x ~= math.huge then
+		return x
+	end
+	return nil
+end
+
+-- The rules' values: Kit.Profile (K), the catalogue (Catalogue: Items, Slots, Title, Played) and the stars
+-- (Kit.Celeb.Stars: id -> { group, ... }; nil until the roster lands, when no card or star rule can hold).
+function ProfileRules.new(K, catalogue, stars)
+	local R = {
+		version = K.Version,
+		earn = K.Earn,
+		meal = K.Meal,
+		shift = K.Shift,
+		daySeconds = K.DaySeconds,
+		grantMemory = K.GrantMemory,
+		areas = set(K.VisitAreas),
+		counters = set(K.Counters),
+		best = set(K.Best),
+		stats = K.Stats,
+		statGroups = K.StatGroups,
+		items = catalogue.Items,
+		slots = set(catalogue.Slots),
+		played = catalogue.Played,
+		stars = stars or {},
+	}
+	for _, name in { MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS } do
+		assert(R.counters[name], "ProfileRules: " .. name .. " is not in Kit.Profile.Counters")
+	end
+	assert(R.best[TOAST_TABLE], "ProfileRules: " .. TOAST_TABLE .. " is not in Kit.Profile.Best")
+	return R
+end
+
+-- ---------------------------------------------------------------- the stored value
+
+-- an empty profile: no points, nothing owned, nothing counted
+function ProfileRules.fresh()
+	return {
+		balance = 0, earned = 0, owned = {}, gifts = {}, equipped = {}, stats = {}, shifts = {}, best = {}, visits = {},
+		album = {}, met = {}, umbra = nil, lastDaily = nil, grants = {}, extra = {},
+	}
+end
+
+local function mapOf(raw, check)
+	local out = {}
+	if type(raw) == "table" then
+		for k, v in raw do
+			if type(k) == "string" then
+				local ok = check(v)
+				if ok ~= nil then
+					out[k] = ok
+				end
+			end
+		end
+	end
+	return out
+end
+local function isTrue(v)
+	return if v == true then true else nil
+end
+local function isString(v)
+	return if type(v) == "string" then v else nil
+end
+
+-- The profile in a stored value: nil when nothing is stored; a fresh profile when the value isn't a table (never a
+-- first-ever profile, so it gets no welcome). An older format is upgraded first (Upgrades); a newer one is read as
+-- this one. A missing or wrongly typed field becomes its default; an unknown field is kept in `extra` and written back.
+function ProfileRules.decode(raw, R)
+	if raw == nil then
+		return nil
+	end
+	local p = ProfileRules.fresh()
+	if type(raw) ~= "table" then
+		return p
+	end
+	local v = if type(raw.v) == "number" then raw.v else R.version
+	for step = v, R.version - 1 do
+		local up = ProfileRules.Upgrades[step]
+		if up then
+			raw = up(raw)
+		end
+	end
+	p.balance = count(raw.balance) or 0
+	p.earned = count(raw.earned) or 0
+	p.owned = mapOf(raw.owned, isTrue)
+	p.gifts = mapOf(raw.gifts, isString)
+	p.equipped = mapOf(raw.equipped, isString)
+	p.stats = mapOf(raw.stats, count)
+	p.shifts = mapOf(raw.shifts, count)
+	p.best = mapOf(raw.best, count)
+	p.visits = mapOf(raw.visits, isTrue)
+	p.album = mapOf(raw.album, count)
+	p.met = mapOf(raw.met, isTrue)
+	p.umbra = count(raw.umbra)
+	p.lastDaily = count(raw.lastDaily)
+	if type(raw.grants) == "table" then
+		for _, id in raw.grants do
+			if type(id) == "string" then
+				table.insert(p.grants, id)
+			end
+		end
+	end
+	for k, x in raw do
+		if not KNOWN[k] then
+			p.extra[k] = deepCopy(x)
+		end
+	end
+	return p
+end
+
+-- the stored value of a profile: { v = Kit.Profile.Version, the fields, the unknown fields as they came }
+function ProfileRules.encode(p, R)
+	local t = deepCopy(p.extra)
+	for k, x in p do
+		if k ~= "extra" then
+			t[k] = deepCopy(x)
+		end
+	end
+	t.v = R.version
+	return t
+end
+
+-- ---------------------------------------------------------------- titles and stats
+
+-- whether an earned title's rule (Catalogue's `earn`) holds for a profile
+function ProfileRules.holds(p, rule, R): boolean
+	if rule.stat then
+		return (p.stats[rule.stat] or 0) >= rule.at
+	elseif rule.shifts then
+		return (p.shifts[rule.shifts] or 0) >= rule.at
+	elseif rule.best then
+		return (p.best[rule.best] or 0) >= rule.at
+	elseif rule.flag == "umbra" then
+		return p.umbra ~= nil
+	elseif rule.cards or rule.met then
+		-- every star of the group (or every star) is in the album (or met); none at all never holds
+		local any = false
+		for id, star in R.stars do
+			if rule.met or star.group == rule.cards then
+				any = true
+				if not (if rule.met then p.met[id] else p.album[id]) then
+					return false
+				end
+			end
+		end
+		return any
+	end
+	return false
+end
+
+-- the earned titles a profile's rules hold that it doesn't own yet, in the catalogue's order
+function ProfileRules.unlocked(p, R): { string }
+	local ids = {}
+	for id, item in R.items do
+		if item.earn and not p.owned[id] and ProfileRules.holds(p, item.earn, R) then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids, function(a, b)
+		return R.items[a].order < R.items[b].order
+	end)
+	return ids
+end
+
+local function size(t)
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+
+-- a STATS row's value (Kit.Profile.Stats): shifts sums the roles; venues, celebsMet, photocards and umbraFound count
+-- the visits, the stars met, the album and the UMBRA discovery; any other is its counter
+function ProfileRules.stat(p, name: string): number
+	if name == "shifts" then
+		local n = 0
+		for _, k in p.shifts do
+			n += k
+		end
+		return n
+	elseif name == "venues" then
+		return size(p.visits)
+	elseif name == "celebsMet" then
+		return size(p.met)
+	elseif name == "photocards" then
+		return size(p.album)
+	elseif name == "umbraFound" then
+		return if p.umbra then 1 else 0
+	end
+	return p.stats[name] or 0
+end
+
+-- the STATS tab's rows in order: { group, name, value }
+function ProfileRules.statRows(p, R)
+	local rows = {}
+	for _, group in R.statGroups do
+		for _, name in R.stats[group] do
+			table.insert(rows, { group = group, name = name, value = ProfileRules.stat(p, name) })
+		end
+	end
+	return rows
+end
+
+-- ---------------------------------------------------------------- the merge
+
+-- whether an entry still applies to `out` (a once-ever grant not yet there, an item not yet owned), marking it there
+local function claim(out, e): boolean
+	if (e.once and out[e.once.set][e.once.key] ~= nil)
+		or (e.day and out.lastDaily and out.lastDaily >= e.day)
+		or (e.umbra and out.umbra)
+		or (e.item and out.owned[e.item]) -- owned already (bought or given on another server meanwhile): no charge,
+	then                                  -- no ribbon
+		return false
+	end
+	if e.once then
+		out[e.once.set][e.once.key] = if e.once.value ~= nil then e.once.value else true
+	end
+	if e.day then
+		out.lastDaily = e.day
+	end
+	if e.umbra then
+		out.umbra = e.umbra
+	end
+	return true
+end
+
+-- The stored value after a session: the ledger's entries merged onto `stored` (a decoded profile, or nil when the
+-- store holds none). A first-ever profile (stored nil) gets the welcome, but only from a session whose load succeeded
+-- (ledger.loaded). `stored` is never changed.
+function ProfileRules.merge(stored, ledger, R)
+	local out = if stored then deepCopy(stored) else ProfileRules.fresh()
+	local earned, spent = 0, 0
+	if stored == nil and ledger.loaded then
+		earned += R.earn.Welcome
+	end
+	local seen = set(out.grants)
+	for _, e in ledger.entries do
+		if seen[e.id] then
+			continue
+		end
+		seen[e.id] = true
+		table.insert(out.grants, e.id)
+		if not claim(out, e) then
+			continue
+		end
+		earned += e.points or 0
+		spent += e.price or 0
+		if e.item then
+			out.owned[e.item] = true
+			out.gifts[e.item] = e.from
+		end
+		for name, n in e.stats or {} do
+			out.stats[name] = (out.stats[name] or 0) + n
+		end
+		for role, n in e.shifts or {} do
+			out.shifts[role] = (out.shifts[role] or 0) + n
+		end
+		for name, n in e.best or {} do
+			out.best[name] = math.max(out.best[name] or 0, n)
+		end
+		for _, star in e.met or {} do
+			out.met[star] = true
+		end
+	end
+	out.balance = math.max(0, out.balance + earned - spent)
+	out.earned += earned
+	for _, id in ProfileRules.unlocked(out, R) do
+		out.owned[id] = true
+	end
+	for slot, id in ledger.equips do
+		if id == false then
+			out.equipped[slot] = nil
+		elseif out.owned[id] then
+			out.equipped[slot] = id
+		end
+	end
+	local extra = #out.grants - R.grantMemory
+	if extra > 0 then
+		out.grants = table.move(out.grants, extra + 1, #out.grants, 1, {})
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the session
+
+-- A player's session: `id` unique across servers and joins (the server's JobId, the UserId and the join time), the
+-- decoded stored value (nil: none stored, or the load failed) and whether the load succeeded.
+function ProfileRules.session(id: string, stored, loaded: boolean)
+	return {
+		id = id,
+		stored = stored,
+		ledger = { loaded = loaded, entries = {}, equips = {} },
+		-- this session's memory, never stored: each seat's last sitting ({ left, granted }), the sittings that earned
+		-- a toast, the shift on, the entry count for grant ids
+		memory = { seats = {}, toasted = {}, shift = nil, seq = 0 },
+	}
+end
+
+-- a background load succeeded after a failed one: the stored value is known now
+function ProfileRules.loaded(session, stored)
+	session.stored = stored
+	session.ledger.loaded = true
+end
+
+-- A save succeeded with `stored` (merge's result) covering the ledger's first `covered` entries (its length when the
+-- save began): those leave the ledger, later ones stay for the next save. The equips stay (the latest still holds).
+function ProfileRules.saved(session, stored, covered: number)
+	local entries = session.ledger.entries
+	session.ledger.entries = table.move(entries, covered + 1, #entries, 1, {})
+	session.stored = stored
+	session.ledger.loaded = true
+end
+
+-- what the player has now: the ledger merged onto the stored value
+function ProfileRules.view(session, R)
+	return ProfileRules.merge(session.stored, session.ledger, R)
+end
+
+-- whether a grant id is counted already: stored, or in this session's ledger
+local function known(session, id: string): boolean
+	for _, e in session.ledger.entries do
+		if e.id == id then
+			return true
+		end
+	end
+	if session.stored then
+		for _, g in session.stored.grants do
+			if g == id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- a grant id of this session's own: unique across servers by the session's id
+local function newId(session, kind: string): string
+	session.memory.seq += 1
+	return session.id .. ":" .. kind .. ":" .. session.memory.seq
+end
+
+local function add(session, e)
+	table.insert(session.ledger.entries, e)
+	return true, e
+end
+
+-- ---------------------------------------------------------------- the grants
+
+-- MEAL (decision 18), on builder2's MealComplete: ev = { id = mealId, seat = the seat's key, bites = n, start = the
+-- sitting's start (s) }. A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
+-- seating; one MEAL per seating, at MinBites bites or more. Every sitting is remembered, granted or not.
+function ProfileRules.meal(session, ev, now: number, R)
+	if type(ev) ~= "table" or type(ev.id) ~= "string" or type(ev.seat) ~= "string" then
+		return false, "event"
+	end
+	local id = "meal:" .. ev.id
+	if known(session, id) then
+		return false, "granted"
+	end
+	local seats = session.memory.seats
+	local prev = seats[ev.seat]
+	local start = if type(ev.start) == "number" then ev.start else now
+	local granted = prev ~= nil and start - prev.left < R.meal.AwaySeconds and prev.granted
+	local sitting = { left = now, granted = granted }
+	seats[ev.seat] = sitting
+	if (count(ev.bites) or 0) < R.meal.MinBites then
+		return false, "bites"
+	end
+	if granted then
+		return false, "seating"
+	end
+	sitting.granted = true
+	return add(session, { id = id, kind = "Meal", points = R.earn.Meal, stats = { [MEALS] = 1 } })
+end
+
+-- a toast (decision 17): ev = { sitting = the sitting's key while seated at a meal, else nil; atTable = the number
+-- toasting at the table }. Every toast counts (toasts; the best toastTable for FULL TABLE); the first of each sitting
+-- earns Toast.
+function ProfileRules.toast(session, ev, now: number, R)
+	if type(ev) ~= "table" then
+		return false, "event"
+	end
+	local e = { id = newId(session, "toast"), kind = "Toast", points = 0, stats = { [TOASTS] = 1 } }
+	local at = count(ev.atTable)
+	if at then
+		e.best = { [TOAST_TABLE] = at }
+	end
+	if type(ev.sitting) == "string" and not session.memory.toasted[ev.sitting] then
+		session.memory.toasted[ev.sitting] = true
+		e.points = R.earn.Toast
+	end
+	return add(session, e)
+end
+
+-- clocking in for a role (Kit.Npc.Staff's role names)
+function ProfileRules.clockIn(session, role: string, now: number)
+	if session.memory.shift then
+		return false, "shift"
+	end
+	session.memory.shift = { role = role, start = now, jobs = 0 }
+	return true
+end
+
+-- a job done on shift: Job MOON, and its stat (a counter: traysCarried, drinksMixed, guestsSeated, tracksPlayed) when
+-- ev.stat names one
+function ProfileRules.job(session, ev, now: number, R)
+	local shift = session.memory.shift
+	if not shift then
+		return false, "shift"
+	end
+	local stat = type(ev) == "table" and ev.stat or nil
+	if stat ~= nil and not R.counters[stat] then
+		return false, "stat"
+	end
+	shift.jobs += 1
+	return add(session, { id = newId(session, "job"), kind = "Job", points = R.earn.Job,
+		stats = if stat then { [stat] = 1 } else nil })
+end
+
+-- clocking out (or the idle clock-out): SHIFT (decision 18) when clocked in MinMinutes with MinJobs jobs at least,
+-- counted for the role. The jobs' points have counted already either way.
+function ProfileRules.clockOut(session, now: number, R)
+	local shift = session.memory.shift
+	if not shift then
+		return false, "shift"
+	end
+	session.memory.shift = nil
+	if now - shift.start < R.shift.MinMinutes * MINUTE then
+		return false, "short"
+	end
+	if shift.jobs < R.shift.MinJobs then
+		return false, "jobs"
+	end
+	return add(session, { id = newId(session, "shift"), kind = "Shift", points = R.earn.Shift,
+		shifts = { [shift.role] = 1 } })
+end
+
+-- VISIT (decision 18): each of Kit.Profile.VisitAreas once ever
+function ProfileRules.visit(session, area: string, now: number, R)
+	if not R.areas[area] then
+		return false, "area"
+	end
+	if ProfileRules.view(session, R).visits[area] then
+		return false, "once"
+	end
+	return add(session, { id = newId(session, "visit"), kind = "Visit", points = R.earn.Visit,
+		once = { set = "visits", key = area } })
+end
+
+-- the UTC day number of a time: turns at 00:00 UTC
+function ProfileRules.day(now: number, R): number
+	return math.floor(now / R.daySeconds)
+end
+
+-- DAILY (decision 18), on joining: the first join each UTC day; it also counts a night out
+function ProfileRules.daily(session, now: number, R)
+	local day = ProfileRules.day(now, R)
+	local id = "daily:" .. day
+	local last = ProfileRules.view(session, R).lastDaily
+	if known(session, id) or (last and last >= day) then
+		return false, "day"
+	end
+	return add(session, { id = id, kind = "Daily", points = R.earn.Daily, day = day, stats = { [NIGHTS_OUT] = 1 } })
+end
+
+-- meeting a celebrity (decision 17: an autograph or a toast with them): Celeb MOON once per star per server night
+-- (`server` the server's JobId, `night` its night count), so a rejoin the same night counts nothing more
+function ProfileRules.celeb(session, star: string, server: string, night: number, now: number, R)
+	if not R.stars[star] then
+		return false, "star"
+	end
+	local id = "celeb:" .. server .. ":" .. night .. ":" .. star
+	if known(session, id) then
+		return false, "night"
+	end
+	return add(session, { id = id, kind = "Celeb", points = R.earn.Celeb, met = { star } })
+end
+
+-- a photocard for the album (decision 29), on builder4's CardGranted: once per star, kept with the time
+function ProfileRules.card(session, star: string, now: number, R)
+	if not R.stars[star] then
+		return false, "star"
+	end
+	if ProfileRules.view(session, R).album[star] then
+		return false, "once"
+	end
+	return add(session, { id = newId(session, "card"), kind = "Card", once = { set = "album", key = star, value = now } })
+end
+
+-- UMBRA found (decision 30): Umbra MOON once ever; the UMBRA INITIATE title follows from its rule
+function ProfileRules.umbra(session, now: number, R)
+	if ProfileRules.view(session, R).umbra then
+		return false, "once"
+	end
+	return add(session, { id = newId(session, "umbra"), kind = "Umbra", points = R.earn.Umbra, umbra = now })
+end
+
+-- a night in the Sky Garden (CLOUD WATCHER): once per server night
+function ProfileRules.skyGarden(session, server: string, night: number, now: number, R)
+	local id = "sky:" .. server .. ":" .. night
+	if known(session, id) then
+		return false, "night"
+	end
+	return add(session, { id = id, stats = { [SKY_NIGHTS] = 1 } })
+end
+
+-- a counted stat with no points (perfectPieces, burntPieces, refills and the like): n more
+function ProfileRules.count(session, stat: string, n: number, now: number, R)
+	if not R.counters[stat] or not count(n) or n == 0 then
+		return false, "stat"
+	end
+	return add(session, { id = newId(session, "count"), stats = { [stat] = n } })
+end
+
+-- ---------------------------------------------------------------- the shop
+
+-- an item that can be bought: known and priced
+local function priced(id, R)
+	local item = R.items[id]
+	if not item then
+		return nil, "item"
+	end
+	if not item.price then
+		return nil, "earned"
+	end
+	return item
+end
+
+-- BUY (decision 26): a priced item not owned, with the balance to cover it
+function ProfileRules.buy(session, id: string, now: number, R)
+	local item, why = priced(id, R)
+	if not item then
+		return false, why
+	end
+	local v = ProfileRules.view(session, R)
+	if v.owned[id] then
+		return false, "owned"
+	end
+	if v.balance < item.price then
+		return false, "balance"
+	end
+	return add(session, { id = newId(session, "buy"), kind = "Buy", item = id, price = item.price })
+end
+
+-- GIFT (decision 28): the sender pays; the item lands in the recipient's ledger with the sender's name (the ribbon);
+-- never to oneself, never an item the recipient owns. Returns (true, the sender's entry, the recipient's entry).
+function ProfileRules.gift(sender, recipient, id: string, fromName: string, now: number, R)
+	if sender == recipient then
+		return false, "self"
+	end
+	local item, why = priced(id, R)
+	if not item then
+		return false, why
+	end
+	if ProfileRules.view(recipient, R).owned[id] then
+		return false, "owned"
+	end
+	if ProfileRules.view(sender, R).balance < item.price then
+		return false, "balance"
+	end
+	local _, paid = add(sender, { id = newId(sender, "gave"), kind = "Gift", price = item.price, gave = id })
+	local _, got = add(recipient, { id = newId(recipient, "gift"), kind = "Gifted", item = id, from = fromName })
+	return true, paid, got
+end
+
+-- EQUIP (decision 26): an owned item in its own slot, one per slot (titles too); `id` nil takes the slot's item off.
+-- The played slots (Catalogue.Played) are never equipped.
+function ProfileRules.equip(session, slot: string, id: string?, now: number, R)
+	if not R.slots[slot] or R.played[slot] then
+		return false, "slot"
+	end
+	if id == nil then
+		session.ledger.equips[slot] = false
+		return true
+	end
+	local item = R.items[id]
+	if not item or item.slot ~= slot then
+		return false, "item"
+	end
+	if not ProfileRules.view(session, R).owned[id] then
+		return false, "owned"
+	end
+	session.ledger.equips[slot] = id
+	return true
+end
+
+return ProfileRules
