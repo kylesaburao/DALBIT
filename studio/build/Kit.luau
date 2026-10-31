@@ -5440,7 +5440,8 @@ Kit.Lifts = {
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
-		                        -- bank's middle and north doors, a wall bare of the call panel and the bench
+		                        -- bank's middle and north doors, a wall bare of the call panel; the lobby's bench
+		                        -- stands under the board (Circulation.lobbyPieces), the board's foot clear over it
 		Margin = 0.15,          -- clear of each architrave, along the wall
 		z = 5,                  -- the board's centre above the floor: eye height, as Detail.PLAQUE_Z
 		t = 0.1,                -- the faceplate's glass, proud of the wall
