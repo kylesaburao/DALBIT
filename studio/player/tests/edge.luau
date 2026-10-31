@@ -1,8 +1,8 @@
--- Offline tests for the right-edge discs' places (the pure module studio/player/client/EdgeSlot.luau), on Kit's own
--- values: Kit.Display.EdgeButtons, Kit.ClubLife.Client's spacing and scale clamp, Kit.Atmosphere.Panel.EdgeName (the
--- STAFF disc, the one only some players have) and Kit.ClubLife.Client.EdgeName (the DANCE disc, shown only in the
--- club). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
--- studio/lifts/tests/hud.luau's). Run from the repo root:
+-- Offline tests for the right-edge discs' places and presence (studio/player/client/EdgeSlot.luau), on Kit's own
+-- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
+-- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
+-- disc, shown only in the club); a stand-in Player for the presence helpers. Plan.luau and Kit.luau are passed in as
+-- source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
 --     luau studio/player/tests/edge.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
@@ -73,12 +73,13 @@ local function near(a: number, b: number, what: string)
 	end
 end
 
-local P = Kit.ClubLife.Client
+local P = Kit.Display
 local EDGE: string = Kit.Display.EdgeButtons
+local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
 -- A longer list than the house's (its own and five more), so the overflow is proven past a second column.
-local LONG = EDGE .. ",Fifth,Sixth,Seventh,Eighth,Ninth"
+local LONG = EDGE .. ",Seventh,Eighth,Ninth,Tenth,Eleventh"
 -- The screens: width and height (the viewport, which sets the HUD scale), and the topbar's inset over them (Roblox's,
 -- not a Kit value): desktops, a tablet, landscape phones and a portrait phone.
 local TOPBAR = 58
@@ -88,6 +89,7 @@ local SCREENS = {
 	{ 1024, 768 },
 	{ 844, 390 },
 	{ 667, 375 },
+	{ 640, 360 },
 	{ 390, 844 },
 }
 
@@ -95,14 +97,19 @@ local function scale(viewH: number): number
 	return math.clamp(viewH / P.ReferenceHeight, P.MinScale, P.MaxScale)
 end
 
--- every disc of `order` this player has (STAFF for staff, DANCE in the club), in order, placed on a screen w x viewH
-local function placeAll(order: string, staff: boolean, dance: boolean, w: number, viewH: number)
-	local h, s = viewH - TOPBAR, scale(viewH)
-	local has = { [STAFF] = staff, [DANCE] = dance }
+local function pitchAt(s: number): number
+	return (P.ButtonSize + P.ButtonGap) * s
+end
+
+-- every disc of `order` present (STAFF for staff, DANCE in the club), in order, placed on a screen w x viewH at the
+-- HUD scale (or `s` when given)
+local function placeAll(order: string, staff: boolean, dance: boolean, w: number, viewH: number, s: number?)
+	local h, k = viewH - TOPBAR, s or scale(viewH)
+	local shown = { [STAFF] = staff, [DANCE] = dance }
 	local discs = {}
 	for _, name in string.split(order, ",") do
-		if has[name] ~= false then
-			local slot = EdgeSlot.place(order, name, has, h, s, P)
+		if shown[name] ~= false then
+			local slot = EdgeSlot.place(order, name, shown, h, k, P)
 			truthy(slot ~= nil, name .. " placed")
 			-- its box on the screen, px from the top left
 			local right, centre = w - slot.inset, h / 2 - slot.rise
@@ -110,21 +117,36 @@ local function placeAll(order: string, staff: boolean, dance: boolean, w: number
 				top = centre - slot.size / 2, bottom = centre + slot.size / 2 })
 		end
 	end
-	return discs, h, s
+	return discs, h, k
 end
 
--- on screen, apart from each other, no lower than one pitch under the middle (the dance disc's spot) and in order,
--- for every disc of `order`
-local function check(order: string, staff: boolean, dance: boolean, w: number, viewH: number)
-	local discs, h, s = placeAll(order, staff, dance, w, viewH)
+-- the disc named `name` among `discs`
+local function find(discs, name: string)
+	for _, d in discs do
+		if d.name == name then
+			return d
+		end
+	end
+	return nil
+end
+
+-- every combination of the discs that come and go: staff or not, in the club or not
+local CASES = { { true, true }, { true, false }, { false, true }, { false, false } }
+
+-- on screen inside ScreenMargin, apart from each other, each column centred on the middle, and in order as one path
+local function check(order: string, staff: boolean, dance: boolean, w: number, viewH: number, s: number?)
+	local discs, h, k = placeAll(order, staff, dance, w, viewH, s)
 	local where = w .. "x" .. viewH .. (if staff then " staff" else "") .. (if dance then " club" else "")
-	local margin, size, pitch = P.ScreenMargin * s, P.ButtonSize * s, (P.ButtonSize + P.ButtonGap) * s
+	local margin, size = P.ScreenMargin * k, P.ButtonSize * k
+	local columns = {}
 	for i, d in discs do
 		truthy(d.top >= margin - 1e-9, d.name .. " ScreenMargin under the top at " .. where)
-		truthy(d.bottom <= h / 2 + pitch + size / 2 + 1e-9, d.name .. " no lower than the lowest row at " .. where)
 		truthy(d.bottom <= h - margin + 1e-9, d.name .. " ScreenMargin over the bottom at " .. where)
 		truthy(d.left >= 0 and d.right <= w - margin + 1e-9, d.name .. " inside the width at " .. where)
 		near(d.slot.size, size, d.name .. "'s size at " .. where)
+		local c = d.slot.column
+		columns[c] = columns[c] or {}
+		table.insert(columns[c], d.slot.rise)
 		for j = i + 1, #discs do
 			local o = discs[j]
 			local apart = d.right <= o.left + 1e-9 or o.right <= d.left + 1e-9 or d.bottom <= o.top + 1e-9
@@ -141,28 +163,111 @@ local function check(order: string, staff: boolean, dance: boolean, w: number, v
 			truthy(next, n.name .. " follows " .. d.name .. " at " .. where)
 		end
 	end
+	-- each column centred on the middle: its rises sum to nothing
+	for c, rises in columns do
+		local sum = 0
+		for _, r in rises do
+			sum += r
+		end
+		near(sum, 0, "column " .. c .. " centred at " .. where)
+	end
 	return discs
 end
 
-test("index: a disc's place among the discs this player has", function()
-	local order = "A,B,C,D" -- the tests' own list
-	truthy(EdgeSlot.index(order, "C", { A = true }) == 3, "every disc before it had: third")
-	truthy(EdgeSlot.index(order, "C", { A = false }) == 2, "one lacked: second")
-	truthy(EdgeSlot.index(order, "D", {}) == 4, "a disc not named in has counts")
-	truthy(EdgeSlot.index(order, "A", { A = false }) == 1, "a disc's own place, had or not")
-	truthy(EdgeSlot.index(order, "E", {}) == nil, "a name not in the list")
-	truthy(EdgeSlot.place(order, "E", {}, 1000, 1, P) == nil, "no place for a name not in the list")
-	truthy(table.find(string.split(EDGE, ","), STAFF), "the STAFF disc is in Kit.Display.EdgeButtons")
-	truthy(table.find(string.split(EDGE, ","), DANCE), "the DANCE disc is in Kit.Display.EdgeButtons")
+test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, PHOTO, EVENTS, each named by its own Kit block", function()
+	truthy(EDGE == "Settings,Staff,Dance,Emote,Photo,Events", "EdgeButtons is " .. EDGE)
+	local order = string.split(EDGE, ",")
+	truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
+	truthy(order[2] == STAFF, "STAFF right on top of the gear")
+	truthy(order[3] == DANCE, "DANCE third")
+	truthy(order[4] == Kit.Emotes.EdgeSelf, "the emote wheel fourth")
+	truthy(order[5] == Kit.PhotoMode.EdgeSelf, "PHOTO fifth")
+	truthy(order[6] == Kit.Events.EdgeSelf, "EVENTS at the top")
+	local discs = placeAll(EDGE, true, true, 1920, 1080)
+	for i = 2, #discs do
+		truthy(discs[i].slot.rise > discs[i - 1].slot.rise, discs[i].name .. " over " .. discs[i - 1].name)
+	end
 end)
 
--- every combination of the discs that come and go: staff or not, in the club or not
-local CASES = { { true, true }, { true, false }, { false, true }, { false, false } }
+test("presence: STAFF and DANCE come and go by their attributes, every other disc stays", function()
+	local map = EdgeSlot.presence(PRESENCE)
+	truthy(map[STAFF] == Kit.Atmosphere.Staff.attribute, "STAFF by the staff attribute")
+	truthy(map[DANCE] == Kit.ClubLife.Client.ShownAttribute, "DANCE by the dance HUD's shown attribute")
+	local count = 0
+	for _ in map do
+		count += 1
+	end
+	truthy(count == 2, "only STAFF and DANCE come and go")
+	-- a stand-in Player: its attributes, and a change signal per attribute that records its connections
+	local attributes, signals = {}, {}
+	local player = {
+		GetAttribute = function(_, name)
+			return attributes[name]
+		end,
+		GetAttributeChangedSignal = function(_, name)
+			signals[name] = signals[name] or { callbacks = {} }
+			local signal = signals[name]
+			return {
+				Connect = function(_, fn)
+					table.insert(signal.callbacks, fn)
+					return { Disconnect = function() end }
+				end,
+			}
+		end,
+	}
+	local shown = EdgeSlot.shown(player, PRESENCE)
+	truthy(shown[STAFF] == false and shown[DANCE] == false, "unset attributes: neither shown")
+	attributes[map[STAFF]] = true
+	shown = EdgeSlot.shown(player, PRESENCE)
+	truthy(shown[STAFF] == true and shown[DANCE] == false, "staff: STAFF shown")
+	truthy(shown[Kit.Emotes.EdgeSelf] == nil, "an always-present disc isn't in the map")
+	local calls = 0
+	local connections = EdgeSlot.watch(player, PRESENCE, function()
+		calls += 1
+	end)
+	truthy(#connections == 2, "one connection per presence attribute")
+	for attribute in signals do
+		for _, fn in signals[attribute].callbacks do
+			fn()
+		end
+	end
+	truthy(calls == 2, "the callback on each attribute's change")
+	truthy(signals[map[STAFF]] and signals[map[DANCE]], "both attributes watched")
+end)
 
-test("every disc on screen, clear of the others, in order: house list, staff and not, in the club and not", function()
+test("index: a disc's place among the discs present, the asking disc always among them", function()
+	local order = "A,B,C,D" -- the tests' own list
+	local i, n = EdgeSlot.index(order, "C", { A = true })
+	truthy(i == 3 and n == 4, "every disc present: third of four")
+	i, n = EdgeSlot.index(order, "C", { A = false })
+	truthy(i == 2 and n == 3, "one absent: second of three")
+	i, n = EdgeSlot.index(order, "A", { A = false })
+	truthy(i == 1 and n == 4, "the asking disc counts itself, shown or not")
+	truthy(EdgeSlot.index(order, "E", {}) == nil, "a name not in the list")
+	truthy(EdgeSlot.place(order, "E", {}, 1000, 1, P) == nil, "no place for a name not in the list")
+end)
+
+test("centred on the middle for 1 to 6 present: rise (k - (n + 1) / 2) pitches, on the edge", function()
+	local all = string.split(EDGE, ",")
+	for n = 1, #all do
+		local order = table.concat(all, ",", 1, n)
+		for _, screen in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } } do
+			local discs, _, s = placeAll(order, true, true, screen[1], screen[2])
+			truthy(#discs == n, n .. " discs at " .. screen[1])
+			for k, d in discs do
+				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. screen[1])
+				near(d.slot.rise, (k - (n + 1) / 2) * pitchAt(s), d.name .. " " .. k .. " of " .. n .. " at " .. screen[1])
+				truthy(d.slot.column == 1, d.name .. " in the edge column at " .. screen[1])
+			end
+		end
+	end
+end)
+
+test("every disc on screen, clear of the others, centred, in order: staff and not, in the club and not", function()
 	for _, screen in SCREENS do
 		for _, case in CASES do
 			check(EDGE, case[1], case[2], screen[1], screen[2])
+			check(EDGE, case[1], case[2], screen[1], screen[2], P.MinScale)
 		end
 	end
 end)
@@ -177,140 +282,127 @@ test("the same past a second column: a longer list", function()
 	truthy(discs[#discs].slot.column >= 3, "667x375 needs a third column")
 end)
 
--- EdgeButtons' first disc stands lowest in every layout (the settings gear, by its order in Kit: the user wants it at
--- the bottom of the column)
 test("the list's first disc is the lowest on every screen, staff and not, past any overflow", function()
 	local gear = string.split(EDGE, ",")[1]
 	for _, screen in SCREENS do
 		for _, case in CASES do
-			local discs = placeAll(EDGE, case[1], case[2], screen[1], screen[2])
-			local mine
-			for _, d in discs do
-				if d.name == gear then
-					mine = d
-				end
-			end
-			truthy(mine ~= nil, "the gear placed at " .. screen[1])
-			for _, d in discs do
-				if d ~= mine then
-					truthy(d.bottom <= mine.bottom, d.name .. " not below the gear at " .. screen[1] .. "x" .. screen[2])
+			for _, order in { EDGE, LONG } do
+				local discs = placeAll(order, case[1], case[2], screen[1], screen[2])
+				local mine = find(discs, gear)
+				truthy(mine == discs[1], "the gear placed first at " .. screen[1])
+				for _, d in discs do
+					truthy(d.bottom <= mine.bottom + 1e-9, d.name .. " not below the gear at " .. screen[1] .. "x" .. screen[2])
 				end
 			end
 		end
 	end
 end)
 
-test("one column where the screen allows it: the rule's own place (desktops and a tablet)", function()
+-- a disc that comes and goes leaves no gap: the rest close up in order and the column centres again
+test("STAFF absent or DANCE absent: the rest repack in order and recentre", function()
 	for _, screen in { { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } } do
-		for _, case in CASES do
-			local discs, _, s = placeAll(EDGE, case[1], case[2], screen[1], screen[2])
-			for i, d in discs do
-				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. screen[1])
-				near(d.slot.rise, (i - 2) * (P.ButtonSize + P.ButtonGap) * s, d.name .. " its index up at " .. screen[1])
-			end
-		end
-	end
-end)
-
--- the disc named `name` among `discs`
-local function find(discs, name: string)
-	for _, d in discs do
-		if d.name == name then
-			return d
-		end
-	end
-	return nil
-end
-
--- in ECLIPSE: the gear lowest, one pitch under DANCE, and DANCE at the dance disc's spot (the edge's middle,
--- ScreenMargin in), staff or not
-test("in the club: the gear lowest, one pitch under DANCE at the dance disc's spot", function()
-	local gearName = string.split(EDGE, ",")[1]
-	for _, screen in SCREENS do
-		for _, staff in { true, false } do
-			local discs, _, s = placeAll(EDGE, staff, true, screen[1], screen[2])
-			local pitch = (P.ButtonSize + P.ButtonGap) * s
-			local gear, dance = find(discs, gearName), find(discs, DANCE)
-			local where = screen[1] .. "x" .. screen[2] .. (if staff then " staff" else "")
-			truthy(gear == discs[1] and dance == discs[2], "the gear then DANCE at " .. where)
-			near(dance.slot.inset, P.ScreenMargin * s, "DANCE on the edge at " .. where)
-			near(dance.slot.rise, 0, "DANCE at the middle at " .. where)
-			near(gear.slot.inset, dance.slot.inset, "the gear under DANCE at " .. where)
-			near(gear.slot.rise, dance.slot.rise - pitch, "the gear one pitch under DANCE at " .. where)
-		end
-	end
-end)
-
--- outside the club: no DANCE; the gear at the same lowest spot and the next disc (STAFF for staff) at DANCE's
-test("outside the club: the gear at the same lowest spot, the next disc over it", function()
-	local order = string.split(EDGE, ",")
-	for _, screen in SCREENS do
-		for _, staff in { true, false } do
-			local club = placeAll(EDGE, staff, true, screen[1], screen[2])
-			local out = placeAll(EDGE, staff, false, screen[1], screen[2])
-			local where = screen[1] .. "x" .. screen[2] .. (if staff then " staff" else "")
-			truthy(out[1].name == order[1], "the gear first at " .. where)
-			near(out[1].slot.rise, club[1].slot.rise, "the gear's spot kept at " .. where)
-			near(out[1].slot.inset, club[1].slot.inset, "the gear's column kept at " .. where)
-			truthy(find(out, DANCE) == nil, "no DANCE at " .. where)
-			-- the list's next disc this player has, DANCE gone
-			local next
-			for i = 2, #order do
-				if order[i] ~= DANCE and (staff or order[i] ~= STAFF) then
-					next = order[i]
-					break
+		for _, gone in { STAFF, DANCE } do
+			local full, _, s = placeAll(EDGE, true, true, screen[1], screen[2])
+			local less = placeAll(EDGE, gone ~= STAFF, gone ~= DANCE, screen[1], screen[2])
+			truthy(#less == #full - 1 and find(less, gone) == nil, gone .. " left out at " .. screen[1])
+			local k = 0
+			for _, d in full do
+				if d.name ~= gone then
+					k += 1
+					truthy(less[k].name == d.name, d.name .. " keeps its order without " .. gone)
 				end
 			end
-			truthy(next ~= nil and (not staff or next == STAFF), "STAFF next for staff in the list")
-			truthy(out[2].name == next, next .. " next at " .. where)
-			near(out[2].slot.rise, find(club, DANCE).slot.rise, next .. " at DANCE's spot at " .. where)
+			for i, d in less do
+				near(d.slot.rise, (i - (#less + 1) / 2) * pitchAt(s), d.name .. " recentred without " .. gone)
+			end
 		end
 	end
 end)
 
--- a screen too short for every disc: the column's lowest rows as above, the rest one column in, all clear
-test("a short screen: the second column still holds the overflow", function()
-	for _, screen in { { 667, 375 }, { 640, 360 }, { 844, 390 } } do
-		local discs, h, s = placeAll(EDGE, true, true, screen[1], screen[2])
-		local where = screen[1] .. "x" .. screen[2]
-		truthy(EdgeSlot.rows(h, s, P) < #discs, "too short for every disc at " .. where)
-		truthy(discs[#discs].slot.column == 2, "the last disc one column in at " .. where)
-		check(EDGE, true, true, screen[1], screen[2])
-		check(LONG, true, true, screen[1], screen[2])
+test("out of the club, not staff: the gear, EMOTE, PHOTO and EVENTS centred", function()
+	local discs, _, s = placeAll(EDGE, false, false, 1920, 1080)
+	local names = {}
+	for _, d in discs do
+		table.insert(names, d.name)
+	end
+	truthy(table.concat(names, ",") == table.concat({ Kit.Settings.Client.EdgeSelf, Kit.Emotes.EdgeSelf,
+		Kit.PhotoMode.EdgeSelf, Kit.Events.EdgeSelf }, ","), "the four everyone has: " .. table.concat(names, ","))
+	near(discs[1].slot.rise, -1.5 * pitchAt(s), "the gear a pitch and a half under the middle")
+	near(discs[4].slot.rise, 1.5 * pitchAt(s), "EVENTS a pitch and a half over it")
+end)
+
+-- The smallest supported screen: a landscape phone at 844x390 (the lift HUD's phone, studio/lifts/tests/hud.luau),
+-- at the smallest HUD scale. Every disc there stands in one column, the gap tightened to RowGap when all six show.
+local PHONE = { 844, 390 }
+
+test("the smallest supported screen (844x390, MinScale): all six in one column, the gap tightened to RowGap", function()
+	truthy(scale(PHONE[2]) == P.MinScale, "844x390 is at the smallest scale")
+	local discs, h, s = placeAll(EDGE, true, true, PHONE[1], PHONE[2])
+	truthy(#discs == #string.split(EDGE, ","), "every disc present")
+	truthy(EdgeSlot.rows(h, s, P, P.ButtonGap) < #discs, "too short for six at ButtonGap")
+	near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened to RowGap")
+	local pitch = (P.ButtonSize + P.RowGap) * s
+	for i, d in discs do
+		truthy(d.slot.column == 1, d.name .. " in the edge column")
+		near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge")
+		near(d.slot.rise, (i - (#discs + 1) / 2) * pitch, d.name .. " centred at the tight pitch")
+	end
+	check(EDGE, true, true, PHONE[1], PHONE[2])
+	-- out of the club, not staff: four discs fit at ButtonGap
+	local few, _, k = placeAll(EDGE, false, false, PHONE[1], PHONE[2])
+	near(EdgeSlot.gap(#few, h, k, P), P.ButtonGap, "four keep ButtonGap")
+	for i, d in few do
+		truthy(d.slot.column == 1, d.name .. " in the edge column when four show")
+		near(d.slot.rise, (i - (#few + 1) / 2) * pitchAt(k), d.name .. " centred at the full pitch")
 	end
 end)
 
--- a disc that comes and goes leaves no gap: the disc after it in the list takes its place
-test("a disc the player lacks or that is hidden takes no place: the next takes its spot", function()
+-- shorter than any supported screen, or a longer list: the edge column fills at RowGap, the rest one column in, each
+-- column centred
+test("past one column (667x375, a longer list): the overflow in a second column, each centred", function()
+	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] } } do
+		local order, w, viewH = case[1], case[2], case[3]
+		local discs, h, s = placeAll(order, true, true, w, viewH)
+		local where = w .. "x" .. viewH .. " " .. #discs .. " discs"
+		local rows = EdgeSlot.rows(h, s, P, P.RowGap)
+		truthy(rows < #discs, "too short for one column at " .. where)
+		near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened at " .. where)
+		local pitch = (P.ButtonSize + P.RowGap) * s
+		local second = math.min(rows, #discs - rows)
+		for i, d in discs do
+			if i <= rows then
+				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. where)
+				near(d.slot.rise, (i - (rows + 1) / 2) * pitch, d.name .. " centred in the edge column at " .. where)
+			elseif i <= rows + second then
+				local j = i - rows
+				near(d.slot.inset, P.ScreenMargin * s + pitch, d.name .. " one column in at " .. where)
+				-- the second column runs downward from its top, centred
+				near(d.slot.rise, ((second + 1) / 2 - j) * pitch, d.name .. " in the second at " .. where)
+			end
+		end
+		check(order, true, true, w, viewH)
+	end
+end)
+
+test("the spacing system: every disc's inset, rise and size whole Units at scale 1, on every screen", function()
 	for _, screen in SCREENS do
-		for _, gone in { STAFF, DANCE } do
-			local full = placeAll(EDGE, true, true, screen[1], screen[2])
-			local less = placeAll(EDGE, gone ~= STAFF, gone ~= DANCE, screen[1], screen[2])
-			truthy(#less == #full - 1, gone .. " left out at " .. screen[1])
-			for i, d in full do
-				if d.name == gone then
-					local next = less[i]
-					if next then
-						near(next.slot.inset, d.slot.inset, next.name .. " at " .. gone .. "'s column, " .. screen[1])
-						near(next.slot.rise, d.slot.rise, next.name .. " at " .. gone .. "'s height, " .. screen[1])
+		for _, case in CASES do
+			for _, order in { EDGE, LONG } do
+				local discs, _, s = placeAll(order, case[1], case[2], screen[1], screen[2])
+				for _, d in discs do
+					-- at the HUD scale s every length is s times a whole number of Units
+					for _, v in { d.slot.inset, d.slot.rise, d.slot.size } do
+						local units = v / s / P.Unit
+						near(units, math.round(units), d.name .. " on the grid at " .. screen[1] .. "x" .. screen[2])
 					end
 				end
 			end
 		end
 	end
-end)
-
-test("a landscape phone: the overflow goes one column in, from the top down", function()
-	local discs, h, s = placeAll(EDGE, true, true, 844, 390)
-	local pitch = (P.ButtonSize + P.ButtonGap) * s
-	local rows = EdgeSlot.rows(h, s, P)
-	truthy(rows < #discs, "the column is too short for every disc")
-	for i, d in discs do
-		local second = i > rows
-		near(d.slot.inset, P.ScreenMargin * s + (if second then pitch else 0), d.name .. "'s column")
+	-- a half pitch (an even column count's centring) is whole Units too, at either gap
+	for _, gap in { P.ButtonGap, P.RowGap } do
+		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
 	end
-	near(discs[1].slot.rise, -pitch, "the first disc one pitch under the middle")
-	near(discs[rows + 1].slot.rise, (rows - 2) * pitch, "the first overflow beside the edge column's top")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

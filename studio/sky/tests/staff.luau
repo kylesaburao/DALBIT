@@ -7,6 +7,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
+local CrowdRow = require("../client/CrowdRow")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -162,6 +163,95 @@ test("the event: on keeps what is in force and sets the party; off puts it back"
 	eq((StaffRules.event(false, back, nil, E, party)), nil, "off while off: nothing")
 end)
 
+-- The crowd row's one choice: LOW, NORMAL, BUSY (crowd levels) and EVENT (the event mode), driven through the
+-- server's order (a crowd request through StaffRules.crowd, EVENT through StaffRules.event) on the tests' own state
+test("the crowd row: EVENT from each level, each level from EVENT, one segment lit", function()
+	local E = { sky = "Night", crowd = "Busy" }
+	local party = { Dj = { "ClubA" } }
+	local levels = { "Low", "Normal", "Busy" }
+	local EVENT = "Event"
+	-- the server's order on a world `w`: its state in force and what the event kept
+	local function crowd(w, level)
+		local restore
+		restore, w.kept = StaffRules.crowd(level, w.kept)
+		if restore then
+			w.state = restore
+		else
+			w.state.crowd = level
+		end
+	end
+	local function event(w, on)
+		local target
+		target, w.kept = StaffRules.event(on, w.state, w.kept, E, party)
+		if target then
+			w.state = target
+		end
+	end
+	local function row(w, locked: boolean?)
+		return CrowdRow.state(levels, EVENT, w.state.crowd, w.kept ~= nil, locked == true)
+	end
+	-- the lit segment, checking that it is the only one in the Primary role
+	local function lit(w)
+		local r = row(w)
+		local primary = 0
+		for _, role in r.roles do
+			primary += if role == "Primary" then 1 else 0
+		end
+		eq(primary, 1, "one segment lit")
+		eq(r.roles[r.lit], "Primary", "the lit segment Primary")
+		return r.lit
+	end
+	for _, from in levels do
+		local w = { state = { sky = "Golden", crowd = from, lists = { Dj = { "DjA" } }, club = false }, kept = nil }
+		eq(lit(w), from, "at " .. from .. ": its segment lit")
+		event(w, true)
+		eq(lit(w), EVENT, "EVENT from " .. from .. ": EVENT lit")
+		eq(w.state.sky, "Night", "EVENT from " .. from .. ": the night")
+		eq(w.state.crowd, "Busy", "EVENT from " .. from .. ": the full club")
+		eq(w.state.club, true, "EVENT from " .. from .. ": the club's event")
+		event(w, true)
+		eq(lit(w), EVENT, "EVENT again: still EVENT alone")
+		for _, to in levels do
+			local v = { state = w.state, kept = w.kept }
+			crowd(v, to)
+			eq(v.kept, nil, to .. " from EVENT: the event ended")
+			eq(lit(v), to, to .. " from EVENT: " .. to .. " lit, EVENT not")
+			eq(v.state.sky, "Golden", to .. " from EVENT: the sky back")
+			eq(v.state.club, false, to .. " from EVENT: the club's event back")
+			eq(table.concat(v.state.lists.Dj, ","), "DjA", to .. " from EVENT: the music back")
+			eq(v.state.crowd, to, to .. " from EVENT: the level asked for")
+		end
+	end
+	local w = { state = { sky = "Noon", crowd = "Low", lists = { Dj = { "DjA" } }, club = false }, kept = nil }
+	crowd(w, "Busy")
+	eq(w.state.sky, "Noon", "a level while the event is off: the sky as it is")
+	eq(lit(w), "Busy", "a level while the event is off: that level lit")
+end)
+
+test("the crowd row locked (an automatic event night): EVENT lit, the levels disabled and shut, the reason shown", function()
+	local levels, EVENT = { "Low", "Normal", "Busy" }, "Event"
+	for _, eventOn in { true, false } do
+		local r = CrowdRow.state(levels, EVENT, "Busy", eventOn, true)
+		eq(r.lit, EVENT, "EVENT lit")
+		eq(r.roles[EVENT], "Primary", "EVENT Primary")
+		eq(r.open[EVENT], false, "EVENT takes no press")
+		for _, level in levels do
+			eq(r.roles[level], "Disabled", level .. " Disabled")
+			eq(r.open[level], false, level .. " takes no press")
+		end
+		eq(r.reason, true, "the reason line shown")
+	end
+	local free = CrowdRow.state(levels, EVENT, "Low", false, false)
+	eq(free.reason, false, "unlocked: no reason line")
+	for _, segment in { "Low", "Normal", "Busy", EVENT } do
+		eq(free.open[segment], true, segment .. " takes a press unlocked")
+	end
+	local p = Kit.Atmosphere.Panel
+	assert(type(p.LockAttribute) == "string" and p.LockAttribute ~= "", "the lock's SkySync attribute named")
+	assert(type(p.LockReason) == "string" and p.LockReason ~= "", "the lock's reason line")
+	assert(not string.find(p.LockReason, "\u{B7}"), "no middle dot in the reason")
+end)
+
 -- ---------------------------------------------------------------- Kit's values for the tools
 test("Kit: the staff zones are the hall, HWA and ECLIPSE, each labelled", function()
 	local S = Kit.Sound.Staff
@@ -278,6 +368,40 @@ test("Kit: the banner fits its limit on a phone and shows long enough to fade", 
 	assert(B.Max > 0 and B.Hold > 2 * B.Fade, "Hold covers the fade in and out")
 	assert(B.MaxWidth > 0 and B.MaxWidth <= 1, "MaxWidth is a share")
 	eq(B.ReferenceHeight, Kit.ClubLife.Client.ReferenceHeight, "scaled as the panel")
+end)
+
+test("Kit: the event nights' cadence, night, banner, lock and its panel values", function()
+	local A = Kit.Atmosphere
+	local N = A.EventNights
+	eq(N.Cadence, 3, "every third night (brief 18 §5 item 12)")
+	eq(A.Rain.night, A.Night, "the rain and the event nights share one night")
+	local from, to
+	for i, seg in A.Segments do
+		from = if seg.from == A.Night.from then i else from
+		to = if seg.from == A.Night.to then i else to
+	end
+	assert(from and to and from < to, "the night's keys don't start segments in the cycle's order")
+	eq(StaffRules.banner(N.Banner, A.Banner.Max), N.Banner, "the banner is one line within Banner.Max")
+	for what, text in { Banner = N.Banner, LockReason = N.LockReason } do
+		assert(not string.find(text, "[\128-\255]"), what .. ": not English ASCII (no middle dot)")
+	end
+	eq(N.LockReason, string.upper(N.LockReason), "the reason in capitals, as the panel's labels")
+	for _, name in { N.LockAttribute, N.CountAttribute, N.DarkAttribute } do
+		assert(A.Attributes[name], name .. " is listed in Kit.Atmosphere.Attributes")
+	end
+	eq(A.Panel.LockAttribute, N.LockAttribute, "the lock's attribute name published on the Panel")
+	eq(A.Panel.LockReason, N.LockReason, "the reason published on the Panel")
+	eq(table.concat(N.Locks, ","), "Crowd,Event", "the crowd and the event requests are locked")
+	assert(N.tick > 0, "a positive tick")
+end)
+
+test("Kit: each teleport chip reads its floor as the lift HUD does, its key and its English name", function()
+	local keys = string.split(Kit.Atmosphere.Panel.Teleports, ",")
+	local labels = string.split(Kit.Atmosphere.Panel.TeleportLabels, ",")
+	eq(#labels, #keys, "a label per teleport")
+	for i, key in keys do
+		eq(labels[i], key .. " " .. Kit.Lifts.Floors[key].en, "the label of " .. key)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
