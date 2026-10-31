@@ -4934,8 +4934,8 @@ Kit.ClubLife.Client.VipDanceFlash = 0.7   -- a drop's or a burst's flash: over t
                                           -- the floor, under full, so the moving heads stay the brightest
 Kit.ClubLife.Client.VipDanceDecay = 60 / Kit.Detail.WASH_BPM   -- seconds: the flash's fall time constant, one beat at
                                           -- the set's nominal tempo
-Kit.ClubLife.Client.VipDanceStill = Kit.ClubLife.Client.VipDanceBase   -- reduce motion (the player's
-                                          -- Setting_ReduceMotion): a steady glow at the inlay's rest, no pulse
+Kit.ClubLife.Client.VipDanceStill = Kit.ClubLife.Client.VipDanceBase   -- reduce motion (the player
+                                          -- attribute ClubLife's ReduceMotion names): a steady glow at the inlay's rest, no pulse
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Kit.ClubLife.Client.VipDanceSwell
 	+ Kit.ClubLife.Client.VipDanceBeat, "Kit.ClubLife.Client.VipDanceFlash: no brighter than the inlay's breath")
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,

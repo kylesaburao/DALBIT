@@ -1502,6 +1502,6 @@ pulsing on the cue map. Branch `vip-floor`, offline; it waits for a rebuild slot
   Transparency. No joint-gate exemption: tiles are level plates, not members.
 - **Pulse** (vip-3): a self-contained block at the end of ClubRig reading the club signal it already publishes
   (Drop, Burst, Swell, Beat), so the cue map and the detector fallback both drive it; values in
-  `Kit.ClubLife.Client` (`VipDance*`), tunable without a rebuild. Reduce motion reads the local player's
-  `Setting_ReduceMotion` attribute (the name from the brief; the settings branch sets it) and holds a steady
+  `Kit.ClubLife.Client` (`VipDance*`), tunable without a rebuild. Reduce motion reads the player attribute that
+  `ClubLife`'s `ReduceMotion` names (Kit.Settings), as the rest of the rig does, and holds a steady
   `VipDanceStill` glow.
