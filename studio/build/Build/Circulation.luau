@@ -270,8 +270,9 @@ end
 
 -- Every Kit.run the circulation zones build on a level ("main" or "lower": the restroom pair and the lift lobby;
 -- "stair": the cap rail), with its finish and, for a room's pieces, the room's key:
--- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list.
-function Circulation.runs(level)
+-- { { name, points, section, opts, finish, room } }. The build and the offline joint test read the same list. zF: the
+-- level's floor (default the level's own: Circulation.lobby passes another floor's).
+function Circulation.runs(level, zF)
 	local out = {}
 	local function add(name, finish, room, pts, sec, opts)
 		table.insert(out, { name = name, points = pts, section = sec, opts = opts, finish = finish, room = room })
@@ -279,7 +280,7 @@ function Circulation.runs(level)
 	if level == "stair" then
 		return Circulation.capRuns(Circulation.guardRuns())
 	end
-	local zF = zFloorOf(level)
+	zF = zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local b = level == "main" and Plan.RR_BLOCK_MAIN or Plan.RR_BLOCK_LOWER
 	local rooms = Circulation.rooms(level)
@@ -836,121 +837,222 @@ function Circulation.restrooms(f, level)
 	end
 end
 
+-- The lobby planters' finishes (Kit.LiftHall): the box in walnut with a pale stone lip
+local PLANTER = { box = F.LiftHallWalnut, lip = F.LiftHallFloor, soil = F.PlanterSoil }
+
+-- A lift hall bench (Kit.LiftHall) over plan rect r, its wall side on `wall` ("W" or "E", at the cladding's face),
+-- facing plan yaw `yaw`, on zF: two LiftHallStone plinths (Fitout.block, kicked all round) BENCH_PLINTH_W long,
+-- BENCH_SET in from the seat's ends and front, each under a LiftHallWalnut batten BENCH_BATTEN_H high; on the battens
+-- an odd number of walnut slats about SLAT_W wide, BENCH_SLAT_GAP apart, SEAT_T thick along the bench, their tops at
+-- SEAT_Z. The middle slat is the Seat (one per whole SEAT_PITCH of the bench's length), on the bench's centre line.
+local function hallBench(m, r, wall, zF, yaw)
+	local LH = Kit.LiftHall
+	assert(wall == "W" or wall == "E", "Circulation: a lobby bench stands against a side wall")
+	local out = wall == "W" and 1 or -1 -- across the bench, from its wall side toward its front
+	local back, front = r[1], r[3]
+	if wall == "E" then
+		back, front = r[3], r[1]
+	end
+	-- a plan rect from c0 to c1 across the bench (either order), y0 to y1 along it
+	local function across(c0, c1, y0, y1)
+		return { math.min(c0, c1), y0, math.max(c0, c1), y1 }
+	end
+	local zSeat = zF + Plan.SEAT_Z
+	local zSlat = zSeat - D.SEAT_T
+	local zBatten = zSlat - LH.BENCH_BATTEN_H
+	local pf = front - out * LH.BENCH_SET
+	for _, y in { { r[2] + LH.BENCH_SET, r[2] + LH.BENCH_SET + LH.BENCH_PLINTH_W },
+		{ r[4] - LH.BENCH_SET - LH.BENCH_PLINTH_W, r[4] - LH.BENCH_SET } } do
+		local q = across(back, pf, y[1], y[2])
+		Fitout.block(m, "BenchPlinth", q, zF, zBatten, F.LiftHallStone, { kick = { S = true, N = true, W = true, E = true } })
+		Kit.box(m, "BenchBatten", q[1], q[2], zBatten, q[3], q[4], zSlat, F.LiftHallWalnut)
+	end
+	local depth, gap = math.abs(front - back), LH.BENCH_SLAT_GAP
+	local n = math.floor((depth + gap) / (LH.SLAT_W + gap))
+	if n % 2 == 0 then
+		n -= 1
+	end
+	local sw = (depth - (n - 1) * gap) / n
+	local seats = math.max(1, math.floor((r[4] - r[2]) / Plan.SEAT_PITCH))
+	local len = (r[4] - r[2]) / seats
+	for k = 0, n - 1 do
+		local c0 = back + out * k * (sw + gap)
+		local c1 = c0 + out * sw
+		if k == (n - 1) / 2 then
+			for s = 1, seats do
+				Kit.boxAt(m, "Seat", (c0 + c1) / 2, r[2] + (s - 1 / 2) * len, (zSlat + zSeat) / 2, len, sw, D.SEAT_T, yaw,
+					F.LiftHallWalnut, { className = "Seat" })
+			end
+		else
+			local q = across(c0, c1, r[2], r[4])
+			Kit.box(m, "BenchSlat", q[1], q[2], zSlat, q[3], q[4], zSeat, F.LiftHallWalnut)
+		end
+	end
+	return m
+end
+
+-- A lift hall console (Kit.LiftHall) over plan rect q against the back wall (its north side), on zF, its top at zTop:
+-- a LiftHallFloor top LEDGE_T thick over q; under it, set back RECESS at the front and ends so the top casts a shadow
+-- line, a walnut end panel SLAT_D thick at each end and between them the walls' vocabulary: vertical walnut slats
+-- SLAT_W wide and SLAT_D deep at about SLAT_PITCH on a LiftHallBacking body; all on a LiftHallStone kick KICK_H high,
+-- set back KICK_D at the front and ends.
+local function hallConsole(m, q, zF, zTop)
+	local LH = Kit.LiftHall
+	local zKick, zBody = zF + D.KICK_H, zTop - D.LEDGE_T
+	local k = D.KICK_D
+	Kit.box(m, "ConsoleKick", q[1] + k, q[2] + k, zF, q[3] - k, q[4], zKick, F.LiftHallStone)
+	local x0, x1, yf = q[1] + D.RECESS, q[3] - D.RECESS, q[2] + D.RECESS
+	Kit.box(m, "ConsoleEnd", x0, yf, zKick, x0 + LH.SLAT_D, q[4], zBody, F.LiftHallWalnut)
+	Kit.box(m, "ConsoleEnd", x1 - LH.SLAT_D, yf, zKick, x1, q[4], zBody, F.LiftHallWalnut)
+	local a0, a1 = x0 + LH.SLAT_D, x1 - LH.SLAT_D
+	Kit.box(m, "ConsoleBody", a0, yf + LH.SLAT_D, zKick, a1, q[4], zBody, F.LiftHallBacking)
+	local n = math.max(1, math.round((a1 - a0) / LH.SLAT_PITCH))
+	local pitch, h = (a1 - a0) / n, LH.SLAT_W / 2
+	for i = 1, n do
+		local a = a0 + (i - 1 / 2) * pitch
+		Kit.box(m, "ConsoleSlat", a - h, yf, zKick, a + h, yf + LH.SLAT_D, zBody, F.LiftHallWalnut)
+	end
+	Kit.box(m, "ConsoleTop", q[1], q[2], zBody, q[3], q[4], zTop, F.LiftHallFloor)
+	return m
+end
+
+-- A moon jar (Kit.LiftHall) standing on z at plan (x, y): a LiftHallJar ball JAR_D across on a foot ring JAR_FOOT of
+-- it across and JAR_FOOT_H high, sunk so its surface meets the ring's rim; a neck JAR_MOUTH of it across rising
+-- JAR_NECK_H from where it meets the ball, a lip JAR_LIP proud round its top and the mouth's dark inside a
+-- COPLANAR_SET over the lip, inside the roll. Decor. Returns its top.
+local function moonJar(m, x, y, z)
+	local LH = Kit.LiftHall
+	local rb = LH.JAR_D / 2
+	local rf, rm = rb * LH.JAR_FOOT, rb * LH.JAR_MOUTH
+	local zFoot = z + LH.JAR_FOOT_H
+	Kit.cylinder(m, "JarFoot", x, y, z, zFoot, rf, F.LiftHallJar, DECOR)
+	local zc = zFoot - (rb - math.sqrt(rb * rb - rf * rf)) + rb
+	local body = Instance.new("Part")
+	body.Name = "Jar"
+	body.Shape = Enum.PartType.Ball
+	body.Size = Vector3.new(LH.JAR_D, LH.JAR_D, LH.JAR_D)
+	body.CFrame = CFrame.new(Kit.world(x, y, zc))
+	Kit.finish(body, F.LiftHallJar, DECOR)
+	body.Parent = m
+	local zNeck = zc + math.sqrt(rb * rb - rm * rm)
+	local zLip = zNeck + LH.JAR_NECK_H
+	Kit.cylinder(m, "JarNeck", x, y, zNeck, zLip - LH.JAR_LIP_H, rm, F.LiftHallJar, DECOR)
+	Kit.cylinder(m, "JarLip", x, y, zLip - LH.JAR_LIP_H, zLip, rm + LH.JAR_LIP, F.LiftHallJar, DECOR)
+	Kit.cylinder(m, "JarMouth", x, y, zLip, zLip + D.COPLANAR_SET, rm - LH.JAR_LIP, F.LiftHallJarMouth, DECOR)
+	return zLip + D.COPLANAR_SET
+end
+
+-- A planter's bamboo (Kit.LiftHall.BAMBOO), the i'th lobby piece's, on the soil at zSoil round plan (cx, cy), the
+-- soil hw across half: `culms` upright LiftHallBamboo culms `trunk` square (Kit.segment), evenly round a ring `ring`
+-- of hw out from the centre, each `height` tall less up to `vary` of it (Random, `seed` + i); on each `tufts` Foliage
+-- tufts `leaf` square, the first on its tip, the rest `tuftStep` of its height apart down it, to alternate sides
+-- across the ring. All decor. Upright, the culms stay parallel and clear of one another (the joints audit's apart).
+local function bamboo(m, i, cx, cy, zSoil, hw)
+	local b = Kit.LiftHall.BAMBOO
+	local rng = Random.new(b.seed + i)
+	for k = 1, b.culms do
+		local hd = TURN * (k - 1) / b.culms
+		local ux, uy = math.cos(hd), math.sin(hd)
+		local x, y = cx + b.ring * hw * ux, cy + b.ring * hw * uy
+		local h = b.height * (1 - b.vary * rng:NextNumber(0, 1))
+		Kit.segment(m, "Culm", x, y, zSoil, x, y, zSoil + h, b.trunk, F.LiftHallBamboo, DECOR)
+		for j = 0, b.tufts - 1 do
+			local side = j == 0 and 0 or (j % 2 == 1 and 1 or -1) * b.leaf / 2
+			Kit.boxAt(m, "Leaves", x - uy * side, y + ux * side, zSoil + h * (1 - j * b.tuftStep), b.leaf, b.leaf, b.leaf,
+				math.deg(hd), P.Foliage, DECOR)
+		end
+	end
+	return m
+end
+
 -- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), the benches, the console with
--- flowers, the planters, the directory and the floor number with their spots (Kit.LiftHall: the vase, each planter,
--- the floor number); on the main floor also the fire stair's plate and exit sign, and the house's signs outside the
--- lobby (Circulation.signs). The call panels and displays at the doors are LiftBuild's. No restroom sign and no menu
--- at the lift portal (brief 08 item 26).
-function Circulation.lobby(f, level)
-	local zF = zFloorOf(level)
+-- its moon jar, the planters with bamboo, the directory and the floor number with their spots (Kit.LiftHall: the jar,
+-- each planter, the floor number); on the main floor also the fire stair's plate and exit sign, and the house's signs
+-- outside the lobby (Circulation.signs). The call panels and displays at the doors are LiftBuild's. No restroom sign
+-- and no menu at the lift portal (brief 08 item 26).
+-- at (optional): the same lobby on another floor (the ground district's G lobby, laid out as the lower floor's):
+-- { zF = its floor, plate = {ko, en} (the floor number plate's two lines) }.
+function Circulation.lobby(f, level, at)
+	local zF = at and at.zF or zFloorOf(level)
 	local zCeil = zF + Plan.LOBBY_H
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local floorNo = level == "main" and D.FLOOR_NUMBER_MAIN or D.FLOOR_NUMBER_LOWER
 	local m, flush = Kit.chunk("LiftFrames")
-	for _, r in named(Circulation.runs(level), "LiftFrame") do
+	for _, r in named(Circulation.runs(level, zF), "LiftFrame") do
 		build(m, r)
 	end
 	Kit.structural(m)
 	flush(f)
-	-- benches, the console with its flowers, the planters
+	-- benches, the console with its moon jar, the planters: each on its plan rect with its wall sides at the
+	-- cladding's face (Kit.LiftHall.CLAD_D) and its front where the rect puts it (the lift riders' clearance)
+	local LH = Kit.LiftHall
+	local function clad(r)
+		return {
+			r[1] == lx0 and lx0 + LH.CLAD_D or r[1],
+			r[2],
+			r[3] == lx1 and lx1 - LH.CLAD_D or r[3],
+			r[4] == ly1 and ly1 - LH.CLAD_D or r[4],
+		}
+	end
+	local zJar
 	for i, piece in Circulation.lobbyPieces(level) do
 		local r = piece.rect
 		m, flush = Kit.chunk("Lobby_" .. piece.name .. i)
 		if piece.name == "bench" then
-			Fitout.bench(m, r, zF, zF + Plan.SEAT_Z, FACING[piece.face], F.LobbyBench)
+			hallBench(m, clad(r), piece.face == "E" and "W" or "E", zF, FACING[piece.face])
 		elseif piece.name == "console" then
+			-- its back at the cladding's face: LH.CONSOLE_D deep, its front on the plan's line
+			local q = { r[1], r[4] - LH.CLAD_D - LH.CONSOLE_D, r[3], r[4] - LH.CLAD_D }
+			assert(math.abs(q[2] - r[2]) < D.COPLANAR_TOL, "Circulation.lobby: the console's front left the plan's line")
 			local zTop = zF + D.CONSOLE_Z
-			Fitout.block(
-				m,
-				"Console",
-				r,
-				zF,
-				zTop,
-				F.LobbyConsole,
-				{ kick = { S = true, W = true, E = true }, brass = "S" }
-			)
-			-- the vase at the console's west end, its blooms over the top and clear of the floor number plate,
-			-- which hangs over the console's middle (brief 08 item 31: the flowers covered it)
-			local reach = math.sin(math.rad(D.FLOWER_LEAN)) * D.FLOWER_STEM_L + D.FLOWER_BLOOM / 2
-			local cx, cy = r[1] + math.max(D.CONSOLE_VASE_W / 2, reach), (r[2] + r[4]) / 2
-			assert(cx + reach < (r[1] + r[3]) / 2 - D.SIGN_W / 2,
-				"Circulation.lobby: the console's flowers would stand in front of the floor number plate")
-			local hv = D.CONSOLE_VASE_W / 2
-			Kit.box(m, "Vase", cx - hv, cy - hv, zTop, cx + hv, cy + hv, zTop + D.CONSOLE_VASE_H, F.Vase, DECOR)
-			Kit.LiftHall.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + Kit.LiftHall.MOUNT_Z))
-			local zs = zTop + D.CONSOLE_VASE_H
-			local lean = math.rad(D.FLOWER_LEAN)
-			for k = 1, D.FLOWER_STEMS do
-				local hd = TURN * (k - 1) / D.FLOWER_STEMS
-				local ex = cx + math.sin(lean) * math.cos(hd) * D.FLOWER_STEM_L
-				local ey = cy + math.sin(lean) * math.sin(hd) * D.FLOWER_STEM_L
-				local ez = zs + math.cos(lean) * D.FLOWER_STEM_L
-				-- round stems (plants are organic), from the vase's middle out through its mouth
-				Kit.tube(
-					m,
-					"Stem",
-					cx,
-					cy,
-					zTop + D.CONSOLE_VASE_H / 2,
-					ex,
-					ey,
-					ez,
-					D.FLOWER_STEM_T / 2,
-					F.FlowerStem,
-					DECOR
-				)
-				Kit.boxAt(
-					m,
-					"Bloom",
-					ex,
-					ey,
-					ez,
-					D.FLOWER_BLOOM,
-					D.FLOWER_BLOOM,
-					D.FLOWER_BLOOM,
-					0,
-					F.FlowerBloom,
-					DECOR
-				)
-			end
+			hallConsole(m, q, zF, zTop)
+			-- the moon jar on the top's middle, under the floor number plate (and, on the MoonFloors, the moon)
+			local cx, cy = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+			zJar = moonJar(m, cx, cy, zTop)
+			LH.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
 		else
-			-- a clipped box shrub on the planter's soil, as wide as the soil
-			local zSoil = Fitout.planter(m, r, zF, { box = F.PlanterBox, lip = F.PlanterLip, soil = F.PlanterSoil })
-			local q = inset(r, D.PLANTER_WALL)
-			Kit.box(m, "Shrub", q[1], q[2], zSoil, q[3], q[4], zSoil + D.LOBBY_PLANT_H, P.Foliage, DECOR)
-			Kit.LiftHall.spot(m, "LiftPlanterSpot", Kit.world((r[1] + r[3]) / 2, (r[2] + r[4]) / 2, zF + Kit.LiftHall.MOUNT_Z))
+			local q = clad(r)
+			local zSoil = Fitout.planter(m, q, zF, PLANTER)
+			local cx, cy = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+			bamboo(m, i, cx, cy, zSoil, math.min(q[3] - q[1], q[4] - q[2]) / 2 - D.PLANTER_WALL)
+			LH.spot(m, "LiftPlanterSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
 		end
 		flush(f)
 	end
 	-- the lobby's signs
 	m, flush = Kit.chunk("LobbySigns")
 	local cd = Plan.CORE_DOOR
-	-- the directory on the south wall west of the core door, facing the spawn
-	sign(m, "Directory", "x", (lx0 + cd[1]) / 2, ly0, 1, zF + D.PLAQUE_Z, D.SIGN_WIDE_W, TEXT.directory, D.SIGN_LINE)
-	-- the floor number on the back wall over the console
+	-- the directory on the south wall's cladding west of the core door, facing the spawn
+	sign(m, "Directory", "x", (lx0 + cd[1]) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, D.SIGN_WIDE_W, TEXT.directory,
+		D.SIGN_LINE)
+	-- the floor number over the console, on the hanji panel's frame (the back wall's cladding face)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then
 			local r = piece.rect
-			sign(
+			local plate = sign(
 				m,
 				"FloorNumber",
 				"x",
 				(r[1] + r[3]) / 2,
-				ly1,
+				ly1 - LH.CLAD_D,
 				-1,
 				zF + D.WORDMARK_CORE_Z,
 				D.SIGN_W,
-				floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo),
+				at and at.plate and (at.plate[1] .. "\n" .. at.plate[2]) or (floorName(floorNo) .. "\nFLOOR " .. tostring(floorNo)),
 				D.FLOOR_SIGN_LINE
 			)
+			-- the moon jar under it stays below the plate
+			assert(zJar < zF + D.WORDMARK_CORE_Z - plate.Size.Y / 2,
+				"Circulation.lobby: the console's moon jar would stand in front of the floor number plate")
 			-- its spot (Kit.LiftHall): on the ceiling SIGN_SET out from the plate's face, aimed at the plate's middle
-			local a, face = (r[1] + r[3]) / 2, ly1 - D.SIGN_T
-			Kit.LiftHall.spot(m, "LiftSignSpot", Kit.world(a, face - Kit.LiftHall.SIGN_SET, zF + Kit.LiftHall.MOUNT_Z),
+			local a, face = (r[1] + r[3]) / 2, ly1 - LH.CLAD_D - D.SIGN_T
+			LH.spot(m, "LiftSignSpot", Kit.world(a, face - LH.SIGN_SET, zF + LH.MOUNT_Z),
 				Kit.world(a, face, zF + D.WORDMARK_CORE_Z))
 		end
 	end
 	if level == "main" then
-		-- the fire stair's door: its plate on the closed leaf's lobby face, the exit sign over it on the back wall
+		-- the fire stair's door: its plate on the closed leaf's lobby face (the cladding stops round the door), the
+		-- exit sign over it on the back wall's cladding
 		local fd = Plan.FIRE_DOOR_MAIN
 		local fa = (fd[1] + fd[2]) / 2
 		sign(
@@ -965,7 +1067,7 @@ function Circulation.lobby(f, level)
 			TEXT.fireStair,
 			D.SIGN_LINE
 		)
-		exitSign(m, "x", fa, ly1, -1, zF + Plan.DOOR_H + D.SIGN_OVER_HEAD)
+		exitSign(m, "x", fa, ly1 - LH.CLAD_D, -1, zF + Plan.DOOR_H + D.SIGN_OVER_HEAD)
 	end
 	flush(f)
 	if level == "main" then
