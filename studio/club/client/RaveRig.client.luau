@@ -325,7 +325,7 @@ local function cones(on: boolean)
 			local k = e.place
 			bus.heads[e.index] = state.coneG[k]
 			bus.headWhite[e.index] = not (wash and state.coneAccent[k])
-			if e.vip and ledge then
+			if not C.Aim or e.vip and ledge then
 				bus.aim[e.index] = nil
 			else
 				local y = state.coneDown[k] and floor or floor + C.Air * (e.pos.Y - floor)
@@ -337,7 +337,13 @@ local function cones(on: boolean)
 			bus.pars[e.lens] = state.coneG[e.place]
 			bus.parWhite[e.lens] = not (wash and state.coneAccent[e.place])
 		end
-		bus.shaft, bus.speed, bus.open, bus.openRange = C.Shaft, state.coneL.Speed, C.Open, C.Open
+		bus.shaft = C.Shaft
+		-- with Aim off the heads keep ClubRig's own speed and cone opening as well as its aim
+		if C.Aim then
+			bus.speed, bus.open, bus.openRange = state.coneL.Speed, C.Open, C.Open
+		else
+			bus.speed, bus.open, bus.openRange = nil, nil, nil
+		end
 		bus.active = true
 	elseif bus.active then
 		bus.active = false

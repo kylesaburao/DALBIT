@@ -535,7 +535,7 @@ RunService.RenderStepped:Connect(function(dt)
 	table.clear(frames)
 	local headFlash = headFlash * raveBoost -- rave hook
 	local openAll = open -- rave hook
-	if cones then open = cones.open end -- rave hook
+	if cones and cones.open then open = cones.open end -- rave hook
 	for i, e in heads do
 		local washColor, lensColor = washColor, lensColor -- rave hook
 		if cones and cones.headWhite[e.index] then washColor, lensColor = white, lensWhite end -- rave hook
@@ -563,7 +563,7 @@ RunService.RenderStepped:Connect(function(dt)
 				phi, theta = phi2, -theta
 			end
 			local vp, vt = panSpeed * speed * dt, tiltSpeed * speed * dt
-			if cones then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
+			if cones and cones.speed then vp, vt = panSpeed * cones.speed * dt, tiltSpeed * cones.speed * dt end -- rave hook
 			if calmCap then vp, vt = math.min(vp, panSpeed * calmCap * dt), math.min(vt, tiltSpeed * calmCap * dt) end -- rave hook
 			e.phi = wrap(e.phi + math.clamp(wrap(phi - e.phi) * ease, -vp, vp))
 			e.theta += math.clamp((theta - e.theta) * ease, -vt, vt)
@@ -592,9 +592,9 @@ RunService.RenderStepped:Connect(function(dt)
 		if e.light then
 			e.light.Brightness = headBright * on
 			e.light.Angle = washAngle + (burstAngle - washAngle) * open
-			if cones then open = cones.openRange end -- rave hook
+			if cones and cones.openRange then open = cones.openRange end -- rave hook
 			e.light.Range = washRange + (headRange - washRange) * open
-			if cones then open = cones.open end -- rave hook
+			if cones and cones.open then open = cones.open end -- rave hook
 			e.light.Color = flash and white or washColor
 		end
 		if e.lens then
