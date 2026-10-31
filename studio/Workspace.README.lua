@@ -1559,6 +1559,15 @@ does not build them, so the Building snapshot is unchanged.
         the reason warned). A walker making progress is never set onto
         anything. Hina rotates her DJ loops and reactions at the console.
         The dancers are a fixed cast at every crowd level.
+  VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
+        dance on the VIP ledge's open floor all the time and never sit:
+        spots on the SpotSpacing grid over Kit.ClubLife.VipFloor (plan
+        x 168-204, y 101.5-116.4, between the booths' fronts and the
+        rail stools, each with its approach room), outside VipLane (x
+        184-194, the walk in from the rail's gap) and VipClear from any
+        VIP seat's approach; claimed, drifted between and walked back to
+        as the pit's are. During the club event VipEventDancers more come.
+        b3's lit floor inlay will replace VipFloor.
   Club event   ServerStorage.DalbitClub: Event (boolean, the staff's event
         mode sets it) and EventDancers (the event-only dancers alive,
         Life's count). While Event is true every dancer and club guest

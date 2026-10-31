@@ -100,6 +100,7 @@ local CFG = {
 	Crowd = { default = "Normal" },
 	CrowdScale = { Low = 0.5, Normal = 1, Busy = 1.4 },
 	EventDancers = 12,
+	VipEventDancers = 3,
 	EventGap = { 3, 6 },
 	EventItinerary = "Eclipse",
 	ArrivalGap = { 20, 40 },
@@ -465,9 +466,9 @@ test("Population: a lower level stops arrivals and sends nobody home till the ho
 	truthy(a ~= nil, "Busy: room for 32 more, an arrival")
 end)
 
-test("Population: event parties come EventGap apart till EventDancers are in, only while the event is on", function()
+test("Population: event parties come EventGap apart, the VIP floor's first, only while the event is on", function()
 	local st = Population.new(0)
-	local ev = { event = false, extras = 0, canSeat = function()
+	local ev = { event = false, extras = 0, vipExtras = 0, canSeat = function()
 		return true
 	end }
 	local r = rngOf(9)
@@ -477,35 +478,47 @@ test("Population: event parties come EventGap apart till EventDancers are in, on
 	truthy(a ~= nil, "the event on: at once")
 	eq(#a.itinerary, 1)
 	eq(a.itinerary[1], "Eclipse", "the club alone")
+	eq(a.vip, true, "the VIP floor's first")
+	truthy(a.size <= 3, "no more than the VIP floor wants")
 	truthy(st.nextEvent >= 3 and st.nextEvent <= 6, "the next within EventGap")
 	eq(Population.eventArrival(st, ev, 2, CFG, r), nil, "not before the gap")
-	-- fill to EventDancers, counting what each brings
-	local total, now = a.size, 0
+	-- fill both, counting what each brings
+	local vip, pit, now = a.size, 0, 0
 	for _ = 1, 50 do
 		now += 6
-		ev.extras = total
+		ev.extras, ev.vipExtras = pit, vip
 		local b = Population.eventArrival(st, ev, now, CFG, r)
-		if b then
-			total += b.size
+		if b and b.vip then
+			vip += b.size
+		elseif b then
+			truthy(vip == CFG.VipEventDancers, "the pit only once the VIP floor is full")
+			pit += b.size
 		end
 	end
-	eq(total, CFG.EventDancers, "exactly EventDancers, never over")
+	eq(vip, CFG.VipEventDancers, "exactly VipEventDancers on the VIP floor")
+	eq(pit, CFG.EventDancers, "exactly EventDancers in the pit, never over")
 	ev.extras = 11
 	local one = Population.eventArrival(st, ev, now + 100, CFG, fixed(0.99))
-	truthy(one and one.size == 1, "one wanted: a single")
+	truthy(one and one.size == 1 and not one.vip, "one wanted in the pit: a single")
 	ev.extras = 12
 	eq(Population.eventArrival(st, ev, now + 200, CFG, r), nil, "full")
 	eq(st.nextEvent, now + 200 + CFG.RetryGap, "retry soon")
-	ev.extras = 0
+	-- the VIP floor wants two but has no room: the pit is filled meanwhile
+	ev.extras, ev.vipExtras = 0, 1
+	ev.canSeat = function(_, _, isVip)
+		return not isVip
+	end
+	local c = Population.eventArrival(st, ev, now + 300, CFG, r)
+	truthy(c and not c.vip, "no room on the VIP floor: the pit's")
 	ev.canSeat = function()
 		return false
 	end
-	eq(Population.eventArrival(st, ev, now + 300, CFG, r), nil, "no pit spots: none")
+	eq(Population.eventArrival(st, ev, now + 400, CFG, r), nil, "no spots anywhere: none")
 	ev.event = false
 	ev.canSeat = function()
 		return true
 	end
-	eq(Population.eventArrival(st, ev, now + 400, CFG, r), nil, "the event over: none")
+	eq(Population.eventArrival(st, ev, now + 500, CFG, r), nil, "the event over: none")
 end)
 
 test("Population: leavers by zone first, then the excess, furthest into the stay first", function()

@@ -11,6 +11,17 @@
 --   ClubSpots.grid(rect, inset, spacing) -- plan points { x, y } on the grid inside rect's oval, in spot order
 --   ClubSpots.spots(plan, world, cfg)   -- the spots as world points, world(x, y, z) for each grid point on the pit floor
 --   ClubSpots.key(i)                    -- spot i's key in Claims
+-- The VIP floor (phase 5q): ECLIPSE's VIP ledge's open floor between its booths and its rail stools, a small dancing
+-- platform. Its spots are on a SpotSpacing grid over cfg.VipFloor (a plan rect of spot centres, Kit.ClubLife's, from
+-- Plan's VIP data), row by row from the south (plan y), each row from the west, skipping the columns inside cfg.VipLane
+-- (the players' walk from the ledge's gap in the rail), on the ledge's top (Z_LOWER plus VIP_RISE); keyed "Vip:" ..
+-- index in that order. The runtime drops those within cfg.VipClear of a seat's approach (clearOf).
+--
+--   ClubSpots.vipGrid(rect, lane, spacing) -- plan points { x, y } on the grid over rect, outside lane { x0, x1 }
+--   ClubSpots.vipSpots(plan, world, cfg)   -- the VIP spots as world points
+--   ClubSpots.vipKey(i)                    -- VIP spot i's key in Claims
+--   ClubSpots.clearOf(points, avoid, gap)  -- { [i] = true } for the points (with X and Z) further than gap across
+--                                          -- the floor from every avoid point
 -- Mirror of studio/npc/ClubSpots.luau in the project folder.
 local ClubSpots = {}
 
@@ -52,6 +63,53 @@ end
 
 function ClubSpots.key(i: number): string
 	return "Pit:" .. i
+end
+
+function ClubSpots.vipGrid(rect: { number }, lane: { number }, spacing: number): { { number } }
+	local out = {}
+	local y = rect[2]
+	while y <= rect[4] do
+		local x = rect[1]
+		while x <= rect[3] do
+			if x <= lane[1] or x >= lane[2] then
+				table.insert(out, { x, y })
+			end
+			x += spacing
+		end
+		y += spacing
+	end
+	return out
+end
+
+function ClubSpots.vipSpots(plan, world: (number, number, number) -> any, cfg): { any }
+	local z = plan.Z_LOWER + plan.VIP_RISE
+	local out = {}
+	for _, p in ClubSpots.vipGrid(cfg.VipFloor, cfg.VipLane, cfg.SpotSpacing) do
+		table.insert(out, world(p[1], p[2], z))
+	end
+	return out
+end
+
+function ClubSpots.vipKey(i: number): string
+	return "Vip:" .. i
+end
+
+function ClubSpots.clearOf(points: { any }, avoid: { any }, gap: number): { [number]: boolean }
+	local out = {}
+	for i, p in points do
+		local clear = true
+		for _, a in avoid do
+			local dx, dz = p.X - a.X, p.Z - a.Z
+			if dx * dx + dz * dz <= gap * gap then
+				clear = false
+				break
+			end
+		end
+		if clear then
+			out[i] = true
+		end
+	end
+	return out
 end
 
 return ClubSpots

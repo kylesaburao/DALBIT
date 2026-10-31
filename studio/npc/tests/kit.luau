@@ -58,6 +58,7 @@ script = { Parent = { Plan = "./Plan" } }
 -- END STUBS
 
 local HouseLookData = require("../HouseLookData")
+local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 
 local okKit, Kit = pcall(require, "./.kitcheck/Kit")
@@ -392,6 +393,7 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
 		"WalkBackReach", "DriftTimeout", "SettleTime", "Event", "EventDancers", "EventGap", "EventItinerary",
+		"VipEventDancers", "VipFloor", "VipLane", "VipClear",
 	}
 	for _, name in shared do
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
@@ -418,6 +420,18 @@ test("the club event: its parties go to club venues, its dancers and gap are set
 	for _, key in { "folder", "event", "count" } do
 		truthy(type(CL.Event[key]) == "string", "Kit.ClubLife.Event." .. key .. " is a name")
 	end
+end)
+
+test("the VIP floor: on the VIP ledge, its lane over the rail's gap, room for its dancers", function()
+	local Plan = require("./.kitcheck/Plan")
+	local f, v, lane = CL.VipFloor, Plan.VIP_LEDGE, CL.VipLane
+	truthy(f[1] > v[1] and f[3] < v[3] and f[2] > v[2] and f[4] < v[4], "VipFloor inside VIP_LEDGE")
+	truthy(f[1] < f[3] and f[2] < f[4], "VipFloor a rect")
+	truthy(lane[1] < Plan.VIP_GAP[1] and lane[2] > Plan.VIP_GAP[2], "VipLane covers VIP_GAP")
+	local spots = ClubSpots.vipSpots(Plan, function(x, y, z)
+		return { x, y, z }
+	end, CL)
+	truthy(#spots >= CL.VipDancers + CL.VipEventDancers, "spots for the VIP dancers and the event's: " .. #spots)
 end)
 
 test("the NPCs walk at their walking paces: each under RunSpeed, and the walk and run both have ids", function()
