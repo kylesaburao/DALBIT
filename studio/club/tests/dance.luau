@@ -64,7 +64,7 @@ local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 		gain = CL.LockGain,
 		clamp = CL.LockClamp,
 		tolerance = CL.LockTolerance,
-		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay },
+		bounce = { depth = CL.BounceDepth, attack = CL.BounceAttack, decay = CL.BounceDecay, skip = CL.BounceSkip },
 		now = function()
 			return now
 		end,
@@ -421,7 +421,7 @@ test("double time on the slider: a double-time move offers half, its cycle and d
 	eq(table.concat(DanceTempo.scales("Quick", 120), ","), "0.5,1", "Quick's double time past MaxRate: dropped")
 end)
 
-test("the bounce: deepest on the beat, easing in before and out after, zero for an airborne move", function()
+test("the bounce: deepest on the beat, easing in before and out after, zero for an airborne move or a deck loop", function()
 	useTempo(DanceBeats, CL.TempoFold, CL.HardCycle)
 	local bpm, downbeat = 150, 1.5
 	local beat = 60 / bpm
@@ -436,7 +436,12 @@ test("the bounce: deepest on the beat, easing in before and out after, zero for 
 		end
 		near(DanceTempo.dip("Jump", bpm, t, downbeat), 0, "Jump (airborne)")
 		near(DanceTempo.dip("Jumpstyle", bpm, t, downbeat), 0, "Jumpstyle (airborne)")
+		for _, name in CL.BounceSkip do
+			near(DanceTempo.dip(name, bpm, t, downbeat), 0, name .. " (BounceSkip)")
+		end
 	end
+	near(DanceTempo.dip("DjHandsUp", bpm, downbeat + 3 * beat, downbeat), CL.BounceDepth, "a DJ off the decks bounces")
+	eq(CL.Client.BounceSkip, table.concat(CL.BounceSkip, ","), "published for the clients")
 	truthy(DanceTempo.dip("Hakken", bpm, downbeat + 3 * beat - CL.BounceAttack * beat / 2, downbeat) > 0, "no ease in")
 	near(DanceTempo.dip("Hakken", bpm, downbeat + (3 + (1 - CL.BounceAttack)) * beat, downbeat), 0,
 		"rests where the ease in starts")
