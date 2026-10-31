@@ -42,15 +42,17 @@
 -- two B2B DJs (ClubLooks.B2B) come in at the booth's hype spots and the three share the booth in turn, Hina first:
 -- the primary stands at the deck (Hina's spot) and plays the DJ loops; the others dance the club's Dances there,
 -- react to the crowd, and play DropMove on each drop; the primary hands over every HandoverPhrases phrases (B2B's
--- grid on the playing track's cue map, or NominalBpm with no map) or at a track change, round-robin, the two walking
+-- grid on the playing track's published tempo, cue map or NominalBpm) or at a track change, round-robin, the two walking
 -- past each other on the booth's two lanes; now and then (StintChance every StintGap) a hype DJ stands in beside
 -- the primary on its side for StintTime, playing StintMove. When the event ends any stint ends, Hina takes the deck
 -- back, and the B2B DJs hype on until no player is in the club (Kit.clubBox), then are removed: the booth has no
 -- door of its own, so nobody sees them go. Each DJ model carries DjRole (Kit.ClubLife.Client) for the clients.
--- The drop signal: ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, a BindableEvent fired (track key, cue
--- time) on each drop entry of the playing track's cue map, stepped each Tick at the ECLIPSE player's place in its
--- track (Track, TrackStart, PausedAt; Transport.at); a track with no map fires none (the loudness detector runs on the
--- clients only). ReplicatedStorage.ClubLife's ServerDrops is true while the playing track has a map.
+-- The drop signal: ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, a BindableEvent this script alone fires,
+-- once per cue entry of the playing ECLIPSE track's map (Kit.ClubLife.Cues) as its time passes, with { track, kind,
+-- time, peak } (CueClock steps the map each Tick at the player's place in its track: Track, TrackStart, PausedAt;
+-- a track change or a seek resets it); a track with an empty map fires nothing. The hype DJs' drop move listens; the
+-- B2B's track changes are the same clock's. A track's tempo for the B2B is its <TempoAttribute><key> BPM on
+-- ReplicatedStorage.ClubLife when published, else its map's or NominalBpm.
 --
 -- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
 -- player walking into one pushes it a little; FallingDown and Ragdoll are off, so a push never topples one. A sitter is
@@ -80,6 +82,7 @@ local Plan = require(DalbitBuild:WaitForChild("Plan"))
 local ClubLooks = require(script.Parent:WaitForChild("ClubLooks"))
 local EventLooks = require(script.Parent:WaitForChild("EventLooks"))
 local B2B = require(script.Parent:WaitForChild("B2B"))
+local CueClock = require(script.Parent:WaitForChild("CueClock"))
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
@@ -602,6 +605,7 @@ end
 
 -- ---------------------------------------------------------------- the DJs
 local CL = C.Client
+local SECONDS_A_MINUTE = 60 -- a BPM's minute, for a beat period
 local PRIMARY, HYPE, STINT = CL.DjPrimary, CL.DjHype, CL.DjStint
 
 local function setRole(npc, role)
@@ -771,7 +775,8 @@ local function handover(to)
 end
 
 -- the ECLIPSE set's player (Kit.ClubLife.SoundZone's, named by its playlist's first key), found again after a
--- Building swap; and where its track is: key, seconds into it (Transport.at), its length (0 until loaded), paused
+-- Building swap; and where its track is: key, seconds into it (Transport.at: GetServerTimeNow() - TrackStart, or
+-- PausedAt while paused), the server time, whether paused, and its length (0 until loaded)
 local SOUND_ZONE = C.SoundZone
 local function music()
 	local b = dalbit:FindFirstChild("Building")
@@ -783,50 +788,54 @@ local function music()
 		return nil
 	end
 	local paused = p:GetAttribute("PausedAt")
-	return key, Transport.at(start, paused, workspace:GetServerTimeNow()), p.TimeLength, paused ~= nil
+	local now = workspace:GetServerTimeNow()
+	return key, Transport.at(start, paused, now), now, paused ~= nil, p.TimeLength
 end
 
+-- a track's cues (Kit.ClubLife.Cues, parsed once per key; an unknown or empty map has none)
+local parsed = {}
 local function cuesOf(key)
-	return (ClubCues.parse(C.Cues[key]))
+	if not parsed[key] then
+		parsed[key] = (ClubCues.parse(C.Cues[key]))
+	end
+	return parsed[key]
 end
 
--- the drop signal: each Tick the playing track's cue map (Kit.ClubLife.Cues) is stepped at its position (ClubCues,
--- as ClubRig steps it on each client); each drop entry reached fires dropSignal (track key, cue time). The client
--- value ServerDrops says whether the track has a map, so ClubShake leaves the hype DJs' drop move to the server.
+-- the drop signal (Kit.ClubLife.DropSignal): each Tick the cue clock (CueClock) takes the playing track's cues
+-- whose time this tick passed, and the signal fires once for each, in time order, with
+-- { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its seconds, peak = a
+-- drop's peak flag, false for the rest }. A track with an empty map fires nothing.
 local function dropLoop()
-	local reader = ClubCues.new(warn)
-	local prev, lastNow = nil, nil
+	local clock = CueClock.new()
 	while script.Parent do
-		local key, pos, _, paused = music()
-		local now = workspace:GetServerTimeNow()
+		local key, pos, now, paused = music()
 		if key then
-			local map = C.Cues[key]
-			local dt = (paused or not lastNow) and 0 or now - lastNow
-			local _, due = ClubCues.step(reader, key, map, pos, prev, dt, 0, CL.SeekJump, CL.CuePeakWindow)
-			local first = reader.due - #due
-			for i, kind in due do
-				if kind == "drop" then
-					dropSignal:Fire(key, reader.cues[first + i - 1].t)
-				end
+			for _, cue in (CueClock.step(clock, key, pos, now, paused, cuesOf(key), CL.SeekJump)) do
+				dropSignal:Fire({ track = key, kind = cue.kind, time = cue.t, peak = cue.peak == true })
 			end
-			config:SetAttribute("ServerDrops", map ~= nil and map ~= "")
-			prev = pos
-		else
-			prev = nil
 		end
-		lastNow = now
 		task.wait(C.Tick)
 	end
 end
 
--- a hype DJ plays its drop move on each drop the server hears
-dropSignal.Event:Connect(function()
+-- a hype DJ plays its drop move on each drop
+dropSignal.Event:Connect(function(cue)
+	if type(cue) ~= "table" or cue.kind ~= "drop" then
+		return
+	end
 	for _, d in djs do
 		if d.role == HYPE and not d.moving and d.dropTrack then
 			d.dropTrack:Play(C.Fade)
 		end
 	end
 end)
+
+-- a track's beat period for B2B: its published tempo (the BPM attribute <TempoAttribute><key> on
+-- ReplicatedStorage.ClubLife) when there is one, else nil (B2B takes it from the cue map, or NominalBpm)
+local function beatOf(key)
+	local bpm = config:GetAttribute(C.TempoAttribute .. key)
+	return if type(bpm) == "number" and bpm > 0 then SECONDS_A_MINUTE / bpm else nil
+end
 
 -- no player's character in the club (Kit.clubBox, the vestibule included): nobody sees the booth
 local function clubUnseen()
@@ -880,7 +889,8 @@ end
 -- schedule was made; now and then (StintChance at each StintGap) a hype DJ stands in beside the primary for StintTime.
 -- Off the event: any stint ends, Hina takes the deck back, and the B2B DJs are removed once nobody is in the club.
 local function b2bLoop(b2bLooks)
-	local track = nil -- { key, pos, times, base } for the playing track
+	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
+	local track = nil -- { key, times, base } for the playing track
 	local nextStint = 0
 	while script.Parent do
 		if eventOn then
@@ -889,18 +899,18 @@ local function b2bLoop(b2bLooks)
 				spawnB2B(b2bLooks)
 				nextStint = os.clock() + rng:NextNumber(B.StintGap[1], B.StintGap[2])
 			end
-			local key, pos, length = music()
+			local key, pos, now, paused, length = music()
 			local n = #djs
 			if key and n > 1 then
-				if not track or key ~= track.key or pos < track.pos - CL.SeekJump then
-					if track then
+				local _, change = CueClock.step(clock, key, pos, now, paused, {}, CL.SeekJump)
+				if change or not track then
+					if change == "new" and track then
 						handover(B2B.nextPrimary(primary, n))
 					end
-					track = { key = key, pos = pos, times = nil, base = primary }
+					track = { key = key, times = nil, base = primary }
 				end
-				track.pos = pos
 				if not track.times and length > 0 then
-					track.times = B2B.handovers(length, cuesOf(key), nil, B)
+					track.times = B2B.handovers(length, cuesOf(key), beatOf(key), B)
 					-- the primary now is the one at pos: the schedule's base is that many handovers back
 					track.base = (primary - 1 - B2B.passed(track.times, pos)) % n + 1
 				end
@@ -922,6 +932,7 @@ local function b2bLoop(b2bLooks)
 			end
 		else
 			track = nil
+			clock = CueClock.new()
 			if #djs > 1 then
 				endStint()
 				handover(1)

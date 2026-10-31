@@ -5103,12 +5103,15 @@ Kit.ClubLife.Client.SeekJump = Kit.Sound.Sync.tolerance / 2
 -- the cooldown after it (CLUB_BURST_HOLD + CLUB_BURST_COOL), the detector's own least spacing between two peaks, so a
 -- cued burst never doubles with a detected one and elsewhere the detector's peaks run
 Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB_BURST_COOL
--- the club's server-side drop signal (ClubLife): a BindableEvent of this name in ServerStorage.<Event.folder>, fired
--- with (track key, cue time) on each drop entry of the playing track's cue map, stepped on the server against the
--- ECLIPSE player's Track, TrackStart and PausedAt. A track with no map fires none: the loudness detector is ClubRig's,
--- on each client, and nothing it measures reaches the server. Its listeners: the B2B hype DJs' drop move (below) and
--- the crowd's drop moments
+-- the club's server-side cue signal (agreed with b1): a BindableEvent of this name in ServerStorage.<Event.folder>,
+-- fired by ClubLife alone, once per cue entry of the playing ECLIPSE track's map (Cues above) as its time passes, with
+-- { track = its Kit.Sound.Assets key, kind = "drop" | "break" | "build" | "burst", time = its seconds, peak = a drop's
+-- peak flag ("t drop peak"), false otherwise }; timed on the server from the ECLIPSE player's Track, TrackStart and
+-- PausedAt (ClubLife's CueClock). A track with an empty map fires nothing. The B2B hype DJs' drop move listens to it
 Kit.ClubLife.DropSignal = "Drop"
+-- a track's tempo, when published: the BPM attribute <TempoAttribute><key> beside CueMap_<key> on
+-- ReplicatedStorage.ClubLife; the B2B phrases the track at it, ahead of its cue map's drop spacing
+Kit.ClubLife.TempoAttribute = "Tempo_"
 -- the Kit.Sound playlist zone that plays the club's set: its player (named by the list's first key) is the one whose
 -- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
 Kit.ClubLife.SoundZone = "Eclipse"
@@ -5124,9 +5127,9 @@ Kit.ClubLife.B2B = {
 	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
 	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
 	                          -- tempo the club plays; the mapped tracks measure 120 to 127
-	NominalBpm = 140,         -- the tempo a track with no cue map is phrased at, from its start: no beat grid reaches
-	                          -- the server (ClubRig's Beat is each client's own). The event's party list is hard
-	                          -- techno, about 135 to 150 BPM; unmeasured (README, ECLIPSE B2B)
+	NominalBpm = 140,         -- the tempo a track with no published tempo and under two drops in its map is phrased
+	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
+	                          -- own). The event's party list is hard techno, about 135 to 150 BPM
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
 	StintMove = "DjDecks",    -- a stint at the mixer or FX: hands on the decks, the head nodding (Hina's own loop)
 	StintGap = { 20, 40 },    -- seconds between the chances one hype DJ steps in beside the primary
@@ -5169,15 +5172,12 @@ do
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
 	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
 end
--- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up, and the hype DJs' drop move on a track with
--- no cue map): each DJ model's attribute DjRole is DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary.
--- ReplicatedStorage.ClubLife's ServerDrops attribute (ClubLife's) is true while the playing track has a cue map, when
--- the server plays the hype DJs' drop move itself
+-- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
+-- DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary
 Kit.ClubLife.Client.DjRole = "DjRole"
 Kit.ClubLife.Client.DjPrimary = "Primary"
 Kit.ClubLife.Client.DjHype = "Hype"
 Kit.ClubLife.Client.DjStint = "Stint"
-Kit.ClubLife.Client.DjDropMove = Kit.ClubLife.B2B.DropMove
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is

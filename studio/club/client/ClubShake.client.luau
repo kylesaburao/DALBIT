@@ -10,10 +10,9 @@
 -- ShakeSliderDefault), and 0 while the player's reduce motion setting is on (the player attribute ClubLife's
 -- ReduceMotion names). The offset is taken back off before the camera's own update and laid on after it, so it
 -- never accumulates; outside the club, at a scale of 0, or with no Rig streamed in, it is zero.
--- The DJs' drop moves: on each Drop, played once and locally on each DJ in Workspace.DalbitCrowd by its DjRole
--- attribute (ClubLife's): the primary (Hina outside the club event) plays Anim_DjHandsUp; while the playing track has
--- no cue map (ClubLife's ServerDrops false: the server hears no drop of it), each hype DJ of the event's B2B plays
--- the DjDropMove's animation, which the server plays itself on a mapped track. An id of 0 is skipped.
+-- The primary DJ's drop hands-up: on each Drop, Anim_DjHandsUp (skipped while 0) plays once, locally, on the DJ in
+-- Workspace.DalbitCrowd whose DjRole attribute (ClubLife's) is DjPrimary: Hina outside the club event, whoever holds
+-- the deck in its B2B. The hype DJs' drop move is the server's (ClubLife, on the club's drop signal).
 -- Values are ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client and the club geometry), read each frame
 -- so they can be tuned live. Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubShake. Mirror of
 -- studio/club/client/ClubShake.client.luau in the project folder.
@@ -49,7 +48,7 @@ local function inBox(p, lo, hi)
 	return p.X >= lo.X and p.X <= hi.X and p.Y >= lo.Y and p.Y <= hi.Y and p.Z >= lo.Z and p.Z <= hi.Z
 end
 
--- the DJs' drop moves, each track loaded once per Animator, over the server's loops on them
+-- the primary's hands-up, its track loaded once per Animator, over the server's loops on it
 local loaded = setmetatable({}, { __mode = "k" }) -- Animator -> { [animation id] = track }
 local function playOn(model, id)
 	local animator = model:FindFirstChildWhichIsA("Animator", true)
@@ -80,8 +79,6 @@ local function djDrop()
 		local role = m:GetAttribute(roleName)
 		if role == a("DjPrimary") then
 			playOn(m, a("Anim_DjHandsUp"))
-		elseif role == a("DjHype") and not a("ServerDrops") then
-			playOn(m, a("Anim_" .. a("DjDropMove")))
 		end
 	end
 end

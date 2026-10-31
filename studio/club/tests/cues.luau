@@ -94,6 +94,14 @@ test("parse: unreadable entries are returned trimmed and skipped", function()
 	truthy(table.concat(bad, "|") == "x drop|6 boom|-1 drop|7|8:burst", table.concat(bad, "|"))
 end)
 
+test("parse: a drop may carry the peak flag; no other kind may, and nothing else follows a kind", function()
+	local cues, bad = ClubCues.parse("76.10 drop peak, 80 drop, 90 burst peak, 95 drop loud, 99 drop  peak ")
+	truthy(#cues == 3, "cues " .. #cues)
+	truthy(cues[1].peak == true and cues[2].peak == false and cues[3].peak == true, "peak flags")
+	truthy(cues[3].t == 99 and cues[3].kind == "drop", "the spaced flag")
+	truthy(table.concat(bad, "|") == "90 burst peak|95 drop loud", table.concat(bad, "|"))
+end)
+
 test("parse: empty and nil give no cues", function()
 	for _, s in { "", " ", nil } do
 		local cues, bad = ClubCues.parse(s)
