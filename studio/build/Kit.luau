@@ -10789,6 +10789,74 @@ do
 		gap = G.RailGap,
 	}
 end
+-- A visit party's standing places on the VIP ledge in its ECLIPSE leg (Life, HouseRules.clubRoom): its bodyguards',
+-- and its dancers' when the dance inlay's tiles are taken (ClubLife's VipDancers hold most of them). A column each
+-- side of the inlay, a body's room (the rail spots' Room) in from an aisle kept along the west rail (the way to the
+-- restroom door) and the east rail; on the tiles' rows and a row either side, each place kept where it stands a
+-- SpotSpacing from every tile, rail spot (the rail group's walk, 56) and VIP speaker, a body's room off the ledge's
+-- edge, the booths and the host stand, and clear of a booth's approach (its Plan target's half aisle and a body's
+-- room). at: plan points on the ledge; key: a place's key in Claims with its index
+do
+	local G, L, inlay = Kit.ClubLife.GuestSet, Plan.VIP_LEDGE, Plan.CLUB_VIP_DANCE
+	local room, spacing = G.Room, Kit.ClubLife.SpotSpacing
+	local function dist(p, q)
+		return math.sqrt((p[1] - q[1]) ^ 2 + (p[2] - q[2]) ^ 2)
+	end
+	local function rectGap(r, p)
+		local dx = math.max(r[1] - p[1], 0, p[1] - r[3])
+		local dy = math.max(r[2] - p[2], 0, p[2] - r[4])
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	local avoid = {}
+	for _, list in { Plan.CLUB_VIP_DANCE_SPOTS, G.Rail, Plan.CLUB_VIP_SPEAKERS } do
+		for _, q in list do
+			table.insert(avoid, q)
+		end
+	end
+	local rects = { Plan.VIP_HOST_STAND }
+	for _, x in Plan.VIP_BOOTH_X do
+		table.insert(rects, { x, Plan.VIP_BOOTH_Y, x + Plan.BOOTH, Plan.VIP_BOOTH_Y + Plan.BOOTH })
+	end
+	local approaches = {}
+	for _, t in Plan.TARGETS do
+		if t.name == "club VIP booth" then
+			table.insert(approaches, t.points[1])
+		end
+	end
+	assert(#approaches == #Plan.VIP_BOOTH_X, "Kit.Celeb.ClubStands: a VIP booth without its Plan target")
+	local ys, seen = {}, {}
+	for _, q in Plan.CLUB_VIP_DANCE_SPOTS do
+		if not seen[q[2]] then
+			seen[q[2]] = true
+			table.insert(ys, q[2])
+		end
+	end
+	table.sort(ys)
+	table.insert(ys, 1, ys[1] - spacing)
+	table.insert(ys, ys[#ys] + spacing)
+	local at = {}
+	for _, x in { L[1] + Plan.CLEAR_AISLE + room, L[3] - Plan.CLEAR_AISLE - room } do
+		assert(x + room <= inlay[1] or x - room >= inlay[3], "Kit.Celeb.ClubStands: a column on the dance inlay")
+		for _, y in ys do
+			local p = { x, y }
+			local ok = y - room >= L[2] and y + room <= L[4]
+			for _, q in avoid do
+				ok = ok and dist(p, q) >= spacing
+			end
+			for _, r in rects do
+				ok = ok and rectGap(r, p) >= room
+			end
+			for _, q in approaches do
+				ok = ok and dist(p, q) >= Plan.CLEAR_AISLE / 2 + room
+			end
+			if ok then
+				table.insert(at, p)
+			end
+		end
+	end
+	assert(#at > 0, "Kit.Celeb.ClubStands: no standing place on the VIP ledge")
+	Kit.Celeb.ClubStands = { at = at, key = "VipStand:" }
+end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all
 Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal

@@ -95,6 +95,11 @@
 --       the club: it dances again) or "Stand"
 --   HouseRules.ahead(post)             -- the plan point a stud ahead of post { x, y, yaw } (Plan's posts: yaw counter-
 --       clockwise from north, FACE_N 0 and FACE_W 90): the point it faces, as a post's toward
+--   HouseRules.clubRoom(members, free) -- a celebrity visit's places in its ECLIPSE leg: member k's set ("Vip", a
+--       dance inlay tile; "Stand", a standing place on the VIP ledge; "Pit", a pit spot), given each member's
+--       { guard, star } and how many of each set are free ({ Vip, Stand, Pit }): the dancers (no guards), stars
+--       first, on tiles while any are free; the guards on standing places; the dancers left on standing places; the
+--       guards left on tiles; whoever is left in the pit. Nil, with the shortfall, when even the pit has too few
 --   HouseRules.lobbyPlaces(posts, spots, photo) -- where a visit's fans and photographer stand in the lobby (49):
 --       member k's place (posts[k], its post: "Photo" for the photographer) in posts' order, the photographer's photo,
 --       each fan's the at of the next of spots (Life's lobbyPoints records, { at, face }), one per fan in order
@@ -593,6 +598,48 @@ function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
 		return nil
 	end
 	return if aboard then "Cab" else "Lobby"
+end
+
+function HouseRules.clubRoom(members: { { guard: boolean?, star: any? } }, free: { [string]: number }):
+	({ string }?, number?)
+	local left = { Vip = free.Vip or 0, Stand = free.Stand or 0, Pit = free.Pit or 0 }
+	local out = {}
+	local function place(pick: (any) -> boolean, set: string)
+		for k, m in members do
+			if out[k] == nil and left[set] > 0 and pick(m) then
+				out[k] = set
+				left[set] -= 1
+			end
+		end
+	end
+	local function star(m)
+		return not m.guard and m.star ~= nil
+	end
+	local function dancer(m)
+		return not m.guard
+	end
+	local function guard(m)
+		return m.guard == true
+	end
+	local function anyone()
+		return true
+	end
+	place(star, "Vip")
+	place(dancer, "Vip")
+	place(guard, "Stand")
+	place(dancer, "Stand")
+	place(guard, "Vip")
+	place(anyone, "Pit")
+	local short = 0
+	for k in members do
+		if out[k] == nil then
+			short += 1
+		end
+	end
+	if short > 0 then
+		return nil, short
+	end
+	return out, nil
 end
 
 function HouseRules.lobbyPlaces(posts: { string? }, spots: { { at: any, face: any } }, photo: any): { any }
