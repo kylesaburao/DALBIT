@@ -1477,9 +1477,9 @@ local function barPlace(place)
 	error("barPlace: no bar " .. tostring(place) .. " in Kit.Bars.Places")
 end
 
--- The world CFrame of bar b's tablet place (b.tablet), or nil for a bar with none: on the counter's top in the middle of
--- its length, the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters face.
--- lowerBar builds the place there and the bar's counter props keep off its footprint (Props.offTablet).
+-- The world CFrame of bar b's tablet place (b.tablet), or nil for a bar with none: on the counter's top in the middle
+-- of its length, the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters
+-- face. lowerBar builds the place there and the bar's counter props keep off its footprint (Props.offTablet).
 local function barTabletAt(b)
 	if not b.tablet then
 		return nil
