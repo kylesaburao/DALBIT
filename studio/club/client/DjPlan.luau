@@ -23,8 +23,23 @@
 --   DjPlan.drop(key, t, peak, incoming, times, cfg) -- the drop action as a step, its hit on the drop's time t
 --   DjPlan.builds(cues, trackStart, times) -- a filter twist (DjgFilter, looped) from each build cue to the next drop
 --                                       -- (its own length with none after)
---   DjPlan.idle(now, trackStart, downbeat, bpm, cfg) -- the idle loop between mixes: cfg.idleCycle's entry for the
---                                       -- phrase now is in (cfg.phraseBeats beats from the first downbeat)
+--   DjPlan.idle(s)                      -- the deck DJ's idle between the mix, builds and drops: a chain of steps
+--                                       -- (PRIO.idle) from TrackStart to NextStart, each drawn from cfg.idle by its
+--                                       -- weight (entry.hyped while s.hyped, else entry.club), never the entry before,
+--                                       -- for a length drawn from its beats range in whole bars, ending on a bar line
+--                                       -- from the first downbeat (the free deck's prep after its last step that
+--                                       -- fits); each draw hashed from the track key and the slot's
+--                                       -- server time, so every client draws the same. FREE_DECK (DjgJogFind) is the
+--                                       -- free deck's prep: JogFind and CUE pairs on the player not on air, never
+--                                       -- PLAY; an entry DjGearTimes lacks is a dance loop off the gear. With
+--                                       -- s.company (another DJ in the booth: it preps the free deck, and the north
+--                                       -- spot may be held) neither the free deck's prep nor the dig. s: trackStart,
+--                                       -- nextStart, mixEnd, downbeat, bpm, key, cues, onAir, players, hyped, company,
+--                                       -- times, cfg
+--   DjPlan.dig(s)                       -- the crate dig (DjgLoad, PRIO.dig): once a track, on the bar line nearest its
+--                                       -- middle where the load lies after the mix completes, before the next mix's
+--                                       -- first step, outside every build and cfg.dropClear beats off every drop; nil
+--                                       -- when none fits. s as idle's
 --   DjPlan.deck(s)                      -- every step of the deck DJ's plan, from s: nextStart, trackStart, mixEnd,
 --                                       -- onAir, into (the next mix's player, DjPlan.intoFor), key, cues (ClubCues.parse's), times, cfg; nil fields leave their part out
 --   DjPlan.onAirFor(mixes, trackStart, onAir, tolerance) -- the player on air for a plan: the one a mix played into
@@ -49,14 +64,16 @@
 --                                       -- from cfg.prepYield before each drop to cfg.hypeBeats after it. s: side, onAir,
 --                                       -- players, deckSteps, drops (times), bpm, now, times, cfg
 --
--- cfg: stepGap, phonesHold, mixPhrases, peakDrop, dropWeights ({ [name] = weight }), idleCycle ({ name }), phraseBeats,
--- prepYield, hypeBeats, lateShare (Kit.ClubLife.Gear and PhraseBeats, published as ReplicatedStorage.ClubLife's Gear*
+-- cfg: stepGap, phonesHold, mixPhrases, peakDrop, dropWeights ({ [name] = weight }), idle ({ [name] = { club, hyped,
+-- beats = { lo, hi } } }), dropClear, phraseBeats, barBeats, prepYield, hypeBeats, lateShare (Kit.ClubLife.Gear,
+-- PhraseBeats and BarBeats, published as ReplicatedStorage.ClubLife's Gear*
 -- attributes). times: DjGearTimes ({ [name] = { length, hit?, loop, beats? } }).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DjPlan. Mirror of studio/club/client/DjPlan.luau in the project folder.
 local DjPlan = {}
 
 export type Time = { length: number, hit: number?, loop: boolean, beats: number? }
 export type Times = { [string]: Time }
+export type IdleEntry = { club: number, hyped: number, beats: { number } }
 export type Step = {
 	name: string,
 	start: number,
@@ -65,6 +82,7 @@ export type Step = {
 	loop: boolean,
 	prio: number,
 	control: string?,
+	entry: string?, -- an idle step's cfg.idle entry
 }
 export type Cfg = {
 	stepGap: number,
@@ -72,8 +90,10 @@ export type Cfg = {
 	mixPhrases: number,
 	peakDrop: string,
 	dropWeights: { [string]: number },
-	idleCycle: { string },
+	idle: { [string]: IdleEntry },
+	dropClear: number,
 	phraseBeats: number,
+	barBeats: number,
 	prepYield: number,
 	hypeBeats: number,
 	lateShare: number,
@@ -81,8 +101,9 @@ export type Cfg = {
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
 
--- the priority of overlapping steps: a drop action over the mix, the mix over a build's filter, that over the blend
-DjPlan.PRIO = { blend = 1, build = 2, mix = 3, drop = 4 }
+-- the priority of overlapping steps: a drop action over the mix, the mix over a build's filter, that over the blend,
+-- the blend over the crate dig, that over the idle
+DjPlan.PRIO = { idle = -1, dig = 0, blend = 1, build = 2, mix = 3, drop = 4 }
 -- the shared controls a step holds
 DjPlan.LAPTOP, DjPlan.MIXER, DjPlan.PHONES = "laptop", "mixer", "phones"
 
@@ -241,16 +262,6 @@ function DjPlan.builds(cues: { { t: number, kind: string } }, trackStart: number
 	return out
 end
 
-function DjPlan.idle(now: number, trackStart: number?, downbeat: number, bpm: number?, cfg: Cfg): string
-	local cycle = cfg.idleCycle
-	if not (trackStart and bpm and bpm > 0) then
-		return cycle[1]
-	end
-	local phrase = cfg.phraseBeats * SECONDS_A_MINUTE / bpm
-	local k = math.floor((now - trackStart - downbeat) / phrase)
-	return cycle[k % #cycle + 1]
-end
-
 export type DeckState = {
 	nextStart: number?,
 	trackStart: number?,
@@ -295,6 +306,203 @@ function DjPlan.deck(s: DeckState): { Step }
 				end
 			end
 		end
+	end
+	return out
+end
+
+export type IdleState = {
+	trackStart: number?,
+	nextStart: number?,
+	mixEnd: number?,
+	downbeat: number,
+	bpm: number?,
+	key: string?,
+	cues: { { t: number, kind: string, peak: boolean? } },
+	onAir: string,
+	players: { string },
+	hyped: boolean,
+	company: boolean,
+	times: Times,
+	cfg: Cfg,
+}
+
+DjPlan.FREE_DECK = "DjgJogFind" -- the idle entry that preps the free deck: these steps on it, in turn
+local FREE_STEPS = { "DjgJogFind", "DjgCue" }
+local DIG = BEFORE[1][1] -- the crate dig: the mix's laptop load, mid-track
+local function stamp(t: number): string
+	return string.format("%.2f", t) -- a server time as every client writes it, so float noise never changes a draw
+end
+
+function DjPlan.dig(s: IdleState): Step?
+	local cfg = s.cfg
+	if s.company or not (s.trackStart and s.nextStart and s.bpm and s.bpm > 0) then
+		return nil
+	end
+	local trackStart, nextStart = s.trackStart :: number, s.nextStart :: number
+	local beat = SECONDS_A_MINUTE / (s.bpm :: number)
+	local bar = cfg.barBeats * beat
+	local origin = trackStart + s.downbeat
+	local load = step(s.times, DIG, nil, nil, DjPlan.PRIO.dig, DjPlan.LAPTOP)
+	if not load then
+		return nil
+	end
+	-- after the mix completes, ending before the next mix's first step
+	local from = s.mixEnd or (trackStart + cfg.mixPhrases * cfg.phraseBeats * beat)
+	local to = nextStart
+	local mix = DjPlan.mix(nextStart, DjPlan.other(s.players, s.onAir), s.times, cfg)
+	if mix[1] then
+		to = mix[1].start
+	end
+	local clear = cfg.dropClear * beat
+	local blocked = {}
+	for _, c in s.cues do
+		if c.kind == "drop" then
+			table.insert(blocked, { trackStart + c.t - clear, trackStart + c.t + clear })
+		end
+	end
+	for _, b in DjPlan.builds(s.cues, trackStart, s.times) do
+		table.insert(blocked, { b.start, b.start + b.length })
+	end
+	local function fits(at: number): boolean
+		if at < from or at + load.length > to then
+			return false
+		end
+		for _, w in blocked do
+			if at < w[2] and at + load.length > w[1] then
+				return false
+			end
+		end
+		return true
+	end
+	local mid = math.floor(((trackStart + nextStart) / 2 - origin) / bar + 0.5)
+	local reach = math.ceil((nextStart - trackStart) / bar)
+	for d = 0, reach do
+		for _, k in (if d == 0 then { mid } else { mid - d, mid + d }) do
+			local at = origin + k * bar
+			if fits(at) then
+				load.start = at
+				load.entry = DIG
+				return load
+			end
+		end
+	end
+	return nil
+end
+
+function DjPlan.idle(s: IdleState): { Step }
+	local cfg = s.cfg
+	local out = {}
+	if not (s.trackStart and s.nextStart and s.key and s.bpm and s.bpm > 0) then
+		return out
+	end
+	local key, nextStart = s.key :: string, s.nextStart :: number
+	local beat = SECONDS_A_MINUTE / (s.bpm :: number)
+	local bar = cfg.barBeats * beat
+	local origin = (s.trackStart :: number) + s.downbeat
+	local free = DjPlan.other(s.players, s.onAir)
+	local function listed(name: string): boolean
+		if name == DjPlan.FREE_DECK then
+			if s.company then
+				return false
+			end
+			for _, n in FREE_STEPS do
+				if not DjPlan.variant(s.times, n, free) then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local names = {}
+	for name, e in cfg.idle do
+		if (if s.hyped then e.hyped else e.club) > 0 and listed(name) then
+			table.insert(names, name)
+		end
+	end
+	table.sort(names) -- the same order on every client
+	if #names == 0 then
+		return out
+	end
+	-- the entry for a slot at t, never `last` (unless it is the only one) nor `skip`
+	local function draw(t: number, last: string?, skip: string?): string?
+		local pick, total = {}, 0
+		for _, name in names do
+			if (name ~= last or #names == 1) and name ~= skip then
+				local e = cfg.idle[name]
+				table.insert(pick, name)
+				total += if s.hyped then e.hyped else e.club
+			end
+		end
+		local u = hash(key .. "@" .. stamp(t)) / TWO_32 * total
+		for _, name in pick do
+			local e = cfg.idle[name]
+			u -= if s.hyped then e.hyped else e.club
+			if u < 0 then
+				return name
+			end
+		end
+		return pick[#pick]
+	end
+	-- a slot's end: its drawn length in whole bars, on the next bar line from the first downbeat
+	local function ending(t: number, name: string): number
+		local lo, hi = cfg.idle[name].beats[1], cfg.idle[name].beats[2]
+		local bars = math.floor(hash(key .. "#" .. stamp(t)) / TWO_32 * ((hi - lo) / cfg.barBeats + 1))
+		local want = t + (lo + bars * cfg.barBeats) * beat
+		return math.min(origin + math.ceil((want - origin) / bar) * bar, nextStart)
+	end
+	local dig = DjPlan.dig(s)
+	local t, last = s.trackStart :: number, nil
+	while t < nextStart do
+		if dig and t >= dig.start then
+			table.insert(out, dig)
+			t = dig.start + dig.length
+			dig = nil
+			continue
+		end
+		local name = draw(t, last)
+		if not name then
+			break
+		end
+		local e = ending(t, name)
+		if dig and dig.start < e then
+			e = dig.start
+		end
+		if name == DjPlan.FREE_DECK then
+			-- JogFind and CUE in turn on the free player, as many as fit; none fitting, another entry
+			local steps, at, i = {}, t, 0
+			while true do
+				local x = step(s.times, FREE_STEPS[i % #FREE_STEPS + 1], free, at, DjPlan.PRIO.idle, free)
+				if not x or at + x.length > e then
+					break
+				end
+				x.entry = name
+				table.insert(steps, x)
+				at += x.length + cfg.stepGap
+				i += 1
+			end
+			if #steps < #FREE_STEPS then
+				name = draw(t, last, DjPlan.FREE_DECK) :: string
+				e = math.min(ending(t, name), if dig then dig.start else nextStart)
+			else
+				for _, x in steps do
+					table.insert(out, x)
+				end
+				last, t = name, at
+				continue
+			end
+		end
+		local times = s.times[name]
+		local control = if name == "DjgPhonesUp" then DjPlan.PHONES elseif times then DjPlan.MIXER else nil
+		table.insert(out, {
+			name = name,
+			start = t,
+			length = e - t,
+			loop = true, -- a gear loop, or a dance off the gear (no DjGearTimes entry)
+			prio = DjPlan.PRIO.idle,
+			control = control,
+			entry = name,
+		})
+		last, t = name, e
 	end
 	return out
 end

@@ -6,7 +6,9 @@
 --     contact exactly on the ECLIPSE player's NextStart (Playlists'); after each start the fader and EQ work until the
 --     mix completes (DjMixEnd); a filter twist through each build cue; on each drop of the track's cue map
 --     (CueMap_<key>) its drop action, the contact on the drop (DjPlan.dropAction; the action's end is set locally on
---     the model as DjGearUntil, which ClubShake's hands-up waits for); otherwise the idle (DjPlan.idle);
+--     the model as DjGearUntil, which ClubShake's hands-up waits for); otherwise the idle chain (DjPlan.idle: the
+--     weighted pool, the free deck's prep and the crate dig; hyped by DanceTempo.hyped; with company in the booth,
+--     another DJ with a DjRole, no free-deck prep and no dig);
 --   * the upcoming B2B DJ (DjNext, at a waiting spot): its prep on the free control from its side (DjPlan.prep),
 --     yielding to the server's drop move round each drop; nothing reachable free, nothing here (it hypes);
 --   * every other DJ (the third, a walking or leaving one): nothing here.
@@ -39,12 +41,19 @@ local PLAYERS = string.split(a("DjPlayers"), ",")
 local music = DancePlay.musicOf()
 local eventOn = DancePlay.eventOf(life)
 
--- DjPlan's cfg from the Gear* attributes (DropWeights as name=weight, IdleCycle comma-joined)
+-- DjPlan's cfg from the Gear* attributes (DropWeights as name=weight, Idle as name=club/hyped/low/high, comma-joined)
 local function readCfg(): DjPlan.Cfg
 	local weights = {}
 	for _, pair in string.split(a("GearDropWeights"), ",") do
 		local parts = string.split(pair, "=")
 		weights[parts[1]] = tonumber(parts[2]) :: number
+	end
+	local idle = {}
+	for _, pair in string.split(a("GearIdle"), ",") do
+		local parts = string.split(pair, "=")
+		local v = string.split(parts[2], "/")
+		idle[parts[1]] = { club = tonumber(v[1]) :: number, hyped = tonumber(v[2]) :: number,
+			beats = { tonumber(v[3]) :: number, tonumber(v[4]) :: number } }
 	end
 	return {
 		stepGap = a("GearStepGap"),
@@ -52,8 +61,10 @@ local function readCfg(): DjPlan.Cfg
 		mixPhrases = a("GearMixPhrases"),
 		peakDrop = a("GearPeakDrop"),
 		dropWeights = weights,
-		idleCycle = string.split(a("GearIdleCycle"), ","),
+		idle = idle,
+		dropClear = a("GearDropClear"),
 		phraseBeats = a("PhraseBeats"),
+		barBeats = a("BarBeats"),
 		prepYield = a("GearPrepYield"),
 		hypeBeats = a("GearHypeBeats"),
 		lateShare = a("GearLateShare"),
@@ -61,10 +72,11 @@ local function readCfg(): DjPlan.Cfg
 end
 local cfg = readCfg()
 local FADE: number = a("GearFade")
+local IDLE_REST: string = a("GearIdleRest")
 
 -- each animator's gear tracks by name, loaded once at Action3 (none for an id of 0 or no id)
 local loaded = setmetatable({}, { __mode = "k" }) -- Animator -> { [name] = AnimationTrack | false }
-local function trackFor(model: Model, name: string): AnimationTrack?
+local function trackFor(model: Model, name: string, loop: boolean): AnimationTrack?
 	local animator = model:FindFirstChildWhichIsA("Animator", true)
 	if not animator then
 		return nil
@@ -80,7 +92,7 @@ local function trackFor(model: Model, name: string): AnimationTrack?
 			anim.AnimationId = "rbxassetid://" .. id
 			local track = animator:LoadAnimation(anim)
 			track.Priority = Enum.AnimationPriority.Action3
-			track.Looped = TIMES[name] ~= nil and TIMES[name].loop
+			track.Looped = loop -- a name is always played one way: DjGearTimes' loop, or an idle dance's (looped)
 			set[name] = track
 		end
 	end
@@ -151,7 +163,7 @@ local function showLoop(model: Model, name: string, m: Music?, into: number)
 		return
 	end
 	stop(model)
-	local track = trackFor(model, name)
+	local track = trackFor(model, name, true)
 	showing[model] = { key = name, track = track, name = name, loop = true }
 	if track then
 		local hyped = DanceTempo.hyped(eventOn(), m and m.key)
@@ -185,7 +197,7 @@ local function showStep(model: Model, step: DjPlan.Step, elapsed: number, m: Mus
 		return false
 	end
 	stop(model)
-	local track = trackFor(model, step.name)
+	local track = trackFor(model, step.name, false)
 	showing[model] = { key = key, track = track, name = step.name, loop = false }
 	if track then
 		track:Play(FADE)
@@ -199,18 +211,22 @@ end
 
 -- the deck DJ's plan, made again when its inputs change; the player on air is the one the last mix played into once
 -- its track has started (DjPlan.onAirFor), so a change holds its PLAY whichever of TrackStart and DjOnAir arrives first
-local planKey, plan, planTrack = nil, {}, nil
+local planKey, plan, shown, planTrack = nil, {}, {}, nil
+local company = false -- another DJ in the booth (a DjRole on a model besides the deck DJ's), found by the scan
 local mixes: { DjPlan.Mixed } = {} -- the latest mixes first
 local MIXES_KEPT = 2 -- the mix into the playing track and the one coming
-local function deckPlan(m: Music?): { DjPlan.Step }
+-- returns the plan (the mix, builds and drops: the upcoming DJ's prep yields to these) and what the deck DJ shows
+-- (those and the idle chain under them)
+local function deckPlan(m: Music?): ({ DjPlan.Step }, { DjPlan.Step })
 	if not m or m.paused then
-		return {}
+		return {}, {}
 	end
 	local onAir = DjPlan.onAirFor(mixes, m.start, a("DjOnAir"), a("SeekJump"))
 	local into = DjPlan.intoFor(mixes, m.nextStart, onAir, PLAYERS)
 	local mixEnd = a("DjMixEnd")
+	local hyped = DanceTempo.hyped(eventOn(), m.key)
 	local key = table.concat({ m.key or "", tostring(m.start), tostring(m.nextStart), onAir, into,
-		tostring(mixEnd) }, "|")
+		tostring(mixEnd), tostring(hyped), tostring(company) }, "|")
 	if key ~= planKey then
 		planKey = key
 		if m.key ~= planTrack then
@@ -233,8 +249,26 @@ local function deckPlan(m: Music?): { DjPlan.Step }
 			times = TIMES,
 			cfg = cfg,
 		})
+		shown = table.clone(plan)
+		for _, x in DjPlan.idle({
+			trackStart = m.start,
+			nextStart = m.nextStart,
+			mixEnd = if type(mixEnd) == "number" then mixEnd else nil,
+			downbeat = m.downbeat,
+			bpm = m.bpm,
+			key = m.key,
+			cues = m.cues,
+			onAir = onAir,
+			players = PLAYERS,
+			hyped = hyped,
+			company = company,
+			times = TIMES,
+			cfg = cfg,
+		}) do
+			table.insert(shown, x)
+		end
 	end
-	return plan
+	return plan, shown
 end
 
 -- the DJ models: the deck DJ and the upcoming one, found every GearScan seconds
@@ -242,10 +276,13 @@ local deckDj: Model?, nextDj: Model? = nil, nil
 task.spawn(function()
 	while true do
 		local crowd = workspace:FindFirstChild(a("CrowdFolder"))
-		local deck, upcoming = nil, nil
+		local deck, upcoming, roles = nil, nil, 0
 		for _, model in (if crowd then crowd:GetChildren() else {}) do
 			if model:IsA("Model") then
 				local slot = model:GetAttribute(a("DjSlot"))
+				if model:GetAttribute(a("DjRole")) ~= nil then
+					roles += 1
+				end
 				if model:GetAttribute(a("DjRole")) == a("DjPrimary") and slot == a("DjDeck") then
 					deck = model
 				elseif model:GetAttribute(a("DjNext")) == true and type(slot) == "number" then
@@ -261,6 +298,7 @@ task.spawn(function()
 			end
 		end
 		deckDj, nextDj = deck, upcoming
+		company = roles > 1
 		task.wait(a("GearScan"))
 	end
 end)
@@ -272,11 +310,11 @@ RunService.Heartbeat:Connect(function()
 	end
 	local now = workspace:GetServerTimeNow()
 	local m = readMusic()
-	local steps = deckPlan(m)
+	local steps, all = deckPlan(m)
 	if deckDj then
-		local step, elapsed = DjPlan.at(steps, now)
+		local step, elapsed = DjPlan.at(all, now)
 		if not (step and showStep(deckDj, step, elapsed, m)) then
-			showLoop(deckDj, DjPlan.idle(now, m and m.start, if m then m.downbeat else 0, m and m.bpm, cfg), m, 0)
+			showLoop(deckDj, IDLE_REST, m, 0)
 		end
 	end
 	if nextDj then
