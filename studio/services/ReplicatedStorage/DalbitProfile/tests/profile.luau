@@ -189,7 +189,17 @@ test("catalogue: names, ids, prices and earn rules", function()
 	eq(bought, 5, "bought titles")
 	truthy(Catalogue.Played.MOVE and Catalogue.Played.EMOTE and not Catalogue.Played.HAND, "played slots")
 	eq(next(Catalogue.Parts), nil, "Parts empty until the wearables step")
-	eq(next(Catalogue.Anims), nil, "Anims empty until the upload")
+	-- every MOVE and EMOTE item names its animation, and nothing else does (hand-listed: the ten shop items)
+	local played = { "move_tutting", "move_waacking", "move_shuffle_kick", "move_heel_turn", "move_steel_stomp",
+		"move_hardstyle_kick", "emote_finger_heart", "emote_cap_flick", "emote_deep_bow", "emote_cheers_to_all" }
+	local n = 0
+	for _ in Catalogue.Anims do
+		n += 1
+	end
+	eq(n, #played, "ten animated items")
+	for _, id in played do
+		truthy(type(Catalogue.Anims[id]) == "string", id .. " names its animation")
+	end
 end)
 
 -- ---------------------------------------------------------------- decode and encode
