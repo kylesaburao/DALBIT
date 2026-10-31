@@ -72,9 +72,10 @@
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
 -- bill or a visit; CarryTray from the pickup), and back to their station. The host greets parties in turn and players
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
--- their work, looping it (Kit.Npc.Work). The terrace cart's bartender, behind the cart, now and then walks a tray from
--- the cart's pickup to a lounger or the hall lounge and back (Kit.Npc.Errands.CartDrinks, until builder2's Bartender
--- jobs replace it). A player sitting at a free table gets a server's visit once per sitting.
+-- their work, looping it (Kit.Npc.Work). The terrace cart's bartender works the cart's bar lane (Bar:Cart), making at
+-- the cart and carrying each order to the seat it came from (the cart's stools, the loungers, the hall lounge: the
+-- cart's tablet place's seats); its errand (Kit.Npc.Errands.CartDrinks, a walk not tied to an order) is off, since the
+-- lane's carries are the real ones. A player sitting at a free table gets a server's visit once per sitting.
 --
 -- The crowd level (phase 5q): ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Crowd.name>'s Level attribute (made with
 -- the default when missing; servers write it) scales the customer ceiling by Kit.Npc.CrowdScale (Population), read at
@@ -2973,7 +2974,7 @@ local function workLoop(r)
 	local errand = work.errand and C.Errands[work.errand]
 	local pickupSpec = errand and PICKUPS[errand.pickup]
 	local pickup = pickupSpec and place(pickupSpec, 1, 1).at
-	-- the errand (a stand-in for the Kitchen's Bartender jobs): a seat of one of its targets (picked evenly, then a seat
+	-- the errand (Kit.Npc.Errands; a walk not tied to an order): a seat of one of its targets (picked evenly, then a seat
 	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, back to the
 	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
 	-- pickup walk straight where no path is found (the cart's strip is narrower than the path agent)

@@ -126,14 +126,27 @@ against them in its offline tests.
    attribute Key (unique in the house, e.g. "Jeongja_1": the key its orders and open-orders
    list use, as a GrillKey), and an ObjectValue "Seats" pointing at a Folder of ObjectValues
    to its Seats (the trench grills' shape, Kit.Grills.Seats and SeatList). Its WorldCFrame is
-   the tablet's stand point facing the guest, as the grill tables' TabletAt. The names live
+   the tablet's foot centre turned as its diners face (its LookVector the way the sitter looks
+   at it), as a grill's Kit.Grills.TabletAt: FoodModels.tablet's screen faces its frame's
+   -LookVector, so the screen tips back toward the sitter. The trench, the bars and the cart
+   were built so; the jeongja's looked out toward its east cushion (its screen to the table's
+   middle) and now turns as that cushion's sitter faces (west). build_mock_test builds the
+   real FoodModels.tablet and checks every place's and trench section's screen against its
+   nearest seat, the jeongja's through SkyGarden.pavilion (23-builder4). The names live
    in builder2's Kit.Food.Table (TabletPlaceTag, TabletPlaceName, TabletPlaceAttribute,
    TabletPlaceKeyAttribute "Key", TabletPlaceSeats "Seats"), the Folder's name is
    Kit.Grills.SeatList; 6b2's cart and jeongja build with these names (23-builder4 49ce453a). builder2's Tables.seatsNamed reads the Seats ObjectValue's Folder of
    ObjectValues (or Seats directly in a Folder or Model) and never the Folder's name. builder2's runtime builds FoodModels.tablet at each, copying Place
    and Key; its tickets go to the Kitchen with that key, at the maker lane Bar:<Place> where
    6b2's lanes exist, else Kitchen; delivering to a bar seat is 6b2's. The jeongja's is on TeaTable
-   (23-builder4-garden 6659576); the cart's on the cart; the three bars' next.
+   (23-builder4-garden 6659576); the cart's on the cart; the three bars' on their counters.
+   Build.placeSeats (after every Build.zone) names the seats of the places whose seats are a
+   zone's: the bars' (Kit.Bars.Places) and the cart's, its stools (Kit.Cart.Home) and the seats
+   decision 68 has its bartender serve (Kit.Cart.Serves: Portal.Garden's Lounger_ models, 10
+   seats, and Main.Lounge, 8); none of those is a grill's, a seat group's (Kit.Npc.Zones leaves
+   both zones out) or another place's, and build_mock_test checks no Seat is named twice. The
+   MENU prompt still needs the sitter within Kit.Food.Table.Distance + Reach of the tablet, so a
+   lounger or a hall-lounge sofa cannot open the cart's MENU yet (an open item for builder2).
 17. Bar lanes (builder2, building on b2-food after its item 22 slice): MenuData marks what a
    place's bar makes (the Cart: all its drinks); a ticket from a tablet whose Place has a bar
    goes to lane "Bar:<Place>": a Plate job (the make; no cook or lift stage), then a Carry,
@@ -148,3 +161,9 @@ against them in its offline tests.
    { Kit.Food.Kitchen.Bar.Prefix .. Kit.Cart.Place }, set by a loop after Kit.Food (the roster
    comes first in Kit); Kit.Npc.Errands.CartDrinks.on is false. Life's POSTS.Cart and
    PICKUPS.Cart come from builder2's guarded block over Plan.CART_BAR_POST and CART_BAR_PICKUP.
+   The lane carries to every seat of Cart_1 (item 16: the stools, the loungers, the hall
+   lounge), which is decision 68's walk; CartDrinks stays off (its targets are Kit.Cart.Serves).
+   A cart seat is in no seat group, so an order with anything the bar does not make (the cart's
+   cooked plates and desserts) has no server to carry it and FoodBus.order refuses it, at the
+   stools as at the new seats. A tray with no top in front of its seat (a lounger) is laid
+   beside the cart's tablet (Kit.Bars.Lay).

@@ -76,8 +76,9 @@ end
 
 -- 3. the garden's jeongja tablet place (decision 18; interfaces item 16, names in Kit.Food.Table): one Attachment on
 -- the tea table's top, tagged, with its Place and Key; its CFrame the tablet foot's centre at the plan's side, the
--- tablet's inset in, looking out that side; its Seats ObjectValue naming a Folder of ObjectValues to the four cushions'
--- Seats
+-- tablet's inset in, looking in across the table as that side's sitter does (a grill's TabletAt convention; the mock
+-- build's tablet facing check measures the screen against the seat); its Seats ObjectValue naming a Folder of
+-- ObjectValues to the four cushions' Seats
 do
 	local TP, tp, pv = KitM.Food.Table, SG.PAVILION.tablet, SG.PAVILION
 	local found = {}
@@ -98,10 +99,10 @@ do
 		local lx, ly = toPlan(cf.Position + cf.LookVector)
 		ok = math.abs(x - (pv.c[1] + out[1] * inset)) < D.JOINT and math.abs(y - (pv.c[2] + out[2] * inset)) < D.JOINT
 			and math.abs(z - (SG.Z + pv.maru_z + pv.tea.z + pv.tea.t)) < D.JOINT
-			and math.abs(lx - x - out[1]) < D.JOINT and math.abs(ly - y - out[2]) < D.JOINT
+			and math.abs(lx - x + out[1]) < D.JOINT and math.abs(ly - y + out[2]) < D.JOINT
 	end
 	check(ok, string.format("the jeongja tablet's place: %d Attachment tagged %s (Place %s, Key %s) on the tea table's "
-		.. "top, looking out its %s side", #found, TP.TabletPlaceTag, tp.place, tp.key, tp.side))
+		.. "top at its %s side, looking in", #found, TP.TabletPlaceTag, tp.place, tp.key, tp.side))
 	local ref = ok and methods.FindFirstChild(a, TP.TabletPlaceSeats)
 	local list = ref and ref.ClassName == "ObjectValue" and ref.Value
 	local seats, nSides = {}, 0

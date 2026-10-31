@@ -1482,7 +1482,7 @@ end
 -- the back-bar against its wall, cabinet to COUNTER_Z, panel to DOOR_H. With b.tablet (phase 6b2,
 -- decision 24) its tablet place (Kit.tabletPlace) on the counter's top: in the middle of its length,
 -- the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters
--- face; its seats are named once the zones it serves are built (Build.barSeats).
+-- face; its seats are named once the zones it serves are built (Build.placeSeats).
 local function lowerBar(f, name, b)
 	local zTop = zL + Plan.COUNTER_Z
 	local m, flush = Kit.chunk(name .. "Counter")
@@ -4253,37 +4253,80 @@ function Build.zone(root, system, name)
 	end
 	local f = Kit.folder(Kit.folder(root, system), name)
 	build(f)
-	Build.barSeats(f.Parent, system, name)
+	Build.placeSeats(root, system .. "." .. name)
 	return f
 end
 
--- After zone `name` of `system` is built into a folder of `systemFolder` (phase 6b2, decision 24): every lower bar
--- whose zones (Kit.Bars.Places) include it names its seats again, every Seat in those zones' folders built so far, in
--- its tablet place's seat Folder (Kit.tabletSeat, each called by the Seat's parent). Its tablet place is in its first
--- zone's folder (the counter's, lowerBar); so the seats are right whichever of its zones is built or rebuilt last.
-function Build.barSeats(systemFolder, system, name)
-	if system ~= Kit.Bars.System then
-		return
-	end
-	local TP = Kit.Food.Table
+-- The tablet places whose seats are a zone's Seats, built by Build.zone (phase 6b2): each its key and its sources, a
+-- list of { zone = "<System>.<Zone>", holder = a pattern the Seat's outermost Model under the zone matches, or nil for
+-- every Seat }, the first source's zone holding its tablet place. The lower bars' (decision 24: Kit.Bars.Places, every
+-- Seat of their zones) and the cart's (decisions 29, 68: Kit.Cart.Home, its own stools, then Kit.Cart.Serves)
+local function seatPlaces()
+	local out = {}
 	for _, bar in Kit.Bars.Places do
-		local home = table.find(bar.zones, name) and systemFolder:FindFirstChild(bar.zones[1])
+		local sources = {}
+		for _, z in bar.zones do
+			table.insert(sources, { zone = Kit.Bars.System .. "." .. z })
+		end
+		table.insert(out, { key = bar.key, sources = sources })
+	end
+	table.insert(out, { key = Kit.Cart.Key, sources = { Kit.Cart.Home, table.unpack(Kit.Cart.Serves) } })
+	return out
+end
+
+-- The folder of zone `zone` ("<System>.<Zone>") under the Building `root`, or nil before it is built.
+local function zoneFolder(root, zone)
+	local system, name = string.match(zone, "^(%w+)%.(%w+)$")
+	local sf = root:FindFirstChild(system)
+	return sf and sf:FindFirstChild(name)
+end
+
+-- The Seats of source `s` (seatPlaces) built so far under the Building `root`.
+local function sourceSeats(root, s)
+	local zf = zoneFolder(root, s.zone)
+	local out = {}
+	for _, d in (zf and zf:GetDescendants() or {}) do
+		if d:IsA("Seat") then
+			local holder, node = d, d.Parent
+			while node and node ~= zf do
+				if node:IsA("Model") then
+					holder = node
+				end
+				node = node.Parent
+			end
+			if not s.holder or string.match(holder.Name, s.holder) then
+				table.insert(out, d)
+			end
+		end
+	end
+	return out
+end
+
+-- After zone `zone` ("<System>.<Zone>") is built into the Building `root`: every tablet place of seatPlaces with a
+-- source in that zone names its seats again, every Seat of its sources built so far, in its seat Folder
+-- (Kit.tabletSeat, each called by the Seat's parent); so the seats are right whichever of its zones is built or rebuilt
+-- last. A place whose own zone is not built yet waits for it.
+function Build.placeSeats(root, zone)
+	local TP = Kit.Food.Table
+	for _, sp in seatPlaces() do
+		local mine = false
+		for _, s in sp.sources do
+			mine = mine or s.zone == zone
+		end
+		local home = mine and zoneFolder(root, sp.sources[1].zone)
 		local place
 		for _, d in (home and home:GetDescendants() or {}) do
 			if d:IsA("Attachment") and d:HasTag(TP.TabletPlaceTag)
-				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == bar.key then
+				and d:GetAttribute(TP.TabletPlaceKeyAttribute) == sp.key then
 				place = d
 			end
 		end
 		local list = place and place:FindFirstChild(Kit.Grills.SeatList)
 		if list then
 			list:ClearAllChildren()
-			for _, z in bar.zones do
-				local zf = systemFolder:FindFirstChild(z)
-				for _, d in (zf and zf:GetDescendants() or {}) do
-					if d:IsA("Seat") then
-						Kit.tabletSeat(list, d, d.Parent.Name)
-					end
+			for _, s in sp.sources do
+				for _, d in (sourceSeats(root, s)) do
+					Kit.tabletSeat(list, d, d.Parent.Name)
 				end
 			end
 		end

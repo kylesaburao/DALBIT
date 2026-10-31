@@ -42,8 +42,10 @@ local F = {
 	Azalea = toned(P.Foliage, SG.TONE.azalea), Rock = P.Charcoal,
 }
 local DECOR = { decor = true, CastShadow = false }
--- the plan yaw of a seat (or a sitter) facing toward a side, and a stair's low side as its riser's face
+-- the plan yaw of a seat (or a sitter) facing toward a side, a side's opposite, and a stair's low side as its riser's
+-- face
 local FACING = { N = 0, S = 180, W = 90, E = -90 }
+local OPPOSITE = { E = "W", W = "E", N = "S", S = "N" }
 local LOW_FACE = { E = Enum.NormalId.Right, W = Enum.NormalId.Left, N = Enum.NormalId.Front, S = Enum.NormalId.Back }
 
 local function z(level)
@@ -396,19 +398,19 @@ function SkyGarden.pavilion(garden)
 	-- the tablet's place (decision 18; Kit.Food.Table's TabletPlace names): an Attachment on the top, at the plan's side, for the food
 	-- runtime's tablet (FoodModels.tablet), tagged and carrying its Place and Key; its CFrame is the tablet foot's centre
 	-- turned as the diners it serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills'
-	-- TabletInset) in, looking out. Its seats (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
+	-- TabletInset) in, turned as that side's sitter faces (in, across the table), so its screen tips back toward them.
+	-- Its seats (the cushions' Seats, below) in its Folder (Kit.tabletPlace).
 	local tp = pv.tablet
 	local out = pv.sides[tp.side]
 	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
-	local foot = Kit.world(tx, ty, zu + T.t)
-	local look = CFrame.lookAt(foot, Kit.world(tx + out[1], ty + out[2], zu + T.t))
-	local _, seatList = Kit.tabletPlace(top, look, tp.place, tp.key)
+	local foot = CFrame.new(Kit.world(tx, ty, zu + T.t)) * Kit.yaw(FACING[OPPOSITE[tp.side]])
+	local _, seatList = Kit.tabletPlace(top, foot, tp.place, tp.key)
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
 	for side, v in pv.sides do
 		local ux, uy = cx + v[1] * off, cy + v[2] * off
 		-- the sitter faces the table: the opposite side
-		local face = ({ E = "W", W = "E", N = "S", S = "N" })[side]
+		local face = OPPOSITE[side]
 		Kit.boxAt(m, "Cushion", ux, uy, zm + (C.h - D.SEAT_T) / 2, C.s, C.s, C.h - D.SEAT_T, FACING[face], F.Cushion)
 		local seat = Kit.boxAt(m, "Seat", ux, uy, zm + C.h - D.SEAT_T / 2, C.s, C.s, D.SEAT_T, FACING[face], F.Cushion,
 			{ className = "Seat" })

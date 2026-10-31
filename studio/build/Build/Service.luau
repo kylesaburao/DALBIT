@@ -1441,7 +1441,8 @@ end
 -- urns and the broth pot, the tablet's brass pad, and the canopy's hidden warm light (Kit.Light.CartCanopy) under the
 -- ridge. CartStools: the counter stools (Furniture.stool "counter") on the guest side, facing the counter. The tablet
 -- place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on the top: an Attachment at the tablet foot,
--- turned as the stools' sitters face (east), with Kit.Cart's Place and Key and its SeatList of the stools' Seats.
+-- turned as the stools' sitters face (east), with Kit.Cart's Place and Key; Build.placeSeats names its seats (its stools,
+-- the loungers and the hall lounge: Kit.Cart.Home and Serves).
 function Service.cart(m)
 	local Fitout, Furniture = sibling("Fitout"), sibling("Furniture")
 	local L = Service.cartLayout()
@@ -1504,17 +1505,10 @@ function Service.cart(m)
 	local yl = (R[2] + R[4]) / 2
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
-	-- the stools, and the tablet place naming their Seats
-	local _, seatList = Kit.tabletPlace(top,
-		CFrame.lookAt(Kit.world(t[1], t[2], zPad), Kit.world(t[1] + 1, t[2], zPad)), Kit.Cart.Place, Kit.Cart.Key)
+	-- the stools, and the tablet place (its seats named by Build.placeSeats once the zones it serves are built)
+	Kit.tabletPlace(top, CFrame.new(Kit.world(t[1], t[2], zPad)) * Kit.yaw(Plan.FACE_E), Kit.Cart.Place, Kit.Cart.Key)
 	for i, q in L.stools do
-		local stool = Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter",
-			CART_STOOL)
-		for _, d in stool:GetDescendants() do
-			if d:IsA("Seat") then
-				Kit.tabletSeat(seatList, d, stool.Name)
-			end
-		end
+		Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter", CART_STOOL)
 	end
 	return m
 end
