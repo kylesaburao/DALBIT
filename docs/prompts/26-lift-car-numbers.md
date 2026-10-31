@@ -32,6 +32,13 @@ The user's answers (2026-10-31):
    (an assigned-car field on the call, or a Lifts.assignedCar(floor, dir) read).
 5. The service lift, S: its displays and its call panels at 150, 151 (and 181 in 6b2, tell builder4)
    use the same style with "S".
+6. Smooth arrows (the user, 2026-10-31: "replace the blocky arrow with a more smooth arrow design,
+   in the elevator HUD, elevator LED panels"; style as recommended): every lift arrow is a solid,
+   filled triangle with softly rounded corners. That covers the HUD, the door and car displays, the
+   call LED, and the service lift. It replaces the bar and dot glyphs. While a car rides, the arrow glides
+   smoothly in its direction and fades in and out on a loop, with no dot march. With REDUCE MOTION it holds still.
+   Draw it as a smooth GUI shape (no uploaded image), the same shape everywhere through one
+   LiftGui owner. Its sizes and timings go in Kit.
 Locking means the dispatch changes: update Dispatch's offline tests (a locked
 assignment holds; a second call in the same direction joins it; the counts stay consistent).
 Extend LiftGui's and hud.luau's tests to the new layout. One Play check in TestPlace3 with a
