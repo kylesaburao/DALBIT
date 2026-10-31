@@ -456,8 +456,9 @@ end
 
 -- ---------------------------------------------------------------- fit-out
 
--- A text SurfaceGui on `face` of part with one label per {text, top, height} (fractions of the face's height), in
--- the house's sign type (as Fitout.wordmark and the ECLIPSE plaque), scaled to fit.
+-- A text SurfaceGui on `face` of part with one label per {text, top, height, inset} (top and height fractions of the
+-- face's height; inset, given, a fraction of its width kept clear at each side), in the house's sign type (as
+-- Fitout.wordmark and the ECLIPSE plaque), scaled to fit.
 local function signGui(part, face, pps, color, labels)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
@@ -465,9 +466,10 @@ local function signGui(part, face, pps, color, labels)
 	gui.PixelsPerStud = pps
 	gui.LightInfluence = D.WORDMARK_LIGHT
 	for _, l in labels do
+		local inset = l[4] or 0
 		local label = Instance.new("TextLabel")
-		label.Position = UDim2.fromScale(0, l[2])
-		label.Size = UDim2.fromScale(1, l[3])
+		label.Position = UDim2.fromScale(inset, l[2])
+		label.Size = UDim2.fromScale(1 - 2 * inset, l[3])
 		label.BackgroundTransparency = P.Invisible.Transparency
 		label.Text = l[1]
 		label.Font = D.SIGN_FONT
@@ -975,13 +977,15 @@ local function lantern(f)
 	local hgt = b1 - b0
 	local foot = (D.LANTERN_SPLIT - p / 2 - p) / hgt -- the foot panel, between the bottom and middle rails
 	local top = (b1 - (L.z0 + D.LANTERN_SPLIT + p / 2)) / hgt -- the upper panel, over the middle rail
+	-- the posts stand over the paper's last half post at each side: the lettering keeps a further half post clear
+	local inset = p / (2 * o)
 	for _, face in { Fitout.SIDE_FACE.S, Fitout.SIDE_FACE.N } do
 		signGui(
 			paper,
 			face,
 			D.LANTERN_PPS,
 			P.BlackStone[2],
-			{ { LANTERN_TEXT[1], 0, top }, { LANTERN_TEXT[2], 1 - foot, foot } }
+			{ { LANTERN_TEXT[1], 0, top, inset }, { LANTERN_TEXT[2], 1 - foot, foot, inset } }
 		)
 	end
 	local h = D.LANTERN_W / 2

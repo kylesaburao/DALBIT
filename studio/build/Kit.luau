@@ -2555,7 +2555,8 @@ Kit.Detail.LANTERN_POST = 0.3         -- its oak posts' and rails' section
 Kit.Detail.LANTERN_SPLIT = 2.5        -- the "MOONLIGHT" panel's height at the foot, under the middle rail
 Kit.Detail.LANTERN_CAP_T = 0.2        -- the oak lid and foot plate
 Kit.Detail.LANTERN_CABLE_R = 0.03     -- its two fine hanging cables to the soffit
-Kit.Detail.LANTERN_PPS = 10           -- its SurfaceGui pixels per stud: the letters are studs tall
+Kit.Detail.LANTERN_PPS = Kit.Detail.WORDMARK_PPS -- its SurfaceGui pixels per stud: as sharp as the wordmark's, as
+                                      -- "MOONLIGHT" is about half a stud tall across the face
 -- the waiting lounge (WAIT_LOUNGE): sofa, armchairs and table as Plan splits it; heights as the hall lounge's
 Kit.Detail.WAIT_ARMCHAIR_SEATS = 1    -- seats in each armchair (Fitout.loungeChair's opts.n)
 Kit.Detail.WAIT_ARM_W = 0.5           -- an armchair's arms on its 3-square footprint: a seat 2 wide between them
@@ -3096,8 +3097,15 @@ do
 	d.SIGN_LEADING = 1.4       -- a line's pitch as a multiple of its height
 	d.SIGN_MARGIN = 0.15       -- the plate's margin round its text
 	d.SIGN_W = 2.4             -- a door, fire-stair, floor or staff plate
-	d.SIGN_WIDE_W = 3.6        -- the directory and the stair plates: fits "150층  화 HWA  ECLIPSE"; the directory fills
-	                           -- the lobby's 4 of wall west of the core door less a margin
+	d.SIGN_WIDE_W = 3.6        -- the stair plates: fits "150층  화 HWA  ECLIPSE" at SIGN_LINE; and the most the lobby's
+	                           -- directory takes (it fills the lobby's 4 of wall west of the core door less a margin)
+	-- the lobby's directory (brief 19 items 4 and 10, the user: "Two columns"): the title over two columns, each floor's
+	-- number beside its venues, one venue to a row, the text sized from the plate's width
+	d.DIRECTORY_FILL = 0.106   -- its line's height per stud of the plate's width: a line of about 0.33 on the
+	                           -- lobbies' 3.1-wide plate (the user's "about 0.33 stud"), where the widest row, the
+	                           -- title "달빛 MOONLIGHT" (about 7.3 em in SIGN_FONT), fits the plate less its margins
+	d.DIRECTORY_KEY = 0.36     -- the floor numbers' column, a share of the text's width: "151층" (about 2 em) and
+	                           -- a line's gap; the venues' column the rest, where "ECLIPSE" (about 3.7 em) fits
 	d.SIGN_SMALL_W = 1.2       -- the HWA plate on the host desk's end
 	d.FLOOR_SIGN_LINE = 0.5    -- the lobby's floor number: its larger lines
 	d.SIGN_OVER_HEAD = 1       -- a sign over a door head: its foot this far over DOOR_H (clear of a casing, under
