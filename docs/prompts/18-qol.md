@@ -100,3 +100,8 @@ Design questions go to the director as numbered questions with a recommendation.
    - colour: mostly white with **violet accents** (rec) from ECLIPSE's existing UvViolet: peaks, the break's ember and some pattern phrases; the Palette is unchanged;
    - where: **all tracks, toned** (against rec): a gentle version on club tracks on normal nights, full on hard tracks and in events. Reduce motion still keeps a player at the gentle breathing.
    Kit values, with tests. By b3, folded into rave before it merges.
+30. The three halo levels don't converge (the user, 2026-10-30: "the 3 modes dont coverge"), all as rec:
+   - **own pattern sets**: Club (club tracks on normal nights) smooth patterns only: comet, ripple, counter-rotate, a slow chase. Rave (hard tracks) sharp ones: scanner, bar fill, halves, alternate, quarters, sparkle. Event: spiral, rings and strobe-led patterns, plus every drop moment;
+   - **colour per level**: Club white only, no violet; Rave white with violet accents; Event violet-led with white flashes (existing colours only);
+   - **clear energy steps**: Club half-time, soft and never dark; Rave on the beat, high contrast; Event double-time chases, the deepest blacks and the strongest flashes.
+   Refines item 29. By b3 in rave.
