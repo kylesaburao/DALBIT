@@ -22,9 +22,9 @@ place's `Workspace.README`.
   dance HUD; published). Every linear member meets flush (5j).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
   in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
-  the director's review. Built offline, not yet in DALBIT: the Sky Garden's
-  lit ceiling art (5g item 1, `5g-ceiling`; DECISIONS 5g-a to 5g-m, README
-  §27). Still to come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
+  the director's review; and the Sky Garden's lit ceiling art (5g item 1,
+  in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
+  at 155,350 parts. Still to come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
   "Live state".
