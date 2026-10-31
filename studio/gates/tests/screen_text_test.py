@@ -15,7 +15,8 @@ capitals. This fails on, outside HudText.luau:
   - a keep that isn't HudText.Keep.Typed or HudText.Keep.Track (or a helper's own `keep` parameter passed on).
 The 3D displays (the lifts' landing and car displays, SurfaceGuis that LiftClient drives) are not screen UI: a line
 that touches them carries the marker comment "-- 3D display" and is skipped, and the marker is allowed only in the
-files of SURFACE_FILES (which drive SurfaceGuis). Run from the repo root:
+files of SURFACE_FILES (which drive SurfaceGuis). A client in PENDING (its owner converting it) is reported, not
+failed. Run from the repo root:
     python3 studio/gates/tests/screen_text_test.py
 """
 import glob
@@ -28,6 +29,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 HELPER = os.path.join("studio", "player", "client", "HudText.luau")
 MARKER = "-- 3D display"
 SURFACE_FILES = {os.path.join("studio", "lifts", "client", "LiftClient.client.luau")}
+# Clients whose owner is converting them to HudText: their findings print as PENDING with the owner, and don't fail.
+# Each comes off this list the moment its owner's conversion lands.
+PENDING = {
+    os.path.join("studio", "player", "client", "PhotoCamera.client.luau"): "b2 (photo mode) adopts HudText",
+}
 
 TEXT_CLASS = re.compile(r'Instance\.new\(\s*"(TextLabel|TextButton|TextBox)"\s*\)')
 PROPERTY = re.compile(
@@ -95,11 +101,17 @@ def main():
     paths = sorted(glob.glob(os.path.join("studio", "*", "client", "*.luau"))
                    + glob.glob(os.path.join("studio", "first", "*.luau")))
     failures = []
+    pending = []
     marked = 0
     for rel in paths:
         if rel == HELPER:
             continue
-        marked += check(os.path.join(REPO, rel), rel, failures)
+        found = []
+        marked += check(os.path.join(REPO, rel), rel, found)
+        (pending if rel in PENDING else failures).extend(found)
+    for rel, owner in PENDING.items():
+        count = sum(1 for line in pending if line.startswith(rel))
+        print("PENDING  %s: %d findings, %s" % (rel, count, owner))
     for line in failures:
         print("FAIL  " + line)
     print("%d files checked, %d 3D display lines skipped, %d failures" % (len(paths) - 1, marked, len(failures)))

@@ -15,8 +15,6 @@
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
 --   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
---   StaffRules.crowdLit(level, eventOn, event)
---                                           -- the crowd row's one lit segment (a level, or EVENT)
 --   StaffRules.event(want, state, kept, E, party)
 --                                           -- the event mode: want true (on) or false (off); state what is in force
 --                                           -- ({ sky, crowd, lists = { [zone] = keys }, club }), kept the state the
@@ -169,12 +167,6 @@ function StaffRules.crowd(level: string, kept: State?): (State?, State?)
 	local restore = copy(kept)
 	restore.crowd = level
 	return restore, nil
-end
-
--- The crowd row's one lit segment: `event` (the EVENT segment's key) while the event mode is on, else the crowd level
--- in force (nil before it is known)
-function StaffRules.crowdLit(level: string?, eventOn: boolean, event: string): string?
-	return if eventOn then event else level
 end
 
 return StaffRules

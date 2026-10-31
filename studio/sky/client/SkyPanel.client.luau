@@ -78,6 +78,8 @@ local SKIP: string, PAUSE: string, RESUME: string, PICK: string =
 	cfg("MusicSkip"), cfg("MusicPause"), cfg("MusicResume"), cfg("MusicPick")
 local CROWD_LEVELS = string.split(cfg("CrowdLevels"), ",")
 local EVENT_ON: string = cfg("EventOn")
+local LOCK: string, LOCK_REASON: string = cfg("LockAttribute"), cfg("LockReason") -- an automatic event night's lock
+local CrowdRow = require(script.Parent:WaitForChild("CrowdRow"))
 local BANNER_MAX: number = cfg("BannerMax")
 -- the words of the tools' own chips and box
 local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = "Event", "Send", "Message for everyone", "Paused"
@@ -186,7 +188,7 @@ for _, title in TITLES:GetAttributes() do
 end
 for _, set in {
 	{ KEYS, keyCols }, { CUES, cueCols }, { RAIN_CUES, rainCols }, { TELEPORT_LABELS, keyCols },
-	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { crowdSegments, #crowdSegments }, { { SEND_CHIP }, 1 },
+	{ { SKIP, PAUSE, RESUME }, 2 }, { titleList, 1 }, { crowdSegments, #crowdSegments }, { { SEND_CHIP, LOCK_REASON }, 1 },
 } do
 	local labels, columns = set[1], set[2]
 	local chipW = 0
@@ -303,8 +305,8 @@ end
 -- Rows of chips in `parent`, `columns` to a row. Each row is a horizontal list, which never wraps (a grid layout
 -- whose cells fill its width exactly may put one fewer on a row), and each chip is (content width less the RowGaps)
 -- / columns wide, so every full row fills the content width. Each chip shows its label (labels[i], else the cue) and
--- asks for (attribute, its cue), or, when `attribute` is a function, for what it returns for the cue. Returns the
--- chips by cue.
+-- asks for (attribute, its cue), or, when `attribute` is a function, for what it returns for the cue (nothing when it
+-- returns nil). Returns the chips by cue.
 local function chips(parent, cues: { string }, columns: number, attribute: string | (string) -> (string, string),
 	labels: { string }?)
 	local cellW = (contentW - rowGap * (columns - 1)) / columns
@@ -319,7 +321,10 @@ local function chips(parent, cues: { string }, columns: number, attribute: strin
 		b.LayoutOrder = i
 		b.Activated:Connect(function()
 			if type(attribute) == "function" then
-				remote:FireServer(attribute(cue))
+				local name, value = attribute(cue)
+				if name then
+					remote:FireServer(name, value)
+				end
 			else
 				remote:FireServer(attribute, cue)
 			end
@@ -407,10 +412,20 @@ end
 -- CROWD: one choice in one row, the crowd levels and EVENT. A level asks for ("Crowd", it), which ends the event mode
 -- first while it is on (the server's StaffRules.crowd); EVENT asks for ("Event", On): the night, the party music and
 -- the full club. One segment is lit: EVENT while the event mode is on (SkySync's Event), else the level in force
--- (Kit.Npc.Crowd's Level), and the heading names it on the right.
+-- (Kit.Npc.Crowd's Level), and the heading names it on the right (CrowdRow.state). While SkySync's lock is true (an
+-- automatic event night, which staff can't end) EVENT is lit, the levels are Disabled and take no press, and the
+-- lock's reason stands under the heading in the Disabled role.
 local crowdBox = section(list)
 local crowdNow = row(crowdBox, "Crowd", "")
+local crowdReason = label(crowdBox, LOCK_REASON, UDim2.new(1, 0, 0, labelH), "Disabled")
+crowdReason.TextXAlignment = Enum.TextXAlignment.Left
+crowdReason.LayoutOrder = nextOrder()
+crowdReason.Visible = false
+local crowdOpen = {} -- each segment: whether it takes a press now
 local crowdChips = chips(crowdBox, crowdSegments, #crowdSegments, function(segment: string)
+	if not crowdOpen[segment] then
+		return nil
+	end
 	if segment == EVENT_CHIP then
 		return "Event", EVENT_ON
 	end
@@ -573,20 +588,24 @@ local function refresh()
 			pillState(chip, key == track)
 		end
 	end
-	-- the crowd row's one lit segment: EVENT while the event mode is on, else the level (the server's
-	-- StaffRules.crowdLit, tested in studio/sky/tests/staff.luau)
-	local level = crowdCfg and crowdCfg:GetAttribute(CROWD_ATTRIBUTE)
-	local lit = if sync:GetAttribute("Event") == true then EVENT_CHIP else level
+	-- the crowd row (CrowdRow.state): its one lit segment, each segment's role and whether it takes a press, the reason
+	local crowd = CrowdRow.state(CROWD_LEVELS, EVENT_CHIP, crowdCfg and crowdCfg:GetAttribute(CROWD_ATTRIBUTE),
+		sync:GetAttribute("Event") == true, sync:GetAttribute(LOCK) == true)
 	for c, chip in crowdChips do
-		pillState(chip, c == lit)
+		pillState(chip, c == crowd.lit)
+		HudText.role(chip.button, crowd.roles[c], fade)
+		chip.button.Interactable = crowd.open[c]
+		crowdOpen[c] = crowd.open[c]
 	end
-	HudText.text(crowdNow, tostring(lit or ""))
+	crowdReason.Visible = crowd.reason
+	HudText.text(crowdNow, tostring(crowd.lit or ""))
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
 end
 sync:GetAttributeChangedSignal("Cue"):Connect(refresh)
 sync:GetAttributeChangedSignal("RainCue"):Connect(refresh)
 sync:GetAttributeChangedSignal("Event"):Connect(refresh)
+sync:GetAttributeChangedSignal(LOCK):Connect(refresh)
 task.spawn(function()
 	soundSync = ReplicatedStorage:WaitForChild("SoundSync")
 	for _, zone in MUSIC_ZONES do
