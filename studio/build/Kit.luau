@@ -9782,6 +9782,9 @@ Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before i
 -- PartyClient (the MENU panel's JOIN chip). A table held for players (a party on its way, an invitee, a booking) is held
 -- in Claims by an owner HostRules marks as a player hold: NPC parties skip it (SeatGroups.view counts the seat taken)
 -- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
+-- a door plate's readable minimum line for a long name: three quarters of the plates' SIGN_LINE (the user accepted
+-- the share, DECISIONS b29-plates-4); the plates' build on 33-builder1 adds the same value
+Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
 Kit.Party = {
 	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)
 	-- the desk: the reservation tablet the Build lays on the host desk (Build/Hall's deskProps: the chunk and the part's
@@ -9863,15 +9866,19 @@ Kit.Party = {
 	GlowParts = { ScreenFabric = true, LeafFabric = true },
 	GlowLight = "CaseGlow",     -- Kit.Light's: a short, shadowless warm glow (Kit.LightColor), no new light value
 	GlowName = "BookedGlow",
-	-- the brass door plate (Build parts held for a later turn): a part tagged PlateTag with the attribute
-	-- PlateRoomAttribute naming its room's id; the booker's name on a SurfaceGui on its face toward the corridor, one
-	-- line in LabelFont in the signs' dark-stone lettering, Kit.Detail.SIGN_MARGIN in from every edge; none while free
+	-- the brass door plates (Build parts on branch 33-builder1, held for a later turn; north room 4 has one per doorway):
+	-- every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
+	-- SurfaceGui on its face toward the corridor, one line in LabelFont in the signs' dark-stone lettering, Margin in
+	-- from every edge, Line high; a name too wide shrinks to MinLine, then is cut, with no ellipsis (DECISIONS
+	-- b29-plates-4, the user); none while free
 	Plate = {
 		Tag = "DalbitDoorPlate",
 		RoomAttribute = "Room",
 		GuiName = "BookedName",
 		Pps = Kit.Detail.WORDMARK_PPS,  -- the signs' pixels per stud
 		Margin = Kit.Detail.SIGN_MARGIN,
+		Line = Kit.Detail.SIGN_LINE,             -- the house plates' line height
+		MinLine = Kit.Detail.DOOR_PLATE_MIN_LINE, -- the readable minimum a long name shrinks to
 		Color = Kit.Finish.SignText[2],
 		Light = Kit.Detail.WORDMARK_LIGHT,
 	},

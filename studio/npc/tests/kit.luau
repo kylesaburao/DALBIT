@@ -1000,6 +1000,8 @@ test("Kit.Party: five private rooms (the north four and the soban room), the glo
 	truthy(light ~= nil, "GlowLight is a Kit.Light fixture")
 	eq(light.Shadows, false, "the glow casts no shadow (behind fabric)")
 	truthy(P.Plate.Tag ~= "" and P.Plate.RoomAttribute ~= "" and P.Plate.GuiName ~= "", "the plate's names")
+	eq(P.Plate.MinLine, 0.75 * Kit.Detail.SIGN_LINE, "the plate's minimum line (b29-plates-4)")
+	truthy(P.Plate.MinLine < P.Plate.Line, "the minimum is under the line")
 	truthy(P.DeskReach > 0 and P.Window > 0 and P.MinGroup >= 2, "the group's values")
 	truthy(P.LeadRise > 0 and P.LeadRise < Plan.Z_MAIN - Plan.Z_LOWER, "LeadRise is under a storey")
 	truthy(P.TableKey ~= "E", "TABLE FOR N keeps off the DESK prompt's default key")

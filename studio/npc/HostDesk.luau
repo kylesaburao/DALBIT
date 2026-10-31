@@ -50,7 +50,8 @@
 -- plan rect on the lower floor) through Claims with a Book owner, taking each seat a party or another hold frees after
 -- (Claims.watch and every Tick), so NPC parties and celebrity parties (Seating.choose takes only free tables) keep out
 -- while anyone may still walk in and sit; it writes the booker's DisplayName on the room's door plates (parts tagged
--- Plate.Tag, Plate.RoomAttribute = the room's id; none: nothing to write) and lights the room's screens warm (the
+-- Plate.Tag, Plate.RoomAttribute = the room's id, every one of them; one line, shrunk to Plate.MinLine then cut;
+-- none: nothing to write) and lights the room's screens warm (the
 -- occupancy glow, LS12: a Kit.Light GlowLight on each GlowParts part of the room's screens chunk, shining toward the
 -- corridor). RELEASE, or the booker leaving the server, ends it and destroys exactly what it added. The room's state is
 -- published on ReplicatedStorage.DalbitFood.<RoomsConfig> (<id>: the booker's name or "", <id>By: their UserId or 0).
@@ -63,6 +64,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
+local TextService = game:GetService("TextService")
 
 local build = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(build:WaitForChild("Kit"))
@@ -552,11 +554,18 @@ local function faceSize(part: BasePart, face: Enum.NormalId): (number, number)
 	return s.X, s.Z
 end
 
--- the booker's name on a door plate: one line in LabelFont, Plate.Margin in from every edge (Kit.fitLine)
+-- the booker's name on a door plate: one line in LabelFont, Plate.Margin in from every edge, Plate.Line high; a name
+-- wider than the plate shrinks to Plate.MinLine, then is cut at the plate's edge with no ellipsis (b29-plates-4). The
+-- width is measured in SIGN_FONT, LabelFont's family at its weight (TextService.GetTextSize takes an Enum.Font)
 local function plateText(part: BasePart, room, name: string): SurfaceGui
 	local Q = P.Plate
 	local face = faceToward(part, outOf(room))
 	local w, h = faceSize(part, face)
+	local words = string.upper(name)
+	local innerW, innerH = (w - 2 * Q.Margin) * Q.Pps, (h - 2 * Q.Margin) * Q.Pps
+	local line = math.min(Q.Line * Q.Pps, innerH)
+	local wide = TextService:GetTextSize(words, line, Kit.Detail.SIGN_FONT, Vector2.new(math.huge, math.huge)).X
+	local size, cut = HostRules.plateLine(wide, innerW, line, Q.MinLine * Q.Pps)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = Q.GuiName
 	gui.Face = face
@@ -567,14 +576,19 @@ local function plateText(part: BasePart, room, name: string): SurfaceGui
 	inner.BackgroundTransparency = Kit.Palette.Invisible.Transparency
 	inner.Size = UDim2.new(1, -2 * Q.Margin * Q.Pps, 1, -2 * Q.Margin * Q.Pps)
 	inner.Position = UDim2.fromOffset(Q.Margin * Q.Pps, Q.Margin * Q.Pps)
+	inner.ClipsDescendants = true -- a name past the minimum is cut here
 	inner.Parent = gui
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = Kit.Palette.Invisible.Transparency
+	label.Size = UDim2.fromScale(1, 1)
 	label.FontFace = Font.new(Kit.Display.LabelFont, Enum.FontWeight[Kit.Display.LabelFontWeight])
 	label.TextColor3 = Q.Color
-	label.Text = string.upper(name)
-	local line = (math.min(h, w) - 2 * Q.Margin) * Q.Pps
-	Kit.fitLine(label, line, line)
+	label.TextSize = size
+	label.TextScaled = false
+	label.TextWrapped = false
+	label.TextTruncate = Enum.TextTruncate.None
+	label.TextXAlignment = if cut then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+	label.Text = words
 	label.Parent = inner
 	gui.Parent = part
 	return gui

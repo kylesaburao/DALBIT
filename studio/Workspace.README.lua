@@ -2610,7 +2610,9 @@ like ECLIPSE LIFE's, not building geometry.
         hold; seats an NPC party still sits in become the booking's as it
         leaves), writes the booker's name on the room's brass door plates
         (parts tagged DalbitDoorPlate with Room = North1-4 or West2, one
-        line in LabelFont, SIGN_MARGIN in; no plate, no name) and lights
+        line in LabelFont at SIGN_LINE, SIGN_MARGIN in, a long name shrunk
+        to DOOR_PLATE_MIN_LINE then cut, no ellipsis; every plate of the
+        room; no plate, no name) and lights
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
