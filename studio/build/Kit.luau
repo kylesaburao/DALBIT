@@ -5726,7 +5726,7 @@ Kit.SkyArt = {
 	Dusk = rgb(204, 180, 140),      -- the paper after dusk: lantern cream (R4's hanji lantern, dimmed)
 	Deep = rgb(200, 188, 162),      -- deep night: a slightly paler moon-cream
 	Predawn = rgb(208, 174, 146),   -- before sunrise: lantern cream warmed with rose and ochre
-	MoonNight = rgb(255, 236, 176), -- the moon at night: warm gold, well the brightest tile at every drift key
+	MoonNight = rgb(255, 246, 206), -- the moon at night: warm gold, the brightest tile at every drift key after NightGain
 	SealNight = rgb(216, 60, 44),   -- the seal at night: a warm emissive red, like a small lantern (R4)
 	-- the tiles
 	Seam = 0.09,                    -- the panel seams: the current paper darkened by this share, day and night, so the
