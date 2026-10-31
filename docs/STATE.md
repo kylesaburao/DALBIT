@@ -8,14 +8,16 @@ design is in the place's `Workspace.README` (sections cited as §).
 ## The live numbers
 
 - **Building** `Workspace.Dalbit.Building`: 52,996 parts, 425 lights, 6,252 structural (all
-  locked), 46,744 not structural (none locked), 0 unanchored, built from main 73700da (the moons'
-  bezel; the booth's south haze machine on the club floor); `studio/snapshots/building.sums`
+  locked), 46,744 not structural (none locked), 0 unanchored, built from main 1626efd (the moons'
+  bezel; the booth's south haze machine on the club floor; the MOONLIGHT wordmark, DECISIONS rn-1, its
+  signs fitted by Kit.fitLine); `studio/snapshots/building.sums`
   54003 / 257098984.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
   38,031 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
-  from main 73700da (walk-room-2's street pieces and market tables, G's moon bezel).
+  from main 1626efd (walk-room-2's street pieces and market tables, G's moon bezel, the MOONLIGHT
+  signs).
 - **Whole place**: 194,873 of the 250,000 cap (2026-10-30, the haze and walk-room-2 pass).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
