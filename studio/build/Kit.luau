@@ -6093,12 +6093,12 @@ Kit.ClubLife.Rave = {
 		Mirror = false,       -- the cones flash alone or in pairs with no mirroring (the user, item 45)
 		GroupMin = 1,
 		GroupMax = 2,
-		BreakPeak = 0.5,      -- a break's flashes dimmed to this share of the level's Peak; the glow and beams stay
-		SwellPeak = 0.75,     -- with no map the flashes from this share at no swell to full at the swell's crest
+		BreakPeak = 0.8,      -- a break's flashes dimmed to this share of the level's Peak; the glow and beams stay
+		SwellPeak = 0.9,      -- with no map the flashes from this share at no swell to full at the swell's crest
 		Aim = false,           -- the cones flash on their own; their aim and motion are ClubRig's own scan (the user: "I was mainly
 		                      -- interested in the flashing"); true aims each group by its look
 		Shaft = 2.5,          -- over 1: a cone's long beam still reads after ClubRig thins it by length
-		Glow = 0.15,
+		Glow = 0.3,
 		Open = 1,
 		Air = 0.5,
 		Down = 0.25,          -- sometimes down onto the floor; mostly up into the air (the user, item 40)
