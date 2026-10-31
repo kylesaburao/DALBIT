@@ -550,7 +550,7 @@ local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true,
 
 test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
 	for i, e in Kit.Emotes.List do
-		local what = string.format("List[%d] %s", i, tostring(e.en))
+		local what = string.format("List[%d] %s", i, tostring(e.name))
 		truthy((e.anim == nil) ~= (e.emote == nil), what .. " names one of anim and emote")
 		if e.anim then
 			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
@@ -560,7 +560,7 @@ test("every emote is a Kit.Npc.Anim key or a default emote, never a work animati
 		else
 			truthy(DEFAULT_EMOTES[e.emote], what .. ": " .. e.emote .. " is not a default emote")
 		end
-		truthy(type(e.ko) == "string" and type(e.en) == "string" and e.ko ~= "" and e.en ~= "", what .. " lacks its names")
+		truthy(type(e.name) == "string" and e.name ~= "", what .. " lacks its name")
 	end
 end)
 
@@ -572,7 +572,7 @@ test("the emote groups are unique, each used, and no page holds more than MaxSli
 		sizes[g.key] = 0
 	end
 	for _, e in Kit.Emotes.List do
-		truthy(sizes[e.group] ~= nil, "List entry " .. e.en .. " is in the unknown group " .. tostring(e.group))
+		truthy(sizes[e.group] ~= nil, "List entry " .. e.name .. " is in the unknown group " .. tostring(e.group))
 		sizes[e.group] += 1
 	end
 	for key, n in sizes do
@@ -595,8 +595,8 @@ test("the wheel's ring holds its chips: hub, ring and chip shares fit the disc, 
 	truthy(E.RingShare + E.ChipShare / 2 <= 0.5, "the chips pass the disc's edge")
 	local chord = 2 * E.RingShare * math.sin(math.pi / E.MaxSlices)
 	truthy(E.ChipShare < chord, string.format("ChipShare %s >= the chord %s at MaxSlices", tostring(E.ChipShare), tostring(chord)))
-	truthy(E.LabelKoShare + E.LabelEnShare <= 1, "the label lines overfill a chip")
-	truthy(E.HubTop + E.LabelKoShare + E.LabelEnShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
+	truthy(E.LabelShare <= 1, "the label line overfills a chip")
+	truthy(E.LabelShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
 end)
 
 test("the emote wheel's stop states and priority are real names, and its button shares the dance disc's spacing", function()

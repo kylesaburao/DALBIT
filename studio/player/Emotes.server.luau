@@ -18,7 +18,7 @@ end
 
 local list = {}
 for _, entry in Kit.Emotes.List do
-	local slice = { group = entry.group, ko = entry.ko, en = entry.en, loop = entry.loop, emote = entry.emote }
+	local slice = { group = entry.group, name = entry.name, loop = entry.loop, emote = entry.emote }
 	if entry.anim then
 		slice.id = Kit.Npc.Anim[entry.anim]
 	end
