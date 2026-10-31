@@ -29,3 +29,12 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
    (a NoPath fallback walking straight, a stale waypoint, or a seat target across the railing) and
    fix it in scripts. If it needs a layout change, report it with a plan position instead.
    Include it in the brief 24 Play run.
+
+4. (The user, 2026-10-31, seen in MOONLIGHT; capture docs/detail-captures/24-main-plinths.png.) On
+   the main floor by the passenger lift, NPCs often get stuck on the row of dark plinths with
+   celadon vases along the stair well's railing, wedged between or behind them. Likely the
+   same class as item 3: a route along the well edge, or toward the stair down to HWA, runs
+   through gaps between the plinths that are narrower than the path agent, or the plinths are
+   missing from the path costs. Fix it in scripts if you can (path agent size, costs, modifiers or
+   a waypoint). If the plinths or their gaps must move, report it as a layout item with plan
+   positions; the director queues it. Include it in the brief 24 Play run.
