@@ -132,8 +132,8 @@ Others:
 
 ## Placements (brief 25 item 6, decision 27): plan stage
 
-The boutique and the vitrine are placed in the plans only; nothing of them is built yet. The director reviews the crops
-first.
+The boutique and the vitrine are placed in the plans only; nothing of them is built yet. The user approved both on
+the plan crops (brief 25 answer 5), with one change: the boutique's island became one long table.
 
 Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE` and as a seventh `SHOPS` kind):
 - The pick: `ENTERABLE` gets `("boutique", G_HALL_DOOR, None)`. `G_HALL_DOOR` is the hall door's centre
@@ -153,25 +153,30 @@ Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE`
     -68.3).
   - The wall vitrines are the wearables, 1.2 m long, 0.45 m deep and 2.4 m tall. PIN, NECK and HEAD stand on the right
     wall, front to back; FACE, POCKET and HAND stand on the back wall, right to left.
-  - The island is the table flair: CHOPSTICKS, CUP, TONGS and PLATE as 2 x 2 pedestal vitrines at counter height
-    under glass hoods. The island is the square left between the counter, the wall vitrines and the door's way in, an
-    aisle off each (6.85 square).
+  - The table flair lies on one long, low display table down the middle of the room (the user: "Island as one long
+    table"). The groups run in a row from the door to the back: PLATE, CUP, TONGS, CHOPSTICKS, each a quarter of the
+    table's length. The table is 0.6 m wide at a soban's height, with a black-glass top on a brass frame. It runs
+    inward on the back wall sign's axis, as long as the room left between the door's way in and the back wall
+    vitrines, an aisle off each: 6.85 long. The way in and those vitrines bound its length. Turned across the room it
+    would be about the same, 7.1, between the counter's and the right wall vitrines' aisles.
   - Two full-length try-on mirrors stand on the left wall, a margin short of the counter.
   - The slots come from `Catalogue.luau`: every slot but the Played ones and the Title, in Slots order.
-    `Catalogue.Flair` (new) marks the table flair.
+    The table flair is the `Catalogue.PartSlots` entries set at a house piece (`house`).
   - Finishes are existing names only: PolishedBlack floor, Water (black glass) walls and counter, Black ceiling, Brass
     trim, Glass cases and Glow lights.
-- The loop: the aisles round the island measure left 6.12, right 6.12, front 6.00 and back 6.00. The door's opening
+- The loop: the aisles round the table measure left 8.55, right 8.55, front 6.00 and back 6.00. The door's opening
   and parked leaves stay clear an aisle deep.
-- The check, H in district_plan.py: the pick, the lit sign, one vitrine per slot, fittings inside the linings, the
-  door's way in, a 0.05-stud flood from the door at the aisle reaching all 13 fittings, and the ring round the island.
-  The keepers check (E) covers the clerk. I proved that H fails when the island is grown into the aisles.
+- The check, H in district_plan.py: the pick, the lit sign, one place per slot (six vitrines and the table's four
+  groups), fittings inside the linings, the door's way in, a 0.05-stud flood from the door at the aisle reaching all 13
+  fittings (a flair group from either side of the table), and the ring round the table. The keepers check (E) covers
+  the clerk. I proved that H fails when the table grows a stud into the front and back aisles, and when it widens into
+  the side aisles.
 - The drawing: `python3 district_plan.py OUT.svg OUT.boutique.svg DistrictPlan.luau` writes the interior plan.
 
 Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulation.lobbyPieces("main")`):
 - It goes in the 151 lift hall's north-east corner: x 76-78, y 147-150. It is 2 deep off the east wall and runs from
-  half a stud past the north door's jamb (146.5) to the back wall. It takes the main lobby's one planter's place;
-  150 and G keep both of theirs. On the main lobby's walls:
+  half a stud past the north door's jamb (146.5) to the back wall. It takes the main lobby's one planter's place
+  (the user approved this, brief 25 answer 5); 150 and G keep both of theirs. On the main lobby's walls:
   - Both first piers carry the call panels.
   - Both second piers carry the benches.
   - The back wall carries the console, the fire door and that planter.
@@ -192,4 +197,5 @@ For the build stage:
 - The clerk needs a `StreetLooks.SHOPKEEPERS.boutique` look (boutique black). Without it, Streets warns and places no
   clerk.
 - `streets/tests/looks.luau` lists six shop kinds.
-- Removing the 151 planter drops one `LiftPlanterSpot` light; the vitrine's own light can take its place.
+- Removing the 151 planter drops one `LiftPlanterSpot` light; the vitrine case's own light replaces it (the user,
+  brief 25 answer 5).
