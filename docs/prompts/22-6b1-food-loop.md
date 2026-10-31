@@ -141,4 +141,9 @@ both rec; 6b2 goes to design1 in brief 23)
    go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
    item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
    question.
+12. A fourth lower-floor server (the user, 2026-10-31: "Add in the fourth lower-floor server",
+   after the full-load check left 6 of 217 NPC parties without food at 40 player tables): add a
+   fourth lower server to the staff roster (6a's look and uniform rules, the outfit look-check),
+   alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
+   fallback, then stop.
 ```
