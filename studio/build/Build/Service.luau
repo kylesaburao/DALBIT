@@ -1368,9 +1368,8 @@ end
 -- row along the top's back half (the broth pot in the middle, tea urns either side); stools, the stool centres on
 -- CART_STOOL_X at STOOL_PITCH along CART_Y; tablet, the tablet foot's centre at the counter's north end on the guest
 -- edge, the grills' HOST_TABLET_STAND / 2 in from the edge and HOST_TABLET_W in from the end (as the jeongja's);
--- zPad, the top of the tablet's brass pad, CART_TABLET_PAD over the top; tabletAt, the tablet place's world CFrame:
--- there on the pad, turned as the stools' sitters face (east). Service.cart builds the place at tabletAt and the
--- terrace's ware on the top keeps off its footprint (Props.offTablet).
+-- zPad, the top of the tablet's brass pad, CART_TABLET_PAD over the top. Plain numbers only, so the offline gates read it
+-- with no Roblox types; Service.cartTabletAt gives the tablet place's CFrame from it.
 function Service.cartLayout()
 	local cc, o, e = Plan.CART_COUNTER, D.CART_TOP_OVER, D.CART_EDGE
 	local zTop = Plan.Z_MAIN + Plan.COUNTER_Z
@@ -1401,8 +1400,14 @@ function Service.cartLayout()
 		stools = stools,
 		tablet = tablet,
 		zPad = zPad,
-		tabletAt = CFrame.new(Kit.world(tablet[1], tablet[2], zPad)) * Kit.yaw(Plan.FACE_E),
 	}
+end
+
+-- The cart's tablet place's world CFrame, from its layout L (Service.cartLayout): on the pad over the tablet foot,
+-- turned as the stools' sitters face (east). Service.cart builds the place there and the terrace's ware on the top
+-- keeps off its footprint (Props.offTablet).
+function Service.cartTabletAt(L)
+	return CFrame.new(Kit.world(L.tablet[1], L.tablet[2], L.zPad)) * Kit.yaw(Plan.FACE_E)
 end
 
 -- A tea urn on plan (x, y) on the counter top z: a brass foot ring, a brass body, a black lid with a brass knob, and a
@@ -1513,7 +1518,7 @@ function Service.cart(m)
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
 	-- the stools, and the tablet place (its seats named by Build.placeSeats once the zones it serves are built)
-	Kit.tabletPlace(top, L.tabletAt, Kit.Cart.Place, Kit.Cart.Key, Kit.Cart.Name)
+	Kit.tabletPlace(top, Service.cartTabletAt(L), Kit.Cart.Place, Kit.Cart.Key, Kit.Cart.Name)
 	for i, q in L.stools do
 		Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter", CART_STOOL)
 	end
