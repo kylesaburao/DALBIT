@@ -1,0 +1,201 @@
+-- Offline tests for the service lift (brief 22 B1): the pure parts of studio/lifts/Lifts.luau that place it
+-- (Lifts.serviceDoors, Lifts.serviceShaft, Lifts.banks, Lifts.front and Lifts.outward on a door across plan y,
+-- Lifts.aboard and Lifts.inShaft on its car) and of studio/lifts/ServiceLift.luau (its tray rack). Run from the repo
+-- root:
+--     luau studio/lifts/tests/service.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
+-- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
+local Lifts = require("../Lifts")
+local ServiceLift = require("../ServiceLift")
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function near(actual: number, expected: number, what: string?)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function list(t: { any }): string
+	local out = {}
+	for i, v in t do
+		out[i] = tostring(v)
+	end
+	return table.concat(out, ",")
+end
+
+local PLAN = {
+	LIFTS_PER_BANK = 3,
+	CORE = { 44, 116, 92, 164 },
+	CORE_WALL = 2,
+	SVC_LIFT = { 46, 151, 62, 162 },
+}
+local function config(floors: { string })
+	return {
+		CarGap = 0.1,
+		CarWall = 0.4,
+		CarFront = 1,
+		FrontStep = 3.5,
+		SpotGap = 3,
+		SpotRow = 3,
+		Banks = { "West", "East" },
+		CarName = "Lift",
+		MAIN = "151",
+		Service = {
+			Bank = "Service",
+			CarName = "ServiceLift",
+			Floors = floors,
+			Landings = { ["150"] = { face = "north" }, ["151"] = { face = "west" }, ["181"] = { face = "west" } },
+			Doors = { north = { 48, 56 }, west = { 152, 160 } },
+		},
+	}
+end
+local CFG = config({ "150", "151" })
+
+test("serviceDoors: 150's door in the core's north face, 151's in its west face, each opening out of the core", function()
+	local doors = Lifts.serviceDoors(PLAN, CFG)
+	local lower, main = doors["150"], doors["151"]
+	eq(lower.axis, "y", "the north face's normal runs along plan y")
+	near(lower.face, 164, "the core's north face")
+	eq(lower.inward, 1, "the hall is north of the core")
+	near(lower.a0, 48)
+	near(lower.a1, 56)
+	near(lower.mid, 52)
+	eq(main.axis, "x", "the west face's normal runs along plan x")
+	near(main.face, 44, "the core's west face")
+	eq(main.inward, -1, "the hall (the kitchen) is west of the core")
+	near(main.mid, 156, "between 152 and 160")
+	eq(doors.G, nil, "no door where the lift does not stop")
+end)
+
+test("front and outward: spots in the hall in front of each service door, across plan y and plan x", function()
+	local doors = Lifts.serviceDoors(PLAN, CFG)
+	local north = Lifts.front(doors["150"], 4, CFG)
+	near(north[1][1], 49, "the first row across the door along x: 52 less a gap")
+	near(north[1][2], 167.5, "3.5 out of the north face at 164")
+	near(north[2][1], 52)
+	near(north[4][2], 170.5, "the second row a gap further out")
+	near(north[4][1], 52, "a row of one on the door's middle")
+	local west = Lifts.front(doors["151"], 1, CFG)
+	near(west[1][1], 40.5, "3.5 out of the west face at 44")
+	near(west[1][2], 156)
+	eq(list(Lifts.outward(doors["150"])), "0,1", "north")
+	eq(list(Lifts.outward(doors["151"])), "-1,0", "west")
+end)
+
+test("serviceShaft: the car fills SVC_LIFT less the gap; 1-thick door walls on the north and west, 0.4 elsewhere", function()
+	local s = Lifts.serviceShaft(PLAN, CFG)
+	eq(list(s.outer), "46.1,151.1,61.9,161.9", "outer")
+	near(s.inner[1], 47.1, "west door wall 1 thick")
+	near(s.inner[2], 151.5, "south wall 0.4")
+	near(s.inner[3], 61.5, "east wall 0.4")
+	near(s.inner[4], 160.9, "north door wall 1 thick")
+	eq(s.fronts.north and s.fronts.west, true, "the two door faces")
+	eq(s.fronts.east or s.fronts.south, nil, "no door east or south")
+end)
+
+test("serviceShaft: a door face off the core wall is refused", function()
+	local plan = table.clone(PLAN)
+	plan.SVC_LIFT = { 47, 151, 62, 162 }
+	eq(pcall(Lifts.serviceShaft, plan, CFG), false, "the west side a stud off the core wall")
+end)
+
+test("aboard and inShaft on the service car: the cab inside its walls; the footprint to its outer faces", function()
+	local s = Lifts.serviceShaft(PLAN, CFG)
+	local reach = 12 -- the tests' own
+	eq(Lifts.aboard(s, false, { 50, 155 }, 3.8, reach), true, "standing in the cab")
+	eq(Lifts.aboard(s, false, { 46.5, 156 }, 3.8, reach), false, "in the west door wall's doorway")
+	eq(Lifts.aboard(s, false, { 52, 161.5 }, 3.8, reach), false, "in the north door wall's doorway")
+	eq(Lifts.inShaft(s, { 46.5, 156 }), true, "the car's west wall is in its footprint")
+	eq(Lifts.inShaft(s, { 45, 156 }), false, "the core wall is not")
+	eq(Lifts.inShaft(s, { 52, 163 }), false, "nor the core's north wall")
+end)
+
+test("banks: two passenger banks of three on every live floor with tickets, and the service bank on its own", function()
+	local banks = Lifts.banks(PLAN, CFG, { "150", "151" })
+	eq(#banks, 3, "West, East and Service")
+	eq(banks[1].name, "West")
+	eq(list(banks[1].cars), "Lift1,Lift2,Lift3")
+	eq(list(banks[2].cars), "Lift4,Lift5,Lift6")
+	eq(list(banks[2].doors), "4,5,6")
+	eq(banks[1].tickets, true)
+	eq(banks[1].home, "151")
+	local sv = banks[3]
+	eq(sv.name, "Service")
+	eq(list(sv.cars), "ServiceLift")
+	eq(list(sv.floors), "150,151")
+	eq(sv.tickets, false, "no NPC tickets")
+	eq(sv.service, true)
+	eq(sv.home, "151")
+end)
+
+test("banks: the service bank keeps to its own floors; a third stop (6b2's 181) needs only the floor list", function()
+	local live = { "G", "150", "151", "181" }
+	local banks = Lifts.banks(PLAN, CFG, live)
+	eq(list(banks[1].floors), "G,150,151,181", "the passenger banks: every live floor")
+	eq(list(banks[3].floors), "150,151", "the service lift: 150 and 151 only")
+	local garden = Lifts.banks(PLAN, config({ "150", "151", "181" }), live)
+	eq(list(garden[3].floors), "150,151,181", "with 181 listed")
+	local doors = Lifts.serviceDoors(PLAN, config({ "150", "151", "181" }))
+	eq(doors["181"].axis, "x", "181's door in the west face as 151's")
+	near(doors["181"].mid, 156)
+end)
+
+test("banks: no service bank while fewer than two of its floors are live", function()
+	local banks = Lifts.banks(PLAN, CFG, { "151", "181" })
+	eq(#banks, 2, "the passenger banks only")
+end)
+
+-- ---------------------------------------------------------------- the tray rack (ServiceLift)
+
+test("rack: trays take the first free slot, each ticket once; the rack fills and frees", function()
+	local rack = ServiceLift.rack(4)
+	eq(ServiceLift.free(rack), 4)
+	eq(ServiceLift.put(rack, "t1", "150"), 1)
+	eq(ServiceLift.put(rack, "t2", "150"), 2)
+	eq(ServiceLift.put(rack, "t1", "150"), nil, "a ticket already aboard")
+	eq(ServiceLift.free(rack), 2)
+	eq(ServiceLift.put(rack, "t3", "181"), 3)
+	eq(ServiceLift.put(rack, "t4", "150"), 4)
+	eq(ServiceLift.put(rack, "t5", "150"), nil, "full")
+	local slot, to = ServiceLift.take(rack, "t2")
+	eq(slot, 2)
+	eq(to, "150")
+	eq(ServiceLift.take(rack, "t2"), nil, "taken once")
+	eq(ServiceLift.free(rack), 1)
+	eq(ServiceLift.put(rack, "t5", "150"), 2, "the freed slot")
+end)
+
+test("rack: the trays bound for a floor, in slot order", function()
+	local rack = ServiceLift.rack(4)
+	ServiceLift.put(rack, "a", "150")
+	ServiceLift.put(rack, "b", "181")
+	ServiceLift.put(rack, "c", "150")
+	eq(list(ServiceLift.bound(rack, "150")), "a,c")
+	eq(list(ServiceLift.bound(rack, "181")), "b")
+	eq(#ServiceLift.bound(rack, "151"), 0)
+	eq(ServiceLift.slot(rack, "c"), 3)
+	eq(ServiceLift.slot(rack, "z"), nil)
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("service tests failed: " .. table.concat(failed, "; "))
+end

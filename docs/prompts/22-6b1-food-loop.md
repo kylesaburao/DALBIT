@@ -166,3 +166,10 @@ both rec; 6b2 goes to design1 in brief 23)
     tables have two Seats at nearly the same spot and count 7 seats: GrillTable_208.5_39,
     GrillTable_40_229 and two more 11.8 x 1.3 tops. Find the code that places them, fix it, and
     rebuild only those zones. Report the cause.
+17. B1's service lift doors (the user, as builder3 recommended): the freight-style doors that
+    rise into the head stay. builder3 also fixes its minor open items before its turn: an offline
+    test for LiftClient; the B2B DJ spawn at (52, 167), which a rider can see from the open car at 150
+    (hide or move it out of sight); and the 0.8 x 8 reveal outside 150's leaves (close it, per the
+    joints rule).
+18. The 150 service door's casing (the user, as recommended): 150 gets the same door casing as 151,
+    built with B1 in builder3's turn 3, through the joints rule. The same goes for 181's door, which builder4 adds in 6b2.
