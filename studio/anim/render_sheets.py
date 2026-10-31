@@ -75,11 +75,13 @@ def joints(pose):
     return out
 
 
-def draw(ax, frame, keys, paths, side_view):
+def draw(ax, frame, keys, paths, side_view, gear=()):
     pose = frame["pose"]
     j = joints(pose)
     w = j["world"]
     dance = "furniture" not in frame
+    for _, fr, c, h in gear:   # the DJ set's console and gear boxes
+        draw_box(ax, B.box_corners(w[fr], c, h), side_view, color=COLOUR["furniture"], alpha=0.45, lw=0)
     for _, fr, c, h in frame.get("furniture", ()):
         draw_box(ax, B.box_corners(w[fr], c, h), side_view, color=COLOUR["furniture"], alpha=0.6, lw=0)
     for _, fr, c, h in frame.get("obstacles", ()):
@@ -113,15 +115,24 @@ def draw(ax, frame, keys, paths, side_view):
     for _, target in frame.get("reach", ()):
         p = view(target, side_view)
         ax.plot(p[0], p[1], "x", color=COLOUR["target"], ms=6, mew=1.5)
+    for side, target, _ in frame.get("contact", ()):   # a DJ contact: the gear point, ringed in the hand's colour
+        p = view(target, side_view)
+        ax.plot(p[0], p[1], "o", mfc="none", color=COLOUR[side], ms=9, mew=1.5)
     Rn, pn = w["neck"]
     face = view(B.add(pn, B.app(Rn, B.MOUTH)), side_view)
     ax.plot(face[0], face[1], "o", color=COLOUR["body"], ms=3)
 
 
 def sheet(name, out):
+    gear, wide = (), False
     if name in B.ANIMATIONS:
         build, keys = B.ANIMATIONS[name], {n for n, _ in B.TREE}
         body = f"{B.BEATS[name]['beats']} beats"
+    elif name in B.DJ_ANIMATIONS:
+        dj_build, spot = B.DJ_ANIMATIONS[name]
+        period, loop, frames, hit = dj_build()
+        build, keys, gear, wide = (lambda: (period, loop, frames)), {n for n, _ in B.TREE}, B.GEAR_BOX[spot], True
+        body = f"{spot}, " + (f"hit {hit:g} s" if hit is not None else f"{B.DJ_BEATS[name]['beats']} beats")
     else:
         build, body, keys = B.NPC_ANIMATIONS[name]
     period, loop, frames = build()
@@ -137,9 +148,12 @@ def sheet(name, out):
         for row, side_view in enumerate((True, False)):
             ax = axes[row][col]
             vp = {s: [view(p, side_view) for p in ps] for s, ps in paths.items()}
-            draw(ax, frame, keys, vp, side_view)
+            draw(ax, frame, keys, vp, side_view, gear)
             ax.set_aspect("equal")
-            ax.set_xlim(-3.2, 1.6) if side_view else ax.set_xlim(-2.4, 2.4)
+            if wide:   # the DJ set: the console ahead and the gear either side
+                ax.set_xlim(-3.6, 1.2) if side_view else ax.set_xlim(-5.0, 5.0)
+            else:
+                ax.set_xlim(-3.2, 1.6) if side_view else ax.set_xlim(-2.4, 2.4)
             ax.set_ylim(-2.2, 4.4 if name in B.AIRBORNE else 3.4)
             ax.set_xticks([])
             ax.set_yticks([])
