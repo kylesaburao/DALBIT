@@ -14,7 +14,6 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
 - **No mirror checksums.** Rojo syncs from main, so don't compare modules or the README with their mirrors by checksum.
 - **Snapshots only at the phase start and end**, not after every build step.
-- **Captures:** a few showcase shots per phase, not a per-zone before/after set.
 - **No SESSION-LOG.** Git history and DECISIONS carry it.
 - **No FPS, frame-time or MicroProfiler checks** ("Please stop overengineering with client FPS/frametime/etc checks. It is fine."). F9 for script errors and the part cap (about 250,000 with streaming, the user, 2026-10-30) still apply.
 - **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS.
@@ -24,6 +23,8 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 - **Three Studio windows are open** (the user, 2026-10-30). Always pick the instance by placeId from `list_roblox_studios`, never by position or name:
   - **MOONLIGHT, placeId `104997607967276`**: the game. Every phase's place work, gates and saves happen here, under the place-slot order.
   - **TestPlace (Building only, Rojo 34874) and TestPlace2 (the full world, Rojo 34873)**: test places for parallel builds, gates and Play checks. MOONLIGHT is only for applying gated changes. Each is served from a director-owned worktree where the builder using it checks out its own commit (detached). The terms and the current assignment are in docs/ops/studio-mcp.md.
+- **Never block on long runs** (the user, 2026-10-31, after a builder's inline suite run and sleeps stalled its session): run long suites and gates in the background with a log, and watch them with Monitor (FAIL lines, a stall after a quiet spell, DONE with counts). No inline `sleep` and no `pgrep` wait loops, in your session or in agent briefs.
+- **No captures or look-check rounds unless the user asks** (2026-10-31: "this again is wasting tokens"), and **Play runs only where offline tests can't show the result** ("do not require play tests if they do not provide meaningful value").
 - **No time estimates** (the user, 2026-10-31: "the time estimates provided by Claude look like estimates derived from human works. LLMs are substantially much faster so please stop trying to estimate time"): don't give hours or days in plans, reports or rebalancing requests. Describe scope instead (what's in, how it splits, what it blocks).
 - Still kept: the director's independent review after each phase, HANDOFF updates at the record step, the dashboard at milestones, and questions to the user for layout and detail choices.
 
