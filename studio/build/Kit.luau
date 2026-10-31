@@ -10093,7 +10093,8 @@ Kit.Celeb = {
 	-- before a card takes the hand; the held model is dropped where it is absent)
 	Food = { folder = "DalbitFood", toast = "Toast", tables = "Tables", eat = "Eat" },
 	-- the players' prompts on a visiting star (52), one ProximityPrompt each with its own key, so they never fight
-	-- each other or the seats', doors' and lifts' E (Kit.Seats): WAVE (the star waves back), PHOTO (the star holds
+	-- each other, the seats', doors' and lifts' E (Kit.Seats) or the held item's keys (Kit.Food.Eat's DropKey and
+	-- ToastKey: a PHOTO with the autographed card in hand must not put it back): WAVE (the star waves back), PHOTO (the star holds
 	-- its pose PhotoHold seconds for the player's photo mode), AUTOGRAPH (the star signs: the player's card, given and
 	-- put in the hand) and TOAST (only for a player seated at the star's table or the next, checked on the press;
 	-- shown while the star's party is seated). Each: its word, its keyboard and gamepad keys (Enum.KeyCode names) and
@@ -10101,9 +10102,9 @@ Kit.Celeb = {
 	Prompts = {
 		order = { "Wave", "Photo", "Autograph", "Toast" },
 		Wave = { text = "WAVE", key = "F", pad = "ButtonX", anim = "StarWave" },
-		Photo = { text = "PHOTO", key = "R", pad = "ButtonY", anim = "PhotoPose" },
+		Photo = { text = "PHOTO", key = "V", pad = "ButtonY", anim = "PhotoPose" },
 		Autograph = { text = "AUTOGRAPH", key = "G", pad = "ButtonB", anim = "AutographSign" },
-		Toast = { text = "TOAST", key = "T", pad = "ButtonR1", anim = "Toast" },
+		Toast = { text = "TOAST", key = "H", pad = "ButtonR1", anim = "Toast" },
 		Name = "StarPrompt_",           -- each prompt's name: this and its action
 		PointName = "StarPromptPoint",  -- the Attachment in the star's root that holds them
 		-- the four share the Attachment, where Roblox draws prompts over one another, so each stands in a column centred
@@ -10304,6 +10305,9 @@ do
 			Prompt = {
 				Name = "PourPrompt", ActionText = "POUR", ObjectText = "CHAMPAGNE TOWER",
 				HoldDuration = Kit.Food.Table.HoldDuration, Distance = Kit.Food.Table.Distance,
+				-- its keys (Enum.KeyCode names): off the booth tablet's MENU and the seats' E, which Roblox would show
+				-- in its place (one prompt per key at a time), and off the held item's and the stars' keys
+				key = "C", pad = "ButtonL1",
 				Tag = "DalbitPourPrompt",  -- TowerClient hides a tagged prompt from everyone but its OwnerAttribute
 				OwnerAttribute = "PourFor", -- the orderer's UserId
 				-- it stands on an Attachment (PointName, in the tray) Height over the top coupe's rim, as a seat's over
@@ -10385,6 +10389,18 @@ do
 	for name, f in B.Coupe.Finish do
 		assert(type(f) == "table", "Kit.Bars.Coupe.Finish." .. name .. ": no finish")
 	end
+	-- 6b2's prompt keys stay apart from one another and from the keys already in a player's hand: "E" is Roblox's
+	-- default ProximityPrompt key, which the seats, doors, lifts and tablets keep (no Kit value carries it)
+	local taken = { E = "the default prompt", [Kit.Food.Eat.DropKey] = "Eat's DropKey",
+		[Kit.Food.Eat.ToastKey] = "Eat's ToastKey" }
+	local function claim(key, who)
+		assert(taken[key] == nil, who .. ": key " .. key .. " is also " .. tostring(taken[key]))
+		taken[key] = who
+	end
+	for _, action in Kit.Celeb.Prompts.order do
+		claim(Kit.Celeb.Prompts[action].key, "Kit.Celeb.Prompts." .. action)
+	end
+	claim(B.Tower.Prompt.key, "Kit.Bars.Tower.Prompt")
 end
 
 
