@@ -566,3 +566,10 @@ both rec; 6b2 goes to design1 in brief 23)
       Right-drag still turns the camera.
     - Over the table the mouse cursor hides and your hand and utensil are the cursor. The arrow comes
       back over any menu or button.
+    - The hand hovers just above whatever is under it (table, plate, grill). It lifts over bowls and
+      bottles without clipping through them, and dips briefly to pick or place.
+    - It reaches the cursor in about 0.1 s with a slight ease. The arm bends from the shoulder and the body
+      leans for far reaches.
+    - The right hand reaches by default, with a LEFT-HANDED switch in SETTINGS.
+    - While you hold something, every valid spot glows faintly. The one under your hand glows brighter,
+      with a faint ghost of the item where it will land.
