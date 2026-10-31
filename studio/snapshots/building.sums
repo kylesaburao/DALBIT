@@ -30,7 +30,7 @@ Lower/Restrooms count 174 checksum 395925184
 Lower/Rooms count 3750 checksum 805711713
 Lower/Rooms/Props count 541 checksum 198889295
 Lower/Umbra count 3485 checksum 675161432
-Lower/Umbra/Props count 1192 checksum 103812294
+Lower/Umbra/Props count 1191 checksum 228940537
 Main count 577 checksum 614118857
 Main/Architecture count 944 checksum 991580886
 Main/Dining count 8526 checksum 453118673
@@ -47,10 +47,10 @@ Main/Water count 2 checksum 605814579
 Portal count 804 checksum 530115704
 Portal/Garden count 600 checksum 541459888
 Portal/Lawn count 342 checksum 956185345
-Portal/Terrace count 2035 checksum 498254777
-Portal/Terrace/Props count 372 checksum 939994662
+Portal/Terrace count 2194 checksum 66657232
+Portal/Terrace/Props count 430 checksum 510113644
 Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 54922 checksum 605687429
+(total) count 55138 checksum 153562654
