@@ -2656,7 +2656,7 @@ stops the count, and a move within the night or the day counts none, so
 skipping ahead through nights counts them and a jump back within a night
 stays in it. Each server counts from its own start. SkySync's NightCount
 and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
-and whether the count's place is dark, for the EVENTS dialog and the club's
+and whether the count's place is dark, for the MOON panel's EVENTS tab and the club's
 DJs; the one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at,
 dark, dusks, onClock, new, follow, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
 the event mode goes on by itself at its dusk, through the same
@@ -4328,8 +4328,8 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
               the tap and the restore bookkeeping). Offline tests:
               studio/player/tests/photo.luau.
-On and off    P (Key; nothing else binds it) or the PHOTO disc, under EVENTS
-              among the right-edge discs (Kit.Display.EdgeButtons, placed
+On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
+              the right-edge discs (Kit.Display.EdgeButtons, placed
               by EdgeSlot, section 29). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
@@ -4428,7 +4428,7 @@ Panel         A gear disc in the house UI kit's look (Kit.Display: black
               the label font) and the REDUCE MOTION chip (lit while on);
               it scrolls when the screen is shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, Dance, Emote, Photo, Events) are all
+              first: Settings, Staff, Dance, Emote, Moon, Photo) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
@@ -4455,8 +4455,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked) closes its panel. EVENTS
-              (section 30) is always present, at the top.
+              (STAFF revoked) closes its panel. MOON
+              (section 30) and PHOTO are always present, PHOTO at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
@@ -4480,56 +4480,90 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
               crossfades the wash's colour instead of cutting it. The
-              EVENTS disc's ring holds lit instead of breathing.
+              MOON disc's ring holds lit instead of breathing.
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
               button) toggles sprint as Shift does; a respawn turns it off.
 
-30. EVENTS (phase 5q; docs/prompts/18-qol.md §5 item 19)
---------------------------------------------------------
-A dialog for every player: the server's event now, the next event nights
-and how this server stands. Values in Kit.Events.
-Scripts       ServerScriptService.DalbitPlayer.Events publishes
-              ReplicatedStorage.DalbitPlayer.Events (Kit.Events, one
-              attribute each). ReplicatedStorage.DalbitPlayer: EventsHud
-              (RunContext Client: the disc and the panel) and EventsRules
-              (pure Luau: the schedule, the EVENT section's words, the
-              clock, the weather, the crowd and the ring's state). Offline
-              tests: studio/player/tests/events.luau.
-Disc          EVENTS, the last of the right-edge discs (Kit.Display.
-              EdgeButtons' Events, Kit.Events.EdgeSelf), so the top of the
-              column, and always present (no EdgePresence entry). Placed by
-              EdgeSlot as the others (section 29): EdgeSlot.place with
-              EdgeSlot.shown on every rescale, EdgeSlot.watch once, at
-              AnchorPoint (1, 0.5), Position (1, -inset, 0.5, -rise) and
-              the slot's size. Its word through HudText, Secondary at
-              LabelTextSize times the HUD scale (HudText.scale), Primary
-              while the panel is open. Its ring, in Kit.Display's ring
-              roles: Lit while the panel is open; while an event is on
-              (SkySync's Event), Lit and breathing, its transparency
-              easing from RingLitTransparency to PulseDepth (0.35) and
-              back over PulsePeriod (3 s) on a sine, a looping tween that
-              never flickers; Lit and still with REDUCE MOTION on; Rest
-              otherwise.
+30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1)
+-------------------------------------------------------------
+The MOON disc's panel for every player: the player's MOON points, the shop,
+what they own, their photocards, their stats and the server's events; and
+the points toast. Values in Kit.Moon (the panel), Kit.Events (its EVENTS
+tab) and Kit.Profile.Client (the profile server's contract).
+Scripts       ServerScriptService.DalbitPlayer: Moon publishes
+              ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and Events
+              publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
+              one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
+              (RunContext Client: the disc, the panel, the toast),
+              MoonRules (pure Luau: numbers, State's and Config's
+              decoding, the tabs, the rows, the album, the ring, the toast
+              queue, the layout) and EventsRules (the EVENTS tab's words).
+              Offline tests: studio/player/tests/moon.luau and events.luau.
+Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
+              (the catalogue and the star roster as JSON), State (the
+              player's view as JSON: balance, owned with gift ribbons,
+              equipped, album, statRows, saving, welcome, staff), Toast
+              (finished words) and Request ("Buy", "Gift", "Equip",
+              "Hold"; sent in order, at most one each RequestGap). None of
+              it is waited on: until State arrives the total reads PROFILE
+              UNAVAILABLE, the profile tabs are Disabled and EVENTS is
+              shown, so the disc and its EVENTS tab work without the
+              server.
+Disc          MOON, between EMOTE and PHOTO among the right-edge discs
+              (Kit.Display.EdgeButtons' Moon, Kit.Profile.Client.EdgeName),
+              always present (no EdgePresence entry). Placed by EdgeSlot as
+              the others (section 29), at AnchorPoint (1, 0.5), Position
+              (1, -inset, 0.5, -rise) and the slot's size. Its word through
+              HudText, Secondary at LabelTextSize times the HUD scale,
+              Primary while the panel is open. Its ring, in Kit.Display's
+              ring roles: Lit while the panel is open; while an event is on
+              (SkySync's Event) or the welcome runs (State's welcome, once a
+              session, PulseBreaths (2) breaths), Lit and breathing, its
+              transparency easing from RingLitTransparency to PulseDepth
+              (0.35) and back over PulsePeriod (3 s) on a sine, a looping
+              tween that never flickers; Lit and still with REDUCE MOTION
+              on; Rest otherwise.
 Open, close   The disc toggles the panel; there is no close key. It is one
               of the edge panels (EdgeSlot.panel, section 29), so another
               disc's panel or photo mode opening closes it.
-Panel         One glass plate in the Panel plate role (HudText.plate:
-              Glass, its GlassEdge line; CornerRadius), PanelWidth (240 px,
-              the settings panel's) wide, its right edge ButtonGap left of
-              the disc and centred on it within ScreenMargin of the
-              screen's top and bottom (SettingsRules.panel); it scrolls
-              when the screen is shorter, and its scroll bar (RingWidth,
-              Rest) is drawn only then, so no second line stands inside
-              the panel's right edge. PanelPadding inside; sections
-              SectionGap apart with an edge line across, as the STAFF
-              panel's. Every text through HudText at LabelTextSize:
-              headings and the title Primary, a row's label Secondary,
-              and every value Primary, a heading's on its right too. No
-              label is made without words.
-              EVENTS, the title.
-              EVENT: ON or OFF on the heading; while on, STARTED BY
+Panel         One glass plate in the Panel plate role (CornerRadius),
+              PanelWidth (384 px) wide or as wide as its tab chips need,
+              its right edge ButtonGap left of the disc and centred on it
+              within ScreenMargin of the screen's top and bottom
+              (SettingsRules.panel); PanelPadding inside. The header stays:
+              the total at TitleTextSize ("MOON 1,240"), SAVING OFF while
+              State says the profile isn't saving, and the tab chips SHOP,
+              OWNED, ALBUM, STATS and EVENTS (lit on the tab shown). Under
+              an edge line the tab's body scrolls when the screen cuts it
+              short, its scroll bar (RingWidth, Rest) drawn only then.
+              Sections SectionGap apart with an edge line across; headings
+              Primary, a row's label Secondary, every value Primary.
+SHOP          The priced items by slot (an earned title isn't sold), each
+              its name and its price chip ("MOON 300"; OWNED once owned;
+              Disabled when owned or unaffordable). A tapped item shows BUY
+              and GIFT, each Disabled when it can't be done, and for STAFF
+              (State's staff: every sold item usable without buying) EQUIP.
+              GIFT opens a picker of the other players in this server by
+              display name; a tap on one sends the gift.
+OWNED         The items the player may use by slot (owned, or every sold
+              item for STAFF), TITLE among them: EQUIP lit on what's worn (a
+              tap takes it off), none on a MOVE or EMOTE (played, never
+              equipped), GIFT FROM <NAME> under a gift; NOTHING YET when
+              empty.
+ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
+              CardAspect (4:3) tall: the stars without a group by name, then
+              each group's members as a set under its name and how many are
+              held (2 OF 5). A collected card shows its name and group and
+              flips on a tap to COLLECTED and its day (UTC); a missing one is
+              an empty silhouette (Disabled, "?"). Under the grid the tapped
+              card's name and HOLD, lit on the card this client last took in
+              hand; a tap on it puts the card away.
+STATS         State's statRows under their groups' headings (AT THE TABLE,
+              ON SHIFT, OUT AND ABOUT), numbers grouped ("1,240"), UMBRA
+              FOUND as YES or NO.
+EVENTS        EVENT: ON or OFF on the heading; while on, STARTED BY
               AUTOMATIC (SkySync's EventLocked: the event night's own) or
               STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
               STAFF END IT (a value alone on its row).
@@ -4542,16 +4576,22 @@ Panel         One glass plate in the Panel plate role (HudText.plate:
               staff cue's hour), WEATHER (RAIN while RainLevel is over 0,
               else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
               Level, NORMAL while it is absent).
-              While open it updates every Refresh (0.5 s) and at once when
+              While shown it updates every Refresh (0.5 s) and at once when
               SkySync's Event, EventLocked or night count changes.
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark
-              (DarkAttribute: true while the count's place is dark). Tonight is the
-              night under way while dark, the next one (NightCount + 1) by
-              day; an event night is one that Cadence divides, never 0. So
-              a plain staff hold freezes the schedule, a staff event runs it on
-              the clock, and a jump forward through
-              a dusk moves it on, as it does the event nights. The dialog
-              adds no server state.
+              (DarkAttribute: true while the count's place is dark). Tonight
+              is the night under way while dark, the next one (NightCount +
+              1) by day; an event night is one that Cadence divides, never
+              0. So a plain staff hold freezes the schedule, a staff event
+              runs it on the clock, and a jump forward through a dusk moves
+              it on, as it does the event nights. The tab adds no server
+              state.
+Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>") shows as a
+              small black-glass pill (the Panel plate role, fully round)
+              ScreenMargin under the top bar, centred, fading in and out
+              over ToastFade (the staff banner's 1 s) and shown
+              ToastSeconds (3 s); one at a time in order, and none while
+              the staff's banner holds the top of the screen.
 ]==]
