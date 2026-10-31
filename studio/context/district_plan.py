@@ -676,6 +676,12 @@ STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
 # agent radius, Kit.ClubLife.AgentRadius.
 WALK_CLEAR = float(re.search(r"^\tAgentRadius = (-?[\d.]+),", (HERE.parent / "build" / "Kit.luau").read_text(),
                              re.M).group(1))
+# The room a walker keeps to a solid street piece (street furniture, trees, shop-front pieces): a standing body's
+# clearance box, Kit.ClubLife.StandRoom across, is centred on the line the walker is set back onto, so half of it
+# adds to the agent radius.
+STAND_ROOM = float(re.search(r"^\tStandRoom = (-?[\d.]+),", (HERE.parent / "build" / "Kit.luau").read_text(),
+                             re.M).group(1))
+WALK_ROOM = WALK_CLEAR + STAND_ROOM / 2
 
 
 def walk_legs():
@@ -694,10 +700,10 @@ def walk_legs():
     return legs
 
 
-def check_walk_clear(footprints, label):
-    """Every footprint keeps WALK_CLEAR off every walkers' leg on its level. A footprint is a plan rect (x0, y0,
-    x1, y1) or a circle (x, y, r), either with an optional level last ("street", "sunken", "deck"; default
-    street). Prints and returns the check."""
+def check_walk_clear(footprints, label, room=WALK_CLEAR):
+    """Every footprint keeps `room` (default WALK_CLEAR) off every walkers' leg on its level. A footprint is a plan
+    rect (x0, y0, x1, y1) or a circle (x, y, r), either with an optional level last ("street", "sunken", "deck";
+    default street). Prints and returns the check."""
     bad = []
     legs = walk_legs()
     for fp in footprints:
@@ -710,10 +716,10 @@ def check_walk_clear(footprints, label):
                 d = seg_dist(q[:2], a, b) - q[2]
             else:
                 d = seg_rect_dist(a, b, q)
-            if d < WALK_CLEAR - 1e-6:
+            if d < room - 1e-6:
                 bad.append((fp, a, b, round(d, 2)))
                 break
-    return report(not bad, f"{label}: {len(footprints)} solid footprints at least {WALK_CLEAR:g} off every walkers' "
+    return report(not bad, f"{label}: {len(footprints)} solid footprints at least {room:g} off every walkers' "
                   f"leg and the G hall door's exit line" + ("" if not bad else f": {bad[:3]}"))
 
 
@@ -1790,34 +1796,39 @@ def st_overhead(x, y, reach):
     return [r for r in over if overlaps(grow((x, y, x, y), reach), r)]
 
 
-def st_settle(x, y, f, kind, legs, walks, base=None):
-    """Where a piece facing f (from the curb into the walk) at (x, y) stands clear of the walkers' lines: moved
-    toward the curb a JOINT at a time while its base (a tree's grate; else the piece) stays on the paving (a
-    sidewalk less the curb), or None."""
+def st_settle(x, y, f, kind, legs, walks, base=None, kerb=False):
+    """Where a piece facing f (from the curb into the walk) at (x, y) stands clear of the walkers' lines (WALK_ROOM):
+    moved toward the curb a JOINT at a time while its base (a tree's grate; else the piece) stays on the paving (a
+    sidewalk less the curb), or None. With `kerb`, a piece that can't reach WALK_ROOM stands as far off the lines as
+    the paving allows (the kerb-most spot) where that still keeps WALK_CLEAR."""
     u, v = st_size(kind)
     bu, bv = st_size(base or kind)
     w = G["curb_w"]
+    last = None
     while True:
         r = st_rect(x, y, f, u, v)
         q_ = st_rect(x, y, f, bu, bv)
         if not any(contains(grow(q, -w), q_[0], q_[1]) and contains(grow(q, -w), q_[2], q_[3]) for q in walks):
+            if kerb and last and st_clear(st_rect(last[0], last[1], f, u, v), "street", legs, WALK_CLEAR):
+                return round(last[0], 2), round(last[1], 2)
             return None
         if st_clear(r, "street", legs):
             return round(x, 2), round(y, 2)
+        last = (x, y)
         x, y = x - f[0] * _JOINT, y - f[1] * _JOINT
 
 
-def st_clear(r, level, legs, extra=0.0):
-    """True when footprint r on `level` keeps WALK_CLEAR (plus extra) off every walkers' leg on that level (legs:
+def st_clear(r, level, legs, room=WALK_ROOM):
+    """True when footprint r on `level` keeps `room` (default WALK_ROOM) off every walkers' leg on that level (legs:
     walk_legs())."""
     for a, b, lv in legs:
         if lv != level:
             continue
-        if min(a[0], b[0]) - WALK_CLEAR - extra > r[2] or max(a[0], b[0]) + WALK_CLEAR + extra < r[0]:
+        if min(a[0], b[0]) - room > r[2] or max(a[0], b[0]) + room < r[0]:
             continue
-        if min(a[1], b[1]) - WALK_CLEAR - extra > r[3] or max(a[1], b[1]) + WALK_CLEAR + extra < r[1]:
+        if min(a[1], b[1]) - room > r[3] or max(a[1], b[1]) + room < r[1]:
             continue
-        if seg_rect_dist(a, b, r) < WALK_CLEAR + extra:
+        if seg_rect_dist(a, b, r) < room:
             return False
     return True
 
@@ -1950,10 +1961,11 @@ def street_plan(g, bld):
 
     def settled(rows, kind, keep=False):
         """rows moved clear of the walkers' lines (st_settle); a row that can't be is kept where it is when `keep`
-        (the check then names it), else dropped."""
+        (the lamps: one light per slot, at the kerb-most spot that keeps WALK_CLEAR; the check then names it), else
+        dropped."""
         out = []
         for q in rows:
-            at = st_settle(q[0], q[1], (q[2], q[3]), kind, legs, walks)
+            at = st_settle(q[0], q[1], (q[2], q[3]), kind, legs, walks, kerb=keep)
             if at:
                 out.append([at[0], at[1]] + list(q[2:]))
             elif keep:
@@ -2099,7 +2111,7 @@ def street_plan(g, bld):
         fp = st_rect(x, y, f, ln, dep)
         if not any(contains(s_, (fp[0] + fp[2]) / 2, (fp[1] + fp[3]) / 2) for s_ in [r]):
             continue
-        if any(overlaps(fp, q) for q in deck_cuts) or not st_clear(fp, "deck", legs, S["life_gap"]):
+        if any(overlaps(fp, q) for q in deck_cuts) or not st_clear(fp, "deck", legs):
             continue
         if not all(any(contains(sl, px, py) for sl in g["deck"]["slabs"]) for px in (fp[0], fp[2]) for py in (fp[1], fp[3])):
             continue
@@ -2144,7 +2156,7 @@ def street_plan(g, bld):
             dist = S["life_gap"] + v / 2
             x, y = (at, face + f[1] * dist) if horizontal else (face + f[0] * dist, at)
             fp = st_rect(x, y, f, u, v)
-            if not st_clear(fp, "street", legs, S["life_gap"]) or any(overlaps(fp, q) for q in taken):
+            if not st_clear(fp, "street", legs) or any(overlaps(fp, q) for q in taken):
                 return None
             if not any(contains(w_, fp[0], fp[1]) and contains(w_, fp[2], fp[3]) for w_ in paving):
                 return None
@@ -2236,7 +2248,27 @@ def check_street(bld):
     from collections import Counter
     counts = Counter(k for k, _, _ in fps)
     print("    " + ", ".join(f"{k} {n}" for k, n in sorted(counts.items())))
-    ok &= check_walk_clear([tuple(r) + (lv,) for _, r, lv in fps], "the street pieces")
+    # every piece keeps WALK_ROOM off the legs, but a lamp (one light per slot, never dropped) on a sidewalk too narrow
+    # for it stands at the kerb-most spot instead: WALK_CLEAR off the legs, and one JOINT nearer the curb would leave
+    # its base off the paving
+    walks = [q for _, q in sidewalk_rects()] + list(edge_strips().values())
+    legs = walk_legs()
+    short, off_kerb = [], []
+    for k, rows in (("pole", s["poles"]), ("seokdeung", s["lanterns"])):
+        for p in rows:
+            u, v = st_size(k)
+            if st_clear(st_rect(p[0], p[1], (p[2], p[3]), u, v), "street", legs):
+                continue
+            short.append((k, tuple(st_rect(p[0], p[1], (p[2], p[3]), u, v)) + ("street",)))
+            nxt = st_rect(p[0] - p[2] * _JOINT, p[1] - p[3] * _JOINT, (p[2], p[3]), u, v)
+            if any(contains(grow(q, -G["curb_w"]), nxt[0], nxt[1]) and contains(grow(q, -G["curb_w"]), nxt[2], nxt[3])
+                   for q in walks):
+                off_kerb.append(p)
+    ok &= report(not off_kerb, f"{len(short)} lamps stand at the kerb, short of WALK_ROOM {WALK_ROOM:g}"
+                 + ("" if not off_kerb else f"; off the kerb: {off_kerb[:3]}"))
+    ok &= check_walk_clear([tuple(r) + (lv,) for _, r, lv in fps], "the street pieces", WALK_CLEAR)
+    ok &= check_walk_clear([tuple(r) + (lv,) for _, r, lv in fps if (r, lv) not in [(q[:4], q[4]) for _, q in short]],
+                           "the street pieces but the kerb lamps", WALK_ROOM)
     # the deck's least width beside its pieces: across each span, past the guards and every piece level with it
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     deck_fps = [r for k, r, lv in fps if lv == "deck"]
