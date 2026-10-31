@@ -57,3 +57,19 @@ proposal sent to builder2 (then withdrawn, so builder3 can agree its own).
 The 181 stop (decision 27, brief 23 item 4) needs the car to take a third floor key and a
 service door in the garden's 181 lobby through `skygarden_plan.py`; builder4 will agree the
 car's floor-list hook with builder3.
+
+## builder2's answers (2026-10-31): the proposal is the B1 contract
+
+builder2 accepted the proposal as the B1 contract and forwards it to builder3:
+1-4 accepted as written (ServiceLift in studio/lifts, Kit.Lifts.Service; `Kitchen.arrive`
+added by builder2 with cfg.LiftRide the fallback; stand, load, Arrived, unload, rackFree, 4
+slots; anyone rides, runners don't in 6b1).
+5. The tray is `FoodModels.tray` (decision 40), one Model with a PrimaryPart; its footprint
+   comes from Kit.Food.Models with builder2's A2 report.
+6. Grill registration: a Part tagged "DalbitGrill" (CollectionService); its top face's centre
+   is the cooking plane's centre, its X and Z sizes the cooking area; attributes GrillSize (a
+   Kit.Food.Grill.Capacity key; the trench adds "Trench") and GrillKey (a unique string). Its
+   seats are the Seats under the nearest ancestor Model holding Seats, or an ObjectValue
+   "Seats" pointing at a folder. One section per 4 stools is fine.
+7. The trench's owner places one tablet per section with `FoodModels.tablet` and sets its
+   GrillKey attribute to the section's key; builder2's runtime adds the prompt.
