@@ -1190,6 +1190,8 @@ local function placeMoved(player: Player, fromKey: string, toKey: string, toSeat
 		meal.key = toKey
 		meal.sent, meal.giftSent = nil, nil
 	end
+	-- a panel open at the old table goes on at the new one, so its orders and CHECK reach this meal
+	MenuServer.follow(player, fromKey, toKey)
 	local shared = FoodRules.shared(info, Setting.held(fromKey))
 	-- open orders
 	local k = FoodBus.kitchen
