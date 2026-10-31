@@ -139,7 +139,8 @@ end)
 -- The gear's place is EdgeSlot's (studio/player/tests/edge.luau proves it, on Kit's own values); here the panel
 -- beside it, on the tests' own copy of the dance HUD's sizes (Kit.ClubLife.Client) and the edge discs' order
 -- (Kit.Display.EdgeButtons).
-local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16 }
+local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16,
+	RowGap = 8 }
 local EDGE = "Settings,Staff,Dance,Emote,Photo,Events"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
 local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },

@@ -185,7 +185,12 @@ button.disc.Parent = gui
 -- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
 -- does
 local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg("EdgeSelf")
-local SPACING = { ScreenMargin = cfg("ScreenMargin"), ButtonSize = cfg("ButtonSize"), ButtonGap = cfg("ButtonGap") }
+local SPACING = {
+	ScreenMargin = cfg("ScreenMargin"),
+	ButtonSize = cfg("ButtonSize"),
+	ButtonGap = cfg("ButtonGap"),
+	RowGap = cfg("RowGap"),
+}
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = if camera then camera.ViewportSize.Y else cfg("ReferenceHeight")
@@ -366,6 +371,9 @@ local function setOpen(open: boolean)
 		showPage()
 	end
 end
+-- the one edge panel open at a time (EdgeSlot.panel): the button and the key toggle the wheel, another disc's panel
+-- closes it
+local edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, SELF, setOpen)
 
 -- whether a pointer position (screen pixels, the GUI's own space) is on the round hub, or in the open button's rectangle
 local function onHub(position: Vector3): boolean
@@ -408,7 +416,7 @@ sheet.InputBegan:Connect(function(input)
 		return
 	end
 	local i = sliceAt(input.Position)
-	setOpen(false)
+	edge.close()
 	local slice = i and page.slices[i]
 	if slice then
 		if slice == playing then
@@ -433,21 +441,19 @@ end)
 hubButton.MouseLeave:Connect(function()
 	lit(hub, false)
 end)
-openButton.Activated:Connect(function()
-	setOpen(not disc.Visible)
-end)
+openButton.Activated:Connect(edge.toggle)
 
 local KEY = Enum.KeyCode[cfg("Key")]
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == KEY then
-		setOpen(not disc.Visible)
+		edge.toggle()
 	end
 end)
 
 player.CharacterAdded:Connect(bind)
 player.CharacterRemoving:Connect(function()
 	unbind()
-	setOpen(false)
+	edge.close()
 end)
 if player.Character then
 	task.spawn(bind, player.Character)

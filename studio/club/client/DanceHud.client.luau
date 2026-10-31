@@ -225,7 +225,7 @@ sheetList.Parent = sheet
 -- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
 -- UIScale), among the discs present by Kit.Display.EdgePresence.
 local EDGE: string, DISC: string, PRESENCE: string = kit("EdgeButtons"), cfg("EdgeName"), kit("EdgePresence")
-local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap, RowGap = rowGap }
 
 -- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
 -- it and centred on it but kept ScreenMargin inside the screen's top and bottom (centred on the screen when
@@ -424,6 +424,8 @@ local function pillState(b: TextButton, s: UIStroke, active: boolean, ready: boo
 	HudText.role(b, if not ready then "Disabled" elseif active then "Primary" else "Secondary", fade)
 end
 
+local edge: EdgeSlot.Panel -- the one edge panel open at a time (EdgeSlot.panel), set once showPanel is
+
 local function refresh()
 	local available = 0
 	for _, m in MOVES do
@@ -441,8 +443,8 @@ local function refresh()
 	hint.Visible = none and gui.Enabled
 	toggle.Active = not none
 	HudText.role(toggleEn, if none then "Disabled" else "Primary", fade)
-	if none then
-		panel.Visible = false
+	if none and edge then
+		edge.close()
 	end
 	rim.Color = (panel.Visible or playing ~= nil) and accent or ledColor
 end
@@ -558,9 +560,11 @@ randomButton.Activated:Connect(function()
 		refresh()
 	end
 end)
+-- the disc toggles its panel, another disc's panel closes it, and leaving the club (ShownAttribute false) does too
+edge = EdgeSlot.panel(player, kit("EdgeOpenAttribute"), PRESENCE, DISC, showPanel)
 toggle.Activated:Connect(function()
 	if toggle.Active then
-		showPanel(not panel.Visible)
+		edge.toggle()
 	end
 end)
 
@@ -651,7 +655,7 @@ task.spawn(function()
 			gui.Enabled = here
 			breathe(here)
 			if not here then
-				panel.Visible = false
+				edge.close()
 				stopDance()
 			end
 			refresh()

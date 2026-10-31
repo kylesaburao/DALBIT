@@ -235,6 +235,114 @@ test("presence: STAFF and DANCE come and go by their attributes, every other dis
 	truthy(signals[map[STAFF]] and signals[map[DANCE]], "both attributes watched")
 end)
 
+-- A stand-in Player whose attribute changes reach their handlers when flush() runs, as Roblox's deferred signals do
+local function fakePlayer()
+	local attributes, handlers, queue = {}, {}, {}
+	local player = {}
+	function player.GetAttribute(_, name)
+		return attributes[name]
+	end
+	function player.SetAttribute(_, name, value)
+		if attributes[name] ~= value then
+			attributes[name] = value
+			table.insert(queue, name)
+		end
+	end
+	function player.GetAttributeChangedSignal(_, name)
+		return {
+			Connect = function(_, fn)
+				handlers[name] = handlers[name] or {}
+				table.insert(handlers[name], fn)
+				return { Disconnect = function() end }
+			end,
+		}
+	end
+	local function flush()
+		while #queue > 0 do
+			local name = table.remove(queue, 1)
+			for _, fn in handlers[name] or {} do
+				fn()
+			end
+		end
+	end
+	return player, flush
+end
+
+-- a panel on the stand-in that records its state as apply() sets it, and how often apply() ran
+local function panelOn(player, name: string)
+	local state = { open = false, calls = 0 }
+	state.panel = EdgeSlot.panel(player, Kit.Display.EdgeOpenAttribute, PRESENCE, name, function(open: boolean)
+		state.open = open
+		state.calls += 1
+	end)
+	return state
+end
+
+test("one panel open at a time: opening B closes A, a disc toggles its own, the attribute names the open one", function()
+	local OPEN = Kit.Display.EdgeOpenAttribute
+	local player, flush = fakePlayer()
+	local a, b = panelOn(player, Kit.Settings.Client.EdgeSelf), panelOn(player, Kit.Emotes.EdgeSelf)
+	a.panel.toggle()
+	flush()
+	truthy(a.open and a.panel.isOpen() and not b.open, "A opens")
+	truthy(player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the attribute names A")
+	b.panel.toggle()
+	flush()
+	truthy(b.open and not a.open and not a.panel.isOpen(), "B opens and A closes")
+	truthy(player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "the attribute names B")
+	b.panel.toggle()
+	flush()
+	truthy(not b.open and not a.open and player:GetAttribute(OPEN) == nil, "B toggled shut: none open")
+	-- toggling A twice: open, then shut
+	local before = a.calls
+	a.panel.toggle()
+	flush()
+	truthy(a.open, "A open again")
+	a.panel.toggle()
+	flush()
+	truthy(not a.open and player:GetAttribute(OPEN) == nil, "A toggled twice: shut, the attribute clear")
+	truthy(a.calls == before + 2, "apply ran once per change")
+	-- B opened before A's opening has reached the handlers: the latest wins
+	a.panel.open()
+	b.panel.open()
+	flush()
+	truthy(b.open and not a.open, "the latest opening wins")
+	-- closing a panel that isn't open leaves the other's name alone
+	a.panel.close()
+	flush()
+	truthy(b.open and player:GetAttribute(OPEN) == Kit.Emotes.EdgeSelf, "B stays open")
+end)
+
+test("a disc that stops being present closes its panel and clears the attribute", function()
+	local OPEN = Kit.Display.EdgeOpenAttribute
+	local map = EdgeSlot.presence(PRESENCE)
+	for _, disc in { STAFF, DANCE } do
+		local player, flush = fakePlayer()
+		player:SetAttribute(map[disc], true)
+		local p, other = panelOn(player, disc), panelOn(player, Kit.Settings.Client.EdgeSelf)
+		flush()
+		p.panel.toggle()
+		flush()
+		truthy(p.open and player:GetAttribute(OPEN) == disc, disc .. " open")
+		player:SetAttribute(map[disc], false)
+		flush()
+		truthy(not p.open and player:GetAttribute(OPEN) == nil, disc .. " closed and the attribute clear once gone")
+		-- gone while another panel is open: the other stays
+		player:SetAttribute(map[disc], true)
+		other.panel.open()
+		flush()
+		player:SetAttribute(map[disc], nil)
+		flush()
+		truthy(other.open and player:GetAttribute(OPEN) == Kit.Settings.Client.EdgeSelf, "the other stays open")
+	end
+	-- a panel starts closed, clearing its own name left over
+	local player, flush = fakePlayer()
+	player:SetAttribute(OPEN, STAFF)
+	local p = panelOn(player, STAFF)
+	flush()
+	truthy(not p.open and player:GetAttribute(OPEN) == nil, "starts closed")
+end)
+
 test("index: a disc's place among the discs present, the asking disc always among them", function()
 	local order = "A,B,C,D" -- the tests' own list
 	local i, n = EdgeSlot.index(order, "C", { A = true })
@@ -331,29 +439,56 @@ test("out of the club, not staff: the gear, EMOTE, PHOTO and EVENTS centred", fu
 	near(discs[4].slot.rise, 1.5 * pitchAt(s), "EVENTS a pitch and a half over it")
 end)
 
--- a landscape phone at the smallest scale: the edge column fills, the rest one column in, centred too
-test("a short phone screen (844x390, MinScale): the overflow in a second column, each centred", function()
-	truthy(scale(390) == P.MinScale, "844x390 is at the smallest scale")
-	local discs, h, s = placeAll(EDGE, true, true, 844, 390)
-	local rows = EdgeSlot.rows(h, s, P)
-	truthy(rows < #discs, "the column is too short for every disc")
-	local second = #discs - rows
+-- The smallest supported screen: a landscape phone at 844x390 (the lift HUD's phone, studio/lifts/tests/hud.luau),
+-- at the smallest HUD scale. Every disc there stands in one column, the gap tightened to RowGap when all six show.
+local PHONE = { 844, 390 }
+
+test("the smallest supported screen (844x390, MinScale): all six in one column, the gap tightened to RowGap", function()
+	truthy(scale(PHONE[2]) == P.MinScale, "844x390 is at the smallest scale")
+	local discs, h, s = placeAll(EDGE, true, true, PHONE[1], PHONE[2])
+	truthy(#discs == #string.split(EDGE, ","), "every disc present")
+	truthy(EdgeSlot.rows(h, s, P, P.ButtonGap) < #discs, "too short for six at ButtonGap")
+	near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened to RowGap")
+	local pitch = (P.ButtonSize + P.RowGap) * s
 	for i, d in discs do
-		local beyond = i > rows
-		near(d.slot.inset, P.ScreenMargin * s + (if beyond then pitchAt(s) else 0), d.name .. "'s column")
-		if not beyond then
-			near(d.slot.rise, (i - (rows + 1) / 2) * pitchAt(s), d.name .. " centred in the edge column")
+		truthy(d.slot.column == 1, d.name .. " in the edge column")
+		near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge")
+		near(d.slot.rise, (i - (#discs + 1) / 2) * pitch, d.name .. " centred at the tight pitch")
+	end
+	check(EDGE, true, true, PHONE[1], PHONE[2])
+	-- out of the club, not staff: four discs fit at ButtonGap
+	local few, _, k = placeAll(EDGE, false, false, PHONE[1], PHONE[2])
+	near(EdgeSlot.gap(#few, h, k, P), P.ButtonGap, "four keep ButtonGap")
+	for i, d in few do
+		truthy(d.slot.column == 1, d.name .. " in the edge column when four show")
+		near(d.slot.rise, (i - (#few + 1) / 2) * pitchAt(k), d.name .. " centred at the full pitch")
+	end
+end)
+
+-- shorter than any supported screen, or a longer list: the edge column fills at RowGap, the rest one column in, each
+-- column centred
+test("past one column (667x375, a longer list): the overflow in a second column, each centred", function()
+	for _, case in { { EDGE, 667, 375 }, { LONG, PHONE[1], PHONE[2] } } do
+		local order, w, viewH = case[1], case[2], case[3]
+		local discs, h, s = placeAll(order, true, true, w, viewH)
+		local where = w .. "x" .. viewH .. " " .. #discs .. " discs"
+		local rows = EdgeSlot.rows(h, s, P, P.RowGap)
+		truthy(rows < #discs, "too short for one column at " .. where)
+		near(EdgeSlot.gap(#discs, h, s, P), P.RowGap, "the gap tightened at " .. where)
+		local pitch = (P.ButtonSize + P.RowGap) * s
+		local second = math.min(rows, #discs - rows)
+		for i, d in discs do
+			if i <= rows then
+				near(d.slot.inset, P.ScreenMargin * s, d.name .. " on the edge at " .. where)
+				near(d.slot.rise, (i - (rows + 1) / 2) * pitch, d.name .. " centred in the edge column at " .. where)
+			elseif i <= rows + second then
+				local j = i - rows
+				near(d.slot.inset, P.ScreenMargin * s + pitch, d.name .. " one column in at " .. where)
+				-- the second column runs downward from its top, centred
+				near(d.slot.rise, ((second + 1) / 2 - j) * pitch, d.name .. " in the second at " .. where)
+			end
 		end
-	end
-	-- the second column runs downward from its top, centred
-	for j = 1, second do
-		near(discs[rows + j].slot.rise, ((second + 1) / 2 - j) * pitchAt(s), discs[rows + j].name .. " in the second")
-	end
-	check(EDGE, true, true, 844, 390)
-	-- out of the club, not staff: four discs, one column
-	local few = check(EDGE, false, false, 844, 390)
-	for _, d in few do
-		truthy(d.slot.column == 1, d.name .. " in the edge column when only four show")
+		check(order, true, true, w, viewH)
 	end
 end)
 
@@ -372,8 +507,10 @@ test("the spacing system: every disc's inset, rise and size whole Units at scale
 			end
 		end
 	end
-	-- a half pitch (an even column count's centring) is whole Units too
-	near(((P.ButtonSize + P.ButtonGap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	-- a half pitch (an even column count's centring) is whole Units too, at either gap
+	for _, gap in { P.ButtonGap, P.RowGap } do
+		near(((P.ButtonSize + gap) / 2) % P.Unit, 0, "half the pitch on the grid")
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

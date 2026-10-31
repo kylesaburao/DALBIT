@@ -372,6 +372,31 @@ test("Kit: the banner fits its limit on a phone and shows long enough to fade", 
 	eq(B.ReferenceHeight, Kit.ClubLife.Client.ReferenceHeight, "scaled as the panel")
 end)
 
+test("Kit: the event nights' cadence, night, banner, lock and its panel values", function()
+	local A = Kit.Atmosphere
+	local N = A.EventNights
+	eq(N.Cadence, 3, "every third night (brief 18 §5 item 12)")
+	eq(A.Rain.night, A.Night, "the rain and the event nights share one night")
+	local from, to
+	for i, seg in A.Segments do
+		from = if seg.from == A.Night.from then i else from
+		to = if seg.from == A.Night.to then i else to
+	end
+	assert(from and to and from < to, "the night's keys don't start segments in the cycle's order")
+	eq(StaffRules.banner(N.Banner, A.Banner.Max), N.Banner, "the banner is one line within Banner.Max")
+	for what, text in { Banner = N.Banner, LockReason = N.LockReason } do
+		assert(not string.find(text, "[\128-\255]"), what .. ": not English ASCII (no middle dot)")
+	end
+	eq(N.LockReason, string.upper(N.LockReason), "the reason in capitals, as the panel's labels")
+	for _, name in { N.LockAttribute, N.CountAttribute, N.DarkAttribute } do
+		assert(A.Attributes[name], name .. " is listed in Kit.Atmosphere.Attributes")
+	end
+	eq(A.Panel.LockAttribute, N.LockAttribute, "the lock's attribute name published on the Panel")
+	eq(A.Panel.LockReason, N.LockReason, "the reason published on the Panel")
+	eq(table.concat(N.Locks, ","), "Crowd,Event", "the crowd and the event requests are locked")
+	assert(N.tick > 0, "a positive tick")
+end)
+
 test("Kit: each teleport chip reads its floor as the lift HUD does, its key and its English name", function()
 	local keys = string.split(Kit.Atmosphere.Panel.Teleports, ",")
 	local labels = string.split(Kit.Atmosphere.Panel.TeleportLabels, ",")
