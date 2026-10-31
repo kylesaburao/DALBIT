@@ -2396,7 +2396,10 @@ Kit.Finish.DiningJoinery = Kit.Palette.Oak         -- A3 through-tenon ends on t
 -- seat's Fabric)
 Kit.Finish.DiningWear = { Kit.Palette.OatmealLinen[1], Kit.Palette.Concrete[2] }
 Kit.Finish.DiningTop = Kit.Palette.BlackStone      -- grill table tops (README section 11: a dark stone top)
-Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- grill wells, water pitchers
+Kit.Finish.DiningSteel = Kit.Palette.Stainless     -- water pitchers
+-- every grill's well plate: a dark charcoal steel a shade over the cabinet's Hood black, so the well still reads as
+-- metal (the user, brief 22 item 24; Kit.Finish.LiftDoorDark is the dark Metal precedent)
+Kit.Finish.GrillWell = { M.Metal, rgb(48, 48, 50) }
 Kit.Finish.DiningShadow = Kit.Palette.Hood         -- gas cabinets, the platform's recessed kick, the POS screen's body
 -- built-in booth and banquette benches and shelves, the platform's deck and risers (README section 12: built-in oak)
 Kit.Finish.DiningBench = Kit.Palette.Oak
