@@ -1,4 +1,4 @@
--- The player's volumes (phase 5q, README section 28), on each client: every sound the player hears runs through its
+-- The player's volumes (phase 5q, README section 29), on each client: every sound the player hears runs through its
 -- group's local fader, set to the player's setting for that group (the attribute Prefix .. group, Setting_Music and so
 -- on; the panel sets it locally at once and the server keeps it). The new audio API takes no SoundGroups, so the
 -- groups are local AudioFaders at the end of each chain (MixerGraph): for every Wire into an AudioEmitter or an

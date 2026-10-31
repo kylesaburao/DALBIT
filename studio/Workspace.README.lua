@@ -1745,7 +1745,7 @@ does not build them, so the Building snapshot is unchanged.
         player attribute ClubShakeScale) scales the camera shake. Its disc
         DANCE shows only in the club, at its place among the edge discs
         (Kit.ClubLife.Client.EdgeName in Kit.Display.EdgeButtons, placed
-        by EdgeSlot, section 28), the panel opening to its left; every word
+        by EdgeSlot, section 29), the panel opening to its left; every word
         in Kit.Display's LabelFont and the disc's rim RingWidth wide, in
         ECLIPSE's own colours. While it shows, the LocalPlayer's attribute
         DanceShown is true, so the discs above it count it only then.
@@ -1824,7 +1824,12 @@ like ECLIPSE LIFE's, not building geometry.
         prompt's point passing only bodies and the seat's furniture) and sits the player there; a
         player already seated moves. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
-        NpcWalk.slide when the way is clear, else sat directly. The player
+        NpcWalk.slide when the way is clear, else sat directly (a seat
+        whose bench lookup fails is warned about once and sat directly). A
+        seat whose prompt point is within CallClear (the lift call
+        prompt's Kit.Lifts.CallDistance) of a lift call panel (tagged
+        Kit.Lifts.CallTag, panels built later included) shows no prompt and
+        refuses a press, so E there always calls the lift. The player
         is then a seated player for Life (visits, evictions) like any
         other. New Buildings and swapped roots get prompts within a Tick;
         the script's Seats attribute counts them. Values in Kit.Seats.
@@ -1879,7 +1884,7 @@ the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
 labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
 (above the settings gear, and above DANCE in the club; its place is
-EdgeSlot's, section 28)
+EdgeSlot's, section 29)
 and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
@@ -1956,8 +1961,8 @@ walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
 death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
 Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
-Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a Script
-with RunContext Client from studio/first/): from the client's first frame
+Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
+LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
@@ -1967,7 +1972,8 @@ LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
 height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
 until the game is loaded and the local character stands on a floor (the
-floor round the spawn has streamed in), at most MaxWait (30 s) from the
+floor round the spawn has streamed in) and the wordmark has held at full
+for HoldTime (2 s) after its fade in, at most MaxWait (30 s) from the
 start, then fades out over FadeTime (1 s) and is destroyed. Nothing is
 copied into ReplicatedFirst: if the Kit values are not there once the
 game has loaded, the black sheet goes at once.
@@ -2392,8 +2398,12 @@ Own tower         Dalbit's host tower continues the plate's 240 x 240 from
    Sky; ReplicatedStorage.DalbitSky SkyCycle, CityLights, Weather, SkyPanel,
    SkyRead and RainLevel; sections 9, 13, 15), the house UI kit
    (ServerScriptService.DalbitDisplay Display) and ReplicatedFirst (studio/
-   first/: the loading screen, section 15) to their mirrors, and nothing
-   else (never the building). The director serves it from the main checkout,
+   first/: the loading screen, section 15) to their mirrors. Every other
+   service a script could go into is pre-mapped to an empty directory
+   under studio/services/ (docs/ops/rojo.md), so a new feature only adds a
+   directory and never needs a project change or a serve restart. Every
+   node ignores unknown instances and sets no property, so Lighting,
+   SoundService and the rest keep their values; never the building. The director serves it from the main checkout,
    always on, with Two-Way Sync off, so every mirror merged into main writes
    into the place at once; builders work in their own worktrees and go live
    by merging into main. Rojo never deletes an instance it does not map. The
@@ -2664,7 +2674,7 @@ and ReplicatedStorage.DalbitSky (sections 9, 13, 15), ServerScriptService.
 DalbitPlayer and ReplicatedStorage.DalbitPlayer (Sprint: while Shift is held,
 or the touch disc is on, a player's WalkSpeed is its spawn WalkSpeed times
 Kit.Player.SprintScale, published on ReplicatedStorage.DalbitPlayer.Config;
-the player settings, their store, panel and Mixer: section 28; Shift Lock is off,
+the player settings, their store, panel and Mixer: section 29; Shift Lock is off,
 StarterPlayer.EnableMouseLockOption false, so Shift is Sprint's; the emote
 wheel, EmoteWheel with Wheel and the server's Emotes, section 15),
 ServerScriptService.DalbitDisplay (Display: every Kit.Display entry, the
@@ -3352,7 +3362,8 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               studio/player/tests/photo.luau.
 On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
               the right-edge discs (Kit.Display.EdgeButtons, placed by
-              EdgeSlot). Off: P again, the overlay's EXIT, a death, a
+              EdgeSlot), counting STAFF only for staff and DANCE only
+              while it shows (the LocalPlayer's DanceShown, in the club). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
               changed) or a new CurrentCamera. In a lift car the disc
@@ -3393,15 +3404,23 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, LabelFont, English only), at
-              Faint (0.4): a black glass bar at the top middle (EXIT, SPEED
-              and FOV with minus and plus keys), the keyboard's or the
-              touch screen's hint under it, on touch UP over DOWN at the
-              bottom right. A tap or click on empty screen hides or shows
-              it; the mouse pointer shows only with it.
+Overlay       The house UI kit (Kit.Display, English only). One plate of
+              black glass (Glass at PlateTransparency 0.05, near opaque;
+              its GlassEdge line at 0.3 on all four sides, square) 16 px
+              (ScreenMargin) under the top middle, holding the controls row
+              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
+              Ring at 0.2) over the keyboard's or the touch screen's hint;
+              on touch UP over DOWN on a plate of their own at the bottom
+              right. Every text, the hint's too, is LabelFont in full Led
+              (transparency 0, keys at rest too) at 24 px at the
+              ReferenceHeight (16.8 on a phone at MinScale), each letter
+              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
+              48 px tall. A tap or click on empty screen hides or shows the
+              overlay for a clean shot; the mouse pointer shows only with it.
+              The text values move to Kit.Display's text roles when those land.
 ]==]
 
-28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
+29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
 Each player's volumes for three groups (MUSIC, AMBIENCE, EFFECTS, 0 to 100
 in steps of 5) and REDUCE MOTION, kept per player (Kit.Settings).
