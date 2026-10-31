@@ -38,19 +38,26 @@ Rejected (the user, 2026-10-30): Classy Deep House (1836048714), Sunset Vibes (1
 | Mesmerize (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/86296207348812 | 248 s | Album "Analog Melodic Techno", genre edm; analog melodic techno is hypnotic and dark-to-warm, close to ECLIPSE's register but with melody; a title that signals trance-like, not playful. |
 | Moon (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/138773736757090 | 200 s | Same album; a night-themed melodic techno cut with the same analog palette. |
 
-## Event mode: ECLIPSE hard techno candidates
+## ECLIPSE hard techno
 
-Five harder, more intense techno tracks for ECLIPSE's party-night (event mode) set only; ECLIPSE's normal playlist is
-unchanged. The brief: hard, industrial and peak-time techno, fast and pounding, edging toward Schranz or hardstyle,
-dark and adult. Not yet in the game and not yet auditioned. The library data gives no BPM, so BPM is unknown for all
-five (the user's ear decides whether they reach the 140 to 155 range). The albums carry no mood tags, so the fit is
+Chosen (the user, 2026-10-30): all five below, ECLIPSE's hard set (`Kit.Sound.Party.Eclipse`, keys
+`EclipseIndustrialHeartbeat`, `EclipseGravityPulse`, `EclipseDarkMatter`, `EclipseAcidWasteland`, `EclipseHardstyle`;
+DECISIONS 5q-b3-5).
+
+- **Normal nights**: ECLIPSE plays the club set (its table below) and the hard set mixed, about 70% club and 30% hard
+  by plays (`Kit.Sound.PartyShare.Eclipse`), never a hard track right after another (so never the same one twice
+  running).
+- **Event mode** (staff-toggled): the hard set alone; turning it off brings the normal mix back.
+- **Staff**: each hard track is a pick chip in the STAFF panel's MUSIC ECLIPSE and a `/music eclipse pick` title.
+- **Cue maps**: pending, one per track (b4 logs them, [adding-music.md](adding-music.md) section 3). Until a track has
+  one, the light rig runs it on the loudness-detector fallback, and the cues gate warns for it.
+
+The brief for the search: hard, industrial and peak-time techno, fast and pounding, edging toward Schranz or hardstyle,
+dark and adult. The library data gives no BPM, so BPM is unknown for all five. The albums carry no mood tags, so the fit is
 judged from title, album, genre and artist only; vocals are unchecked. Roblox's own library (APM) has almost no hard
 techno, so four of the five are DistroKid (artist-distributed, and in principle withdrawable by the artist, as noted
 in `docs/detail-notes/5d/audio-candidates.md`); the APM one is the exception. Lengths are the Creator Store API's
 whole seconds; all five are published and free in the toolbox details API.
-
-Each pick that ships needs a cue map first ([adding-music.md](adding-music.md), section 3: log it in TestPlace, pick
-the cues, check them in game). Until a track is mapped, the light rig runs it on the loudness-detector fallback.
 
 | Name | Store link | Length | BPM | Why it fits |
 |---|---|---|---|---|
@@ -108,6 +115,11 @@ The north and south dining rooms and the east wing on the main floor.
 | Club Music 2026 Dark House (DistroKid, Oro Loco) | https://create.roblox.com/store/asset/130686419149176 | 304 s | ECLIPSE playlist |
 | Deep House Techno Pulse (DistroKid, Deep House Sanctuary) | https://create.roblox.com/store/asset/80225919436233 | 300 s | ECLIPSE playlist |
 | Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat) | https://create.roblox.com/store/asset/95955214052101 | 220 s | ECLIPSE playlist |
+| Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser) | https://create.roblox.com/store/asset/140420168611046 | 303 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive) | https://create.roblox.com/store/asset/80998757630565 | 174 s | ECLIPSE hard set (normal-night mix, event mode) |
+| DARK MATTER Hard Techno (DistroKid, ZAVRO) | https://create.roblox.com/store/asset/135249159607746 | 250 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis) | https://create.roblox.com/store/asset/96098552379356 | 194 s | ECLIPSE hard set (normal-night mix, event mode) |
+| Hardstyle (APM, Kosinus) | https://create.roblox.com/store/asset/1839246774 | 128 s | ECLIPSE hard set (normal-night mix, event mode) |
 
 ## The street (5o)
 
