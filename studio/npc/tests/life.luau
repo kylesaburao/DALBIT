@@ -52,6 +52,7 @@ end
 local function show(points): string
 	local parts = {}
 	for _, p in points do
+		p = p.at or p -- a waiting spot by its place
 		table.insert(parts, string.format("(%g,%g)", p[1], p[2]))
 	end
 	return table.concat(parts, " ")
@@ -446,69 +447,82 @@ test("regroupSpot: a club party gathers in the vestibule, clear of the podium an
 	end
 end)
 
-test("lobbySpots: rows down the lobby's middle from its north end, clear of the console, off the spawn pad, inside the lobby", function()
-	local half = 6 / 2 -- the spawn pad's half side (Kit.Detail.SPAWN)
-	local s = PLAN.LOBBY_SPAWN
-	local pad = { s[1] - half, s[2] - half, s[1] + half, s[2] + half }
-	-- riders' spots at every door for a party of six, the doors' first row FrontStep in (Lifts.front); clear by 2
-	local lift = {}
-	for _, d in Lifts.doors(PLAN) do
-		for _, p in Lifts.front(d, 6, { Step = 2, SpotGap = 3, SpotRow = 3, FrontStep = 3.5 }) do
-			table.insert(lift, p)
-		end
-	end
-	-- the first row 2 clear of the console's face (150 - 1.5 = 148.5): y 146.5, then 143.5 .. 122.5; the pad (65..71 x
-	-- 135..141) takes the rows within a gap of it, 143.5 to 134.5
-	local main = HouseRules.lobbySpots(PLAN, 3, 3, pad, lift, 2)
-	same(main, "(66.5,146.5) (69.5,146.5) (66.5,131.5) (69.5,131.5) (66.5,128.5) (69.5,128.5) (66.5,125.5) "
-		.. "(69.5,125.5) (66.5,122.5) (69.5,122.5)", "the main floor: two columns, none within a gap of the pad")
-	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
-	eq(#lower, 18, "the lower floor: nine rows of two, no pad")
-	local step = 3.5 -- the doors' first row stands this far in (Lifts.front's FrontStep, cfg below)
-	for _, list in { main, lower } do
-		for k, p in list do
-			eq(inside(p, PLAN.LOBBY), true, "spot " .. k .. " in the lobby")
-			eq(p[1] - PLAN.LOBBY[1] > step and PLAN.LOBBY[3] - p[1] > step, true, "spot " .. k .. " further in than the doors' first row")
-			for j = 1, k - 1 do
-				eq(p[1] == list[j][1] and p[2] == list[j][2], false, "spots " .. j .. " and " .. k .. " apart")
-			end
-		end
-	end
-	for k, p in main do
-		eq(touches(p, pad), false, "spot " .. k .. " off the spawn pad")
-	end
+-- a lift hall as HouseRules.liftHall gives it, typed: the lobby (no cladding), the six doors (Lifts.doors), the
+-- core door's span as its middle walking line, the west bank's call panel only (y 127.75 to 128.75) and one piece
+local function hall(pieces)
+	return {
+		rect = PLAN.LOBBY,
+		doors = Lifts.doors(PLAN),
+		at = Lifts.at,
+		lane = PLAN.CORE_DOOR,
+		pieces = pieces or {},
+		panels = { { axis = "x", face = 58, inward = 1, a0 = 127.75, a1 = 128.75 } },
+	}
+end
+-- Kit.Npc.Waiting's values (Back: Kit.Lifts.FrontStep), typed
+local WAITING = { Back = 3.5, Gap = 3, Clear = 2 }
+
+test("lobbySpots: one row 3.5 off each door wall, spots 3 apart centred in each free stretch, by the nearest door", function()
+	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
+	-- the west wall: the row at x 61.5 (64.5 is in the core door's span, 62 to 74); y 120 to 148 less the panel's
+	-- 125.75 to 130.75: the stretch 120..125.75 holds two (121.375, 124.375), 130.75..148 holds six (131.875 .. 146.875)
+	same(byDoor[1].spots, "(61.5,124.375) (61.5,121.375)", "door 1 (mid 123): its two, nearest first")
+	same(byDoor[2].spots, "(61.5,134.875) (61.5,131.875) (61.5,137.875)", "door 2 (mid 133.5)")
+	same(byDoor[3].spots, "(61.5,143.875) (61.5,146.875) (61.5,140.875)", "door 3 (mid 144)")
+	same({ byDoor[1].toward, byDoor[3].spots[1].toward }, "(58,123) (58,144)", "each faces its door's middle")
+	-- the east wall has no panel here: 120..148 holds ten, 3 apart from 120.5
+	local east = #byDoor[4].spots + #byDoor[5].spots + #byDoor[6].spots
+	eq(east, 10, "the east wall's ten")
+	same({ byDoor[4].spots[1], byDoor[6].spots[#byDoor[6].spots] }, "(74.5,123.5) (74.5,147.5)", "east, first and last")
 end)
 
-test("lobbySpots: the columns keep clear of the riders' spots (first row 3.5 in: rows at x 61.5, 64.5 and 74.5, 71.5)", function()
-	local lift = {}
-	for _, d in Lifts.doors(PLAN) do
-		for _, p in Lifts.front(d, 6, { Step = 2, SpotGap = 3, SpotRow = 3, FrontStep = 3.5 }) do
-			table.insert(lift, p)
-		end
+test("lobbySpots: a piece takes away the spots within Clear of it; a wider lane or a nearer Back changes the rows", function()
+	-- a piece against the west wall from y 136 to 141, 1.6 deep (the bench): the row at 61.5 is 1.9 off it, so
+	-- y 136 - 0.6245 to 141 + 0.6245 (sqrt(2^2 - 1.9^2)) is cut
+	local byDoor = HouseRules.lobbySpots(hall({ { 58, 136, 59.6, 141 } }), WAITING)
+	same(byDoor[2].spots, "(61.5,134.563) (61.5,131.563)", "door 2: the stretch 130.75..135.38 holds two, centred")
+	same(byDoor[3].spots, "(61.5,144.812) (61.5,141.812) (61.5,147.812)", "door 3: 141.62..148 holds three, centred")
+	-- no lane: rows step in till the hall's middle (61.5, 64.5, 67.5 on the west)
+	local open = hall()
+	open.lane = { 68, 68 }
+	local rows = {}
+	for _, s in HouseRules.lobbySpots(open, WAITING)[2].spots do
+		rows[s.at[1]] = true
 	end
-	-- clear by 2: the band x 66.5 to 69.5 holds two columns 3 apart
-	local lower = HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 2)
-	eq(#lower, 18, "nine rows of two")
-	same({ lower[1], lower[2], lower[18] }, "(66.5,146.5) (69.5,146.5) (69.5,122.5)", "the first row and the last spot")
-	-- clear by 3: the band x 67.5 to 68.5 holds one, in its middle; the first row 3 off the console's face (148.5)
-	same({ HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 3)[1] }, "(68,145.5)", "one centre column")
-	-- clear by 4: no band
-	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, lift, 4), 0, "none")
-	-- no riders' spots: the whole lobby, perRow columns
-	eq(#HouseRules.lobbySpots(PLAN, 3, 3, nil, {}, 2), 27, "rows of three")
-	-- a gap wider than the console's depth and the clearance (4 > 1.5 + 2): the first row a gap off the north end,
-	-- three columns 4 apart about x 68
-	same({ HouseRules.lobbySpots(PLAN, 4, 3, nil, {}, 2)[1] }, "(64,146)", "the first row a gap in")
+	eq(rows[61.5] and rows[64.5] and rows[67.5] and not rows[70.5], true, "three rows on the west")
 end)
 
-test("takeFree: the free indices in order, then shared round again from 1 when too few are free", function()
-	local taken = { [1] = true, [3] = true }
-	local function free(i)
-		return not taken[i]
+test("waitSpots: round the assigned car's door, else the nearest door with room, then the nearest others, shared last", function()
+	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
+	local taken = {}
+	local function free(door, k)
+		return not taken[door .. ":" .. k]
 	end
-	eq(table.concat(HouseRules.takeFree(2, 5, free), " "), "2 4", "two of five, 1 and 3 held")
-	eq(table.concat(HouseRules.takeFree(4, 5, free), " "), "2 4 5 1", "four: three free, one shared")
-	eq(#HouseRules.takeFree(3, 0, free), 0, "no spots: none")
+	local function show2(list)
+		local out = {}
+		for _, o in list do
+			table.insert(out, o.door .. ":" .. o.k)
+		end
+		return table.concat(out, " ")
+	end
+	-- car 3's door: its three, then door 2's nearest (137.875, 134.875)
+	eq(show2(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1 3:2 3:3 2:3 2:1", "five round door 3")
+	-- no car: the nearest door with room for all from the core door (68, 118): door 1 and door 4 tie on distance; the
+	-- lower index first. Door 1 has room for two, door 4 for three (123.5, 120.5, 126.5)
+	eq(show2(HouseRules.waitSpots(byDoor, nil, 2, { 68, 118 }, free)), "1:1 1:2", "two: door 1")
+	eq(show2(HouseRules.waitSpots(byDoor, nil, 3, { 68, 118 }, free)), "4:1 4:2 4:3", "three: door 4, the one with room")
+	-- from the north end: door 3
+	eq(show2(HouseRules.waitSpots(byDoor, nil, 2, { 61, 149 }, free)), "3:1 3:2", "two from the north: door 3")
+	-- taken spots are skipped; with too few free, the rest shared from the nearest
+	taken["3:1"] = true
+	eq(show2(HouseRules.waitSpots(byDoor, 3, 2, nil, free)), "3:2 3:3", "door 3 with its first taken")
+	for i, d in byDoor do
+		for k in d.spots do
+			taken[i .. ":" .. k] = true
+		end
+	end
+	taken["2:1"] = nil
+	eq(show2(HouseRules.waitSpots(byDoor, 3, 3, nil, free)), "2:1 3:1 3:2", "one free: it, then shared")
 end)
 
 test("Lifts.front: every spot of every door inside the lobby, for parties of 1 to 6", function()

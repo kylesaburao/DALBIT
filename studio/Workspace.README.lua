@@ -2457,8 +2457,14 @@ like ECLIPSE LIFE's, not building geometry.
         the pickups. A guest
         whose body is lost (a reset that did not take, a dancer whose
         walk back gives up again soon after a reset, a body off every
-        floor) is removed. A leaving party gathers in the lift lobby and calls a
-        lift only once everyone is there; each guest steps to a spot in
+        floor) is removed. A leaving party gathers in the lift hall on
+        waiting spots by one lift door (HouseRules.lobbySpots, from the
+        hall's built geometry in every lift hall: one row
+        Kit.Npc.Waiting.Back off each door wall, spots Gap apart facing
+        their door, none within Clear of a call panel or a hall piece,
+        none in the middle walking line) and calls a lift only once
+        everyone is there; once its call has a car (Lifts.assignedCar) it
+        moves to the spots by that car's door. Each guest steps to a spot in
         the car clear of anyone already inside, never set onto it. The
         doors wait on that step Kit.Lifts.BoardHold at most, and a
         rider's floor or close request ends the wait at once; then they

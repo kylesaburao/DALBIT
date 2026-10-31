@@ -26,9 +26,10 @@
 -- slides back and steps off there. A party moves on when every guest is there or
 -- RegroupWait after the first (a guest who could not get there is set onto its seat), and fails when none got there.
 -- Seated, each guest plays Machine.activity's animation over the sit. Its table's jobs (Order, Serve, Bill) go to the
--- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift lobby on spots
--- claimed for it (HouseRules.lobbySpots), each guest walking there; once everyone is there it calls a lift
--- (Lifts.depart, down to the street floor where there is one: the doors open). Each guest given one of the ticket's
+-- service queue under the table's area (HouseRules.area). Leaving, it gathers in its floor's lift hall on waiting spots
+-- claimed for it by one lift door (HouseRules.lobbySpots and waitSpots), each guest walking there; once everyone is
+-- there it calls a lift (Lifts.depart, down to the street floor where there is one: the doors open), and once its call
+-- has a car (Lifts.assignedCar) it moves to the spots by that car's door. Each guest given one of the ticket's
 -- spots (clear of anyone already in the car) steps to it, never set onto it; the rest stand. The doors wait on the step
 -- while the ticket holds them (Kit.Lifts.BoardHold at most, ended at once by a rider's floor or close request); then,
 -- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them; a guest then in
@@ -103,6 +104,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
 local Plan = require(DalbitBuild:WaitForChild("Plan"))
+local Circulation = require(DalbitBuild:WaitForChild("Build"):WaitForChild("Circulation"))
 local DalbitNpcs = script.Parent
 local Machine = require(DalbitNpcs:WaitForChild("Machine"))
 local Service = require(DalbitNpcs:WaitForChild("Service"))
@@ -423,20 +425,31 @@ end
 local dj = Plan.DJ_CLUB
 local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
 local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
--- where leaving parties gather in each floor's lift lobby (HouseRules.lobbySpots), the main floor's off its spawn pad
-local SPAWN_PAD = { Plan.LOBBY_SPAWN[1] - Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] - Kit.Detail.SPAWN / 2,
-	Plan.LOBBY_SPAWN[1] + Kit.Detail.SPAWN / 2, Plan.LOBBY_SPAWN[2] + Kit.Detail.SPAWN / 2 }
--- and clear of where riders stand at every lift door (Lifts.front, a full party's), by the path agent's radius
-local liftSpots = {}
-for _, door in Lifts.doors(Plan) do
-	for _, p in Lifts.front(door, C.PartyMax, Kit.Lifts) do
-		table.insert(liftSpots, p)
-	end
-end
+-- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
+-- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
 local lobbySpots = {}
 for key in FLOORS do
-	lobbySpots[key] = HouseRules.lobbySpots(Plan, C.PartyGap, C.PartyRow, if key == MAIN then SPAWN_PAD else nil,
-		liftSpots, C.AgentRadius)
+	lobbySpots[key] = HouseRules.lobbySpots(HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at,
+		Circulation.lobbyPieces), C.Waiting)
+end
+-- The car assigned to the parties' call at floor in dir (1 up, -1 down): its number (Kit.Lifts.Numbers, "1" to "6",
+-- its door's index in Lifts.doors), or nil while none is. Lifts.assignedCar (brief 26) where the lifts have it.
+local function assignedCar(floor: string, dir: number): string?
+	return if Lifts.assignedCar then Lifts.assignedCar(floor, dir) else nil
+end
+-- the way a leaving party's call goes from floor (Lifts.depart's): toward the street where there is one, else down,
+-- or up from the lowest floor
+local function leaveDir(floor: string): number
+	local to = C.StreetFloor
+	if to and FLOORS[to] and to ~= floor then
+		return if FLOORS[to].z > FLOORS[floor].z then 1 else -1
+	end
+	for _, f in FLOORS do
+		if f.z < FLOORS[floor].z then
+			return -1
+		end
+	end
+	return 1
 end
 local CLUB_FLOOR = LOWER
 
@@ -1356,19 +1369,31 @@ local function standing(at, dir, n, floor)
 	return out
 end
 
--- the lobby spots a leaving party gathers on, n of them on its floor (p.leaveFloor): free ones, claimed for the party
--- (Claims) till its lift comes, so two parties never head for one spot; with too few free, the rest shared
+-- the waiting spots a leaving party gathers on, n of them in its floor's lift hall (p.leaveFloor), together by the door
+-- of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with room
+-- (HouseRules.waitSpots): free ones, claimed for the party (Claims) till its lift comes, so two parties never head for
+-- one spot; with too few free, the rest shared. Each { at, face } (world points)
 local function lobbyPoints(p, n)
-	local list = lobbySpots[p.leaveFloor]
-	local function key(i)
-		return "Lobby:" .. p.leaveFloor .. ":" .. i
+	local byDoor = lobbySpots[p.leaveFloor]
+	local function key(door, k)
+		return "Lobby:" .. p.leaveFloor .. ":" .. door .. ":" .. k
+	end
+	local from = nil
+	for _, m in p.members do
+		if m.npc and m.npc.model.Parent and not m.lost then
+			local x, y = planOf(m.npc.root.Position)
+			from = { x, y }
+			break
+		end
 	end
 	local out = {}
-	for _, i in HouseRules.takeFree(n, #list, function(i)
-		return Claims.isFree(key(i))
-	end) do
-		Claims.claim(key(i), p)
-		table.insert(out, floorPoint(list[i], p.leaveFloor))
+	for _, pick in HouseRules.waitSpots(byDoor, if p.waitCar then tonumber(p.waitCar) else nil, n, from,
+		function(door, k)
+			return Claims.isFree(key(door, k))
+		end) do
+		Claims.claim(key(pick.door, pick.k), p)
+		local s = byDoor[pick.door].spots[pick.k]
+		table.insert(out, { at = floorPoint(s.at, p.leaveFloor), face = floorPoint(s.toward, p.leaveFloor) })
 	end
 	return out
 end
@@ -1607,9 +1632,11 @@ end
 
 -- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule
 local function gather(p)
+	p.waitCar = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
-		return { kind = "Walk", points = { pts[k] }, reach = C.SpotReach, reset = true, what = "Gather" }
+		return { kind = "Walk", points = { pts[k].at }, reach = C.SpotReach, reset = true, face = pts[k].face,
+			what = "Gather" }
 	end)
 end
 
@@ -1793,6 +1820,12 @@ local function leaveStep(p, now)
 	end
 	if not p.depart then
 		if p.calling then
+			-- its call's car assigned (or another): over to that car's door
+			local car = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
+			if car and car ~= p.waitCar then
+				Claims.releaseAll(p)
+				gather(p)
+			end
 			return
 		end
 		if not p.leaveFloor then
