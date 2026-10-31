@@ -1,11 +1,14 @@
 -- Core constructor: the core's board-formed outer walls on one floor with their doors, and
--- the lift lobby inside (dark stone walls and low ceiling with its dim fill, a polished pale stone
--- floor, graphite lift doors, a spot in a downlight disc on each lift door: Kit.LiftHall), with its
--- interior zone (Kit.Atmosphere.Interiors LiftHall). Structure, locked (Kit.structural): the walls,
--- the lift lobby, its zone, the lobby floor and the closed service-lift and fire doors; the core
--- door's pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts
--- switches their collision and each client slides them) and the spots' carriers and discs stay
--- editable.
+-- the lift lobby inside (dark stone walls and low ceiling, a polished pale stone floor, graphite
+-- lift doors, a spot in a downlight disc on each lift door: Kit.LiftHall), with its interior zone
+-- (Kit.Atmosphere.Interiors LiftHall) and the hall's Korean modern look (Kit.LiftHall: the walls'
+-- wainscot and walnut slats, the slat ceiling with its glowing slots carrying the fill, the end
+-- wall's hanji panel and, on the MoonFloors, its moon). Structure, locked (Kit.structural): the
+-- walls, the lift lobby, its zone, the lobby floor, the closed service-lift and fire doors, and
+-- the hall's cladding (wainscot, slats, backing, ceiling slats, the panel's frame and hanji); the
+-- core door's pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts
+-- switches their collision and each client slides them), the spots' carriers and discs, and the
+-- lit pieces (the glowing slots, the panel's glow, the moon and its ring) stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
 local Walls = require(script.Parent.Walls)
@@ -228,7 +231,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed)
 			Kit.structural(leaf)
 		end
 	end
-	local ceiling = Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
+	Kit.box(lobby, "LobbyCeiling", lx0 - lw, ly0, zCeil, lx1 + lw, ly1 + lw, zCeil + D.LOBBY_CEILING_T,
 		F.LobbyWall)
 	-- the hall's interior zone: a hidden box over the ceiling's footprint (the lift doors' wall openings included, so
 	-- a camera in a doorway stays in the hall), floor to ceiling; no collision, touch, query, sound or shadow
