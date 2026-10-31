@@ -63,3 +63,9 @@ Design questions go to the director as numbered questions with a recommendation.
    - crowd moments: on the cue map's biggest drops, about once every 1-2 tracks and more often in event mode (rec), 50-100% of the ECLIPSE crowd (the user: "not literally everyone all the time") jumps or throws hands up together.
    The mix is music-driven (rec): hard tracks pull mostly the hard moves, club tracks the club moves, so events (the hard set) are mostly hard moves, rising on drops; each animation plays at the track's tempo. Players get the new dances in the emote wheel and the DANCE disc (rec). By b1, with b4's ClubLife hooks and the B2B DJs.
 17. Kit.Finish.LiftHallMoon is removed now that the moon jar replaces it (the user, rec). By b3 on bench-moon.
+18. The right-edge column (the user, 2026-10-30): **centred vertically on the screen's midpoint**; **STAFF sits directly above SETTINGS** (second from the bottom), the other discs above it; a new **EVENTS** disc at the top. By b3 in hud-space.
+19. The EVENTS dialog (the user, 2026-10-30: "a new top HUD button \"Events\" which opens a dialog HUD UI showing the status of the current server, including if a current event is active, and the schedule"), for **everyone** (rec), in the lift HUD style:
+   - event status: whether an event is on now, automatic or staff-started, and when it ends (dawn, or until staff end it);
+   - the schedule in **in-game nights** (against rec: real time): TONIGHT, IN 2 NIGHTS, and the next few event nights;
+   - server status: players in this server, the in-game time and weather, the crowd level.
+   No now-playing. The disc's ring pulses gently while an event is live (the director's call; the user had no preference). The schedule follows this server's own night count (b2's per-server cadence, the director's call). By b2, on the event data from auto-event, through b3's HudText and EdgeSlot.
