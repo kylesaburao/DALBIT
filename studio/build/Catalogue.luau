@@ -2,7 +2,8 @@
 -- move, emote and title, as plain data that requires nothing. The prices are the user's (decision 24: "earn one item
 -- every evening or two", an evening earning about 150-200 MOON; decision 25's list taken as written, without
 -- seasonal sets). Read by ServerScriptService's profile server (passed to ReplicatedStorage.DalbitProfile.ProfileRules,
--- which never requires it) and by the offline tests (studio/services/ReplicatedStorage/DalbitProfile/tests).
+-- which never requires it), by ProfileFlair on the server and each client (the table flair's parts) and by the offline
+-- tests (studio/services/ReplicatedStorage/DalbitProfile/tests).
 --
 -- An item is keyed by a stable lower_snake id that outlives a renamed item (a stored profile keeps ids, never names):
 -- the slot's word, then the item's own. Fields: id; name, its display name in UPPER CASE as on screen (MAITRE D' has
@@ -16,7 +17,8 @@
 --   { flag = "umbra" }           UMBRA found
 --   { cards = group }            the album holds every star of that Kit.Celeb.Groups group
 --   { met = "all" }              every star in Kit.Celeb.Stars met
--- ModuleScript at ServerStorage.DalbitBuild.Catalogue. Mirror of studio/build/Catalogue.luau in the project folder.
+-- ModuleScript at ServerStorage.DalbitBuild.Catalogue and, for the clients, ReplicatedStorage.DalbitShared.Catalogue
+-- (a link to the same file). Mirror of studio/build/Catalogue.luau in the project folder.
 local Catalogue = {}
 
 -- the slots in the order the SHOP and OWNED tabs show them (decision 26: by slot)
@@ -30,7 +32,7 @@ Catalogue.Title = "TITLE"
 -- unbought ones show dimmed there); every other slot holds one equipped item
 Catalogue.Played = { MOVE = true, EMOTE = true }
 
--- Where each wearable and flair slot's parts go (ServerScriptService.DalbitProfile.ProfileParts builds them; 6a-14:
+-- Where each wearable and flair slot's parts go (ReplicatedStorage.DalbitProfile.ProfileParts builds them; 6a-14:
 -- part-built and welded on, the flair at the owner's seat). A wearable slot: on, the R15 part it is welded to; anchor,
 -- the item's origin on that part as fractions of its size from its centre (the rig faces -Z, its right is +X, so the
 -- wearer's left is -X); unit, the part's axis whose size is the item's unit, so it scales with the body. A flair slot:

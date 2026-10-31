@@ -8,11 +8,14 @@ brief 25's Answers. Interfaces with 6b: `datastore-sketch.md` (this folder), bui
 ## Where the code lives
 
 - `studio/build/Catalogue.luau`: the catalogue, one pure data module beside Plan and Kit (ServerStorage.DalbitBuild);
-  the server publishes it to clients as JSON.
+  the server publishes it to clients as JSON, and the clients' flair builders read it as
+  `ReplicatedStorage.DalbitShared.Catalogue` (a link to the same file, as Kit's).
 - `Kit.Profile` (one marked section in Kit.luau): the store, the earnings, the rules' values and `Kit.Profile.Client`,
   the server and panel contract.
 - `studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau`: the pure rules (session ledger and merge,
-  grants, shop), tested offline by `tests/profile.luau` there.
+  grants, shop), tested offline by `tests/profile.luau` there. Beside it `ProfileParts.luau` (the wearables' and the
+  flair's parts, `tests/parts.luau`), `ProfileFlair.luau` (registers the flair builders on a TableDetail) and the
+  client Script `ProfileFlairClient`.
 - `studio/services/ServerScriptService/DalbitProfile/`: the profile server (a new feature folder, so it touches no
   other builder's scripts).
 - The MOON panel lives with the other edge discs in `studio/player/client/` (it absorbs EventsHud), where
@@ -91,7 +94,7 @@ From the parts slice (decision 25 and 6a-14, builder5's parts agent, branch 6c-p
 29. The wearables and the table flair are data: `Catalogue.PartSlots` (each slot's rig part, anchor and unit, or its
     house piece) and `Catalogue.Parts` (each item's pieces: box, wedge, cyl, ball, rod, bar, ring, lathe, tri, arc,
     spokes, beads, links, liquid, with `mirror`), every length in the item's unit; finishes by name in
-    `Kit.Profile.Finish`. One builder, `ServerScriptService.DalbitProfile.ProfileParts`, turns a spec into a Model:
+    `Kit.Profile.Finish`. One builder, `ReplicatedStorage.DalbitProfile.ProfileParts`, turns a spec into a Model:
     welded to the character (`wear`) or anchored with the house piece's pivot (`flair`). The 40 items are decision 25's
     23 wearables (4 PIN, 7 NECK, 5 HEAD, 3 FACE, 1 POCKET, 3 HAND) and 17 flair items.
 30. Sizes follow the body and the table, as Garments' do: a wearable's unit is its rig part's size along an axis (the
@@ -123,6 +126,38 @@ From the parts slice (decision 25 and 6a-14, builder5's parts agent, branch 6c-p
     (brief 23 answer 9). The HEXA items reuse HEXA's mask colours and the mask's proportions (builder4's HexMaskFit).
 39. Held items: the brass fan open from its rivet in the fist, down and forward in the plane beside the leg; the
     umbrella furled and carried as a cane, its tip just off the floor; the lightstick held up and forward.
+
+From the flair fix (the Studio run on TestPlace5 found no flair at the table):
+40. The flair follows 6b1's contract (Setting.luau's header, interfaces.md item 22): the profile server sends
+    `Setting.equip(player, set)`, the set `ProfileParts.flairSet` (`{ Chopsticks, Cup, Plate, Tongs }`, Kit.Profile.Flair's
+    values, a slot with nothing equipped absent), resent when the view's flair changes and when Setting appears;
+    Setting writes each as the FlairId of the owner's place entries (the Tongs on the table's ToolRest) and the
+    recipes build it through `TableDetail.wear`. Setting has no builder registry: the profile server asks it only for
+    `equip`.
+41. The builders are registered on TableDetail, everywhere it builds: `ProfileFlair.register(TableDetail)` calls
+    `TableDetail.flair(slot, fn)` for each slot with `ProfileParts.flairs` (an item of the slot's own Catalogue slot,
+    nil for any other id, so the house piece stays). The client Script `ProfileFlairClient` registers each client's;
+    the profile server registers the server's (Kit.Profile.Hooks.TableDetail), which builds a held copy (Eat).
+42. ProfileParts moved whole to `ReplicatedStorage.DalbitProfile` so clients reach it (it was already pure at load);
+    its API is unchanged (`wear`, `flair`, `display`, `spec`, `pieces`, `finish`), with `flairSet` and `flairs` added.
+    Profile and Displays require it from the feature folder.
+43. The clients read the catalogue as `ReplicatedStorage.DalbitShared.Catalogue`, a link to `studio/build/Catalogue.luau`
+    as Kit's is. Every client can now read the whole catalogue, the earned titles' rules among it; the Config attribute
+    already published every item, its slot and price.
+44. A hooked 6b module that errors or lacks a function the profile server asks of it is warned once per module
+    instance, naming what it lacks, and left out (`module()`), so a changed interface never fails silently.
+    `tests/parts.luau` reads Profile.server.luau's hooks and checks Setting and TableDetail, which load offline, against
+    them, and checks that the set and the slot names match Setting's and the recipes'.
+45. Open, builder1's and builder2's side: TableDetailClient builds every entry it finds when it starts, and
+    ProfileFlairClient may register after it; an entry built before then shows the house piece until it is rebuilt
+    (an attribute change, or its table going far and near). That happens when a player joins with a flaired diner
+    already seated. The fix is in TableDetailClient: register the flair before the first scan, as it does
+    SettingRecipes (`require(ReplicatedStorage.DalbitProfile.ProfileFlair).register(TableDetail)` when the module is
+    there).
+46. Open, builder1's side: Setting clears a flair with `TableItems.set(entry, { FlairId = nil })` (dress, dressTongs),
+    which sets nothing, since TableItems.set clears only `TableItems.NONE`. So taking a flair item off, or the table's
+    tongs owner standing with no other diner holding Tongs, leaves the old FlairId and its flair on the table. The fix
+    is `FlairId = want or TableItems.NONE` (and the same for the tongs) in Setting.
 
 Others:
 - The MOON disc on the smallest phone: with EVENTS folded in (Answers 1) the column is SETTINGS, STAFF, DANCE, EMOTE,

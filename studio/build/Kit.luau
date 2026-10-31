@@ -7906,7 +7906,8 @@ Kit.Profile = {
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
 	GiftToast = "GIFT FROM %s",
-	-- the table flair slots (Catalogue) by builder2's Setting.equip keys: the four sent to the table setting
+	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
+	-- sent to the table setting
 	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
 	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
 	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
@@ -7924,7 +7925,8 @@ Kit.Profile = {
 		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
 		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
-		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip, flairBuilder
+		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
+		TableDetail = "ReplicatedStorage.DalbitFood.TableDetail", -- ModuleScript: flair (the server's and each client's)
 		CardGranted = "ServerStorage.DalbitCeleb.CardGranted",  -- (player, starId)
 		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
 		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
@@ -7934,7 +7936,7 @@ Kit.Profile = {
 	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
 	-- Kit.Celeb.Held once 6b2 is on main, as Hooks' paths are
 	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
-	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ServerScriptService.DalbitProfile's
+	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ReplicatedStorage.DalbitProfile's
 	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
 	Parts = {
 		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot

@@ -4769,17 +4769,25 @@ Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
 and flair     or HAND item is built from Parts (built-in materials) and
               welded to the character's R15 part, one Model per slot named
               Profile_<SLOT> under the character, by the profile server
-              (ServerScriptService.DalbitProfile.ProfileParts, from
+              (ReplicatedStorage.DalbitProfile.ProfileParts, from
               Catalogue.PartSlots and Catalogue.Parts, finishes in
               Kit.Profile.Finish): massless, no collision; HAND items in the
               left hand (the right holds food). Rebuilt on a change, on
               respawn and once the appearance loads. HEAD items stay under
               the title; a larger head's lifts it. The equipped CHOPSTICKS,
-              CUP, PLATE and TONGS go to the food's Setting, which lays each
-              at the owner's place through ProfileParts.flair (pivoted onto
-              the house piece; a cup's Liquid filled by the house's pour).
-              Offline tests: ServerScriptService/DalbitProfile/tests/
-              parts.luau.
+              CUP, PLATE and TONGS go to the food's Setting (Setting.equip,
+              keyed Chopsticks, Cup, Plate, Tongs), which writes each as the
+              FlairId of the owner's Utensils, SojuGlass and Plate entries
+              and the Tongs on the table's ToolRest (the earliest-seated
+              diner's). Each client's TableDetail wears that id in place of
+              the house piece through the builders ProfileFlair registers
+              (ProfileParts.flair, pivoted onto the house piece; a cup's
+              Liquid filled by the house's pour): ProfileFlairClient on each
+              client, the profile server on the server's (a held copy). The
+              clients read the catalogue as ReplicatedStorage.DalbitShared.
+              Catalogue. A hooked 6b module lacking a function the profile
+              server needs is warned once and left out. Offline tests:
+              ReplicatedStorage/DalbitProfile/tests/parts.luau.
 Items on show Decision 27. Empty Attachments tagged
               Kit.Profile.Display.AnchorTag mark where items stand: the
               boutique's (Shops' boutique: each wall vitrine's levels, each

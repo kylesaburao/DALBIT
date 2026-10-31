@@ -1,21 +1,28 @@
 -- Offline tests for the wearables' and the table flair's parts (phase 6c1): every spec in studio/build/Catalogue.luau's
--- Parts built by studio/services/ServerScriptService/DalbitProfile/ProfileParts.luau with the real Kit.Profile, on small
+-- Parts built by studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau with the real Kit.Profile, on small
 -- stand-ins for Vector3, CFrame and Instance (their maths as Roblox's: CFrame.Angles is X then Y then Z, lookAt's -Z
 -- faces the target, fromMatrix's Z is X x Y; as studio/npc's garment tests) and a stand-in R15 rig at rest. It checks
 -- what a Studio build would only show: every wearable and flair item has a spec and builds; every part a positive,
 -- finite size in a built-in material; a wearable's parts welded to its rig part where they stand, within the body's
 -- box grown by Kit.Profile.Parts.Reach and above the floor, a HEAD item under the title billboard; a flair piece's
 -- footprint within its house piece's grown by FlairReach, nothing under its foot, a cup's Liquid ready for the house's
--- fill; and no middle dot in any catalogue or finish string. How an item looks is the Studio look-check's. Plan.luau
--- and Kit.luau are passed in as source text and loaded in a shim environment (as ../../../ReplicatedStorage/
--- DalbitProfile/tests/profile.luau's). Run from the repo root:
---     luau studio/services/ServerScriptService/DalbitProfile/tests/parts.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+-- fill; and no middle dot in any catalogue or finish string. The table flair's contract with 6b1: the slots
+-- Kit.Profile.Flair names are Setting's and the food recipes' TableDetail slots; the set the profile server sends
+-- (ProfileParts.flairSet) is the one Setting.equip stores; every 6b module the profile server hooks and that loads
+-- offline (Setting, TableDetail) has each function the server's module() asks of it, read from Profile.server.luau's
+-- source; and ProfileParts.flairs, registered on the real TableDetail, wears a slot's own items and nothing else. How an
+-- item looks is the Studio look-check's. Plan.luau, Kit.luau and Profile.server.luau are passed in as source text, the
+-- first two loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/parts.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" "$(cat studio/services/ServerScriptService/DalbitProfile/Profile.server.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileParts = require("../ProfileParts")
 local Catalogue = require("../../../../build/Catalogue")
 
-local planSrc, kitSrc = ...
-assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+local Setting = require("../../../ServerScriptService/DalbitFood/Setting")
+local TableDetail = require("../../DalbitFood/TableDetail")
+
+local planSrc, kitSrc, profileSrc = ...
+assert(planSrc and kitSrc and profileSrc, "pass Plan.luau, Kit.luau and Profile.server.luau source (see the header)")
 
 local EPS = 1e-6
 
@@ -134,12 +141,23 @@ end
 function Inst:GetChildren()
 	return table.clone(self.children)
 end
+function Inst:GetDescendants()
+	local out = {}
+	for _, c in self.children do
+		table.insert(out, c)
+		for _, d in c:GetDescendants() do
+			table.insert(out, d)
+		end
+	end
+	return out
+end
 function Inst:SetAttribute(k, v)
 	self.attributes[k] = v
 end
 function Inst:GetAttribute(k)
 	return self.attributes[k]
 end
+local instances = setmetatable({}, { __mode = "k" })
 local function newInstance(class)
 	local o = setmetatable({ ClassName = class, Name = class, children = {}, attributes = {} }, Inst)
 	local proxy = setmetatable({}, {
@@ -158,6 +176,7 @@ local function newInstance(class)
 		end,
 	})
 	o.proxy = proxy
+	instances[proxy] = true
 	return proxy
 end
 local Instance = { new = newInstance }
@@ -168,6 +187,15 @@ local Enum = {
 
 local env = getfenv(ProfileParts.pieces)
 env.Vector3, env.CFrame, env.Instance, env.Enum = Vector3, CFrame, Instance, Enum
+-- TableDetail.wear checks the builder's Model as Roblox's typeof would
+local warnings = {}
+local tdEnv = getfenv(TableDetail.wear)
+tdEnv.typeof = function(x)
+	return if instances[x] then "Instance" else type(x)
+end
+tdEnv.warn = function(...)
+	table.insert(warnings, table.concat({ ... }, " "))
+end
 
 -- ---------------------------------------------------------------- Kit, offline
 local function enumProxy(path)
@@ -557,6 +585,99 @@ test("no middle dot in any catalogue or finish string", function()
 	scan(Catalogue, "Catalogue")
 	scan(K.Parts, "Kit.Profile.Parts")
 	scan(K.Finish, "Kit.Profile.Finish")
+end)
+
+-- ---------------------------------------------------------------- the table flair's contract with 6b1
+
+test("Kit.Profile.Flair's slots are Setting's and the food recipes' TableDetail slots, each a house piece", function()
+	local S, D = Kit.Food.Setting, Kit.Food.Detail
+	local want = { [S.TableSlot] = true }
+	for _, slot in S.Slots do
+		want[slot] = true
+	end
+	local seen = {}
+	for slot, name in K.Flair do
+		check(want[name], `{slot}: {name} is not a Kit.Food.Setting slot`)
+		check(Catalogue.PartSlots[slot] and Catalogue.PartSlots[slot].house == name,
+			`{slot}: no PartSlots house {name}`)
+		seen[name] = true
+	end
+	for name in want do
+		check(seen[name], `Setting's slot {name} has no Kit.Profile.Flair slot`)
+	end
+	check(seen[D.CupSlot] and seen[D.PlateSlot], "the food recipes' Cup or Plate slot is not a flair slot")
+end)
+
+test("the set the profile server sends is the shape Setting.equip stores", function()
+	local equipped, items = {}, {}
+	for _, item in Catalogue.List do
+		if K.Flair[item.slot] and not equipped[item.slot] then
+			equipped[item.slot] = item.id
+			items[K.Flair[item.slot]] = item.id
+		end
+	end
+	equipped.PIN = "pin_brass_moon" -- a wearable never reaches the set
+	local set = ProfileParts.flairSet(Kit, equipped)
+	local n = 0
+	for name, id in set do
+		n += 1
+		check(items[name] == id, `{name}: {id}`)
+	end
+	for _, name in K.Flair do
+		check(set[name] ~= nil, `{name} missing from a full set`)
+	end
+	local player = {}
+	Setting.equip(player, set)
+	local stored = Setting.flairOf(player)
+	for _, slot in Kit.Food.Setting.Slots do
+		check(stored[slot] == items[slot], `Setting reads {slot} as {tostring(stored[slot])}`)
+	end
+	check(stored[Kit.Food.Setting.TableSlot] == items[Kit.Food.Setting.TableSlot], "Setting reads no table slot")
+	Setting.equip(player, ProfileParts.flairSet(Kit, {}))
+	check(next(Setting.flairOf(player)) == nil, "an empty view sends a non-empty set")
+	Setting.equip(player, nil)
+end)
+
+test("every 6b module the profile server hooks and that loads offline has the functions it asks for", function()
+	local offline = { Setting = Setting, TableDetail = TableDetail }
+	local checked = {}
+	for chunk in string.gmatch(profileSrc, "\nwatch%(H%.(.-)\nend%)") do
+		local hook = string.match(chunk, "^(%w+)")
+		local needs = string.match(chunk, "module%(%w+, {(.-)}%)")
+		if hook and needs and offline[hook] then
+			check(K.Hooks[hook], `Kit.Profile.Hooks has no {hook}`)
+			for fn in string.gmatch(needs, '"(%w+)"') do
+				check(type(offline[hook][fn]) == "function", `{hook} lacks {fn}`)
+			end
+			checked[hook] = true
+		end
+	end
+	for hook in offline do
+		check(checked[hook], `Profile.server.luau hooks no {hook} through module()`)
+	end
+end)
+
+test("the flair builders on the real TableDetail wear their slot's items and nothing else", function()
+	for slot, build in ProfileParts.flairs(Kit, Catalogue) do
+		TableDetail.flair(slot, build)
+	end
+	for catSlot, name in K.Flair do
+		check(TableDetail.flairFor(name), `no builder for {name}`)
+		check(TableDetail.wear(name, nil, {}) == nil, `{name}: built without an id`)
+		check(TableDetail.wear(name, "pin_brass_moon", {}) == nil, `{name}: built a wearable`)
+		for _, item in Catalogue.List do
+			local model = TableDetail.wear(name, item.id, {})
+			if item.slot == catSlot then
+				check(model and model:IsA("Model"), `{name}: {item.id} built nothing`)
+				for _, p in model:GetDescendants() do
+					check(p.Anchored and not p.CanCollide and not p.CanTouch, `{item.id} {p.Name}: not decor`)
+				end
+			else
+				check(model == nil, `{name}: built {item.id} of {item.slot}`)
+			end
+		end
+	end
+	check(#warnings == 0, "TableDetail warned: " .. table.concat(warnings, "; "))
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

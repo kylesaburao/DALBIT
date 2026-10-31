@@ -1,7 +1,8 @@
 -- The wearables' and the table flair's parts (phase 6c1; 6c-design decision 25, 6a-14: part-built and welded on, the
 -- flair at the owner's seat): turns an item's spec (Catalogue.Parts, the slot's defaults in Catalogue.PartSlots) into
--- Parts from built-in materials. Server only at run time; it loads anywhere (no Roblox API at load) and is passed Kit
--- and the catalogue, so the offline tests (tests/parts.luau) build every spec on stand-ins.
+-- Parts from built-in materials. The profile server wears and shows items with it; the server's and every client's
+-- TableDetail build the table flair with it (`flairs`, registered by ProfileFlair). It loads anywhere (no Roblox API at
+-- load) and is passed Kit and the catalogue, so the offline tests (tests/parts.luau) build every spec on stand-ins.
 --
 --   ProfileParts.spec(Catalogue, id)            -- the item's spec merged over its slot's defaults, or nil
 --   ProfileParts.pieces(spec, unit)             -- the spec's pieces in the item's frame, in studs: a list of
@@ -21,6 +22,13 @@
 --                                               -- rig's sizes (Kit.Profile.Display.Rig), its pivot under the middle
 --                                               -- of its box, the wearer's front (-Z) the pivot's front; nil when
 --                                               -- the item has no parts
+--   ProfileParts.flairSet(Kit, equipped)        -- the set Setting.equip takes from a view's equipped ({ [Catalogue
+--                                               -- slot] = id }): { [Kit.Profile.Flair value] = id }, a slot with
+--                                               -- nothing equipped absent
+--   ProfileParts.flairs(Kit, Catalogue)         -- the table flair's builders by TableDetail slot (Kit.Profile.Flair's
+--                                               -- values): { [slot] = fn(id, attrs) -> Model? }, each `flair` for an
+--                                               -- item of its own Catalogue slot and nil for any other id (the house
+--                                               -- piece stays)
 --
 -- The item's frame: a wearable's origin is its slot's anchor on the rig part (fractions of the part's size from its
 -- centre; the rig faces -Z, its right is +X); a flair piece's is the house piece's foot. Every length in a spec is in
@@ -35,8 +43,8 @@
 -- the rig's pose. Flair parts are anchored decor (no collision or touch); a cup's Liquid carries FoodModels' fill
 -- attributes (FullH, RelCF to the Model's pivot) so the house's setFill drives it, and starts empty, as the place's
 -- glass is laid.
--- ModuleScript at ServerScriptService.DalbitProfile.ProfileParts. Mirror of
--- studio/services/ServerScriptService/DalbitProfile/ProfileParts.luau in the project folder.
+-- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileParts. Mirror of
+-- studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau in the project folder.
 local ProfileParts = {}
 
 -- ---------------------------------------------------------------- specs
@@ -484,6 +492,25 @@ function ProfileParts.flair(id: string, Kit, Catalogue): Model?
 	end
 	model.WorldPivot = CFrame.identity
 	return model
+end
+
+function ProfileParts.flairSet(Kit, equipped: { [string]: string }): { [string]: string }
+	local set = {}
+	for slot, name in Kit.Profile.Flair do
+		set[name] = equipped[slot]
+	end
+	return set
+end
+
+function ProfileParts.flairs(Kit, Catalogue): { [string]: (id: any, attrs: any?) -> Model? }
+	local out = {}
+	for slot, name in Kit.Profile.Flair do
+		out[name] = function(id)
+			local item = Catalogue.Items[id]
+			return if item and item.slot == slot then ProfileParts.flair(id, Kit, Catalogue) else nil
+		end
+	end
+	return out
 end
 
 -- the lowest and highest points of a piece in its frame, each axis
