@@ -31,9 +31,7 @@ MARKER = "-- 3D display"
 SURFACE_FILES = {os.path.join("studio", "lifts", "client", "LiftClient.client.luau")}
 # Clients whose owner is converting them to HudText: their findings print as PENDING with the owner, and don't fail.
 # Each comes off this list the moment its owner's conversion lands.
-PENDING = {
-    os.path.join("studio", "player", "client", "PhotoCamera.client.luau"): "b2 (photo mode) adopts HudText",
-}
+PENDING = {}
 
 TEXT_CLASS = re.compile(r'Instance\.new\(\s*"(TextLabel|TextButton|TextBox)"\s*\)')
 PROPERTY = re.compile(
