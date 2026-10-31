@@ -1780,4 +1780,3 @@ Branch `dj-run`, offline: `studio/club/ClubLife.server.luau` (the DJ section), `
 
 ### Open for the place run (item 52)
 
-- The booth monitors still turn toward the old deck (Build's djx); turning them to the new spots is the Building rebuild's.
