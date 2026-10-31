@@ -2600,10 +2600,11 @@ like ECLIPSE LIFE's, not building geometry.
         held), and walks UNBROKEN's members in the house to the VIP rail
         and back; each star is one body.
         CHEF ODA RYU in the kitchen (74): on half his visits
-        (kitchenChance), once his party has sat 30 s at a table on the
-        main floor (a lower private room keeps him seated), he gets up
-        and walks on the navmesh to the kitchen's door in the passage, his
-        bodyguards following and holding either side of it along the
+        (kitchenChance, wherever he sits), once his party has sat 30 s at
+        its table, he gets up and walks on the navmesh to the kitchen's
+        door in the passage (from a lower private room up the monolithic
+        stair: NPCs cross floors at agent radius 5 or less, section 19),
+        his bodyguards following and holding either side of it along the
         kitchen's east wall; in through the door to nod at the line (6a's
         Bow at half weight) from the east aisle, then to the pass's
         kitchen side in the east aisle (clear of the pass cook and the
@@ -2613,7 +2614,8 @@ like ECLIPSE LIFE's, not building geometry.
         PLATE) for up to 60 s: with one he plates it (6a's Cook) for the
         ticket's plate seconds and finishes it (Service.finish; the tray
         goes out as any plate), with none he nods; then out by the door
-        and back to his seat, his guards to their table posts. His party
+        and back to his seat the same way, his guards to their table
+        posts. His party
         moving on or leaving, the visit sent home or his body gone ends
         it where it is, a claimed plate given back (Kitchen.unclaim); a
         walk that does not get there sends him back to his seat. Life's

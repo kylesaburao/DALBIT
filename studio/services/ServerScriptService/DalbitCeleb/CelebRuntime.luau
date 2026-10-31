@@ -52,10 +52,11 @@
 --                                 -- chefs' kitchen visits, the guest sets, and the stars' prompts offered (deps.prompts;
 --                                 -- none on a star whose body the club has)
 -- The chef (74; cfg.Kitchen): once a visit's party is seated, CelebRules.kitchenVisit draws once whether one of its
--- stars (a kitchenChance's) goes into the kitchen. After cfg.Kitchen.settle seconds seated he walks to the kitchen's
--- door, his bodyguards holding there; in to nod at the line; to the pass, where each pass deps.kitchen.claim tries his
+-- stars (a kitchenChance's) goes into the kitchen, wherever its table is. After cfg.Kitchen.settle seconds seated he
+-- walks to the kitchen's door (from a lower-floor table up the monolithic stair: the house walks him across floors on
+-- the navmesh), his bodyguards following and holding there; in to nod at the line; to the pass, where each pass deps.kitchen.claim tries his
 -- table's key for up to cfg.Kitchen.wait seconds. With a claim he plates (his pose, its plate seconds), then finishes
--- it; with none he nods. Then out by the door and back to his seat. His party no longer seated (it moves on or
+-- it; with none he nods. Then out by the door and back to his seat, the same way. His party no longer seated (it moves on or
 -- leaves), the visit sent home or gone, or his body gone ends it where it is, a claimed plate given back (unclaim); a
 -- walk that does not get there sends him back to his seat.
 -- A member (visit.members, CelebRules.cast's): { role, star, look, guard, work (cfg.Work[role]), walkAnim
@@ -529,7 +530,7 @@ function CelebRuntime.new(deps)
 		local ph = c.phase
 		if ph == "Settle" then
 			if t - c.since >= K.settle then
-				-- not on the kitchen's floor (a lower room): he stays seated
+				-- from his table's floor, whichever; one the house could not send (not in the house) stays seated
 				if h.away(c.star, K.door, K.floor, K.holds) then
 					c.phase, c.since = "Door", t
 				else
