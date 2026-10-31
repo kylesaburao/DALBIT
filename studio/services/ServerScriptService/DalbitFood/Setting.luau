@@ -1,7 +1,14 @@
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5 and item 22, builder1; the contract:
--- docs/detail-notes/6b/interfaces.md, "Setting" and item 22). While a grill is sat its empty setting's parts are
--- hidden (Transparency 1, CanQuery off; never destroyed), all but the table number's (Kit.Food.Table.KeepVisible), and
--- the live setting is laid as data: TableItems entries (Configurations, no parts) in
+-- docs/detail-notes/6b/interfaces.md, "Setting" and item 22). While a grill is sat, only a seat whose diner's place is
+-- laid hides its empty place (brief 22 item 40, the user: "only their own place changes from the empty setting to their
+-- full place"; the rules SettingPieces): each empty-setting part is a seat's place's or the table's, by
+-- Kit.Food.Table.PlaceReach and PlaceToward round each seat's plate (the empty setting's plate nearest the seat),
+-- worked out per table from the parts' positions and cached. A seat's parts hide (Transparency 1, CanQuery off; never
+-- destroyed) while a place is laid there and get back their exact values when it goes; every other seat keeps its empty
+-- place. The table-wide parts (the shot glasses, napkin and utensil boxes, call button, menu card, bud vase, and the
+-- table number, Kit.Food.Table.KeepVisible) stay shown through the sitting, but for one standing where the grill or a
+-- centre entry is laid, which hides till the sitting ends (the table number never hides). The live setting is laid as
+-- data: TableItems entries (Configurations, no parts) in
 -- Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey>, the folder carrying Centre and
 -- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
 -- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
@@ -14,20 +21,28 @@
 --   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section) and the Basket, each in the free spot
 --   nearest the grill.
 -- One place per diner (brief 22 items 27-29; the rules PlaceRules): a diner (the Player, else the NPC's character) has
--- a place at the first seat they take at the table, laid there unless that seat has one already; moving to another
--- seat at the table lays nothing and moves nothing, unless a player chooses SWITCH on their client's card (item 29),
--- which moves the whole place (Setting.move). A diner claims a seat only once settled in it (PlaceRules.settled: on it
--- two passes running, not sliding along a bench, Kit.Npc.SlidingAttribute), so a bench's open end, sat on for a moment
--- before the slide, is never a first seat. A player keeps their place until they pay the check (Setting.release), leave the server (Setting.leave),
--- take a seat at another table, or have been off this table's seats for Kit.Food.Place.Hold; an NPC until it takes
--- another table or has been off it for Kit.Food.Table.SittingGrace. A diner sitting down after that is new. Each player
--- with a place gets the Folder Kit.Food.Place.DineFolder (its table's name, their seat's number, Away, their place's
--- Seat and the table's numbered seats with their mats), read by their client's PlaceClient.
--- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; the table's free
--- spots (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and
--- Setting.spot hands them to the delivered food. When the sitting ends the entries go, the spots free, and every hidden
--- part gets back its exact values. An entry's Pivot is the piece's foot, turned as Kit.yaw turns its plan yaw; Seed
--- fixes its random look.
+-- a place at the first seat they take at the table, laid there unless that seat has one already; moving to another seat
+-- at the table lays nothing and moves nothing, unless a player chooses SWITCH on their client's card (item 29), which
+-- moves the whole place (Setting.move). A diner claims a seat only once settled in it (PlaceRules.settled: on it two
+-- passes running, not sliding along a bench, Kit.Npc.SlidingAttribute), so a bench's open end, sat on for a moment
+-- before the slide, is never a first seat. A player keeps their place until they pay the check (Setting.release), leave
+-- the server (Setting.leave), take a seat at another table, or have been off this table's seats for
+-- Kit.Food.Place.Hold; an NPC until it takes another table or has been off it for Kit.Food.Table.SittingGrace. A player
+-- who stays seated after the check takes their seat again as a checked place (item 41): it ends as they stand, with no
+-- hold, until they order again (Setting.ordered). A diner sitting down after that is new. A laid place no diner holds
+-- and nobody sits on ends: its entries go and its seat's empty place shows again (a place released while its diner
+-- still sits stays, for their next claim). Each player with a place gets the Folder Kit.Food.Place.DineFolder (its
+-- table's name, their seat's number, Away, their place's Seat and the table's numbered seats with their mats), read by
+-- their client's PlaceClient.
+-- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; then every seat's
+-- empty-setting parts are taken in the layout (shown or hidden, so no centre entry or delivered item ever lands on an
+-- empty place), the centre is laid, and then every table-wide part left shown is taken too. The rays that find the top
+-- skip the empty setting's parts but the table number (as when they were all hidden), so the layout's circles alone
+-- keep the shown parts clear: a part's circles cover its footprint (SettingPieces.circles). The table's free spots
+-- (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and Setting.spot
+-- hands them to the delivered food. When the sitting ends the entries go, the spots free, and every hidden part gets
+-- back its exact values. An entry's Pivot is the piece's foot, turned as Kit.yaw turns its plan yaw; Seed fixes its
+-- random look.
 --
 -- A grill's empty setting is registered under its key: by the runtime (the grill tables' TableSetting_<x>_<y> chunks,
 -- matched in ServerScriptService.DalbitFood.Food), and by start for every part, or every BasePart of a Model or Folder,
@@ -35,13 +50,16 @@
 -- come. A part destroyed (a Building swap) is dropped at the next register or seat.
 --
 --   Setting.start()                 -- registers the attribute-marked settings now and as they appear
---   Setting.register(key, parts)    -- adds parts to the grill's empty setting (hidden at once while it is sat)
+--   Setting.register(key, parts)    -- adds parts to the grill's empty setting (while it is sat, hidden at once when
+--                                   -- their seat's place is laid or they stand under the centre)
 --   Setting.registered(key)         -- whether the grill has empty-setting parts registered
---   Setting.seat(key, now?)         -- hides the empty setting, lays the centre and a place for each new diner, and
---                                   -- keeps the flair to the diners; called every pass while sat (now: the caller's
---                                   -- clock, os.clock() by default)
---   Setting.release(key, diner)     -- the diner's place is no longer theirs (the check); a diner still seated takes
---                                   -- their seat as a new first seat at the next pass
+--   Setting.seat(key, now?)         -- lays the centre and a place for each new diner, ends the places no one holds,
+--                                   -- hides the empty places under laid ones, and keeps the flair to the diners;
+--                                   -- called every pass while sat (now: the caller's clock, os.clock() by default)
+--   Setting.release(key, diner)     -- the diner's place is no longer theirs (the check); a player still seated takes
+--                                   -- their seat as a new, checked first seat at the next pass (item 41)
+--   Setting.ordered(player, key)    -- the player ordered at that table: their checked place, or the one they take
+--                                   -- next there, holds as usual again (Food calls it with each order)
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
 --   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
@@ -67,11 +85,14 @@
 --                                   -- nearest the grill for a delivered item of footprint radius r, taken till clear;
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
 --                                   -- grill's rim
---   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks)
+--   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks; the next pass
+--                                   -- ends those no one sits at)
 --   Setting.report(key)             -- how it fitted: { places = { [the seat's path under the table, "#n" where it
 --                                   -- repeats] = "laid"|"mirrored"|"over" }, missing, entries, ring }
 --   Setting.supports(y, ny, top, cfg) -- whether a face at height y, normal up part ny, counts as the top (pure)
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
+--   Setting.show(parts, want, hidden, keep) -- hides the parts in want (but keep's names) and restores the others,
+--                                   -- hidden { [part] = memo entry } kept between calls (pure, as hide)
 -- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
 --                                   -- it; a seated player's place changes at once
@@ -85,10 +106,17 @@ local Setting = {}
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
 type Place = { [string]: any } -- slot or piece -> its entry
-type Owner = { seat: any, lastAt: number, at: number? } -- at: the diner's sitting order (earliest lowest)
+-- at: the diner's sitting order (earliest lowest); checked: a place re-taken after the CHECK, with no order since
+type Owner = { seat: any, lastAt: number, at: number?, checked: boolean? }
+type Pieces = { owners: { [any]: number }, seatOf: { [any]: number }, seats: number } -- SettingPieces' anchors
 type State = {
 	parts: { any },
-	memo: Memo?,
+	sat: boolean,
+	hidden: { [any]: any }, -- part -> its memo entry (Setting.hide's), while hidden
+	pieces: Pieces?, -- whose place each part is (piecesOf), till the parts or the seats change
+	under: { [any]: boolean }, -- the table-wide parts under the grill or a centre entry
+	centreAt: { { number } }?, -- the grill's and the centre entries' circles, once the centre is laid
+	checked: { [any]: boolean }, -- players the CHECK released, till they claim again (PlaceRules.claim's checked)
 	layout: any?,
 	top: number?, -- the table top's world Y
 	restOn: ((circles: { { number } }) -> number)?, -- the highest top face under a piece's circles (topFor)
@@ -111,7 +139,8 @@ local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowe
 local function stateOf(key: string): State
 	local s = states[key]
 	if not s then
-		s = { parts = {}, plans = {}, places = {}, owners = {}, seated = {}, ring = 0 }
+		s = { parts = {}, sat = false, hidden = {}, under = {}, checked = {}, plans = {}, places = {}, owners = {},
+			seated = {}, ring = 0 }
 		states[key] = s
 	end
 	return s
@@ -138,6 +167,28 @@ function Setting.restore(memo: Memo)
 	end
 end
 
+-- hides each part in want (but those named in keep) not hidden yet, restores each hidden one not in want, and forgets
+-- the hidden parts no longer in parts
+function Setting.show(parts: { any }, want: { [any]: boolean }, hidden: { [any]: any }, keep: { [string]: boolean })
+	local there = {}
+	for _, p in parts do
+		there[p] = true
+		if want[p] and not keep[p.Name] then
+			if not hidden[p] then
+				hidden[p] = Setting.hide({ p }, keep)[1]
+			end
+		elseif hidden[p] then
+			Setting.restore({ hidden[p] })
+			hidden[p] = nil
+		end
+	end
+	for p in hidden do
+		if not there[p] then
+			hidden[p] = nil
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- the game's modules (required on first use, so the
 -- offline tests load this module without a game)
 local mods
@@ -155,6 +206,7 @@ local function M()
 			TableItems = require(shared:WaitForChild("TableItems")),
 			SettingLayout = require(here:WaitForChild("SettingLayout")),
 			PlaceRules = require(here:WaitForChild("PlaceRules")),
+			SettingPieces = require(here:WaitForChild("SettingPieces")),
 			FoodRules = require(here:WaitForChild("FoodRules")),
 			Players = game:GetService("Players"),
 			CollectionService = game:GetService("CollectionService"),
@@ -171,8 +223,132 @@ local function prune(s: State)
 	for i = #s.parts, 1, -1 do
 		if not alive(s.parts[i]) then
 			table.remove(s.parts, i)
+			s.pieces = nil
 		end
 	end
+end
+
+-- ---------------------------------------------------------------- the empty setting's pieces (item 40, SettingPieces)
+-- the empty setting's plate nearest the seat, or nil
+local function platePart(s: State, seat: BasePart): BasePart?
+	local plateName = M().Kit.Food.Table.SettingPlate
+	local best, bestD = nil, math.huge
+	for _, p in s.parts do
+		if p.Name == plateName and alive(p) then
+			local d = (p.Position - seat.Position).Magnitude
+			if d < bestD then
+				best, bestD = p, d
+			end
+		end
+	end
+	return best
+end
+
+-- whose place each part is: an anchor per seat's plate (its centre, and the level direction from the seat to it), the
+-- parts but the table number's placed by SettingPieces.owners; kept till the parts or the number of the table's seats
+-- change
+local function piecesOf(s: State, key: string): Pieces
+	local m = M()
+	local T = m.Kit.Food.Table
+	local seats = m.Tables.seatsOf(key)
+	if s.pieces and s.pieces.seats == #seats then
+		return s.pieces
+	end
+	local anchors, at, seatOf = {}, {}, {}
+	for _, seat in seats do
+		local plate = platePart(s, seat)
+		if plate then
+			local i = at[plate]
+			if not i then
+				local f = Vector3.new(plate.Position.X - seat.Position.X, 0, plate.Position.Z - seat.Position.Z)
+				f = if f.Magnitude > 0 then f.Unit else Vector3.zero
+				table.insert(anchors, { plate.Position.X, plate.Position.Z, f.X, f.Z })
+				i = #anchors
+				at[plate] = i
+			end
+			seatOf[seat] = i
+		end
+	end
+	local centres = {}
+	for _, p in s.parts do
+		if not T.KeepVisible[p.Name] then
+			centres[p] = { p.Position.X, p.Position.Z }
+		end
+	end
+	local out = {
+		owners = m.SettingPieces.owners(centres, anchors, T.PlaceReach, T.PlaceToward),
+		seatOf = seatOf,
+		seats = #seats,
+	}
+	s.pieces = out
+	return out
+end
+
+-- a part's footprint on the top for SettingPieces.circles: a cylinder's disc (widened by its axis' lean), else the
+-- rectangle round its box seen from above, along the box axis that spans furthest across the level
+local function footprint(p: BasePart): { number }
+	local cf, size, at = p.CFrame, p.Size, p.Position
+	if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
+		local axis = cf.RightVector -- a cylinder's length is its local X
+		local lean = Vector3.new(axis.X, 0, axis.Z).Magnitude
+		return { at.X, at.Z, math.max(size.Y, size.Z) / 2 + lean * size.X / 2 }
+	end
+	local axes = { cf.RightVector * size.X / 2, cf.UpVector * size.Y / 2, cf.LookVector * size.Z / 2 }
+	local d = Vector3.zero
+	for _, a in axes do
+		local flat = Vector3.new(a.X, 0, a.Z)
+		if flat.Magnitude > d.Magnitude then
+			d = flat
+		end
+	end
+	d = if d.Magnitude > 0 then d.Unit else Vector3.xAxis
+	local e = Vector3.new(-d.Z, 0, d.X)
+	local hl, hw = 0, 0
+	for _, a in axes do
+		hl += math.abs(a:Dot(d))
+		hw += math.abs(a:Dot(e))
+	end
+	return { at.X, at.Z, d.X, d.Z, 2 * hl, 2 * hw }
+end
+
+-- takes parts' circles in the table's layout: a seat's parts always; a table-wide part once the centre is laid, unless
+-- it stands under the grill or a centre entry (then it hides till the sitting ends; never the table number)
+local function reserve(s: State, key: string, parts: { any })
+	local layout = s.layout
+	if not layout then
+		return
+	end
+	local m = M()
+	local keep = m.Kit.Food.Table.KeepVisible
+	local owners = piecesOf(s, key).owners
+	for _, p in parts do
+		if owners[p] ~= nil or s.centreAt then
+			local circles = m.SettingPieces.circles(footprint(p))
+			if owners[p] == nil and not keep[p.Name] and m.SettingPieces.meets(circles, s.centreAt :: any) then
+				s.under[p] = true
+			else
+				layout:takeAll(circles)
+			end
+		end
+	end
+end
+
+-- shows and hides the empty setting's parts as the sitting stands (SettingPieces.hidden); all shown when not sat
+local function showPieces(s: State, key: string)
+	local m = M()
+	local want = {}
+	if s.sat then
+		local pieces = piecesOf(s, key)
+		local laid = {}
+		for seat in s.places do
+			local i = pieces.seatOf[seat]
+			if i then
+				laid[i] = true
+			end
+		end
+		want = m.SettingPieces.hidden(pieces.owners, laid, s.under)
+	end
+	Setting.show(s.parts, want, s.hidden, m.Kit.Food.Table.KeepVisible)
 end
 
 function Setting.register(key: string, parts: { any })
@@ -185,9 +361,11 @@ function Setting.register(key: string, parts: { any })
 			table.insert(added, p)
 		end
 	end
-	if s.memo then
-		for _, m in Setting.hide(added, M().Kit.Food.Table.KeepVisible) do
-			table.insert(s.memo, m)
+	if #added > 0 then
+		s.pieces = nil
+		if s.sat then
+			reserve(s, key, added)
+			showPieces(s, key)
 		end
 	end
 end
@@ -218,27 +396,19 @@ local function bearing(v: Vector3): number
 	return math.deg(math.atan2(-v.Z, v.X))
 end
 
--- the hidden setting's plate nearest the seat, or nil
-local function platePart(s: State, seat: BasePart): BasePart?
-	local plateName = M().Kit.Food.Table.SettingPlate
-	local best, bestD = nil, math.huge
-	for _, p in s.parts do
-		if p.Name == plateName and alive(p) then
-			local d = (p.Position - seat.Position).Magnitude
-			if d < bestD then
-				best, bestD = p, d
-			end
-		end
-	end
-	return best
-end
-
--- rays that skip the food folder, the diners and the NPCs (the hidden empty setting is not queryable)
-local function rayParams(): RaycastParams
+-- rays that skip the food folder, the diners, the NPCs and the table's empty setting but its table number (the layout's
+-- circles keep the shown parts clear: reserve)
+local function rayParams(s: State): RaycastParams
 	local m = M()
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local skip = {}
+	local keep = m.Kit.Food.Table.KeepVisible
+	for _, p in s.parts do
+		if not keep[p.Name] then
+			table.insert(skip, p)
+		end
+	end
 	local food = workspace:FindFirstChild(m.Kit.Food.Eat.WorkspaceFolder)
 	if food then
 		table.insert(skip, food)
@@ -272,7 +442,7 @@ local function topOf(s: State, key: string, plane: CFrame, panR: number): number
 		return y
 	end
 	local cfg = m.Kit.Food.Setting
-	local params = rayParams()
+	local params = rayParams(s)
 	local c = plane.Position
 	local d = panR + cfg.RimT + cfg.Gap + m.FoodModels.footprint("Plate")
 	for _, seat in m.Tables.seatsOf(key) do
@@ -298,8 +468,8 @@ end
 -- the table top's faces under (x, z), from rays down from cfg.Lift above the top (rayParams' skips; the table number
 -- is queryable and fails): onTop(x, z, r) for the layout, every ray at the circle's centre and Rays points round its
 -- rim meeting a face that supports; restOn(circles) the height of the highest face under a piece's circles (its foot)
-local function topFor(top: number, cfg)
-	local params = rayParams()
+local function topFor(s: State, top: number, cfg)
+	local params = rayParams(s)
 	local down = Vector3.new(0, -(cfg.Lift + cfg.Drop), 0)
 	local function face(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, top + cfg.Lift, z), down, params)
@@ -441,7 +611,8 @@ local function planPlaces(s: State, key: string, centre: Vector3)
 	end
 end
 
--- builds the table's layout (once a sitting, after the empty setting is hidden)
+-- builds the table's layout (once a sitting): the grill, every seat's planned place, then every seat's empty-setting
+-- parts (reserve)
 local function layoutOf(s: State, key: string)
 	if s.layout then
 		return s.layout
@@ -458,10 +629,11 @@ local function layoutOf(s: State, key: string)
 	for _, seat in m.Tables.seatsOf(key) do
 		reach = math.max(reach, (Vector3.new(seat.Position.X, s.top, seat.Position.Z) - centre).Magnitude)
 	end
-	local onTop, restOn = topFor(s.top :: number, cfg)
+	local onTop, restOn = topFor(s, s.top :: number, cfg)
 	s.restOn = restOn
 	s.layout = m.SettingLayout.new(cfg, centre.X, centre.Z, panR, reach, onTop)
 	planPlaces(s, key, centre)
+	reserve(s, key, s.parts)
 	m.TableItems.table(settingsFolder(key), key, centre)
 	return s.layout
 end
@@ -487,6 +659,7 @@ local function layCentre(s: State, key: string, layout)
 	local folder = settingsFolder(key)
 	local grill = layout:taken()[1]
 	local centre = Vector3.new(grill[1], s.top, grill[2])
+	local before = #layout:taken()
 	local laid = {}
 	local missing = {}
 	local rng = Random.new(#key)
@@ -556,6 +729,20 @@ local function layCentre(s: State, key: string, layout)
 	end
 	s.centre = laid
 	s.missing = missing
+	-- the table-wide parts: hidden where the grill or a centre entry stands, else kept clear (reserve)
+	local at = { grill }
+	for i = before + 1, #layout:taken() do
+		table.insert(at, layout:taken()[i])
+	end
+	s.centreAt = at
+	local wide = {}
+	local owners = piecesOf(s, key).owners
+	for _, p in s.parts do
+		if owners[p] == nil then
+			table.insert(wide, p)
+		end
+	end
+	reserve(s, key, wide)
 end
 
 -- lays the seat's place from its plan: entries by slot (Plate, Chopsticks: the Utensils, Cup: the SojuGlass) and Dish
@@ -848,13 +1035,38 @@ local function publishAll(s: State, also: { any }?)
 end
 
 -- ---------------------------------------------------------------- the sitting
+-- a place's entries go
+local function drop(place: Place)
+	for _, entry in place do
+		if typeof(entry) == "Instance" and entry.Parent then
+			M().TableItems.remove(entry)
+		end
+	end
+end
+
+-- every laid place no diner holds and nobody sits on (by the last pass) ends: its entries go, and its seat's empty
+-- place shows again at the next showPieces. True when one did.
+local function vacate(s: State): boolean
+	local held = {}
+	for _, o in s.owners do
+		held[o.seat] = true
+	end
+	local any = false
+	for seat, place in s.places do
+		if not held[seat] and s.seated[seat] == nil then
+			drop(place)
+			s.places[seat] = nil
+			any = true
+		end
+	end
+	return any
+end
+
 function Setting.seat(key: string, now: number?)
 	local s = stateOf(key)
 	local m = M()
 	prune(s)
-	if not s.memo then
-		s.memo = Setting.hide(s.parts, m.Kit.Food.Table.KeepVisible)
-	end
+	s.sat = true
 	local layout = layoutOf(s, key)
 	if not layout then
 		return
@@ -864,16 +1076,18 @@ function Setting.seat(key: string, now: number?)
 	end
 	local t = now or os.clock()
 	local sliding = m.Kit.Npc.SlidingAttribute
-	local seated, sliders, slidingSet = {}, {}, {}
+	local seated, present, slidingSet = {}, {}, {}
 	local moved = false
 	for _, seat in m.Tables.seatsOf(key) do
 		local h = seat.Occupant
 		local char = h and h.Parent
 		local diner = char and (m.Players:GetPlayerFromCharacter(char) or char)
 		seated[seat] = diner
+		if diner then
+			present[diner] = true -- on the table's seats: their place holds, settled or not
+		end
 		-- a diner sliding along a bench is not yet in its seat: it claims none on the way
 		if diner and char:GetAttribute(sliding) then
-			table.insert(sliders, diner)
 			slidingSet[diner] = true
 		end
 		if s.seated[seat] ~= diner then
@@ -906,13 +1120,7 @@ function Setting.seat(key: string, now: number?)
 			publish(diner)
 		end
 	end
-	local claims, dropped = m.PlaceRules.claim(s.owners, settled, t, holdOf)
-	for _, diner in sliders do
-		local o = s.owners[diner]
-		if o then
-			o.lastAt = t
-		end
-	end
+	local claims, dropped = m.PlaceRules.claim(s.owners, settled, t, holdOf, present, s.checked)
 	local others = {}
 	for _, c in claims do
 		sitOrder += 1
@@ -931,9 +1139,11 @@ function Setting.seat(key: string, now: number?)
 			layPlace(s, key, c.seat)
 		end
 	end
-	if moved or #claims > 0 or #dropped > 0 then
+	local ended = vacate(s)
+	if moved or ended or #claims > 0 or #dropped > 0 then
 		dressAll(s)
 	end
+	showPieces(s, key)
 	for _, other in others do
 		publishAll(other)
 	end
@@ -991,19 +1201,36 @@ function Setting.release(key: string, diner: any)
 	local o = s and s.owners[diner]
 	if o then
 		s.owners[diner] = nil
+		-- item 41: the place they take again while still seated is a checked one (PlaceRules.claim)
+		if isPlayer(diner) then
+			s.checked[diner] = true
+		end
 		dress(s, o.seat)
+		vacate(s)
+		showPieces(s, key)
 		publishAll(s, { diner })
+	end
+end
+
+-- the player ordered at the table: a checked place there, or the one they take next, holds as usual (item 41)
+function Setting.ordered(player: any, key: string)
+	local s = states[key]
+	if s then
+		M().PlaceRules.ordered(s.owners, s.checked, player)
 	end
 end
 
 -- a player leaving the server: their place everywhere is no longer theirs
 function Setting.leave(player: any)
-	for _, s in states do
+	for key, s in states do
+		s.checked[player] = nil
 		local o = s.owners[player]
 		if o then
 			s.owners[player] = nil
 			dress(s, o.seat)
 			dressTongs(s)
+			vacate(s)
+			showPieces(s, key)
 		end
 	end
 	publishedKey[player] = nil
@@ -1093,11 +1320,7 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 	end
 	local left = s.places[toSeat]
 	if left then
-		for _, entry in left do
-			if typeof(entry) == "Instance" and entry.Parent then
-				m.TableItems.remove(entry)
-			end
-		end
+		drop(left)
 		s.places[toSeat] = nil
 	end
 	local place = a.places[o.seat]
@@ -1108,8 +1331,11 @@ local function moveAcross(player: any, fromKey: string, key: string, toSeat: any
 	end
 	a.owners[player] = nil
 	sitOrder += 1
-	s.owners[player] = { seat = toSeat, lastAt = o.lastAt, at = sitOrder }
+	s.owners[player] = { seat = toSeat, lastAt = o.lastAt, at = sitOrder, checked = o.checked }
 	offers[player] = nil
+	vacate(a)
+	showPieces(a, fromKey)
+	showPieces(s, key)
 	dressAll(a)
 	dressAll(s)
 	publishAll(a)
@@ -1155,6 +1381,8 @@ function Setting.move(player: any, toSeat: any): boolean
 	end
 	s.places[toSeat], s.places[from] = mine, left
 	o.seat = toSeat
+	vacate(s)
+	showPieces(s, key :: string)
 	dressAll(s)
 	publishAll(s)
 	return true
@@ -1191,6 +1419,7 @@ function Setting.preview(key: string)
 				layPlace(s, key, seat)
 			end
 		end
+		showPieces(s, key)
 	end
 end
 
@@ -1240,6 +1469,9 @@ function Setting.clear(key: string)
 		end
 	end
 	s.layout, s.top, s.restOn, s.centre, s.missing, s.tongs, s.ring, s.numbers = nil, nil, nil, nil, nil, nil, 0, nil
+	s.sat, s.centreAt = false, nil
+	table.clear(s.under)
+	table.clear(s.checked)
 	table.clear(s.plans)
 	table.clear(s.places)
 	local gone = {}
@@ -1249,18 +1481,15 @@ function Setting.clear(key: string)
 	table.clear(s.owners)
 	table.clear(s.seated)
 	publishAll(s, gone)
-	if s.memo then
-		Setting.restore(s.memo)
-		s.memo = nil
-	end
+	showPieces(s, key)
 end
 
 function Setting.spot(key: string, r: number): (number, number, number, number)
 	local s = stateOf(key)
 	local m = M()
 	local cfg = m.Kit.Food.Setting
-	-- a table not sat has its empty setting shown: no layout is made over it
-	local layout = if s.memo then layoutOf(s, key) else nil
+	-- a table not sat has no live setting: no layout is made over it
+	local layout = if s.sat then layoutOf(s, key) else nil
 	local plane, panR = m.Tables.plane(key)
 	local top = s.top or (plane :: CFrame).Position.Y
 	local centre = Vector3.new(plane.Position.X, top, plane.Position.Z)

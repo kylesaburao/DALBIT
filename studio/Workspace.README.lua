@@ -4853,8 +4853,18 @@ Setting      An unsat grill table's empty setting (TableSetting chunks; the
              number, the napkin and utensil boxes, two empty shot glasses,
              the call button and the menu card (a 2-top: a bud vase, the
              number and the call button; the trench: its places alone).
-             While it is sat it is
-             hidden, never destroyed, the number plate kept, and the live
+             While the table is sat, only a seat whose diner's place is
+             laid hides its empty place (brief 22 item 40, Setting,
+             SettingPieces): the empty setting is split per table into
+             each seat's place (a part whose centre lies within
+             Kit.Food.Table.PlaceReach of the seat's plate, at most
+             PlaceToward past it toward the grill) and table-wide parts.
+             A seat's parts hide (never destroyed) while a place is laid
+             there and come back exactly when it ends; the other seats keep
+             their empty places. Table-wide parts (shot glasses, napkin and
+             utensil boxes, call button, menu card, bud vase, the number
+             plate) stay, but for one under the grill or a centre entry,
+             hidden till the sitting ends (never the number plate). The live
              setting is laid (Setting, Kit.Food.Setting) as TableItems
              entries under Workspace.DalbitFood/Settings/<key>: at each
              diner's seat a Plate where the empty setting had one, the
@@ -4865,7 +4875,10 @@ Setting      An unsat grill table's empty setting (TableSetting chunks; the
              lettuce Basket. A piece goes where its circle clears the grill's
              rim and every piece laid (SettingLayout), on the top (the field
              and the border band 0.04 under it), else to its other side, else
-             it is left out. Setting.spot gives each delivered item the
+             it is left out. Every seat's empty parts are kept clear before
+             the centre is laid, the shown table-wide parts after it (each
+             part's footprint in circles), so nothing is laid on a shown
+             empty part. Setting.spot gives each delivered item the
              nearest free spot, a ring past the rim when none is free. The
              clients build the Utensils, Dish, ToolRest and Basket through
              SettingRecipes (SettingModels); a diner's 6c flair (FlairId)
@@ -4877,7 +4890,11 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              they pay the CHECK, leave the server, or are off the table for
              Place.Hold (3 min), and the
              table stays sat (its meal too) while it holds; an NPC's for
-             SittingGrace. A bench slide claims no seat on the way (the body
+             SittingGrace. A player still seated after the CHECK takes the
+             seat again as a checked place, which ends the moment they stand
+             (no hold) until they order again (item 41, Setting.ordered). A
+             place no one holds and no one sits at ends: its entries go and
+             the seat's empty place shows again. A bench slide claims no seat on the way (the body
              carries Kit.Npc.SlidingAttribute). Seats are numbered clockwise
              from the seat nearest the number plate (the northmost at a
              table with none). A dining player's Folder Players.<name>.Dine
