@@ -3828,15 +3828,17 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 (the displays' black glass and cool white): a line per way
                 the panel offers, each one row, its arrow and, once a car
                 is assigned, that car's number in bold after it (▲ 3;
-                CallPanel.led's numberWeight; LiftGui.ledRows), both lines
+                CallPanel.led's numberWeight; LiftGui.ledRows), the two
+                centred across for the number shown, both lines
                 when both ways are called; the car's number stays while
                 that car stands open for the call, a call taken at once
                 by a car already open there included, and clears as its
                 doors begin to close (Dispatch.shown; the clients read
                 ReplicatedStorage.DalbitLifts.Halls; b26-15). An
                 LED display over every door (DECISIONS 5o-35, b26-11 to
-                b26-14): black glass in a brass bezel, cool white, one row
-                read left to right: the car's number with a small 호기, a
+                b26-14, b26-17): black glass in a brass bezel, cool white, one row
+                read left to right from the left margin (spare width
+                after the names): the car's number with a small 호기, a
                 thin rule, then the arrow (its place kept while hidden),
                 the car's floor with a small 층 (none after G) and the
                 floor's Korean and English names, all on one baseline.
@@ -3848,7 +3850,8 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 widest content (하늘정원 SKY GARDEN, every car number, every
                 figure a ride passes), the car's number the largest, from
                 widths LiftBuild measures with TextService at server start
-                (LiftGui.displayRow). While the car is
+                (LiftGui.displayRow); every label one line (TextWrapped
+                off, its box rounded up to a whole px). While the car is
                 assigned to a call at that floor and coming, and while it
                 stands open there for that call until its doors begin to
                 close, the door's number pulses (Kit.Display.CarPulse;
