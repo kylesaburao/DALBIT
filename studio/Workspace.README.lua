@@ -4869,7 +4869,8 @@ Places       One place per diner (brief 22 items 27-29; Setting,
              table is left empty and the new one is unoccupied.
              A player the host desk holds a table for (a led party, an
              invitee: Setting.lead, brief 29) counts at that table before
-             sitting (Setting.assigned).
+             sitting (Setting.assigned), and its tablet's prompt shows to
+             them (PlaceClient, the Player attribute LedTable).
 Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              prompt (shown to and taken from the table's diners only, brief
              22 item 32; a bar's tablet place keeps its seated rule) or the
