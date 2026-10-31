@@ -63,7 +63,7 @@
 -- A call panel (callPanel; Kit.Lifts.CallPanel): the black glass faceplate (CallPanel) in its brass bezel
 -- (CallPanelBezel, 4 members), tagged CallTag, with LiftBank and LiftFloor; a button per way the floor offers, an up
 -- button over a down one (the up one left off the top live floor and the down one off the bottom), each way's lit while
--- its hall call waits; a ProximityPrompt per way (PromptText, its way's name as ObjectText, the way's CallKeys,
+-- its hall call waits; a ProximityPrompt per way (PromptText, its way's word as ObjectText (WayWords), the way's CallKeys,
 -- CallDistance) in an Attachment (Prompt_<way>) CallPrompt over the faceplate's top (up) or under its foot (down); and
 -- over the buttons the LED window, CallLed: a screen (Finish.LiftScreen) inset in the faceplate, COPLANAR_SET proud of
 -- the glass, tagged CallLedTag with LiftBank and LiftFloor, its self-lit SurfaceGui a line per way (a frame named the
@@ -631,7 +631,7 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(px, py, pz))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = L.PromptText
-		prompt.ObjectText = L.Ways[way]
+		prompt.ObjectText = L.WayWords[way]
 		prompt.KeyboardKeyCode = Enum.KeyCode[L.CallKeys[way].key]
 		prompt.GamepadKeyCode = Enum.KeyCode[L.CallKeys[way].pad]
 		prompt.MaxActivationDistance = L.CallDistance

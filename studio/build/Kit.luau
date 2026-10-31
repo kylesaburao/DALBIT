@@ -7271,6 +7271,9 @@ end
 -- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+-- each way's word on its call prompt (the prompt's ObjectText), in capitals as every prompt's words (the user, brief 22
+-- item 39); Ways stays the key in names and attributes
+Kit.Lifts.WayWords = { [1] = "UP", [-1] = "DOWN" }
 Kit.Lifts.HallsName = "Halls"
 Kit.Lifts.CallLedTag = "LiftCallLed"
 -- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
