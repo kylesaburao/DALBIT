@@ -40,7 +40,8 @@
 -- time it gives, at most: while any hold is live the doors stay open past their dwell, and a closing door reopens for a
 -- new hold. When the last hold ends (its time, unhold) the doors close as their dwell allows: at once when it is over.
 -- A rider's request (overrule: the HUD's floor or close button) ends every hold on the car at once, and the car takes
--- no new hold until its doors next shut, so a player is never kept waiting on NPCs.
+-- no new hold until its doors next shut, so a player is never kept waiting on NPCs; till then someone in the door line
+-- of the open doors restarts only the cut dwell (min(cfg.dwell, cfg.doorTime)), never shortening the dwell running.
 --
 --   Dispatch.new(cfg, carIds, homeFloors)  -- carIds: the cars' ids in index order; homeFloors[id]: its floor key
 --   Dispatch.hall(d, floor, now)           -- the bank's call button
@@ -553,7 +554,12 @@ function Dispatch.blocked(self, id: string, now: number)
 			self:_reopen(car)
 		end
 	elseif state == "Open" then
-		car.deadline = self.t + self.cfg.dwell
+		-- the dwell restarts; once a rider has overruled, only the cut dwell (never shortening the one running)
+		if car.go then
+			car.deadline = math.max(car.deadline, self.t + math.min(self.cfg.dwell, self.cfg.doorTime))
+		else
+			car.deadline = self.t + self.cfg.dwell
+		end
 	elseif state == "Opening" then
 		car.cut = false
 	end
