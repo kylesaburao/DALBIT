@@ -99,13 +99,13 @@ Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
 	LobbyFloor = Kit.Palette.BlackStone,      -- the lift cars' floors (LiftBuild): dark stone
 	-- the lift halls' floor (Core.floor, brief 13 item 24): a polished pale stone, the house's warm Stone colour in
-	-- the Marble of its one polished stone (PolishedBlack), so the spots' pools and the brass doors' light show on it
+	-- the Marble of its one polished stone (PolishedBlack), so the spots' pools and the doors' light show on it
 	-- against the dark BlackStone walls (the Slate floor took too little of them to read). No Reflectance: a
 	-- windowless hall would mirror the sky's cubemap evenly over the floor, the flat look this floor is to end;
 	-- Marble's own sheen carries the polish
 	LiftHallFloor = { Kit.Palette.PolishedBlack[1], Kit.Palette.Stone[2] },
 	LobbyWall = Kit.Palette.BlackStone,
-	LiftDoor = Kit.Palette.Brass,
+	LiftDoor = Kit.Palette.Brass,             -- the lifts' brass: car sills, handrails, diffuser rings, bezels
 	CoreDoor = Kit.Palette.Brass,
 	ServiceDoor = Kit.Palette.Stainless,
 	FireDoor = Kit.Palette.Fin,
@@ -2792,13 +2792,17 @@ Kit.Finish.FlowerBloom = Kit.Palette.Ceramic              -- its white blooms (c
 Kit.Finish.PlanterBox = Kit.Palette.Walnut          -- the lobby planters' box, lip and soil
 Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
-Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
+-- the lift door leaves, landing and car: dark graphite stainless, brushed (the user's, 2026-10-30)
+Kit.Finish.LiftDoorDark = { M.Metal, rgb(62, 64, 67) }
+Kit.Finish.LiftFrame = Kit.Finish.LiftDoorDark      -- the lift doors' architraves: the leaves' graphite, one dark portal
+Kit.Finish.LiftHeadInfill = Kit.Finish.LobbyWall    -- the lobby wall over each landing door's head (Core.floor)
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
-Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
+Kit.Finish.LiftCarDoor = Kit.Finish.LiftDoorDark   -- the lift cars' door leaves: one part each, so dark on both faces
+Kit.Finish.LiftJamb = Kit.Finish.LiftCarWall        -- the car's front wall beside its door (CarJamb)
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
-Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lift doors' brass
+Kit.Finish.LiftButtonBezel = Kit.Finish.LiftDoor    -- the bezel round each faceplate: the lifts' brass
 -- the displays' screens and the button caps: Kit.Display.Glass in a plain material (Hood's), as their LED marks are
 -- SurfaceGuis drawn on them
 Kit.Finish.LiftScreen = { Kit.Palette.Hood[1], Kit.Display.Glass }
@@ -4994,19 +4998,22 @@ Kit.Lifts = {
 	CarFront = Plan.LOBBY_WALL, -- the cab's front wall, as thick as the lobby's: its leaves slide into it as the
 	                            -- landing leaves slide into theirs
 	CarFloorT = Kit.Detail.LOBBY_CEILING_T, -- the cab's stone floor: as thick as the lobby's ceiling slab
-	CarHead = (Plan.LOBBY_H - Plan.DOOR_H) / 2, -- the cab's ceiling above its door head: half the lobby's, so the cab
-	                            -- reads lower than the lobby it opens onto
+	CarH = (Plan.LOBBY_H + Plan.DOOR_H) / 2, -- the cab's height, its floor to its ceiling's underside: midway between
+	                            -- the house's door head and the lobby's ceiling, so the cab reads lower than the lobby
+	                            -- it opens onto; its front wall fills the height over its door (Plan.LIFT_DOOR_H)
 	CarCeilingT = Kit.Detail.LOBBY_CEILING_T, -- the cab's ceiling slab, as the lobby's
 	DiffuserInset = 1.5,        -- the ceiling diffuser stops this far from the cab's walls: a lit panel in a stainless border
 	DiffuserRing = 0.2,         -- the brass frame round the diffuser, this wide
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
 	RailSet = 0.3,              -- its back off the wall face: room for a hand
-	CarPanel = { t = 0.1, z = 4.5, pad = 0.35 }, -- the cab's operating panel on the front wall beside the doors: a
-	                            -- mirror of the HUD, which works the lift. A button per live floor (highest at the top)
-	                            -- over the door open and door close pair: t proud, its centre z above the cab floor at
-	                            -- hand height, pad from its outline to the outermost buttons' centres; its width and
-	                            -- height follow from the buttons (one Button.pitch across, a pitch a row)
+	CarPanel = { t = 0.1, z = 4.5, pad = 0.35, columns = 2 }, -- the cab's operating panel on the front wall beside the
+	                            -- doors: a mirror of the HUD, which works the lift. A button per live floor in a grid of
+	                            -- columns, the highest floor first, filled row by row from the rider's left (a part
+	                            -- row is the bottom one, from the left), over a row of door open (first column) and
+	                            -- door close (last column): t proud, its centre z above the cab floor at hand height,
+	                            -- pad from its outline to the outermost buttons' centres; its width and height follow
+	                            -- from the buttons (a Button.pitch a column and a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
 	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
@@ -5033,9 +5040,11 @@ Kit.Lifts = {
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
 	-- SurfaceGui): the car's floor and its direction arrow on the top band, the floor's Korean and English names
-	-- smaller below. Its height (h) and the landing display's foot (z0) are set below the table
+	-- smaller below. The landing display's foot (z0) is set below the table
 	Display = {
-		gap = 0.15,             -- clear of the door head or architrave under it and of the car's ceiling over it
+		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
+		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
+		                        -- lobby, clear under the car's ceiling (CarH)
 		t = 0.1,                -- the faceplate's glass, proud of the wall
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
 		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
@@ -5118,13 +5127,12 @@ Kit.Lifts = {
 		SettleRoll = 0.05,      -- degrees of roll in the settle
 	},
 }
--- The displays' height: the car's band between its door head and its ceiling (CarHead), less a gap at each edge, so
--- the car's display fills it; the landing's is as tall, its foot a gap over the brass architrave's head
--- (DOOR_H + LIFT_FRAME_W).
+-- The landing display's foot over the floor: a gap over the brass architrave's head (LIFT_DOOR_H + LIFT_FRAME_W); the
+-- car's stands a gap over its door head (LiftBuild).
 do
 	local dp = Kit.Lifts.Display
-	dp.h = Kit.Lifts.CarHead - 2 * dp.gap
-	dp.z0 = Plan.DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap -- the landing display's foot over the floor
+	dp.z0 = Plan.LIFT_DOOR_H + Kit.Detail.LIFT_FRAME_W + dp.gap
+	assert(Plan.LIFT_DOOR_H + dp.gap + dp.h < Kit.Lifts.CarH, "Kit: the car's display would reach its ceiling")
 end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
@@ -5186,7 +5194,7 @@ do
 	Kit.Atmosphere.Panel.TeleportLabels = table.concat(labels, ",")
 end
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
--- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
+-- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (CarH), puts the cab floor well
 -- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
 -- (Kit.Display.Led), not the house's warm Kit.LightColor, so the stainless cab reads silver.
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
@@ -5198,8 +5206,8 @@ Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brigh
 -- shadows on, pick out each lift door and the floor in front of it (Core.floor, so every hall), and the floor number
 -- plate, the console's vase and the planters (Circulation.lobby, 150 and 151). The exit sign and the call buttons glow
 -- on their own (Neon) and take no light. Each spot hangs from a hidden carrier on the ceiling inside a visible
--- downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry (LOBBY_H, DOOR_H,
--- LIFT_DOOR, AVATAR_H and the pieces' sizes).
+-- downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry (LOBBY_H,
+-- LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
 -- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness), so the floor between the spots' pools
@@ -5250,10 +5258,10 @@ LH.DISC_H = Kit.Detail.DIFFUSER_T
 LH.DISC = Kit.Palette.Glow -- the house's diffuser glow (README section 9: Neon only at low value)
 -- a door spot's set-out from the lift leaves' hall face: as far out as the ceiling stands over the door head, so the
 -- beam comes down the leaves steeply, under the floor indicator over the head
-LH.DOOR_SET = Plan.LOBBY_H - Plan.DOOR_H
+LH.DOOR_SET = Plan.LOBBY_H - Plan.LIFT_DOOR_H
 -- the door spot's cone, in the vertical plane through the door's middle (angles from straight down, toward the
--- leaves positive): its edge toward the door meets the leaves at a standing guest's height (AVATAR_H), so the brass
--- shines where a guest stands, and its far edge meets the floor a door's width (LIFT_DOOR) out from the leaves; its
+-- leaves positive): its edge toward the door meets the leaves at a standing guest's height (AVATAR_H), so the leaves
+-- shine where a guest stands, and its far edge meets the floor a door's width (LIFT_DOOR) out from the leaves; its
 -- axis halves the two
 local doorUp = math.atan(LH.DOOR_SET / (LH.MOUNT_Z - Plan.AVATAR_H))
 local doorFar = math.atan((LH.DOOR_SET - Plan.LIFT_DOOR) / LH.MOUNT_Z)
