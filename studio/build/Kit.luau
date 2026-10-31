@@ -8683,7 +8683,7 @@ Kit.Food = {
 			Stew = { chance = 0.4, perGuest = 0.25 },
 		},
 	},
-	-- The food models' sizes and finishes (ServerScriptService.DalbitFood.FoodModels). Sizes are studs; most hang off
+	-- The food models' sizes and finishes (ReplicatedStorage.DalbitFood.FoodModels). Sizes are studs; most hang off
 	-- the Detail value of the prop the model replaces, so a model drops into the same footprint.
 	Models = (function()
 		local P, D = Kit.Palette, Kit.Detail
@@ -9234,6 +9234,64 @@ Kit.Food = {
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
+-- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
+-- grill piece; each client builds an entry in full while its table is near (same floor, within Radius) and simple
+-- otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail, FoodRecipes and the TableDetailClient script).
+do
+	local E, T, M, P = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Models, Kit.Palette
+	local D = {}
+	D.Radius = 50 -- studs from the player to a table's centre within which it is built in full (the user's DetailRadius)
+	D.Hysteresis = 10 -- a near table goes simple only past Radius + Hysteresis: a step or two back and forth at the edge
+	                  -- swaps nothing
+	D.ScanSeconds = T.Tick -- seconds between the client's near and far scans (not per frame): the runtime's own beat
+	D.ClientFolder = "DalbitDetail" -- Workspace.<ClientFolder>: the models a client builds, its own, never replicated
+	-- an entry's attributes (TableItems), the table folders' and the client models'. Level, Fill, FoodKind, FoodItem,
+	-- MeatClass, Pieces, GiftFrom and GiftName are the runtime's names; Cut and Class are as Grill.ATTR names them (the
+	-- pure Grill takes no Kit; tests/food.luau checks they agree)
+	D.Attr = {
+		Recipe = "Recipe",   -- the TableDetail recipe that builds the entry
+		Pivot = "Pivot",     -- a CFrame: the piece's foot, turned as Kit.yaw turns a plan yaw
+		Seed = "Seed",       -- the random seed of its build, so every client builds the same piece
+		Held = "Held",       -- true while a server copy of it is in a diner's hand (the clients hide it)
+		Food = "Food",       -- a banchan's food: an index into Kit.Finish.Banchan
+		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
+		Cut = "Cut", Class = "Class",
+		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
+		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point
+		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
+		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
+		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
+	}
+	D.SeatRef = "Seat" -- an entry's ObjectValue naming its diner's Seat
+	-- the flair slots the food's recipes wear (6c's set keys, Setting.equip's): the place glass a Cup, the plate a Plate
+	D.CupSlot, D.PlateSlot = "Cup", "Plate"
+	-- a grill piece's slab (the server's one Part per piece, the far recipe): the cut's L by W by the cut's own
+	-- thickness (its crusts and bands), so the near meat built on it fills it and its flip turns about the meat's middle
+	D.SlabT = {}
+	for name, cut in M.Cuts do
+		local t = 2 * cut.SideT
+		for _, band in cut.Bands do
+			t += band[2]
+		end
+		D.SlabT[name] = t
+	end
+	-- the simple recipes far off: one plain part each, sized from the full model's values, in its main finish (a
+	-- Kit.Food.Models finish: a Palette entry or a composition FoodModels resolves)
+	D.Simple = {
+		Plate = { R = M.Plate.R + M.Plate.BeadT, H = M.Plate.T, Finish = M.Finish.Ceramic },
+		Banchan = { R = M.Banchan.R + M.Banchan.Lip.T - M.Banchan.WallT, H = M.Banchan.H, Finish = M.Finish.Ceramic },
+		SojuGlass = { R = M.Shot.R, H = M.Shot.H, Finish = M.Finish.Glass },
+		BeerGlass = { R = M.BeerGlass.R, H = M.BeerGlass.H, Finish = M.Finish.Glass },
+		SojuBottle = { R = M.Soju.R, H = M.Soju.H, Finish = P.SojuGlass },
+		StewPot = { R = M.Pot.R, H = M.Pot.H, Finish = M.Finish.Pot },
+		-- the stone slab and its inset, one part; a slab per raw piece on it
+		MeatPlate = { T = M.StonePlate.T + M.StonePlate.TopT, Finish = M.Finish.Stone },
+	}
+	Kit.Food.Detail = D
+end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
