@@ -2463,7 +2463,10 @@ like ECLIPSE LIFE's, not building geometry.
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
-        for players. The host bows to HWA parties and to players leaving
+        for players. A party picks its table on arrival in its venue;
+        one whose table is taken while it walks there (a player sits at
+        it, or reserves it) picks another free table, or moves on when
+        none is free (brief 29 answer 7). The host bows to HWA parties and to players leaving
         the main lift core, with "어서 오세요" over "Welcome to MOONLIGHT".
         Servers take orders and bills on a tablet, carry trays from the
         kitchen pass or the lower service lift, and visit a player who
