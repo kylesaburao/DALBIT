@@ -70,6 +70,27 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 Newest first. Older phases (0 to 4) are summarised in ROADMAP.
 
+### 5q item 16, the ECLIPSE dances (b1): built on branch `dance`, goes live through Rojo
+
+Brief `docs/prompts/18-qol.md` §5 items 16, 20, 25, 27 and 28; DECISIONS "Item 16"
+16-1 to 16-17; record `docs/detail-notes/item16-dances.md`; README §14 "ECLIPSE LIFE"
+and §15's emote wheel. Script, Kit and animation sources only, so no Building
+snapshot changes. Ten new animations (Hakken, Jumpstyle and its mirror, RunningMan,
+TStep, Stomp, Jacking, CuttingShapes, BerlinSway, Liquid) in three move sets
+(`Kit.ClubLife.Moves`: Hard, Club, Arms), uploaded under the DALBIT group, their
+ids in `Kit.ClubLife.Anim`, the sources in `studio/anim/out/Hardstyle`
+(`ServerStorage.DalbitAnims.Hardstyle`). `studio/club/ClubDance.luau` (the crowd's
+move draw by track kind, the drop lift, crowd moments on b3's cue peaks, Jumpstyle
+pairs, the glowsticks) and `studio/club/client/DanceTempo.luau` (every dance at the
+track's tempo, on its beat, and the hype speed snapped to the beat) with the
+generated `DanceBeats`; the players' side in `studio/player/DanceSession.luau`,
+`studio/player/client/DancePlay.luau`, the wheel's HARD and CLUB pages, the DANCE
+disc's three headings and its GLOWSTICKS toggle (Kit.Emotes). Offline tests:
+`studio/club/tests/dance.luau`, `studio/player/tests/dance.luau`. TestPlace2's Play
+run is in the record. It goes live through Rojo when `dance` merges to main, after
+b4's bundle (the drop signal's publisher and the clubber flag are b4's). Open:
+DECISIONS "Open for the place run (item 16)".
+
 ### 5g item 1, the Sky Garden's lit ceiling art (b2): live in DALBIT
 
 Brief `docs/prompts/16-sky-garden-ceiling-art.md`; DECISIONS "5g" 5g-a to
