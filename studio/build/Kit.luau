@@ -5754,8 +5754,8 @@ Kit.SkyArt = {
 	                                -- TestPlace2): Neon at the full colour blows the ceiling out to white; at 0.35 it is
 	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as warm cream-gold silk with clear
 	                                -- strokes. The ink kept matte (NightNeon) takes it too
-	MoonScale = 0.8,                -- the moon's and the halo's night colours times this instead, so the moon stays the
-	                                -- brightest thing on the ceiling
+	MoonScale = 0.8,                -- the moon's night colour times this instead, so the moon stays the brightest thing
+	                                -- on the ceiling; its halo takes NightScale, so the disc stands out of its ring
 }
 -- The tiles' materials: by day every tile and seam is DayMaterial, an unlit ink painting in its day colours; at night
 -- (SkyCeilingGlow) the roles in NightNeon glow in NightMaterial and the rest, the three darkest inks, stay

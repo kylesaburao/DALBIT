@@ -13,7 +13,7 @@
 -- the pavilion hold; the moon and the seal take MoonNight and SealNight; the halo is MoonNight over the paper at Halo;
 -- a seam is the paper darkened by Seam. Night rain (RainLevel, the sky's shower) dims them by RainDim and draws them
 -- RainSoft of the way to the paper at a full shower, and dims the spill with them. Then every night colour is times
--- NightScale (Neon's emissive calibration), the moon's and the halo's times MoonScale. The spill lights are tinted
+-- NightScale (Neon's emissive calibration), the moon's times MoonScale. The spill lights are tinted
 -- with the night paper and run at their built Brightness times the wake.
 -- Cheap: the colours are computed per role (14 of them) each frame, and a role is recoloured only when its colour
 -- has moved Recolour (of 255) on some channel since it was last set, its material changes, or a ramp ends (so the
@@ -45,9 +45,9 @@ local NIGHT_NEON = {} -- the roles that glow at night
 for role in string.gmatch(A.NightNeon, "[^,]+") do
 	NIGHT_NEON[role] = true
 end
--- each role's night scale: the moon and its halo MoonScale, the rest NightScale
+-- each role's night scale: the moon MoonScale, the rest (its halo too, so the disc stands out of its ring) NightScale
 local function nightScale(role)
-	return if role == "Moon" or role == "Halo" then A.MoonScale else A.NightScale
+	return if role == "Moon" then A.MoonScale else A.NightScale
 end
 
 -- ---------------------------------------------------------------- colours
