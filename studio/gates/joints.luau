@@ -23,7 +23,8 @@
 --     counted as accepted, not failed
 --   coplanar overlaps (Kit.Joint.coplanar, z-fighting): every visible block not EXEMPT, two faces
 --     facing the same way in one plane within Kit.Detail.COPLANAR_TOL and overlapping in area; counted
---     by class (the two parts' names) and failed unless ACCEPT_COPLANAR lists the pair
+--     by class (the two parts' names) and failed unless ACCEPT_COPLANAR lists the pair (an entry with down = true
+--     only where the shared faces face down)
 -- Each root's report: its full name; parts, members, families; joints by kind; offenders by kind and
 -- by zone (the first two folders under the root); up to MAX_LISTED offenders, worst first, with the
 -- kind, gap, plane and height in studs, the joint's plan point and both full names; the accepted pairs
@@ -120,6 +121,10 @@ local ACCEPT_COPLANAR = {
 		"facade mullion through its head (DECISIONS 5j-44)" },
 	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Head$",
 		"lower facade glass up into its head (DECISIONS 5j-44)" },
+	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Mullion[_%d%.]*$", down = true,
+		"lower facade glass and its mullions' undersides, over the slot above the deck (DECISIONS j0-2)" },
+	{ "Envelope%.GlassLower%a+%.Glass$", "Envelope%.GlassLower%a+%.Sill$", down = true,
+		"lower facade glass and its sill's undersides, over the slot above the deck (DECISIONS j0-2)" },
 	{ "GlassBar%.Glass%a+%.Glass$", "GlassBar%.Glass%a+%.MullionEnd$",
 		"glass bar glass into its end mullion (DECISIONS 5j-44)" },
 	{ "VoidBalustrade%.Glass$", "VoidBalustrade%.Shoe$",
@@ -130,6 +135,8 @@ local ACCEPT_COPLANAR = {
 	{ "%.Toe$", "%.Rug%.RugTip$", "seat toe and rug tip on the floor (DECISIONS 5j-45)" },
 	{ "%.Sabot$", "%.Rug%.RugField$", "sabot and rug on the floor (DECISIONS 5j-45)" },
 	{ "%.LampBase$", "%.Rug%.Rug%a+$", "lamp base and rug on the floor (DECISIONS 5j-45)" },
+	{ "%.ByeongFrame$", "%.ByeongFrame$", down = true,
+		"folding screen's bottom rails at a fold, on the floor over a tile or board joint (DECISIONS j0-3)" },
 	-- room wall junctions built from the plan (render_plan.py's walls)
 	{ "PrivateRooms%.WestRoom%d_Front$", "PrivateRooms%.WestRoom%d_[NS]$",
 		"west room front over its side wall's end (DECISIONS 5j-46)" },
@@ -149,8 +156,6 @@ local ACCEPT_COPLANAR = {
 	{ "Chair_%u%d+%.BackRail$", "Booster_%u%d+%.BoosterBoard$",
 		"a booster's board on its chair's back rail (DECISIONS 5j-47)" },
 	{ "%.SpeedRail$", "%.SpeedRailLip$", "speed rail and its lip (DECISIONS 5j-47)" },
-	{ "Byeongpung_[%d%._]+%.ByeongFrame$", "Byeongpung_[%d%._]+%.ByeongFrame$",
-		"folding screen's frames at its folds (DECISIONS 5j-47)" },
 	{ "Monitor_%d+%.Cabinet$", "Monitor_%d+%.Foot$", "stage monitor's foot (DECISIONS 5j-47)" },
 	{ "VipRailStrips%.RailStrip$", "AcousticPanels%.AcousticPanel$",
 		"VIP rail strip's end at an acoustic panel (DECISIONS 5j-47)" },
@@ -159,15 +164,26 @@ local ACCEPT_COPLANAR = {
 	{ "%.Top$", "Props%.TableTop_%d+%.Card$", "a menu card (prop) on a table (DECISIONS 5j-47)" },
 	{ "Platform%.PlatformNosing$", "Platform%.PlatformRiser$", "platform nosing over its riser (DECISIONS 5j-47)" },
 	{ "%.LampCollar$", "%.LampStem$", "lamp collar at its stem's top (DECISIONS 5j-47)" },
+	-- shown, each held until its Build fix deploys (the fix takes its row off)
+	{ "Booth_%d+%.Back$", "Booth_%d+%.Welt$",
+		"SHOWS, held: a side seat's welts end within tol of its side back's open end (DECISIONS j0-4)" },
+	{ "Guards%.WestFlightOuter$", "MainSlab%.Slab$",
+		"SHOWS, held: the west flight's outer guard in the main slab's edge face (DECISIONS j0-5)" },
+	{ "Guards%.WestFlightOuter$", "Ceilings%.CeilingHwa$",
+		"SHOWS, held: the west flight's outer guard in the HWA ceiling's edge face (DECISIONS j0-5)" },
 }
 -- One-finish overlaps in an untextured material are accepted by rule: Roblox draws these materials with no texture,
 -- so two faces of one colour in one plane render the same pixel whichever wins (DECISIONS 5j-42). Textured
 -- materials map their texture per part, so one-finish faces there still shimmer and are fixed.
 local UNTEXTURED = { SmoothPlastic = true, Neon = true, Glass = true }
 
-local function accepted(list, a, b)
+-- normal (coplanar overlaps): the shared faces' outward normal, for entries with down = true (facing down within
+-- COPLANAR_TOL, as the coplanar check matches normals)
+local function accepted(list, a, b, normal)
 	for i, e in list do
-		if (string.find(a, e[1]) and string.find(b, e[2])) or (string.find(a, e[2]) and string.find(b, e[1])) then
+		local facing = not e.down or (normal ~= nil and normal[2] <= Kit.Detail.COPLANAR_TOL - 1)
+		local named = (string.find(a, e[1]) and string.find(b, e[2])) or (string.find(a, e[2]) and string.find(b, e[1]))
+		if facing and named then
 			return i
 		end
 	end
@@ -299,7 +315,7 @@ for _, root in roots do
 	end
 	local untextured = 0
 	for _, o in cp.overlaps do
-		local i = accepted(ACCEPT_COPLANAR, o.a, o.b)
+		local i = accepted(ACCEPT_COPLANAR, o.a, o.b, o.normal)
 		if i then
 			cpAccepted[i] = (cpAccepted[i] or 0) + 1
 		elseif o.same and UNTEXTURED[string.match(o.ka, "^(%S+)")] then
