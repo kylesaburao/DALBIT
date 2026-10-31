@@ -167,22 +167,22 @@ function ClubRave.newSection(): Section
 end
 
 -- sec from the cue map's cues (ClubCues.parse's, in time order; a cue's peak is true for a drop flagged "peak") at
--- pos: drops and bursts start a drop section, breaks a break; the build is the ramp into the next drop, from the last
+-- pos: a drop starts a drop section, a burst inside one starts it again (its fan and flashes; a burst in a break is
+-- left out, so the build into the next drop still runs), a break starts a break; the build is the ramp into the next drop, from the last
 -- build cue between the break and it, else rampBeats beats before it (never before the break), buildProgress running
 -- 0 to 1 across it and reaching 1 on the drop's time
 function ClubRave.section(sec: Section, cues: { any }, pos: number, beatLen: number, rampBeats: number)
 	local drop, brk, nextDrop, build = nil, nil, nil, nil
 	for _, c in cues do
-		local starts = c.kind == "drop" or c.kind == "burst"
 		if c.t <= pos then
-			if starts then
+			if c.kind == "drop" or (c.kind == "burst" and drop and (not brk or drop.t >= brk.t)) then
 				drop = c
 			elseif c.kind == "break" then
 				brk = c
 			elseif c.kind == "build" then
 				build = c
 			end
-		elseif starts then
+		elseif c.kind == "drop" then
 			nextDrop = c
 			break
 		elseif c.kind == "build" then
