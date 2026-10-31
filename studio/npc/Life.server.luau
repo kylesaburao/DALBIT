@@ -2477,7 +2477,9 @@ local function serverWant(s, goal)
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
 	-- floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
-	-- the walk on from there finds a path) before those with room for a body alone
+	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
+	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
+	-- jeongja's maru, the floor below its railing is not a place to serve from)
 	local job = s.m.job
 	local group = job and Food.jobGroup(job)
 	local behind, beside = {}, {}
@@ -2485,12 +2487,22 @@ local function serverWant(s, goal)
 		for _, seat in group.seats do
 			local back = flat(seat.CFrame.LookVector)
 			if back.Magnitude > 1e-3 and seat.Parent then
+				local near = NpcWalk.approaches(seat, cfg)
+				local level = -math.huge
+				for _, a in near do
+					level = math.max(level, a.Y)
+				end
+				local function onLevel(p)
+					return p.Y >= level - C.StandStep
+				end
 				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), cfg)
-				if p and NpcWalk.clear(p, cfg) then
+				if p and onLevel(p) and NpcWalk.clear(p, cfg) then
 					table.insert(behind, p)
 				end
-				for _, a in NpcWalk.approaches(seat, cfg) do
-					table.insert(beside, a)
+				for _, a in near do
+					if onLevel(a) then
+						table.insert(beside, a)
+					end
 				end
 			end
 		end
