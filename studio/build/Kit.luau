@@ -8493,10 +8493,12 @@ Kit.Npc = {
 		TeamZip = Kit.Palette.Stainless,   -- the open zip's teeth
 		-- on UpperTorso (the body, the collar, the shoulder stripes) and each arm part (the sleeves and their stripes)
 		TeamJacketFit = {
-			Opening = 0.2,    -- the open front's width, of the width: the white tank shows between the panels
+			Opening = 0.3,    -- the open front's width, of the width: the white tank shows between the panels, the
+			                  -- collar's front ends beside the chin, not under it
 			Standoff = 0.08,  -- off the body or the arm, of its depth
 			Drop = 0.6,       -- the hem below UpperTorso's bottom, of LowerTorso's height: a short jacket
-			Collar = 0.14,    -- the stand collar's height, of the height
+			Collar = 0.05,    -- the stand collar's height, of the height: a low band round the neck's base, its top
+			                  -- under the lip line (the chin sits just under UpperTorso's top)
 			CollarX = 0.28,   -- the collar's sides each side of the centre
 			Stripe = 0.16,    -- a stripe's width, of the width (on an arm, of the arm's)
 			StripeX = 0.38,   -- the shoulder stripes each side of the centre, along the shoulder's top

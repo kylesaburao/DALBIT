@@ -375,6 +375,28 @@ test("the team jacket's sleeves go on each arm part; the earpiece's tube runs fr
 	check(near(last.CFrame.p + axis, collar) or near(last.CFrame.p - axis, collar), "the tube ends at the collar")
 end)
 
+test("the team jacket stays under the face: no piece above the lip line, the collar's front ends off the chin",
+	function()
+	local model = rig()
+	Garments.dress(model, { "TeamJacket" }, G)
+	local head, upper = RIG.Head, RIG.UpperTorso
+	-- the classic faces' mouth: a quarter of the head's height under its centre (the tests' own reading of the face
+	-- textures); the chin sits just under UpperTorso's top (docs/DECISIONS.md, the Kit lock's seated measures)
+	local lip = head[2].Y - head[1].Y / 4
+	for _, p in pieces(model, "TeamJacket") do
+		local s = p.Size / 2
+		for _, c in { V3.new(-s.X, -s.Y, -s.Z), V3.new(s.X, -s.Y, -s.Z), V3.new(-s.X, s.Y, -s.Z),
+			V3.new(s.X, s.Y, -s.Z), V3.new(-s.X, -s.Y, s.Z), V3.new(s.X, -s.Y, s.Z), V3.new(-s.X, s.Y, s.Z),
+			V3.new(s.X, s.Y, s.Z) } do
+			check((p.CFrame * c).Y < lip, p.Name .. " rises to the lip line")
+		end
+	end
+	-- the collar's front ends: beside the chin, no nearer the middle than its half-width (the chin taken as half the
+	-- head's width, the jaw narrowing under the cheeks)
+	local open = G.TeamJacketFit.Opening * upper[1].X / 2
+	check(open >= head[1].X / 4, "the collar's front ends under the chin")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
