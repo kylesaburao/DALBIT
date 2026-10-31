@@ -2,8 +2,9 @@
 -- Folder the server's Setting keeps under the local Player while their place holds (Kit.Food.Place.DineFolder: Table,
 -- Key, Seat, Away, the ObjectValue Place and the numbered Seats with their mats; Setting's header):
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame (FrameColor), cool-white type,
---     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over the near edge of the place's mat, facing the camera,
---     LabelWidth studs wide; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
+--     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over
+--     the near edge of the place's mat, facing the camera, at least LabelWidth studs wide (wider for a longer text), the
+--     card's padding round its row; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
 --   the lit place: a thin cool-white line (Kit.Display.Led, HairlineWidth) round the place's mat, shown only with the
 --     labels (item 34, the user: on all the time it "looks like a bug"): it fades in with the first-sit label, the
 --     switch note and a return to the place after being away, holds LabelHold and fades out (the label's Kit fades);
@@ -135,10 +136,16 @@ local function showLabelAt(mat: any, size: any, text: string)
 		return
 	end
 	local at = (mat * CFrame.new(0, P.LabelLift, size.Z / 2)).Position
-	local canvas, board, anchor = worldLabel(at, P.LabelWidth, P.LabelHeight, D.ChipHeight, "DalbitPlaceLabel")
+	-- the text's row is a chip's row LabelHeight studs tall, inside the card's padding (PanelPadding round it); at least
+	-- LabelWidth wide, wider for a longer text so it is never squeezed
+	local studs = P.LabelHeight / D.ChipHeight -- studs per design px
+	local designH = D.ChipHeight + 2 * D.PanelPadding
+	local fitW = math.ceil((HudText.width(text, "Chip") + 2 * D.PanelPadding) / D.Unit) * D.Unit
+	local designW = math.max(P.LabelWidth / studs, fitW)
+	local canvas, board, anchor = worldLabel(at, designW * studs, designH * studs, designH, "DalbitPlaceLabel")
 	brassGlass(canvas)
 	corner(canvas, UDim.new(0, D.Unit))
-	pad(canvas, D.ChipPaddingX, 0)
+	pad(canvas, D.PanelPadding, D.PanelPadding)
 	local words = HudText.new("TextLabel", canvas, { text = text, size = "Chip", role = "Primary" })
 	words.Size = UDim2.fromScale(1, 1)
 	words.TextXAlignment = Enum.TextXAlignment.Center
