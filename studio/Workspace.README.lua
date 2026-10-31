@@ -1784,6 +1784,20 @@ does not build them, so the Building snapshot is unchanged.
         speaker stacks by 2, the console's monitors by 0.64 and the LED
         wall by 0.7: the booth is unchanged. Outside the event Hina is
         the DJ alone, as before.
+  Early DJs    Before an auto event night (brief 18 item 24), each B2B
+        DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
+        time drawn once a night inside EarlyHours (1 to 3 in-game hours)
+        before its dusk (EarlyDjs, pure; tests studio/club/tests/
+        early.luau), by the same service-lift route, and lounges on a
+        free VIP dance tile (claimed in Claims, a standing spot no
+        player sits on), playing Drink or Toast now and then; when the
+        event starts it walks from there to the booth. The countdown is
+        b2's NightCount.untilEvent (ReplicatedStorage.DalbitSky) on
+        SkySync's NightCount, HoldAt and CycleStart; missing (no auto
+        event nights in the place), early arrivals are off. A staff
+        event can't be foreseen: both walk in. A dark event night with
+        no auto event running (SkySync EventLocked false) sends an early
+        DJ home.
   Drop signal  ServerStorage.DalbitClub.Drop (Kit.ClubLife.DropSignal), a
         BindableEvent only ClubLife fires: once per cue entry of the
         playing ECLIPSE track's map as its time passes, with { track,

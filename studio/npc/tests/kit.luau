@@ -697,6 +697,11 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	truthy(B.HandoverPhrases >= 1 and B.PhraseBeats > 0, "the phrase and the handover count")
 	truthy(B.TempoRange[2] == 2 * B.TempoRange[1], "the tempo range is one octave")
 	truthy(B.NominalBpm >= B.TempoRange[1] and B.NominalBpm < B.TempoRange[2], "the nominal tempo is in the range")
+	for _, name in B.LoungeMoves do
+		truthy((Kit.Npc.Anim[name] or 0) ~= 0, "lounge move " .. name .. " has an id in Kit.Npc.Anim")
+	end
+	truthy(B.EarlyChance > 0 and B.EarlyChance < 1, "the early chance")
+	truthy(B.EarlyWindow[1] > 0 and B.EarlyWindow[1] < B.EarlyWindow[2], "the early window")
 end)
 
 -- ---------------------------------------------------------------- totals

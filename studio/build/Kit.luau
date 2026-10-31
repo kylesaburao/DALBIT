@@ -5204,6 +5204,14 @@ Kit.ClubLife.B2B = {
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
 	BodySpan = 4 * Kit.ClubLife.NpcScale,
 	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+	-- early arrivals (brief 18 item 24, the user: "Occasionally, a DJ should already have entered earlier and is just
+	-- lounging in the club waiting for the event to start"): before an auto event night, each B2B DJ comes in early
+	-- with EarlyChance (the director's about 0.4), EarlyHours in-game hours before its dusk (EarlyWindow, below), and
+	-- lounges on the VIP floor, now and then playing one of LoungeMoves (Kit.Npc.Anim's) every LoungeGap seconds
+	EarlyChance = 0.4,
+	EarlyHours = { 1, 3 },    -- a few in-game hours before the dusk (the director's window)
+	LoungeMoves = { "Drink", "Toast" },
+	LoungeGap = { 8, 20 },    -- seconds between gestures: as often as a seated guest's (Kit.Npc's activity gaps)
 }
 do
 	local B, D = Kit.ClubLife.B2B, Kit.Detail
@@ -5234,6 +5242,13 @@ do
 	for side, gap in B.Clearance do
 		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
 	end
+	-- EarlyWindow: EarlyHours as seconds of running sky, a cycle of Kit.Atmosphere.Segments being a day
+	local cycle = 0
+	for _, seg in Kit.Atmosphere.Segments do
+		cycle += seg.seconds
+	end
+	local HOURS_A_DAY = 24 -- a cycle is one in-game day
+	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
 	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
 end
