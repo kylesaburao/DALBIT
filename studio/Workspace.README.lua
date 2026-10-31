@@ -1911,7 +1911,7 @@ death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel and
 Wheel (the slice geometry); ServerScriptService.DalbitPlayer.Emotes publishes
 the values on ReplicatedStorage.DalbitPlayer.Emotes.
 Loading screen (phase 5q; Kit.Loading; ReplicatedFirst.Loading, a
-LocalScript from studio/first/): from the client's first frame
+LocalScript running the module LoadingScreen, from studio/first/): from the client's first frame
 a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes

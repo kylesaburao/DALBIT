@@ -6647,7 +6647,7 @@ do
 		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
 	end
 end
--- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/Loading.client.luau): the 달빛 DALBIT wordmark
+-- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 DALBIT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
 -- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
 -- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
