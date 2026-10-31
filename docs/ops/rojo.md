@@ -33,7 +33,8 @@ never start, stop or repoint Rojo.
   `studio/npc` are `ServerScriptService.DalbitClub`, `.DalbitLifts`,
   `.DalbitSound`, `.DalbitPlayer`, `.DalbitSky` and `.DalbitNpcs`, and
   each one's `client/` subdirectory is the `ReplicatedStorage` folder of
-  the same name.
+  the same name. `studio/first` is `ReplicatedFirst` itself (the loading
+  screen, `Loading.client.luau`); a new file there syncs live like any other.
   `Workspace.README` comes from `studio/readme/README.server.lua`, a symlink
   to the mirror `studio/Workspace.README.lua`. Never the building.
 - **New script files sync live.** Drop a file into a mapped directory and
