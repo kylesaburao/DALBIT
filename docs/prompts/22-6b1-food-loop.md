@@ -578,3 +578,12 @@ both rec; 6b2 goes to design1 in brief 23)
     - With nothing in hand, only the item your hand would pick (after the snap) glows. The table never
       lights up all at once.
     - Glows and ghosts are only yours. Others see just your hand moving.
+    - Core motion, confirmed by the user: moving the mouse moves the arm, and the hand with its chopsticks,
+      tongs, spoon or glass follows the mouse over the table, all the time while you're seated.
+    - Overlaps: the topmost piece under the hand is picked first, and the outline shows which one before
+      you click.
+    - Eating target: while you hold food or a drink, your own head gets the outline when the hand is near
+      it. Moving the hand up to the table's near edge also counts as near your mouth.
+    - Phone: tap your own character to eat; the tap area covers the head and upper body.
+    - A missed grab, when a tablemate took the piece a moment earlier: your chopsticks snap shut on air with
+      a tiny click. No message.
