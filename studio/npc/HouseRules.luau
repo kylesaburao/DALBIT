@@ -38,6 +38,9 @@
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
 --   HouseRules.floorNear(z, floors, band) -- floorAt's key when height z is within band of that floor, else nil (a body
 --       off every floor: fallen out of the house)
+--   HouseRules.unblock(inDoor, aboard) -- a boarding guest as its party's hold on the lift's doors ends: nil when it
+--       does not hold the doors (inDoor: Lifts' door-line test), else where it is set so no NPC holds them on: "Cab"
+--       (its spot in the car) when its party counts it aboard, "Lobby" (its lobby point) when it is a straggler
 --   HouseRules.retryWait(tries, elapsed, cfg) -- a walk whose tries-th try found no path, elapsed seconds after its
 --       first: the seconds to wait before the next try (cfg.BlockedTime, doubled each try, at most what is left of
 --       cfg.StuckTime), or nil once StuckTime has passed (it gives up; its caller sets the walker onto its place once)
@@ -396,6 +399,13 @@ function HouseRules.warm(party, now: number, cfg, rng)
 	assert(party.state == "Stay", "HouseRules.warm: the party did not reach its stay (" .. party.state .. ")")
 	local whole = party.deadline - now
 	party.deadline = now + rng:NextNumber(math.min(cfg.StartMin, whole), whole)
+end
+
+function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
+	if not inDoor then
+		return nil
+	end
+	return if aboard then "Cab" else "Lobby"
 end
 
 return HouseRules

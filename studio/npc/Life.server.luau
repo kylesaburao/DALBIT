@@ -30,7 +30,8 @@
 -- (Lifts.depart, down to the street floor where there is one: the doors open). Each guest given one of the ticket's
 -- spots (clear of anyone already in the car) steps to it, never set onto it; the rest stand. The doors wait on the step
 -- while the ticket holds them (Kit.Lifts.BoardHold at most, ended at once by a rider's floor or close request); then,
--- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them) and the rest stand
+-- or once every step is over, whoever is aboard rides (the ticket's close shuts the doors on them; a guest then in
+-- the doorway, the ticket's inDoor, is set once onto its car spot if aboard, else its lobby point) and the rest stand
 -- back on the lobby's spots and call the next car once this one has gone (LiftWait at most). LiftTries calls in all,
 -- and after that the party is removed where it stands, in the lobby. Riding down to the street, once its car has
 -- opened there (the ticket's landed) it is handed to the street (StreetGuests, 5o's), which walks it off and removes it
@@ -1442,9 +1443,24 @@ end
 
 -- The doors stop waiting (the ticket's hold is over, or every step is): whoever is aboard rides; a guest still
 -- stepping there stops where it stands. The rest are stragglers: they stand back on the lobby's spots and take the
--- next car once this one has gone. Nobody is set onto a spot in a car, so nobody lands in a closing one, and the
--- doors' door-line check keeps them open while a straggler steps back out through the doorway
+-- next car once this one has gone. An NPC never holds the doors past the hold: a guest still holding them
+-- (the ticket's inDoor, Lifts' door-line test) is set once, warned (HouseRules.unblock), onto its spot in the car when
+-- aboard, else onto its lobby point; no other guest is set onto a spot in a car, so nobody lands in a closing one
 local function board(p, ticket, now)
+	local toLobby = {}
+	for k, m in p.members do
+		local npc = m.npc
+		if npc and npc.model.Parent then
+			local fix = HouseRules.unblock(ticket.inDoor(npc.root), ticket.aboard(npc.root.Position))
+			local spot = ticket.spots[k]
+			if fix == "Cab" and spot then
+				warn("Life: " .. tostring(m.name) .. " set onto its lift spot: in the doorway as the doors stopped waiting")
+				NpcWalk.setOnto(npc, snap(spot.Position), spot.Rotation)
+			elseif fix then
+				toLobby[m] = true
+			end
+		end
+	end
 	local aboard, left = {}, {}
 	for _, m in p.members do
 		if m.npc and m.npc.model.Parent and ticket.aboard(m.npc.root.Position) then
@@ -1468,6 +1484,12 @@ local function board(p, ticket, now)
 	end
 	p.missed, p.missedAt = ticket, now
 	gather(p)
+	for _, m in left do
+		local w = m.want
+		if toLobby[m] and m.npc and w.points then
+			setOnto(m, w.points[1], nil, "in the lift's doorway as its doors stopped waiting")
+		end
+	end
 end
 
 -- The walk out (brief 14 §5 item 6): the party gathers in its floor's lift lobby, each guest walking under the stuck
