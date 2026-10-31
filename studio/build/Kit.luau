@@ -4713,16 +4713,6 @@ Kit.ClubLife = {
 	},
 	-- the crowd (ClubLife, on the server)
 	Dancers = 12,               -- the club's dancers (the user's looks: 8 women, 4 men)
-	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
-	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
-	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
-	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
-	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
-	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
-	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
-	-- the VIP floor (phase 5q, the user): a small dancing platform on the VIP ledge's open floor (VipFloor, set below)
-	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
-	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -4791,6 +4781,16 @@ Kit.ClubLife = {
 	DjLoopTime = { 10, 25 },    -- seconds per DJ loop
 	DjReactGap = { 4, 10 },     -- seconds between Hina's chances to react
 	DjReactChance = 0.3,        -- the chance she reacts at each one
+	-- the club event (phase 5q, brief 18 §5 item 3): ServerStorage.<folder> carries the boolean attribute `event`, set
+	-- by the staff's event mode, and the number attribute `count`, the event-only dancers alive (the Life script's,
+	-- which brings them in by lift as house parties do); agreed with b3. Dancers is a fixed cast at every crowd level
+	-- (the club's share of a level is the house's ECLIPSE parties); EventDancers (set below) doubles it for the event
+	Event = { folder = "DalbitClub", event = "Event", count = "EventDancers" },
+	EventGap = { 3, 6 },        -- seconds between their parties' arrivals: a surge, under the house's ArrivalGap
+	EventItinerary = "Eclipse", -- their parties' itinerary (a Kit.Npc.Itineraries form): the club alone
+	-- the VIP floor (phase 5q, the user): a small dancing platform on the VIP ledge's open floor (VipFloor, set below)
+	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
+	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
