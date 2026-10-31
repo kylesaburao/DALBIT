@@ -8,7 +8,9 @@
 -- clear of the column of discs (SettingsRules.panel, as if a disc stood in the column's place) within the screen's
 -- margins and the topbar's inset (IgnoreGuiInset false).
 -- One glass plate in the Panel plate role (HudText.plate), PanelPadding inside, its sections SectionGap apart:
---   the title MENU, and the SEND chip at its right while gift orders are on (the server's Gifts);
+--   the title MENU, and the SEND chip at its right while gift orders are on (the server's Gifts); while the player dines
+--   (their Dine folder, Kit.Food.Place, brief 22 item 28) TABLE 12 | SEAT 3 right-aligned on the same row, left of the
+--   SEND chip when it shows, in the Secondary role; not while a gift is being picked or a note holds the title;
 --   the category chips (Kit.Food.Menu's Categories, ChipColumns to a row, the chosen one lit): a chip is shown only while
 --   its tab has something to list for this table's place and this player (MenuData.tabShown), so a gated tab (AFTER DARK,
 --   MenuData.tabs) appears and goes with its player attribute (the local player's GetAttributeChangedSignal);
@@ -44,6 +46,7 @@ local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local MenuData = require(folder:WaitForChild("MenuData"))
 local EdgeSlot = require(playerFolder:WaitForChild("EdgeSlot"))
 local HudText = require(playerFolder:WaitForChild("HudText"))
+local PLACE = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit")).Food.Place
 local SettingsRules = require(playerFolder:WaitForChild("SettingsRules"))
 
 local function cfg(name: string): any
@@ -316,6 +319,9 @@ local sendChip = chip(titleRow, cfg("SendText"), UDim2.fromOffset(sendW, chipH))
 sendChip.button.AnchorPoint = Vector2.new(1, 0)
 sendChip.button.Position = UDim2.fromScale(1, 0)
 sendChip.button.Visible = false
+-- the diner's table and seat (item 28), right-aligned
+local dineText = label(titleRow, "", "Label", "Secondary", Enum.TextXAlignment.Right)
+dineText.AnchorPoint = Vector2.new(1, 0)
 local grid = frame(head, UDim2.new(1, 0, 0, chipH), "Categories")
 grid.LayoutOrder = 2
 do
@@ -427,7 +433,44 @@ local function refreshTitle()
 	HudText.text(titleText, words :: string)
 	sendChip.button.Visible = S.giftsOn
 	sendChip.set(if S.mode == "Order" then "Rest" else "Lit")
-	titleText.Size = UDim2.new(1, if S.giftsOn then -(sendW + rowGap) else 0, 1, 0)
+	local right = if S.giftsOn then sendW + rowGap else 0
+	-- the diner's table and seat, while ordering with no note
+	local dine = player:FindFirstChild(PLACE.DineFolder)
+	local seat = dine and dine:GetAttribute(PLACE.SeatAttribute)
+	local name = dine and dine:GetAttribute(PLACE.TableAttribute)
+	local where = nil
+	if seat and S.mode == "Order" and not S.note then
+		where = if type(name) == "string" and name ~= "" then string.format(PLACE.LabelFormat, name, seat)
+			else string.format(PLACE.SeatOnlyFormat, seat)
+	end
+	dineText.Visible = where ~= nil
+	local dineW = 0
+	if where then
+		HudText.text(dineText, where)
+		dineW = math.ceil(HudText.width(where, "Label") / unit) * unit
+		dineText.Size = UDim2.new(0, dineW, 1, 0)
+		dineText.Position = UDim2.new(1, -right, 0, 0)
+	end
+	titleText.Size = UDim2.new(1, -(right + (if where then dineW + rowGap else 0)), 1, 0)
+end
+-- the title follows the Dine folder (its seat after a SWITCH, gone when the place ends)
+local function watchDine(d: Instance)
+	if d.Name == PLACE.DineFolder then
+		d.AttributeChanged:Connect(function()
+			refreshTitle()
+		end)
+		refreshTitle()
+	end
+end
+player.ChildAdded:Connect(watchDine)
+player.ChildRemoved:Connect(function(d)
+	if d.Name == PLACE.DineFolder then
+		refreshTitle()
+	end
+end)
+local existingDine = player:FindFirstChild(PLACE.DineFolder)
+if existingDine then
+	task.defer(watchDine, existingDine)
 end
 
 -- a note in the title for NoteSeconds
