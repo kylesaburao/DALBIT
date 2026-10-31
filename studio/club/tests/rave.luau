@@ -71,7 +71,7 @@ local SHARED = {
 local SHARE_TOLERANCE = 0.1
 -- the cones (Kit.ClubLife.Rave.Cones' shape)
 local CONES = {
-	Enabled = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
+	Enabled = true, Aim = true, Shaft = 0.8, Glow = 0.12, Open = 1, Air = 0.5, Down = 0.25, HitBeats = 1, GapBeats = 1, Seed = 1009,
 	CapMode = "Rig", VipJoin = true, CalmSpeed = 0.25, ChaseSteps = 4, SlamBeats = 1, RampCurve = 2, DjAccentBeats = 2,
 	DjBrightness = 1,
 	Levels = {
@@ -1851,6 +1851,7 @@ test("cones: RaveRig mirrors the heads and runs them by place round the rig; Vip
 	for _, vipJoin in { true, false } do
 		local w = world({ track = TRACK_HARD, tempo = 120 })
 		data[w.life].attrs[ClubRave.CONE_PREFIX .. "VipJoin"] = vipJoin
+		data[w.life].attrs[ClubRave.CONE_PREFIX .. "Aim"] = true -- the looks' aims (Kit's Aim off leaves them ClubRig's)
 		for i, q in places do
 			local h = new("Model", "Head_" .. i, w.rig.Heads)
 			local tilt = new("Model", "Tilt", new("Model", "Pan", h))

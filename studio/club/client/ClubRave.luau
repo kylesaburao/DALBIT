@@ -91,7 +91,7 @@ ClubRave.CAP_MODES = { Rig = true, Cone = true }
 ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true, stabs = true, chase = true }
 -- the cones' values (Kit.ClubLife.Rave.Cones, published as RaveCone_<Name> and RaveCone_<Level>_<Name>)
 ClubRave.CONE_PREFIX = "RaveCone_"
-ClubRave.CONE_SHARED = { "Shaft", "Glow", "Open", "Air", "Down", "HitBeats", "GapBeats", "Seed", "CapMode", "VipJoin",
+ClubRave.CONE_SHARED = { "Aim", "Shaft", "Glow", "Open", "Air", "Down", "HitBeats", "GapBeats", "Seed", "CapMode", "VipJoin",
 	"CalmSpeed", "ChaseSteps", "SlamBeats", "RampCurve", "DjAccentBeats", "DjBrightness" }
 ClubRave.CONE_LEVEL = { "Looks", "LookBars", "Step", "Decay", "Peak", "Density", "Cap", "SweepBeats", "SnapBeats", "Speed",
 	"Fill", "Kick", "ChaseKick", "PulseBeats", "DjFloor" }

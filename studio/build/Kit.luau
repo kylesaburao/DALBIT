@@ -6086,6 +6086,8 @@ Kit.ClubLife.Rave = {
 	-- ChaseKick, PulseBeats), never under DjFloor; its accent only DjAccentBeats from a drop, else white
 	Cones = {
 		Enabled = true,
+		Aim = false,           -- the cones flash on their own; their aim and motion are ClubRig's own scan (the user: "I was mainly
+		                      -- interested in the flashing"); true aims each group by its look
 		Shaft = 0.8,
 		Glow = 0.35,
 		Open = 1,
@@ -6319,8 +6321,8 @@ do
 	assert(CL.Club.Speed < CL.Rave.Speed and CL.Rave.Speed < CL.Event.Speed and CL.Event.Speed <= 1
 		and CN.CalmSpeed < CL.Club.Speed,
 		"Kit.ClubLife.Rave.Cones: the speeds not calm under Club under Rave under Event, within the caps")
-	assert(type(CN.Enabled) == "boolean" and type(CN.VipJoin) == "boolean" and (CN.CapMode == "Rig" or CN.CapMode == "Cone"),
-		"Kit.ClubLife.Rave.Cones: Enabled, VipJoin or CapMode")
+	assert(type(CN.Enabled) == "boolean" and type(CN.Aim) == "boolean" and type(CN.VipJoin) == "boolean" and (CN.CapMode == "Rig" or CN.CapMode == "Cone"),
+		"Kit.ClubLife.Rave.Cones: Enabled, Aim, VipJoin or CapMode")
 	assert(CN.HitBeats >= 1 and CN.HitBeats % 1 == 0 and CN.GapBeats >= 1 and CN.Glow > 0 and CN.Down < 1 / 2,
 		"Kit.ClubLife.Rave.Cones: the hit or gap off whole beats, no glow, or aims mostly down")
 	assert(CL.Club.Step >= CL.Rave.Step and CL.Rave.Step >= CL.Event.Step and CL.Club.Cap < CL.Rave.Cap
