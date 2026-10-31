@@ -1045,9 +1045,13 @@ function Circulation.lobby(f, level, at)
 	-- the lobby's signs
 	m, flush = Kit.chunk("LobbySigns")
 	local cd = Plan.CORE_DOOR
-	-- the directory on the south wall's cladding west of the core door, facing the spawn
-	sign(m, "Directory", "x", (lx0 + cd[1]) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, D.SIGN_WIDE_W, TEXT.directory,
-		D.SIGN_LINE)
+	-- the directory on the south wall's cladding west of the core door, facing the spawn: centred on the cladding's
+	-- stretch there (from the west wall's cladding face to the door's reveal), a REVEAL clear of each end; its lines
+	-- scaled from SIGN_LINE by its width against SIGN_WIDE_W, the width the text fills
+	local d0, d1 = lx0 + LH.CLAD_D + LH.REVEAL, cd[1] - 2 * LH.REVEAL
+	local dw = math.min(D.SIGN_WIDE_W, d1 - d0)
+	sign(m, "Directory", "x", (d0 + d1) / 2, ly0 + LH.CLAD_D, 1, zF + D.PLAQUE_Z, dw, TEXT.directory,
+		D.SIGN_LINE * dw / D.SIGN_WIDE_W)
 	-- the floor number over the console, on the hanji panel's frame (the back wall's cladding face)
 	for _, piece in Circulation.lobbyPieces(level) do
 		if piece.name == "console" then
