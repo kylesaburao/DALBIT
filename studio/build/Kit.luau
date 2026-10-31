@@ -2146,6 +2146,51 @@ Kit.Detail.MOON_MOUNT_R = Kit.Detail.MOON_D / 8 -- the dark mount behind the cor
 Kit.Detail.MOON_MARIA = { { -0.3, 0.25, 0.22 }, { 0.22, 0.32, 0.15 }, { 0.08, -0.2, 0.28 }, { -0.28, -0.38, 0.12 } }
 Kit.Detail.MOON_MARE_T = 0.05         -- a mare's thickness on the core, inside the skin gap
 Kit.Detail.MOON_MARE_TONE = -12       -- its RGB step from the moon's cream: a faint grey
+-- The detailed moon (brief 15 item 32; Build/Moon builds it from MoonPlan, which studio/build/moon_plan.py writes
+-- from NASA's LROC colour map): the near side as seen from Earth, a mosaic of tiles on a base disc. moon_plan.py
+-- reads this table's numbers and colours from this file, one entry to a line; the Luau-only entries follow it.
+Kit.Moon = {
+	Cells = { 32, 48, 64, 96 },    -- the plans MoonPlan holds: cells across the disc, so a tile is 2R / Cells and a
+	                               -- moon's part count is its plan's, whatever its radius
+	Tones = 14,                    -- the palette (k-means over the largest plan's cells), shared by every plan
+	Lightness = 1.3,               -- the k-means distance's CIELAB lightness weight: the tones spread along light and
+	                               -- dark, so the few bright rims and rays keep a tone of their own, and still split
+	                               -- warm highland from cool mare
+	Smooth = 0.4,                  -- the Gaussian blur before quantizing, its sigma in cells: soft enough that one
+	                               -- tone runs on for the greedy merge, sharp enough to keep the crater rims
+	Lo = 1,                        -- the source luminance percentiles over the disc that map to the gradient's ends
+	Hi = 99.7,
+	Sharpen = 0.8,                 -- local contrast: each pixel's position pushed off its neighbourhood's this much,
+	SharpenR = 0.04,               -- that neighbourhood a Gaussian this share of the radius: Tycho's and Copernicus's
+	                               -- rays and rims stand out of the bright highlands round them
+	HueGain = 2.4,                 -- the source's own colour (each channel over its luminance, against the disc's
+	                               -- mean) amplified this much over the gradient: LROC's colour is nearly grey
+	Limb = 0.18,                   -- the limb darkening at the rim: the colour times 1 - Limb * (1 - mu), mu the
+	                               -- cosine of the view angle on the sphere; gentle, as the full moon is nearly flat
+	HighlandAt = 0.42,             -- a tone whose cells' mean gradient position reaches this is highland (a step proud)
+	BrightAt = 0.8,                -- and reaching this, a bright crater rim or ray (two steps proud)
+	-- the luminance gradient, position 0 (the darkest mare) to 1 (the brightest ray): cool blue-grey maria to warm
+	-- grey-white highlands
+	Gradient = {
+		{ 0, rgb(62, 68, 78) },
+		{ 0.22, rgb(104, 108, 114) },
+		{ 0.42, rgb(170, 165, 155) },
+		{ 0.65, rgb(214, 207, 194) },
+		{ 1, rgb(248, 246, 240) },
+	},
+	TileT = 0.05,                  -- a mare tile's thickness on the base disc; highland tiles are a Step thicker,
+	                               -- the bright ones two
+}
+Kit.Moon.Step = Kit.Detail.INLAY_STEP -- the relief: a highland tile's face this far proud of the maria's, a bright
+                                      -- one's twice: off the plane, flush to the eye
+-- every tile's and the base disc's material: Neon, a steady soft glow (the user, brief 15 item 32), each colour times
+-- its use's Scale (Neon at the full colour blows out to white, as the Sky Garden ceiling's); SmoothPlastic instead
+-- shows the plan's colours as they are, lit by the caller's light
+Kit.Moon.Material = Enum.Material.Neon
+-- per use: the plan (Cells, a Kit.Moon.Cells entry) and the Neon colour scale (Scale; a Play look calibrates it)
+Kit.Moon.Hall = { Cells = 96, Scale = 0.5 }      -- the main hall's moon and G's (Hall.moonField), 16 across
+Kit.Moon.LiftHall = { Cells = 64, Scale = 0.45 } -- the lift halls' (Core.floor's moonDisc): their ambient zone is
+                                                 -- dimmer (ambient times 0.25), so a touch under the hall's
 -- the hanji field (item 8 art): an oak grid over backlit hanji on the core's south face, the moon set in it
 Kit.Detail.HANJI_Z1 = Plan.Z_SOFFIT - Plan.Z_MAIN - 2 * Kit.Detail.BAND -- two board bands under the soffit, clear
                                       -- of architecture's crown ring there
