@@ -6610,9 +6610,10 @@ Kit.Seats = {
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
--- sit prompt, so the lift call always wins its key (E): a player can be in reach of both prompts only when the two
--- points are at most a seat prompt's Distance plus the call prompt's CallDistance apart (SeatPrompt.nearCall)
-Kit.Seats.CallClear = Kit.Seats.Distance + Kit.Lifts.CallDistance
+-- sit prompt (SeatPrompt.nearCall): the call prompt's own reach, so a seat a player can stand at while in reach of the
+-- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
+-- taking E where the two reaches overlap
+Kit.Seats.CallClear = Kit.Lifts.CallDistance
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's

@@ -1783,8 +1783,8 @@ like ECLIPSE LIFE's, not building geometry.
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly (a seat
         whose bench lookup fails is warned about once and sat directly). A
-        seat whose prompt point is within CallClear (Distance plus the lift
-        call prompt's Kit.Lifts.CallDistance) of a lift call panel (tagged
+        seat whose prompt point is within CallClear (the lift call
+        prompt's Kit.Lifts.CallDistance) of a lift call panel (tagged
         Kit.Lifts.CallTag, panels built later included) shows no prompt and
         refuses a press, so E there always calls the lift. The player
         is then a seated player for Life (visits, evictions) like any

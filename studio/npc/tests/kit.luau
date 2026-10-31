@@ -486,10 +486,10 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
 
-test("a seat in reach of a lift call prompt gets no sit prompt: Kit.Seats.CallClear from both prompts' reaches", function()
+test("a seat in reach of a lift call prompt gets no sit prompt: Kit.Seats.CallClear is the call prompt's reach", function()
 	local SE = Kit.Seats
 	eq(type(L.CallDistance), "number", "Kit.Lifts.CallDistance")
-	eq(SE.CallClear, SE.Distance + L.CallDistance, "Kit.Seats.CallClear")
+	eq(SE.CallClear, L.CallDistance, "Kit.Seats.CallClear")
 	-- the G lift hall's Lobby_bench1 under its call panel (b1's Play report): a stud off along the wall
 	local panel = { X = 58.1, Y = 0, Z = -128.25 }
 	eq(SeatPrompt.nearCall({ X = 59, Y = 0, Z = -128.25 }, { panel }, SE.CallClear), true, "the bench under the panel")
