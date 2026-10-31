@@ -22,7 +22,6 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 KIT = os.path.join("studio", "build", "Kit.luau")
 # Sites outside this branch's owner's files, each passed to its owner (brief 22 item 39).
 PENDING = {
-    os.path.join("studio", "lifts", "LiftBuild.luau"): "ObjectText from Kit.Lifts.Ways (Up, Down: also attribute names)",
 }
 
 KIT_WORD = re.compile(r'\b(\w*(?:ActionText|ObjectText|PromptText))\s*=\s*"([^"]*)"')

@@ -49,3 +49,11 @@ Answers (the user, 2026-10-31, on builder1's door-plate plan, 33-builder1 90fd1e
 4. N1's plate confirmed (the user, 2026-10-31, on builder1's re-cut crop at 33-builder1 4e8a8d05): on
    the walnut stub just past the coat rack (the rack's side of the doorway), facing the corridor,
    3.3 from the jamb.
+
+5. **Reservations and NPCs (the user, 2026-10-31; b29-q3).** "NPC's should just try to 'book' or go to
+   another table." A reserved table (a booked room, or a table held for a party walking over) is simply
+   not free to NPCs. An arriving NPC party picks another free table, as it would if the table were
+   taken. A reservation never sends a seated NPC party home: it does not count against the floor's
+   free-table reserve (builder1's option A).
+6. **Booking a room an NPC party is eating in (the user; b29-q4): allow it.** The door plate and glow show
+   at once. The NPC party finishes its meal, and each chair becomes the booking's as they leave.
