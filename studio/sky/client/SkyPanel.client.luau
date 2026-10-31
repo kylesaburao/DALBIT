@@ -34,9 +34,8 @@
 -- Panel's MaxHeight of the screen and never past the screen's top or bottom ScreenMargin clear of them, and scrolls
 -- beyond that.
 -- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
--- (the Panel's EdgeName) above the dance disc's spot, from ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc
--- is placed; its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows
--- everywhere.
+-- (the Panel's EdgeName), from ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed; its panel opens to
+-- its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")

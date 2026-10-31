@@ -11,17 +11,25 @@
 -- toggles, so tapping the playing move (or DANCE in random mode) stops it, and so do sitting, leaving the
 -- club or respawning. A dance whose Anim_<Name> id is 0 (not uploaded yet) is shown disabled with a hint.
 -- Look (ECLIPSE's own language, docs/detail-notes/6e-hud-design.md): near-black glass in the club's Black,
--- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, the plaque's font in
--- quiet uppercase with tracked headings, and UvViolet as the one accent, for the active state only. The
--- button is an eclipse: a dark disc with a thin bright rim that breathes with the club's Swell like the
--- halo's glow (from the halo's own GlowMin on the ClubRig script); with no Rig streamed in it stays full.
+-- thin LedWhite hairlines like the halo's glow lines and the door's LED frame, every word in the house UI
+-- kit's LabelFont (Kit.Display) in quiet uppercase with tracked headings, and UvViolet as the one accent, for
+-- the active state only. The button is an eclipse: a dark disc with a bright rim (the edge discs' RingWidth)
+-- that breathes with the club's Swell like the halo's glow (from the halo's own GlowMin on the ClubRig
+-- script); with no Rig streamed in it stays full.
+-- Place: the disc DANCE (EdgeName) at its place among the right-edge discs this player has, from
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc is placed (Kit.Display.EdgeButtons: the STAFF
+-- disc only for staff, the player attribute StaffAttribute), re-placed when the screen or that attribute
+-- changes; its panel opens to its left, centred on it as far as the screen's margins allow, and the hint
+-- stands under it. While the GUI shows, the LocalPlayer's ShownAttribute is true (false otherwise), so the
+-- discs above it in EdgeButtons count it only then.
 -- Spacing is an 8-px grid with 4-px fine steps: PanelPadding inside the panel, SectionGap between its
 -- sections (an LED rule at the middle of some), RowGap between chips and rows; layouts (UIListLayout,
 -- UIGridLayout, UIPadding) place everything, the chips are as wide as the longest move name plus
 -- ChipPaddingX each side, and the panel's height follows its content.
 -- The GUI is built in code (ResetOnSpawn false) and scales with the viewport height. Every number and
 -- colour comes from the attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes
--- them), the club box and the animation ids included. Mirror of studio/club/client/DanceHud.client.luau in the
+-- them), the club box and the animation ids included; the font, the rim's width and the edge discs' order are
+-- ReplicatedStorage.DalbitDisplay's (Kit.Display). Mirror of studio/club/client/DanceHud.client.luau in the
 -- project folder; Rojo maps it to ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,8 +41,13 @@ local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local life = ReplicatedStorage:WaitForChild("ClubLife")
 local building = workspace:WaitForChild("Dalbit"):WaitForChild("Building")
+local display = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
 local function cfg(name: string): any
 	return life:GetAttribute(name)
+end
+local function kit(name: string): any
+	return display:GetAttribute(name)
 end
 
 -- Display names for dances whose name reads better spaced or hyphenated; any other shows its own name.
@@ -65,7 +78,7 @@ local dimAlpha: number = cfg("DisabledTransparency")
 local hairAlpha: number = cfg("HairlineTransparency")
 local activeFill: number = cfg("ActiveFillTransparency")
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FONT: Enum.Font = cfg("Font") -- the ECLIPSE plaque's and photo wall's font
+local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills, ECLIPSE's halo and corona forms
 
 local function animId(key: string): number
@@ -97,11 +110,6 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local uiScale = Instance.new("UIScale")
 uiScale.Parent = gui
-local function rescale()
-	local camera = workspace.CurrentCamera
-	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
-	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
-end
 
 local function corner(inst: GuiObject, radius: UDim)
 	local c = Instance.new("UICorner")
@@ -123,7 +131,7 @@ end
 -- LED text at a fixed size on one line, so equal sizes share a baseline and nothing wraps or shrinks.
 local function styled(inst: TextLabel | TextButton, size: number)
 	inst.TextColor3 = ledColor
-	inst.Font = FONT
+	inst.FontFace = FONT
 	inst.TextSize = size
 	inst.TextScaled = false
 	inst.TextWrapped = false
@@ -161,20 +169,21 @@ local function tween(inst: Instance, goal: { [string]: any })
 	TweenService:Create(inst, fade, goal):Play()
 end
 
--- The eclipse button: right edge, vertically centred, clear of the thumbstick (bottom left) and the jump
--- button (bottom right). A dark disc, "DANCE" centred by a list, a thin rim (the corona).
+-- The eclipse button: at its EdgeSlot place on the right edge (set by rescale), clear of the thumbstick
+-- (bottom left) and the jump button (bottom right). A dark disc, "DANCE" centred by a list, a bright rim (the
+-- corona) as wide as the other edge discs' rings.
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
-toggle.Position = UDim2.new(1, -margin, 0.5, 0)
 toggle.BackgroundColor3 = panelColor
 toggle.BackgroundTransparency = cfg("PanelTransparency")
 toggle.BorderSizePixel = 0
 corner(toggle, ROUND)
 toggle.Parent = gui
 local rim = hairline(toggle)
+rim.Thickness = kit("RingWidth")
 rim.Transparency = 0
 local toggleList = Instance.new("UIListLayout")
 toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -187,7 +196,6 @@ toggleEn.AutomaticSize = Enum.AutomaticSize.XY
 local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), labelText)
 hint.AutomaticSize = Enum.AutomaticSize.X
 hint.AnchorPoint = Vector2.new(1, 0)
-hint.Position = UDim2.new(1, -margin, 0.5, buttonSize // 2 + rowGap)
 hint.TextXAlignment = Enum.TextXAlignment.Right
 hint.TextTransparency = dimAlpha
 hint.Visible = false
@@ -197,20 +205,23 @@ hint.Visible = false
 local columns: number = cfg("MoveColumns")
 local fineStep: number = cfg("Grid")
 local chipW = 0
+local bounds = Instance.new("GetTextBoundsParams")
+bounds.Font = FONT
+bounds.Size = chipText
 for _, m in MOVES do
-	local w = TextService:GetTextSize(string.upper(m[2]), chipText, FONT, Vector2.new(math.huge, math.huge)).X
-	chipW = math.max(chipW, w)
+	bounds.Text = string.upper(m[2])
+	chipW = math.max(chipW, TextService:GetTextBoundsAsync(bounds).X)
 end
 chipW = math.ceil((chipW + chipPadX * 2) / fineStep) * fineStep
 local contentW = chipW * columns + rowGap * (columns - 1)
 
 -- The panel: a CanvasGroup (so it fades whole) holding the glass sheet, inset by the hairline's thickness
--- so the sheet's border stroke is not clipped; its height follows the sheet's content.
+-- so the sheet's border stroke is not clipped; its height follows the sheet's content. Left of the disc
+-- (set by rescale).
 local panel = Instance.new("CanvasGroup")
 panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
 panel.AnchorPoint = Vector2.new(1, 0.5)
-panel.Position = UDim2.new(1, -(margin + buttonSize + buttonGap), 0.5, 0)
 panel.BackgroundTransparency = 1
 panel.Visible = false
 panel.Parent = gui
@@ -235,6 +246,30 @@ sheetPad.Parent = sheet
 local sheetList = Instance.new("UIListLayout")
 sheetList.SortOrder = Enum.SortOrder.LayoutOrder
 sheetList.Parent = sheet
+
+-- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the
+-- UIScale): the STAFF disc only for staff.
+local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
+local STAFF_DISC: string, STAFF: string = cfg("EdgeStaff"), cfg("StaffAttribute")
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
+local has = {} -- EdgeSlot's: the STAFF disc only for staff, every other disc counted
+
+-- The UIScale by the viewport's height; the disc where EdgeSlot puts it on this screen, the panel left of
+-- it and centred on it but kept ScreenMargin inside the screen's top and bottom (centred on the screen when
+-- taller than that), the hint under the disc.
+local function rescale()
+	local camera = workspace.CurrentCamera
+	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
+	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
+	has[STAFF_DISC] = player:GetAttribute(STAFF) == true
+	local slot = EdgeSlot.place(EDGE, DISC, has, screenH, 1, SPACING) :: EdgeSlot.Slot
+	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	hint.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise + slot.size / 2 + rowGap)
+	local half = panel.AbsoluteSize.Y / uiScale.Scale / 2
+	local room = math.max(0, screenH / 2 - margin - half) -- how far the panel's centre may stand off the middle
+	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -math.min(slot.rise, room))
+end
 
 local order = 0
 local function nextOrder(): number
@@ -442,6 +477,7 @@ local function showPanel(show: boolean)
 	if show then
 		panel.GroupTransparency = 1
 		panel.Visible = true
+		rescale()
 		tween(panel, { GroupTransparency = 0 })
 	else
 		panel.Visible = false
@@ -620,6 +656,16 @@ rescale()
 if workspace.CurrentCamera then
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+panel:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
+player:GetAttributeChangedSignal(STAFF):Connect(rescale)
+-- ShownAttribute follows the GUI's Enabled, and the disc is placed afresh as it shows
+local function shown()
+	player:SetAttribute(cfg("ShownAttribute"), gui.Enabled)
+	rescale()
+end
+gui:GetPropertyChangedSignal("Enabled"):Connect(shown)
+shown()
 refresh()
 
 task.spawn(function()
