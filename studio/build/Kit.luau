@@ -6419,6 +6419,10 @@ Kit.Lifts = {
 	                            -- request): a party of six strolls out as it strolls in (BoardHold). Past it the doors
 	                            -- close and any guest still in the car is set out in front of them (Life), so a player
 	                            -- riding with the party is never kept there
+	StrandTimeout = 20,         -- seconds a car that has arrived with a player still aboard (no car call left) keeps its
+	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
+	                            -- streaming lag can freeze a rider for a while); then the server sets every player
+	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room

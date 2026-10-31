@@ -85,6 +85,16 @@ local function ofKind(events, kind: string, car: string?)
 	return out
 end
 
+local function ofCar(events, car: string)
+	local out = {}
+	for _, e in events do
+		if e.car == car then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
 -- every ordered pair of floors has its own ride time (the sum of an upward-weighted distance and a base), as a
 -- function and as a table
 local FLOORS = { "G", "150", "151", "181" }
@@ -104,8 +114,8 @@ for _, a in FLOORS do
 		end
 	end
 end
-local CFG = { floors = FLOORS, ride = rideFn, dwell = 6, doorTime = 2, reopenLimit = 2 }
-local CFG_TABLE = { floors = FLOORS, ride = RIDE_TABLE, dwell = 6, doorTime = 2, reopenLimit = 2 }
+local CFG = { floors = FLOORS, ride = rideFn, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20 }
+local CFG_TABLE = { floors = FLOORS, ride = RIDE_TABLE, dwell = 6, doorTime = 2, reopenLimit = 2, strandTimeout = 20 }
 local STOP = CFG.doorTime + CFG.dwell + CFG.doorTime
 
 local function bank(ids: { string }, homes: { [string]: string }?, cfg: any?)
@@ -683,6 +693,120 @@ test("held (the DoorHeld attribute): a live hold, a reserved car, a reopen, or o
 end)
 
 -- ---------------------------------------------------------------- rides
+-- ---------------------------------------------------------------- the rider keep (brief 18 item 43)
+-- the tests' own keep: the doors open fully at 5.75 below, so it runs out at 25.75
+local KEEP_END = 5.75 + CFG.strandTimeout
+
+-- car A at 151 rides a player to 181 (3.75 s) and opens there (2 s), the player still aboard; B waits at G
+local function arrivedWithRider()
+	local d = bank({ "A", "B" }, { A = "151", B = "G" })
+	d:aboard("A", true, 0)
+	d:car("A", "181", 0)
+	same(lines(d:step(5.75)), {
+		"RideStart A t=0 151>181 d=3.75",
+		"RideEnd A t=3.75 181",
+		"DoorsOpening A t=3.75 181 from=0 d=2",
+		"CarCallServed A t=3.75 181",
+		"DoorsOpen A t=5.75 181",
+	}, "the ride and the arrival")
+	truthy(d:state("A").kept, "kept: a player aboard and no call left")
+	truthy(d:state("A").held, "the held strips pulse while kept")
+	return d
+end
+
+test("rider keep: a car arrived with a player aboard takes no hall call or NPC ticket until they step out", function()
+	local d = arrivedWithRider()
+	-- a hall call at the kept car's own floor is not served by it: B rides up for it
+	d:hall("181", 8)
+	same(lines(d:step(8)), { "RideStart B t=8 G>181 d=7.25" }, "the call goes to B")
+	same(lines(ofKind(d:step(20), "DoorsClosing", "A")), {}, "A stays open past its dwell's end at 11.75")
+	local st = d:state("A")
+	truthy(st.kept and st.doors == "Open", "kept and open: Lifts.depart takes no kept car for a ticket")
+	d:aboard("A", false, 21)
+	same(lines(ofCar(d:step(21), "A")), { "DoorsClosing A t=21 181 from=1 d=2" },
+		"the player stepped out: the doors close at once (the dwell is over)")
+	eq(d:state("A").kept, false, "free")
+end)
+
+test("rider keep: a player found aboard only after the doors opened is kept from the opening", function()
+	local d = bank({ "A" }, { A = "151" })
+	d:car("A", "181", 0)
+	d:step(5.75)
+	eq(d:state("A").kept, false, "nobody aboard at the opening")
+	d:aboard("A", true, 7)
+	truthy(d:state("A").kept, "kept once the Scan finds them")
+	same(lines(ofKind(d:step(KEEP_END + 5), "Strand")), { "Strand A t=" .. KEEP_END .. " 181" },
+		"still timed from the doors' opening")
+end)
+
+test("rider keep: at StrandTimeout a player still aboard is set out (Strand) and the car is free again", function()
+	local d = arrivedWithRider()
+	same(lines(ofCar(d:step(KEEP_END - 0.1), "A")), {}, "held to the keep's end")
+	same(lines(ofCar(d:step(40), "A")), {
+		"Strand A t=" .. KEEP_END .. " 181",
+		"DoorsClosing A t=" .. KEEP_END .. " 181 from=1 d=2",
+		"DoorsClosed A t=" .. (KEEP_END + 2) .. " 181",
+	}, "the player is set out in the hall and the doors close")
+	eq(d:state("A").kept, false, "no keep")
+	d:hall("181", 41)
+	same(lines(ofCar(d:step(41), "A")), {
+		"DoorsOpening A t=41 181 from=0 d=2",
+		"HallServed A t=41 181",
+	}, "free again: it serves a hall call")
+	eq(d:state("A").kept, false, "a hall call's opening is no arrival: no keep")
+end)
+
+test("rider keep: a rider's own floor or close request still works while kept; the keep starts again there", function()
+	local d = arrivedWithRider()
+	d:overrule("A", 10) -- the runtime's overrule, then the floor
+	d:car("A", "150", 10)
+	eq(d:state("A").kept, false, "the request ends the keep")
+	same(lines(d:step(21.75)), {
+		"DoorsClosing A t=11.75 181 from=1 d=2",
+		"DoorsClosed A t=13.75 181",
+		"RideStart A t=13.75 181>150 d=6",
+		"RideEnd A t=19.75 150",
+		"DoorsOpening A t=19.75 150 from=0 d=2",
+		"CarCallServed A t=19.75 150",
+		"DoorsOpen A t=21.75 150",
+	}, "the car leaves at its dwell with the player, as before")
+	truthy(d:state("A").kept, "still aboard at 150 with no call left: kept there")
+	-- the close request alone: the keep ends and the doors close as the cut dwell allows
+	local e = arrivedWithRider()
+	e:overrule("A", 10)
+	e:doorClose("A", 10)
+	same(lines(ofKind(e:step(20), "DoorsClosing")), { "DoorsClosing A t=11.75 181 from=1 d=2" }, "closes at its dwell")
+	eq(e:state("A").kept, false, "no keep")
+end)
+
+test("rider keep: two riders, two floors; no keep while a call is left, the keep at the last floor", function()
+	local d = bank({ "A" }, { A = "151" })
+	d:aboard("A", true, 0)
+	d:car("A", "150", 0) -- rider 1's floor
+	d:car("A", "G", 0) -- rider 2's floor
+	same(lines(d:step(5.75)), {
+		"RideStart A t=0 151>150 d=3.75",
+		"RideEnd A t=3.75 150",
+		"DoorsOpening A t=3.75 150 from=0 d=2",
+		"CarCallServed A t=3.75 150",
+		"DoorsOpen A t=5.75 150",
+	}, "the first stop")
+	eq(d:state("A").kept, false, "G is still called: rider 2 is not kept for")
+	-- rider 1 steps out; rider 2 stays aboard
+	d:aboard("A", true, 7)
+	same(lines(d:step(19.25)), {
+		"DoorsClosing A t=11.75 150 from=1 d=2",
+		"DoorsClosed A t=13.75 150",
+		"RideStart A t=13.75 150>G d=3.5",
+		"RideEnd A t=17.25 G",
+		"DoorsOpening A t=17.25 G from=0 d=2",
+		"CarCallServed A t=17.25 G",
+		"DoorsOpen A t=19.25 G",
+	}, "the plain dwell at 150, on to G with rider 2")
+	truthy(d:state("A").kept, "rider 2 lingers at G, the last floor: kept")
+	same(lines(ofKind(d:step(60), "Strand")), { "Strand A t=39.25 G" }, "set out at G at the keep's end")
+end)
+
 test("ride durations match cfg.ride for all 12 ordered pairs, function and table forms", function()
 	local n = 0
 	for _, cfg in { CFG, CFG_TABLE } do
@@ -728,7 +852,8 @@ local function soak(seed: number, busy: number)
 	-- a stop with every hold and reopen, then at most up and down once over every floor, with the call's wait for a free
 	-- car and the ride in progress
 	local perStop = STOP + EXT * (CFG.dwell + 2 * CFG.doorTime)
-	local bound = HOLD + perStop + rmax + 2 * (F - 1) * rmax + 2 * F * perStop
+	-- and every car kept for a player at once: the call waits out a keep
+	local bound = HOLD + CFG.strandTimeout + perStop + rmax + 2 * (F - 1) * rmax + 2 * F * perStop
 
 	local doorSt, riding, where, ext, held = {}, {}, {}, {}, {}
 	for _, id in ids do
@@ -855,6 +980,9 @@ local function soak(seed: number, busy: number)
 				end
 				if rng:NextNumber() < 0.01 then
 					d:occupied(id, rng:NextNumber() < 0.5)
+				end
+				if rng:NextNumber() < 0.01 then
+					d:aboard(id, rng:NextNumber() < 0.5, now)
 				end
 			end
 			if rng:NextNumber() < 0.01 then

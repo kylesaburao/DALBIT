@@ -39,6 +39,8 @@
 --     doors so; an NPC never past its party's boarding hold (Life sets any in the doorway off it as the hold ends).
 --   - Every wait honours its timeout, so nothing strands. A ticket nobody hands back lets its car go: a boarding hold
 --     after BoardHold, a landed one after ExitHold, an arrival after timeout + OpenHold.
+--   - A car kept for a player (Dispatch's rider keep: it arrived with them aboard and no car call left, StrandTimeout s
+--     at most) gives no ticket: Lifts.depart waits for another car.
 --
 -- The cars. Lifts.doors(Plan) lists the six doors in Build/Core.luau's order (the west bank from the south, then the
 -- east); car i (Kit.Lifts.CarName .. i) stands behind door i in its shaft (Lifts.shaft), built by LiftBuild into
@@ -53,9 +55,16 @@
 --                                never move on the server: each client slides them, LiftClient)
 --   RideStart                    the hum plays; every player inside is streamed around the destination
 --   RideEnd                      the car and everyone whose root is in its Cab move by the ride's height; the hum
---                                stops; the chime plays
--- Every Scan s: who is in each Cab (occupied; each player's LiftCar attribute; whether any NPC is) and who stands in
--- each open or closing doorway, root outside the Cab (blocked); then the NPC tickets whose holds have ended are let go.
+--                                stops; the chime plays. Each player carried is remembered with their place in the
+--                                cab until the car next leaves or they step out
+--   Strand                       the rider keep ran out: every player still in the Cab is set out in front of the
+--                                car's doors (Lifts.front), facing into the lift hall
+-- Every Scan s: who is in each Cab (occupied; whether a player is: Dispatch.aboard; each player's LiftCar attribute;
+-- whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
+-- tickets whose holds have ended are let go. The void net, in the same Scan: a player whose root is in a shaft
+-- (Lifts.void: in its footprint and not within its car's height over the car's floor) is set back in the cab that
+-- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
+-- front of that shaft's door on the nearest live floor (Lifts.nearest).
 -- The buttons (LiftBuild's panels) are lit here, on the server, which replicates: the ring's finish
 -- (Kit.Finish.LiftButtonLit, else LiftButtonRing) and the mark full Led (else dimmed by Kit.Display.LedDim). A call
 -- panel's while its bank's hall call waits at its floor; a car panel's floor button while that floor is one of the
@@ -268,6 +277,30 @@ function Lifts.ride(cfg, a: string, b: string): number
 	return if near then cfg.RideNear else cfg.RideFar
 end
 
+-- whether plan point p is in shaft s's footprint (Lifts.shaft): from the car's front face to its back, between its
+-- sides. Where the car is not, this is the shaft's void
+function Lifts.inShaft(s, p: { number }): boolean
+	return p[1] >= math.min(s.front, s.back) and p[1] <= math.max(s.front, s.back) and p[2] >= s.y0 and p[2] <= s.y1
+end
+
+-- whether a root at plan point p, level z, is in shaft s's void: in its footprint and not within reach over the floor
+-- of its car (at level carZ): under a cab that has gone, below its floor, or above it
+function Lifts.void(s, p: { number }, z: number, carZ: number, reach: number): boolean
+	return Lifts.inShaft(s, p) and not (z >= carZ and z <= carZ + reach)
+end
+
+-- the key of the floor nearest level z (levels: floor key -> its level), the lower on a tie
+function Lifts.nearest(levels: { [string]: number }, z: number): string?
+	local best, bestD = nil, math.huge
+	for key, level in levels do
+		local d = math.abs(z - level)
+		if d < bestD or (d == bestD and best and level < levels[best]) then
+			best, bestD = key, d
+		end
+	end
+	return best
+end
+
 -- ---------------------------------------------------------------- the runtime
 if not script then
 	return Lifts -- the offline tests: the pure part only
@@ -304,12 +337,18 @@ local function planXY(v: Vector3): { number }
 	local d = v - ORIGIN
 	return { d:Dot(EAST), d:Dot(NORTH) }
 end
+local UP = Kit.world(0, 0, 1) - ORIGIN
+local function planZ(v: Vector3): number
+	return (v - ORIGIN):Dot(UP)
+end
 
 local started, ready = false, false
 local live = {} -- floor key -> true for the floors the lifts serve
 local banks = {} -- { name, d (Dispatch), cars, panels (floor -> panel record) }
 local cars = {} -- car name -> record (LiftBuild's car plus bank, door, shaft, state, shown, at, landing)
 local tickets = {} -- NPC ticket record -> true
+local carried = {} -- player -> { car, floor, offset (their root in the Cab's frame) }: carried by a ride's move
+local levels = {} -- live floor key -> its level, for Lifts.nearest
 local clock = 0 -- the last time handed to the dispatches
 
 -- the server clock, never going backwards (Dispatch asserts it). Every Dispatch call reads it at the call: a time read
@@ -397,10 +436,61 @@ local function moveTo(car, floor: string)
 	local rise = Vector3.new(0, L.Floors[floor].z - L.Floors[car.at].z, 0)
 	local riders = rootsIn(car.cab.CFrame, car.cab.Size)
 	car.model:PivotTo(car.model:GetPivot() + rise)
-	for model in riders do
+	for model, root in riders do
 		model:PivotTo(model:GetPivot() + rise)
+		local player = Players:GetPlayerFromCharacter(model)
+		if player then
+			carried[player] = { car = car, floor = floor, offset = car.cab.CFrame:ToObjectSpace(root.CFrame) }
+		end
 	end
 	car.at = floor
+end
+
+-- stands a character (model, root) at cf, a CFrame on a floor: its root HipHeight and half its height over it (as the
+-- staff teleport stands it), still; and streams the place in for its player
+local function stand(model: Model, root: BasePart, cf: CFrame)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local lift = (if humanoid then humanoid.HipHeight else 0) + root.Size.Y / 2
+	model:PivotTo((cf + Vector3.new(0, lift, 0)) * root.CFrame:ToObjectSpace(model:GetPivot()))
+	root.AssemblyLinearVelocity = Vector3.zero
+	local player = Players:GetPlayerFromCharacter(model)
+	if player then
+		task.spawn(pcall, player.RequestStreamAroundAsync, player, cf.Position)
+	end
+end
+
+-- n CFrames on floor in front of car's doors (Lifts.front), facing into the lift hall
+local function exitsAt(car, floor: string, n: number): { CFrame }
+	local z = L.Floors[floor].z
+	local out = {}
+	for k, p in Lifts.front(car.door, n, L) do
+		out[k] = CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(p[1] + car.door.inward, p[2], z))
+	end
+	return out
+end
+
+-- the players' characters in car's Cab: model -> root
+local function playersIn(car): { [Model]: BasePart }
+	local out = {}
+	for model, root in rootsIn(car.cab.CFrame, car.cab.Size) do
+		if Players:GetPlayerFromCharacter(model) then
+			out[model] = root
+		end
+	end
+	return out
+end
+
+-- every player in car's Cab set out in front of its doors on floor (the rider keep ran out)
+local function setOut(car, floor: string)
+	local list = {}
+	for model, root in playersIn(car) do
+		table.insert(list, { model, root })
+	end
+	local exits = exitsAt(car, floor, #list)
+	for k, pair in list do
+		carried[Players:GetPlayerFromCharacter(pair[1]) :: Player] = nil
+		stand(pair[1], pair[2], exits[k])
+	end
 end
 
 -- streams the area round the ride's destination to every player in the car, while the ride runs
@@ -423,12 +513,19 @@ local function onEvent(e)
 	elseif e.kind == "RideStart" then
 		car.hum:Play()
 		streamRiders(car, e.to)
+		for player, rec in carried do
+			if rec.car == car then
+				carried[player] = nil
+			end
+		end
 	elseif e.kind == "RideEnd" then
 		moveTo(car, e.at)
 		car.hum:Stop()
 		if car.chime then
 			car.chime:Play()
 		end
+	elseif e.kind == "Strand" then
+		setOut(car, e.floor)
 	end
 end
 
@@ -508,6 +605,35 @@ local function callButtons(bank)
 	end
 end
 
+-- the void net for a player in no Cab: a root in a shaft's void (Lifts.void) is set back in the cab that carried it
+-- while that car stands at the floor it carried them to, else in front of the shaft's door on the nearest live floor
+local function rescue(player: Player)
+	local model = player.Character
+	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and humanoid.RootPart
+	if not (model and root) then
+		carried[player] = nil
+		return
+	end
+	local p, z = planXY(root.Position), planZ(root.Position)
+	for _, car in cars do
+		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.CarH) then
+			local rec = carried[player]
+			if rec and rec.car.at == rec.floor then
+				local cf = rec.car.cab.CFrame * rec.offset
+				model:PivotTo(cf * root.CFrame:ToObjectSpace(model:GetPivot()))
+				root.AssemblyLinearVelocity = Vector3.zero
+			else
+				carried[player] = nil
+				local floor = Lifts.nearest(levels, z) :: string
+				stand(model, root, exitsAt(car, floor, 1)[1])
+			end
+			return
+		end
+	end
+	carried[player] = nil -- out of every cab and every shaft: stepped out
+end
+
 -- who is in each Cab (occupied, the players' LiftCar, and whether any NPC is: car.npcs) and who stands in each open or
 -- closing doorway (blocked: a body in the doorway whose root is not in the Cab)
 local function scan()
@@ -516,14 +642,17 @@ local function scan()
 		local riders = rootsIn(car.cab.CFrame, car.cab.Size)
 		Dispatch.occupied(car.bank.d, car.name, next(riders) ~= nil)
 		car.npcs = false
+		local players = false
 		for model in riders do
 			local player = Players:GetPlayerFromCharacter(model)
 			if player then
 				inCar[player] = car.name
+				players = true
 			else
 				car.npcs = true
 			end
 		end
+		Dispatch.aboard(car.bank.d, car.name, players, now())
 		local doors = stateOf(car).doors
 		if doors == OPEN or doors == CLOSING then
 			for _, root in inDoorway(car) do
@@ -537,6 +666,9 @@ local function scan()
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute(L.PlayerAttribute) ~= inCar[player] then
 			player:SetAttribute(L.PlayerAttribute, inCar[player])
+		end
+		if not inCar[player] then
+			rescue(player)
 		end
 	end
 end
@@ -685,6 +817,7 @@ function Lifts.start()
 		if lobby then
 			lobbies[key] = lobby
 			live[key] = true
+			levels[key] = f.z
 			table.insert(floors, key)
 		end
 	end
@@ -712,6 +845,7 @@ function Lifts.start()
 		dwell = L.Dwell,
 		doorTime = L.SlideTime,
 		reopenLimit = L.ReopenLimit,
+		strandTimeout = L.StrandTimeout,
 	}
 	for b, name in L.Banks do
 		local ids, homes = {}, {}
@@ -866,7 +1000,7 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	for _, b in banks do
 		for _, c in b.cars do
 			local s = stateOf(c)
-			if not s.reserved and not s.riding and s.floor == floor then
+			if not s.reserved and not s.kept and not s.riding and s.floor == floor then
 				bank = b
 			end
 		end
@@ -876,7 +1010,7 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 	waitFor(function()
 		for _, c in bank.cars do
 			local s = stateOf(c)
-			if not s.reserved and not s.riding and s.floor == floor and s.doors == OPEN then
+			if not s.reserved and not s.kept and not s.riding and s.floor == floor and s.doors == OPEN then
 				car = c
 				return true
 			end
@@ -944,12 +1078,7 @@ function Lifts.depart(floor: string, n: number, timeout: number, to: string?)
 		-- held open till no NPC is left in the cab, ExitHold at most; the landing points in front of the doors for any
 		-- guest still in the car once they stop standing open (ticket.exiting)
 		held = { car = car, floor = to, hold = true, untilEmpty = true }
-		local z = L.Floors[to].z
-		ticket.exits = {}
-		for k, p in Lifts.front(car.door, n, L) do
-			local feet = Kit.world(p[1], p[2], z)
-			ticket.exits[k] = CFrame.lookAt(feet, Kit.world(p[1] + car.door.inward, p[2], z))
-		end
+		ticket.exits = exitsAt(car, to, n)
 		function held.finish()
 			if tickets[held] then
 				tickets[held] = nil
