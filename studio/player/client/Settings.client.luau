@@ -51,8 +51,7 @@ local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit(
 local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
 local buttonColor, buttonAlpha = kit("Button"), kit("ButtonTransparency")
 local stroke: number = kit("RingWidth")
-local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word
-local DIGITS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- the percents, in the LED dots
+local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word and figure: the house's one face
 local ROUND = UDim.new(0.5, 0) -- a full round: discs, pills and rails
 
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
@@ -247,7 +246,7 @@ local function slider(name: string)
 	local l = text(row, tracked(SettingsRules.label(name)), labelText, FONT)
 	l.Size = UDim2.fromScale(SPLIT, 1)
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	local readout = text(row, "", labelText, DIGITS)
+	local readout = text(row, "", labelText, FONT)
 	readout.Size = UDim2.fromScale(1 - SPLIT, 1)
 	readout.Position = UDim2.fromScale(SPLIT, 0)
 	readout.TextXAlignment = Enum.TextXAlignment.Right
