@@ -858,6 +858,9 @@ Kit.Sound.Sync = {
 }
 -- room for one track to fail to load and the next drawn to load in its place, both before the end
 Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
+-- a staff skip or pick starts the new track one reach after it has loaded (brief 18 item 53), so the deck DJ's PLAY
+-- press, started that long before, lands on its first frame: an arm's reach to the button (the contract's 0.5 to 0.8)
+Kit.Sound.Sync.PressLead = 0.6
 
 -- The staff's music controls (phase 5q, brief 18 §1 item 3; §5 item 5, the director's call: the hall, HWA and ECLIPSE,
 -- not the dining rooms or UMBRA): the Kit.Sound.Playlists zones the staff may skip, pause and resume and pick a track
@@ -5672,24 +5675,20 @@ assert(Kit.Atmosphere.Attributes[Kit.ClubLife.Client.EventAttribute], "Kit.ClubL
 -- ECLIPSE's B2B (brief 18 item 14, the user: "during events in eclipse, there are 3 DJs (they are doing DJ B2B)"):
 -- while the club event is on, Hina and the two B2B DJs (ClubLookData.B2B_LOOKS) share the booth, standing next to
 -- each other (the user: "like they are ready to take over, not spread out evenly"): one at a time is the primary at
--- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; now and then one
--- leans in at the decks from its spot for a short stint. The schedule is ServerScriptService.DalbitClub.B2B's (pure);
+-- the deck's centre and the other two wait shoulder to shoulder either side of it, hyping the crowd; the next in the
+-- rotation preps on the free gear before its turn (Kit.ClubLife.Gear, below). The schedule is ServerScriptService.DalbitClub.B2B's (pure);
 -- ClubLife runs it.
 Kit.ClubLife.B2B = {
 	Djs = 3,                  -- the booth's DJs while the event is on (the user's 3): Hina and Djs - 1 B2B looks
 	PhraseBeats = Kit.ClubLife.PhraseBeats, -- a phrase, the unit club tracks are built and mixed in
-	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
+	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or after a track
+	                          -- change's mix (B2B.swapAt, Gear.MixPhrases)
 	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
 	                          -- tempo the club plays; every Kit.ClubLife.Tempo is in it (asserted there)
 	NominalBpm = 140,         -- the tempo a track with no published tempo and under two drops in its map is phrased
 	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
 	                          -- own). The event's party list is hard techno, 133 to 151 BPM (Kit.ClubLife.Tempo)
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
-	StintMove = "DjDecks",    -- a stint, leant in at the decks from its waiting spot: hands on the decks, the head
-	                          -- nodding (Hina's own loop)
-	StintGap = { 20, 40 },    -- seconds between the chances one waiting DJ leans in beside the primary
-	StintChance = 0.5,        -- the chance it does at each one
-	StintTime = { 8, 16 },    -- seconds a stint lasts: a few bars' contribution
 	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
 	BodySpan = 4 * Kit.ClubLife.NpcScale,
@@ -5707,62 +5706,117 @@ Kit.ClubLife.B2B = {
 	LoungeMoves = { "Drink", "Toast" },
 	LoungeGap = { 8, 20 },    -- seconds between gestures: as often as a seated guest's (Kit.Npc's activity gaps)
 }
+-- The booth gear the DJs work (brief 18 item 52): Build.Club's djGear builds it on the club console and
+-- Club.djGearPoints names the points their hands touch; studio/anim/build_anims.py authors the gear animations on them
+-- (through studio/anim/gear_points.luau) for a DJ standing WorkGap out from the console's edge, facing it
+Kit.ClubLife.Gear = {
+	-- studs between the torso's front and the console's edge: the stand at a work top (CounterGap's, and
+	-- build_anims' COUNTER_STAND_GAP)
+	WorkClear = 0.3,
+	TouchTol = 0.05,          -- studs: a fingertip lands within this of its control's top at a contact frame
+	KnobRows = { "Filter", "Low", "High" }, -- the mixer's knob rows from the DJ outward (Club.djGearPoints' Knob<ch>_<Row>)
+	-- the players: A at the gear row's start (the south one on the club's console), B at its end (north)
+	Players = { A = "south", B = "north" },
+	Channel = { A = 2, B = 3 }, -- the mixer channel each player feeds (1 to 4 from the row's start): the middle two
+	-- studs DjgLoad's side step carries the deck DJ toward the laptop (north) and back: the smallest that reaches its
+	-- trackpad (studio/anim/build_anims.py authors the step from it and checks the reach); the north waiting
+	-- DJ's step-aside (DjPlan.aside) reads it
+	LoadShift = 2.2,
+}
+-- WorkGap: plan studs from the console's DJ edge (Plan.DJ_CLUB[3]) to a working DJ's root: half the body's depth
+-- (the torso's front is half a depth ahead of the root) and WorkClear
+Kit.ClubLife.Gear.WorkGap = Kit.ClubLife.B2B.BodyDepth / 2 + Kit.ClubLife.Gear.WorkClear
 do
 	local B, D = Kit.ClubLife.B2B, Kit.Detail
 	local console, speakers = Plan.DJ_CLUB, Plan.DJ_CLUB_SPEAKERS
-	-- the deck's centre, Hina's spot: midway between the console's back and the DJ platform's east edge (where the
-	-- booth monitors aim), on the console's middle; plan (x, y), on the DJ_PLINTH
-	local x, y = (console[3] + Plan.DJ_PLATFORM[3]) / 2, (console[2] + console[4]) / 2
+	-- the deck's centre, Hina's spot (brief 18 item 54): at the console's edge, WorkGap behind its back (Gear), so the
+	-- hands reach the jog wheels, the mixer and the laptop; on the console's middle; plan (x, y), on the DJ_PLINTH
+	local x, y = console[3] + Kit.ClubLife.Gear.WorkGap, (console[2] + console[4]) / 2
 	local span, depth = B.BodySpan, B.BodyDepth
 	B.Deck = { x, y }
-	-- the waiting spots (side 1 south, 2 north), shoulder to shoulder with the primary, at the players or the FX
-	-- laptop: a stint leans in at the decks from here
+	-- the waiting spots (side 1 south, 2 north), shoulder to shoulder with the primary on the same line, at player A
+	-- (south) and player B and the laptop (north)
 	B.Wait = { { x, y - span }, { x, y + span } }
-	-- the way the booth faces: toward the pit, along x
+	-- the way the booth faces: toward the pit, along x; every DJ at a spot faces exactly this way
 	local pitX = (Plan.DANCE[1] + Plan.DANCE[3]) / 2
 	B.Facing = { math.sign(pitX - x), 0 }
 	-- the back line, half a span behind the DJs' line: a DJ facing the crowd sidesteps along it past the others (a
-	-- handover's outgoing primary, the north DJ walking in)
+	-- handover's outgoing primary, an upcoming DJ trading sides)
 	B.Back = x + span / 2
+	-- the lane: midway between the console's back and the DJ platform's east edge, behind the booth monitors at the
+	-- console's ends, where a DJ walking in or out goes along the booth (facing the way it goes, its span across x)
+	-- past the DJs on their line, then steps forward to its spot facing the crowd; a DJ trading sides with the one on
+	-- the back line sidesteps along it facing the crowd
+	B.Lane = (console[3] + Plan.DJ_PLATFORM[3]) / 2
 	-- the way in: the gap between the console's end and the entry side's speaker stack, crossed sidestepping (facing
 	-- along the booth, Inward: the body's depth across the gap) from its west mouth past the console's centre to its
-	-- east mouth, each mouth half a depth beyond the console's face, and on along the gap to the DJs' line
+	-- east mouth, each mouth half a depth beyond the console's face, and on along the gap to the lane
 	local e = B.EntrySide
 	local stackFace = if e == 1 then speakers[1][4] else speakers[2][2]
 	local consoleEnd = if e == 1 then console[2] else console[4]
 	local inward = math.sign(consoleEnd - stackFace)
 	B.Inward = { 0, inward }
 	B.GapY = (stackFace + consoleEnd) / 2
-	B.Gap = { console[1] - depth / 2, (console[1] + console[3]) / 2, console[3] + depth / 2, x }
-	-- a body turning in place sweeps a circle of its half diagonal: the far side's DJ turns to face the crowd that
-	-- far in from the stack's face, on the DJs' line, before sidestepping along the back line
+	B.Gap = { console[1] - depth / 2, (console[1] + console[3]) / 2, console[3] + depth / 2, B.Lane }
+	-- a body turning in place sweeps a circle of its half diagonal (at the lane's end, to step forward to its spot)
 	local turn = math.sqrt(span ^ 2 + depth ^ 2) / 2
-	B.TurnY = stackFace + inward * turn
 	-- the fit (the booth is not changed for it): every body clear of the speaker stacks closing the platform's ends,
 	-- the console, its monitors and the LED wall (its glass side MULLION_D / 2 in from the glass line,
-	-- CLUB_LED_WALL_T deep). A booth monitor (Build's, at each end of the console on the DJ's side) is a wedge turned
-	-- toward the deck: in plan within MonitorReach of its centre, half the diagonal of its tilted footprint (its depth
-	-- and height leant back MONITOR_TILT, its horn's throat two GRILLE_T proud, across its width). The entry end's
-	-- overhangs the console's end toward the gap, so the sidestep goes on along the gap past it to the DJs' line before
-	-- turning up the booth. A body walking along the DJs' line faces along it (its span across x); one standing,
-	-- sidestepping or on the back line faces the crowd (its depth across x); one in the gap faces along the booth
+	-- CLUB_LED_WALL_T deep). A booth monitor (Build's, at each end of the console on the DJ's side, MONITOR_D / 2
+	-- behind its back and MONITOR_W / 2 in from its end) is a wedge turned toward the deck: in plan within
+	-- MonitorReach of its centre, half the diagonal of its tilted footprint (its depth and height leant back
+	-- MONITOR_TILT, its horn's throat two GRILLE_T proud, across its width). A body standing, sidestepping or on the
+	-- back line faces the crowd (its depth across x); one walking the lane faces along it (its span across x); one in
+	-- the gap faces along the booth. The haze machine on the platform (Plan.CLUB_HAZE, b3's, in the north gap) is
+	-- within HAZE_L / 2 plus its nozzle of its centre.
 	local tilt = math.rad(D.MONITOR_TILT)
 	local monitorLong = D.MONITOR_D * math.cos(tilt) + D.MONITOR_H * math.sin(tilt) + 2 * D.GRILLE_T
 	B.MonitorReach = math.sqrt(monitorLong ^ 2 + D.MONITOR_W ^ 2) / 2
-	B.Monitor = { console[3] + D.MONITOR_D / 2, consoleEnd + inward * D.MONITOR_W / 2 } -- the entry end's, plan centre
+	B.Monitors = {
+		{ console[3] + D.MONITOR_D / 2, console[2] + D.MONITOR_W / 2 },
+		{ console[3] + D.MONITOR_D / 2, console[4] - D.MONITOR_W / 2 },
+	}
+	B.Monitor = B.Monitors[e] -- the entry end's, plan centre
 	local reach, mx, my = B.MonitorReach, B.Monitor[1], B.Monitor[2]
 	local ledFace = Plan.CLUB_LED_WALL[3] - D.MULLION_D / 2 - Plan.CLUB_LED_WALL_T
-	local entryWait = B.Wait[e]
+	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
+	-- the gap from a point to a box (x0, y0, x1, y1), 0 inside it
+	local function toBox(px, py, x0, y0, x1, y1)
+		local dx, dy = math.max(x0 - px, 0, px - x1), math.max(y0 - py, 0, py - y1)
+		return math.sqrt(dx * dx + dy * dy)
+	end
+	-- each spot's body, facing the crowd: { x0, y0, x1, y1 }
+	local spots = { Deck = B.Deck, Wait1 = B.Wait[1], Wait2 = B.Wait[2] }
 	B.Clearance = {
 		gap = (math.abs(consoleEnd - stackFace) - depth) / 2,
 		stacks = math.min((y - span - span / 2) - speakers[1][4], speakers[2][2] - (y + span + span / 2)),
-		monitors = (x - span / 2) - (console[3] + D.MONITOR_D / 2 + reach),
+		laneMonitors = (B.Lane - span / 2) - (console[3] + D.MONITOR_D / 2 + reach),
 		gapMonitor = inward * ((my - inward * reach) - (B.GapY + inward * depth / 2)),
-		turnMonitor = math.sqrt((x - mx) ^ 2 + (B.TurnY - my) ^ 2) - turn - reach,
-		led = ledFace - (x + span / 2),
+		led = ledFace - (B.Lane + span / 2),
 		back = ledFace - (B.Back + depth / 2),
-		turn = inward * ((entryWait[2] - inward * span / 2) - (B.TurnY + inward * turn)),
+		-- the turn at the lane's end, at each waiting spot's y, and the deck's (a handover's outgoing DJ steps back)
+		laneTurn = ledFace - (B.Lane + turn),
+		-- the back line's body clear of the lane's (a trade: one on each at once)
+		backLane = (B.Lane - depth / 2) - (B.Back + depth / 2),
 	}
+	for name, s in spots do
+		local x0, y0, x1, y1 = s[1] - depth / 2, s[2] - span / 2, s[1] + depth / 2, s[2] + span / 2
+		-- on the plinth and DJ_PLATFORM, behind the console box (its front WorkClear off it), between the stacks
+		B.Clearance[name .. "Platform"] = math.min(x0 - Plan.DJ_PLATFORM[1], y0 - Plan.DJ_PLATFORM[2],
+			Plan.DJ_PLATFORM[3] - x1, Plan.DJ_PLATFORM[4] - y1)
+		B.Clearance[name .. "Console"] = x0 - console[3]
+		B.Clearance[name .. "Stacks"] = math.min(y0 - speakers[1][4], speakers[2][2] - y1)
+		for i, m in B.Monitors do
+			B.Clearance[name .. "Monitor" .. i] = toBox(m[1], m[2], x0, y0, x1, y1) - reach
+		end
+		for i, q in Plan.CLUB_HAZE or {} do
+			B.Clearance[name .. "Haze" .. i] = toBox(q[1], q[2], x0, y0, x1, y1) - hazeReach
+		end
+		-- the step forward from the lane, facing the crowd, sweeps x from the spot to the lane at the spot's y
+		for i, m in B.Monitors do
+			B.Clearance[name .. "StepMonitor" .. i] = toBox(m[1], m[2], x0, y0, B.Lane + depth / 2, y1) - reach
+		end
+	end
 	-- the haze machines on the club floor in front of the speaker stacks (Plan.CLUB_HAZE_FLOOR, within the body's
 	-- reach of their centre: half its length and its nozzle): the walk's last navmesh point, in front of the gap's west
 	-- mouth on the DJ's front's line, keeps the path agent's radius off each
@@ -5773,7 +5827,6 @@ do
 		end
 	end
 	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
-	local hazeReach = D.HAZE_L / 2 + D.HAZE_NOZZLE_L
 	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
 		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
 			- Kit.ClubLife.AgentRadius
@@ -5789,28 +5842,60 @@ do
 	local HOURS_A_DAY = 24 -- a cycle is one in-game day
 	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
-	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
 end
--- The booth gear the DJs work (brief 18 item 52): Build.Club's djGear builds it on the club console and
--- Club.djGearPoints names the points their hands touch; studio/anim/build_anims.py authors the gear animations on them
--- (through studio/anim/gear_points.luau) for a DJ standing WorkGap out from the console's edge, facing it
-Kit.ClubLife.Gear = {
-	-- studs between the torso's front and the console's edge: the stand at a work top (CounterGap's, and
-	-- build_anims' COUNTER_STAND_GAP)
-	WorkClear = 0.3,
-	TouchTol = 0.05,          -- studs: a fingertip lands within this of its control's top at a contact frame
-	KnobRows = { "Filter", "Low", "High" }, -- the mixer's knob rows from the DJ outward (Club.djGearPoints' Knob<ch>_<Row>)
-	-- the players: A at the gear row's start (the south one on the club's console), B at its end (north)
-	Players = { A = "south", B = "north" },
-	Channel = { A = 2, B = 3 }, -- the mixer channel each player feeds (1 to 4 from the row's start): the middle two
-	-- studs DjgLoad's side step carries the deck DJ toward the laptop (north) and back: the smallest that reaches its
-	-- trackpad (studio/anim/build_anims.py authors the step from it and checks the reach); ClubLife's step-aside for
-	-- the north wait DJ reads it
-	LoadShift = 2.2,
-}
--- WorkGap: plan studs from the console's DJ edge (Plan.DJ_CLUB[3]) to a working DJ's root: half the body's depth
--- (the torso's front is half a depth ahead of the root) and WorkClear
-Kit.ClubLife.Gear.WorkGap = Kit.ClubLife.B2B.BodyDepth / 2 + Kit.ClubLife.Gear.WorkClear
+-- The DJs at the gear (brief 18 items 52 to 57): the deck DJ's mix, build, drop and idle sequence and the upcoming
+-- B2B DJ's prep, played on each client (DjGear, its schedule DjPlan's) off the shared clock; the swap after the mix
+-- (ClubLife, B2B.swapAt). Times in seconds unless named in beats or phrases.
+do
+	local G = Kit.ClubLife.Gear
+	-- the mix after a track's start (contract item 5): this many phrases (B2B.PhraseBeats at the track's tempo) of
+	-- fader and EQ work, the new track coming fully in; the B2B swap then waits for the next phrase mark
+	G.MixPhrases = 1
+	-- a peak drop's action (the cue map's "peak" drops): the raised hand slamming PLAY, the most dramatic of the three
+	G.PeakDrop = "DjgDropSlam"
+	-- the other drops draw one of these by weight (DjPlan.dropAction, seeded by the track and the drop's time, so every
+	-- client draws the same): the bass kill and the filter release mostly, the slam now and then so a peak's stands out
+	G.DropWeights = { DjgDropBass = 2, DjgDropFilter = 2, DjgDropSlam = 1 }
+	-- seconds between one step of the mix sequence and the next: a breath between moves, not a pause
+	G.StepGap = 0.15
+	-- seconds the headphones stay up (DjgPhonesUp) between the mixer cue button and the jog: the DJ listens in
+	G.PhonesHold = 2
+	-- the idle between mixes, phrase by phrase from the track's first downbeat: the knob ride twice, then the
+	-- headphones, so it never sits on one move
+	G.IdleCycle = { "DjgRide", "DjgRide", "DjgPhonesUp" }
+	-- the upcoming DJ leaves its prep to hype each drop (the server's drop move): from PrepYield before the drop to
+	-- HypeBeats of the track's beats after it (two bars)
+	G.PrepYield = 0.3
+	G.HypeBeats = 8
+	-- a one-shot with no contact time is skipped once a client is more than this share of its length late
+	G.LateShare = 0.5
+	-- the deck DJ's gear set counts as uploaded while this animation's id (Kit.ClubLife.Anim) is non-zero: then the
+	-- server plays no DjLoop for the DJ at the deck (their hands, authored for the old spot, dip into the console's top
+	-- at the console's edge), and each client's gear layer covers the deck DJ's time (B2B.deckLoops)
+	G.Uploaded = "DjgRide"
+	-- seconds a gear animation fades in or out over the server's loops: short, so a contact's frame is reached at full
+	-- weight (a reach's hit is well past it)
+	G.Fade = 0.1
+	-- seconds between DjGear's scans of the crowd folder for the DJ models and their roles
+	G.Scan = 0.5
+	local CL = Kit.ClubLife
+	assert(G.MixPhrases >= 1, "Kit.ClubLife.Gear.MixPhrases: under a phrase")
+	assert(G.DropWeights[G.PeakDrop], "Kit.ClubLife.Gear.PeakDrop: not one of DropWeights")
+	-- for the clients' DjGear (attributes hold no tables: DropWeights as name=weight, IdleCycle comma-joined)
+	local weights = {}
+	for name, w in G.DropWeights do
+		assert(w > 0, "Kit.ClubLife.Gear.DropWeights." .. name .. ": not positive")
+		table.insert(weights, name .. "=" .. w)
+	end
+	table.sort(weights)
+	CL.Client.GearDropWeights = table.concat(weights, ",")
+	CL.Client.GearIdleCycle = table.concat(G.IdleCycle, ",")
+	for _, key in { "MixPhrases", "PeakDrop", "StepGap", "PhonesHold", "PrepYield", "HypeBeats", "LateShare", "Fade",
+		"Scan" } do
+		CL.Client["Gear" .. key] = G[key]
+	end
+	CL.Client.PhraseBeats = CL.PhraseBeats
+end
 -- ECLIPSE's tempos: per track ECLIPSE plays (both lists, as Cues), the BPM of its main section (its top peak drop's),
 -- measured from its loudness log's kick period, two decimals (docs/detail-notes/eclipse-cues/cues.md, each section's
 -- Tempo line, from tools/tempo.py; studio/club/tests/cues.luau checks them against it). Each is published as the client
@@ -5841,13 +5926,29 @@ for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
 	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
--- DjPrimary, DjHype, DjStint or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
+-- DjPrimary, DjHype or DjLeaving (a B2B DJ on its way out once the event ends); outside the event Hina's is
 -- DjPrimary and nobody else's is
 Kit.ClubLife.Client.DjRole = "DjRole"
 Kit.ClubLife.Client.DjPrimary = "Primary"
 Kit.ClubLife.Client.DjHype = "Hype"
-Kit.ClubLife.Client.DjStint = "Stint"
 Kit.ClubLife.Client.DjLeaving = "Leaving"
+-- each DJ model's attribute DjSlot: where it stands in the booth, "deck" or the waiting spot's side (1 south, 2 north),
+-- or "walking" while it moves; DjNext is true on the upcoming B2B DJ (the next in the rotation), who preps on the free
+-- gear (DjGear). On ReplicatedStorage.ClubLife: DjOnAir, the player playing the track, "A" (south) or "B" (north),
+-- alternating per track change; DjMixEnd, the server time the mix after the last track change completes; and
+-- DjHandoverAt, the server time of the next B2B swap (nil with none coming)
+Kit.ClubLife.Client.DjSlot = "DjSlot"
+Kit.ClubLife.Client.DjDeck = "deck"
+Kit.ClubLife.Client.DjWalking = "walking"
+Kit.ClubLife.Client.DjNext = "DjNext"
+Kit.ClubLife.Client.DjOnAir = "DjOnAir"
+Kit.ClubLife.Client.DjMixEnd = "DjMixEnd"
+Kit.ClubLife.Client.DjHandoverAt = "DjHandoverAt"
+-- the two players by DjOnAir's names, south (player A, by the south waiting spot, side 1) first, comma-joined
+Kit.ClubLife.Client.DjPlayers = "A,B"
+-- the attribute DjGear sets locally on the deck DJ's model: the server time its drop action ends, which ClubShake's
+-- drop hands-up waits for, so the action's contact shows first
+Kit.ClubLife.Client.DjGearUntil = "DjGearUntil"
 
 -- The house's venues by floor, the one source of every directory: the lobby signs' lines (Build/Circulation: the
 -- directory plate and the stair plates) and the lift halls' directory boards (LiftBuild, Kit.Lifts.Directory). Floors is

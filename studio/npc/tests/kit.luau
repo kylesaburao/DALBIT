@@ -925,7 +925,6 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 		eq(l.role, ClubLookData.DJ, l.name .. "'s role")
 	end
 	truthy(Kit.ClubLife.Anim[B.DropMove] ~= 0, "the drop move has an id")
-	truthy(Kit.ClubLife.Anim[B.StintMove] ~= 0, "the stint move has an id")
 	for side, gap in B.Clearance do
 		truthy(gap >= 0, "overlaps the booth's " .. side)
 	end

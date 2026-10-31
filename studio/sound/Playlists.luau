@@ -11,12 +11,17 @@
 -- withdrawn library track) and the next drawn in its place (if the lead runs out first, the next starts as soon as it
 -- loads), and a zone with none left that loads loops its built track. Each start sets the player's Asset and Volume
 -- (the track's Kit.Sound.Assets entry) and its attributes Track (the asset key) and TrackStart
--- (workspace:GetServerTimeNow() as it starts), which MusicSync reads on each client to seek to the shared moment.
+-- (the server time it starts at), which MusicSync reads on each client to seek to the shared moment. NextStart, also
+-- on the player, is the server time the next track starts, published as soon as it is known (Transport): at each start
+-- its natural end, TrackStart plus the track's length; for a skip or pick, one reach (Kit.Sound.Sync.PressLead) after
+-- the new track has loaded, and the track then starts exactly then, so the deck DJ's PLAY press (the club's DjGear)
+-- lands on its first frame; a next track that loads past the planned end starts, and is republished, one reach on.
+-- It is cleared while a skip or pick loads, while paused (a resume publishes it again) and while the built track loops.
 -- Every playlist player carries the tag Kit.Sound.Sync.tag; ReplicatedStorage.SoundSync (a Configuration) carries
 -- Tag and Tolerance for the clients.
 -- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky;
--- README section 14) and the phase 6 DJ: skip(zone) starts the next track now; pick(zone, key) plays the asset `key`
--- now and carries on with the shuffle after it; pause(zone) holds the track where it is: the player's PausedAt
+-- README section 14) and the phase 6 DJ: skip(zone) starts the next track one reach after it loads; pick(zone, key)
+-- plays the asset `key` the same way and carries on with the shuffle after it; pause(zone) holds the track where it is: the player's PausedAt
 -- attribute is set to the seconds reached (ReplicatedStorage.DalbitSound.Transport) and then it stops, so every
 -- client holds its copy there, and the next track's preload is called off; resume(zone) carries on from PausedAt:
 -- TrackStart is set that far before now, PausedAt cleared and the player started, and the next track is loaded on
@@ -122,6 +127,7 @@ local function fallBack(z)
 	local p = z.player
 	z.now, z.length, z.paused = nil, nil, nil
 	p:SetAttribute("PausedAt", nil)
+	p:SetAttribute("NextStart", nil)
 	p.Asset, p.Volume, p.Looping = z.built.asset, z.built.volume, true
 	p:Play()
 	publish(z)
@@ -130,9 +136,10 @@ end
 local carryOn -- below: the next track at the end of this one
 
 -- the zone's track `key` (`length` seconds) plays on from `offset` seconds into it (0 for a new track, loaded on probe
--- `q`; PausedAt for a resume, already loaded); Kit.Sound.Sync.lead seconds before its end the next is loaded, and it
--- starts at the end, so the music runs on without a gap
-local function play(z, my, key, length, q, offset)
+-- `q`, starting at the server time `at`, now or just past; PausedAt for a resume, already loaded); its end is
+-- published as NextStart; Kit.Sound.Sync.lead seconds before its end the next is loaded, and it starts at the end, so
+-- the music runs on without a gap
+local function play(z, my, key, length, q, offset, at)
 	local p, a = z.player, S.Assets[key]
 	local resuming = offset > 0 and z.now == key
 	if not resuming then
@@ -141,13 +148,15 @@ local function play(z, my, key, length, q, offset)
 		p.Volume = volume(z, key)
 	end
 	z.now, z.length, z.paused = key, length, nil
-	p.TimePosition = offset
+	local now = workspace:GetServerTimeNow()
+	local start = if at then at else Transport.resume(offset, now)
+	p.TimePosition = if at then Transport.offset(at, now) else offset
 	-- the start first, so a client seeking on the play already has it; PausedAt cleared last, so a client never sees
 	-- an unpaused player with the old start
-	local start = Transport.resume(offset, workspace:GetServerTimeNow())
 	z.start = start
 	p:SetAttribute("Track", key)
 	p:SetAttribute("TrackStart", start)
+	p:SetAttribute("NextStart", Transport.nextStart(start, length))
 	p:SetAttribute("PausedAt", nil)
 	p:Play()
 	publish(z)
@@ -169,7 +178,13 @@ function carryOn(z, my, start, length)
 	if z.token ~= my then
 		return
 	end
-	local left = start + length - workspace:GetServerTimeNow()
+	-- at the end; loaded past it, one reach on (NextStart republished)
+	local planned = Transport.nextStart(start, length)
+	local at = Transport.nextAt(planned, workspace:GetServerTimeNow(), S.Sync.PressLead)
+	if nextKey and at ~= planned then
+		z.player:SetAttribute("NextStart", at)
+	end
+	local left = at - workspace:GetServerTimeNow()
 	if left > 0 then
 		task.wait(left)
 	end
@@ -178,24 +193,31 @@ function carryOn(z, my, start, length)
 			nextQ:Destroy()
 		end
 	elseif nextKey then
-		play(z, my, nextKey, nextLength, nextQ, 0)
+		play(z, my, nextKey, nextLength, nextQ, 0, at)
 	else
 		fallBack(z)
 	end
 end
 
--- start `key` (or the next drawn) on the zone's player now, once it has loaded; any earlier start or preload still
--- running gives way
+-- start `key` (or the next drawn) on the zone's player one reach (Kit.Sound.Sync.PressLead) after it has loaded, that
+-- start published as NextStart once known (cleared meanwhile); any earlier start or preload still running gives way
 local function advance(z, key)
 	z.token += 1
 	local my = z.token
+	z.player:SetAttribute("NextStart", nil)
 	local nextKey, length, q = nextTrack(z, my, key)
+	local at = nil
+	if z.token == my and nextKey then
+		at = Transport.pressAt(workspace:GetServerTimeNow(), S.Sync.PressLead)
+		z.player:SetAttribute("NextStart", at)
+		task.wait(at - workspace:GetServerTimeNow())
+	end
 	if z.token ~= my then
 		if q then
 			q:Destroy()
 		end
 	elseif nextKey then
-		play(z, my, nextKey, length, q, 0)
+		play(z, my, nextKey, length, q, 0, at)
 	else
 		fallBack(z)
 	end
@@ -247,8 +269,9 @@ function Playlists.pause(zone)
 	z.token += 1
 	z.paused = Transport.pause(z.start, workspace:GetServerTimeNow(), z.length)
 	local p = z.player
-	-- PausedAt first, so a client that sees the stop already holds
+	-- PausedAt first, so a client that sees the stop already holds; no next start while paused
 	p:SetAttribute("PausedAt", z.paused)
+	p:SetAttribute("NextStart", nil)
 	p:Stop()
 	p.TimePosition = z.paused
 	publish(z)
