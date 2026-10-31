@@ -19,7 +19,8 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   wall"): seating groups (chairs, sofas, booths, benches with their tables) stand out in the
   room as arrangements with space behind them, not lined against walls. Wall-mounted pieces
   (shelves, cabinets, counters, ledges, built-in banquettes that belong to a wall by design)
-  stay on walls.
+  stay on walls. Exception: the HWA west nook's reading chairs, 1.5 off the library walls (the user,
+  DECISIONS b21-15).
 - **Context values go through `studio/context/context_plan.py` first**
   (README §17 item 7): tower slots, designs, tiers, the own tower, the taxi
   routes and motion. Run it, keep its checks passing (sun corridor, gap to
