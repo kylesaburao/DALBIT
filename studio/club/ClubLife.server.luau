@@ -1213,6 +1213,7 @@ local function trip(look, side)
 				if npc.slot ~= side then
 					side = npc.slot
 					route = B2B.route(liftFront, side, Plan, B)
+					pos = #route -- it stands at the new side's waiting spot, its route's last point
 				end
 				table.remove(djs, booth)
 				if primary > booth then

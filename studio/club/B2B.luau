@@ -265,6 +265,7 @@ function B2B.route(start: { number }, side: number, plan, cfg): { Point }
 end
 
 function B2B.leg(route: { Point }, pos: number, inward: boolean): (number?, boolean?, { number }?)
+	pos = math.clamp(pos, 1, #route) -- a position past a rebuilt route's end (the other side's) reads as its end
 	if inward then
 		if pos >= #route then
 			return nil, nil, nil
