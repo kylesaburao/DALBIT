@@ -5498,45 +5498,99 @@ Kit.ClubLife.Rave = {
 			FlashBoost = 1.3,     -- over Rave's
 		},
 	},
-	-- HaloShow's values (the overhead loop's patterns): its shared ones, and Levels as above
+	-- HaloShow's values (the overhead loop's show): its shared ones, and each level's own show, Club (a club track on a
+	-- normal night), Rave and Event, each from its own patterns (the user's split, brief 18 item 30)
 	Halo = {
-		-- the patterns over the chase, one each phrase in this order (HaloShow.PATTERNS: all, halves, alternate,
-		-- quarters, rings, sparkle); "all" first, so phrase 0, the first drop's, shows the chase whole
-		Patterns = "all,halves,alternate,quarters,rings,sparkle",
+		ChaseRate = 0.5,      -- lobe spacings the chase steps a beat at Tempo 1: a lobe crosses a spacing every two beats
 		RingLag = 0.5,        -- lobe spacings each ring's chase runs behind the one outside it: the rings interleave
+		SpiralTwist = 0.25,   -- lobe spacings each ring trails the one inside it in the spiral: a corkscrew outward
+		BarBeats = Kit.Detail.WASH_BEATS,   -- a bar: the comet's lap and the bar fill's steps
+		CometTail = 0.15,     -- the share of a turn the comet's tail falls by e over: about a sixth of the ring lit
+		RippleLag = 0.15,     -- beats each ring's ripple starts after the one inside it: the three land within a beat
+		RippleLen = 0.5,      -- beats a ring's ripple pulse lasts: half a beat, the rest of the beat calm
+		ScanBeats = 2,        -- beats between the scanner's meetings: half a bar, on the beat
+		ScanWidth = 0.15,     -- the share of a turn each scanner patch spans
 		SparkleShare = 0.3,   -- the share of the segments sparkle lights each beat: scattered, the chase still reads
-		PumpCurve = 2,        -- the power a drop's beat pump falls by over its beat: a punch, then most of the beat calm
-		BuildSpeed = 4,       -- the build's chase reaches this many times its rate on the drop: two doublings, as the
-		                      -- lasers' RampDoublings
-		BuildCurve = 2,       -- the power the build's crests climb to full by: slow at first, rushing into the drop
-		PeakFlash = 1,        -- a peak drop's flash: the whole loop to full
+		StrobeOn = 0.25,      -- the share of a beat a strobe stays on: a sharp hit, then dark
+		PumpCurve = 2,        -- the power a beat's pump (and a ripple) falls by: a punch, then most of the beat calm
+		BuildCurve = 2,       -- the power the build's troughs and crests climb to full by: slow, then rushing in
 		PeakHold = 2,         -- a peak drop's flash lasts this many times a drop's
-		BlackBeats = 4,       -- a break's blackout before its ember: one bar
-		EmberBeats = 4,       -- beats the break's ember takes to fade in: one bar
+		EmberBeats = Kit.Detail.WASH_BEATS,   -- beats the break's ember takes to fade in: a bar
 		Levels = {
-			Rave = {
-				Lobes = 2,        -- bright lobes round each ring: two, opposite
-				Sharp = 2,        -- the lobes' sharpness (a raised cosine's power): soft-edged
-				Rate = 0.5,       -- lobe spacings the chase steps a beat: a lobe crosses a spacing every two beats
-				Lift = 0.5,       -- a crest lifts the swell this share of the way to full
-				Floor = 0.35,     -- a trough's glow, a share of the swell: the loop never goes dark between lobes
-				MaskFloor = 0.5,  -- an unlit segment of the phrase's pattern glows at this share of its chase
-				Pump = 0.2,       -- a drop's beat pump, of the way to full: a firm kick, under Event's
-				Flash = 0.8,      -- a drop's flash, of the way to full: under a peak's and Event's
-				FlashDecay = 1,   -- beats, a drop's flash's time constant: gone in about a bar
-				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
+			-- smooth, half time, soft and never dark, white only
+			Club = {
+				Patterns = "chase,comet,ripple,counter",
+				Tempo = 0.5,      -- half time: Rave's chase at half its rate (asserted)
+				Lobes = 1,        -- one broad lobe
+				Sharp = 1,        -- a plain raised cosine: soft-edged
+				Lift = 0.3,       -- crests a little over the swell
+				Floor = 0.6,      -- troughs near the swell: a gentle wave, not a chase
+				Min = 0.2,        -- the loop never falls under this, breaks included
+				MaskFloor = 0.8,  -- no masked pattern of its own; the least contrast if one is listed
+				Pump = 0,         -- no beat pump
+				Flash = 0.3,      -- a soft drop flash
+				PeakFlash = 0.45, -- a soft peak flash
+				FlashDecay = 1,   -- beats, the flash's time constant
+				GapBeats = 0,     -- no gap black, no blinder, no strobes
+				BlinderBeats = 0,
+				BlinderBlack = 0,
+				StrobeBeats = 0,
+				Doublings = 1,    -- the build's chase doubles once
+				BlackBeats = 0,   -- no blackout in a break: straight to the ember
+				Ember = 0.5,      -- a soft break glow, a share of the swell
+				VioletBase = 0,   -- white only
+				VioletCrest = 0,
+				EmberViolet = 0,
 			},
+			-- sharp patterns on the beat, high contrast, white with violet crests; a plain drop flash and pump
+			Rave = {
+				Patterns = "scanner,barfill,halves,alternate,quarters,sparkle",
+				Tempo = 1,        -- on the beat
+				Lobes = 2,        -- two lobes, opposite
+				Sharp = 3,        -- tight lobes
+				Lift = 0.7,       -- crests most of the way to full
+				Floor = 0.15,     -- deep troughs: high contrast
+				Min = 0,
+				MaskFloor = 0.3,  -- an unlit segment of a pattern glows at this share of its chase
+				Pump = 0.2,       -- a firm beat pump in a drop
+				Flash = 0.8,      -- a drop's flash, of the way to full
+				PeakFlash = 1,    -- a peak's flash: full
+				FlashDecay = 1,   -- beats: gone in about a bar
+				GapBeats = 0,     -- no gap black, no blinder, no strobes: Event's
+				BlinderBeats = 0,
+				BlinderBlack = 0,
+				StrobeBeats = 0,
+				Doublings = 2,    -- the build's chase reaches four times its rate on the drop, as the lasers' RampDoublings
+				BlackBeats = Kit.Detail.WASH_BEATS,   -- a break's blackout before its ember: a bar
+				Ember = 0.15,     -- a break's ember at its crest, a share of the swell: barely there
+				VioletBase = 0,   -- white troughs...
+				VioletCrest = 0.5, -- ...violet-tinted crests: accents
+				EmberViolet = 0.5,
+			},
+			-- double time, the deepest blacks and strongest flashes, violet-led with white flashes, every drop moment
 			Event = {
+				Patterns = "spiral,strobe,rings",
+				Tempo = 2,        -- double time: Rave's chase at twice its rate (asserted)
 				Lobes = 3,
-				Sharp = 4,        -- tighter lobes: more contrast
-				Rate = 1,         -- a spacing a beat: twice Rave's
+				Sharp = 4,        -- the tightest lobes
 				Lift = 1,         -- crests at full
-				Floor = 0.15,     -- deeper troughs
-				MaskFloor = 0.25,
+				Floor = 0,        -- troughs black
+				Min = 0,
+				MaskFloor = 0.1,
 				Pump = 0.3,
-				Flash = 0.9,
+				Flash = 0.95,     -- under PeakFlash, so a peak still reads over a drop
+				PeakFlash = 1,
 				FlashDecay = 1.5,
-				Ember = 0.1,      -- a darker break
+				GapBeats = 1,     -- dark for the beat before a mapped drop, full on its first
+				BlinderBeats = 1, -- a peak: full for a beat...
+				BlinderBlack = 1, -- ...dark for a beat...
+				StrobeBeats = Kit.Detail.WASH_BEATS,   -- ...then a bar of strobes, one a beat
+				Doublings = 5,    -- the build's chase reaches 32 times its rate: a solid ring on the drop
+				BlackBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars of blackout in a break
+				Ember = 0.1,      -- the darkest ember
+				VioletBase = 0.85, -- violet-led...
+				VioletCrest = 1,
+				EmberViolet = 1,
 			},
 		},
 	},
@@ -5569,23 +5623,36 @@ do
 	C.Rave_Hard = table.concat(R.Hard, ",")
 end
 do
-	-- the loop's levels: Event at least as strong as Rave in every way, a peak's flash over both levels' drop flashes
+	-- the loop's levels: Event at least as strong as Rave, and Rave as Club, in every way; the flashes, shares and
+	-- tempos in range
 	local H = Kit.ClubLife.Rave.Halo
-	local rave, event = H.Levels.Rave, H.Levels.Event
-	for _, name in { "Lobes", "Sharp", "Rate", "Lift", "Pump", "Flash", "FlashDecay" } do
-		assert(event[name] >= rave[name], "Kit.ClubLife.Rave.Halo.Levels.Event." .. name .. ": under Rave's")
-	end
-	for _, name in { "Floor", "MaskFloor", "Ember" } do
-		assert(event[name] <= rave[name], "Kit.ClubLife.Rave.Halo.Levels.Event." .. name .. ": over Rave's")
-	end
-	for level, L in H.Levels do
-		for _, name in { "Lift", "Floor", "MaskFloor", "Pump", "Flash", "Ember" } do
-			assert(L[name] >= 0 and L[name] <= 1, "Kit.ClubLife.Rave.Halo.Levels." .. level .. "." .. name .. ": not 0..1")
+	local order = { H.Levels.Club, H.Levels.Rave, H.Levels.Event }
+	local names = { "Club", "Rave", "Event" }
+	for k = 2, #order do
+		local lo, hi = order[k - 1], order[k]
+		local what = "Kit.ClubLife.Rave.Halo.Levels." .. names[k] .. "."
+		for _, name in { "Tempo", "Lobes", "Sharp", "Lift", "Pump", "Flash", "PeakFlash", "FlashDecay", "GapBeats",
+			"BlinderBeats", "BlinderBlack", "StrobeBeats", "Doublings", "BlackBeats", "VioletBase", "VioletCrest",
+			"EmberViolet" } do
+			assert(hi[name] >= lo[name], what .. name .. ": under " .. names[k - 1] .. "'s")
 		end
-		assert(H.PeakFlash > L.Flash, "Kit.ClubLife.Rave.Halo.PeakFlash: not over Levels." .. level .. ".Flash")
+		for _, name in { "Floor", "Min", "MaskFloor", "Ember" } do
+			assert(hi[name] <= lo[name], what .. name .. ": over " .. names[k - 1] .. "'s")
+		end
 	end
-	assert(H.PeakFlash <= 1 and H.PeakHold >= 1 and H.BuildSpeed >= 1,
-		"Kit.ClubLife.Rave.Halo: PeakFlash over full, or PeakHold or BuildSpeed under 1")
+	local rave = H.Levels.Rave
+	assert(H.Levels.Club.Tempo == rave.Tempo / 2, "Kit.ClubLife.Rave.Halo.Levels.Club.Tempo: not half Rave's")
+	assert(H.Levels.Event.Tempo == rave.Tempo * 2, "Kit.ClubLife.Rave.Halo.Levels.Event.Tempo: not double Rave's")
+	for level, L in H.Levels do
+		local what = "Kit.ClubLife.Rave.Halo.Levels." .. level .. "."
+		for _, name in { "Lift", "Floor", "Min", "MaskFloor", "Pump", "Flash", "PeakFlash", "Ember", "VioletBase",
+			"VioletCrest", "EmberViolet" } do
+			assert(L[name] >= 0 and L[name] <= 1, what .. name .. ": not 0..1")
+		end
+		assert(L.PeakFlash >= L.Flash, what .. "PeakFlash: under its Flash")
+	end
+	assert(H.PeakHold >= 1, "Kit.ClubLife.Rave.Halo.PeakHold: a peak's flash shorter than a drop's")
+	assert(H.StrobeOn > 0 and H.StrobeOn < 1, "Kit.ClubLife.Rave.Halo.StrobeOn: not a share of a beat")
 end
 
 -- The passenger lifts (phase 5o, docs/detail-notes/5o/lifts.md): six cars in two banks of three behind the lift
