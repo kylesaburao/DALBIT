@@ -259,13 +259,14 @@ function Runs.cartCanopy()
 end
 
 -- The canopy's valances: one under each eave's edge, FABRIC_T thick and CART_VALANCE_H deep, its outer face on the
--- canopy's lower outer corner and its top reaching the canopy's underside across its thickness; as plan boxes
--- { x0, y0, z0, x1, y1, z1 }.
+-- canopy's lower outer corner and its top reaching the canopy's underside across its thickness, its ends COPLANAR_SET
+-- short of the canopy's gable edges (its top meets the canopy there, so flush ends would share their faces); as plan
+-- boxes { x0, y0, z0, x1, y1, z1 }.
 function Runs.cartValances()
 	local spec, a = Runs.cartCanopy()
 	local t = D.FABRIC_T
 	local pts = spec.points
-	local yd = spec.section.depth / 2
+	local yd = spec.section.depth / 2 - D.COPLANAR_SET
 	local out = {}
 	for _, e in { { pts[1], -1 }, { pts[#pts], 1 } } do
 		local p, s = e[1], e[2]
