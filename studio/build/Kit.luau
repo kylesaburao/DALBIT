@@ -10100,4 +10100,131 @@ do
 	U.NetGrace = U.NetRiseMax + U.NetLatency
 end
 
+-- ======================================================================================================
+-- Party seating and private-room booking (brief 29; 6c-design decisions 32-33, the user's): the host desk's TABLE FOR N
+-- for a party or friends arriving together, the host's lead to a held table, JOIN MY TABLE, and the DESK panel booking
+-- a lower private room. ServerScriptService.DalbitNpcs.HostDesk (the API builder5's player host builds on) and its pure
+-- rules HostRules; the clients ReplicatedStorage.DalbitNpcs.PartyHud and DeskPanel, ReplicatedStorage.DalbitFood.
+-- PartyClient (the MENU panel's JOIN chip). A table held for players (a party on its way, an invitee, a booking) is held
+-- in Claims by an owner HostRules marks as a player hold: NPC parties skip it (SeatGroups.view counts the seat taken)
+-- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
+-- a door plate's readable minimum line for a long name (one line, shrunk to this, then cut): three quarters of the
+-- plates' SIGN_LINE, still read from the corridor (the user accepted the share, DECISIONS b29-plates-4); the one source
+-- the plates' build and HostDesk read
+Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
+Kit.Party = {
+	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)
+	-- the desk: the reservation tablet the Build lays on the host desk (Build/Hall's deskProps: the chunk and the part's
+	-- names); HostDesk puts an Attachment (DeskPoint, tagged DeskTag for the clients) at it, or at the desk's top over
+	-- Plan.HOST_DESK's middle when the tablet is not there
+	DeskChunk = "HostDeskTop",
+	DeskTablet = "Tablet",
+	DeskPoint = "HostDeskPoint",
+	DeskTag = "DalbitHostDesk",
+	-- studs (flat) from the desk point within which a player is at the desk: half the hall the host greets in
+	-- (Kit.Npc.GreetReach), the stretch of floor in front of the desk where a party gathers
+	DeskReach = Kit.Npc.GreetReach / 2,
+	-- a group (decision 32): players at the desk who share a Roblox party (Player.PartyId), or friends
+	-- (Player:IsFriendsWith) who reached the desk within Window seconds of each other; a chain of such pairs is one group
+	Window = 20,                -- seconds: friends walking in together, the last a few steps behind the first
+	MinGroup = 2,               -- a group is two or more: a player alone sits where they like
+	FriendRetry = 30,           -- seconds before a failed IsFriendsWith is asked again (a pair is not friends till then)
+	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in the desk point; its own key, so it
+	-- stands beside the desk tablet's DESK prompt (both AlwaysShow)
+	TablePrompt = "TablePrompt",
+	TableFormat = "TABLE FOR %d",
+	TableKey = "F",             -- an Enum.KeyCode name: the desk's DESK prompt keeps the default E
+	TableGamepad = "ButtonY",   -- an Enum.KeyCode name: the gamepad's, beside ButtonX's DESK
+	-- the desk tablet's prompt: the DESK panel, or builder5's HOST panel for a player host on shift (HostDesk.isHost)
+	DeskPrompt = "DeskPrompt",
+	DeskAction = "DESK",
+	PromptDistance = Kit.Seats.Distance, -- studs: reached from in front of the desk, as a seat's prompt from its aisle
+	PromptReach = Kit.Seats.Reach,       -- studs the server allows past it on a press
+	-- the player attributes HostDesk sets (their client reads them)
+	OfferAttribute = "TableFor",   -- the group's size N while the player may ask for a table, else nil
+	WaitAttribute = "TableWait",   -- true while their request waits for a table
+	LedAttribute = "LedTable",     -- the grill key held for them while the hold lasts (Setting.assigned counts it)
+	-- the requests and the holds
+	RequestTimeout = 180,       -- seconds a request waits for a free table before it is dropped (the prompt comes back)
+	ArriveTimeout = 120,        -- seconds a held table waits for its party's first sit: a walk down the stair and back
+	-- the lead (Life's host): only to a table on the host's own floor, within half a storey of the desk; a table on
+	-- the other floor is sent (the party walks, the marker on the table)
+	LeadRise = (Plan.Z_MAIN - Plan.Z_LOWER) / 2,
+	LeadPause = Kit.Npc.GreetTime, -- seconds the host stands at the table, a gesture's length, before walking back
+	-- the client's marker over the held table (an invitee's: over their seat), PlaceClient's label look
+	MarkerText = "YOUR TABLE",
+	MarkerSeatText = "YOUR SEAT",
+	MarkerLift = Kit.Food.Place.DiscLift, -- studs over the grill (or the seat): about a seated diner's head
+	MarkerWidth = Kit.Food.Place.LabelWidth,
+	MarkerHeight = Kit.Food.Place.LabelHeight,
+	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
+	JoinTitle = "INVITE TO YOUR TABLE",
+	CancelText = "CANCEL",
+	NoPlayersText = "NO ONE ELSE IS HERE",
+	PickerRows = 5,             -- player rows shown before the list scrolls
+	InviteFormat = "%s INVITES YOU TO %s",
+	InviteTable = "THEIR TABLE", -- the table's words when it carries no number
+	JoinText = "JOIN",
+	NotNowText = "NOT NOW",
+	CardTimeout = Kit.Food.Place.CardTimeout, -- seconds the card waits: as the switch card, then NOT NOW
+	-- px at ReferenceHeight from the screen's bottom to the invitee's card: over PlaceClient's switch card (CardBottom,
+	-- one card of a line and a chip row tall) and a SectionGap, so the two never overlap; the picker keeps CardBottom
+	InviteBottom = Kit.Food.Place.CardBottom + 2 * Kit.Display.PanelPadding + Kit.Display.LabelHeight
+		+ Kit.Display.SectionGap + Kit.Display.ChipHeight + Kit.Display.SectionGap,
+	InviteGap = 5,              -- seconds between one player's invites: a press per invite, never a spam of cards
+	-- the remote: ReplicatedStorage.DalbitFood.<Kit.Food.Eat.RemotesName>.<Remote>; client to server ("table"),
+	-- ("book", room), ("release"), ("invite", userId), ("join", id), ("decline", id); server to client ("desk"),
+	-- ("lead", key, point, words) or ("lead"), ("invite", id, words)
+	Remote = "Party",
+	-- the command bar's bridge (a command-bar require is not the game's HostDesk): a BindableFunction in
+	-- ServerStorage.<ServerFolder>, Invoke(name, ...) runs HostDesk.CALLS[name]
+	ServerFolder = "DalbitHost",
+	CallName = "HostCall",
+	-- private rooms (decision 33): the four north rooms and the soban room (west room 2, Plan.WEST_PLATFORM_ROOM); a
+	-- room's grill tables are those whose grill stands in its plan rect on the lower floor; Screens names its front's
+	-- screens chunk (Build's Zones.Lower.Rooms), Out the plan direction from the room to the corridor
+	RoomsConfig = "Rooms",      -- the Configuration under ReplicatedStorage.DalbitFood: per room id the booker's
+	                            -- DisplayName ("" free) and <id>By their UserId (0 free)
+	ByAttribute = "%sBy",
+	DeskTitle = "PRIVATE ROOMS",
+	FreeText = "FREE",
+	BookedText = "BOOKED",
+	BookText = "BOOK",
+	ReleaseText = "RELEASE",
+	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
+	-- the occupancy glow (DECISIONS LS12): a booked room's screen fabric lit warm by an existing fixture type on each
+	-- ScreenFabric and LeafFabric part, shining toward the corridor; destroyed on release (nothing else is touched)
+	GlowParts = { ScreenFabric = true, LeafFabric = true },
+	GlowLight = "CaseGlow",     -- Kit.Light's: a short, shadowless warm glow (Kit.LightColor), no new light value
+	GlowName = "BookedGlow",
+	-- the brass door plates (Build parts; north room 4 has one per doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
+	-- SurfaceGui on its face toward the corridor, one line in LabelFont in the signs' dark-stone lettering, Margin in
+	-- from every edge, Line high; a name too wide shrinks to MinLine, then is cut, with no ellipsis (DECISIONS
+	-- b29-plates-4, the user); none while free
+	Plate = {
+		Tag = "DalbitDoorPlate",
+		RoomAttribute = "Room",
+		GuiName = "BookedName",
+		Pps = Kit.Detail.WORDMARK_PPS,  -- the signs' pixels per stud
+		Margin = Kit.Detail.SIGN_MARGIN,
+		Line = Kit.Detail.SIGN_LINE,             -- the house plates' line height
+		MinLine = Kit.Detail.DOOR_PLATE_MIN_LINE, -- the readable minimum a long name shrinks to
+		Color = Kit.Finish.SignText[2],
+		Light = Kit.Detail.WORDMARK_LIGHT,
+	},
+}
+do
+	local P = Kit.Party
+	P.Rooms = {}
+	for i, r in Plan.NORTH_ROOMS do
+		table.insert(P.Rooms, { id = "North" .. i, name = "ROOM " .. i, rect = { r[1], Plan.NORTH_ROOM_Y, r[2], Plan.PLATE },
+			screens = "NorthRoom" .. i .. "_Screens", out = { 0, -1 } })
+	end
+	local w = Plan.WEST_PLATFORM_ROOM + 1
+	local r = Plan.WEST_ROOMS[w]
+	table.insert(P.Rooms, { id = "West" .. w, name = "SOBAN ROOM", rect = { 0, r[1], Plan.WEST_ROOM_X, r[2] },
+		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
+	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
+end
+
 return Kit
