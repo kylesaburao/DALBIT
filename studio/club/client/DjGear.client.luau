@@ -217,10 +217,11 @@ local mixes: { DjPlan.Mixed } = {} -- the latest mixes first
 local MIXES_KEPT = 2 -- the mix into the playing track and the one coming
 -- returns the plan (the mix, builds and drops: the upcoming DJ's prep yields to these) and what the deck DJ shows
 -- (those and the idle chain under them)
-local function deckPlan(m: Music?): ({ DjPlan.Step }, { DjPlan.Step })
+local function deckPlan(m: Music?): ({ DjPlan.Step }, { DjPlan.Step }, boolean)
 	if not m or m.paused then
-		return {}, {}
+		return {}, {}, false
 	end
+	local fresh = false
 	local onAir = DjPlan.onAirFor(mixes, m.start, a("DjOnAir"), a("SeekJump"))
 	local into = DjPlan.intoFor(mixes, m.nextStart, onAir, PLAYERS)
 	local mixEnd = a("DjMixEnd")
@@ -228,7 +229,7 @@ local function deckPlan(m: Music?): ({ DjPlan.Step }, { DjPlan.Step })
 	local key = table.concat({ m.key or "", tostring(m.start), tostring(m.nextStart), onAir, into,
 		tostring(mixEnd), tostring(hyped), tostring(company) }, "|")
 	if key ~= planKey then
-		planKey = key
+		planKey, fresh = key, true
 		if m.key ~= planTrack then
 			planTrack = m.key
 			table.clear(skipped) -- a step's key carries its start, so the skips of one track never match another's
@@ -268,7 +269,7 @@ local function deckPlan(m: Music?): ({ DjPlan.Step }, { DjPlan.Step })
 			table.insert(shown, x)
 		end
 	end
-	return plan, shown
+	return plan, shown, fresh
 end
 
 -- the DJ models: the deck DJ and the upcoming one, found every GearScan seconds
@@ -310,7 +311,18 @@ RunService.Heartbeat:Connect(function()
 	end
 	local now = workspace:GetServerTimeNow()
 	local m = readMusic()
-	local steps, all = deckPlan(m)
+	local steps, all, fresh = deckPlan(m)
+	-- a new plan: a one-shot it no longer has fades out (a held drop action across a skip)
+	local held = deckDj and showing[deckDj]
+	if fresh and held and not held.loop then
+		local kept = false
+		for _, x in all do
+			kept = kept or held.key == x.name .. "@" .. x.start
+		end
+		if not kept then
+			stop(deckDj :: Model)
+		end
+	end
 	if deckDj then
 		local step, elapsed = DjPlan.at(all, now)
 		if not (step and showStep(deckDj, step, elapsed, m)) then

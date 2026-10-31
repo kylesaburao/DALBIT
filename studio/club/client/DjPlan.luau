@@ -41,6 +41,8 @@
 --                                       -- first step, outside every build and cfg.dropClear beats off every drop; nil
 --                                       -- when none fits. s as idle's
 --   DjPlan.deck(s)                      -- every step of the deck DJ's plan, from s: nextStart, trackStart, mixEnd,
+--                                       -- (a drop action reaching the next mix's CUE or PLAY is cut at it: a skip's
+--                                       -- PLAY always plays, on time)
 --                                       -- onAir, into (the next mix's player, DjPlan.intoFor), key, cues (ClubCues.parse's), times, cfg; nil fields leave their part out
 --   DjPlan.onAirFor(mixes, trackStart, onAir, tolerance) -- the player on air for a plan: the one a mix played into
 --                                       -- (mixes: { { into, start } }, remembered from the plans made with each
@@ -55,7 +57,8 @@
 --   DjPlan.at(steps, now)               -- the step to show at now (the highest priority among those covering now,
 --                                       -- the earliest start on a tie) and the seconds into it, or nil
 --   DjPlan.late(step, elapsed, cfg)     -- whether a one-shot first reached `elapsed` seconds in is skipped: past its
---                                       -- hit, or with no hit past cfg.lateShare of its length; a loop never is
+--                                       -- hit, or with no hit past cfg.lateShare of its length; a loop never is, nor a
+--                                       -- kept step (the mix's CUE and PLAY: they start that far in, never dropped)
 --   DjPlan.busy(steps, control, now)    -- whether the deck DJ holds `control` at now
 --   DjPlan.prep(s)                      -- the upcoming B2B DJ's prep at now from its side (1 south, 2 north): never
 --                                       -- the on-air player nor any control the deck DJ holds; south: player A, else
@@ -83,6 +86,7 @@ export type Step = {
 	prio: number,
 	control: string?,
 	entry: string?, -- an idle step's cfg.idle entry
+	keep: boolean?, -- never skipped late (the mix's CUE and PLAY)
 }
 export type Cfg = {
 	stepGap: number,
@@ -117,6 +121,7 @@ local BEFORE = {
 	{ "DjgCue", PLAYER },
 }
 local PLAY, NUDGE = "DjgPlay", "DjgNudge"
+local KEPT = { DjgCue = true, [PLAY] = true } -- the mix's steps never skipped late
 local BLEND = { "DjgFader", "DjgEqSwap" }
 local FILTER = "DjgFilter"
 local SLAM = "DjgDropSlam" -- the drop action on PLAY, the incoming player's
@@ -153,6 +158,9 @@ end
 function DjPlan.mix(nextStart: number, incoming: string, times: Times, cfg: Cfg): { Step }
 	local out = {}
 	local play = step(times, PLAY, incoming, nil, DjPlan.PRIO.mix, incoming)
+	if play then
+		play.keep = true
+	end
 	-- the chain's next start: PLAY's, or the start itself when PLAY is missing
 	local nextAt = nextStart
 	if play then
@@ -166,6 +174,7 @@ function DjPlan.mix(nextStart: number, incoming: string, times: Times, cfg: Cfg)
 			held)
 		if s then
 			s.start = nextAt - cfg.stepGap - s.length
+			s.keep = KEPT[name]
 			nextAt = s.start
 			table.insert(out, 1, s)
 		end
@@ -292,8 +301,15 @@ function DjPlan.deck(s: DeckState): { Step }
 		add(DjPlan.blend(from + s.cfg.stepGap, s.mixEnd, intoAir, s.times, s.cfg))
 	end
 	-- the next mix, its PLAY on nextStart, into s.into (the player not on air when not given)
+	-- the next mix's first kept step (CUE, else PLAY): no drop action reaches past it
+	local guard = math.huge
 	if s.nextStart then
-		add(DjPlan.mix(s.nextStart, s.into or DjPlan.other(s.players, s.onAir), s.times, s.cfg))
+		for _, x in DjPlan.mix(s.nextStart, s.into or DjPlan.other(s.players, s.onAir), s.times, s.cfg) do
+			table.insert(out, x)
+			if x.keep then
+				guard = math.min(guard, x.start)
+			end
+		end
 	end
 	if s.trackStart and s.key then
 		add(DjPlan.builds(s.cues, s.trackStart, s.times))
@@ -301,7 +317,8 @@ function DjPlan.deck(s: DeckState): { Step }
 			if c.kind == "drop" then
 				local d = DjPlan.drop(s.key, s.trackStart + c.t, c.peak == true, DjPlan.other(s.players, s.onAir),
 					s.times, s.cfg)
-				if d then
+				if d and d.start < guard then
+					d.length = math.min(d.length, guard - d.start)
 					table.insert(out, d)
 				end
 			end
@@ -549,7 +566,7 @@ function DjPlan.at(steps: { Step }, now: number): (Step?, number)
 end
 
 function DjPlan.late(s: Step, elapsed: number, cfg: Cfg): boolean
-	if s.loop then
+	if s.loop or s.keep then
 		return false
 	end
 	return elapsed > (s.hit or cfg.lateShare * s.length)
