@@ -36,6 +36,21 @@
 --   HouseRules.visits(open, sitting)   -- the tables a player sat down at since the last call, and those they left:
 --       started, ended (lists of keys, sorted); open (a set) is updated to sitting
 --   HouseRules.floorAt(z, floors)      -- the key of the floor (floors = { [key] = { z = height } }) nearest height z
+--   HouseRules.floorNear(z, floors, band) -- floorAt's key when height z is within band of that floor, else nil (a body
+--       off every floor: fallen out of the house)
+--   HouseRules.unblock(inDoor, aboard) -- a boarding guest as its party's hold on the lift's doors ends: nil when it
+--       does not hold the doors (inDoor: Lifts' door-line test), else where it is set so no NPC holds them on: "Cab"
+--       (its spot in the car) when its party counts it aboard, "Lobby" (its lobby point) when it is a straggler
+--   HouseRules.retryWait(tries, elapsed, cfg) -- a walk whose tries-th try found no path, elapsed seconds after its
+--       first: the seconds to wait before the next try (cfg.BlockedTime, doubled each try, at most what is left of
+--       cfg.StuckTime), or nil once StuckTime has passed (it gives up; its caller sets the walker onto its place once)
+--   HouseRules.walkBack(off, offFor, sinceBack, cfg) -- whether a dancer off its spot walks back now: off (flat studs
+--       from it), offFor (seconds past SpotReach, nil while within it), sinceBack (seconds since its last walk back,
+--       math.huge for never). Past WalkBackReach, or past SpotReach longer than SettleTime + DriftTimeout, at most once
+--       every BlockedTime
+--   HouseRules.lostOnReset(sinceSet, cfg) -- whether a walker whose walk gave up again, sinceSet seconds after its last
+--       reset onto the same place (math.huge for never), is lost: under StuckTime (a walk that is truly stuck takes
+--       StuckTime itself, so only a body with nowhere to walk from gives up twice that fast)
 --   HouseRules.takeLook(count, uses, rng, near) -- a look index in 1..count, or nil when count is 0: the least worn
 --       (uses[i]: how many wear look i now, nil for none), so every look is worn once before any twice; among those, the
 --       least near (near[i]: how close look i's wearers are, 0 or nil for none or far, higher nearer), so a look worn
@@ -257,6 +272,32 @@ function HouseRules.floorAt(z: number, floors: { [string]: { z: number } }): str
 	return best
 end
 
+function HouseRules.floorNear(z: number, floors: { [string]: { z: number } }, band: number): string?
+	local key = HouseRules.floorAt(z, floors)
+	if key and math.abs(z - floors[key].z) <= band then
+		return key
+	end
+	return nil
+end
+
+function HouseRules.retryWait(tries: number, elapsed: number, cfg): number?
+	local left = cfg.StuckTime - elapsed
+	if left <= 0 then
+		return nil
+	end
+	return math.min(cfg.BlockedTime * 2 ^ (tries - 1), left)
+end
+
+function HouseRules.walkBack(off: number, offFor: number?, sinceBack: number, cfg): boolean
+	local due = off > cfg.WalkBackReach
+		or (offFor ~= nil and off > cfg.SpotReach and offFor > cfg.SettleTime + cfg.DriftTimeout)
+	return due and sinceBack >= cfg.BlockedTime
+end
+
+function HouseRules.lostOnReset(sinceSet: number, cfg): boolean
+	return sinceSet < cfg.StuckTime
+end
+
 function HouseRules.addWorn(uses: { [number]: number }, worn: { [number]: number }): { [number]: number }
 	local out = table.clone(uses)
 	for i, n in worn do
@@ -367,6 +408,13 @@ function HouseRules.warm(party, now: number, cfg, rng)
 	assert(party.state == "Stay", "HouseRules.warm: the party did not reach its stay (" .. party.state .. ")")
 	local whole = party.deadline - now
 	party.deadline = now + rng:NextNumber(math.min(cfg.StartMin, whole), whole)
+end
+
+function HouseRules.unblock(inDoor: boolean, aboard: boolean): string?
+	if not inDoor then
+		return nil
+	end
+	return if aboard then "Cab" else "Lobby"
 end
 
 return HouseRules

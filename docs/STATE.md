@@ -7,17 +7,16 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 52,992 parts, 425 lights, 6,252 structural (all
-  locked), 0 unanchored, built from main e63b54b (round 3's lift halls, gate-5q-all's lift doors, the
-  VIP dance inlay; the lobby benches on the second pier and Build/Moon's jar in the lift halls and the
-  main hall); `studio/snapshots/building.sums` 53999 / 794898599.
-- **Context** `Workspace.DalbitContext`: 20,015 parts without the Sky Garden
-  (0 lights, 19,879 structural), 27,088 with it (22,745 structural, all
-  locked; 4,343 not structural, none locked). No `.sums` for the 5o context.
-- **District** `Workspace.DalbitDistrict`: 69,914 parts, 422 lights, 56,859
-  structural (all locked), 13,055 not structural (none locked), 78 seats, 2
-  scripts, 63 audio players.
-- **Whole place**: 155,350 of the 250,000 cap (2026-10-30, with the 5g ceiling).
+- **Building** `Workspace.Dalbit.Building`: 52,996 parts, 425 lights, 6,252 structural (all
+  locked), 46,744 not structural (none locked), 0 unanchored, built from main 6a15e74 (the moons'
+  bezel on Build/Moon's jars in the lift halls and the main hall); `studio/snapshots/building.sums`
+  54003 / 101920988.
+- **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
+  32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
+- **District** `Workspace.DalbitDistrict`: 103,262 parts, 484 lights, 65,201 structural (all locked),
+  38,061 not structural (none locked), 0 unanchored, 570 seats, 2 scripts, 63 audio players, built
+  from main 6a15e74 (walk-room's street pieces, G's moon bezel).
+- **Whole place**: 194,903 of the 250,000 cap (2026-10-30, the moon bezel pass).
 - **Slice** (`Build.slice`, unparented): 545 / 227674723, 536 parts
   (`studio/snapshots/vertical-slice.sums`).
 - **Plan checks** (`render_plan.py`, 2026-10-30): column clearance 2637 pairs,

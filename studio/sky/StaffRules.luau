@@ -22,6 +22,26 @@
 --                                           -- what to keep: on, E's sky and crowd, the party lists and the club's
 --                                           -- event, keeping a copy of state; off, what was kept, keeping nothing.
 --                                           -- nil when it already is as wanted.
+--   StaffRules.refused(attribute, mode, N)  -- N.LockReason when a staff request for `attribute` is refused: an event
+--                                           -- night's own event is on (mode.source AUTO) and the attribute is one of
+--                                           -- N.Locks (Kit.Atmosphere.EventNights); nil when it may go ahead
+--   StaffRules.staffEvent(want, mode, state, E, party)
+--                                           -- a staff event request as StaffRules.event, on the event's mode
+--                                           -- ({ kept, source, night }): source STAFF while it is on. Returns what to
+--                                           -- put in force (nil for nothing) and the new mode; nothing while locked.
+--   StaffRules.staffCrowd(level, mode)      -- a staff crowd level on the event's mode: false while locked (nothing
+--                                           -- changes); else true, StaffRules.crowd's state to put in force (nil:
+--                                           -- only the crowd changes) and the new mode
+--   StaffRules.nightEvent(night, mode, state, E, party)
+--                                           -- the clock's step on the night (NightCount.night: { number, event,
+--                                           -- dark }): at an event night's dusk (dark, its number not yet taken) the
+--                                           -- event goes on as AUTO, through StaffRules.event but with the sky left
+--                                           -- as it is, or a staff event already on is taken over (its kept state
+--                                           -- kept, the party put back in force); when the sky leaves that night (its
+--                                           -- dawn, or a jump into the day) an AUTO event ends, putting back what it
+--                                           -- kept but the sky, which stays as it is. Returns what to put in force (or
+--                                           -- nil), the new mode, and true at the dusk (the banner's time). A STAFF
+--                                           -- event started on another night is never ended here.
 -- ModuleScript at ServerScriptService.DalbitSky.StaffRules. Mirror of studio/sky/StaffRules.luau in the project folder.
 local StaffRules = {}
 
@@ -167,6 +187,59 @@ function StaffRules.crowd(level: string, kept: State?): (State?, State?)
 	local restore = copy(kept)
 	restore.crowd = level
 	return restore, nil
+end
+
+-- who started the event mode while it is on (the mode's source)
+StaffRules.AUTO, StaffRules.STAFF = "Auto", "Staff"
+local AUTO, STAFF = StaffRules.AUTO, StaffRules.STAFF
+
+export type Night = { number: number, event: boolean, dark: boolean }
+export type Mode = { kept: State?, source: string?, night: number? }
+
+function StaffRules.refused(attribute: string, mode: Mode, N: { Locks: { string }, LockReason: string }): string?
+	if mode.source == AUTO and table.find(N.Locks, attribute) then
+		return N.LockReason
+	end
+	return nil
+end
+
+function StaffRules.staffEvent(want: boolean, mode: Mode, state: State, E: { sky: string, crowd: string },
+	party: { [string]: { string } }): (State?, Mode)
+	if mode.source == AUTO then
+		return nil, mode -- locked
+	end
+	local target, kept = StaffRules.event(want, state, mode.kept, E, party)
+	if not target then
+		return nil, mode
+	end
+	return target, { kept = kept, source = if kept then STAFF else nil, night = mode.night }
+end
+
+function StaffRules.staffCrowd(level: string, mode: Mode): (boolean, State?, Mode)
+	if mode.source == AUTO then
+		return false, nil, mode -- locked
+	end
+	local restore, kept = StaffRules.crowd(level, mode.kept)
+	if not restore then
+		return true, nil, mode
+	end
+	return true, restore, { kept = kept, source = nil, night = mode.night }
+end
+
+function StaffRules.nightEvent(night: Night, mode: Mode, state: State, E: { sky: string, crowd: string },
+	party: { [string]: { string } }): (State?, Mode, boolean)
+	if mode.source == AUTO and not (night.dark and night.number == mode.night) then
+		-- the dawn: what was kept, but the sky as it is (the sky's own move ended the night)
+		local back = copy(mode.kept :: State)
+		back.sky = state.sky
+		return back, { kept = nil, source = nil, night = mode.night }, false
+	end
+	if night.dark and night.event and night.number ~= mode.night then
+		-- the dusk: the event's state with the sky as it is; a staff event's kept state carries on
+		local target, kept = StaffRules.event(true, state, nil, { sky = state.sky :: string, crowd = E.crowd }, party)
+		return target, { kept = mode.kept or kept, source = AUTO, night = night.number }, true
+	end
+	return nil, mode, false
 end
 
 return StaffRules
