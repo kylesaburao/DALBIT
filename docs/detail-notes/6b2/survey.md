@@ -52,3 +52,35 @@ L = studio/npc/Life.server.luau, K = studio/build/Kit.luau.
 - Looks: HouseLooks.build (HouseLooks.luau:36) -> NpcLooks.build (NpcLooks.luau:247) ->
   Garments.dress; pools in HouseLookData.luau; the look-check (ROADMAP.md:53, DECISIONS
   1412, 1550-1553), deny-list tests studio/npc/tests/lookrules.luau.
+
+## The Sky Garden's 181 service door and the jeongja (decisions 18, 27, 60)
+
+studio/context/skygarden_plan.py; heights over the 181 floor (RISER 1).
+- A closed west service door already exists at 181: Core.floor (Core.luau:156-196) always
+  builds ServiceLiftDoor; SkyGarden.luau:99-111 passes face "west" and
+  SG.CORE181.service = {152, 160} (skygarden_plan.py:51, SVC_DOOR from SVC_DOOR_MAIN;
+  exported :1470). So 181's face is west, as 151's.
+- Outside it, a level-0 moss bed (38, 94, 44, 229), 6 deep, not walkable; beyond it the
+  observation deck DECK (1, 1, 38, 239) at level 1 (lines 94, 101-102), walkable at width 8;
+  the deck strip x 28.3-38 by the door is 9.7 clear (the west column's ring ends at 28.3);
+  a bench (11.8-14.2, 152.5-162.5) and a telescope (4, 145) clear of it.
+- The north face is blocked by terrace fill and beds (T1 at level 2, T2 at 4): not usable.
+- Needed: a paved pad ("service door", (38, 152, 44, 160), 0, "walk") in `walks()`
+  (lines 333-359), one riser to the deck; a walk target ("service door", 40, 156) in
+  `check_walk()`'s targets (1184-1194). `floor_obstacles()` (283-287) cuts the bed round
+  every level-0 walk. The pad is exactly 8 wide: the check passes a corridor of exactly 2r.
+- Walkability: `walk_grid()` (1081-1106), 0.5-stud grid; `check_walk()` (1130-1211) floods
+  from the core's south door, one riser a move; obstacles `obstacles_mask` (1040-1065).
+- The jeongja: PAV (136, 56) (line 151); plinth (124, 44, 148, 68) at level 1, maru
+  (130, 50, 142, 62) at level 2; the 4 x 4 tea table at (136, 56), top 1.4 over the maru
+  (TEA line 170; SkyGarden.luau:385-393); the railing's 4-wide west entry x 130.8,
+  y 54-58 (1073-1078).
+- Route from the lobby: core door x 62-74 -> axis walk (60, 94, 76, 116) -> garden walk
+  (38, 82, 229, 94) -> pool landing (62, 74, 74, 82) at level 1 -> 11 stepping stones ->
+  the plinth's west face at y 56 -> the maru entry -> the table. From the service door:
+  pad -> deck south to the garden walk -> the same.
+- Stones: 4.67-5.36 across, gaps 0.18-0.44, sharp turns at the first (yaw -89 to -29);
+  checked only as a chain (narrowest >= 4, gaps <= 1). A tray-carrying NPC barely fits; the
+  entry is about 3.7 clear inside the railing; the west floor cushion (x about 131-133.4,
+  y 54.8-57.2) sits in the entry line and is not in the obstacle mask. The pool is wadeable
+  (water 0.6 deep, the Water part decor).
