@@ -876,9 +876,14 @@ local function handover(to)
 	if gen ~= eventGen then
 		return -- the event changed under it (eventEnded takes over)
 	end
+	-- a trading outgoing DJ waits on the lane for the trader to clear the back line, then steps forward
+	local outPts = { djSpot({ line, deck[2] }), djSpot({ line, into[2] }) }
+	if not trader then
+		table.insert(outPts, djSpot(into))
+	end
 	local walks = {
 		{ inc, { djSpot(wait), djSpot(deck) }, boothFacing },
-		{ out, { djSpot({ line, deck[2] }), djSpot({ line, into[2] }), djSpot(into) }, boothFacing },
+		{ out, outPts, boothFacing },
 	}
 	if trader then
 		local from, to2 = B.Wait[slots[up]], B.Wait[after[up]]
@@ -888,6 +893,12 @@ local function handover(to)
 	djWalks(walks)
 	if gen ~= eventGen then
 		return
+	end
+	if trader then
+		djWalk(out, { djSpot({ line, into[2] }), djSpot(into) }, boothFacing)
+		if gen ~= eventGen then
+			return
+		end
 	end
 	setRole(inc, PRIMARY)
 	setRole(out, HYPE)

@@ -21,7 +21,7 @@
 -- Tag and Tolerance for the clients.
 -- The staff's controls (phase 5q, the STAFF panel's MUSIC and /music, through ServerScriptService.DalbitSky.Sky;
 -- README section 14) and the phase 6 DJ: skip(zone) starts the next track one reach after it loads; pick(zone, key)
--- plays the asset `key` so and carries on with the shuffle after it; pause(zone) holds the track where it is: the player's PausedAt
+-- plays the asset `key` the same way and carries on with the shuffle after it; pause(zone) holds the track where it is: the player's PausedAt
 -- attribute is set to the seconds reached (ReplicatedStorage.DalbitSound.Transport) and then it stops, so every
 -- client holds its copy there, and the next track's preload is called off; resume(zone) carries on from PausedAt:
 -- TrackStart is set that far before now, PausedAt cleared and the player started, and the next track is loaded on
