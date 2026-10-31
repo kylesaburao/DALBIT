@@ -1,19 +1,21 @@
--- Offline tests of the lift halls' waiting spots (brief 24 item 6) on the real Plan, Kit and Circulation: in every
--- lift hall (G, 150, 151, 181) HouseRules.liftHall reads what the build lays out there and HouseRules.lobbySpots
--- (Kit.Npc.Waiting) gives each lift door its spots. Checked: every door has spots, or (its wall leaving none beside
--- it) a neighbour's for its party; they spread along the hall about Waiting.Gap apart on each free stretch (never
--- closer); each stands Waiting.Back from its door wall (a bench's depth plus Clear where
--- the hall has benches between its doors), beside the door openings and inside none of their spans, faces its own
--- door's middle and is nearest that door along the wall; none stands within Waiting.Clear of a call panel's or the
--- directory board's span, a piece in the hall (the benches, console, planters, the spawn pad), the staff teleport's landing or the hall's end
--- walls, nor in the middle walking line (the core door's span); every spot lies in Kit.Npc.Waiting.Zones with its
--- clearance; and a piece added to a hall (a vitrine) takes the spots near it away. Plan, Kit, Circulation and Stair
+-- Offline tests of the lift halls' waiting spots (brief 24 items 6 and 8) on the real Plan, Kit and Circulation: in
+-- every lift hall (G, 150, 151, 181) HouseRules.liftHall reads what the build lays out there and
+-- HouseRules.lobbySpots (Kit.Npc.Waiting) flanks each lift door. Checked per door: two spots, less any within
+-- Waiting.Clear of a piece in the hall (the benches, console, planters, the spawn pad, the staff teleport's landing)
+-- or the hall's end walls (worked here, so a missing one is explained); each Waiting.Back from its door wall, facing
+-- its opening's middle, its centre on a jamb line or moved toward the middle just clear of a sign, within the
+-- opening's span, its body (Waiting.Body each side) in front of no call panel or directory board (their spans worked
+-- here from LiftBuild's rules, not from hall.panels), out of the middle walking line (the core door's span) and in
+-- Kit.Npc.Waiting.Zones with its clearance; the riders' middle lane between a door's two waiters (the opening less a
+-- body, narrower where a jamb moved; LANE lines print the narrowed ones); and a piece added to a hall (a vitrine)
+-- takes the spots near it away, each door keeping what it can. Plan, Kit, Circulation and Stair
 -- are passed in as source text and loaded in a shim environment (as studio/gates/tests/circulation_joints_test.luau's).
 -- Run from the repo root:
 --   luau studio/npc/tests/waiting.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
 --     "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
--- A fifth argument "plot" also prints each spot as a SPOT line (floor, door, x, y, toward x, toward y) and each
--- obstacle as PIECE and PANEL lines, for a plot. Prints one line per check and "ALL PASS" or the failures; errors on a
+-- A fifth argument "plot" also prints each spot as a SPOT line (floor, door, x, y, toward x, toward y), each door's
+-- lane as a LANE line (floor, door, width) and each obstacle as PIECE and PANEL lines, for a plot; SPOTS lines (floor,
+-- count) always print. Prints one line per check and "ALL PASS" or the failures; errors on a
 -- failure.
 local planSrc, kitSrc, circSrc, stairSrc, mode = ...
 assert(planSrc and kitSrc and circSrc and stairSrc, "pass Plan, Kit, Circulation and Stair source (see the header)")
@@ -91,26 +93,118 @@ local doors = Lifts.doors(Plan)
 local halls = { L.STREET, L.LOWER, L.MAIN, L.GARDEN }
 check(#doors == #L.Banks * Plan.LIFTS_PER_BANK, string.format("%d lift doors, door i car i's", #doors))
 
-for _, key in halls do
-	local hall = HouseRules.liftHall(Plan, key, Kit, doors, Lifts.at, Circulation.lobbyPieces)
-	local byDoor = HouseRules.lobbySpots(hall, W)
-	local all = {}
-	for i, d in doors do
-		local list = byDoor[i].spots
-		-- a door whose wall leaves no room beside it (the main floor's north west door: the directory board's span and
-		-- the console in the corner) has none of its own; a party waiting for its car takes the nearest door's
-		local fallback = HouseRules.waitSpots(byDoor, i, 1, nil, function()
-			return true
-		end)
-		check(#list > 0 or (#fallback == 1 and #byDoor[fallback[1].door].spots > 0),
-			string.format("%s door %d (car %s): %d spots, else a neighbour's", key, i, i, #list))
-		for k, s in list do
-			table.insert(all, { door = i, k = k, s = s, d = d })
-			if mode == "plot" then
-				print(string.format("SPOT %s %d %.3f %.3f %.3f %.3f", key, i, s.at[1], s.at[2], s.toward[1], s.toward[2]))
+-- the signs on the door walls, worked from LiftBuild's own rules (not from hall.panels): each bank's call panel centred
+-- between its first two doors, CallPanel.w wide (LiftBuild.landing), and the directory board between the architraves
+-- of Directory's doors Between and the next (LiftBuild's directory); each { inward, a0, a1, name }
+local signs = {}
+for b in L.Banks do
+	local d1, d2 = doors[(b - 1) * Plan.LIFTS_PER_BANK + 1], doors[(b - 1) * Plan.LIFTS_PER_BANK + 2]
+	local mid = (d1.a1 + d2.a0) / 2
+	table.insert(signs, { inward = d1.inward, a0 = mid - L.CallPanel.w / 2, a1 = mid + L.CallPanel.w / 2, name = "call panel" })
+end
+do
+	local dr = L.Directory
+	local first = (dr.Bank - 1) * Plan.LIFTS_PER_BANK + dr.Between
+	local da, db = doors[first], doors[first + 1]
+	local gap = Kit.Detail.LIFT_FRAME_W + dr.Margin
+	table.insert(signs, { inward = da.inward, a0 = da.a1 + gap, a1 = db.a0 - gap, name = "directory board" })
+end
+
+-- a jamb's spot along the wall as the user's rule places it, worked here: the jamb line, or moved toward the door's
+-- middle until the body clears every sign on its wall
+local function jambSpot(d, v, dir)
+	local moved = true
+	while moved do
+		moved = false
+		for _, sg in signs do
+			if sg.inward == d.inward and v + W.Body > sg.a0 + EPS and v - W.Body < sg.a1 - EPS then
+				v = if dir > 0 then sg.a1 + W.Body else sg.a0 - W.Body
+				moved = true
 			end
 		end
 	end
+	return v
+end
+
+for _, key in halls do
+	local hall = HouseRules.liftHall(Plan, key, Kit, doors, Lifts.at, Circulation.lobbyPieces)
+	local byDoor = HouseRules.lobbySpots(hall, W)
+	local total = 0
+	for i, d in doors do
+		local list = byDoor[i].spots
+		local tag0 = string.format("%s door %d (car %d)", key, i, i)
+		total += #list
+		-- the two flanking places, worked here, and why one may be missing: within Clear of a piece or an end wall
+		local u = d.face + d.inward * W.Back
+		local want = { jambSpot(d, d.a0, 1), jambSpot(d, d.a1, -1) }
+		local kept = {}
+		for _, v in want do
+			local p = Lifts.at(d, u, v)
+			local gap = math.min(v - hall.rect[2], hall.rect[4] - v)
+			for _, r in hall.pieces do
+				gap = math.min(gap, toRect(p, r))
+			end
+			if gap >= W.Clear - EPS then
+				table.insert(kept, v)
+			end
+		end
+		check(#list == #kept and #list >= 1, string.format("%s: %d spots (2, less any within Clear of a piece or an end wall)",
+			tag0, #list))
+		local vs = {}
+		for k, s in list do
+			local p = s.at
+			local tag = string.format("%s spot %d (%.2f, %.2f)", tag0, k, p[1], p[2])
+			local v = p[2]
+			table.insert(vs, v)
+			-- Back from its door wall, facing its opening's middle
+			check(math.abs((p[1] - d.face) * d.inward - W.Back) < EPS, tag .. ": Back from the door wall")
+			check(dist(s.toward, Lifts.at(d, d.face, d.mid)) < EPS, tag .. ": faces its opening's middle")
+			-- on a jamb line, or moved off a sign toward the middle
+			local placed = false
+			for _, w in kept do
+				placed = placed or math.abs(v - w) < EPS
+			end
+			check(placed, tag .. ": on its jamb line, or moved just clear of a sign")
+			check(v >= d.a0 - EPS and v <= d.a1 + EPS, tag .. ": within its opening's span (flanking it)")
+			-- its body in front of no sign
+			local clearOfSigns = true
+			for _, sg in signs do
+				if sg.inward == d.inward and v + W.Body > sg.a0 + EPS and v - W.Body < sg.a1 - EPS then
+					clearOfSigns = false
+				end
+			end
+			check(clearOfSigns, tag .. ": its body in front of no call panel or directory board")
+			-- out of the middle walking line, clear of the hall's pieces, its end walls and the teleport landing
+			check(p[1] <= hall.lane[1] + EPS or p[1] >= hall.lane[2] - EPS, tag .. ": out of the middle walking line")
+			local pieceGap = math.huge
+			for _, r in hall.pieces do
+				pieceGap = math.min(pieceGap, toRect(p, r))
+			end
+			check(pieceGap >= W.Clear - EPS, tag .. string.format(": %.2f clear of the hall's pieces", pieceGap))
+			check(v >= hall.rect[2] + W.Clear - EPS and v <= hall.rect[4] - W.Clear + EPS, tag .. ": clear of the end walls")
+			local tp = { L.Teleport.x, L.Teleport.y }
+			check(dist(p, tp) >= W.Clear - EPS, tag .. string.format(": %.2f from the teleport landing", dist(p, tp)))
+			local zoned = false
+			for _, z in W.Zones do
+				zoned = zoned or within({ p[1] - W.Clear, p[2] }, z) and within({ p[1] + W.Clear, p[2] }, z)
+			end
+			check(zoned, tag .. ": in Kit.Npc.Waiting.Zones with its clearance")
+			if mode == "plot" then
+				print(string.format("SPOT %s %d %.3f %.3f %.3f %.3f", key, i, p[1], p[2], s.toward[1], s.toward[2]))
+			end
+		end
+		-- the riders' lane between the two waiters: the opening less a body where neither moved, narrower where one did
+		if #vs == 2 then
+			local lane = math.abs(vs[2] - vs[1]) - 2 * W.Body
+			local full = d.a1 - d.a0 - 2 * W.Body
+			check(lane > 0 and lane <= full + EPS, string.format("%s: middle lane %.2f (the opening less a body: %.2f)",
+				tag0, lane, full))
+			if mode == "plot" or lane < full - EPS then
+				print(string.format("LANE %s %d %.3f", key, i, lane))
+			end
+		end
+	end
+	print(string.format("SPOTS %s %d", key, total))
 	if mode == "plot" then
 		for _, r in hall.pieces do
 			print(string.format("PIECE %s %.3f %.3f %.3f %.3f", key, r[1], r[2], r[3], r[4]))
@@ -119,110 +213,8 @@ for _, key in halls do
 			print(string.format("PANEL %s %.3f %.3f %.3f %d", key, p.face, p.a0, p.a1, p.inward))
 		end
 	end
-	-- spacing: never closer than Gap; spread along each wall over most of the hall's length
-	local closest = math.huge
-	for a = 1, #all do
-		for b = a + 1, #all do
-			closest = math.min(closest, dist(all[a].s.at, all[b].s.at))
-		end
-	end
-	check(closest >= W.Gap - EPS, string.format("%s: spots at least Gap (%g) apart (closest %.2f)", key, W.Gap, closest))
-	local length = hall.rect[4] - hall.rect[2]
-	-- spread along the hall: both walls' spots together over most of its length (a wall's openings, call panel and
-	-- directory board leave it room only beside some doors)
-	local lo, hi = math.huge, -math.huge
-	for _, e in all do
-		lo, hi = math.min(lo, e.s.at[2]), math.max(hi, e.s.at[2])
-	end
-	check(hi - lo >= length / 2, string.format("%s: spots spread over %.1f of the hall's %.1f", key, hi - lo, length))
-	for _, inward in { 1, -1 } do
-		local vs = {}
-		for _, e in all do
-			if e.d.inward == inward then
-				table.insert(vs, e.s.at[2])
-			end
-		end
-		table.sort(vs)
-		check(#vs > 0, string.format("%s wall %d: has spots", key, inward))
-		-- "about 3 studs apart": neighbours never closer than Gap; on one free stretch (no opening or sign between
-		-- them) less than half a Gap more than Gap apart
-		for j = 2, #vs do
-			local a, b = vs[j - 1], vs[j]
-			local between = false
-			for _, o in doors do
-				between = between or (o.inward == inward and o.a1 > a and o.a0 < b)
-			end
-			for _, pn in hall.panels do
-				between = between or (pn.inward == inward and pn.a1 > a and pn.a0 < b)
-			end
-			check(b - a >= W.Gap - EPS and (between or b - a < W.Gap * 1.5),
-				string.format("%s wall %d: neighbours %.2f apart", key, inward, b - a))
-		end
-	end
-	-- the row's step back: Back, or a bench's depth plus Clear on the halls whose layout has benches on the door walls'
-	-- piers (Circulation.lobbyPieces' benches, LOBBY_BENCH_D deep)
-	local expectBack = if Kit.LiftHall.Console[key] then math.max(W.Back, Plan.LOBBY_BENCH_D + W.Clear) else W.Back
-	for _, e in all do
-		local p, d, s = e.s.at, e.d, e.s
-		local tag = string.format("%s door %d spot %d (%.2f, %.2f)", key, e.door, e.k, p[1], p[2])
-		-- a step back from its door wall, facing its own door's middle, which is the nearest along the wall
-		local u, v = p[1], p[2]
-		local back = (u - d.face) * d.inward
-		check(math.abs(back - expectBack) < EPS, tag .. string.format(": %.2f back from the door wall (%.2f)", back,
-			expectBack))
-		-- beside the openings: no spot's centre inside a door opening's span on its wall (the riders' exit lanes)
-		local besideOk = true
-		for _, o in doors do
-			if o.inward == d.inward and v > o.a0 + EPS and v < o.a1 - EPS then
-				besideOk = false
-			end
-		end
-		check(besideOk, tag .. ": beside the openings, in none")
-		check(dist(s.toward, Lifts.at(d, d.face, d.mid)) < EPS, tag .. ": faces its door's middle")
-		local nearest = true
-		for _, o in doors do
-			if o.inward == d.inward and math.abs(v - o.mid) < math.abs(v - d.mid) - EPS then
-				nearest = false
-			end
-		end
-		check(nearest, tag .. ": its door the nearest along the wall")
-		-- never in front of a call panel
-		local panelOk = true
-		for _, pn in hall.panels do
-			if pn.inward == d.inward and v > pn.a0 - W.Clear + EPS and v < pn.a1 + W.Clear - EPS then
-				panelOk = false
-			end
-		end
-		check(panelOk, tag .. ": clear of the call panels")
-		-- never in front of the directory board: its span worked from LiftBuild's directory (the bank's doors Between
-		-- and the next, between their architraves), not from hall.panels
-		local dr = L.Directory
-		local first = (dr.Bank - 1) * Plan.LIFTS_PER_BANK + dr.Between
-		local da, db = doors[first], doors[first + 1]
-		local gap = Kit.Detail.LIFT_FRAME_W + dr.Margin
-		local b0, b1 = da.a1 + gap, db.a0 - gap
-		check(not (da.inward == d.inward and v > b0 - W.Clear + EPS and v < b1 + W.Clear - EPS),
-			tag .. string.format(": clear of the directory board (%.2f to %.2f)", b0, b1))
-		-- never in the middle walking line
-		check(u <= hall.lane[1] + EPS or u >= hall.lane[2] - EPS, tag .. ": out of the middle walking line")
-		-- clear of the hall's pieces and its end walls
-		local pieceGap = math.huge
-		for _, r in hall.pieces do
-			pieceGap = math.min(pieceGap, toRect(p, r))
-		end
-		check(pieceGap >= W.Clear - EPS, tag .. string.format(": %.2f clear of the hall's pieces", pieceGap))
-		check(v >= hall.rect[2] + W.Clear - EPS and v <= hall.rect[4] - W.Clear + EPS, tag .. ": clear of the end walls")
-		-- clear of the staff teleport's landing (Kit.Lifts.Teleport)
-		local tp = { L.Teleport.x, L.Teleport.y }
-		check(dist(p, tp) >= W.Clear - EPS, tag .. string.format(": %.2f from the teleport landing", dist(p, tp)))
-		-- inside a waiting zone
-		local zoned = false
-		for _, z in W.Zones do
-			zoned = zoned or within({ p[1] - W.Clear, p[2] }, z) and within({ p[1] + W.Clear, p[2] }, z)
-		end
-		check(zoned, tag .. ": in Kit.Npc.Waiting.Zones with its clearance")
-	end
-	-- a piece added to the hall (a vitrine in a corner) takes the spots near it away and leaves the rest
+	-- a piece added to the hall (a vitrine by the north east door) takes the spots near it away, each door keeping
+	-- what it can, and leaves the rest
 	local extra = { hall.rect[3] - W.Back, hall.rect[4] - W.Back, hall.rect[3], hall.rect[4] }
 	local withPiece = table.clone(hall)
 	withPiece.pieces = table.clone(hall.pieces)
