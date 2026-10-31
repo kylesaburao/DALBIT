@@ -5817,6 +5817,9 @@ do
 	-- server plays no DjLoop for the DJ at the deck (their hands, authored for the old spot, dip into the console's top
 	-- at the console's edge), and each client's gear layer covers the deck DJ's time (B2B.deckLoops)
 	G.Uploaded = "DjgRide"
+	-- PLACEHOLDER for the gear branch's value: studs DjgLoad's side step carries the deck DJ north, toward the laptop.
+	-- The north waiting DJ steps back to the back line for the load (DjPlan.aside), so the bodies never meet
+	G.LoadShift = 2.6
 	-- seconds a gear animation fades in or out over the server's loops: short, so a contact's frame is reached at full
 	-- weight (a reach's hit is well past it)
 	G.Fade = 0.1

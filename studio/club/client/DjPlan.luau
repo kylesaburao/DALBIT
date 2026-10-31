@@ -34,6 +34,9 @@
 --                                       -- (another instance, a Tick later) catches up; else onAir
 --   DjPlan.intoFor(mixes, nextStart, onAir, players) -- the player the next mix plays into: the one remembered for
 --                                       -- this NextStart (mixes, as onAirFor's), else the player not on air
+--   DjPlan.aside(nextStart, into, times, cfg, walk) -- when the north waiting DJ stands aside for the deck DJ's laptop
+--                                       -- load (its side step carries the deck DJ north): from `walk` seconds (its
+--                                       -- step back) before the load starts until the load ends; nil with no load
 --   DjPlan.at(steps, now)               -- the step to show at now (the highest priority among those covering now,
 --                                       -- the earliest start on a tie) and the seconds into it, or nil
 --   DjPlan.late(step, elapsed, cfg)     -- whether a one-shot first reached `elapsed` seconds in is skipped: past its
@@ -314,6 +317,15 @@ function DjPlan.intoFor(mixes: { Mixed }, nextStart: number?, onAir: string, pla
 		end
 	end
 	return DjPlan.other(players, onAir)
+end
+
+function DjPlan.aside(nextStart: number, into: string, times: Times, cfg: Cfg, walk: number): (number?, number?)
+	for _, s in DjPlan.mix(nextStart, into, times, cfg) do
+		if s.control == DjPlan.LAPTOP then
+			return s.start - walk, s.start + s.length
+		end
+	end
+	return nil, nil
 end
 
 function DjPlan.at(steps: { Step }, now: number): (Step?, number)

@@ -313,6 +313,39 @@ test("the DJ spots: at the console's edge, shoulder to shoulder, facing -x, clea
 	near(B.Clearance.DeckConsole, G.WorkClear, "the torso WorkClear off the console")
 end)
 
+test("the deck DJ's load: the north waiting DJ stands aside, so the bodies never overlap", function()
+	local B, G, C = Kit.ClubLife.B2B, Kit.ClubLife.Gear, Kit.ClubLife
+	local span, depth = B.BodySpan, B.BodyDepth
+	local north = B.Wait[2]
+	local walk = (B.Back - north[1]) / C.WalkSpeed -- as ClubLife's standAside
+	local nextStart = 1300
+	local from, to = DjPlan.aside(nextStart, "B", TIMES, CFG, walk)
+	local load = DjPlan.mix(nextStart, "B", TIMES, CFG)[1]
+	eq(load.name, "DjgLoad", "the load")
+	truthy(from and to, "a stand-aside")
+	near(from :: number, load.start - walk, "stepped back by the load's start")
+	near(to :: number, load.start + load.length, "back in once it ends")
+	-- each body facing the crowd: depth across x, span across y; the deck DJ carried LoadShift north through the load
+	local function box(x, y)
+		return { x - depth / 2, y - span / 2, x + depth / 2, y + span / 2 }
+	end
+	local function overlap(p, q)
+		return p[1] < q[3] - EPS and q[1] < p[3] - EPS and p[2] < q[4] - EPS and q[2] < p[4] - EPS
+	end
+	for k = 0, 400 do
+		local t = (from :: number) - 1 + k * ((to :: number) - (from :: number) + 2 * walk + 2) / 400
+		local shift = if t >= load.start and t < load.start + load.length then G.LoadShift else 0
+		local deck = box(B.Deck[1], B.Deck[2] + shift)
+		-- the north DJ: at its spot, stepping back over `walk`, on the back line, stepping in after `to`
+		local u = if t < from then 0 elseif t < from + walk then (t - from) / walk elseif t < to then 1
+			elseif t < to + walk then 1 - (t - to) / walk else 0
+		local nx = north[1] + (B.Back - north[1]) * u
+		truthy(not overlap(deck, box(nx, north[2])), "the bodies overlap at " .. t)
+	end
+	-- the back line is clear of the LED wall (Kit's own check)
+	truthy(B.Clearance.back >= 0, "the back line fits")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error(#failed .. " DjPlan test(s) failed: " .. table.concat(failed, "; "))
