@@ -56,13 +56,14 @@
 --   RideStart                    the hum plays; every player inside is streamed around the destination, the car
 --                                loading (Dispatch.loading) until every request has completed: it lands with its doors
 --                                shut till then, ArrivalLoadMax at most
---   RideEnd                      the car and everyone whose root is in its Cab move by the ride's height; the hum
+--   RideEnd                      the car and everyone aboard move by the ride's height; the hum
 --                                stops; the chime plays. Each player carried is remembered with their place in the
 --                                cab until the car next leaves or they step out
---   Strand                       the rider keep ran out: every player still in the Cab is set out in front of the
+--   Strand                       the rider keep ran out: every player still aboard is set out in front of the
 --                                car's doors (Lifts.front), facing into the lift hall
--- Every Scan s: who is in each Cab (occupied; whether a player is: Dispatch.aboard; each player's LiftCar attribute;
--- whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
+-- Aboard: a player any part of whom is in the car's Cab, or whose root is over the cab's floor within AboardReach
+-- (mid-jump; Lifts.aboard); an NPC whose root is in the Cab. Every Scan s: who is aboard each car (occupied; whether a
+-- player is: Dispatch.aboard; each player's LiftCar attribute; whether any NPC is) and who stands in each open or closing doorway, root outside the Cab (blocked); then the NPC
 -- tickets whose holds have ended are let go. The void net, in the same Scan: a player whose root is in a shaft
 -- (Lifts.void: in its footprint and not within its car's height over the car's floor) is set back in the cab that
 -- carried them while it still stands at that floor (a lagging client's stale position after the ride's move), else in
@@ -87,12 +88,12 @@
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
 --     once they start to close.
 --   LiftRequest (RemoteEvent): client -> server (car, action, floor), action "Floor" (with floor), "Open" or "Close";
---     honoured only while the player's root is inside that car's Cab.
+--     honoured only while the player is aboard that car.
 --   Leaves and their seam strips (tagged LeafTag): LiftCar, LiftSlide (the world offset fully open), and LiftFloor (a
 --     landing's) or LiftShut (a car's: its shut CFrame in its Cab's frame). Displays (tagged DisplayTag): LiftCar, and
 --     LiftFloor (a landing's). Held strips (tagged HeldTag): LiftCar, and LiftFloor (a landing's). Call panels (tagged
 --     CallTag): Lit.
---   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while their character's root is in a Cab (the Scan).
+--   Players: the LiftCar attribute (Kit.Lifts.PlayerAttribute) while they are aboard a car (the Scan).
 --     A player with it set is a rider: their client turns every call panel's prompt off, and the server ignores a call
 --     panel triggered by them. The NPCs' tickets call through Dispatch, not the prompts, so riders' calls alone are
 --     ignored.
@@ -280,6 +281,16 @@ function Lifts.ride(cfg, a: string, b: string): number
 	return if near then cfg.RideNear else cfg.RideFar
 end
 
+-- whether a body is aboard the car in shaft s: any part of it touches the Cab (touches), or its root is over the cab's
+-- floor at plan point p, h over it, from 0 to reach (mid-jump: its root's place alone, the body above the Cab)
+function Lifts.aboard(s, touches: boolean, p: { number }, h: number, reach: number): boolean
+	if touches then
+		return true
+	end
+	local x0, x1 = math.min(s.frontIn, s.backIn), math.max(s.frontIn, s.backIn)
+	return p[1] >= x0 and p[1] <= x1 and p[2] >= s.yIn0 and p[2] <= s.yIn1 and h >= 0 and h <= reach
+end
+
 -- whether plan point p is in shaft s's footprint (Lifts.shaft): from the car's front face to its back, between its
 -- sides. Where the car is not, this is the shaft's void
 function Lifts.inShaft(s, p: { number }): boolean
@@ -404,6 +415,46 @@ local function inside(part: BasePart, p: Vector3): boolean
 	return math.abs(q.X) <= h.X and math.abs(q.Y) <= h.Y and math.abs(q.Z) <= h.Z
 end
 
+-- the characters (models with a Humanoid) any of whose parts are in the box cf, size (an accessory's handle included):
+-- model -> its root
+local function bodiesIn(cf: CFrame, size: Vector3): { [Model]: BasePart }
+	local out = {}
+	for _, part in workspace:GetPartBoundsInBox(cf, size, overlap) do
+		local model = part:FindFirstAncestorWhichIsA("Model")
+		while model and not model:FindFirstChildOfClass("Humanoid") do
+			model = model:FindFirstAncestorWhichIsA("Model")
+		end
+		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+		if model and humanoid and humanoid.RootPart then
+			out[model] = humanoid.RootPart
+		end
+	end
+	return out
+end
+
+-- everyone aboard car: model -> root. A player by Lifts.aboard (any part of them in the Cab, or their root over its
+-- floor within AboardReach: mid-jump); an NPC by its root in the Cab
+local function aboardIn(car): { [Model]: BasePart }
+	local out = {}
+	for model, root in rootsIn(car.cab.CFrame, car.cab.Size) do
+		if not Players:GetPlayerFromCharacter(model) then
+			out[model] = root
+		end
+	end
+	local touching = bodiesIn(car.cab.CFrame, car.cab.Size)
+	local carZ = L.Floors[car.at].z
+	for _, player in Players:GetPlayers() do
+		local model = player.Character
+		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+		local root = humanoid and humanoid.RootPart
+		if model and root and Lifts.aboard(car.shaft, touching[model] ~= nil, planXY(root.Position),
+			planZ(root.Position) - carZ, L.AboardReach) then
+			out[model] = root
+		end
+	end
+	return out
+end
+
 local function stateOf(car)
 	return Dispatch.state(car.bank.d, car.name)
 end
@@ -430,14 +481,13 @@ local function collide(car, floor: string, on: boolean)
 	end
 end
 
--- moves the car to floor by PivotTo, and everyone whose root is in its Cab by the same height, keeping their place in
--- the car
+-- moves the car to floor by PivotTo, and everyone aboard (aboardIn) by the same height, keeping their place in the car
 local function moveTo(car, floor: string)
 	if car.at == floor then
 		return
 	end
 	local rise = Vector3.new(0, L.Floors[floor].z - L.Floors[car.at].z, 0)
-	local riders = rootsIn(car.cab.CFrame, car.cab.Size)
+	local riders = aboardIn(car)
 	car.model:PivotTo(car.model:GetPivot() + rise)
 	for model, root in riders do
 		model:PivotTo(model:GetPivot() + rise)
@@ -472,10 +522,10 @@ local function exitsAt(car, floor: string, n: number): { CFrame }
 	return out
 end
 
--- the players' characters in car's Cab: model -> root
+-- the players' characters aboard car (aboardIn): model -> root
 local function playersIn(car): { [Model]: BasePart }
 	local out = {}
-	for model, root in rootsIn(car.cab.CFrame, car.cab.Size) do
+	for model, root in aboardIn(car) do
 		if Players:GetPlayerFromCharacter(model) then
 			out[model] = root
 		end
@@ -502,7 +552,7 @@ end
 local function streamRiders(car, to: string, duration: number)
 	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
 	local list = {}
-	for model in rootsIn(car.cab.CFrame, car.cab.Size) do
+	for model in aboardIn(car) do
 		local player = Players:GetPlayerFromCharacter(model)
 		if player then
 			table.insert(list, player)
@@ -635,7 +685,7 @@ local function rescue(player: Player)
 	end
 	local p, z = planXY(root.Position), planZ(root.Position)
 	for _, car in cars do
-		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.CarH) then
+		if Lifts.void(car.shaft, p, z, L.Floors[car.at].z, L.AboardReach) then
 			local rec = carried[player]
 			if rec and rec.car.at == rec.floor then
 				local cf = rec.car.cab.CFrame * rec.offset
@@ -657,7 +707,7 @@ end
 local function scan()
 	local inCar = {}
 	for _, car in cars do
-		local riders = rootsIn(car.cab.CFrame, car.cab.Size)
+		local riders = aboardIn(car)
 		Dispatch.occupied(car.bank.d, car.name, next(riders) ~= nil)
 		car.npcs = false
 		local players = false
@@ -799,14 +849,12 @@ local function clientSide(floors: { string })
 	return states, remote
 end
 
--- a client's HUD request, honoured while its root is in the car's Cab; a floor or close request overrules every NPC
--- hold on the car first
+-- a client's HUD request, honoured while the player is aboard the car (aboardIn); a floor or close request overrules
+-- every NPC hold on the car first
 local function onRequest(player: Player, carName: any, action: any, floor: any)
 	local car = type(carName) == "string" and cars[carName]
 	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = humanoid and humanoid.RootPart
-	if not car or not root or not inside(car.cab, root.Position) then
+	if not car or not character or not aboardIn(car)[character] then
 		return
 	end
 	local d = car.bank.d

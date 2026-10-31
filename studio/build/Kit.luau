@@ -6622,6 +6622,11 @@ do
 	assert(Plan.LIFT_DOOR_H + dp.gap + dp.h < Kit.Lifts.CarH, "Kit: the car's display would reach its ceiling")
 	Kit.Lifts.Directory.pps = dp.pps -- the directory's screen resolution, the displays'
 end
+-- Studs over the cab's floor a player's root may stand and still count aboard by its place alone (Lifts.aboard: the
+-- body above the Cab mid-jump, or the server's view of a lagging client's root), and the void net's (Lifts.void): the
+-- cab's height, as a root under its ceiling is in the car whatever the pose, and a jump (a standing root 3.8 over the
+-- floor, plus Roblox's default JumpHeight 7.2) stays under it
+Kit.Lifts.AboardReach = Kit.Lifts.CarH
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2

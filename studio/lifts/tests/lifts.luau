@@ -1,6 +1,6 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, and the void net's Lifts.inShaft, Lifts.void
--- and Lifts.nearest). Run from the repo root:
+-- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, and the void net's
+-- Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
@@ -185,6 +185,18 @@ test("holdsDoor: a body in the doorway holds the doors unless its centre is in t
 	eq(Lifts.holdsDoor(true, true), false, "a rider at the front edge, its body over the door line: does not")
 	eq(Lifts.holdsDoor(false, false), false, "clear of the doorway (in the lobby)")
 	eq(Lifts.holdsDoor(false, true), false, "clear of the doorway (in the cab)")
+end)
+
+test("aboard: any part in the cab, or the root over the cab's floor within reach (mid-jump); no root inside needed", function()
+	local s = Lifts.shaft(PLAN, DOORS[1], CFG) -- the cab's floor x 46.5 to 55.9, y 118.4 to 127.6
+	local reach = 12 -- the tests' own
+	eq(Lifts.aboard(s, true, { 57.5, 123 }, 3.8, reach), true, "an arm in the cab, the root in the doorway: aboard")
+	eq(Lifts.aboard(s, false, { 50, 123 }, 3.8, reach), true, "standing in the cab")
+	eq(Lifts.aboard(s, false, { 50, 123 }, 11, reach), true, "the root at a jump's top, the body over the Cab")
+	eq(Lifts.aboard(s, false, { 50, 123 }, 12.5, reach), false, "past reach")
+	eq(Lifts.aboard(s, false, { 50, 123 }, -1, reach), false, "under the cab's floor")
+	eq(Lifts.aboard(s, false, { 57.5, 123 }, 3.8, reach), false, "in the doorway, nothing in the cab")
+	eq(Lifts.aboard(s, false, { 50, 128 }, 3.8, reach), false, "inside the side wall's line")
 end)
 
 test("void: a root in a shaft with no cab at its level is in the void; in the cab, the doorway or the lobby it is not", function()
