@@ -94,4 +94,8 @@ builder3: b3's leftovers
    small warm spot on each directory plate (main and lower lift halls), the same kind as the
    floor-number plate's LiftSignSpot, as a Kit.Light entry. builder2 keeps MOONLIGHT for this,
    then releases it.
+16. builder2 (the director's call): a short Play look in TestPlace2 at item 12's laser lenses
+   following their beams at Club, Rave and Event (and Normal), with one capture per level to
+   the director; write the current ClubRig source through MCP if TestPlace2's Building copy is
+   older. Report pass or defect; fix only clear bugs.
 ```

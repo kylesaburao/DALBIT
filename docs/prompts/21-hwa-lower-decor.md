@@ -1,0 +1,57 @@
+# 21: HWA lower decor in the empty spots
+
+The user's request, 2026-10-31: "Help me elaborate more decor and items IN HWA under that
+currently sit empty, such as around concrete pillars, and the staircase". Discussed with the
+director (`k-bbq-roblox-93`) over captures of the bare spots (a Sonnet survey: the centre
+column B2, the stair foot and the floor east of it, the floor under the west flight and
+landing, the mega-columns A1 and B1). Builder: builder1.
+
+```text
+You are builder1 (director: k-bbq-roblox-93). Peers: builder2, builder3.
+
+Read first: docs/HANDOFF.md, docs/BUILDER.md, docs/ops/rules.md, docs/ops/plan.md, then
+Workspace.README in full (HWA lower: "Stair foot", "Glass bar", "Bar lounge", "Reading nook",
+"Mega-columns", "Centre column", §10 GREENERY, the detail and materials sections).
+Precondition: main clean at or after the commit adding this brief.
+Work in your worktree; Rojo is the director's and no place may be disconnected (docs/ops/rojo.md):
+try branch code in TestPlace (34874) by writing sources through MCP. MOONLIGHT writes are
+serial: wait for the director's release (builder3 holds it next for brief 20's booths).
+Standing yes within this brief; anything else goes to the director.
+
+Coordinate with builder3: brief 20 rebuilds the bar lounge around the centre column with
+seven horseshoe booths and narrower routes (never below CLEAR_AISLE). Your centre-column
+pieces and its booths share that floor. Base your plan on builder3's brief 20 plan once it is
+on main; message builder3 directly with your footprints early so neither plan breaks the other.
+
+The user's answers (2026-10-31)
+1. Spots: all four: the centre column (B2), the stair foot and the open floor east of the
+   stair, the space under the stair, and the mega-columns A1 and B1.
+2. Columns (B2, A1, B1): "Wrap bench and ledge + hanging art panels" (both the rec and a
+   second option): a low walnut bench wrapping the column base with a brass edge plus a drink
+   ledge at standing height (on B2 following the cross; on A1 and B1 following the round), and
+   tall ink-painting or calligraphy panels on the column faces, each with a picture light.
+   Benches are sittable (the sit-on-any-seat rule).
+3. Under the stair: a tea alcove (against rec): a low platform with a soban tea table and
+   cushions, sittable, tucked under the landing, keeping the walk-under route to the glass bar
+   door (x 48-60) and its CLEAR_AISLE open. The two HWA_PLANTERS under the stair stay.
+4. Stair foot and the floor east of it: an art screen (against rec): a free-standing folding
+   screen painted with an ink landscape, lit, set back so the floor and routes stay open.
+5. Greenery: keep the cap (rec): objects, art and light only; no new plants.
+
+Rules for this phase
+- Plan first: every footprint as named constants in render_plan.py, both checks passing,
+  Plan.luau exported; inspect the crops yourself (the user checks circulation closely). Send
+  the director the plan crop path before building.
+- HWA lower's language: walnut, brass, charcoal wool, dark stone, Korean modern, square
+  forms except where a column is round (README). Art panels and the screen are built from
+  parts (a parts mosaic or layered panels, as the Sky Garden ceiling art does); no uploads.
+  Detail over low poly. New picture lights as Kit.Light entries in the house's warm white,
+  shadows as the house rules.
+- Linear members meet flush (the joints rule; joints and coplanar gates pass). Locks by the
+  5s rule (furniture and art unlocked).
+- Lean: a few showcase captures (paths to the director), one short Play run (sit on a bench
+  and a tea cushion; walk the glass bar route), building.sums retaken from the Studio return,
+  F9 clean, part cap holds.
+- Record in DECISIONS (source: this brief), keep the README current, commit, merge, push,
+  report (docs/ops/merge-and-record.md, "The report").
+```
