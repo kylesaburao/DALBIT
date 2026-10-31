@@ -57,10 +57,10 @@ local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
 -- Kit.Npc.Staff's roster, counted by uniform (its look key)
 local ROSTER = {
 	HwaHost = 1,
-	HwaFront = 7, -- the six servers and the glass bar's bartender
+	HwaFront = 11, -- the nine servers and the glass bar's two bartenders
 	Kitchen = 3, -- two line cooks and the pass
 	UmbraBar = 1,
-	EclipseStaff = 3, -- the service bar's bartender, the coat check, the VIP host
+	EclipseStaff = 4, -- the service bar's two bartenders, the coat check, the VIP host
 	EclipseSecurity = 1,
 	HallDj = 1,
 }
@@ -266,11 +266,15 @@ test("no customer repeats a club look (its hair and its whole outfit)", function
 	end
 end)
 
-test("every roster uniform has a look for each of its staff, and no uniform is extra", function()
+-- each uniform's looks: the roster's staff in it wear them in order, and again past the last (HouseRules.staffLooks)
+local POOL = { HwaHost = 1, HwaFront = 7, Kitchen = 3, UmbraBar = 1, EclipseStaff = 3, EclipseSecurity = 1, HallDj = 1 }
+
+test("every roster uniform has its looks, at most one per staff in it, and no uniform is extra", function()
 	for key, n in ROSTER do
 		local pool = HouseLookData.STAFF[key]
 		check(pool, "no looks for " .. key)
-		check(#pool >= n, `{key}: {#pool} looks for {n} staff`)
+		eq(#pool, POOL[key], key .. "'s looks")
+		check(#pool <= n, `{key}: {#pool} looks for {n} staff, one never worn`)
 	end
 	for key in HouseLookData.STAFF do
 		check(ROSTER[key], "a uniform no one wears: " .. key)

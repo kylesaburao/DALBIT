@@ -200,8 +200,8 @@ CAR_TYPES = dict(
     van=dict(len=24, wid=8, h=9, why="7.2 m: a delivery van with a rear box"),
     bus=dict(len=30, wid=8.5, h=BUS_H, why="9 m: a Seoul maeul (neighbourhood) bus, short enough for the corners"),
 )
-CAR_SLOTS = 40            # the user's Q4: 40 cars and 24 walkers
-WALKERS = 24
+CAR_SLOTS = 40            # the user's Q4: 40 cars and 24 walkers; brief 14 §5 item 8: the NPCs 1.3 times as many
+WALKERS = 32              # 1.3 times the user's 24, rounded to a whole number of walkers on each of the 8 routes
 CRUISE = 40               # 12 m/s, 43 km/h: a city street
 BUS_CRUISE = 30
 ACCEL, DECEL = 8, 10      # 2.4 and 3 m/s2
@@ -3614,7 +3614,7 @@ def check_clearance():
 
 
 def ped_routes():
-    """Walking routes: closed loops of (x, y, level). Each carries 3 walkers (24 in all). At a
+    """Walking routes: closed loops of (x, y, level). Each carries WALKERS_PER_ROUTE walkers (WALKERS in all). At a
     crossing waypoint pair the walker waits at the curb for the P walk and only starts while
     walk + flash left >= crossing length / WALK_SPEED."""
     s, d, k = "street", "deck", "sunken"
@@ -3680,7 +3680,7 @@ def ped_routes():
 
 
 WALK_SPEED = 6            # NPC walking pace, studs/s (1.8 m/s brisk)
-WALKERS_PER_ROUTE = 3
+WALKERS_PER_ROUTE = 4
 
 
 def check_peds(pieces):

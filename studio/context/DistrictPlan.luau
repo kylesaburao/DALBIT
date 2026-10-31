@@ -2312,7 +2312,7 @@ return {
 	},
 	WALK = {
 		speed = 6,
-		per_route = 3,
+		per_route = 4,
 		routes = {{
 			name = "Dalbit plaza and market",
 			pts = {{68.0, -2.0, "street"}, {68.0, -20.0, "street"}, {170.0, -20.0, "street"}, {170.0, -38.0, "street"}, {170.0, -40.0, "street"}, {170.0, -68.0, "sunken"}, {170.0, -84.0, "sunken"}, {218.0, -84.0, "sunken"}, {218.0, -104.0, "sunken"}, {218.0, -106.0, "sunken"}, {218.0, -134.0, "street"}, {218.0, -140.0, "street"}, {68.0, -140.0, "street"}, {68.0, -20.0, "street"}},
