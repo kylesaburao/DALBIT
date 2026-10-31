@@ -858,6 +858,32 @@ test("arrival load: at most arrivalLoadMax; loaded during the ride, no wait", fu
 	}, "served as it opens")
 end)
 
+-- ---------------------------------------------------------------- a shared car (brief 18 item 44d)
+test("shared car: another rider's floor request sends a kept car on; the lagged player rides, the doors wait for the load", function()
+	local d = arrivedWithRider() -- kept at 181 for a lagged player
+	-- a second player steps in and asks for 150 (the runtime overrules, then the car call)
+	d:overrule("A", 9)
+	d:car("A", "150", 9)
+	eq(d:state("A").kept, false, "the request ends the keep")
+	same(lines(d:step(13.75)), {
+		"DoorsClosing A t=11.75 181 from=1 d=2",
+		"DoorsClosed A t=13.75 181",
+		"RideStart A t=13.75 181>150 d=6",
+	}, "the car leaves at its dwell with both aboard")
+	d:loading("A", true, 13.75) -- the runtime at RideStart: both players' streaming of 150 under way
+	same(lines(d:step(22)), { "RideEnd A t=19.75 150" }, "landed, doors shut while 150 loads for the lagged player")
+	truthy(d:state("A").loading, "loading")
+	d:loading("A", false, 22)
+	same(lines(d:step(24)), {
+		"DoorsOpening A t=22 150 from=0 d=2",
+		"CarCallServed A t=22 150",
+		"DoorsOpen A t=24 150",
+	}, "loaded: the doors open")
+	truthy(d:state("A").kept, "the lagged player still aboard at the last floor: kept from the opening")
+	d:aboard("A", false, 30) -- they come to and step out
+	same(lines(ofKind(d:step(31), "DoorsClosing")), { "DoorsClosing A t=30 150 from=1 d=2" }, "free once out")
+end)
+
 test("ride durations match cfg.ride for all 12 ordered pairs, function and table forms", function()
 	local n = 0
 	for _, cfg in { CFG, CFG_TABLE } do

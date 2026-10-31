@@ -53,7 +53,9 @@
 -- act:
 --   DoorsOpening / DoorsClosed   the car's leaves and its landing's leaves at that floor stop and start colliding (they
 --                                never move on the server: each client slides them, LiftClient)
---   RideStart                    the hum plays; every player inside is streamed around the destination, the car
+--   RideStart                    the hum plays; the players aboard are noted with their places in the cab (moveTo
+--                                carries them even if the server no longer sees them aboard at RideEnd: a lagging
+--                                client); every player inside is streamed around the destination, the car
 --                                loading (Dispatch.loading) until every request has completed: it lands with its doors
 --                                shut till then, ArrivalLoadMax at most
 --   RideEnd                      the car and everyone aboard move by the ride's height; the hum
@@ -504,7 +506,20 @@ local function collide(car, floor: string, on: boolean)
 	end
 end
 
--- moves the car to floor by PivotTo, and everyone aboard (aboardIn) by the same height, keeping their place in the car
+-- the players aboard car (aboardIn) with their roots' places in its Cab's frame: model -> offset (RideStart's record)
+local function boardedIn(car): { [Model]: CFrame }
+	local out = {}
+	for model, root in aboardIn(car) do
+		if Players:GetPlayerFromCharacter(model) then
+			out[model] = car.cab.CFrame:ToObjectSpace(root.CFrame)
+		end
+	end
+	return out
+end
+
+-- moves the car to floor by PivotTo, and everyone aboard (aboardIn) by the same height, keeping their place in the car.
+-- A player aboard as the ride started (car.boarded) whom the server no longer sees aboard (a lagging client's stale
+-- position: the doors were shut all ride) is set at their place in the cab as it started, so they ride with it
 local function moveTo(car, floor: string)
 	if car.at == floor then
 		return
@@ -514,6 +529,18 @@ local function moveTo(car, floor: string)
 	car.model:PivotTo(car.model:GetPivot() + rise)
 	for model, root in riders do
 		model:PivotTo(model:GetPivot() + rise)
+	end
+	for model, offset in car.boarded or {} do
+		local humanoid = model.Parent and model:FindFirstChildOfClass("Humanoid")
+		local root = humanoid and humanoid.Health > 0 and humanoid.RootPart
+		if not riders[model] and root then
+			model:PivotTo(car.cab.CFrame * offset * root.CFrame:ToObjectSpace(model:GetPivot()))
+			root.AssemblyLinearVelocity = Vector3.zero
+			riders[model] = root
+		end
+	end
+	car.boarded = nil
+	for model, root in riders do
 		local player = Players:GetPlayerFromCharacter(model)
 		if player then
 			carried[player] = { car = car, floor = floor, offset = car.cab.CFrame:ToObjectSpace(root.CFrame) }
@@ -603,6 +630,7 @@ local function onEvent(e)
 		collide(car, e.floor, true)
 	elseif e.kind == "RideStart" then
 		car.hum:Play()
+		car.boarded = boardedIn(car)
 		streamRiders(car, e.to, e.duration)
 		for player, rec in carried do
 			if rec.car == car then
