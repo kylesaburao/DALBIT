@@ -25,5 +25,5 @@ return {
 	Jacking = { period = 2, beats = 4, phase = 0 },
 	CuttingShapes = { period = 2, beats = 4, phase = 0 },
 	BerlinSway = { period = 2, beats = 4, phase = 0 },
-	Glowsticks = { period = 2, beats = 4, phase = 0 },
+	Liquid = { period = 2, beats = 4, phase = 0 },
 }
