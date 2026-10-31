@@ -201,3 +201,11 @@ both rec; 6b2 goes to design1 in brief 23)
     Owner: builder2 finds the cause during its MOONLIGHT check. A script or runtime fix lands in its
     merge. A Building fix (Furniture.grill) rides on builder1's turn 4, which rebuilds the dining
     zones; zones builder1 doesn't rebuild get their own short turn.
+    - Fire animation (the user: "I would also like a subtle fire animation"). On each client:
+      (a) the ember bed's colour drifts slowly between Ember and a deeper ember tone, with a
+      random phase per grill so tables don't pulse in sync; (b) a sparse ParticleEmitter of tiny
+      ember sparks rising a short way from the bed, a few a second, fading out under the grate's
+      top; (c) a faint flicker on the existing EmberLight, which is the AmbientFlicker tag. With no
+      flames above the grate, it stays subtle. It runs only while a grill is lit (a party is seated
+      or it is cooking) and only near the player. REDUCE MOTION holds it still. Values in Kit,
+      which is also the source for the trench sections.
