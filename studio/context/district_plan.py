@@ -1742,10 +1742,10 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
                   "case in a brass frame, two lit glass shelves, its item on the middle one"),
     wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
                                                          # wall right to left, half on each
-    table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row from the door to the
-                                                           # back (the user, brief 25 answer 5: "Island as one long table")
-    table=dict(w=2, h=plan_scalar("SOBAN_Z"), glass="Glass", light="Glow",
-               why="one long, low display table 0.6 m wide at a soban's height down the middle of the room: a "
+    table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
+                                                           # its left end seen from the door (brief 25 answers 5 and 6)
+    table=dict(w=3, h=plan_scalar("SOBAN_Z"), glass="Glass", light="Glow",
+               why="one long, low display table 0.9 m wide at a soban's height across the room: a "
                    "black-glass top on a brass frame, the four flair groups in a row on it, lit from under its rim"),
     mirror=dict(n=2, w=3, t=0.3, h=8, z=0.5, frame=0.2, gap=2,
                 why="full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m "
@@ -1888,8 +1888,9 @@ def boutique_fit(I):
     and the table and the sign. The counter and the
     clerk's strip are shop_counter's; the wall vitrines stand on the right wall (front to back) and the back wall
     (right to left, from the counter's front an end margin on); the mirrors on the left wall in front of the counter,
-    a margin short of it; the table runs inward (along d) down the middle of the room left between them an aisle
-    off each, as long as that room and centred across it, its flair groups in a row from the door in equal lengths."""
+    a margin short of it; the table runs across the room (along a, the user's north-south: brief 25 answer 6) just
+    inside the door's way in, from an aisle off the right wall's vitrines to an aisle off the counter and the mirrors
+    (nearest to them at its left end), its flair groups in a row from its left end in equal lengths."""
     Q = DETAIL_SHOPS
     S = Q["kinds"]["boutique"]
     ai, m, cs, mr = Q["aisle"], S["margin"], S["case"], S["mirror"]
@@ -1910,15 +1911,22 @@ def boutique_fit(I):
     for i in range(mr["n"]):
         u0 = lo + i * (mr["w"] + mr["gap"])
         out.append(dict(name="mirror", rect=(I["aL"], u0, I["aL"] + mr["t"], u0 + mr["w"]), face="a+"))
-    box = (counter_face + ai, I["d0"] + ai, right_face - ai, back_face - ai)
-    ac, w = (box[0] + box[2]) / 2, S["table"]["w"]
-    table = (ac - w / 2, box[1], ac + w / 2, box[3])
+    d0 = I["d0"] + ai                      # the door's way in's inner edge
+    d1 = d0 + S["table"]["w"]
+    a0 = 0.0                               # its left end: the least a an aisle off everything on that side
+    for f in out:
+        if f["name"] in ("counter", "mirror"):
+            r = f["rect"]
+            dy = max(0.0, r[1] - d1, d0 - r[3])  # their gap along d
+            if dy < ai:
+                a0 = max(a0, r[2] + math.sqrt(ai * ai - dy * dy))
+    table = (a0, d0, right_face - ai, d1)
     out.append(dict(name="table", rect=table, face=None))
     n = len(S["table_slots"])
-    step = (table[3] - table[1]) / n
+    step = (table[2] - table[0]) / n
     for k, slot in enumerate(S["table_slots"]):
-        out.append(dict(name="flair", rect=(table[0], table[1] + k * step, table[2], table[1] + (k + 1) * step),
-                        face=("a-", "a+"), slot=slot))
+        out.append(dict(name="flair", rect=(table[0] + k * step, table[1], table[0] + (k + 1) * step, table[3]),
+                        face=("d-", "d+"), slot=slot))
     mid = [f for f in out if f["name"] == "vitrine" and f["face"] == "d-"][half // 2]["rect"]
     sg = S["sign"]
     sign = ((mid[0] + mid[2] - sg["w"]) / 2, I["dB"] - sg["t"], (mid[0] + mid[2] + sg["w"]) / 2, I["dB"])
@@ -1930,6 +1938,11 @@ def _face_point(r, face, off):
     a0, d0, a1, d1 = r
     return {"a+": (a1 + off, (d0 + d1) / 2), "a-": (a0 - off, (d0 + d1) / 2),
             "d+": ((a0 + a1) / 2, d1 + off), "d-": ((a0 + a1) / 2, d0 - off)}[face]
+
+
+def _rect_gap(r, q):
+    """The least distance between two rects (0 where they touch or overlap)."""
+    return math.hypot(max(0.0, q[0] - r[2], r[0] - q[2]), max(0.0, q[1] - r[3], r[1] - q[3]))
 
 
 def _faces(f):
@@ -2039,16 +2052,26 @@ def check_boutique(bld):
     ok &= report(not bad, f"from the door at the aisle ({ai}): {len(targets)} fittings reached (counter, "
                           f"{len(S['wall_slots'])} vitrines, {len(flair)} flair groups from either side of the table, "
                           f"{S['mirror']['n']} mirrors)" + ("" if not bad else ": " + ", ".join(bad)))
-    # the loop: the ring an aisle's half round the table, every segment walkable at the aisle
+    # the loop: the ring an aisle's half round the table (its sides offset, its corners quarter circles), walkable at
+    # the aisle all the way round
     a0, d0, a1, d1 = table
-    ring = [(a0 - h, d0 - h), (a1 + h, d0 - h), (a1 + h, d1 + h), (a0 - h, d1 + h)]
-    worst = min(clear(p[0] + (q[0] - p[0]) * k / 100, p[1] + (q[1] - p[1]) * k / 100)
-                for p, q in zip(ring, ring[1:] + ring[:1]) for k in range(101))
-    c = shop_counter("boutique", I)
-    gaps = dict(left=a0 - (I["aL"] + c["v1"]), right=(I["aR"] - S["case"]["d"]) - a1, front=d0 - I["d0"],
-                back=(I["dB"] - S["case"]["d"]) - d1)
+    sides = [((a0, d0 - h), (a1, d0 - h)), ((a1 + h, d0), (a1 + h, d1)), ((a1, d1 + h), (a0, d1 + h)),
+             ((a0 - h, d1), (a0 - h, d0))]
+    ring = [(p[0] + (q[0] - p[0]) * k / 100, p[1] + (q[1] - p[1]) * k / 100) for p, q in sides for k in range(101)]
+    ring += [(ca + h * math.cos(math.radians(g)), cd + h * math.sin(math.radians(g)))
+             for (ca, cd), g0 in (((a0, d0), 180), ((a1, d0), 270), ((a1, d1), 0), ((a0, d1), 90))
+             for g in range(g0, g0 + 91)]
+    worst = min(clear(a, d) for a, d in ring)
+    def least(pick):
+        return min(_rect_gap(table, f["rect"]) for f in fitsl if pick(f))
+    # its ends (along a): the right wall's vitrines, the counter and the mirrors; its sides (along d): the shopfront
+    # glass in front, the back wall's vitrines behind
+    gaps = dict(right=least(lambda f: f["name"] == "vitrine" and f["face"] == "a-"),
+                left=least(lambda f: f["name"] in ("counter", "mirror")),
+                front=d0 - I["d0"],
+                back=least(lambda f: f["name"] == "vitrine" and f["face"] == "d-"))
     ok &= report(worst >= h - 1e-9 and min(gaps.values()) >= ai - 1e-9,
-                 f"a loop round the table ({d1 - d0:.2f} long, {a1 - a0:.2f} wide): aisles " +
+                 f"a loop round the table ({a1 - a0:.2f} long, {d1 - d0:.2f} wide): aisles " +
                  ", ".join(f"{k} {v:.2f}" for k, v in gaps.items()) + f" (min {ai}); its ring {worst:.2f} clear (min {h})")
     k = shop_keepers(bld)["boutique"]
     print(f"    clerk at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) facing ({k['faces'][0]:.1f}, {k['faces'][1]:.1f}); "
@@ -2098,10 +2121,8 @@ def boutique_svg(bld):
         o.append(rect(f["rect"], fill=colour[f["name"]], stroke="#b5925a", stroke_width=2))
         (cx, cy) = I["pt"]((f["rect"][0] + f["rect"][2]) / 2, (f["rect"][1] + f["rect"][3]) / 2)
         lab = f.get("slot") or ("" if f["name"] in ("clerk strip", "table") else f["name"])
-        if f["name"] == "flair":   # the groups are short along the table: their names stand across it
-            o.append(f'<text x="{px(cx):.1f}" y="{py(cy):.1f}" font-size="9" text-anchor="middle" '
-                     f'dominant-baseline="middle" font-family="Helvetica" font-weight="bold" fill="#222" '
-                     f'transform="rotate(-90 {px(cx):.1f} {py(cy):.1f})">{html.escape(lab)}</text>')
+        if f["name"] == "flair":
+            o.append(text(cx, cy - 0.2, lab, size=11, font_weight="bold", fill="#222"))
         else:
             o.append(text(cx, cy - 0.2, lab, size=12, font_weight="bold",
                           fill="#f5f2ec" if f["name"] in ("counter", "clerk strip") else "#222"))

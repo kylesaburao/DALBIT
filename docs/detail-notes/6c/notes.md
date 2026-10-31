@@ -133,7 +133,8 @@ Others:
 ## Placements (brief 25 item 6, decision 27): plan stage
 
 The boutique and the vitrine are placed in the plans only; nothing of them is built yet. The user approved both on
-the plan crops (brief 25 answer 5), with one change: the boutique's island became one long table.
+the plan crops (brief 25 answer 5), with one change: the boutique's island became one long table. It then turned to
+run north-south (answer 6).
 
 Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE` and as a seventh `SHOPS` kind):
 - The pick: `ENTERABLE` gets `("boutique", G_HALL_DOOR, None)`. `G_HALL_DOOR` is the hall door's centre
@@ -153,24 +154,28 @@ Boutique (`studio/context/district_plan.py`, exported in `DistrictPlan.BOUTIQUE`
     -68.3).
   - The wall vitrines are the wearables, 1.2 m long, 0.45 m deep and 2.4 m tall. PIN, NECK and HEAD stand on the right
     wall, front to back; FACE, POCKET and HAND stand on the back wall, right to left.
-  - The table flair lies on one long, low display table down the middle of the room (the user: "Island as one long
-    table"). The groups run in a row from the door to the back: PLATE, CUP, TONGS, CHOPSTICKS, each a quarter of the
-    table's length. The table is 0.6 m wide at a soban's height, with a black-glass top on a brass frame. It runs
-    inward on the back wall sign's axis, as long as the room left between the door's way in and the back wall
-    vitrines, an aisle off each: 6.85 long. The way in and those vitrines bound its length. Turned across the room it
-    would be about the same, 7.1, between the counter's and the right wall vitrines' aisles.
+  - The table flair lies on one long, low display table (answer 5: "Island as one long table"; answer 6: "Turn it
+    north-south"). It is 0.9 m wide at a soban's height, with a black-glass top on a brass frame. It runs north-south
+    (along a) just west of the door's way in, at plan (93.55, -58.09)-(96.55, -50.7). It goes from an aisle off the
+    HEAD, NECK and PIN vitrines at its north end to an aisle off the counter's front corner at its south end. It
+    measures 7.39 long by 3 wide. Answer 6 expected about 15-16 long; that figure came from reading the crop, which
+    was rendered at 1.5x (42 px a stud), at 28 px a stud. The room between those vitrines' faces and the counter's
+    front is 19.1, less two aisles; the counter's front corner sets the south end (an aisle measured diagonally). The
+    groups sit in a row, each a quarter of the length: PLATE, CUP, TONGS, CHOPSTICKS from the south end. That end is
+    nearest the door's axis and on the left as one walks in.
   - Two full-length try-on mirrors stand on the left wall, a margin short of the counter.
   - The slots come from `Catalogue.luau`: every slot but the Played ones and the Title, in Slots order.
     The table flair is the `Catalogue.PartSlots` entries set at a house piece (`house`).
   - Finishes are existing names only: PolishedBlack floor, Water (black glass) walls and counter, Black ceiling, Brass
     trim, Glass cases and Glow lights.
-- The loop: the aisles round the table measure left 8.55, right 8.55, front 6.00 and back 6.00. The door's opening
-  and parked leaves stay clear an aisle deep.
+- The loop: the aisles round the table measure north 6.00 (the HEAD, NECK and PIN vitrines), south 6.00 (the
+  counter's corner), east 6.00 (the shopfront glass, the way in's depth) and west 9.85 (the back wall vitrines). The
+  door's opening and parked leaves stay clear an aisle deep.
 - The check, H in district_plan.py: the pick, the lit sign, one place per slot (six vitrines and the table's four
   groups), fittings inside the linings, the door's way in, a 0.05-stud flood from the door at the aisle reaching all 13
-  fittings (a flair group from either side of the table), and the ring round the table. The keepers check (E) covers
-  the clerk. I proved that H fails when the table grows a stud into the front and back aisles, and when it widens into
-  the side aisles.
+  fittings (a flair group from either side of the table), and the ring round the table (its corners rounded, an
+  aisle's half off it). The keepers check (E) covers the clerk. I proved that H fails when the table grows a stud
+  into its end aisles, and when it grows a stud into the way in.
 - The drawing: `python3 district_plan.py OUT.svg OUT.boutique.svg DistrictPlan.luau` writes the interior plan.
 
 Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulation.lobbyPieces("main")`):
