@@ -39,7 +39,8 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   tests, the phase notes; the Shop animations on main (e1813c5) and their uploaded ids on this branch
   (`Kit.ClubLife.Anim`'s six dances, `Kit.Profile.Emotes`, `Catalogue.Anims` by item id). The Play run must confirm
   they load and play.
-- Running at compaction: the PROFILE SERVER subagent in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-server`
+- Profile server: merged here (b100af6, from 6c-server 486f085); decisions 16-23 in notes.md; not yet run in Studio.
+- Was running at compaction: the PROFILE SERVER subagent in `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-server`
   (branch `6c-server`): Profile.server.luau, ProfileAreas plus tests, Kit.umbraBox with MusicRooms reading it, the
   welcome rule (granted in merge whenever stored is nil), hooks (MealComplete, CardGranted, ToastedWith, ToastDone,
   GiftDelivered, FoodBus.setGiftRule, Setting.equip), the title billboard, and brief 25 answer 3 (STAFF use every
