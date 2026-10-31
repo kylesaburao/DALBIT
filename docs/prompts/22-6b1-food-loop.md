@@ -135,4 +135,21 @@ both rec; 6b2 goes to design1 in brief 23)
      and condensation; glasses with a visible rim and base;
    - plates, tray and tablet: rim profiles, the tray's walnut grain strips and brass corners.
    Keep within the part cap (sum the per-table cost and report it). Recapture after the fixes.
+10. Lower-floor capacity (the user, 2026-10-31, rec: "Two trays a trip"): a server carries
+   up to two trays a trip when both go to tables in the same area; no new NPCs.
+11. Player priority (the director's call, keeping decisions 13 and 45): players' tickets always
+   go ahead of NPCs' (the visible jump holds); no PlayerLead softening. Starvation is handled by
+   item 10's capacity. Stop the evening simulation once item 10 is checked: it has answered its
+   question.
+12. A fourth lower-floor server (the user, 2026-10-31: "Add in the fourth lower-floor server",
+   after the full-load check left 6 of 217 NPC parties without food at 40 player tables): add a
+   fourth lower server to the staff roster (6a's look and uniform rules, the outfit look-check),
+   alongside item 10's two trays a trip. One check at full load that no NPC party hits the Wait
+   fallback, then stop.
 ```
+13. 6c hooks (agreed by builder2 and builder5, within 6c-design 28; the director accepts the small
+    scope addition):
+    - Table flair: Setting.equip(player, slots) and Setting.flairBuilder(slot, fn); builder1 builds them in A5.
+    - Gift orders: builder2 owns the menu's SEND chip, the ticket and the FROM <NAME> card, in the B3
+      panel pass. 6c owns the rule through FoodBus.setGiftRule; gifts stay off until the rule is
+      registered, and a GiftDelivered event goes to 6c.
