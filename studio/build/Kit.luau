@@ -1411,8 +1411,8 @@ Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 -- holding its own sky counts the clock's nights beneath it (an event night inside it folded in) and, released inside an
 -- event night, is taken over then; one started on another night runs until staff end it. SkySync's CountAttribute and
 -- DarkAttribute carry the count and whether its place is dark (the sky's, or the clock's during a staff event's own
--- hold, NightCount.onClock), for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every
--- `tick` seconds.
+-- hold, NightCount.onClock), for the clients (the MOON panel's EVENTS tab) and the club's DJs. The server checks the
+-- sky every `tick` seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
 	Banner = "EVENT NIGHT at MOONLIGHT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
