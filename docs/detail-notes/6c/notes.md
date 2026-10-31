@@ -15,7 +15,7 @@ brief 25's Answers. Interfaces with 6b: `datastore-sketch.md` (this folder), bui
   grants, shop), tested offline by `tests/profile.luau` there.
 - `studio/services/ServerScriptService/DalbitProfile/`: the profile server (a new feature folder, so it touches no
   other builder's scripts).
-- The MOON panel lives with the other edge discs in `studio/player/client/` (it absorbs EventsHud), where
+- The MOON panel lives with the other edge discs in `studio/player/client/` (its EVENTS tab is the EVENTS dialog), where
   `screen_text_test.py` checks it.
 
 ## Contract between the server and the panel (Kit.Profile.Client)
