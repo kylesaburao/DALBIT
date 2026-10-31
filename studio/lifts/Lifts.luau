@@ -53,7 +53,9 @@
 -- act:
 --   DoorsOpening / DoorsClosed   the car's leaves and its landing's leaves at that floor stop and start colliding (they
 --                                never move on the server: each client slides them, LiftClient)
---   RideStart                    the hum plays; every player inside is streamed around the destination
+--   RideStart                    the hum plays; every player inside is streamed around the destination, the car
+--                                loading (Dispatch.loading) until every request has completed: it lands with its doors
+--                                shut till then, ArrivalLoadMax at most
 --   RideEnd                      the car and everyone whose root is in its Cab move by the ride's height; the hum
 --                                stops; the chime plays. Each player carried is remembered with their place in the
 --                                cab until the car next leaves or they step out
@@ -78,7 +80,8 @@
 --     Kit.Finish.LiftHeldOff and LiftHeldLit). The HUD's look is the house UI kit's (ReplicatedStorage.DalbitDisplay,
 --     Kit.Display).
 --   Cars.<car> (Configuration per car): Bank; Floor (where it stands; a ride's start floor while riding), Dir (1, -1,
---     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); DoorState (Closed, Opening, Open, Closing),
+--     0), Riding, RideFrom, RideTo, RideT0, RideDuration (riding only); Loading (landed, the doors shut till the riders'
+--     destination has loaded); DoorState (Closed, Opening, Open, Closing),
 --     DoorT0, DoorFrom (the fraction open at DoorT0), DoorDuration (Opening and Closing); Calls (its lit car calls,
 --     comma-separated); <Kit.Lifts.HeldAttribute> (Config's HeldAttribute names it): true while the doors are held
 --     open (Dispatch.state's held: an NPC party's hold, a reserved car, a reopen, or open past the plain dwell), false
@@ -327,7 +330,7 @@ local OPEN, OPENING, CLOSING, CLOSED = "Open", "Opening", "Closing", "Closed"
 local STATE_KEYS = {
 	Floor = "floor", Dir = "dir", Riding = "riding", RideFrom = "from", RideTo = "to", RideT0 = "t0",
 	RideDuration = "duration", DoorState = "doors", DoorT0 = "doorT0", DoorFrom = "doorFrom",
-	DoorDuration = "doorDuration",
+	DoorDuration = "doorDuration", Loading = "loading",
 }
 STATE_KEYS[L.HeldAttribute] = "held"
 -- plan x and y of a world point (Kit.world's inverse on the ground plane)
@@ -493,14 +496,29 @@ local function setOut(car, floor: string)
 	end
 end
 
--- streams the area round the ride's destination to every player in the car, while the ride runs
-local function streamRiders(car, to: string)
+-- streams the area round the ride's destination to every player in the car, while the ride runs, each request waiting
+-- the ride and ArrivalLoadMax at most; the car is loading (Dispatch.loading: it lands with its doors shut) until every
+-- request has completed. A later ride's requests replace an earlier one's (car.loads counts the rides)
+local function streamRiders(car, to: string, duration: number)
 	local destination = car.cab.Position + Vector3.new(0, L.Floors[to].z - L.Floors[car.at].z, 0)
+	local list = {}
 	for model in rootsIn(car.cab.CFrame, car.cab.Size) do
 		local player = Players:GetPlayerFromCharacter(model)
 		if player then
-			task.spawn(pcall, player.RequestStreamAroundAsync, player, destination)
+			table.insert(list, player)
 		end
+	end
+	car.loads = (car.loads or 0) + 1
+	local ride, left = car.loads, #list
+	Dispatch.loading(car.bank.d, car.name, left > 0, now())
+	for _, player in list do
+		task.spawn(function()
+			pcall(player.RequestStreamAroundAsync, player, destination, duration + L.ArrivalLoadMax)
+			left -= 1
+			if left == 0 and car.loads == ride then
+				Dispatch.loading(car.bank.d, car.name, false, now())
+			end
+		end)
 	end
 end
 
@@ -512,7 +530,7 @@ local function onEvent(e)
 		collide(car, e.floor, true)
 	elseif e.kind == "RideStart" then
 		car.hum:Play()
-		streamRiders(car, e.to)
+		streamRiders(car, e.to, e.duration)
 		for player, rec in carried do
 			if rec.car == car then
 				carried[player] = nil
@@ -846,6 +864,7 @@ function Lifts.start()
 		doorTime = L.SlideTime,
 		reopenLimit = L.ReopenLimit,
 		strandTimeout = L.StrandTimeout,
+		arrivalLoadMax = L.ArrivalLoadMax,
 	}
 	for b, name in L.Banks do
 		local ids, homes = {}, {}

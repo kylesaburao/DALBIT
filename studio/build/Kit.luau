@@ -6423,6 +6423,9 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
+	ArrivalLoadMax = 10,        -- seconds a car that has landed with players aboard keeps its doors shut at most while
+	                            -- their destination streams in (each rider's RequestStreamAroundAsync, made as the ride
+	                            -- starts): the user's choice (brief 18 item 44a); the HUD shows Hud.LoadingText meanwhile
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
@@ -6588,6 +6591,8 @@ Kit.Lifts = {
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right", ScreenMargin in: left, clear of the
 		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
+		LoadingText = "Loading", -- shown in the title's floor place (at ChipTextSize, in capitals) while the car waits,
+		                        -- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's

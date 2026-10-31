@@ -23,7 +23,8 @@
 -- it stays HeldOff. Client-side colour only, so nothing replicates.
 -- HUD. While the player's attribute PlayerAttribute names a car: a panel ScreenMargin in from the screen's edge
 -- Kit.Lifts.Hud.Side names, in the house UI kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display): black glass
--- with a faint LED edge and CornerRadius corners; the title, the current floor (TitleTextSize) and the arrow, a chevron
+-- with a faint LED edge and CornerRadius corners; the title, the current floor (TitleTextSize; while the car's Loading,
+-- LoadingText at ChipTextSize in its place) and the arrow, a chevron
 -- on a stem of round-ended bars, which glides in the car's direction, fading in and out, while it rides and rests
 -- full otherwise (LiftGui.glide, on the shared clock); a pill button per floor (highest first, in FloorColumns columns
 -- filled row by row: its number and its English name); and door open and door close, each a centre bar with a
@@ -385,6 +386,12 @@ title.Parent = panel
 local titleFloor = HudText.new("TextLabel", title, { size = "Title" }) :: TextLabel
 titleFloor.Name = "Floor"
 titleFloor.TextXAlignment = Enum.TextXAlignment.Left
+-- in the floor's place while the car is Loading (landed, its doors shut till the riders' destination has streamed in):
+-- LoadingText at the chips' size, so the word fits where the floor's few digits stand
+local titleLoading = HudText.new("TextLabel", title, { text = cfg("LoadingText") }) :: TextLabel
+titleLoading.Name = "Loading"
+titleLoading.TextXAlignment = Enum.TextXAlignment.Left
+titleLoading.Visible = false
 local arrowCell = Instance.new("Frame") -- the arrow's glide: as tall as the title, as wide as the arrow
 arrowCell.Name = "Arrow"
 arrowCell.BackgroundTransparency = 1
@@ -464,6 +471,8 @@ local function fit()
 	title.Size = UDim2.fromOffset(l.gridW, chipH)
 	titleFloor.Position = UDim2.fromOffset(chipPad, 0)
 	titleFloor.Size = UDim2.new(1, -2 * chipPad - l.arrow, 1, 0)
+	titleLoading.Position = titleFloor.Position
+	titleLoading.Size = titleFloor.Size
 	arrowCell.Position = UDim2.new(1, -chipPad - l.arrow, 0, 0)
 	arrowCell.Size = UDim2.new(0, l.arrow, 1, 0)
 	for dir, g in glyphs do
@@ -639,6 +648,9 @@ local function hud(t: number)
 	fit()
 	local label = shown(s, t)
 	HudText.text(titleFloor, label)
+	local loading = s:GetAttribute("Loading") == true
+	titleFloor.Visible = not loading
+	titleLoading.Visible = loading
 	arrow(s, t)
 	local calls = {}
 	for _, key in string.split(s:GetAttribute("Calls") or "", ",") do

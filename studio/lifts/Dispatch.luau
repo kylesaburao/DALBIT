@@ -10,8 +10,14 @@
 --   Open     the doors stand open (the dwell)              cfg.dwell, restarted by a hold; a reserved car stays open
 --   Closing  the doors slide shut                          cfg.doorTime
 --   Riding   doors closed, going from one stop to the next cfg.ride(from, to)
--- Idle -> Riding -> Opening -> Open -> Closing -> Idle (or -> Riding again at once). A closing door reopens on
--- doorOpen, on a hall call at its floor and on blocked.
+--   Landing  doors closed at the ride's end, waiting for the riders' destination to load (loading)
+--                                                          cfg.arrivalLoadMax at most
+-- Idle -> Riding -> (Landing ->) Opening -> Open -> Closing -> Idle (or -> Riding again at once). A closing door
+-- reopens on doorOpen, on a hall call at its floor and on blocked.
+--
+-- Loading. The runtime says a car is loading (loading true) while the streaming of a ride's destination has not
+-- completed for every player aboard. A ride that ends at a stop while its car is loading lands with its doors shut
+-- until loading turns false or cfg.arrivalLoadMax passes, then opens as any arrival.
 --
 -- Stops. A car's stops are its car calls (the HUD's floor buttons) and the hall calls assigned to it. Collective
 -- control: a car serves every stop ahead in its direction, then reverses; with no stops it is idle. A ride goes from
@@ -63,6 +69,7 @@
 --   Dispatch.release(d, id, now)           -- ends the reservation; an open car's dwell restarts
 --   Dispatch.occupied(d, id, bool)         -- whether anyone is inside (the runtime counts the Cab's riders)
 --   Dispatch.aboard(d, id, bool, now)      -- whether a player is inside (the rider keep's; false ends it)
+--   Dispatch.loading(d, id, bool, now)     -- whether the ride's destination is still loading for a player aboard
 --   Dispatch.hold(d, id, key, untilT, now) -- an NPC ticket's hold on the car's doors till untilT; true when taken
 --                                          -- (the doors are opening, open or closing, and no rider overruled)
 --   Dispatch.unhold(d, id, key, now)       -- that hold ends
@@ -82,6 +89,7 @@
 --   reopenLimit  blocked reopens of a closing door per closing; more are ignored, so a doorway crossed back and
 --                forth cannot hold a car for ever
 --   strandTimeout  seconds the rider keep lasts at most from the doors' opening fully
+--   arrivalLoadMax  seconds a landed car waits at most, doors shut, for its riders' destination to load
 --
 -- EVENTS (each has kind, car, t; the runtime acts on them in order):
 --   DoorsOpening { floor, from, duration }   the doors slide open from `from` (0 to 1, the fraction already open)
@@ -103,12 +111,14 @@ export type Cfg = {
 	doorTime: number,
 	reopenLimit: number,
 	strandTimeout: number,
+	arrivalLoadMax: number,
 }
 export type Event = { kind: string, car: string, t: number, [string]: any }
 export type State = {
 	floor: string, -- the floor it stands at (a ride's start floor while riding)
 	dir: number, -- 1 up, -1 down, 0 none
 	riding: boolean,
+	loading: boolean, -- landed at floor, the doors shut till the riders' destination has loaded
 	from: string?, -- the ride's start and end floors, its start time and its duration (riding only)
 	to: string?,
 	t0: number?,
@@ -127,7 +137,7 @@ export type State = {
 	held: boolean,
 }
 
-Dispatch.CAR_STATES = table.freeze({ "Idle", "Opening", "Open", "Closing", "Riding" })
+Dispatch.CAR_STATES = table.freeze({ "Idle", "Opening", "Open", "Closing", "Riding", "Landing" })
 Dispatch.EVENTS = table.freeze({
 	"DoorsOpening", "DoorsOpen", "DoorsClosing", "DoorsClosed", "RideStart", "RideEnd", "CarCallServed", "HallServed",
 	"Strand",
@@ -136,7 +146,9 @@ Dispatch.EVENTS = table.freeze({
 -- the rider keep's key among a car's holds
 local KEEP = table.freeze({})
 
-local DOORS = table.freeze({ Idle = "Closed", Riding = "Closed", Opening = "Opening", Open = "Open", Closing = "Closing" })
+local DOORS = table.freeze({
+	Idle = "Closed", Riding = "Closed", Landing = "Closed", Opening = "Opening", Open = "Open", Closing = "Closing",
+})
 
 local function sign(n: number): number
 	return if n > 0 then 1 elseif n < 0 then -1 else 0
@@ -147,6 +159,7 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 	assert(cfg.dwell > 0 and cfg.doorTime > 0, "Dispatch: dwell and doorTime must be positive")
 	assert(cfg.reopenLimit >= 0, "Dispatch: reopenLimit must not be negative")
 	assert(cfg.strandTimeout > 0, "Dispatch: strandTimeout must be positive")
+	assert(cfg.arrivalLoadMax > 0, "Dispatch: arrivalLoadMax must be positive")
 	assert(#carIds >= 1, "Dispatch: a bank needs a car")
 	local self = setmetatable({
 		cfg = cfg,
@@ -185,6 +198,7 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 			calls = {}, -- floor position -> true
 			occupied = false,
 			players = false, -- a player is aboard (the rider keep's)
+			pending = false, -- the ride's destination is still loading for a player aboard
 			arrived = false, -- the doors opened at the end of a ride, and have not begun to close since
 			openedAt = 0, -- when the doors last opened fully
 			reserved = false,
@@ -319,13 +333,15 @@ function Dispatch._eta(self, car, f: number): number
 	local state = car.state
 	if state == "Riding" then
 		pos, t = car.ride.to, car.deadline - self.t
+	elseif state == "Landing" then
+		t = car.deadline - self.t
 	end
 	if pos == f then
 		return t
 	end
 	-- t is now the time it can leave pos (an open or opening car's doors stay open to its last hold's end)
 	local hold = self:_holdEnd(car) or -math.huge
-	if state == "Riding" then
+	if state == "Riding" or state == "Landing" then
 		t += self:_stopTime()
 	elseif state == "Idle" then
 		if stops[pos] then
@@ -433,19 +449,34 @@ function Dispatch._fire(self, car)
 		car.go = false
 		self:_emit("DoorsClosed", car, { floor = self.floors[car.idx] })
 		self:_rest(car)
-	else -- Riding
+	elseif state == "Riding" then
 		car.idx, car.ride = car.ride.to, nil
 		self:_emit("RideEnd", car, { at = self.floors[car.idx] })
-		if self:_stopsOf(car)[car.idx] then
+		self:_land(car)
+	else -- Landing: loaded, or its time is up
+		self:_land(car)
+	end
+end
+
+-- the car at the end of a ride (or of its landing): it opens if its floor is still a stop, once loaded; else it is
+-- idle or goes on
+function Dispatch._land(self, car)
+	if self:_stopsOf(car)[car.idx] then
+		if car.pending and car.state == "Riding" then
+			-- the riders' destination is still loading: the doors stay shut, cfg.arrivalLoadMax at most
+			car.state, car.since, car.deadline = "Landing", self.t, self.t + self.cfg.arrivalLoadMax
+		else
+			car.pending = false
 			car.arrived = true
 			self:_beginOpening(car, 0)
 			self:_serve(car)
-		else
-			-- nothing left to serve here (another car opened at this floor and cleared its hall call): the doors stay
-			-- shut and the car is idle, or goes on to its next stop
-			car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
-			self:_rest(car)
 		end
+	else
+		-- nothing left to serve here (another car opened at this floor and cleared its hall call): the doors stay
+		-- shut and the car is idle, or goes on to its next stop
+		car.pending = false
+		car.state, car.since, car.deadline, car.doorFrom, car.reopens = "Idle", self.t, nil, 0, 0
+		self:_rest(car)
 	end
 end
 
@@ -677,6 +708,16 @@ function Dispatch.aboard(self, id: string, players: boolean, now: number)
 	self:_settle(now)
 end
 
+function Dispatch.loading(self, id: string, pending: boolean, now: number)
+	local car = self:_car(id)
+	self:_settle(now)
+	car.pending = pending
+	if not pending and car.state == "Landing" then
+		car.deadline = self.t -- loaded: the doors open now
+	end
+	self:_settle(now)
+end
+
 function Dispatch.hold(self, id: string, key: any, untilT: number, now: number): boolean
 	local car = self:_car(id)
 	self:_settle(now)
@@ -745,6 +786,7 @@ function Dispatch.state(self, id: string): State
 		floor = self.floors[car.idx],
 		dir = dir,
 		riding = ride ~= nil,
+		loading = car.state == "Landing",
 		from = ride and self.floors[ride.from],
 		to = ride and self.floors[ride.to],
 		t0 = ride and ride.t0,
