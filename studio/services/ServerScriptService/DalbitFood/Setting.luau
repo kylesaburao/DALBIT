@@ -1,57 +1,57 @@
--- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; the contract:
--- docs/detail-notes/6b/interfaces.md, "Setting"). While a grill is sat its empty setting's parts are hidden
--- (Transparency 1, CanQuery off; never destroyed), all but the table number's (Kit.Food.Table.KeepVisible), and the
--- live setting is laid (Kit.Food.Setting):
---   a place at each seat as its diner sits: their plate (FoodModels.plate) where the empty setting had its plate
---   nearest that seat, chopsticks and a spoon on a rest on the diner's right lying toward the grill, the place glass
---   (FoodModels.sojuGlass, empty: FoodKind Glass, Fill 0) on the left toward the grill and the dipping dish on the left
---   toward the diner (SettingModels); a place that does not fit so takes its side pieces to the other side;
---   the centre once: the tongs and scissors on their rest, the banchan dishes (FoodModels.banchan: FoodKind Banchan,
---   FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a 2-top, TrenchBanchan for
---   every TrenchStools stools at a trench section) and the lettuce basket, each in the free spot nearest the grill.
+-- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5 and item 22, builder1; the contract:
+-- docs/detail-notes/6b/interfaces.md, "Setting" and item 22). While a grill is sat its empty setting's parts are
+-- hidden (Transparency 1, CanQuery off; never destroyed), all but the table number's (Kit.Food.Table.KeepVisible), and
+-- the live setting is laid as data: TableItems entries (Configurations, no parts) in
+-- Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey>, the folder carrying Centre and
+-- Floor (TableItems.table); each client's TableDetail builds them, full near and simple far (SettingRecipes for
+-- Utensils, Dish, ToolRest, Basket; FoodModels' recipes for Plate, SojuGlass, Banchan). Kit.Food.Setting:
+--   a place at each seat as its diner sits: a Plate where the empty setting had its plate nearest that seat (with an
+--   ObjectValue "Seat"), Utensils (chopsticks and a spoon on a rest) on the diner's right lying toward the grill, the
+--   place glass (a SojuGlass: FoodKind Glass, Fill 0, its "Seat") on the left toward the grill and the Dish on the left
+--   toward the diner; a place that does not fit so takes its side pieces to the other side;
+--   the centre once: the ToolRest (tongs and scissors), the Banchan (Food: its Kit.Finish.Banchan index; FoodKind
+--   Banchan, FoodItem Kit.Food.Setting.BanchanItem, Level full; Banchan at a table, SmallBanchan at a table of at most
+--   SmallSeats, TrenchBanchan for every TrenchStools stools at a trench section) and the Basket, each in the free spot
+--   nearest the grill.
 -- Every seat's place is planned when the table is first sat, so a later diner's place is kept clear; the table's free
 -- spots (SettingLayout: a grid on the top, tested with rays) are what is left, nearest the grill first, and
--- Setting.spot hands them to the delivered food. When the sitting ends everything laid goes, the spots free, and every
--- hidden part gets back its exact values. The pieces live in
--- Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.SettingsFolder>.<GrillKey>; a place's plate and glass carry
--- an ObjectValue "Seat".
+-- Setting.spot hands them to the delivered food. When the sitting ends the entries go, the spots free, and every hidden
+-- part gets back its exact values. An entry's Pivot is the piece's foot, turned as Kit.yaw turns its plan yaw; Seed
+-- fixes its random look.
 --
 -- A grill's empty setting is registered under its key: by the runtime (the grill tables' TableSetting_<x>_<y> chunks,
 -- matched in ServerScriptService.DalbitFood.Food), and by start for every part, or every BasePart of a Model or Folder,
--- carrying the attribute Kit.Grills.SettingOf = "<GrillKey>" (the trench's sections), now and as they come. A part
--- destroyed (a Building swap) is dropped at the next register or seat.
+-- carrying the attribute Kit.Grills.SettingOf = "<GrillKey>" (the trench's sections, the west soban), now and as they
+-- come. A part destroyed (a Building swap) is dropped at the next register or seat.
 --
 --   Setting.start()                 -- registers the attribute-marked settings now and as they appear
 --   Setting.register(key, parts)    -- adds parts to the grill's empty setting (hidden at once while it is sat)
+--   Setting.registered(key)         -- whether the grill has empty-setting parts registered
 --   Setting.seat(key)               -- hides the empty setting, lays the centre and a place at each occupied seat
 --                                   -- that has none, and keeps the flair to the diners; called every pass while sat
---   Setting.clear(key)              -- everything laid goes, the spots free, the empty setting comes back
---   Setting.plateOf(key, seat)      -- the diner's plate Model shown (a flair plate when they have one), or nil
+--   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
+--   Setting.plateOf(key, seat)      -- the diner's Plate entry, or nil
 --   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing from the grill) of the free spot
 --                                   -- nearest the grill for a delivered item of footprint radius r, taken till clear;
 --                                   -- with none free (or the table not sat), the next spot on a ring just past the
 --                                   -- grill's rim
---   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks, captures)
---   Setting.report(key)             -- how it fitted: { places = { [seat] = "laid"|"mirrored"|"over" }, missing, parts,
---                                   -- ring }
+--   Setting.preview(key)            -- seat's setting with a place at every seat, sat or not (checks)
+--   Setting.report(key)             -- how it fitted: { places = { ["<chair>.<seat>"] = "laid"|"mirrored"|"over" },
+--                                   -- missing, entries, ring }
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
--- A player's tableware flair (6c's, builder5):
+-- A player's tableware flair (6c's, builder5; the clients' TableDetail.flairFor builds it):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? } (item ids); nil clears
 --                                   -- it; a seated player's place changes at once
 --   Setting.flairOf(player)         -- the set, or nil
---   Setting.flairBuilder(slot, fn)  -- fn(itemId) -> Model builds a slot's flair; kept by slot (Setting.builders)
--- A seated player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) replace their place's house pieces: the flair
--- Model is pivoted onto the house piece's pivot, anchored and made decor, takes the house piece's FoodKind, FoodItem,
--- Level and Fill and its "Seat" ObjectValue, and the house piece is hidden (never destroyed) with those attributes
--- stashed, so Eat finds only the shown one; a builder that errors or returns no Model leaves the house piece. The
--- table's tongs (TableSlot) are the earliest-seated diner's who has Tongs, the next earliest's when they stand, the
--- house's when none has. Each slot's house size is Kit.Food.Setting.<Slot> (a Vector3).
+-- A seated player's Chopsticks, Cup and Plate (Kit.Food.Setting.Slots) are written as FlairId on their place's
+-- Utensils, SojuGlass and Plate entries; the table's ToolRest carries the Tongs (TableSlot) of the earliest-seated
+-- diner who has them, the next earliest's when they stand, none when none has. Each slot's house size is
+-- Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
 local Setting = {}
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
-type Flair = { id: any, model: any, memo: Memo, attrs: { [string]: any } }
-type Place = { house: { [string]: any }, flair: { [string]: Flair? } }
+type Place = { [string]: any } -- slot or piece -> its entry
 type Occupant = { char: any, player: any?, at: number }
 type State = {
 	parts: { any },
@@ -63,14 +63,13 @@ type State = {
 	occupants: { [any]: Occupant },
 	centre: { [string]: any }?,
 	missing: { string }?, -- the centre pieces with no room (Setting.report)
-	tongs: Flair?,
+	tongs: any?, -- the Tongs id worn on the ToolRest
 	ring: number, -- spots handed out on the fallback ring
 }
 
 local states: { [string]: State } = {}
 local flair: { [any]: any } = {}
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
-Setting.builders = {} :: { [string]: any }
 
 local function stateOf(key: string): State
 	local s = states[key]
@@ -108,12 +107,15 @@ local mods
 local function M()
 	if not mods then
 		local ServerStorage = game:GetService("ServerStorage")
+		local ReplicatedStorage = game:GetService("ReplicatedStorage")
 		local here = script.Parent
+		local shared = ReplicatedStorage:WaitForChild("DalbitFood")
 		mods = {
 			Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit")),
 			Tables = require(here:WaitForChild("Tables")),
-			FoodModels = require(here:WaitForChild("FoodModels")),
-			SettingModels = require(here:WaitForChild("SettingModels")),
+			FoodModels = require(shared:FindFirstChild("FoodModels") or here:WaitForChild("FoodModels")),
+			SettingModels = require(shared:WaitForChild("SettingModels")),
+			TableItems = require(shared:WaitForChild("TableItems")),
 			SettingLayout = require(here:WaitForChild("SettingLayout")),
 			Players = game:GetService("Players"),
 			CollectionService = game:GetService("CollectionService"),
@@ -149,6 +151,11 @@ function Setting.register(key: string, parts: { any })
 			table.insert(s.memo, m)
 		end
 	end
+end
+
+function Setting.registered(key: string): boolean
+	local s = states[key]
+	return s ~= nil and #s.parts > 0
 end
 
 local function child(parent: Instance, name: string): Instance
@@ -187,7 +194,7 @@ local function platePart(s: State, seat: BasePart): BasePart?
 	return best
 end
 
--- rays that skip the laid food, the diners and the NPCs (the hidden empty setting is not queryable)
+-- rays that skip the food folder, the diners and the NPCs (the hidden empty setting is not queryable)
 local function rayParams(): RaycastParams
 	local m = M()
 	local params = RaycastParams.new()
@@ -272,7 +279,7 @@ local ORDER = { "Plate", "Utensils", "Cup", "Dish" }
 local FIT = { "laid", "mirrored" }
 
 -- a place's pieces round plate centre p (world, on the top) for a diner facing f, with right `right` (unit, level):
--- each { at (the model's point), circles { {x, z, r} } }; side 1 lays the utensils on the diner's right, -1 mirrors
+-- each { at (the piece's point), circles { {x, z, r} } }; side 1 lays the utensils on the diner's right, -1 mirrors
 local function placePieces(p: Vector3, f: Vector3, right: Vector3, side: number)
 	local m = M()
 	local cfg = m.Kit.Food.Setting
@@ -326,6 +333,7 @@ end
 local function planPlaces(s: State, key: string, centre: Vector3)
 	local m = M()
 	local cfg = m.Kit.Food.Setting
+	local plateR = m.FoodModels.footprint("Plate")
 	for _, seat in m.Tables.seatsOf(key) do
 		local plate = platePart(s, seat)
 		local seatAt = Vector3.new(seat.Position.X, s.top, seat.Position.Z)
@@ -336,7 +344,7 @@ local function planPlaces(s: State, key: string, centre: Vector3)
 			-- no empty-setting plate to stand in for: between the seat and the grill, past the grill's rim
 			local toward = seatAt - centre
 			local _, panR = m.Tables.plane(key)
-			local d = panR + cfg.RimT + cfg.Gap + m.FoodModels.footprint("Plate")
+			local d = panR + cfg.RimT + cfg.Gap + plateR
 			p = centre + (if toward.Magnitude > 0 then toward.Unit else Vector3.xAxis) * d
 		end
 		local f = p - seatAt
@@ -347,7 +355,6 @@ local function planPlaces(s: State, key: string, centre: Vector3)
 		local right = f:Cross(Vector3.yAxis)
 		local chosen = nil
 		-- the plate keeps the empty setting's spot (it may overhang the top's border strip), tested for clearance only
-		local plateR = m.FoodModels.footprint("Plate")
 		for i, side in { 1, -1 } do
 			local pieces = placePieces(p, f, right, side)
 			if s.layout:clear(p.X, p.Z, plateR) and s.layout:fitsAll(circlesOf(pieces, true)) then
@@ -385,48 +392,43 @@ local function layoutOf(s: State, key: string)
 	end
 	s.layout = m.SettingLayout.new(cfg, centre.X, centre.Z, panR, reach, onTopFor(s.top :: number, cfg))
 	planPlaces(s, key, centre)
+	m.TableItems.table(settingsFolder(key), key, centre)
 	return s.layout
 end
 
--- a world point on the top as the plan's (x, y, z)
-local function planOf(s: State, v: Vector3): (number, number, number)
-	return v.X, -v.Z, (s.top :: number) - M().Kit.Y0
+-- a piece's pivot: its foot at the world point v on the top, turned by plan yaw
+local function pivotAt(v: Vector3, yaw: number): CFrame
+	return CFrame.new(v) * M().Kit.yaw(yaw)
 end
 
--- ---------------------------------------------------------------- laying
-local function tagFood(model: Model, kind: string, item: string?, level: string?, fill: number?)
-	local E = M().Kit.Food.Eat
-	model:SetAttribute(E.KindAttribute, kind)
-	if item then
-		model:SetAttribute(E.ItemAttribute, item)
-	end
-	if level then
-		model:SetAttribute(E.LevelAttribute, level)
-	end
-	if fill then
-		model:SetAttribute(E.FillAttribute, fill)
-	end
+-- ---------------------------------------------------------------- laying (entries)
+local function seatRef(entry: Instance, seat: any)
+	local ref = Instance.new("ObjectValue")
+	ref.Name = "Seat"
+	ref.Value = seat
+	ref.Parent = entry
 end
 
--- lays the centre: the tool rest, the banchan, the lettuce basket, each nearest the grill; a piece with no room is
--- left out (warned)
+-- lays the centre: the tool rest, the banchan, the basket, each nearest the grill; a piece with no room is left out
+-- (warned)
 local function layCentre(s: State, key: string, layout)
 	local m = M()
 	local cfg = m.Kit.Food.Setting
+	local E = m.Kit.Food.Eat
 	local folder = settingsFolder(key)
 	local grill = layout:taken()[1]
 	local centre = Vector3.new(grill[1], s.top, grill[2])
 	local laid = {}
 	local missing = {}
-	local function spotFor(r: number, name: string): (number?, number?, number?, number?)
+	local rng = Random.new(#key)
+	local function spotFor(r: number, name: string): (Vector3?, number?)
 		local x, z = layout:nearest(r)
 		if not x then
 			table.insert(missing, name)
 			return nil
 		end
 		local v = Vector3.new(x, s.top, z)
-		local px, py, pz = planOf(s, v)
-		return px, py, pz, bearing(v - centre)
+		return v, bearing(v - centre)
 	end
 	-- the tool rest lies across the line from the grill (its length tangent to the grill): a row of circles its half
 	-- width across, along it
@@ -447,14 +449,10 @@ local function layCentre(s: State, key: string, layout)
 	end)
 	if tx then
 		local v = Vector3.new(tx, s.top, tz)
-		local x, y, z = planOf(s, v)
-		local built = m.SettingModels.tools(folder, x, y, z, bearing(v - centre) + 90)
-		laid.ToolRest = built.model
-		laid.Tongs = built.tongs
+		laid.ToolRest = m.TableItems.add(folder, "ToolRest", pivotAt(v, bearing(v - centre) + 90), {})
 	else
 		table.insert(missing, "ToolRest")
 	end
-	local x, y, z, yaw
 	local seats = #m.Tables.seatsOf(key)
 	local n = cfg.Banchan
 	if m.Tables.size(key) == m.Kit.Grills.Communal.Size then
@@ -462,19 +460,22 @@ local function layCentre(s: State, key: string, layout)
 	elseif seats <= cfg.SmallSeats then
 		n = cfg.SmallBanchan
 	end
-	local foods = m.Kit.Finish.Banchan
-	local rng = Random.new(#key)
+	local foods = #m.Kit.Finish.Banchan
 	for i = 1, n do
-		x, y, z, yaw = spotFor(m.FoodModels.footprint("Banchan"), "Banchan")
-		if x then
-			local built = m.FoodModels.banchan(folder, x, y, z, yaw, foods[(i - 1) % #foods + 1],
-				{ seed = rng:NextInteger(1, 1e6) })
-			tagFood(built.model, "Banchan", cfg.BanchanItem, m.Kit.Food.Models.Levels[1])
+		local v, yaw = spotFor(m.FoodModels.footprint("Banchan"), "Banchan")
+		if v then
+			m.TableItems.add(folder, "Banchan", pivotAt(v, yaw :: number), {
+				Seed = rng:NextInteger(1, 1e6),
+				Food = (i - 1) % foods + 1,
+				[E.KindAttribute] = "Banchan",
+				[E.ItemAttribute] = cfg.BanchanItem,
+				[E.LevelAttribute] = m.Kit.Food.Models.Levels[1],
+			})
 		end
 	end
-	x, y, z, yaw = spotFor((m.SettingModels.half("Basket")), "LettuceBasket")
-	if x then
-		laid.Basket = m.SettingModels.basket(folder, x, y, z, yaw, rng:NextInteger(1, 1e6)).model
+	local v, yaw = spotFor((m.SettingModels.half("Basket")), "Basket")
+	if v then
+		laid.Basket = m.TableItems.add(folder, "Basket", pivotAt(v, yaw :: number), { Seed = rng:NextInteger(1, 1e6) })
 	end
 	if #missing > 0 then
 		warn("Setting: no room at " .. key .. " for " .. table.concat(missing, ", "))
@@ -483,141 +484,58 @@ local function layCentre(s: State, key: string, layout)
 	s.missing = missing
 end
 
--- an ObjectValue "Seat" on a place's model naming its seat
-local function seatRef(model: Instance, seat: any)
-	local ref = Instance.new("ObjectValue")
-	ref.Name = "Seat"
-	ref.Value = seat
-	ref.Parent = model
-end
-
--- lays the seat's place from its plan
+-- lays the seat's place from its plan: entries by slot (Plate, Chopsticks: the Utensils, Cup: the SojuGlass) and Dish
 local function layPlace(s: State, key: string, seat: BasePart)
 	local m = M()
+	local E = m.Kit.Food.Eat
 	local plan = s.plans[seat]
 	if not plan then
 		return
 	end
 	local folder = settingsFolder(key)
-	local house = {}
 	local yawF = bearing(plan.f)
-	local x, y, z = planOf(s, plan.Plate.at)
-	local plate = m.FoodModels.plate(folder, x, y, z, 0).model
-	plate.Name = "Plate_" .. seat.Name
-	seatRef(plate, seat)
-	house.Plate = plate
-	x, y, z = planOf(s, plan.Utensils.at)
-	local u = m.SettingModels.utensils(folder, x, y, z, yawF)
-	u.model.Name = "Utensils_" .. seat.Name
-	house.Chopsticks = u.chopsticks
-	x, y, z = planOf(s, plan.Cup.at)
-	-- the glass keeps FoodModels' name: Eat counts a glass's sips by it (Kit.Food.Eat.Sips)
-	local glass = m.FoodModels.sojuGlass(folder, x, y, z, yawF, { fill = 0 }).model
-	seatRef(glass, seat)
-	tagFood(glass, "Glass", nil, nil, 0)
-	house.Cup = glass
-	x, y, z = planOf(s, plan.Dish.at)
+	local rng = Random.new(#key + #s.places)
+	local place = {}
+	place.Plate = m.TableItems.add(folder, "Plate", pivotAt(plan.Plate.at, 0), {})
+	seatRef(place.Plate, seat)
+	place.Chopsticks = m.TableItems.add(folder, "Utensils", pivotAt(plan.Utensils.at, yawF), {})
+	place.Cup = m.TableItems.add(folder, "SojuGlass", pivotAt(plan.Cup.at, yawF), {
+		[E.KindAttribute] = "Glass",
+		[E.FillAttribute] = 0,
+	})
+	seatRef(place.Cup, seat)
 	-- its wells along the diner's line, the ssamjang nearer the diner
-	m.SettingModels.dish(folder, x, y, z, yawF + 180, #seat.Name).model.Name = "Dish_" .. seat.Name
-	s.places[seat] = { house = house, flair = {} }
+	place.Dish = m.TableItems.add(folder, "Dish", pivotAt(plan.Dish.at, yawF + 180), { Seed = rng:NextInteger(1, 1e6) })
+	s.places[seat] = place
 end
 
--- ---------------------------------------------------------------- flair
-local STASH = { "KindAttribute", "ItemAttribute", "LevelAttribute", "FillAttribute" } -- Kit.Food.Eat's names
-
-local function baseParts(model: Instance): { BasePart }
-	local out = {}
-	if model:IsA("BasePart") then
-		table.insert(out, model)
-	end
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			table.insert(out, d)
-		end
-	end
-	return out
-end
-
-local function unwear(f: Flair?, house: any)
-	if not f then
-		return
-	end
-	if f.model.Parent then
-		f.model:Destroy()
-	end
-	Setting.restore(f.memo)
-	if house then
-		for name, v in f.attrs do
-			house:SetAttribute(name, v)
-		end
-	end
-end
-
--- builds item id's flair for slot over the house piece; nil when there is no builder, the builder fails or it returns
--- no Model
-local function wear(slot: string, id: any, house: any): Flair?
-	local build = Setting.builders[slot]
-	if not build or not (house and house.Parent) then
-		return nil
-	end
-	local ok, model = pcall(build, id)
-	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
-		if not ok then
-			warn("Setting: the " .. slot .. " flair " .. tostring(id) .. ": " .. tostring(model))
-		end
-		return nil
-	end
-	for _, p in baseParts(model) do
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanTouch = false
-		p.CastShadow = false
-	end
-	model:PivotTo(house:GetPivot())
-	local E = M().Kit.Food.Eat
-	local attrs = {}
-	for _, a in STASH do
-		local name = E[a]
-		local v = house:GetAttribute(name)
-		if v ~= nil then
-			attrs[name] = v
-			model:SetAttribute(name, v)
-			house:SetAttribute(name, nil)
-		end
-	end
-	local seatRef = house:FindFirstChild("Seat")
-	if seatRef and seatRef:IsA("ObjectValue") then
-		seatRef:Clone().Parent = model
-	end
-	model.Parent = house.Parent
-	return { id = id, model = model, memo = Setting.hide(baseParts(house), {}), attrs = attrs }
-end
-
--- the seat's place wears its diner's flair (none for an empty seat or an NPC)
+-- ---------------------------------------------------------------- flair (written as FlairId; the clients wear it)
+-- the seat's place carries its diner's flair (none for an empty seat or an NPC)
 local function dress(s: State, seat: any)
 	local place = s.places[seat]
 	if not place then
 		return
 	end
+	local m = M()
 	local occ = s.occupants[seat]
 	local set = occ and occ.player and flair[occ.player]
-	for _, slot in M().Kit.Food.Setting.Slots do
+	for _, slot in m.Kit.Food.Setting.Slots do
+		local entry = place[slot]
 		local want = set and set[slot]
-		local cur = place.flair[slot]
-		if not (cur and cur.id == want) then
-			unwear(cur, place.house[slot])
-			place.flair[slot] = if want ~= nil then wear(slot, want, place.house[slot]) else nil
+		if entry and entry.Parent and m.TableItems.read(entry).FlairId ~= want then
+			m.TableItems.set(entry, { FlairId = want })
 		end
 	end
 end
 
--- the table's tongs: the earliest-seated diner's with Tongs, else the house's
+-- the table's tongs: the earliest-seated diner's with Tongs, else none
 local function dressTongs(s: State)
-	local house = s.centre and s.centre.Tongs
-	if not house then
+	local rest = s.centre and s.centre.ToolRest
+	if not (rest and rest.Parent) then
 		return
 	end
-	local slot = M().Kit.Food.Setting.TableSlot
+	local m = M()
+	local slot = m.Kit.Food.Setting.TableSlot
 	local best, bestAt = nil, math.huge
 	for _, occ in s.occupants do
 		local set = occ.player and flair[occ.player]
@@ -625,12 +543,10 @@ local function dressTongs(s: State)
 			best, bestAt = set[slot], occ.at
 		end
 	end
-	local cur = s.tongs
-	if cur and cur.id == best then
-		return
+	if s.tongs ~= best then
+		s.tongs = best
+		m.TableItems.set(rest, { FlairId = best })
 	end
-	unwear(cur, house)
-	s.tongs = if best ~= nil then wear(slot, best, house) else nil
 end
 
 -- ---------------------------------------------------------------- the sitting
@@ -672,7 +588,7 @@ function Setting.seat(key: string)
 	end
 end
 
--- A fully set table for checks and captures: the sitting's setting with a place laid at every seat, sat or not.
+-- A fully set table for checks: the sitting's setting with a place laid at every seat, sat or not.
 function Setting.preview(key: string)
 	Setting.seat(key)
 	local s = states[key]
@@ -685,12 +601,12 @@ function Setting.preview(key: string)
 	end
 end
 
--- How the table's setting fitted (after seat or preview): { places = { ["<seat's parent>.<seat>"] = "laid"|"mirrored"|
--- "over" }, missing = { centre pieces with no room }, parts = the BaseParts laid, ring = the spots handed out on the
--- fallback ring (no free spot left) }.
+-- How the table's setting fitted (after seat or preview): { places = { ["<chair>.<seat>"] = "laid"|"mirrored"|"over" },
+-- missing = { centre pieces with no room }, entries = the entries laid, ring = the spots handed out on the fallback
+-- ring (no free spot left) }.
 function Setting.report(key: string)
 	local s = states[key]
-	local out = { places = {}, missing = {}, parts = 0, ring = 0 }
+	local out = { places = {}, missing = {}, entries = 0, ring = 0 }
 	if not s then
 		return out
 	end
@@ -703,11 +619,7 @@ function Setting.report(key: string)
 	local settings = food and food:FindFirstChild(M().Kit.Food.Table.SettingsFolder)
 	local mine = settings and settings:FindFirstChild(key)
 	if mine then
-		for _, d in mine:GetDescendants() do
-			if d:IsA("BasePart") then
-				out.parts += 1
-			end
-		end
+		out.entries = #M().TableItems.entries(mine)
 	end
 	return out
 end
@@ -721,7 +633,9 @@ function Setting.clear(key: string)
 	local settings = food and food:FindFirstChild(M().Kit.Food.Table.SettingsFolder)
 	local mine = settings and settings:FindFirstChild(key)
 	if mine then
-		mine:ClearAllChildren()
+		for _, entry in M().TableItems.entries(mine) do
+			M().TableItems.remove(entry)
+		end
 	end
 	s.layout, s.top, s.centre, s.missing, s.tongs, s.ring = nil, nil, nil, nil, nil, 0
 	table.clear(s.plans)
@@ -759,15 +673,11 @@ function Setting.spot(key: string, r: number): (number, number, number, number)
 	return v.X, -v.Z, top - m.Kit.Y0, bearing(v - centre)
 end
 
-function Setting.plateOf(key: string, seat: any): Model?
+function Setting.plateOf(key: string, seat: any): Instance?
 	local s = states[key]
 	local place = s and s.places[seat]
-	if not place then
-		return nil
-	end
-	local shown = place.flair.Plate
-	local mdl = if shown then shown.model else place.house.Plate
-	return if mdl and mdl.Parent then mdl else nil
+	local entry = place and place.Plate
+	return if entry and entry.Parent then entry else nil
 end
 
 -- every BasePart a marked instance stands for
@@ -829,10 +739,6 @@ end
 
 function Setting.flairOf(player: any): any?
 	return flair[player]
-end
-
-function Setting.flairBuilder(slot: string, fn: any)
-	Setting.builders[slot] = fn
 end
 
 return Setting

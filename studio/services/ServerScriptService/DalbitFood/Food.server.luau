@@ -337,36 +337,29 @@ local function lay(tray)
 end
 
 -- ---------------------------------------------------------------- the grill's mirrors
--- the free spots of a grill's cooking plane, in the plane's frame, nearest the centre first: a grid of the largest cut
--- with GrillGap between, each spot wholly inside the plane's radius
+-- the spots of a grill's cooking area for its largest cut (FoodRules.grillSpots, GrillGap between), nearest the centre
+-- first; the grill holds no more pieces than it has spots (its record's cap)
 local spotCache = {}
 local function spotsOf(key: string): { Vector3 }
 	if spotCache[key] then
 		return spotCache[key]
 	end
-	local _, r = Tables.plane(key)
+	local _, r, half, round = Tables.plane(key)
 	local L, W = 0, 0
 	for _, cut in MODELS.Cuts do
 		L, W = math.max(L, cut.L), math.max(W, cut.W)
 	end
-	L += T.GrillGap
-	W += T.GrillGap
 	local out = {}
-	local n = math.ceil((r :: number) / math.min(L, W)) + 1
-	for i = -n, n do
-		for j = -n, n do
-			local cx, cz = i * L, j * W
-			local reach = math.sqrt((math.abs(cx) + L / 2) ^ 2 + (math.abs(cz) + W / 2) ^ 2)
-			if reach <= (r :: number) then
-				table.insert(out, Vector3.new(cx, 0, cz))
-			end
-		end
+	for _, at in FoodRules.grillSpots(round == true, r :: number, (half :: Vector2).X, (half :: Vector2).Y, L + T.GrillGap,
+		W + T.GrillGap) do
+		table.insert(out, Vector3.new(at.x, 0, at.z))
 	end
-	table.sort(out, function(a, b)
-		return a.Magnitude < b.Magnitude
-	end)
 	if #out == 0 then
-		out = { Vector3.zero }
+		out = { Vector3.zero } -- a grill smaller than one piece takes one, at its centre
+	end
+	local rec = Tables.grillOf(key)
+	if rec then
+		rec.cap = math.min(rec.cap, #out)
 	end
 	spotCache[key] = out
 	return out
@@ -742,7 +735,7 @@ local function matchSettings(building: Instance)
 		local chunk = nearest(chunks, (Tables.plane(key) :: CFrame).Position, T.SettingReach)
 		if chunk then
 			taken[chunk] = key
-		else
+		elseif not Setting.registered(key) then -- a setting marked SettingOf (Setting.start) needs no chunk
 			warn("Food: no empty setting found for " .. key)
 		end
 	end

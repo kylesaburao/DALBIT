@@ -7,7 +7,16 @@
 -- piece back at rest when the camera leaves its range. Per effect:
 --   Flicker  fire lights (Brightness) and ember parts (Color) dim to between FlickerMin and 1 of their rest value,
 --            along a smooth noise FlickerRate steps a second; a light and its ember part share the noise, so they
---            flicker together
+--            flicker together. A grill's ember bed (a FlickerTag part named EmberName) and its light are the Ember
+--            effect's instead
+--   Ember    (brief 22 item 20) a grill's ember bed, the grill tables' and the communal trench's: it takes EmberColor
+--            as its rest colour whatever it was built with. While lit (anyone sits at its table, found by the
+--            SeatedAttribute attribute on the table's model; an ember with no table is lit) and the player's reduce
+--            motion is off, it eases in over EmberEase seconds: the colour drifts toward EmberDriftColor along a
+--            slow noise (EmberDriftRate steps a second, a random phase per ember), its light dips by up to
+--            EmberLightDip along another (EmberLightRate), and a ParticleEmitter made here rises EmberSparkRate
+--            fleck-sized sparks a second that fade out before the grate's top. Not lit, or reduce motion on (the
+--            player attribute ReduceMotion names): a steady glow at rest, no sparks
 --   Fan      a fan's Blades model turns about its Pivot attribute at FanSpeed degrees a second
 --   Sway     each tree-canopy part leans about its tree's Pivot attribute, SwayAngle either way over SwayPeriod
 --   Steam    a stone pot's steam ParticleEmitter takes the Steam values and runs
@@ -21,6 +30,7 @@ if not RunService:IsClient() then
 	return
 end
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 
 local TURN = 2 * math.pi -- a full turn, in radians
 local root = script.Parent
@@ -63,6 +73,113 @@ local function flicker(at, t)
 	return M.FlickerMin + (1 - M.FlickerMin) * n
 end
 
+-- a grill's ember bed: a part named EmberName (the tag is the Flicker effect's, FlickerTag)
+local function isEmber(piece)
+	return piece:IsA("BasePart") and piece.Name == M.EmberName
+end
+
+-- whether the local player has reduce motion on (the player attribute ReduceMotion names, set from Kit.Settings)
+local function reduced()
+	local name = M.ReduceMotion
+	return name ~= nil and Players.LocalPlayer:GetAttribute(name) == true
+end
+
+-- the grill table's model above an ember: the one carrying the SeatedAttribute attribute, else nil (the trench's)
+local function tableOf(piece)
+	local m = piece.Parent
+	while m and m ~= root and m ~= workspace do
+		if m:GetAttribute(M.SeatedAttribute) ~= nil then
+			return m
+		end
+		m = m.Parent
+	end
+	return nil
+end
+
+-- a table model's Seats, kept as parts of it stream in and out
+local seatsOf = setmetatable({}, { __mode = "k" })
+local function seatsIn(model)
+	local seats = seatsOf[model]
+	if not seats then
+		seats = {}
+		for _, d in model:GetDescendants() do
+			if d:IsA("Seat") then
+				table.insert(seats, d)
+			end
+		end
+		model.DescendantAdded:Connect(function(d)
+			if d:IsA("Seat") then
+				table.insert(seats, d)
+			end
+		end)
+		seatsOf[model] = seats
+	end
+	return seats
+end
+
+-- whether anyone sits at a table model (a Seat streamed out is dropped)
+local function occupied(model)
+	local seats = seatsIn(model)
+	for i = #seats, 1, -1 do
+		local s = seats[i]
+		if not s.Parent then
+			table.remove(seats, i)
+		elseif s.Occupant then
+			return true
+		end
+	end
+	return false
+end
+
+local function approach(value, target, step)
+	if value < target then
+		return math.min(value + step, target)
+	end
+	return math.max(value - step, target)
+end
+
+-- the face of a part that points most nearly up (a Kit.cylinder's runs along its local X, a Kit.box's is Top)
+local function upFace(part)
+	local best, bestUp = Enum.NormalId.Top, -math.huge
+	for _, face in Enum.NormalId:GetEnumItems() do
+		local up = part.CFrame:VectorToWorldSpace(Vector3.FromNormalId(face)).Y
+		if up > bestUp then
+			best, bestUp = face, up
+		end
+	end
+	return best
+end
+
+-- an ember's spark emitter, made here (client side only) the first time it is wanted
+local function sparksOf(piece, rest)
+	local e = rest.sparks
+	if e and e.Parent == piece then
+		return e
+	end
+	e = Instance.new("ParticleEmitter")
+	e.Name = "Sparks"
+	e.EmissionDirection = upFace(piece)
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface -- from the bed's top face, not from inside it
+	e.Enabled = false
+	e.Rate = M.EmberSparkRate
+	e.Lifetime = NumberRange.new(M.EmberSparkLife)
+	e.Speed = NumberRange.new(M.EmberSparkSpeed)
+	e.SpreadAngle = Vector2.new(M.EmberSparkSpread, M.EmberSparkSpread)
+	e.Size = NumberSequence.new(M.EmberSparkSize)
+	e.Color = ColorSequence.new(M.EmberSparkColor)
+	e.LightEmission = 1
+	e.LightInfluence = 0
+	-- opaque for the first half of its life, then fading out
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1 / 2, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Parent = piece
+	rest.sparks = e
+	return e
+end
+
 -- a steam or smoke emitter's look, from the values named prefix .. Rate, Life, Speed, Size and Transparency
 -- (prefix "Steam" or "Smoke"): puffs that grow to twice their Size as they rise, fading in to their Transparency
 -- halfway through their life and out again
@@ -84,6 +201,10 @@ end
 local effects = {
 	Flicker = {
 		tag = "FlickerTag",
+		-- not a grill's ember bed or the light on it (the Ember effect's)
+		accepts = function(piece)
+			return not isEmber(piece) and not (piece:IsA("Light") and piece.Parent ~= nil and isEmber(piece.Parent))
+		end,
 		rest = function(piece)
 			return {
 				brightness = if piece:IsA("Light") then piece.Brightness else nil,
@@ -103,6 +224,55 @@ local effects = {
 				piece.Brightness = rest.brightness
 			elseif rest.color then
 				piece.Color = rest.color
+			end
+		end,
+	},
+	-- a grill's ember bed (brief 22 item 20): its light is found on it, a child Light; it is set to EmberColor when first
+	-- seen, so a bed built with an older Palette glows the same
+	Ember = {
+		tag = "FlickerTag",
+		accepts = isEmber,
+		rest = function(piece)
+			if typeof(M.EmberColor) == "Color3" then
+				piece.Color = M.EmberColor
+			end
+			return { phase = math.random() * 1000, level = 0, model = tableOf(piece) or false }
+		end,
+		step = function(piece, rest, t)
+			local dt = math.min(t - (rest.last or t), 0.1)
+			rest.last = t
+			local lit = not reduced() and (rest.model == false or occupied(rest.model))
+			if lit then
+				sparksOf(piece, rest).Enabled = true
+			elseif rest.sparks and rest.sparks.Parent == piece then
+				rest.sparks.Enabled = false
+			end
+			rest.level = approach(rest.level, if lit then 1 else 0, dt / M.EmberEase)
+			if rest.level == 0 and rest.settled then
+				return
+			end
+			rest.settled = rest.level == 0
+			local light = rest.light
+			if not light or light.Parent ~= piece then
+				light = piece:FindFirstChildWhichIsA("Light")
+				rest.light = light
+				rest.lightRest = light and light.Brightness
+			end
+			local drift = math.clamp(math.noise(t * M.EmberDriftRate, rest.phase, 0) + 1 / 2, 0, 1)
+			piece.Color = M.EmberColor:Lerp(M.EmberDriftColor, drift * rest.level)
+			if light then
+				local dip = math.clamp(math.noise(t * M.EmberLightRate, rest.phase + 1 / 3, 1 / 2) + 1 / 2, 0, 1)
+				light.Brightness = rest.lightRest * (1 - M.EmberLightDip * dip * rest.level)
+			end
+		end,
+		stop = function(piece, rest)
+			rest.last, rest.level, rest.settled = nil, 0, false
+			piece.Color = M.EmberColor
+			if rest.light and rest.light.Parent == piece then
+				rest.light.Brightness = rest.lightRest
+			end
+			if rest.sparks and rest.sparks.Parent == piece then
+				rest.sparks.Enabled = false
 			end
 		end,
 	},
@@ -207,7 +377,7 @@ local function watch(name, effect)
 	end
 	tracked[name] = {}
 	local function add(piece)
-		if piece:IsDescendantOf(root) then
+		if piece:IsDescendantOf(root) and (effect.accepts == nil or effect.accepts(piece)) then
 			restOf[piece] = restOf[piece] or effect.rest(piece)
 			tracked[name][piece] = restOf[piece]
 		end
