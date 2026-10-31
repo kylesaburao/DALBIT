@@ -452,11 +452,11 @@ Dining zones      Each under an oak raft, laid out from Plan's DINING_*
                   and B3 in the north rafts, C1-C3 in the east wing) with a
                   square cut-out 2 clear of the column face, an oak fascia
                   and a recessed brass line. 45 grill places in all,
-                  numbered (L2) and each set with the full setting (item
-                  7; no food or drink, item 36), a bud vase on the
-                  2-tops; with the terrace's
-                  six and the lower floor's they are section 11's grill
-                  tables.
+                  numbered 1 to 45 (L2) and each set with the full setting
+                  (item 7; no food or drink, item 36), a bud vase on the
+                  2-tops; with the terrace's six (numbered on, 46 to 51) and
+                  the lower floor's (52 to 64, section 6) they are section
+                  11's grill tables.
 Wind portal       Open-air passage x 144-200, open at the north and south
                   ends, wind moving through, oak-slat soffit with recessed
                   linear lights above. Entered through a 14-wide sliding
@@ -637,6 +637,16 @@ Private rooms     Walnut rooms. North row (front y 204): four rooms at x
 Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
+Table numbers     Brief 22 item 33 (the user: "Number them"): every lower
+                  grill place with a number plate (the full spread's, L2)
+                  carries its digits (Dining.numberPlate), running on from
+                  the terrace's, 52 to 64, in plan order (init's
+                  lowerNumbers): the open floor's tables south to north,
+                  then the private rooms along their fronts from the
+                  south-west, the west rooms' places south to north (the
+                  soban in its room's place) and the north rooms' west to
+                  east. The communal trench's sections have no number
+                  plate and no number.
 HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
                   salt-brick wall and cuts) and the soju fridge
                   (SOJU_FRIDGE) on the core's south face west of the core
@@ -1409,7 +1419,8 @@ Portal            Same table, long axis north-south, with a freestanding
 Lower floor       Private-room and open-floor tables are 8 x 5 and seat 4.
                   The soban on west room 2's platform is a low table with a
                   grill, its top's underside SOBAN_Z above the platform,
-                  with four floor cushions round it (A16).
+                  with four floor cushions round it (A16). Each carries its
+                  number (section 6, Table numbers).
 Heights           Fitted to a seated R15 (render_plan.py): seat top +1.2 (feet
                   on the floor), table top +2.6 with a 0.5 slab (the lap /
                   lower chest; the underside clears the knees), hood +8.2 to
