@@ -256,3 +256,27 @@ both rec; 6b2 goes to design1 in brief 23)
     usual clear runs, and sitting again starts a new sitting. NPC diners follow the same rule.
     Builder: builder1 (Setting is A5's), scripts, with an offline test and a short TestPlace
     check (sit, switch seats, stand, sit at another table), ahead of brief 29.
+28. Telling a diner their table and seat (the user, 2026-10-31, with item 27). Everything here is
+    client-only, seen by that player alone, and follows the world-display spacing rule
+    (rules.md).
+    - Seat numbers: clockwise from the seat nearest the table's in-world number plate, so the
+      number on screen matches something you can see.
+    - Holding a player's place (changes item 27's end): a player's place holds until they pay
+      the CHECK, leave the server, or have been away from the table for 3 minutes (a named Kit
+      value). NPC parties keep SittingGrace.
+    - First-sit label (the user: in-world, not a screen banner, which would overlap the server
+      and event text). A small black-glass label with the lift displays' brass hairline frame and
+      cool-white type, English only, one row: TABLE 12 | SEAT 3. It floats about 1.5 studs above
+      the tabletop, over the near edge of the place in front of the player's chair, facing their
+      camera, about 3 studs wide. It fades in when they sit, holds 3 s and fades out.
+    - Switch-seat note: sitting in another chair at their own table shows the same label over the
+      new chair's place, reading YOUR PLACE IS SEAT 3. At the same moment their real place's
+      hairline brightens once. Their setting does not move (item 27), and there is no MOVE button.
+    - Lit place: a thin cool-white hairline round the player's own place mat while they dine.
+    - Way-back disc: while they are away mid-meal, a small black-glass disc with a brass rim and
+      their seat number floats over their chair until the place is released.
+    - Menu panel header: the title row keeps MENU on the left, with TABLE 12 | SEAT 3
+      right-aligned on the same row while they dine.
+    Builder: builder1, with item 27, scripts. Offline tests for the numbering and the hold; one
+    TestPlace check with captures of the first-sit label, the switch note, the lit place and the
+    way-back disc.
