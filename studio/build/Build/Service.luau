@@ -1367,7 +1367,10 @@ end
 -- toward the portal's door, the south one makgeolli) with fridgeOpts (Fitout.vitrine's); ware, CART_WARE centres in a
 -- row along the top's back half (the broth pot in the middle, tea urns either side); stools, the stool centres on
 -- CART_STOOL_X at STOOL_PITCH along CART_Y; tablet, the tablet foot's centre at the counter's north end on the guest
--- edge, the grills' HOST_TABLET_STAND / 2 in from the edge and HOST_TABLET_W in from the end (as the jeongja's).
+-- edge, the grills' HOST_TABLET_STAND / 2 in from the edge and HOST_TABLET_W in from the end (as the jeongja's);
+-- zPad, the top of the tablet's brass pad, CART_TABLET_PAD over the top; tabletAt, the tablet place's world CFrame:
+-- there on the pad, turned as the stools' sitters face (east). Service.cart builds the place at tabletAt and the
+-- terrace's ware on the top keeps off its footprint (Props.offTablet).
 function Service.cartLayout()
 	local cc, o, e = Plan.CART_COUNTER, D.CART_TOP_OVER, D.CART_EDGE
 	local zTop = Plan.Z_MAIN + Plan.COUNTER_Z
@@ -1379,6 +1382,8 @@ function Service.cartLayout()
 	for _, y in spread(y0 + fd, y1 - fd, D.CART_WARE) do
 		table.insert(ware, { xb, y })
 	end
+	local tablet = { cc[1] + e + D.HOST_TABLET_STAND / 2, cc[4] - e - D.HOST_TABLET_W }
+	local zPad = zTop + D.CART_TABLET_PAD
 	local stools = {}
 	for _, y in pitchRow(Plan.CART_Y[1], Plan.CART_Y[2], Plan.STOOL_PITCH) do
 		table.insert(stools, { Plan.CART_STOOL_X, y })
@@ -1394,7 +1399,9 @@ function Service.cartLayout()
 		fridgeOpts = { shelves = D.CART_FRIDGE_SHELVES, base = D.CART_FRIDGE_BASE },
 		ware = ware,
 		stools = stools,
-		tablet = { cc[1] + e + D.HOST_TABLET_STAND / 2, cc[4] - e - D.HOST_TABLET_W },
+		tablet = tablet,
+		zPad = zPad,
+		tabletAt = CFrame.new(Kit.world(tablet[1], tablet[2], zPad)) * Kit.yaw(Plan.FACE_E),
 	}
 end
 
@@ -1499,16 +1506,14 @@ function Service.cart(m)
 	end
 	local t = L.tablet
 	local hs, hw = D.HOST_TABLET_STAND / 2, D.HOST_TABLET_W / 2
-	local zPad = L.zTop + D.CART_TABLET_PAD
-	Kit.box(fittings, "TabletPad", t[1] - hs, t[2] - hw, L.zTop, t[1] + hs, t[2] + hw, zPad, F.CartTrim, PROP)
+	Kit.box(fittings, "TabletPad", t[1] - hs, t[2] - hw, L.zTop, t[1] + hs, t[2] + hw, L.zPad, F.CartTrim, PROP)
 	local c = D.CARRIER_T / 2
 	local zl = zRidge - h - D.CART_LIGHT_DROP
 	local yl = (R[2] + R[4]) / 2
 	local carrier = Kit.box(fittings, "CartLight", xR - c, yl - c, zl - c, xR + c, yl + c, zl + c, P.Invisible, PROP)
 	Kit.light(carrier, "CartCanopy")
 	-- the stools, and the tablet place (its seats named by Build.placeSeats once the zones it serves are built)
-	Kit.tabletPlace(top, CFrame.new(Kit.world(t[1], t[2], zPad)) * Kit.yaw(Plan.FACE_E), Kit.Cart.Place, Kit.Cart.Key,
-		Kit.Cart.Name)
+	Kit.tabletPlace(top, L.tabletAt, Kit.Cart.Place, Kit.Cart.Key, Kit.Cart.Name)
 	for i, q in L.stools do
 		Furniture.stool(stools, "Stool_" .. i, q[1], q[2], Plan.FACE_E, zM, zM + Plan.BAR_SEAT_Z, "counter", CART_STOOL)
 	end

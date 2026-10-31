@@ -1477,12 +1477,25 @@ local function barPlace(place)
 	error("barPlace: no bar " .. tostring(place) .. " in Kit.Bars.Places")
 end
 
+-- The world CFrame of bar b's tablet place (b.tablet), or nil for a bar with none: on the counter's top in the middle
+-- of its length, the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters
+-- face. lowerBar builds the place there and the bar's counter props keep off its footprint (Props.offTablet).
+local function barTabletAt(b)
+	if not b.tablet then
+		return nil
+	end
+	local r, inset = b.counter, Kit.Food.Table.TabletInset
+	local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
+	local at = ({ N = { cx, r[4] - inset }, S = { cx, r[2] + inset }, E = { r[3] - inset, cy },
+		W = { r[1] + inset, cy } })[b.front]
+	return CFrame.new(Kit.world(at[1], at[2], zL + Plan.COUNTER_Z)) * Kit.yaw(FACING[OPPOSITE[b.front]])
+end
+
 -- Bar b (lowerBars): the counter up to COUNTER_Z on a kick all round, its edge line and the foot
 -- rail along its front at FOOTREST_Z; the bar stools facing it, their seats' tops at BAR_SEAT_Z;
 -- the back-bar against its wall, cabinet to COUNTER_Z, panel to DOOR_H. With b.tablet (phase 6b2,
--- decision 24) its tablet place (Kit.tabletPlace) on the counter's top: in the middle of its length,
--- the tablet's inset (Kit.Food.Table.TabletInset) in from the front, turned as the stools' sitters
--- face; its seats are named once the zones it serves are built (Build.placeSeats).
+-- decision 24) its tablet place (Kit.tabletPlace) at barTabletAt; its seats are named once the zones
+-- it serves are built (Build.placeSeats).
 local function lowerBar(f, name, b)
 	local zTop = zL + Plan.COUNTER_Z
 	local m, flush = Kit.chunk(name .. "Counter")
@@ -1508,13 +1521,8 @@ local function lowerBar(f, name, b)
 	if b.tablet then
 		local bar = barPlace(b.tablet)
 		local top = assert(m:FindFirstChild("CounterTop"), "lowerBar: " .. name .. " has no CounterTop")
-		local r, inset = b.counter, Kit.Food.Table.TabletInset
-		local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
-		local at = ({ N = { cx, r[4] - inset }, S = { cx, r[2] + inset }, E = { r[3] - inset, cy },
-			W = { r[1] + inset, cy } })[b.front]
 		local g = bar.groups[1]
-		Kit.tabletPlace(top, CFrame.new(Kit.world(at[1], at[2], zTop)) * Kit.yaw(FACING[OPPOSITE[b.front]]), bar.place,
-			g.key, g.name)
+		Kit.tabletPlace(top, barTabletAt(b), bar.place, g.key, g.name)
 	end
 	flush(f)
 	m, flush = Kit.chunk(name .. "Stools")
@@ -4431,7 +4439,8 @@ function PropZones.Portal.Terrace(f)
 	end
 	-- the drinks cart's (Build.Service.cartLayout): in each fridge, on its base and its shelf, CART_FRIDGE_ROWS rows of
 	-- bottles along it, soju glass in the north one and white makgeolli in the south; on the guest side's south end a
-	-- tray of CART_GLASSES upturned tumblers; between the stools a napkin box and a utensil box along the counter
+	-- tray of CART_GLASSES upturned tumblers; between the stools a napkin box and a utensil box along the counter; none
+	-- on the tablet place's footprint (Props.offTablet)
 	local L = Build.Service.cartLayout()
 	local m, flush = Kit.chunk("CartBottles")
 	for _, fr in L.fridges do
@@ -4458,14 +4467,20 @@ function PropZones.Portal.Terrace(f)
 	local cc, e = Plan.CART_COUNTER, D.CART_EDGE
 	local g = D.CART_GLASS_TRAY / 2
 	local gx, gy = cc[1] + e + g, cc[2] + e + g
-	local zt = Props.tray(m, gx, gy, L.zTop, D.CART_GLASS_TRAY, D.CART_GLASS_TRAY, 0)
-	for _, p in Props.row({ gx - g, gy - g / 2, gx + g, gy + g / 2 }, D.CART_GLASSES) do
-		Props.tumbler(m, p[1], p[2], zt)
-	end
+	Props.offTablet(m, L.tabletAt, function(p)
+		local zt = Props.tray(p, gx, gy, L.zTop, D.CART_GLASS_TRAY, D.CART_GLASS_TRAY, 0)
+		for _, q in Props.row({ gx - g, gy - g / 2, gx + g, gy + g / 2 }, D.CART_GLASSES) do
+			Props.tumbler(p, q[1], q[2], zt)
+		end
+	end)
 	local mid = (L.stools[1][2] + L.stools[#L.stools][2]) / 2
 	local xw = cc[1] + e + D.NAPKIN_W
-	Props.napkinBox(m, xw, mid - D.NAPKIN_L, L.zTop, 90)
-	Props.utensilBox(m, xw, mid + D.UTENSIL_BOX_L, L.zTop, 90)
+	Props.offTablet(m, L.tabletAt, function(p)
+		Props.napkinBox(p, xw, mid - D.NAPKIN_L, L.zTop, 90)
+	end)
+	Props.offTablet(m, L.tabletAt, function(p)
+		Props.utensilBox(p, xw, mid + D.UTENSIL_BOX_L, L.zTop, 90)
+	end)
 	flush(f)
 end
 
@@ -4668,28 +4683,34 @@ end
 
 -- Glass bar: opaque bottles on the back-bar; the under-bar's props (underBarProps); shakers and ice tongs in turn
 -- along the counter; a tasting flight (E4) along the front PLATE_EDGE in from its face before the FLIGHT_AT-th stool
--- from each end. Nothing transparent: the bar is glass on three sides.
+-- from each end; none on its tablet place's footprint (Props.offTablet). Nothing transparent: the bar is glass on three
+-- sides.
 function PropZones.Lower.Bar(f)
 	local b = lowerBars().Bar
 	backBarBottles(f, "BackBar", b)
 	underBarProps(f, b)
+	local tablet = barTabletAt(b)
 	local m, flush = Kit.chunk("Flights")
 	local stools = barStools(b)
 	-- the glass bar's front is its north side (lowerBars)
 	local y = b.counter[4] - D.PLATE_EDGE - D.FLIGHT_CUP_R - D.SETTING_GAP
 	for _, i in { D.FLIGHT_AT, #stools + 1 - D.FLIGHT_AT } do
-		Props.flight(m, stools[i][1], y, zL + Plan.COUNTER_Z, 0)
+		Props.offTablet(m, tablet, function(p)
+			Props.flight(p, stools[i][1], y, zL + Plan.COUNTER_Z, 0)
+		end)
 	end
 	flush(f)
 	m, flush = Kit.chunk("BarTools")
 	local z = zL + Plan.COUNTER_Z
 	local cells, yaw = Props.row(b.counter, 2 * D.BAR_TOOL_SETS)
 	for i, c in cells do
-		if Props.alternate(i) < 0 then
-			Props.shaker(m, c[1], c[2], z)
-		else
-			Props.tongs(m, c[1], c[2], z, yaw)
-		end
+		Props.offTablet(m, tablet, function(p)
+			if Props.alternate(i) < 0 then
+				Props.shaker(p, c[1], c[2], z)
+			else
+				Props.tongs(p, c[1], c[2], z, yaw)
+			end
+		end)
 	end
 	flush(f)
 end
@@ -5168,38 +5189,43 @@ local function salonHang(m, face, a0, a1, z0, z1, canvases)
 	return m
 end
 
--- UMBRA: bottles on the back-bar; the under-bar's props (underBarProps); a tumbler on the bar in front of each
--- stool, a quarter of the counter's depth in from its front; shakers and gold jiggers in turn along the counter's
--- middle (BAR_TOOL_SETS of each); on every table (umbraTables) a gold fringe lamp in the middle, a tumbler pair
--- either side of it along plan x and a tea light in glass half way to its north edge; menus half way to a booth
--- table's south edge; cards and chips on the card table, half way to its north and south edges, the deck in
--- place of the tea light; the gramophone on its console, facing the room; in the humidor (Fitout.vitrineLayout)
--- decanters and cigar boxes; books on the library's levels (Fitout.wallShelvesLayout); the salon hang in gold
--- frames on the art lines (Plan.UMBRA_ART) between the doors' head height and the bulkhead, the partition's line
--- clear of the library's end; books on every level of both bookcases, BOOKS from alternate ends, tones from
--- Kit.Finish.Books in turn, heights stepping down BOOK_DROP over BOOK_SIZES, on the HWA leaf the first book of the
--- lit level (hintShelf) the F8 lever, a Part "Lever" with an "Opens" attribute naming the leaf. The books are built
--- closed in the leaf's frame and parked with it; an ObjectValue "Carry" in the leaf points the
--- DoorSwing script at them.
+-- UMBRA: bottles on the back-bar; the under-bar's props (underBarProps); a tumbler on the bar in front of each stool, a
+-- quarter of the counter's depth in from its front; shakers and gold jiggers in turn along the counter's middle
+-- (BAR_TOOL_SETS of each); none of the counter's on its tablet place's footprint (Props.offTablet); on every table
+-- (umbraTables) a gold fringe lamp in the middle, a tumbler pair either side of it along plan x and a tea light in
+-- glass half way to its north edge; menus half way to a booth table's south edge; cards and chips on the card table,
+-- half way to its north and south edges, the deck in place of the tea light; the gramophone on its console, facing the
+-- room; in the humidor (Fitout.vitrineLayout) decanters and cigar boxes; books on the library's levels
+-- (Fitout.wallShelvesLayout); the salon hang in gold frames on the art lines (Plan.UMBRA_ART) between the doors' head
+-- height and the bulkhead, the partition's line clear of the library's end; books on every level of both bookcases,
+-- BOOKS from alternate ends, tones from Kit.Finish.Books in turn, heights stepping down BOOK_DROP over BOOK_SIZES, on
+-- the HWA leaf the first book of the lit level (hintShelf) the F8 lever, a Part "Lever" with an "Opens" attribute
+-- naming the leaf. The books are built closed in the leaf's frame and parked with it; an ObjectValue "Carry" in the
+-- leaf points the DoorSwing script at them.
 function PropZones.Lower.Umbra(f)
 	local b = lowerBars().Umbra
 	backBarBottles(f, "BackBar", b)
 	underBarProps(f, b)
+	local tablet = barTabletAt(b)
 	local m, flush = Kit.chunk("BarTumblers")
 	local r = b.counter
 	local y = r[2] + (r[4] - r[2]) / 2 / 2
 	for _, s in barStools(b) do
-		Props.tumbler(m, s[1], y, zL + Plan.COUNTER_Z)
+		Props.offTablet(m, tablet, function(p)
+			Props.tumbler(p, s[1], y, zL + Plan.COUNTER_Z)
+		end)
 	end
 	flush(f)
 	m, flush = Kit.chunk("BarTools")
 	local tools = Props.row(r, 2 * D.BAR_TOOL_SETS)
 	for i, c in tools do
-		if Props.alternate(i) < 0 then
-			Props.shaker(m, c[1], c[2], zL + Plan.COUNTER_Z)
-		else
-			Props.jigger(m, c[1], c[2], zL + Plan.COUNTER_Z, F.UmbraGold)
-		end
+		Props.offTablet(m, tablet, function(p)
+			if Props.alternate(i) < 0 then
+				Props.shaker(p, c[1], c[2], zL + Plan.COUNTER_Z)
+			else
+				Props.jigger(p, c[1], c[2], zL + Plan.COUNTER_Z, F.UmbraGold)
+			end
+		end)
 	end
 	flush(f)
 	for i, t in umbraTables() do
