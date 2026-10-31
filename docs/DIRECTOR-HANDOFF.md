@@ -18,7 +18,7 @@ user asks the director to stop, or before the session ends or compacts.
   TestPlace3 3b5e083e (26-item12), TestPlace4 851ba69a (23-builder4), TestPlace5 956d0209 (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
 - **MOONLIGHT:** no holder. Last save after builder3's joints turn; the user **published** with main at
-  d20c6985, and again with main at 65740a0e (menu batch, item 38 both sides, DoorWords). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
+  d20c6985, again with main at 65740a0e (menu batch, item 38 both sides, DoorWords), and again with main at da915cb2 (lift item 12, the jeongja ride-along CHECK). Scripts merged since reach it through Rojo (brief 26 items 9-11 99c368ae/fe87c6a6, item 34
   653df91f, the streets fix). Turn order: builder4 6b2 (after its TestPlace4 Play check), then builder1
   (brief 30 wall removal, item 33 lower table numbers 52-64, item 36 empty-table props, brief 29 door
   plates), then builder5 6c1 last. **Push a notification on every save request.**
@@ -39,7 +39,7 @@ user asks the director to stop, or before the session ends or compacts.
     one-menu rule (brief 23 answer 11), the JOIN chip, the gift-list numberOf fix; then the TestPlace2
     check and merge. Also item 38's Food side and a clearTable leftover check. One spare subagent held
     for the lift lag fix.
-  - builder3: the lift-arrival lag measurement in TestPlace3 (report only; builder2's options: (1) a
+  - builder3: brief 26 item 12 (load during the ride) done, ae8cdccc; residual hitches left for phase 7 (item 13).
     per-frame build budget in TableDetail, recommended; (2) prebuild during the ride; (3) keep the old
     floor). The user picks after the numbers. Sign-spacing Build list held, awaiting the user.
   - builder4: 6b2 ("ride" merge, combined TestPlace4 Play check, then its MOONLIGHT turn).
