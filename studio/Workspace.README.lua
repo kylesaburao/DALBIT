@@ -3259,12 +3259,11 @@ Lock            Walkable and fixed pieces structural (slabs, curbs, decks,
                 stairs, buildings' shells and signs, the shops' interior
                 shells, tree grates); furniture, lamps, signal lenses,
                 light boxes, open leaves and cars not.
-Counts          Offline (the mock): 94,258 parts, 472 lights; the base
-                course's 2,057 are the Context's.
-                TODO(b1): DALBIT's district parts, lights, structural,
-                seats and audio players, and the locks gate.
-                No snapshot rows or .sums for the district. Captures:
-                TODO(b1): the 5g captures' paths.
+Counts          In DALBIT (main 2c2773c): 103,260 parts, 484 lights,
+                65,201 structural (all locked), 570 seats, 63 audio
+                players; the locks gate PASS. The base course's parts are
+                the Context's. No snapshot rows or .sums for the district.
+                Captures: docs/context-captures/5g-ground/.
                 Dalbit's G entrance is one clear 24-stud opening
                 (DECISIONS 5o-31).
 

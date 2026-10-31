@@ -24,10 +24,9 @@ place's `Workspace.README`.
   in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting
   the director's review; and the Sky Garden's lit ceiling art (5g item 1,
   in DALBIT from main 14dc965; DECISIONS 5g-a to 5g-n, README §27), the place
-  at 155,350 parts. Built offline: 5g (ground-level polish, branch
-  `5g-ground`: District 94,258 parts on the mock, projected live about
-  173,818); TODO(b1): 5g's live numbers in DALBIT. Still to come: 6a NPCs,
-  then the gameplay phases. The phase order and each phase's status:
+  at 155,350 parts; and 5g, the ground level's polish (in DALBIT from main
+  2c2773c; DECISIONS 5g-1 to 5g-25), the place at 192,542 parts. Still to
+  come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
   "Live state".
