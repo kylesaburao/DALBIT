@@ -2756,6 +2756,8 @@ Kit.Finish.PlanterLip = Kit.Palette.Brass
 Kit.Finish.PlanterSoil = Kit.Palette.Bark
 -- the lift door leaves, landing and car: dark graphite stainless, brushed (the user's, 2026-10-30)
 Kit.Finish.LiftDoorDark = { M.Metal, rgb(62, 64, 67) }
+Kit.Finish.LiftDoorSeam = Kit.Palette.Hood          -- the reveal between a lift door's leaves (Kit.Lifts.Seam): matte
+                                                    -- black, darker than the leaves, so it reads as a shadow line
 Kit.Finish.LiftFrame = Kit.Finish.LiftDoorDark      -- the lift doors' architraves: the leaves' graphite, one dark portal
 Kit.Finish.LiftHeadInfill = Kit.Finish.LobbyWall    -- the lobby wall over each landing door's head (Core.floor)
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
@@ -4922,8 +4924,13 @@ Kit.Lifts = {
 	MAIN = "151",               -- the main floor's key: every car's home floor at server start
 	LOWER = "150",              -- the lower floor's key
 	STREET = "G",               -- the street floor's key: where the house's parties come in from and leave to by lift
-	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
-	                            -- and COPLANAR_SET (LiftBuild.slide)
+	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides the half of the
+	                            -- door it shuts and COPLANAR_SET (LiftBuild.slide)
+	-- the seam between a lift door's two leaves, landing (Walls.door's seam option) and car (LiftBuild): the leaves
+	-- stand w apart and a strip of finish fills the gap on the first leaf's meeting edge, d back from both of the
+	-- leaf's faces, so the shut pair reads as two leaves (a dark reveal d deep) and leaves no sightline through; it
+	-- slides with its leaf. name is the strip's (not ending in Door: Lifts finds the landing leaves by DoorName)
+	Seam = { name = "LiftSeam", w = Kit.Detail.SEAM_W, d = Kit.Detail.RECESS, finish = Kit.Finish.LiftDoorSeam },
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
 	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
 	                            -- in: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
@@ -4936,7 +4943,8 @@ Kit.Lifts = {
 	CarName = "Lift",           -- car i is CarName .. i, i in Build/Core.luau's door order (the west bank from the
 	                            -- south, then the east bank from the south)
 	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
-	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf the clients slide
+	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf and seam strip the clients
+	                            -- slide
 	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car

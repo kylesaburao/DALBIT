@@ -2675,10 +2675,15 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 17 item 9) and the cars' leaves are tagged LiftLeaf; each
                 client slides them from the cars' attributes on the
                 server clock; the server only switches their collision
-                while open, so NPCs walk through. A car's two leaves butt
-                at the door's middle, so a shut cab is light-tight; every
-                leaf slides its width plus COPLANAR_SET, its leading edge
-                parked inside the jamb, off the jamb's face (5o-33).
+                while open, so NPCs walk through. Every pair, landing and
+                car, meets at the door's middle through a seam
+                (Kit.Lifts.Seam): the first leaf stops SEAM_W short and a
+                LiftSeam strip of matte black (Finish.LiftDoorSeam, Hood)
+                fills the gap RECESS back from both faces, tagged and
+                sliding with that leaf: a dark reveal between two leaves
+                and no sightline through. Every leaf and strip slides the
+                half door its leaf shuts plus COPLANAR_SET, the leading
+                edge parked inside the jamb, off its face (5o-33, 5o-42).
                 Door times SlideTime; Dwell open; a door line kept clear
                 reopens them, at most ReopenLimit times a closing.
 Dispatch        A hall call (the bank's panel) goes to the bank's

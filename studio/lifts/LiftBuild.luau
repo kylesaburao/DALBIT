@@ -28,8 +28,11 @@
 --   CarDisplay     the LED floor display over the doors on the front wall's inner face (below), a gap
 --                  (Display.gap) over the door head
 --   CarDoor (2)    the graphite leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
---                  Lifts.shaft's leaves: butted at the door's middle, so the shut car is light-tight; tagged LeafTag
---                  with LiftCar, LiftShut (their shut CFrame in the Cab's frame) and LiftSlide
+--                  Lifts.shaft's leaves, the first stopping Seam.w short of the door's middle
+--   LiftSeam       Kit.Lifts.Seam's strip in that gap (Seam.finish, Seam.d back from both of the leaves' faces): the
+--                  dark reveal between the leaves, filling it, so the shut car is light-tight; it rides the first leaf.
+--                  The leaves and the strip tagged LeafTag with LiftCar, LiftShut (their shut CFrame in the Cab's
+--                  frame) and LiftSlide
 --   Cab            invisible, no collision, touch, query or audio collision: the inside, door line to back wall,
 --                  floor to ceiling; it carries the AudioEmitter (the lobby zone's roll-off) and the Hum and Chime
 --                  AudioPlayers wired to it
@@ -76,12 +79,11 @@ for k = #ARROW, 1, -1 do
 end
 local DOOR_OPEN, DOOR_CLOSE = string.split(UI.DoorOpen, ","), string.split(UI.DoorClose, ",")
 
--- the world offset that slides leaf fully open: its own width and COPLANAR_SET along axis, away from the door's middle
--- mid, so the open leaf's leading edge parks inside its jamb, never in the jamb's face (z-fighting)
-function LiftBuild.slide(leaf: BasePart, mid: Vector3, axis: Vector3): Vector3
-	local side = if (leaf.Position - mid):Dot(axis) >= 0 then 1 else -1
-	local along = leaf.CFrame:VectorToObjectSpace(axis)
-	local width = math.abs(along.X) * leaf.Size.X + math.abs(along.Y) * leaf.Size.Y + math.abs(along.Z) * leaf.Size.Z
+-- the world offset that slides part (a leaf, or the seam strip riding one) fully open: width (the span its leaf
+-- shuts, from its jamb to the door's middle mid) and COPLANAR_SET along axis, away from mid, so the open leaf's leading
+-- edge parks inside its jamb, never in the jamb's face (z-fighting)
+function LiftBuild.slide(part: BasePart, mid: Vector3, axis: Vector3, width: number): Vector3
+	local side = if (part.Position - mid):Dot(axis) >= 0 then 1 else -1
 	return axis * side * (width + D.COPLANAR_SET)
 end
 
@@ -305,20 +307,31 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	-- the arrival chime, a one-shot Lifts plays as the doors open
 	local chime = Kit.Audio.player(cab, L.Chime, false, false, "Chime")
 	Kit.Audio.wire(cab, chime, emitter)
-	-- the leaves, in the front wall's middle as the landing's are in theirs, meeting with no joint
+	-- the leaves, in the front wall's middle as the landing's are in theirs, and the seam strip filling the first
+	-- one's end, as Walls.door's seam at the landing; each part slides its leaf's span
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
-	local cx, t = (s.front + s.frontIn) / 2, D.LEAF_T
+	local cx, t, seam = (s.front + s.frontIn) / 2, D.LEAF_T, L.Seam
+	local c = t / 2 - seam.d
+	local zHead = z + Plan.LIFT_DOOR_H
 	local mid = Kit.world(cx, door.mid, z)
-	local leaves = {}
-	for _, span in s.leaves do
-		table.insert(leaves,
-			Kit.box(m, "CarDoor", cx - t / 2, span[1], z, cx + t / 2, span[2], z + Plan.LIFT_DOOR_H, carDoor))
+	local leaves, sliding = {}, {}
+	for k, span in s.leaves do
+		local first = k < #s.leaves
+		local leaf = Kit.box(m, "CarDoor", cx - t / 2, span[1], z, cx + t / 2,
+			if first then span[2] - seam.w else span[2], zHead, carDoor)
+		table.insert(leaves, leaf)
+		table.insert(sliding, { leaf, span })
+		if first then
+			table.insert(sliding, { Kit.box(m, seam.name, cx - c, span[2] - seam.w, z, cx + c, span[2], zHead,
+				seam.finish, { decor = true }), span })
+		end
 	end
-	for _, leaf in leaves do
-		leaf:SetAttribute("LiftCar", m.Name)
-		leaf:SetAttribute("LiftShut", cab.CFrame:ToObjectSpace(leaf.CFrame))
-		leaf:SetAttribute("LiftSlide", LiftBuild.slide(leaf, mid, axis))
-		CollectionService:AddTag(leaf, L.LeafTag)
+	for _, p in sliding do
+		local part, span = p[1], p[2]
+		part:SetAttribute("LiftCar", m.Name)
+		part:SetAttribute("LiftShut", cab.CFrame:ToObjectSpace(part.CFrame))
+		part:SetAttribute("LiftSlide", LiftBuild.slide(part, mid, axis, span[2] - span[1]))
+		CollectionService:AddTag(part, L.LeafTag)
 	end
 	-- the doorway, from the door line to the lobby face, door high: where someone holds the doors
 	local d = rect(s.frontIn, door.a0, door.face, door.a1)
