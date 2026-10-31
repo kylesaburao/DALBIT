@@ -2945,10 +2945,11 @@ Build           SkyCeiling.build(garden), called by SkyGarden.build last
                 structural; the spill's carriers and lights not.
 Light           The spill (the user: "soft colour spill on the deck, pool
                 and guards"): 9 Kit.Light.SkySpill spots straight down,
-                warm, dim and unshadowed, from hidden carriers on a 3 x 3
-                grid. A light's Range stops at 60, short of the soffit's
-                height, so the carriers hang Kit.Detail.SKY_SPILL_REACH of
-                the Range over the floor. Off as built.
+                tinted with the night panel, dim and unshadowed, from
+                hidden carriers on a 3 x 3 grid. A light's Range stops at
+                60, short of the soffit's height, so the carriers hang
+                Kit.Detail.SKY_SPILL_REACH of the Range over the floor.
+                Off as built.
 Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 Kit.SkyArt's values are the model's attributes). By day
                 the tiles show their day colours, matte: an unlit ink
