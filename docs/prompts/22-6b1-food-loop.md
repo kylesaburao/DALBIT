@@ -591,3 +591,6 @@ both rec; 6b2 goes to design1 in brief 23)
       has. It picks up again as soon as the mouse is back over the table.
     - With the mouse over a menu, the tablet or a HUD button, the hand freezes where it was and the normal
       arrow shows. Clicks go to the UI, never the table.
+    - Animations are permitted for the actions (the user, 2026-10-31): for example the hiccup hop, the chaser
+      relief, the scissors cut, the tipsy walk and the NPC routine, uploaded by the user. The hand's movement
+      itself is an IK arm following the mouse, not an animation.
