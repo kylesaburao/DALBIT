@@ -1,8 +1,10 @@
 -- The zone playlists (phase 5d, README section 14), on the server: for each zone in Kit.Sound.Playlists, its music
 -- player in Workspace.Dalbit.Building.Sound.Sound_<zone> (the AudioPlayer named by the list's first key) plays the
--- list's tracks in turn, one at a time, so the emitters it is wired to, and anything reading it (ClubRig's
--- analyzer), keep working. The order is a shuffle: every track once before any repeats, and a new round never
--- starts with the track that just played. A track plays for its TimeLength on the server clock, then the next
+-- tracks of its list in force (from the start its Kit.Sound.Rotation list) in turn, one at a time, so the emitters it
+-- is wired to, and anything reading it (ClubRig's analyzer), keep working. The order is DalbitSound.Shuffle's draw: a
+-- shuffle, every track once before any repeats and a new round never starting with the track that just played; where
+-- the zone has a Kit.Sound.PartyShare, its party tracks on the list take that share of the plays, never two running
+-- (ECLIPSE's hard set on a normal night). A track plays for its TimeLength on the server clock, then the next
 -- starts. Kit.Sound.Sync.lead seconds before a track's end the next is loaded on a silent probe, so it starts at the
 -- end with no gap; its asset is published on the player as NextAsset meanwhile, for the clients to load it too. One
 -- that doesn't load within Kit.Sound.Sync.loadTimeout is dropped from that zone's list for the server's life (a
@@ -20,11 +22,12 @@
 -- TrackStart is set that far before now, PausedAt cleared and the player started, and the next track is loaded on
 -- time from the new start. Every track start clears PausedAt, so a skip or pick while paused plays; Track, TrackStart
 -- and the player's TimePosition stay coherent through each, which ECLIPSE's cue maps (ClubRig) read. setList(zone,
--- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the shuffle starts
+-- keys) puts `keys` in place of the zone's list (the event mode's Kit.Sound.Party, and back): the draw starts
 -- again from it; the track playing carries on if it is on the new list and the zone isn't paused (a next already
 -- drawn from the old list is dropped and drawn again from the new one, so a change inside the lead can leave a short
--- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Playlists list plays at the zone's built track's volume (its
--- first key's Assets entry), so a party list borrowed from another zone keeps this zone's level. current(zone) returns
+-- gap while it loads), else the next starts now. A track off the zone's own Kit.Sound.Rotation list plays at the
+-- zone's built track's volume (its first key's Assets entry), so a party list borrowed from another zone keeps this
+-- zone's level. current(zone) returns
 -- the playing key, paused(zone) whether it is paused and list(zone) a copy of its list. A call for a zone not yet
 -- started, or with no playlist, does nothing and returns nil.
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
@@ -37,12 +40,16 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
+local Shuffle = require(script.Parent:WaitForChild("Shuffle"))
 local S = Kit.Sound
 
 local Playlists = {}
-local zones = {} -- zone name -> { name, player, built (its asset and volume as built), list (this server's copy), bag,
+local zones = {} -- zone name -> { name, player, built (its asset and volume as built), list (this server's copy), bags,
 -- now, start (its TrackStart), length (nil while the built track loops), paused (PausedAt, nil while playing), token }
 local rng = Random.new()
+local function random()
+	return rng:NextNumber()
+end
 local config = nil -- ReplicatedStorage.SoundSync, made by start()
 
 -- the zone's state for the STAFF panel, on SoundSync
@@ -54,20 +61,13 @@ end
 
 -- the volume `key` plays at in zone z: its own, on the zone's own list; else the zone's built track's
 local function volume(z, key)
-	local own = S.Playlists[z.name]
+	local own = S.Rotation[z.name]
 	return S.Assets[if table.find(own, key) then key else own[1]].volume
 end
 
--- the next key from the zone's shuffled bag, refilled when empty
+-- the next key of the zone's list, after the one playing
 local function draw(z)
-	if #z.bag == 0 then
-		z.bag = table.clone(z.list)
-		rng:Shuffle(z.bag)
-		if #z.bag > 1 and z.bag[1] == z.now then
-			z.bag[1], z.bag[#z.bag] = z.bag[#z.bag], z.bag[1]
-		end
-	end
-	return table.remove(z.bag, 1)
+	return Shuffle.draw(z.list, S.Party[z.name], S.PartyShare[z.name], z.now, z.bags, random)
 end
 
 -- whether the asset `a` loads, and its length: a silent probe player (wired to nothing) loads it while the zone's
@@ -214,8 +214,8 @@ function Playlists.start()
 		player.Looping = false
 		CollectionService:AddTag(player, S.Sync.tag)
 		local z = {
-			name = name, player = player, built = built, list = table.clone(list), bag = {}, now = nil, start = nil,
-			length = nil, paused = nil, token = 0,
+			name = name, player = player, built = built, list = table.clone(S.Rotation[name]), bags = Shuffle.bags(),
+			now = nil, start = nil, length = nil, paused = nil, token = 0,
 		}
 		zones[name] = z
 		publish(z)
@@ -270,7 +270,7 @@ function Playlists.setList(zone, keys)
 	for _, key in keys do
 		assert(S.Assets[key], "Playlists.setList: no asset " .. tostring(key))
 	end
-	z.list, z.bag = table.clone(keys), {}
+	z.list, z.bags = table.clone(keys), Shuffle.bags()
 	publish(z)
 	if z.now and z.length and z.paused == nil and table.find(keys, z.now) then
 		-- the playing track carries on untouched; a next already drawn from the old list is dropped and drawn again
