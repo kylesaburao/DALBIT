@@ -1,8 +1,10 @@
--- The lifts' constructor (phase 5o; docs/detail-notes/5o/lifts.md): the six cars, and on every floor the lifts serve
--- the banks' call panels and the landing displays, into Workspace.<Kit.Lifts.Folder>, outside Workspace.Dalbit.Building
+-- The lifts' constructor (phase 5o; docs/detail-notes/5o/lifts.md): the six passenger cars, and on every floor the lifts
+-- serve the banks' call panels and the landing displays; the service car (brief 22 B1, LiftBuild.service) and its call
+-- panels (LiftBuild.serviceLanding); into Workspace.<Kit.Lifts.Folder>, outside Workspace.Dalbit.Building
 -- (the cars move, so the Building's snapshot never sees them). Lifts.start builds it at server start, so it always
 -- matches the live code and the floors whose lobbies are built; LiftBuild.build can also be called in Edit (the joints
--- and locks gates). Nothing here is structural: the cars move, the panels and displays are fittings.
+-- and locks gates; offline: studio/lifts/tests/liftbuild.py). Nothing here is structural: the cars move, the panels and
+-- displays are fittings.
 --
 -- A car (Model CarName .. i, ModelStreamingMode Persistent, PrimaryPart its Cab) at its shaft behind door i (Lifts.shaft
 -- s), its floor flush with the floor's lobby floor:
@@ -29,7 +31,8 @@
 --                  (Display.gap) over the door head
 --   HeldStrip (3)  the held strip round the door on the front wall's inner face (below)
 --   CarDoor (2)    the graphite leaves (Finish.LiftCarDoor) in the front wall's middle, LEAF_T thick, door high, on
---                  Lifts.shaft's leaves, the first stopping Seam.w short of the door's middle
+--                  Lifts.shaft's leaves, the first stopping Seam.w short of the door's middle (the leaves collide while
+--                  shut: the record's doorway)
 --   LiftSeam       Kit.Lifts.Seam's strip in that gap (Seam.finish, Seam.d back from both of the leaves' faces): the
 --                  dark reveal between the leaves, filling it, so the shut car is light-tight; it rides the first leaf.
 --                  The leaves and the strip tagged LeafTag with LiftCar, LiftShut (their shut CFrame in the Cab's
@@ -104,21 +107,46 @@ function LiftBuild.slide(part: BasePart, mid: Vector3, axis: Vector3, width: num
 	return axis * side * (width + D.COPLANAR_SET)
 end
 
+-- the world offset that raises part (a service lift leaf or gate, or a piece riding it) fully open: height (the door's)
+-- and COPLANAR_SET straight up, so the open leaf's foot parks inside the wall over the door, never in its head's face
+function LiftBuild.rise(height: number): Vector3
+	return (Kit.world(0, 0, 1) - Kit.world(0, 0, 0)) * (height + D.COPLANAR_SET)
+end
+
 -- the plan rect {x0, y0, x1, y1} between two x and two y in any order
 local function rect(xa: number, ya: number, xb: number, yb: number): { number }
 	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
 end
 
--- A black glass faceplate on the wall plane at plan x = face, standing out toward out (+1 or -1 along plan x), centred
--- at y along the wall and zc up, its outline w along the wall and h tall: the glass t proud inside a brass bezel
--- (Kit.trimFrame) Kit.Lifts.Bezel wide round the outline and COPLANAR_SET prouder. Returns the glass and its face's x.
+-- Walls across a plan axis (a lift door's axis, Lifts.at): "x", the wall's normal runs along plan x (u = x) and the wall
+-- along y (v = y); "y", the normal along y (u = y) and the wall along x (v = x). The plan x and y of (u, v)
+local function onAxis(axis: string, u: number, v: number): (number, number)
+	if axis == "y" then
+		return v, u
+	end
+	return u, v
+end
+
+-- a box from (u0, v0, z0) to (u1, v1, z1) on a wall across axis (Kit.box)
+local function wallBox(m: Instance, name: string, axis: string, u0: number, v0: number, z0: number, u1: number,
+	v1: number, z1: number, finish, opts): BasePart
+	local x0, y0 = onAxis(axis, u0, v0)
+	local x1, y1 = onAxis(axis, u1, v1)
+	return Kit.box(m, name, x0, y0, z0, x1, y1, z1, finish, opts)
+end
+
+-- A faceplate on the wall plane u = face across axis (default "x"), standing out toward out (+1 or -1 along u), centred
+-- at v = y along the wall and zc up, its outline w along the wall and h tall: the plate t proud inside a bezel
+-- (Kit.trimFrame) Kit.Lifts.Bezel wide round the outline and COPLANAR_SET prouder; black glass in the lifts' brass
+-- (Finish.LiftButtonPlate, LiftButtonBezel), or look's plate and bezel. Returns the plate and its face's u.
 local function faceplate(m: Instance, name: string, face: number, out: number, y: number, zc: number, w: number,
-	h: number, t: number): (BasePart, number)
+	h: number, t: number, axis: string?, look: { plate: any, bezel: any }?): (BasePart, number)
+	local a = axis or "x"
 	local bz, d = L.Bezel, t + D.COPLANAR_SET
-	local glass = Kit.box(m, name, face, y - w / 2 + bz, zc - h / 2 + bz, face + out * t, y + w / 2 - bz, zc + h / 2 - bz,
-		F.LiftButtonPlate)
-	Kit.trimFrame(m, name .. "Bezel", "y", y - w / 2, y + w / 2, face + out * d / 2, zc - h / 2, zc + h / 2, bz, d,
-		F.LiftButtonBezel, { decor = true })
+	local glass = wallBox(m, name, a, face, y - w / 2 + bz, zc - h / 2 + bz, face + out * t, y + w / 2 - bz,
+		zc + h / 2 - bz, if look then look.plate else F.LiftButtonPlate)
+	Kit.trimFrame(m, name .. "Bezel", if a == "y" then "x" else "y", y - w / 2, y + w / 2, face + out * d / 2,
+		zc - h / 2, zc + h / 2, bz, d, if look then look.bezel else F.LiftButtonBezel, { decor = true })
 	return glass, face + out * t
 end
 
@@ -184,16 +212,19 @@ local function label(parent: Instance, name: string, x: number, w: number, y: nu
 	return t
 end
 
--- A flush round button on a faceplate whose glass face is the plane plan x = front, facing out, centred at (y, zc): its
--- ring and its cap with mark on the cap's outer face (a Kit.tube's local X runs from its first point to its second, so
--- its Right face looks out): a text in font, or a dot bitmap (Kit.Display's arrow or door symbols). The mark starts dim
--- (LedDim). Returns the button: { ring, marks (the GuiObjects Lifts lights) }.
+-- A flush round button on a faceplate whose glass face is the plane u = front across axis (default "x"), facing out,
+-- centred at (v = y, zc): its ring and its cap with mark on the cap's outer face (a Kit.tube's local X runs from its
+-- first point to its second, so its Right face looks out): a text in font, or a dot bitmap (Kit.Display's arrow or door
+-- symbols). The mark starts dim (LedDim). Returns the button: { ring, marks (the GuiObjects Lifts lights) }.
 local function button(m: Instance, front: number, out: number, y: number, zc: number, mark: string | { string },
-	font: Font?)
+	font: Font?, axis: string?)
 	local b, set = L.Button, D.COPLANAR_SET
-	local ring = Kit.tube(m, "ButtonRing", front, y, zc, front + out * set, y, zc, b.r + b.ring, F.LiftButtonRing,
-		{ decor = true })
-	local cap = Kit.tube(m, "Button", front, y, zc, front + out * 2 * set, y, zc, b.r, F.LiftButton, { decor = true })
+	local a = axis or "x"
+	local x0, y0 = onAxis(a, front, y)
+	local x1, y1 = onAxis(a, front + out * set, y)
+	local x2, y2 = onAxis(a, front + out * 2 * set, y)
+	local ring = Kit.tube(m, "ButtonRing", x0, y0, zc, x1, y1, zc, b.r + b.ring, F.LiftButtonRing, { decor = true })
+	local cap = Kit.tube(m, "Button", x0, y0, zc, x2, y2, zc, b.r, F.LiftButton, { decor = true })
 	local gui = ledGui(cap, Enum.NormalId.Right, b.pps)
 	local marks
 	if type(mark) == "table" then
@@ -318,10 +349,130 @@ local function directory(m: Instance, floor: string, a, b, floors: { string }): 
 	return screen
 end
 
+-- ---------------------------------------------------------------- a car's shared pieces (both kinds)
+
+-- The car's operating panel on its door wall's inner face (the plane u = plane across axis, facing out into the cab),
+-- centred at v = c along the wall and CarPanel.z over the floor z: a faceplate (look's plate and bezel, else the lifts'
+-- black glass in brass) with a button per floor in floors (the bank's live floor keys, lowest first) in a grid of
+-- CarPanel.columns a Button.pitch apart, the highest floor first, filled row by row from the rider's left (a part row at
+-- the bottom, from the left), over the door row (open in the first column, close in the last). Returns the buttons:
+-- { floors = { [key] = button }, open, close } (each button { ring, marks }, as button() returns).
+local function carPanel(m: Instance, axis: string, plane: number, out: number, c: number, z: number,
+	floors: { string }, look: { plate: any, bezel: any }?)
+	local cp, pitch = L.CarPanel, L.Button.pitch
+	local cols = cp.columns
+	local rows = math.ceil(#floors / cols) -- floor rows; the door row is one more
+	local w, h = (cols - 1) * pitch + 2 * cp.pad, rows * pitch + 2 * cp.pad
+	local pz = z + cp.z
+	local _, front = faceplate(m, "CarPanel", plane, out, c, pz, w, h, cp.t, axis, look)
+	local top = pz + h / 2 - cp.pad
+	-- a rider faces the wall, against out: their right hand is +out along plan y on a wall across x, and -out along plan
+	-- x on a wall across y
+	local right = if axis == "y" then -out else out
+	-- column k's centre along the wall (k from 0, the rider's left)
+	local function column(k: number): number
+		return c + right * (k - (cols - 1) / 2) * pitch
+	end
+	local buttons = { floors = {} }
+	for k, key in floors do
+		local slot = #floors - k -- from 0, the highest floor first (floors is lowest first)
+		buttons.floors[key] = button(m, front, out, column(slot % cols), top - (slot // cols) * pitch, key, FACE, axis)
+	end
+	local zDoors = top - rows * pitch
+	buttons.open = button(m, front, out, column(0), zDoors, DOOR_OPEN, nil, axis)
+	buttons.close = button(m, front, out, column(cols - 1), zDoors, DOOR_CLOSE, nil, axis)
+	return buttons
+end
+
+-- The car's Cab in m: the inside, plan rect r from z to zTop, invisible, no collision, touch, query or audio collision,
+-- a LiftHall interior zone (Kit.interior: a rider sees the hall as a guest in it does), m's PrimaryPart, carrying the
+-- AudioEmitter (HumZone's roll-off) and the Hum and Chime AudioPlayers wired to it. Returns the cab, hum and chime.
+local function cabin(m: Model, r: { number }, z: number, zTop: number): (BasePart, Instance, Instance)
+	local cab = Kit.box(m, "Cab", r[1], r[2], z, r[3], r[4], zTop, P.Invisible, { decor = true })
+	cab.CanQuery = false
+	cab.AudioCanCollide = false
+	Kit.interior(cab, Kit.Atmosphere.Interiors.Entries.LiftHall)
+	m.PrimaryPart = cab
+	local emitter = Kit.Audio.emitter(cab, Kit.Sound.Zones[L.HumZone])
+	-- the hum loops while Lifts plays it, through a ride
+	local hum = Kit.Audio.player(cab, L.Hum, true, false, "Hum")
+	Kit.Audio.wire(cab, hum, emitter)
+	-- the arrival chime, a one-shot Lifts plays as the doors open
+	local chime = Kit.Audio.player(cab, L.Chime, false, false, "Chime")
+	Kit.Audio.wire(cab, chime, emitter)
+	return cab, hum, chime
+end
+
+-- A car's moving part (a leaf, its seam strip, a gate or a gate's stiffener) for the clients, tagged LeafTag: LiftCar
+-- (carName), LiftShut (its shut CFrame in the cab's frame), LiftSlide (slide: the world offset fully open) and, on a car
+-- with a door per floor, LiftServes (serves: the floors whose landing door it meets, comma-separated; LiftClient opens
+-- it only there). A car's moving parts carry no LiftFloor: that marks a landing's.
+local function tagLeaf(part: BasePart, carName: string, cab: BasePart, slide: Vector3, serves: string?)
+	part:SetAttribute("LiftCar", carName)
+	part:SetAttribute("LiftShut", cab.CFrame:ToObjectSpace(part.CFrame))
+	part:SetAttribute("LiftSlide", slide)
+	if serves then
+		part:SetAttribute("LiftServes", serves)
+	end
+	CollectionService:AddTag(part, L.LeafTag)
+end
+
+-- A doorway where someone holds a car's doors: plan rect d (from the car's door line to the landing's face, the door's
+-- span), from z h high, in the cab's frame: { zone (its centre), zoneSize }
+local function doorway(cab: BasePart, d: { number }, z: number, h: number)
+	local centre = Kit.world((d[1] + d[3]) / 2, (d[2] + d[4]) / 2, z + h / 2)
+	return { zone = cab.CFrame:ToObjectSpace(CFrame.new(centre)), zoneSize = Vector3.new(d[3] - d[1], h, d[4] - d[2]) }
+end
+
+-- the ways floor's call panel offers among floors (a bank's live floor keys, lowest first), top to bottom (+1 up,
+-- -1 down): no up on the top floor, no down on the bottom
+local function waysAt(floors: { string }, floor: string): { number }
+	local at = table.find(floors, floor) :: number
+	local ways = {}
+	if at < #floors then
+		table.insert(ways, 1)
+	end
+	if at > 1 then
+		table.insert(ways, -1)
+	end
+	return ways
+end
+
+-- A bank's call panel on a landing wall's face (the plane u = face across axis, facing out into the hall), centred at
+-- v = y and CallPanel.z over the floor z: a faceplate with a button per way in ways, a pitch apart and centred
+-- (Kit.Display.Arrow drawn in dots, up or turned down), tagged CallTag, with a ProximityPrompt (PromptText,
+-- CallDistance) in an Attachment on its face CallPrompt over its top edge. Returns { part, buttons, prompt }.
+local function callPanel(m: Instance, axis: string, face: number, out: number, y: number, z: number, ways: { number })
+	local cp = L.CallPanel
+	local zc = z + cp.z
+	local panel, front = faceplate(m, "CallPanel", face, out, y, zc, cp.w, cp.h, cp.t, axis)
+	-- the buttons a pitch apart, centred on the panel
+	local buttons = {}
+	for k, way in ways do
+		local zb = zc + ((#ways + 1) / 2 - k) * L.Button.pitch
+		table.insert(buttons, button(m, front, out, y, zb, if way > 0 then ARROW else ARROW_DOWN, nil, axis))
+	end
+	local a = Instance.new("Attachment")
+	a.Name = "Prompt"
+	local px, py = onAxis(axis, front, y)
+	a.Position = panel.CFrame:PointToObjectSpace(Kit.world(px, py, zc + cp.h / 2 + L.CallPrompt))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = L.PromptText
+	prompt.MaxActivationDistance = L.CallDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = a
+	a.Parent = panel
+	CollectionService:AddTag(panel, L.CallTag)
+	return { part = panel, buttons = buttons, prompt = prompt }
+end
+
+-- ---------------------------------------------------------------- the passenger lifts
+
 -- Car i behind door (a Lifts.doors entry) in shaft s (Lifts.shaft), its floor at z, into folder, with a panel button
--- per floor in floors (the live floor keys, lowest first). Returns its record: { name, model, cab, leaves, hum, chime,
--- zone, zoneSize (the doorway, in the Cab's frame), buttons = { floors = { [key] = button }, open, close } }
--- (each button { ring, marks }, as button() returns).
+-- per floor in floors (the live floor keys, lowest first). Returns its record: { name, model, cab, hum, chime,
+-- buttons = { floors = { [key] = button }, open, close } (each button { ring, marks }, as button() returns),
+-- doorways = { { leaves, zone, zoneSize } } } (its one doorway, at every floor: doorway()'s, and the leaves that
+-- collide while shut).
 function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: { string })
 	local m, flush = Kit.chunk(L.CarName .. i)
 	-- Persistent: every client always has every car, so the cab a rider stands in is there wherever the server moves it,
@@ -358,49 +509,15 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	Kit.trimRun(m, "Handrail", {
 		{ s.frontIn, s.yIn0 + c, zr }, { xb, s.yIn0 + c, zr }, { xb, s.yIn1 - c, zr }, { s.frontIn, s.yIn1 - c, zr },
 	}, { 0, 0, 1 }, L.RailW, L.RailW, brass)
-	-- the operating panel on the front wall's inner face, centred on the jamb beside the door's upper (y) edge: the
-	-- floor buttons in a grid of CarPanel.columns a pitch apart, the highest first, row by row from the rider's left,
-	-- over the door row (open in the first column, close in the last). A rider faces the front wall, toward -s.out, so
-	-- their right hand is +s.out along y
-	local cp, pitch = L.CarPanel, L.Button.pitch
-	local cols = cp.columns
-	local rows = math.ceil(#floors / cols) -- floor rows; the door row is one more
-	local w, h = (cols - 1) * pitch + 2 * cp.pad, rows * pitch + 2 * cp.pad
-	local py = (door.a1 + s.yIn1) / 2
-	local pz = z + cp.z
-	local _, front = faceplate(m, "CarPanel", s.frontIn, s.out, py, pz, w, h, cp.t)
-	local top = pz + h / 2 - cp.pad
-	-- column c's centre along y (c from 0, the rider's left)
-	local function column(c: number): number
-		return py + s.out * (c - (cols - 1) / 2) * pitch
-	end
-	local buttons = { floors = {} }
-	for k, key in floors do
-		local slot = #floors - k -- from 0, the highest floor first (floors is lowest first)
-		buttons.floors[key] = button(m, front, s.out, column(slot % cols), top - (slot // cols) * pitch, key, FACE)
-	end
-	local zDoors = top - rows * pitch
-	buttons.open = button(m, front, s.out, column(0), zDoors, DOOR_OPEN)
-	buttons.close = button(m, front, s.out, column(cols - 1), zDoors, DOOR_CLOSE)
+	-- the operating panel on the front wall's inner face, centred on the jamb beside the door's upper (y) edge
+	local buttons = carPanel(m, "x", s.frontIn, s.out, (door.a1 + s.yIn1) / 2, z, floors)
 	-- the floor display over the doors, a gap over the door head
 	display(m, "CarDisplay", s.frontIn, s.out, { door.a0, door.a1 }, z + Plan.LIFT_DOOR_H + L.Display.gap, m.Name,
 		L.MAIN)
 	-- the held strip round the doorway, tight round it
 	heldStrip(m, s.frontIn, s.out, { door.a0, door.a1 }, z, L.HeldStrip.w / 2, m.Name)
 	-- the inside, and its sound
-	local cab = Kit.box(m, "Cab", s.backIn, s.yIn0, z, s.frontIn, s.yIn1, zTop, P.Invisible, { decor = true })
-	cab.CanQuery = false
-	cab.AudioCanCollide = false
-	-- the cab is an interior zone with the halls it opens onto, so a rider sees the hall as a guest in it does
-	Kit.interior(cab, Kit.Atmosphere.Interiors.Entries.LiftHall)
-	m.PrimaryPart = cab
-	local emitter = Kit.Audio.emitter(cab, Kit.Sound.Zones[L.HumZone])
-	-- the hum loops while Lifts plays it, through a ride
-	local hum = Kit.Audio.player(cab, L.Hum, true, false, "Hum")
-	Kit.Audio.wire(cab, hum, emitter)
-	-- the arrival chime, a one-shot Lifts plays as the doors open
-	local chime = Kit.Audio.player(cab, L.Chime, false, false, "Chime")
-	Kit.Audio.wire(cab, chime, emitter)
+	local cab, hum, chime = cabin(m, inner, z, zTop)
 	-- the leaves, in the front wall's middle as the landing's are in theirs, and the seam strip filling the first
 	-- one's end, as Walls.door's seam at the landing; each part slides its leaf's span
 	local axis = Kit.world(0, 1, 0) - Kit.world(0, 0, 0)
@@ -422,29 +539,15 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	end
 	for _, p in sliding do
 		local part, span = p[1], p[2]
-		part:SetAttribute("LiftCar", m.Name)
-		part:SetAttribute("LiftShut", cab.CFrame:ToObjectSpace(part.CFrame))
-		part:SetAttribute("LiftSlide", LiftBuild.slide(part, mid, axis, span[2] - span[1]))
-		CollectionService:AddTag(part, L.LeafTag)
+		tagLeaf(part, m.Name, cab, LiftBuild.slide(part, mid, axis, span[2] - span[1]))
 	end
 	-- the doorway, from the door line to the lobby face, door high: where someone holds the doors
-	local d = rect(s.frontIn, door.a0, door.face, door.a1)
-	local zoneCentre = Kit.world((d[1] + d[3]) / 2, (d[2] + d[4]) / 2, z + Plan.LIFT_DOOR_H / 2)
-	local record = {
-		name = m.Name,
-		model = m,
-		cab = cab,
-		leaves = leaves,
-		hum = hum,
-		chime = chime,
-		zone = cab.CFrame:ToObjectSpace(CFrame.new(zoneCentre)),
-		zoneSize = Vector3.new(d[3] - d[1], Plan.LIFT_DOOR_H, d[4] - d[2]),
-		buttons = buttons,
-	}
+	local way = doorway(cab, rect(s.frontIn, door.a0, door.face, door.a1), z, Plan.LIFT_DOOR_H)
+	way.leaves = leaves
+	local record = { name = m.Name, model = m, cab = cab, hum = hum, chime = chime, buttons = buttons, doorways = { way } }
 	flush(folder)
 	return record
 end
-
 
 -- The landing on floor (one of floors, the live floor keys, lowest first) for doors (Lifts.doors), into folder. Returns
 -- { panels = { [bank] = { part, buttons (as button() returns), prompt } }, directory = the directory board's screen }.
@@ -452,39 +555,10 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 	local m, flush = Kit.chunk("Landing_" .. floor)
 	local z = L.Floors[floor].z
 	local out = { panels = {} }
-	-- the ways this floor's panels offer, top to bottom (+1 up, -1 down): no up on the top floor, no down on the bottom
-	local at = table.find(floors, floor)
-	local ways = {}
-	if at < #floors then
-		table.insert(ways, 1)
-	end
-	if at > 1 then
-		table.insert(ways, -1)
-	end
+	local ways = waysAt(floors, floor)
 	for b in L.Banks do
 		local d1, d2 = doors[(b - 1) * Plan.LIFTS_PER_BANK + 1], doors[(b - 1) * Plan.LIFTS_PER_BANK + 2]
-		local cp = L.CallPanel
-		local face, inward = d1.face, d1.inward
-		local y = (d1.a1 + d2.a0) / 2
-		local zc = z + cp.z
-		local panel, front = faceplate(m, "CallPanel", face, inward, y, zc, cp.w, cp.h, cp.t)
-		-- the buttons a pitch apart, centred on the panel
-		local buttons = {}
-		for k, way in ways do
-			local zb = zc + ((#ways + 1) / 2 - k) * L.Button.pitch
-			table.insert(buttons, button(m, front, inward, y, zb, if way > 0 then ARROW else ARROW_DOWN))
-		end
-		local a = Instance.new("Attachment")
-		a.Name = "Prompt"
-		a.Position = panel.CFrame:PointToObjectSpace(Kit.world(front, y, zc + cp.h / 2 + L.CallPrompt))
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = L.PromptText
-		prompt.MaxActivationDistance = L.CallDistance
-		prompt.RequiresLineOfSight = false
-		prompt.Parent = a
-		a.Parent = panel
-		CollectionService:AddTag(panel, L.CallTag)
-		out.panels[b] = { part = panel, buttons = buttons, prompt = prompt }
+		out.panels[b] = callPanel(m, "x", d1.face, d1.inward, (d1.a1 + d2.a0) / 2, z, ways)
 	end
 	for i, door in doors do
 		local screen = display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0,
@@ -501,11 +575,263 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 	return out
 end
 
--- Builds Workspace.<Folder> (replacing it) under parent: the cars at Kit.Lifts.MAIN and a landing per floor in floors
--- (the live floor keys, lowest first, as Lifts.start sorts them).
+-- ---------------------------------------------------------------- the service lift
+
+-- the plan rect's edge index of each car side (Lifts.serviceShaft's names: the core faces it stands against)
+local SIDE = table.freeze({ west = 1, south = 2, east = 3, north = 4 })
+-- each side's wall: the axis of its normal (a lift door's axis on it) and which way its outer face looks
+local SIDE_AXIS = table.freeze({ west = "x", east = "x", south = "y", north = "y" })
+local SIDE_OUT = table.freeze({ west = -1, south = -1, east = 1, north = 1 })
+
+-- The service car (Kit.Lifts.Service; README section 22) in shaft s (Lifts.serviceShaft), its floor at z, into folder:
+-- doors (floor key -> Lifts.serviceDoors' door, for each floor in floors: the bank's live floors, lowest first), a
+-- panel button per floor. A stainless freight car (decision 60):
+--   CarFloor       the dark plate, CarFloorT thick less Rib.h, under the cab and the plain walls
+--   FloorRib       stainless ribs on it, west to east, Rib.pitch apart: their tops the floor level
+--   CarJamb, CarHead, CarSill   each door wall (CarFront thick, floor slab to roof): the wall beside its door to the
+--                  door head, the head over it the wall's whole length, and the stainless sill in the doorway
+--   CarDoor        each door's gate: one stainless leaf (Service.Finish.Gate) in its wall's middle, LEAF_T thick, the
+--                  door high; GateRib, its stiffeners across its cab face. Both tagged LeafTag with LiftCar, LiftShut,
+--                  LiftSlide (LiftBuild.rise: up into the wall over the door) and LiftServes (the floors whose landing
+--                  door that wall meets)
+--   CarWall        the plain walls (CarWall thick) on the floor plate, to the ceiling
+--   CarCeiling     stainless, CarCeilingT thick, CarH over the floor
+--   Bumper         the stainless bumper rail round the plain walls (Kit.trimRun), its free ends on the door walls
+--   Lamp           the caged light under the ceiling's middle (Kit.Light.LiftCar); LampCage, its bars (a ring under
+--                  it, Kit.trimRect, two bars across, and a post at each corner up to the ceiling)
+--   CarPanel       the operating panel (carPanel: a stainless plate in a stainless bezel) on the Panel.face door wall
+--   Rack...        the trolley rack against the east wall: RackShelf (two, each with RackLip round it), RackPost (four
+--                  tubes), RackCaster (four); an Attachment RackSlot on a shelf's top per slot, Service.RackSlots in all
+--   Blanket...     the moving blankets on the south wall: BlanketHook (a peg), Blanket (the pad), BlanketFold (over the
+--                  peg) and BlanketQuilt (the quilting lines)
+--   Cab            as a passenger car's (cabin())
+-- Nothing here is structural. Returns its record as LiftBuild.car's, with a doorway per door wall (each with serves:
+-- floor key -> true for the floors whose landing door it meets), and slots = { [i] = { part (the shelf), at (the
+-- RackSlot Attachment) } }.
+function LiftBuild.service(folder: Instance, s, doors, z: number, floors: { string })
+	local S = L.Service
+	local SF = S.Finish
+	local m, flush = Kit.chunk(S.CarName)
+	-- Persistent, as the passenger cars
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local o, n = s.outer, s.inner
+	local zBase = z - L.CarFloorT
+	local zTop = z + L.CarH -- the ceiling's underside
+	local zRoof = zTop + L.CarCeilingT
+	local zHead = z + S.DoorH
+	local zPlate = z - S.Rib.h -- the floor plate's top, under the ribs
+	local front = s.fronts
+	-- the floor plate and the ceiling: under and over the cab and the plain walls, between the door walls
+	local x0 = if front.west then n[1] else o[1]
+	local x1 = if front.east then n[3] else o[3]
+	local y0 = if front.south then n[2] else o[2]
+	local y1 = if front.north then n[4] else o[4]
+	Kit.box(m, "CarFloor", x0, y0, zBase, x1, y1, zPlate, SF.Floor)
+	Kit.box(m, "CarCeiling", x0, y0, zTop, x1, y1, zRoof, SF.Ceiling)
+	-- the ribs, centred across the cab's floor
+	local rib = S.Rib
+	local count = math.floor((n[4] - n[2] - rib.w) / rib.pitch) + 1
+	local first = (n[2] + n[4]) / 2 - (count - 1) * rib.pitch / 2
+	for k = 0, count - 1 do
+		local y = first + k * rib.pitch
+		Kit.box(m, "FloorRib", n[1], y - rib.w / 2, zPlate, n[3], y + rib.w / 2, z, SF.Rib)
+	end
+	-- each side's wall: a door wall (on the doors' side of the core) from the slab to the roof, the x-walls the car's
+	-- whole length and the y-walls between them; a plain wall on the plate to the ceiling, between the door walls
+	-- (x-walls) or the x-walls (y-walls)
+	local faces = {} -- side -> { door, serves (floor -> true), list (the floors, lowest first) }
+	local order = {}
+	for _, key in floors do
+		local door = doors[key]
+		local f = faces[door.core]
+		if not f then
+			f = { door = door, serves = {}, list = {} }
+			faces[door.core] = f
+			table.insert(order, door.core)
+		end
+		f.serves[key] = true
+		table.insert(f.list, key)
+	end
+	-- the span (v0, v1) along a side's wall, and its foot and top
+	local function extent(side: string): (number, number, number, number)
+		if front[side] then
+			if SIDE_AXIS[side] == "x" then
+				return o[2], o[4], zBase, zRoof
+			end
+			return x0, x1, zBase, zRoof
+		end
+		if SIDE_AXIS[side] == "x" then
+			return y0, y1, zPlate, zTop
+		end
+		return n[1], n[3], zPlate, zTop
+	end
+	for _, side in { "west", "south", "east", "north" } do
+		if not front[side] then
+			local e, axis = SIDE[side], SIDE_AXIS[side]
+			local v0, v1, za, zb = extent(side)
+			wallBox(m, "CarWall", axis, o[e], v0, za, n[e], v1, zb, SF.Wall)
+		end
+	end
+	-- the cab (its sound), before the gates: their shut places are in its frame
+	local cab, hum, chime = cabin(m, n, z, zTop)
+	local slide = LiftBuild.rise(S.DoorH)
+	local t, gr = D.LEAF_T, S.GateRib
+	local doorways = {}
+	for _, side in order do
+		local f = faces[side]
+		local door, e, axis = f.door, SIDE[side], SIDE_AXIS[side]
+		assert(door.axis == axis, "LiftBuild.service: the " .. side .. " door is not across that wall")
+		local v0, v1 = extent(side)
+		local uo, ui = o[e], n[e]
+		local into = -SIDE_OUT[side] -- along u, from the wall into the cab
+		-- the jambs to the door head, the head the wall's whole length over them: a raised gate stands wholly inside it,
+		-- its ends clear of the head's
+		wallBox(m, "CarJamb", axis, uo, v0, zBase, ui, door.a0, zHead, SF.Wall)
+		wallBox(m, "CarJamb", axis, uo, door.a1, zBase, ui, v1, zHead, SF.Wall)
+		wallBox(m, "CarHead", axis, uo, v0, zHead, ui, v1, zRoof, SF.Wall)
+		wallBox(m, "CarSill", axis, uo, door.a0, zBase, ui, door.a1, z, SF.Sill)
+		-- the gate in the wall's middle, its stiffeners on its cab face
+		local uc = (uo + ui) / 2
+		local serves = table.concat(f.list, ",")
+		local gate = wallBox(m, "CarDoor", axis, uc - t / 2, door.a0, z, uc + t / 2, door.a1, zHead, SF.Gate)
+		tagLeaf(gate, m.Name, cab, slide, serves)
+		local face = uc + into * t / 2
+		for k = 1, gr.n do
+			local zc = z + k * S.DoorH / (gr.n + 1)
+			local bar = wallBox(m, "GateRib", axis, face, door.a0, zc - gr.h / 2, face + into * D.RECESS, door.a1,
+				zc + gr.h / 2, SF.Rail, { decor = true })
+			tagLeaf(bar, m.Name, cab, slide, serves)
+		end
+		-- the doorway, from the gate wall's inner face to the landing's face, door high
+		local ax, ay = onAxis(axis, ui, door.a0)
+		local bx, by = onAxis(axis, door.face, door.a1)
+		local way = doorway(cab, rect(ax, ay, bx, by), z, S.DoorH)
+		way.leaves = { gate }
+		way.serves = f.serves
+		table.insert(doorways, way)
+	end
+	-- the bumper rail round the plain walls (east, then south), its free ends on the door walls' inner faces
+	local bu = S.Bumper
+	assert(front.north and front.west and not front.east and not front.south,
+		"LiftBuild.service: the fittings stand on the east and south walls, the doors on the north and west")
+	local c = bu.d / 2
+	local zb = z + bu.z
+	Kit.trimRun(m, "Bumper", { { n[3] - c, n[4], zb }, { n[3] - c, n[2] + c, zb }, { n[1], n[2] + c, zb } },
+		{ 0, 0, 1 }, bu.d, bu.w, SF.Rail)
+	-- the caged light under the ceiling's middle
+	local lp = S.Lamp
+	local cx, cy = (n[1] + n[3]) / 2, (n[2] + n[4]) / 2
+	local zLamp = zTop - lp.h
+	local lamp = Kit.box(m, "Lamp", cx - lp.w / 2, cy - lp.w / 2, zLamp, cx + lp.w / 2, cy + lp.w / 2, zTop, SF.Lamp,
+		{ decor = true, CastShadow = false })
+	Kit.light(lamp, "LiftCar")
+	local half = lp.w / 2 + lp.gap + lp.bar -- the cage ring's outer half width
+	local zr1 = zLamp - lp.gap
+	local zr0 = zr1 - lp.bar
+	Kit.trimRect(m, "LampCage", { cx - half, cy - half, cx + half, cy + half }, zr0, zr1, lp.bar, SF.Cage,
+		{ decor = true })
+	local inside = half - lp.bar -- the ring's inner half width
+	for _, k in { -1, 1 } do
+		local y = cy + k * lp.w / 6
+		Kit.box(m, "LampCage", cx - inside, y - lp.bar / 2, zr0, cx + inside, y + lp.bar / 2, zr1, SF.Cage,
+			{ decor = true })
+	end
+	for _, corner in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+		local px, py = cx + corner[1] * (half - lp.bar / 2), cy + corner[2] * (half - lp.bar / 2)
+		Kit.box(m, "LampCage", px - lp.bar / 2, py - lp.bar / 2, zr1, px + lp.bar / 2, py + lp.bar / 2, zTop, SF.Cage,
+			{ decor = true })
+	end
+	-- the operating panel on its door wall's inner face, centred on the jamb on its side of the door
+	local pf = faces[S.Panel.face]
+	assert(pf, "LiftBuild.service: the panel's wall has no door")
+	local pe, paxis = SIDE[S.Panel.face], SIDE_AXIS[S.Panel.face]
+	local lo, hi = if paxis == "x" then n[2] else n[1], if paxis == "x" then n[4] else n[3]
+	local pc = if S.Panel.side > 0 then (pf.door.a1 + hi) / 2 else (lo + pf.door.a0) / 2
+	local buttons = carPanel(m, paxis, n[pe], -SIDE_OUT[S.Panel.face], pc, z, floors,
+		{ plate = SF.Panel, bezel = SF.Bezel })
+	-- the trolley rack against the east wall's south end, clear of the bumper rail: its slots along the wall
+	local rk = S.Rack
+	local perShelf = S.RackSlots // #rk.z
+	assert(perShelf * #rk.z == S.RackSlots, "LiftBuild.service: RackSlots does not fill the shelves evenly")
+	local rx1 = n[3] - bu.d - rk.caster
+	local rx0 = rx1 - rk.d
+	local ry0 = n[2] + bu.d + rk.caster
+	local ry1 = ry0 + perShelf * rk.w
+	local zPost = z + 2 * rk.caster
+	local zCap = z + rk.z[#rk.z] + rk.lip
+	for _, corner in { { rx0, ry0 }, { rx1, ry0 }, { rx1, ry1 }, { rx0, ry1 } } do
+		local px = corner[1] + (if corner[1] == rx0 then rk.post else -rk.post)
+		local py = corner[2] + (if corner[2] == ry0 then rk.post else -rk.post)
+		Kit.tube(m, "RackPost", px, py, zPost, px, py, zCap, rk.post, SF.Rack)
+		Kit.tube(m, "RackCaster", px, py - rk.caster / 2, z + rk.caster, px, py + rk.caster / 2, z + rk.caster,
+			rk.caster, SF.Caster)
+	end
+	local slots = {}
+	for _, zs in rk.z do
+		local top = z + zs
+		local shelf = Kit.box(m, "RackShelf", rx0, ry0, top - rk.t, rx1, ry1, top, SF.Rack)
+		Kit.trimRect(m, "RackLip", { rx0, ry0, rx1, ry1 }, top, top + rk.lip, rk.lipW, SF.Rack)
+		for k = 1, perShelf do
+			local at = Instance.new("Attachment")
+			at.Name = "RackSlot"
+			at.Position = shelf.CFrame:PointToObjectSpace(Kit.world((rx0 + rx1) / 2, ry0 + (k - 0.5) * rk.w, top))
+			at.Parent = shelf
+			table.insert(slots, { part = shelf, at = at })
+		end
+	end
+	-- the moving blankets on the south wall, from its west end: each pad on a peg, folded over it, quilted
+	local bl = S.Blanket
+	local wy = n[2] -- the south wall's inner face
+	local zHook = z + bl.z
+	local yPad0 = wy + 2 * bl.hookR -- the pad's back: a peg's width off the wall
+	local yPad1 = yPad0 + bl.t
+	local yFold = yPad1 + bl.t
+	local zPad1 = zHook + bl.hookR -- the pad drapes over the peg
+	local zPad0 = zPad1 - bl.h
+	for k = 0, bl.n - 1 do
+		local bx0 = n[1] + bl.gap + k * (bl.w + bl.gap)
+		local bxc = bx0 + bl.w / 2
+		Kit.tube(m, "BlanketHook", bxc, wy, zHook, bxc, yFold + bl.hookR, zHook, bl.hookR, SF.Hook)
+		Kit.box(m, "Blanket", bx0, yPad0, zPad0, bx0 + bl.w, yPad1, zPad1, SF.Blanket)
+		Kit.box(m, "BlanketFold", bx0, yPad1, zPad1 - bl.fold, bx0 + bl.w, yFold, zPad1, SF.Blanket)
+		-- the quilting lines across the pad's face under the fold, evenly spaced
+		local zq1 = zPad1 - bl.fold
+		for q = 1, bl.ridges do
+			local zq = zq1 - q * (zq1 - zPad0) / (bl.ridges + 1)
+			Kit.box(m, "BlanketQuilt", bx0, yPad1, zq - D.SEAM_W / 2, bx0 + bl.w, yPad1 + D.RECESS, zq + D.SEAM_W / 2,
+				SF.Blanket, { decor = true })
+		end
+	end
+	local record = { name = m.Name, model = m, cab = cab, hum = hum, chime = chime, buttons = buttons,
+		doorways = doorways, slots = slots }
+	flush(folder)
+	return record
+end
+
+-- The service lift's landing on floor (one of floors, the service bank's live floors, lowest first) at door (its
+-- Lifts.serviceDoors entry), into folder: its call panel on the landing wall beside the door (Service.Landings: on
+-- side's side of it, CallGap clear of its trim, on the face of the wall's cladding clad deep). Returns { panel =
+-- { part, buttons, prompt } }.
+function LiftBuild.serviceLanding(folder: Instance, floor: string, door, floors: { string })
+	local S = L.Service
+	local m, flush = Kit.chunk(S.CarName .. "Landing_" .. floor)
+	local spec = S.Landings[floor]
+	local cp = L.CallPanel
+	local edge = if spec.side > 0 then door.a1 else door.a0
+	local y = edge + spec.side * (spec.trim + S.CallGap + cp.w / 2)
+	local out = { panel = callPanel(m, door.axis, door.face + door.inward * spec.clad, door.inward, y,
+		L.Floors[floor].z, waysAt(floors, floor)) }
+	flush(folder)
+	return out
+end
+
+-- Builds Workspace.<Folder> (replacing it) under parent: the passenger cars at Kit.Lifts.MAIN and a landing per floor in
+-- floors (the live floor keys, lowest first, as Lifts.start sorts them); with service ({ floors (the service bank's
+-- live floors, lowest first), doors (Lifts.serviceDoors), shaft (Lifts.serviceShaft) }), the service car at MAIN and
+-- its landings too.
 -- doors: Lifts.doors(Plan); shafts[i]: Lifts.shaft for door i. Returns { folder, cars = { [i] = car record },
--- landings = { [floor] = landing record } }.
-function LiftBuild.build(parent: Instance, floors: { string }, doors, shafts)
+-- landings = { [floor] = landing record }, service = { car, landings = { [floor] = service landing record } } }.
+function LiftBuild.build(parent: Instance, floors: { string }, doors, shafts, service)
 	local old = parent:FindFirstChild(L.Folder)
 	if old then
 		old:Destroy()
@@ -520,6 +846,16 @@ function LiftBuild.build(parent: Instance, floors: { string }, doors, shafts)
 	end
 	for _, floor in floors do
 		out.landings[floor] = LiftBuild.landing(folder, floor, doors, floors)
+	end
+	if service then
+		local landings = {}
+		for _, floor in service.floors do
+			landings[floor] = LiftBuild.serviceLanding(folder, floor, service.doors[floor], service.floors)
+		end
+		out.service = {
+			car = LiftBuild.service(folder, service.shaft, service.doors, z, service.floors),
+			landings = landings,
+		}
 	end
 	return out
 end

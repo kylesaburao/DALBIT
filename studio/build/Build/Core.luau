@@ -4,10 +4,12 @@
 -- (Kit.Atmosphere.Interiors LiftHall) and the hall's Korean modern look (Kit.LiftHall: the walls'
 -- wainscot and walnut slats, the slat ceiling with its glowing slots carrying the fill, the end
 -- wall's hanji panel and, on the MoonFloors, its moon: Build/Moon's moon jar). Structure, locked (Kit.structural): the
--- walls, the lift lobby, its zone, the lobby floor, the closed service-lift and fire doors, and
+-- walls, the lift lobby, its zone, the lobby floor, the fire door, the service-lift door where it stays closed (on a
+-- floor the service lift does not stop at) and the service lift's sill where it opens, and
 -- the hall's cladding (wainscot, slats, backing, ceiling slats, the panel's frame and hanji); the
--- core door's pocket leaves and the lift doors' leaves (they open: ServerScriptService.DalbitLifts
--- switches their collision and each client slides them), the spots' carriers and discs, and the
+-- core door's pocket leaves, the lift doors' leaves and the service-lift door's leaves where it opens (on
+-- Kit.Lifts.Service.Floors: ServerScriptService.DalbitLifts switches their collision and each client slides or raises
+-- them), the spots' carriers and discs, and the
 -- lit pieces (the glowing slots, the panel's glow, the moon's MoonDisc and its ring) stay editable.
 -- Mirror of studio/build/Build/Core.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
@@ -149,7 +151,9 @@ end
 -- slabs above and below); bands: board bands for the outer walls (Walls.bands). doors:
 --   south, north, west    lists of {a0, a1} openings in that outer face, DOOR_H high (the lift
 --                         doors are LIFT_DOOR_H high, the lobby wall filling their openings over it)
---   service               {face = "west"/"north", a0, a1}: the service-lift door (closed)
+--   service               {face = "west"/"north", a0, a1}: the service-lift door (Kit.Lifts.Service.DoorName): it opens
+--                         on the floors the service lift stops at (Kit.Lifts.Service.Floors, by key), with a sill
+--                         under its leaves to the wall's inner face; elsewhere it stays closed
 --   fire                  {face = "lobby"/"north", a0, a1}: the fire-stair door (closed)
 -- seed: lobby floor tone seed. key: the floor's Kit.Lifts.Floors key (Kit.Lifts.MAIN, LOWER, STREET or GARDEN),
 -- required: it picks the hall's end wall (the moon on Kit.LiftHall.MoonFloors).
@@ -191,9 +195,25 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	for _, o in doors.south or {} do
 		Walls.door(leaves, "CoreDoorLeaf", "pocket", faces.south, o[1], o[2], zFloor, F.CoreDoor)
 	end
+	-- the service lift's door: two stainless leaves in the wall's middle, the opening's height; where the service lift
+	-- stops they open (they are not structural: the lifts raise them into the wall over the door) over a stainless sill
+	-- from their outer face to the wall's inner face, flush with the floor
+	local SV = Kit.Lifts.Service
 	local s = doors.service
-	local _, service = Walls.door(leaves, "ServiceLiftDoor", "closed", faces[s.face], s[1], s[2], zFloor, F.ServiceDoor,
-		{ leaves = 2 })
+	local opens = table.find(SV.Floors, key) ~= nil
+	local sw = faces[s.face]
+	local _, service = Walls.door(leaves, SV.DoorName, "closed", sw, s[1], s[2], zFloor, F.ServiceDoor, { leaves = 2 })
+	if opens then
+		-- the core's outside is past c1 on the north and east faces, past c0 on the south and west
+		local outside = if s.face == "north" or s.face == "east" then 1 else -1
+		local mid = (sw.c0 + sw.c1) / 2
+		local leafFace, inner = mid + outside * D.LEAF_T / 2, if outside > 0 then sw.c0 else sw.c1
+		local c0, c1 = math.min(leafFace, inner), math.max(leafFace, inner)
+		local sill = if sw.axis == "x"
+			then Kit.box(leaves, "ServiceLiftSill", s[1], c0, z0, s[2], c1, zFloor, SV.Finish.Sill)
+			else Kit.box(leaves, "ServiceLiftSill", c0, s[1], z0, c1, s[2], zFloor, SV.Finish.Sill)
+		Kit.structural(sill)
+	end
 	-- lift lobby: side walls with the lift doors, back wall, floor, ceiling
 	local lx0, ly0, lx1, ly1 = Plan.LOBBY[1], Plan.LOBBY[2], Plan.LOBBY[3], Plan.LOBBY[4]
 	local lw = Plan.LOBBY_WALL
@@ -233,7 +253,7 @@ function Core.floor(folder, name, zFloor, z0, z1, bands, doors, seed, key)
 	local _, fire = Walls.door(leaves, "FireDoor", "closed", f.face == "lobby" and back or faces[f.face], f[1], f[2],
 		zFloor, F.FireDoor)
 	-- the closed doors never open: cladding on the core walls
-	for _, closed in { service, fire } do
+	for _, closed in { if opens then {} else service, fire } do
 		for _, leaf in closed do
 			Kit.structural(leaf)
 		end

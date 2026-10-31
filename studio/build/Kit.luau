@@ -7031,6 +7031,76 @@ Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
 -- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
 -- spot gap, so a spot steps aside past a body by less than a whole gap
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
+-- The service lift (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60, 61): one stainless freight car in
+-- the core's SVC_LIFT footprint, a bank of its own on the passenger lifts' machinery (Lifts.banks: its own dispatch,
+-- floors and call panels, no 6a tickets), the passenger lifts' stationary ride and teleport (README section 22); anyone
+-- may ride. Runners load trays onto its rack on one floor and servers unload them on another (ServiceLift). Its
+-- landing leaves (Core.floor's DoorName pair, DoorH high) and the car's gates rise into the wall over the door by
+-- DoorH plus COPLANAR_SET: the car's door faces leave a stud or two beside each door (SVC_LIFT against the doors'
+-- spans), too little to park a sliding leaf in.
+Kit.Lifts.Service = {
+	Bank = "Service",           -- its bank's name (the car state's Bank attribute)
+	CarName = "ServiceLift",    -- its car's model and state name
+	Floors = { Kit.Lifts.LOWER, Kit.Lifts.MAIN }, -- the floors it stops at, lowest first: the lower floor's communal
+	                            -- counter side and the main floor's kitchen (6b2 adds Kit.Lifts.GARDEN, its door on the
+	                            -- west face as the main floor's). Core.floor opens the service door on these floors
+	                            -- only; on the others it stays fixed cladding
+	DoorName = "ServiceLiftDoor", -- each floor's landing leaves (Core.floor), found by Lifts in the core's Doors model
+	Doors = { north = Plan.SVC_DOOR_LOWER, west = Plan.SVC_DOOR_MAIN }, -- each core face's service door span
+	DoorH = Plan.DOOR_H,        -- the door's height: Walls.door's leaves (Core.floor) and the car's openings
+	-- each stop's landing: face, the core's outer face its door is in; side, the side of the door its call panel
+	-- stands (-1 toward the span's low end, +1 the high end), away from the core's corner; clad, the depth of what
+	-- covers that wall face, which the panel stands on; trim, the width of the door's trim beside the opening, which
+	-- the panel stands CallGap clear of
+	Landings = {
+		[Kit.Lifts.LOWER] = { face = "north", side = 1, clad = 0, trim = 0 }, -- the bare core wall, east of the door
+		[Kit.Lifts.MAIN] = { face = "west", side = -1, clad = Kit.Detail.PANELLING_D, trim = Kit.Detail.CASING_W },
+		                            -- on architecture's panelling, south of the door's casing (its staff plate is north)
+	},
+	CallGap = 0.3,              -- the call panel's edge from the door's trim along the wall: a hand's width
+	RackSlots = 4,              -- tray places on the car's trolley rack: two shelves of two (Rack)
+	-- the car (LiftBuild.service): SVC_LIFT less Kit.Lifts.CarGap all round; a door face's wall Kit.Lifts.CarFront
+	-- thick (its gate rises inside it), the others CarWall; floor and ceiling as the passenger cars' (CarFloorT,
+	-- CarH, CarCeilingT)
+	Rib = { w = 0.15, h = 0.05, pitch = 0.6 }, -- the ribbed floor: stainless ribs w wide and h high, pitch apart,
+	                            -- running west to east on a dark plate; their tops are the floor level
+	Bumper = { z = 1.5, w = 0.4, d = 0.15 }, -- a stainless bumper rail round the plain walls, its centre z over the
+	                            -- floor at a trolley's height, w tall, d off the wall; its free ends on the door walls
+	GateRib = { n = 3, h = 0.3 }, -- each gate's stiffeners: n stainless bars h tall across its cab face, RECESS proud,
+	                            -- evenly up its height; they ride inside the door wall with it
+	Panel = { face = "north", side = 1 }, -- the car's panel (Kit.Lifts.CarPanel's grid and buttons) on that door wall's
+	                            -- inner face, centred on its jamb on that side of the door (+1: the span's high end):
+	                            -- the car's widest jamb, the north wall east of the 150 door
+	-- the trolley rack against the east wall, clear of the bumper rail: two slots a shelf, each slot w along the wall
+	-- and d deep (a tray's footprint with room round it); shelves at z (their tops over the floor), t thick with a lip
+	-- lip high and lipW wide round each (Kit.trimRect); four tube posts post round from the casters' tops to lip over the
+	-- top shelf; a caster r round under each post, its axle along the wall
+	Rack = { w = 2.4, d = 1.8, z = { 1.6, 3.2 }, t = 0.08, lip = 0.12, lipW = 0.05, post = 0.06, caster = 0.2 },
+	-- the moving blankets on hooks along the south wall: n quilted pads w wide, t thick, h long, each from a stainless
+	-- hook (a peg hookL out of the wall, hookR round) at z over the floor, gap apart from the west end of the bumper's
+	-- run; each folds over its hook (fold down its front) and shows ridges quilting lines RECESS proud across its face
+	Blanket = { n = 3, w = 2.2, t = 0.12, h = 4.5, z = 7, gap = 0.6, hookL = 0.4, hookR = 0.06, fold = 0.7,
+		ridges = 4 },
+	-- the caged light: a lit lamp w square and h deep under the ceiling's middle (Kit.Light.LiftCar), in a cage of bars
+	-- bar square: a ring gap round the lamp's foot, a post at each corner up to the ceiling and two bars across under it
+	Lamp = { w = 1.4, h = 0.3, gap = 0.12, bar = 0.06 },
+	-- the finishes (existing Kit.Finish entries): brushed stainless walls, ceiling, ribs, rails, rack and hooks; the
+	-- landing leaves' stainless for the gates and the sills; dark grate metal for the floor plate, the casters and the
+	-- cage; the terrace throws' charcoal wool for the blankets; the cars' diffuser for the lamp; the panel a stainless
+	-- plate in a stainless bezel with the lifts' buttons
+	Finish = {
+		Wall = Kit.Finish.LiftCarWall, Ceiling = Kit.Finish.LiftCarCeiling, Gate = Kit.Finish.ServiceDoor,
+		Sill = Kit.Finish.ServiceCasing, Floor = Kit.Finish.ServiceGrille, Rib = Kit.Finish.LiftCarWall,
+		Rail = Kit.Finish.LiftCarWall, Rack = Kit.Finish.LiftCarWall, Caster = Kit.Finish.ServiceGrille,
+		Hook = Kit.Finish.LiftCarWall, Blanket = Kit.Finish.TerraceThrow, Lamp = Kit.Finish.LiftCarDiffuser,
+		Cage = Kit.Finish.ServiceGrille, Panel = Kit.Finish.LiftCarWall, Bezel = Kit.Finish.ServiceCasing,
+	},
+}
+for _, key in Kit.Lifts.Service.Floors do
+	local landing = Kit.Lifts.Service.Landings[key]
+	assert(landing and Kit.Lifts.Service.Doors[landing.face], "Kit: service floor " .. key .. " has no landing door")
+end
+assert(Kit.Lifts.Service.DoorH < Kit.Lifts.CarH, "Kit: the service car's door would reach its ceiling")
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
 -- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
 -- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
