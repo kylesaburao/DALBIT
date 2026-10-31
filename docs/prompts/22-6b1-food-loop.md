@@ -402,3 +402,23 @@ both rec; 6b2 goes to design1 in brief 23)
     The rule: a place re-taken after a CHECK, with no order since, ends when the diner stands, with no
     hold. The table returns to its empty setting (item 40) at once. Once the diner orders again, the
     usual hold applies. Owner: builder1 (Setting), with builder2's food clear.
+
+42. **Bug: servers don't visibly carry a tray (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Servers don't appear to be walking with tray of food. I thought I had asked for this." The design
+    has it: the Carry job (A1), the tray and ceramics (B3, item 40 of the design) and the tray set-down
+    service animation. In play, servers walk to the table with no tray in hand. Expected: a server on a
+    Carry walks from the pickup to the table holding the tray, with the order's dishes on it, sets it
+    down, and walks back empty. The same applies to two trays a trip (item 10) and the lower floor's
+    ride-along trays. Owner when assigned: builder2 (food and service).
+43. **Feature: pick up and eat at the table (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Currently, it looks like clicking on the table seems to randomly pick something to eat." This
+    replaces the hold-then-click in A6 and design decision 8 with explicit picks.
+    - Seated at a grill table, you click a single item to pick it up. Anything in reach of your seat
+      counts: your own drink and plate, and the shared dishes near you (banchan, cooked meat on the
+      grill, stew). Clicking the table itself picks nothing.
+    - With an item in hand, clicking it again plays a bite or sip (6a's Eat or Drink), and it empties
+      in visible steps. Clicking another item puts the first one back in its spot and picks the new one.
+    - **Food** you're holding goes back to its spot on the table when you leave your seat.
+    - **Drinks are exempt:** a drink you're holding stays in your hand when you stand, as today. You can
+      walk around with it and dance with it in ECLIPSE (design decision 22).
+    Owner when assigned: builder2 (Eat, FoodModels), with builder1 for the place's spots.
