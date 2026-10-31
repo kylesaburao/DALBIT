@@ -24,12 +24,17 @@
 --   Service.post(q, kind, party, zone, now, opts) -- raises a job. A party's own job (no opts.ticket): one open per
 --                                   -- party, a new one replaces the old. A ticket's step (opts.ticket, the ticket's
 --                                   -- id): party is the ticket's owner, and it replaces only that ticket's job.
---                                   -- opts.priority (default 0; a player's ticket 1): higher is taken first;
---                                   -- opts.duration: seconds the taker acts (default cfg.ActTime[kind])
+--                                   -- opts.priority (default 0, Kit.Npc.Priority.Party; Priority.Player for a player's
+--                                   -- ticket, Priority.Bill for a player's check): higher is taken first;
+--                                   -- opts.duration: seconds the taker acts (default cfg.ActTime[kind]); opts.waiting:
+--                                   -- its place is not ready yet (a tray still riding the service car to its pickup):
+--                                   -- a taker may walk there and waits (Staff's AtPickup) till Kitchen clears job.waiting
 --   Service.mayTake(role, kind, cfg)  -- whether a taker in role may take jobs of kind (cfg.JobRoles[kind][role])
 --   Service.take(q, staff, zones, now, skip) -- the best open job in zones (a set { [zone] = true }) for staff, or
 --                                   -- nil: the highest priority, then the oldest; skip(job), when given, passes over
 --                                   -- the jobs it returns true for
+--   Service.release(q, job)         -- one taken job goes back open, as it was (its age, priority and ticket kept): its
+--                                   -- taker dropped it for a waiting job of a higher priority (Staff.update)
 --   Service.takeAs(q, staff, role, zones, now, cfg, skip) -- take limited to the kinds role may take
 --   Service.finish(q, job)          -- removes a taken job and marks it done; returns the event to send its party
 --   Service.giveBack(q, staff)      -- the jobs staff holds go back open (it could not reach the place)
@@ -40,7 +45,7 @@
 local Service = {}
 
 export type Job = { kind: string, party: any, zone: string, posted: number, staff: any?, ticket: number?,
-	priority: number, duration: number?, done: boolean }
+	priority: number, duration: number?, waiting: boolean?, done: boolean }
 export type Queue = { jobs: { Job } }
 
 Service.JOB = table.freeze({ Order = "Order", Pay = "Bill" })
@@ -71,7 +76,7 @@ function Service.dropTicket(q: Queue, ticket: number)
 end
 
 function Service.post(q: Queue, kind: string, party: any, zone: string, now: number, opts: { ticket: number?,
-	priority: number?, duration: number? }?): Job
+	priority: number?, duration: number?, waiting: boolean? }?): Job
 	assert(Service.KINDS[kind], "Service.post: unknown job " .. tostring(kind))
 	local ticket = opts and opts.ticket
 	assert((ticket ~= nil) == (Service.TICKET_KINDS[kind] == true), "Service.post: " .. kind .. " and its ticket")
@@ -80,8 +85,11 @@ function Service.post(q: Queue, kind: string, party: any, zone: string, now: num
 	else
 		Service.drop(q, party)
 	end
+	-- with no priority given the job is a party's own (Order, Bill, Visit posted without opts): the lowest tier, which is
+	-- Kit.Npc.Priority.Party's 0 (this module reads no Kit; that entry stays 0 for it)
 	local job = { kind = kind, party = party, zone = zone, posted = now, staff = nil, ticket = ticket,
-		priority = opts and opts.priority or 0, duration = opts and opts.duration, done = false }
+		priority = opts and opts.priority or 0, duration = opts and opts.duration, waiting = opts and opts.waiting,
+		done = false }
 	table.insert(q.jobs, job)
 	return job
 end
@@ -121,6 +129,12 @@ function Service.finish(q: Queue, job: Job): string?
 	table.remove(q.jobs, i)
 	job.done = true
 	return Service.EVENT[job.kind]
+end
+
+function Service.release(q: Queue, job: Job)
+	if table.find(q.jobs, job) then
+		job.staff = nil
+	end
 end
 
 function Service.giveBack(q: Queue, staff: any)
