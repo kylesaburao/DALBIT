@@ -196,8 +196,9 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   tight warm spots, shadowed, each in a small glowing
                   downlight disc under the ceiling slats: one on each
                   lift door and the floor in front of it, one on the
-                  floor number, one on the moon jar and one on each
-                  planter.
+                  floor number, one on the directory (Main and lower
+                  lobbies; brief 19 item 15), one on the moon jar and
+                  one on each planter.
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -1179,8 +1180,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   hanji panel's Panel light and its moon's Moon light; a LiftDoorSpot
                   SpotLight at a grill hood's 3 on each lift door, its
                   cone from the leaves at a standing guest's height to
-                  the floor a door's width out; LiftSignSpot, LiftVaseSpot
-                  and LiftPlanterSpot at the same; each spot's Angle and
+                  the floor a door's width out; LiftSignSpot,
+                  LiftDirectorySpot (the lobby directory's, brief 19
+                  item 15), LiftVaseSpot and LiftPlanterSpot at the same; each spot's Angle and
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
                   a LiftDownlight disc, Glow, DOWNLIGHT across); the light
