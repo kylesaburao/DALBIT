@@ -37,8 +37,14 @@ builder1: see the unseen items in Play (TestPlace)
    the DJ front light, and the DJs' look against the LED wall.
 2. For each: pass, or a defect with evidence. Fix defects that are clearly bugs (time-boxed);
    anything that is a look or feel judgement goes to the director with a capture, since the
-   user judges motion live. If a two-client test can't be run through the MCP, say so and give
-   the user's manual steps instead.
+   user judges motion live. Two-client checks: see item 9.
+9. No manual tests by the user (the user, 2026-10-31: "I am not going to be testing manually").
+   Where MCP Play is single-client (AdjustSpeed replication, the Jumpstyle JOIN), verify without
+   the user: drive the real server code path with a scripted second participant in Play (a
+   stand-in rig or a mocked Player through the same remotes and handlers), check what a second
+   client would receive (replicated attributes, AnimationTrack speed, remote payloads), and
+   review the client code that consumes it. Report which parts were verified live and which
+   only by code reading. Never hand the user test steps.
 
 builder2: the small text (holds MOONLIGHT first)
 3. The L5 lantern's MOONLIGHT text is too small: make it read clearly at the lantern's normal
