@@ -131,3 +131,15 @@ Design questions go to the director as numbered questions with a recommendation.
    - colour follows the room's accent rules (white plus violet or red, changing on phrases and drops).
    Reduce motion keeps a steady fill; the flash cap holds. By b3, in RaveRig/ClubRig like the washes.
 39. The cones redone (the user, 2026-10-30, after item 38 went live: "I wanted the cone lights to individually flash the light cone itself on their own independent control. They're just holding position trying to maximize total coverage. It looks worse than before."): item 38's coverage-driven cones are reverted at once (script only; the 4 floods dark until the redo). The redo follows the lasers' rules (items 31-32), as rec: each cone (the heads and the 4 floods) flashes its own beam on independent control (on/off, intensity, pan and tilt), in small mirrored groups, locked to the beat, one look per phrase, at most two looks at once, under a density cap. The fill is only a dim base glow, never a coverage target; no coverage test drives the motion. The accent rules, reduce motion and the flash cap hold. The DJ front light stays. By b3.
+40. The cone redo, verified with the user (2026-10-30, refining item 39):
+   - flash: sharp hits with a quick fade, snapping on bright on the beat and fading within it (rec);
+   - motion: both, by look: some looks snap each group to a new aim on a beat (often while dark), others sweep smoothly, changing per phrase;
+   - aim: mostly into the air through the haze and across the crowd, sometimes down onto the floor (rec);
+   - between flashes: a **dim glow** (against rec: fully dark), a faint visible beam;
+   - levels: Club calm (fewer, softer stabs at half time, slower sweeps), Rave sharp on the beat, Event double time with the most cones (rec);
+   - with the lasers: complement, running a different look at the same time, the two counting together toward "at most two looks at once" (rec);
+   - grouping: like the lasers, groups of 2-4 moving together, left and right mirrored (rec);
+   - drops: an all-cone hit, dark on the gap beat, every cone stabbing together on the drop, then back to the independent looks (rec).
+   The accent rules, reduce motion and the flash cap hold. By b3.
+41. The look budget (the user, 2026-10-30, after the director explained it): **two looks in the room in total**, the lasers one look and the cones one different look; the lasers' looks-at-once goes from 2 (item 32) to 1. By b3 with item 40.
+42. Two rule interactions in the cone redo (the user, 2026-10-30, b3's proposals confirmed): **the flash cap wins over Event's double time**, so Event's cones flash on the beat at hard tempos and the double time shows in the motion (sweeps twice as fast, aims snapping every beat, the most cones lit); **the VIP heads join the independent looks** at Club, Rave and Event, and only reduce motion keeps the VIP ledge sweep. The all-cone hit fires on every drop (item 40). By b3.

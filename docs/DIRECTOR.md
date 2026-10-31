@@ -111,3 +111,7 @@ context, or one resumed after compaction. To take it on, read this file and
 - The user asks to compact a session: [`COMPACTION.md`](COMPACTION.md).
 - The user says pause, stop or resume: [`PAUSE.md`](PAUSE.md).
 - Every topic doc: [`ops/README.md`](ops/README.md).
+
+## Lesson: intent over measurable targets (2026-10-30)
+
+The ECLIPSE cones (brief 18 items 38-39): the user asked for cones "synchronized to music, along with providing general fill". The director briefed "fill" as a graded coverage target and approved a coverage-over-time test; the builder spent about 30 minutes simulating, and the shipped cones held position to maximise coverage. The user wanted each cone flashing its own beam on independent control, as they had just set for the lasers (items 31-32), and the coverage work was discarded. So: map a look or feel request onto the user's most recent related rules before briefing; ask one question if it could mean two things; never let a test metric drive behaviour the user didn't ask for; stop simulation or measurement once the question that needed it is answered; for anything visual, prefer a short live look by the user to offline modelling.
