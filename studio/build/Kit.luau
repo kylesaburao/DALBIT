@@ -4925,12 +4925,17 @@ Kit.Lifts = {
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	                            -- and COPLANAR_SET (LiftBuild.slide)
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
-	OpenHold = 90,              -- seconds an arriving party's car (reserved) and a landed party's doors stay held at most
-	                            -- for it to come out: past a walk from it (Kit.Npc.WalkPatience) and a regroup
+	OpenHold = 90,              -- seconds past its call's timeout an arriving party's car stays reserved at most for it
+	                            -- to come out: past a walk from it (Kit.Npc.WalkPatience) and a regroup
 	BoardHold = 12,             -- seconds the doors wait at most on a leaving party's step in (Lifts.depart's hold; it
 	                            -- ends once everyone is aboard, or at once on a rider's floor or close request): a party
 	                            -- of six strolls in from its lobby spots well within it. Past it the doors close with
 	                            -- whoever is aboard and the rest take the next car, so no NPC holds a car for long
+	ExitHold = 12,              -- seconds a landed party's doors stay held at most for its step out (Lifts.depart's
+	                            -- landed hold; it ends once no NPC is in the cab, or at once on a rider's floor or close
+	                            -- request): a party of six strolls out as it strolls in (BoardHold). Past it the doors
+	                            -- close and any guest still in the car is set out in front of them (Life), so a player
+	                            -- riding with the party is never kept there
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room

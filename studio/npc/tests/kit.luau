@@ -467,6 +467,11 @@ test("a boarding party holds a lift's doors briefly: under OpenHold and a party'
 	eq(L.HeldAttribute, "DoorHeld", "the cars' held attribute (the door frames' amber strip reads it)")
 end)
 
+test("a landed party holds a lift's doors briefly: under OpenHold and a party's patience on one call", function()
+	truthy(L.ExitHold > 0 and L.ExitHold < L.OpenHold and L.ExitHold < N.LiftWait, string.format(
+		"ExitHold %s, OpenHold %s, LiftWait %s", tostring(L.ExitHold), tostring(L.OpenHold), tostring(N.LiftWait)))
+end)
+
 test("a walker re-plans before it is stuck; no walk timeout is left", function()
 	truthy(CL.StuckTime > CL.BlockedTime, string.format("StuckTime %s <= BlockedTime %s", tostring(CL.StuckTime), tostring(CL.BlockedTime)))
 	truthy(CL.WalkTimeout == nil and CL.Replans == nil, "Kit.ClubLife still has WalkTimeout or Replans")
