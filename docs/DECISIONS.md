@@ -1986,7 +1986,7 @@ The coplanar check missed every pair whose faces' keys differed only in a signed
 
 ## Brief 25: 6c1, the profile, the MOON panel and the shop (2026-10-31, builder5)
 
-Brief 25 (`docs/prompts/25-6c-progression-and-roles.md`) builds the first 6c slice: the saved profile and its MOON points, the MOON panel, the shop with its catalogue, and the boutique and lift-hall vitrine that display it. Design: `docs/detail-notes/6c-design.md` (decisions 1-33); the working record is `docs/detail-notes/6c/notes.md`, and b25-1 to b25-39 follow its decisions 1-39 in order. The user's Answers 1-7 are marked "(the user)". Studio check (TestPlace5, 2026-10-31, at 97f6f9bf): the panel, scroll, the ten shop animations, phone rows, flair on and off at the table, the boutique and the 151 vitrine all pass; the look-check items still open are listed for the user in the director's handoff.
+Brief 25 (`docs/prompts/25-6c-progression-and-roles.md`) builds the first 6c slice: the saved profile and its MOON points, the MOON panel, the shop with its catalogue, and the boutique and lift-hall vitrine that display it. Design: `docs/detail-notes/6c-design.md` (decisions 1-33); the working record is `docs/detail-notes/6c/notes.md`, and b25-1 to b25-39 follow its decisions 1-39 in order. The user's Answers 1-7 are marked "(the user)". Studio check (TestPlace5, 2026-10-31, at 97f6f9bf): the panel, scroll, the ten shop animations, phone rows, flair on and off at the table, the boutique and the 151 vitrine all pass; the boutique ships as it is (Answer 8, the user), and the seven look points left wait for a later polish pass.
 
 | # | Decision | Options | Chosen | Status |
 |---|---|---|---|---|
