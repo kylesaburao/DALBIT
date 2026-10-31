@@ -15,7 +15,7 @@ README's NPC sections (6a, Life, lifts) if you haven't.
 2. NoPath set-ontos for ServerNorth (the kitchen) and two main-floor guests, and "Taehyun set
    onto its place: NoPath (at Hwa)" from builder2's run. Find the cause of each; fix the clear
    bugs; report any that need a layout change instead of fixing them.
-Time-boxed. Offline tests where the code has them; one short Play run in TestPlace5 (the
+Offline tests where the code has them; one short Play run in TestPlace5 (the
 user does no manual tests). Merge to main only scripts, with no Building change, then tell
 the director: they reach MOONLIGHT through Rojo, and builder1 holds MOONLIGHT's Building for
 brief 21 meanwhile, which scripts don't disturb. Record in DECISIONS, report as usual.
