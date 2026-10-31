@@ -5400,23 +5400,29 @@ Kit.Atmosphere.Panel.FadeTime = Kit.ClubLife.Client.FadeTime
 Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
--- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
--- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
--- rig's loudness detector. Each string is its track's measured "High confidence only (no builds)" list, verbatim from
--- docs/detail-notes/eclipse-cues/cues.md (studio/club/tests/cues.luau checks them against it); its low-confidence
--- rows and builds wait for the user's check in Play.
+-- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst; a drop
+-- may carry the flag peak ("t drop peak"): the track's biggest drops, 1 to CuePeaks of them in every map (the drops
+-- with the highest post-drop level in the track's loudness log, a second only within a small margin of the first;
+-- cues.md's "Kinds and confidence"). Each is published as the client attribute CueMap_<key>, so retiming needs no
+-- rebuild; an empty map leaves the track to the rig's loudness detector. Each string is its track's measured "High
+-- confidence only (no builds)" list, verbatim from docs/detail-notes/eclipse-cues/cues.md
+-- (studio/club/tests/cues.luau checks them against it); its low-confidence rows and builds wait for the user's check
+-- in Play.
 Kit.ClubLife.Cues = {
-	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
-	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop, 362.60 break",
-	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
-	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
-	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
-	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop, 241.90 drop, 299.65 break",
-	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop",
-	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop, 248.25 break",
-	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
-	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop, 118.10 break",
+	MusicEclipse = "11.65 break, 16.05 drop, 27.65 break, 32.05 drop, 60.00 break, 64.05 drop, 91.65 break, 96.05 drop peak, 119.65 break, 160.05 drop, 187.65 break, 192.05 drop, 219.65 break, 224.05 break",
+	EclipseDarkTechno = "42.90 break, 47.25 drop, 74.35 break, 78.70 drop, 106.10 break, 110.20 drop, 133.35 break, 141.65 drop, 164.85 break, 236.10 drop, 263.20 break, 267.55 drop, 290.75 break, 299.05 drop, 322.25 break, 330.50 drop peak, 362.60 break",
+	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop peak, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
+	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop peak, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop peak, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
+	EclipseMinimalTechno = "27.45 break, 30.25 drop peak, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop peak, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
+	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop peak, 241.90 drop peak, 299.65 break",
+	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop peak",
+	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop peak, 248.25 break",
+	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop peak, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
+	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop peak, 118.10 break",
 }
+-- the most drops a cue map flags as peaks: the main drop, and a second only when it is all but as big (every map
+-- has 1 to CuePeaks, each on a drop: studio/club/tests/cues.luau, which reads the maps with ClubCues)
+Kit.ClubLife.CuePeaks = 2
 for key in Kit.ClubLife.Cues do
 	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
 		"Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist or party list")
@@ -5447,8 +5453,8 @@ Kit.ClubLife.Client.CuePeakWindow = Kit.Detail.CLUB_BURST_HOLD + Kit.Detail.CLUB
 -- peak flag ("t drop peak"), false otherwise }; timed on the server from the ECLIPSE player's Track, TrackStart and
 -- PausedAt (ClubLife's CueClock). A track with an empty map fires nothing. The B2B hype DJs' drop move listens to it
 Kit.ClubLife.DropSignal = "Drop"
--- a track's tempo, when published: the BPM attribute <TempoAttribute><key> beside CueMap_<key> on
--- ReplicatedStorage.ClubLife; the B2B phrases the track at it, ahead of its cue map's drop spacing
+-- a track's tempo: the BPM attribute <TempoAttribute><key> beside CueMap_<key> on ReplicatedStorage.ClubLife, one per
+-- ECLIPSE track (Tempo, below); the B2B phrases the track at it, ahead of its cue map's drop spacing
 Kit.ClubLife.TempoAttribute = "Tempo_"
 -- the Kit.Sound playlist zone that plays the club's set: its player (named by the list's first key) is the one whose
 -- Track, TrackStart and PausedAt the drop signal and the B2B schedule follow
@@ -5464,10 +5470,10 @@ Kit.ClubLife.B2B = {
 	PhraseBeats = 32,         -- a phrase: 8 bars of 4/4, the unit club tracks are built and mixed in
 	HandoverPhrases = 2,      -- the primary hands over every second phrase (the user's answer), or at a track change
 	TempoRange = { 100, 200 }, -- BPM: one octave (so a cue map's drop spacing folds to one tempo) holding every club
-	                          -- tempo the club plays; the mapped tracks measure 120 to 127
+	                          -- tempo the club plays; every Kit.ClubLife.Tempo is in it (asserted there)
 	NominalBpm = 140,         -- the tempo a track with no published tempo and under two drops in its map is phrased
 	                          -- at, from its start: no beat grid reaches the server (ClubRig's Beat is each client's
-	                          -- own). The event's party list is hard techno, about 135 to 150 BPM
+	                          -- own). The event's party list is hard techno, 133 to 151 BPM (Kit.ClubLife.Tempo)
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
 	StintMove = "DjDecks",    -- a stint at the mixer or FX: hands on the decks, the head nodding (Hina's own loop)
 	StintGap = { 20, 40 },    -- seconds between the chances one hype DJ steps in beside the primary
@@ -5524,6 +5530,35 @@ do
 	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
 	assert(table.find(Kit.ClubLife.DjLoops, B.StintMove), "Kit.ClubLife.B2B.StintMove: not one of DjLoops")
+end
+-- ECLIPSE's tempos: per track ECLIPSE plays (both lists, as Cues), the BPM of its main section (its top peak drop's),
+-- measured from its loudness log's kick period, two decimals (docs/detail-notes/eclipse-cues/cues.md, each section's
+-- Tempo line, from tools/tempo.py; studio/club/tests/cues.luau checks them against it). Each is published as the client
+-- attribute <TempoAttribute><key> beside CueMap_<key>; the B2B phrases the track at it. Every track on both lists has
+-- one, in B2B.TempoRange
+Kit.ClubLife.Tempo = {
+	MusicEclipse = 120.00,
+	EclipseDarkTechno = 122.00,
+	EclipseDarkHouse = 122.00,
+	EclipseTechnoPulse = 126.17,
+	EclipseMinimalTechno = 127.21,
+	EclipseIndustrialHeartbeat = 133.02,
+	EclipseGravityPulse = 144.18,
+	EclipseDarkMatter = 150.00,
+	EclipseAcidWasteland = 138.90,
+	EclipseHardstyle = 151.00,
+}
+for key in Kit.ClubLife.Tempo do
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
+		"Kit.ClubLife.Tempo." .. key .. ": not on ECLIPSE's playlist or party list")
+end
+for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
+	for _, key in list do
+		local bpm = Kit.ClubLife.Tempo[key]
+		assert(bpm and bpm >= Kit.ClubLife.B2B.TempoRange[1] and bpm < Kit.ClubLife.B2B.TempoRange[2],
+			"Kit.ClubLife.Tempo." .. key .. ": missing, or not in Kit.ClubLife.B2B.TempoRange")
+		Kit.ClubLife.Client[Kit.ClubLife.TempoAttribute .. key] = bpm
+	end
 end
 -- the DJs' roles, for the clients (ClubShake: the primary's drop hands-up): each DJ model's attribute DjRole is
 -- DjPrimary, DjHype or DjStint; outside the event Hina's is DjPrimary
