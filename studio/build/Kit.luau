@@ -5933,6 +5933,19 @@ Kit.Npc = {
 		WaistcoatButton = Kit.Palette.Gold, -- its buttons: UMBRA's gold detailing
 		Harness = Kit.Palette.Hood, -- the club looks' harness straps: matte black
 		HarnessRing = Kit.Palette.Stainless, -- the harness's chest ring: brushed steel
+		-- the harness's fit, as fractions of UpperTorso (Garments.harness): heights from its bottom, widths of its width,
+		-- depths of its depth
+		HarnessFit = {
+			Strap = 0.06,     -- every strap's width
+			Standoff = 0.03,  -- each piece off the body it lies on: tight to the top under it
+			Band = 0.3,       -- the band's centre, under the chest
+			BandWidth = 0.86, -- the band round the waist: narrower than the shoulders' box
+			BandDepth = 0.86, -- and shallower than the chest's
+			StrapX = 0.3,     -- the shoulder straps each side of the centre: on the trapezius, out from the neck
+			Shoulder = 0.86,  -- where the straps cross the shoulder's top, below the part's top (the neck's base)
+			Chest = 0.66,     -- the chest strap's centre
+			Ring = 0.12,      -- the ring's width
+		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
