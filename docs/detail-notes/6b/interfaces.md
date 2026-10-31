@@ -103,5 +103,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   Kit.Food.Kitchen.Zone). Act for job.duration or cfg.ActTime[kind]. Finish: Service.finish(q, job) -> party event?;
   Kitchen.update sees a ticket's finished step and posts its next. Can't reach: Service.giveBack(q, taker).
 - A Lift's load: Kitchen.loaded(k, ticketId, now); the car's arrival: Kitchen.arrive(k, ticketId, now).
+- The chef at the pass (6b2, decision 74): Kitchen.claimPlate(k, key, taker, now) -> ticket? takes the Plate job of
+  the oldest Ready ticket for that table key for taker and marks it chefPlate; the taker ends it with Service.finish
+  (update moves it on to the carry) or hands it back with Kitchen.unclaim(k, ticket). The MENU panel shows the
+  ticket as CHEF'S PLATE from the claim until it is served.
+- Toast.start's opts.key is the table's GrillKey, else the seat group's key (lounge, ECLIPSE).
 - Clocking in (ServerScriptService.DalbitNpcs.StaffBus; Life fills it): StaffBus.clockIn(taker, role) -> NPC id? parks a
   free NPC of that role (nil when none is free); StaffBus.clockOut(taker) returns it to its post; leaving clocks out.
