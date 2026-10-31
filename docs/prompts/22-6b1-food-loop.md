@@ -623,7 +623,7 @@ both rec; 6b2 goes to design1 in brief 23)
     - **Table classes (the user, 2026-10-31).** Every surface where people eat or drink is one of two
       classes. The user's words: "Bookable, Grill/Lounge (the semicircle table)" and "Open area seating, not
       bookable, standing tables with no seats". Named Assigned and Open here, so "book" stays for private
-      rooms; the naming is to be confirmed.
+      rooms (names confirmed by the user).
       - **Assigned** (grill tables, the semicircle lounge tables): "they require you to be a member to
         order." Only a member (a diner with a place at that table, or a member of the party leading it) can
         use its ordering device. Places, holds, the switch card and party seating apply.
@@ -646,3 +646,5 @@ both rec; 6b2 goes to design1 in brief 23)
         - Inventory facts: Plan.luau and studio/build/Build/init.luau; the subagent's table, from the
           director's session, 2026-10-31. Today only the grill kinds carry tablets (Kit.Food.Table.Kinds),
           and builder4's 23-builder4 adds the TabletPlace anchors for bars and loungers.
+        - The loungers, the drinks cart and the pavilion on the water (builder4's 6b2) are Open too (the
+          user).
