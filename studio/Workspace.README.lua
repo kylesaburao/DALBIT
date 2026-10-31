@@ -3825,17 +3825,27 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 way ("Call lift", its ObjectText the way; E or gamepad X
                 up, Q or Y down: Kit.Lifts.CallKeys), each way's ring lit
                 while its call waits; over the buttons a small LED window
-                (the displays' black glass and cool white): a row per way
-                the panel offers, its arrow and, once a car is assigned,
-                that car's number in bold (▲ 3; CallPanel.led's
-                numberWeight and numberH), both rows when both ways are
-                called, cleared as the car opens there (the clients read
-                ReplicatedStorage.DalbitLifts.Halls). An LED display over
-                every door (DECISIONS 5o-35): black glass in a brass
-                bezel, cool white: the car's number large at the left
-                with a small 호기, a thin rule, then the car's floor with
-                a small 층 (none after G) and its arrow, the floor's
-                Korean and English names below. While the car is
+                (the displays' black glass and cool white): a line per way
+                the panel offers, each one row, its arrow and, once a car
+                is assigned, that car's number in bold after it (▲ 3;
+                CallPanel.led's numberWeight; LiftGui.ledRows), both lines
+                when both ways are called, cleared as the car opens there
+                (the clients read ReplicatedStorage.DalbitLifts.Halls). An
+                LED display over every door (DECISIONS 5o-35, b26-11 to
+                b26-14): black glass in a brass bezel, cool white, one row
+                read left to right: the car's number with a small 호기, a
+                thin rule, then the arrow (its place kept while hidden),
+                the car's floor with a small 층 (none after G) and the
+                floor's Korean and English names, all on one baseline.
+                Every lift display follows the world-display spacing
+                (docs/ops/rules.md): Kit.Lifts.Display's margin inside the
+                screen, pad inside each section, an equal ruleGap either
+                side of the rule, space between the pieces, in
+                Kit.Display.Unit; the type one scale, as large as fits the
+                widest content (하늘정원 SKY GARDEN, every car number, every
+                figure a ride passes), the car's number the largest, from
+                widths LiftBuild measures with TextService at server start
+                (LiftGui.displayRow). While the car is
                 assigned to a call at that floor and coming, the door's
                 number pulses (Kit.Display.CarPulse; steady for a player
                 with reduce motion on). Each car has the same display
