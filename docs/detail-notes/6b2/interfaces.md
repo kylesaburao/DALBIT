@@ -23,8 +23,11 @@ against them in its offline tests.
 5. Toast (e, 73). ServerScriptService.DalbitFood.Toast: Toast.start(origin, members, opts
    {anim, clink}) -> handle. origin a Player or an NPC model; members characters, or a set
    of Seats whose occupants holding a glass join. One cue time, everyone plays Toast on it,
-   one clink at the members' centre. The champagne tower's pour calls it with the VIP
-   booth's Seats; celebrities toasting (57, 72) call it too.
+   one clink at the members' centre. opts.key is the place's or table's key and opts.kind
+   defaults to "Toast". At the cue every toast fires ServerStorage.DalbitFood.ToastDone
+   (key, players, count, kind), which 6c pays out on. The champagne tower's pour calls it
+   with the VIP booth's Seats, kind "Tower" and the booth's key; celebrities toasting
+   (57, 72) call it too. builder2's contract: docs/detail-notes/6b/interfaces.md on b2-food.
 6. Held items. Attributes on the character model: HeldItem (the menu item key, or absent),
    HeldKind ("Glass", "Bottle", "Food", or "Card" for the photocards) and SipAt (the server
    time of the last sip or bite; its change interrupts the dance move). The held model is
