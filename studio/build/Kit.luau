@@ -5129,7 +5129,7 @@ end
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
 -- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
--- rig's loudness detector. Each string is b4's measured "High confidence only (no builds)" list, verbatim from
+-- rig's loudness detector. Each string is its track's measured "High confidence only (no builds)" list, verbatim from
 -- docs/detail-notes/eclipse-cues/cues.md (studio/club/tests/cues.luau checks them against it); its low-confidence
 -- rows and builds wait for the user's check in Play.
 Kit.ClubLife.Cues = {
@@ -5138,6 +5138,11 @@ Kit.ClubLife.Cues = {
 	EclipseDarkHouse = "31.60 drop, 54.85 break, 63.10 drop, 90.20 break, 94.55 drop, 117.75 break, 126.05 drop, 149.20 break, 186.30 break, 189.00 drop, 212.20 break, 220.45 drop, 243.65 break, 251.95 drop, 275.15 break, 283.40 drop, 299.30 break",
 	EclipseTechnoPulse = "11.10 break, 15.25 drop, 28.25 break, 30.50 drop, 41.55 break, 45.70 drop, 56.75 break, 60.95 drop, 76.10 burst, 83.80 burst, 91.35 drop, 117.60 break, 121.75 drop, 137.70 break, 144.50 burst, 152.05 drop, 163.10 break, 167.25 drop, 178.30 break, 182.40 drop, 193.40 break, 197.50 drop, 208.55 break, 212.65 drop, 223.60 break, 227.70 burst, 229.55 break, 235.25 drop, 246.25 break, 250.35 drop, 296.75 break",
 	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
+	EclipseIndustrialHeartbeat = "14.55 drop, 72.00 break, 102.95 drop, 117.50 break, 124.60 drop, 151.60 break, 155.30 drop, 241.90 drop, 299.65 break",
+	EclipseGravityPulse = "18.70 break, 26.35 drop, 37.15 break, 52.75 drop, 76.05 break, 79.40 drop",
+	EclipseDarkMatter = "25.85 drop, 38.40 break, 51.45 drop, 73.65 break, 77.05 drop, 96.05 break, 115.45 drop, 137.65 break, 141.10 drop, 153.65 break, 228.75 break, 230.65 drop, 248.25 break",
+	EclipseAcidWasteland = "13.80 drop, 27.75 burst, 41.70 burst, 55.70 burst, 69.65 burst, 83.60 burst, 97.55 burst, 104.65 break, 114.70 drop, 129.80 break, 131.80 drop, 145.60 burst, 159.45 burst, 173.25 burst, 187.10 burst, 191.20 break",
+	EclipseHardstyle = "8.30 break, 9.90 drop, 22.50 break, 29.00 drop, 41.45 break, 54.45 drop, 78.35 break, 92.60 drop, 118.10 break",
 }
 for key in Kit.ClubLife.Cues do
 	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
