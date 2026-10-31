@@ -1602,8 +1602,11 @@ like ECLIPSE LIFE's, not building geometry.
         stuck (no path, or no progress for StuckTime), and one to a
         standing place that gave up ends with a reset onto it, the reason
         warned. A leaving party gathers in the lift lobby and calls a
-        lift only once everyone is there; a guest still stepping to its
-        door spot BoardPatience after the lift came is set onto it. Club
+        lift only once everyone is there; each guest steps to a spot in
+        the car clear of anyone already inside, never set onto it. The
+        doors wait on that step Kit.Lifts.BoardHold at most, and a
+        rider's floor or close request ends the wait at once; then they
+        close with whoever is aboard and the rest take the next car. Club
         guests walk back to their spot as the dancers do. Looks repeat
         past their pools: a guest takes the least-worn look, one not worn
         in its party's first venue when it can; staff past a uniform's
@@ -1612,8 +1615,8 @@ like ECLIPSE LIFE's, not building geometry.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
-        Kit.Lifts (the floors, slide time, open hold, spots); posts and
-        lift doors from Plan.
+        Kit.Lifts (the floors, slide time, open and board holds, spots);
+        posts and lift doors from Plan.
 
 
 15. UI AND BRAND
@@ -2677,7 +2680,11 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 leaf slides its width plus COPLANAR_SET, its leading edge
                 parked inside the jamb, off the jamb's face (5o-33).
                 Door times SlideTime; Dwell open; a door line kept clear
-                reopens them, at most ReopenLimit times a closing.
+                reopens them, at most ReopenLimit times a closing. Each
+                car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
+                true while its doors are held open (an NPC party's hold,
+                a reserved car, a reopen, open past the dwell), false
+                once they start to close.
 Dispatch        A hall call (the bank's panel) goes to the bank's
                 cheapest car by its time to the floor; car calls (the
                 HUD) add stops; each car serves the stops ahead in its
@@ -2709,10 +2716,16 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
-                give tickets with spots inside the car; a party coming in
-                from the street rides up from G, a leaving one rides down
-                to G and the doors hold until the cab is empty; every wait
-                honours its timeout. Staff never use the passenger lifts.
+                give tickets with spots inside the car, clear of anyone
+                already in it (Lifts.board); a party coming in from the
+                street rides up from G, a leaving one rides down to G and
+                the doors hold until no NPC is left in the cab. A leaving
+                party's hold on the doors lasts Kit.Lifts.BoardHold at
+                most, then they close with whoever is aboard and the rest
+                take the next car. A rider's floor or close request ends
+                every NPC hold on its car at once (Dispatch.overrule), so
+                a player never waits on NPCs. Every wait honours its
+                timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
