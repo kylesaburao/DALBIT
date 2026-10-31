@@ -47,8 +47,10 @@ Catalogue.PartSlots = {
 	FACE = { on = "Head", anchor = { 0, 0, -0.5 }, unit = "Y" },
 	-- the breast pocket: the wearer's left chest, under the pin
 	POCKET = { on = "UpperTorso", anchor = { -0.25, 0.1, -0.5 }, unit = "X" },
-	-- the left fist: the right hand is the one the food's bites and sips hold (6b's Kit.Food.Eat.GripPart)
-	HAND = { on = "LeftHand", anchor = { 0, 0, 0 }, unit = "Y" },
+	-- the left fist: the right hand is the one the food's bites and sips hold (6b's Kit.Food.Eat.GripPart). Its unit
+	-- is the upper leg's height, not the hand's: a hand's height varies several times over between bodies (the blocky
+	-- hand is a slab 0.3 tall, others near a stud), the upper leg's far less, so a held item keeps its size by the body
+	HAND = { on = "LeftHand", anchor = { 0, 0, 0 }, unit = { "LeftUpperLeg", "Y" } },
 	CHOPSTICKS = { house = "Chopsticks", unit = "X" },
 	CUP = { house = "Cup", unit = "Y" },
 	TONGS = { house = "Tongs", unit = "X" },
@@ -123,29 +125,80 @@ local function sticks(w, t, f, extra)
 	return { pieces = out }
 end
 
--- tongs (unit: the house tongs' length; X from the hinge at -0.5 to the heads at 0.5, on the tray): two arms stacked,
--- splayed from the hinge, each a shaft and a broader ridged head; a sprung loop at the hinge; f the arms, ring the
--- hinge loop's finish; extra pieces after (given each arm's centre height and side; a sleeve thicker than the arm
--- sits on the arm's underside, raised by half the difference, so nothing goes under the tray)
+-- tongs (unit: the house tongs' length; X from the hinge at -0.5 to the heads at 0.5, flat on the tray): two arms side
+-- by side, splaying from a hinge barrel with its pin to an open gap between the heads, each arm a shaft and a broader
+-- ridged head; f the arms and the pin, ring the hinge barrel's finish; extra pieces after, given each arm's centre
+-- height, its side and its centreline's z at an x (a sleeve thicker than the arm sits on the arm's underside, raised by
+-- half the difference, so nothing goes under the tray)
+local TONG = {
+	t = 0.02, -- an arm's thickness
+	shaft = 0.035, head = 0.05, -- the shaft's and the head's widths
+	-- the centreline (x, z off the middle) from beside the hinge to the head's root and to its tip: the gap between the
+	-- arms widens from the barrel to more than a head's width at the tips
+	hinge = { -0.44, 0.022 }, root = { 0.2, 0.06 }, tip = { 0.5, 0.072 },
+}
 local function tongs(f, ring, extra)
+	local y = TONG.t / 2 -- both arms lie on the tray
 	local out = {
-		{ "ring", "Hinge", p = { -0.47, 0.038, 0 }, d = 0.07, h = 0.1, t = 0.015, k = 10, axis = "Z", f = ring },
+		{ "cyl", "Hinge", d = 0.075, h = 0.04, p = { -0.455, 0.02, 0 }, f = ring },
+		{ "cyl", "Pin", d = 0.03, h = 0.048, p = { -0.455, 0.024, 0 }, f = f },
 	}
-	for i, side in { -1, 1 } do
-		local y = 0.01 + 0.02 * (i - 1) -- the lower arm on the tray, the upper on it
-		table.insert(out, { "bar", "Shaft", a = { -0.47, y, 0 }, b = { 0.2, y, side * 0.035 }, w = 0.06, t = 0.02,
-			n = { 0, 1, 0 }, f = f })
-		table.insert(out, { "bar", "Head", a = { 0.2, y, side * 0.035 }, b = { 0.5, y, side * 0.05 }, w = 0.09, t = 0.02,
-			n = { 0, 1, 0 }, f = f })
-		for _, x in { 0.28, 0.35, 0.42 } do
-			table.insert(out, { "box", "Ridge", s = { 0.015, 0.008, 0.08 }, p = { x, y + 0.014, side * (0.035 + (x - 0.2)
-				* 0.05) }, f = f })
+	for _, side in { -1, 1 } do
+		local function z(x)
+			local a, b = TONG.hinge, TONG.root
+			if x > b[1] then
+				a, b = TONG.root, TONG.tip
+			end
+			return side * (a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1]))
 		end
-		for _, p in extra(y, side) do
+		local h, r, t = TONG.hinge, TONG.root, TONG.tip
+		table.insert(out, { "bar", "Shaft", a = { h[1], y, side * h[2] }, b = { r[1], y, side * r[2] }, w = TONG.shaft,
+			t = TONG.t, n = { 0, 1, 0 }, f = f })
+		table.insert(out, { "bar", "Head", a = { r[1], y, side * r[2] }, b = { t[1], y, side * t[2] }, w = TONG.head,
+			t = TONG.t, n = { 0, 1, 0 }, f = f })
+		for _, x in { 0.28, 0.35, 0.42 } do
+			table.insert(out, { "box", "Ridge", s = { 0.012, 0.006, 0.85 * TONG.head }, p = { x, TONG.t + 0.003, z(x) },
+				f = f })
+		end
+		for _, p in extra(y, side, z) do
 			table.insert(out, p)
 		end
 	end
 	return { pieces = out }
+end
+
+-- a cap's curved bill (unit: the head's height; the head's axis at x = z = 0): strips fanning from a point just inside
+-- the forehead out to a rounded D in front of the brow, each tip lower toward the sides and the front so the bill
+-- curves down across and dips forward (each drop scaled by how far its tip stands out, so the bill meets the temples
+-- under the band), and a bound edge joining the tips. y is the strips' height at the brow; c the D's centre (z), r its
+-- radius; droop and dip the drops at the sides and at the front; f the finish
+local function bill(y, c, r, droop, dip, f)
+	local out, tips = {}, {}
+	local from, to, k = -24, 204, 14 -- the D's span (degrees from +X toward the front), from the head's side to side
+	local w = 2.2 * r * math.sin(math.rad(to - from) / (k - 1) / 2) -- a strip's width: the gap between tips, closed
+	for i = 0, k - 1 do
+		local a = math.rad(from + (to - from) * i / (k - 1))
+		local x, z = r * math.cos(a), c - r * math.sin(a)
+		local tip = { x, y - (droop * (x / r) ^ 2 + dip) * math.max(0, math.sin(a)), z }
+		table.insert(out, { "bar", "Bill", a = { 0, y, c }, b = tip, w = w, t = 0.04, n = { 0.4 * x, 1, 0 }, f = f })
+		table.insert(tips, tip)
+	end
+	for i = 1, k - 1 do
+		table.insert(out, { "bar", "BillEdge", a = tips[i], b = tips[i + 1], w = 0.04, t = 0.05,
+			n = { 0, 1, 0 }, f = f })
+	end
+	return out
+end
+
+-- n seams over a dome (unit: the head's height) from its equator at height y up to its top, d across: thin arcs, one at
+-- the front's centre (a turn of 90 about Y carries the arc's +X to the front) and the rest evenly round; f the finish
+local function meridians(n, y, d, f)
+	local out = {}
+	for i = 0, n - 1 do
+		table.insert(out, { "arc", "Seam", p = { 0, y, 0 }, d = d, from = 0, to = 90, k = 8, w = 0.014, t = 0.014,
+			r = { 0, 90 + 360 * i / n, 0 }, f = f })
+	end
+	return out
 end
 
 Catalogue.Parts = {
@@ -232,42 +285,44 @@ Catalogue.Parts = {
 		{ "ring", "Rim", p = { 0, 1.2, 0 }, d = 1.62, h = 0.04, t = 0.06, k = 12, f = "Crystal" },
 		{ "liquid", "Liquid", p = { 0, 0.25, 0 }, d = 1.4, h = 0.75, f = "Liquid" },
 	} },
-	-- a coupe: a foot, a stem with a knop, a wide shallow bowl and its gold rim
+	-- a coupe: a domed foot, a stem with a knop, a solid glass base under a wide shallow bowl curving out to its gold rim
 	cup_gold_rim_coupe = { pieces = {
-		{ "lathe", "Foot", p = { 0, 0, 0 }, steps = { { 0.05, 1.1 } }, f = "Glass" },
-		{ "cyl", "Stem", d = 0.12, h = 0.6, p = { 0, 0.35, 0 }, f = "Glass" },
-		{ "ball", "Knop", d = 0.22, p = { 0, 0.45, 0 }, f = "Glass" },
-		{ "lathe", "Seat", p = { 0, 0.65, 0 }, steps = { { 0.08, 0.68 } }, f = "Glass" },
-		{ "lathe", "Bowl", p = { 0, 0.65, 0 }, steps = { { 0.08, 0.7 }, { 0.16, 1.2 }, { 0.26, 1.55 }, { 0.36, 1.75 } },
-			wall = 0.06, k = 18, f = "Glass" },
-		{ "ring", "Rim", p = { 0, 1.03, 0 }, d = 1.78, h = 0.04, t = 0.07, k = 18, f = "Gold" },
-		{ "liquid", "Liquid", p = { 0, 0.73, 0 }, d = 1, h = 0.25, f = "Liquid" },
+		{ "lathe", "Foot", p = { 0, 0, 0 }, steps = { { 0.04, 1.1 }, { 0.08, 0.6 } }, f = "Glass" },
+		{ "cyl", "Stem", d = 0.14, h = 0.6, p = { 0, 0.35, 0 }, f = "Glass" },
+		{ "ball", "Knop", d = 0.24, p = { 0, 0.42, 0 }, f = "Glass" },
+		{ "lathe", "Seat", p = { 0, 0.65, 0 }, steps = { { 0.08, 0.7 }, { 0.14, 1 } }, f = "Glass" },
+		{ "lathe", "Bowl", p = { 0, 0.65, 0 }, steps = { { 0.08, 0.74 }, { 0.14, 1.1 }, { 0.2, 1.36 }, { 0.26, 1.54 },
+			{ 0.32, 1.66 }, { 0.38, 1.74 } }, wall = 0.09, k = 18, f = "Glass" },
+		{ "ring", "Rim", p = { 0, 1.05, 0 }, d = 1.78, h = 0.04, t = 0.08, k = 18, f = "Gold" },
+		{ "liquid", "Liquid", p = { 0, 0.79, 0 }, d = 1.15, h = 0.18, f = "Liquid" },
 	} },
 
 	-- ---------------------------------------------------------------- TONGS (unit: the house tongs' length)
-	-- copper, the hinge's loop in shaded brass, a sliding brass lock on the upper arm
-	tongs_copper = tongs("Copper", "BrassShade", function(y, side)
+	-- copper, the hinge barrel in shaded brass, a sliding brass lock clipped across both arms
+	tongs_copper = tongs("Copper", "BrassShade", function(y, side, z)
 		return if side < 0
-			then { { "box", "Lock", s = { 0.03, 0.012, 0.08 }, p = { -0.3, 0.046, 0 }, f = "BrassShade" } }
+			then { { "box", "Lock", s = { 0.03, 0.01, 2 * (side * z(-0.3) + TONG.shaft / 2) + 0.01 },
+				p = { -0.3, TONG.t + 0.005, 0 }, f = "BrassShade" } }
 			else {}
 	end),
 	-- steel arms with white moonstone sleeves over each handle
-	tongs_moonstone = tongs("Stainless", "Stainless", function(y, side)
-		return { { "bar", "Sleeve", a = { -0.43, y + 0.002, side * 0.002 }, b = { -0.1, y + 0.002, side * 0.019 }, w = 0.076,
-			t = 0.024, n = { 0, 1, 0 }, f = "Moonstone" } }
+	tongs_moonstone = tongs("Stainless", "Stainless", function(y, side, z)
+		return { { "bar", "Sleeve", a = { -0.42, y + 0.002, z(-0.42) }, b = { -0.1, y + 0.002, z(-0.1) },
+			w = TONG.shaft + 0.01, t = TONG.t + 0.004, n = { 0, 1, 0 }, f = "Moonstone" } }
 	end),
 	-- titanium, a black grip pad on each handle
-	tongs_titanium = tongs("Titanium", "Titanium", function(y, side)
-		return { { "bar", "Pad", a = { -0.38, y + 0.003, side * 0.005 }, b = { -0.16, y + 0.003, side * 0.016 }, w = 0.066,
-			t = 0.026, n = { 0, 1, 0 }, f = "Hood" } }
+	tongs_titanium = tongs("Titanium", "Titanium", function(y, side, z)
+		return { { "bar", "Pad", a = { -0.38, y + 0.003, z(-0.38) }, b = { -0.16, y + 0.003, z(-0.16) },
+			w = TONG.shaft + 0.008, t = TONG.t + 0.006, n = { 0, 1, 0 }, f = "Hood" } }
 	end),
-	-- gilt, two engraved bands on each handle
-	tongs_gilt = tongs("Gold", "Gold", function(y, side)
+	-- gilt, two engraved bands on each handle, square to the arm
+	tongs_gilt = tongs("Gold", "Gold", function(y, side, z)
+		local turn = -math.deg(math.atan2(z(TONG.root[1]) - z(TONG.hinge[1]), TONG.root[1] - TONG.hinge[1]))
 		return {
-			{ "box", "Band", s = { 0.012, 0.024, 0.066 }, p = { -0.3, y + 0.002, side * 0.009 }, r = { 0, -side * 3, 0 },
-				f = "BrassShade" },
-			{ "box", "Band", s = { 0.012, 0.024, 0.066 }, p = { -0.26, y + 0.002, side * 0.011 }, r = { 0, -side * 3, 0 },
-				f = "BrassShade" },
+			{ "box", "Band", s = { 0.012, TONG.t + 0.004, TONG.shaft + 0.008 }, p = { -0.3, y + 0.002, z(-0.3) },
+				r = { 0, turn, 0 }, f = "BrassShade" },
+			{ "box", "Band", s = { 0.012, TONG.t + 0.004, TONG.shaft + 0.008 }, p = { -0.26, y + 0.002, z(-0.26) },
+				r = { 0, turn, 0 }, f = "BrassShade" },
 		}
 	end),
 
@@ -366,17 +421,14 @@ Catalogue.Parts = {
 	} },
 
 	-- ---------------------------------------------------------------- HEAD (unit: the head's height; y up from its top)
-	-- a black six-panel cap: a crown stepping in to its button, a curved brim tipped down at the front
-	head_black_cap = { pieces = {
-		{ "lathe", "Crown", p = { 0, -0.2, 0 }, steps = { { 0.1, 1.06 }, { 0.18, 1 }, { 0.24, 0.9 }, { 0.29, 0.74 },
-			{ 0.32, 0.5 } }, f = "BlackCloth" },
-		{ "cyl", "Button", d = 0.1, h = 0.03, p = { 0, 0.135, 0 }, f = "BlackCloth" },
-		{ "spokes", "Seam", p = { 0, 0.07, 0 }, from = 0, to = 300, k = 6, r0 = 0.2, r1 = 0.46, w = 0.012, t = 0.012,
-			axis = "Y", f = "Hood" },
-		{ "cyl", "Brim", d = 0.5, h = 0.025, p = { 0, -0.17, -0.6 }, r = { -8, 0, 0 }, f = "BlackCloth" },
-		{ "ring", "BrimEdge", p = { 0, -0.17, -0.6 }, d = 0.52, h = 0.03, t = 0.02, k = 16, r = { -8, 0, 0 },
-			f = "BlackCloth" },
-	} },
+	-- a black six-panel cap: a band round the head from the brow, a round crown on it (a ball whose equator is the band's
+	-- top and whose lower half the band and the head hide), six seams from the band to a button, and a short curved
+	-- bill at the brow
+	head_black_cap = { pieces = join({
+		{ "cyl", "Band", d = 1.05, h = 0.16, p = { 0, -0.195, 0 }, f = "BlackCloth" },
+		{ "ball", "Crown", d = 1.05, p = { 0, -0.115, 0 }, f = "BlackCloth" },
+		{ "cyl", "Button", d = 0.08, h = 0.03, p = { 0, 0.415, 0 }, f = "BlackCloth" },
+	}, meridians(6, -0.115, 1.064, "Hood"), bill(-0.27, -0.45, 0.47, 0.09, 0.06, "BlackCloth")) },
 	-- a chef's toque, short enough for the title over it: a band round the head, a puffed top pleated round its side
 	head_chefs_toque = { pieces = {
 		{ "ring", "Band", p = { 0, -0.08, 0 }, d = 1.07, h = 0.2, t = 0.04, k = 16, f = "ToqueCloth" },
@@ -474,44 +526,49 @@ Catalogue.Parts = {
 	} },
 
 	-- ---------------------------------------------------------------- HAND (unit: the hand's height, in the left fist)
-	-- a folding brass fan held open from its rivet in the fist, down and forward beside the leg (the fan's plane faces
-	-- out to the side): two guard sticks, shaded inner sticks, a pleated brass leaf over their outer part
+	-- a folding brass fan held half open from its rivet in the fist, its plane facing out to the side, opening from
+	-- straight down to forward: two guard sticks, shaded inner sticks, a pleated brass leaf over their outer part
 	hand_brass_fan = { pieces = {
-		{ "spokes", "Guard", p = { 0, -0.4, 0 }, from = -10, to = 110, k = 2, r0 = 0, r1 = 3, w = 0.12, t = 0.1,
+		{ "spokes", "Guard", p = { 0, -0.08, 0 }, from = 2, to = 98, k = 2, r0 = 0, r1 = 0.76, w = 0.045, t = 0.03,
 			axis = "X", f = "Brass" },
-		{ "spokes", "Stick", p = { 0, -0.4, 0 }, from = 2, to = 98, k = 9, r0 = 0.2, r1 = 1.9, w = 0.07, t = 0.06,
+		{ "spokes", "Stick", p = { 0, -0.08, 0 }, from = 12, to = 88, k = 7, r0 = 0.05, r1 = 0.45, w = 0.03, t = 0.012,
 			axis = "X", f = "BrassShade" },
-		{ "spokes", "Leaf", p = { 0, -0.4, 0 }, from = -4, to = 104, k = 16, r0 = 1.7, r1 = 2.95, w = 0.26, t = 0.03,
+		{ "spokes", "Leaf", p = { 0, -0.08, 0 }, from = 5, to = 95, k = 12, r0 = 0.42, r1 = 0.75, w = 0.12, t = 0.015,
 			pleat = 10, axis = "X", f = "Brass" },
-		{ "cyl", "Rivet", d = 0.2, h = 0.18, p = { 0, -0.4, 0 }, axis = "X", f = "BrassShade" },
+		{ "cyl", "Rivet", d = 0.06, h = 0.07, p = { 0, -0.08, 0 }, axis = "X", f = "BrassShade" },
 	} },
-	-- a furled black umbrella carried as a cane (unit: the upper leg's height, so it reaches toward the floor on any
-	-- body): a walnut crook over the fist, a brass collar, the furled canopy tapering down, its strap and snap, a black
-	-- shaft and the brass tip
-	hand_terrace_umbrella = { unit = { "LeftUpperLeg", "Y" }, pieces = {
-		{ "arc", "Crook", p = { 0, 0.1, -0.07 }, d = 0.175, from = 45, to = 270, k = 10, w = 0.035, t = 0.035,
+	-- a furled black umbrella carried as a cane, reaching toward the floor: a walnut crook over the fist, a brass collar,
+	-- the furled canopy tapering down, its strap and snap, a black shaft and the brass tip
+	hand_terrace_umbrella = { pieces = {
+		{ "arc", "Crook", p = { 0, 0.1, -0.075 }, d = 0.2, from = 45, to = 270, k = 10, w = 0.045, t = 0.045,
 			axis = "X", f = "Walnut" },
-		{ "cyl", "Grip", d = 0.04, h = 0.22, p = { 0, 0, 0 }, f = "Walnut" },
-		{ "cyl", "Collar", d = 0.05, h = 0.03, p = { 0, -0.125, 0 }, f = "Brass" },
-		{ "lathe", "Canopy", p = { 0, -0.14, 0 }, r = { 180, 0, 0 }, steps = { { 0.1, 0.07 }, { 0.45, 0.11 },
-			{ 0.95, 0.09 }, { 1.25, 0.05 }, { 1.38, 0.02 } }, f = "BlackCloth" },
-		{ "ring", "Strap", p = { 0, -0.7, 0 }, d = 0.11, h = 0.05, t = 0.015, k = 10, f = "BlackCloth" },
-		{ "cyl", "Snap", d = 0.03, h = 0.01, p = { 0, -0.7, -0.056 }, axis = "Z", f = "Brass" },
-		{ "rod", "Shaft", a = { 0, -1.52, 0 }, b = { 0, -1.56, 0 }, d = 0.02, f = "Hood" },
-		{ "cyl", "Tip", d = 0.025, h = 0.04, p = { 0, -1.58, 0 }, f = "Brass" },
+		{ "cyl", "Grip", d = 0.05, h = 0.22, p = { 0, 0, 0 }, f = "Walnut" },
+		{ "cyl", "Collar", d = 0.065, h = 0.03, p = { 0, -0.125, 0 }, f = "Brass" },
+		{ "lathe", "Canopy", p = { 0, -0.14, 0 }, r = { 180, 0, 0 }, steps = { { 0.1, 0.09 }, { 0.45, 0.14 },
+			{ 0.95, 0.12 }, { 1.25, 0.07 }, { 1.38, 0.03 } }, f = "BlackCloth" },
+		{ "ring", "Strap", p = { 0, -0.7, 0 }, d = 0.14, h = 0.05, t = 0.02, k = 10, f = "BlackCloth" },
+		{ "cyl", "Snap", d = 0.035, h = 0.01, p = { 0, -0.7, -0.072 }, axis = "Z", f = "Brass" },
+		{ "rod", "Shaft", a = { 0, -1.52, 0 }, b = { 0, -1.56, 0 }, d = 0.03, f = "Hood" },
+		{ "cyl", "Tip", d = 0.035, h = 0.04, p = { 0, -1.58, 0 }, f = "Brass" },
 	} },
-	-- UNBROKEN's lightstick held up and forward: a graphite handle with steel grip rings, a steel collar, the signal-red
-	-- glow in a clear capsule, a steel cap; a wrist loop at its foot
-	hand_unbroken_lightstick = { pieces = {
-		{ "rod", "Handle", a = { 0, -0.42, 0.42 }, b = { 0, 0.42, -0.42 }, d = 0.32, f = "Graphite" },
-		{ "rod", "GripRing", a = { 0, -0.3, 0.3 }, b = { 0, -0.27, 0.27 }, d = 0.36, f = "Stainless" },
-		{ "rod", "GripRing", a = { 0, -0.1, 0.1 }, b = { 0, -0.07, 0.07 }, d = 0.36, f = "Stainless" },
-		{ "rod", "Collar", a = { 0, 0.42, -0.42 }, b = { 0, 0.53, -0.53 }, d = 0.42, f = "Stainless" },
-		{ "rod", "Glow", a = { 0, 0.57, -0.57 }, b = { 0, 1.62, -1.62 }, d = 0.5, f = "SignalGlow" },
-		{ "rod", "Capsule", a = { 0, 0.53, -0.53 }, b = { 0, 1.66, -1.66 }, d = 0.62, f = "Glass" },
-		{ "ball", "Cap", d = 0.3, p = { 0, 1.7, -1.7 }, f = "Stainless" },
-		{ "ring", "Loop", p = { 0, -0.5, 0.5 }, d = 0.3, h = 0.06, t = 0.05, k = 8, axis = "X", f = "Graphite" },
-	} },
+	-- UNBROKEN's lightstick held by its handle's end in the fist, pointing forward and a little up (clear of the forearm
+	-- over the fist): a slim graphite handle, a steel grip ring where it leaves the fist, a steel collar, the signal-red
+	-- glowing head with a rounded top; a wrist loop at its foot under the fist
+	hand_unbroken_lightstick = { pieces = (function()
+		local grip, tilt = -0.083, math.rad(20) -- the grip a little under the fist's centre; the tilt over level
+		-- a point s along the stick from the grip
+		local function at(s)
+			return { 0, grip + s * math.sin(tilt), -s * math.cos(tilt) }
+		end
+		return {
+			{ "rod", "Handle", a = at(-0.12), b = at(0.56), d = 0.1, f = "Graphite" },
+			{ "rod", "GripRing", a = at(0.45), b = at(0.47), d = 0.115, f = "Stainless" },
+			{ "rod", "Collar", a = at(0.56), b = at(0.6), d = 0.13, f = "Stainless" },
+			{ "rod", "Glow", a = at(0.6), b = at(0.86), d = 0.17, f = "SignalGlow" },
+			{ "ball", "GlowTop", d = 0.17, p = at(0.86), f = "SignalGlow" },
+			{ "ring", "Loop", p = at(-0.18), d = 0.12, h = 0.025, t = 0.02, k = 8, axis = "X", f = "Graphite" },
+		}
+	end)() },
 }
 
 -- the animation each MOVE and EMOTE item plays, by item id: a name in Kit.ClubLife.Anim (the dances, with their beats

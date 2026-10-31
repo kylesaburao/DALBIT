@@ -8007,11 +8007,17 @@ do
 		ShieldLens = P.Water,        -- the shield shades: dark, opaque, mirror-bright
 		Onggi = { P.Ceramic[1], P.Walnut[2], Reflectance = 0.08 }, -- onggi's brown glaze: the walnut's brown, fired
 		OnggiClay = { M.Slate, P.Bark[2] }, -- onggi's unglazed foot: the darker raw clay
-		SmokedGlass = P.SmokedBronze,
+		SmokedGlass = { Base = P.EclipseGlass, Toward = P.Glass, Mix = 0.45 }, -- smoked glass: the lower facade's
+		                             -- near-black tint lifted toward the house glass to a cool smoke grey, so a small
+		                             -- cup reads grey, not black; it keeps the tint's transparency and sheen
 		Celadon = P.Celadon,
 		Ceramic = P.Ceramic,         -- the celadon's white inlay (sanggam)
-		Crystal = P.Crystal,
-		Glass = P.Glass,
+		Crystal = { Base = P.Glass, Toward = P.LedWhite, Mix = 0.5, Transparency = 0.45, Reflectance = 0.25 }, -- cut
+		                             -- crystal: the house glass's cool clear brightened toward the cool-white LED (the
+		                             -- Palette's Crystal is the chandelier's warm cream), less transparent than the house
+		                             -- glass so a small cut piece keeps its facets, with a crystal's sparkle
+		Glass = { Base = P.Glass, Transparency = 0.5, Reflectance = 0.2 }, -- the house glass, less transparent, so the
+		                             -- thin walls of a piece this small still show
 		-- the liquid a cup is poured: the house glass's soju (Kit.Food.Models.Finish.SojuLiquid), opaque, since a
 		-- transparent part vanishes behind Glass
 		Liquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
