@@ -1,0 +1,337 @@
+-- Offline cross-reference tests for the celebrity visits' data (phase 6b2): Kit.Celeb in the real Kit against
+-- CelebLookData, CelebRules, Kit.Npc and Kit.Palette; CelebLookData against HouseLookData's catalogue items and skins,
+-- Garments' kinds and every other look pool (no twins); and no U+00B7 in either. Run from the repo root with
+-- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh, which first makes the stubbed Kit copy this file loads
+-- (studio/npc/tests/kit.sh's step one; studio/npc/tests/kit.luau's header says why Kit needs it offline).
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+local CelebLookData = require("../CelebLookData")
+local CelebRules = require("../CelebRules")
+local HouseLookData = require("../../../../npc/HouseLookData")
+local Garments = require("../../../../npc/Garments")
+local LookRules = require("../../../../npc/tests/lookrules")
+local ClubLookData = require("../../../../club/ClubLookData")
+local ClubberLookData = require("../../../../club/ClubberLookData")
+local StreetLookData = require("../../../../streets/StreetLookData")
+
+local C = Kit.Celeb
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function check(cond: any, what: string)
+	if not cond then
+		error(what, 2)
+	end
+end
+
+-- the stable star ids agreed with 6c (docs/detail-notes/6b2/interfaces.md item 8): the tests' own list
+local STAR_IDS = { "han_seoah", "oda_ryu", "glitch_moon", "lena_kwon", "hexa", "mara_jung", "unbroken_gaeul",
+	"unbroken_ira", "unbroken_haneul", "unbroken_kaede", "unbroken_suzu" }
+-- the STAFF VISIT row in decision 70's order
+local CHIPS = { "RANDOM", "UNBROKEN", "SEOAH", "ODA RYU", "GLITCH", "LENA", "HEXA", "MARA" }
+local MIDDLE_DOT = utf8.char(0x00B7)
+
+local function skinKey(c): string
+	return string.format("%d,%d,%d", math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255))
+end
+
+-- every look in a { Look } or { [key] = Look } table, with where it is
+local function each(pool, where: string, out)
+	for k, l in pool do
+		table.insert(out, { look = l, where = where .. " " .. tostring(k) .. " " .. tostring(l.name) })
+	end
+	return out
+end
+
+local function celebLooks()
+	local out = each(CelebLookData.STARS, "star", {})
+	for role, pool in CelebLookData.ENTOURAGE do
+		each(pool, role, out)
+	end
+	return out
+end
+
+local function otherLooks()
+	local out = each(HouseLookData.CUSTOMERS, "customer", {})
+	for key, pool in HouseLookData.STAFF do
+		each(pool, key, out)
+	end
+	each(ClubLookData.LOOKS, "club", out)
+	each(ClubLookData.B2B_LOOKS, "b2b", out)
+	each(ClubLookData.EVENT_LOOKS, "event", out)
+	each(ClubberLookData.LOOKS, "clubber", out)
+	each(StreetLookData.PEDESTRIANS, "street", out)
+	each(StreetLookData.SHOPKEEPERS, "shop", out)
+	return out
+end
+
+-- every catalogue item a look wears
+local function items(l): { any }
+	local out = { l.head, l.face, l.hair }
+	for _, it in l.layered do
+		table.insert(out, it)
+	end
+	for _, it in l.accessories do
+		table.insert(out, it)
+	end
+	for _, it in l.body or {} do
+		table.insert(out, it)
+	end
+	if l.shoes then
+		table.insert(out, l.shoes.left)
+		table.insert(out, l.shoes.right)
+	end
+	return out
+end
+
+-- every string in a value, keys included, with its path (a table with a metatable is a Roblox stub, holding none)
+local function strings(v, path: string, out, seen)
+	if type(v) == "string" then
+		table.insert(out, { s = v, path = path })
+	elseif type(v) == "table" and not seen[v] and getmetatable(v) == nil then
+		seen[v] = true
+		for k, x in v do
+			strings(k, path .. "[key]", out, seen)
+			strings(x, path .. "." .. tostring(k), out, seen)
+		end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- Kit.Celeb's roster
+test("Stars: exactly the agreed ids, each with a name, a kind, a look and a card style", function()
+	local n = 0
+	for _ in C.Stars do
+		n += 1
+	end
+	check(n == #STAR_IDS, "Kit.Celeb.Stars has " .. n .. " stars, not " .. #STAR_IDS)
+	for _, id in STAR_IDS do
+		local s = C.Stars[id]
+		check(s, "no star " .. id)
+		check(type(s.name) == "string" and #s.name > 0, id .. ": no display name")
+		check(table.find(C.Kinds, s.kind), id .. ": kind " .. tostring(s.kind) .. " is not in Kinds")
+		check(CelebLookData.STARS[s.look], id .. ": no look " .. tostring(s.look))
+		check(CelebLookData.STARS[s.look].role == "Star", id .. ": its look's role is not Star")
+		check(C.Cards[s.card], id .. ": no card style " .. tostring(s.card))
+	end
+end)
+
+test("Groups: UNBROKEN's five members, each a star of the group with a role", function()
+	for key, g in C.Groups do
+		check(#g.members > 0, key .. ": no members")
+		for _, id in g.members do
+			local s = C.Stars[id]
+			check(s and s.group == key, key .. ": member " .. id .. " is not a star of the group")
+			check(type(s.role) == "string" and #s.role > 0, id .. ": no role")
+		end
+		for id, s in C.Stars do
+			check(s.group ~= key or table.find(g.members, id), id .. ": in " .. key .. " but not in its members")
+		end
+		check(g.whole > 0 and g.whole < 1, key .. ": whole is a chance")
+		check(g.few[1] >= 1 and g.few[2] < #g.members, key .. ": few is part of the group")
+		check(type(g.fandom) == "string", key .. ": no fandom")
+	end
+	check(C.Groups.UNBROKEN and #C.Groups.UNBROKEN.members == 5, "UNBROKEN has five members")
+end)
+
+test("every look and card style Kit.Celeb names exists, and every one there is named", function()
+	local looks, cards = {}, {}
+	for _, s in C.Stars do
+		looks[s.look], cards[s.card] = true, true
+	end
+	for key in CelebLookData.STARS do
+		check(looks[key], "CelebLookData.STARS." .. key .. " is no star's look")
+	end
+	for key in C.Cards do
+		check(cards[key], "Kit.Celeb.Cards." .. key .. " is no star's card")
+	end
+end)
+
+test("every entourage, lobby and VIP role has looks enough for its largest count", function()
+	local most = {}
+	local function need(counts)
+		for role, range in counts do
+			most[role] = math.max(most[role] or 0, range[2])
+		end
+	end
+	need(C.Entourage)
+	need(C.Lobby)
+	need(C.Vip.entourage)
+	for _, g in C.Groups do
+		need(g.entourage)
+	end
+	most[C.Vip.role] = C.Vip.size[2]
+	check(most[C.Guard], "the Guard role is no entourage role")
+	for _, role in C.Followers do
+		check(most[role], "follower " .. role .. " is no entourage role")
+	end
+	for role, n in most do
+		local pool = CelebLookData.ENTOURAGE[role]
+		check(pool and #pool >= n, role .. ": " .. (pool and #pool or 0) .. " looks for up to " .. n)
+		for _, l in pool do
+			check(l.role == role, role .. ": look " .. l.name .. " has role " .. tostring(l.role))
+		end
+	end
+	for role in CelebLookData.ENTOURAGE do
+		check(most[role], "CelebLookData.ENTOURAGE." .. role .. " is no role Kit.Celeb brings")
+	end
+end)
+
+test("the diamond has a slot list for every guard count a party can bring", function()
+	local most = math.max(C.Entourage[C.Guard][2], C.Vip.entourage[C.Guard][2])
+	for _, g in C.Groups do
+		most = math.max(most, g.entourage[C.Guard][2])
+	end
+	for n = 1, most do
+		check(C.Diamond.slots[n] and #C.Diamond.slots[n] == n, "no diamond for " .. n .. " guards")
+	end
+	check(most <= 4, "tableGuards stands at most four, one a side")
+end)
+
+test("the chips: decision 70's row, every named act once", function()
+	check(#C.StaffChips == #CHIPS, "the VISIT row has " .. #C.StaffChips .. " chips")
+	local acts = {}
+	for i, chip in C.StaffChips do
+		check(chip.label == CHIPS[i], "chip " .. i .. " is " .. chip.label .. ", not " .. CHIPS[i])
+		check(chip.label == string.upper(chip.label), chip.label .. ": not upper case")
+		local act = chip.star or chip.group
+		if act then
+			check(not acts[act], act .. ": two chips")
+			acts[act] = true
+		end
+	end
+	for _, act in CelebRules.acts(C) do
+		check(acts[act], act .. ": no chip")
+	end
+end)
+
+test("where they go: Kit.Npc's zones and venues; Who's kinds are CelebRules'", function()
+	for zone in C.StarZones do
+		check(Kit.Npc.Zones[zone], zone .. " is not a Kit.Npc zone")
+	end
+	for _, its in { C.StarItineraries, C.VipItineraries } do
+		for key in its do
+			for _, venue in string.split(key, ">") do
+				check(Kit.Npc.Venues[venue], key .. ": no venue " .. venue)
+			end
+		end
+	end
+	for kind in C.Who do
+		check(table.find(CelebRules.KINDS, kind), "Who's " .. kind .. " is not a CelebRules kind")
+	end
+	check(C.Window[1] >= 0 and C.Window[2] <= 1 and C.Window[1] < C.Window[2], "Window is inside the night")
+	check(C.Overlap >= 2, "two parties may overlap (57)")
+end)
+
+test("card styles: every colour is a Palette entry", function()
+	local palette = {}
+	for _, entry in Kit.Palette do
+		palette[entry] = true
+	end
+	for key, style in C.Cards do
+		for field, v in style do
+			if type(v) == "table" then
+				check(palette[v], key .. "." .. field .. " is not a Kit.Palette entry")
+			end
+		end
+	end
+	for key, g in C.Groups do
+		check(palette[g.graphite] and palette[g.signal], key .. ": its colours are not Palette entries")
+	end
+	check(C.Card.size[1] < C.Card.size[2], "a portrait card")
+end)
+
+-- ---------------------------------------------------------------- CelebLookData
+test("looks: every slot NpcLooks needs, an intent, a unique name", function()
+	local names = {}
+	for _, e in otherLooks() do
+		names[e.look.name] = e.where
+	end
+	for _, e in celebLooks() do
+		local l, w = e.look, e.where
+		check(l.skin and type(l.skin.R) == "number", w .. ": no skin")
+		check(l.head and l.face and l.hair and l.body and l.shoes, w .. ": a slot is empty")
+		check(#l.layered > 0, w .. ": no layered clothes")
+		check(type(l.intent) == "string" and #l.intent > 0, w .. ": no intent")
+		check(not names[l.name], w .. ": the name " .. l.name .. " is taken by " .. tostring(names[l.name]))
+		names[l.name] = w
+	end
+end)
+
+test("looks: only catalogue items and skins HouseLookData's pools already wear", function()
+	local ids, skins = {}, {}
+	local house = each(HouseLookData.CUSTOMERS, "customer", {})
+	for key, pool in HouseLookData.STAFF do
+		each(pool, key, house)
+	end
+	for _, e in house do
+		for _, it in items(e.look) do
+			ids[it.id] = it
+		end
+		skins[skinKey(e.look.skin)] = true
+	end
+	for _, e in celebLooks() do
+		for _, it in items(e.look) do
+			local h = ids[it.id]
+			check(h, e.where .. ": " .. it.name .. " (" .. it.id .. ") is in no HouseLookData pool")
+			check(h.name == it.name and h.kind == it.kind, e.where .. ": " .. it.id .. " differs from HouseLookData's")
+		end
+		check(skins[skinKey(e.look.skin)], e.where .. ": a skin no HouseLookData look wears")
+	end
+end)
+
+test("looks: every garment is Garments' or a new kind Kit.Celeb names", function()
+	for kind in C.NewGarments do
+		check(not Garments.KINDS[kind], kind .. " is already a Garments kind")
+	end
+	for _, e in celebLooks() do
+		for _, kind in e.look.garments do
+			check(Garments.KINDS[kind] or C.NewGarments[kind], e.where .. ": no garment kind " .. kind)
+		end
+	end
+	for _, g in C.Groups do
+		check(C.NewGarments[g.fanProp], "the fans' " .. tostring(g.fanProp) .. " is no new garment kind")
+	end
+end)
+
+test("no twins: no celebrity look shares face picture, hair and skin with another look anywhere", function()
+	local seen = {}
+	local function key(l)
+		return `{LookRules.SAME_FACE[l.face.id] or l.face.id}|{l.hair.id}|{skinKey(l.skin)}`
+	end
+	for _, e in otherLooks() do
+		seen[key(e.look)] = e.where
+	end
+	for _, e in celebLooks() do
+		local k = key(e.look)
+		check(not seen[k], e.where .. " twins " .. tostring(seen[k]))
+		seen[k] = e.where
+	end
+end)
+
+-- ---------------------------------------------------------------- no middle dot
+test("no string in Kit.Celeb or CelebLookData contains U+00B7", function()
+	for _, root in { { v = C, path = "Kit.Celeb" }, { v = CelebLookData, path = "CelebLookData" } } do
+		for _, e in strings(root.v, root.path, {}, {}) do
+			check(not string.find(e.s, MIDDLE_DOT, 1, true), e.path .. ": a middle dot in " .. e.s)
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("failed: " .. table.concat(failed, ", "))
+end
