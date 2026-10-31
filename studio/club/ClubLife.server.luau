@@ -39,13 +39,13 @@
 -- every crowd level.
 --
 -- The B2B (brief 18 item 14; values Kit.ClubLife.B2B, the schedule ClubLife's B2B module): when the event starts, the
--- two B2B DJs (ClubLooks.B2B) walk in from the service lift to the booth's hype spots (trip, below) and the three
--- share the booth in turn, Hina first:
--- the primary stands at the deck (Hina's spot) and plays the DJ loops; the others dance the club's Dances there,
--- react to the crowd, and play DropMove on each drop; the primary hands over every HandoverPhrases phrases (B2B's
--- grid on the playing track's published tempo, cue map or NominalBpm) or at a track change, round-robin, the two walking
--- past each other on the booth's two lanes; now and then (StintChance every StintGap) a hype DJ stands in beside
--- the primary on its side for StintTime, playing StintMove. When the event ends any stint ends, Hina takes the deck
+-- two B2B DJs (ClubLooks.B2B) walk in from the service lift to the booth's waiting spots (trip, below), shoulder to
+-- shoulder either side of the deck, and the three share the booth in turn, Hina first:
+-- the primary stands at the deck (Hina's spot) and plays the DJ loops; the others dance the club's Dances at their
+-- waiting spots, react to the crowd, and play DropMove on each drop; the primary hands over every HandoverPhrases
+-- phrases (B2B's grid on the playing track's published tempo, cue map or NominalBpm) or at a track change, round-robin,
+-- a short sidestep (the outgoing DJ by the back line to the waiting spot the incoming one left); now and then
+-- (StintChance every StintGap) a waiting DJ leans in at the decks from its spot for StintTime, playing StintMove. When the event ends any stint ends, Hina takes the deck
 -- back, and the B2B DJs walk back out to the service lift and are removed there, unseen; an event that changes while
 -- they walk turns them round. Each DJ model in the booth carries DjRole (Kit.ClubLife.Client) for the clients.
 -- The drop signal: ServerStorage.<Event.folder>.<Kit.ClubLife.DropSignal>, a BindableEvent this script alone fires,
@@ -121,12 +121,18 @@ local v, vw = Plan.VESTIBULE, Plan.VESTIBULE_WALL
 local vestMin, vestMax = box(v[1], v[2] - vw, zL, v[3] + vw, v[4] + vw, Plan.Z_LOWER_CEIL)
 
 -- the booth's spots (Kit.ClubLife.B2B, from Plan), on the DJ_PLINTH: the deck's centre, Hina's spot, which the booth
--- monitors aim at; a stint's spot and a hype spot each side of it; the two lanes a handover's walkers pass on
+-- monitors aim at; a waiting spot each side of it, shoulder to shoulder; the back line a DJ sidesteps along behind the
+-- others; the way the booth faces (the crowd's, a plan direction)
 local B = C.B2B
 local zDj = zL + Plan.DJ_PLINTH
 local function djSpot(p)
 	return Kit.world(p[1], p[2], zDj)
 end
+-- a plan direction { dx, dy } as a world direction
+local function worldDir(d)
+	return Kit.world(d[1], d[2], 0) - Kit.world(0, 0, 0)
+end
+local crowd = worldDir(B.Facing)
 local djFeet = djSpot(B.Deck)
 local pitCenter = Kit.world(pitX, pitY, zPit)
 
@@ -680,8 +686,9 @@ local function djLoop(npc)
 end
 
 -- Walk a DJ along pts (feet positions, the first where it stands) at WalkSpeed, its walk playing at the stride's
--- rate, facing the way it goes; then it faces the pit. Its root is anchored: it moves by CFrame.
-local function djWalk(npc, pts)
+-- rate, facing the way it goes, or the world direction face throughout when given (a sidestep: the booth is narrower
+-- than a body is wide); then it faces the pit. Its root is anchored: it moves by CFrame.
+local function djWalk(npc, pts, face)
 	npc.moving = true
 	setAction(npc, nil)
 	local name, rate = NpcBody.gait(C.WalkSpeed, npc.humanoid.HipHeight / C.StrideHipHeight, false, npc.cfg)
@@ -695,7 +702,7 @@ local function djWalk(npc, pts)
 		local a, b = pts[i - 1], pts[i]
 		local d = (b - a).Magnitude
 		if d > 0 and npc.model.Parent then
-			local dir = (b - a).Unit
+			local dir = face or (b - a).Unit
 			npc.root.CFrame = CFrame.lookAt(a, a + dir) + up
 			local tween = TweenService:Create(npc.root, TweenInfo.new(d / C.WalkSpeed, Enum.EasingStyle.Linear),
 				{ CFrame = CFrame.lookAt(b, b + dir) + up })
@@ -715,7 +722,7 @@ local function djWalks(walks)
 	local left = #walks
 	for _, w in walks do
 		task.spawn(function()
-			djWalk(w[1], w[2])
+			djWalk(w[1], w[2], w[3])
 			left -= 1
 		end)
 	end
@@ -725,52 +732,52 @@ local function djWalks(walks)
 end
 
 -- the B2B (Kit.ClubLife.B2B; the schedule is B2B's): djs[1] is Hina, then the B2B DJs in rotation order, each with its
--- slot, "deck" or the index of its hype spot (B.Hype, and the stint spot B.Stint beside it)
+-- slot, "deck" or the index of its waiting spot (B.Wait)
 local DECK = "deck"
 local djs = {}
 local primary = 1
-local stint = nil -- { npc, side, stop } while a hype DJ stands in beside the primary
+local stint = nil -- { npc, side, stop } while a waiting DJ leans in at the decks
 
 local function endStint()
 	if not stint then
 		return
 	end
-	local st = stint
-	djWalk(st.npc, { djSpot(B.Stint[st.side]), djSpot(B.Hype[st.side]) })
-	setRole(st.npc, HYPE)
+	setRole(stint.npc, HYPE)
 	stint = nil
 end
 
+-- a stint: a waiting DJ leans in at the decks from its spot (djLoop plays StintMove for the role)
 local function startStint()
-	local hypes = {}
+	local waiting = {}
 	for _, d in djs do
-		if d.slot ~= DECK then
-			table.insert(hypes, d)
+		if d.slot ~= DECK and not d.moving then
+			table.insert(waiting, d)
 		end
 	end
-	if #hypes == 0 then
+	if #waiting == 0 then
 		return
 	end
-	local d = hypes[rng:NextInteger(1, #hypes)]
-	local side = d.slot
-	djWalk(d, { djSpot(B.Hype[side]), djSpot(B.Stint[side]) })
+	local d = waiting[rng:NextInteger(1, #waiting)]
 	setRole(d, STINT)
-	stint = { npc = d, side = side, stop = os.clock() + rng:NextNumber(B.StintTime[1], B.StintTime[2]) }
+	stint = { npc = d, side = d.slot, stop = os.clock() + rng:NextNumber(B.StintTime[1], B.StintTime[2]) }
 end
 
--- hand the deck to djs[to]: any stint ends first; the incoming DJ walks from its hype spot to the deck on the back lane
--- while the outgoing one walks the front lane to the hype spot it left
+-- hand the deck to djs[to], a short sidestep: any stint ends first; the outgoing DJ steps back to the back line, then
+-- the incoming one sidesteps from its waiting spot to the deck while the outgoing one sidesteps along the back line
+-- and in to the waiting spot just freed, all facing the crowd
 local function handover(to)
 	local inc, out = djs[to], djs[primary]
 	if not inc or inc == out then
 		return
 	end
 	endStint()
-	local side, lanes = inc.slot, B.Lanes
-	local hy, deck = B.Hype[side], B.Deck
+	local side, deck = inc.slot, B.Deck
+	local wait = B.Wait[side]
+	local behind = { B.Back, deck[2] }
+	djWalk(out, { djSpot(deck), djSpot(behind) }, crowd)
 	djWalks({
-		{ inc, { djSpot(hy), djSpot({ lanes.back, hy[2] }), djSpot({ lanes.back, deck[2] }), djSpot(deck) } },
-		{ out, { djSpot(deck), djSpot({ lanes.front, deck[2] }), djSpot({ lanes.front, hy[2] }), djSpot(hy) } },
+		{ inc, { djSpot(wait), djSpot(deck) }, crowd },
+		{ out, { djSpot(behind), djSpot({ B.Back, wait[2] }), djSpot(wait) }, crowd },
 	})
 	inc.slot, out.slot = DECK, side
 	setRole(inc, PRIMARY)
@@ -843,9 +850,9 @@ end
 
 -- The B2B DJs' way in and out (the user's answer): they appear in front of the lower service lift's door (a fixed
 -- closed door: Life's ServiceLift pickup, HouseRules.post on its door's north face, AisleGap out), walk to the club's
--- flush door, through the vestibule and across the club on the navmesh to the booth's end on their side, step onto
--- the plinth and along to their hype spot (scripted: the booth is closed to guests), and leave the same way, removed
--- in front of the service lift. They appear and go only while no player sees that spot (unseen).
+-- flush door, through the vestibule and across the club on the navmesh to the front of the booth's entry end, then
+-- sidestep through the gap there onto the plinth and on to their waiting spot (scripted: the booth is closed to
+-- guests; B2B.route), and leave the same way, removed in front of the service lift. They appear and go only while no player sees that spot (unseen).
 local NPC = Kit.Npc
 local liftDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 local liftFront = HouseRules.post(liftDoor, "N", NPC.AisleGap).at
@@ -878,8 +885,8 @@ local function unseen(feet)
 end
 
 -- one leg of the route: walked on the navmesh (set onto its end only when truly stuck, the reason warned), or
--- scripted on the anchored root (djWalk)
-local function goLeg(npc, from, to, walk)
+-- scripted on the anchored root (djWalk), facing the plan direction face when given
+local function goLeg(npc, from, to, walk, face)
 	npc.moving = true
 	setAction(npc, nil)
 	if walk then
@@ -892,7 +899,7 @@ local function goLeg(npc, from, to, walk)
 		npc.moving = false
 	else
 		hold(npc, true)
-		djWalk(npc, { routeFeet(from), routeFeet(to) })
+		djWalk(npc, { routeFeet(from), routeFeet(to) }, face and worldDir(face))
 	end
 end
 
@@ -985,7 +992,7 @@ local function trip(look, side)
 			end
 		else
 			if booth then
-				-- out from the hype spot it holds now (a handover may have moved it to the other side)
+				-- out from the waiting spot it holds now (a handover may have moved it to the other side)
 				if npc.slot ~= side then
 					side = npc.slot
 					route = B2B.route(liftFront, side, Plan, B)
@@ -997,9 +1004,9 @@ local function trip(look, side)
 				setRole(npc, nil)
 			end
 			local inward = want == "booth" or (want == "lounge" and pos < VESTIBULE)
-			local to, walk = B2B.leg(route, pos, inward)
+			local to, walk, face = B2B.leg(route, pos, inward)
 			if to then
-				goLeg(npc, route[pos], route[to], walk)
+				goLeg(npc, route[pos], route[to], walk, face)
 				pos = to
 			else
 				task.wait(C.Tick)
@@ -1056,7 +1063,7 @@ end
 -- trip starts one (trip). While the event is on the primary follows B2B's
 -- schedule for the playing track: a new track hands over at once (the next DJ in turn); within a track the handovers
 -- fall on B2B.handovers (its cue map's drops, or NominalBpm from its start), counted from where the track was when its
--- schedule was made; now and then (StintChance at each StintGap) a hype DJ stands in beside the primary for StintTime.
+-- schedule was made; now and then (StintChance at each StintGap) a waiting DJ leans in at the decks for StintTime.
 -- Off the event: any stint ends and Hina takes the deck back; the B2B DJs' trips take them out.
 local function b2bLoop(b2bLooks)
 	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
@@ -1072,7 +1079,7 @@ local function b2bLoop(b2bLooks)
 			early[look] = wants[i]
 			if i < B.Djs and (eventOn or early[look]) and not trips[look] then
 				trips[look] = true
-				task.spawn(trip, look, (i - 1) % #B.Hype + 1)
+				task.spawn(trip, look, (i - 1) % #B.Wait + 1)
 			end
 		end
 		if eventOn then

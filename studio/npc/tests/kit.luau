@@ -702,7 +702,11 @@ test("the B2B booth: Hina and a B2B look per other DJ, its moves loaded, every b
 	for side, gap in B.Clearance do
 		truthy(gap >= 0, "overlaps the booth's " .. side)
 	end
-	eq(#B.Stint, #B.Hype, "a stint spot beside each hype spot")
+	eq(#B.Wait, B.Djs - 1, "a waiting spot per DJ beside the primary")
+	for _, w in B.Wait do
+		truthy(math.abs(math.abs(w[2] - B.Deck[2]) - B.BodySpan) < 1e-9, "waiting shoulder to shoulder with the primary")
+	end
+	truthy(B.Wait[B.EntrySide] ~= nil, "the entry side is a waiting spot's side")
 	truthy(B.HandoverPhrases >= 1 and B.PhraseBeats > 0, "the phrase and the handover count")
 	truthy(B.TempoRange[2] == 2 * B.TempoRange[1], "the tempo range is one octave")
 	truthy(B.NominalBpm >= B.TempoRange[1] and B.NominalBpm < B.TempoRange[2], "the nominal tempo is in the range")
