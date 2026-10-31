@@ -794,6 +794,14 @@ check(row.Arrow.Visible == true and row.Number.Text == "", "client: lit, no car 
 hallsConfig:SetAttribute(hall, "Lift2")
 frame()
 check(row.Arrow.Visible == true and row.Number.Text == L.Numbers.Lift2, "client: assigned: the arrow and Lift2's number")
+-- the line centred across for that number: the arrow and the number where the row's places for it put them
+local function placed(text)
+	local arrowAt, numberAt = clientReq({ __module = "LiftGui" }).ledAt(text)
+	local a, n = row:GetAttribute(arrowAt), row:GetAttribute(numberAt)
+	return a ~= nil and row.Arrow.Position[1] == a.X and row.Arrow.Position[2] == a.Y and row.Number.Position[1] == n.X
+		and row.Number.Position[2] == n.Y
+end
+check(placed(L.Numbers.Lift2), "client: assigned: the line centred for Lift2's number")
 local svc = ledOf(S.Bank, "151")
 local svcHall = L.hallName(S.Bank, "151", -1)
 hallsConfig:SetAttribute(svcHall, S.CarName)
