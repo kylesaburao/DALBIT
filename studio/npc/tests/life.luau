@@ -119,7 +119,7 @@ local CFG = {
 	GreetWait = 5,
 	SeekTries = 3,
 	OrderWait = 40,
-	FoodWait = 45,
+	FoodWait = 300,
 	PayWait = 40,
 	StartMin = 10,
 	Venues = {
@@ -555,7 +555,9 @@ test("Service.take: skip passes over jobs; without it the oldest is taken as bef
 end)
 
 test("Staff: a server leaves a job it could not reach to others for JobCooldown, then takes it again", function()
-	local cfg = { ActTime = { Order = 6, Serve = 3, Bill = 4, Visit = 5 }, JobCooldown = 30 }
+	local cfg = { ActTime = { Order = 6, Carry = 3, Bill = 4, Visit = 5, Lift = 4 }, JobCooldown = 30,
+		JobRoles = { Order = { Server = true }, Bill = { Server = true }, Visit = { Server = true },
+			Carry = { Server = true } } }
 	local q = Service.new()
 	local a = Staff.newServer("a", { Dining = true }, 0)
 	local b = Staff.newServer("b", { Dining = true }, 0)
@@ -585,7 +587,7 @@ test("Staff: a server leaves a job it could not reach to others for JobCooldown,
 	local q3 = Service.new()
 	local d = Staff.newServer("d", { Dining = true }, 0)
 	local k = Service.post(q3, "Order", 4, "Dining", 0)
-	local plain = { ActTime = cfg.ActTime }
+	local plain = { ActTime = cfg.ActTime, JobRoles = cfg.JobRoles }
 	Staff.update(d, q3, 0, plain)
 	Staff.handle(d, "Failed", 1, q3, plain)
 	Staff.handle(d, "Arrived", 2, q3, plain)

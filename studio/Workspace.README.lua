@@ -2437,7 +2437,7 @@ like ECLIPSE LIFE's, not building geometry.
         stops arrivals until the house has thinned, nobody sent home.
   ReplicatedStorage.DalbitHouse    Configuration: Kit.Npc.Client (the
         host's line) and the RemoteEvent HostLine.
-  Workspace.DalbitHouse            the customers and the 22 staff, scaled
+  Workspace.DalbitHouse            the customers and the 23 staff, scaled
         1.2x, no name tags, each tagged DalbitNpc (5d's footsteps). Up to
         47 customers, one fewer per player, at least 16; parties of 1-6
         come and go by lift and take a whole table, keeping tables free
@@ -3500,6 +3500,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
+- The food loop (section 31): the toast's clink (Glass Tinks 1; Glass Clinks
+  19 the drier alternative) is for the user to audition; a full house may
+  pass the part cap (the user accepts it, DECISIONS b22-f10); the lower
+  servers' stations by the service lift were seen close together once in
+  TestPlace2, to be looked at in the place.
 - Sound audition (phase 5d): every track and sound was picked by length,
   library and title (Kit.Sound.Assets); the user auditions the five
   playlists and the small sounds in Play and may swap any, Sizzle3 (Frying
@@ -3749,11 +3754,13 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 ------------------------------------------------------
 The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
 banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift stays kitchen-only between Moonlight's floors.
+lift (brief 22 B1) is a third bank of the same machinery: one stainless
+freight car serving 150 and 151; anyone may ride (Service lift, below).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
-                displays), LiftServer (calls Lifts.start).
+                displays), ServiceLift (the kitchen's trays on the
+                service car), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
@@ -3926,6 +3933,25 @@ Staff teleport  Staff also reach every floor's lift lobby, just outside
                 or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
+Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
+                SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
+                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
+                face and 151's west (Core.floor: unlocked, not structural,
+                on a stainless sill through the wall,
+                in a stainless casing; locked cladding on G and 181), and the
+                car's stainless gate in each door wall; both rise into the
+                wall over the door (no room beside them to slide). Inside: a
+                ribbed floor, a bumper rail, a caged light, a stainless panel
+                (150, 151, open, close), a trolley rack (RackSlots 4) and
+                quilted blankets on pegs. A call panel beside each door (150
+                east of it, 151 on the panelling south of it); the staff
+                plate at 151 beside the door, north. The HUD shows the car's
+                own floors (its state's Floors). The stationary ride,
+                streaming, aboard, rider keep and void net as the passenger
+                cars'. Trays: ServiceLift (stand, load, Arrived, unload,
+                rackFree, call): a tray welded to a rack slot rides under the
+                car; load calls the car to its floor when it is not open there.
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
@@ -3944,7 +3970,10 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau;
+                liftbuild.py and runtime.py: the lifts built and run on
+                the build mock, the service round trip and LiftClient's
+                service doors and HUD floors). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -4646,4 +4675,54 @@ Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>") shows as a
               over ToastFade (the staff banner's 1 s) and shown
               ToastSeconds (3 s); one at a time in order, and none while
               the staff's banner holds the top of the screen.
+31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
+-----------------------------------------------------------------------
+The runtime contract every 6b and 6c builder builds against is
+docs/detail-notes/6b/interfaces.md; values are Kit.Food (Grill, Kitchen,
+Models, Menu, Table, Eat), Kit.Grills (the grill names) and Kit.Npc's food
+entries.
+Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
+             DalbitGrill at each grill table (from its SizzleAt) and reads
+             the trench's sections (Communal_1 to 11, built by Build); each
+             has a GrillKey, a GrillSize (Kit.Food.Grill.Capacity) and its
+             seats. The grill is a shared pure model (ReplicatedStorage.
+             DalbitFood.Grill): each piece's two sides cook by their seconds
+             down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
+             server keeps the pieces' state as attributes on their models
+             under Workspace.DalbitFood/Grills/<key>, and every client colours
+             them (FoodTone over the eight meat Palette entries). NPC diners
+             place, flip and take now and then and sometimes burn one; a
+             passing server may help.
+Setting      While a grill table is sat its empty setting (TableSetting
+             chunks, the trench's SettingOf parts) is hidden, never
+             destroyed, the number plate kept, and the live setting is laid
+             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
+             <key>. Setting.spot places every delivered item.
+Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
+             prompt or the panel opens MENU (MenuPanel, through HudText).
+             An order goes to the kitchen as tickets (studio/npc/Kitchen):
+             the rail, cooks, the pass, then a server's Carry, two trays a
+             trip; a lower-floor tray rides the service car (ServiceLift:
+             a runner loads it on 151, a lower server unloads it on 150; a
+             ride timer stands in when no car reports). A player's ticket is
+             always ahead of the NPCs'. The panel lists the table's open
+             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+House        Service (one job queue) carries Order, Bill, Visit, Cook,
+             Plate, Lift and Carry; a party orders as it sits and is Served
+             when its last tray lands. At server start a party already
+             mid-stay has its meal on the table at once. Staff acting in
+             place carry NpcBusy, a tray in hand NpcCarry (for the walking
+             manners). NPCs play the food one-shots (tongs, scissors, ssam,
+             the first-bite nod, tray set-down, check, lift load and
+             unload).
+Eating       Seated, a click picks up food with chopsticks, a glass or a
+             bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
+             SipAt and the welded Held model); each click bites or sips; a
+             bottle pours into another diner's glass; R puts it back. The
+             toast (LeftAlt and a click, or T) raises every glass at the
+             table on one cue with one clink at the centre (Toast);
+             ToastDone fires for 6c.
+Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
+             served ticket and a bite), GiftDelivered, ToastDone, EatCall
+             (the command bar's bridge to Eat in Play).
 ]==]

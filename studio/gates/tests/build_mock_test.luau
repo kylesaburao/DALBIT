@@ -223,12 +223,15 @@ local function proxy(path)
 	})
 end
 local Enum = proxy("Enum")
--- Color3 with ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
+-- Color3 with Lerp, and ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
 local Color3Methods = { __index = { ToHex = function(c)
 	local function channel(v)
 		return math.floor(math.clamp(v, 0, 1) * 255 + 0.5)
 	end
 	return string.format("%02x%02x%02x", channel(c.R), channel(c.G), channel(c.B))
+end, Lerp = function(a, b, t)
+	return setmetatable({ R = a.R + (b.R - a.R) * t, G = a.G + (b.G - a.G) * t, B = a.B + (b.B - a.B) * t,
+		__kind = "Color3" }, getmetatable(a))
 end } }
 local Color3 = {
 	new = function(r, g, b)

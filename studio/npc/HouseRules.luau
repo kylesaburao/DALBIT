@@ -403,7 +403,7 @@ function HouseRules.pickOther(weights: { [any]: number }, current: any, rng): an
 end
 
 function HouseRules.warm(party, now: number, cfg, rng)
-	for _, event in { "Arrived", "Greeted", "Found", "Arrived", "Served", "Served" } do
+	for _, event in { "Arrived", "Greeted", "Found", "Arrived", "OrderTaken", "Served" } do
 		Machine.handle(party, event, now, cfg, rng)
 	end
 	assert(party.state == "Stay", "HouseRules.warm: the party did not reach its stay (" .. party.state .. ")")
