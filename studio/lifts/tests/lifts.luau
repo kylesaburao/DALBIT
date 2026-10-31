@@ -1,6 +1,6 @@
 -- Offline tests for the lifts' runtime geometry and ride times (phase 5o: the pure part of studio/lifts/Lifts.luau,
--- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, and the void net's
--- Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the repo root:
+-- Lifts.shaft, Lifts.cab, Lifts.board, Lifts.front, Lifts.ride, Lifts.aboard, Lifts.doorHold, the hall call ways
+-- Lifts.way and Lifts.toward, and the void net's Lifts.inShaft, Lifts.void and Lifts.nearest). Run from the repo root:
 --     luau studio/lifts/tests/lifts.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers and
 -- values below are the tests' own (Plan's and Kit's as typed here), and every expected value is worked out by hand.
@@ -246,6 +246,28 @@ test("ride: about 4 s between adjacent floors, about 9 s for the rest, either wa
 	eq(Lifts.ride(CFG, "G", "150"), 9, "the street to the lower floor")
 	eq(Lifts.ride(CFG, "151", "181"), 9, "the main floor to the Sky Garden")
 	eq(Lifts.ride(CFG, "181", "G"), 9)
+end)
+
+test("way: a departing party's call toward to, else down, up on the lowest floor; not live or equal to is absent", function()
+	local floors = { "G", "150", "151", "181" }
+	eq(Lifts.way(floors, "151", "G"), -1, "down to the street")
+	eq(Lifts.way(floors, "150", "181"), 1, "up to the Sky Garden")
+	eq(Lifts.way(floors, "151", nil), -1, "no to: down")
+	eq(Lifts.way(floors, "G", nil), 1, "the lowest floor: up")
+	eq(Lifts.way(floors, "151", "151"), -1, "to the same floor: as none")
+	eq(Lifts.way({ "150", "151" }, "151", "G"), -1, "to not live: as none")
+	eq(Lifts.way({ "150", "151" }, "150", "G"), 1, "to not live, on the lowest floor: up")
+	eq(pcall(Lifts.way, floors, "999", nil), false, "a floor not served is an error")
+end)
+
+test("toward: the way toward the car; at the floor, either way it offers (up, down on the top floor)", function()
+	local floors = { "150", "151", "181" } -- the service lift's floors with 181
+	eq(Lifts.toward(floors, "151", "181"), 1, "the car above")
+	eq(Lifts.toward(floors, "151", "150"), -1, "the car below")
+	eq(Lifts.toward(floors, "151", "151"), 1, "standing there: up")
+	eq(Lifts.toward(floors, "181", "181"), -1, "standing on the top floor: down")
+	eq(Lifts.toward(floors, "150", "150"), 1, "standing on the bottom floor: up")
+	eq(Lifts.toward({ "150", "151" }, "151", "150"), -1, "two floors: the one way 151 offers")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
