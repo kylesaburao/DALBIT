@@ -2,24 +2,25 @@
 -- On and off. Kit.PhotoMode.Key or the PHOTO disc turns it on; the Key again or the overlay's EXIT turns it off, and so
 -- do a death, the character leaving or a new one, the player boarding a lift (the LiftAttribute set; it can't start
 -- in a car either), the camera taken by another script (its CameraType changed) or a new CurrentCamera.
--- On. It records the camera's FieldOfView, Focus, CFrame, CameraSubject and CameraType, each core UI type's state,
--- and every ScreenGui in PlayerGui that is on; then sets the camera Scriptable, turns the core UI off, and turns those
+-- On. It records the camera's FieldOfView, Focus, CFrame, CameraSubject and CameraType, each core UI type's state, and
+-- every ScreenGui in PlayerGui that is on; then sets the camera Scriptable, turns the core UI off, and turns those
 -- ScreenGuis off (all but its own and Keep's: the teleport's fade and Roblox's touch controls). Each frame it turns off
 -- again any ScreenGui that has come on, recording it too. The proximity prompts are off (ProximityPromptService), the
--- mouse in its default behaviour, the character still: the PlayerModule's ControlModule moves no one (its
--- moveFunction a no-op, one stop sent first) and the Humanoid's Jumping state is off (which also hides the touch jump
--- button). The LocalPlayer's Attribute is true, which the dance HUD reads to leave its ScreenGui alone.
+-- mouse in its default behaviour, the character still: its HumanoidRootPart anchored locally (the client owns its
+-- character, so everyone sees it hold) and the Humanoid's Jumping state off (which also hides the touch jump button).
+-- The LocalPlayer's Attribute is true, which the dance HUD reads to leave its ScreenGui alone.
 -- Off. Everything goes back as recorded: the recorded ScreenGuis on, each core UI type, the prompts, the mouse, the
--- move function, the jump, the attribute; the camera's fields last, CameraType last of them (not when another script
+-- root's Anchored, the jump, the attribute; the camera's fields last, CameraType last of them (not when another script
 -- took the camera; the subject and CFrame not when the subject has left the game, a respawn's case).
 -- The camera. Bound to the render step at Camera plus RenderAfter, after the lift rumble and ECLIPSE's shake, so it is
--- the CFrame drawn; it starts where the camera was, at its FieldOfView clamped to FovMin..FovMax. The ControlModule's
--- move vector (WASD and the arrows, a gamepad's left stick, the touch thumbstick) flies it along the view at Speed; Up
--- and Down, a gamepad's PadUp and PadDown, or the touch UP and DOWN keys fly it straight up and down. A drag on empty
--- screen (mouse, either button, or one finger) or a gamepad's right stick turns it, at rates for LookFov scaled by the
--- FieldOfView, the pitch within PitchMax. Its position stays within Radius of the HumanoidRootPart, read each frame.
--- The wheel, or the overlay's minus and plus, steps the FieldOfView by FovStep; Slower and Faster, or the overlay's
--- keys, step the speed by SpeedStep. No collision.
+-- the CFrame drawn; it starts where the camera was, at its FieldOfView clamped to FovMin..FovMax. It flies level along
+-- the Humanoid's MoveDirection at Speed: whatever control system runs (WASD and the arrows, a gamepad's left stick, the
+-- touch thumbstick) moves the Humanoid relative to the current camera, this one, and MoveDirection carries that as a
+-- world direction while the root is anchored. Up and Down, a gamepad's PadUp and PadDown, or the touch UP and DOWN keys
+-- fly it straight up and down. A drag on empty screen (mouse, either button, or one finger) or a gamepad's right stick
+-- turns it, at rates for LookFov scaled by the FieldOfView, the pitch within PitchMax. Its position stays within Radius
+-- of the HumanoidRootPart, read each frame. The wheel, or the overlay's minus and plus, steps the FieldOfView by
+-- FovStep; Slower and Faster, or the overlay's keys, step the speed by SpeedStep. No collision.
 -- The UI, in the house UI kit's look (Kit.Display, its LabelFont for every text). The PHOTO disc on the right edge, its
 -- place among the discs this player has from ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen or the
 -- staff attribute changes; hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
@@ -300,23 +301,13 @@ local function watchViewport()
 end
 watchViewport()
 
--- ---------------------------------------------------------------- the character's controls
-local controls = nil -- the PlayerModule's ControlModule, once loaded
-task.spawn(function()
-	local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")
-	local ok, playerModule = pcall(require, module)
-	if ok then
-		controls = playerModule:GetControls()
-	end
-end)
-local function stay() end -- the move function while photo mode is on
-
 -- ---------------------------------------------------------------- state
 local saved = {} -- the camera's recorded fields
 local held = {} -- ScreenGui -> true: the ones photo mode turned off
 local coreWas = {} -- CoreGuiType -> on
 local promptsWere, mouseWas, iconWas = true, Enum.MouseBehavior.Default, true
-local moveWas = nil
+local heldRoot: BasePart? = nil -- the root photo mode anchored, and how it was
+local anchoredWas = false
 local jumper: Humanoid? = nil -- the Humanoid whose jump photo mode turned off, and how it was
 local jumpWas = true
 local cameraWatch: RBXScriptConnection? = nil
@@ -338,13 +329,14 @@ local function showOverlay(on: boolean)
 	UserInputService.MouseIconEnabled = on
 end
 
-local function rootOf(): BasePart?
+-- the living character's Humanoid and its root, or nil
+local function bodyOf(): (Humanoid?, BasePart?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Health > 0 then
-		return humanoid.RootPart
+	if humanoid and humanoid.Health > 0 and humanoid.RootPart then
+		return humanoid, humanoid.RootPart
 	end
-	return nil
+	return nil, nil
 end
 
 -- the vertical flight from the keys, a gamepad and the touch keys: 1 up, -1 down, 0 none
@@ -392,8 +384,8 @@ local leave: (boolean) -> ()
 
 local function frame(dt: number)
 	local camera = workspace.CurrentCamera
-	local root = rootOf()
-	if not (camera and root) then
+	local humanoid, root = bodyOf()
+	if not (camera and humanoid and root) then
 		leave(true)
 		return
 	end
@@ -402,11 +394,8 @@ local function frame(dt: number)
 		yaw, pitch = PhotoRules.look(yaw, pitch, stick.X * dt, -stick.Y * dt, rate(cfg("PadLook")), PITCH_MAX)
 	end
 	local turn = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)
-	local move = if controls then controls:GetMoveVector() else Vector3.zero
-	local dir = turn:VectorToWorldSpace(Vector3.new(move.X, 0, move.Z)) + Vector3.new(0, vertical(), 0)
-	if dir.Magnitude > 1 then
-		dir = dir.Unit
-	end
+	local move = humanoid.MoveDirection
+	local dir = Vector3.new(PhotoRules.fly(move.X, move.Z, vertical()))
 	local p, c = pos + dir * speed * dt, root.Position
 	pos = Vector3.new(PhotoRules.clamp(p.X, p.Y, p.Z, c.X, c.Y, c.Z, RADIUS))
 	camera.CFrame = CFrame.new(pos) * turn
@@ -417,9 +406,8 @@ end
 
 local function enter()
 	local camera = workspace.CurrentCamera
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if active or not (controls and camera and humanoid and rootOf()) or player:GetAttribute(LIFT) ~= nil then
+	local humanoid, root = bodyOf()
+	if active or not (camera and humanoid and root) or player:GetAttribute(LIFT) ~= nil then
 		return
 	end
 	active = true
@@ -443,9 +431,8 @@ local function enter()
 	mouseWas, iconWas = UserInputService.MouseBehavior, UserInputService.MouseIconEnabled
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	-- the character
-	moveWas = controls.moveFunction
-	controls.moveFunction = stay
-	player:Move(Vector3.zero)
+	heldRoot, anchoredWas = root, root.Anchored
+	root.Anchored = true
 	jumper, jumpWas = humanoid, humanoid:GetStateEnabled(Enum.HumanoidStateType.Jumping)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	player:SetAttribute(ATTRIBUTE, true)
@@ -480,8 +467,9 @@ leave = function(restoreCamera: boolean)
 	UserInputService.MouseBehavior = mouseWas
 	showOverlay(false)
 	UserInputService.MouseIconEnabled = iconWas
-	if controls then
-		controls.moveFunction = moveWas
+	if heldRoot then
+		heldRoot.Anchored = anchoredWas
+		heldRoot = nil
 	end
 	if jumper then
 		jumper:SetStateEnabled(Enum.HumanoidStateType.Jumping, jumpWas)
