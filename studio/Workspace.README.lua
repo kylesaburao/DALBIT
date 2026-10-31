@@ -2565,8 +2565,8 @@ like ECLIPSE LIFE's, not building geometry.
         (Cart_1) are made at the cart and carried from its pickup
         (Plan.CART_BAR_PICKUP: the work strip's north end, half an aisle
         out, plan (189.5, 49)) to the seat each came from. The cart's
-        seats are its two stools, the Sky Garden-side loungers (Portal
-        .Garden, Lounger_ models, not the benches) and the hall lounge
+        seats are its two stools, the Sky Garden-side loungers
+        (Portal.Garden, Lounger_ models, not the benches) and the hall lounge
         (Main.Lounge): Kit.Cart.Home and Kit.Cart.Serves, named in its
         tablet place by Build.placeSeats. A cart order whose items the
         bar does not make goes the kitchen's way, which needs a server
