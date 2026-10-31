@@ -2,7 +2,7 @@
 -- 26, 28 and 29; brief 25 Answers 1; README section 30), on each client, for every player.
 -- The disc. MOON on the right edge, black glass with a ring, its word through HudText in the Secondary role at
 -- LabelTextSize times the HUD scale (HudText.scale) as the other discs' (Primary while the panel is open). Its place is
--- ReplicatedStorage.DalbitPlayer.EdgeSlot's: EdgeSlot.place puts Kit.Moon.EdgeSelf (Kit.Display.EdgeButtons' Moon,
+-- ReplicatedStorage.DalbitPlayer.EdgeSlot's: EdgeSlot.place puts Kit.MoonPanel.EdgeSelf (Kit.Display.EdgeButtons' Moon,
 -- between EMOTE and PHOTO) among the discs present by Kit.Display.EdgePresence (EdgeSlot.shown), at AnchorPoint
 -- (1, 0.5), Position (1, -inset, 0.5, -rise) and the slot's size; re-placed on every rescale and, through
 -- EdgeSlot.watch, whenever a disc comes or goes. MOON itself is always present. Its ring (MoonRules.ring), in
@@ -15,8 +15,8 @@
 -- (HudText.plate; CornerRadius), PanelWidth wide or as wide as its tab chips need (MoonRules.panelWidth), its right
 -- edge ButtonGap left of the disc and centred on it within the screen's margins (SettingsRules.panel), PanelPadding
 -- inside. Its header stays: the total at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in its place, Disabled,
--- until the first State), SAVING OFF while State says the profile isn't saving, and the tab chips (Kit.Moon.Tabs: lit
--- on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
+-- until the first State), SAVING OFF while State says the profile isn't saving, and the tab chips (Kit.MoonPanel.Tabs:
+-- lit on the tab shown, Disabled while unavailable). Under an edge line the tab's body scrolls when the screen cuts it
 -- short, its scroll bar drawn only then:
 --   SHOP: the priced items by slot (MoonRules.shop), each its name and its price chip (OWNED once owned; Disabled when
 --     owned or unaffordable); a tapped item shows BUY and GIFT (each Disabled when it can't be done), and for STAFF
@@ -45,7 +45,7 @@
 -- and its EVENTS tab stand in a place without the server. Requests go out in order, at most one each RequestGap.
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale).
--- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and .Events (Kit.Events); the look:
+-- Values: ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and .Events (Kit.Events); the look:
 -- ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
@@ -78,8 +78,8 @@ end
 local function look(name: string): any
 	return display:GetAttribute(name)
 end
--- Kit.Moon read by name (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read) and Kit.Events (the
--- EVENTS tab's words and formats, EventsRules')
+-- Kit.MoonPanel read by name (MoonRules' words and sizes, the spacing EdgeSlot and SettingsRules read) and Kit.Events
+-- (the EVENTS tab's words and formats, EventsRules')
 local V = setmetatable({}, {
 	__index = function(_, name)
 		return cfg(name)

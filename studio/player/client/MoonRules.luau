@@ -1,6 +1,6 @@
 -- The MOON panel's rules (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22, 26, 28 and 29; README
 -- section 30): pure Luau on plain values, so MoonHud draws from it and the offline tests (studio/player/tests/moon.luau)
--- drive it. `T` is Kit.Moon (read by name: its words, formats and the spacing system).
+-- drive it. `T` is Kit.MoonPanel (read by name: its words, formats and the spacing system).
 --   MoonRules.number(n, sep)               -- a whole number with `sep` between its groups of three digits ("1,240")
 --   MoonRules.total(balance, T)            -- the total at the top: TotalFormat with the balance ("MOON 1,240")
 --   MoonRules.price(price, T)              -- a price chip's words: PriceFormat with the price ("MOON 300")

@@ -4490,10 +4490,10 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
 -------------------------------------------------------------
 The MOON disc's panel for every player: the player's MOON points, the shop,
 what they own, their photocards, their stats and the server's events; and
-the points toast. Values in Kit.Moon (the panel), Kit.Events (its EVENTS
+the points toast. Values in Kit.MoonPanel (the panel), Kit.Events (its EVENTS
 tab) and Kit.Profile.Client (the profile server's contract).
 Scripts       ServerScriptService.DalbitPlayer: Moon publishes
-              ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and Events
+              ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and Events
               publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
               one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
               (RunContext Client: the disc, the panel, the toast),
