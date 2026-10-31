@@ -1217,6 +1217,48 @@ test("moments: every head within MomentPanSpeed and MomentTiltSpeed, its speed c
 	truthy(fastestTarget <= panCap * (1 + 1e-3), "the circle turns a beam over MomentPanSpeed: " .. math.deg(fastestTarget))
 end)
 
+test("slew: a held target met and kept with no hunting; one past the tilt limit (clamped first) kept at the limit", function()
+	local dt = 1 / 60
+	local panCap, tiltCap, accel = math.rad(MC.MomentPanSpeed), math.rad(MC.MomentTiltSpeed), math.rad(MC.MomentAccel)
+	local settle, hold = 1 / dt, 2 / dt -- frames: a second to arrive, then two seconds held
+	-- follow a fixed target from rest at `from`; the step's sign changes and the spread of position over the hold
+	local function follow(from: number, target: number, cap: number, wrapErr: boolean)
+		local pos, vel, reversals, lo, hi, last = from, 0, 0, math.huge, -math.huge, 0
+		for f = 1, settle + hold do
+			local err = target - pos
+			if wrapErr then err = wrapTurn(err) end
+			local d
+			d, vel = ClubRave.slew(err, vel, cap, accel, dt)
+			pos += d
+			if f > settle then
+				local s = math.sign(d)
+				if s ~= 0 and last ~= 0 and s ~= last then reversals += 1 end
+				if s ~= 0 then last = s end
+				lo, hi = math.min(lo, pos), math.max(hi, pos)
+			end
+		end
+		return pos, reversals, hi - lo
+	end
+	for _, c in {
+		{ "pan", 0, math.rad(40), panCap, true },
+		{ "pan across the half turn", math.rad(-170), math.rad(175), panCap, true },
+		{ "tilt", 0, math.rad(25), tiltCap, false },
+		{ "a small nudge", 0, math.rad(0.05), tiltCap, false },
+	} do
+		local pos, reversals, spread = follow(c[2], c[3], c[4], c[5])
+		local off = c[5] and wrapTurn(c[3] - pos) or c[3] - pos
+		truthy(reversals == 0, c[1] .. ": hunts about a held target (" .. reversals .. " reversals)")
+		truthy(spread < 1e-9 and math.abs(off) < 1e-9, c[1] .. ": not still on the target, " .. math.deg(off) .. " deg off")
+	end
+	-- ClubRig clamps the tilt TARGET to its limit before the hook slews, so the head settles at the limit
+	local limit = math.rad(60) -- a stand-in limit: the case is a target past whatever the head's limit is
+	local pos, reversals = follow(0, math.min(math.rad(80), limit), tiltCap, false)
+	truthy(reversals == 0 and math.abs(pos - limit) < 1e-9, "past the limit: not settled at the limit")
+	local clampAt = string.find(rigSrc, "local theta = math.min(math.atan2(", 1, true)
+	local slewAt = string.find(rigSrc, "raveSlew(theta - theta0", 1, true)
+	truthy(clampAt and slewAt and clampAt < slewAt, "ClubRig: the tilt target not clamped to tiltMax before the slew")
+end)
+
 test("moments: dark from the gap beat until the drop, the heads already in the shape; lit in it on the drop", function()
 	local lead = ClubRave.momentLead(MC)
 	near(lead, MC.GapBeats, "the lead not the gap beat")
