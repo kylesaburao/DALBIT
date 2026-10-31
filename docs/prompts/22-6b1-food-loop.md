@@ -332,3 +332,10 @@ both rec; 6b2 goes to design1 in brief 23)
     out. It also shows on a seat switch with the YOUR PLACE IS SEAT n note, and on returning to
     the place after being away. It is never on while the player simply sits and dines. Fade times
     come from the label's Kit values.
+35. The menu closes when you leave your seat (the user, 2026-10-31, a bug: "There's also no way to
+    close the order menu if you jump out. The order menu should automatically close if a player
+    jumps out of the seat"). MenuPanel closes as soon as the local player's Humanoid leaves its
+    seat by jumping, standing or being unseated, at every order point (grill and trench tables,
+    bar tablets, lounge seats, the cart). Reopening goes through the tablet or seat prompt as
+    usual, and an unsent order basket is kept for that sitting. Builder: builder2, scripts, in
+    the commit already in flight.
