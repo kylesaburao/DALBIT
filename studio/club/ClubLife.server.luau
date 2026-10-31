@@ -35,7 +35,7 @@
 -- and its attributes made here when missing), every dancer dances: a sitter stands and walks to a free spot, a stint
 -- is held till the event ends, and nobody goes to sit; then the cycle resumes, each stint running on part-way through
 -- a new one. Hina stays at the decks. The event's extra dancers are the Life script's (by lift, as the club's
--- customers come), which writes their count, EventDancers, on the same folder; this script's 12 are a fixed cast at
+-- customers come), which writes their count, EventDancers, on the same folder; this script's dancers are a fixed cast at
 -- every crowd level.
 --
 -- Physics: the NPCs are solid, unanchored and server-owned, their parts NpcHeft times their material's density, so a
@@ -111,7 +111,7 @@ local function cleanOld(parent, name)
 end
 
 cleanOld(ReplicatedStorage, "ClubLife")
-cleanOld(workspace, "DalbitCrowd")
+cleanOld(workspace, C.CrowdFolder)
 
 local config = Instance.new("Configuration")
 config.Name = "ClubLife"
@@ -130,13 +130,12 @@ end
 config.Parent = ReplicatedStorage
 
 local crowd = Instance.new("Folder")
-crowd.Name = "DalbitCrowd"
+crowd.Name = C.CrowdFolder
 crowd.Parent = workspace
 
--- the modules' values: Kit.ClubLife's, with the path agent's height and the floor raycast ignoring the crowd and the
+-- the modules' values: Kit.ClubLife's, with the floor raycast ignoring the crowd and the
 -- house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists)
 local cfg = table.clone(C)
-cfg.AgentHeight = Plan.AVATAR_H
 cfg.FloorExclude = { crowd }
 local function excludeHouse(child)
 	if child.Name == "DalbitHouse" and child:IsA("Folder") then
@@ -549,6 +548,7 @@ local function vipLoop(npc)
 			goDance(npc)
 		end
 	end
+	release(npc)
 end
 
 -- favourites: FavouriteCount of the Favourites; the rest of the dances are the others; only loaded ones kept
@@ -689,6 +689,8 @@ for _, look in vipLooks do
 			continue
 		end
 		npc.spot = spot
+		-- the look's place in EventLooks.LOOKS, for Life's event dancers (Kit.ClubLife.VipLookAttribute)
+		npc.model:SetAttribute(C.VipLookAttribute, table.find(EventLooks.LOOKS, look))
 		enter(npc, danceFacing(vipArea.spots[spot]))
 		learnDances(npc)
 		task.spawn(vipLoop, npc)

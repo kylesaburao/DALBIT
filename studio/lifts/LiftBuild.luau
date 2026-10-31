@@ -59,17 +59,19 @@
 -- door symbol drawn in Led dots; dimmed by LedDim until lit. The rings and caps are decor (no collision or touch).
 -- An LED floor display (Kit.Lifts.Display; over every landing door and in every car): a black glass faceplate as wide
 -- as the door in its brass bezel (DisplayGlass, DisplayGlassBezel), and Display, the screen (Finish.LiftScreen) inset
--- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows), carrying a self-lit
--- SurfaceGui that LiftClient fills: ArrowBox, Kit.Display's arrow box (1 + ArrowTravel arrows tall) in the top band,
--- holding Up and Down, the arrow drawn in dots each way (LiftClient shows the car's way and steps it while the car
--- rides); Number, the floor in the LED digit face (Kit.Display.Font); Name, the floor's Korean and English names
--- smaller below (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
+-- in it, COPLANAR_SET proud of the glass, tagged DisplayTag with LiftCar (the car it shows) and, over a landing door,
+-- LiftFloor (that landing's floor), carrying a self-lit SurfaceGui that LiftClient fills: Field, behind the rest,
+-- Kit.Display's InvertField, clear until LiftClient fades it in for the inverted look (Kit.Lifts.InvertStates);
+-- ArrowBox, Kit.Display's arrow box (1 + ArrowTravel arrows tall) in the top band, holding Up and Down, the arrow
+-- drawn in dots each way (LiftClient shows the car's way and steps it while the car rides); Number,
+-- the floor, and Name, the floor's Korean and English names smaller below, both in Kit.Display's label face
+-- (LabelFont). Cool white (the user's lit-sign exception for the lift displays, DECISIONS 5o-35).
 -- A directory board (Kit.Lifts.Directory; one on every landing, in every lift hall): the displays' look, wider and
 -- taller, on the wall between two doors of one bank, clear of their architraves, the call panels and the lobby's
 -- benches (the wall between the south and middle doors) and console (the back wall). The screen lists every live
--- floor, the highest first: Kit.Venues' title, then a row per floor, its key in Kit.Display's LED digit face, the
--- floor's Korean and English names (Kit.Lifts.Floors) and its venues (Kit.Venues.line, none for the street and the
--- garden), all in Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other
+-- floor, the highest first: Kit.Venues' title, then a row per floor, its key, the floor's Korean and English names
+-- (Kit.Lifts.Floors) and its venues (Kit.Venues.line, none for the street and the garden), all in Kit.Display's label
+-- face and Led; the hall's own floor's row is lit (a backing and a bar in Kit.Display's RingLit) and the other
 -- floors' text dimmer (Directory.Rest). The venues are Kit.Venues', the one source the lobby signs also read.
 -- Mirror of studio/lifts/LiftBuild.luau in the project folder (ServerScriptService.DalbitLifts.LiftBuild).
 local CollectionService = game:GetService("CollectionService")
@@ -84,9 +86,8 @@ local L = Kit.Lifts
 local LiftBuild = {}
 
 local UI = Kit.Display
--- Kit.Display's fonts as FontFaces: digits and the arrow, and words (Hangul included)
-local DIGITS = Font.new(UI.Font, Enum.FontWeight[UI.FontWeight])
-local WORDS = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
+-- Kit.Display's label face as a FontFace: every lift text (floor numbers, names, key labels), Hangul included
+local FACE = Font.new(UI.LabelFont, Enum.FontWeight[UI.LabelFontWeight])
 -- Kit.Display's dot bitmaps as rows, top to bottom: the arrow pointing up and turned down, and the door symbols
 local ARROW = string.split(UI.Arrow, ",")
 local ARROW_DOWN = table.create(#ARROW)
@@ -227,6 +228,10 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 	screen:SetAttribute("LiftCar", carName)
 	CollectionService:AddTag(screen, L.DisplayTag)
 	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dp.pps)
+	-- the inverted look's field, behind everything, clear until LiftClient fades it in
+	local field = frame(gui, "Field", 0, 0, 1, 1)
+	field.BackgroundColor3 = UI.InvertField
+	field.ZIndex = 0
 	local band, ar, nb, nm = dp.band, dp.arrow, dp.number, dp.name
 	-- the arrow's box: the top band tall and the arrow's width (its columns over its rows of its own height, which is
 	-- the box's over 1 + ArrowTravel), centred in the arrow's column; the arrows each way in it, one arrow tall, hidden
@@ -240,9 +245,9 @@ local function display(m: Instance, prefix: string, face: number, out: number, s
 		a.Visible = false
 		dots(a, if way == "Up" then ARROW else ARROW_DOWN)
 	end
-	label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, DIGITS, floor)
+	label(gui, "Number", nb[1], nb[2] - nb[1], 0, band, FACE, floor)
 	local f = L.Floors[floor]
-	label(gui, "Name", nm[1], nm[2] - nm[1], band, 1 - band, WORDS, f.ko .. " " .. f.en)
+	label(gui, "Name", nm[1], nm[2] - nm[1], band, 1 - band, FACE, f.ko .. " " .. f.en)
 	return screen
 end
 
@@ -279,7 +284,7 @@ local function directory(m: Instance, floor: string, a, b, floors: { string }): 
 		zc + h / 2 - e, F.LiftScreen, { decor = true })
 	local gui = ledGui(screen, if out > 0 then Enum.NormalId.Right else Enum.NormalId.Left, dr.pps)
 	local sh = h - 2 * e -- the screen's height, studs
-	label(gui, "Title", 0, 1, 0, dr.title / sh, WORDS, Kit.Venues.Title)
+	label(gui, "Title", 0, 1, 0, dr.title / sh, FACE, Kit.Venues.Title)
 	for k = #floors, 1, -1 do
 		local key = floors[k]
 		local here = key == floor
@@ -294,14 +299,14 @@ local function directory(m: Instance, floor: string, a, b, floors: { string }): 
 			bar.BackgroundTransparency = 0
 		end
 		local rest = if here then 0 else dr.Rest
-		local number = label(row, "Key", dr.key[1], dr.key[2] - dr.key[1], 0.1, 0.8, DIGITS, key)
+		local number = label(row, "Key", dr.key[1], dr.key[2] - dr.key[1], 0.1, 0.8, FACE, key)
 		local venues = Kit.Venues.line(key)
 		-- the names on a line of a share of the row, on top over the venues, or centred where there are none
 		local x, tw, share = dr.text[1], dr.text[2] - dr.text[1], dr.nameShare
-		local name = label(row, "Name", x, tw, if venues then 0 else (1 - share) / 2, share, WORDS, f.ko .. " " .. f.en)
+		local name = label(row, "Name", x, tw, if venues then 0 else (1 - share) / 2, share, FACE, f.ko .. " " .. f.en)
 		local lines = { number, name }
 		if venues then
-			table.insert(lines, label(row, "Venues", x, tw, share, 1 - share, WORDS, venues))
+			table.insert(lines, label(row, "Venues", x, tw, share, 1 - share, FACE, venues))
 		end
 		for _, t in lines do
 			t.TextTransparency = rest
@@ -370,7 +375,7 @@ function LiftBuild.car(folder: Instance, i: number, door, s, z: number, floors: 
 	local buttons = { floors = {} }
 	for k, key in floors do
 		local slot = #floors - k -- from 0, the highest floor first (floors is lowest first)
-		buttons.floors[key] = button(m, front, s.out, column(slot % cols), top - (slot // cols) * pitch, key, DIGITS)
+		buttons.floors[key] = button(m, front, s.out, column(slot % cols), top - (slot // cols) * pitch, key, FACE)
 	end
 	local zDoors = top - rows * pitch
 	buttons.open = button(m, front, s.out, column(0), zDoors, DOOR_OPEN)
@@ -479,7 +484,9 @@ function LiftBuild.landing(folder: Instance, floor: string, doors, floors: { str
 		out.panels[b] = { part = panel, buttons = buttons, prompt = prompt }
 	end
 	for i, door in doors do
-		display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0, L.CarName .. i, L.MAIN)
+		local screen = display(m, "Display", door.face, door.inward, { door.a0, door.a1 }, z + L.Display.z0,
+			L.CarName .. i, L.MAIN)
+		screen:SetAttribute("LiftFloor", floor)
 		-- the held strip: along the middle of the architrave's face on a framed floor, else tight round the opening
 		local framed = L.Floors[floor].framed
 		heldStrip(m, door.face + door.inward * (if framed then D.LIFT_FRAME_D else 0), door.inward,

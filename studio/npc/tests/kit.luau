@@ -58,6 +58,7 @@ script = { Parent = { Plan = "./Plan" } }
 -- END STUBS
 
 local HouseLookData = require("../HouseLookData")
+local ClubLookData = require("../../club/ClubLookData")
 local ClubSpots = require("../ClubSpots")
 local Garments = require("../Garments")
 
@@ -123,6 +124,7 @@ local GARMENT_ENTRIES = {
 	Apron = { "Cloth", "Apron" },
 	ChefFront = { "Cloth", "ChefWhite", "ChefButton" },
 	Waistcoat = { "Cloth", "Waistcoat", "WaistcoatButton" },
+	Harness = { "Harness", "HarnessRing", "HarnessFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -381,6 +383,28 @@ test("every garment in HouseLookData's looks is a Garments kind with its colour 
 	end
 end)
 
+test("the look pools cover their wearers at the Normal crowd: no twins among the customers, the pit or the VIP floor", function()
+	local pit = 0
+	for _, look in ClubLookData.LOOKS do
+		if look.role == ClubLookData.DANCER then
+			pit += 1
+		end
+	end
+	truthy(#HouseLookData.CUSTOMERS >= N.Cap, `{#HouseLookData.CUSTOMERS} customer looks for Kit.Npc.Cap {N.Cap}`)
+	truthy(pit >= CL.Dancers, `{pit} pit looks for Kit.ClubLife.Dancers {CL.Dancers}`)
+	truthy(#ClubLookData.EVENT_LOOKS >= CL.VipDancers, `{#ClubLookData.EVENT_LOOKS} event looks for VipDancers {CL.VipDancers}`)
+end)
+
+test("every garment in ClubLookData's looks is a Garments kind", function()
+	for _, pool in { ClubLookData.LOOKS, ClubLookData.EVENT_LOOKS } do
+		for _, look in pool do
+			for _, kind in look.garments do
+				truthy(Garments.KINDS[kind], look.name .. " wears garment '" .. tostring(kind) .. "', not in Garments.KINDS")
+			end
+		end
+	end
+end)
+
 -- ---------------------------------------------------------------- zones and walla
 test("Kit.Npc.Zones' venues are Hwa, Umbra or Eclipse, and are Kit.Npc.Venues", function()
 	for _, zone in sortedKeys(N.Zones) do
@@ -423,7 +447,7 @@ end)
 -- ---------------------------------------------------------------- shared values
 test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLife's", function()
 	local shared = {
-		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "WalkSpeed", "MovingSpeed",
+		"NpcScale", "Default", "NpcHeft", "FaceResponsiveness", "Fade", "AgentRadius", "AgentHeight", "CrowdFolder", "VipLookAttribute", "WalkSpeed", "MovingSpeed",
 		"WalkStride", "RunStride", "StrideHipHeight", "RunSpeed", "Tick", "WaypointReach", "WaypointSpacing", "WaypointLookahead", "ProgressMin", "BlockedTime", "StuckTime", "TargetTries",
 		"AvoidRadius", "AvoidCone", "AvoidStep", "ApproachGap", "SitReach", "StandTime", "StandRoom", "StandStep", "StandRings", "StandDirs", "SlideTime", "FloorProbe", "SeatChoice",
 		"StartMin", "SpotInset", "SpotSpacing", "SpotReach", "FaceJitter", "Dances", "MoveChange", "DanceSpeed",
@@ -434,6 +458,14 @@ test("the body, walking, seating and dancing values in Kit.Npc equal Kit.ClubLif
 		truthy(CL[name] ~= nil, "Kit.ClubLife." .. name .. " is missing")
 		eq(N[name], CL[name], "Kit.Npc." .. name)
 	end
+end)
+
+test("every NpcWalk caller's cfg starts from a Kit table with the path agent's height, Plan.AVATAR_H", function()
+	local Plan = require("./.kitcheck/Plan")
+	eq(type(N.AgentHeight), "number", "Kit.Npc.AgentHeight is a number (SeatPrompts, Life and Streets clone it)")
+	eq(N.AgentHeight, Plan.AVATAR_H, "Kit.Npc.AgentHeight")
+	eq(CL.AgentHeight, Plan.AVATAR_H, "Kit.ClubLife.AgentHeight (ClubLife clones it)")
+	truthy(N.AgentHeight > N.StandStep, "AgentHeight over StandStep (NpcWalk.clear's box height)")
 end)
 
 test("the crowd levels: Normal is the Cap as tuned, the default is a level, Low under it and Busy over it", function()
@@ -540,27 +572,34 @@ test("Kit.Seats: the Building is a root; the prompt reaches past a seat's edge; 
 	truthy(S.Reach >= 0 and S.Tick > 0 and S.HoldDuration >= 0, "Reach, Tick or HoldDuration out of range")
 	truthy(type(S.ActionText) == "string" and not string.find(S.ActionText, "\u{00B7}"), "ActionText")
 	truthy(table.find(S.BodyFolders, Kit.Streets.Folder) ~= nil, "BodyFolders lacks the street's folder")
+	eq(S.LineOfSight, true, "the prompt needs a clear line (a seat through a wall is not shown)")
+	truthy(type(S.PointName) == "string" and S.PointName ~= S.Name, "the prompt's point has its own name")
+	eq(S.PromptHeight, Kit.Plan.AVATAR_H / 4, "PromptHeight is a seated chest, from AVATAR_H")
 end)
 
 -- ---------------------------------------------------------------- the emote wheel (5q)
 -- the work animations and the seated guests' (Kit.Emotes.List's comment): never a player's emote
 local NOT_EMOTES = { Cook = true, Pour = true, CarryTray = true, Tablet = true, Grill = true, Eat = true, Drink = true, Chat = true }
--- Roblox's default emotes: the names Humanoid:PlayEmote knows without a HumanoidDescription
+-- Roblox's default emotes: the names of the Animate script's default emote StringValues
 local DEFAULT_EMOTES = { wave = true, point = true, dance = true, dance2 = true, dance3 = true, cheer = true, laugh = true }
 
 test("every emote is a Kit.Npc.Anim key or a default emote, never a work animation", function()
 	for i, e in Kit.Emotes.List do
-		local what = string.format("List[%d] %s", i, tostring(e.en))
+		local what = string.format("List[%d] %s", i, tostring(e.name))
 		truthy((e.anim == nil) ~= (e.emote == nil), what .. " names one of anim and emote")
 		if e.anim then
 			truthy(N.Anim[e.anim] ~= nil, what .. ": anim " .. e.anim .. " is not in Kit.Npc.Anim")
 			truthy(not NOT_EMOTES[e.anim], what .. ": " .. e.anim .. " is a work or seated animation")
-			truthy(type(e.loop) == "boolean", what .. " has no loop")
 			eq(e.loop, N.Once[e.anim] == nil, what .. " loop against Kit.Npc.Once")
 		else
 			truthy(DEFAULT_EMOTES[e.emote], what .. ": " .. e.emote .. " is not a default emote")
 		end
-		truthy(type(e.ko) == "string" and type(e.en) == "string" and e.ko ~= "" and e.en ~= "", what .. " lacks its names")
+		truthy(type(e.loop) == "boolean", what .. " has no loop")
+		if e.emote then
+			-- the default dances run until stopped; the gestures play once (the Animate script's own emote table)
+			eq(e.loop, string.find(e.emote, "^dance") ~= nil, what .. " loop")
+		end
+		truthy(type(e.name) == "string" and e.name ~= "", what .. " lacks its name")
 	end
 end)
 
@@ -572,7 +611,7 @@ test("the emote groups are unique, each used, and no page holds more than MaxSli
 		sizes[g.key] = 0
 	end
 	for _, e in Kit.Emotes.List do
-		truthy(sizes[e.group] ~= nil, "List entry " .. e.en .. " is in the unknown group " .. tostring(e.group))
+		truthy(sizes[e.group] ~= nil, "List entry " .. e.name .. " is in the unknown group " .. tostring(e.group))
 		sizes[e.group] += 1
 	end
 	for key, n in sizes do
@@ -595,8 +634,8 @@ test("the wheel's ring holds its chips: hub, ring and chip shares fit the disc, 
 	truthy(E.RingShare + E.ChipShare / 2 <= 0.5, "the chips pass the disc's edge")
 	local chord = 2 * E.RingShare * math.sin(math.pi / E.MaxSlices)
 	truthy(E.ChipShare < chord, string.format("ChipShare %s >= the chord %s at MaxSlices", tostring(E.ChipShare), tostring(chord)))
-	truthy(E.LabelKoShare + E.LabelEnShare <= 1, "the label lines overfill a chip")
-	truthy(E.HubTop + E.LabelKoShare + E.LabelEnShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
+	truthy(E.LabelShare <= 1, "the label line overfills a chip")
+	truthy(E.LabelShare + E.HubPageGap + E.HubPageShare <= 1, "the hub's lines overfill it")
 end)
 
 test("the emote wheel's stop states and priority are real names, and its button shares the dance disc's spacing", function()

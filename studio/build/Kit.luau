@@ -262,12 +262,19 @@ Kit.Display = {
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
-	-- bottom of the column), STAFF (staff only), the emote wheel, the photo mode. They stack upward from the dance disc's spot (the right edge's middle,
-	-- Kit.ClubLife.Client) in ButtonSize + ButtonGap steps, a disc the player lacks taking no place; on a screen too
-	-- short for them under ScreenMargin they continue in a second column further in, from its top down.
-	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each. The dance disc keeps its spot, shown or not.
-	EdgeButtons = "Settings,Staff,Emote,Photo",
+	-- bottom of the column), DANCE (only in ECLIPSE), STAFF (staff only), the emote wheel, the photo mode. They stack
+	-- upward in ButtonSize + ButtonGap steps (Kit.ClubLife.Client's sizes) from one step under the right edge's middle,
+	-- so in ECLIPSE the gear stands under DANCE and DANCE at the middle; a disc the player lacks or that is hidden
+	-- takes no place, so elsewhere the gear keeps that lowest spot and the rest close up over it. On a screen too short
+	-- for them under ScreenMargin they continue in a second column further in, from its top down.
+	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
+	EdgeButtons = "Settings,Dance,Staff,Emote,Photo",
 }
+-- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
+-- with black ink, faded between the two looks
+Kit.Display.InvertField = Kit.Display.Led -- the field: solid cool white
+Kit.Display.InvertInk = Kit.Palette.Black[2] -- digits, dots and words on it: the house's matte black
+Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a switch, slow enough not to flicker
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
 -- one end of the box to the other, holding each of its (ArrowTravel x rows + 1) places an equal share of ArrowPeriod,
@@ -461,6 +468,24 @@ Kit.Sound.Assets = {
 		why = "the club's set: five minutes of deep house techno", volume = 0.8 },
 	EclipseMinimalTechno = { id = 95955214052101, name = "Deep Focus Futuristic Minimal Techno (DistroKid, Love Sleep Repeat)",
 		why = "the club's set: futuristic, restrained minimal techno", volume = 0.8 },
+	-- ECLIPSE's hard techno (Kit.Sound.Party.Eclipse; the user's picks, brief 18 §5 item 9), at the club set's volume
+	EclipseIndustrialHeartbeat = { id = 140420168611046,
+		name = "Industrial Heartbeat (Dark Techno) (DistroKid, Herri Hauser)",
+		why = "the club's hard set: five minutes of dark industrial techno for a sustained peak", volume = 0.8 },
+	EclipseGravityPulse = { id = 80998757630565,
+		name = "Gravity Pulse Through Endless Darkness (DistroKid, Ultimate Music Drive)",
+		why = "the club's hard set: hard, driving industrial techno", volume = 0.8 },
+	EclipseDarkMatter = { id = 135249159607746, name = "DARK MATTER Hard Techno (DistroKid, ZAVRO)",
+		why = "the club's hard set: dark hard techno", volume = 0.8 },
+	EclipseAcidWasteland = { id = 96098552379356,
+		name = "Industrial Techno : Acid Wasteland (DistroKid, George Kraniotakis)",
+		why = "the club's hard set: raw industrial techno with an acid line", volume = 0.8 },
+	EclipseHardstyle = { id = 1839246774, name = "Hardstyle (APM, Kosinus)",
+		why = "the club's hard set: the library's own hardstyle-leaning techno", volume = 0.8 },
+	DjPartyMesmerize = { id = 86296207348812, name = "Mesmerize (APM, Joshua Thomas Weller)",
+		why = "the hall's event set (the user's pick): hypnotic analog melodic techno, dark to warm", volume = 0.5 },
+	DjPartyMoon = { id = 138773736757090, name = "Moon (APM, Joshua Thomas Weller)",
+		why = "the hall's event set (the user's pick): the same album's night cut", volume = 0.5 },
 	UmbraEmptyJazzBar = { id = 135265275902947, name = "Empty Jazz Bar (DistroKid, NOIR TOM JAZZ)",
 		why = "the speakeasy: the in-use track's album, low sax", volume = 0.3 },
 	UmbraPianoBarJazz = { id = 1841984324, name = "Piano Bar Jazz (b) (APM, KPM Main Series)",
@@ -694,7 +719,8 @@ Kit.Sound.Rooms = {
 
 -- Zone playlists (phase 5d; the user: a server shuffle, synced): per zone of Kit.Sound.Zones, the
 -- Assets its music player plays in turn, the first being the sound Build names the player by. The
--- server (ServerScriptService.DalbitSound) shuffles each list, plays all of it before any repeats and
+-- server (ServerScriptService.DalbitSound) shuffles each zone's list (its Kit.Sound.Rotation list: this one, with a
+-- party list mixed in where Kit.Sound.PartyShare has one), plays all of it before any repeats and
 -- never one track twice running, times each track by its length on the server clock and publishes
 -- the track and its start on the player; each client seeks to that shared moment (MusicSync), late
 -- joiners included. Sync: the CollectionService tag on every playlist player; how far (seconds) a
@@ -715,6 +741,63 @@ Kit.Sound.Sync = {
 }
 -- room for one track to fail to load and the next drawn to load in its place, both before the end
 Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
+
+-- The staff's music controls (phase 5q, brief 18 §1 item 3; §5 item 5, the director's call: the hall, HWA and ECLIPSE,
+-- not the dining rooms or UMBRA): the Kit.Sound.Playlists zones the staff may skip, pause and resume and pick a track
+-- on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
+-- the Playlists function each calls, as a request names them (README section 14)
+Kit.Sound.Staff = {
+	zones = { "Dj", "Hwa", "Eclipse" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
+	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
+}
+-- The event mode's party playlists (brief 18 §5 items 1 and 9): per zone, the tracks it plays while the event is on,
+-- in place of its normal-night list (Kit.Sound.Rotation); the user's picks from the audition
+-- (docs/ops/audio-audition.md). ECLIPSE: the hard techno set. The hall: two melodic techno tracks
+Kit.Sound.Party = {
+	Eclipse = { "EclipseIndustrialHeartbeat", "EclipseGravityPulse", "EclipseDarkMatter", "EclipseAcidWasteland",
+		"EclipseHardstyle" },
+	Dj = { "DjPartyMesmerize", "DjPartyMoon" },
+}
+for zone, list in Kit.Sound.Party do
+	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
+	for _, key in list do
+		assert(Kit.Sound.Assets[key], "Kit.Sound.Party." .. zone .. ": no asset " .. key)
+	end
+end
+-- The party list mixed into a zone's normal nights (brief 18 §5 item 9): per zone, the share of plays its
+-- Kit.Sound.Party list takes while the event is off, never one of its tracks right after another (DalbitSound.Shuffle).
+-- The share is of plays, not of time: it is what the server's draw sets directly, and it holds whatever the tracks'
+-- lengths. At most half, since no two run back to back. ECLIPSE: about 70% the club set, 30% the hard set
+Kit.Sound.PartyShare = {
+	Eclipse = 0.3,
+}
+for zone, share in Kit.Sound.PartyShare do
+	assert(Kit.Sound.Party[zone], "Kit.Sound.PartyShare." .. zone .. ": no party list")
+	assert(share > 0 and share <= 1 / 2, "Kit.Sound.PartyShare." .. zone .. ": not above 0 and at most half")
+end
+-- Each zone's normal-night list, the one its music starts on and the event mode puts back: its Kit.Sound.Playlists
+-- list, followed by its party list where it has a Kit.Sound.PartyShare
+Kit.Sound.Rotation = {}
+for zone, list in Kit.Sound.Playlists do
+	local rotation = table.clone(list)
+	if Kit.Sound.PartyShare[zone] then
+		for _, key in Kit.Sound.Party[zone] do
+			assert(not table.find(list, key), "Kit.Sound.Party." .. zone .. ": " .. key .. " is on its own playlist too")
+			table.insert(rotation, key)
+		end
+	end
+	Kit.Sound.Rotation[zone] = rotation
+end
+for _, zone in Kit.Sound.Staff.zones do
+	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
+end
+-- a track's short title, its Kit.Sound.Assets name up to the credit in brackets (the library's English title): its
+-- pick chip in the STAFF panel
+function Kit.trackTitle(key)
+	local name = Kit.Sound.Assets[key].name
+	return string.match(name, "^(.-)%s*%(") or name
+end
 
 -- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
 -- the partition, from the dance pit's floor to the lower ceiling. ECLIPSE's room for MusicRooms (its plan
@@ -1008,6 +1091,9 @@ Kit.Atmosphere.Attributes = {
 	RainStart = "the server time the shower in force starts fading in; unset when none is planned",
 	RainEnd = "the server time it starts fading out (dry outS later); unset while a staff shower has no end",
 	RainCue = "the staff rain cue in force (Rain.Cues): the server turns it into RainStart and RainEnd",
+	BannerText = "the staff's last announcement, filtered for broadcast (TextService); every client's Banner shows it",
+	BannerAt = "the server time BannerText was sent: a client shows it while less than Banner.Hold has passed",
+	Event = "true while the staff's event mode is on (Kit.Atmosphere.Event), for the panel's EVENT button",
 }
 
 -- The wind the cloud deck drifts on and the rain leans on: the compass bearing it blows toward, degrees clockwise
@@ -1095,7 +1181,9 @@ Kit.Atmosphere.Rain = {
 -- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp", music = "/music", crowd = "/crowd", banner = "/banner",
+		event = "/event" },                          -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
+	                                                 -- "/crowd busy", "/banner Doors at nine", "/event" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
@@ -1163,6 +1251,25 @@ function Kit.interior(part, entry)
 	game:GetService("CollectionService"):AddTag(part, I.Tag)
 	return part
 end
+-- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
+-- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
+-- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
+-- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+Kit.Atmosphere.Banner = {
+	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
+	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
+	Top = 16,           -- px from the top of the screen under the core UI's top bar
+	TextSize = 18,      -- px of its words: larger than the panel's chips, read at a glance
+	PaddingX = 24,      -- px between its words and its ends
+	PaddingY = 12,      -- px above and below its words
+	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+}
+-- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
+-- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
+-- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
+-- off, it puts back what it kept. `on` and `off` are the request's values ("/event" alone flips it)
+Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -4766,8 +4873,8 @@ Kit.ClubLife = {
 		DjWave = 109823182998253,      -- Hina: waves to the crowd (once)
 	},
 	-- the crowd (ClubLife, on the server)
-	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), some worn
-	                            -- twice, each presentation keeping its share of the looks (HouseRules.roster)
+	Dancers = 16,               -- the club's dancers: the user's dancer looks (twice as many women as men), each worn
+	                            -- once before any twice, each presentation keeping its share (HouseRules.roster)
 	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
 	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
 	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
@@ -4777,6 +4884,7 @@ Kit.ClubLife = {
 	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
@@ -4846,6 +4954,10 @@ Kit.ClubLife = {
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
+	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
+	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
+	-- dancers count as worn (HouseRules.addWorn) so none wears a look already on the VIP floor
+	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
@@ -4882,8 +4994,8 @@ Kit.ClubLife = {
 		MaxScale = 1.4,
 		-- the HUD's spacing: an 8-px grid with 4-px fine steps, all px at ReferenceHeight
 		Grid = 4,             -- the fine step: every spacing and box size below (not text or hairlines) is a multiple of it; measured chip widths round up to it
-		ScreenMargin = 16,    -- from the screen's right edge to the dance disc
-		ButtonSize = 64,      -- the dance disc's diameter: a comfortable thumb target
+		ScreenMargin = 16,    -- from the screen's right edge to the edge discs (the dance disc among them)
+		ButtonSize = 64,      -- an edge disc's diameter: a comfortable thumb target
 		ButtonGap = 16,       -- between the disc and the panel that opens beside it
 		PanelPadding = 20,    -- inside the panel on every side, so nothing crowds its hairline
 		SectionGap = 16,      -- between the panel's sections (header, moves, DANCE/STOP, SPEED, SHAKE); an LED rule at the middle of some
@@ -4894,7 +5006,6 @@ Kit.ClubLife = {
 		ChipTextSize = 14,    -- the chips' uppercase names: "HANDS-UP WAVE" fits one line
 		LabelTextSize = 12,   -- the letter-spaced headings, slider values, the disc's DANCE and the not-uploaded hint
 		LabelHeight = 16,     -- a heading row: one line of LabelTextSize
-		ToggleTextSize = 18,  -- the disc's 춤, above its DANCE
 		KnobSize = 20,        -- the slider knob's diameter; the rail is inset by its radius so it never overhangs
 		SliderHitHeight = 32, -- the slider's touch area; the rail drawn across it stays a hairline
 		StrokeThickness = 1,  -- the LED hairlines
@@ -4931,12 +5042,22 @@ Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
 -- its authored rate. Every NPC's walking pace is under it.
 Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
--- the HUD's type is the house's sign type
-Kit.ClubLife.Client.Font = Kit.Detail.SIGN_FONT
+-- the dance disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeName is its name there,
+-- second after the settings gear, which every player has. The disc shows only in the club: DanceHud sets the
+-- LocalPlayer's ShownAttribute true while it shows and false while not, so the discs above it in EdgeButtons (STAFF,
+-- the emote wheel, PHOTO) count it only then. The HUD's look beyond ECLIPSE's own colours is the house UI kit's
+-- (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
+Kit.ClubLife.Client.EdgeName = "Dance"
+Kit.ClubLife.Client.ShownAttribute = "DanceShown"
+assert(table.find(string.split(Kit.Display.EdgeButtons, ","), Kit.ClubLife.Client.EdgeName),
+	"Kit.ClubLife.Client: no edge disc " .. Kit.ClubLife.Client.EdgeName)
+-- the sky panel's STAFF disc stands above DANCE, so it counts DANCE only while it shows (ShownAttribute)
+Kit.Atmosphere.Panel.EdgeDance = Kit.ClubLife.Client.EdgeName
+Kit.Atmosphere.Panel.DanceShown = Kit.ClubLife.Client.ShownAttribute
 -- the dances the HUD offers, in order: the same list the dancers draw from (one comma-separated attribute)
 Kit.ClubLife.Client.Dances = table.concat(Kit.ClubLife.Dances, ",")
--- the sky panel's spacing and scale (published on SkySync's Panel): the dance HUD's, as its disc stands directly above
--- the dance disc and its panel opens the same way; its look is the house UI kit's (Kit.Display)
+-- the sky panel's spacing and scale (published on SkySync's Panel): the dance HUD's, as its disc stands in the same
+-- edge column and its panel opens the same way; its look is the house UI kit's (Kit.Display)
 for _, name in {
 	"Grid", "ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight",
 	"ChipPaddingX", "ChipTextSize", "LabelTextSize", "LabelHeight", "CornerRadius", "FadeTime", "Tracking",
@@ -4944,8 +5065,8 @@ for _, name in {
 } do
 	Kit.Atmosphere.Panel[name] = Kit.ClubLife.Client[name]
 end
--- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track of the club's playlist, by its
--- Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
+-- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
+-- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst. Each is
 -- published as the client attribute CueMap_<key>, so retiming needs no rebuild; an empty map leaves the track to the
 -- rig's loudness detector. Each string is b4's measured "High confidence only (no builds)" list, verbatim from
@@ -4959,10 +5080,13 @@ Kit.ClubLife.Cues = {
 	EclipseMinimalTechno = "27.45 break, 30.25 drop, 58.10 break, 60.45 drop, 86.85 break, 90.60 drop, 105.65 drop, 137.65 break, 143.25 burst, 147.00 burst, 150.75 drop, 206.95 break, 210.75 drop, 217.90 break",
 }
 for key in Kit.ClubLife.Cues do
-	assert(table.find(Kit.Sound.Playlists.Eclipse, key), "Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist")
+	assert(table.find(Kit.Sound.Playlists.Eclipse, key) or table.find(Kit.Sound.Party.Eclipse, key),
+		"Kit.ClubLife.Cues." .. key .. ": not on ECLIPSE's playlist or party list")
 end
-for _, key in Kit.Sound.Playlists.Eclipse do
-	Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+for _, list in { Kit.Sound.Playlists.Eclipse, Kit.Sound.Party.Eclipse } do
+	for _, key in list do
+		Kit.ClubLife.Client["CueMap_" .. key] = Kit.ClubLife.Cues[key] or ""
+	end
 end
 -- how far the lasers' fan (and the heads' burst opening) has opened when a cue's moment comes: a quarter, where it
 -- reads as on (docs/detail-notes/eclipse-cues/lag-report.txt)
@@ -5016,11 +5140,13 @@ end
 -- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonKo = "이모트",         -- the on-screen button's label, Korean over English
-	ButtonEn = "Emote",
-	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has,
-	-- that many steps (ButtonSize + ButtonGap) above the dance disc's spot: 2 with the staff disc, 1 without
+	ButtonLabel = "Emote",      -- the on-screen button's label
+	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has
+	-- (EdgeSlot), in steps of ButtonSize + ButtonGap up the column
 	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
+	-- the dance disc (below this one in EdgeButtons): its name there and the LocalPlayer attribute true while it shows
+	EdgeDance = Kit.ClubLife.Client.EdgeName,
+	DanceShown = Kit.ClubLife.Client.ShownAttribute,
 	-- the button's spacing and the viewport scaling are the dance HUD's own (Kit.ClubLife.Client), one source
 	ScreenMargin = Kit.ClubLife.Client.ScreenMargin,
 	ButtonSize = Kit.ClubLife.Client.ButtonSize,
@@ -5037,46 +5163,44 @@ Kit.Emotes = {
 	RingShare = 0.355,          -- the ring's radius: the slices' centres
 	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
 	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
-	LabelKoShare = 0.42,        -- a chip's Korean line, a share of its height
-	LabelEnShare = 0.28,        -- its English line, under the Korean one; both scale to fit the chip's width
+	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
 	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubTop = 0.08,              -- the hub's group names start this share of its height down, so the page line fits under
 	HubPageGap = 0.02,          -- the hub's page line (Kit.Display.Font digits, "1/3") stands this share of its height
-	HubPageShare = 0.12,        -- under the names, this tall,
+	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
 	HubPagePad = 0.28,          -- and this share of its width in from each side
 	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
-	-- the pages, in the hub's order: key, Korean and English names. A page holds at most MaxSlices of the List
+	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
 	Groups = {
-		{ key = "Gestures", ko = "제스처", en = "Gestures" },
-		{ key = "Dances", ko = "춤", en = "Dances" },
-		{ key = "Classic", ko = "기본 춤", en = "Classic" },
+		{ key = "Gestures", name = "Gestures" },
+		{ key = "Dances", name = "Dances" },
+		{ key = "Classic", name = "Classic" },
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
-	-- emote: one of Roblox's default emote names, played by Humanoid:PlayEmote (the Animate script's own: it ends on
-	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
+	-- (the StringValue of that name; looped as loop says, as the anim ones). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
-		{ group = "Gestures", ko = "건배", en = "Toast", anim = "Toast", loop = false },
-		{ group = "Gestures", ko = "인사", en = "Bow", anim = "Bow", loop = false },
-		{ group = "Gestures", ko = "안녕", en = "Wave", emote = "wave" },
-		{ group = "Gestures", ko = "가리키기", en = "Point", emote = "point" },
-		{ group = "Gestures", ko = "환호", en = "Cheer", emote = "cheer" },
-		{ group = "Gestures", ko = "웃음", en = "Laugh", emote = "laugh" },
-		{ group = "Dances", ko = "바운스", en = "Bounce", anim = "Bounce", loop = true },
-		{ group = "Dances", ko = "투스텝", en = "2-Step", anim = "TwoStep", loop = true },
-		{ group = "Dances", ko = "스웨이", en = "Sway", anim = "ArmSway", loop = true },
-		{ group = "Dances", ko = "펌프", en = "Pump", anim = "FistPump", loop = true },
-		{ group = "Dances", ko = "셔플", en = "Shuffle", anim = "Shuffle", loop = true },
-		{ group = "Dances", ko = "점프", en = "Jump", anim = "Jump", loop = true },
-		{ group = "Dances", ko = "스핀", en = "Spin", anim = "Spin", loop = true },
-		{ group = "Dances", ko = "손들기", en = "Hands up", anim = "HandsUpWave", loop = true },
-		{ group = "Classic", ko = "춤 1", en = "Dance", emote = "dance" },
-		{ group = "Classic", ko = "춤 2", en = "Dance 2", emote = "dance2" },
-		{ group = "Classic", ko = "춤 3", en = "Dance 3", emote = "dance3" },
+		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
+		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
+		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+		{ group = "Gestures", name = "Point", emote = "point", loop = false },
+		{ group = "Gestures", name = "Cheer", emote = "cheer", loop = false },
+		{ group = "Gestures", name = "Laugh", emote = "laugh", loop = false },
+		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
+		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
+		{ group = "Dances", name = "Pump", anim = "FistPump", loop = true },
+		{ group = "Dances", name = "Shuffle", anim = "Shuffle", loop = true },
+		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
+		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
+		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
+		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
+		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
+		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
 	},
 }
 
@@ -5150,13 +5274,13 @@ Kit.Lifts = {
 	Banks = { "West", "East" }, -- the banks in that order, LIFTS_PER_BANK cars each, each with its own dispatch
 	LeafTag = "LiftLeaf",       -- CollectionService tag on every landing and car door leaf and seam strip the clients
 	                            -- slide
-	DisplayTag = "LiftDisplay", -- CollectionService tag on every landing display
+	DisplayTag = "LiftDisplay", -- CollectionService tag on every LED floor display, a landing's and a car's
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
-	HeldAttribute = "DoorHeld", -- a car state's attribute (bool), set while its doors are held: open past the dwell,
-	                            -- held by a party, or reopening for something in the door line
+	HeldAttribute = "DoorHeld", -- a car state's attribute (bool) the held strips watch: true while its doors are held
+	                            -- open; Dispatch sets none yet, so the strips stay dark
 	HeldTag = "LiftHeldStrip",  -- CollectionService tag on every held strip's member (LiftBuild), with LiftCar and,
 	                            -- at a landing, LiftFloor
 	HeldPulse = 1.2,            -- seconds a held strip's pulse takes, dark to amber and back: an unhurried throb that
@@ -5166,6 +5290,9 @@ Kit.Lifts = {
 	                            -- round the opening on the wall's face (the car's front wall inside); jambs from the
 	                            -- floor and the head, a Kit.trimRun. Dark (Finish.LiftHeldOff) until LiftClient pulses
 	                            -- it to LiftHeldLit while its car's HeldAttribute is set
+	InvertStates = "Opening,Open", -- the door states (comma-separated) in which a car's displays take Kit.Display's
+	                            -- inverted look: the landing's while the car stands there, and the car's own; the
+	                            -- doors opening or open, waiting for passengers, until they start to close
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
 	RideNear = 4,               -- seconds between adjacent floors (150 and 151): one storey, a short hum
@@ -5418,6 +5545,80 @@ Kit.Atmosphere.Panel.Remote = Kit.Atmosphere.Staff.remote
 -- (Kit.Display.Led), not the house's warm Kit.LightColor, so the stainless cab reads silver.
 Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
 	Color = Kit.Display.Led }
+
+-- Photo mode (phase 5q, README section 28; studio/player/client/PhotoCamera.client.luau): a free camera for shots. Key
+-- or the PHOTO disc (Kit.Display.EdgeButtons' Photo, placed by ReplicatedStorage.DalbitPlayer.EdgeSlot) turns it on;
+-- Key again, the overlay's EXIT, a death, a respawn or boarding a lift turns it off. While it is on, the core UI and
+-- every ScreenGui but Keep's are hidden, the character stands still and the camera flies within Radius of the
+-- character's root. ServerScriptService.DalbitPlayer.PhotoMode publishes this table on ReplicatedStorage.DalbitPlayer.
+-- PhotoMode (a Configuration, one attribute per entry). The look is Kit.Display's.
+Kit.PhotoMode = {
+	Key = "P",                  -- the Enum.KeyCode that turns photo mode on and off: no script here and no Roblox
+	                            -- default binds it
+	Up = "E",                   -- held: fly straight up
+	Down = "Q",                 -- held: fly straight down
+	Slower = "Z",               -- a press steps the speed down
+	Faster = "X",               -- a press steps it up
+	PadUp = "ButtonR1",         -- a gamepad's up and down; its left stick flies, its right stick looks
+	PadDown = "ButtonL1",
+	Radius = 40,                -- studs: the camera stays within this of the character's root, read each frame
+	Speed = 8,                  -- studs/s at the start: slow, half the walk, for framing a shot
+	SpeedMin = 2,
+	SpeedMax = 24,
+	SpeedStep = 2,              -- per press of Slower, Faster or the overlay's minus and plus
+	FovMin = 20,                -- degrees of vertical FieldOfView: a long lens ...
+	FovMax = 90,                -- ... to a wide one; photo mode starts at the camera's own, clamped into this range
+	FovStep = 5,                -- degrees per wheel notch or press of the overlay's minus and plus
+	MouseLook = 0.25,           -- degrees of turn per px of mouse drag, at a FieldOfView of LookFov
+	TouchLook = 0.3,            -- degrees per px of touch drag, at LookFov
+	PadLook = 120,              -- degrees per second at a full right stick, at LookFov
+	LookFov = 70,               -- the FieldOfView the look rates are for (Roblox's default camera's); a narrower view
+	                            -- turns slower in proportion, so a long lens stays steady
+	PadDeadzone = 0.15,         -- a stick's travel under this share is rest
+	PitchMax = 80,              -- degrees above or below level the camera may look
+	TapSlop = 10,               -- px: a press on empty screen that moves less than this ...
+	TapTime = 0.3,              -- seconds: ... and ends within this is a tap, which shows or hides the overlay
+	RenderAfter = 2,            -- the camera is set at Enum.RenderPriority.Camera plus this: after the lift rumble and
+	                            -- ECLIPSE's shake (both laid on at Camera + 1), so the photo camera holds still
+	Attribute = "PhotoMode",    -- true on the LocalPlayer (set locally) while photo mode is on; the dance HUD leaves its
+	                            -- ScreenGui as photo mode set it
+	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
+	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
+	Faint = 0.4,                -- the overlay's group transparency: faint over the shot
+	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "PHOTO",       -- the edge disc
+	ExitText = "EXIT",
+	MinusText = "-",
+	PlusText = "+",
+	SpeedText = "SPEED",
+	FovText = "FOV",
+	UpText = "UP",
+	DownText = "DOWN",
+	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
+	-- the overlay's sizes, px at ReferenceHeight on the dance HUD's grid: a bar at the screen's top middle (EXIT, then
+	-- SPEED and FOV, each a readout between a minus and a plus key), the hint under it, and on touch UP over DOWN at
+	-- the bottom right, where Roblox's jump button stands (hidden while the jump is off)
+	ExitWidth = 64,
+	ReadoutWidth = 72,          -- fits "SPEED 24" and "FOV 90" at ChipTextSize
+	StepWidth = 36,             -- a minus or plus key: square at ChipHeight
+	FlyWidth = 64,              -- UP and DOWN, each ChipHeight tall
+}
+-- shared with the dance HUD (Kit.ClubLife.Client), one source: the HUD scale, the discs' spacing, the chips and text,
+-- and DisabledTransparency, the house HUDs' disabled control (the PHOTO disc's label and ring while the player is in a
+-- lift car, dimmer than at rest)
+for _, name in { "DisplayOrder", "ReferenceHeight", "MinScale", "MaxScale", "ScreenMargin", "ButtonSize", "ButtonGap",
+	"RowGap", "ChipHeight", "ChipTextSize", "LabelTextSize", "DisabledTransparency" } do
+	Kit.PhotoMode[name] = Kit.ClubLife.Client[name]
+end
+Kit.PhotoMode.StaffAttribute = Kit.Atmosphere.Staff.attribute -- true on staff, who have the STAFF disc on the edge
+Kit.PhotoMode.EdgeStaff = Kit.Atmosphere.Panel.EdgeName -- the STAFF disc's name in Kit.Display.EdgeButtons
+Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
+-- the keyboard's hint under the bar, from the keys above (W, A, S and D are Roblox's own walk keys)
+Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV   %s %s SPEED   "
+	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
+	Kit.PhotoMode.Key)
+-- the dance HUD reads photo mode's attribute from ReplicatedStorage.ClubLife
+Kit.ClubLife.Client.PhotoAttribute = Kit.PhotoMode.Attribute
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
@@ -5720,7 +5921,7 @@ Kit.Sound.CarHum = {
 	far = 60,         -- a street's width and a little: a car is heard crossing the next junction
 }
 
--- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 27): each player's volume for three sound
+-- Player settings (phase 5q, docs/prompts/18-qol.md item 1; README section 28): each player's volume for three sound
 -- groups and reduce motion. ServerScriptService.DalbitPlayer.Settings keeps them per player in the DataStore Store
 -- (key KeyPrefix .. UserId, the value { v = Version, music, ambience, effects, reduceMotion }: each name with its first
 -- letter lower-cased) and carries them as the player attributes Client.Prefix .. name (Setting_Music and so on); a
@@ -5757,11 +5958,11 @@ Kit.Settings = {
 		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
 			.. "..#######..,.#########.,.##.###.##.,....###....",
 		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
-		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons): EdgeSelf is its name there; EdgeStaff the
-		-- STAFF disc's, which only staff have (the player attribute StaffAttribute, Kit.Atmosphere.Staff); every other
-		-- disc there every player has
+		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeSelf is its
+		-- name there; EdgeStaff the STAFF disc's (SkyPanel's), which only staff have (the player attribute
+		-- StaffAttribute, Kit.Atmosphere.Staff); the discs after the gear in the list don't move it
 		EdgeSelf = "Settings",
-		EdgeStaff = "Staff",
+		EdgeStaff = Kit.Atmosphere.Panel.EdgeName,
 		StaffAttribute = Kit.Atmosphere.Staff.attribute,
 		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
 		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
@@ -6107,10 +6308,10 @@ Kit.Npc = {
 	WallaFull = 0.5,            -- the share of a zone's seats taken at which its walla is full: a busy room, not packed
 	WallaModel = "Sound.Sound_%s", -- a walla zone's model under the Building (Build's Systems.Sound names)
 	WallaAttribute = "WallaLevel", -- the attribute 5d's walla reads
-	-- the uniforms' Part garments (studio/npc/Garments.luau, the user's round 4, Q14: the apron, the chef coat's front
-	-- and the waistcoat), dressed by HouseLooks.build: the cloth's material, then each piece's colour as a Palette
-	-- entry (a cloth piece takes the entry's colour in Cloth, a button the entry's material and colour). Their sizes
-	-- are Garments' fractions of the rig's own parts.
+	-- the Part garments (studio/npc/Garments.luau: the uniforms' apron, chef coat front and waistcoat, the user's round
+	-- 4, Q14; the club looks' harness, 5q), dressed by HouseLooks.build and ClubLooks.build: the cloth's material, then
+	-- each piece's colour as a Palette entry (a cloth piece takes the entry's colour in Cloth; a button, a harness strap
+	-- and its ring the entry's material and colour). Their sizes are Garments' fractions of the rig's own parts.
 	Garments = {
 		Cloth = M.Fabric,              -- cloth reads as cloth, whatever finish the colour's Palette entry has
 		Apron = Kit.Palette.Charcoal,  -- HWA front of house's long apron (round 2): charcoal over the black uniform
@@ -6118,6 +6319,21 @@ Kit.Npc = {
 		ChefButton = Kit.Palette.Hood, -- the chef coat's buttons: matte black on the white
 		Waistcoat = Kit.Palette.Black, -- UMBRA's bartender's black waistcoat (round 2)
 		WaistcoatButton = Kit.Palette.Gold, -- its buttons: UMBRA's gold detailing
+		Harness = Kit.Palette.Hood, -- the club looks' harness straps: matte black
+		HarnessRing = Kit.Palette.Stainless, -- the harness's chest ring: brushed steel
+		-- the harness's fit, as fractions of UpperTorso (Garments.harness): heights from its bottom, widths of its width,
+		-- depths of its depth
+		HarnessFit = {
+			Strap = 0.06,     -- every strap's width
+			Standoff = 0.03,  -- each piece off the body it lies on: tight to the top under it
+			Band = 0.3,       -- the band's centre, under the chest
+			BandWidth = 0.86, -- the band round the waist: narrower than the shoulders' box
+			BandDepth = 0.86, -- and shallower than the chest's
+			StrapX = 0.3,     -- the shoulder straps each side of the centre: on the trapezius, out from the neck
+			Shoulder = 0.86,  -- where the straps cross the shoulder's top, below the part's top (the neck's base)
+			Chest = 0.66,     -- the chest strap's centre
+			Ring = 0.12,      -- the ring's width
+		},
 	},
 	-- published to every client (ReplicatedStorage.DalbitHouse's attributes)
 	Client = {
@@ -6131,6 +6347,9 @@ Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
+Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
+Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
@@ -6226,38 +6445,6 @@ Kit.Streets = {
 	GuestMax = 12,              -- the house's leaving guests on the street at once (StreetGuests): two or three parties;
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
-}
-
--- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
--- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
--- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
--- of six shows one "Sit", on the seat the player is nearest.
-Kit.Seats = {
-	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
-	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
-	-- whose "Seat" parts are plain Parts) has no Seat
-	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
-	Name = "SitPrompt",         -- the prompt's name in its seat
-	ActionText = "Sit",
-	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
-	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
-	-- are reached from the aisle, while the next table's stay out of reach
-	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
-	-- the prompt shows without a clear line from the camera: a seat at a table or in a booth is often behind the table
-	-- top or the booth's arm, and the short Distance keeps it to the seats around the player (the lift call's prompt
-	-- does the same)
-	LineOfSight = false,
-	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
-	-- sees its character, which the server sees a moment late, about a running stride
-	Reach = 4,
-	-- seconds between checks of every prompt against Claims (it has no change signal; an Occupant change shows at
-	-- once): a reservation hides its seats' prompts within this, and a press in between is refused by the server's
-	-- re-check
-	Tick = 0.5,
-	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
-	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
-	-- the way does not hide a bench's open end
-	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
 }
 
 -- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
@@ -6368,5 +6555,100 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 -- Brightness times the wake (0 by day). Range: the engine's most.
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
+
+-- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
+-- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
+-- the default ProximityPrompt look and its default Exclusivity (one prompt per key at a time, the nearest), so a table
+-- of six shows one "Sit", on the seat the player is nearest.
+Kit.Seats = {
+	-- the Workspace paths whose Seats get a prompt: the Building, the ground district and the Sky Garden (the paths the
+	-- lift floors' lobbies resolve under, Kit.Lifts.Floors); the rest of DalbitContext (the towers, the air taxis,
+	-- whose "Seat" parts are plain Parts) has no Seat
+	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
+	Name = "SitPrompt",         -- the prompt's name in its seat
+	ActionText = "Sit",
+	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
+	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
+	-- are reached from the aisle, while the next table's stay out of reach
+	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
+	-- the prompt needs a clear line from the camera to it, so one through a wall (the next room's seat, a few studs
+	-- off) is not shown. It sits on an Attachment in the seat (PointName) PromptHeight above the seat's top, so the
+	-- seat's own chair back, table top or booth arm does not block the line; the server checks the line again on a
+	-- press (SeatPrompt.ignore: the bodies and the seat's own furniture are left out)
+	LineOfSight = true,
+	PointName = "SitPromptPoint", -- the Attachment's name in its seat
+	PromptHeight = Plan.AVATAR_H / 4, -- studs above the seat's top: about a seated chest
+	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
+	-- sees its character, which the server sees a moment late, about a running stride
+	Reach = 4,
+	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
+	-- sooner is ignored)
+	Tick = 0.5,
+	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
+	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
+	-- the way does not hide a bench's open end
+	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
+}
+
+-- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
+-- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
+-- short title for its pick chip (TrackTitles, by key, every track a staff zone may play), the crowd levels in order
+-- with where the level is kept (Kit.Npc.Crowd), the event's values and the banner's limit
+do
+	local P, M = Kit.Atmosphere.Panel, Kit.Sound.Staff
+	P.MusicZones = table.concat(M.zones, ",")
+	local labels, titles = {}, {}
+	for i, zone in M.zones do
+		labels[i] = M.labels[zone]
+		for _, list in { Kit.Sound.Playlists[zone], Kit.Sound.Party[zone] or {} } do
+			for _, key in list do
+				titles[key] = Kit.trackTitle(key)
+			end
+		end
+	end
+	P.MusicLabels = table.concat(labels, ",")
+	P.TrackTitles = titles
+	P.MusicSkip, P.MusicPause, P.MusicResume, P.MusicPick = M.verbs.skip, M.verbs.pause, M.verbs.resume, M.verbs.pick
+	-- the crowd's levels, quietest first; every Kit.Npc.CrowdScale key, once
+	local levels = { "Low", "Normal", "Busy" }
+	local count = 0
+	for level in Kit.Npc.CrowdScale do
+		count += 1
+		assert(table.find(levels, level), "Kit.Atmosphere.Panel: crowd level " .. level .. " is not in the panel's order")
+	end
+	assert(count == #levels, "Kit.Atmosphere.Panel: a crowd level in the panel's order is not in Kit.Npc.CrowdScale")
+	P.CrowdLevels = table.concat(levels, ",")
+	P.CrowdFolder, P.CrowdName, P.CrowdAttribute = Kit.Npc.Crowd.folder, Kit.Npc.Crowd.name, Kit.Npc.Crowd.attribute
+	local E = Kit.Atmosphere.Event
+	assert(Kit.Npc.CrowdScale[E.crowd], "Kit.Atmosphere.Event.crowd: not a crowd level")
+	assert(table.find(Kit.Atmosphere.Jumps, E.sky), "Kit.Atmosphere.Event.sky: not a jump")
+	P.EventOn, P.EventOff = E.on, E.off
+	P.BannerMax = Kit.Atmosphere.Banner.Max
+	-- the banner's scale by the viewport's height: the panel's
+	for _, name in { "ReferenceHeight", "MinScale", "MaxScale", "DisplayOrder" } do
+		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
+	end
+end
+-- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/Loading.client.luau): the 달빛 DALBIT wordmark
+-- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
+-- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
+-- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
+-- of the screen, which is the viewport, so the wordmark scales with it on every device as the house HUDs' UIScale
+-- does.
+Kit.Loading = {
+	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
+	Latin = "DALBIT",   -- its line below
+	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
+	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
+	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
+	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
+	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
+	KoreanShare = 0.58, -- 달빛's line, a share of the box's height: the larger line, as on the house's signs
+	LatinShare = 0.3,   -- DALBIT's line under it; the rest of the box is the gap between them
+}
+-- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
+-- above them (SkyPanel), so nothing the house draws shows over the loading screen.
+Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
 return Kit

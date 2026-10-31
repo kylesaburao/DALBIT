@@ -1,14 +1,13 @@
--- The player's settings panel (phase 5q, README section 27), on each client: a gear disc on the screen's right edge
+-- The player's settings panel (phase 5q, README section 28), on each client: a gear disc on the screen's right edge
 -- opens a panel to its left: the heading SETTINGS, a slider per volume (MUSIC, AMBIENCE, EFFECTS: drag or tap anywhere
--- along it, by mouse or touch, snapping to Step; its LED fill and its percent show the value) and a chip per switch
--- (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
+-- along it, by mouse or touch, snapping to Step; its LED fill and its percent, as "100%", show the value) and a chip
+-- per switch (REDUCE MOTION, lit while on). The gear toggles the panel and its ring lights while it is open.
 -- Place: the dance HUD's disc form (Kit.ClubLife.Client's sizes), at its step among the right-edge discs this player
--- has (Kit.Display.EdgeButtons upward from the dance disc's spot at the edge's middle: the STAFF disc only for staff,
--- the player attribute StaffAttribute; SettingsRules.edgeStep and gear), so it stands over the others, clear of the
--- lift HUD on the left; on a screen too short for that step, one column further in at the top. The panel stands
--- beside it, centred on it inside the screen's margins, and scrolls when the screen is shorter than it, so on a phone
--- every control stays in reach. Everything at the house HUDs' scale (its share of ReferenceHeight by the viewport's
--- height).
+-- has (Kit.Display.EdgeButtons upward from the edge's middle: the STAFF disc only for staff, the player attribute
+-- StaffAttribute; EdgeSlot.place): first in the list, so lowest in the column, one step under the edge's middle,
+-- clear of the lift HUD on the left. The panel stands beside it, centred on it inside the screen's margins, and scrolls when the screen is
+-- shorter than it, so on a phone every control stays in reach. Everything at the house HUDs' scale (its share of
+-- ReferenceHeight by the viewport's height).
 -- Values and sizes: ReplicatedStorage.DalbitPlayer.Config.Settings (Kit.Settings.Client); the look:
 -- ReplicatedStorage.DalbitDisplay (Kit.Display): black glass, LED type, flush buttons with thin rings, the active
 -- option lit; the gear in Kit.Display's dots.
@@ -25,6 +24,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local folder = script.Parent
 local SettingsRules = require(folder:WaitForChild("SettingsRules"))
+local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
 local settings = folder:WaitForChild("Config"):WaitForChild("Settings")
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
 local function cfg(name: string): any
@@ -33,7 +33,7 @@ end
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
-local P = setmetatable({}, { -- the sizes, read by name for SettingsRules' layout
+local P = setmetatable({}, { -- the sizes, read by name for SettingsRules' and EdgeSlot's layout
 	__index = function(_, name)
 		return cfg(name)
 	end,
@@ -51,8 +51,7 @@ local ringColor, ringAlpha, ringLit = kit("Ring"), kit("RingTransparency"), kit(
 local edgeColor, edgeAlpha = kit("GlassEdge"), kit("GlassEdgeTransparency")
 local buttonColor, buttonAlpha = kit("Button"), kit("ButtonTransparency")
 local stroke: number = kit("RingWidth")
-local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word
-local DIGITS = Font.new(kit("Font"), Enum.FontWeight[kit("FontWeight")]) -- the percents, in the LED dots
+local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word and figure: the house's one face
 local ROUND = UDim.new(0.5, 0) -- a full round: discs, pills and rails
 
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
@@ -247,7 +246,7 @@ local function slider(name: string)
 	local l = text(row, tracked(SettingsRules.label(name)), labelText, FONT)
 	l.Size = UDim2.fromScale(SPLIT, 1)
 	l.TextXAlignment = Enum.TextXAlignment.Left
-	local readout = text(row, "", labelText, DIGITS)
+	local readout = text(row, "", labelText, FONT)
 	readout.Size = UDim2.fromScale(1 - SPLIT, 1)
 	readout.Position = UDim2.fromScale(SPLIT, 0)
 	readout.TextXAlignment = Enum.TextXAlignment.Right
@@ -277,7 +276,7 @@ local function slider(name: string)
 
 	shows[name] = function(v: number)
 		fill.Size = UDim2.fromScale(SettingsRules.share(rules, v), 1)
-		readout.Text = tostring(SettingsRules.percent(rules, v))
+		readout.Text = string.format("%d%%", SettingsRules.percent(rules, v))
 	end
 
 	local dragging: InputObject? = nil -- the touch or the mouse button dragging it
@@ -361,15 +360,15 @@ end)
 -- ---------------------------------------------------------------- the layout
 local EDGE: string = kit("EdgeButtons")
 local SELF: string, STAFF_DISC: string, STAFF: string = cfg("EdgeSelf"), cfg("EdgeStaff"), cfg("StaffAttribute")
-local function has(name: string): boolean
-	return name ~= STAFF_DISC or player:GetAttribute(STAFF) == true
-end
+local has = {} -- EdgeSlot's: the STAFF disc only for staff, every other disc for everyone
 
 local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(camera and camera.ViewportSize.Y or cfg("ReferenceHeight"), P)
-	local right, centre, size = SettingsRules.gear(screen.X, screen.Y, SettingsRules.edgeStep(EDGE, SELF, has), s, P)
+	has[STAFF_DISC] = player:GetAttribute(STAFF) == true
+	local slot = EdgeSlot.place(EDGE, SELF, has, screen.Y, s, P) :: EdgeSlot.Slot
+	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
 	-- the list as tall as its content and its padding, at most the screen less its margins

@@ -1,6 +1,6 @@
--- The player settings' rules (phase 5q; Kit.Settings, README section 27): pure Luau on plain values, shared by the
+-- The player settings' rules (phase 5q; Kit.Settings, README section 28): pure Luau on plain values, shared by the
 -- server (ServerScriptService.DalbitPlayer.Settings: what a change may be, what the store holds) and the panel
--- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the gear and the panel stand),
+-- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear),
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server.
@@ -117,38 +117,10 @@ function SettingsRules.scale(viewH: number, p): number
 	return math.clamp(viewH / p.ReferenceHeight, p.MinScale, p.MaxScale)
 end
 
--- The gear's step on the right edge: its index among the discs this player has in `edge` (Kit.Display.EdgeButtons,
--- comma-separated, upward from the dance disc's spot), counting `self` and every disc `has` names as had.
-function SettingsRules.edgeStep(edge: string, self: string, has: (string) -> boolean): number
-	local step = 0
-	for _, name in string.split(edge, ",") do
-		if name == self then
-			return step + 1
-		elseif has(name) then
-			step += 1
-		end
-	end
-	error("SettingsRules.edgeStep: " .. self .. " is not in " .. edge)
-end
-
--- The gear disc in px of a screen screenW wide and screenH tall under the topbar's inset, at the HUD scale `s`: its
--- right edge, its centre's height and its diameter. The dance HUD's form: ButtonSize across, ScreenMargin in from the
--- right edge, its centre `step` times ButtonSize + ButtonGap above the screen's middle (the dance disc's spot). Where
--- that is above the screen (a short screen), it stands one column (ButtonSize + ButtonGap) further in, ScreenMargin
--- under the top, beside the discs it would cover, so it stays in reach.
-function SettingsRules.gear(screenW: number, screenH: number, step: number, s: number, p): (number, number, number)
-	local size, pitch = p.ButtonSize * s, (p.ButtonSize + p.ButtonGap) * s
-	local right, centre = screenW - p.ScreenMargin * s, screenH / 2 - step * pitch
-	local highest = p.ScreenMargin * s + size / 2
-	if centre < highest then
-		return right - pitch, highest, size
-	end
-	return right, centre, size
-end
-
--- The panel beside the gear (px, as gear's): its right edge ButtonGap left of the gear, its height its content's
--- (contentH) at most the screen's less ScreenMargin over and under it, and its top centred on the gear, moved to stay
--- inside those margins.
+-- The panel beside the gear, in px from the screen's top left under the topbar's inset (the gear's right edge, its
+-- centre's height and its diameter, from EdgeSlot.place, at the HUD scale `s`): its right edge ButtonGap left of the
+-- gear, its height its content's (contentH) at most the screen's less ScreenMargin over and under it, and its top
+-- centred on the gear, moved to stay inside those margins.
 function SettingsRules.panel(gearRight: number, gearCentre: number, size: number, contentH: number, screenH: number,
 	s: number, p): (number, number, number)
 	local margin = p.ScreenMargin * s
