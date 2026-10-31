@@ -511,7 +511,7 @@ end
 -- Bank's call panel on floor (callPanel in the header; Kit.Lifts.CallPanel) on a landing wall's face (the plane u =
 -- face across axis, facing out into the hall), centred at v = y, its buttons at CallPanel.z over the floor z, a button
 -- per way in ways (top to bottom, waysAt's). Returns { part (the faceplate), buttons = { [way] = button }, prompts =
--- { [way] = ProximityPrompt }, prompt (the first way's), led (the LED window's screen) }.
+-- { [way] = ProximityPrompt }, led (the LED window's screen) }.
 local function callPanel(m: Instance, axis: string, face: number, out: number, y: number, z: number, ways: { number },
 	bank: string, floor: string)
 	local cp, led, b = L.CallPanel, L.CallPanel.led, L.Button
@@ -570,7 +570,7 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 		local number = label(row, "Number", led.number[1], led.number[2] - led.number[1], 0, 1, FACE, "")
 		number.TextXAlignment = Enum.TextXAlignment.Left
 	end
-	return { part = panel, buttons = buttons, prompts = prompts, prompt = prompts[ways[1]], led = screen }
+	return { part = panel, buttons = buttons, prompts = prompts, led = screen }
 end
 
 -- ---------------------------------------------------------------- the passenger lifts

@@ -244,7 +244,6 @@ check("the call panels: tagged, banked, a prompt per way with its own keys, the 
 			keys[k] = true
 			assert(prompt.Parent.Name == "Prompt_" .. L.Ways[way], where .. ": its attachment")
 		end
-		assert(p.prompt == p.prompts[c.ways[1]], where .. ": prompt, the first way's (the old Lifts' field)")
 	end
 end)
 
