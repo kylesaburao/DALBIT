@@ -66,3 +66,8 @@ against them in its offline tests.
    mid-plate, Kitchen.unclaim(k, ticket) gives the job back to the pass and clears the mark.
    The MENU panel's open orders show CHEF'S PLATE from the claim until served. FoodBus.kitchen
    is the live Kitchen; Kit.Food.Kitchen's classes' plate seconds are the pass's timings.
+14. The service car's 181 stop (builder3, branch 22-builder3, to main in 6b1 turn 3): add
+   "181" to Kit.Lifts.Service.Floors with door face west and build its landing with
+   LiftBuild's service landing; the car's west gate (151's) serves it. The doors rise into
+   the head: the landing needs 1.9 of wall on one side and 0.9 on the other and headroom over
+   the opening. 181's core is Core.floor with the same SVC_DOOR_MAIN span, so it matches 151.
