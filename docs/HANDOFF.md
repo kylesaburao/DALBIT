@@ -18,7 +18,7 @@ place's `Workspace.README`.
   out and detailed (the main floor, HWA's bars, rooms and lounge, the ECLIPSE
   club and the UMBRA speakeasy); the context (a ring of signature towers,
   Dalbit's own tower, air taxis); lighting, zoned sound, the sky's day cycle
-  and weather (5d); ECLIPSE's life (12 NPC dancers and Hina the NPC DJ, the
+  and weather (5d); ECLIPSE's life (16 NPC dancers and Hina the NPC DJ, the
   dance HUD; published). Every linear member meets flush (5j).
 - Live since 2026-10-30: 5o (the ground city, the lifts and the Sky Garden;
   in DALBIT from main 5820ad6, 147,590 parts of the 250,000 cap), awaiting

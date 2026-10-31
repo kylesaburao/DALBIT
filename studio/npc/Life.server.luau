@@ -180,7 +180,7 @@ local servers = {} -- the servers' records, once built
 local q = Service.new()
 local pop = Population.new(os.clock())
 local nextId = 0
-local lookInUse = {} -- customer look index -> true while an NPC wears it
+local lookUses = {} -- customer look index -> how many NPCs wear it now (HouseRules.takeLook)
 local held = {} -- swing door -> true while this script holds it open
 local visitOpen, visitGroup = {}, {} -- the tables a player sits at (HouseRules.visits), and each visit key's group
 local host = { m = Staff.newHost(os.clock()), npc = nil, greeting = nil }
@@ -280,9 +280,9 @@ local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
 
 -- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
 -- it, facing it unless toward says otherwise; floor: a key of Kit.Lifts.Floors
--- the core's north face along the service lift east of its lower door: the servers' stations there stand off the
--- pickup in front of the door
-local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.SVC_LIFT[3], Plan.CORE[4] }
+-- the core's north face east of the service lift's lower door, to half an aisle short of the fire stair's door (the
+-- core's blank wall between them): the servers' stations there stand off the pickup in front of the service door
+local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.FIRE_DOOR_LOWER[1] - C.AisleGap, Plan.CORE[4] }
 local serviceDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 local POSTS = {
 	HostDesk = { rect = Plan.HOST_DESK, side = "S", gap = C.CounterGap, toward = greetAt, floor = MAIN },
@@ -848,7 +848,8 @@ local function despawn(m)
 		m.npc.model:Destroy()
 	end
 	if m.lookIndex then
-		lookInUse[m.lookIndex] = nil
+		local left = (m.lookUse[m.lookIndex] or 0) - 1
+		m.lookUse[m.lookIndex] = if left > 0 then left else nil
 		m.lookIndex = nil
 	end
 end
@@ -897,13 +898,25 @@ local function newParty(a, now)
 	nextId += 1
 	local p = Machine.new(nextId, a.size, a.itinerary, now, C)
 	p.members, p.epoch = {}, 0
+	-- the looks worn in the party's first venue now: a look worn again goes to another venue while one is left
+	local near = {}
+	for _, other in parties do
+		if other.state ~= "Gone" and Machine.venue(other) == a.itinerary[1] then
+			for _, m in other.members do
+				if m.lookIndex and not m.dead then
+					near[m.lookIndex] = 1
+				end
+			end
+		end
+	end
 	for i = 1, a.size do
-		local k = HouseRules.takeLook(#HouseLooks.CUSTOMERS, lookInUse, rng)
+		local k = HouseRules.takeLook(#HouseLooks.CUSTOMERS, lookUses, rng, near)
 		if k then
-			lookInUse[k] = true
+			lookUses[k] = (lookUses[k] or 0) + 1
+			near[k] = 1
 		end
 		local look = k and HouseLooks.CUSTOMERS[k]
-		table.insert(p.members, { party = p, look = look, lookIndex = k,
+		table.insert(p.members, { party = p, look = look, lookIndex = k, lookUse = lookUses,
 			name = if look then look.name else "Guest" .. nextId .. "_" .. i })
 	end
 	partySet[p] = true
@@ -1612,11 +1625,19 @@ local function staffMain(r, look)
 end
 
 local function spawnStaff()
-	local counts, seen, worn = {}, {}, {}
+	local counts, seen = {}, {}
 	for _, e in C.Staff do
 		counts[e.post] = (counts[e.post] or 0) + 1
 	end
-	for _, e in C.Staff do
+	-- each uniform's looks in roster order, worn again past the last by the staff furthest from its wearers
+	local lookOf = HouseRules.staffLooks(C.Staff, function(key)
+		local pool = HouseLooks.STAFF[key]
+		return if pool then #pool else 0
+	end, function(e)
+		local spec = POSTS[e.post]
+		return { post = e.post, floor = spec and spec.floor }
+	end)
+	for idx, e in C.Staff do
 		local spec = POSTS[e.post]
 		if not spec then
 			warn("Life: no post " .. tostring(e.post) .. " for " .. tostring(e.name))
@@ -1624,10 +1645,8 @@ local function spawnStaff()
 		end
 		seen[e.post] = (seen[e.post] or 0) + 1
 		local post = place(spec, seen[e.post], counts[e.post])
-		-- the k-th in a uniform wears its k-th look, round again past the last
-		worn[e.look] = (worn[e.look] or 0) + 1
-		local pool = HouseLooks.STAFF[e.look]
-		local look = if pool and #pool > 0 then pool[(worn[e.look] - 1) % #pool + 1] else nil
+		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
+		local look = if pool and k then pool[k] else nil
 		local r = { name = e.name, entry = e, post = post }
 		table.insert(staff, r)
 		task.spawn(staffMain, r, look)

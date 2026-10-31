@@ -299,6 +299,11 @@ test("want: a body within inRadius, kept to outRadius, none beyond", function()
 	eq(next(StreetStream.want(walkers, {}, { [1] = true }, 200, 300)), nil, "no players, no bodies")
 end)
 
+test("looks: a route's walkers fit in the street pool, so the k-th-look rule puts no twins on one route", function()
+	eq(#ROUTES * DistrictPlan.WALK.per_route, 32, "walkers: 8 routes of 4 (brief 14 §5 item 8)")
+	truthy(DistrictPlan.WALK.per_route <= #StreetLookData.PEDESTRIANS, "a route holds more walkers than there are looks")
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then

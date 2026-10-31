@@ -93,9 +93,9 @@ local CFG = {
 	},
 	FreeTablesFloor = 2,
 	SeatSlack = 2,
-	Cap = 36,
+	Cap = 47,
 	ThinPerPlayer = 1,
-	ThinFloor = 12,
+	ThinFloor = 16,
 	SeatsPerPlayer = 6,
 	ArrivalGap = { 20, 40 },
 	RetryGap = 5,
@@ -357,13 +357,17 @@ end)
 
 -- ---------------------------------------------------------------- Population
 test("Population: the ceiling thins one per player to the floor, under the seat reserve", function()
-	eq(Population.customersMax(0, 400, CFG), 36)
-	eq(Population.customersMax(10, 400, CFG), 26, "ten players: 26")
-	eq(Population.customersMax(24, 400, CFG), 12, "24 players: the floor of 12")
-	eq(Population.customersMax(40, 400, CFG), 12, "never under the floor while seats allow")
-	eq(Population.customersMax(10, 90, CFG), 26, "90 seats, ten players: thinning bites first (30 by seats)")
-	eq(Population.customersMax(14, 100, CFG), 16, "100 seats, 14 players: the seat reserve bites (22 by thinning)")
+	eq(Population.customersMax(0, 400, CFG), 47)
+	eq(Population.customersMax(10, 400, CFG), 37, "ten players: 37")
+	eq(Population.customersMax(31, 400, CFG), 16, "31 players: the floor of 16")
+	eq(Population.customersMax(40, 400, CFG), 16, "never under the floor while seats allow")
+	eq(Population.customersMax(10, 100, CFG), 37, "100 seats, ten players: thinning bites first (40 by seats)")
+	eq(Population.customersMax(14, 100, CFG), 16, "100 seats, 14 players: the seat reserve bites (33 by thinning)")
 	eq(Population.customersMax(20, 90, CFG), 0, "never negative")
+	-- the house's customer seats (Kit.Npc.Zones and Strays, counted on the mock build): the reserve stays above the
+	-- floor until past 94 players
+	eq(Population.customersMax(94, 585, CFG), 16, "585 seats, 94 players: still the floor (21 by seats)")
+	eq(Population.customersMax(95, 585, CFG), 15, "95 players: the seat reserve bites")
 	local t = Population.itinerary("Hwa>Umbra")
 	eq(#t, 2)
 	eq(t[2], "Umbra")
@@ -379,10 +383,10 @@ test("Population: arrivals keep their gap and respect room and seating", functio
 	truthy(a, "first arrival at once")
 	truthy(st.nextArrival >= 20 and st.nextArrival <= 40, "next within the gap")
 	eq(Population.arrival(st, view, 10, CFG, r), nil, "not before the gap")
-	view.customers = 35
+	view.customers = CFG.Cap - 1
 	local b = Population.arrival(st, view, 100, CFG, r)
 	truthy(b and b.size == 1, "one seat of room left: a single")
-	view.customers = 36
+	view.customers = CFG.Cap
 	eq(Population.arrival(st, view, 200, CFG, r), nil, "full")
 	eq(st.nextArrival, 200 + CFG.RetryGap, "retry soon")
 	view.customers = 0
@@ -414,7 +418,7 @@ test("Population: leavers by zone first, then the excess, furthest into the stay
 	local out = Population.leavers(ps, view, { Dining = 1 }, CFG)
 	eq(#out, 1, "one eviction, no excess")
 	eq(out[1].id, 2, "the Dining party furthest into its stay")
-	view.customers = 40 -- 4 over the cap
+	view.customers = CFG.Cap + 4 -- 4 over the cap
 	out = Population.leavers(ps, view, {}, CFG)
 	eq(out[1].id, 2, "excess: furthest into the stay first")
 	eq(out[2].id, 1, "until the excess is covered")
@@ -501,19 +505,19 @@ test("Population: parties already going count against what is asked, so no repea
 		party(2, 4, "Stay", 20, "Dining"),
 		party(3, 4, "Stay", 30, "Rooms"),
 	}
-	local view = { players = 1, customers = 36, seats = 400, canSeat = function()
+	local view = { players = 1, customers = CFG.Cap, seats = 400, canSeat = function()
 		return true
 	end, zoneOf = function(p)
 		return p.zone
 	end }
-	-- one player: the ceiling is 35, one over; the zone is one table short
+	-- one player: the ceiling is one under Cap, one over; the zone is one table short
 	eq(#Population.leavers(ps, view, { Dining = 1 }, CFG), 0, "the paying party covers both: nobody else goes")
 	ps[1].state = "Leave" -- paid: its table is free again, but its guests are still in the house
 	eq(#Population.leavers(ps, view, {}, CFG), 0, "its guests still cover the excess while it walks out")
 	local out = Population.leavers(ps, view, { Dining = 1 }, CFG)
 	eq(#out, 1, "a zone still short after it paid sends one more")
 	eq(out[1].id, 2)
-	view.customers = 41 -- six over: the leaving pair covers two, so four more guests go
+	view.customers = CFG.Cap + 5 -- six over: the leaving pair covers two, so four more guests go
 	out = Population.leavers(ps, view, {}, CFG)
 	eq(#out, 1, "one party of four covers the rest")
 end)
