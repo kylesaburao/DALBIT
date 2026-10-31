@@ -1001,13 +1001,12 @@ function Circulation.lobby(f, level, at)
 		if piece.name == "bench" then
 			hallBench(m, clad(r), piece.face == "E" and "W" or "E", zF, FACING[piece.face])
 		elseif piece.name == "console" then
-			-- its back at the cladding's face: LH.CONSOLE_D deep, its front on the plan's line
-			local q = { r[1], r[4] - LH.CLAD_D - LH.CONSOLE_D, r[3], r[4] - LH.CLAD_D }
-			assert(math.abs(q[2] - r[2]) < D.COPLANAR_TOL, "Circulation.lobby: the console's front left the plan's line")
+			-- its full plan rect, back to the wall's face (the cladding stops for it, Core.floor)
 			local zTop = zF + D.CONSOLE_Z
-			hallConsole(m, q, zF, zTop)
-			-- the moon jar on the top's middle, under the floor number plate (and, on the MoonFloors, the moon)
-			local cx, cy = (q[1] + q[3]) / 2, (q[2] + q[4]) / 2
+			hallConsole(m, r, zF, zTop)
+			-- the moon jar on the middle of the top in front of the hanji panel's frame (CLAD_D deep), under the floor
+			-- number plate (and, on the MoonFloors, the moon)
+			local cx, cy = (r[1] + r[3]) / 2, (r[2] + r[4] - LH.CLAD_D) / 2
 			zJar = moonJar(m, cx, cy, zTop)
 			LH.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
 		else
