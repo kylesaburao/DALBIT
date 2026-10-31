@@ -722,8 +722,11 @@ ECLIPSE (club)    Under the portal and east wing, top two thirds (north of
                   LED wall of white panels (CLUB_LED_WALL); a detailed
                   speaker stack (cabinets, grilles, woofer cones) closing
                   each end so guests cannot walk behind, a blue laser
-                  emitter on top of each (CLUB_LASERS), and a haze machine
-                  between each stack and the console (CLUB_HAZE).
+                  emitter on top of each (CLUB_LASERS); a haze machine
+                  between the north stack and the console (CLUB_HAZE) and
+                  one on the club floor in front of the south stack
+                  (CLUB_HAZE_FLOOR), so the south gap between that stack and
+                  the console is the B2B DJs' way into the booth.
                   Round the pit, the club's round forms (section 8):
                   high-tops (CLUB_HIGHTOPS) with polished black tops and
                   brass footrings, six with counter stools (three
@@ -3741,7 +3744,6 @@ Overlay       The house UI kit (Kit.Display, English only), every text
               LabelTextSize, as the other discs', and Disabled in a car. A
               tap or click on empty screen hides or shows the overlay for a
               clean shot; the mouse pointer shows only with it.
-]==]
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
@@ -3811,9 +3813,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked, leaving the club) closes its panel. EVENTS has its
-              slot (Kit.Events.EdgeSelf) before its client exists, so the
-              column keeps its place at the top.
+              (STAFF revoked, leaving the club) closes its panel. EVENTS
+              (section 30) is always present, at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
@@ -3836,9 +3837,78 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               drops and under Strobe, the strobes stay dark (under Strobe a
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
-              crossfades the wash's colour instead of cutting it.
+              crossfades the wash's colour instead of cutting it. The
+              EVENTS disc's ring holds lit instead of breathing.
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
               button) toggles sprint as Shift does; a respawn turns it off.
+
+30. EVENTS (phase 5q; docs/prompts/18-qol.md §5 item 19)
+--------------------------------------------------------
+A dialog for every player: the server's event now, the next event nights
+and how this server stands. Values in Kit.Events.
+Scripts       ServerScriptService.DalbitPlayer.Events publishes
+              ReplicatedStorage.DalbitPlayer.Events (Kit.Events, one
+              attribute each). ReplicatedStorage.DalbitPlayer: EventsHud
+              (RunContext Client: the disc and the panel) and EventsRules
+              (pure Luau: the schedule, the EVENT section's words, the
+              clock, the weather, the crowd and the ring's state). Offline
+              tests: studio/player/tests/events.luau.
+Disc          EVENTS, the last of the right-edge discs (Kit.Display.
+              EdgeButtons' Events, Kit.Events.EdgeSelf), so the top of the
+              column, and always present (no EdgePresence entry). Placed by
+              EdgeSlot as the others (section 29): EdgeSlot.place with
+              EdgeSlot.shown on every rescale, EdgeSlot.watch once, at
+              AnchorPoint (1, 0.5), Position (1, -inset, 0.5, -rise) and
+              the slot's size. Its word through HudText, Secondary at
+              LabelTextSize times the HUD scale (HudText.scale), Primary
+              while the panel is open. Its ring, in Kit.Display's ring
+              roles: Lit while the panel is open; while an event is on
+              (SkySync's Event), Lit and breathing, its transparency
+              easing from RingLitTransparency to PulseDepth (0.35) and
+              back over PulsePeriod (3 s) on a sine, a looping tween that
+              never flickers; Lit and still with REDUCE MOTION on; Rest
+              otherwise.
+Open, close   The disc toggles the panel; there is no close key. It is one
+              of the edge panels (EdgeSlot.panel, section 29), so another
+              disc's panel or photo mode opening closes it.
+Panel         One glass plate in the Panel plate role (HudText.plate:
+              Glass, its GlassEdge line; CornerRadius), PanelWidth (240 px,
+              the settings panel's) wide, its right edge ButtonGap left of
+              the disc and centred on it within ScreenMargin of the
+              screen's top and bottom (SettingsRules.panel); it scrolls
+              when the screen is shorter, and its scroll bar (RingWidth,
+              Rest) is drawn only then, so no second line stands inside
+              the panel's right edge. PanelPadding inside; sections
+              SectionGap apart with an edge line across, as the STAFF
+              panel's. Every text through HudText at LabelTextSize:
+              headings and the title Primary, a row's label Secondary,
+              and every value Primary, a heading's on its right too. No
+              label is made without words.
+              EVENTS, the title.
+              EVENT: ON or OFF on the heading; while on, STARTED BY
+              AUTOMATIC (SkySync's EventLocked: the event night's own) or
+              STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
+              STAFF END IT (a value alone on its row).
+              SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
+              Cadence); then the next ScheduleCount (3) event nights, each
+              its number (NIGHT 6) and when: TONIGHT, TOMORROW or IN n
+              NIGHTS.
+              SERVER: PLAYERS (the players in this server), TIME
+              (Lighting.ClockTime as HH:MM; SkyCycle sets it, so it shows a
+              staff cue's hour), WEATHER (RAIN while RainLevel is over 0,
+              else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
+              Level, NORMAL while it is absent).
+              While open it updates every Refresh (0.5 s) and at once when
+              SkySync's Event, EventLocked or night count changes.
+Schedule      This server's own night count, the server's: SkySync's
+              NightCount (EventNights' CountAttribute: the nights the sky
+              has entered, 0 before its first dusk) and NightDark
+              (DarkAttribute: true while the sky is dark). Tonight is the
+              night under way while dark, the next one (NightCount + 1) by
+              day; an event night is one that Cadence divides, never 0. So
+              a staff hold freezes the schedule and a jump forward through
+              a dusk moves it on, as it does the event nights. The dialog
+              adds no server state.
 ]==]
