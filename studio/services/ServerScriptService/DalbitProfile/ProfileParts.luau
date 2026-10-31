@@ -15,6 +15,12 @@
 --   ProfileParts.flair(id, Kit, Catalogue)      -- a flair item's Model (not parented), anchored, its WorldPivot the
 --                                               -- house piece's pivot (Kit.Profile.FlairBase): the foot at the origin,
 --                                               -- X along the piece, Y up; nil when the item has no flair spec
+--   ProfileParts.display(id, Kit, Catalogue)    -- the item on show (Kit.Profile.Display): a Model (not parented),
+--                                               -- anchored, no collision, query or touch, its WorldPivot its base;
+--                                               -- flair as `flair` builds it, a wearable unattached at the stand-in
+--                                               -- rig's sizes (Kit.Profile.Display.Rig), its pivot under the middle
+--                                               -- of its box, the wearer's front (-Z) the pivot's front; nil when
+--                                               -- the item has no parts
 --
 -- The item's frame: a wearable's origin is its slot's anchor on the rig part (fractions of the part's size from its
 -- centre; the rig faces -Z, its right is +X); a flair piece's is the house piece's foot. Every length in a spec is in
@@ -477,6 +483,74 @@ function ProfileParts.flair(id: string, Kit, Catalogue): Model?
 		p.Parent = model
 	end
 	model.WorldPivot = CFrame.identity
+	return model
+end
+
+-- the lowest and highest points of a piece in its frame, each axis
+local function boundsOf(cf: CFrame, size: Vector3, lo: Vector3, hi: Vector3): (Vector3, Vector3)
+	for _, sx in { -1, 1 } do
+		for _, sy in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local p = cf * Vector3.new(sx * size.X / 2, sy * size.Y / 2, sz * size.Z / 2)
+				lo = Vector3.new(math.min(lo.X, p.X), math.min(lo.Y, p.Y), math.min(lo.Z, p.Z))
+				hi = Vector3.new(math.max(hi.X, p.X), math.max(hi.Y, p.Y), math.max(hi.Z, p.Z))
+			end
+		end
+	end
+	return lo, hi
+end
+
+-- on show, every part is still decor: no collision, and no query, so a case's items never stand between a player and
+-- its prompt
+local function still(model: Model)
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+		end
+	end
+end
+
+function ProfileParts.display(id: string, Kit, Catalogue): Model?
+	local spec = ProfileParts.spec(Catalogue, id)
+	if not spec then
+		return nil
+	end
+	if spec.house then
+		local model = ProfileParts.flair(id, Kit, Catalogue)
+		if model then
+			still(model)
+		end
+		return model
+	end
+	if not spec.on then
+		return nil
+	end
+	local rig = Kit.Profile.Display.Rig
+	local name, axis = spec.on, spec.unit
+	if type(spec.unit) == "table" then
+		name, axis = spec.unit[1], spec.unit[2]
+	end
+	local size = rig[name]
+	if not size then
+		return nil
+	end
+	local u = (size :: any)[axis]
+	local model = Instance.new("Model")
+	model.Name = string.format(Kit.Profile.Parts.Model, spec.slot)
+	local lo = Vector3.new(math.huge, math.huge, math.huge)
+	local hi = Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, r in ProfileParts.pieces(spec, u) do
+		local p = newPart(r, Kit)
+		p.CFrame = r.cf
+		p.Parent = model
+		lo, hi = boundsOf(r.cf, r.size, lo, hi)
+	end
+	still(model)
+	model.WorldPivot = CFrame.new((lo.X + hi.X) / 2, lo.Y, (lo.Z + hi.Z) / 2)
 	return model
 end
 

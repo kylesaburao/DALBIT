@@ -218,6 +218,11 @@ In the repo, run from the repo root:
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's and the garden's sound; ends
   `ALL PASS`. It does not run Shophouse or Traffic.
+- `python3 studio/context/tests/boutique.py` (6c1): the MOONLIGHT boutique's
+  interior (Shops' boutique) on build_mock_test's mock in the volume
+  Shophouse's marketFront gives it, its display anchors (a wall vitrine's
+  levels, a flair group's row, indexed per slot, upright) and SHOP prompts,
+  and `studio/gates/joints.luau` on it; ends `5 passed, 0 failed`.
 - `luau studio/context/tests/carmodel.luau`: CarModel against
   `district_plan.py --car-samples` and the signal schedule (36 passed).
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).

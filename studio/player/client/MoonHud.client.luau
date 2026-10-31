@@ -24,7 +24,9 @@
 --     server, a tap on one sending the gift. A tap on a dimmed dance or emote (ProfileState.openShop, from the DANCE
 --     panel or the emote wheel) opens the panel on SHOP (Kit.MoonPanel.ShopTab) with that item tapped, its row
 --     scrolled to the body's top (MoonRules.scrollTo); without a State the panel opens on EVENTS as ever, SHOP chosen
---     for when one arrives.
+--     for when one arrives. A display's prompt in the world (the boutique's vitrines and table, the 151 lift hall's
+--     vitrine: a ProximityPrompt tagged Kit.Profile.Display.PromptTag) opens SHOP the same way, at the item the
+--     prompt's Item attribute names.
 --   OWNED: the items the player may use by slot (MoonRules.owned: owned, or every sold item for STAFF), EQUIP lit on
 --     what's worn (a tap takes it off; on another item, wears it), none in a played slot (MOVE, EMOTE), a gift's
 --     ribbon line under it; NOTHING YET when empty.
@@ -55,9 +57,11 @@
 -- ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.MoonHud. Mirror of
 -- studio/player/client/MoonHud.client.luau in the project folder.
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -864,6 +868,14 @@ ProfileState.shopAsked:Connect(function(item: string?)
 		render()
 	else
 		edge.open()
+	end
+end)
+-- a display's prompt in the world (the boutique's and the 151 lift hall's vitrine, tagged ShopPromptTag): SHOP at the
+-- item its attribute ShopPromptItemAttribute names (the server sets it), or at the top without one
+ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
+	if CollectionService:HasTag(prompt, cfg("ShopPromptTag")) then
+		local item = prompt:GetAttribute(cfg("ShopPromptItemAttribute"))
+		ProfileState.openShop(if type(item) == "string" then item else nil)
 	end
 end)
 

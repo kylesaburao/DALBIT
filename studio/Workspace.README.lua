@@ -164,7 +164,22 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   a walnut-slat console with a pale stone top and a white
                   moon jar on its middle under the floor number, a walnut
                   planter with a pale stone lip and bamboo in each back
-                  corner (one on the main floor);
+                  corner on the other floors; on the main floor the
+                  console runs to the west wall, the fire door east of
+                  it, and the north-east corner holds the vitrine
+                  (6c-design decision 27, brief 25 item 6; Kit.LiftHall
+                  VITRINE_*): a dark
+                  stone plinth on a kick under a pale stone top at the
+                  console's height, and on it a glass case in a fine
+                  brass frame on its open west and south sides, lined
+                  matte black against the cladding, under a walnut cap
+                  at the lift door heads' line; inside, the top and two
+                  pale stone shelves carry six empty anchors, two a
+                  level (Kit.Profile.Display: Display Lift, Index 1 to
+                  6 from the top level's north, each with its Room),
+                  that DalbitProfile's Displays fills with the night's
+                  featured items, and a SHOP prompt at the west glass's
+                  middle opens the MOON panel's SHOP;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15). Korean modern (brief 15 item
@@ -199,6 +214,10 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   floor number, one on the directory (main and lower
                   lobbies; brief 19 item 15), one on the moon jar and
                   one on each planter.
+                  The vitrine glows on its own: a diffuser under its cap
+                  with its LiftVitrineGlow light (CaseGlow's values, no
+                  shadows) shining down through the case, standing in for
+                  the planter's spot it replaced (brief 25 answer 5).
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -685,8 +704,8 @@ HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
 Lift lobby        The core's lift lobby repeats on the lower floor, its
                   12-wide door facing south onto the stair foot, with the
                   main floor's lobby pieces (section 5) without the fire
-                  stair's plate: its console on the axis, a
-                  planter in each back corner.
+                  stair's plate and the vitrine: its console on the
+                  axis, a planter in each back corner.
 Restrooms         The lower pair fills west room 1 (x 5-36, y 40-72;
                   WEST_RESTROOM_ROOM, DECISIONS 5c2-8) inside the room's
                   walnut shell: a new walnut front on the room's line (x
@@ -1236,7 +1255,9 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   item 15), LiftVaseSpot and LiftPlanterSpot at the same; each spot's Angle and
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
-                  a LiftDownlight disc, Glow, DOWNLIGHT across); the light
+                  a LiftDownlight disc, Glow, DOWNLIGHT across; the main
+                  lobby's vitrine's LiftVitrineGlow, CaseGlow's 1 / 6, no
+                  shadows, on the diffuser under its cap); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -4069,15 +4090,28 @@ Pavilions       Each near tower's street lobby pavilion: planters with
                 trees either side of the doors, a two-seat bench, a
                 directory plate on the back wall (the tower's name over
                 LIFTS, SKY LOBBY, PARKING), a door mat.
-Shops           Six enterable interiors: a convenience store, a tea shop,
-                a noodle bar, a flower shop, a bookshop and a phone
-                repair, each with a keeper's spot behind its counter
+Shops           Seven enterable interiors: a convenience store, a tea shop,
+                a noodle bar, a flower shop, a bookshop, a phone repair
+                and the MOONLIGHT boutique, each with a keeper's spot
+                behind its counter
                 (DistrictPlan.KEEPERS, for 5o-peds' shopkeepers), a lit
                 cove, ceiling services on a grid (sprinklers, detectors,
                 speakers, diffusers), a tiled splashback or slats behind
                 the counter, a door mat and goods two packs a cell; the
-                noodle bar's hood matte black (Palette.Hood). The other
-                shopfronts glazed and lit inside, not enterable.
+                noodle bar's hood matte black (Palette.Hood). The
+                boutique (6c-design decision 27; DistrictPlan.BOUTIQUE,
+                Shops' boutique) is the sunken market unit nearest the G
+                hall door, lit fascia 달빛 over MOONLIGHT BOUTIQUE: a
+                black-glass and brass interior with six lit wall vitrines
+                (PIN, NECK, HEAD on the north wall, FACE, POCKET, HAND on
+                the west), the long low display table running north-south
+                with the table flair in a row (PLATE, CUP, TONGS,
+                CHOPSTICKS from the south), two try-on mirrors, the
+                clerk's counter in the south-west corner and a brass
+                wordmark; its item places are empty anchors
+                (Kit.Profile.Display) that DalbitProfile's Displays fills,
+                and each vitrine and flair group has a SHOP prompt. The
+                other shopfronts glazed and lit inside, not enterable.
 G hall          The concourse in HWA's language: walnut panelling with
                 skirting and crown up to the brass line, coves and ceiling
                 services in the coffers, stone slab paving with a dark-
@@ -4633,6 +4667,22 @@ and flair     or HAND item is built from Parts (built-in materials) and
               the house piece; a cup's Liquid filled by the house's pour).
               Offline tests: ServerScriptService/DalbitProfile/tests/
               parts.luau.
+Items on show Decision 27. Empty Attachments tagged
+              Kit.Profile.Display.AnchorTag mark where items stand: the
+              boutique's (Shops' boutique: each wall vitrine's levels, each
+              flair group's tray, by Slot and Index) and the 151 lift hall
+              vitrine's six (Circulation's vitrine, by Index). The server's
+              Displays (ServerScriptService.DalbitProfile) builds each
+              item unattached (ProfileParts.display), anchored, pivoted on
+              its anchor and scaled down to its anchor's Room when bigger:
+              a boutique slot's priced items in catalogue order, and the
+              vitrine's six featured items of the UTC day
+              (DisplayRules.featured, the DAILY rule's day, so every server
+              shows the same six; SkySync's NightCount is per server). The
+              prompts tagged PromptTag (SHOP) open the MOON panel's SHOP at
+              their item (MoonHud, ProfileState.openShop). Offline tests:
+              ReplicatedStorage/DalbitProfile/tests/display.luau,
+              studio/context/tests/boutique.py.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               CardAspect (4:3) tall: the stars without a group by name, then
               each group's members as a set under its name and how many are
