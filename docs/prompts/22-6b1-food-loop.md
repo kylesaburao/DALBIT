@@ -153,3 +153,16 @@ both rec; 6b2 goes to design1 in brief 23)
     - Gift orders: builder2 owns the menu's SEND chip, the ticket and the FROM <NAME> card, in the B3
       panel pass. 6c owns the rule through FoodBus.setGiftRule; gifts stay off until the rule is
       registered, and a GiftDelivered event goes to 6c.
+14. Food part budget (the user, 2026-10-31, against the director's rec of client-side detail: "Keep
+    detail, accept risk"): food keeps builder2's detail pass, with a fully set 6-top at about
+    1,750 parts, built the same everywhere. A full house may pass the 250,000 part cap; the user
+    accepts that risk. builder2's fixes still go ahead (spinach, bean sprouts, sear stripes, the
+    empty banchan dish, the thin cut). Report the measured peak part count at a full house in the Play run.
+15. A5's table centre (the user, as builder1 recommended): every grill table gets the same centre,
+    with 6 banchan, the tongs and scissors on a rest, and the lettuce basket. The per-seat pieces
+    scale with the seats. builder1 checks the fit at every table type, the 2-top included. The
+    communal counter gets a place per stool and 3 banchan per 2 stools.
+16. Duplicate Seats (a bug, assigned to builder1 by the director for its MOONLIGHT turn): four grill
+    tables have two Seats at nearly the same spot and count 7 seats: GrillTable_208.5_39,
+    GrillTable_40_229 and two more 11.8 x 1.3 tops. Find the code that places them, fix it, and
+    rebuild only those zones. Report the cause.

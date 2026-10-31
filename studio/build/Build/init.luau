@@ -2619,6 +2619,11 @@ local HWA_STANDING = { field = F.HwaTop, border = F.LowerSeat, inlay = F.HwaTrim
 local HWA_SIDE_TABLE = { collar = F.HwaTrim, base = { trim = F.HwaTrim } }
 local SCROLL = { mount = F.ScrollMount, paper = F.InkPaper, rod = F.LowerSeat, trim = F.HwaTrim, glow = P.Glow }
 
+-- A plan facing (degrees anticlockwise from plan east) as a seat's FACING yaw.
+local function facingYaw(th)
+	return th - 90
+end
+
 -- One bay of a wrap bench: its back plane through plan (x, y), facing out along plan angle th (degrees anticlockwise
 -- from plan east), width(o) its width at o out from the back plane (an arc's bays meet at their outer corners; a
 -- straight bench's are its whole width): the back pad COL_BENCH_BACK deep up WRAP_BACK_H over the seat; in front of
@@ -2640,8 +2645,10 @@ local function wrapBay(m, x, y, th, width, depth, zFloor, lift)
 	piece("WrapBody", b, depth, zFloor + D.KICK_H, zc, HWA_WRAP.body)
 	piece("WrapCushion", b, depth, zc, zSeat, HWA_WRAP.seat)
 	piece("WrapEdge", depth, depth + D.BRASS_LINE_D, zc - D.BRASS_LINE - lift, zc - lift, HWA_WRAP.trim, { decor = true })
-	piece("Seat", b, depth, zSeat - D.PANEL_T, zSeat, HWA_WRAP.seat,
-		{ className = "Seat", Transparency = P.Invisible.Transparency })
+	-- the Seat turned as a seat facing out (its own x along the bench), not as the bay's pieces (their x out)
+	local o = (b + depth) / 2
+	Kit.boxAt(m, "Seat", x + nx * o, y + ny * o, zSeat - D.PANEL_T / 2, width(depth), depth - b, D.PANEL_T,
+		facingYaw(th), HWA_WRAP.seat, { className = "Seat", Transparency = P.Invisible.Transparency })
 end
 
 -- A wrap bench along an arc sector {cx, cy, r0, r1, a0, a1} (COL_BENCH_ARCS): one bay a seat, as many as whole
@@ -2754,11 +2761,6 @@ local function scrollPainting(i)
 			Build.Ink.calligraphy(m, plane, F.InkPaper[2], { seed = D.HWA_TREE_SEED + i, chars = D.SCROLL_CHARS })
 		end
 	end
-end
-
--- A plan facing (degrees anticlockwise from plan east) as a seat's FACING yaw.
-local function facingYaw(th)
-	return th - 90
 end
 
 -- A chair's back side from the plan facing it looks toward.
