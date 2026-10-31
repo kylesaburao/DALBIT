@@ -10109,6 +10109,8 @@ Kit.Updraft = {
 	GustAttribute = "UpdraftGust", -- the server's time at the gust's start
 	KindAttribute = "UpdraftKind", -- Band, Net or Direct (UpdraftRules.zoneOf's kinds)
 	LiveAttribute = "Live",   -- an edge's Configuration's: true while its owner is built
+	GustRequest = "GustRequest", -- the RemoteEvent under the published Configuration by which a client that sets
+	                          -- itself down (Direct) asks the server to announce that gust
 	-- each edge's owner: the model under Workspace, by path, whose presence makes its zones live (a place without the
 	-- Sky Garden has no Sky Garden edges)
 	OwnerBuilding = "Dalbit.Building",

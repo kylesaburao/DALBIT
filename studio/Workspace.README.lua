@@ -5075,10 +5075,13 @@ Net           A root in the net within GustReach of its set-down point gets
               (NetLatency for one too far for a gust) and NetLatency past the
               end of its gust's carry, the same way; a scan that errors is
               warned once per message and the next one runs.
-Gusts         The server announces each carry once: a root entering a zone
-              with no gust of its own still running gets the character
-              attributes UpdraftKind (Band, Net or Direct) and UpdraftGust
-              (the server's time). Every client then plays the gust at that
+Gusts         The server alone announces each gust, once per carry
+              (UpdraftRules.announce): the character attributes UpdraftKind
+              (Band, Net or Direct) and UpdraftGust (the server's time), for a
+              root its scan sees enter a zone, for each set-down it makes, and
+              for a client's own Direct set-down, which the client reports
+              through the RemoteEvent Kit.Updraft.GustRequest under
+              UpdraftConfig. Every client then plays the gust at that
               character: its sound, Kit.Sound.Assets.Gusts (the portal's city
               gusts, preloaded) as a one-shot, an AudioPlayer in the root
               wired to an emitter there (InverseTapered, SoundNear to
