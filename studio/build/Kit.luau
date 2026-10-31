@@ -708,6 +708,37 @@ Kit.Sound.Sync = {
 -- room for one track to fail to load and the next drawn to load in its place, both before the end
 Kit.Sound.Sync.lead = 2 * Kit.Sound.Sync.loadTimeout
 
+-- The staff's music controls (phase 5q, brief 18 §1 item 3; §5 item 5, the director's call: the hall, HWA and ECLIPSE,
+-- not the dining rooms or UMBRA): the Kit.Sound.Playlists zones the staff may skip, pause and resume and pick a track
+-- on, in the panel's order, each with its label in the STAFF panel and in /music ("/music hall skip"); and the verbs, by
+-- the Playlists function each calls, as a request names them (README section 14)
+Kit.Sound.Staff = {
+	zones = { "Dj", "Hwa", "Eclipse" },
+	labels = { Dj = "Hall", Hwa = "HWA", Eclipse = "ECLIPSE" },
+	verbs = { skip = "Skip", pause = "Pause", resume = "Resume", pick = "Pick" },
+}
+-- The event mode's party playlists (brief 18 §5 item 1): per zone, the tracks it plays while the event is on, in
+-- place of its Kit.Sound.Playlists list. ECLIPSE: the user's three, each with its cue map. The hall: the user's
+-- audition of upbeat house tracks goes here; until then it plays ECLIPSE's set (the fallback the user chose)
+Kit.Sound.Party = {
+	Eclipse = { "EclipseDarkTechno", "EclipseDarkHouse", "EclipseTechnoPulse" },
+}
+Kit.Sound.Party.Dj = Kit.Sound.Party.Eclipse
+for zone, list in Kit.Sound.Party do
+	assert(Kit.Sound.Playlists[zone], "Kit.Sound.Party." .. zone .. ": not a playlist zone")
+	for _, key in list do
+		assert(Kit.Sound.Assets[key], "Kit.Sound.Party." .. zone .. ": no asset " .. key)
+	end
+end
+for _, zone in Kit.Sound.Staff.zones do
+	assert(Kit.Sound.Playlists[zone] and Kit.Sound.Staff.labels[zone], "Kit.Sound.Staff: no playlist or label for " .. zone)
+end
+-- a track's short title, its Assets name up to the credit in brackets: its pick chip in the STAFF panel
+function Kit.Sound.title(key)
+	local name = Kit.Sound.Assets[key].name
+	return string.match(name, "^(.-)%s*%(") or name
+end
+
 -- ECLIPSE with its vestibule as a world box (min, max): inside the faces of its west wall (INT_X) and
 -- the partition, from the dance pit's floor to the lower ceiling. ECLIPSE's room for MusicRooms (its plan
 -- footprint), and ClubLife's ClubMin..ClubMax for the club's client scripts.
@@ -1000,6 +1031,9 @@ Kit.Atmosphere.Attributes = {
 	RainStart = "the server time the shower in force starts fading in; unset when none is planned",
 	RainEnd = "the server time it starts fading out (dry outS later); unset while a staff shower has no end",
 	RainCue = "the staff rain cue in force (Rain.Cues): the server turns it into RainStart and RainEnd",
+	BannerText = "the staff's last announcement, filtered for broadcast (TextService); every client's Banner shows it",
+	BannerAt = "the server time BannerText was sent: a client shows it while less than Banner.Hold has passed",
+	Event = "true while the staff's event mode is on (Kit.Atmosphere.Event), for the panel's EVENT button",
 }
 
 -- The wind the cloud deck drifts on and the rain leans on: the compass bearing it blows toward, degrees clockwise
@@ -1087,7 +1121,9 @@ Kit.Atmosphere.Rain = {
 -- `attribute` and `remote` too (it can't require Kit).
 Kit.Atmosphere.Staff = {
 	group = 802018614,                               -- the Roblox community (group) whose members are staff
-	commands = { sky = "/sky", rain = "/rain", tp = "/tp" }, -- "/sky golden", "/rain on", "/tp 181" and so on
+	commands = { sky = "/sky", rain = "/rain", tp = "/tp", music = "/music", crowd = "/crowd", banner = "/banner",
+		event = "/event" },                          -- "/sky golden", "/rain on", "/tp 181", "/music eclipse skip",
+	                                                 -- "/crowd busy", "/banner Doors at nine", "/event" and so on
 	attribute = "SkyStaff",                          -- true on a staff Player (set by the server), so their client
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
@@ -1119,6 +1155,26 @@ do
 	Kit.Atmosphere.Panel.Cues = table.concat({ C.cycle }, ",")
 	Kit.Atmosphere.Panel.RainCues = table.concat({ RC.on, RC.off, RC.auto }, ",")
 end
+
+-- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
+-- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
+-- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
+-- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+Kit.Atmosphere.Banner = {
+	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
+	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
+	Top = 16,           -- px from the top of the screen under the core UI's top bar
+	TextSize = 18,      -- px of its words: larger than the panel's chips, read at a glance
+	PaddingX = 24,      -- px between its words and its ends
+	PaddingY = 12,      -- px above and below its words
+	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+}
+-- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
+-- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
+-- the sky to `sky`, those zones to Kit.Sound.Party, the crowd to `crowd` and the club's Event true (b4's dancers);
+-- off, it puts back what it kept. `on` and `off` are the request's values ("/event" alone flips it)
+Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 
 -- Detailing that the plan does not dimension. One entry per value.
 Kit.Detail = {
@@ -6054,5 +6110,45 @@ Kit.Seats = {
 	-- the way does not hide a bench's open end
 	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
 }
+
+-- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
+-- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
+-- short title for its pick chip (TrackTitles, by key, every track a staff zone may play), the crowd levels in order
+-- with where the level is kept (Kit.Npc.Crowd), the event's values and the banner's limit
+do
+	local P, M = Kit.Atmosphere.Panel, Kit.Sound.Staff
+	P.MusicZones = table.concat(M.zones, ",")
+	local labels, titles = {}, {}
+	for i, zone in M.zones do
+		labels[i] = M.labels[zone]
+		for _, list in { Kit.Sound.Playlists[zone], Kit.Sound.Party[zone] or {} } do
+			for _, key in list do
+				titles[key] = Kit.Sound.title(key)
+			end
+		end
+	end
+	P.MusicLabels = table.concat(labels, ",")
+	P.TrackTitles = titles
+	P.MusicSkip, P.MusicPause, P.MusicResume, P.MusicPick = M.verbs.skip, M.verbs.pause, M.verbs.resume, M.verbs.pick
+	-- the crowd's levels, quietest first; every Kit.Npc.CrowdScale key, once
+	local levels = { "Low", "Normal", "Busy" }
+	local count = 0
+	for level in Kit.Npc.CrowdScale do
+		count += 1
+		assert(table.find(levels, level), "Kit.Atmosphere.Panel: crowd level " .. level .. " is not in the panel's order")
+	end
+	assert(count == #levels, "Kit.Atmosphere.Panel: a crowd level in the panel's order is not in Kit.Npc.CrowdScale")
+	P.CrowdLevels = table.concat(levels, ",")
+	P.CrowdFolder, P.CrowdName, P.CrowdAttribute = Kit.Npc.Crowd.folder, Kit.Npc.Crowd.name, Kit.Npc.Crowd.attribute
+	local E = Kit.Atmosphere.Event
+	assert(Kit.Npc.CrowdScale[E.crowd], "Kit.Atmosphere.Event.crowd: not a crowd level")
+	assert(table.find(Kit.Atmosphere.Jumps, E.sky), "Kit.Atmosphere.Event.sky: not a jump")
+	P.EventOn, P.EventOff = E.on, E.off
+	P.BannerMax = Kit.Atmosphere.Banner.Max
+	-- the banner's scale by the viewport's height: the panel's
+	for _, name in { "ReferenceHeight", "MinScale", "MaxScale", "DisplayOrder" } do
+		Kit.Atmosphere.Banner[name] = Kit.ClubLife.Client[name]
+	end
+end
 
 return Kit

@@ -79,6 +79,20 @@
 -- Panel.TeleportFadeOut; it waits that long, checks again, streams the spot in (RequestStreamAroundAsync), stands
 -- the character's root on it (PivotTo, facing into the lobby), and fires ("Fade", "In") whatever happened, so the
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
+-- The staff tools (phase 5q, README section 15), through the same `request` and its checks, each value read by
+-- ServerScriptService.DalbitSky.StaffRules (anything it can't read is dropped): ("Music", "<zone> Skip|Pause|Resume"
+-- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' module
+-- (ServerScriptService.DalbitSound.Playlists; nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
+-- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
+-- (nothing where it is absent); ("Banner", text) folds the text onto one line of at most Banner.Max characters,
+-- filters it for broadcast (TextService:FilterStringAsync, then GetNonChatStringForBroadcastAsync) and sets SkySync's
+-- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. ("Event", On|Off) is the
+-- event mode (Kit.Atmosphere.Event): on, it keeps what is in force (the sky cue, the Kit.Sound.Party zones' lists, the
+-- crowd level and ServerStorage.<Kit.Npc.Event folder>'s Event) and sets the sky cue to Event.sky, those zones to
+-- their party lists, the crowd to Event.crowd and the club's Event true; off, it puts back what it kept. SkySync's
+-- Event is true while it is on. The chat commands "/music hall skip", "/music eclipse pick dark techno" (a zone by
+-- key or label, a track by key or title), "/crowd busy", "/banner <text>" and "/event [on|off]" ("/event" alone flips
+-- it) go through the same request.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
@@ -86,7 +100,9 @@ local GroupService = game:GetService("GroupService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local TextChatService = game:GetService("TextChatService")
+local TextService = game:GetService("TextService")
 
 local DalbitBuild = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(DalbitBuild:WaitForChild("Kit"))
@@ -95,6 +111,7 @@ local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
 local CP = require(DalbitContext:WaitForChild("ContextPlan"))
 local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
+local StaffRules = require(script.Parent:WaitForChild("StaffRules"))
 
 local A = Kit.Atmosphere
 local R = A.Rain
@@ -457,6 +474,7 @@ fill(config, A.Client)
 fill(config, {
 	Keys = A.Keys, Segments = A.Segments, City = city, Clouds = clouds, Rain = rain,
 	Cues = A.Cues, Panel = A.Panel, Moonrise = moonrise, Moonset = moonset, Sun = sun, DayNight = dayNight,
+	Banner = A.Banner,
 })
 
 -- the server's own attributes, each named in Kit.Atmosphere.Attributes
@@ -775,23 +793,177 @@ local function teleport(floor, player)
 	moving[player] = nil
 end
 
--- what a request may set: SkySync's attribute or the teleport, its values, and the one entry point that takes one
--- (with the requesting player)
-local targets = {
-	Cue = { cues = skyCues, set = setCue },
-	RainCue = { cues = rainCues, set = setRainCue },
-	Teleport = { cues = floors, set = teleport },
+-- ---------------------------------------------------------------- the staff's music, crowd, banner and event
+local P, M, E, B = A.Panel, Kit.Sound.Staff, A.Event, A.Banner
+local CROWD = Kit.Npc.Crowd
+local CLUB = Kit.Npc.Event
+
+-- the zone playlists' module (ServerScriptService.DalbitSound.Playlists), found on first use; nil where it is absent,
+-- and every music request with it
+local function playlists()
+	local folder = ServerScriptService:FindFirstChild("DalbitSound")
+	local module = folder and folder:FindFirstChild("Playlists")
+	return module and require(module)
+end
+
+-- a zone's list in force, for a pick's key
+local function listOf(zone)
+	local pl = playlists()
+	return pl and pl.list(zone)
+end
+
+-- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff)
+local function music(value)
+	local pl = playlists()
+	local zone, verb, key = StaffRules.music(value, M.zones, M.verbs, listOf)
+	if pl and zone then
+		pl[verb](zone, key)
+	end
+end
+
+-- the crowd level's Configuration (Kit.Npc.Crowd), the NPCs' server's: written here, never made
+local function crowdConfig()
+	local folder = ReplicatedStorage:FindFirstChild(CROWD.folder)
+	return folder and folder:FindFirstChild(CROWD.name)
+end
+local crowdLevels = string.split(P.CrowdLevels, ",")
+
+-- The crowd level (request's entry point for "Crowd"): one of the panel's levels, where the NPCs' server keeps it
+local function setCrowd(level)
+	local c = crowdConfig()
+	if c then
+		c:SetAttribute(CROWD.attribute, level)
+	else
+		warn("DalbitSky: no " .. CROWD.folder .. "." .. CROWD.name .. " to set the crowd level on")
+	end
+end
+
+-- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
+-- SkySync with the time, for every client's Banner. A filter that fails refuses it. Yields.
+local function banner(text, player)
+	local line = StaffRules.banner(text, B.Max)
+	if not line then
+		return
+	end
+	local ok, result = pcall(TextService.FilterStringAsync, TextService, line, player.UserId,
+		Enum.TextFilterContext.PublicChat)
+	local shown
+	if ok then
+		ok, shown = pcall(result.GetNonChatStringForBroadcastAsync, result)
+	end
+	if not ok or type(shown) ~= "string" or shown == "" then
+		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
+		return
+	end
+	put("BannerText", shown)
+	put("BannerAt", workspace:GetServerTimeNow())
+end
+
+-- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
+local function clubState()
+	return ServerStorage:FindFirstChild(CLUB.folder)
+end
+
+-- what is in force, for the event mode (StaffRules.event)
+local function inForce()
+	local lists = {}
+	for zone in Kit.Sound.Party do
+		lists[zone] = listOf(zone)
+	end
+	local c, club = crowdConfig(), clubState()
+	return {
+		sky = applied,
+		crowd = c and c:GetAttribute(CROWD.attribute),
+		lists = lists,
+		club = club and club:GetAttribute(CLUB.event) == true,
+	}
+end
+
+-- put a state in force (each part only where its owner is running)
+local function enforce(state)
+	setCue(state.sky)
+	local pl = playlists()
+	for zone, keys in state.lists do
+		if pl then
+			pl.setList(zone, keys)
+		end
+	end
+	if state.crowd then
+		setCrowd(state.crowd)
+	end
+	local club = clubState()
+	if club then
+		club:SetAttribute(CLUB.event, state.club)
+	end
+end
+
+local kept = nil -- what the event mode saved while it is on
+
+-- The event mode (request's entry point for "Event"): E.on or E.off
+local function event(value)
+	local state
+	state, kept = StaffRules.event(value == E.on, inForce(), kept, E, Kit.Sound.Party)
+	if state then
+		enforce(state)
+		put("Event", kept ~= nil)
+	end
+end
+put("Event", false)
+
+-- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
+-- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
+-- requesting player)
+local function cues(list)
+	return function(value)
+		return StaffRules.cue(list, value)
+	end, function(rest)
+		return StaffRules.word(list, rest)
+	end
+end
+local targets = {}
+targets.Cue = { set = setCue }
+targets.Cue.ok, targets.Cue.chat = cues(skyCues)
+targets.RainCue = { set = setRainCue }
+targets.RainCue.ok, targets.RainCue.chat = cues(rainCues)
+targets.Teleport = { set = teleport }
+targets.Teleport.ok, targets.Teleport.chat = cues(floors)
+targets.Crowd = { set = setCrowd }
+targets.Crowd.ok, targets.Crowd.chat = cues(crowdLevels)
+targets.Music = {
+	set = music,
+	ok = function(value)
+		return if StaffRules.music(value, M.zones, M.verbs, listOf) then value else nil
+	end,
+	chat = function(rest)
+		return StaffRules.chatMusic(rest, M.zones, M.labels, M.verbs, listOf, P.TrackTitles)
+	end,
 }
+targets.Banner = {
+	set = banner,
+	ok = function(value)
+		return StaffRules.banner(value, B.Max)
+	end,
+	chat = function(rest)
+		return StaffRules.banner(rest, B.Max)
+	end,
+}
+targets.Event = { set = event }
+targets.Event.ok = cues({ E.on, E.off })
+-- "/event" alone flips it
+targets.Event.chat = function(rest)
+	return StaffRules.word({ E.on, E.off }, rest) or (if kept then E.off else E.on)
+end
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one of its cues, Staff.gap or more since the player's last request, and the
+-- attribute a target and the value one its `ok` reads, Staff.gap or more since the player's last request, and the
 -- player staff. Anything else is dropped without a word.
 local function request(player, attribute, value)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
 	end
 	local target = targets[attribute]
-	if not target or not table.find(target.cues, value) then
+	value = target and target.ok(value)
+	if not value then
 		return
 	end
 	local now = os.clock()
@@ -805,28 +977,17 @@ local function request(player, attribute, value)
 end
 remote.OnServerEvent:Connect(request)
 
--- the cue among `cues` whose lower case is `word`
-local function match(cues, word)
-	for _, cue in cues do
-		if string.lower(cue) == word then
-			return cue
-		end
-	end
-	return nil
-end
-
--- a chat command (server side, so Triggered carries the sender's TextSource): its first word after the alias, in
--- lower case, picks a cue of `attribute`'s target, requested as the sender
+-- a chat command (server side, so Triggered carries the sender's TextSource): its words after the alias, read by
+-- `attribute`'s target's `chat`, requested as the sender
 local function command(name, attribute)
 	local c = Instance.new("TextChatCommand")
 	c.Name = "Dalbit_" .. name
 	c.PrimaryAlias = A.Staff.commands[name]
 	c.Triggered:Connect(function(source, text)
 		local player = Players:GetPlayerByUserId(source.UserId)
-		local word = string.match(text, "^%S+%s+(%S+)")
-		local cue = word and match(targets[attribute].cues, string.lower(word))
-		if player and cue then
-			request(player, attribute, cue)
+		local value = targets[attribute].chat(string.match(text, "^%S+%s*(.-)$") or "")
+		if player and value then
+			request(player, attribute, value)
 		end
 	end)
 	c.Parent = TextChatService
@@ -835,3 +996,7 @@ end
 command("sky", "Cue")
 command("rain", "RainCue")
 command("tp", "Teleport")
+command("music", "Music")
+command("crowd", "Crowd")
+command("banner", "Banner")
+command("event", "Event")
