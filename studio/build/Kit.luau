@@ -4984,6 +4984,23 @@ function Kit.chunk(name)
 	end
 end
 
+-- A sign's line of lettering that fits its plate: `label` (a TextLabel on a PixelsPerStud SurfaceGui) fills row `row`
+-- of `rows` (default 1 of 1) less a margin all round equal to the design's own margin above and below the text,
+-- (rowPx - textPx) / 2, so the sides keep it too. The text stays `textPx` high where the string fits and shrinks
+-- (TextScaled, capped at textPx) only where it is wider than the plate allows. Pixels are the SurfaceGui's.
+function Kit.fitLine(label, textPx, rowPx, row, rows)
+	row, rows = row or 1, rows or 1
+	local margin = math.max(0, (rowPx - textPx) / 2)
+	label.Size = UDim2.new(1, -2 * margin, 1 / rows, -2 * margin)
+	label.Position = UDim2.new(0, margin, (row - 1) / rows, margin)
+	label.TextScaled = true
+	label.TextWrapped = false
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = textPx
+	cap.Parent = label
+	return label
+end
+
 -- Audio build helpers (README section 14): every server-built sound (Systems.Sound, Build.sizzle, Walls.swing's
 -- doors, LiftBuild's cars, DistrictSound and SkyGardenSound) makes its players, emitters, carriers and wires here.
 Kit.Audio = {}

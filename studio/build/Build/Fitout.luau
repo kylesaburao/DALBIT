@@ -201,11 +201,10 @@ function Fitout.wordmark(m, name, cx, cy, cz, outward)
 	gui.PixelsPerStud = D.WORDMARK_PPS
 	gui.LightInfluence = D.WORDMARK_LIGHT
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = WORDMARK
 	label.Font = Kit.Detail.SIGN_FONT
-	label.TextSize = D.WORDMARK_TEXT * D.WORDMARK_PPS
+	Kit.fitLine(label, D.WORDMARK_TEXT * D.WORDMARK_PPS, D.WORDMARK_H * D.WORDMARK_PPS)
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui
 	gui.Parent = plate

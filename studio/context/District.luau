@@ -289,13 +289,10 @@ local function lettering(part, face, lines, pps, share)
 	gui.LightInfluence = KD.WORDMARK_LIGHT
 	for i, text in lines do
 		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1 / #lines)
-		label.Position = UDim2.fromScale(0, (i - 1) / #lines)
 		label.BackgroundTransparency = P.Invisible.Transparency
 		label.Text = text
 		label.Font = KD.SIGN_FONT
-		label.TextScaled = false
-		label.TextSize = share * part.Size.Y * pps
+		Kit.fitLine(label, share * part.Size.Y * pps, part.Size.Y * pps / #lines, i, #lines)
 		label.TextColor3 = F.Lettering[2]
 		label.Parent = gui
 	end
@@ -788,11 +785,10 @@ local function plaza(B)
 	gui.PixelsPerStud = PD.inlay_pps
 	gui.LightInfluence = KD.WORDMARK_LIGHT
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = P.Invisible.Transparency
 	label.Text = "달빛 MOONLIGHT"
 	label.Font = KD.SIGN_FONT
-	label.TextSize = PD.inlay_text * sy * PD.inlay_pps
+	Kit.fitLine(label, PD.inlay_text * sy * PD.inlay_pps, sy * PD.inlay_pps)
 	label.TextColor3 = P.Brass[2]
 	label.Parent = gui
 	gui.Parent = plate
