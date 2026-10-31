@@ -8047,6 +8047,32 @@ Kit.Npc = {
 	},
 }
 
+-- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
+-- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
+-- built geometry (the doors, the call panels, the hall's pieces, its entry), grouped by the door they face.
+Kit.Npc.Waiting = {
+	-- the spots' row a step back from the door wall: where a party's first row stands in front of a door
+	-- (Lifts.front), so a waiting party already stands in its boarding row and a path can start there
+	Back = Kit.Lifts.FrontStep,
+	-- spots along the hall about this far apart (the user's "about 3 studs"): the lifts' own spot spacing, a body
+	-- and a little room
+	Gap = Kit.Lifts.SpotGap,
+	-- a spot's centre stays this far from the hall's end walls, from every piece standing in the hall and from the
+	-- span of a call panel along its wall: the path agent's radius (Kit.Npc.AgentRadius's source), so the body is
+	-- clear and the panel reachable
+	Clear = Kit.ClubLife.AgentRadius,
+}
+-- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
+-- hall, the strip from the door wall's face to the waiting row plus its clearance, the hall's whole length. Plan
+-- rects { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
+do
+	local l, w = Plan.LOBBY, Kit.Npc.Waiting
+	local depth = w.Back + w.Clear
+	w.Zones = {
+		{ l[1], l[2], l[1] + depth, l[4] },
+		{ l[3] - depth, l[2], l[3], l[4] },
+	}
+end
 -- ======== brief 24 items 5 and 7: NPC walking manners and party formations (NpcWalk, NpcManners, NpcFormation) ========
 -- Read from cfg.Manners by NpcWalk (Life's and Streets' cfg clone Kit.Npc, so they carry it; a cfg without it walks
 -- plainly). The body and walking values come from Kit.ClubLife, their one source (Kit.Npc's copies are set after this
@@ -8125,10 +8151,17 @@ do
 	-- leg (round its table, to its spot)
 	M.Formation.Body = C.StandRoom
 	M.Formation.Release = 2 * C.WaypointSpacing
-	-- the lift halls' waiting areas (every floor's built lift lobby, Kit.Lifts.Floors; G and 181 exist only with the
-	-- context, in Studio)
+	-- the lift halls' waiting strips (Kit.Npc.Waiting.Zones: the door walls' strips out to the waiting row and its
+	-- clearance), on every floor of Kit.Lifts.Floors (G and 181 exist only with the context, in Studio), floor to the
+	-- hall's ceiling; the hall's middle walking line keeps its manners
 	for key, floor in Kit.Lifts.Floors do
-		table.insert(M.Crowd, { name = "Lobby" .. key, lobby = floor.lobby })
+		for i, r in Kit.Npc.Waiting.Zones do
+			table.insert(M.Crowd, { name = "Lobby" .. key .. "_" .. i, box = function()
+				local a = Kit.world(r[1], r[2], floor.z)
+				local b = Kit.world(r[3], r[4], floor.z + Plan.LOBBY_H)
+				return a:Min(b), a:Max(b)
+			end })
+		end
 	end
 	-- the bar queues on the lower floor: each counter with its stools' row (BAR_STOOL_SET out) and a standing body
 	-- behind them (StandRoom), on both sides (the bartenders' too, so no front needs naming), floor to ceiling
@@ -8151,31 +8184,6 @@ Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
 Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
--- Waiting for a lift (brief 24 item 6, the user: "They should wait spread out in the hallway, rather than all
--- clustering at the very end of the hall"): HouseRules.lobbySpots lays each lift hall's waiting spots out from its
--- built geometry (the doors, the call panels, the hall's pieces, its entry), grouped by the door they face.
-Kit.Npc.Waiting = {
-	-- the spots' row a step back from the door wall: where a party's first row stands in front of a door
-	-- (Lifts.front), so a waiting party already stands in its boarding row and a path can start there
-	Back = Kit.Lifts.FrontStep,
-	-- spots along the hall about this far apart (the user's "about 3 studs"): the lifts' own spot spacing, a body
-	-- and a little room
-	Gap = Kit.Lifts.SpotGap,
-	-- a spot's centre stays this far from the hall's end walls, from every piece standing in the hall and from the
-	-- span of a call panel along its wall: the path agent's radius, so the body is clear and the panel reachable
-	Clear = Kit.Npc.AgentRadius,
-}
--- The waiting zones the walking manners treat as a crowd (Kit.Npc.Manners' crowd mode): on each side wall of the lift
--- hall, the strip from the door wall's face to the waiting row plus its clearance, the hall's whole length. Plan
--- rects { x0, y0, x1, y1 }, the same on every floor (the halls stack over one another, Lifts.doors).
-do
-	local l, w = Plan.LOBBY, Kit.Npc.Waiting
-	local depth = w.Back + w.Clear
-	w.Zones = {
-		{ l[1], l[2], l[1] + depth, l[4] },
-		{ l[3] - depth, l[2], l[3], l[4] },
-	}
-end
 Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
 Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.ClubberShare = Kit.ClubLife.ClubberShare

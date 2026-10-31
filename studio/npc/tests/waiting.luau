@@ -3,9 +3,9 @@
 -- (Kit.Npc.Waiting) gives each lift door its spots. Checked: every door has spots; they spread along the hall about
 -- Waiting.Gap apart (never closer); each stands Waiting.Back from its door wall, faces its own door's middle and is
 -- nearest that door along the wall; none stands within Waiting.Clear of a call panel's span, a piece in the hall (the
--- benches, console, planters, the spawn pad) or the hall's end walls, nor in the middle walking line (the core
--- door's span); every spot lies in Kit.Npc.Waiting.Zones; and a piece added to a hall (a vitrine) takes the spots
--- near it away. Plan, Kit, Circulation and Stair are passed in as source text and loaded in a shim environment (as
+-- benches, console, planters, the spawn pad), the staff teleport's landing or the hall's end walls, nor in the middle
+-- walking line (the core door's span); every spot lies in Kit.Npc.Waiting.Zones; and a piece added to a hall (a
+-- vitrine) takes the spots near it away. Plan, Kit, Circulation and Stair are passed in as source text and loaded in a shim environment (as
 -- studio/gates/tests/circulation_joints_test.luau's). Run from the repo root:
 --   luau studio/npc/tests/waiting.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
 --     "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
@@ -170,6 +170,9 @@ for _, key in halls do
 		end
 		check(pieceGap >= W.Clear - EPS, tag .. string.format(": %.2f clear of the hall's pieces", pieceGap))
 		check(v >= hall.rect[2] + W.Clear - EPS and v <= hall.rect[4] - W.Clear + EPS, tag .. ": clear of the end walls")
+		-- clear of the staff teleport's landing (Kit.Lifts.Teleport)
+		local tp = { L.Teleport.x, L.Teleport.y }
+		check(dist(p, tp) >= W.Clear - EPS, tag .. string.format(": %.2f from the teleport landing", dist(p, tp)))
 		-- inside a waiting zone
 		local zoned = false
 		for _, z in W.Zones do

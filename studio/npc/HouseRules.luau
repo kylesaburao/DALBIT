@@ -21,8 +21,9 @@
 --       (kit.LiftHall.CLAD_D); doors (Lifts.doors) and at (Lifts.at); panels, each bank's call panel centred on its
 --       wall between the bank's first two doors (LiftBuild.landing's), kit.Lifts.CallPanel.w wide; pieces, the rects
 --       of lobbyPieces(layout) (Circulation.lobbyPieces) for the layout kit.LiftHall.Console names for the floor (none
---       without one) and, on kit.Lifts.MAIN, the spawn pad (plan.LOBBY_SPAWN, kit.Detail.SPAWN square); lane, the
---       span of the core door the hall is entered by (plan.CORE_DOOR)
+--       without one), on kit.Lifts.MAIN the spawn pad (plan.LOBBY_SPAWN, kit.Detail.SPAWN square), and on every floor the
+--       staff teleport's landing (kit.Lifts.Teleport, a point); lane, the span of the core door the hall is entered by
+--       (plan.CORE_DOOR)
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
 --       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
 --       Lifts.doors', so door i is car i's), its spots on the first row first, nearest the door's middle first. On
@@ -169,6 +170,9 @@ function HouseRules.liftHall(plan, key: string, kit, doors: { any }, at, lobbyPi
 		local s, half = plan.LOBBY_SPAWN, kit.Detail.SPAWN / 2
 		table.insert(pieces, { s[1] - half, s[2] - half, s[1] + half, s[2] + half })
 	end
+	-- the staff teleport's landing, the same plan point on every floor: a player set down there meets no waiting body
+	local t = kit.Lifts.Teleport
+	table.insert(pieces, { t.x, t.y, t.x, t.y })
 	return {
 		rect = { l[1] + clad, l[2] + clad, l[3] - clad, l[4] - clad },
 		doors = doors,
