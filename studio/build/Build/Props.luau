@@ -55,6 +55,48 @@ local function alternate(i)
 end
 Props.alternate = alternate
 
+-- A box's eight corners, as signs of its half-size
+local CORNERS = {}
+for _, sx in { -1, 1 } do
+	for _, sy in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			table.insert(CORNERS, Vector3.new(sx, sy, sz))
+		end
+	end
+end
+
+-- A counter prop never stands on a tablet place's footprint: item(scratch) builds one prop into a scratch Model, whose
+-- pieces move into m unless a part of it reaches into the footprint of the tablet place `at` (its world CFrame, or nil
+-- for a counter with none). The footprint is the square of the tablet's slab width (Kit.Food.Models.Tablet.W) centred
+-- on the place in its own frame: it holds the tablet's foot and its leaning slab (build_mock_test checks the runtime's
+-- built tablet against every part). Returns whether the prop was kept.
+function Props.offTablet(m, at, item)
+	local scratch = Instance.new("Model")
+	item(scratch)
+	local h = Kit.Food.Models.Tablet.W / 2
+	local clear = true
+	for _, d in (at and scratch:GetDescendants() or {}) do
+		if d:IsA("BasePart") then
+			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, c in CORNERS do
+				local q = at:PointToObjectSpace(d.CFrame * (d.Size / 2 * c))
+				x0, x1, z0, z1 = math.min(x0, q.X), math.max(x1, q.X), math.min(z0, q.Z), math.max(z1, q.Z)
+			end
+			if x0 < h and x1 > -h and z0 < h and z1 > -h then
+				clear = false
+				break
+			end
+		end
+	end
+	if clear then
+		for _, piece in scratch:GetChildren() do
+			piece.Parent = m
+		end
+	end
+	scratch:Destroy()
+	return clear
+end
+
 -- ---------------------------------------------------------------- primitives
 -- Cylinder of radius r and height h.
 function Props.disc(m, name, x, y, z, r, h, finish)
