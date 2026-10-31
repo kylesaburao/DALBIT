@@ -1042,12 +1042,21 @@ function ClubRave.momentAim(C, shape: string, age: number, a: number, lap: numbe
 end
 
 -- One frame (dt seconds) of a head axis's motion in a moment, err the way to its target (radians) and vel its speed
--- now: the speed that can still stop on the target (sqrt(2 accel |err|)), at most maxRate, reached changing vel by at
--- most accel * dt; returns the step and the new speed
+-- now: the speed that can still stop on the target (sqrt(2 accel |err|)), at most maxRate and at most the speed that
+-- reaches it this frame (|err| / dt), reached changing vel by at most accel * dt; a step that would reach or pass the
+-- target lands on it instead, so a held target is met and kept with no hunting either side of it; returns the step and
+-- the new speed
 function ClubRave.slew(err: number, vel: number, maxRate: number, accel: number, dt: number): (number, number)
-	local want = math.sign(err) * math.min(maxRate, math.sqrt(2 * accel * math.abs(err)))
+	if dt <= 0 then
+		return 0, vel
+	end
+	local want = math.sign(err) * math.min(maxRate, math.sqrt(2 * accel * math.abs(err)), math.abs(err) / dt)
 	vel += math.clamp(want - vel, -accel * dt, accel * dt)
-	return vel * dt, vel
+	local step = vel * dt
+	if err * step >= 0 and math.abs(step) >= math.abs(err) then
+		return err, vel
+	end
+	return step, vel
 end
 
 -- The silhouette haze's field (brief 18 item 50): the club's plan x0..x1 by z0..z1 (world X and Z) cut into columns
