@@ -94,3 +94,14 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    floating east of A1 with a floor lamp; A1's bench shortened to 30..135 facing the pocket's
    mouth, its freed east face a brass drink ledge. Delete the "glass" option.
 ```
+
+Review follow-ups (2026-10-31; an independent Sonnet review found no real defects)
+14. The calligraphy (the user: "Fix the block strokes"): keep the stroke-built characters, but
+    fix the mirroring and redraw them as real Hangul syllables that read correctly from the room
+    (a short line about the moon). Check them with a close capture. builder1 does this in its 6b1
+    MOONLIGHT turn (with A5), as a rebuild of the scrolls only.
+15. The west nook's wing chairs at WEST_NOOK_FLOAT 1.5 off the library wall (the user: "Leave at
+    1.5"): accepted as a snug reading corner, an exception to the seating-off-walls rule. Record it in DECISIONS.
+16. Open, not brief 21's: live MOONLIGHT has 154 coplanar overlaps in Envelope.GlassLower*
+    (glass against mullions and sills), while the mock of main has 0, so the live place has
+    drifted from main. Queued for the director to assign.
