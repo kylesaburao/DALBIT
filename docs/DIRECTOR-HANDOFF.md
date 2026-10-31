@@ -28,7 +28,7 @@ The brief is `docs/prompts/31-6b3-hand-eating.md`: tasks 6b3-0 CONTRACTS, then 6
 - **Test checkouts (detached):** TestPlace 576fa645 (tp-builder1, builder1's merge-only integration branch), TestPlace2 90e6d868 (main),
   TestPlace3 3b5e083e (26-item12), TestPlace4 d40704c8 (23-builder4), TestPlace5 97f6f9bf (6c1; its serve crashed on a tests rename and was restarted as task b3xqvw1xe, user reconnected). Move only after
   ancestor + no D/R + project unchanged, then curl 200.
-- **MOONLIGHT:** holder builder4 (6b2). builder1's turn 6 is saved (a39bb942: empty tables, lower numbers, door plates, portal walls out). The user published with
+- **MOONLIGHT:** holder builder5 (6c1, the stop-serve-first plan). Saved: builder1's turn 6 (a39bb942) and builder4's 6b2 (3f9a854a). The user published with
   main at d20c6985, 65740a0e and da915cb2. Turn order: builder1 now (brief 30 wall removal, item 33 lower
   table numbers 52-64, item 36 empty settings with 40-builder1's items 40(b) and 41, brief 29 door plates);
   then builder4 6b2 (deploying without waiting for pass 2, which runs in parallel in TestPlace4); then builder5 6c1 last. The user, 2026-10-31: "get everything into MOONLIGHT, and let the playtests run in parallel on the test places. I want to be ready for immediate publish if everything is GO". **Push a notification on every
