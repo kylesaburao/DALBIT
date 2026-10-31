@@ -720,7 +720,7 @@ end)
 -- breathe at VipDanceBase, lifted by VipDanceSwell of the swell (Swell) and VipDanceBeat of the bass beat (Beat). The
 -- track's cue map and the loudness detector both act through that signal, so on a track with no map the detector's
 -- drops and peaks flash them. Under the cue "Off" they are dark, under "Hold" steady at the top of their breath. While
--- the local player's Setting_ReduceMotion attribute is true they glow steady at VipDanceStill instead of pulsing. A
+-- the local player has reduce motion on (the player attribute ClubLife's ReduceMotion names) they glow steady at VipDanceStill instead of pulsing. A
 -- glow g shows as Transparency Dim * (1 - g), as the rig's other LED parts. The values come from
 -- ReplicatedStorage.ClubLife (Kit.ClubLife.Client); until they are here the tiles stay as built.
 do
@@ -750,8 +750,8 @@ do
 		danceDrops, danceBurst = dropCount, bursting
 		danceFlash *= math.exp(-dt / life:GetAttribute("VipDanceDecay"))
 		local cue = rig:GetAttribute("Cue") or "Music"
-		local player = Players.LocalPlayer
-		local still = player ~= nil and player:GetAttribute("Setting_ReduceMotion") == true
+		local calmName = life:GetAttribute("ReduceMotion")
+		local still = calmName ~= nil and Players.LocalPlayer:GetAttribute(calmName) == true
 		local base, swellShare, beatShare =
 			life:GetAttribute("VipDanceBase"), life:GetAttribute("VipDanceSwell"), life:GetAttribute("VipDanceBeat")
 		local danceGlow
