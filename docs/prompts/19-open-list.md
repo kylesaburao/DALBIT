@@ -72,4 +72,15 @@ builder3: b3's leftovers
    brief 18 item 22 ("follow the sky") and report to the director what happens now and
    whether it matches item 22, with a recommendation. Change nothing until the director
    relays the user's answer.
+11. Item 8's answer (the user, 2026-10-31, rec: "Count the skipped nights"): when a staff
+   event ends, the dusks the clock passed during its hold are counted, so automatic events
+   stay on nights 3, 6, 9 whatever staff do (brief 18 item 15); a plain staff time hold still
+   freezes the count (item 22); if the release lands inside an event night, that night's
+   auto event takes over (5q-en-4); an event night wholly inside a staff event is folded into
+   it. The EVENTS countdown and the early DJs' untilEvent count on the clock during the hold.
+   The sky's look is unchanged. Add a test pinning the count after release.
+12. Item 7's lens (the user, 2026-10-31, against rec: "Lens follows the beam"): each laser
+   unit's lens lights in the colour its beam is firing (white, blue or red, from the existing
+   light colours) and goes dark when the beam is off; driven with the beams, not a static
+   Finish. The beams themselves are unchanged. Still a MOONLIGHT write after the release.
 ```
