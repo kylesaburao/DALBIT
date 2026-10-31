@@ -10,7 +10,8 @@
 -- Remotes.<Eat.RemoteGrill> and ServerStorage.<Eat.ServerFolder>.<Table.MealEvent>. Again on a new Building.
 --
 -- Every Table.Tick:
---   sittings: a grill whose seats have any occupant is sat (Setting.seat lays the plates; again as diners sit); once
+--   sittings: a grill whose seats have any occupant is sat (Setting.seat lays a place per diner, at their first seat
+--   there: a diner who moves seats keeps theirs; CHECK releases it, Setting.release); once
 --   none has for SittingGrace its sitting ends: Setting.clear, and the table's food and grill pieces go;
 --   tablets: one per grill (FoodModels.tablet, attributes GrillKey and Place), at the grill Part's TabletAt CFrame or
 --   else at the table's unseated end, with a ProximityPrompt that opens the MENU panel (MenuServer.showMenu) for a
@@ -750,7 +751,7 @@ local function sittings(t: number)
 		if n > 0 then
 			-- every pass while sat: a diner who sat down since gets a plate (it lays only the missing ones)
 			s.sat = true
-			Setting.seat(key)
+			Setting.seat(key, t)
 			s.lastSat = t
 		elseif s.sat and t - s.lastSat >= T.SittingGrace then
 			s.sat = false
@@ -963,6 +964,7 @@ function hooks.onCheck(player: Player, key: string)
 	if meal and meal.key == key and not meal.checked then
 		meal.checked = true
 		meal.sent = nil
+		Setting.release(key, player) -- their place is no longer theirs (item 27)
 		clearFinished(key)
 		local _, seat = seatOf(player)
 		if FoodBus.bill and seat then
