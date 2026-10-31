@@ -5,11 +5,7 @@
 -- from the last back to the first. A leg's ends are plan points { x, y, z } with z the level's height (LEVELS). A leg
 -- is a crossing when both its ends are on the street level (cfg.CrossLevel) and its middle lies on a roadway (a STREETS
 -- rect) inside a signalised node's crosswalk, the plan's own test (district_plan.py's pedestrian check); its length is
--- what the walker walks; the crosswalk's rect is kept on the leg.
---
--- At a crossing each body waiting or crossing holds a lane of its own: an offset across the crossing (to the right of
--- its way across), step apart and inside its crosswalk's width, from the rightmost in, so bodies at one curb stand side
--- by side rather than on one point, and walkers crossing from the two curbs keep to their own right-hand halves.
+-- what the walker walks.
 --
 -- A walker is { route, leg, s }: its route's index, the leg it is on and the studs walked along it. Without a body it
 -- moves by advance: at the start of a crossing it waits for the walk (StreetSignal.waitFor), otherwise it walks at
@@ -17,20 +13,14 @@
 -- where it is.
 --
 --   StreetRoute.build(plan, cfg)        -- { Route }: Route = { name, legs = { Leg }, length }; Leg = { a, b, len,
---                                       -- crossing, crosswalk (its rect { x0, y0, x1, y1 }, a crossing's only) }
---   StreetRoute.lanes(leg, step)        -- a crossing's lane offsets (studs to the right of a to b), rightmost first,
---                                       -- step apart, each a step-wide body inside the crosswalk; { 0 } when none fits
---   StreetRoute.shift(leg, p, off)      -- plan point p moved off studs to the right of leg's way (a to b)
---   StreetRoute.lane(free, n)           -- the first of n lanes free(i) says is free, else 1 (the rightmost, shared
---                                       -- when every lane is held)
+--                                       -- crossing }
 --   StreetRoute.spread(route, n, index) -- n walkers on route index, evenly spaced along it
 --   StreetRoute.advance(route, w, t, dt, signals, cfg, speed) -- w moved on dt seconds from time t
 --   StreetRoute.at(route, w)            -- w's plan point { x, y, z }
 --   StreetRoute.stops(leg, s, step)     -- the distances along leg past s to walk to in turn: every step studs, then
 --                                       -- its end
---   StreetRoute.kept(pieces, w, k, find) -- find()'s value for piece key k (a piece's place in the leg's stops, or that
---                                       -- with its lane) of w's route and leg: found on the first call, kept after
---                                       -- (nil included)
+--   StreetRoute.kept(pieces, w, k, find) -- find()'s value for piece k (stops from the leg's start) of w's route and
+--                                       -- leg: found on the first call, kept after (nil included)
 --   StreetRoute.forget(pieces, w, k)    -- drop that piece's kept value, so the next call finds it again
 --   StreetRoute.world(plan, p)          -- a plan point's world x, y, z (world Y = GROUND_Z + z, Z = -y)
 --   StreetRoute.exit(plan, cfg)         -- the way out of the street lift hall: door (the plan point { x, y, z } on the
@@ -43,7 +33,7 @@ local StreetSignal = require(if script then script.Parent.StreetSignal else "./S
 
 local StreetRoute = {}
 
-export type Leg = { a: { number }, b: { number }, len: number, crossing: boolean, crosswalk: { number }? }
+export type Leg = { a: { number }, b: { number }, len: number, crossing: boolean }
 export type Route = { name: string, legs: { Leg }, length: number }
 export type Walker = { route: number, leg: number, s: number }
 
@@ -53,10 +43,9 @@ local function inside(r: { number }, x: number, y: number): boolean
 	return r[1] - eps <= x and x <= r[3] + eps and r[2] - eps <= y and y <= r[4] + eps
 end
 
--- the crosswalk rect a leg crosses on, or nil when it is no crossing
-local function crosswalkOf(plan, a, b, cfg): { number }?
+local function isCrossing(plan, a, b, cfg): boolean
 	if a[3] ~= cfg.CrossLevel or b[3] ~= cfg.CrossLevel then
-		return nil
+		return false
 	end
 	local mx, my = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
 	local onRoad = false
@@ -67,18 +56,18 @@ local function crosswalkOf(plan, a, b, cfg): { number }?
 		end
 	end
 	if not onRoad then
-		return nil
+		return false
 	end
 	for _, node in plan.NODES do
 		if node.signal then
 			for _, cw in node.crosswalks do
 				if inside(cw.rect, mx, my) then
-					return cw.rect
+					return true
 				end
 			end
 		end
 	end
-	return nil
+	return false
 end
 
 function StreetRoute.build(plan, cfg): { Route }
@@ -89,13 +78,11 @@ function StreetRoute.build(plan, cfg): { Route }
 			local b = pts[i % #pts + 1]
 			local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
 			if len > 0 then
-				local crosswalk = crosswalkOf(plan, a, b, cfg)
 				table.insert(legs, {
 					a = { a[1], a[2], plan.LEVELS[a[3]] },
 					b = { b[1], b[2], plan.LEVELS[b[3]] },
 					len = len,
-					crossing = crosswalk ~= nil,
-					crosswalk = crosswalk,
+					crossing = isCrossing(plan, a, b, cfg),
 				})
 				length += len
 			end
@@ -158,49 +145,6 @@ function StreetRoute.at(route: Route, w: Walker): { number }
 		leg.a[3] + (leg.b[3] - leg.a[3]) * f }
 end
 
--- the unit vector to the right of leg's way, in plan x and y
-local function rightOf(leg: Leg): (number, number)
-	local dx, dy = (leg.b[1] - leg.a[1]) / leg.len, (leg.b[2] - leg.a[2]) / leg.len
-	return dy, -dx
-end
-
-function StreetRoute.lanes(leg: Leg, step: number): { number }
-	local r = leg.crosswalk
-	if not r then
-		return { 0 }
-	end
-	local rx, ry = rightOf(leg)
-	local lo, hi = math.huge, -math.huge
-	for _, c in { { r[1], r[2] }, { r[1], r[4] }, { r[3], r[2] }, { r[3], r[4] } } do
-		local v = (c[1] - leg.a[1]) * rx + (c[2] - leg.a[2]) * ry
-		lo, hi = math.min(lo, v), math.max(hi, v)
-	end
-	local out = {}
-	local off = hi - step / 2
-	while off >= lo + step / 2 do
-		table.insert(out, off)
-		off -= step
-	end
-	if #out == 0 then
-		out[1] = 0
-	end
-	return out
-end
-
-function StreetRoute.shift(leg: Leg, p: { number }, off: number): { number }
-	local rx, ry = rightOf(leg)
-	return { p[1] + rx * off, p[2] + ry * off, p[3] }
-end
-
-function StreetRoute.lane(free: (number) -> boolean, n: number): number
-	for i = 1, n do
-		if free(i) then
-			return i
-		end
-	end
-	return 1
-end
-
 function StreetRoute.stops(leg: Leg, s: number, step: number): { number }
 	local out = {}
 	local d = s + step
@@ -230,7 +174,7 @@ local function pieceRow(pieces, w: Walker)
 	return row
 end
 
-function StreetRoute.kept(pieces, w: Walker, k: any, find: () -> any): any
+function StreetRoute.kept(pieces, w: Walker, k: number, find: () -> any): any
 	local row = pieceRow(pieces, w)
 	local v = row[k]
 	if v == nil then
@@ -241,7 +185,7 @@ function StreetRoute.kept(pieces, w: Walker, k: any, find: () -> any): any
 	return if v == NONE then nil else v
 end
 
-function StreetRoute.forget(pieces, w: Walker, k: any)
+function StreetRoute.forget(pieces, w: Walker, k: number)
 	pieceRow(pieces, w)[k] = nil
 end
 
