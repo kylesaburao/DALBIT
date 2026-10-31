@@ -83,6 +83,10 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
     FoodRules.footprintOf; its banchan dropped where the new table has dishes); then Setting.clear and the food
     cleared at the old table. Otherwise the shared things stay and clear as usual.
   - an entry moves by TableItems.set(Pivot) at a Setting.spot of the new table and a reparent to Tables/<toKey>.
+- One place ending while the table stays sat (brief 22 items 40(b) and 41; builder1's 40-builder1, landing with item 36's
+  Build): Setting.onEnded(fn(diner, key, seat)) clears the pieces on that diner's plate (a taken piece's entry names
+  its Seat, TableItems.seat). Setting.ordered(player, key), from Food's hooks.onOrder, makes a place re-taken after a
+  CHECK hold again. Food calls both only where Setting has them.
 - ServiceLift (builder3, B1; ServerScriptService.DalbitLifts.ServiceLift): stand(floor) -> CFrame;
   load(from, to, tray, ticketId) -> boolean; Arrived (event: ticketId, floor); unload(ticketId) -> Model?;
   rackFree(floor) -> number; call(floor). ticketId is the Kitchen ticket's id as a string; floors are Kit.Lifts keys;
