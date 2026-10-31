@@ -356,6 +356,21 @@ test("sip: a soju glass goes in two sips; an empty glass stays in hand and refus
 	eq(me.HeldKind, "Glass")
 end)
 
+test("pick and sip at a tablet place: a drink laid under the place's Key, picked from its seat, no grill or setting", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "GlassBar_1", 0)
+	local glass = w.item("SojuGlass", "Glass", "GlassBar_1", 1, { FoodItem = "SOJU", Fill = 1 })
+	eq(w.api.pick(me, glass), true)
+	eq(me.HeldKind, "Glass")
+	w.advance(1)
+	eq(w.api.sip(me), true)
+	eq(glass.attrs.Fill, 0.5)
+	local other = w.diner("other", true, "Umbra_1", 0)
+	w.advance(1)
+	eq(select(2, w.api.pick(other, w.item("SojuGlass", "Glass", "GlassBar_1", 1, { Fill = 1 }))), "otherTable",
+		"another bar's stool")
+end)
+
 test("sip: a held drink goes on after standing up (decision 22)", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1", 0)

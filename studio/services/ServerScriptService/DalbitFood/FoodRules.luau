@@ -25,6 +25,10 @@
 --   FoodRules.finished(level, fill, pieces, levels) -- a delivered dish, glass or plate with nothing left (levels: the
 --                                                -- dish levels, the last the empty one)
 --   FoodRules.tabletNote(onItsWay, checked, M)   -- the lines a table's tablet shows, nil for none
+--   FoodRules.tabletPlace(attrs, T, M)           -- a tablet place's { key, place } from its Attachment's attributes
+--                                                -- (T: Kit.Food.Table's names; M: Kit.Food.Menu), or nil and why
+--                                                -- ("BadPlace": not one of M.Places; "BadKey": not a non-empty string
+--                                                -- of at most M.MaxKeyLength characters, the longest MENU accepts)
 -- Mirror of studio/services/ServerScriptService/DalbitFood/FoodRules.luau in the project folder.
 local FoodRules = {}
 
@@ -143,6 +147,17 @@ function FoodRules.tabletNote(onItsWay: boolean, checked: boolean, M): { string 
 		return { M.TabletOnItsWay }
 	end
 	return nil
+end
+
+function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, place: string }?, string?)
+	local place, key = attrs[T.TabletPlaceAttribute], attrs[T.TabletPlaceKeyAttribute]
+	if type(place) ~= "string" or not table.find(string.split(M.Places, ","), place) then
+		return nil, "BadPlace"
+	end
+	if type(key) ~= "string" or key == "" or #key > M.MaxKeyLength then
+		return nil, "BadKey"
+	end
+	return { key = key, place = place }, nil
 end
 
 function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }

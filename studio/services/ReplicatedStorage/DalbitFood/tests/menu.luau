@@ -85,7 +85,7 @@ end
 -- the tests' own vocabulary and limits (Kit.Food.Menu's shape, not its numbers)
 local V = {
 	Categories = "SOUP,MEAT", Classes = "Stew,MeatThin", Places = "Grill,Trench", States = "Sent,Cooking,OnItsWay",
-	MaxPerItem = 3, MaxLines = 2, MaxPerOrder = 4, MaxKeyLength = 8, OrderGap = 2, RefillGap = 10, CheckGap = 10,
+	MaxPerItem = 3, MaxLines = 2, MaxPerOrder = 4, MaxKeyLength = 8, OrderGap = 2, CheckGap = 10, GiftGap = 5,
 }
 local function item(key, category, class, places, extra)
 	local it = { key = key, name = string.upper(key), english = "ENGLISH " .. string.upper(key), category = category,
@@ -388,9 +388,9 @@ test("MenuRules.limiter: one order per OrderGap per player, each kind on its own
 	-- a refused request does not move the last: the gap runs from the last allowed one
 	truthy(not limiter.allow(a, "Order", 100 + V.OrderGap + 1), "soon after the second")
 	truthy(limiter.allow(a, "Order", 100 + 2 * V.OrderGap), "the gap after the second")
-	truthy(limiter.allow(a, "Refill", 100.1), "a refill is its own kind")
-	truthy(not limiter.allow(a, "Refill", 100.1 + V.RefillGap - 0.1), "a refill too soon")
-	truthy(limiter.allow(a, "Refill", 100.1 + V.RefillGap), "a refill at its gap")
+	truthy(limiter.allow(a, "Gift", 100.1), "a gift is its own kind")
+	truthy(not limiter.allow(a, "Gift", 100.1 + V.GiftGap - 0.1), "a gift too soon")
+	truthy(limiter.allow(a, "Gift", 100.1 + V.GiftGap), "a gift at its gap")
 	truthy(limiter.allow(a, "Check", 100.2), "a check is its own kind")
 	truthy(not limiter.allow(a, "Check", 101), "a check too soon")
 	limiter.forget(a)
@@ -665,7 +665,7 @@ end)
 
 test("Kit: the words are upper-case ASCII with no middle dot; the lists and limits agree", function()
 	-- the words the panel shows (every other string is a name or a list of names)
-	local WORDS = { "Categories", "Title", "OrderFormat", "RefillText", "CheckText", "OrdersHeading", "NoOrders",
+	local WORDS = { "Categories", "Title", "OrderFormat", "CheckText", "OrdersHeading", "NoOrders",
 		"NoItems", "PlusText", "MinusText", "OrderLineFormat", "OrderLineSeparator", "StateSent", "StateCooking",
 		"StateOnItsWay" }
 	for _, name in WORDS do
@@ -684,7 +684,7 @@ test("Kit: the words are upper-case ASCII with no middle dot; the lists and limi
 	end
 	eq((#categories - gated) % K.ChipColumns, 0, "the always-shown chips fill whole rows")
 	truthy(K.MaxPerItem <= K.MaxPerOrder and K.MaxLines <= K.MaxPerOrder, "the limits agree")
-	truthy(K.OrderGap > 0 and K.RefillGap > 0 and K.CheckGap > 0, "the rate gaps")
+	truthy(K.OrderGap > 0 and K.CheckGap > 0 and K.GiftGap > 0, "the rate gaps")
 	truthy(K.PanelWidth % Kit.Display.Unit == 0 and K.PanelHeight % Kit.Display.Unit == 0, "the panel on the grid")
 	for _, state in string.split(K.States, ",") do
 		eq(type(K["State" .. state]), "string", "a word for " .. state)
@@ -699,6 +699,32 @@ test("Kit: the rules run on Kit's own limits", function()
 	local limiter = real.limiter()
 	truthy(limiter.allow({}, "Order", 0), "an order")
 	truthy(real.tableKey(string.rep("k", K.MaxKeyLength)), "a longest key")
+end)
+
+test("MenuData.barMakes: a bar makes the drinks at its own place; food, the grill and the jeongja stay the kitchen's", function()
+	local soju, corn = MenuData.find(MenuData.items, "Soju"), MenuData.find(MenuData.items, "StageCornDogs")
+	local tea = MenuData.find(MenuData.items, "PineCloudTeaSet")
+	for _, place in { "GlassBar", "Umbra", "Eclipse", "Cart" } do
+		eq(MenuData.barMakes(soju, place, K), true, "soju at " .. place)
+		eq(MenuData.barMakes(corn, place, K), false, "corn dogs at " .. place)
+	end
+	for _, place in { "Grill", "Trench", "Jeongja" } do
+		eq(MenuData.barMakes(soju, place, K), false, "soju at " .. place)
+	end
+	eq(MenuData.barMakes(tea, "Jeongja", K), false, "the jeongja's tea is the kitchen's")
+	eq(MenuData.barMakes(soju, nil, K), false, "no place")
+	-- every item a bar makes is a drink, and the kitchen routes its class to the same bar (Kit.Food.Kitchen.Bar)
+	local bar = Kit.Food.Kitchen.Bar
+	for _, it in MenuData.items do
+		for _, place in it.places do
+			local makes = MenuData.barMakes(it, place, K)
+			eq(makes, bar.Places[place] == true and bar.Classes[Kit.Food.Table.KitchenClass[it.class]] == true,
+				it.key .. " at " .. place)
+			if makes then
+				eq(it.category == "DRINKS" or it.class == "Drink", true, it.key .. " is a drink")
+			end
+		end
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
