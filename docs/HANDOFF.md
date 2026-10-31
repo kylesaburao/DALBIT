@@ -31,7 +31,10 @@ place's `Workspace.README`.
   at 155,350 parts; and 5g, the ground level's polish (in MOONLIGHT from main
   2c2773c; DECISIONS 5g-1 to 5g-25); and the moons' bezel (brief 15 item 35,
   in MOONLIGHT from main 6a15e74; DECISIONS mb-1) and the DJ booth's south entry (brief 18 item
-  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts. Still to
+  26, in MOONLIGHT from main 73700da with walk-room-2; DECISIONS hz-1), the place at 194,873 parts.
+  Live since 2026-10-31 (brief 19, builder2): the L5 lantern lettered "MOON" over "LIGHT" and the
+  lobby directories in two columns sized from their plates (in MOONLIGHT from main 906850c; DECISIONS
+  b19-t1 to t3). Still to
   come: 6a NPCs, then the gameplay phases. The phase order and each phase's status:
   [`ROADMAP.md`](ROADMAP.md). The place order, who holds the place and the
   live coordination state: [`DIRECTOR-HANDOFF.md`](DIRECTOR-HANDOFF.md),
