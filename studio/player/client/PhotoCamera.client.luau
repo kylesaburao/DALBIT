@@ -392,6 +392,9 @@ local function rate(degrees: number): number
 end
 
 local leave: (boolean) -> ()
+-- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
+-- disc's panel, and another disc's panel opening turns it off
+local edge: EdgeSlot.Panel
 
 local function frame(dt: number)
 	local camera = workspace.CurrentCamera
@@ -455,6 +458,7 @@ local function enter()
 	place()
 	showOverlay(true)
 	RunService:BindToRenderStep(STEP_NAME, Enum.RenderPriority.Camera.Value + cfg("RenderAfter"), frame)
+	edge.open()
 end
 
 -- photo mode off; restoreCamera false leaves the camera to the script that took it
@@ -497,7 +501,15 @@ leave = function(restoreCamera: boolean)
 		PhotoRules.restore(camera, saved, CAMERA)
 	end
 	place()
+	edge.close()
 end
+edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, cfg("EdgeSelf"), function(open: boolean)
+	if open then
+		enter()
+	else
+		leave(true)
+	end
+end)
 
 local function toggle()
 	if active then
