@@ -1,4 +1,4 @@
--- Offline tests for the event nights' rules (brief 18 §5 items 12, 15 and 22: the pure NightCount in
+-- Offline tests for the event nights' rules (brief 18 §5 items 12, 15 and 22, brief 19 item 11: the pure NightCount in
 -- studio/sky/client/NightCount.luau, and StaffRules.nightEvent, staffEvent and refused in studio/sky/StaffRules.luau).
 -- Run from the repo root:
 --     luau studio/sky/tests/nights.luau
@@ -6,7 +6,8 @@
 -- keys, cadence, event and lists below are the tests' own (Kit's shape, not its values), so the expectations don't
 -- move when Kit is tuned; Kit's own values are checked in studio/sky/tests/staff.luau. A small server stands in for
 -- ServerScriptService.DalbitSky.Sky: its sky runs on the clock or holds a key (the sky cue in force), it follows the
--- sky at each cue and each step, counting the nights (NightCount), puts each step's state in force and counts the
+-- count at each cue, each change of the event mode and each step (NightCount.follow: on the sky, or on the clock while
+-- a staff event holds its own sky, when it takes no night step), puts each step's state in force and counts the
 -- banners.
 local NightCount = require("../client/NightCount")
 local StaffRules = require("../StaffRules")
@@ -57,29 +58,40 @@ local function server()
 		t = 0,
 		count = 0,
 	}
-	-- the sky's place in the cycle: the clock's on the cycle, else the held cue's key
+	-- the clock's place in the cycle (CycleStart 0), and the sky's: the clock's on the cycle, else the held cue's key
+	function sv.clock()
+		return NightCount.at(nil, 0, sv.t, PERIOD)
+	end
 	function sv.at()
-		return if sv.state.sky == CYCLE then sv.t % PERIOD else KEYS[sv.state.sky]
+		return if sv.state.sky == CYCLE then sv.clock() else KEYS[sv.state.sky]
 	end
-	sv.seen = sv.at()
-	-- follow the sky to where it is now, counting a dusk it passed
+	-- whether the count runs on the clock, from what the server publishes (Event, EventLocked, Cue)
+	function sv.onClock()
+		return NightCount.onClock(sv.mode.kept ~= nil, sv.mode.source == StaffRules.AUTO, sv.state.sky, E.sky)
+	end
+	sv.nights = NightCount.new(sv.at())
+	-- follow the count to now, counting a dusk its place passed; sv.place is the count's place, sv.count the count
 	function sv.follow()
-		local at = sv.at()
-		sv.count += NightCount.dusks(sv.seen, at, PERIOD, DUSK, DAWN)
-		sv.seen = at
+		sv.place = NightCount.follow(sv.nights, sv.at(), sv.clock(), sv.onClock(), PERIOD, DUSK, DAWN)
+		sv.count = sv.nights.count
 	end
-	-- the clock's steps from sv.t up to t, every `dt` seconds (1 by default)
+	sv.follow()
+	-- the clock's steps from sv.t up to t, every `dt` seconds (1 by default); no night step while on the clock
 	function sv.to(t, dt)
 		while sv.t <= t do
 			sv.follow()
-			local night = NightCount.night(sv.count, sv.at(), PERIOD, DUSK, DAWN, CADENCE)
-			local target, mode, dusked = StaffRules.nightEvent(night, sv.mode, sv.state, E, PARTY)
-			if target then
-				sv.state = target
-			end
-			sv.mode = mode
-			if dusked then
-				table.insert(sv.banners, night.number)
+			if not sv.onClock() then
+				local night = NightCount.night(sv.count, sv.at(), PERIOD, DUSK, DAWN, CADENCE)
+				local target, mode, dusked = StaffRules.nightEvent(night, sv.mode, sv.state, E, PARTY)
+				sv.follow()
+				if target then
+					sv.state = target
+				end
+				sv.mode = mode
+				sv.follow()
+				if dusked then
+					table.insert(sv.banners, night.number)
+				end
 			end
 			sv.t += dt or 1
 		end
@@ -87,6 +99,7 @@ local function server()
 	end
 	-- a sky cue (never locked): hold a key, or CYCLE to run on the clock; then one step
 	function sv.cue(cue)
+		sv.follow()
 		sv.state.sky = cue
 		sv.follow()
 		sv.to(sv.t)
@@ -97,11 +110,12 @@ local function server()
 			return false
 		end
 		local target, mode = StaffRules.staffEvent(want, sv.mode, sv.state, E, PARTY)
+		sv.follow()
 		sv.mode = mode
 		if target then
 			sv.state = target
-			sv.follow()
 		end
+		sv.follow()
 		return target ~= nil
 	end
 	-- a staff crowd request: refused while locked; ends a staff event first (StaffRules.crowd)
@@ -110,11 +124,13 @@ local function server()
 			return false
 		end
 		local ok, restore, mode = StaffRules.staffCrowd(level, sv.mode)
+		sv.follow()
 		sv.mode = mode
 		if restore then
 			sv.state = restore
-			sv.follow()
-		elseif ok then
+		end
+		sv.follow()
+		if not restore and ok then
 			sv.state.crowd = level
 		end
 		return ok
@@ -306,35 +322,133 @@ test("a jump back within an event night stays in it", function()
 	eq(#sv.banners, 1, "no second banner")
 end)
 
-test("a staff event holds the night: the count waits, and it runs until staff end it", function()
+test("a staff event's hold counts the clock's nights; released, the count is the clock's", function()
 	local sv = server()
 	sv.to(duskOf(1) + 5)
 	eq(sv.event(true), true, "staff turn it on in night 1")
+	eq(sv.state.sky, E.sky, "it holds the event's sky")
 	sv.to(dawnOf(2) + 5)
 	eq(sv.on(), true, "on past the clock's dawns")
-	eq(sv.count, 1, "still night 1")
+	eq(sv.count, 2, "on the clock: night 2")
 	eq(sv.locked(), false, "staff's own, unlocked")
 	eq(sv.event(false), true, "staff end it")
+	eq(sv.count, 2, "after release: the two clock nights counted")
 	eq(sv.state.sky, CYCLE, "the sky they had put back")
 	eq(sv.state.crowd, NORMAL.crowd, "the crowd put back")
+	sv.to(duskOf(3))
+	eq(sv.count, 3, "the clock's next dusk: night 3")
+	eq(sv.locked(), true, "night 3's own event, on the clock's night 3")
 end)
 
-test("a staff event that holds an event night is taken over, locked, and ends when the sky leaves it", function()
+test("a staff event's own jump into the night counts none; its place is the clock's", function()
+	local sv = server()
+	sv.to(KEYS.Noon)
+	sv.event(true)
+	eq(sv.count, 0, "no night: the clock is in the day")
+	eq(NightCount.dark(sv.place, PERIOD, DUSK, DAWN), false, "the count's place is the clock's day (NightDark)")
+	sv.to(duskOf(1))
+	eq(sv.count, 1, "the clock's dusk: night 1")
+	eq(NightCount.dark(sv.place, PERIOD, DUSK, DAWN), true, "dark on the clock")
+end)
+
+test("an event night wholly inside a staff event is folded into it; the next event night is on the clock's", function()
+	local sv = server()
+	sv.to(duskOf(1) + 5)
+	sv.event(true)
+	sv.to(dawnOf(3) + 5)
+	eq(sv.count, 3, "night 3 counted on the clock")
+	eq(sv.locked(), false, "no event of its own: folded into the staff event")
+	eq(sv.mode.source, StaffRules.STAFF, "still the staff's event")
+	eq(#sv.banners, 0, "no banner")
+	eq(sv.event(false), true, "staff end it")
+	eq(sv.count, 3, "after release: night 3")
+	sv.to(duskOf(6) - 1)
+	eq(sv.on(), false, "nights 4 and 5: no event")
+	sv.to(duskOf(6))
+	eq(sv.count, 6, "night 6 on the clock's night 6")
+	eq(sv.locked(), true, "its own event, locked")
+	eq(table.concat(sv.banners, ","), "6", "its banner")
+end)
+
+test("released inside an event night, that night's own event takes over and ends at its dawn", function()
+	local sv = server()
+	sv.to(duskOf(1) + 5)
+	sv.event(true)
+	sv.to(duskOf(3) + 5)
+	eq(sv.count, 3, "night 3 on the clock")
+	eq(sv.locked(), false, "folded while the staff event holds")
+	eq(sv.event(false), true, "staff end it inside night 3")
+	sv.to(sv.t + 1)
+	eq(sv.on(), true, "night 3's own event takes over")
+	eq(sv.locked(), true, "locked")
+	eq(sv.state.sky, CYCLE, "the sky as the release left it")
+	eq(sv.state.crowd, E.crowd, "the event's crowd")
+	eq(table.concat(sv.banners, ","), "3", "its banner")
+	sv.to(dawnOf(3))
+	eq(sv.on(), false, "off at the clock's dawn")
+	eq(sv.state.crowd, NORMAL.crowd, "the crowd from before the staff event")
+	eq(table.concat(sv.state.lists.Club, ","), "HouseA", "the list from before the staff event")
+end)
+
+test("a plain staff hold freezes the count, inside a staff event too", function()
+	local sv = server()
+	sv.to(duskOf(1) + 5)
+	sv.cue("Night")
+	sv.to(dawnOf(4))
+	eq(sv.count, 1, "a plain hold at Night: still night 1")
+	sv.cue(CYCLE)
+	eq(sv.count, 1, "released into the clock's day: no night counted")
+	sv.event(true)
+	sv.cue("Noon") -- staff move the sky off the event's own hold: a plain hold
+	sv.to(dawnOf(7))
+	eq(sv.on(), true, "the staff event still on")
+	eq(sv.count, 1, "held at noon: still night 1")
+	sv.cue(E.sky)
+	eq(sv.count, 1, "back on the event's own sky: on the clock again, the jump counting none (the clock is in the day)")
+	sv.to(duskOf(8))
+	eq(sv.count, 2, "the clock's next dusk: night 2")
+end)
+
+test("untilEvent counts down on the clock during a staff event's hold, and waits in a plain hold", function()
+	local function untilEvent(count, at)
+		return NightCount.untilEvent(count, at, PERIOD, DUSK, DAWN, CADENCE)
+	end
+	-- the count's place as a client reads it from SkySync (Event, EventLocked, Cue, HoldAt, CycleStart)
+	local function place(sv)
+		local holdAt = if sv.state.sky == CYCLE then nil else KEYS[sv.state.sky]
+		return NightCount.at(if sv.onClock() then nil else holdAt, 0, sv.t, PERIOD)
+	end
+	local sv = server()
+	sv.to(duskOf(1) + 5)
+	sv.event(true)
+	sv.to(KEYS.Noon + PERIOD)
+	eq(place(sv), sv.place, "the client's place is the server's")
+	local before = untilEvent(sv.count, place(sv))
+	eq(before, DUSK - KEYS.Noon + PERIOD, "night 1's day on the clock: past night 2 to night 3's dusk")
+	sv.to(sv.t + 5)
+	eq(untilEvent(sv.count, place(sv)), before - 5, "five seconds on the clock: five less")
+	sv.event(false)
+	sv.cue("Noon")
+	local held = untilEvent(sv.count, place(sv))
+	sv.to(sv.t + 5)
+	eq(untilEvent(sv.count, place(sv)), held, "a plain hold: it waits")
+end)
+
+test("a staff event whose sky runs is taken over at an event night's dusk, and ends at its dawn", function()
 	local sv = server()
 	sv.to(duskOf(3) - 10)
 	eq(sv.event(true), true, "staff turn the event on in night 3's day")
-	eq(sv.state.sky, E.sky, "a staff event holds the event's sky")
-	sv.to(sv.t + 1)
-	eq(sv.count, 3, "its jump into the night is night 3")
+	eq(sv.count, 2, "its jump into the night counts none")
+	sv.cue(CYCLE) -- staff put the sky back on the clock; the event stays on
+	eq(sv.on(), true, "the staff event on")
+	sv.to(duskOf(3))
+	eq(sv.count, 3, "night 3")
 	eq(sv.locked(), true, "taken over and locked")
 	eq(sv.state.crowd, E.crowd, "the event's crowd back in force")
 	eq(#sv.banners, 1, "the banner shows")
 	eq(sv.event(false), false, "staff can't end it now")
-	sv.to(dawnOf(4))
-	eq(sv.on(), true, "held in the night: still on")
-	sv.cue("Sunrise")
-	eq(sv.on(), false, "off when staff move the sky into the day")
-	eq(sv.state.sky, "Sunrise", "the sky as staff set it")
+	sv.to(dawnOf(3))
+	eq(sv.on(), false, "off at the dawn")
 	eq(sv.state.crowd, NORMAL.crowd, "the crowd from before the staff event")
 	eq(table.concat(sv.state.lists.Club, ","), "HouseA", "the list from before the staff event")
 end)

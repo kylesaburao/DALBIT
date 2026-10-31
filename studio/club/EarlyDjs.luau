@@ -8,7 +8,7 @@
 --   EarlyDjs.step(state, untilDusk, cancelled, rng, cfg, n)
 --       -- whether each of the n DJs should be in the club early now: { [i] = boolean }. untilDusk is the seconds of
 --       -- running sky until the next event night's dusk (NightCount.untilEvent: 0 while one is dark, frozen while the
---       -- sky is held), nil when unknown (early arrivals off); cancelled is true while the event night is dark but
+--       -- sky is held, on the clock during a staff event's own hold), nil when unknown (early arrivals off); cancelled is true while the event night is dark but
 --       -- its own event is not on (staff ended it).
 --   EarlyDjs.mayLounge(onTiles, eventOn, vipMax)
 --       -- whether an early DJ may take a VIP inlay tile to lounge: only while the event is off and the tiles hold
