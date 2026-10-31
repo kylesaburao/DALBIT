@@ -1,7 +1,8 @@
 -- Offline tests for the photocards' faces (CelebCard.faces and texts, phase 6b2, decisions 53, 58, 62, 65) with the
 -- real Kit.Celeb: every star's card draws both faces in its style's colours and fonts, says what its decision says
 -- (UNBROKEN's wordmark, the member's name and role and a signature; ODA RYU's name, brush signature and seal), names
--- no Moonlight, has no middle dot and keeps its shapes on the card. Run from the repo root with
+-- no Moonlight, has no middle dot, keeps its shapes on the card and its type inside the margin, clear of other type and
+-- of the motif's shapes. Run from the repo root with
 -- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the stubbed Kit copy first).
 local Kit = require("../../../../npc/tests/.kitcheck/Kit")
 local CelebCard = require("../CelebCard")
@@ -114,6 +115,47 @@ test("the shapes stay on the card: an unturned shape inside the face, a turned o
 				else
 					local cx, cy = x0 + n.size[1] / 2, y0 + n.size[2] / 2
 					check(cx >= 0 and cx <= 1 and cy >= 0 and cy <= 1, id .. ": " .. n.name .. " centred off the card")
+				end
+			end
+		end
+	end
+end)
+
+-- a node's bounds turned by its rotation, in shares of the face: x0, y0, x1, y1 (aspect: the face's width over height)
+local function bounds(n, aspect: number)
+	local ax, ay = if n.anchor then n.anchor[1] else 0, if n.anchor then n.anchor[2] else 0
+	local w, h = n.size[1], n.size[2] / aspect -- both in shares of the face's width
+	local cx, cy = n.pos[1] - ax * n.size[1] + n.size[1] / 2, (n.pos[2] - ay * n.size[2] + n.size[2] / 2) / aspect
+	local r = math.rad(n.rotation or 0)
+	local hx = math.abs(w / 2 * math.cos(r)) + math.abs(h / 2 * math.sin(r))
+	local hy = math.abs(w / 2 * math.sin(r)) + math.abs(h / 2 * math.cos(r))
+	return cx - hx, (cy - hy) * aspect, cx + hx, (cy + hy) * aspect
+end
+
+-- the shapes type may stand on (the stock and the motifs' grounds), and the one shape a word may cross
+local GROUNDS = { Stock = true, Still = true, Paper = true, Sheen = true, Frame = true, Slash = true, Stripe = true,
+	Pinstripe = true }
+local CROSSES = { SealMark = "Seal", Signature = "Plate" } -- the seal's character on it; ODA RYU's brush across the dish
+
+test("the type keeps the card's margin and stands clear of other type and of the motif's shapes", function()
+	local margin, eps = CelebCard.Margin, 1e-9
+	local aspect = C.Card.size[1] / C.Card.size[2]
+	for id in C.Stars do
+		local f = CelebCard.faces(id, C)
+		for side, face in { front = f.front, back = f.back } do
+			for i, n in face do
+				if n.class == "Text" then
+					local x0, y0, x1, y1 = bounds(n, aspect)
+					check(x0 >= margin - eps and x1 <= 1 - margin + eps and y0 >= margin * aspect - eps
+						and y1 <= 1 - margin * aspect + eps,
+						string.format("%s %s: %s past the margin (%.3f %.3f %.3f %.3f)", id, side, n.name, x0, y0, x1, y1))
+					for j, m in face do
+						if j ~= i and not GROUNDS[m.name] and CROSSES[n.name] ~= m.name and CROSSES[m.name] ~= n.name then
+							local a0, b0, a1, b1 = bounds(m, aspect)
+							check(a1 <= x0 + eps or x1 <= a0 + eps or b1 <= y0 + eps or y1 <= b0 + eps,
+								string.format("%s %s: %s meets %s", id, side, n.name, m.name))
+						end
+					end
 				end
 			end
 		end

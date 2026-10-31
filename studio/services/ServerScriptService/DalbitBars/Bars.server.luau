@@ -245,7 +245,7 @@ local towers = Tower.new(TW, {
 		prompt:SetAttribute(P.OwnerAttribute, owner.UserId)
 		prompt:AddTag(P.Tag)
 		prompt.Triggered:Connect(onPress)
-		prompt.Parent = tower.PrimaryPart
+		prompt.Parent = tower.PrimaryPart:FindFirstChild(P.PointName) -- over the tower (BarModels.tower)
 	end,
 	remove = function(tower: Model)
 		tower:Destroy()
@@ -268,7 +268,7 @@ local towers = Tower.new(TW, {
 				c:Destroy()
 			end
 		end
-		local prompt = tower.PrimaryPart and tower.PrimaryPart:FindFirstChild(TW.Prompt.Name)
+		local prompt = tower:FindFirstChild(TW.Prompt.Name, true)
 		if prompt then
 			prompt:Destroy()
 		end
