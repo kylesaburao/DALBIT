@@ -1202,8 +1202,9 @@ function Zones.Main.Water(f)
 end
 
 -- Terrace: every terrace grill but the slice's (Systems.Portal); a patio heater at each of
--- Plan.HEATERS; and a string of lights over each terrace grill's row from glass line to glass
--- line, its one real light over the grill (Build.Service.lightString).
+-- Plan.HEATERS; a string of lights over each terrace grill's row from glass line to glass
+-- line, its one real light over the grill (Build.Service.lightString); and the drinks cart
+-- (Build.Service.cart, Plan's CART_*: phase 6b2).
 function Zones.Portal.Terrace(f)
 	local Service = Build.Service
 	for i, t in Tables.terrace() do
@@ -1221,6 +1222,9 @@ function Zones.Portal.Terrace(f)
 		Service.lightString(m, t[2], t[1])
 		flush(f)
 	end
+	local m, flush = Kit.chunk(Kit.Cart.Model)
+	Service.cart(m)
+	flush(f)
 end
 
 -- Lawn: every cabana but the slice's (Systems.Portal), and the low game table with its floor
@@ -3793,6 +3797,44 @@ function PropZones.Portal.Terrace(f)
 		Dining.numberPlate(m, n)
 		flush(f)
 	end
+	-- the drinks cart's (Build.Service.cartLayout): in each fridge, on its base and its shelf, CART_FRIDGE_ROWS rows of
+	-- bottles along it, soju glass in the north one and white makgeolli in the south; on the guest side's south end a
+	-- tray of CART_GLASSES upturned tumblers; between the stools a napkin box and a utensil box along the counter
+	local L = Build.Service.cartLayout()
+	local m, flush = Kit.chunk("CartBottles")
+	for _, fr in L.fridges do
+		local inside = Fitout.vitrineLayout(fr.rect, fr.back, Plan.Z_MAIN, L.zUnder, L.fridgeOpts)
+		local q = inside.rect
+		local n = D.CART_FRIDGE_ROWS
+		local levels = { inside.zFloor }
+		for _, z in inside.shelves do
+			table.insert(levels, z)
+		end
+		local count = math.max(1, math.floor((q[3] - q[1]) / D.CASE_BOTTLE_PITCH))
+		for _, z in levels do
+			for k = 1, n do
+				-- row k of n across the fridge's depth (plan y), along its width (plan x)
+				local yA = q[2] + (k - 1) * (q[4] - q[2]) / n
+				for _, p in Props.row({ q[1], yA, q[3], yA + (q[4] - q[2]) / n }, count) do
+					Props.bottle(m, p[1], p[2], z, fr.soju and F.BarSoju or P.Ceramic)
+				end
+			end
+		end
+	end
+	flush(f)
+	m, flush = Kit.chunk("CartWare")
+	local cc, e = Plan.CART_COUNTER, D.CART_EDGE
+	local g = D.CART_GLASS_TRAY / 2
+	local gx, gy = cc[1] + e + g, cc[2] + e + g
+	local zt = Props.tray(m, gx, gy, L.zTop, D.CART_GLASS_TRAY, D.CART_GLASS_TRAY, 0)
+	for _, p in Props.row({ gx - g, gy - g / 2, gx + g, gy + g / 2 }, D.CART_GLASSES) do
+		Props.tumbler(m, p[1], p[2], zt)
+	end
+	local mid = (L.stools[1][2] + L.stools[#L.stools][2]) / 2
+	local xw = cc[1] + e + D.NAPKIN_W
+	Props.napkinBox(m, xw, mid - D.NAPKIN_L, L.zTop, 90)
+	Props.utensilBox(m, xw, mid + D.UTENSIL_BOX_L, L.zTop, 90)
+	flush(f)
 end
 
 -- Hall: the DJ's two decks and mixer centred on the console; the host desk's top, the meat

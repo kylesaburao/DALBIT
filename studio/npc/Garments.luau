@@ -1,29 +1,32 @@
 -- Part garments (phase 6a, the user's round 4, Q14; the harness and the chain phase 5q; the celebrity visits' phase
 -- 6b2): the pieces no Roblox-made catalogue item gives (the house uniforms' long apron, chef coat front and waistcoat;
 -- the club looks' leather harness and the experienced clubbers' steel neck chain; the visits' earpiece, hood,
--- headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick), built from Parts welded to a
+-- headphones, team jacket, six-sided mask, tablet, garment bag, camera and lightstick; the terrace cart bartender's
+-- short apron, towel and headband), built from Parts welded to a
 -- built R15 rig, so they move with it. Server only at run time; it loads anywhere (no Roblox API at load), so the
 -- offline tests can read KINDS.
 --
 --   Garments.KINDS                    -- { [kind] = true }: Apron, Camera, Chain, ChefFront, Earpiece, GarmentBag,
---                                     -- Harness, Headphones, HexMask, Hood, Lightstick, Tablet, TeamJacket, Waistcoat
+--                                     -- Harness, Headband, Headphones, HexMask, Hood, Lightstick, ShortApron, Tablet,
+--                                     -- TeamJacket, Towel, Waistcoat
 --   Garments.dress(model, kinds, cfg) -- welds each listed kind's pieces onto model (an R15 rig at rest pose, as
 --                                     -- NpcLooks.build returns it); kinds nil or empty dresses nothing. Each kind's
 --                                     -- pieces go in a Folder named Garment_<kind> under the model.
 --
 -- cfg (Kit.Npc.Garments): Cloth, the material of every cloth piece; per piece colour a Kit.Palette entry ({ material,
--- colour }): Apron, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing, Chain; the visits':
+-- colour }): Apron (the short apron's too), Towel, Headband, ChefWhite, ChefButton, Waistcoat, WaistcoatButton, Harness, HarnessRing, Chain; the visits':
 -- Earpiece, EarpieceCoil, Hood, HoodString, HoodAglet, Headphones, HeadphoneCushion, HeadphoneRing, TeamJacket,
 -- TeamStripe, TeamZip, HexMask, HexEdge, Tablet, TabletScreen, GarmentBag, GarmentHook, Camera, CameraLens,
 -- CameraGlass, CameraFlash, LightstickHandle, LightstickCap and Lightstick (Kit.Celeb's signal red). A cloth piece takes
 -- its entry's colour in Cloth; a button, a strap, a ring, a link, and the visits' hard pieces (metal, plastic, glass)
--- their entry's material and colour. HarnessFit, ChainFit and each visit kind's <Kind>Fit: its fit fractions.
+-- their entry's material and colour. HarnessFit, ChainFit, ShortApronFit, TowelFit, HeadbandFit and each visit kind's
+-- <Kind>Fit: its fit fractions.
 --
 -- Fit: every size and offset is a fraction (CONSTANTS, or the kind's Fit in cfg) of the rig's own parts at rest
 -- (UpperTorso, LowerTorso, LeftUpperLeg, Head, the arms and hands), so a garment fits any body and any body scale. Each
 -- piece is welded (a Weld, C0 its place in the part's frame) to the rig part it hangs from: the apron to LowerTorso (it
 -- moves with the hips); the chef front, the waistcoat, the harness, the chain, the hood, the headphones, the jacket's
--- body, the garment bag and the camera to UpperTorso; the jacket's sleeves to each arm part; the mask and the earpiece's
+-- body, the garment bag, the camera and the towel to UpperTorso; the headband to Head; the jacket's sleeves to each arm part; the mask and the earpiece's
 -- bud to Head (its tube to UpperTorso); the tablet to LeftHand and the lightstick to RightHand. Pieces are massless and
 -- take no collision, query or touch, and cast shadows.
 -- Scale: HouseLooks.build and ClubLooks.build dress, before NpcBody.spawn's Model:ScaleTo(NpcScale), which scales
@@ -111,8 +114,9 @@ local function rigPart(model: Model, name: string): BasePart
 	return p
 end
 
--- the apron on LowerTorso in colour entry: the panel, the tie round the sides and the back, the knot and its two ends
-local function apron(ctx: Ctx, model: Model, entry)
+-- the apron on LowerTorso in colour entry: the panel (lengthFraction of the waist-to-knee drop, default APRON_LENGTH),
+-- the tie round the sides and the back, the knot and its two ends
+local function apron(ctx: Ctx, model: Model, entry, lengthFraction: number?)
 	local C = CONSTANTS
 	local lower = rigPart(model, "LowerTorso")
 	local leg = rigPart(model, "LeftUpperLeg")
@@ -121,7 +125,7 @@ local function apron(ctx: Ctx, model: Model, entry)
 	local top = s.Y / 2
 	local knee = lower.CFrame:PointToObjectSpace(leg.CFrame * Vector3.new(0, -leg.Size.Y / 2, 0)).Y
 	local drop = top - knee
-	local length = C.APRON_LENGTH * drop
+	local length = (lengthFraction or C.APRON_LENGTH) * drop
 	local front = -(s.Z / 2 + off + thick / 2)
 	local back = s.Z / 2 + off + thick / 2
 	cloth(ctx, lower, "Panel", Vector3.new(C.APRON_WIDTH * s.X, length, thick),
@@ -638,10 +642,55 @@ local function lightstick(ctx: Ctx, model: Model)
 	rodBetween(ctx, hand, "Glow", c, c + dir * fit.HeadLength * u, fit.Head * u, cfg.Lightstick, nil)
 end
 
+-- the cart bartender's towel (decision 68): folded over the left shoulder on UpperTorso, a fall down the chest and a
+-- shorter one down the back, and the fold over the shoulder's top joining them
+local function towel(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.TowelFit
+	local upper = rigPart(model, "UpperTorso")
+	local s = upper.Size
+	local off, thick = CONSTANTS.STANDOFF * s.Z, fit.Thick * CONSTANTS.CLOTH * s.Z
+	local x, width, top = -fit.X * s.X, fit.Width * s.X, s.Y / 2
+	local front, back = -(s.Z / 2 + off + thick / 2), s.Z / 2 + off + thick / 2
+	-- each fall runs up to the fold's top, over the shoulder's standoff
+	local crown = top + off + thick
+	local fall, backFall = fit.Front * s.Y + off + thick, fit.Back * s.Y + off + thick
+	cloth(ctx, upper, "TowelFront", Vector3.new(width, fall, thick), CFrame.new(x, crown - fall / 2, front), cfg.Towel)
+	cloth(ctx, upper, "TowelBack", Vector3.new(width, backFall, thick), CFrame.new(x, crown - backFall / 2, back),
+		cfg.Towel)
+	cloth(ctx, upper, "TowelFold", Vector3.new(width, thick, back - front - thick),
+		CFrame.new(x, crown - thick / 2, (front + back) / 2), cfg.Towel)
+end
+
+-- the cart bartender's headband (decision 68): a ring of flat cloth segments round Head across the forehead, each
+-- tangent to a circle just past the head's widest point and long enough to meet its neighbours
+local function headband(ctx: Ctx, model: Model)
+	local cfg = ctx.cfg
+	local fit = cfg.HeadbandFit
+	local head = rigPart(model, "Head")
+	local h = head.Size
+	local thick = CONSTANTS.CLOTH * h.Z
+	local r = fit.Radius * h.X / 2 + thick / 2
+	local n = fit.Sides
+	local len = 2 * (r + thick / 2) * math.tan(math.pi / n)
+	local y, height = fit.Y * h.Y, fit.Height * h.Y
+	for k = 1, n do
+		local a = 2 * math.pi * (k - 1) / n
+		cloth(ctx, head, `Band{k}`, Vector3.new(len, height, thick),
+			CFrame.new(0, y, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -r), cfg.Headband)
+	end
+end
+
 local DRESS = table.freeze({
 	Apron = function(ctx: Ctx, model: Model)
 		apron(ctx, model, ctx.cfg.Apron)
 	end,
+	-- the cart bartender's short apron (decision 68): the long apron's charcoal, cut at ShortApronFit.Length
+	ShortApron = function(ctx: Ctx, model: Model)
+		apron(ctx, model, ctx.cfg.Apron, ctx.cfg.ShortApronFit.Length)
+	end,
+	Towel = towel,
+	Headband = headband,
 	ChefFront = chefFront,
 	Waistcoat = waistcoat,
 	Harness = harness,

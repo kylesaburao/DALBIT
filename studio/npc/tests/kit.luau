@@ -116,11 +116,11 @@ local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
 -- the posts Life.server.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
 local LIFE_POSTS = {
 	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
-	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true,
+	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true, Cart = true,
 }
-local LIFE_PICKUPS = { Pass = true, ServiceLift = true }
--- the roster's size (the user's round 2 and brief 14 §5 item 8)
-local ROSTER = 22
+local LIFE_PICKUPS = { Pass = true, ServiceLift = true, Cart = true }
+-- the roster's size (the user's round 2, brief 14 §5 item 8 and the terrace cart's bartender, brief 23 item 2)
+local ROSTER = 23
 -- the 6a restaurant animations
 local RESTAURANT_ANIMS = { "Eat", "Drink", "Chat", "Laugh", "Toast", "Grill", "Bow", "Cook", "Pour", "CarryTray", "Tablet" }
 -- Garments' kinds -> the Kit.Npc.Garments colour entries each reads (Garments.luau: cfg.<entry>), by hand; Cloth is
@@ -140,6 +140,9 @@ local GARMENT_ENTRIES = {
 	GarmentBag = { "Cloth", "GarmentBag", "GarmentHook", "GarmentBagFit" },
 	Camera = { "Camera", "CameraLens", "CameraGlass", "CameraFlash", "CameraFit" },
 	Lightstick = { "Lightstick", "LightstickHandle", "LightstickCap", "LightstickFit" },
+	ShortApron = { "Cloth", "Apron", "ShortApronFit" },
+	Towel = { "Cloth", "Towel", "TowelFit" },
+	Headband = { "Cloth", "Headband", "HeadbandFit" },
 }
 -- a work animation with no id is standing still (Kit.Npc.Work's comment)
 local STILL = { Idle = true }
@@ -239,7 +242,7 @@ test("a Work gap and a Dj loop are consistent", function()
 end)
 
 -- ---------------------------------------------------------------- staff
-test("Kit.Npc.Staff: 22 entries, unique names", function()
+test("Kit.Npc.Staff: 23 entries, unique names", function()
 	eq(#N.Staff, ROSTER, "roster size")
 	local seen = {}
 	for _, e in N.Staff do
@@ -369,6 +372,35 @@ test("every posted worker's work key is in Kit.Npc.Work, and every post is one L
 		end
 		truthy(used, "Work." .. key .. " is used by no staff entry")
 	end
+end)
+
+test("every Work errand is in Kit.Npc.Errands: a pickup Life knows, a carry animation with an id, targets", function()
+	for _, key in sortedKeys(N.Work) do
+		local name = N.Work[key].errand
+		if name ~= nil then
+			local e = N.Errands[name]
+			truthy(e ~= nil, "Work." .. key .. " has errand '" .. tostring(name) .. "' which is not in Kit.Npc.Errands")
+			truthy(type(e.on) == "boolean", name .. ": on is not a flag")
+			truthy(e.chance > 0 and e.chance <= 1, name .. ": chance out of (0, 1]")
+			truthy(LIFE_PICKUPS[e.pickup], name .. ": pickup '" .. tostring(e.pickup) .. "' which Life does not know")
+			truthy(type(N.Anim[e.carry]) == "number" and N.Anim[e.carry] ~= 0, name .. ": carry '" .. tostring(e.carry)
+				.. "' has no animation id")
+			truthy(type(e.stay) == "number" and e.stay > 0, name .. ": stay is not a positive number")
+			truthy(#e.targets > 0, name .. ": no targets")
+			for _, t in e.targets do
+				truthy(type(t.zone) == "string" and (t.holder == nil or type(t.holder) == "string"),
+					name .. ": a target needs a zone and at most a holder pattern")
+			end
+		end
+	end
+end)
+
+test("the cart's stools are left to players (Kit.Npc.Unseated names its chunk)", function()
+	local found = false
+	for _, p in N.Unseated do
+		found = found or string.match(Kit.Cart.Model, p) ~= nil
+	end
+	truthy(found, "no Kit.Npc.Unseated pattern matches Kit.Cart.Model")
 end)
 
 -- ---------------------------------------------------------------- garments

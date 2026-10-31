@@ -199,6 +199,13 @@ local function playerAt(x: number, z: number)
 	return { Character = character }
 end
 
+test("unseated: a holder matching a pattern is left out; none without patterns", function()
+	eq(SeatGroups.unseated("DrinksCart", { "^DrinksCart$" }), true, "the cart")
+	eq(SeatGroups.unseated("DrinksCartB", { "^DrinksCart$" }), false, "a longer name")
+	eq(SeatGroups.unseated("TerraceGrill_150_64", { "^DrinksCart$" }), false, "a grill table")
+	eq(SeatGroups.unseated("DrinksCart", nil), false, "no patterns")
+end)
+
 local CFG = { PlayerNear = 6 }
 
 local function groupOf(key, x, z, seats)
