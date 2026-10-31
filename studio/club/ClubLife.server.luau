@@ -8,10 +8,10 @@
 -- PitCenter: the pit floor's centre; PitRadii: the pit's world x and z half-extents, the semi-axes of its inscribed
 -- oval) and one attribute Anim_<Name> per Kit.ClubLife.Anim id. They are all set before any NPC spawns.
 --
--- VIP floor (phase 5q, the user): VipDancers more dancers, in EventLooks' looks, dance on the VIP ledge's open floor
--- all the time and never sit: its spots (ClubSpots.vipSpots over Kit.ClubLife.VipFloor, outside VipLane, VipClear
--- from the VIP seats' approaches) are claimed, drifted between and walked back to as the pit's are. Each dancer keeps to
--- its own area, the pit or the VIP floor.
+-- VIP floor (phase 5q, the user): VipDancers more dancers, in EventLooks' looks, dance on the VIP ledge's lit dance
+-- inlay all the time and never sit: its spots (ClubSpots.vipSpots, the inlay's tile centres, VipPreferred taken first)
+-- are claimed, drifted between and walked back to as the pit's are. Each dancer keeps to its own area, the pit or the
+-- VIP floor.
 -- Dancers: each cycles dance -> sit -> dance for ever (no sitting during the club event, below). It dances at a free spot in the pit (spots on a SpotSpacing
 -- grid inside the pit floor's oval, SpotInset in from its edges) for DanceTime seconds, then walks to a free Seat in
 -- the ECLIPSE zone (Workspace.Dalbit.Building.Lower.Eclipse, the VIP ledge included, found again after a Building
@@ -179,14 +179,12 @@ script.Destroying:Connect(function()
 end)
 
 -- ---------------------------------------------------------------- dancing spots and seats
--- the two dancing areas, each { spots, key (a spot's key in Claims), usable ({ [i] = true }, or nil for all) }: the
--- pit, spots on a SpotSpacing grid from its centre inside the floor's oval SpotInset in from its edges, and the VIP
--- floor, spots on the grid over VipFloor outside VipLane, those VipClear from a VIP seat's approach (found with the
--- seats) (ClubSpots). A dancer dances in its own area (npc.area).
-local pitArea = { spots = ClubSpots.spots(Plan, Kit.world, C), key = ClubSpots.key, usable = nil }
-local vipArea = { spots = ClubSpots.vipSpots(Plan, Kit.world, C), key = ClubSpots.vipKey, usable = {} }
-local vipMin, vipMax = box(Plan.VIP_LEDGE[1], Plan.VIP_LEDGE[2], zL, Plan.VIP_LEDGE[3], Plan.VIP_LEDGE[4],
-	Plan.Z_LOWER_CEIL)
+-- the two dancing areas, each { spots, key (a spot's key in Claims), first (the spot indices taken before the rest, or
+-- nil) }: the pit, spots on a SpotSpacing grid from its centre inside the floor's oval SpotInset in from its edges, and
+-- the VIP floor, the dance inlay's tile centres, VipPreferred first (ClubSpots). A dancer dances in its own area
+-- (npc.area).
+local pitArea = { spots = ClubSpots.spots(Plan, Kit.world, C), key = ClubSpots.key, first = nil }
+local vipArea = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey, first = C.VipPreferred }
 
 -- the ECLIPSE zone's seats, found again whenever Workspace.Dalbit's Building is a new one (a rebuild or a swap), as
 -- the Life script finds its tables again
@@ -201,36 +199,25 @@ local function scanSeats()
 	seatsOf, seats = b, {}
 	local lower = b and b:FindFirstChild("Lower")
 	local zone = lower and lower:FindFirstChild("Eclipse")
-	local approaches = {}
 	for _, d in (if zone then zone:GetDescendants() else {}) do
 		if d:IsA("Seat") then
 			table.insert(seats, d)
-			local p = d.Position
-			if p.X >= vipMin.X and p.X <= vipMax.X and p.Z >= vipMin.Z and p.Z <= vipMax.Z then
-				for _, a in NpcWalk.approaches(d, cfg) do
-					table.insert(approaches, a)
-				end
-			end
 		end
 	end
-	vipArea.usable = ClubSpots.clearOf(vipArea.spots, approaches, C.VipClear)
 end
 
 local function flat(p)
 	return Vector3.new(p.X, 0, p.Z)
 end
 
--- reserve a random free spot in npc's area (usable, no player within half a SpotSpacing) for npc; near (a point) limits
--- it to the spots DriftReach from near
+-- reserve a random free spot in npc's area (no player within half a SpotSpacing) for npc; near (a point) limits it to
+-- the spots DriftReach from near; without near, a free one of the area's first spots is taken before the rest
 local function freeSpot(npc, near)
 	local area = npc.area
-	if area == vipArea then
-		scanSeats()
-	end
-	local roots, free = NpcWalk.playerRoots(), {}
+	local roots, free, firsts = NpcWalk.playerRoots(), {}, {}
 	for i, p in area.spots do
 		local d = near and (flat(p) - flat(near)).Magnitude
-		if (not area.usable or area.usable[i]) and Claims.isFree(area.key(i))
+		if Claims.isFree(area.key(i))
 			and (not near or (d >= C.DriftReach[1] and d <= C.DriftReach[2]))
 		then
 			local clear = true
@@ -242,8 +229,14 @@ local function freeSpot(npc, near)
 			end
 			if clear then
 				table.insert(free, i)
+				if not near and area.first and table.find(area.first, i) then
+					table.insert(firsts, i)
+				end
 			end
 		end
+	end
+	if #firsts > 0 then
+		free = firsts
 	end
 	if #free == 0 then
 		return nil
