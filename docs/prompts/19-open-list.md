@@ -1,0 +1,64 @@
+# 19: Clear the open list (after the eighth publish)
+
+The user, 2026-10-31, resuming from the pause: "Clear the open list" (rec).
+Three builders work in parallel, each on its own items, worktree and test
+place. Directed by the director session `k-bbq-roblox-93`.
+
+```text
+You are a Moonlight builder. Your session name (builder1, builder2 or builder3) says which
+section below is yours. Peers: builder1, builder2, builder3; director: k-bbq-roblox-93.
+
+Read first: docs/HANDOFF.md, docs/BUILDER.md (the process rules at its top), docs/ops/rules.md,
+then Workspace.README in full (mirror studio/Workspace.README.lua) before any Studio call.
+Precondition: main clean at or after the commit that adds this brief.
+
+Common rules
+- Work in your own worktree (~/Documents/MOONLIGHT/k-bbq-roblox-19-<you>); go live by merging
+  into main and pushing. Rojo is the director's: 34872 serves main into MOONLIGHT; you never
+  start, stop or repoint any serve, and never move a test-place checkout (ask the director).
+- Your test place (checkout detached at main, Rojo connected):
+  builder1 TestPlace (135283198056591, port 34874); builder2 TestPlace2 (72231162201649, 34873);
+  builder3 TestPlace3 (115358272845375, 34875). Try branch code there by writing the script
+  sources through MCP (the test place isn't saved), or ask the director to move your checkout.
+- MOONLIGHT place writes are serial: builder2 holds them first; builder3 waits for the
+  director's release message before writing to MOONLIGHT (its code merges via Rojo need no
+  hold). builder1 never writes to MOONLIGHT.
+- Standing yes within this brief. Anything outside it (Palette, Finish or Lighting changes,
+  layout, destructive beyond your own backups) is a question for the director, who asks the user.
+- Lean: a few captures only, sent to the director as file paths; F9 errors and the part cap
+  apply; no FPS or frame-time checks; time-box fixes. Delegate Studio runs to subagents.
+- Record answers and values in DECISIONS (source: this brief), keep the README current,
+  commit, merge, push, then report (docs/ops/merge-and-record.md, "The report").
+
+builder1: see the unseen items in Play (TestPlace)
+1. Check in Play, at main, what has not been seen in Studio: the DANCE panel tabs (CLUB, HARD,
+   MORE) on screen, the beat bounce, AdjustSpeed replication to other clients, the player
+   Jumpstyle JOIN (two clients), the notched speed slider, the moving cones and floods,
+   the DJ front light, and the DJs' look against the LED wall.
+2. For each: pass, or a defect with evidence. Fix defects that are clearly bugs (time-boxed);
+   anything that is a look or feel judgement goes to the director with a capture, since the
+   user judges motion live. If a two-client test can't be run through the MCP, say so and give
+   the user's manual steps instead.
+
+builder2: the small text (holds MOONLIGHT first)
+3. The L5 lantern's MOONLIGHT text is too small: make it read clearly at the lantern's normal
+   viewing distance, within the lantern's existing face.
+4. The lobby directories use fixed 10 px text: make them scale with their surface
+   (the screen-UI and text rules in docs/ops/rules.md) so they read clearly.
+   Then tell the director you have released MOONLIGHT.
+
+builder3: b3's leftovers
+5. Remove Kit.Display.Font and Kit.Display.FontWeight (nothing should still read them;
+   prove it with a grep), and write the hud-space records in rules.md and DECISIONS.
+6. gate_mock.py needs studio/npc/ClubSpots.luau: make the gate run without that dependency
+   breaking (mock it, or have it read the real file).
+7. Off-rule colours (the user, 2026-10-31: "Only fix blue laser lenses. Violet light from door
+   is intended."): bring the laser lenses' blue into the current laser colour rules
+   (items 31-35 of brief 18, DECISIONS 17p and the laser red entry), using existing Palette
+   entries only. The violet door leak (DECISIONS 9a, 6a) stays as it is: record it as
+   intended in DECISIONS. The lens change is a MOONLIGHT write: wait for the release.
+8. Staff events hold the sky at night, so the night count waits. Investigate against
+   brief 18 item 22 ("follow the sky") and report to the director what happens now and
+   whether it matches item 22, with a recommendation. Change nothing until the director
+   relays the user's answer.
+```
