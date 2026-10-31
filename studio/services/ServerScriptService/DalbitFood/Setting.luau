@@ -44,7 +44,11 @@
 --                                   -- their seat as a new first seat at the next pass
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
---   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32)
+--   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
+--                                   -- the host desk holds that table for them (Setting.lead)
+--   Setting.lead(player, key?)      -- the table HostDesk holds for a led party member or an invitee on their way
+--                                   -- (brief 29), counted by assigned before they sit; nil ends it (as leave does)
+--   Setting.placeOf(player)         -- the grill key of the player's place (seated or away within its hold), or nil
 --   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29)
 --   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's ("switch", seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
@@ -91,6 +95,7 @@ type State = {
 }
 
 local states: { [string]: State } = {}
+local leads: { [any]: string } = {} -- player -> the table the host desk holds for them (Setting.lead)
 local flair: { [any]: any } = {}
 local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowest
 
@@ -859,10 +864,25 @@ function Setting.seat(key: string, now: number?)
 end
 
 -- whether the player is a diner of the table: their place is there, seated or away within its hold (item 32: only they
--- get its tablet)
+-- get its tablet), or the host desk holds the table for them on their way (Setting.lead)
 function Setting.assigned(player: any, key: string): boolean
 	local s = states[key]
-	return s ~= nil and s.owners[player] ~= nil
+	return (s ~= nil and s.owners[player] ~= nil) or leads[player] == key
+end
+
+-- the table the host desk holds for a player on their way to it (brief 29), or nil to end it
+function Setting.lead(player: any, key: string?)
+	leads[player] = key
+end
+
+-- the grill key of the player's place, or nil (a diner has one place in the house)
+function Setting.placeOf(player: any): string?
+	for key, s in states do
+		if s.owners[player] then
+			return key
+		end
+	end
+	return nil
 end
 
 -- whether a player's place is held at the table (the sitting lasts while it is, seated or not)
@@ -899,6 +919,7 @@ function Setting.leave(player: any)
 		end
 	end
 	publishedKey[player] = nil
+	leads[player] = nil
 end
 
 -- moves a place's entries from its seat's plan to another seat's, and the pieces on its plate with the plate

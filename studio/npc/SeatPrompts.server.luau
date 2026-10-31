@@ -7,7 +7,8 @@
 -- seat (Kit.Seats.PointName), Kit.Seats.PromptHeight above the seat's top, so the line the client checks ends above the
 -- seat's own furniture and a seat behind a wall shows no prompt. It is Enabled while SeatPrompt.offered: shown (no
 -- Occupant, not Disabled and free in Claims, the one registry Life's parties and staff and ClubLife's dancers reserve
--- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide)
+-- seats in; any owner hides it, an NPC heading for the seat or a party holding its table, or a player's bench slide,
+-- but a player hold (HostRules.isPlayerHold: a table held for a party, an invitee or a booking, brief 29) leaves it shown)
 -- and its point not within Kit.Seats.CallClear of a lift call panel's prompt (SeatPrompt.nearCall): a bench under a lift
 -- call panel shows no "Sit", so the call always wins its key. The panels are the instances in the Workspace tagged
 -- Kit.Lifts.CallTag, each one's point its ProximityPrompt's Attachment (else the panel itself), taken as tagged and
@@ -56,6 +57,7 @@ local SeatGroups = require(DalbitNpcs:WaitForChild("SeatGroups"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
 
 local Claims = require(DalbitNpcs:WaitForChild("Claims"))
+local HostRules = require(DalbitNpcs:WaitForChild("HostRules"))
 
 local S = Kit.Seats
 
@@ -87,7 +89,7 @@ local function find(root, path)
 end
 
 local function offered(seat, point)
-	return SeatPrompt.offered(seat, point.WorldPosition, callPoints, S.CallClear)
+	return SeatPrompt.offered(seat, point.WorldPosition, callPoints, S.CallClear, HostRules.isPlayerHold)
 end
 
 local function refresh(seat)
