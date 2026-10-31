@@ -1,0 +1,61 @@
+# 6c phase notes (builder5)
+
+Brief: `docs/prompts/25-6c-progression-and-roles.md`. Design: `docs/detail-notes/6c-design.md` (decisions 1-33) and
+brief 25's Answers. Interfaces with 6b: `datastore-sketch.md` (this folder), builder2's
+`docs/detail-notes/6b/interfaces.md` (on `b2-food`) and builder4's `docs/detail-notes/6b2/interfaces.md` (on
+`23-builder4`). These notes go into DECISIONS at the record step.
+
+## Where the code lives
+
+- `studio/build/Catalogue.luau`: the catalogue, one pure data module beside Plan and Kit (ServerStorage.DalbitBuild);
+  the server publishes it to clients as JSON.
+- `Kit.Profile` (one marked section in Kit.luau): the store, the earnings, the rules' values and `Kit.Profile.Client`,
+  the server and panel contract.
+- `studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau`: the pure rules (session ledger and merge,
+  grants, shop), tested offline by `tests/profile.luau` there.
+- `studio/services/ServerScriptService/DalbitProfile/`: the profile server (a new feature folder, so it touches no
+  other builder's scripts).
+- The MOON panel lives with the other edge discs in `studio/player/client/` (it absorbs EventsHud), where
+  `screen_text_test.py` checks it.
+
+## Contract between the server and the panel (Kit.Profile.Client)
+
+- `ReplicatedStorage.DalbitProfile.Config`: the published values, the catalogue as JSON.
+- `Request` (client to server): `("Buy", id)`, `("Gift", id, userId)`, `("Equip", slot, id or nil)`,
+  `("Hold", starId or nil)`; each checked on the server, at most one each `RequestGap`.
+- `State` (server to its own player only): the player's view as JSON (balance, owned with gift ribbons, equipped,
+  album, stats rows, saving on or off, a welcome flag). Points and stats are private (decision 23), so never player
+  attributes.
+- `Toast` (server to its own player): one toast's words ("+20 MOON MEAL", "GIFT FROM <NAME>").
+- Public player attributes: `Profile_Title` (the equipped title's id) and `Profile_UmbraFound` (builder2's MENU
+  unlocks AFTER DARK on it).
+
+## Decisions taken in 6c1 (for DECISIONS)
+
+From the rules slice (151e17a, 31f1105), each where the design left it open:
+1. A toast earns MOON on the first toast of each sitting only; every toast still counts in the stats and for FULL TABLE.
+2. MOVE and EMOTE items are owned and played, never equipped.
+3. The scarves are named by colour: "OXBLOOD SILK SCARF" and so on.
+4. A celebrity met and a Sky Garden night are keyed on the server's JobId and its night count: rejoining the same
+   server on the same night earns nothing more.
+5. CLOUD WATCHER counts a hidden `skyGardenNights` stat.
+6. NIGHTS OUT counts with DAILY (one a UTC day).
+7. HEAD CHEF counts Cook shifts; SELECTA counts DJ shifts.
+8. FULL TABLE is a best-ever stat: the most players in one toast at one table, 6 or more.
+9. The star roster comes in from `Kit.Celeb.Stars` (builder4's ids); until it is on main, celebrity and card grants
+   refuse every star.
+10. A stored version newer than this one reads tolerantly and saves back with its unknown fields kept.
+11. A stored value that isn't a table reads as an empty profile.
+12. The welcome 100 is granted inside the save's transform whenever the store holds nothing for the player, whether
+    or not the session's load succeeded (the transform sees the truth); builder5's call, amending the slice's rule.
+13. Grill pieces count once a sitting per stat, so a long session stays inside the grant memory.
+14. Timings: SaveDelay 8 s from the first unsaved change, AutosaveEvery 120 s, RetryEvery 60 s, GrantMemory 1000
+    (reasons in Kit.Profile).
+15. A session's spends that the stored balance can't cover after a failed load keep their items and floor the balance
+    at 0 (keep it fun).
+
+Others:
+- The MOON disc on the smallest phone: with EVENTS folded in (Answers 1) the column is SETTINGS, STAFF, DANCE, EMOTE,
+  MOON, PHOTO, one column everywhere.
+- UMBRA's room test: `Kit.umbraBox()` beside `Kit.clubBox()`, the one owner of UMBRA's footprint; MusicRooms reads it
+  (the director's yes).

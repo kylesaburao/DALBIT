@@ -7629,6 +7629,27 @@ Kit.Profile = {
 		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
+	-- the server and the MOON panel's contract (ServerScriptService.DalbitProfile.Profile publishes these on the
+	-- Configuration ReplicatedStorage.<Folder>.<Config>, one attribute each, with the catalogue as JSON)
+	Client = {
+		Folder = "DalbitProfile",    -- ReplicatedStorage's feature folder (Rojo maps it; the server adds the rest)
+		Config = "Config",           -- the published values
+		Request = "Request",         -- RemoteEvent, client to server: ("Buy", id), ("Gift", id, userId),
+		                             -- ("Equip", slot, id or nil), ("Hold", starId or nil)
+		State = "State",             -- RemoteEvent, server to its own player only: the player's view as JSON (points
+		                             -- and stats stay private, decision 23, so never player attributes)
+		Toast = "Toast",             -- RemoteEvent, server to its own player: one toast's words
+		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds between a player's applied requests at least, as the
+		                             -- settings' changes: a tap's repeat can't buy twice
+		ToastSeconds = 3,            -- the points toast's time on screen (decision 20)
+		PulseBreaths = 2,            -- the MOON disc's welcome pulse (decision 17: "briefly"), in breaths of the event
+		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
+		TitleAttribute = "Profile_Title",       -- public: the equipped title's id, "" for none (decision 23)
+		UmbraAttribute = "Profile_UmbraFound",  -- public: UMBRA FOUND held; builder2's MENU unlocks AFTER DARK on it
+		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
+		Tabs = { "Shop", "Owned", "Album", "Stats", "Events" }, -- the panel's tabs in order; EVENTS folded in (brief 25
+		                             -- Answers 1)
+	},
 }
 -- (section end: Kit.Profile)
 -- ======================================================================================================
