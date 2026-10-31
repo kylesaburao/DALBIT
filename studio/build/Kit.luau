@@ -9543,6 +9543,7 @@ Kit.Food = {
 		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
 		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
 		SwitchText = "SWITCH",
+		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
 		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
