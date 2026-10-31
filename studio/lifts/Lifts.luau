@@ -17,17 +17,16 @@
 --   - floors are strings, the keys of Kit.Lifts.Floors: "151" is the main floor (the spawn floor), "150" the lower
 --     floor; "G" and "181" once their lobbies are built;
 --   - Lifts.arrive(floor, n, timeout, from?) -> ticket (or nil on timeout). Takes an idle empty car of either passenger
---     bank
---     (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
+--     bank (Dispatch summon: moved to floor at once, unseen, its doors shut, reserved). With from (a live floor other than
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
 --     so it rides up shut, its displays counting, and opens at floor. ticket.spots = up to n CFrames inside the car, on
 --     floor, facing its doors, clear of anyone in the car as it opens (Lifts.board; fewer when there is no room).
 --     ticket.open() yields until the doors are open at floor (at most timeout; the ride included) and returns whether
---     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.done() is called when the
---     party is out: the car is released, dwells and closes.
+--     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.aboard(p) says whether a
+--     world point is in the car (as depart's). ticket.done() is called when the party is out (none of its guests
+--     aboard): the car is released, dwells and closes.
 --   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one passenger bank;
---     it yields
---     until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
+--     it yields until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
 --     the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board; fewer
 --     when there is no room). The ticket holds the doors open for the party's step in, BoardHold s at most:
 --     ticket.holding() says whether it still does; ticket.aboard(p) whether a world point is in the car (rides with
@@ -1372,6 +1371,9 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 		-- clear of anyone who stepped in as the doors opened; none when the car never opened at floor
 		ticket.spots = if opened then spots(car, floor, n, true) else {}
 		return opened
+	end
+	function ticket.aboard(p: Vector3): boolean
+		return inside(car.cab, p)
 	end
 	function ticket.done()
 		rec.finish()
