@@ -145,7 +145,8 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 		end
 	end
 	P.clubFixtures = ClubRave.hardSet(P.ClubFixtures)
-	local C = { levels = {} }
+	-- Enabled: whether RaveRig drives the cones; off when unpublished
+	local C = { levels = {}, Enabled = attrs[ClubRave.CONE_PREFIX .. "Enabled"] == true }
 	for _, k in ClubRave.CONE_SHARED do
 		C[k] = attrs[ClubRave.CONE_PREFIX .. k]
 		if C[k] == nil then
@@ -676,7 +677,7 @@ function ClubRave.cones(s: { [string]: any }, P: Params, n: number, fastest: num
 	local C = P.cones
 	local CL = coneLevel(s, P)
 	local look, period = ClubRave.coneLook(s, P)
-	s.coneLook, s.conePeriod = look, period
+	s.coneLook, s.conePeriod, s.coneL = look, period, CL
 	if not (CL and look) then
 		return
 	end

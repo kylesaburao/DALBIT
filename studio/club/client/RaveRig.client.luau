@@ -311,10 +311,11 @@ end
 -- the cones this frame, from state: each head's and par's level and colour (white, or the room's accent where the wash
 -- takes it) at its place, and each head's aim into the pit's box: across it by u, along it by v toward its own end
 -- (its side; the middle line for a cone on it), on the floor or up at Air of the way to its own height. With VipJoin
--- off the VIP heads keep ClubRig's ledge sweep through its half of each VipPeriod
+-- off the VIP heads keep ClubRig's ledge sweep through its half of each VipPeriod. The heads and pars only while Kit's
+-- Cones.Enabled; the DJ front light whenever on
 local function cones(on: boolean)
-	if on and cache and P then
-		local C = P.cones
+	local C = P and P.cones
+	if on and cache and C and C.Enabled then
 		ClubRave.cones(state, P, cache.half, cache.fastest)
 		local fixtures = state.L and state.L.fixtures or P.clubFixtures
 		local wash = fixtures.Wash == true
@@ -338,6 +339,13 @@ local function cones(on: boolean)
 		end
 		bus.shaft, bus.speed, bus.open, bus.openRange = C.Shaft, state.coneL.Speed, C.Open, C.Open
 		bus.active = true
+	elseif bus.active then
+		bus.active = false
+		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
+			table.clear(t)
+		end
+	end
+	if on and cache and C then
 		-- the DJ front light
 		local ref = cache.script:FindFirstChild("DjLight")
 		local light = ref and ref.Value
@@ -352,11 +360,7 @@ local function cones(on: boolean)
 			dj.Brightness = C.DjBrightness * level
 			dj.Color = accented and state.accent and accentLight[state.accent] or cache.white
 		end
-	elseif bus.active then
-		bus.active = false
-		for _, t in { bus.heads, bus.aim, bus.headWhite, bus.pars, bus.parWhite } do
-			table.clear(t)
-		end
+	else
 		djBack()
 	end
 end

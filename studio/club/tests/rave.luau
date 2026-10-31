@@ -71,7 +71,7 @@ local SHARED = {
 local SHARE_TOLERANCE = 0.1
 -- the cones (Kit.ClubLife.Rave.Cones' shape)
 local CONES = {
-	ChaseSteps = 4, GapBeats = 1, SlamBeats = 1, RampCurve = 2, Shaft = 0.8, RoamShapes = "1:1.3,2:3,3:2,1:2",
+	Enabled = true, ChaseSteps = 4, GapBeats = 1, SlamBeats = 1, RampCurve = 2, Shaft = 0.8, RoamShapes = "1:1.3,2:3,3:2,1:2",
 	Spread = 0.9, ConvergeBeats = 4, ConvergeRadius = 3, FillOpen = 0.3, SlamOpen = 1, CalmSpeed = 0.25,
 	DjAccentBeats = 2, DjBrightness = 1, ConvergeSpeed = 1, FillRangeOpen = 0.6, CoverZ = 3.75, CoverStep = 2, CoverShare = 0.9, CoverLevel = 0.2,
 	RoamColumns = 2, RoamRows = 3, ReturnBeats = 4,
@@ -912,7 +912,9 @@ do
 	end
 end
 
-test("cones: the fill over time covers the pit at every level; the heads converge on each drop", function()
+-- the cover test runs only while Kit drives the cones (Kit.ClubLife.Rave.Cones.Enabled)
+local coverTest = KP.cones.Enabled and test or function() end
+coverTest("cones: the fill over time covers the pit at every level; the heads converge on each drop", function()
 	for _, level in { "Club", "Rave", "Event" } do
 		local share, worst, at, landing, roamWorst = cover(level, 150, COVER_CUES, 128)
 		print(string.format("      %s: lit %.3f, longest dark %.1f s (roaming %.1f s) at (%.0f, %.0f), the drop's landing %.2f studs",
@@ -1176,6 +1178,13 @@ end
 local function cframe(p)
 	return setmetatable({ Position = p }, CF)
 end
+CF.__index.ToObjectSpace = function(a, b)
+	return cframe(b.Position - a.Position)
+end
+-- the mock's lights face +X
+Vector3.FromNormalId = function()
+	return v3(1, 0, 0)
+end
 local C3 = {}
 C3.__index = {
 	Lerp = function(a, b, t)
@@ -1295,7 +1304,23 @@ local function world(opts)
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
-	new("Folder", "Heads", rig)
+	local headsFolder = new("Folder", "Heads", rig)
+	-- with opts.floods, Kit's floods alone (the last heads by number, so here every one), each lit and showing its
+	-- beams as built, and the DJ front light
+	if opts.floods then
+		for i = 1, CLIENT.RaveCone_Floods do
+			local pan = new("Model", "Pan", new("Model", "Head_" .. i, headsFolder))
+			local tilt = new("Model", "Tilt", pan)
+			data[pan].attrs.Pivot = cframe(v3(4 * i, 14, 0))
+			data[tilt].attrs.Pivot = cframe(v3(4 * i, 13, 0))
+			local lens = new("Part", "Lens", tilt, { CFrame = cframe(v3(4 * i, 12, 0)), Transparency = 0 })
+			new("SpotLight", "SpotLight", lens, { Enabled = true, Brightness = 3 })
+			new("Attachment", "Origin", lens)
+			new("Attachment", "End", lens)
+			new("Beam", "Core", lens, { Enabled = true })
+			new("Beam", "Glow", lens, { Enabled = true })
+		end
+	end
 	local strobes = new("Model", "Strobes", rig)
 	for i = 1, 2 do
 		local lens = new("Part", "Lens", new("Model", "Strobe_" .. i, strobes), { Transparency = 0.85 })
@@ -1359,6 +1384,10 @@ local function world(opts)
 	data[music].attrs.Track = opts.track
 	new("ObjectValue", "Music", cs, { Value = music })
 	new("ObjectValue", "Door", cs, { Value = nil })
+	if opts.floods then
+		w.dj = new("SurfaceLight", "DjFront", new("Part", "Console", rig), { Brightness = 1, Color = LED_WHITE })
+		new("ObjectValue", "DjLight", cs, { Value = w.dj })
+	end
 	local raveScript = new("Script", "RaveRig", club)
 	w.game, w.ws, w.rig, w.music, w.life, w.sky, w.lp, w.club = game, ws, rig, music, life, sky, lp, club
 	w.scripts = { ClubRig = cs, RaveRig = raveScript }
@@ -1629,13 +1658,12 @@ end
 local function offLoop(lines: { string }): { string }
 	return without(lines, true)
 end
--- the writes RaveRig's Club changes: the wash's colours (the heads', the haze's, the pars'), the lasers' colour, the
--- hook's attributes, and the cones' levels (the heads' and the pars')
+-- the colour writes the accent changes at Club: the wash's (the heads', the haze's, the pars'), the lasers', the hook's
+-- attribute; the pars' levels stay today's ClubRig's (Kit.ClubLife.Rave.Cones.Enabled off)
 local function colourWrite(target: string): boolean
 	return (string.find(target, "%.Color$") ~= nil and (string.find(target, "%.Wash%.") or string.find(target, "%.Pars%.")
 		or string.find(target, "%.Heads%.") or string.find(target, "%.Lasers%.")) ~= nil)
 		or string.find(target, "@" .. CLIENT.Rave_AccentAttr, 1, true) ~= nil
-		or string.find(target, "%.Pars%.") ~= nil or string.find(target, "%.Heads%.") ~= nil
 end
 local function offColour(lines: { string }): { string }
 	local out = {}
@@ -1673,6 +1701,56 @@ test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's
 	-- a ClubRig without the hook keeps its own show at Club
 	sameLogs(without(writes({ track = TRACK_CLUB }, { "Base", "RaveRig" }), false), baseWrites({ track = TRACK_CLUB }),
 		"Club, no hook")
+end)
+
+test("cones off: ClubRig's pars at Rave and Event are today's ClubRig's levels (the accent's colours aside)", function()
+	local function parLevels(lines: { string }): { string }
+		local out = {}
+		for _, line in lines do
+			local target = string.match(line, "^%d+ %S+ ([^=]+)=")
+			if string.find(target, "%.Pars%.") and not string.find(target, "%.Color$") then
+				table.insert(out, line)
+			end
+		end
+		return out
+	end
+	for _, opts in { { track = TRACK_HARD, tempo = 120 }, { track = TRACK_CLUB, tempo = 120, event = true } } do
+		local base = parLevels(baseWrites(opts))
+		truthy(#base > 0, "the base wrote no par")
+		sameLogs(parLevels(writes(opts, { "ClubRig", "RaveRig" })), base, opts.event and "Event" or "Rave")
+	end
+end)
+
+test("cones off: the floods dark and still at Club, Rave, Event and Normal; the DJ front light RaveRig's", function()
+	truthy(CLIENT.RaveCone_Enabled == false and CLIENT.RaveCone_Floods == #Kit.Detail.HALO_FLOODS, "Kit's switch")
+	for _, opts in {
+		{ track = TRACK_CLUB, floods = true }, { track = TRACK_HARD, tempo = 120, floods = true },
+		{ track = TRACK_CLUB, event = true, floods = true }, { track = TRACK_CLUB, calm = true, floods = true },
+	} do
+		local what = opts.calm and "Normal" or opts.event and "Event" or opts.track == TRACK_HARD and "Rave" or "Club"
+		local lines, w = writes(opts, { "ClubRig", "RaveRig" })
+		local djWrites = 0
+		for _, line in lines do
+			local target = string.match(line, "^%d+ %S+ ([^=]+)=")
+			truthy(not string.find(target, "%.Heads%."), what .. ": wrote " .. target)
+			if string.find(target, "DjFront", 1, true) then
+				djWrites += 1
+			end
+		end
+		truthy(#w.rig.Heads:GetChildren() == CLIENT.RaveCone_Floods, what .. ": the floods")
+		for _, h in w.rig.Heads:GetChildren() do
+			local lens = h.Pan.Tilt.Lens
+			truthy(lens.SpotLight.Enabled == false and lens.Core.Enabled == false and lens.Glow.Enabled == false,
+				what .. ": " .. h.Name .. " lit")
+			truthy(lens.Transparency == RIG_ATTRS.Dim, what .. ": " .. h.Name .. "'s lens " .. lens.Transparency)
+		end
+		-- the DJ front light: RaveRig's at Club, Rave and Event; as built at Normal
+		if opts.calm then
+			truthy(djWrites == 0 and w.dj.Brightness == 1 and rawequal(w.dj.Color, LED_WHITE), "Normal: the DJ light")
+		else
+			truthy(djWrites > 0, what .. ": the DJ light never driven")
+		end
+	end
 end)
 
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
