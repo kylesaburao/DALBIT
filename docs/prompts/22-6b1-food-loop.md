@@ -573,3 +573,8 @@ both rec; 6b2 goes to design1 in brief 23)
     - The right hand reaches by default, with a LEFT-HANDED switch in SETTINGS.
     - While you hold something, every valid spot glows faintly. The one under your hand glows brighter,
       with a faint ghost of the item where it will land.
+    - The glow is a thin warm brass outline with no fill, brighter on the one under your hand. It fades
+      in over about 0.15 s and then holds steady, with no pulse.
+    - With nothing in hand, only the item your hand would pick (after the snap) glows. The table never
+      lights up all at once.
+    - Glows and ghosts are only yours. Others see just your hand moving.
