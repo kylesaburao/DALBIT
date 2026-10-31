@@ -148,7 +148,7 @@ print(encode({
 	facing = B.Facing,
 	npcScale = CL.NpcScale,
 	gear = {
-		WorkGap = G.WorkGap, TouchTol = G.TouchTol, KnobRows = G.KnobRows, Players = G.Players,
+		WorkGap = G.WorkGap, TouchTol = G.TouchTol, LoadShift = G.LoadShift, KnobRows = G.KnobRows, Players = G.Players,
 		Channel = G.Channel, Once = CL.GearOnce, HardCycle = cycles, BounceSkip = CL.BounceSkip,
 	},
 	detail = {

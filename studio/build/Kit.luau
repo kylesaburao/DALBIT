@@ -5165,8 +5165,6 @@ Kit.ClubLife = {
 		DjgDropSlamA = 0,
 		DjgDropSlamB = 0,
 		DjgDropFilter = 0,
-		DjgStintJog = 0,
-		DjgStintLaptop = 0,
 		DjgPrepJogA = 0,
 		DjgPrepJogB = 0,
 		DjgPrepLaptop = 0,
@@ -5580,7 +5578,7 @@ Kit.ClubLife.HardCycle = {
 	CuttingShapes = 4, BerlinSway = 4, Liquid = 4, DjHeadphone = 4, DjHandsUp = 4, DjWave = 4,
 	DjPoint = 3,
 	-- the DJs' gear loops (brief 18 item 52), on their own beats
-	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgStintJog = 4, DjgStintLaptop = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
+	DjgPhonesUp = 4, DjgFilter = 4, DjgRide = 4, DjgPrepJogA = 4, DjgPrepJogB = 4,
 	DjgPrepLaptop = 4, DjgPrepPhonesS = 4, DjgPrepPhonesN = 4,
 }
 -- the fastest any animation plays (DanceTempo.rate): a cycle that would run faster at the track's tempo takes the next
@@ -5618,8 +5616,8 @@ Kit.ClubLife.BounceAttack = 0.15
 Kit.ClubLife.BounceDecay = 4
 Kit.ClubLife.BounceScan = 0.5
 -- no bounce for the DJs' deck loops: their hands work the decks, and the root's dip would sink them into the deck top
-Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgStintJog",
-	"DjgStintLaptop", "DjgPrepJogA", "DjgPrepJogB", "DjgPrepLaptop", "DjgPrepPhonesS", "DjgPrepPhonesN" }
+Kit.ClubLife.BounceSkip = { "DjDecks", "DjHeadphone", "DjgPhonesUp", "DjgFilter", "DjgRide", "DjgPrepJogA",
+	"DjgPrepJogB", "DjgPrepLaptop", "DjgPrepPhonesS", "DjgPrepPhonesN" }
 -- the DJs' gear one-shots (brief 18 item 52), each timed to its event (DjGearTimes' hit), not to the tempo: no
 -- HardCycle and no DanceBeats entry; studio/anim/build_anims.py checks this list against the one-shots it builds
 Kit.ClubLife.GearOnce = { "DjgLoad", "DjgMixCueA", "DjgMixCueB", "DjgJogFindA", "DjgJogFindB", "DjgCueA", "DjgCueB",
@@ -5805,6 +5803,10 @@ Kit.ClubLife.Gear = {
 	-- the players: A at the gear row's start (the south one on the club's console), B at its end (north)
 	Players = { A = "south", B = "north" },
 	Channel = { A = 2, B = 3 }, -- the mixer channel each player feeds (1 to 4 from the row's start): the middle two
+	-- studs DjgLoad's side step carries the deck DJ toward the laptop (north) and back: the smallest that reaches its
+	-- trackpad (studio/anim/build_anims.py authors the step from it and checks the reach); ClubLife's step-aside for
+	-- the north wait DJ reads it
+	LoadShift = 2.2,
 }
 -- WorkGap: plan studs from the console's DJ edge (Plan.DJ_CLUB[3]) to a working DJ's root: half the body's depth
 -- (the torso's front is half a depth ahead of the root) and WorkClear
