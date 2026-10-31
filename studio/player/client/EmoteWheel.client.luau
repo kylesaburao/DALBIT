@@ -6,7 +6,7 @@
 -- The glass and its edge are Glass and GlassEdge; a chip is a flush Button with a Ring; its Korean and English names
 -- are LabelFont in Led, LedDim while unlit; the slice the pointer is on, and the emote playing, are ringed in RingLit
 -- with their text at full Led. One group of at most MaxSlices slices shows at a time; the hub, which shows the group's
--- name and its place in the order (Font, the dot-matrix digits), steps to the next. A press or tap anywhere in a
+-- name and its place in the order (the page count, LabelFont too), steps to the next. A press or tap anywhere in a
 -- slice's wedge (studio/player/Wheel.luau picks it by angle) plays that emote and closes the wheel; pressing the one
 -- playing stops it; a press outside the wheel, the button or the key again closes it. Hover lights a slice under the
 -- mouse. Gamepads reach the button and the hub through Roblox's GUI selection.
@@ -61,7 +61,6 @@ end
 -- ---------------------------------------------------------------- the look (Kit.Display)
 local LED, LED_DIM = look("Led"), look("LedDim")
 local LABEL_FONT = Font.new(look("LabelFont"), Enum.FontWeight[look("LabelFontWeight")])
-local DOT_FONT = Font.new(look("Font"), Enum.FontWeight[look("FontWeight")])
 local RING_WIDTH = look("RingWidth")
 local LABEL_PAD = cfg("LabelPad")
 
@@ -180,7 +179,7 @@ hub.disc.Name = "Hub"
 hub.disc.ZIndex = 3
 local hubPage = text(
 	hub.disc,
-	DOT_FONT,
+	LABEL_FONT,
 	hubTop + cfg("LabelKoShare") + cfg("LabelEnShare") + cfg("HubPageGap"),
 	cfg("HubPageShare"),
 	cfg("HubPagePad"),
