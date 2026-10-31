@@ -52,6 +52,11 @@ builder2: the small text (holds MOONLIGHT first)
 4. The lobby directories use fixed 10 px text: make them scale with their surface
    (the screen-UI and text rules in docs/ops/rules.md) so they read clearly.
    Then tell the director you have released MOONLIGHT.
+10. The directory plate's layout (the user, 2026-10-31, rec: "Two columns"): venues under each
+   floor in two columns: the title, then "151층" with "화 HWA" beside it, then "150층" with
+   "화 HWA" beside it and "ECLIPSE" under it; 4 rows, the text sized from the plate (about
+   0.33 stud), the floor numbers aligned like the lift halls' directory boards. Only the
+   directory changes, not the restroom, stair or staff plates that share its style.
 
 builder3: b3's leftovers
 5. Remove Kit.Display.Font and Kit.Display.FontWeight (nothing should still read them;
