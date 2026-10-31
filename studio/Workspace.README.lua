@@ -2055,7 +2055,11 @@ does not build them, so the Building snapshot is unchanged.
         in the event always, else at Kit.ClubLife.MomentChance, every free
         clubber and MomentShare of the other free dancers play the track
         kind's Moment move (Jump on a hard track, HandsUpWave on a club one)
-        together for MomentBeats, then return to their moves. Pairs: at
+        together for MomentBeats, each starting its own lag after the
+        beat (ClubDance.lag: Kit.ClubLife.MomentLag's lognormal, median
+        50 ms, 5-95% about 28-89 ms, capped at 180 ms, never early, seeded
+        from the drop and the dancer; the lock holds it there; the hype
+        DJs' drop Jump starts by it too), then return to their moves. Pairs: at
         PairRate a minute (more in the event) two free dancers standing
         PairRange apart face each other and play Jumpstyle and its mirror
         from one start for PairBeats; a drift or a push ends it. Glowsticks

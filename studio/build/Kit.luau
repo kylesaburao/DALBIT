@@ -5231,6 +5231,11 @@ Kit.ClubLife = {
 	                            -- (set below) is from these. In the event every peak has one
 	MomentShare = { 0.5, 1 },   -- the share of the dancing crowd in a moment, drawn per moment: at least half joins
 	MomentBeats = 8,            -- the track's beats a moment lasts: two bars of 4/4
+	-- each dancer's lag behind the beat in a moment, and a hype DJ's on a drop's Jump (ClubDance.lag; the user: "not
+	-- everyone is literally perfect timing ... but they generally are accurate to the song"): never early, lognormal
+	-- seconds after the beat, its median `median`, log-sigma `spread`, clamped at `cap`. 5% to 95% falls at about 28
+	-- to 89 ms, with a thin tail to 180 ms
+	MomentLag = { median = 0.05, spread = 0.35, cap = 0.18 },
 	-- Jumpstyle pairs: two dancers on neighbouring spots turn to face each other where they stand and dance PairMove and
 	-- PairPartner from the same start for PairBeats, then turn back. PairGap and PairRange are set below
 	PairMove = "Jumpstyle",
