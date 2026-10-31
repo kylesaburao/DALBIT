@@ -517,15 +517,16 @@ local POSTS = {
 	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
 	Station = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceLift, side = "N", gap = C.AisleGap, floor = LOWER },
-	-- the terrace drinks cart's bartender: behind its counter in the work strip, facing the guests
-	Cart = { rect = Plan.CART_COUNTER, side = "E", gap = C.CounterGap, floor = MAIN },
+	-- the terrace drinks cart's bartender: Plan's post behind its counter in the work strip, facing the guests
+	Cart = { at = Plan.CART_BAR_POST, toward = HouseRules.ahead(Plan.CART_BAR_POST), floor = MAIN },
 }
 -- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door; and the drinks
--- cart's, half an aisle out of its work strip's north end, where a tray leaves the cart (its bartender's errands)
+-- cart's (Plan.CART_BAR_PICKUP), half an aisle out of its work strip's north end facing it, where a tray leaves the
+-- cart (its bartender's errands)
 local PICKUPS = {
 	Pass = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
-	Cart = { rect = Plan.CART_STRIP, side = "N", gap = C.AisleGap, floor = MAIN },
+	Cart = { at = Plan.CART_BAR_PICKUP, toward = { Plan.CART_BAR_PICKUP[1], Plan.CART_STRIP[4] }, floor = MAIN },
 }
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it

@@ -2500,12 +2500,12 @@ like ECLIPSE LIFE's, not building geometry.
         front of house's black knit and trousers under a short charcoal
         apron, a white towel over the left shoulder and a white
         headband, Garments ShortApron, Towel and Headband) stands behind
-        the cart (post Cart: CART_COUNTER's east side, CounterGap out,
-        plan (188.9, 41), facing west) pouring, ladling and wiping
+        the cart (post Cart: Plan.CART_BAR_POST, CART_BAR_STAND off the
+        counter's east side, plan (188.9, 41), facing west) pouring, ladling and wiping
         (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
         running) and, at Kit.Npc.Errands.CartDrinks.chance after a pick,
-        walks to the cart's pickup (the work strip's north end,
-        AisleGap out, plan (189.5, 49); the legs between it and the post
+        walks to the cart's pickup (Plan.CART_BAR_PICKUP: the work
+        strip's north end, half an aisle out, plan (189.5, 49); the legs between it and the post
         walk straight where the narrow strip finds no path), carries a
         tray (CarryTray) to a random lounger or hall-lounge seat, stands
         there a Serve's time and walks back: a stand-in for builder2's Bartender jobs at the
