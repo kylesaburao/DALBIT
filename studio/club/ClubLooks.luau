@@ -1,8 +1,9 @@
 -- The ECLIPSE crowd's looks (phases 6e and 5q) and the code that turns a look into a character. Server only. The looks
--- are ClubLookData's (pure data, beside this module): the 16 pit dancers and Hina, the DJ, the only look with
--- headphones; the club event's looks are EventLooks', worn through build here.
+-- are ClubLookData's (pure data, beside this module): the 16 pit dancers and Hina, the DJ, and the two B2B DJs
+-- (the DJs alone wear headphones); the club event's looks are EventLooks', worn through build here.
 --
 --   ClubLooks.LOOKS                  -- the 16 pit dancers (role "Dancer"), then Hina (role "Dj")
+--   ClubLooks.B2B                    -- the two B2B DJs (role "Dj") who join Hina for the club event
 --   ClubLooks.describe(look)         -- the look's HumanoidDescription
 --   ClubLooks.build(look)            -- a fresh R15 character named look.name, unparented, at rest pose, dressed in
 --                                    -- the look's Part garments (Garments.dress with Kit.Npc.Garments); yields while
@@ -35,6 +36,7 @@ ClubLooks.DANCER = ClubLookData.DANCER
 ClubLooks.DJ = ClubLookData.DJ
 
 ClubLooks.LOOKS = ClubLookData.LOOKS :: { Look }
+ClubLooks.B2B = ClubLookData.B2B_LOOKS :: { Look }
 
 -- The torso's body colour: NpcLooks' dark charcoal base layer under the layered clothes.
 local TORSO_COLOUR = NpcLooks.BASE_LAYER
