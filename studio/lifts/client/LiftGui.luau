@@ -1,13 +1,18 @@
--- The lift HUD's arithmetic and the 3D displays' arrow (LiftClient; docs/detail-notes/5o/lifts.md): pure Luau, plain
--- numbers, so LiftClient draws from it and the offline test (studio/lifts/tests/hud.luau) measures it. Three parts:
+-- The lift HUD's arithmetic and every lift arrow (LiftClient, LiftBuild; docs/detail-notes/5o/lifts.md): pure Luau,
+-- plain numbers (but draw, which makes the arrow's frames), so LiftClient and LiftBuild draw from it and the offline test
+-- (studio/lifts/tests/hud.luau) measures it. Four parts:
 --   the layout  the HUD's panel in the small or the desktop form, from Kit.Lifts.Hud's values (`p`, by those names) and
 --               Kit.Display's spacing system (`d`, by its names), in GUI units: px at ReferenceHeight, which the
 --               HUD's UIScale (scale()) turns into screen px;
---   the glyphs  the HUD's arrow and door symbols as round-ended bars (each a centre, a length and a rotation), drawn
---               GlyphWeight thick: no dots on screen;
---   the motion  the HUD arrow's glide, and the 3D displays' dot-drawn arrow's march (Kit.Display's Arrow, its place
---               in its box at a time).
--- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGui. Mirror of studio/lifts/client/LiftGui.luau in the project folder.
+--   the glyphs  the HUD's door symbols as round-ended bars (each a centre, a length and a rotation), drawn GlyphWeight
+--               thick: no dots on screen;
+--   the arrow   the one lift arrow (brief 26 item 6): a solid triangle with softly rounded corners (Kit.Display's
+--               ArrowAspect and ArrowRound) as full-round pills and rows (triangle), drawn as GUI frames (draw) on the
+--               HUD, the landing and car displays, the call LEDs and the call buttons;
+--   the motion  every arrow's glide and fade while its car rides (glide), the car number's pulse (pulse), and the 3D
+--               displays' floor readout (floor).
+-- ModuleScript at ReplicatedStorage.DalbitLifts.LiftGui (ServerScriptService.DalbitLifts.LiftBuild requires it too).
+-- Mirror of studio/lifts/client/LiftGui.luau in the project folder.
 local LiftGui = {}
 
 -- ---------------------------------------------------------------- the layout
@@ -20,7 +25,8 @@ export type Layout = {
 	doorW: number, -- a door button's width: half the grid's less half a RowGap
 	panelW: number, -- the panel, PanelPadding round the grid
 	panelH: number, -- PanelPadding, the title, SectionGap, the grid, SectionGap, the door row, PanelPadding
-	arrow: number, -- the title arrow's size (square), its glide inside the title row's height
+	arrow: number, -- the title arrow's height, its glide inside the title row's height
+	arrowW: number, -- its width (LiftGui.width)
 	door: number, -- a door symbol's height: a RowGap clear of its button's top and bottom
 }
 
@@ -59,6 +65,7 @@ function LiftGui.layout(small: boolean, floors: number, numberW: number, nameW: 
 		panelW = gridW + 2 * d.PanelPadding,
 		panelH = 2 * d.PanelPadding + d.ChipHeight + d.SectionGap + floorsH + d.SectionGap + d.ChipHeight,
 		arrow = d.ChipHeight / (1 + d.ArrowGlide),
+		arrowW = LiftGui.width(d.ChipHeight / (1 + d.ArrowGlide), d),
 		door = d.ChipHeight - 2 * d.RowGap,
 	}
 end
@@ -117,15 +124,6 @@ local function chevron(span: number, weight: number, cx: number, cy: number): { 
 	}
 end
 
--- The arrow, `size` square (round caps inside it), pointing `way`: a chevron across the top half and a stem from its
--- tip to the bottom.
-function LiftGui.arrow(size: number, weight: number, way: string): { Bar }
-	local g = size - weight -- the caps' centres span this, so the caps stay inside `size`
-	local bars = chevron(g, weight, 0, -g / 4)
-	table.insert(bars, { x = 0, y = 0, length = g + weight, rotation = 90 })
-	return turn(bars, WAY[way])
-end
-
 -- A door symbol `size` tall: a centre bar with a chevron each side, `weight` clear of it, pointing out from it (open)
 -- or in to it (close). Returns the bars and the symbol's width.
 function LiftGui.door(size: number, weight: number, open: boolean): ({ Bar }, number)
@@ -144,12 +142,114 @@ function LiftGui.door(size: number, weight: number, open: boolean): ({ Bar }, nu
 	return bars, 2 * (cx + depth / 2 + weight / 2)
 end
 
+-- ---------------------------------------------------------------- the arrow
+-- The arrow is the Minkowski sum of a sharp triangle and a disc of radius r (ArrowRound of its height): every point
+-- within r of the sharp triangle. So it is drawn as three full-round pills, each 2r thick along one of the sharp
+-- triangle's edges with its round ends' centres on the edge's corners (their ends are the shape's corner arcs, their
+-- outer sides its flat sides), and rows filling the sharp triangle. Each row runs from its top down to the base, as wide
+-- as the triangle at its top, so it stands inside the triangle; the rows' tops are at most r apart, so the slivers
+-- between a row and the sloping edges lie within r of an edge, under a pill. Every frame is opaque and one colour, so
+-- the overlaps never show: a fade is a change of colour (toward the field), never of transparency. The pills are rotated
+-- frames with UICorners; the rows' edges all lie inside the shape.
+export type Pill = { x: number, y: number, length: number, thickness: number, rotation: number } -- its centre (from
+-- the shape's centre, y down), its length (round ends included) and thickness, its rotation (degrees clockwise)
+export type Row = { x: number, y: number, w: number, h: number } -- its top left from the shape's centre (y down)
+export type Triangle = {
+	w: number, -- the shape's box: the arrow's width ...
+	h: number, -- ... and height
+	r: number, -- the corners' radius
+	corners: { { number } }, -- the sharp triangle's corners { x, y } from the centre: the tip, then the base's ends
+	pills: { Pill },
+	rows: { Row },
+}
+
+-- the arrow's width at height h: the sharp triangle's (ArrowAspect of its height, which is h less the corners' 2r) and
+-- the corners' 2r
+function LiftGui.width(h: number, d): number
+	local r = d.ArrowRound * h
+	return d.ArrowAspect * (h - 2 * r) + 2 * r
+end
+
+-- The arrow h tall pointing dir (1 up, -1 down), from Kit.Display's ArrowAspect and ArrowRound (`d`, by those names):
+-- its box exactly (width(h) by h, its centre the origin), its pills and its rows.
+function LiftGui.triangle(h: number, dir: number, d): Triangle
+	local r = d.ArrowRound * h
+	local hi = h - 2 * r -- the sharp triangle's height
+	assert(hi > 0, "LiftGui.triangle: ArrowRound leaves no triangle")
+	local wi = d.ArrowAspect * hi
+	local s = if dir < 0 then -1 else 1 -- the tip's side: up (y negative) for 1
+	local tip, a, b = { 0, -s * hi / 2 }, { -wi / 2, s * hi / 2 }, { wi / 2, s * hi / 2 }
+	local pills = {}
+	for _, edge in { { tip, a }, { tip, b }, { a, b } } do
+		local p, q = edge[1], edge[2]
+		local dx, dy = q[1] - p[1], q[2] - p[2]
+		table.insert(pills, {
+			x = (p[1] + q[1]) / 2,
+			y = (p[2] + q[2]) / 2,
+			length = math.sqrt(dx * dx + dy * dy) + 2 * r,
+			thickness = 2 * r,
+			rotation = math.deg(math.atan2(dy, dx)),
+		})
+	end
+	-- the rows' tops: n bands of the sharp triangle's height, none over r (less a rounding hair, so a height an exact
+	-- multiple of r takes no extra band); the first band's top is the tip (no width)
+	local n = math.ceil(hi / r - 1e-9)
+	local rows = {}
+	for k = 1, n - 1 do
+		local depth = k * hi / n -- from the tip
+		local w = wi * depth / hi
+		local y = if s > 0 then -hi / 2 + depth else -hi / 2 -- down: from the base (now the top) to the row's depth
+		table.insert(rows, { x = -w / 2, y = y, w = w, h = hi - depth })
+	end
+	return { w = 2 * r + wi, h = h, r = r, corners = { tip, a, b }, pills = pills, rows = rows }
+end
+
+-- Draws triangle tri into parent (a frame tri.w by tri.h, or of that aspect: every frame is sized as shares of it, so
+-- it scales with the parent) in color: a frame per pill (rotated, a full-round UICorner) and per row, opaque, no border.
+-- Returns the frames, for paint.
+function LiftGui.draw(parent: GuiObject, tri: Triangle, color: Color3): { Frame }
+	local frames = {}
+	local function frame(name: string, x: number, y: number, w: number, h: number, anchor: number): Frame
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.AnchorPoint = Vector2.new(anchor, anchor)
+		f.Position = UDim2.fromScale(0.5 + x / tri.w, 0.5 + y / tri.h)
+		f.Size = UDim2.fromScale(w / tri.w, h / tri.h)
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = 0
+		f.BorderSizePixel = 0
+		f.Parent = parent
+		table.insert(frames, f)
+		return f
+	end
+	for _, row in tri.rows do
+		frame("Row", row.x, row.y, row.w, row.h, 0)
+	end
+	for _, pill in tri.pills do
+		local f = frame("Pill", pill.x, pill.y, pill.length, pill.thickness, 0.5)
+		f.Rotation = pill.rotation
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0.5, 0) -- full round: the ends' radius is half the thickness, r
+		c.Parent = f
+	end
+	return frames
+end
+
+-- the arrow's frames (draw's) in color, each set only when it changes
+function LiftGui.paint(frames: { Frame }, color: Color3)
+	for _, f in frames do
+		if f.BackgroundColor3 ~= color then
+			f.BackgroundColor3 = color
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- the motion
--- The HUD arrow's glide at server time t: its offset from its resting place, a share of its own height (positive
--- down), and how lit it is (1 full, 0 gone). dir is the car's direction (1 up, -1 down); moving, each `period` (the
--- cycle on the clock t, so every arrow glides together) it slides `glide` of its height in its direction, centred on
--- its rest, lit by a sine: from nothing at the start, full at the middle, to nothing at the end. Still, it rests in
--- place, full.
+-- An arrow's glide at server time t: its offset from its resting place, a share of its height (positive down), and how
+-- lit it is (1 full, 0 gone: a share of the way from its field's colour to its ink). dir is the car's direction (1 up,
+-- -1 down); moving (the car rides, and the player has not asked for reduce motion), each `period` (the cycle on the
+-- clock t, so every arrow glides together) it slides `glide` of its height in its direction, centred on its rest, lit
+-- by a sine: from nothing at the start, full at the middle, to nothing at the end. Still, it rests in place, full.
 function LiftGui.glide(t: number, dir: number, moving: boolean, period: number, glide: number): (number, number)
 	if not moving or dir == 0 then
 		return 0, 1
@@ -158,23 +258,23 @@ function LiftGui.glide(t: number, dir: number, moving: boolean, period: number, 
 	return -math.sign(dir) * glide * (f - 0.5), math.sin(math.pi * f)
 end
 
--- The 3D displays' arrow box: its height in dot rows (the arrow's rows and its travel), and the travel's dot rows
-function LiftGui.box(rows: number, travel: number): (number, number)
-	local steps = math.round(travel * rows)
-	return rows + steps, steps
+-- The car number's pulse at server time t while its car comes to a hall call (Kit.Display's CarPulse and CarPulseDim,
+-- `d` by those names): its ink's share (1 full, 1 - CarPulseDim at the dim end), a cosine from full each CarPulse on
+-- the clock; steady at full when calm (reduce motion).
+function LiftGui.pulse(t: number, calm: boolean, d): number
+	if calm then
+		return 1
+	end
+	return 1 - d.CarPulseDim * (1 - math.cos(2 * math.pi * t / d.CarPulse)) / 2
 end
 
--- Where the 3D displays' arrow stands in its box at server time t: its top's dot row down from the box's top (0 at
--- the top). dir is the car's direction (1 up, -1 down); moving, it steps one row a time from the box's bottom to its
--- top going up (top to bottom going down), each place held an equal share of `period`, the cycle on the clock t;
--- still, it stands at the middle.
-function LiftGui.arrowAt(t: number, dir: number, moving: boolean, rows: number, travel: number, period: number): number
-	local _, steps = LiftGui.box(rows, travel)
-	if not moving or dir == 0 then
-		return steps / 2
+-- The 3D displays' floor readout for counter label (a floor key, or a number the ride's counter passes): the figure,
+-- and unit (Kit.Lifts.Display.FloorUnit) after a numeral, none after a letter (G).
+function LiftGui.floor(label: string, unit: string): (string, string)
+	if string.match(label, "^%d+$") then
+		return label, unit
 	end
-	local step = math.min(steps, math.floor((t % period) / period * (steps + 1)))
-	return if dir > 0 then steps - step else step
+	return label, ""
 end
 
 return LiftGui

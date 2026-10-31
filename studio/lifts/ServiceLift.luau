@@ -27,7 +27,8 @@
 --                                                   else 0 (it does not call the car: load does, or call)
 --   ServiceLift.call(floor)                         calls the car to floor (a hall call, as its call panel there)
 -- A tray rides wherever the car goes (a player may ride it on to another floor first); it is unloaded only at its own
--- floor. Every call returns at once (nothing yields); before the lifts have started, load and unload return false and
+-- floor. The car's hall calls have a way (Dispatch's): load calls it the way from from to to; unload and call the way
+-- toward the car (either way the floor offers when it stands there; Lifts.service's call). Every call returns at once (nothing yields); before the lifts have started, load and unload return false and
 -- nil and rackFree 0.
 --
 -- The rack's pure model (offline: studio/lifts/tests/service.luau): RackSlots places (Kit.Lifts.Service), each empty or
@@ -158,7 +159,7 @@ function ServiceLift.load(from: string, to: string, tray: Model, ticketId: strin
 		return false
 	end
 	if not openAt(h, from) then
-		h.call(from)
+		h.call(from, Lifts.way(h.floors, from, to)) -- the way the tray rides
 		return false
 	end
 	local base = tray.PrimaryPart
