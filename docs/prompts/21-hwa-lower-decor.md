@@ -76,4 +76,8 @@ Answers after the plan (the user, 2026-10-31, on 0844955's crop)
    (the reading chairs with their backs to the room walls, the tea alcove's cushions, A1's
    bench if it reads as wall-hugging) so it floats in the space with room behind it. Shelves,
    ledges and cabinets stay on walls. Send a new crop of the whole plan before building.
+10. v3's crop (7cc2b6e): the user's only remark, "The bottom left column is still empty".
+   A1's corner becomes a lounge pocket (rec): keep the wrap bench, and add a floating group of
+   four lounge chairs round a low table off its open side, with a floor lamp and an art panel,
+   seating off the walls. The rest of v3 stands. Send an A1 crop; build after the user's OK.
 ```
