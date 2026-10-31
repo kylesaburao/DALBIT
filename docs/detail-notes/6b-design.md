@@ -212,3 +212,36 @@ the full menu with its place filter, the tablets, trays, check and setting, and 
 service and reaction animations. 6b2 adds the 181 service stop and the Sky Garden, the terrace
 cart and its bartender set, the three lower bar tablets, the champagne tower, drink-in-hand
 dancing, and UNBROKEN's look.
+
+## Addendum 2: decisions 47-54, celebrity visits (design1, 2026-10-31)
+
+The user, mid-interview: "I also want a feature where "celebrities" visit with a distinct
+entourage". All of it is 6b2 (54), with the autograph saving in 6c.
+
+47. Who: "Original roster including UNBROKEN, and Anonymous VIP types" (rec combined with
+    another option): about 5-6 invented 2100 stars (UNBROKEN's members together or one alone,
+    an actor, a chef, an esports pro, a racing driver) plus generic VIPs with no fixed identity.
+    Every look goes through the outfit look-check. No real people.
+48. Entourage: 2-3 black-suited bodyguards with earpieces in a diamond round the star, a
+    manager with a tablet, a stylist with a garment bag; bodyguards stand at the table's edges
+    while the star eats; the group moves as one formation. "Plus fans and paparazzi", against
+    rec.
+49. Fans and paparazzi: 2-4 fans and a photographer arrive a minute after the star and wait by
+    the host desk and the lobby with flashes and excited gestures; the host keeps them out of
+    the dining room; they leave with the star; never blocking player routes. Rec.
+50. A visit: "Quiet surprise + staff can trigger": no banner (against rec of a server-wide
+    banner, the host's deeper bow and diners murmuring); celebrities arrive now and then and
+    players notice; the STAFF panel can trigger one, like the club event (part of the rec).
+51. Frequency and seating: a named star or a VIP about once or twice per in-game night, at
+    random; stars take a lower HWA private room or a terrace grill and often end in ECLIPSE's VIP
+    booths; anonymous VIPs sit anywhere. Rec.
+52. Player interaction: "Wave, Photo, Toast, Autograph collectible": prompts to wave back, a
+    pose for photo mode, a toast if seated at their table or the next, and an autograph;
+    bodyguards step in the way playfully but never block or push. Rec plus the autograph.
+53. Autograph: a signed photocard you hold, one per star, that you can hold up; in 6b it lasts
+    the session, and 6c's DataStore saves the collection in a card album. Rec.
+54. Phase: 6b2, the autograph saving in 6c. Rec.
+
+Open (builder proposes, the user approves): the named stars' names and looks (and UNBROKEN's
+five members); the photocard's design; how the visit's NPCs fit 6a's population cap and seat
+reserve; the STAFF panel chip's wording.
