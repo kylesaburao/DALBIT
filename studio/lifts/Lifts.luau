@@ -12,8 +12,9 @@
 --     floor: the street, where the party came in), the car is summoned to from instead and given a car call to floor,
 --     so it rides up shut, its displays counting, and opens at floor. ticket.spots = up to n CFrames inside the car, on
 --     floor, facing its doors, clear of anyone in the car as it opens (Lifts.board; fewer when there is no room).
---     ticket.open() yields until the doors are open at floor (at most timeout; the ride included); the car stays open
---     while reserved. ticket.done() is called when the party is out: the car is released, dwells and closes.
+--     ticket.open() yields until the doors are open at floor (at most timeout; the ride included) and returns whether
+--     they opened, ticket.spots then empty if not; the car stays open while reserved. ticket.done() is called when the
+--     party is out: the car is released, dwells and closes.
 --   - Lifts.depart(floor, n, timeout, to?) -> ticket (or nil on timeout). A hall call at floor on one bank; it yields
 --     until a car of that bank stands there with its doors open. ticket.spots = up to n CFrames inside the car, past
 --     the door line, facing in, clear of every body in the cab and every other party's spots there (Lifts.board;
@@ -804,12 +805,13 @@ function Lifts.arrive(floor: string, n: number, timeout: number, from: string?)
 		if start == floor then
 			Dispatch.open(car.bank.d, car.name, now())
 		end
-		waitFor(function()
+		local opened = waitFor(function()
 			local s = stateOf(car)
 			return s.floor == floor and s.doors == OPEN
 		end, until_)
-		-- clear of anyone who stepped in as the doors opened
-		ticket.spots = spots(car, floor, n, true)
+		-- clear of anyone who stepped in as the doors opened; none when the car never opened at floor
+		ticket.spots = if opened then spots(car, floor, n, true) else {}
+		return opened
 	end
 	function ticket.done()
 		rec.finish()
