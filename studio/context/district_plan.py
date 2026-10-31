@@ -2135,16 +2135,8 @@ def street_plan(g, bld):
     return _GROUND["street"]
 
 
-def check_street(bld):
-    """Step 5g's street: the lights stay as many as the lamp slots; every solid street piece clears the walkers'
-    lines; the median maples' leaves clear the cars."""
-    print("\nG. the street pieces (5g: StreetKit.luau)")
-    g = g_all(bld)
-    s = street_plan(g, bld)
-    ok = True
-    slots = len(g["furniture"]["lamp"])
-    ok &= report(len(s["poles"]) + len(s["lanterns"]) == slots,
-                 f"{len(s['poles'])} bronze poles + {len(s['lanterns'])} seokdeung = {slots} lamp slots (one light each)")
+def street_footprints(s):
+    """Every street piece of GROUND.street `s` as (kind, plan rect, level)."""
     fps = [("tree", st_rect(t[0], t[1], (0, 1), *st_size("tree")), "street") for t in s["trees"]]
     fps += [("trough", tuple(t["rect"]), "street") for t in s["troughs"]]
     for k, rows, lv in (("pole", s["poles"], "street"), ("seokdeung", s["lanterns"], "street"),
@@ -2155,6 +2147,20 @@ def check_street(bld):
                         ("crate", s["crates"], "street"), ("cart", s["carts"], "street"), ("pot", s["pots"], "street")):
         for p in rows:
             fps.append((k, st_rect(p[0], p[1], (p[2], p[3]), *st_size(k)), lv))
+    return fps
+
+
+def check_street(bld):
+    """Step 5g's street: the lights stay as many as the lamp slots; every solid street piece clears the walkers'
+    lines; the median maples' leaves clear the cars."""
+    print("\nG. the street pieces (5g: StreetKit.luau)")
+    g = g_all(bld)
+    s = street_plan(g, bld)
+    ok = True
+    slots = len(g["furniture"]["lamp"])
+    ok &= report(len(s["poles"]) + len(s["lanterns"]) == slots,
+                 f"{len(s['poles'])} bronze poles + {len(s['lanterns'])} seokdeung = {slots} lamp slots (one light each)")
+    fps = street_footprints(s)
     from collections import Counter
     counts = Counter(k for k, _, _ in fps)
     print("    " + ", ".join(f"{k} {n}" for k, n in sorted(counts.items())))
@@ -3783,18 +3789,14 @@ DETAIL_GROUND = dict(
     market=dict(wall=2, unit_wall=1, slab=2, stall_h=8, stall_post=0.4, counter_h=3, counter_d=2, roof_t=0.4),
                               # retaining and unit walls, floor slab; stall canopy height, posts, counter, canopy
     shelter=dict(h=10, roof_t=0.6, post=0.5, board=dict(w=4, h=6, t=0.3)),   # transit stop: 3 m roof, a route board
-    # street furniture
-    lamp=dict(h=14, r=0.3, arm=2.5, head=dict(w=1.6, d=0.8, h=0.4), step=40, edge_step=80),   # 4.2 m pole, one per
-                              # 40 of sidewalk (half that on the outer edge strips)
-    bench=dict(l=6, d=2, back=2.2, back_t=0.4, leg=0.4),   # a 1.8 m bench; back top above the seat
-    bin=dict(w=1.2, h=3, lid=0.3),
-    bollard=dict(r=0.6, h=2.6),       # 80 cm stone bollards, a pair at each crosswalk end
-    planter=dict(l=8, w=3, h=2),
-    rack=dict(l=8, hoops=4, r=1.4, t=0.25),   # bike rack: a rail with four hoops
-    tree=dict(trunk=1, clear=9, canopy=(14, 20), grate=4, vary=0.1),   # street tree: 2.7 m clear trunk (up to a
-                              # tenth taller, so neighbouring canopies never share a plane), 4-6 m canopy
-                              # (Context's tree pieces: CP.DETAIL tree and garden shares)
-    stall_light=4,            # a stall's lamp hangs this far under its canopy
+    # street furniture: where it stands (the pieces themselves are STREET's, StreetKit.luau)
+    lamp=dict(h=14, step=40, edge_step=80),   # the head's underside 4.2 m up; one per 40 of sidewalk (half that on the
+                              # outer edge strips)
+    bench=dict(d=2),          # 60 cm seat depth (the transit shelter's seat)
+    bin=dict(w=1.2),          # a bin's width: the shelter's bin stands two of them past its east end
+    bollard=dict(r=0.6),      # an 80 cm stone bollard's radius: a pair at each crosswalk end, just behind the curb
+    planter=dict(l=8, w=3),   # a forecourt planter's footprint: they flank each near tower's lobby
+    rack=dict(l=8),           # a bike rack's length: one on each forecourt and at the transit shelter
 )
 G = DETAIL_GROUND
 ROAD_Z = G["road_z"]
@@ -5192,10 +5194,9 @@ PARTS = dict(
     signal_head=(7, "car signal: housing, three lamps, visor, back plate, bracket"),
     ped_head=(4, "pedestrian signal: housing, two lamps, countdown"),
     signal_pole=(6, "pole, mast arm, base, cabinet, push-button, street name blade"),
-    tree=(7, "trunk, grate, three canopy parts, two branch blocks"),
-    lamp=(4, "pole, arm, head, base"),
-    bench=(4, "seat, back, two legs"),
-    bollard=(1, "one stone bollard"),
+    street_piece=(11.5, "a street piece (StreetKit: tree, lamp, seokdeung, bench, bin, bollard, planter, rack, cafe "
+                  "set, board, crate, cart, pot, trough with its maple) on average: the Furniture chunks built on the "
+                  "mock over street_footprints' pieces"),
     shelter=(30, "transit stop: roof, glass, bench, route board, map"),
     car=(45, "an original EV: body, glass, wheels, lights"),
     bus=(80, "a city bus"),
@@ -5204,7 +5205,7 @@ PARTS = dict(
 )
 
 
-def estimate(bld, furn):
+def estimate(bld):
     c = PARTS
     f = {}
     roads = 0
@@ -5254,7 +5255,7 @@ def estimate(bld, furn):
     deck += c["stair"][0] * len(STAIRS) + c["escalator"][0] * len(ESCALATORS)
     f["deck, bridges, stairs"] = deck
     f["plaza, market, pool, canopy"] = c["market"][0] + c["pool"][0] + c["canopy"][0] + 2 * (STONE_N[2] - STONE_N[0]) / 8
-    furn_parts = sum(c[k][0] for k, _ in furn) + c["shelter"][0]
+    furn_parts = c["street_piece"][0] * len(street_footprints(street_plan(g_all(bld), bld))) + c["shelter"][0]
     f["street furniture and trees"] = furn_parts
     sig = 0
     for nd in NODES.values():
@@ -5650,7 +5651,7 @@ def main():
     ok &= check_keepers(bld)
     ok &= check_fall()
     ok &= check_street(bld)
-    est = estimate(bld, furn)
+    est = estimate(bld)
     nb = len([b for b in bld if b["tag"] != "edge"])
     ne = len([b for b in bld if b["tag"] == "edge"])
     print(f"\nbuildings: {nb} district lots + {ne} edge frontage; enterable shops: " +
