@@ -52,7 +52,13 @@
 --                                   -- table's grill key and its seat, or nil
 --   Setting.numberOf(key)           -- the table's number from its number plate's digits (chunk-matched and SettingOf
 --                                   -- settings alike), or nil: the one source of table numbers
---   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29)
+--   Setting.placeOf(player)         -- the player's place wherever they sit (seated or away within its hold): its
+--                                   -- table's grill key and its seat, or nil
+--   Setting.move(player, seat)      -- SWITCH: their place moves to the seat they sit on at its table (item 29), or at
+--                                   -- another table where they hold an offer (item 38, moveAcross)
+--   Setting.onMoved(fn) -> unhook   -- fn(player, fromKey, toKey, toSeat, { oldEmpty, newOccupied, shared }) after a
+--                                   -- move across tables: oldEmpty and newOccupied count every other diner's place,
+--                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
 --   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's ("switch", seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
 --   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's, or
@@ -713,9 +719,10 @@ end
 
 -- the player's Dine folder (Kit.Food.Place): their place's table, seat and away state, and the table's seats; gone
 -- when they have no place
--- whether anyone but `but` sits at the table, by its last pass
+-- whether another diner holds a place at the table, seated or away within its hold (item 38: JOIN, and a shared move
+-- only from a table no one else holds a place at)
 local function anyoneBut(s: State, but: any): boolean
-	for _, diner in s.seated do
+	for diner in s.owners do
 		if diner ~= but then
 			return true
 		end

@@ -105,14 +105,17 @@
 -- (Staff's Riding; Food.ride, the one riding step: a rider ticket on the service car, Lifts.depart with the service
 -- bank, the tray loaded during its boarding hold; with no car, set onto the floor's landing), carries it from the
 -- landing to the table and comes home the same way (its Returning while away: walk to the landing, ride to its post's
--- floor, walk to its post). On a floor with a route (FoodBus.setRoute) the walks to a table and back to the landing
--- follow it. A seat in no seat group (the jeongja's cushions) orders as a one-seat table, its area its place. An
--- order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party) sends its drinks to that bar's lane
--- (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes them at its post and walks them to the
--- seat, its Work loop the idle fill; the cart's post and pickup come from Plan (CART_BAR_POST, CART_BAR_PICKUP) where it
--- has them, and with none the cart's lane has no bartender, so its drinks go the kitchen's way. A
--- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
--- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
+-- floor, walk to its post). A player's CHECK at a table on that floor no server there covers (FoodBus.bill) is a
+-- Bill in RideZone with the floor to ride to: its taker walks to the landing, rides up with no tray, walks to the
+-- table and comes home the same way. On a floor with a route (FoodBus.setRoute) the walks to a table and back to the
+-- landing follow it. A seat in no seat group (the jeongja's cushions) orders and asks for the check as a one-seat
+-- table, its area its place. An order from a place with a bar (FoodBus.order's place, FoodBus.placeOf for a party)
+-- sends its drinks to that bar's lane (Kitchen.lane) while a bartender's roster zones cover it: the bartender makes
+-- them at its post and walks them to the seat, its Work loop the idle fill; the cart's post and pickup come from Plan
+-- (CART_BAR_POST, CART_BAR_PICKUP) where it has them, and with none the cart's lane has no bartender, so its drinks go
+-- the kitchen's way. A party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps
+-- (FoodBus.help), and a guest eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC
+-- for a clocked-in player.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 -- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
 -- (plan x and y, door) as it gathers and where a halted Board walk stopped.
@@ -1247,8 +1250,9 @@ end
 -- with no spot in its lift, or aboard as the doors close), epoch (the party's walk it belongs to) }; the walker sets
 -- done, ok and at (when it ended) on it
 -- A Ride want (a ride-along server, Staff's Riding, and its way home): { from, to (Kit.Lifts floor keys), ticket (the
--- tray's Kitchen ticket id going up; nil going home), home (going home: first the walk to the landing on from, last the
--- walk to its post) }. Food.ride is the one riding step: a rider ticket on the service car (Lifts.depart with
+-- tray's Kitchen ticket id going up with a tray; nil going up for a bill and going home), landing (first the walk to the
+-- landing on from: going up for a bill), home (going home: first the walk to the landing on from, last the walk to its
+-- post) }. Food.ride is the one riding step: a rider ticket on the service car (Lifts.depart with
 -- Kit.Lifts.Service.Bank, one spot), the walk aboard, the tray let onto the car (Food.rideLoad; kitchenStep loads it
 -- during the boarding hold), the doors closed, the ride, the step out at the exits. With no ticket (a floor not live, no
 -- spot, a timeout, a boarding walk the hold ran out on) or no landing, the rider is set onto the landing on to and
@@ -1258,7 +1262,7 @@ function Food.ride(r, want)
 	local function keep()
 		return alive and r.want == want and r.npc.model.Parent ~= nil
 	end
-	if want.home and from then
+	if (want.home or want.landing) and from then
 		local landing = Food.landing(from)
 		local path, hops = FoodBus.route(from, r.npc, r.npc.root.Position, landing)
 		walkWant(r, { kind = "Walk", points = { landing }, reach = C.SpotReach, reset = true, what = "Landing",
@@ -2475,10 +2479,12 @@ local function serverWant(s, goal)
 	if goal == "Pickup" then
 		return { kind = "Walk", points = { s.pickup }, reach = C.SpotReach, what = "Pickup", halt = true }
 	elseif goal == "Ride" then
-		-- with the tray, from the kitchen's floor (where it loaded) to the tray's
-		local t = Kitchen.get(Food.kitchen, s.m.ride)
-		return { kind = "Ride", from = MAIN, to = t and t.floor or Food.floorAt(s.npc.root.Position),
-			ticket = s.m.ride }
+		-- up from the kitchen's floor: with a ride-along tray (s.m.ride its ticket) from the lift, where it loaded, to the
+		-- tray's floor; for a ride-along Bill (no ticket) by the landing, to the bill's floor (job.ride)
+		local t = s.m.ride and Kitchen.get(Food.kitchen, s.m.ride)
+		local to = if s.m.ride then t and t.floor else s.m.job and s.m.job.ride
+		return { kind = "Ride", from = MAIN, to = to or Food.floorAt(s.npc.root.Position), ticket = s.m.ride,
+			landing = s.m.ride == nil }
 	elseif goal == "Post" and s.m.away and Food.floorAt(s.npc.root.Position) ~= postFloor then
 		-- home from the floor it rode to
 		return { kind = "Ride", from = Food.floorAt(s.npc.root.Position), to = postFloor, home = true }
@@ -2491,7 +2497,9 @@ local function serverWant(s, goal)
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
 	-- floor behind), each kind nearest first; those with room for the walk's path agent (a 2 * AgentRadius box clear, so
-	-- the walk on from there finds a path) before those with room for a body alone
+	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
+	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
+	-- jeongja's maru, the floor below its railing is not a place to serve from)
 	local job = s.m.job
 	local group = job and Food.jobGroup(job)
 	local behind, beside = {}, {}
@@ -2499,12 +2507,22 @@ local function serverWant(s, goal)
 		for _, seat in group.seats do
 			local back = flat(seat.CFrame.LookVector)
 			if back.Magnitude > 1e-3 and seat.Parent then
+				local near = NpcWalk.approaches(seat, cfg)
+				local level = -math.huge
+				for _, a in near do
+					level = math.max(level, a.Y)
+				end
+				local function onLevel(p)
+					return p.Y >= level - C.StandStep
+				end
 				local p = NpcWalk.floorBy(seat, -back.Unit * (seat.Size.Z / 2 + C.ServeGap), cfg)
-				if p and NpcWalk.clear(p, cfg) then
+				if p and onLevel(p) and NpcWalk.clear(p, cfg) then
 					table.insert(behind, p)
 				end
-				for _, a in NpcWalk.approaches(seat, cfg) do
-					table.insert(beside, a)
+				for _, a in near do
+					if onLevel(a) then
+						table.insert(beside, a)
+					end
 				end
 			end
 		end
@@ -2871,15 +2889,14 @@ function Food.seatGroup(seat, g)
 		key = if g then g.key else seat:GetFullName() }
 end
 
--- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
--- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, the floor is not
--- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
--- the bar does not make it all). A seat in no seat group (the jeongja's cushions in the Sky Garden) is a one-seat table
--- (Food.seatGroup) whose area is its place (spec.place): a roster entry covering that place serves it
-FoodBus.order = function(spec)
+-- where an order (or a CHECK) from a seat goes: its seat group (a one-seat one for a seat in none), service area,
+-- floor, whether its floor's trays ride with a server some server can be, and the bar place whose lane makes its drinks.
+-- A seat in no seat group (a lounger, a cart stool, the jeongja's cushions in the Sky Garden) is a one-seat table
+-- (Food.seatGroup) whose area is its place (specPlace): a roster entry covering that place serves it
+function Food.orderAt(seat, specPlace)
 	local g = nil
 	for _, group in groups do
-		if table.find(group.seats, spec.seat) then
+		if table.find(group.seats, seat) then
 			g = group
 			break
 		end
@@ -2888,13 +2905,22 @@ FoodBus.order = function(spec)
 	if g then
 		local _, y = planOf(g.centre)
 		area = HouseRules.area(g.zone, y, C)
-	elseif spec.seat then
-		g = Food.seatGroup(spec.seat, nil)
-		area = spec.place
+	elseif seat then
+		g = Food.seatGroup(seat, nil)
+		area = specPlace
 	end
 	local floor = g and Food.foodFloor(g)
 	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
-	local place = if spec.seat then Food.barPlace(spec.place) else nil
+	local place = if seat then Food.barPlace(specPlace) else nil
+	return g, area, floor, rides, place
+end
+
+-- a player's order (FoodBus.order): the seat's table, its area and floor, and the place's bar lane (Food.barPlace) for
+-- what its bar makes; nil when a ticket would have nobody to carry it (no server covers the table, the floor is not
+-- one a server rides to with the tray (Kitchen.ride) from an area some server covers (Kit.Food.Kitchen.RideZone), and
+-- the bar does not make it all)
+FoodBus.order = function(spec)
+	local g, area, floor, rides, place = Food.orderAt(spec.seat, spec.place)
 	for class in spec.items do
 		if not Kitchen.barMakes(Food.FOOD, place, class) and not (area and served[area]) and not rides then
 			return nil
@@ -2910,25 +2936,55 @@ FoodBus.order = function(spec)
 	return tickets
 end
 
--- a player's CHECK (FoodBus.bill): a server brings it to the table, a Bill job above every other job (Kit.Npc.Priority.Bill:
--- a server walking to a lesser job or back to its post turns for it; its act presents the check); false where no server
--- covers the seat's table
-FoodBus.bill = function(seat)
-	for _, g in groups do
-		if table.find(g.seats, seat) then
-			local _, y = planOf(g.centre)
-			local area = HouseRules.area(g.zone, y, C)
-			if not served[area] then
-				return false
+-- a player's ticket going to another table (FoodBus.move, brief 22 item 38): `classes` of it split off first (all of it
+-- when nil), then re-keyed to the seat's table as an order there would be (Food.orderAt), its Carry's walk to that
+-- table; a server already walking the tray turns for the new table. The moved ticket, or nil when it stays (none of
+-- those classes, or a plated tray for another floor)
+FoodBus.move = function(t, classes, key, seat, specPlace)
+	local now = os.clock()
+	local moving = if classes then Kitchen.split(Food.kitchen, t, classes, now) else t
+	if not moving then
+		return nil
+	end
+	if moving ~= t then
+		Food.ticketGroup[moving.id] = Food.ticketGroup[t.id]
+	end
+	local g, area, floor, rides, place = Food.orderAt(seat, specPlace)
+	local zone = area or Kitchen.lane(Food.FOOD, place) or (rides and Food.FOOD.RideZone)
+	if not zone or not Kitchen.rekey(Food.kitchen, moving, { key = key, seat = seat, zone = zone, floor = floor,
+		place = place }, now) then
+		return nil
+	end
+	Food.ticketGroup[moving.id] = if moving.lane == Food.FOOD.Zone then g else Food.seatGroup(seat, g)
+	local job = moving.job
+	if job and job.kind == "Carry" then
+		for _, s in servers do
+			if s.m.state == "ToTable" and table.find(s.m.carry, job) then
+				s.since = nil -- its walk is planned again, to the new table
 			end
-			local key = "Bill:" .. g.key
-			visitGroup[key] = g
-			Service.drop(q, key)
-			Service.post(q, "Bill", key, area, os.clock(), { priority = C.Priority.Bill })
-			return true
 		end
 	end
-	return false
+	return moving
+end
+
+-- a player's CHECK (FoodBus.bill): a server brings it to the seat's table (Food.orderAt, by the seat's place from
+-- FoodBus.placeOf), a Bill job above every other job (Kit.Npc.Priority.Bill: a server walking to a lesser job or back to
+-- its post turns for it; its act presents the check). Posted in the table's area where a server covers it; else, on a
+-- ride-along floor (Kitchen.ride) whose ride-along area some server covers, in Kit.Food.Kitchen.RideZone with the floor
+-- to ride to (job.ride: its taker rides the service car up first, Staff's Riding). False where nobody can bring it
+FoodBus.bill = function(seat)
+	local specPlace = if FoodBus.placeOf then select(2, FoodBus.placeOf(seat)) else nil
+	local g, area, floor, rides = Food.orderAt(seat, specPlace)
+	local zone = if area and served[area] then area elseif rides then Food.FOOD.RideZone else nil
+	if not g or not zone then
+		return false
+	end
+	local key = "Bill:" .. g.key
+	visitGroup[key] = g
+	Service.drop(q, key)
+	Service.post(q, "Bill", key, zone, os.clock(), { priority = C.Priority.Bill,
+		ride = if zone ~= area then floor else nil })
+	return true
 end
 
 -- the kitchen's pass: delivered trays to the food runtime (a party record does not cross the event), an order's last

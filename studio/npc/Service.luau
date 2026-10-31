@@ -30,8 +30,10 @@
 --                                   -- its place is not ready yet (a tray still riding the service car to its pickup):
 --                                   -- a taker may walk there and waits (Staff's AtPickup) till Kitchen clears job.waiting;
 --                                   -- opts.taker: the job is posted already taken by that taker (a ride-along server's
---                                   -- Carry, Kitchen.loaded), so no other take sees it; opts.ride: a Lift whose taker
---                                   -- rides the service car with the tray (Staff's Riding)
+--                                   -- Carry, Kitchen.loaded), so no other take sees it; opts.ride: its taker rides the
+--                                   -- service car (Staff's Riding): true for a Lift (it rides with the tray after the
+--                                   -- load), a Kit.Lifts floor key for a Bill (it rides to that floor first, then to
+--                                   -- the table)
 --   Service.mayTake(role, kind, cfg)  -- whether a taker in role may take jobs of kind (cfg.JobRoles[kind][role])
 --   Service.take(q, staff, zones, now, skip) -- the best open job in zones (a set { [zone] = true }) for staff, or
 --                                   -- nil: the highest priority, then the oldest; skip(job), when given, passes over
@@ -48,7 +50,7 @@
 local Service = {}
 
 export type Job = { kind: string, party: any, zone: string, posted: number, staff: any?, ticket: number?,
-	priority: number, duration: number?, waiting: boolean?, ride: boolean?, done: boolean }
+	priority: number, duration: number?, waiting: boolean?, ride: (boolean | string)?, done: boolean }
 export type Queue = { jobs: { Job } }
 
 Service.JOB = table.freeze({ Order = "Order", Pay = "Bill" })
@@ -79,7 +81,7 @@ function Service.dropTicket(q: Queue, ticket: number)
 end
 
 function Service.post(q: Queue, kind: string, party: any, zone: string, now: number, opts: { ticket: number?,
-	priority: number?, duration: number?, waiting: boolean?, taker: any?, ride: boolean? }?): Job
+	priority: number?, duration: number?, waiting: boolean?, taker: any?, ride: (boolean | string)? }?): Job
 	assert(Service.KINDS[kind], "Service.post: unknown job " .. tostring(kind))
 	local ticket = opts and opts.ticket
 	assert((ticket ~= nil) == (Service.TICKET_KINDS[kind] == true), "Service.post: " .. kind .. " and its ticket")

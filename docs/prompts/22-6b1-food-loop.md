@@ -395,3 +395,79 @@ both rec; 6b2 goes to design1 in brief 23)
     sits. Every other empty place keeps its empty setting (plate, utensils, bowl and cup) until someone
     sits there. The preview showed the opposite: the whole table's empty setting hid on the first sit.
     When a diner leaves and the table still has diners, their place returns to the empty setting.
+
+41. **Standing after CHECK ends the visit (the user, 2026-10-31; found by builder2's TestPlace2 run).** A diner
+    who presses CHECK and stays seated starts a new place (Setting.release, then Setting.seat). Today,
+    when they then stand, that new place holds for Place.Hold with the checked meal still on the table.
+    The rule: a place re-taken after a CHECK, with no order since, ends when the diner stands, with no
+    hold. The table returns to its empty setting (item 40) at once. Once the diner orders again, the
+    usual hold applies. Owner: builder1 (Setting), with builder2's food clear.
+
+42. **Bug: servers don't visibly carry a tray (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Servers don't appear to be walking with tray of food. I thought I had asked for this." The design
+    has it: the Carry job (A1), the tray and ceramics (B3, item 40 of the design) and the tray set-down
+    service animation. In play, servers walk to the table with no tray in hand. Expected: a server on a
+    Carry walks from the pickup to the table holding the tray, with the order's dishes on it, sets it
+    down, and walks back empty. The same applies to two trays a trip (item 10) and the lower floor's
+    ride-along trays. Owner when assigned: builder2 (food and service).
+43. **Feature: pick up and eat at the table (the user, 2026-10-31; DOCUMENT ONLY, not yet assigned).**
+    "Currently, it looks like clicking on the table seems to randomly pick something to eat." This
+    replaces the hold-then-click in A6 and design decision 8 with explicit picks.
+    - Seated at a grill table, you click a single item to pick it up. Anything in reach of your seat
+      counts: your own drink and plate, and the shared dishes near you (banchan, cooked meat on the
+      grill, stew). Clicking the table itself picks nothing.
+    - With an item in hand, clicking it again plays a bite or sip (6a's Eat or Drink), and it empties
+      in visible steps. Clicking another item puts the first one back in its spot and picks the new one.
+    - **Food** you're holding goes back to its spot on the table when you leave your seat.
+    - **Drinks are exempt:** a drink you're holding stays in your hand when you stand, as today. You can
+      walk around with it and dance with it in ECLIPSE (design decision 22).
+    Owner when assigned: builder2 (Eat, FoodModels), with builder1 for the place's spots.
+    Interview answers (the user, 2026-10-31):
+    - Hint: an item in your reach glows faintly while the mouse is over it. On a phone a tap works,
+      with no glow.
+    - Everyone sees it: other players see the item in your hand, each bite or sip, and the dish
+      emptying.
+    - Empties go back to their spot on the table, and a server clears them on the next visit. A refill
+      is ordered from the menu.
+    - What comes into your hand from a shared dish (banchan, stew, grill meat): open, the user will
+      discuss.
+    The hand (the user, 2026-10-31, in their words): "the player has chopsticks in their hand, and their
+    hand moves with the mouse. When they click on a piece of meat, the player picks up with their
+    chopstick and is able to move their hand around with the mouse. They can then place the meat on the
+    grill to cook it ... Something similar should exist for other foods, and for drinks. A user which has
+    something in their hand can place it back on the table, by clicking back on the relevant (hinted,
+    only for dishes, not the entire table) spot like a plate/tray with space for meat, or the table for
+    bowls and drinks." This supersedes "click again to bite" above.
+    - Camera: the normal camera. While seated, the hand follows wherever the mouse points on the table.
+    - Utensil, picked by the item: raw meat with tongs; cooked meat, banchan and rice with chopsticks;
+      stew with a spoon; a drink is held by the glass.
+    - Eating: move the hand onto your own character and click. You take the bite or sip, and the hand
+      comes back with the empty utensil or glass.
+    - Phone: tap only. Tap an item to pick it up and tap a spot to place it; the hand jumps there.
+    - Placing: only valid spots glow while you hold something. That's a plate or tray with room, the grill
+      for raw meat, the dipping dish, the lettuce, another diner's plate or glass, and the table spots
+      for bowls and drinks. Never the whole table.
+    - Cooking: the underside browns. Pick the piece up and place it back to flip it. When both sides are
+      done it shows cooked; left too long it burns black, and a burnt piece can still be eaten.
+    - Cutting: long meat on the grill is cut into pieces with the scissors before chopsticks can pick it.
+    - Lettuce wrap: hold a lettuce leaf, place meat (and banchan if you like) on it, and eat it in one
+      bite.
+    - Dip: touch a cooked piece to the dipping dish before eating.
+    - Others: everyone sees your arm reach and move, smoothed. The first click wins a contested piece.
+      You can put food on another diner's plate, pour into their glass from a bottle, and feed them by
+      clicking on them with food in hand.
+    - Lift whole: only your own rice bowl and drinks. From banchan, stew and grill meat you take a piece
+      or a spoonful, and the dish stays.
+    - Reward: +10 MOON "CHEF" at CHECK if you grilled at least 3 pieces and none burnt, one per meal (the
+      6c earning table: MEAL 20, toast +5).
+    - Reach: the whole table.
+    - A click that isn't a valid spot does nothing, with a soft tick sound. Nothing drops.
+    - Uncooked meat waits raw on its platter until a player grills it, and clears at the end of the meal.
+      Servers never grill for players.
+    - The grill holds a fixed number of pieces (about 8 on a 6-seat grill, 4 on a 2-seat). Full spots
+      stop glowing.
+    - Timing: about 20 s to brown each side; about 20 s more after both sides turns it burnt.
+    - Portion: one grill order is 2 long strips, each cut into 4 bite pieces with the scissors.
+    - Grate: after a few burnt pieces the grate darkens, and a server comes to swap in a clean one.
+    - Sounds: a sizzle when meat touches the grill (louder on a flip); soft clinks putting down a glass,
+      bowl or utensil, and a pour; a quiet crunch for a wrap and a sip for drinks.
