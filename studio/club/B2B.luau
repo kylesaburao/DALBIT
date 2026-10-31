@@ -42,6 +42,9 @@
 --   B2B.primaryAt(times, t, first, n)             -- the primary at t, given first was primary before times[1]
 --   B2B.primaryFor(eventOn, scheduled, n)         -- who is primary: Hina (1) whenever the event is off or she is
 --                                                 -- alone, whatever the rotation was; else the schedule's (scheduled)
+--   B2B.deckLoops(loops, anim, uploaded)         -- the DjLoops the DJ at the deck plays: none while the gear set is
+--                                                 -- uploaded (anim[uploaded], an id, non-zero: the clients' gear
+--                                                 -- layer covers it), else loops
 --   B2B.upcoming(eventOn, primary, n)            -- the upcoming DJ (the next in the rotation, who preps on the free
 --                                                 -- gear), nil when solo: the event off or one DJ in the booth
 --   B2B.eventOff(slots, deck)                     -- the booth's slots once the event ends (slots[i] is DJ i's: deck,
@@ -254,6 +257,13 @@ function B2B.primaryFor(eventOn: boolean, scheduled: number, n: number): number
 		return 1
 	end
 	return scheduled
+end
+
+function B2B.deckLoops(loops: { string }, anim: { [string]: number }, uploaded: string): { string }
+	if (anim[uploaded] or 0) ~= 0 then
+		return {}
+	end
+	return loops
 end
 
 function B2B.upcoming(eventOn: boolean, primary: number, n: number): number?

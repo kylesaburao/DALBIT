@@ -686,14 +686,16 @@ end
 -- A DJ's act, by its role, each Tick: the primary rotates the DjLoops every DjLoopTime seconds (never the same twice
 -- running); a hype DJ dances (the club's Dances, its move changing every MoveChange seconds); either reacts now and
 -- then (a DjReacts move, DjReactChance at each DjReactGap). A walking DJ (moving) leaves its animation to the walk, and
--- picks again once it stops. These are the base layer: each client's DjGear plays the gear over them (Action3).
+-- picks again once it stops. These are the base layer: each client's DjGear plays the gear over them (Action3); the
+-- deck's DjLoops stop once the gear set is uploaded (B2B.deckLoops), its arms the gear layer's alone.
 local function djLoop(npc)
 	local loops = NpcBody.loadSet(npc, C.DjLoops, Enum.AnimationPriority.Action, true)
 	local reacts = NpcBody.loadSet(npc, C.DjReacts, Enum.AnimationPriority.Action2, false)
 	loadDances(npc)
 	npc.dropTrack = NpcBody.loadTrack(npc.animator, C.Anim[B.DropMove], Enum.AnimationPriority.Action2, false)
+	-- the deck's loops: none once the gear set is uploaded (B2B.deckLoops); the clients' gear layer covers its time
 	local loopNames, reactNames = {}, {}
-	for _, n in C.DjLoops do
+	for _, n in B2B.deckLoops(C.DjLoops, C.Anim, C.Gear.Uploaded) do
 		if loops[n] then
 			table.insert(loopNames, n)
 		end
@@ -728,7 +730,9 @@ local function djLoop(npc)
 					playing, playingName = nil, nil
 					stop = now + rng:NextNumber(C.MoveChange[1], C.MoveChange[2])
 				else
-					if #loopNames > 0 then
+					if #loopNames == 0 then
+						play(nil, nil)
+					else
 						local choices = {}
 						for _, n in loopNames do
 							if n ~= current or #loopNames == 1 then

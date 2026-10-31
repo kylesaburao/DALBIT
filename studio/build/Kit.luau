@@ -5813,6 +5813,10 @@ do
 	G.HypeBeats = 8
 	-- a one-shot with no contact time is skipped once a client is more than this share of its length late
 	G.LateShare = 0.5
+	-- the deck DJ's gear set counts as uploaded while this animation's id (Kit.ClubLife.Anim) is non-zero: then the
+	-- server plays no DjLoop for the DJ at the deck (their hands, authored for the old spot, dip into the console's top
+	-- at the console's edge), and each client's gear layer covers the deck DJ's time (B2B.deckLoops)
+	G.Uploaded = "DjgRide"
 	-- seconds a gear animation fades in or out over the server's loops: short, so a contact's frame is reached at full
 	-- weight (a reach's hit is well past it)
 	G.Fade = 0.1
