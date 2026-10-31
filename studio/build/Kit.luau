@@ -10208,7 +10208,8 @@ do
 		-- counter, and its PICKUPS at `pickup`, where a made drink leaves the bar, facing the counter), and the lower
 		-- floor's Building zones whose seats order there: the glass bar's stools and the bar lounge, UMBRA, ECLIPSE (the
 		-- club and its VIP booths)
-		System = "Lower", -- the Building's system (folder) whose zones the bars' zones are
+		Folder = "DalbitBars", -- Workspace.<Folder> holds the towers
+		System = "Lower",      -- the Building's system (folder) whose zones the bars' zones are
 		Places = {
 			{ place = "GlassBar", key = "GlassBar_1", post = "GlassBar", pickup = Plan.GLASS_BAR_PICKUP,
 				zones = { "Bar", "BarLounge" } },
@@ -10229,13 +10230,14 @@ do
 			},
 			Bottle = { recipe = "SojuBottle", kind = "Bottle", fill = true },
 			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
-			-- the seat from Over above its top, every Step studs out to Reach: the highest top there, at least MinTop over
-			-- the seat's floor; the item stands past the top's near edge by its own width (FoodModels.footprint), at
-			-- most at the top's middle; several stand side by side along the top, a width apart, clear of what is there
+			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
+			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
+			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
+			-- width apart, clear of what is there. A seat with no such top has its items laid at its tablet place's
+			-- counter instead
 			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
 			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
 			Step = 0.25,                          -- a quarter stud: finer than any top's edge
-			MinTop = Plan.SEAT_Z / 2,             -- half a seat's height: rugs, sills and thresholds are no tops
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
 		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
