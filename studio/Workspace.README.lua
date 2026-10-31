@@ -3347,19 +3347,20 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, English only). Each piece on
-              the black glass plate of the lift HUD's panel (Glass at
-              GlassTransparency, the GlassEdge ring, square): a bar at the
-              top middle (EXIT, SPEED and FOV with minus and plus keys), the
-              keyboard's or the touch screen's hint on its own plate under
-              it, on touch UP over DOWN at the bottom right. Every text is
-              LabelFont in full Led (transparency 0), 24 px at the
-              ReferenceHeight (the hint 20; 16.8 and 14 on a phone at
-              MinScale), each letter ringed by a 1.5-px stroke of the
-              plate's glass at 0.2, so it holds over a bright scene. Keys
-              48 px tall. No fade over the text; a tap or click on empty
-              screen hides or shows the overlay for a clean shot, and the
-              mouse pointer shows only with it.
+Overlay       The house UI kit (Kit.Display, English only). One plate of
+              black glass (Glass at PlateTransparency 0.05, near opaque;
+              its GlassEdge line at 0.3 on all four sides, square) 16 px
+              (ScreenMargin) under the top middle, holding the controls row
+              (EXIT, SPEED and FOV with minus and plus keys, each ringed in
+              Ring at 0.2) over the keyboard's or the touch screen's hint;
+              on touch UP over DOWN on a plate of their own at the bottom
+              right. Every text, the hint's too, is LabelFont in full Led
+              (transparency 0, keys at rest too) at 24 px at the
+              ReferenceHeight (16.8 on a phone at MinScale), each letter
+              ringed by a 1.5-px stroke of the plate's glass at 0.2. Keys
+              48 px tall. A tap or click on empty screen hides or shows the
+              overlay for a clean shot; the mouse pointer shows only with it.
+              The text values move to Kit.Display's text roles when those land.
 ]==]
 
 28. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)

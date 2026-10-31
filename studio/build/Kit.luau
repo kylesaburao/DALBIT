@@ -5594,17 +5594,22 @@ Kit.PhotoMode = {
 	UpText = "UP",
 	DownText = "DOWN",
 	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
-	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the dance HUD's grid: each
-	-- piece on Kit.Display's black glass plate (the lift HUD panel's Glass, GlassTransparency and GlassEdge ring, square
-	-- as it is). A bar at the screen's top middle (EXIT, then SPEED and FOV, each a readout between a minus and a plus
-	-- key), the hint under it, and on touch UP over DOWN at the bottom right, where Roblox's jump button stands (hidden
-	-- while the jump is off). Every text in LabelFont at full Led, with a dark stroke round its letters
-	TextSize = 24,              -- the bar's and the keys' text: 16.8 px on a phone at MinScale, over the lift HUD's
+	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the dance HUD's grid: one plate
+	-- of Kit.Display's black glass (Glass, its edge GlassEdge, square as the lift HUD's panel) ScreenMargin under the
+	-- screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
+	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
+	-- button stands (hidden while the jump is off). Every text in LabelFont at full Led (transparency 0, keys at rest
+	-- too), with a dark stroke round its letters. The text values (TextSize, TextStroke*) move to Kit.Display's text
+	-- roles when they land (hud-space); clients then stop setting text colour, transparency and strokes themselves
+	TextSize = 24,              -- every text, the hint's too: 16.8 px on a phone at MinScale, over the lift HUD's
 	                            -- floor names there (half a 30-px button row, about 15 px; 18 px at ReferenceHeight)
-	HintTextSize = 20,          -- the hint line: 14 px on a phone
-	TextStrokeWidth = 1.5,      -- px round each letter (Contextual), so the text holds over a bright scene where the
-	                            -- glass lets it through
+	TextStrokeWidth = 1.5,      -- px round each letter (Contextual), so the text holds over a bright scene
 	TextStrokeTransparency = 0.2,
+	PlateTransparency = 0.05,   -- the plates' glass: near opaque, so no bright or busy scene shows through the text
+	                            -- (Kit.Display.GlassTransparency's hint of the scene is too much behind small type)
+	PlateEdgeTransparency = 0.3, -- the plates' GlassEdge line: plain on every side, not the faint frame of a panel
+	KeyRingTransparency = 0.2,  -- a key's Ring at rest: a clear outline round EXIT, minus and plus; lit, it is RingLit
+	                            -- at 0
 	KeyHeight = 48,             -- every key: a thumb's target at MinScale (34 px)
 	ExitWidth = 96,             -- fits EXIT at TextSize
 	ReadoutWidth = 144,         -- fits "SPEED 24" and "FOV 90" at TextSize
