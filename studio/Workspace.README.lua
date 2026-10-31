@@ -196,7 +196,7 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   tight warm spots, shadowed, each in a small glowing
                   downlight disc under the ceiling slats: one on each
                   lift door and the floor in front of it, one on the
-                  floor number, one on the directory (Main and lower
+                  floor number, one on the directory (main and lower
                   lobbies; brief 19 item 15), one on the moon jar and
                   one on each planter.
                   The exit sign glows on its own (Neon), and LiftBuild's

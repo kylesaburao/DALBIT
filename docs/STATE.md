@@ -7,12 +7,12 @@ design is in the place's `Workspace.README` (sections cited as §).
 
 ## The live numbers
 
-- **Building** `Workspace.Dalbit.Building`: 53,112 parts, 430 lights, 6,252 structural (all
-  locked), 46,860 not structural (none locked), 0 unanchored; its Main/Hall, Main/Lobby and
-  Lower/Lobby zones rebuilt from main 906850c (brief 19: the L5 lantern's "MOON" over "LIGHT" at the
-  wordmark's pixels per stud, the lobby directories in two columns sized from their plates, DECISIONS
-  b19-t1 to t3), the rest as built for the eighth publish (main 79e04a2);
-  `studio/snapshots/building.sums` 54124 / 989950100.
+- **Building** `Workspace.Dalbit.Building`: 53,116 parts, 432 lights, 6,252 structural (all
+  locked), 46,864 not structural (none locked), 0 unanchored; its Main/Hall zone rebuilt from main
+  906850c and Main/Lobby and Lower/Lobby from main 7341094 (brief 19: the L5 lantern's "MOON" over
+  "LIGHT" at the wordmark's pixels per stud, the lobby directories in two columns sized from their
+  plates, each lit by a LiftDirectorySpot; DECISIONS b19-t1 to t4), the rest as built for the eighth
+  publish (main 79e04a2); `studio/snapshots/building.sums` 54130 / 189593638.
 - **Context** `Workspace.DalbitContext`: 38,645 parts with the Sky Garden (16,573 of them; 50 lights),
   32,755 structural (all locked), 5,890 not structural (none locked). No `.sums` for the 5o context.
 - **District** `Workspace.DalbitDistrict`: 103,232 parts, 484 lights, 65,201 structural (all locked),
