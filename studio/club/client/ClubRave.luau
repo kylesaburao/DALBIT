@@ -77,7 +77,7 @@ ClubRave.FIXTURES = { Wash = true, Lasers = true, Halo = true }
 ClubRave.LASER_LOOKS = { cross = true, fan = true, alternate = true, scan = true, stabs = true, chase = true }
 -- the cones' values (Kit.ClubLife.Rave.Cones, published as RaveCone_<Name> and RaveCone_<Level>_<Name>)
 ClubRave.CONE_PREFIX = "RaveCone_"
-ClubRave.CONE_SHARED = { "Enabled", "ChaseSteps", "GapBeats", "SlamBeats", "RampCurve", "Shaft", "RoamShapes", "Spread",
+ClubRave.CONE_SHARED = { "ChaseSteps", "GapBeats", "SlamBeats", "RampCurve", "Shaft", "RoamShapes", "Spread",
 	"RoamColumns", "RoamRows", "ReturnBeats", "ConvergeSpeed", "FillRangeOpen",
 	"ConvergeBeats", "ConvergeRadius", "FillOpen", "SlamOpen", "CalmSpeed", "DjAccentBeats", "DjBrightness", "CoverZ",
 	"CoverStep", "CoverShare", "CoverLevel" }
@@ -130,7 +130,8 @@ function ClubRave.params(attrs: { [string]: any }): Params?
 		end
 	end
 	P.clubFixtures = ClubRave.hardSet(P.ClubFixtures)
-	local C = { levels = {} }
+	-- Enabled: whether RaveRig drives the cones; off when unpublished
+	local C = { levels = {}, Enabled = attrs[ClubRave.CONE_PREFIX .. "Enabled"] == true }
 	for _, k in ClubRave.CONE_SHARED do
 		C[k] = attrs[ClubRave.CONE_PREFIX .. k]
 		if C[k] == nil then
