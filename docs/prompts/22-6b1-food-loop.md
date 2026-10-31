@@ -587,3 +587,7 @@ both rec; 6b2 goes to design1 in brief 23)
     - Phone: tap your own character to eat; the tap area covers the head and upper body.
     - A missed grab, when a tablemate took the piece a moment earlier: your chopsticks snap shut on air with
       a tiny click. No message.
+    - With the mouse off the table, the hand follows to the table's edge and waits there, holding what it
+      has. It picks up again as soon as the mouse is back over the table.
+    - With the mouse over a menu, the tablet or a HUD button, the hand freezes where it was and the normal
+      arrow shows. Clicks go to the UI, never the table.
