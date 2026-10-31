@@ -271,6 +271,41 @@ test("seats: a copy in the group's order", function()
 	eq(#g.seats, 3, "the group's own list is untouched")
 end)
 
+test("join: a room's two tables as one group: both tables' seats in order, their capacity, a centre between", function()
+	-- a stand-in Vector3 with the sum and the division join uses
+	local V = {}
+	V.__index = V
+	local function vec(x, z)
+		return setmetatable({ X = x, Y = 0, Z = z }, V)
+	end
+	V.__add = function(a, b)
+		return vec(a.X + b.X, a.Z + b.Z)
+	end
+	V.__div = function(a, k)
+		return vec(a.X / k, a.Z / k)
+	end
+	local a, b = groupOf("A", 0, 0, { seat(), seat(), seat(), seat() }), groupOf("B", 0, 16, { seat(), seat() })
+	a.centre, b.centre, a.room, b.room = vec(20, -143), vec(20, -159), "W3", "W3"
+	local j = SeatGroups.join(a, b)
+	eq(j.key, "A", "the first table's key")
+	eq(j.zone, a.zone, "its zone")
+	eq(j.capacity, 6, "both capacities")
+	eq(#j.seats, 6, "both tables' seats")
+	eq(j.seats[1], a.seats[1], "the first table's first")
+	eq(j.seats[5], b.seats[1], "then the second's")
+	eq(j.centre.Z, -151, "between them")
+	eq(j.tables[1], a, "its tables")
+	eq(j.tables[2], b, "both")
+	eq(j.room, "W3", "their room")
+	eq(#a.seats, 4, "the tables' own lists untouched")
+end)
+
+test("view: a group's room is carried to Seating", function()
+	local g = groupOf("A", 0, 0, { seat() })
+	g.room = "N4"
+	eq(SeatGroups.view({ g }, {}, nil, { PlayerNear = 3 })[1].room, "N4", "the room")
+end)
+
 -- ---------------------------------------------------------------- entry (benches)
 -- a booth bench's three 3.9-wide seats at a 4-stud pitch (GrillTable_137.5_180's: x 133.5, 137.5, 141.5), the glass
 -- at the high end: only the open end's seat is near its approach

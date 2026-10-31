@@ -94,7 +94,10 @@
 -- their party lists, the crowd to Event.crowd and the club's Event true; off, it puts back what it kept. SkySync's
 -- Event is true while it is on. The chat commands "/music hall skip", "/music eclipse pick dark techno" (a zone by
 -- key or label, a track by key or title), "/crowd busy", "/banner <text>" and "/event [on|off]" ("/event" alone flips
--- it) go through the same request.
+-- it) go through the same request. ("Visit", key) is the STAFF panel's VISIT row (phase 6b2, decision 70): key one of
+-- the Panel's VisitKeys (RANDOM, UNBROKEN or a star's id), handed to the celebrity visits' runtime
+-- (ServerScriptService.DalbitCeleb.Celeb's visit: a visit starts, or the one in goes home; nothing where it is
+-- absent); "/visit <key or chip label>" (StaffRules.chatVisit: "/visit seoah", "/visit random") the same.
 -- Event nights (Kit.Atmosphere.EventNights): nights follow the sky (ReplicatedStorage.DalbitSky.NightCount). The
 -- server counts a night each time the sky goes from day to night (Kit.Atmosphere.Night's from key): the cycle running
 -- into it, a jump into it, or a hold's release into it; a hold stops the count, and a move within the night or the day
@@ -841,7 +844,7 @@ local function teleport(floor, player)
 	moving[player] = nil
 end
 
--- ---------------------------------------------------------------- the staff's music, crowd, banner and event
+-- ---------------------------------------------------------------- the staff's music, crowd, banner, event and visits
 local P, M, E, B = A.Panel, Kit.Sound.Staff, A.Event, A.Banner
 local CROWD = Kit.Npc.Crowd
 local CLUB = Kit.Npc.Event
@@ -1014,6 +1017,34 @@ local function crowd(level)
 	end
 end
 
+-- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), found on first use; nil where it is absent,
+-- and every visit request with it
+local celebModule = nil
+local function celeb()
+	if celebModule == nil then
+		local folder = ServerScriptService:FindFirstChild("DalbitCeleb")
+		local module = folder and folder:FindFirstChild("Celeb")
+		if not module then
+			return nil
+		end
+		local ok, m = pcall(require, module)
+		if not ok then
+			warn("Sky: the celebrity visits: " .. tostring(m))
+		end
+		celebModule = if ok then m else false
+	end
+	return celebModule or nil
+end
+local visitKeys, visitLabels = string.split(P.VisitKeys, ","), string.split(P.VisitLabels, ",")
+
+-- The VISIT row (request's entry point for "Visit"): RANDOM, a group's key or a star's id, to the runtime's visit
+local function visit(key)
+	local c = celeb()
+	if c then
+		c.visit(key)
+	end
+end
+
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
 -- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
 -- requesting player)
@@ -1053,6 +1084,15 @@ targets.Banner = {
 }
 targets.Event = { set = event }
 targets.Event.ok = cues({ E.on, E.off })
+targets.Visit = {
+	set = visit,
+	ok = function(value)
+		return StaffRules.cue(visitKeys, value)
+	end,
+	chat = function(rest)
+		return StaffRules.chatVisit(rest, visitKeys, visitLabels)
+	end,
+}
 -- "/event" alone flips it
 targets.Event.chat = function(rest)
 	return StaffRules.word({ E.on, E.off }, rest) or (if mode.kept then E.off else E.on)
@@ -1108,3 +1148,4 @@ command("music", "Music")
 command("crowd", "Crowd")
 command("banner", "Banner")
 command("event", "Event")
+command("visit", "Visit")

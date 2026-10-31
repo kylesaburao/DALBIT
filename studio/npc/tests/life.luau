@@ -860,6 +860,14 @@ test("Clubbers.stay: a clubber stays through the night, never less than the usua
 end)
 
 -- ---------------------------------------------------------------- totals
+test("roomAt: the private room whose rect holds the point, edges included; nil outside every room", function()
+	local rooms = { { key = "N4", rect = { 94, 204, 144, 240 } }, { key = "W3", rect = { 0, 136, 36, 166 } } }
+	eq(HouseRules.roomAt({ 102, 220 }, rooms), "N4", "a north room's table")
+	eq(HouseRules.roomAt({ 138, 220 }, rooms), "N4", "its second table")
+	eq(HouseRules.roomAt({ 20, 166 }, rooms), "W3", "on the edge")
+	eq(HouseRules.roomAt({ 60, 150 }, rooms), nil, "the hall")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))

@@ -12,6 +12,10 @@
 --                                           -- /music's words as such a request: the zone by its key or label, the
 --                                           -- verb, and a pick's track by its key or its title (titles[key]), each
 --                                           -- in any case, the title's spaces optional
+--   StaffRules.chatVisit(rest, keys, labels) -- /visit's words as a VISIT chip's key: one of keys (Kit.Celeb.Random, a
+--                                           -- group's key or a star's id) or its chip's label (labels, in keys'
+--                                           -- order), in any case, spaces and underscores optional ("seoah", "oda
+--                                           -- ryu", "han_seoah", "random")
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
 --   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
@@ -137,6 +141,24 @@ function StaffRules.chatMusic(rest: string, zones: { string }, labels: { [string
 	for _, key in list or {} do
 		if squash(key) == squash(track) or (titles[key] and squash(titles[key]) == squash(track)) then
 			return zone .. " " .. verb .. " " .. key
+		end
+	end
+	return nil
+end
+
+-- text in lower case without its spaces and underscores, for a chip's key or label typed either way
+local function squashKey(text: string): string
+	return string.lower((string.gsub(text, "[%s_]+", "")))
+end
+
+function StaffRules.chatVisit(rest: string, keys: { string }, labels: { string }): string?
+	local typed = squashKey(rest)
+	if typed == "" then
+		return nil
+	end
+	for i, key in keys do
+		if squashKey(key) == typed or (labels[i] and squashKey(labels[i]) == typed) then
+			return key
 		end
 	end
 	return nil

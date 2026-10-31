@@ -339,6 +339,30 @@ test("Seating: keeps the floor of free tables per zone", function()
 	eq(Seating.evictions(g, CFG).Dining, 1, "a player sat at one: one NPC party gives its table back")
 end)
 
+test("Seating: a room's two free tables fit as one for a party past either (pairs); least lets a big table do", function()
+	-- four 4-tops in Rooms (two in room A, one each in B and C) and a 6-seat terrace grill
+	local g = groups({ { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 }, { "Rooms", "Hwa", 4 },
+		{ "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 }, { "Terrace", "Hwa", 6 } })
+	g[1].room, g[2].room, g[3].room, g[4].room = "A", "A", "B", "C"
+	local rooms = { Rooms = 1 }
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms), nil, "no one table holds 7")
+	local c = Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true })
+	truthy(c and c.pair, "a pair")
+	eq(c.pair[1], g[1], "room A's first table")
+	eq(c.pair[2], g[2], "and its second")
+	eq(c.capacity, 8, "their seats together")
+	eq(c.zone, "Rooms", "their zone")
+	g[2].npc, g[2].free = true, 0
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil, "room A half taken: no pair (B and C differ)")
+	g[2].npc, g[2].free = false, 4
+	g[3].player = true
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, rooms, { pairs = true }), nil,
+		"two free left after the pair would break the floor of 2")
+	local t = Seating.choose(g, "Hwa", 7, CFG, RNG, { Terrace = 1 }, { pairs = true, least = 6 })
+	eq(t.capacity, 6, "a 6-seat grill holds the least that must sit")
+	eq(Seating.choose(g, "Hwa", 7, CFG, RNG, { Terrace = 1 }, { pairs = true }), nil, "without least it does not")
+end)
+
 test("Seating: a small zone keeps all its tables free", function()
 	local g = groups({ { "Room", "Hwa", 4 } })
 	eq(Seating.required(1, CFG), 1)

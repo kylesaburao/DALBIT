@@ -1,5 +1,5 @@
 -- Offline tests for the celebrity visits' rules (phase 6b2): CelebRules' scheduler, staff chips, overlap cap, party
--- composition, formation, table stands, thinning and meetings. Run from the repo root:
+-- composition, formation, table stands, the guards' sidestep and meetings. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitCeleb/tests/rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit.Celeb is tuned.
@@ -105,6 +105,7 @@ local CFG = {
 	},
 	TableGap = 4,
 	MeetReach = 6,
+	Sidestep = { reach = 6, step = 1.5, clear = 3 },
 }
 
 local function count(list: { string }, value: string): number
@@ -350,14 +351,7 @@ test("tableGuards: the ends first, then the long sides, TableGap out, facing out
 	pt(g[2].at, 2, 12, "north end")
 end)
 
--- ---------------------------------------------------------------- thinning, meetings, the set, the kitchen
-test("thinning: only what exceeds the cap's headroom leaves", function()
-	eq(CelebRules.thinning(6, 10), 0, "room enough")
-	eq(CelebRules.thinning(6, 4), 2, "two short")
-	eq(CelebRules.thinning(6, 0), 6, "no room")
-	eq(CelebRules.thinning(6, -3), 6, "over the cap already: the party's size, the rest is the house's own thinning")
-end)
-
+-- ---------------------------------------------------------------- meetings, the set, the kitchen
 test("meeting: a walking star within reach of another star's table toasts once", function()
 	local other = { act = "solo_b", table = { 0, 0, 4, 4 } }
 	local passer = { act = "solo_a", at = { 9, 2 } }
@@ -453,6 +447,38 @@ test("cast: the whole group sits one table at most; its fans carry the lightstic
 	eq(table.concat(c.lobby[2].look.garments, ","), "Hood,Lightstick", "added to its own")
 	eq(LOOKS.ENTOURAGE.Fan[2].garments[2], nil, "the pool's look is left as it was")
 	eq(c.lobby[3].look.garments[1], "Camera", "the photographer carries no lightstick")
+end)
+
+test("cast: a whole group with sitRoles seats its members and those roles; the stylist stands", function()
+	local cfg = table.clone(CAST_CFG)
+	cfg.Groups = { BAND = table.clone(CAST_CFG.Groups.BAND) }
+	cfg.Groups.BAND.sitRoles = { Manager = true }
+	local who = { kind = "Star", act = "BAND", stars = { "band_x", "band_y", "band_z" }, whole = true }
+	local party = { stars = who.stars, vips = 0, entourage = { "Guard", "Guard", "Manager", "Manager", "Stylist" },
+		lobby = {}, size = 8 }
+	local c = CelebRules.cast(who, party, LOOKS, cfg, 4)
+	eq(c.seated, 5, "three members and two managers sit, past one table's 4")
+	eq(c.members[6].role, "Stylist", "the stylist comes after them")
+	who.whole = false
+	who.stars = { "band_x" }
+	party.stars = who.stars
+	eq(CelebRules.cast(who, party, LOOKS, cfg, 4).seated, 4, "a few members: one table at most")
+end)
+
+-- ---------------------------------------------------------------- the guards' sidestep
+test("sidestep: towards the player's line to the star, a step at most, never nearer the player than clear", function()
+	-- a guard at (4, 0) beside a star at (0, 0); a player coming from the south at (2, -5)
+	local at = CelebRules.sidestep({ 4, 0 }, { 0, 0 }, { 2, -5 }, CFG)
+	truthy(at, "a step")
+	local function d(a, b)
+		return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+	end
+	truthy(d(at, { 4, 0 }) <= CFG.Sidestep.step + 1e-9, "at most a step")
+	truthy(at[1] < 4, "towards the line")
+	truthy(d(at, { 2, -5 }) >= CFG.Sidestep.clear - 1e-9, "clear of the player")
+	eq(CelebRules.sidestep({ 4, 0 }, { 0, 0 }, { 20, -20 }, CFG), nil, "out of reach: no step")
+	-- the player right at the guard's elbow: any step would crowd them
+	eq(CelebRules.sidestep({ 4, 0 }, { 0, 0 }, { 3, -0.5 }, CFG), nil, "too close: no step")
 end)
 
 test("cast: an anonymous VIP party, its VIPs in the VIP looks, no lobby", function()

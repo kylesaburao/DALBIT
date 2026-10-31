@@ -2459,28 +2459,63 @@ like ECLIPSE LIFE's, not building geometry.
         62-65, 69-74)   ServerScriptService.DalbitCeleb: Celeb (ModuleScript,
         the one runtime: the visits in and waiting, the STAFF VISIT row's
         Celeb.visit and Celeb.sendHome, the session's photocards
-        Celeb.grant and Celeb.hold), CelebPass (Script: each Kit.Celeb.Tick
-        the night's quiet visits, once or twice a night at random on the
-        sky's NightCount, and the meetings' toasts), CelebRules (pure
-        rules), CelebRuntime and CelebLookData. ServerStorage.DalbitCeleb:
-        CardGranted and ToastedWith (BindableEvents, (player, starId)).
+        Celeb.grant and Celeb.hold, the stars' prompts Celeb.interact),
+        CelebPass (Script: each Kit.Celeb.Tick the night's quiet visits,
+        once or twice a night at random on the sky's NightCount, the
+        meetings' toasts and the prompts, and the acts in published as
+        ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
+        chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
+        CelebCard (the photocards) and CelebPrompts.
+        ServerStorage.DalbitCeleb: CardGranted and ToastedWith
+        (BindableEvents, (player, starId)).
         Life brings a waiting visit in as a party of fixed people: a star
         (or UNBROKEN's members, or an anonymous VIP) with 2-4 black-suited
         bodyguards, a manager and a stylist; it counts toward the ceiling,
         is never a leaver, and the house thins (the party furthest into
         its stay pays and goes) to make room. A star sits only at a lower
-        private room or a terrace grill, never a table kept for players;
-        the bodyguards walk on a diamond round the leader and stand at the
-        table's ends and sides facing out; the stars wave at the host
-        desk; an ECLIPSE leg dances on the VIP floor. A minute after the
-        star its 2-4 fans (UNBROKEN's with signal-red lightsticks) and a
-        photographer come up the main lift, outside the ceiling, and wait
-        on the main lift lobby's gathering spots and beside the host desk
-        till the star leaves. Two stars in: one walking past the other's
-        table toasts with it (builder2's Toast when there), the players
-        seated there or at the next table joining (ToastedWith). Values in
-        Kit.Celeb (the roster, the animations, CardStyles) and the
-        garments' in Kit.Npc.Garments.
+        private room or a terrace grill, never a table kept for players.
+        The whole UNBROKEN (5 members, 4 guards, 2 managers, a stylist)
+        seats its members and managers at a private room's two tables
+        together (north room 4, west rooms 3 and 4: 8 seats; Seating's
+        room pairs, Kit.Npc.PrivateRooms) or at a terrace grill (6 seats),
+        the rest standing. The bodyguards walk on a diamond round the
+        leader and stand at the table's ends and sides facing out, and
+        step playfully into a nearing player's way (half a body, GuardScan,
+        two seconds, back; never nearer than a body's room: Kit.Celeb
+        .Sidestep); the stars wave at the host desk; an ECLIPSE leg dances
+        on the VIP floor. A minute after the star leaves its lift its 2-4
+        fans (UNBROKEN's with signal-red lightsticks) and a photographer
+        come up the main lift, outside the ceiling, and wait on the main
+        lift lobby's gathering spots and beside the host desk till the
+        star leaves. Two stars in: one walking past the other's table
+        toasts with it (builder2's Toast when there, at that table's
+        GrillKey), the players seated there or at the next table joining
+        (ToastedWith).
+        Prompts (52): each star in the house carries four ProximityPrompts
+        on its own keys (never the seats' E): WAVE (F, gamepad X: it
+        waves back), PHOTO (R, Y: it holds its pose 8 s for photo mode),
+        AUTOGRAPH (G, B: it signs; the player's card is granted, firing
+        CardGranted once per player and star a session, and put in the
+        hand) and TOAST (T, R1; shown while its party is seated, taken
+        only from a player seated at its table or the next: builder2's
+        Toast at the table's GrillKey, ToastedWith per star). A player's
+        presses on one star are 2 s apart at least. Kit.Celeb.Prompts.
+        Photocards (53, 58, 62, 65): a 0.6 x 0.9 card, both faces
+        SurfaceGuis in frames, gradients and built-in fonts (CelebCard
+        from Kit.Celeb.CardStyles): UNBROKEN graphite with a signal-red
+        slash, the wordmark, the member's name and role and a silver-ink
+        signature; HAN SEOAH a cream film still in sprocket holes; GLITCH
+        MOON a holographic player card; LENA KWON the team's navy and
+        orange livery with her number; HEXA a black flyer with a red
+        hexagon; MARA JUNG a lookbook print; CHEF ODA RYU charcoal washi,
+        his portrait in chef whites over an inked plate, a brush signature
+        and a vermilion hanko. No Moonlight branding. Celeb.hold welds it
+        in the right hand as the Model "Held" (HeldItem the star id,
+        HeldKind Card); what the hand held first goes (a glass, bottle or
+        food back through builder2's Eat.drop), and the card goes when the
+        hand takes something else. Values in Kit.Celeb (the roster, the
+        animations, CardStyles, Prompts, Sidestep) and the garments' in
+        Kit.Npc.Garments.
 
 
 15. UI AND BRAND
@@ -2628,12 +2663,21 @@ a lit ring, LabelFont in Led, wrapping past 0.8 of the screen's width)
 that fades in and out over Fade (1 s) round Hold (8 s); a player joining
 while one is up sees the time it has left. The requests are ("Music",
 "<zone> Skip|Pause|Resume" or "<zone> Pick <key>"), ("Crowd", a level),
-("Event", On; /event also Off) and ("Banner", text), through the same request as
-the sky's: staff only, 0.5 s apart, values read by
-ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
+("Event", On; /event also Off), ("Banner", text) and ("Visit", key),
+through the same request as the sky's: staff only, 0.5 s apart, values
+read by ServerScriptService.DalbitSky.StaffRules. Chat: /music <zone> <verb>
 (hall, hwa or eclipse; skip, pause, resume, or pick <track by key or
-title>), /crowd low|normal|busy, /banner <text> and /event [on|off]
-("/event" alone flips it).
+title>), /crowd low|normal|busy, /banner <text>, /event [on|off]
+("/event" alone flips it) and /visit <chip or key> (seoah, oda ryu,
+han_seoah, random; any case).
+VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM,
+UNBROKEN, SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA, three to a row
+(Kit.Celeb.StaffChips, published as the Panel's VisitKeys and
+VisitLabels). A chip starts that act's visit (RANDOM draws one not in),
+up to two celebrity parties in at once; an act's chip is lit while it
+is in or on its way (ReplicatedStorage.DalbitCeleb.State's Visiting),
+and pressing a lit chip sends it home. The server hands the key to the
+celebrity runtime (ServerScriptService.DalbitCeleb.Celeb.visit).
 Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
 a night each time the sky goes from day to night (the Blue key): the cycle
 running into it, a staff jump into it, or a hold's release into it. A hold

@@ -241,6 +241,9 @@ local function isColour(v): boolean
 		and v.R >= 0 and v.R <= 1 and v.G >= 0 and v.G <= 1 and v.B >= 0 and v.B <= 1
 end
 
+-- a card style's tables that are no colours: its fonts (title, body, sign) and its back's lines
+local NOT_COLOURS = { fonts = true, back = true }
+
 test("card styles: every colour the cards' own Color3 (a gradient a list of them), a motif, no pending", function()
 	local palette = {}
 	for _, entry in Kit.Palette do
@@ -250,8 +253,12 @@ test("card styles: every colour the cards' own Color3 (a gradient a list of them
 		check(type(style.motif) == "string", key .. ": no motif")
 		check(style.pending == nil, key .. ": a pending colour is left")
 		check(isColour(style.base) and isColour(style.ink), key .. ": no base or ink colour")
+		for _, slot in { "title", "body", "sign" } do
+			check(type(style.fonts[slot]) == "string", key .. ": no " .. slot .. " font")
+		end
+		check(type(style.back) == "table" and #style.back >= 1, key .. ": no back lines")
 		for field, v in style do
-			if type(v) == "table" then
+			if type(v) == "table" and not NOT_COLOURS[field] then
 				check(not palette[v], key .. "." .. field .. " is a Palette entry, not a colour")
 				if isColour(v) then
 					continue

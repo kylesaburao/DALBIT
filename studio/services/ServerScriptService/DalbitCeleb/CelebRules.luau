@@ -33,8 +33,6 @@
 --                                        -- cfg.Diamond.slots[guards] round them, the followers in rows behind the back
 --   CelebRules.tableGuards(rect, n, cfg) -- where n bodyguards stand while the star eats (48): { { at, face } }, the
 --                                        -- table's ends first, then its long sides, cfg.TableGap out, each facing out
---   CelebRules.thinning(size, headroom)  -- how many customers must leave so a party of size fits the cap's headroom
---                                        -- (69; headroom: Population.customersMax less the customers in)
 --   CelebRules.toastKey(a, b)            -- the one key for a pair of acts, either order
 --   CelebRules.meeting(passer, others, toasted, cfg) -- the meeting (57, 72): the first of others (seated parties:
 --                                        -- { act, table = rect }) whose table the walking passer ({ act, at }) is within
@@ -47,8 +45,10 @@
 --   CelebRules.cast(who, party, looks, cfg, partyMax) -- the visit's people (48, 49, 71): { members, seated, lobby }.
 --                                        -- members: { role, star (a star's id, or nil), look, guard } in order: the
 --                                        -- stars (or the VIPs), the followers, then the guards; the first `seated`
---                                        -- (the stars or VIPs and the followers, at most partyMax: one table) sit,
---                                        -- the rest stand. lobby: { role, look } for the fans and the photographer.
+--                                        -- sit (the stars or VIPs and the followers, at most partyMax: one table;
+--                                        -- a whole group with sitRoles: its members and those roles, the followers
+--                                        -- in cfg.Followers' order so they come first), the rest stand. lobby:
+--                                        -- { role, look } for the fans and the photographer.
 --                                        -- looks: CelebLookData (STARS by a star's look key, ENTOURAGE by role), a
 --                                        -- role's looks worn in turn and again past the last; a group's fans also
 --                                        -- carry its fanProp (71's lightsticks)
@@ -62,6 +62,11 @@
 --                                        -- by day (NightCount's cycle positions)
 --   CelebRules.due(plan, fraction, fired) -- the indices of a night's plan (CelebRules.night's) whose `at` the night
 --                                        -- has reached and that have not been fired (a set of indices), in order
+--   CelebRules.sidestep(post, star, player, cfg) -- a guard's playful step into the way (52): with the player within
+--                                        -- cfg.Sidestep.reach of the guard's post, the point up to cfg.Sidestep.step
+--                                        -- from the post towards the player's line to the star, never nearer the
+--                                        -- player than cfg.Sidestep.clear; nil when the player is out of reach or
+--                                        -- no step keeps that clear
 --   CelebRules.fires(had, opts)          -- whether giving a card fires CardGranted: the first time in the session
 --                                        -- (had false) and not a restore (opts.restore; 6b2 interfaces 9)
 local CelebRules = {}
@@ -311,10 +316,6 @@ function CelebRules.tableGuards(rect: { number }, n: number, cfg): { { at: { num
 	return out
 end
 
-function CelebRules.thinning(size: number, headroom: number): number
-	return math.max(0, size - math.max(0, headroom))
-end
-
 function CelebRules.toastKey(a: string, b: string): string
 	return if a < b then a .. "|" .. b else b .. "|" .. a
 end
@@ -397,12 +398,20 @@ function CelebRules.cast(who, party, looks, cfg, partyMax: number)
 		end
 	end
 	local seated = math.min(#members, partyMax)
+	local group = cfg.Groups[who.act]
+	if group and who.whole and group.sitRoles then
+		seated = 0
+		for _, m in members do
+			if m.role == "Star" or group.sitRoles[m.role] then
+				seated += 1
+			end
+		end
+	end
 	for _, role in party.entourage do
 		if role == cfg.Guard then
 			table.insert(members, { role = role, look = lookFor(role), guard = true })
 		end
 	end
-	local group = cfg.Groups[who.act]
 	local prop = group and group.fanProp
 	local lobby = {}
 	for _, role in party.lobby do
@@ -469,6 +478,37 @@ function CelebRules.due(plan: { { at: number, who: any } }, fraction: number, fi
 		end
 	end
 	return out
+end
+
+local function dist(a: { number }, b: { number }): number
+	return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+end
+
+function CelebRules.sidestep(post: { number }, star: { number }, player: { number }, cfg): { number }?
+	local S = cfg.Sidestep
+	if dist(post, player) > S.reach then
+		return nil
+	end
+	-- the nearest point to the post on the player's line to the star
+	local dx, dy = star[1] - player[1], star[2] - player[2]
+	local len2 = dx * dx + dy * dy
+	local t = if len2 > 0 then math.clamp(((post[1] - player[1]) * dx + (post[2] - player[2]) * dy) / len2, 0, 1) else 0
+	local target = { player[1] + dx * t, player[2] + dy * t }
+	local d = dist(post, target)
+	if d <= 0 then
+		return nil
+	end
+	local ux, uy = (target[1] - post[1]) / d, (target[2] - post[2]) / d
+	-- the longest step up to S.step that keeps S.clear from the player (halving till it does)
+	local step = math.min(S.step, d)
+	for _ = 1, 4 do
+		local at = { post[1] + ux * step, post[2] + uy * step }
+		if dist(at, player) >= S.clear then
+			return at
+		end
+		step /= 2
+	end
+	return nil
 end
 
 function CelebRules.fires(had: boolean, opts: { restore: boolean? }?): boolean
