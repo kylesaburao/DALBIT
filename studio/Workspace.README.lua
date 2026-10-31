@@ -1478,6 +1478,11 @@ ECLIPSE           The one exception to slow and small, inside the club
                   run). The maps
                   hold b4's high-confidence times from
                   docs/detail-notes/eclipse-cues/cues.md, builds left out.
+                  Each map flags its biggest drop, or two all but level
+                  (1 to Kit.ClubLife.CuePeaks), as a peak ("96.05 drop
+                  peak": the highest post-drop level in the track's
+                  loudness log, by the cues.md method), sent as peak on
+                  the club's cue signal.
                   The VIP dance inlay's tiles (the VipDance model, through
                   the script's ObjectValue VipDance) flash to
                   VipDanceFlash on each drop's and burst's start (cued or
@@ -1766,7 +1771,7 @@ the rest of its set has played; a track off a zone's
 Kit.Sound.Rotation list plays at that zone's built track's volume. Every
 track ECLIPSE plays has a cue map (Kit.ClubLife.Cues), the hard set's too
 (their ear check pending); a track with none runs ClubRig on its loudness
-detector.
+detector. Every one has a tempo too (Kit.ClubLife.Tempo, asserted in Kit).
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
@@ -1789,21 +1794,37 @@ Runtime scripts, not building geometry: Rojo maps them and Build.building
 does not build them, so the Building snapshot is unchanged.
   ServerScriptService.DalbitClub   ClubLife (Script): reads Kit and Plan,
         publishes the client values, spawns and runs the NPCs. ClubLooks
-        (ModuleScript): the 16 pit dancers and Hina, built by NpcLooks,
-        their Part garments (the harness) by Garments. EventLooks
+        (ModuleScript): the 16 pit dancers, Hina and the two B2B DJs
+        (Yena, Riku), built by NpcLooks,
+        their Part garments (the harness, the chain) by Garments. EventLooks
         (ModuleScript): the 12 event looks, worn by the VIP floor's
         dancers and the event's extras. Both read ClubLookData
         (ModuleScript, pure data): the "Upscale Nightlife" set (5q),
         sleek black, tailored, statement jackets and a few harnesses,
-        two women to each man, nothing daytime.
+        two women to each man, nothing daytime. B2B (ModuleScript, pure):
+        the B2B schedule (below); offline tests studio/club/tests/b2b.luau.
+        ClubberLookData
+        (ModuleScript, pure data): the 15 experienced clubbers (brief 18
+        item 25; 10 women, 5 men), dark underground looks, all black,
+        leather, leggings, minis and combat boots, worn through
+        ClubLooks.build; each look flags its accents: chain (the Chain
+        Part garment, a fine steel neck chain and pendant) on 5, cap
+        (Buddy's Black Cap) on 4, longHair (very long black hair) on 3
+        of the 10 women; every hair is black (no brown or auburn).
+        Kit.ClubLife.ClubberShare is their share of the ECLIPSE crowd.
+        The looks split in two (Clubbers.partition): ClubLife's clubber
+        dancers wear the first Kit.ClubLife.ClubberDancerLooks (one per
+        clubber slot, each gender its share), Life's clubber guests and
+        UMBRA's few the rest, so a dancer and a guest are never twins.
   ServerScriptService.DalbitNpcs   the NPC modules every NPC script shares:
         NpcBody (body, animation, seating), NpcWalk (paths, sidestep, seat
         approaches), SeatMemo (each seat's approach floor points, found
         once), NpcLooks (a look to a character: HumanoidDescription and
-        restPose), Claims (who holds which seat or pit spot) and ClubSpots
-        (the pit's dancing spots).
-  ReplicatedStorage.DalbitClub     ClubShake (camera shake, Hina's drop
-        hands-up) and DanceHud (dance button, move picker, DANCE random
+        restPose), Claims (who holds which seat or pit spot), ClubSpots
+        (the pit's dancing spots) and Clubbers (the experienced clubbers'
+        rules, below).
+  ReplicatedStorage.DalbitClub     ClubShake (camera shake, the DJs' drop
+        moves) and DanceHud (dance button, move picker, DANCE random
         mode, SPEED and SHAKE sliders): Scripts with RunContext Client.
         ClubCues (ModuleScript): reads the cue maps for ClubRig.
   ReplicatedStorage.ClubLife       Configuration of attributes ClubLife sets:
@@ -1813,6 +1834,10 @@ does not build them, so the Building snapshot is unchanged.
         inside the first, outside the second), PitCenter, PitRadii (the
         pit's half-size with its step, so the shake's full strength covers
         the step ring) and Anim_<Name> per animation (the user's uploads).
+        Tempo_<key> (Kit.ClubLife.TempoAttribute), a Kit.ClubLife.Client
+        entry beside its CueMap_<key>, is each ECLIPSE track's BPM
+        (Kit.ClubLife.Tempo: its main section's, measured from its
+        loudness log's kick period, two decimals; cues.md's Tempo line).
   ServerStorage.DalbitAnims        the KeyframeSequences Rojo maps from
         studio/anim/out (generated by studio/anim/build_anims.py), the
         brief 18 item 16 dances in its Hardstyle folder: the source to
@@ -1827,9 +1852,27 @@ does not build them, so the Building snapshot is unchanged.
         a player ahead; a blocked walker re-plans; only a truly stuck one
         (no path, or no progress for StuckTime) picks another seat or spot,
         and one stuck on every try is set onto its goal (the last resort,
-        the reason warned). A walker making progress is never set onto
-        anything. Hina rotates her DJ loops and reactions at the console.
+        the reason warned). A dancer that finds no path to the pit from a
+        pocket narrower than the path agent (a stool's side) steps out of
+        it once to the nearest place with room (NpcWalk.roomNear) and
+        tries again. A walker making progress is never set onto
+        anything. The primary DJ (Hina outside the event) rotates the DJ
+        loops and reactions at the console; each DJ model carries DjRole
+        (Primary, Hype, Stint, or Leaving for a B2B DJ on its way out).
         The dancers are a fixed cast at every crowd level.
+  Clubbers     the experienced clubbers (brief 18 item 25): dark
+        underground looks (ClubberLookData, built by ClubLooks), about
+        Kit.ClubLife.ClubberShare (a third) of the crowd, mixed with the
+        upscale looks: that share of the Dancers slots (an even spread,
+        Clubbers.isClubber; within the cast, not extra; in the dancers'
+        part of the looks) and of the house's club-bound parties (Life;
+        in the guests' part). They take free pit spots
+        among the ClubberBooth share nearest the DJ booth first
+        (ClubSpots.nearBooth), never the VIP tiles; the house's clubbers
+        stay through the night (to dawn by the sky's own night rule,
+        NightCount over Kit.Atmosphere.Night). Each carries npc.clubber, which b1's
+        ClubDance weights toward the hard moves. Clubbers (DalbitNpcs,
+        pure) holds their rules.
   VIP floor    Kit.ClubLife.VipDancers more dancers (EventLooks' looks)
         dance on the VIP dance inlay all the time and never sit: its
         eight tile centres (CLUB_VIP_DANCE_SPOTS; Kit.ClubLife.VipFloor
@@ -1847,6 +1890,104 @@ does not build them, so the Building snapshot is unchanged.
         parties, in EventLooks' looks). When it turns false the extras
         regroup inside the club's door and leave by lift, removed out of
         sight, and the regulars' cycle resumes.
+  ECLIPSE B2B  While Event is true three DJs share the booth (brief 18
+        item 14): Hina and the B2B DJs Yena and Riku, who walk in when it
+        turns true (the user's route): they appear, unseen, in front of
+        the lower service lift's door (a fixed closed door; Life's
+        ServiceLift pickup), walk to the club's flush door, through the
+        vestibule and across the club on the navmesh to the DJ's front
+        and on to the front of the booth's south end (EntrySide), then,
+        scripted (the booth is closed to guests), both sidestep facing
+        along the booth (a body is wider than the gap) through the
+        2-stud gap between the console's south end and the south speaker
+        stack (y 157: the west mouth x 222.4, the console's centre 225,
+        the east mouth 227.6) to the DJs' line x 232; the south DJ walks
+        up the line to its waiting spot, the north DJ turns to the crowd
+        at y 158.47 and sidesteps along the back line (x 234.4) behind
+        the others to its own (B2B.route, B2B.leg). One is in the gap
+        at a time: the second holds at the last navmesh point until the
+        first has reached the gap's east mouth (B2B.gapBusy). The three stand next
+        to each other (the user: ready to take over): the primary at the
+        deck (Hina's spot) playing the DJ loops, the other two shoulder
+        to shoulder either side at their waiting spots, dancing the
+        club's Dances, reacting to the crowd and playing
+        Kit.ClubLife.B2B.DropMove (Jump) on each drop; now and then
+        (StintChance every StintGap) one leans in at the decks from its
+        spot for StintTime with StintMove (hands on the decks). The
+        primary hands over every second phrase or at a track change,
+        whichever comes first, round-robin (Hina, Yena, Riku: nobody
+        primary twice running), a short sidestep: the outgoing DJ steps
+        back to the back line, then the incoming one sidesteps to the
+        deck while the outgoing one sidesteps along the back line into
+        the waiting spot just freed. A phrase is 32 beats (8 bars of 4/4)
+        at the track's tempo: its published Tempo_<key> (every ECLIPSE
+        track has one) when there is one, else
+        its cue map's median drop spacing folded into 100-200 BPM, else
+        NominalBpm (140; no beat grid reaches the server: ClubRig's Beat is
+        each client's own). Every drop of the map is a phrase boundary,
+        the grid running a phrase at a time between drops; with no drops
+        it runs from the track's start. The track changes are the drop
+        signal's clock's (CueClock). A handover with under a
+        phrase of the track left is left to the track change. When Event
+        turns false Hina is primary at once, whatever the rotation (a
+        handover under way stops; B2B.primaryFor, B2B.eventOff): any
+        stint ends, Yena and Riku turn Leaving (DjRole), the deck's
+        holder steps back and sidesteps to the waiting spot Hina leaves
+        while she sidesteps to the deck, and the B2B DJs walk the same
+        way back out and are removed in front of the
+        service lift once no player sees that spot; an event that
+        changes while they walk turns them round at the next point of
+        the route. The booth's spots are Kit.ClubLife.B2B's, from Plan
+        (the deck at x 232, y 170; waiting spots y +-4.8; the back line
+        x 234.4), each body (4.8 by 1.2 at the 1.2 scale) clear of the
+        gap's sides by 0.4, the speaker stacks by 6.8, the console's
+        monitors by 1.12 and the LED wall by 1.3 walking the DJs' line,
+        and the LED wall by 0.7 on the back line; the north DJ's turn
+        clears the south DJ by 1.85 and the monitor by 1.05. The south
+        booth monitor overhangs the console's end toward the gap (clear
+        of the sidestep by 0.12), so the sidestep stays on the gap's line
+        to x 232 before turning up the booth: the booth is unchanged. Outside the
+        event Hina is the DJ alone, as before.
+  DJ speed     The DJs' animations (DjLoops, DjReacts, StintMove, the
+        drop's Jump, a DJ's dances; all three DJs, Hina solo too) play
+        faster while Event is true or the playing ECLIPSE track is in
+        the hard set (Kit.Sound.Party.Eclipse): the target is
+        Kit.ClubLife.HardSpeed 1.4 (B2B.hardTarget, else 1), snapped to
+        the beat: ClubLife's djRate(npc, move) is the one source, giving
+        DanceTempo.lock(move, the track's BPM, target) (b1's
+        ReplicatedStorage.DalbitClub.DanceTempo: the move tempo-synced
+        times the beat lock nearest 1.4, 1.5) when that module is there,
+        else the target raw. A move playing picks up the new rate when
+        the event or the track changes. Once b1's ClubDance plays the
+        dances it applies the same lock to the DJs' dances (env.djSpeed),
+        once.
+  Early DJs    Before an auto event night (brief 18 item 24), each B2B
+        DJ comes in early with Kit.ClubLife.B2B.EarlyChance (0.4), at a
+        time drawn once a night inside EarlyHours (1 to 3 in-game hours)
+        before its dusk (EarlyDjs, pure; tests studio/club/tests/
+        early.luau), by the same service-lift route, and lounges on a
+        free VIP dance tile (claimed in Claims, a standing spot no
+        player sits on), playing Drink or Toast now and then; it takes
+        a tile only while the inlay holds under Kit.ClubLife.VipMax (6,
+        the user's 4 to 6 outside events: VIP dancers plus lounging
+        DJs; EarlyDjs.mayLounge), else it waits in the vestibule. When
+        the event starts it walks from there to the booth. The countdown is
+        b2's NightCount.untilEvent (ReplicatedStorage.DalbitSky) on
+        SkySync's NightCount, HoldAt and CycleStart; missing (no auto
+        event nights in the place), early arrivals are off. A staff
+        event can't be foreseen: both walk in. A dark event night with
+        no auto event running (SkySync EventLocked false) sends an early
+        DJ home.
+  Drop signal  ServerStorage.DalbitClub.Drop (Kit.ClubLife.DropSignal), a
+        BindableEvent only ClubLife fires: once per cue entry of the
+        playing ECLIPSE track's map as its time passes, with { track,
+        kind (drop, break, build or burst), time, peak (a drop's "peak"
+        flag, "76.10 drop peak") }. CueClock (ModuleScript, pure; tests
+        studio/club/tests/cueclock.luau) steps it each Tick at the
+        ECLIPSE player's place in its track (GetServerTimeNow() -
+        TrackStart, or PausedAt); a track change or a seek resets it. A
+        track with an empty map fires nothing. The hype DJs' drop move
+        listens to it.
   Player dancing   DanceHud plays the picked move on the player's own
         character (it replicates); walking and jumping keep it playing.
         Every chip toggles: tapping the playing move (or DANCE) stops it,
@@ -1866,8 +2007,8 @@ does not build them, so the Building snapshot is unchanged.
         vestibule), strongest in the pit.
   Values       Kit.ClubLife holds every tunable (animation ids, timings,
         physics, shake, slider range) with its reason; geometry comes from
-        Plan. NPC animation is played on the server except Hina's drop
-        hands-up (client-side).
+        Plan. NPC animation is played on the server except the primary
+        DJ's drop hands-up (client-side, ClubShake).
 
 HOUSE LIFE (phase 6a)
 The house's customers and staff (docs/detail-notes/6a): runtime scripts,
@@ -1879,7 +2020,15 @@ like ECLIPSE LIFE's, not building geometry.
         rules. HouseLooks (ModuleScript): the customers' pool (56
         polished evening looks, no sneakers or daytime pieces: the house's
         parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
-        shape; a missing look is built plain.
+        shape; a missing look is built plain. Clubber parties
+        (Kit.Npc.ClubberShare of the club-bound parties, Population) come
+        for ECLIPSE alone in the clubbers' looks and, at night, stay till
+        dawn on the sky's clock (SkySync), then leave as any club party;
+        a guest of a party whose itinerary starts at UMBRA wears a
+        clubber look at Kit.Npc.ClubberUmbra.chance (UMBRA's few; Kit
+        derives it from ClubberUmbra.design and the itinerary weights, so
+        they number as on every route through UMBRA).
+        Clubbers skip dinner: no clubber look is worn at HWA.
         SeatPrompts (Script, phase 5q): sit on any seat (below).
   ServerScriptService.DalbitLifts  Lifts (ModuleScript): the lifts' one
         contract (arrive and depart, their tickets; floors "151" main,
@@ -3452,7 +3601,20 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 A piece that gives up sets the body onto its end on the
                 leg's centre line, where it walks the rest of that
                 crossing; the warning gives the plan points (from, to,
-                where it stood).
+                where it stood). On a direct leg (StreetRoute.direct: the
+                plan's free width, WALK.routes[].free from district_plan
+                .py's walk_free, at least 2 x (Kit.Npc.AgentRadius +
+                StandRoom): the decks, the bridges, the wide footways) a
+                piece that finds no path walks straight to its end
+                instead (NpcWalk.walkTo's direct, counted as
+                direct_street); it is reset only when stuck for
+                StuckTime (DECISIONS 6a-34).
+                The night's clubbers: the walkers
+                Clubbers.isClubber picks at Kit.ClubLife.
+                ClubberStreetShare wear the clubbers' looks and take
+                bodies only from blue hour to dawn (NightCount's
+                night, on SkySync's clock); at dawn one keeps its body till it
+                streams out of view.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung

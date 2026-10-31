@@ -75,8 +75,8 @@ for name, keys in SETS:
         path = f"{repo}/docs/detail-notes/eclipse-cues/{key}.csv"
         end, drops, peaks = replay(path)
         entries = [e.split() for e in maps.get(key, "").split(",") if e.strip()]
-        nd = sum(1 for _, kind in entries if kind == "drop")
-        bursts = [float(t) for t, kind in entries if kind == "burst"]
+        nd = sum(1 for _, kind, *_ in entries if kind == "drop")
+        bursts = [float(t) for t, kind, *_ in entries if kind == "burst"]
         _, _, new_peaks = replay(path, bursts)
         m = end / 60
         row(key, m, drops, nd, peaks, new_peaks,
