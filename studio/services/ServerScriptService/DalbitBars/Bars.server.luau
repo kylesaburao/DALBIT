@@ -241,6 +241,8 @@ local towers = Tower.new(TW, {
 		prompt.ObjectText = P.ObjectText
 		prompt.HoldDuration = P.HoldDuration
 		prompt.MaxActivationDistance = P.Distance
+		prompt.KeyboardKeyCode = Enum.KeyCode[P.key]
+		prompt.GamepadKeyCode = Enum.KeyCode[P.pad]
 		prompt.RequiresLineOfSight = false
 		prompt:SetAttribute(P.OwnerAttribute, owner.UserId)
 		prompt:AddTag(P.Tag)
