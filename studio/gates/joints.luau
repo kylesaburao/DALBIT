@@ -167,12 +167,6 @@ local ACCEPT_COPLANAR = {
 	-- shown, each held until its Build fix deploys (the fix takes its row off)
 	{ "%.ByeongFrame$", "%.ByeongFrame$",
 		"SHOWS, held: folding screen's top rails at a fold, until every screen is rebuilt (DECISIONS j0-3)" },
-	{ "Booth_%d+%.Back$", "Booth_%d+%.Welt$",
-		"SHOWS, held: a side seat's welts end within tol of its side back's open end (DECISIONS j0-4)" },
-	{ "Guards%.WestFlightOuter$", "MainSlab%.Slab$",
-		"SHOWS, held: the west flight's outer guard in the main slab's edge face (DECISIONS j0-5)" },
-	{ "Guards%.WestFlightOuter$", "Ceilings%.CeilingHwa$",
-		"SHOWS, held: the west flight's outer guard in the HWA ceiling's edge face (DECISIONS j0-5)" },
 }
 -- One-finish overlaps in an untextured material are accepted by rule: Roblox draws these materials with no texture,
 -- so two faces of one colour in one plane render the same pixel whichever wins (DECISIONS 5j-42). Textured
