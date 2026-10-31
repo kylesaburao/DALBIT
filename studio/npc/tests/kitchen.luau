@@ -48,7 +48,6 @@ end
 local KCFG = {
 	Zone = "Kitchen",
 	OpenOrders = 2,
-	PlayerLead = 100,
 	Classes = {
 		Drink = { plate = 2 },
 		Banchan = { plate = 3 },
@@ -283,6 +282,38 @@ test("loaded: the runtime may end the load itself, and the ride is timed from th
 	eq(q.jobs[1].kind, "Carry")
 end)
 
+test("two trays a trip: a server with two trays serves two ready trays of its area in one walk", function()
+	local k, q, w = crew()
+	w.main = Staff.new("main", "Server", { Dining = true }, 0, nil, 2)
+	Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)
+	Kitchen.order(k, { owner = "p2", key = "T2", zone = "Dining", items = { Drink = 1 } }, 0)
+	local pickups = 0
+	local wasPickup = false
+	local delivered = {}
+	for now = 0, 60 do
+		for _, d in drive(k, q, w, now, now) do
+			table.insert(delivered, d)
+		end
+		local going = w.main.state == "ToPickup"
+		if going and not wasPickup then
+			pickups += 1
+		end
+		wasPickup = going
+	end
+	eq(pickups, 1, "one trip to the pass")
+	eq(#delivered, 2, "both served")
+	-- the pass plates one drink at 2, the other at 4; the server takes the first at 3, is at the pass at 6 (the
+	-- second is ready) and walks from 7 to a table at 9, sets the tray down for 3 s: served at 12; it walks on from
+	-- 13 to the other table at 15 and serves it at 18
+	eq(delivered[1].at, 12)
+	eq(delivered[2].at, 18)
+	local solo, qs, ws = crew()
+	Kitchen.order(solo, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)
+	Kitchen.order(solo, { owner = "p2", key = "T2", zone = "Dining", items = { Drink = 1 } }, 0)
+	local one = drive(solo, qs, ws, 0, 80)
+	truthy(one[2].at > delivered[2].at, "a server with one tray comes back for the second")
+end)
+
 test("a lower-floor Carry is only for the lower servers; a main server never takes it", function()
 	local k, q, w = crew()
 	Kitchen.order(k, { owner = "p1", key = "R1", zone = "Rooms", floor = "Lower", items = { Drink = 1 } }, 0)
@@ -353,7 +384,7 @@ test("players first: a player's ticket heads the rail and is cooked before the N
 	eq(rail[2], p, "the player's jumps ahead of the waiting NPCs")
 	eq(rail[3], n1)
 	eq(rail[4], n2)
-	eq(p.priority, 100)
+	eq(p.priority, 1)
 	-- the cook finishes n0 and takes the player's next
 	Staff.update(w.cook, q, 30, CFG)
 	Staff.update(w.cook, q, 31, CFG)

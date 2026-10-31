@@ -7,7 +7,10 @@
 -- its role may take (Service.takeAs; cfg.JobRoles). What it does with the job depends on the kind:
 --   Order, Bill, Visit  straight to the table (a Visit finishes with no party event)
 --   Carry               first to its pickup for the tray (the kitchen pass on the main floor, the service lift
---                       downstairs; the job is posted once the tray is ready there), then to the table
+--                       downstairs; the job is posted once the tray is ready there), then to the table. At the
+--                       pickup it takes a second ready Carry for the same area if it carries two (trays), and
+--                       serves both tables in one walk, finishing each as it serves it (Staff.aim picks the
+--                       nearer first). A table it cannot reach gives only that tray back
 --   Lift                to the service lift on 151 to load the tray, then back
 --   Cook, Plate         acts at its post and stays there (a cook at the line, the pass at the pass), up to its
 --                       slots at once (a line cook works several pans; Staff.new's slots, 1 by default)
@@ -24,12 +27,15 @@
 -- The host keeps a queue of arrivals (parties and, by the user's round 3, possibly players) at the host desk and
 -- greets them in turn, cfg.GreetTime seconds each; a party greeted gets its Greeted.
 --
---   Staff.new(id, role, zones, now, slots) -- zones: a set { [zone] = true }; slots: jobs done at the post at once
+--   Staff.new(id, role, zones, now, slots, trays) -- zones: a set { [zone] = true }; slots: jobs done at the post
+--                                        -- at once; trays: Carry jobs taken on one trip (default 1)
 --   Staff.newServer(id, zones, now)      -- Staff.new with the role Server
 --   Staff.update(s, q, now, cfg)         -- moves a worker on by the queue and its timers; returns { party, event }
 --                                        -- when it finished a party's job (send event to that party), else nil
 --   Staff.handle(s, event, now, q, cfg)  -- Arrived or Failed for the worker's walk; true when the state changed
 --   Staff.goal(s)                        -- where the worker is walking: "Pickup", "Lift", "Table", "Post", or nil
+--   Staff.aim(s, job)                    -- of the trays it carries (s.carry, at most s.trays), the one it serves next:
+--                                        -- the runtime calls it when the worker enters ToTable, with the table nearest
 --   Staff.acting(s)                      -- the kind of the job it is acting on (Cook at the line, Plate at the pass,
 --                                        -- Order at a table...), or nil when it is not acting; s.acts lists the jobs
 --                                        -- it works at the post (s.job is the first)
@@ -43,7 +49,8 @@ local Service = require(if script then script.Parent.Service else "./Service")
 local Staff = {}
 
 export type Server = { id: any, role: string, zones: { [string]: boolean }, state: string, job: any?, since: number,
-	deadline: number?, cooldown: { [any]: number }, slots: number, acts: { { job: any, deadline: number } } }
+	deadline: number?, cooldown: { [any]: number }, slots: number, acts: { { job: any, deadline: number } },
+	trays: number, carry: { any } }
 export type Host = { queue: { { key: any, party: number? } }, current: { key: any, party: number? }?,
 	deadline: number?, state: string }
 
@@ -53,9 +60,10 @@ local function enter(s, state: string, now: number, timer: number?)
 	s.deadline = timer and now + timer or nil
 end
 
-function Staff.new(id: any, role: string, zones: { [string]: boolean }, now: number, slots: number?): Server
+function Staff.new(id: any, role: string, zones: { [string]: boolean }, now: number, slots: number?,
+	trays: number?): Server
 	return { id = id, role = role, zones = zones, state = "AtPost", job = nil, since = now, deadline = nil,
-		cooldown = {}, slots = slots or 1, acts = {} }
+		cooldown = {}, slots = slots or 1, acts = {}, trays = trays or 1, carry = {} }
 end
 
 function Staff.newServer(id: any, zones: { [string]: boolean }, now: number): Server
@@ -69,6 +77,12 @@ local FIRST = table.freeze({ Carry = "ToPickup", Lift = "ToLift" })
 -- the jobs done at the post, as many at once as the taker has slots (s.acts)
 local AT_POST = table.freeze({ Cook = true, Plate = true })
 local WALKING = table.freeze({ ToPickup = true, ToLift = true, ToTable = true })
+
+function Staff.aim(s: Server, job: any)
+	if s.state == "ToTable" and table.find(s.carry, job) then
+		s.job = job
+	end
+end
 
 function Staff.goal(s: Server): string?
 	return GOALS[s.state]
@@ -85,14 +99,35 @@ local function actTime(job, cfg): number
 	return t
 end
 
--- the taker drops a job that no longer exists (its party moved on, its ticket was dropped) and heads back
+-- the taker drops a job that no longer exists (its party moved on, its ticket was dropped) and heads back, or on
+-- to the next tray it carries
 local function abandoned(s: Server, q, now: number): boolean
+	for i = #s.carry, 1, -1 do
+		if not table.find(q.jobs, s.carry[i]) then
+			table.remove(s.carry, i)
+		end
+	end
 	if s.job and not table.find(q.jobs, s.job) then
-		s.job = nil
-		enter(s, "Returning", now)
+		s.job = s.carry[1]
+		enter(s, if s.job then "ToTable" else "Returning", now)
 		return true
 	end
 	return false
+end
+
+-- at the pickup with its first tray: a second ready Carry for the same area, if the server carries more than one
+-- (s.trays), is taken too; it is served in the same walk
+local function takeTrays(s: Server, q, now: number, cfg)
+	local first = s.carry[1]
+	while first and #s.carry < s.trays do
+		local more = Service.takeAs(q, s.id, s.role, s.zones, now, cfg, function(j)
+			return j.kind ~= "Carry" or j.zone ~= first.zone or s.cooldown[j] ~= nil
+		end)
+		if not more then
+			break
+		end
+		table.insert(s.carry, more)
+	end
 end
 
 function Staff.update(s: Server, q, now: number, cfg): { party: number, event: string }?
@@ -126,6 +161,7 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 				table.insert(s.acts, { job = job, deadline = now + actTime(job, cfg) })
 			else
 				s.job = job
+				s.carry = if job.kind == "Carry" then { job } else {}
 				enter(s, FIRST[job.kind] or "ToTable", now)
 				return nil
 			end
@@ -152,8 +188,12 @@ function Staff.update(s: Server, q, now: number, cfg): { party: number, event: s
 	end
 	if s.state == "Acting" and s.deadline and now >= s.deadline then
 		local job = s.job
-		s.job = nil
-		enter(s, "Returning", now)
+		local at = table.find(s.carry, job)
+		if at then
+			table.remove(s.carry, at)
+		end
+		s.job = s.carry[1] -- the next tray, if it carries two
+		enter(s, if s.job then "ToTable" else "Returning", now)
 		local event = job and Service.finish(q, job)
 		if job and event then
 			return { party = job.party, event = event }
@@ -167,8 +207,17 @@ function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 		if s.job and cfg.JobCooldown then
 			s.cooldown[s.job] = now + cfg.JobCooldown
 		end
+		if s.state == "ToTable" and #s.carry > 1 then
+			-- one table it cannot reach: that tray goes back open, the other is still served
+			local failed = s.job
+			table.remove(s.carry, table.find(s.carry, failed) :: number)
+			failed.staff = nil
+			s.job = s.carry[1]
+			enter(s, "ToTable", now)
+			return true
+		end
 		Service.giveBack(q, s.id)
-		s.job = nil
+		s.job, s.carry = nil, {}
 		enter(s, "Returning", now)
 		return true
 	end
@@ -180,6 +229,7 @@ function Staff.handle(s: Server, event: string, now: number, q, cfg): boolean
 		return false
 	end
 	if s.state == "ToPickup" then
+		takeTrays(s, q, now, cfg)
 		enter(s, "ToTable", now)
 	elseif s.state == "ToTable" or s.state == "ToLift" then
 		enter(s, "Acting", now, actTime(s.job, cfg))
