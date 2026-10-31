@@ -20,11 +20,16 @@
 -- floor under the walker's point facing along its leg, tagged Kit.Npc.Tag, in Workspace.<Kit.Streets.Folder>. It then
 -- walks its legs in SegmentStep pieces with NpcWalk.walkTo, on each piece's kept path (planned once, on the piece's
 -- first walk from its leg's start, for every body after; walkBody), each piece's end walked through (NpcWalk.walkTo's
--- through) but a crossing's curb: there it stops, turns to face across and waits (StreetSignal.waitFor), turning
--- smoothly with its facing AlignOrientation. A piece that gives up (no path, or stuck) is the one reset: the body is
--- set onto the piece's end, the reason warned. A body that loses its place in the stream is removed, and one whose
--- walk errors or that something else removed is let go; either way its walker carries on from the point of its leg
--- nearest where it stood.
+-- through) but a crossing's curb: there it stops on a spot of its own, the start of a lane across that no other body
+-- holds (StreetRoute.lanes, Kit.Streets.LaneStep apart across the crosswalk and the path agent's radius plus a
+-- bollard's inside its edges, the rightmost free one), turns to face across and waits (StreetSignal.waitFor), turning
+-- smoothly with its facing AlignOrientation, and crosses in its lane. A piece that gives up (no path, or stuck) is the
+-- one reset: the body is set onto the piece's end on its leg's centre line (StreetRoute.giveUp), the reason and the
+-- plan points warned (the piece's start and end and where the body stood); a body that gave up in a lane walks the
+-- rest of that crossing on the centre line, so a bad lane spot costs one reset, not one per piece.
+-- A body that loses its place in the stream is removed, and one whose walk errors or that something else removed is let
+-- go; either way its walker carries on from the point of its leg nearest where it stood. Bodies here are counted in
+-- NpcWalk.stats as the "street" group.
 --
 -- Shopkeepers: one in each enterable shop (DistrictPlan.KEEPERS: its spot behind the counter, the point it faces and its
 -- floor height), in its shop's look (StreetLooks.SHOPKEEPERS), anchored at the spot facing the counter, now and then
@@ -177,6 +182,50 @@ end
 -- on has every static prop in it. A piece whose walk gave up is found again next time.
 local pieces = {}
 
+-- the crossings' lanes (StreetRoute.lanes, Kit.Streets.LaneStep apart) and their holders: a crossing's key (its two
+-- ends) -> lanes, and -> lane index -> { wk, gen, lane }. A body takes a lane on its way to a crossing's curb and keeps
+-- it across; the lane is free again once its holder's body is gone (gen) or the holder has let it go (wk.lane). Every
+-- lane keeps the path agent's radius plus a bollard's inside the crosswalk's edges, where the plan's bollards stand
+local lanesOf, held = {}, {}
+local laneMargin = cfg.AgentRadius + DistrictPlan.GROUND.D.bollard.r
+
+local function crossingKey(leg): string
+	return string.format("%g,%g>%g,%g", leg.a[1], leg.a[2], leg.b[1], leg.b[2])
+end
+
+-- take a free lane of crossing leg cross for wk (the rightmost free one), as wk.lane = { key, i, off }
+local function takeLane(wk, gen, cross)
+	local key = crossingKey(cross)
+	local lanes = lanesOf[key]
+	if not lanes then
+		lanes = StreetRoute.lanes(cross, S.LaneStep, laneMargin)
+		lanesOf[key] = lanes
+	end
+	local row = held[key]
+	if not row then
+		row = {}
+		held[key] = row
+	end
+	local i = StreetRoute.lane(function(i)
+		local h = row[i]
+		return h == nil or h.wk.gen ~= h.gen or h.wk.lane ~= h.lane
+	end, #lanes)
+	local lane = { key = key, i = i, off = lanes[i] }
+	row[i] = { wk = wk, gen = gen, lane = lane }
+	wk.lane = lane
+	return lane
+end
+
+-- wk's lane on crossing leg leg: its offset and its index (StreetRoute.CENTRE after a reset there), or 0 and nil when
+-- it holds none there
+local function laneOn(wk, leg): (number, number?)
+	local lane = wk.lane
+	if lane and leg.crossing and lane.key == crossingKey(leg) then
+		return lane.off, lane.i
+	end
+	return 0, nil
+end
+
 local function walkBody(wk, gen)
 	local npc = wk.npc
 	local route = routes[wk.w.route]
@@ -187,8 +236,11 @@ local function walkBody(wk, gen)
 		local w = wk.w
 		local leg = route.legs[w.leg]
 		if w.s <= 0 and leg.crossing then
-			-- at the curb: face across and wait for the walk, with the time to finish
-			face(npc, worldOf(leg.b))
+			-- at the curb, in its lane (one taken here by a body new at the curb): face across and wait for the walk,
+			-- with the time to finish
+			local _, holds = laneOn(wk, leg)
+			local lane = if holds then wk.lane else takeLane(wk, gen, leg)
+			face(npc, worldOf(StreetRoute.shift(leg, leg.b, lane.off)))
 			while live() and StreetSignal.waitFor(SIGNALS, S.WalkPhase, workspace:GetServerTimeNow(), leg.len, SPEED) > 0 do
 				NpcBody.animate(npc)
 				task.wait(S.Tick)
@@ -197,7 +249,10 @@ local function walkBody(wk, gen)
 		end
 		-- it stops only at a crossing's curb; every other piece's end is walked through (NpcWalk.walkTo's through),
 		-- handed on to the next piece within WaypointLookahead as a waypoint is
-		local curb = route.legs[w.leg % #route.legs + 1].crossing
+		local nextLeg = route.legs[w.leg % #route.legs + 1]
+		local curb = nextLeg.crossing
+		-- across a crossing, the body keeps to its lane: each piece's ends shifted by its offset
+		local off, laneIndex = laneOn(wk, leg)
 		-- a leg begun part-way (a body new mid-leg) has pieces of its own, planned as it walks them; so does a body
 		-- further than a waypoint's gap from its piece's start (pushed aside)
 		local fromStart = w.s <= 0
@@ -205,16 +260,25 @@ local function walkBody(wk, gen)
 			if not live() then
 				return
 			end
-			local start = worldOf(StreetRoute.at(route, w))
-			local goal = worldOf(StreetRoute.at(route, { route = w.route, leg = w.leg, s = d }))
+			local through = not (curb and d >= leg.len)
+			local start = worldOf(StreetRoute.shift(leg, StreetRoute.at(route, w), off))
+			local endAt = StreetRoute.shift(leg, StreetRoute.at(route, { route = w.route, leg = w.leg, s = d }), off)
+			-- a piece's kept path is per lane where its ends are in one
+			local key = if laneIndex then k .. "@" .. laneIndex else k
+			if not through then
+				-- to the curb: its own spot there, the start of its lane across
+				local lane = takeLane(wk, gen, nextLeg)
+				endAt = StreetRoute.shift(nextLeg, nextLeg.a, lane.off)
+				key = k .. "@" .. lane.i
+			end
+			local goal = worldOf(endAt)
 			local here = npc.root.Position
 			local points = nil
 			if fromStart and Vector3.new(here.X - start.X, 0, here.Z - start.Z).Magnitude <= cfg.WaypointSpacing then
-				points = StreetRoute.kept(pieces, w, k, function()
+				points = StreetRoute.kept(pieces, w, key, function()
 					return NpcWalk.waypoints(cfg, start, goal)
 				end)
 			end
-			local through = not (curb and d >= leg.len)
 			local ok, arrived, why =
 				pcall(NpcWalk.walkTo, npc, goal, if through then cfg.WaypointLookahead else S.Reach, through, points)
 			if not live() then
@@ -225,14 +289,31 @@ local function walkBody(wk, gen)
 			end
 			if not arrived then
 				if points then
-					StreetRoute.forget(pieces, w, k)
+					StreetRoute.forget(pieces, w, key)
 				end
-				warn("Streets: " .. wk.name .. " set onto its way: " .. tostring(why))
-				NpcWalk.setOnto(npc, goal)
+				-- the crossing whose lane the piece was in: the next one on the way to its curb, else this one across (none
+				-- once the body is on its centre line)
+				local cross = if not through
+					then crossingKey(nextLeg)
+					elseif laneIndex and laneIndex ~= StreetRoute.CENTRE then crossingKey(leg)
+					else nil
+				local at, centre = StreetRoute.giveUp(route, w, d, cross)
+				local stood = npc.root.Position
+				warn(string.format(
+					"Streets: %s set onto its way: %s (plan from %.1f, %.1f to %.1f, %.1f; stood at %.1f, %.1f)",
+					wk.name, tostring(why), start.X, -start.Z, endAt[1], endAt[2], stood.X, -stood.Z))
+				NpcWalk.setOnto(npc, worldOf(at))
+				if centre then
+					wk.lane, off, laneIndex = centre, centre.off, centre.i
+				end
 			end
 			w.s = d
 		end
 		if live() then
+			if select(2, laneOn(wk, leg)) then
+				-- across: its lane is free for the next body (one it took at the far curb, for a crossing next, is kept)
+				wk.lane = nil
+			end
 			w.leg = w.leg % #route.legs + 1
 			w.s = 0
 		end
@@ -357,7 +438,9 @@ local function walkGuest(wk, gen)
 			end
 		until not retry
 		if not arrived then
-			warn("Streets: guest " .. wk.name .. " set onto its way out: " .. tostring(why))
+			local stood = npc.root.Position
+			warn(string.format("Streets: guest %s set onto its way out: %s (plan to %.1f, %.1f; stood at %.1f, %.1f)",
+				wk.name, tostring(why), p[1], p[2], stood.X, -stood.Z))
 			NpcWalk.setOnto(npc, goal)
 		end
 	end
@@ -368,7 +451,8 @@ local function takeGuests()
 	while #StreetGuests.pending > 0 do
 		local npc = table.remove(StreetGuests.pending, 1)
 		if npc.model.Parent then
-			npc.cfg = cfg
+			-- walked and counted as a pedestrian from here on
+			npc.cfg, npc.group = cfg, "street"
 			npc.model.Parent = folder
 			local wk = { name = npc.model.Name, npc = npc, gen = 0, w = { route = exitRoute, leg = 1, s = 0 } }
 			table.insert(guests, wk)
@@ -441,6 +525,7 @@ local function giveBody(wk)
 		local p = pointOf(wk)
 		local feet = NpcWalk.floorUnder(p, S.SpawnProbe, cfg) or p
 		npc.model.Name = wk.name
+		npc.group = "street"
 		CollectionService:AddTag(npc.model, Kit.Npc.Tag)
 		local toward = worldOf(leg.b)
 		local cf = if (Vector3.new(toward.X, feet.Y, toward.Z) - feet).Magnitude > 1e-3
