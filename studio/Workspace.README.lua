@@ -648,8 +648,10 @@ HWA decor         Brief 21 (zone HwaDecor, its props, and Build/Ink): wrap
                   (COL_CROSS_BENCHES, COL_CROSS_CORNERS), drink ledges
                   (COL_LEDGE_ARCS, COL_CROSS_LEDGES; walnut on charcoal), all
                   off the cladding's face; nine hanging scrolls with ink
-                  landscapes and calligraphy (COL_ART_PANELS,
-                  WEST_NOOK_PANEL), each with its picture light; the tea
+                  landscapes and calligraphy in Hangul built from jamo
+                  strokes (SCROLL_LINES: 달빛아래, 밝은달밤, 달이뜬다,
+                  보름달빛; COL_ART_PANELS, WEST_NOOK_PANEL), each with its
+                  picture light; the tea
                   alcove under the landing (TEA_ALCOVE platform, TEA_SOBAN,
                   four cushions, a brass lamp, a tea set); the art screen at
                   the stair foot (ART_SCREEN, a byeongpung painted with an
