@@ -1,6 +1,6 @@
 -- The night count (phase 5q, brief 18 §5 items 12, 15 and 22, brief 19 item 11; README section 15): pure Luau, so the
--- server (ServerScriptService.DalbitSky.Sky), the clients (the EVENTS dialog), the club's DJs and the offline tests
--- (studio/sky/tests/nights.luau) share one rule. Nights follow the sky, not the time: a night is counted when the sky
+-- server (ServerScriptService.DalbitSky.Sky), the clients (the MOON panel's EVENTS tab), the club's DJs and the offline
+-- tests (studio/sky/tests/nights.luau) share one rule. Nights follow the sky, not the time: a night is counted when the sky
 -- goes from day to night (its dusk, Kit.Atmosphere.Night's `from` key), however it gets there: the cycle running, a
 -- staff jump, or a hold's release. A hold stops the count, a jump into the night counts one, and a move within the
 -- night or within the day, forward or back, counts none. The one exception is a staff event's own hold (the event on,

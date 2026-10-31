@@ -1170,7 +1170,7 @@
 <rect x="411.00" y="735.50" width="7.20" height="20.25" fill="#6b4a33" stroke="#b08b3a" stroke-width="0.5"/>
 <rect x="493.80" y="735.50" width="7.20" height="20.25" fill="#6b4a33" stroke="#b08b3a" stroke-width="0.5"/>
 <rect x="415.50" y="695.00" width="31.50" height="6.75" fill="#4a4541" stroke="#b08b3a" stroke-width="0.5"/>
-<rect x="492.00" y="695.00" width="9.00" height="9.00" fill="#6f8f55" stroke="#b08b3a" stroke-width="0.5"/>
+<rect x="492.00" y="695.00" width="9.00" height="13.50" fill="#ffcf7a" stroke="#b08b3a" stroke-width="0.5"/>
 <text x="150" y="1430" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#b08b3a" text-anchor="start" letter-spacing="1.0">01</text>
 <text x="195" y="1430" font-family="'Avenir Next','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="700" fill="#25221f" text-anchor="start" letter-spacing="3">MAIN FLOOR PLAN  ·  HWA  ·  +20</text>
 <g transform="translate(1020,1424)">

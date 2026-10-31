@@ -116,8 +116,9 @@ from the HUD UI, english only"); the one exception is the loading screen's
 - Every screen text is made and set through `ReplicatedStorage.DalbitPlayer.HudText`, in Kit.Display's one face
   (LabelFont); `studio/gates/tests/screen_text_test.py` fails any other text instance, face or text property set.
 - The right-edge discs stand in one column centred on the screen's vertical middle, from the bottom SETTINGS,
-  STAFF, DANCE, EMOTE, PHOTO, EVENTS (`Kit.Display.EdgeButtons`; the user, 2026-10-30, brief 18 item 18), placed by
-  `EdgeSlot`; a disc the player lacks takes no place. One disc's panel is open at a time (`EdgeSlot.panel`).
+  STAFF, DANCE, EMOTE, MOON, PHOTO (`Kit.Display.EdgeButtons`; the user, 2026-10-31, brief 25 Answers 1: EVENTS is
+  the MOON panel's tab), placed by `EdgeSlot`; a disc the player lacks takes no place. One disc's panel is open at a
+  time (`EdgeSlot.panel`).
 
 ## The user's global rules
 

@@ -1,6 +1,6 @@
--- The EVENTS dialog's words (phase 5q, brief 18 §5 item 19; README section 30): pure Luau on plain numbers and
--- strings, so EventsHud draws from it and the offline tests (studio/player/tests/events.luau) drive it. `T` is
--- Kit.Events (read by name: its words and formats).
+-- The MOON panel's EVENTS tab's words (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30): pure
+-- Luau on plain numbers and strings, so MoonHud draws the tab from it and the offline tests
+-- (studio/player/tests/events.luau) drive it. `T` is Kit.Events (read by name: its words and formats).
 --   EventsRules.tonight(count, dark)       -- the number of the night "tonight" is, from SkySync's night count: the
 --                                          -- nights the sky has entered (0 before its first dusk; the night under way
 --                                          -- while dark, the last one by day) and whether it is dark. While dark it is
@@ -19,8 +19,6 @@
 --   EventsRules.crowd(level, levels, fallback)
 --                                          -- the crowd level's attribute if it is one of `levels` (comma-separated),
 --                                          -- else `fallback` (Kit.Npc.Crowd's default: what the NPCs read it as)
---   EventsRules.ring(open, live, still)    -- the disc's ring: "Lit" while the panel is open, or an event is on and
---                                          -- `still` (reduce motion); "Pulse" while an event is on; else "Rest"
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EventsRules. Mirror of studio/player/client/EventsRules.luau in the
 -- project folder.
 local EventsRules = {}
@@ -72,15 +70,6 @@ function EventsRules.crowd(level: any, levels: string, fallback: string): string
 		return level
 	end
 	return fallback
-end
-
-function EventsRules.ring(open: boolean, live: boolean, still: boolean): string
-	if open or (live and still) then
-		return "Lit"
-	elseif live then
-		return "Pulse"
-	end
-	return "Rest"
 end
 
 return EventsRules

@@ -141,7 +141,7 @@ end)
 -- (Kit.Display.EdgeButtons).
 local P = { ReferenceHeight = 720, MinScale = 0.7, MaxScale = 1.4, ScreenMargin = 16, ButtonSize = 64, ButtonGap = 16,
 	RowGap = 8 }
-local EDGE = "Settings,Staff,Dance,Emote,Photo,Events"
+local EDGE = "Settings,Staff,Dance,Emote,Moon,Photo"
 -- screens: width, height and the topbar's inset (landscape phones and tablets, desktops)
 local SCREENS = { { 667, 375, 58 }, { 640, 360, 58 }, { 844, 390, 58 }, { 1024, 768, 58 }, { 1920, 1080, 58 },
 	{ 1366, 768, 36 } }

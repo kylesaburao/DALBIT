@@ -684,9 +684,10 @@ StreetLookData.PEDESTRIANS = table.freeze({
 })
 
 -- The shopkeepers by shop kind (DistrictPlan SHOPS): a working outfit that reads as that shop's keeper, plain and without
--- logos. Three women and three men, in their twenties to sixties. Roblox has no apron, vest, cardigan or hanbok: the
+-- logos. Four women and three men, in their twenties to sixties. Roblox has no apron, vest, cardigan or hanbok: the
 -- florist and the noodle cook wear the house's Apron garment (Garments), the clerk a sleeveless navy top over a shirt in
 -- the vest's place, the bookseller a knit in the cardigan's, and the tea keeper a pale linen-toned blouse and skirt.
+-- Garments has no turtleneck: the boutique clerk's black knit sweater stands in for one.
 StreetLookData.SHOPKEEPERS = table.freeze({
 	["flower shop"] = look(FEMALE_BUILD, {
 		name = "Mirae",
@@ -768,6 +769,18 @@ StreetLookData.SHOPKEEPERS = table.freeze({
 		intent = "Tea keeper in her sixties, calm: a cream-white blouse with ruffled cap sleeves and a long "
 			.. "pale sage-yellow skirt with a small purple sprig print, the soft linen tones of a tea house; black bun; "
 			.. "beige flats; porcelain skin",
+	}),
+	["boutique"] = look(FEMALE_BUILD, {
+		name = "Narae",
+		role = "boutique",
+		skin = SKIN.LIGHT_BEIGE,
+		scales = scales(0.97, 0.7, FEMALE_SHAPE),
+		face = ITEMS.MISSY_FACE,
+		layered = { ITEMS.PANTS_STRAIGHTLEG_BLACK, ITEMS.KNIT_SWEATER_BLACK },
+		hair = ITEMS.FASHION_INDUSTRY_EXECUTIVE_HAIR,
+		shoes = SHOES.DRESS_BLACK,
+		intent = "Boutique clerk in her thirties, composed: boutique black, a fitted black knit in a turtleneck's place "
+			.. "over black tailored trousers; sleek black bob; polished black dress shoes; light beige skin",
 	}),
 })
 
