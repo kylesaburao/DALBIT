@@ -2581,9 +2581,9 @@ stops the count, and a move within the night or the day counts none, so
 skipping ahead through nights counts them and a jump back within a night
 stays in it. Each server counts from its own start. SkySync's NightCount
 and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
-and whether the sky is dark, for the EVENTS dialog and the club's DJs; the
-one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at, dark,
-dusks, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
+and whether the count's place is dark, for the EVENTS dialog and the club's
+DJs; the one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at,
+dark, dusks, onClock, new, follow, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
 the event mode goes on by itself at its dusk, through the same
 StaffRules.event as the EVENT chip, except that the sky cue stays as it is
 (the night's rain and moon carry on), and every player's Banner shows
@@ -2595,10 +2595,15 @@ refuses the Event and Crowd requests (the EVENT chip, /event, the CROWD
 levels, /crowd, so a level can't end it either), dropped without a reply;
 the Panel carries LockAttribute and LockReason ("EVENT NIGHT: LOCKED UNTIL
 DAWN"), EventNights' own, for the CROWD row. Sky cues are never locked. A
-staff event already on at an event night's dusk is taken over (the party
-put back in force, what it kept kept) and ends with that night; one started
-on any other night runs until staff end it. A staff event holds the sky at
-Night, so the count waits while it runs. The server follows the sky at each
+staff event whose sky runs is taken over at an event night's dusk (the
+party put back in force, what it kept kept) and ends with that night; one
+started on any other night runs until staff end it. A staff event holds the
+sky at Night, but the count runs on the shared clock beneath it
+(NightCount.onClock, brief 19 item 11): its jump into Night and its release
+count no night, an event night wholly inside it is folded into it, and a
+release inside an event night hands the party to that night's auto event,
+so auto events stay on nights 3, 6, 9 whatever staff do. Any other staff
+hold freezes the count. The server follows the sky at each
 cue and every EventNights.tick (1 s), when it takes StaffRules.nightEvent's
 step; the lock is StaffRules.staffEvent, staffCrowd and refused (offline
 tests studio/sky/tests/nights.luau).
@@ -4459,10 +4464,11 @@ Panel         One glass plate in the Panel plate role (HudText.plate:
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark
-              (DarkAttribute: true while the sky is dark). Tonight is the
+              (DarkAttribute: true while the count's place is dark). Tonight is the
               night under way while dark, the next one (NightCount + 1) by
               day; an event night is one that Cadence divides, never 0. So
-              a staff hold freezes the schedule and a jump forward through
+              a plain staff hold freezes the schedule, a staff event runs it on
+              the clock, and a jump forward through
               a dusk moves it on, as it does the event nights. The dialog
               adds no server state.
 ]==]

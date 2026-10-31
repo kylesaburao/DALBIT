@@ -1404,15 +1404,17 @@ Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 -- (its dawn, or a jump into the day) the event ends and puts back what it kept. While it runs it is locked: the server
 -- refuses the requests named in Locks (the event toggle and the crowd level) from staff, and sets SkySync's
 -- LockAttribute true for the STAFF panel's CROWD row, which shows LockReason (both published on the Panel under the
--- same names). A staff event already on at an event night's dusk is taken over and ends with that night; one started
--- on another night runs until staff end it. SkySync's CountAttribute and DarkAttribute carry the count and whether
--- the sky is dark, for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every `tick`
--- seconds.
+-- same names). A staff event whose sky runs is taken over at an event night's dusk and ends with that night; one
+-- holding its own sky counts the clock's nights beneath it (an event night inside it folded in) and, released inside an
+-- event night, is taken over then; one started on another night runs until staff end it. SkySync's CountAttribute and
+-- DarkAttribute carry the count and whether its place is dark (the sky's, or the clock's during a staff event's own
+-- hold, NightCount.onClock), for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every
+-- `tick` seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
 	Banner = "EVENT NIGHT at MOONLIGHT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
 	CountAttribute = "NightCount",                   -- SkySync's: the nights the sky has passed into
-	DarkAttribute = "NightDark",                     -- SkySync's: true while the sky is in the night
+	DarkAttribute = "NightDark",                     -- SkySync's: true while the count's place is in the night
 	LockAttribute = "EventLocked",                   -- SkySync's: true while an event night's own event runs
 	LockReason = "EVENT NIGHT: LOCKED UNTIL DAWN",   -- why the CROWD row is refused while locked: one line at the
 	                                                 -- panel's width (it is measured into it)
@@ -8278,7 +8280,7 @@ do
 	assert(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
 		"Kit.Events.PulseDepth: not between the Lit and Rest ring roles")
 	-- the event nights' cadence, and SkySync's night count as the server publishes it (Kit.Atmosphere.EventNights):
-	-- the nights the sky has entered and whether it is dark
+	-- the nights the count has entered and whether its place is dark
 	V.Cadence = EN.Cadence
 	V.CountAttribute, V.DarkAttribute = EN.CountAttribute, EN.DarkAttribute
 	-- the event's state on SkySync (Kit.Atmosphere.Attributes): on, and locked (the event night's own)

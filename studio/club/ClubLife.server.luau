@@ -1307,7 +1307,8 @@ end
 
 -- The sky's night clock for the early arrivals: NightCount (ReplicatedStorage.DalbitSky.NightCount, b2's), the rule
 -- the sky server reads the cycle by: the period, dusk and dawn from Kit.Atmosphere (NightCount.cycle), the sky's place
--- from SkySync's HoldAt and CycleStart (NightCount.at) and NightCount.untilEvent on SkySync's NightCount attribute
+-- from SkySync's HoldAt and CycleStart (NightCount.at; on the clock during a staff event's own hold,
+-- NightCount.onClock) and NightCount.untilEvent on SkySync's NightCount attribute
 -- (Kit.Atmosphere.EventNights.CountAttribute). Returns the seconds of running sky to the next event night's dusk and
 -- whether an auto event runs (EventNights.LockAttribute); nil when any of it is missing (no auto event nights in this
 -- place: every event is a walk-in).
@@ -1323,7 +1324,7 @@ local function nightClock()
 	if not ok or type(NightCount) ~= "table" then
 		return nil
 	end
-	for _, fn in { NightCount.cycle, NightCount.at, NightCount.untilEvent } do
+	for _, fn in { NightCount.cycle, NightCount.at, NightCount.onClock, NightCount.untilEvent } do
 		if type(fn) ~= "function" then
 			return nil
 		end
@@ -1334,7 +1335,11 @@ local function nightClock()
 		and type(count) == "number" and type(cycleStart) == "number") then
 		return nil
 	end
-	local at = NightCount.at(sync:GetAttribute("HoldAt"), cycleStart, workspace:GetServerTimeNow(), period)
+	-- a staff event's own hold runs the count on the clock (NightCount.onClock), any other hold freezes it
+	local onClock = NightCount.onClock(sync:GetAttribute(Kit.Events.EventAttribute) == true,
+		sync:GetAttribute(EN.LockAttribute) == true, sync:GetAttribute("Cue"), Kit.Atmosphere.Event.sky)
+	local at = NightCount.at(if onClock then nil else sync:GetAttribute("HoldAt"), cycleStart,
+		workspace:GetServerTimeNow(), period)
 	local okLeft, left = pcall(NightCount.untilEvent, count, at, period, dusk, dawn, EN.Cadence)
 	if not okLeft or type(left) ~= "number" then
 		return nil
