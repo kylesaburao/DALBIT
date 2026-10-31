@@ -272,8 +272,9 @@ Kit.Display = {
 	-- the photo mode, the events. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
-	-- short for them inside ScreenMargin the rest continue in a second column further in, from its top down, centred
-	-- too. ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
+	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
+	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
+	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
 	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
