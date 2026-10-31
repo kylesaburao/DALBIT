@@ -15,9 +15,7 @@ Nothing right now.
 
 ## Coming (not ready yet)
 
-| What | For | Where it will be | Ids go to |
-|---|---|---|---|
-| Create the Roblox badge UMBRA FOUND in the Creator Hub (MOONLIGHT's experience). Name: UMBRA FOUND. Description: "You found the bar behind the bookcase. Welcome to the shadow." Icon: a brass keyhole in a walnut panel on black (the icon image is yours to make or have made) | 6c (brief 25, decision 30) | Creator Hub, the experience's Badges | builder5 (the badge id) |
+Nothing right now.
 
 ## Done
 
@@ -70,3 +68,5 @@ Shop (2026-10-31; ids sent to builder5).
 | CapFlick | 81533317656630 |
 | DeepBow | 73706683992360 |
 | CheersToAll | 136276114883198 |
+
+UMBRA FOUND badge (2026-10-31; id sent to builder5): 272749317585306.
