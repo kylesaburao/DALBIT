@@ -64,7 +64,7 @@ local SHARED = {
 	ColorSteps = 16, PhraseBeats = 32, RampBeats = 16,
 	HookWait = 1, OnsetSlowest = 1, NominalBeat = 0.5, BarBeats = 4, GroupMin = 2, GroupMax = 4, GroupSpacing = 0.06,
 	LooksAtOnce = 1, PeakAllBeats = 1, RedLight = "red", RedLens = "red", AccentAttr = "RaveAccent",
-	AccentLensAttr = "RaveAccentLens", ClubAccents = "Violet,Red", ClubFixtures = "Wash", PeakRedBeats = 2,
+	AccentLensAttr = "RaveAccentLens", ClubAccents = "Violet,Red", ClubFixtures = "Wash", PeakRedBeats = 2, DropMinBeats = 16,
 	AccentLit = 1 / 3, ClubLaserColor = "Accent", ClubLaserTone = 0.6,
 }
 -- the share tolerance of the lit beams' accent (Kit.ClubLife.Rave.Mix's shape)
@@ -516,6 +516,29 @@ test("accent: Club alternates by phrase; Rave red; Event violet, red from a drop
 	truthy(stateAt(5, "Event").accent == "Violet", "Event before the drop")
 	truthy(stateAt(10, "Event").accent == "Red" and stateAt(10 + phrase - 0.1, "Event").accent == "Red", "Event's drop phrase")
 	truthy(stateAt(10 + phrase + 0.1, "Event").accent == "Violet", "Event after the drop's phrase")
+end)
+
+test("accent: a drop just before a phrase change keeps its red to the first change DropMinBeats or more after it", function()
+	-- brief 19 item 17: EclipseGravityPulse's later drops land about half a beat before a phrase change on the grid
+	-- anchored at its first drop; their red held for a fifth of a second
+	local phrase = P.PhraseBeats * BEAT
+	local late = 10 + 2 * phrase - BEAT / 2
+	local cues = { { t = 10, kind = "drop", peak = false }, { t = 10 + phrase, kind = "break", peak = false },
+		{ t = late, kind = "drop", peak = false } }
+	local seen = {}
+	sweep("Event", 0, 10 + 4 * phrase, BEAT / 8, cues, function(s, pos)
+		for _, at in { late + BEAT / 4, late + BEAT, late + P.DropMinBeats * BEAT, 10 + 3 * phrase - BEAT / 4,
+			10 + 3 * phrase + BEAT / 4 } do
+			if seen[at] == nil and pos >= at then
+				seen[at] = s.accent
+			end
+		end
+	end)
+	truthy(seen[late + BEAT / 4] == "Red", "red just after the late drop: " .. tostring(seen[late + BEAT / 4]))
+	truthy(seen[late + BEAT] == "Red", "still red past the phrase change it fell before")
+	truthy(seen[late + P.DropMinBeats * BEAT] == "Red", "red DropMinBeats after it")
+	truthy(seen[10 + 3 * phrase - BEAT / 4] == "Red", "red to the first phrase change after DropMinBeats")
+	truthy(seen[10 + 3 * phrase + BEAT / 4] == "Violet", "violet after it: " .. tostring(seen[10 + 3 * phrase + BEAT / 4]))
 end)
 
 test("accent: changes only on a phrase change or a drop; never on any other frame, at every level", function()

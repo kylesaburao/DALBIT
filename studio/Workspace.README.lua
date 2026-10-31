@@ -1614,8 +1614,11 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   decides it (the state's accent and allRed), changing it only
                   on a phrase change or a drop: Club alternates
                   Rave_ClubAccents (violet, red) a phrase each; Rave is red;
-                  Event is violet, red from each drop to the next phrase
-                  change; a peak drop at Rave or Event turns the whole room
+                  Event is violet, red from each drop to the first phrase
+                  change at least Rave_DropMinBeats (16, half a phrase)
+                  after it (the beat grid anchors on a track's first drop,
+                  so a later drop can land just before a phrase change;
+                  brief 19 item 17); a peak drop at Rave or Event turns the whole room
                   red for Rave_PeakRedBeats. RaveRig hands it to ClubRig's
                   wash (the heads' wash and lenses, their beams, the haze, the
                   pars) through the rig attributes RaveAccent and

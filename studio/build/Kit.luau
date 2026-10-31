@@ -6318,6 +6318,10 @@ Kit.ClubLife.Rave = {
 	ClubLaserColor = "Accent",
 	ClubLaserTone = 0.6,
 	PeakRedBeats = 2,           -- beats the whole room is red, from a peak drop (Rave and Event): briefly
+	DropMinBeats = 16,          -- a drop's DropAccent holds to the first phrase change at least this far after it (half
+	                            -- a phrase): the beat grid anchors on a track's first drop, and its later drops can land
+	                            -- a beat or less before a phrase change (EclipseGravityPulse's 52.75 and 79.40), whose
+	                            -- red would end at once (brief 19 item 17)
 	-- the room's light at Rave and Event: about this share white, the accent and dark (of the lit, two thirds white
 	-- and a third the accent; the dark follows from the lasers' caps), within Tolerance (rave.sh, halo.luau)
 	Mix = { White = 0.6, Accent = 0.3, Dark = 0.1, Tolerance = 0.1 },
