@@ -11,10 +11,7 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-| What | For | Where | Ids go to |
-|---|---|---|---|
-| Upload 15 food animations (on main since 03dd48b), in this order: TongsPlace, TongsFlip, ScissorsCut, SsamWrap, ChopsticksPick, TraySetDown, PlateClear, GrateSwap, CheckPresent, PourTwoHanded, LiftLoad, LiftUnload, BurnLaugh, FanSmoke, FirstBiteNod. Contact sheets: `docs/detail-notes/6b/anim-sheets/` | 6b1 (brief 22) | MOONLIGHT's `ServerStorage.DalbitAnims.Food` | builder2 (send the director each name and id) |
-| Upload 10 celebrity and cart animations (on main since f9ddd03), in this order: CartPour, CartLadle, CartWipe, GlassHold, StarWave, AutographSign, PhotoPose, GuardScan, PaparazziShoot, FanCheer. Contact sheets: `docs/detail-notes/6b2/anim-sheets/` | 6b2 (brief 23) | MOONLIGHT's `ServerStorage.DalbitAnims.Celeb` | builder4 (send the director each name and id) |
+Nothing right now.
 
 ## Coming (not ready yet)
 
@@ -25,4 +22,37 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Done
 
-Nothing yet.
+Food (2026-10-31; ids sent to builder2). LiftUnload was uploaded twice and both copies are identical (the director compared their keyframes); 90056434213127 is the one used and 85477088676797 is a spare.
+
+| Animation | Id |
+|---|---|
+| TongsPlace | 102197392917403 |
+| TongsFlip | 72955565669869 |
+| ScissorsCut | 101399880492447 |
+| SsamWrap | 106194180692760 |
+| ChopsticksPick | 82079465025653 |
+| TraySetDown | 73105878603197 |
+| PlateClear | 113797816580422 |
+| GrateSwap | 140708644501200 |
+| CheckPresent | 133421120452527 |
+| PourTwoHanded | 124778643591311 |
+| LiftLoad | 76729743175625 |
+| LiftUnload | 90056434213127 |
+| BurnLaugh | 97728678585902 |
+| FanSmoke | 80964402853649 |
+| FirstBiteNod | 116969496419219 |
+
+Celeb (2026-10-31; ids sent to builder4).
+
+| Animation | Id |
+|---|---|
+| CartPour | 89673473474434 |
+| CartLadle | 85347343839333 |
+| CartWipe | 73575867050503 |
+| GlassHold | 139380522162708 |
+| StarWave | 86989254378405 |
+| AutographSign | 113283349740883 |
+| PhotoPose | 104807991825243 |
+| GuardScan | 108809290126081 |
+| PaparazziShoot | 94570867093003 |
+| FanCheer | 102610367243829 |
