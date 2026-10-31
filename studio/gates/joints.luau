@@ -73,6 +73,11 @@ local EXEMPT = {
 	{ "%.StopLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
 	{ "%.LaneLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
 	{ "%.CentreLine$", "road markings: painted pieces, separate by design (DECISIONS 5j-50)", joints = true },
+	-- the moon's mosaic (Build/Moon's MoonTile in its MoonDisc): rectangles of one tone meet corner to corner, a row's
+	-- run ending where the next row's starts, flush (moon_test.luau checks it); a picture's cells, not runs. Their faces
+	-- stay in the coplanar check
+	{ "%.MoonDisc%.MoonTile$", "the moon's mosaic: one tone's cells corner to corner, not runs (brief 15 item 32)",
+		joints = true },
 }
 
 -- Accepted joints: { pattern a, pattern b (either order), reason with its DECISIONS row }: an offender whose two
