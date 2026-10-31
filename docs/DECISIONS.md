@@ -1482,3 +1482,26 @@ Brief: `docs/prompts/14-npcs-prep.md`; the user's answers came through the direc
 - **Walk back, teleport only when stuck** (6a-27, brief 14 §5 item 5, the user: "NPCs in club should not teleport back to the dance floor if they're not stuck, they should walk back"): `NpcWalk.walkTo` gives up only when truly stuck, with no path or no progress for `StuckTime` (one clock across its re-plans), and returns the reason; the walk timeout and the re-plan count are gone (6e-26's "WalkTimeout reset is the last resort" no longer holds), so a walker making progress is never reset. Callers reset onto a goal only after a walk gave up, the reason warned. A dancer (ClubLife's and the house's) pushed off its spot shuffles back while dancing; pushed off the floor's reach (`WalkBackReach`, past any drift's start) or not back by `DriftTimeout`, it stops dancing and walks back on the navmesh as a plain walk (`NpcWalk.walkBack`), set onto its spot only when stuck. A leaving party gathers in its floor's lift lobby first (`HouseRules.lobbySpot`), each guest walking under the stuck rule, and calls a lift only once everyone is there, so the doors never shut on a missing guest and no far walker is ever set onto anything; the one deadline is on the short step from the gathered party to the door, `Kit.Npc.BoardPatience` (15 s) after the lift came (brief 14 §5 item 6, the director's call). An arriving party not out by `ArriveLimit` (`LiftWait` + `WalkPatience`) is failed, as before. Re-gated in Play with ClubLife (Play checklist item 19).
 - **Riding the real lifts** (6a-28, the director's calls, agreed with b1 on 5o's lifts): where the lifts have a street floor (`Kit.Lifts.STREET`, passed as `Kit.Npc.StreetFloor`), an arriving party's car is summoned at the street and rides up shut (`Lifts.arrive`'s `from`), and a leaving party rides down in its car (`Lifts.depart`'s `to`). Once the car opens at the street (`ticket.landed`), Life hands each guest's body to the street (`ServerScriptService.DalbitStreets.StreetGuests`, b4's 5o pedestrians), which walks it out of the hall and along the plaza route and removes it once no player is near, so nobody despawns in view. With no street, or no room there (`Kit.Streets.GuestMax`), the party is removed in the shut car and the car opens empty at the street. A handed-over guest's look is free upstairs at once: the street is about 2,000 studs below, so the two are never seen together. With 6a's own stub (no street floor), nothing changes.
 - **The men's body** (6a-29; found in TestPlace, the director's yes for the club): on Roblox's default blocky R15 body, layered tops balloon into boxes wider than the shoulders and the hands show as flat slabs (TestPlace captures of every look at 1.2x, the same unscaled). Every male look, the house's customers and staff, the street's pedestrians and shopkeepers and ECLIPSE's four male dancers (ClubLooks), wears Roblox's Man body (Man Torso, arms and legs: Roblox-made, off sale, checked live), the counterpart of the Woman body the female looks wear; the tops then wrap as they should. Supersedes 6e's "the men keep the default body".
+
+## VIP dance inlay (2026-10-30, b3, brief 18 §5 item 8)
+
+The user's choice: a lit floor inlay in the VIP ledge's middle standing area for 4 to 6 of b4's ClubLife dancers,
+pulsing on the cue map. Branch `vip-floor`, offline; it waits for a rebuild slot.
+
+- **Extent** (vip-1): `CLUB_VIP_DANCE` (178, 105, 194, 113), 16 x 8, on the ledge's centre line (between the VIP
+  speaker pair) and halfway from the booth fronts (y 98) to the rail stools (y 119.9), on whole studs; the ledge is
+  one EclipseFloor sheet with no tile joints, so whole studs are its grid. Four by two 4-stud tiles
+  (`VIP_DANCE_TILE`, asserted at least ClubLife's `SpotSpacing`), a dancer's spot on each tile's centre
+  (`CLUB_VIP_DANCE_SPOTS`, eight, so a crowd of 4 to 6 has free spots to drift to). Registered as an item (its
+  dancers block the way), so the walk check proves the aisles round it: 7.0 to the booths, 6.9 to the stools, 12
+  to each side rail (the restroom door's way).
+- **Build** (vip-2): the ledge's top is cut round the hole (`Surfaces.minus`, four Ledge pieces); the `VipDance`
+  model fills it with a well floor (EclipseFloor) up to `VIP_DANCE_T` (CLUB_LINE) under the top and eight ClubLine
+  `DanceTile`s flush with it, `VIP_DANCE_JOINT` (LED_GAP) apart, built at LED_DIM, collidable, no lights. Locks:
+  structural (a floor people walk on, as the pit's nosings with their steps); ClubRig still sets their
+  Transparency. No joint-gate exemption: tiles are level plates, not members.
+- **Pulse** (vip-3): a self-contained block at the end of ClubRig reading the club signal it already publishes
+  (Drop, Burst, Swell, Beat), so the cue map and the detector fallback both drive it; values in
+  `Kit.ClubLife.Client` (`VipDance*`), tunable without a rebuild. Reduce motion reads the local player's
+  `Setting_ReduceMotion` attribute (the name from the brief; the settings branch sets it) and holds a steady
+  `VipDanceStill` glow.

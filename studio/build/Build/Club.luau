@@ -976,6 +976,24 @@ function Club.pitNosings(m, dn, st, zRim, zStep, rails, rimT)
 	return m
 end
 
+-- The VIP dance inlay into m, filling the hole r ({x0, y0, x1, y1}, Plan.CLUB_VIP_DANCE) cut in the VIP ledge from z0
+-- up to its top zTop: a well floor in the ledge's finish up to VIP_DANCE_T under zTop, and on it a grid of
+-- Plan.VIP_DANCE_TILES ClubLine tiles (DanceTile), one per Plan.VIP_DANCE_TILE cell, each VIP_DANCE_JOINT / 2 in from
+-- its cell's edges so a dark joint shows between them, their tops flush with zTop. The tiles are walked on (collidable),
+-- built unlit (LED_DIM, as an unlit LED panel); Build.ClubRig lights them on each client. No lights. Returns m.
+function Club.vipDanceFloor(m, r, z0, zTop)
+	local t, h, s = D.VIP_DANCE_T, D.VIP_DANCE_JOINT / 2, Plan.VIP_DANCE_TILE
+	Kit.box(m, "DanceWell", r[1], r[2], z0, r[3], r[4], zTop - t, F.EclipseFloor)
+	for i = 0, Plan.VIP_DANCE_TILES[1] - 1 do
+		for j = 0, Plan.VIP_DANCE_TILES[2] - 1 do
+			local x, y = r[1] + i * s, r[2] + j * s
+			Kit.box(m, "DanceTile", x + h, y + h, zTop - t, x + s - h, y + s - h, zTop, F.ClubLine,
+				{ Transparency = D.LED_DIM })
+		end
+	end
+	return m
+end
+
 -- A backlit plaque on a wall face at c (across plan `axis`) looking `out`, over a0..a1 centred zp, hh half
 -- high: a ClubLine halo PLAQUE_HALO beyond it on the wall, the ClubPlaque plaque PLAQUE_STANDOFF off it on a
 -- spacer, `text` in LedWhite textH high on its `face` (built-in font, unlit by the room, so it reads as
