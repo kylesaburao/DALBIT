@@ -1,0 +1,221 @@
+-- The service lift's trays (brief 22 B1; docs/detail-notes/6b-design.md decisions 26, 28, 60): the car is one more bank
+-- of the passenger lifts' machinery (Lifts.banks; Kit.Lifts.Service), and this module is the kitchen's interface to it
+-- (builder2's Kitchen and the house's NPCs: a runner loads a tray at one floor, the car rides, a server unloads it at
+-- another). Runners and servers stand outside the car (stand) and hand the tray across; nobody needs to ride.
+--
+-- The contract (agreed with builder2, brief 22 item 7):
+--   floors are Kit.Lifts.Floors keys the service lift stops at (Kit.Lifts.Service.Floors: "150", "151"; 6b2 adds
+--   "181"); ticketId is the kitchen's ticket key, one tray a ticket.
+--   ServiceLift.stand(floor): CFrame                where a runner or server stands to load or unload at floor: on the
+--                                                   floor, Kit.Npc.AisleGap out of the service door's middle (on 150
+--                                                   the lower servers' ServiceLift pickup), facing the door
+--   ServiceLift.load(from, to, tray, ticketId): boolean
+--                                                   true when the tray (a Model with a PrimaryPart) is on the rack: the
+--                                                   car stands at from with its doors open and a rack slot is free; the
+--                                                   tray is set on the slot, welded to its shelf and parented to the
+--                                                   car, and the car is called to to (a car call, as its panel's
+--                                                   button). false otherwise, the tray untouched; when the car is not
+--                                                   open at from, this also calls it there (a hall call), so a caller
+--                                                   trying again each step gets it
+--   ServiceLift.Arrived: RBXScriptSignal            fires (ticketId, floor) each time the car's doors finish opening at
+--                                                   floor with that ticket's tray aboard for floor
+--   ServiceLift.unload(ticketId): Model?            the ticket's tray, unwelded and unparented (the caller parents it),
+--                                                   when the car stands at the tray's floor with its doors open; nil
+--                                                   otherwise (nothing aboard for the ticket, or the car elsewhere or
+--                                                   shut: then it is called to the tray's floor, as load calls it)
+--   ServiceLift.rackFree(floor): number             free rack slots while the car stands at floor with its doors open,
+--                                                   else 0 (it does not call the car: load does, or call)
+--   ServiceLift.call(floor)                         calls the car to floor (a hall call, as its call panel there)
+-- A tray rides wherever the car goes (a player may ride it on to another floor first); it is unloaded only at its own
+-- floor. The car's hall calls have a way (Dispatch's): load calls it the way from from to to; unload and call the way
+-- toward the car (either way the floor offers when it stands there; Lifts.service's call). Every call returns at once (nothing yields); before the lifts have started, load and unload return false and
+-- nil and rackFree 0.
+--
+-- The rack's pure model (offline: studio/lifts/tests/service.luau): RackSlots places (Kit.Lifts.Service), each empty or
+-- holding one ticket's tray and the floor it rides to.
+-- ModuleScript at ServerScriptService.DalbitLifts.ServiceLift. Mirror of studio/lifts/ServiceLift.luau in the project
+-- folder.
+local ServiceLift = {}
+
+-- ---------------------------------------------------------------- pure
+
+-- an empty rack of n slots
+function ServiceLift.rack(n: number)
+	return { slots = table.create(n, false) }
+end
+
+-- the slot holding ticket's tray, or nil
+function ServiceLift.slot(rack, ticket: string): number?
+	for i, s in rack.slots do
+		if s and s.ticket == ticket then
+			return i
+		end
+	end
+	return nil
+end
+
+-- the number of empty slots
+function ServiceLift.free(rack): number
+	local n = 0
+	for _, s in rack.slots do
+		if not s then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- ticket's tray, riding to floor to, into the first empty slot: that slot, or nil when the rack is full or the ticket
+-- already has a tray aboard
+function ServiceLift.put(rack, ticket: string, to: string): number?
+	if ServiceLift.slot(rack, ticket) then
+		return nil
+	end
+	for i, s in rack.slots do
+		if not s then
+			rack.slots[i] = { ticket = ticket, to = to }
+			return i
+		end
+	end
+	return nil
+end
+
+-- ticket's tray off the rack: its slot and the floor it rode to, or nil when it has none aboard
+function ServiceLift.take(rack, ticket: string): (number?, string?)
+	local i = ServiceLift.slot(rack, ticket)
+	if not i then
+		return nil, nil
+	end
+	local to = rack.slots[i].to
+	rack.slots[i] = false
+	return i, to
+end
+
+-- the tickets whose trays ride to floor, in slot order
+function ServiceLift.bound(rack, floor: string): { string }
+	local out = {}
+	for _, s in rack.slots do
+		if s and s.to == floor then
+			table.insert(out, s.ticket)
+		end
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- the runtime
+if not script then
+	return ServiceLift -- the offline tests: the pure part only
+end
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local Lifts = require(script.Parent:WaitForChild("Lifts"))
+
+local L = Kit.Lifts
+local DOORS = Lifts.serviceDoors(Kit.Plan, L)
+-- Dispatch's door state while the doors stand open
+local OPEN = "Open"
+
+local rack = ServiceLift.rack(L.Service.RackSlots)
+local trays = {} -- ticket -> { tray, weld }
+local arrived = Instance.new("BindableEvent")
+ServiceLift.Arrived = arrived.Event
+
+-- Lifts.service()'s handle, once the lifts have built the service car; the car's openings fire Arrived from then
+local handle = nil
+local function lift()
+	if handle then
+		return handle
+	end
+	handle = Lifts.service()
+	if handle then
+		handle.opened:Connect(function(floor: string)
+			for _, ticket in ServiceLift.bound(rack, floor) do
+				arrived:Fire(ticket, floor)
+			end
+		end)
+	end
+	return handle
+end
+
+-- whether the car stands at floor with its doors open
+local function openAt(h, floor: string): boolean
+	local s = h.state()
+	return not s.riding and s.floor == floor and s.doors == OPEN
+end
+
+function ServiceLift.stand(floor: string): CFrame
+	local door = assert(DOORS[floor], "ServiceLift.stand: the service lift does not stop at " .. tostring(floor))
+	local z = L.Floors[floor].z
+	local p = Lifts.at(door, door.face + door.inward * Kit.Npc.AisleGap, door.mid)
+	local q = Lifts.at(door, door.face, door.mid)
+	return CFrame.lookAt(Kit.world(p[1], p[2], z), Kit.world(q[1], q[2], z))
+end
+
+function ServiceLift.load(from: string, to: string, tray: Model, ticketId: string): boolean
+	local h = lift()
+	if not h or from == to or not table.find(h.floors, from) or not table.find(h.floors, to) then
+		return false
+	end
+	if not openAt(h, from) then
+		h.call(from, Lifts.way(h.floors, from, to)) -- the way the tray rides
+		return false
+	end
+	local base = tray.PrimaryPart
+	if not base then
+		return false
+	end
+	local i = ServiceLift.put(rack, ticketId, to)
+	if not i then
+		return false
+	end
+	-- the tray's base on the slot's place on its shelf, square to the shelf
+	local slot = h.slots[i]
+	local seat = slot.at.WorldCFrame * CFrame.new(0, base.Size.Y / 2, 0)
+	tray:PivotTo(seat * base.CFrame:ToObjectSpace(tray:GetPivot()))
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = slot.part
+	weld.Part1 = base
+	weld.Parent = base
+	tray.Parent = h.model
+	trays[ticketId] = { tray = tray, weld = weld }
+	h.send(to)
+	return true
+end
+
+function ServiceLift.unload(ticketId: string): Model?
+	local rec = trays[ticketId]
+	local i = ServiceLift.slot(rack, ticketId)
+	local h = lift()
+	if not (rec and i and h) then
+		return nil
+	end
+	local to = rack.slots[i].to
+	if not openAt(h, to) then
+		h.call(to)
+		return nil
+	end
+	ServiceLift.take(rack, ticketId)
+	trays[ticketId] = nil
+	rec.weld:Destroy()
+	rec.tray.Parent = nil
+	return rec.tray
+end
+
+function ServiceLift.call(floor: string)
+	local h = lift()
+	if h then
+		h.call(floor)
+	end
+end
+
+function ServiceLift.rackFree(floor: string): number
+	local h = lift()
+	if not (h and openAt(h, floor)) then
+		return 0
+	end
+	return ServiceLift.free(rack)
+end
+
+return ServiceLift

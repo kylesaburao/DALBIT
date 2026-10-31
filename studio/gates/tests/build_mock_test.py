@@ -2,8 +2,8 @@
 """Driver for studio/gates/tests/build_mock_test.luau, the offline smoke build of Build.building and Build.slice.
 
 The luau CLI has no file IO and the kit's sources outgrow the command line, so this bundles the sources of
-studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau (keyed by their paths under studio/build)
-with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
+studio/build/*.luau, studio/build/Build/*.luau and studio/npc/ClubSpots.luau, SeatGroups.luau and Claims.luau (keyed by
+their paths under studio/build) with the test into one chunk in a temporary folder, runs it with luau and exits with its status. Run from the repo root:
     python3 studio/gates/tests/build_mock_test.py
 """
 import glob
@@ -55,21 +55,29 @@ def duplicate_kit_names(path):
     return {k: v for k, v in defs.items() if len(v) > 1}
 
 
-def bundle(extra=None, repo=REPO):
-    """The one chunk the luau CLI runs: build_mock_test.luau wrapped in a function whose arguments are the sources
-    (the single owner of the source list) and, for a harness, EXTRA = {harness, gate} Luau sources."""
+def entries(repo=REPO):
+    """The single owner of the mock's source list: one Luau table entry per source, keyed by its path under
+    studio/build, for build_mock_test.luau's argument table (bundle) and the drivers that reuse its mock."""
     build = os.path.join(repo, "studio", "build")
     paths = sorted(glob.glob(os.path.join(build, "*.luau")) + glob.glob(os.path.join(build, "Build", "*.luau")))
-    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module)
-    paths.append(os.path.join(repo, "studio", "npc", "ClubSpots.luau"))
+    # the dance pit's spots, checked against the built pit floor (keyed ../npc/ClubSpots.luau, not a kit module); the
+    # NPCs' seat grouping and its claims, which the communal counter's grill sections are built from
+    for name in ("ClubSpots", "SeatGroups", "Claims"):
+        paths.append(os.path.join(repo, "studio", "npc", name + ".luau"))
     entries = []
     for path in paths:
         key = os.path.relpath(path, build).replace(os.sep, "/")
         with open(path, encoding="utf-8") as f:
             entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
+    return entries
+
+
+def bundle(extra=None, repo=REPO):
+    """The one chunk the luau CLI runs: build_mock_test.luau wrapped in a function whose arguments are the sources
+    (entries) and, for a harness, EXTRA = {harness, gate} Luau sources."""
     with open(os.path.join(HERE, "build_mock_test.luau"), encoding="utf-8") as f:
         test = f.read()
-    args = "{\n" + "\n".join(entries) + "\n}"
+    args = "{\n" + "\n".join(entries(repo)) + "\n}"
     if extra:
         args += ", { harness = %s, gate = %s }" % (long_string(extra["harness"]), long_string(extra["gate"]))
     return "return (function(...)\n" + test + "\nend)(" + args + ")\n"

@@ -47,6 +47,10 @@ local function rngOf(seed: number)
 	return r
 end
 
+-- a hall call's way as the event text names it
+local WAY_NAME = { [1] = "up", [-1] = "down" }
+local UP, DOWN = 1, -1
+
 -- one event as text: kind, car, time and its payload
 local function fmt(e): string
 	local detail = ""
@@ -56,6 +60,8 @@ local function fmt(e): string
 		detail = " " .. e.at
 	elseif e.kind == "DoorsOpening" or e.kind == "DoorsClosing" then
 		detail = string.format(" %s from=%s d=%s", e.floor, e.from, e.duration)
+	elseif e.kind == "HallServed" then
+		detail = " " .. e.floor .. " " .. WAY_NAME[e.dir]
 	else
 		detail = " " .. e.floor
 	end
@@ -133,8 +139,9 @@ end
 -- ---------------------------------------------------------------- one car
 test("one car serves a hall call, then a car call: events and times", function()
 	local d = bank({ "A" })
-	d:hall("150", 0)
-	truthy(d:lit("150"), "the lamp is lit")
+	eq(d:hall("150", UP, 0), "A", "locked to A")
+	truthy(d:lit("150") and d:lit("150", UP) and not d:lit("150", DOWN), "the lamp up is lit")
+	eq(d:lamp("150", UP), "A", "its lamp names A")
 	same(lines(d:step(0)), { "RideStart A t=0 G>150 d=3.25" }, "leaves at once")
 	local st = d:state("A")
 	truthy(st.riding and st.from == "G" and st.to == "150" and st.t0 == 0 and st.duration == 3.25, "ride display values")
@@ -143,10 +150,11 @@ test("one car serves a hall call, then a car call: events and times", function()
 	same(lines(d:step(5.25)), {
 		"RideEnd A t=3.25 150",
 		"DoorsOpening A t=3.25 150 from=0 d=2",
-		"HallServed A t=3.25 150",
+		"HallServed A t=3.25 150 up",
 		"DoorsOpen A t=5.25 150",
 	}, "arrives, opens")
 	eq(d:lit("150"), false, "the lamp is out")
+	eq(d:lamp("150", UP), nil, "no lamp")
 	d:car("A", "181", 6)
 	same(lines(d:step(100)), {
 		"DoorsClosing A t=11.25 150 from=1 d=2",
@@ -216,8 +224,8 @@ end)
 -- ---------------------------------------------------------------- assignment
 test("two hall calls at once go to two different cars", function()
 	local d = bank({ "A", "B", "C" })
-	d:hall("150", 0)
-	d:hall("151", 0)
+	d:hall("150", UP, 0)
+	d:hall("151", UP, 0)
 	local rides = ofKind(d:step(0), "RideStart")
 	eq(#rides, 2, "two rides")
 	truthy(rides[1].car ~= rides[2].car, "different cars")
@@ -227,7 +235,7 @@ end)
 
 test("ties go to the lower car index (index, not id order)", function()
 	local d = bank({ "C", "A", "B" })
-	d:hall("181", 0)
+	d:hall("181", DOWN, 0)
 	local rides = ofKind(d:step(0), "RideStart")
 	eq(#rides, 1, "one ride")
 	eq(rides[1].car, "C", "the first car of the bank")
@@ -235,7 +243,7 @@ end)
 
 test("the nearer idle car takes the call", function()
 	local d = bank({ "A", "B", "C" }, { A = "181", B = "151", C = "G" })
-	d:hall("150", 0)
+	d:hall("150", UP, 0)
 	local rides = ofKind(d:step(0), "RideStart")
 	eq(rides[1].car .. rides[1].from, "CG", "the car with the shortest ride")
 end)
@@ -245,7 +253,7 @@ test("a moving car with the floor ahead takes the call over an idle car", functi
 	d:car("A", "150", 0)
 	d:car("A", "181", 0)
 	d:step(0)
-	d:hall("150", 0.5)
+	eq(d:hall("150", UP, 0.5), "A", "locked to A, which stops there on its way up")
 	local events = d:step(100)
 	eq(#ofKind(events, "RideStart", "B"), 0, "B never moves")
 	eq(#ofKind(events, "HallServed", "A"), 1, "A serves the lamp on its way")
@@ -257,7 +265,7 @@ test("an idle car beats a busy car that would only reach the floor after its sto
 	d:car("A", "150", 0)
 	d:car("A", "181", 0)
 	d:step(0)
-	d:hall("151", 0.5)
+	d:hall("151", DOWN, 0.5)
 	local rides = ofKind(d:step(0.5), "RideStart", "B")
 	eq(#rides, 1, "B rides")
 	eq(rides[1].from .. ">" .. rides[1].to, "181>151")
@@ -267,7 +275,7 @@ test("a hall call behind a moving car costs the reversal", function()
 	local d = bank({ "A", "B" }, { A = "G", B = "181" })
 	d:car("A", "151", 0)
 	d:step(0)
-	d:hall("150", 1)
+	d:hall("150", UP, 1)
 	-- A: ride to 151 (the rest), a stop, back down to 150 is far costlier than B coming down from 181
 	local rides = ofKind(d:step(1), "RideStart", "B")
 	eq(#rides, 1, "B takes it")
@@ -275,14 +283,14 @@ end)
 
 test("a hall call where a car stands open is served at once and restarts its dwell", function()
 	local d = bank({ "A", "B" }, { A = "150", B = "G" })
-	d:hall("150", 0)
+	d:hall("150", UP, 0)
 	same(lines(d:step(2)), {
 		"DoorsOpening A t=0 150 from=0 d=2",
-		"HallServed A t=0 150",
+		"HallServed A t=0 150 up",
 		"DoorsOpen A t=2 150",
 	}, "A opens at its own floor")
-	d:hall("150", 4)
-	same(lines(d:step(4)), { "HallServed A t=4 150" }, "served at once")
+	eq(d:hall("150", DOWN, 4), "A", "taken at once, either way")
+	same(lines(d:step(4)), { "HallServed A t=4 150 down" }, "served at once")
 	eq(d:lit("150"), false, "no lamp")
 	same(lines(d:step(9.9)), {}, "the dwell restarted: still open")
 	same(lines(d:step(10)), { "DoorsClosing A t=10 150 from=1 d=2" }, "closes 6 s after the call")
@@ -293,41 +301,193 @@ test("a hall call at a floor where a car is closing reopens it", function()
 	local d = bank({ "A" }, { A = "150" })
 	d:doorOpen("A", 0)
 	d:step(8)
-	d:hall("150", 9)
+	d:hall("150", DOWN, 9)
 	same(lines(d:step(10)), {
 		"DoorsOpening A t=9 150 from=0.5 d=1",
-		"HallServed A t=9 150",
+		"HallServed A t=9 150 down",
 		"DoorsOpen A t=10 150",
 	}, "reopened from half closed")
 end)
 
-test("a hall call cleared by another car's opening drops the assigned car's stop, unless it has its own call", function()
-	local function setup()
-		local d = bank({ "A", "B" }, { A = "G", B = "150" })
-		eq(d:summon("151", 0), "B", "B is reserved at 151, so A takes the hall call")
-		d:hall("151", 0)
-		same(lines(d:step(0)), { "RideStart A t=0 G>151 d=5.25" }, "A rides")
-		d:release("B", 1)
-		d:car("B", "151", 1)
-		return d
+-- ---------------------------------------------------------------- directions and locked calls
+-- the lamps of every floor and way are consistent: each is nil (not lit), "" (lit, unassigned: only while every car is
+-- reserved or kept) or a car that is neither reserved nor kept; lit agrees with them; and an assignment, once made, is
+-- the one it had (locks: the cars seen so far by floor and way, kept by the caller across checks)
+local function consistent(d, ids: { string }, floors: { string }, locks: { [string]: string }?)
+	local free = false
+	for _, id in ids do
+		local st = d:state(id)
+		free = free or not (st.reserved or st.kept)
 	end
-	local d = setup()
-	same(lines(d:step(1)), {
-		"DoorsOpening B t=1 151 from=0 d=2",
-		"CarCallServed B t=1 151",
-		"HallServed B t=1 151",
-	}, "B opens at 151 and the lamp goes out")
+	for i, f in floors do
+		local any = false
+		for _, way in { UP, DOWN } do
+			local offered = if way == UP then i < #floors else i > 1
+			local lamp = if offered then d:lamp(f, way) else nil
+			local key = f .. " " .. WAY_NAME[way]
+			eq(d:lit(f, way), lamp ~= nil, key .. ": lit agrees with its lamp")
+			if lamp == "" then
+				truthy(not free, key .. ": unassigned while a car is free")
+				truthy(locks == nil or locks[key] == nil, key .. ": a locked call went back to unassigned")
+			elseif lamp ~= nil then
+				local st = d:state(lamp)
+				truthy(not st.reserved and not st.kept, key .. ": locked to a reserved or kept car")
+				if locks then
+					truthy(locks[key] == nil or locks[key] == lamp, key .. ": reassigned from " .. tostring(locks[key]))
+					locks[key] = lamp
+				end
+			elseif locks then
+				locks[key] = nil
+			end
+			any = any or lamp ~= nil
+		end
+		eq(d:lit(f), any, f .. ": lit (either way) agrees")
+	end
+end
+
+test("a locked call holds: another car opening at its floor does not serve it; its own car does", function()
+	local d = bank({ "A", "B" }, { A = "G", B = "150" })
+	eq(d:summon("151", 0), "B", "B is reserved at 151, so the call goes to A")
+	eq(d:hall("151", UP, 0), "A", "locked to A")
+	same(lines(d:step(0)), { "RideStart A t=0 G>151 d=5.25" }, "A rides")
+	d:release("B", 1)
+	d:doorOpen("B", 1) -- B, free now, opens at 151 while A comes
+	same(lines(d:step(1)), { "DoorsOpening B t=1 151 from=0 d=2" }, "B opens; no HallServed")
+	eq(d:lamp("151", UP), "A", "still A's")
+	eq(d:hall("151", UP, 2), "A", "a second press up joins A's call, though B stands open there")
+	eq(d:hall("151", DOWN, 2), "B", "a new call down is taken at once by B")
+	same(lines(d:step(2)), { "HallServed B t=2 151 down" }, "only the down lamp goes out")
+	consistent(d, { "A", "B" }, FLOORS)
+	same(lines(ofKind(d:step(100), "HallServed")), { "HallServed A t=5.25 151 up" }, "A serves its call as it opens")
+	eq(d:lit("151"), false, "both out")
+end)
+
+test("a second call the same way joins: no new assignment, nothing else changes", function()
+	local d = bank({ "A", "B" })
+	eq(d:hall("181", DOWN, 0), "A", "locked to A")
+	local events = d:step(0)
+	eq(d:hall("181", DOWN, 0.5), "A", "joined")
+	eq(d:hall("181", DOWN, 1), "A", "joined again")
+	table.move(d:step(100), 1, 100, #events + 1, events)
+	eq(#ofKind(events, "RideStart", "B"), 0, "B never moves")
+	same(lines(ofKind(events, "HallServed")), { "HallServed A t=7.25 181 down" }, "one call, served once")
+	consistent(d, { "A", "B" }, FLOORS)
+end)
+
+test("both ways at a middle floor: lit, locked and served independently", function()
+	local floors = { "150", "151", "181" }
+	local cfg = table.clone(CFG)
+	cfg.floors = floors
+	local d = Dispatch.new(cfg, { "A", "B" }, { A = "181", B = "150" })
+	eq(d:summon("150", 0), "B", "B reserved at 150: the up call goes to A")
+	eq(d:hall("151", UP, 0), "A", "up: A")
+	d:release("B", 0)
+	eq(d:hall("151", DOWN, 0), "B", "down: B, nearer (3.5 s against A's 4)")
+	truthy(d:lit("151", UP) and d:lit("151", DOWN) and d:lit("151"), "both lit")
+	eq(d:lamp("151", UP) .. d:lamp("151", DOWN), "AB", "each its own car")
+	consistent(d, { "A", "B" }, floors)
 	local events = d:step(100)
-	eq(#ofKind(events, "DoorsOpening", "A"), 0, "A's doors never open")
-	same(lines(ofKind(events, "RideEnd", "A")), { "RideEnd A t=5.25 151" }, "A's ride still ends")
-	local st = d:state("A")
-	truthy(not st.riding and st.doors == "Closed" and st.floor == "151" and st.dir == 0, "A idle at 151")
-	local e = setup()
-	e:step(1)
-	e:car("A", "151", 2)
-	local opened = ofKind(e:step(100), "DoorsOpening", "A")
-	eq(#opened, 1, "A has its own car call for 151, so it opens")
-	eq(opened[1].t, 5.25)
+	same(lines(ofKind(events, "HallServed")), { "HallServed B t=3.5 151 down", "HallServed A t=4 151 up" },
+		"B's opening serves only its own call; A's then serves the up call")
+	-- one car holding both ways at a floor serves both as it opens there
+	local e = Dispatch.new(cfg, { "A" }, { A = "181" })
+	e:hall("151", UP, 0)
+	e:hall("151", DOWN, 0)
+	same(lines(ofKind(e:step(100), "HallServed")), { "HallServed A t=4 151 up", "HallServed A t=4 151 down" },
+		"both at one opening")
+	-- a way the floor's panel lacks is an error
+	truthy(not pcall(e.hall, e, "181", UP, 101), "no up on the top floor")
+	truthy(not pcall(e.hall, e, "150", DOWN, 101), "no down on the bottom floor")
+	truthy(not pcall(e.hall, e, "151", 0, 101), "no way 0")
+end)
+
+test("direction: a call against the car's way is met on its way back, one its way on the way there", function()
+	-- a down call at 150 while A rides up to 181: it passes 150 and comes back down
+	local d = bank({ "A" })
+	d:car("A", "181", 0)
+	d:hall("150", DOWN, 0)
+	local hops = {}
+	for _, e in ofKind(d:step(500), "RideStart") do
+		table.insert(hops, e.from .. ">" .. e.to)
+	end
+	same(hops, { "G>181", "181>150" }, "up to 181 first")
+	-- an up call there: it stops on the way
+	local e = bank({ "A" })
+	e:car("A", "181", 0)
+	e:hall("150", UP, 0)
+	hops = {}
+	for _, ev in ofKind(e:step(500), "RideStart") do
+		table.insert(hops, ev.from .. ">" .. ev.to)
+	end
+	same(hops, { "G>150", "150>181" }, "stops at 150 on the way up")
+	-- down calls above an idle car: it rides to the highest first and meets the rest coming down
+	local f = bank({ "A" })
+	f:hall("150", DOWN, 0)
+	f:hall("181", DOWN, 0)
+	hops = {}
+	for _, ev in ofKind(f:step(500), "RideStart") do
+		table.insert(hops, ev.from .. ">" .. ev.to)
+	end
+	same(hops, { "G>181", "181>150" }, "the turn at 181")
+	-- a car stopping at the floor anyway (its car call there) serves a call either way as it opens
+	local g = bank({ "A", "B" })
+	g:car("A", "150", 0)
+	g:car("A", "181", 0)
+	g:step(0)
+	eq(g:hall("150", DOWN, 0.5), "A", "A opens there anyway: the cheapest")
+	same(lines(ofKind(g:step(100), "HallServed")), { "HallServed A t=3.25 150 down" }, "served at its opening")
+	-- the cost follows the routing: a call against a moving car's way, with an idle car free, goes to the idle car
+	local h = bank({ "A", "B" })
+	h:car("A", "181", 0)
+	h:step(0)
+	eq(h:hall("150", DOWN, 0.5), "B", "A would meet it only after 181")
+end)
+
+test("unassigned while every car is reserved; locked on the first release", function()
+	local d = bank({ "A", "B" }, { A = "G", B = "181" })
+	eq(d:summon("150", 0), "A")
+	eq(d:summon("181", 0), "B")
+	eq(d:hall("151", UP, 1), "", "unassigned")
+	eq(d:lamp("151", UP), "", "lit with no car")
+	consistent(d, { "A", "B" }, FLOORS)
+	same(lines(d:step(50)), {}, "nothing moves")
+	d:release("B", 60)
+	eq(d:lamp("151", UP), "B", "locked to B, the first released")
+	same(lines(d:step(60)), { "RideStart B t=60 181>151 d=4" }, "B rides")
+	d:release("A", 61)
+	eq(d:lamp("151", UP), "B", "still B's, though A, nearer, is free now")
+	same(lines(ofKind(d:step(100), "HallServed")), { "HallServed B t=64 151 up" }, "B serves it")
+end)
+
+test("rider keep: no keep while the car holds a locked call; the rider rides on, kept where it ends", function()
+	local d = bank({ "A", "B" }, { A = "151", B = "G" })
+	eq(d:summon("G", 0), "B", "B reserved: the call goes to A")
+	d:aboard("A", true, 0)
+	d:car("A", "181", 0)
+	eq(d:hall("150", DOWN, 0), "A", "locked to A")
+	same(lines(d:step(5.75)), {
+		"RideStart A t=0 151>181 d=3.75",
+		"RideEnd A t=3.75 181",
+		"DoorsOpening A t=3.75 181 from=0 d=2",
+		"CarCallServed A t=3.75 181",
+		"DoorsOpen A t=5.75 181",
+	}, "up to 181 first, the player aboard")
+	eq(d:state("A").kept, false, "no keep: the 150 call is A's")
+	d:aboard("A", true, 7) -- found aboard again: still no keep
+	eq(d:state("A").kept, false, "still none")
+	consistent(d, { "A", "B" }, FLOORS)
+	same(lines(d:step(23.75)), {
+		"DoorsClosing A t=11.75 181 from=1 d=2",
+		"DoorsClosed A t=13.75 181",
+		"RideStart A t=13.75 181>150 d=6",
+		"RideEnd A t=19.75 150",
+		"DoorsOpening A t=19.75 150 from=0 d=2",
+		"HallServed A t=19.75 150 down",
+		"DoorsOpen A t=21.75 150",
+	}, "the plain dwell, then on to 150 with the player")
+	truthy(d:state("A").kept, "nothing left: kept at 150")
+	eq(d:hall("150", DOWN, 24), "", "a new call there is not the kept car's (B is reserved)")
+	consistent(d, { "A", "B" }, FLOORS)
 end)
 
 -- ---------------------------------------------------------------- doors
@@ -424,7 +584,7 @@ end)
 
 test("summon gives nil when every car is busy, occupied or holding stops", function()
 	local d = bank({ "A", "B", "C" })
-	d:hall("181", 0)
+	d:hall("181", DOWN, 0)
 	d:step(0)
 	d:occupied("B", true)
 	d:doorOpen("C", 0)
@@ -441,7 +601,7 @@ end)
 test("a reserved car takes no hall calls until released", function()
 	local d = bank({ "A" })
 	eq(d:summon("150", 0), "A")
-	d:hall("181", 1)
+	eq(d:hall("181", DOWN, 1), "", "unassigned")
 	same(lines(d:step(50)), {}, "nothing moves")
 	truthy(d:lit("181"), "the lamp stays lit")
 	d:release("A", 60)
@@ -451,7 +611,7 @@ test("a reserved car takes no hall calls until released", function()
 	eq(e:summon("150", 0), "A")
 	e:open("A", 0)
 	e:step(2)
-	e:hall("150", 3)
+	e:hall("150", UP, 3)
 	local events = e:step(4)
 	eq(#ofKind(events, "HallServed", "A"), 0, "A, reserved, does not serve it")
 	eq(#ofKind(events, "RideStart", "B"), 1, "B comes")
@@ -461,7 +621,7 @@ test("a reserved car rides on its own car call, shut, opens there and holds open
 	local d = bank({ "A", "B" }, { A = "150", B = "181" })
 	eq(d:summon("G", 0), "A", "the nearest empty idle car, moved to G")
 	d:car("A", "151", 1)
-	d:hall("181", 1)
+	d:hall("181", DOWN, 1)
 	same(lines(ofKind(d:step(100), "RideStart", "A")), { "RideStart A t=1 G>151 d=5.25" }, "it rides G to 151")
 	local st = d:state("A")
 	truthy(st.floor == "151" and st.doors == "Open" and st.reserved, "open at 151, reserved, held")
@@ -480,7 +640,7 @@ end)
 
 test("a departing party's ride down: a car call while open, doorClose, the ride, open at G, held by its hold", function()
 	local d = bank({ "A" }, { A = "151" })
-	d:hall("151", 0)
+	d:hall("151", DOWN, 0)
 	d:step(0)
 	d:step(3) -- open at 151 (the depart ticket's car)
 	eq(d:state("A").doors, "Open", "open at 151")
@@ -502,7 +662,7 @@ end)
 -- a car standing open at 151 from t=2 (opened 0 to 2 for a hall call there), its plain dwell to 8
 local function openAt151()
 	local d = bank({ "A" }, { A = "151" })
-	d:hall("151", 0)
+	d:hall("151", DOWN, 0)
 	d:step(2)
 	eq(d:state("A").doors, "Open", "open at 151")
 	return d
@@ -721,8 +881,8 @@ end
 test("rider keep: a car arrived with a player aboard takes no hall call or NPC ticket until they step out", function()
 	local d = arrivedWithRider()
 	-- a hall call at the kept car's own floor is not served by it: B rides up for it
-	d:hall("181", 8)
-	same(lines(d:step(8)), { "RideStart B t=8 G>181 d=7.25" }, "the call goes to B")
+	eq(d:hall("181", DOWN, 8), "B", "the call goes to B")
+	same(lines(d:step(8)), { "RideStart B t=8 G>181 d=7.25" }, "B rides")
 	same(lines(ofKind(d:step(20), "DoorsClosing", "A")), {}, "A stays open past its dwell's end at 11.75")
 	local st = d:state("A")
 	truthy(st.kept and st.doors == "Open", "kept and open: Lifts.depart takes no kept car for a ticket")
@@ -752,10 +912,10 @@ test("rider keep: at StrandTimeout a player still aboard is set out (Strand) and
 		"DoorsClosed A t=" .. (KEEP_END + 2) .. " 181",
 	}, "the player is set out in the hall and the doors close")
 	eq(d:state("A").kept, false, "no keep")
-	d:hall("181", 41)
+	d:hall("181", DOWN, 41)
 	same(lines(ofCar(d:step(41), "A")), {
 		"DoorsOpening A t=41 181 from=0 d=2",
-		"HallServed A t=41 181",
+		"HallServed A t=41 181 down",
 	}, "free again: it serves a hall call")
 	eq(d:state("A").kept, false, "a hall call's opening is no arrival: no keep")
 end)
@@ -848,12 +1008,12 @@ test("arrival load: at most arrivalLoadMax; loaded during the ride, no wait", fu
 	f:car("A", "181", 0)
 	f:loading("A", true, 0)
 	f:step(13)
-	f:hall("181", 13) -- A opens there in 0.75 s; B would ride 5.5 s
+	f:hall("181", DOWN, 13) -- A opens there in 0.75 s; B would ride 5.5 s
 	same(lines(f:step(13)), {}, "B does not ride: A, landing at 181, takes the call")
 	same(lines(f:step(30)), {
 		"DoorsOpening A t=13.75 181 from=0 d=2",
 		"CarCallServed A t=13.75 181",
-		"HallServed A t=13.75 181",
+		"HallServed A t=13.75 181 down",
 		"DoorsOpen A t=15.75 181",
 		"DoorsClosing A t=21.75 181 from=1 d=2",
 		"DoorsClosed A t=23.75 181",
@@ -880,7 +1040,7 @@ test("rider keep timing: no move-out before the full opening + strandTimeout, on
 	local f = arrivedWithRider()
 	f:doorOpen("A", 10)
 	f:blocked("A", 12)
-	f:hall("181", 14)
+	f:hall("181", DOWN, 14)
 	same(lines(ofKind(f:step(KEEP_END - EPS), "Strand")), {}, "none just before")
 	same(lines(ofKind(f:step(KEEP_END), "Strand")), { "Strand A t=" .. KEEP_END .. " 181" }, "at it")
 end)
@@ -929,7 +1089,7 @@ test("doorway cap: a re-call reopening the doors does not restart the player's c
 	local d = openAt151()
 	local events = standIn(d, 2, 80, player, function(t)
 		if t == 32.5 then
-			d:hall("151", t) -- the doors are closing (from 31.75): the call reopens them
+			d:hall("151", DOWN, t) -- the doors are closing (from 31.75): the call reopens them
 		end
 	end)
 	same(lines(ofKind(events, "DoorsClosing")), {
@@ -981,7 +1141,7 @@ test("ride durations match cfg.ride for all 12 ordered pairs, function and table
 			for _, b in FLOORS do
 				if a ~= b then
 					local d = bank({ "A" }, { A = a }, cfg)
-					d:hall(b, 0)
+					d:hall(b, if b == FLOORS[#FLOORS] then DOWN else UP, 0)
 					local start = ofKind(d:step(0), "RideStart")
 					eq(#start, 1, a .. ">" .. b .. " starts")
 					eq(start[1].duration, rideFn(a, b), a .. ">" .. b .. " duration")
@@ -997,9 +1157,11 @@ test("ride durations match cfg.ride for all 12 ordered pairs, function and table
 end)
 
 -- ---------------------------------------------------------------- soak
--- A simulated hour with 3 cars (busy times the usual rate of hall and car calls): random hall and car calls, door buttons, blockages, summons and occupancy. Checks each
--- event against the car's door and ride sequence, then that every hall call and car call is served within a bound
--- derived from cfg, that no car stays stuck, and that after the calls stop everything comes to rest.
+-- A simulated hour with 3 cars (busy times the usual rate of hall and car calls): random hall calls either way and car
+-- calls, door buttons, blockages, summons and occupancy. Checks each event against the car's door and ride sequence,
+-- that the lamps stay consistent (consistent: a call locked to a car keeps it, and that car serves it), then that every
+-- hall call and car call is served within a bound derived from cfg, that no car stays stuck, and that after the calls
+-- stop everything comes to rest.
 local function soak(seed: number, busy: number)
 	local rng = rngOf(seed)
 	local ids = { "A", "B", "C" }
@@ -1027,7 +1189,9 @@ local function soak(seed: number, busy: number)
 		doorSt[id], riding[id], ext[id] = "closed", false, 0
 	end
 	where.A, where.B, where.C = "G", "150", "181"
-	local litAt, callAt = {}, {} -- floor -> the times its lamp was lit, not yet served; car call key -> when made
+	-- "floor way" -> the times its lamp was lit, not yet served; car call key -> when made; "floor way" -> the car its
+	-- lit call is locked to
+	local litAt, callAt, locks = {}, {}, {}
 	local stats = { halls = 0, calls = 0, rides = 0, summons = 0, worst = 0 }
 	local last = 0
 
@@ -1067,13 +1231,16 @@ local function soak(seed: number, busy: number)
 				riding[id], where[id] = false, e.at
 				stats.rides += 1
 			elseif e.kind == "HallServed" then
-				local lit = litAt[e.floor]
+				local key = e.floor .. " " .. WAY_NAME[e.dir]
+				local lit = litAt[key]
 				expect(lit ~= nil and #lit > 0, e, "a lamp went out that was not lit")
+				expect(locks[key] == nil or locks[key] == id, e, "served by a car it was not locked to")
+				locks[key] = nil
 				local wait = e.t - table.remove(lit, 1)
 				stats.worst = math.max(stats.worst, wait)
 				expect(wait <= bound, e, "hall call served too late")
 				if #lit == 0 then
-					litAt[e.floor] = nil
+					litAt[key] = nil
 				end
 			elseif e.kind == "CarCallServed" then
 				local key = id .. e.floor
@@ -1110,21 +1277,26 @@ local function soak(seed: number, busy: number)
 		if inject then
 			if rng:NextNumber() < 0.05 * busy then
 				local f = pick(FLOORS)
+				-- a way the floor offers: up from the bottom, down from the top, either between
+				local way = if f == FLOORS[1] then UP elseif f == FLOORS[F] then DOWN else pick({ UP, DOWN })
 				local here = standing(f)
 				if here == nil or extend(here) then
-					if not d:lit(f) then
-						litAt[f] = litAt[f] or {}
-						table.insert(litAt[f], now)
+					if not d:lit(f, way) then
+						local key = f .. " " .. WAY_NAME[way]
+						litAt[key] = litAt[key] or {}
+						table.insert(litAt[key], now)
 						stats.halls += 1
 					end
-					d:hall(f, now)
+					d:hall(f, way, now)
 				end
 			end
 			if rng:NextNumber() < 0.08 * busy then
 				local id, f = pick(ids), pick(FLOORS)
 				local st = d:state(id)
-				local ownOpen = not st.riding and st.floor == f and st.doors ~= "Closed"
-				if not st.reserved and not ownOpen then
+				-- the car's own floor while its doors are not shut or it is landing there: Dispatch.car reopens or holds
+				-- the doors, no call
+				local own = not st.riding and st.floor == f and (st.doors ~= "Closed" or st.loading)
+				if not st.reserved and not own then
 					callAt[id .. f] = callAt[id .. f] or now
 					stats.calls += 1
 					d:car(id, f, now)
@@ -1174,6 +1346,7 @@ local function soak(seed: number, busy: number)
 			end
 		end
 		check(d:step(now), now)
+		consistent(d, ids, FLOORS, locks)
 		-- the display values agree with the events, and nothing waits past the bound
 		for _, id in ids do
 			local st = d:state(id)
@@ -1181,10 +1354,11 @@ local function soak(seed: number, busy: number)
 			eq(st.doors:lower(), doorSt[id], "doors agree")
 			truthy(not st.riding or st.doors == "Closed", "riding with the doors not closed")
 		end
-		for f, times in litAt do
+		for key, times in litAt do
 			local since = times[1]
-			truthy(#times == 1 and d:lit(f), "lamp lit")
-			truthy(now - since <= bound, string.format("seed %d: hall %s waited %.1f s", seed, f, now - since))
+			local f, way = string.match(key, "^(%S+) (%S+)$")
+			truthy(#times == 1 and d:lit(f :: string, if way == WAY_NAME[UP] then UP else DOWN), "lamp lit")
+			truthy(now - since <= bound, string.format("seed %d: hall %s waited %.1f s", seed, key, now - since))
 		end
 		for key, since in callAt do
 			truthy(now - since <= bound, string.format("seed %d: car call %s waited %.1f s", seed, key, now - since))

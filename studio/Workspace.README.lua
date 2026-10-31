@@ -549,10 +549,14 @@ Stair foot        The east flight lands north of the void. The underside of
                   9+, 8 under the landing's edge guards), so from the foot
                   you walk under the stair straight to
                   the bar; 12-wide walkways also run around both sides.
-Glass bar         South of the stair, x 42-94, y 5-40, glass on three sides
+Glass bar         South of the stair, x 42-94, y 5-40, smoked-bronze glass
+                  (BarGlass, SmokedBronze: brief 21 item 11) on three sides
                   to the ceiling, double glass door (x 48-60) under the west
                   flight, in line with the walk-under lane from the stair
-                  foot; both leaves park inside east of the door. 12 clear
+                  foot; both leaves park inside east of the door. On the
+                  walkway side the door has a brass portal frame with a
+                  warm Glow line in its reveal and a backlit "BAR" plaque
+                  over it (BarPortal, brief 21 item 12). 12 clear
                   between the stair void and the glass. Walnut counter
                   (BAR_COUNTER x 50-86, y 20-23: BAR_DEPTH 3, top at
                   COUNTER_Z) with a brass edge, a detailed front and
@@ -580,7 +584,15 @@ Communal grill    North of the core (COMMUNAL x 44-128, y 181-187, 6 deep,
                   (HWA_LOUVRES) in its underside and the seven trench
                   downlights flush in it between them. Twenty-one square
                   stools with backs a side (COMMUNAL_STOOLS,
-                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. Both lanes
+                  COMMUNAL_STOOL_PITCH 4) at SEAT_Z, facing it. The trench
+                  grills as eleven sections (Kit.Grills; brief 22 item 7),
+                  one per NPC seat group (SeatGroups.rows over
+                  Kit.Npc.CommunalRun): an invisible Part on the grate
+                  tagged DalbitGrill (GrillKey Communal_1 to 11 west to
+                  east, GrillSize Trench) holding its seats (a Seats
+                  ObjectValue to a SeatList Folder) and its tablet's place
+                  (TabletAt, on the south edge); each setting piece carries
+                  SettingOf, its section's GrillKey. Both lanes
                   are 13.4 (core to the south stools, north stools to the
                   room fronts). A place at every stool and the shared
                   spread between them, beef and pork along the grate.
@@ -647,13 +659,34 @@ Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
 HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
-                  salt-brick wall and cuts), the soju and kimchi fridges
-                  (SOJU_FRIDGE, KIMCHI_FRIDGE), four slatted screens
+                  salt-brick wall and cuts) and the soju fridge
+                  (SOJU_FRIDGE) on the core's south face west of the core
+                  door, the kimchi fridge (KIMCHI_FRIDGE), four slatted screens
                   (HWA_SCREENS), five planters (HWA_PLANTERS), three wall
                   shelf runs (HWA_SHELVES) with onggi, ceramics and books,
                   and at the stair foot the flush brass floor inlay
                   "화 HWA" (HWA_INLAY), reading upright to guests coming
                   down the stair.
+HWA decor         Brief 21 (zone HwaDecor, its props, and Build/Ink): wrap
+                  benches round A1 (COL_BENCH_ARCS, 30-135) and B1, an L of
+                  bench round a corner table in each of B2's inside corners
+                  (COL_CROSS_BENCHES, COL_CROSS_CORNERS), drink ledges
+                  (COL_LEDGE_ARCS, COL_CROSS_LEDGES; walnut on charcoal), all
+                  off the cladding's face; nine hanging scrolls with ink
+                  landscapes and calligraphy in Hangul built from jamo
+                  strokes (SCROLL_LINES: 달빛아래, 밝은달밤, 달이뜬다,
+                  보름달빛; COL_ART_PANELS, WEST_NOOK_PANEL), each with its
+                  picture light; the tea
+                  alcove under the landing (TEA_ALCOVE platform, TEA_SOBAN,
+                  four cushions, a brass lamp, a tea set); the art screen at
+                  the stair foot (ART_SCREEN, a byeongpung painted with an
+                  ink landscape under the moon, its picture light on the
+                  core); the west nook at A2 (ledges, two standing
+                  high-tops, two cognac wing chairs with side tables and
+                  reading lamps, library shelving with a ladder); A1's
+                  lounge pocket (two cognac wing chairs face to face across
+                  a round low table, a floor lamp). Every seat floats off
+                  the walls (rules.md).
 HWA detail        Walnut panelling on the private rooms' back walls (the
                   bar-lounge wall stays bare), skirting standing proud of
                   it (SKIRTING_D) and a crown; cladding on the columns in
@@ -960,7 +993,7 @@ user's approval; built-in Material, Color3 RGB):
   Lawn               Grass           98,124, 72
   Cabana fabric      Fabric         232,224,208  Transparency 0.15
   Glow (diffusers)   Neon           128,106, 82  recessed only
-  Embers             Neon           110, 52, 28  under a dark grate only
+  Embers             Neon           200, 72, 28  under a dark grate only
   Grate              Metal           40, 38, 36
   Charcoal           Concrete        86, 82, 78  lower HWA walls and ceiling,
                                                 HWA coves
@@ -990,6 +1023,10 @@ user's approval; built-in Material, Color3 RGB):
   Eclipse glass      Glass           12, 12, 14  Reflectance 0.25,
                                                 Transparency 0.5: the tinted
                                                 lower facade (ECLIPSE, UMBRA)
+  Smoked bronze      Glass           92, 66, 42  Reflectance 0.15,
+                                                Transparency 0.5: the glass
+                                                bar's walls and door (the
+                                                user, brief 21 item 11)
   UV violet          Neon           118, 64,232  ECLIPSE only: the door leak,
                                                 the wash's violet lenses
   Blue LED           Neon            28, 58,224  ECLIPSE only: the wash's
@@ -1025,7 +1062,11 @@ Bookcase Walnut and BookcaseInside Lacquer (the bookcase doors' outside and
 UMBRA faces);
 UmbraSeat TealVelvet, UmbraSeatRoyal RoyalVelvet (Fabric, rgb 30, 44, 112: the
 royal-blue lounge clusters' seats and rug fields, 5c3-27), UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
-EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
+EclipseGlass; BarGlass SmokedBronze (Glass, rgb 92, 66, 42, transparency 0.5,
+reflectance 0.15: the glass bar's walls and door, brief 21 item 11); BarPortal
+Brass, BarPortalLed Glow, BarPlaque Hood (the door's portal frame and plaque);
+ScrollMount CharcoalWool and InkPaper the cream Fabric, opaque (brief 21's
+scrolls and art screen); BarSoju and BarBrown the soju and brown glass without their
 transparency (the glass bar's bottles) and BarIce the Crystal colour, opaque
 (its ice); Books, the book-spine tones in turn.
 ECLIPSE (phase 5c1): ClubDoor Black; ClubRigging and ClubFixture Hood (plates,
@@ -1495,6 +1536,18 @@ Ambient           The shared client motion script (DECISIONS 5c2-2):
                   the HWA planters) lean SwayAngle 2 deg either way over
                   SwayPeriod 7 s; the fireplace's light and ember bed
                   flicker together down to FlickerMin of their rest value;
+                  each grill's ember bed (a FlickerTag part named
+                  Kit.Motion.EmberName, the grill tables' and the communal
+                  trench's) takes Kit.Motion.EmberColor as its rest colour,
+                  so an older build glows the same; while anyone sits at its
+                  table (a Seat in the model carrying SeatedAttribute, SizzleAt;
+                  an ember with no table, the trench's, counts as sat) its
+                  colour drifts toward EmberDriftColor, its light dips up to
+                  EmberLightDip and a client-made ParticleEmitter rises
+                  EmberSparkRate sparks a second that die before the grate's
+                  top, all easing in over EmberEase s with a random phase per
+                  grill; unsat, or with the player's Setting_ReduceMotion on
+                  (Kit.Motion.ReduceMotion), it holds a steady glow;
                   each dolsot's and stockpot's steam ParticleEmitter (the
                   engine's smoke texture, SteamTexture, item 25) runs with
                   the Steam values. A piece's plan position sets its
@@ -1511,7 +1564,8 @@ Main floor        Ambient also moves the main floor's and the portal's
                   embers into its hood (Furniture.grill's motion option;
                   the terrace grills, under their downdraft vents, have
                   none); flicker on those grills' embers and ember lights,
-                  the terrace grills' too, the patio heaters, the cabana
+                  the terrace grills' too, the communal ember trench's
+                  bed and TrenchEmber light, the patio heaters, the cabana
                   lanterns and the seokdeung; sway on the hall's planter
                   trees and ferns, every third clump of the living wall,
                   the portal's trough trees and pines and the herb box's
@@ -2514,8 +2568,14 @@ like ECLIPSE LIFE's, not building geometry.
         (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
         swing doors open (HoldOpen); a walk gives up only when truly
         stuck (no path, tried again at gaps doubling from BlockedTime,
-        or no progress, for StuckTime), and one to a standing place that
-        gave up ends with one reset onto it, the reason warned. A guest
+        or no progress, for StuckTime; one that finds no path from a
+        pocket narrower than the path agent, a chair's end against a
+        rail, first steps out of it once), and one to a standing place
+        that gave up ends with one reset onto it, the reason warned
+        with the walk's purpose and plan x and y. A walker already at
+        its goal has arrived without a plan. The servers' stations
+        stand where the path agent has room, clear of each other and of
+        the pickups. A guest
         whose body is lost (a reset that did not take, a dancer whose
         walk back gives up again soon after a reset, a body off every
         floor) is removed. A leaving party gathers in the lift lobby and calls a
@@ -3269,8 +3329,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    counts, TURN and UDim2.fromScale(1, 1); yaws that are not right angles
    (UMBRA's turned clusters and chairs) live only in Plan data.
    The lower floor's zones are Lower/Bar, Communal, BarLounge, Rooms,
-   HwaOpen, Nook, HwaExtras, HwaDetail, HwaCoves, HwaCeiling, Eclipse and
-   Umbra in Build.ZONES, all but HwaDetail, HwaCoves and HwaCeiling with
+   HwaOpen, Nook, HwaExtras, HwaDecor, HwaDetail, HwaCoves, HwaCeiling,
+   Eclipse and Umbra in Build.ZONES, all but HwaDetail, HwaCoves and HwaCeiling with
    props in Build.PROPS. The main floor's zones are Main/Hall, Lounge, Dining,
    Kitchen, Restrooms, Lobby, Stair, Architecture and Water, EastWing/Dining
    and Portal/Terrace, Lawn and Garden, with props for Main/Hall, Dining and
@@ -3539,7 +3599,7 @@ inside them, props in each zone's Props folder:
              Lacquer). Zones (Snapshot lines, parts and their lights): Bar
              551 + Props 161 (glass-bar counter with its front, under-bar
              and beer tower, stools, back-bar with mirrors; bottles,
-             shakers, tongs, tasting flights), Communal 1604 + Props 584
+             shakers, tongs, tasting flights), Communal 1615 + Props 584
              (counter, ember trench, the duct with its louvres, 42 stools;
              places, the shared spread, meat), BarLounge 973 + Props 77
              (seven groups with lounge chairs and lamps; drinks, candles,
@@ -3550,10 +3610,13 @@ inside them, props in each zone's Props folder:
              518 + Props 172 (the two open-floor tables; settings), Nook
              262 + Props 65 (wing chairs, side table, floor lamp, rug,
              glass case, plant group, bench, picture light, jamb glow
-             lines), HwaExtras 473 + Props 409 (the inlay, aging cabinet,
+             lines), HwaExtras 473 + Props 417 (the inlay, aging cabinet,
              fridges, slat screens, planters, wall shelving; salt-brick
-             cuts, onggi, ceramics, books), HwaDetail 706 (panelling,
-             skirting and crown, column cladding, thresholds, door pulls,
+             cuts, onggi, ceramics, books), HwaDecor 1486 + Props 251
+             (brief 21: column wraps, scrolls, the tea alcove, the art
+             screen, the west nook, A1's lounge; books, the tea set, tea
+             lights), HwaDetail 716 (panelling, skirting and crown, column
+             cladding, thresholds, door pulls, the glass bar's portal,
              exit and staff signs), HwaCoves 20, HwaCeiling 326 (26
              downlights, the ceiling services), Eclipse 5114 +
              Props 682 (the DJ platform with its gear,
@@ -3660,6 +3723,11 @@ Building_5c1Corona (13400 / 263282296) and Building_5c1Lasers
 - Bloom on ECLIPSE's dark saturated colours: the violet and blue Neon
   lenses and the coloured haze may bloom weakly, or not at all on some
   devices; judge them in the published client.
+- The food loop (section 31): the toast's clink (Glass Tinks 1; Glass Clinks
+  19 the drier alternative) is for the user to audition; a full house may
+  pass the part cap (the user accepts it, DECISIONS b22-f10); the lower
+  servers' stations by the service lift were seen close together once in
+  TestPlace2, to be looked at in the place.
 - Sound audition (phase 5d): every track and sound was picked by length,
   library and title (Kit.Sound.Assets); the user auditions the five
   playlists and the small sounds in Play and may swap any, Sizzle3 (Frying
@@ -3909,19 +3977,22 @@ Counts          Context with the garden 27,088 parts in MOONLIGHT, 20,015
 ------------------------------------------------------
 The six passenger lifts work (brief 15 section 1 items 2, 8 to 11): two
 banks of three cars serving G, 150, 151 and 181 (section 25). The service
-lift stays kitchen-only between Moonlight's floors.
+lift (brief 22 B1) is a third bank of the same machinery: one stainless
+freight car serving 150 and 151; anyone may ride (Service lift, below).
 Scripts         ServerScriptService.DalbitLifts: Lifts (the runtime and
                 the 6a contract), Dispatch (pure Luau: one collective
                 dispatch per bank), LiftBuild (the cars, call panels and
-                displays), LiftServer (calls Lifts.start).
+                displays), ServiceLift (the kitchen's trays on the
+                service car), LiftServer (calls Lifts.start).
                 ReplicatedStorage.DalbitLifts: LiftClient (RunContext
                 Client: the doors' slide, the displays, the HUD, the
                 camera rumble while riding), Rumble (the rumble's pure
                 curve: a jolt, a rumble scaled by the ride's length, a
-                settle) and LiftGui (the HUD's pure layout, its glyphs'
-                bars and the arrow's glide, and the 3D displays' dot
-                arrow's march; tested offline by studio/lifts/tests/
-                hud.luau). Values in Kit.Lifts; the HUD's look, spacing
+                settle) and LiftGui (the HUD's pure layout and glyphs'
+                bars, the one lift arrow (LiftGui.triangle and draw) and
+                its glide, the car number's pulse and the floor label
+                (LiftGui.floor: 150층, G); tested offline by
+                studio/lifts/tests/hud.luau). Values in Kit.Lifts; the HUD's look, spacing
                 and text in Kit.Display.
 Cars            Built at server start into Workspace.DalbitLifts, outside
                 the Building, so the Building's snapshot never sees them
@@ -3942,16 +4013,38 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 and door close; a floor's ring lights while the car has
                 that call, open and close while the doors open and
                 close (DECISIONS 5o-34, 5o-37).
+Car numbers     Brief 26 (the user: "Each elevator gets a Car Number"):
+                Kit.Lifts.Numbers, the passenger cars 1 to 6 (Lift1 to
+                Lift6: the west bank 1 to 3 from the south, the east 4 to
+                6), the service car S; each car state's Number.
 Landings        On every floor whose lobby is built: a call panel per bank
-                (black glass in a brass bezel, an engraved up button over
-                a down one, none up on the top floor or down on the
-                bottom) with a ProximityPrompt ("Call lift"), both rings
-                lit while its bank's call waits there; and an LED
-                display over every door (DECISIONS 5o-35): black glass in
-                a brass bezel, cool white digits for the car's
-                floor and its dotted arrow (marching while the car rides), the
-                floor's Korean and English names below. Each car has the
-                same display inside, over its doors. While a car's doors
+                (black glass in a brass bezel, an up button over a down
+                one, none up on the top floor or down on the bottom, each
+                marked with the lift arrow) with a ProximityPrompt per
+                way ("Call lift", its ObjectText the way; E or gamepad X
+                up, Q or Y down: Kit.Lifts.CallKeys), each way's ring lit
+                while its call waits; over the buttons a small LED window
+                (the displays' black glass and cool white): a row per way
+                the panel offers, its arrow and, once a car is assigned,
+                that car's number in bold (▲ 3; CallPanel.led's
+                numberWeight and numberH), both rows when both ways are
+                called, cleared as the car opens there (the clients read
+                ReplicatedStorage.DalbitLifts.Halls). An LED display over
+                every door (DECISIONS 5o-35): black glass in a brass
+                bezel, cool white: the car's number large at the left
+                with a small 호기, a thin rule, then the car's floor with
+                a small 층 (none after G) and its arrow, the floor's
+                Korean and English names below. While the car is
+                assigned to a call at that floor and coming, the door's
+                number pulses (Kit.Display.CarPulse; steady for a player
+                with reduce motion on). Each car has the same display
+                inside, over its doors. Every lift arrow (the displays,
+                the call buttons and LEDs, the HUD) is one solid
+                triangle with softly rounded corners drawn from GUI
+                frames (Kit.Display.ArrowAspect, ArrowRound): while its
+                car rides it glides its way and fades each ArrowPeriod
+                on the shared clock, and it rests full otherwise or for a
+                player with reduce motion on. While a car's doors
                 open or stand open (Kit.Lifts.InvertStates), its display
                 and the one over its door where it stands fade to the
                 inverted look: a solid cool white field, black digits,
@@ -4008,10 +4101,16 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 and inside each car: dark at rest, it pulses amber
                 (HeldPulse) while the car's DoorHeld attribute is set
                 (DECISIONS 5o-41).
-Dispatch        A hall call (the bank's panel) goes to the bank's
-                cheapest car by its time to the floor; car calls (the
-                HUD) add stops; each car serves the stops ahead in its
-                direction, then reverses; an idle empty car moves unseen.
+Dispatch        A hall call (the bank's panel, up or down) goes to the
+                bank's cheapest car by its time to the floor, or at once
+                to a car of the bank already open there; once assigned it
+                is locked to that car (a second call the same way joins
+                it; no other car opening there clears it) until that car
+                opens there; with every car reserved or kept it waits
+                unassigned. Car calls (the HUD) add stops; each car
+                serves the stops ahead in its direction (a car or hall
+                call its way), then the farthest call against it, then
+                reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
@@ -4033,8 +4132,9 @@ Aboard          A player any part of whom is in the car's Cab, or whose
                 the rider keep and the void net. No jump locks.
 Rider keep      A car whose doors open at the end of a ride with a player
                 still aboard and no car call left keeps them open for
-                them (its strips pulse): no hall call (its assigned ones
-                go to the bank's other cars) and no NPC ticket, until
+                them (its strips pulse; not while it holds a locked hall
+                call: then the player rides on with it): no hall call and
+                no NPC ticket, until
                 they step out, a rider's floor or close request (the car
                 goes on with everyone aboard, as before), or
                 Kit.Lifts.StrandTimeout (20 s) from the opening: then
@@ -4056,11 +4156,11 @@ HUD             A panel ScreenMargin in from the screen's left
                 kit's look, spacing and text (Kit.Display, section 15):
                 black glass with a faint LED edge and rounded corners;
                 the title, the current floor at TitleTextSize and the
-                arrow (a chevron on a stem of round-ended bars), which
-                glides ArrowGlide of its height in the car's direction
-                each ArrowPeriod while it rides, fading in and out, every
-                arrow in step on the shared clock, and rests full
-                otherwise; a pill per floor (its number and its English
+                lift arrow (the rounded triangle, Landings above; faded
+                by a CanvasGroup), which glides ArrowGlide of its height
+                in the car's direction each ArrowPeriod while it rides,
+                fading in and out, every arrow in step on the shared
+                clock, and rests full otherwise or with reduce motion on; a pill per floor (its number and its English
                 name; one column, the highest first), lit while called
                 (its ring RingLit, its labels Primary; the rest a dim
                 ring and Secondary labels); door open and close (a bar
@@ -4086,22 +4186,54 @@ Staff teleport  Staff also reach every floor's lift lobby, just outside
                 or /tp (section 15); never from inside a car.
 Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
+Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
+                SVC_LIFT, its own bank (Lifts.banks: its own dispatch and
+                call panels, no 6a tickets) on Service.Floors, 150 and 151
+                (6b2 adds 181). Its doors: ServiceLiftDoor on 150's north
+                face and 151's west (Core.floor: unlocked, not structural,
+                on a stainless sill through the wall,
+                in a stainless casing; locked cladding on G and 181), and the
+                car's stainless gate in each door wall; both rise into the
+                wall over the door (no room beside them to slide). Inside: a
+                ribbed floor, a bumper rail, a caged light, a stainless panel
+                (150, 151, open, close), a trolley rack (RackSlots 4) and
+                quilted blankets on pegs. A call panel beside each door (150
+                east of it, 151 on the panelling south of it); the staff
+                plate at 151 beside the door, north. The HUD shows the car's
+                own floors (its state's Floors). The stationary ride,
+                streaming, aboard, rider keep and void net as the passenger
+                cars'. Trays: ServiceLift (stand, load, Arrived, unload,
+                rackFree, call): a tray welded to a rack slot rides under the
+                car; load calls the car to its floor when it is not open there.
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
                 already in it (Lifts.board); a party coming in from the
-                street rides up from G, a leaving one rides down to G and
-                the doors hold until no NPC is left in the cab,
-                Kit.Lifts.ExitHold at most; a guest still in the car as
-                they close is set out onto the landing in front of them.
+                street rides up from G and its car stays open until none
+                of its guests is left in it (the ticket's aboard; the
+                reservation's Kit.Lifts.OpenHold at most), a leaving one
+                rides down to G and the doors hold until no NPC is left
+                in the cab, Kit.Lifts.ExitHold at most; a guest still in
+                the car as they close is set out onto the landing in
+                front of them.
                 A leaving party's hold on the doors lasts
                 Kit.Lifts.BoardHold at most, then they close with whoever
-                is aboard and the rest take the next car. A rider's floor or close request ends
+                is aboard and the rest take the next car. Every party
+                leaving one floor the same way joins one call on one bank
+                (its way toward to, else down, up on the lowest floor),
+                and depart waits for that call's locked car only;
+                Lifts.assignedCar(floor, dir) gives that car's number
+                (its door is Lifts.doors' that index) or nil while none
+                is assigned, for the parties' waiting spots (builder5's
+                HouseRules.lobbySpots). A rider's floor or close request ends
                 every NPC hold on its car at once (Dispatch.overrule), so
                 a player never waits on NPCs. Every wait honours its
                 timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
-                lifts.luau, hud.luau, rumble.luau). In Play, one Sonnet run: the ride G, 181,
+                lifts.luau, hud.luau, rumble.luau, service.luau;
+                liftbuild.py and runtime.py: the lifts built and run on
+                the build mock, the service round trip and LiftClient's
+                service doors, HUD floors, numbers, call LEDs and pulse). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
                 console (MOONLIGHT, one player: 151 to G, G to 181, 181 to 150
                 and 150 to 151 all land flush, root Y the floor plus 3.8;
@@ -4763,4 +4895,54 @@ Schedule      This server's own night count, the server's: SkySync's
               the clock, and a jump forward through
               a dusk moves it on, as it does the event nights. The dialog
               adds no server state.
+31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
+-----------------------------------------------------------------------
+The runtime contract every 6b and 6c builder builds against is
+docs/detail-notes/6b/interfaces.md; values are Kit.Food (Grill, Kitchen,
+Models, Menu, Table, Eat), Kit.Grills (the grill names) and Kit.Npc's food
+entries.
+Grills       ServerScriptService.DalbitFood.Tables tags an invisible Part
+             DalbitGrill at each grill table (from its SizzleAt) and reads
+             the trench's sections (Communal_1 to 11, built by Build); each
+             has a GrillKey, a GrillSize (Kit.Food.Grill.Capacity) and its
+             seats. The grill is a shared pure model (ReplicatedStorage.
+             DalbitFood.Grill): each piece's two sides cook by their seconds
+             down (Thin 10 s a side, Thick 40, burnt after CharDelay), the
+             server keeps the pieces' state as attributes on their models
+             under Workspace.DalbitFood/Grills/<key>, and every client colours
+             them (FoodTone over the eight meat Palette entries). NPC diners
+             place, flip and take now and then and sometimes burn one; a
+             passing server may help.
+Setting      While a grill table is sat its empty setting (TableSetting
+             chunks, the trench's SettingOf parts) is hidden, never
+             destroyed, the number plate kept, and the live setting is laid
+             (Setting; builder1's A5) under Workspace.DalbitFood/Settings/
+             <key>. Setting.spot places every delivered item.
+Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
+             prompt or the panel opens MENU (MenuPanel, through HudText).
+             An order goes to the kitchen as tickets (studio/npc/Kitchen):
+             the rail, cooks, the pass, then a server's Carry, two trays a
+             trip; a lower-floor tray rides the service car (ServiceLift:
+             a runner loads it on 151, a lower server unloads it on 150; a
+             ride timer stands in when no car reports). A player's ticket is
+             always ahead of the NPCs'. The panel lists the table's open
+             orders (SENT, COOKING, CHEF'S PLATE, ON ITS WAY).
+House        Service (one job queue) carries Order, Bill, Visit, Cook,
+             Plate, Lift and Carry; a party orders as it sits and is Served
+             when its last tray lands. At server start a party already
+             mid-stay has its meal on the table at once. Staff acting in
+             place carry NpcBusy, a tray in hand NpcCarry (for the walking
+             manners). NPCs play the food one-shots (tongs, scissors, ssam,
+             the first-bite nod, tray set-down, check, lift load and
+             unload).
+Eating       Seated, a click picks up food with chopsticks, a glass or a
+             bottle (FoodClient; Eat on the server owns HeldItem, HeldKind,
+             SipAt and the welded Held model); each click bites or sips; a
+             bottle pours into another diner's glass; R puts it back. The
+             toast (LeftAlt and a click, or T) raises every glass at the
+             table on one cue with one clink at the centre (Toast);
+             ToastDone fires for 6c.
+Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
+             served ticket and a bite), GiftDelivered, ToastDone, EatCall
+             (the command bar's bridge to Eat in Play).
 ]==]
