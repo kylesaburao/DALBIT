@@ -2907,6 +2907,16 @@ Exception       The user's (2026-10-30), for this ceiling only: tiles in
                 many colours, Neon at night only (matte by day), against
                 section 1's no-neon and section 9's one-warm-colour rules.
                 Nowhere else.
+Image           v4 (the user's choice): Geumgang jeondo's medallion
+                painted straight onto the soffit, not anamorphically
+                stretched. It reads upright from the observation deck: the
+                painting's top (the far peaks, the sky, the moon at plan
+                about (60, 198)) is west, overhead the deck, its bottom
+                (the stream's mouth, the pavilion clearing, the red seal)
+                east, north on the left and south on the right. 1-stud
+                tiles (7,685 after the seam grid), about 43 % bare paper,
+                the seams faint, the paper darkened Kit.SkyArt.Seam.
+                Decisions: DECISIONS 5g-a to 5g-m.
 Plan            studio/context/skyceiling_plan.py paints the 1-stud grid
                 (palette Kit.SkyArt), prints its checks (tone steps, the
                 cut-outs, the paper share, the export's cover) and writes
@@ -2951,10 +2961,10 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 on. At WakeAt's dawn mirror it sleeps back, to the day
                 colours and SmoothPlastic as the ramp ends. Neon at the
                 full colour blows the ceiling out to white (b2's Play
-                look), so every night colour is times NightScale 0.5, the
-                emissive calibration (0.35 too dim, 0.7 too hot), and the
-                moon's times MoonScale 0.8, the brightest (its halo keeps
-                NightScale, so the disc stands out). The night paper drifts
+                look), so every night colour is times NightScale, the
+                emissive calibration (its value and why: Kit.SkyArt),
+                and the moon's times MoonScale, the brightest tile (its halo
+                keeps NightScale, so the disc stands out). The night paper drifts
                 on the clock, Dusk to Deep at midnight to Predawn, times
                 NightGain (each channel clamped); the inks are K over it,
                 the indigo keeps its day ratio to it, the ochre and the
