@@ -423,7 +423,7 @@ local function goDance(npc)
 	end
 	local spots = npc.area.spots
 	local why, out = nil, false
-	for _ = 1, C.TargetTries do
+	for try = 1, C.TargetTries do
 		local i = freeSpot(npc)
 		if not i then
 			break
@@ -435,7 +435,7 @@ local function goDance(npc)
 			return true
 		end
 		release(npc)
-		if why == "NoPath" and not out then
+		if why == "NoPath" and not out and try < C.TargetTries then
 			out = true
 			local p = NpcWalk.roomNear(npc)
 			if p then
