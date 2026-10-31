@@ -31,6 +31,12 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
 local function show(v): string
 	if type(v) ~= "table" then
 		return tostring(v)
@@ -154,6 +160,22 @@ test("freeTables: an NPC-held, booked, player-held, occupied or disabled seat, o
 	same(HostRules.fits(t, 2), { "F" })
 end)
 
+test("freeTables: a room the request's own member booked counts as free for them, and comes first", function()
+	-- K's booking holds R (a 6-top: 2 spare for 4) and X books S; T is a free 4-top (0 spare)
+	local mine, theirs = HostRules.hold("Book", { room = "North1", booker = "K" }), HostRules.hold("Book", { booker = "X" })
+	local t = {
+		{ key = "R", seats = seats(6, { [1] = { owner = mine }, [2] = { owner = mine } }) },
+		{ key = "S", seats = seats(4, { [1] = { owner = theirs } }) },
+		{ key = "T", seats = seats(4) },
+	}
+	same(HostRules.fits(t, 4, { "J", "K" }), { "R", "T" }, "K's party: K's room first though it has more spare seats")
+	same(HostRules.fits(t, 4, { "J" }), { "T" }, "without K: R is booked")
+	same(HostRules.fits(t, 4), { "T" }, "no members: R is booked")
+	-- an NPC party's or another hold's seat in the booker's room still takes the table out
+	t[1].seats[3].owner = { party = true }
+	same(HostRules.fits(t, 4, { "K" }), { "T" }, "an NPC party sits in K's room")
+end)
+
 -- ---------------------------------------------------------------- the lead
 test("lead: a table within LeadRise of the desk's height is led; one a floor down (20 studs) is sent", function()
 	eq(HostRules.leads(20, 20.6, CFG), true, "same floor, a seat's height over the floor")
@@ -177,10 +199,24 @@ test("hold: a member's place at the table marks it arrived; it lasts while any m
 	local h = holdOf({ "A", "B" }, 0)
 	eq(HostRules.holdStep(h, { A = { present = true, place = "K" }, B = { present = true } }, 10, CFG), nil, "A sat")
 	eq(h.arrived, true, "arrived")
-	-- long past ArriveTimeout, A still has their place (dining or away within Kit.Food.Place.Hold): held
+	-- long past ArriveTimeout (120 after 0), A still has their place (dining or away within Kit.Food.Place.Hold): held;
+	-- B, never seated, has run out of time and drops out
 	eq(HostRules.holdStep(h, { A = { present = true, place = "K" }, B = { present = true } }, 900, CFG), nil, "dining")
-	-- A paid the check (place gone) and B never sat: the places ended
-	eq(HostRules.holdStep(h, { A = { present = true }, B = { present = true } }, 901, CFG), "done", "places ended")
+	same(h.members, { "A" }, "B dropped at the wait's end")
+	-- A paid the check (place gone): A finished, nobody left, someone sat: done
+	eq(HostRules.holdStep(h, { A = { present = true } }, 901, CFG), "done", "places ended")
+end)
+
+test("hold: each member alone; one who pays drops out while another still walking keeps the table", function()
+	local h = holdOf({ "A", "B" }, 0)
+	-- at 10 A sits, B is on the way
+	eq(HostRules.holdStep(h, { A = { present = true, place = "K" }, B = { present = true } }, 10, CFG), nil, "A sat")
+	-- at 20 A has paid (place gone after sitting): A is finished and drops out alone; B, within ArriveTimeout, keeps it
+	eq(HostRules.holdStep(h, { A = { present = true }, B = { present = true } }, 20, CFG), nil, "B still coming")
+	same(h.members, { "B" }, "A dropped, B kept")
+	-- at 30 B sits; at 40 B's place has ended: every seated member finished, nobody on the way: done
+	eq(HostRules.holdStep(h, { B = { present = true, place = "K" } }, 30, CFG), nil, "B sat")
+	eq(HostRules.holdStep(h, { B = { present = true } }, 40, CFG), "done", "B finished")
 end)
 
 test("hold: a member who leaves the server or takes a place at another table drops out; none left ends it", function()
@@ -200,6 +236,44 @@ test("handover: with no picker every pending request goes to the NPC host in ord
 	local got = HostRules.handover(pending, nil)
 	eq(#got, 3, "all three")
 	eq(#pending, 3, "a copy")
+end)
+
+test("expiry: requests past RequestTimeout are listed to drop whether or not a picker is set", function()
+	-- at 200: request 1 (at 10) has waited 190 > 180; request 2 (at 100) 100
+	local pending = { { id = 1, at = 10 }, { id = 2, at = 100 } }
+	local gone = HostRules.expiredOf(pending, 200, CFG)
+	eq(#gone, 1, "one")
+	eq(gone[1].id, 1, "the old one")
+	-- expiredOf ignores the picker (a picker set hands nothing over, but the old request still goes)
+	same(HostRules.handover(pending, function() end), {}, "nothing handed over")
+end)
+
+test("throttle: per action, so BOOK then RELEASE inside the gap both go; the same action twice does not", function()
+	local last = {}
+	eq(HostRules.throttled(last, "book", 10, 0.5), false, "BOOK")
+	eq(HostRules.throttled(last, "release", 10.1, 0.5), false, "RELEASE right after")
+	eq(HostRules.throttled(last, "release", 10.3, 0.5), true, "RELEASE again within 0.5")
+	eq(HostRules.throttled(last, "release", 10.6, 0.5), false, "RELEASE 0.5 after the last taken")
+end)
+
+test("invites: one pending per invitee, the newest replacing; none to a player already at the table", function()
+	local inv = {}
+	same(HostRules.addInvite(inv, 1, { from = "A", to = "C" }), {}, "first")
+	same(HostRules.addInvite(inv, 2, { from = "B", to = "D" }), {}, "another invitee")
+	same(HostRules.addInvite(inv, 3, { from = "B", to = "C" }), { 1 }, "C's newer invite replaces 1")
+	eq(inv[1], nil, "1 dropped")
+	eq(inv[3].from, "B", "3 kept")
+	eq(inv[2].to, "D", "D's untouched")
+	eq(HostRules.inviteRefusal("K", "K"), "There", "their place is at that table")
+	eq(HostRules.inviteRefusal("Other", "K"), nil, "at another table")
+	eq(HostRules.inviteRefusal(nil, "K"), nil, "no place")
+end)
+
+test("accept: refused while waiting or held for, or with a place, so one hold leads each player", function()
+	eq(HostRules.acceptRefusal(true, nil), "Busy", "busy")
+	eq(HostRules.acceptRefusal(false, "K"), "Place", "a place somewhere")
+	eq(HostRules.acceptRefusal(true, "K"), "Busy", "busy first")
+	eq(HostRules.acceptRefusal(false, nil), nil, "free to join")
 end)
 
 test("requests expire past RequestTimeout; invites wait InviteGap", function()
@@ -240,6 +314,10 @@ test("door plate: a name that fits keeps the line; a wider one shrinks to fit; p
 	same({ HostRules.plateLine(120, 100, 12, 9) }, { 10, false }, "shrunk")
 	-- 200 wide at 12: 6 would fit but the minimum is 9, 150 wide at 9: cut
 	same({ HostRules.plateLine(200, 100, 12, 9) }, { 9, true }, "cut")
+	-- whole px: 130 wide at 12 shrinks to 12 * 100 / 130 = 9.23, floored to 9 (117 wide at 9 * 130 / 12 = 97.5):
+	-- not cut; a fractional line that fits is floored too (12.6 -> 12)
+	same({ HostRules.plateLine(130, 100, 12, 9) }, { 9, false }, "floored")
+	same({ HostRules.plateLine(90, 100, 12.6, 9) }, { 12, false }, "line floored")
 end)
 
 -- ---------------------------------------------------------------- the NPC side and the Sit prompts
@@ -258,15 +336,21 @@ test("NPC side: a player-held table is taken (free 0) and no NPC party's, so Sea
 	local isParty = function(owner)
 		return owner.party == true
 	end
+	local pick = { NextInteger = function(_, lo)
+		return lo
+	end }
+	-- the control: all three free, an NPC party of 2 is given a table (3 - 1 = 2 free stay, the floor)
+	local v = SeatGroups.view(groups, {}, isParty, CFG)
+	truthy(Seating.choose(v, "Hwa", 2, CFG, pick) ~= nil, "all free: a table for the NPC party")
 	local hold = HostRules.hold("Party", {})
 	for _, s in a do
 		Claims.claim(s, hold)
 	end
-	local v = SeatGroups.view(groups, {}, isParty, CFG)
+	v = SeatGroups.view(groups, {}, isParty, CFG)
 	eq(v[1].free, 0, "A's seats held")
 	eq(v[1].npc, false, "not an NPC party's")
 	-- A held: 2 free tables left, and taking one would leave 1 < 2: no NPC party is seated in the zone
-	eq(Seating.choose(v, "Hwa", 2, CFG, { NextInteger = function(_, lo) return lo end }), nil, "NPC parties keep out")
+	eq(Seating.choose(v, "Hwa", 2, CFG, pick), nil, "NPC parties keep out")
 	-- the held table counts as a taken table for the reserve, as a sat one does: with an NPC party at B the zone has
 	-- one free table (C) for a floor of 2, so one NPC party is asked to leave (Seating.evictions)
 	local party = { party = true }
@@ -282,9 +366,22 @@ test("Sit prompts: a player hold leaves the seat's Sit shown to everyone; an NPC
 	Claims.claim(t, { party = true })
 	eq(SeatPrompt.shown(s, HostRules.isPlayerHold), true, "booked: shown")
 	eq(SeatPrompt.shown(t, HostRules.isPlayerHold), false, "an NPC party's: hidden")
-	eq(SeatPrompt.shown(s), false, "without the predicate any owner hides it (as before)")
+	eq(SeatPrompt.shown(s), false, "without the predicate any owner hides it")
 	s.Occupant = {}
 	eq(SeatPrompt.shown(s, HostRules.isPlayerHold), false, "sat on: hidden")
+end)
+
+test("bench slide: a player hold on the way or at the end lets the slide pass; an NPC's claim or a sitter stops it", function()
+	local me = {}
+	local a, b, c = seat(), seat(), seat()
+	Claims.claim(b, HostRules.hold("Party", {}))
+	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), true, "over a held seat")
+	eq(SeatPrompt.pathFree({ a, b, c }, me), false, "without the predicate any claim stops it")
+	Claims.claim(c, { party = true })
+	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "onto an NPC party's seat")
+	Claims.release(c)
+	a.Occupant = {}
+	eq(SeatPrompt.pathFree({ a, b, c }, me, HostRules.isPlayerHold), false, "someone sits on the way")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

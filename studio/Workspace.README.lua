@@ -2585,20 +2585,27 @@ like ECLIPSE LIFE's, not building geometry.
         leads them to (to the first seat's approach, LeadPause there, back
         to its post; no bow while away), one on the other floor they walk
         to; either way their clients mark it YOUR TABLE until their place
-        is there. A request waits RequestTimeout (180 s) for a table. The
-        hold ends when the party's places there end (the check, the
-        place's hold away, another table), when they all left, or after
-        ArriveTimeout (120 s) with nobody seated. While a picker is set
+        is there. A request waits RequestTimeout (180 s) for a table, then
+        is dropped (a player host's picker or not). The hold judges each
+        member alone: one who left, sat elsewhere, finished their place
+        there (the check, the place's hold away) or never sat within
+        ArriveTimeout (120 s) drops out; it ends when nobody is left, so a
+        member still walking keeps the table after another paid. A party
+        that includes a room's booker may be led to that room. While a picker is set
         requests wait for the player host's tablet; setPicker(nil) hands
         them all to the NPC host. The desk tablet's prompt opens
         HostDesk.openHost for a player host (HostDesk.isHost), else the
         DESK panel.
+        A bench slide passes over or onto player-held seats too.
         JOIN MY TABLE: the MENU panel's JOIN chip (beside CHECK at grill
         and trench tables, while ReplicatedStorage.DalbitFood.PartyClient
         exists) calls PartyClient.openJoin(): a bottom-centre card of the
         other players in the server and CANCEL; a pick invites them (one
         invite every InviteGap). The invitee's card reads "KYLE INVITES
-        YOU TO TABLE 12" with JOIN and NOT NOW (NOT NOW after 10 s). JOIN,
+        YOU TO TABLE 12" with JOIN and NOT NOW (NOT NOW after 10 s),
+        standing over PlaceClient's switch card; one pending invite each,
+        the newest replacing, none to a player already at the table. JOIN
+        (refused while waiting or held for, or with a place anywhere),
         while the inviter still sits there, holds a free chair of the
         table for them, counts the table as theirs, marks it YOUR SEAT on
         their client, and the host leads them when they stand at the desk.

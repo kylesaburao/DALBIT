@@ -2601,39 +2601,44 @@ end
 
 -- the host's lead (brief 29, HostDesk): asked to lead a party or an invitee to a seat on its floor, the host walks to
 -- the seat's approach and stands there LeadPause, then walks back to its post (set onto it when no walk gets there),
--- facing the greeting spot again, one lead at a time; no host, or one already leading, sends instead (false)
-require(DalbitNpcs:WaitForChild("HostDesk")).setLeader(function(seat)
-	local npc = host.npc
-	if not npc or host.leading or not npc.model.Parent then
-		return false
-	end
-	host.leading = true
-	task.spawn(function()
-		local r = { name = "Host", npc = npc }
-		local fine, err = pcall(function()
-			hold(npc, false)
-			local points = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
-			for k = 1, math.min(#points, C.TargetTries) do
-				if go(r, points[k], C.SitReach) then
-					break
+-- facing the greeting spot again, one lead at a time; no host, or one already leading, sends instead (false). A host
+-- desk that fails to load is warned about and the house runs on without the lead
+xpcall(function()
+	require(DalbitNpcs:WaitForChild("HostDesk")).setLeader(function(seat)
+		local npc = host.npc
+		if not npc or host.leading or not npc.model.Parent then
+			return false
+		end
+		host.leading = true
+		task.spawn(function()
+			local r = { name = "Host", npc = npc }
+			local fine, err = pcall(function()
+				hold(npc, false)
+				local points = SeatGroups.approaches(seat, cfg, NpcWalk.approaches)
+				for k = 1, math.min(#points, C.TargetTries) do
+					if go(r, points[k], C.SitReach) then
+						break
+					end
 				end
+				task.wait(Kit.Party.LeadPause)
+				if not go(r, hostPost.at, C.SpotReach) then
+					setOnto(r, hostPost.at, hostPost.face, "no walk back", "Post")
+				end
+				face(r, hostPost.face)
+			end)
+			if not fine then
+				warn("Life: the host's lead: " .. tostring(err))
 			end
-			task.wait(Kit.Party.LeadPause)
-			if not go(r, hostPost.at, C.SpotReach) then
-				setOnto(r, hostPost.at, hostPost.face, "no walk back", "Post")
+			if npc.model.Parent then
+				hold(npc, true)
+				animate(npc)
 			end
-			face(r, hostPost.face)
+			host.leading = false
 		end)
-		if not fine then
-			warn("Life: the host's lead: " .. tostring(err))
-		end
-		if npc.model.Parent then
-			hold(npc, true)
-			animate(npc)
-		end
-		host.leading = false
+		return true
 	end)
-	return true
+end, function(err)
+	warn("Life: the host desk's lead: " .. tostring(err))
 end)
 
 -- ---------------------------------------------------------------- visits and walla

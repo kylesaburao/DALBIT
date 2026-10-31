@@ -9844,8 +9844,9 @@ Kit.Detail.TEA_CUP_IN = 0.6           -- a cup in from the soban's edge before i
 -- PartyClient (the MENU panel's JOIN chip). A table held for players (a party on its way, an invitee, a booking) is held
 -- in Claims by an owner HostRules marks as a player hold: NPC parties skip it (SeatGroups.view counts the seat taken)
 -- while every player's Sit prompt still shows on it (SeatPrompt.shown), so anyone may still sit there.
--- a door plate's readable minimum line for a long name: three quarters of the plates' SIGN_LINE (the user accepted
--- the share, DECISIONS b29-plates-4); the plates' build on 33-builder1 adds the same value
+-- a door plate's readable minimum line for a long name (one line, shrunk to this, then cut): three quarters of the
+-- plates' SIGN_LINE, still read from the corridor (the user accepted the share, DECISIONS b29-plates-4); the one source
+-- the plates' build and HostDesk read
 Kit.Detail.DOOR_PLATE_MIN_LINE = 0.75 * Kit.Detail.SIGN_LINE
 Kit.Party = {
 	Tick = 0.5,                 -- seconds between HostDesk's passes (who is at the desk, the requests, the holds)
@@ -9902,6 +9903,10 @@ Kit.Party = {
 	JoinText = "JOIN",
 	NotNowText = "NOT NOW",
 	CardTimeout = Kit.Food.Place.CardTimeout, -- seconds the card waits: as the switch card, then NOT NOW
+	-- px at ReferenceHeight from the screen's bottom to the invitee's card: over PlaceClient's switch card (CardBottom,
+	-- one card of a line and a chip row tall) and a SectionGap, so the two never overlap; the picker keeps CardBottom
+	InviteBottom = Kit.Food.Place.CardBottom + 2 * Kit.Display.PanelPadding + Kit.Display.LabelHeight
+		+ Kit.Display.SectionGap + Kit.Display.ChipHeight + Kit.Display.SectionGap,
 	InviteGap = 5,              -- seconds between one player's invites: a press per invite, never a spam of cards
 	-- the remote: ReplicatedStorage.DalbitFood.<Kit.Food.Eat.RemotesName>.<Remote>; client to server ("table"),
 	-- ("book", room), ("release"), ("invite", userId), ("join", id), ("decline", id); server to client ("desk"),
@@ -9928,8 +9933,7 @@ Kit.Party = {
 	GlowParts = { ScreenFabric = true, LeafFabric = true },
 	GlowLight = "CaseGlow",     -- Kit.Light's: a short, shadowless warm glow (Kit.LightColor), no new light value
 	GlowName = "BookedGlow",
-	-- the brass door plates (Build parts on branch 33-builder1, held for a later turn; north room 4 has one per doorway):
-	-- every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
+	-- the brass door plates (Build parts; north room 4 has one per doorway): every part tagged Tag with the attribute RoomAttribute naming its room's id gets the booker's name on a
 	-- SurfaceGui on its face toward the corridor, one line in LabelFont in the signs' dark-stone lettering, Margin in
 	-- from every edge, Line high; a name too wide shrinks to MinLine, then is cut, with no ellipsis (DECISIONS
 	-- b29-plates-4, the user); none while free

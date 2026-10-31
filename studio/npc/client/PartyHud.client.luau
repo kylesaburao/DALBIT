@@ -10,9 +10,9 @@
 --   the JOIN picker (PartyClient.openJoin, the MENU panel's JOIN chip): a card at the bottom centre (the switch card's
 --     place) titled INVITE TO YOUR TABLE, a chip per other player in the server (PickerRows show, the rest scroll; NO
 --     ONE ELSE IS HERE when alone) and CANCEL; a name sends ("invite", userId) and closes it; openJoin again closes it;
---   the invitee's card: the server's ("invite", id, words) shows the words with JOIN (lit) and NOT NOW in the same
---     place; JOIN sends ("join", id), NOT NOW (or CardTimeout with no choice) ("decline", id). It takes the place of
---     the picker.
+--   the invitee's card: the server's ("invite", id, words) shows the words with JOIN (lit) and NOT NOW; JOIN sends
+--     ("join", id), NOT NOW (or CardTimeout with no choice) ("decline", id). It replaces the picker and stands
+--     InviteBottom up, over PlaceClient's switch card, so the two never overlap.
 -- Values: Kit.Party, Kit.Food.Place (the label's and the card's look), Kit.Display.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.PartyHud. Mirror of studio/npc/client/PartyHud.client.luau
 -- in the project folder.
@@ -209,11 +209,12 @@ pad(card, D.PanelPadding, D.PanelPadding)
 list(card, false, D.SectionGap)
 gui.Parent = player:WaitForChild("PlayerGui")
 
+local bottom = PL.CardBottom -- the picker's; the invitee's card stands higher (InviteBottom), clear of the switch card
 local function placeCard()
 	local camera = workspace.CurrentCamera
 	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else D.ReferenceHeight, D)
 	cardScale.Scale = s
-	card.Position = UDim2.new(0.5, 0, 1, -PL.CardBottom * s)
+	card.Position = UDim2.new(0.5, 0, 1, -bottom * s)
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCard)
 
@@ -239,6 +240,7 @@ local function heading(text: string, width: number)
 	t.TextXAlignment = Enum.TextXAlignment.Center
 end
 local function show(kind: string, id: number?, inner: number, contentH: number)
+	bottom = if kind == "Invite" then P.InviteBottom else PL.CardBottom
 	card.Size = UDim2.fromOffset(inner + 2 * D.PanelPadding, 2 * D.PanelPadding + contentH)
 	placeCard()
 	card.Visible = true

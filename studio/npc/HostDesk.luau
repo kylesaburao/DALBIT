@@ -7,9 +7,11 @@
 --   HostDesk.request(players) -> id      -- a party asks for a table (players: a list, the asker first); fires Changed
 --   HostDesk.pending()                    -- { { id, players, party, size, at } } in arrival order; party is the first
 --                                         -- player's DisplayName, size #players, at the os.clock() it was asked
---   HostDesk.freeTables(size)             -- the grill keys a party of size can take now: every seat unoccupied and
+--   HostDesk.freeTables(size, members?)   -- the grill keys a party of size can take now: every seat unoccupied and
 --                                         -- unclaimed (no NPC party, player hold or booking), no player's place held
---                                         -- there, at least size seats; fewest spare seats first (HostRules.fits)
+--                                         -- there, at least size seats; fewest spare seats first (HostRules.fits). With
+--                                         -- members (a request's players), a room booked by one of them counts as free
+--                                         -- for them and comes first
 --   HostDesk.assign(id, key) -> true | false, reason -- holds the table through Claims (a player hold), counts each
 --                                         -- member there (Setting.lead, the LedAttribute) and leads them (the NPC host,
 --                                         -- when the table is on its floor and it is free to walk) or sends them (each
@@ -35,16 +37,22 @@
 -- FriendRetry) who reached the desk within Window of each other. Each member of a group gets OfferAttribute = the
 -- group's size, so their client shows TABLE FOR N at the desk (PartyHud); the press sends ("table") and the server asks
 -- for that group as it stands, the presser first. The members wait (WaitAttribute) until a table is held, or until
--- RequestTimeout drops the request.
+-- RequestTimeout drops the request (whether or not a picker is set: dropped, never assigned).
 -- With no picker the NPC host serves each request at once and every Tick after (HostRules.handover): the first of
--- freeTables(size), else it keeps waiting.
--- A hold (HostRules.holdStep) ends when its members' places there end, when they all left or sat elsewhere, or after
--- ArriveTimeout with nobody seated: its claims go, Setting.lead and LedAttribute clear, the clients drop the marker.
+-- freeTables(size, its players), else it keeps waiting; a room one of them booked counts as free for them and comes
+-- first.
+-- A hold (HostRules.holdStep) judges each member alone: one who left, sat elsewhere, finished their place there (paid,
+-- or away past Kit.Food.Place.Hold) or never sat within ArriveTimeout drops out, and is no longer led or busy; the hold
+-- ends when no member is left: its claims go and the clients drop the marker.
 -- JOIN MY TABLE: a seated player at a grill or trench table invites a named player (PartyClient's picker sends
 -- ("invite", userId); one every InviteGap); the invitee's card (PartyHud) shows "<NAME> INVITES YOU TO TABLE 12" with
--- JOIN and NOT NOW for CardTimeout. JOIN, while the inviter still sits there: a free chair of the table (unoccupied,
+-- JOIN and NOT NOW for CardTimeout; an invitee has one pending invite (a newer one replaces it), and a player whose
+-- place is already at that table is not invited. JOIN, refused while the invitee is waiting or held for ("Busy") or
+-- has a place at any table ("Place"), and while the inviter still sits there: a free chair of the table (unoccupied,
 -- enabled, unclaimed or held for players) is held for them by a Join hold (claimed when it was free), the table counts
 -- as theirs (Setting.lead), their client marks the seat, and the host leads them when they are at the desk.
+-- Messages are throttled per player and action (Tick). Each pass runs its phases (holds first, the desk, the offers, the
+-- requests, the invites, the rooms) each in its own pcall, so one failing phase never stops the others.
 -- Private rooms (decision 33; Kit.Party.Rooms): the DESK panel (DeskPanel) books one room per player (HostRules.book),
 -- only from the desk; the booking holds every seat of the room's grill tables (those whose grill stands in the room's
 -- plan rect on the lower floor) through Claims with a Book owner, taking each seat a party or another hold frees after
@@ -105,7 +113,7 @@ local groupOf: { [Player]: { Player } } = {} -- each offered player's group at t
 local friendsCache: { [string]: { value: boolean, at: number, asking: boolean? } } = {}
 local invites: { [number]: { from: Player, to: Player, key: string, at: number } } = {}
 local lastInvite: { [Player]: number } = {}
-local lastMessage: { [Player]: number } = {}
+local lastMessage: { [Player]: { [any]: number } } = {} -- each player's last message per action
 local bookings: { [string]: Player } = {} -- room id -> its booker
 local bookOwner: { [string]: any } = {} -- room id -> its Claims owner
 local bookedSeat: { [any]: string } = {} -- a booked room's seat -> its room id
@@ -233,7 +241,7 @@ local function tableKeys(): { string }
 	return out
 end
 
-function HostDesk.freeTables(size: number): { string }
+function HostDesk.freeTables(size: number, members: { Player }?): { string }
 	local m, list = M(), {}
 	for _, key in tableKeys() do
 		local seats = {}
@@ -242,7 +250,7 @@ function HostDesk.freeTables(size: number): { string }
 		end
 		table.insert(list, { key = key, seats = seats, held = m.Setting.held(key) })
 	end
-	return HostRules.fits(list, size)
+	return HostRules.fits(list, size, members)
 end
 
 -- the plan point (x, y) of a world position
@@ -349,14 +357,14 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 	if not r then
 		return false, "NoRequest"
 	end
-	if not table.find(HostDesk.freeTables(r.size), key) then
+	if not table.find(HostDesk.freeTables(r.size, r.players), key) then
 		return false, "NotFree"
 	end
 	local m = M()
 	local owner = HostRules.hold("Party", { id = id, key = key })
 	local seats = m.Tables.seatsOf(key)
 	for _, seat in seats do
-		Claims.claim(seat, owner)
+		Claims.claim(seat, owner) -- a seat the party's own booking holds stays the booking's
 	end
 	local i = table.find(pending, r)
 	if i then
@@ -379,19 +387,17 @@ function HostDesk.assign(id: number, key: string): (boolean, string?)
 	return true, nil
 end
 
--- the NPC host's turn: with no picker, each pending request takes the best free table there is (in arrival order), an
--- expired one is dropped
+-- the NPC host's turn: an expired request is dropped (picker or not: dropped only, never assigned); then, with no
+-- picker, each pending request takes the best free table there is, in arrival order
 local function serve()
-	local now = os.clock()
+	for _, r in HostRules.expiredOf(pending, os.clock(), P) do
+		dropRequest(r)
+		changed()
+	end
 	for _, r in HostRules.handover(pending, picker) do
-		if HostRules.expired(r, now, P) then
-			dropRequest(r)
-			changed()
-		else
-			local key = HostDesk.freeTables(r.size)[1]
-			if key then
-				HostDesk.assign(r.id, key)
-			end
+		local key = HostDesk.freeTables(r.size, r.players)[1]
+		if key then
+			HostDesk.assign(r.id, key)
 		end
 	end
 end
@@ -465,12 +471,17 @@ function HostDesk.invite(from: Player, to: Player): (number?, string?)
 	if not key then
 		return nil, "NotSeated"
 	end
+	local refusal = HostRules.inviteRefusal((M().Setting.placeOf(to)), key)
+	if refusal then
+		return nil, refusal
+	end
 	if not HostRules.mayInvite(lastInvite[from], now, P) then
 		return nil, "TooSoon"
 	end
 	lastInvite[from] = now
 	nextId += 1
-	invites[nextId] = { from = from, to = to, key = key, at = now }
+	-- the invitee's one pending invite: a newer one replaces it (its card's answer finds none)
+	HostRules.addInvite(invites, nextId, { from = from, to = to, key = key, at = now })
 	send(to, "invite", nextId, string.format(P.InviteFormat, from.DisplayName, tableWords(from)))
 	return nextId, nil
 end
@@ -493,8 +504,10 @@ function HostDesk.accept(player: Player, id: number): (boolean, string?)
 	if not (present(inv.from) and fromSeat and m.Tables.grillKeyOf(fromSeat) == inv.key) then
 		return false, "Gone"
 	end
-	if m.Setting.placeOf(player) == inv.key then
-		return false, "There"
+	-- one hold each: a player already waiting or held for, or with a place, keeps theirs
+	local refusal = HostRules.acceptRefusal(busy[player] == true, (m.Setting.placeOf(player)))
+	if refusal then
+		return false, refusal
 	end
 	local chair = nil
 	for _, seat in m.Tables.seatsOf(inv.key) do
@@ -617,7 +630,9 @@ local function relook(id: string)
 	end
 	unlook(id)
 	local room = roomById[id]
+	-- recorded before anything is made, so whatever is made is destroyed on release even if a step fails
 	local added = {}
+	looks[id] = { added = added, building = b }
 	local screens = b and b:FindFirstChild(room.screens, true)
 	if screens then
 		local dir = outOf(room)
@@ -631,10 +646,14 @@ local function relook(id: string)
 	end
 	for _, plate in CollectionService:GetTagged(P.Plate.Tag) do
 		if plate:IsA("BasePart") and plate:IsDescendantOf(workspace) and plate:GetAttribute(P.Plate.RoomAttribute) == id then
-			table.insert(added, plateText(plate, room, booker.DisplayName))
+			local ok, gui = pcall(plateText, plate, room, booker.DisplayName)
+			if ok then
+				table.insert(added, gui)
+			else
+				warn("HostDesk: the plate " .. plate:GetFullName() .. ": " .. tostring(gui))
+			end
 		end
 	end
-	looks[id] = { added = added, building = b }
 end
 
 local function publishRoom(id: string)
@@ -647,11 +666,11 @@ end
 
 -- every seat of a booked room's tables held by its booking, those free now (the rest as they free)
 local function holdRoom(id: string)
+	local m = M() -- first: it may wait for the food scripts, and the booking may end meanwhile
 	local owner = bookOwner[id]
 	if not owner then
 		return
 	end
-	local m = M()
 	for _, key in roomTables(roomById[id]) do
 		for _, seat in m.Tables.seatsOf(key) do
 			bookedSeat[seat] = id
@@ -678,7 +697,7 @@ function HostDesk.book(player: Player, id: string): (boolean, string?)
 	if not ok then
 		return false, why
 	end
-	bookOwner[id] = HostRules.hold("Book", { room = id })
+	bookOwner[id] = HostRules.hold("Book", { room = id, booker = player })
 	holdRoom(id)
 	relook(id)
 	publishRoom(id)
@@ -778,10 +797,8 @@ local function stepHolds(now: number)
 	end
 end
 
-local function pass()
-	local now = os.clock()
-	refreshDesk()
-	offers(now)
+-- the requests whose players all left go
+local function prunePending()
 	for _, r in table.clone(pending) do
 		local kept = {}
 		for _, player in r.players do
@@ -795,11 +812,20 @@ local function pass()
 			changed()
 		end
 	end
-	serve()
-	stepHolds(now)
+end
+
+local function stepInvites(now: number)
 	for id, inv in invites do
 		if now - inv.at > P.CardTimeout + P.Tick then
 			invites[id] = nil
+		end
+	end
+end
+
+local function stepRooms()
+	for seat in bookedSeat do
+		if not seat:IsDescendantOf(workspace) then
+			bookedSeat[seat] = nil
 		end
 	end
 	for id in bookings do
@@ -808,13 +834,34 @@ local function pass()
 	end
 end
 
+-- each phase alone, the holds first, so one failing phase never keeps holds from ending
+local PHASES = {
+	{ "holds", stepHolds },
+	{ "desk", refreshDesk },
+	{ "offers", offers },
+	{ "requests", function()
+		prunePending()
+		serve()
+	end },
+	{ "invites", stepInvites },
+	{ "rooms", stepRooms },
+}
+local function pass()
+	local now = os.clock()
+	for _, phase in PHASES do
+		local ok, err = pcall(phase[2], now)
+		if not ok then
+			warn("HostDesk: " .. phase[1] .. ": " .. tostring(err))
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- the remote
 local function onMessage(player: Player, action: any, arg: any)
-	local now = os.clock()
-	if lastMessage[player] and now - lastMessage[player] < P.Tick then
+	lastMessage[player] = lastMessage[player] or {}
+	if HostRules.throttled(lastMessage[player], action, os.clock(), P.Tick) then
 		return
 	end
-	lastMessage[player] = now
 	if action == "table" then
 		local g = groupOf[player]
 		if g and not busy[player] then
@@ -1009,13 +1056,21 @@ function HostDesk.start()
 			end)
 		end
 	end)
-	-- a door plate built while its room is booked gets the name
-	CollectionService:GetInstanceAddedSignal(P.Plate.Tag):Connect(function(plate)
-		local id = plate:GetAttribute(P.Plate.RoomAttribute)
-		if type(id) == "string" and looks[id] then
-			looks[id].building = nil -- made again at the next pass, with the new plate
+	-- a door plate built, or given another room, while a room is booked: the booked rooms' looks are made again at the
+	-- next pass, with the plates as they stand
+	local function replate()
+		for _, look in looks do
+			look.building = nil
 		end
-	end)
+	end
+	local function watchPlate(plate: Instance)
+		plate:GetAttributeChangedSignal(P.Plate.RoomAttribute):Connect(replate)
+		replate()
+	end
+	CollectionService:GetInstanceAddedSignal(P.Plate.Tag):Connect(watchPlate)
+	for _, plate in CollectionService:GetTagged(P.Plate.Tag) do
+		watchPlate(plate)
+	end
 	Players.PlayerRemoving:Connect(function(player)
 		HostDesk.release(player)
 		reached[player], groupOf[player], lastInvite[player], lastMessage[player] = nil, nil, nil, nil
