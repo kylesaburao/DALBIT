@@ -5447,49 +5447,27 @@ Kit.Lifts = {
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
 	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
-	-- while the player's character is in a car; its look is the house UI kit's (Kit.Display), its sizes these, shares
-	-- of the usable screen (the ScreenGui's size, below Roblox's topbar inset), so it scales on every screen. S is the
-	-- usable height in px.
-	-- A floor button is U x (1 - 2 Pad) x the panel's height share x S px tall, where
-	--   U = (1 - (R - 1) Gap) / (TitleRows + floorRows + 1) is a row's share of the panel's inside height,
-	--   floorRows = ceil(floors / columns) and R = floorRows + 2 rows (title, floors, doors).
-	-- With 4 floors and Pad 0.04, Gap 0.02, TitleRows 2:
-	--   desktop, one column: floorRows 4, R 6, U = 0.9 / 7 = 0.1286: a button is 0.1286 x 0.92 x 0.45 = 0.0532 S,
-	--     31.9 px at S = 600 (the Play viewport), in a panel 270 px tall and 0.55 x 270 = 148.5 px wide, the button
-	--     0.92 x 148.5 = 136.6 px wide
-	--   small, two columns: floorRows 2, R 4, U = 0.94 / 5 = 0.188: a button is 0.188 x 0.92 x 0.55 = 0.0951 S,
-	--     30.8 px at S = 324 (a 360-px phone height less a 36-px topbar inset; the inset runs 36 to 58 px)
+	-- while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
+	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles); these are its own. A floor
+	-- button is ChipHeight tall and as wide as its number and its English name at ChipTextSize, ChipPaddingX in from
+	-- either side and RowGap apart (the longest of each, rounded up to Unit); every floor button is that size, the
+	-- floors' grid columns of them RowGap apart. The panel holds, PanelPadding in from its edge: the title (the current
+	-- floor at TitleTextSize and the arrow) one ChipHeight row, SectionGap, the floors' grid, SectionGap, and the door
+	-- row (door open and door close, each half the grid's width less half a RowGap, so in the small layout as wide as
+	-- a floor button). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
-		Height = 0.45,          -- the panel's height, a share of the usable screen's height
-		Aspect = 0.55,          -- its width over its height: a floor's number beside its two-line name
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
-		ColumnGap = 0.04,       -- between the floor columns, a share of the panel's inside width (as DoorGap)
-		-- the small layout, for a usable height under SmallBelow: a grid of buttons, a bigger share of the height,
-		-- and the panel sits on a fixed bottom reserve instead of centred
-		SmallBelow = 420,       -- px of usable height: a phone's landscape height is at most about 430 px less its
-		                        -- 36-px inset, so 394 px or less; a tablet or a desktop window is taller than this
-		                        -- (the Play viewport is 600 px)
+		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
+		-- shorter, standing on a bottom reserve instead of centred
+		SmallBelow = 420,       -- px of usable height (under the topbar's inset): a landscape phone's is at most
+		                        -- about 430 px less its inset; a tablet's or a desktop window's is taller
 		SmallColumns = 2,
-		SmallHeight = 0.55,     -- 0.55 x 324 = 178 px tall
-		SmallAspect = 1.1,      -- 196 px wide at that height: two buttons a share of 0.48 of 180 px (87 px) each
-		SmallBottom = 0.35,     -- the panel's bottom edge stands this share of the usable height up from the
-		                        -- screen's bottom: 0.35 x 324 = 113 px, 20 px over the 93 px the default
-		                        -- thumbstick's ring reaches on a phone (clear down to S = 93 / 0.35 = 266 px). The
-		                        -- top edge is then 1 - 0.55 - 0.35 = 0.10 of S (32 px) below the topbar's inset
-		Side = "Left",          -- the screen edge it sits on, "Left" or "Right": left, clear of the staff and dance
-		                        -- discs at the right edge. The desktop panel is centred in the usable height. The
-		                        -- default thumbstick's ring reaches 93 px up from the bottom edge on a phone and
-		                        -- 186 px on a tablet; the desktop panel's bottom is 0.275 of the usable height up
-		                        -- from it. Roblox's topbar buttons are in the inset the ScreenGui leaves free
-		Margin = 0.02,          -- from the Side's edge, a share of the screen's width
-		Pad = 0.04,             -- inside the panel on every side, a share of its size
-		Gap = 0.02,             -- between rows, a share of the panel's inside height
-		TitleRows = 2,          -- the title (the current floor and the direction) stands as tall as two button rows
-		TitleSplit = 0.7,       -- the title's floor takes this share of its width, the arrow the rest
-		NumberShare = 0.4,      -- a floor button's number takes this share of its width, its names the rest
-		DoorGap = 0.04,         -- between the door open and door close buttons, a share of the row's width
-		DoorSymbol = 0.6,       -- a door button's symbol (Kit.Display's DoorOpen or DoorClose), this share of the
-		                        -- button's height tall: clear of its ring, as large as the floor numbers read
+		SmallBottom = 0.35,     -- the small panel's bottom edge stands this share of the usable height up from the
+		                        -- screen's bottom: clear of the default thumbstick's ring, which reaches 93 px up on a
+		                        -- phone (0.35 x 332 = 116 px at 844 x 390 under a 58-px inset); the panel's top stays
+		                        -- at least ScreenMargin under the inset
+		Side = "Left",          -- the screen edge it sits on, "Left" or "Right", ScreenMargin in: left, clear of the
+		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
