@@ -128,8 +128,14 @@ A proposed `Kit.umbraBox()` beside `Kit.clubBox()`, the same shape (two world co
   confirmed when they land on `b2-food`.
 - builder2 (6b1), the jobs: `Service.luau` stays the house's one job queue. The kinds Cook, Plate, Lift and Carry
   each name the roles that may take them. A taker is any key (an NPC record or a player key), so a clocked-in player
-  takes and finishes jobs through the same calls an NPC of that role uses. The exact signatures, and how the NPC
-  holding the role steps aside while a player is clocked in, follow when the A3 slice reports.
+  takes and finishes jobs through the same calls an NPC of that role uses (on `b2-food` 5a86017; builder2's
+  `docs/detail-notes/6b/interfaces.md`, "Jobs"): kinds Order, Bill, Visit, Cook, Plate, Lift, Carry; who may take
+  which is `Kit.Npc.JobRoles[kind][role]`; `Service.takeAs(q, taker, role, zones, now, cfg, skip)`, act for
+  `job.duration` (else `cfg.ActTime[kind]`), `Service.finish(q, job)`, `Service.giveBack(q, taker)`; for Lift steps
+  `Kitchen.loaded(k, ticketId, now)` and `Kitchen.arrive(k, ticketId, now)`. Stepping aside: builder2 adds a
+  `StaffBus` (ServerScriptService.DalbitNpcs.StaffBus) to Life, `clockIn(taker, role) -> retiredNpcId or nil` and
+  `clockOut(taker)`. Life gives back the NPC's jobs and parks it out of sight at the service door until clock out.
+  A player who leaves the game is clocked out.
 - builder4 (6b2), the stars: `Kit.Celeb.Stars`, keyed by stable ids (display names are fields): `han_seoah`,
   `oda_ryu`, `glitch_moon`, `lena_kwon`, `hexa`, `mara_jung`, `unbroken_gaeul`, `unbroken_ira`, `unbroken_haneul`,
   `unbroken_kaede`, `unbroken_suzu`. The album keys on these.
