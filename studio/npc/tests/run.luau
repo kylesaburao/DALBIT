@@ -75,6 +75,7 @@ local function fixed(u: number)
 end
 
 local CFG = {
+	Priority = { Party = 0, Player = 1, Bill = 2 },
 	PartyMax = 6,
 	GreetWait = 5,
 	SeekTries = 3,
@@ -120,6 +121,7 @@ local CFG = {
 -- lower floor, three orders to a table
 local KCFG = {
 	Zone = "Kitchen",
+	Priority = { Party = 0, Player = 1, Bill = 2 },
 	OpenOrders = 3,
 	Classes = {
 		Drink = { plate = 3 },

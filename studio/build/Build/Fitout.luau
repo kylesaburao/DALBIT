@@ -874,7 +874,10 @@ function Fitout.booth(m, r, back, zFloor, f)
 		local len = axis == "x" and q[3] - q[1] or q[4] - q[2]
 		local n = math.floor(len / Plan.SEAT_PITCH)
 		if f.welt then
-			Fitout.cushionRow(m, q, axis, n, zc, zSeat, FACING[facing], { seat = f.cushion, piping = f.welt })
+			-- a side run's cushions stop COPLANAR_SET short of the open end: their welts (WELT_D proud, into the side
+			-- back) would end within COPLANAR_TOL of the side back's end face
+			local row = i > 1 and inset(q, OPPOSITE[back], D.COPLANAR_SET) or q
+			Fitout.cushionRow(m, row, axis, n, zc, zSeat, FACING[facing], { seat = f.cushion, piping = f.welt })
 		else
 			seatRow(m, q, axis, n, zc, zSeat, FACING[facing], f.cushion)
 		end

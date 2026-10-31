@@ -14,19 +14,24 @@
 --   MenuData.tabs) appears and goes with its player attribute (the local player's GetAttributeChangedSignal);
 --   a scrolling list of the chosen category's items (MenuData.visible): a row has the item's glyph (MenuData.glyphs: a
 --   vector shape drawn from rotated Frames with UICorner, never an icon), its name over its English line in the Secondary
---   text role, its tag (a small ringed wordmark, the K-pop items' UNBROKEN) after the name, and a count between a - chip
---   (while the count is above none) and a + chip;
---   the ORDER bar: ORDER with the basket's count (it sends the basket and empties it; Disabled while empty) and CHECK (lit
---   for FlashSeconds after a press; Disabled once the check was asked for). A free refill is an item in the PLATES list;
---   YOUR ORDERS: a line per open order the server has sent (Orders): its items, and its state SENT, COOKING, CHEF'S PLATE
---   or ON ITS WAY; a line whose state just changed is lit for FlashSeconds, so a ticket that jumps the rail reads at
---   once; once the check was asked for, THANK YOU and 0 WON lead the list.
+--   text role, its tag (a small ringed wordmark, the K-pop items' UNBROKEN) after the name, and its count in the basket
+--   over MaxPerItem (CountFormat, "2 / 10") between a - chip (while the count is above none) and a + chip;
+--   the ORDER bar under its counters' line: YOU and TABLE, the player's and the table's open items with the basket over
+--   their caps (OpenPlayerFormat and OpenTableFormat on MenuData.caps, from the open items the server sends with Orders),
+--   each lit (the Primary role) at its cap; then ORDER with the basket's count (it sends the basket and empties it;
+--   Disabled while empty) and CHECK (lit for FlashSeconds after a press; Disabled once the check was asked for). While
+--   the open-items caps hold the order (MenuData.held: the basket does not fit, or nothing more fits) ORDER is Disabled
+--   and says why (HeldWord<Reason>: WAIT FOR DELIVERY, TABLE FULL). A free refill is an item in the PLATES list;
+--   YOUR ORDERS: a line per open order the server has sent (Orders): its items, and its state SENT, CHEF'S PLATE or ON
+--   ITS WAY, or in StepState its step's word (POURING, PREPARING or COOKING: the slowest item's, MenuData.step on the
+--   server); a line whose state just changed is lit for FlashSeconds, so a ticket that jumps the rail reads at once; once
+--   the check was asked for, THANK YOU and 0 WON lead the list.
 -- SEND (a gift order, 6c-design 28): the chip turns the list into a pick of one item (each row a PICK chip in place of its
 -- count), then of one of the tables the server lists (a TABLE row with its seated count and a SEND chip); the server's
 -- GiftResult shows GIFT SENT or why not in the title for NoteSeconds. The chip, lit, cancels. The gift goes over Gift as the
 -- table's key and the item's key; the server holds it to the same rules as an order.
--- The basket is held to Kit.Food.Menu's limits here as it is on the server (MaxPerItem, MaxLines, MaxPerOrder); the server
--- checks again. Every text is made through HudText (LabelFont, capitals, a role and size); a chip's ring through
+-- The basket is held to Kit.Food.Menu's limits here as it is on the server (MaxPerItem, MaxLines, MaxPerOrder, and the
+-- open-items caps MaxOpenPerPlayer and MaxOpenPerDiner through MenuData.full); the server checks again. Every text is made through HudText (LabelFont, capitals, a role and size); a chip's ring through
 -- HudText.ring in the ring roles. Sizes are px at ReferenceHeight under a UIScale of the HUD scale.
 -- Values: ReplicatedStorage.DalbitFood.Menu (Kit.Food.Menu, items as JSON); the look: ReplicatedStorage.DalbitDisplay.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.MenuPanel. Mirror of
@@ -66,7 +71,8 @@ end
 local items: { MenuData.Item } = HttpService:JSONDecode(cfg(cfg("ItemsAttribute")))
 local categories = MenuData.categories(V)
 local EDGE_OPEN: string, PRESENCE: string, SELF: string = look("EdgeOpenAttribute"), look("EdgePresence"), cfg("EdgeSelf")
-local stateList = string.split(cfg("States"), ",")
+local stateList, stepList = string.split(cfg("States"), ","), string.split(cfg("Steps"), ",")
+local STEP_STATE: string = cfg("StepState")
 local MAX_ITEM, MAX_LINES, MAX_ORDER = cfg("MaxPerItem"), cfg("MaxLines"), cfg("MaxPerOrder")
 local OpenMenu = remotes:WaitForChild(cfg("RemoteOpen")) :: RemoteEvent
 local Order = remotes:WaitForChild(cfg("RemoteOrder")) :: RemoteEvent
@@ -83,7 +89,7 @@ local unit: number = cfg("Unit")
 local panelPad: number, sectionGap: number, rowGap: number = cfg("PanelPadding"), cfg("SectionGap"), cfg("RowGap")
 local labelH: number, chipH: number, chipPadX: number = cfg("LabelHeight"), cfg("ChipHeight"), cfg("ChipPaddingX")
 local rowH: number, nameH: number, glyphSize: number = cfg("RowHeight"), cfg("NameHeight"), cfg("GlyphSize")
-local countW: number, ordersH: number = cfg("CountWidth"), cfg("OrdersHeight")
+local ordersH: number = cfg("OrdersHeight")
 local panelW: number = cfg("PanelWidth")
 local innerW = panelW - 2 * panelPad
 local rowW = innerW - rowGap -- a list's width less the scroll bar's margin: a row's parts fit in it
@@ -187,6 +193,8 @@ local function chipWidth(...: string): number
 	end
 	return math.ceil((w + 2 * chipPadX) / unit) * unit
 end
+-- the count between an item's - and + chips: as wide as its widest text (MaxPerItem of MaxPerItem), whole Units
+local countW = math.ceil(HudText.width(string.format(cfg("CountFormat"), MAX_ITEM, MAX_ITEM), "Chip") / unit) * unit
 
 -- ---------------------------------------------------------------- the glyphs
 -- A vector shape per name of MenuData.glyphs, drawn in a GlyphSize box from Frames. Each part is { x, y (its centre), w, h
@@ -331,9 +339,18 @@ end
 local list = scroller(body, "Items")
 list.LayoutOrder = 2
 
--- the ORDER bar: ORDER takes the width CHECK leaves
-local barFrame = frame(body, UDim2.new(1, 0, 0, chipH), "Bar")
-barFrame.LayoutOrder = 3
+-- the ORDER bar: the counters' line (YOU at its left, TABLE at its right), then ORDER taking the width CHECK leaves
+local barBox = frame(body, UDim2.new(1, 0, 0, labelH + rowGap + chipH), "Bar")
+barBox.LayoutOrder = 3
+vertical(barBox, rowGap)
+local countersLine = frame(barBox, UDim2.new(1, 0, 0, labelH), "Counters")
+countersLine.LayoutOrder = 1
+local youText = label(countersLine, "", "Label", "Secondary")
+local tableText = label(countersLine, "", "Label", "Secondary", Enum.TextXAlignment.Right)
+youText.Size, tableText.Size = UDim2.new(0.5, -rowGap / 2, 1, 0), UDim2.new(0.5, -rowGap / 2, 1, 0)
+tableText.AnchorPoint, tableText.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+local barFrame = frame(barBox, UDim2.new(1, 0, 0, chipH), "Buttons")
+barFrame.LayoutOrder = 2
 do
 	local l = Instance.new("UIListLayout")
 	l.FillDirection = Enum.FillDirection.Horizontal
@@ -354,10 +371,15 @@ label(frame(ordersBox, UDim2.new(1, 0, 0, labelH), "Heading"), cfg("OrdersHeadin
 local orderList = scroller(ordersBox, "Open")
 orderList.Size = UDim2.new(1, 0, 0, ordersH)
 orderList.LayoutOrder = 2
--- the width of the widest state word, whole Units: the state stands at the right of an order's line
+-- the width of the widest state or step word, whole Units: the state stands at the right of an order's line
 local stateW = 0
 for _, state in stateList do
-	stateW = math.max(stateW, HudText.width(cfg("State" .. state), "Label"))
+	if state ~= STEP_STATE then
+		stateW = math.max(stateW, HudText.width(cfg("State" .. state), "Label"))
+	end
+end
+for _, step in stepList do
+	stateW = math.max(stateW, HudText.width(cfg("Step" .. step), "Label"))
 end
 stateW = math.ceil(stateW / unit) * unit
 
@@ -377,6 +399,7 @@ local S = {
 local basket: MenuData.Basket = {}
 local ordersAt: { [string]: { any } } = {} -- table key -> its open orders as last sent
 local checkedAt: { [string]: boolean } = {} -- table key -> whether its check was asked for
+local openAt: { [string]: MenuData.Open } = {} -- table key -> its open items as last sent (MenuData's Open)
 local lastState: { [number]: string } = {} -- order id -> the state last shown, to light a change
 
 local rowViews: { [string]: { count: TextLabel, minus: Chip, plus: Chip, group: Frame, pick: Chip } } = {}
@@ -385,16 +408,23 @@ local headHeight = chipH + rowGap + chipH -- the head's height now (the chips' r
 local render: () -> () -- the whole panel made again for the state (below)
 local place: () -> () -- the panel's size and the list's (below)
 
--- Whether one more of the item `key` fits the basket's limits.
+-- the open items at the table the panel is open at, nil until the server has sent them
+local function openHere(): MenuData.Open?
+	return if S.tableKey then openAt[S.tableKey] else nil
+end
+
+-- Whether one more of the item `key` fits the basket's limits and the open-items caps.
 local function canAdd(key: string): boolean
+	local open = openHere()
 	return (basket[key] or 0) < MAX_ITEM and MenuData.total(basket) < MAX_ORDER
 		and (basket[key] ~= nil or MenuData.lines(basket) < MAX_LINES)
+		and (open == nil or MenuData.full(MenuData.total(basket) + 1, open, V) == nil)
 end
 
 local function refreshRows()
 	for key, view in rowViews do
 		local n = basket[key] or 0
-		HudText.text(view.count, tostring(n))
+		HudText.text(view.count, string.format(cfg("CountFormat"), n, MAX_ITEM))
 		HudText.role(view.count, if n > 0 then "Primary" else "Secondary")
 		view.minus.button.Visible = n > 0
 		view.minus.set("Rest")
@@ -404,10 +434,25 @@ local function refreshRows()
 	end
 end
 
+-- the counters (the open items with the basket over their caps, each lit at its cap), and ORDER: the basket's count, or
+-- why the caps hold it
 local function refreshBar()
 	local n = MenuData.total(basket)
-	HudText.text(orderChip.button, string.format(cfg("OrderFormat"), n))
-	orderChip.set(if n > 0 then "Lit" else "Disabled")
+	local open = openHere()
+	local held = if open then MenuData.held(basket, open, V) else nil
+	-- the counters' line keeps its place, empty until the server has sent the open items
+	if open then
+		local mine, all = MenuData.caps(open.seated, V)
+		HudText.text(youText, string.format(cfg("OpenPlayerFormat"), open.player + n, mine))
+		HudText.text(tableText, string.format(cfg("OpenTableFormat"), open.table + n, all))
+		HudText.role(youText, if open.player + n >= mine then "Primary" else "Secondary")
+		HudText.role(tableText, if open.table + n >= all then "Primary" else "Secondary")
+	else
+		HudText.text(youText, "")
+		HudText.text(tableText, "")
+	end
+	HudText.text(orderChip.button, if held then cfg("HeldWord" .. held) else string.format(cfg("OrderFormat"), n))
+	orderChip.set(if n > 0 and not held then "Lit" else "Disabled")
 	checkChip.set(if S.tableKey and checkedAt[S.tableKey] then "Disabled" else "Rest")
 end
 
@@ -638,7 +683,9 @@ local function showOrders()
 				table.insert(parts, string.format(cfg("OrderLineFormat"), n, item.name))
 			end
 		end
-		local words = say(table.concat(parts, cfg("OrderLineSeparator")), cfg("State" .. entry.state) or "")
+		-- in the step state the order's step's word (its slowest item's), else the state's
+		local word = if entry.state == STEP_STATE and entry.step then cfg("Step" .. entry.step) else cfg("State" .. entry.state)
+		local words = say(table.concat(parts, cfg("OrderLineSeparator")), word or "")
 		if lastState[entry.id] ~= nil and lastState[entry.id] ~= entry.state then
 			HudText.role(words, "Primary")
 			task.delay(cfg("FlashSeconds"), function()
@@ -671,7 +718,7 @@ function place()
 	panel.Size = UDim2.fromOffset(panelW, h / s)
 	scale.Scale = s
 	-- the list takes what the other sections leave
-	local fixed = 2 * panelPad + headHeight + chipH + labelH + rowGap + ordersH + 3 * sectionGap
+	local fixed = 2 * panelPad + headHeight + labelH + rowGap + chipH + labelH + rowGap + ordersH + 3 * sectionGap
 	list.Size = UDim2.new(1, 0, 0, math.max(rowH, h / s - fixed))
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
@@ -742,12 +789,14 @@ OpenMenu.OnClientEvent:Connect(function(key: any, tablePlace: any)
 	end
 end)
 
-Orders.OnClientEvent:Connect(function(key: any, orders: any, checked: any)
+Orders.OnClientEvent:Connect(function(key: any, orders: any, checked: any, open: any)
 	if type(key) == "string" and type(orders) == "table" then
 		ordersAt[key] = orders
 		checkedAt[key] = checked == true
+		openAt[key] = MenuData.open(open)
 		if key == S.tableKey then
 			showOrders()
+			refreshRows()
 			refreshBar()
 		end
 	end
@@ -773,7 +822,8 @@ end)
 
 -- ---------------------------------------------------------------- the bar and SEND
 orderChip.button.Activated:Connect(function()
-	if S.tableKey and next(basket) ~= nil then
+	local open = openHere()
+	if S.tableKey and next(basket) ~= nil and not (open and MenuData.held(basket, open, V)) then
 		Order:FireServer(S.tableKey, table.clone(basket))
 		table.clear(basket)
 		refreshRows()
