@@ -1,0 +1,123 @@
+# 22: 6b1, the food loop at grill tables
+
+Phase 6b1 of docs/ROADMAP.md. The design is the user's interview with design1
+(`docs/detail-notes/6b-design.md`, decisions 1-23 and the answered open questions). Builder:
+builder2. Directed by `k-bbq-roblox-93`.
+
+The user, 2026-10-31: start the groundwork now on the decisions already made ("Start
+groundwork now", rec), so the food work runs the moment design1's further interview ends.
+This brief is in two stages; stage B's items are added here from design1's addendum.
+
+```text
+You are builder2 (director: k-bbq-roblox-93). Peers: builder1, builder3; design1 is the
+user's design session (don't message it; questions go to the director).
+
+Read first: docs/HANDOFF.md, docs/BUILDER.md, docs/ops/rules.md (Screen UI included),
+docs/detail-notes/6b-design.md in full, then Workspace.README in full (grill tables, terrace
+grills, private rooms, the kitchen, the service lift, NPCs, seats, the HUD). Also DECISIONS 6a
+(NPC customers and staff, the uploaded animations) and the HUD's HudText rules.
+Precondition: main clean at or after the commit adding this brief, after brief 19 item 17.
+
+Stage A: groundwork now (offline and TestPlace2 only; NO MOONLIGHT writes)
+Use only decisions already made (6b-design.md 1-23, b and e). Don't guess at the menu list,
+the bar tablets, the place filters, new animations, the Sky Garden route or the panel's
+final wording: those come with stage B.
+A1. Grilling (decisions 2, 5, 6, 17): a server-authoritative grill model per grill: pieces
+    with per-side doneness (raw, browning, done, burnt) visible on the meat, flips, charring
+    and smoke, anyone places, flips or takes any piece (a taken piece goes on the taker's
+    plate), staff help flips, NPC diners grill mostly well with occasional burns. Timings as
+    named Kit constants. Offline tests for the state machine.
+A2. Food models (decision 23): part-built, detailed, built-in materials only: marbled meat in
+    layered parts that change colour as they cook, an earthenware stew pot with a bubbling
+    surface, a sweating soju bottle, a glass, plates and banchan dishes that empty in
+    visible stages (decision 8). Prototype in TestPlace2 with a few captures to the director.
+A3. Kitchen and service (decisions 10, 11, 13): tickets print on the rail, cooks and the pass
+    as NPC jobs, each step (cook a ticket, plate it, carry a tray) a job a 6c player can take
+    later; the soft cap (a few open orders per table, more queue, no refusal) with players
+    ahead of NPCs; drinks and banchan fast, meat sets in about 1-2 min; lower-floor trays by a
+    real service-lift ride (runner loads, car rides down, a lower server serves). Build the
+    job system and tests against 6a's NPC staff code; place nothing in MOONLIGHT yet.
+A4. The tablet and MENU panel shell (decision 3): a 3D tablet per grill table with a prompt
+    that opens a MENU panel in the lift-HUD language (HudText, one panel open at a time,
+    upper case), driven by a menu data module whose items are placeholders until stage B.
+A5. The live table setting (decision 7): swap the 15-part empty setting for a live one while
+    a party is seated and put it back when the table clears.
+A6. Eating, pouring and the toast (decisions 8, 9, e): hold then click to bite or sip with
+    6a's uploaded Eat and Drink; pouring into another diner's glass; the group toast reuses
+    the emote wheel's Toast with its own group action and a shared clink. Testable with a
+    scripted second diner in Play (the user does no manual tests).
+Report stage A to the director when it's done or when you'd otherwise have to guess.
+
+Stage B: design1's addendum (6b-design.md decisions 24-46), 6b1's share
+B1. The working service lift on 150 and 151 (26, 28): unlock and open ServiceLiftDoor (its
+    lock class changes; record it), a small stainless service car, the passenger lifts'
+    stationary ride and teleport (README §22: no shaft), call panels like the passenger lifts,
+    anyone may ride; runners load trays on 151, lower servers unload on 150. The car's look,
+    footprint and doors are settled (6b-design.md 60-61: a stainless freight car in SVC_LIFT,
+    doors SVC_DOOR_MAIN west and SVC_DOOR_LOWER north, panel keys 150 and 151 now, 181 in 6b2);
+    send a capture to the director before the MOONLIGHT build.
+B2. The full menu (31-33, 36 STAGE CORN DOGS and LIGHTSTICK SODA included) as the menu data
+    module, with the place filter (30) for the grill tables and the communal trench (6b1's
+    places); propose a glyph per item and the K-pop items' category (design1 suggests
+    SIGNATURE) to the director. Romanized name over an English line. No middle dot.
+B3. The MENU panel (38), the table tablet (39), trays and ceramics (40), the check (41), the
+    grill timings (42, as Kit constants), the live setting (43), the peak feel (45: lively, not
+    frantic; a player's ticket visibly jumps the rail; no metrics driving it).
+B4. Animations (44), 6b1's sets: core grill (tongs place, tongs flip, scissors cut, ssam wrap,
+    chopsticks pick), service (tray set-down, plate clear, grate swap, check presentation, the
+    two-handed pour, lift load and unload), reaction (burn laugh, fan the smoke, first-bite nod;
+    the glass-while-dancing override waits for 6b2). Keyframed by Claude as .rbxmx to
+    studio/anim/out in a subfolder the user names (ask the director); the user uploads.
+B5. Alcohol stays real drinks (35); the user handles the maturity label.
+Then the MOONLIGHT build at the grill tables (main floor, sobans, terrace, lower HWA tables,
+private rooms, the communal trench) after the director releases MOONLIGHT (builder3's booths
+and builder1's decor first). 6b2 (the 181 stop, the cart, the bar tablets, the champagne tower,
+drink-in-hand dancing, UNBROKEN) is a later brief.
+
+Rules
+- Work in your worktree. Rojo is the director's and no place may be disconnected
+  (docs/ops/rojo.md): try code in TestPlace2 by writing sources through MCP; never ask for a
+  checkout move.
+- Keep it fun, no player restrictions. Detail over low poly. No middle dot in any game text.
+  Palette, Finish and Lighting changes need the user's yes through the director.
+- Lean: offline tests, one Play run per stage with a scripted second diner and NPC staff,
+  few captures (paths to the director), F9 clean, part cap. No FPS checks. Stop a simulation
+  once it has answered its question.
+- Record in DECISIONS (source: 6b-design.md and this brief), README current, commit, merge,
+  push, report (docs/ops/merge-and-record.md, "The report").
+
+Answers to builder2's stage A points (2026-10-31)
+1. Merge policy (the director's call, rec): stage A stays on branch b2-food, pushed, not merged,
+   until the director releases MOONLIGHT.
+2. The empty setting (the director's call, rec): today's spreadSetting / pairSetting is "the
+   empty setting": hidden (never destroyed) while a party sits, the number plate kept, put
+   back when the table clears.
+3. Cooked-meat colours (the user, against rec of mixing existing entries: "New Palette
+   entries"): add food colours to the Palette (the user's yes to change the frozen Palette for
+   this): raw, browning, done and burnt tones per meat class, as Palette entries with Finish
+   or Kit.Food names reading them; record them in DECISIONS with the source.
+4. The lower tray before B1 (the director's call, rec): a Carry job with a ride step behind a
+   lift interface, timed like the passenger lifts' stationary ride, ending at today's
+   ServiceLift pickup; B1 swaps in the car.
+5. Grill timings (the director's call, rec): decision 42's values as Kit constants now, cook
+   rates by class; flips play 6a's Grill animation until B4's tongs animations exist.
+6. The communal trench stays out of stage A; it is part of 6b1's stage B build.
+
+Expediting 6b (the user, 2026-10-31: "Split 6b1 three ways", "Animations first, in one batch",
+both rec; 6b2 goes to design1 in brief 23)
+7. Owners within 6b1. builder2 owns the core loop and integration (grill A1, kitchen A3, menu
+   and panel A4 and B2-B3's panel, eating, pouring and the toast A6, the merge to main) and is
+   the interface owner other builders build against.
+   - builder3, after brief 20's booths: B1 (the working service lift and car on 150 and 151,
+     decisions 26, 28, 60, 61, the lock change, call panels, with the car built to take 6b2's
+     181 stop) and the communal trench's grill and setting.
+   - builder1, after brief 21's decor: A5 and B3's live table setting (43), and the trays and
+     ceramics (40).
+   (The user, 2026-10-31: design1 stays a design session; builder4 builds 6b2, brief 23.)
+   - builder2 says which of these its running slices already cover; those stay with it.
+8. Animations first: builder2 dispatches one subagent now to keyframe every 6b1 animation in
+   decision 44 (core grill, service, reaction except the dancing override) as .rbxmx in
+   studio/anim/out/Food (the user named the folder), merged to main as soon as they pass their
+   offline import check, so the user uploads them in one pass early. 6b2's go in
+   studio/anim/out/Celeb (brief 23).
+```
