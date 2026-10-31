@@ -3536,7 +3536,8 @@ def _lobby_pieces(level):
     lx0, ly0, lx1, ly1 = LOBBY
     west, _ = lift_shafts()
     jamb = (LIFT_SIZE - LIFT_DOOR) / 2
-    a0, a1 = west[0][3] - jamb, west[1][1] + jamb          # the wall between the south and middle lift doors
+    a0, a1 = west[-2][3] - jamb, west[-1][1] + jamb        # the bank's last pier (between its middle and north
+                                                           # doors), clear of the call panel on its first
     mid, bl = (a0 + a1) / 2, (a1 - a0) - 1                 # half a stud of wall either side
     out = [("lobby bench", (lx0, mid - bl / 2, lx0 + LOBBY_BENCH_D, mid + bl / 2), "E"),
            ("lobby bench", (lx1 - LOBBY_BENCH_D, mid - bl / 2, lx1, mid + bl / 2), "W")]
