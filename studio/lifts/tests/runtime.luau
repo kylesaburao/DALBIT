@@ -11,14 +11,18 @@
 -- with it. Then the riders' order (brief 26 item 11): an arrival from 150 lands shut at 151 and stays shut till
 -- ticket.open, which holds SettleHold before the doors open; an arrival never opened opens anyway its timeout and
 -- SettleHold after ready; a depart carrying stand-in NPC bodies (a passenger party, a party calling again after its
--- first ticket let go, the service rider) lands with every body in the cab and the doors shut SettleHold past the move;
--- a player alone lands and opens at once, loaded.
+-- first ticket let go, the service rider) lands with every body in the cab and the doors shut SettleHold past the move.
+-- Then the arrival's load (brief 26 item 12) with a stand-in player: the car state's Ride while riding, the
+-- destination's landing an added focus during the ride and not after it, the doors shut till the player's Loaded for
+-- that ride, a stale Loaded ignored, ArrivalLoadMax with none, an NPC aboard too still holding SettleHold (and the
+-- doors waiting for a Loaded after it), a player dying mid-ride holding nothing.
 -- Run from the repo root:
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient on the same world (the client below): the service doors rising where the
 -- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
 -- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
--- car number pulsing while its car comes to a hall call there.
+-- car number pulsing while its car comes to a hall call there; and its Loaded: none till the car's landing at the
+-- destination is in, none while the stream arrives, once LoadQuiet after it (a background trickling on), once a ride.
 -- Prints one line per check and errors on the first failure. It does not cover real players (the void net, a lagging
 -- client), streaming's timing, the rumble or the HUD's layout: that is the Play run's.
 local ctx, SRC = ...
@@ -461,30 +465,113 @@ carriedRide("again", "150", "151", 1)
 -- (c) the service rider from 150 to 151
 carriedRide("rider", "150", "151", 1, S.Bank)
 
--- (d) a player alone: the car lands and opens as before, once their destination has loaded (no SettleHold)
+-- ---------------------------------------------------------------- the arrival's load (brief 26 item 12)
+-- a player's ride waits, doors shut, for their client's Loaded for that ride (ArrivalLoadMax from the ride's end at
+-- most); the destination is their added replication focus till the ride's end; a stale Loaded is ignored; a player who
+-- dies mid-ride holds nothing; with an NPC aboard too, either keeps the car loading
 local riderCar = cars.Lift1
 check(until_(function()
 	return riderCar:GetAttribute("DoorState") == "Closed" and riderCar:GetAttribute("Riding") ~= true
 end, limit), "player: Lift1 stands shut")
-local from = riderCar:GetAttribute("Floor")
-local dest = if from == "150" then "151" else "150"
+local home = riderCar:GetAttribute("Floor")
+local away = if home == "150" then "151" else "150"
 local streamed = 0
 local character, charRoot = body("Player", env.CFrame.new(cabOf("Lift1").Position - env.Vector3.new(0,
-	cabOf("Lift1").Position.Y - Kit.world(0, 0, L.Floors[from].z).Y, 0)))
-local attrs = {}
-local fake = { Character = character, Name = "Rider",
+	cabOf("Lift1").Position.Y - Kit.world(0, 0, L.Floors[home].z).Y, 0)))
+local attrs, foci = {}, {}
+local fake = { Character = character, Name = "Rider", Parent = PlayersS,
 	GetAttribute = function(_, k) return attrs[k] end, SetAttribute = function(_, k, v) attrs[k] = v end,
-	RequestStreamAroundAsync = function() streamed += 1 end }
+	RequestStreamAroundAsync = function() streamed += 1 end,
+	AddReplicationFocus = function(_, part) foci[part] = true end,
+	RemoveReplicationFocus = function(_, part) foci[part] = nil end }
 table.insert(players, fake)
 step(L.Scan)
 check(attrs[L.PlayerAttribute] == "Lift1", "player: aboard Lift1 (LiftCar)")
-local pw = watch("Lift1", { charRoot }, dest)
-remote.OnServerEvent.fire(fake, "Lift1", "Floor", dest)
-check(until_(function() return pw.openAt ~= nil end, limit), "player: the ride to " .. dest .. " opens")
-hooks[pw] = nil
-check(streamed >= 1 and pw.inCab, "player: streamed and carried to " .. dest)
-check(shutFor(pw) >= 0 and shutFor(pw) < L.SettleHold,
-	"player: the doors open once loaded, no SettleHold (" .. shutFor(pw) .. " s)")
+-- the focus parts on now: each Lift1's landing leaf at floor
+local function focusedOn(floor)
+	local n, ok = 0, true
+	for part in foci do
+		n += 1
+		ok = ok and part:GetAttribute("LiftCar") == "Lift1" and part:GetAttribute("LiftFloor") == floor
+	end
+	return n > 0 and ok
+end
+-- a ride of Lift1 to `to` on the rider's request: its watch, the Ride number seen while riding, and whether the focus
+-- was on the destination's landing then
+local function ride(to)
+	local w = watch("Lift1", { charRoot }, to)
+	local seen = {}
+	hooks[seen] = function()
+		if riderCar:GetAttribute("Riding") == true then
+			seen.id = seen.id or riderCar:GetAttribute("Ride")
+			seen.focused = seen.focused or focusedOn(to)
+		end
+	end
+	remote.OnServerEvent.fire(fake, "Lift1", "Floor", to)
+	check(until_(function() return w.endAt ~= nil end, limit), "player: the ride to " .. to .. " ends")
+	hooks[seen] = nil
+	seen.focusAfter = next(foci) ~= nil -- RideEnd takes it off in the Heartbeat the ride ends in
+	return w, seen
+end
+-- (a) lands shut, stays shut without Loaded, opens on Loaded for its ride
+local wa, sa = ride(away)
+check(streamed >= 1 and wa.inCab, "player: streamed and carried to " .. away)
+check(type(sa.id) == "number", "player: the car state's Ride while riding (" .. tostring(sa.id) .. ")")
+check(sa.focused and sa.focusAfter == false,
+	"player: the destination's landing an added focus during the ride, taken off at its end")
+check(wa.shutAtEnd, "player: the car lands shut, loading")
+step(L.ArrivalLoadMax / 2)
+check(wa.openAt == nil, "player: shut while their client has not reported Loaded")
+local loadedAt = clock
+remote.OnServerEvent.fire(fake, "Lift1", "Loaded", sa.id)
+check(until_(function() return wa.openAt ~= nil end, 2 * L.Scan) and wa.openAt - loadedAt <= L.Scan,
+	"player: the doors open on Loaded for this ride (" .. tostring(wa.openAt and wa.openAt - loadedAt) .. " s)")
+hooks[wa] = nil
+-- (b) a stale Loaded (the last ride's number) is ignored; this ride's opens
+local wb, sb = ride(home)
+check(type(sb.id) == "number" and sb.id ~= sa.id, "stale: a new Ride number (" .. tostring(sb.id) .. ")")
+remote.OnServerEvent.fire(fake, "Lift1", "Loaded", sa.id)
+step(L.ArrivalLoadMax / 2)
+check(wb.openAt == nil, "stale: the last ride's Loaded leaves the doors shut")
+remote.OnServerEvent.fire(fake, "Lift1", "Loaded", sb.id)
+check(until_(function() return wb.openAt ~= nil end, 2 * L.Scan), "stale: this ride's Loaded opens them")
+hooks[wb] = nil
+-- (c) no Loaded: the doors open ArrivalLoadMax after the ride's end
+local wc = ride(away)
+check(until_(function() return wc.openAt ~= nil end, L.ArrivalLoadMax + limit), "cap: the doors open with no Loaded")
+hooks[wc] = nil
+check(shutFor(wc) >= L.ArrivalLoadMax and shutFor(wc) <= L.ArrivalLoadMax + 2 * L.Scan,
+	"cap: shut ArrivalLoadMax past the ride's end (" .. shutFor(wc) .. " s)")
+-- (d) an NPC aboard too: Loaded during the ride, the doors still wait SettleHold past the move
+local npc = body("Companion", charRoot.CFrame - env.Vector3.new(0, HIP + ROOT_H / 2, 0) + env.Vector3.new(0, 0, 0.5))
+local wd = watch("Lift1", { charRoot }, home)
+remote.OnServerEvent.fire(fake, "Lift1", "Floor", home)
+check(until_(function() return riderCar:GetAttribute("Riding") == true end, limit), "both: riding")
+remote.OnServerEvent.fire(fake, "Lift1", "Loaded", riderCar:GetAttribute("Ride"))
+check(until_(function() return wd.openAt ~= nil end, limit), "both: the doors open")
+hooks[wd] = nil
+check(wd.shutAtEnd and shutFor(wd) >= L.SettleHold and shutFor(wd) < L.SettleHold + 2 * L.Scan,
+	"both: loaded in the ride, still shut SettleHold past the move for the NPC (" .. shutFor(wd) .. " s)")
+-- and Loaded after the settle: the doors wait for it
+local we, se = ride(away)
+step(L.SettleHold + L.Scan)
+check(we.openAt == nil, "both: the settle over, still shut for the player's Loaded")
+remote.OnServerEvent.fire(fake, "Lift1", "Loaded", se.id)
+check(until_(function() return we.openAt ~= nil end, 2 * L.Scan), "both: Loaded opens them")
+hooks[we] = nil
+npc:Destroy()
+-- a player who dies mid-ride holds nothing: the doors open at the ride's end, their focus off
+local wf = watch("Lift1", { charRoot }, home)
+remote.OnServerEvent.fire(fake, "Lift1", "Floor", home)
+check(until_(function() return riderCar:GetAttribute("Riding") == true end, limit), "dies: riding")
+step(L.Scan)
+check(next(foci) ~= nil, "dies: the focus on during the ride")
+methods.FindFirstChildOfClass(character, "Humanoid").Health = 0
+step(L.Scan)
+check(next(foci) == nil, "dies: the focus off at once")
+check(until_(function() return wf.openAt ~= nil end, limit), "dies: the doors open")
+hooks[wf] = nil
+check(shutFor(wf) >= 0 and shutFor(wf) < L.SettleHold, "dies: at the ride's end, not held (" .. shutFor(wf) .. " s)")
 table.remove(players, table.find(players, fake))
 character:Destroy()
 step(limit)
@@ -511,9 +598,16 @@ local playerGui = realNew("Folder"); playerGui.Name = "PlayerGui"; playerGui.Par
 player.__props.CharacterAdded = signal()
 player.__props.CharacterRemoving = signal()
 local look = { GetAttribute = function(_, name) return Kit.Display[name] end }
+-- each tag's added and removed signals, which a check fires as streaming would
+local tagAdded, tagRemoved = {}, {}
+local function tagSignal(set, tag)
+	set[tag] = set[tag] or signal()
+	return set[tag]
+end
 local clientServices = {
 	CollectionService = { GetTagged = function(_, tag) return getTagged(tag) end,
-		GetInstanceAddedSignal = function() return signal() end, GetInstanceRemovedSignal = function() return signal() end },
+		GetInstanceAddedSignal = function(_, tag) return tagSignal(tagAdded, tag) end,
+		GetInstanceRemovedSignal = function(_, tag) return tagSignal(tagRemoved, tag) end },
 	Players = { LocalPlayer = player },
 	RunService = { RenderStepped = renderStepped, BindToRenderStep = noop, UnbindFromRenderStep = noop },
 	TweenService = { Create = function() return { Play = noop, Cancel = noop } end },
@@ -546,17 +640,22 @@ local HudText = {
 	width = function(text) return #text end,
 	role = noop,
 }
+local fired = {} -- the client's LiftRequest sends, each packed
 local clientFolder = { WaitForChild = function(_, name)
 	if name == "LiftGui" or name == "Rumble" then
 		return { __module = name }
-	elseif name == "LiftRequest" then -- the server's is a plain signal here (InstanceProxy)
-		return { FireServer = noop }
+	elseif name == "LiftRequest" then -- the server's is a plain signal here (InstanceProxy): its sends recorded
+		return { FireServer = function(_, ...) table.insert(fired, table.pack(...)) end }
 	end
 	return methods.WaitForChild(rs.DalbitLifts, name)
 end, FindFirstChild = function(_, name)
 	return methods.FindFirstChild(rs.DalbitLifts, name)
 end }
 local clientLoaded = {}
+-- the client's Workspace: the shared clock, and DescendantAdded fired by a check as instances stream in
+local descendantAdded = signal()
+local clientWorkspace = setmetatable({ DescendantAdded = descendantAdded,
+	GetServerTimeNow = function() return clock end }, { __index = function(_, k) return workspace[k] end })
 local function clientReq(m)
 	if m.__module == "HudText" then
 		return HudText
@@ -590,7 +689,7 @@ for _, c in methods.GetChildren(cars) do
 end
 local client = assert(loadstring(srcs.LiftClient, "LiftClient"))
 setfenv(client, setmetatable({ script = { Parent = clientFolder }, game = clientGame,
-	Instance = { new = clientNew }, require = clientReq }, { __index = env }))
+	Instance = { new = clientNew }, require = clientReq, workspace = clientWorkspace }, { __index = env }))
 client()
 local function frame()
 	renderStepped.fire()
@@ -824,4 +923,78 @@ hallsConfig:SetAttribute(hall, nil)
 frame()
 check(same(gui2.Car.TextColor3, D.Led) and row.Arrow.Visible == false and row.Number.Text == "",
 	"client: the call served: the LED clear, the number steady")
+
+-- the arrival's load (brief 26 item 12): riding Lift3 to 150, the client fires Loaded for its ride once Lift3's landing
+-- at 150 has streamed in and Workspace has stayed quiet (at most LoadQuietMost arrivals) for LoadQuiet; once a ride
+local lift3 = cars.Lift3
+standAt(lift3, "151")
+local function loadedSends()
+	local out = {}
+	for _, f in fired do
+		if f[2] == "Loaded" then table.insert(out, f) end
+	end
+	return out
+end
+local sentinels = {}
+for _, leaf in getTagged(L.LeafTag) do
+	if leaf:GetAttribute("LiftCar") == "Lift3" and leaf:GetAttribute("LiftFloor") == "150" then
+		table.insert(sentinels, leaf)
+		tagRemoved[L.LeafTag].fire(leaf) -- not streamed in yet
+	end
+end
+check(#sentinels > 0, "client load: Lift3's landing leaves at 150 (the sentinels)")
+local dt = 1 / 60
+local function frames(seconds, perFrame)
+	local t1 = clock + seconds
+	while clock < t1 do
+		clock += dt
+		for _ = 1, perFrame do
+			descendantAdded.fire()
+		end
+		frame()
+	end
+end
+player:SetAttribute(L.PlayerAttribute, "Lift3")
+lift3:SetAttribute("Riding", true)
+lift3:SetAttribute("Dir", 0) -- no HUD arrow: the mock's UDim2 has no Y to glide it by
+lift3:SetAttribute("RideFrom", "151")
+lift3:SetAttribute("RideTo", "150")
+lift3:SetAttribute("RideT0", clock)
+lift3:SetAttribute("RideDuration", L.RideNear)
+lift3:SetAttribute("Ride", 7)
+frames(2 * L.LoadQuiet, 0)
+check(#loadedSends() == 0, "client load: quiet, but the destination's landing not streamed in: no Loaded")
+for _, leaf in sentinels do
+	tagAdded[L.LeafTag].fire(leaf)
+end
+-- the stream-in: LoadQuietMost arrivals a frame (builder3's arrivals brought some 300 a frame for 2 s), then the
+-- house's background, half of LoadQuietMost in each LoadQuiet
+local trickle = math.floor(L.LoadQuietMost / 2 / (L.LoadQuiet / dt))
+frames(2 * L.LoadQuiet, L.LoadQuietMost)
+check(#loadedSends() == 0, "client load: the landing in, the stream still arriving: no Loaded")
+local lastBusy = clock
+local sentAt = nil
+while clock < lastBusy + 2 * L.LoadQuiet and not sentAt do
+	frames(dt, trickle)
+	if #loadedSends() > 0 then sentAt = clock end
+end
+check(sentAt ~= nil and sentAt - lastBusy >= L.LoadQuiet - 2 * dt and sentAt - lastBusy <= L.LoadQuiet + dt,
+	"client load: Loaded once the stream has left the last LoadQuiet, the background trickling on ("
+		.. tostring(sentAt and sentAt - lastBusy) .. " s)")
+local sent = loadedSends()[1]
+check(sent[1] == "Lift3" and sent[3] == 7, "client load: Loaded names the car and its ride (Lift3, 7)")
+frames(L.LoadQuiet, 0)
+check(#loadedSends() == 1, "client load: once a ride")
+-- the car landed (no RideTo now, Floor the destination) on a new ride: Loaded for it once the window has passed
+for _, k in { "Riding", "RideFrom", "RideTo", "RideT0", "RideDuration" } do lift3:SetAttribute(k, nil) end
+lift3:SetAttribute("Floor", "150")
+lift3:SetAttribute("Ride", 8)
+frames(L.LoadQuiet / 2, 0)
+check(#loadedSends() == 1, "client load: a new ride seen, not before LoadQuiet")
+frames(L.LoadQuiet, 0)
+check(#loadedSends() == 2 and loadedSends()[2][3] == 8, "client load: then Loaded for the new ride (8)")
+lift3:SetAttribute("Ride", nil)
+player:SetAttribute(L.PlayerAttribute, nil)
+standAt(lift3, "150")
+frame()
 print("ALL PASS")
