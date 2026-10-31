@@ -280,7 +280,7 @@ The work:
   set down, walking back empty; two trays a trip and the lower floor's ride-along included;
 - the new jobs: WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable.
 
-Play check: an evening's NPC parties at grill tables; the tray carry captured; each job triggered once;
+Play check: an evening's NPC parties at grill tables; the tray carried in hand; each job triggered once;
 an NPC at level 3 walking to the lift.
 
 ### 6b3-F CONTENT AND DEVICES (the only task with a MOONLIGHT turn)
