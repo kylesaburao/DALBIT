@@ -2,11 +2,13 @@
 -- 22: TableDetail"). The server keeps every table's setting and food as TableItems entries under
 -- Workspace.DalbitFood/Settings/<key> and Tables/<key>, and each grill piece as one slab Part under Grills/<key>; this
 -- builds them into Workspace.<Kit.Food.Detail.ClientFolder>/<key>, the client's own.
--- Every Kit.Food.Detail.ScanSeconds it decides which tables are near (TableDetail.scan: the player's floor,
--- TableItems.floorOf, against each table folder's Floor, and within Radius of its Centre; a near table goes far only past
--- Radius plus Hysteresis). A near table's entries are built with their recipe's full, a far one's with its simple (none
--- when it has none); an entry is rebuilt when its table swaps or an attribute changes (its recipe's update shows a
--- change on a full model when it can; a new Pivot moves it), and holds no model while Held. A near table's grill pieces
+-- Every Kit.Food.Detail.ScanSeconds it decides what is near (TableDetail.scan: the player's floor, TableItems.floorOf,
+-- and within Radius; a near one goes far only past Radius plus Hysteresis): a table whose folders carry a Centre as
+-- one, by its folders' Floor and its Centre (a grill table swaps all at once); a table whose folders carry none (a
+-- tablet place's) per entry, each by its Pivot's position and the floor of it (kept until the Pivot changes), a new
+-- entry decided as it comes. A near entry is built with its recipe's full, a far one with its simple (none when it has
+-- none); an entry is rebuilt when its own state swaps or an attribute changes (its recipe's update shows a change on a
+-- full model when it can; a new Pivot moves it), and holds no model while Held. A near table's grill pieces
 -- get their meat (FoodRecipes.onSlab) on the slab, following it as it turns, the slab hidden here
 -- (LocalTransparencyModifier); a far one's show the slab. Every model carries TableKey and ItemId (the entry's name, a
 -- slab's name), and TableDetail.live maps it back (entryOf, slabOf; pieces maps a slab to its meat) for FoodClient's
@@ -56,11 +58,36 @@ local function ownFolder(key: string): Instance
 	return f
 end
 
+-- the near decisions: the tables judged as one (by key) and the entries of the tables judged per entry (by their
+-- record's id), with those tables' keys and the player's point and floor at the last scan
 local near: { [string]: boolean } = {}
+local nearEntry: { [string]: boolean } = {}
+local perEntry: { [string]: boolean } = {}
+local lastAt: Vector3?, lastFloor: string? = nil, nil
 
 -- ---------------------------------------------------------------- entries
--- entry -> { entry, key, model, dirty }
+-- entry -> { entry, key, id, model, dirty, full, pivot, unit }
 local records: { [Instance]: any } = {}
+local nextId = 0
+
+-- an entry's point and floor for its own decision ({ centre, floor }, TableDetail.scan's unit), kept until its Pivot
+-- changes; nil without a Pivot
+local function unitOf(rec)
+	local pivot = rec.entry:GetAttribute(A.Pivot)
+	if typeof(pivot) ~= "CFrame" then
+		return nil
+	end
+	if rec.pivot ~= pivot then
+		rec.pivot = pivot
+		rec.unit = { centre = pivot.Position, floor = TableItems.floorOf(pivot.Position) }
+	end
+	return rec.unit
+end
+
+-- whether an entry is near now: its own decision at a table judged per entry, else its table's
+local function nearOf(rec): boolean
+	return if perEntry[rec.key] then nearEntry[rec.id] == true else near[rec.key] == true
+end
 
 local function stamp(model: Instance, key: string, id: string)
 	model:SetAttribute(A.TableKey, key)
@@ -78,7 +105,7 @@ end
 local function build(rec)
 	drop(rec)
 	rec.dirty = false
-	rec.full = near[rec.key] == true
+	rec.full = nearOf(rec)
 	local entry = rec.entry
 	if not entry.Parent then
 		return
@@ -136,8 +163,14 @@ local function addEntry(entry: Instance, key: string)
 	if records[entry] or not entry:IsA("Configuration") then
 		return
 	end
-	local rec = { entry = entry, key = key }
+	nextId += 1
+	local rec = { entry = entry, key = key, id = tostring(nextId) }
 	records[entry] = rec
+	-- an entry of a table judged per entry is decided as it comes, so it is built once
+	local unit = perEntry[key] and unitOf(rec)
+	if unit and TableDetail.scan({ [rec.id] = unit }, lastAt, lastFloor, {}, D)[rec.id] then
+		nearEntry[rec.id] = true
+	end
 	rec.conn = entry.AttributeChanged:Connect(function(name)
 		changed(rec, name)
 	end)
@@ -256,13 +289,14 @@ local function unwatchGone()
 	end
 end
 
--- every table folder now: key -> { centre, floor } from any of its folders that carries them, and the folders
--- { folder, kind } (watched once the decision is made, so a new table's entries are built once)
-local function tables(): ({ [string]: any }, { any })
-	local out, folders = {}, {}
+-- every table folder now: key -> { centre, floor } from any of its folders that carries them, the keys judged per
+-- entry (entry folders and none of the key's folders carrying a Centre), and the folders { folder, kind } (watched once
+-- the decision is made, so a new table's entries are built once)
+local function tables(): ({ [string]: any }, { [string]: boolean }, { any })
+	local out, entryKeys, folders = {}, {}, {}
 	local root = workspace:FindFirstChild(E.WorkspaceFolder)
 	if not root then
-		return out, folders
+		return out, entryKeys, folders
 	end
 	for _, pair in { { E.TablesFolder, "entries" }, { Kit.Food.Table.SettingsFolder, "entries" }, { E.GrillsFolder, "slabs" } } do
 		local r = root:FindFirstChild(pair[1])
@@ -272,9 +306,17 @@ local function tables(): ({ [string]: any }, { any })
 			if typeof(centre) == "Vector3" and not out[f.Name] then
 				out[f.Name] = { centre = centre, floor = floor }
 			end
+			if pair[2] == "entries" then
+				entryKeys[f.Name] = true
+			end
 		end
 	end
-	return out, folders
+	for key in entryKeys do
+		if out[key] then
+			entryKeys[key] = nil
+		end
+	end
+	return out, entryKeys, folders
 end
 
 -- ---------------------------------------------------------------- the scan
@@ -284,11 +326,27 @@ local function scan()
 	local rootPart = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local camera = workspace.CurrentCamera
 	local at = if rootPart then rootPart.Position elseif camera then camera.CFrame.Position else nil
-	local all, folders = tables()
-	local now, swapped = TableDetail.scan(all, at, at and TableItems.floorOf(at), near, D)
-	near = now
+	local floor = at and TableItems.floorOf(at)
+	local all, entryKeys, folders = tables()
+	local now, swapped = TableDetail.scan(all, at, floor, near, D)
+	near, perEntry, lastAt, lastFloor = now, entryKeys, at, floor
+	-- (a folder watched just now is built at its table's new state, its per-entry ones decided as they come)
 	for _, pair in folders do
 		watch(pair[1], pair[2])
+	end
+	local units = {}
+	for _, rec in records do
+		local unit = perEntry[rec.key] and unitOf(rec)
+		if unit then
+			units[rec.id] = unit
+		end
+	end
+	nearEntry = TableDetail.scan(units, at, floor, nearEntry, D)
+	-- only an entry whose state swapped is built again
+	for _, rec in records do
+		if rec.full ~= nearOf(rec) then
+			build(rec)
+		end
 	end
 	if #swapped == 0 then
 		return
@@ -296,12 +354,6 @@ local function scan()
 	local swap = {}
 	for _, key in swapped do
 		swap[key] = true
-	end
-	-- (a folder watched just now was built at its table's new state)
-	for _, rec in records do
-		if swap[rec.key] and rec.full ~= (near[rec.key] == true) then
-			build(rec)
-		end
 	end
 	for _, rec in slabs do
 		if swap[rec.key] and (rec.model ~= nil) ~= (near[rec.key] == true) then

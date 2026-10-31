@@ -1,8 +1,10 @@
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22:
 -- TableDetail"): the recipes that turn a TableItems entry into a model, the flair registry, the near and far decision,
 -- and the client's live registry. Each client's TableDetailClient script builds every entry with its recipe: full while
--- its table is near (the player's floor, within Kit.Food.Detail.Radius; a near table goes far only past Radius plus
--- Hysteresis), simple otherwise. The server builds a held item's copy with the same full recipe.
+-- it is near (the player's floor, within Kit.Food.Detail.Radius; a near one goes far only past Radius plus Hysteresis),
+-- simple otherwise. A table whose folders carry a Centre is judged as one (its Centre and Floor: a grill table swaps
+-- all at once); a table whose folders carry none (a tablet place's, TableItems.table with no centre) is judged per
+-- entry, each by its own Pivot's position and floor. The server builds a held item's copy with the same full recipe.
 --
 --   TableDetail.define(recipe, { full, simple?, update? })   the recipe's builders:
 --       full(parent, attrs, entry) -> Model                  the whole piece, built into parent at attrs.Pivot
@@ -16,10 +18,11 @@
 --   TableDetail.wear(slot, id, attrs) -> Model?             flair id (an entry's FlairId) built by the slot's builder:
 --                                                            anchored, decor, unparented; nil without an id or a
 --                                                            builder, or when the builder fails or gives no Model
---   TableDetail.near(wasNear, sameFloor, distance, cfg) -> boolean   one table's decision (cfg: Radius, Hysteresis)
---   TableDetail.scan(tables, at, floor, near, cfg) -> near', changed  every table's: tables { [key] = { centre, floor } }
---       (centre and at anything with X, Y, Z), near the set of near keys before; near' the set now, changed the keys
---       that moved, sorted
+--   TableDetail.near(wasNear, sameFloor, distance, cfg) -> boolean   one decision (cfg: Radius, Hysteresis)
+--   TableDetail.scan(units, at, floor, near, cfg) -> near', changed   every unit's: units { [id] = { centre, floor } }
+--       (centre and at anything with X, Y, Z; a unit is a table judged as one, by its key, or one entry of a table
+--       judged per entry, by the client's id for it, each kind in its own scan), near the set of near ids before; near'
+--       the set now, changed the ids that moved, sorted
 --   TableDetail.live                                          one client's models, shared by its scripts:
 --       entryOf [model] = entry; slabOf [model] = slab; pieces [slab] = the near meat model on it
 -- Pure Luau at require (no Roblox API but in wear), so the offline tests drive it. ModuleScript at
@@ -79,9 +82,9 @@ function TableDetail.near(wasNear: boolean, sameFloor: boolean, distance: number
 	return distance <= cfg.Radius + (if wasNear then cfg.Hysteresis else 0)
 end
 
-function TableDetail.scan(tables, at, floor: string?, near: { [string]: boolean }, cfg): ({ [string]: boolean }, { string })
+function TableDetail.scan(units, at, floor: string?, near: { [string]: boolean }, cfg): ({ [string]: boolean }, { string })
 	local now, changed = {}, {}
-	for key, t in tables do
+	for key, t in units do
 		local d = 0
 		if at and t.centre then
 			local dx, dy, dz = t.centre.X - at.X, t.centre.Y - at.Y, t.centre.Z - at.Z
@@ -97,8 +100,8 @@ function TableDetail.scan(tables, at, floor: string?, near: { [string]: boolean 
 		end
 	end
 	for key in near do
-		if tables[key] == nil then
-			table.insert(changed, key) -- its folders went: nothing of it is near now
+		if units[key] == nil then
+			table.insert(changed, key) -- it went (its folders or its entry): nothing of it is near now
 		end
 	end
 	table.sort(changed)

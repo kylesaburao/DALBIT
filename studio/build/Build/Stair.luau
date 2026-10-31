@@ -91,8 +91,11 @@ function Stair.guardRuns()
 	local slot = { across = g, z0 = zL, z1 = zGuardTop }
 	local landing = { across = g, z0 = zL - foot, z1 = zGuardTop }
 	local yW, yE = Plan.GUARD_JOINT_W, Plan.GUARD_JOINT_E
+	-- the west outer plane (the outer flight guard and the landing guard's west member) stands COPLANAR_SET west of
+	-- the void's edge: the main slab's and the HWA ceiling's edge faces stand on that edge beside the flight's top
+	local xW = w0 - g / 2 - D.COPLANAR_SET
 	return {
-		sloped("WestFlightOuter", w0 - g / 2, westBot, yW, yWestEnd),
+		sloped("WestFlightOuter", xW, westBot, yW, yWestEnd),
 		sloped("WestFlightInner", w1 + g / 2, westBot, yN, vy1),
 		{ name = "WestFlightInnerEnd", points = { { w1 + g / 2, vy1 }, { w1 + g / 2, yNorthGlass } },
 			section = { across = g, z0 = westBot(vy1), z1 = westBot(vy1) + hGuard }, finish = P.Glass, opts = {} },
@@ -100,7 +103,7 @@ function Stair.guardRuns()
 			finish = P.Glass, opts = {} },
 		sloped("EastFlightInner", e0 - g / 2, eastBot, yE, vy1),
 		sloped("EastFlightOuter", e1 + g / 2, eastBot, yE, vy1),
-		{ name = "Landing", points = { { vx0 - g / 2, yW }, { vx0 - g / 2, vy0 - g / 2 }, { vx1 + g / 2, vy0 - g / 2 },
+		{ name = "Landing", points = { { xW, yW }, { xW, vy0 - g / 2 }, { vx1 + g / 2, vy0 - g / 2 },
 			{ vx1 + g / 2, yE } }, section = landing, finish = P.Glass, opts = { through = { [2] = "out", [3] = "in" } } },
 		{ name = "SlotWest", points = { { w1 + g, yN + g / 2 }, { Plan.SHAFT[1], yN + g / 2 } }, section = slot,
 			finish = P.Glass, opts = {} },

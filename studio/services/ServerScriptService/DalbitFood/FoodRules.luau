@@ -1,12 +1,34 @@
 -- The food loop's pure rules at the grill tables (phase 6b1; docs/detail-notes/6b/interfaces.md): what the runtime
 -- (ServerScriptService.DalbitFood.Food, Tables) decides from plain values. No Roblox API and no requires, so the
--- offline tests (tests/food.luau) drive it; every number and map comes in as `T`, Kit.Food.Table.
+-- offline tests (tests/food.luau) drive it; every number and map comes in as `T`, Kit.Food.Table (layPieces takes
+-- the whole Kit).
 --
 --   FoodRules.sizeOf(seats, T)                   -- a grill table's GrillSize (a Kit.Food.Grill.Capacity key) by its seats
 --   FoodRules.settingName(modelName, T)          -- the empty setting chunk's name for a grill table's model, or nil when
 --                                                -- its name carries no <x>_<y> (a singleton: matched by distance)
 --   FoodRules.classes(basket, items, T)          -- a basket { [itemKey] = n } as the kitchen's { [class] = n }
 --   FoodRules.basketOf(basket, items, classes, T) -- the part of a basket whose items fall in classes (a ticket's lane)
+--   FoodRules.layPieces(tray, items, Kit, hasBanchan, pick) -> pieces, refill, unknown (the item keys or classes
+--                                                -- with no laying rule, for the caller to warn about)
+--                                                -- what a delivered tray lays (the one rule; Food lays a grill table's
+--                                                -- on its table, 6b2 a tablet place's at the seat): tray { items
+--                                                -- ({ [class] = n }), payload? ({ basket }: a player's, else a party's
+--                                                -- by its classes) }; items the menu's (MenuData); hasBanchan whether
+--                                                -- the table has banchan dishes already (the setting's or laid ones);
+--                                                -- pick(weights) -> key, a weighted pick (an NPC party's meat cut from
+--                                                -- T.NpcCuts). pieces, in order (the basket's items, then its classes,
+--                                                -- by key): { recipe, kind, cutKind?, count?, attrs }, laid as one
+--                                                -- TableItems entry each (recipe its Recipe; kind, cutKind and count
+--                                                -- FoodModels.footprint's; attrs by Kit.Food.Detail.Attr's names, with
+--                                                -- FoodItem and FoodKind, no Seed): per meat item a MeatPlate (Class,
+--                                                -- Pieces T.PlatePieces, MeatClass when the item names one), per stew a
+--                                                -- StewPot, per plate or dessert a Plate (both at the first Level), per
+--                                                -- T.GlassesPerBottle drinks a SojuBottle then per drink a SojuGlass
+--                                                -- (Fill 1), per banchan item T.BanchanPer Banchan dishes (Food cycling
+--                                                -- Kit.Finish.Banchan, the first Level) when the table has none yet.
+--                                                -- refill: true when the table's banchan dishes fill again (a refill
+--                                                -- item, or banchan where dishes are already laid; no new dishes then).
+--                                                -- A gift's marks (GiftFrom, GiftName, its GiftCard) are Food's.
 --   FoodRules.grillSpots(round, r, hx, hz, L, W) -- the spots for pieces L by W (L along the plane's X) wholly on a
 --                                                -- cooking area: the pan's circle of radius r (round) or the
 --                                                -- rectangle of half extents hx, hz; a lattice L by W apart, shifted
@@ -158,6 +180,91 @@ function FoodRules.tabletPlace(attrs: { [string]: any }, T, M): ({ key: string, 
 		return nil, "BadKey"
 	end
 	return { key = key, place = place }, nil
+end
+
+local function sortedKeys(map: { [string]: any }): { string }
+	local keys = {}
+	for k in map do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return keys
+end
+
+function FoodRules.layPieces(tray, items, Kit, hasBanchan: boolean, pick: ({ [string]: number }) -> string)
+	local T, A, levels = Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels
+	local foods = #Kit.Finish.Banchan
+	local pieces, refill, unknown = {}, false, {}
+	local function piece(recipe: string, kind: string, item: string, foodKind: string, attrs, cutKind: string?,
+		count: number?)
+		attrs[A.FoodItem], attrs[A.FoodKind] = item, foodKind
+		table.insert(pieces, { recipe = recipe, kind = kind, cutKind = cutKind, count = count, attrs = attrs })
+	end
+	local LAY = {}
+	function LAY.MeatSet(item: string, n: number, grillClass: string?, meatClass: string?)
+		for _ = 1, n do
+			local class = grillClass or pick(T.NpcCuts)
+			piece("MeatPlate", "MeatPlate", item, "Meat", { [A.Class] = class, [A.Pieces] = T.PlatePieces,
+				[A.MeatClass] = meatClass }, T.CutKind[class], T.PlatePieces)
+		end
+	end
+	function LAY.Stew(item: string, n: number)
+		for _ = 1, n do
+			piece("StewPot", "StewPot", item, "Stew", { [A.Level] = levels[1] })
+		end
+	end
+	function LAY.Plate(item: string, n: number)
+		for _ = 1, n do
+			piece("Plate", "Plate", item, "Plate", { [A.Level] = levels[1] })
+		end
+	end
+	function LAY.Drink(item: string, n: number)
+		for _ = 1, math.ceil(n / T.GlassesPerBottle) do
+			piece("SojuBottle", "SojuBottle", item, "Bottle", { [A.Fill] = 1 })
+		end
+		for _ = 1, n do
+			piece("SojuGlass", "SojuGlass", item, "Glass", { [A.Fill] = 1 })
+		end
+	end
+	-- banchan: the table's dishes full again where it has some (laid by this tray too), else new ones
+	function LAY.Banchan(item: string, n: number)
+		if hasBanchan then
+			refill = true
+			return
+		end
+		for i = 1, n * T.BanchanPer do
+			piece("Banchan", "Banchan", item, "Banchan", { [A.Food] = (i - 1) % foods + 1, [A.Level] = levels[1] })
+		end
+		hasBanchan = true
+	end
+
+	local payload = tray.payload
+	if type(payload) == "table" and type(payload.basket) == "table" then
+		local basket = FoodRules.basketOf(payload.basket, items, tray.items, T)
+		for _, key in sortedKeys(basket) do
+			local item = itemOf(items, key)
+			local n = basket[key]
+			local class = T.KitchenClass[item.class]
+			if item.refill then
+				refill = true
+			elseif class == "MeatSet" then
+				LAY.MeatSet(key, n, T.GrillClass[item.class], item.meat)
+			elseif LAY[class] then
+				LAY[class](key, n)
+			else
+				table.insert(unknown, key)
+			end
+		end
+		return pieces, refill, unknown
+	end
+	for _, class in sortedKeys(tray.items) do
+		if LAY[class] then
+			LAY[class](class, tray.items[class])
+		else
+			table.insert(unknown, class)
+		end
+	end
+	return pieces, refill, unknown
 end
 
 function FoodRules.grillSpots(round: boolean, r: number, hx: number, hz: number, L: number, W: number): { { x: number, z: number } }

@@ -1,9 +1,9 @@
 -- Offline tests for the food loop's runtime rules at the grill tables (phase 6b1): FoodRules (a table's grill size by
 -- its seats, its empty setting's name, a basket as the kitchen's classes, a ticket's part of a basket, the panel's state
--- words, the meal's id and its rule, a tablet place's record), Tables' registry with plain stand-ins (seat lookup, sizes,
--- a key taken twice, the tablet places beside the grills), Setting's hide and restore bookkeeping and the flair store,
--- FoodBus' gift (refused without a rule, the payload it sends), and Kit.Food.Table against the vocabularies it maps
--- between. Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- words, the meal's id and its rule, a tablet place's record, what a delivered tray lays), Tables' registry with plain
+-- stand-ins (seat lookup, sizes, a key taken twice, the tablet places beside the grills), Setting's hide and restore
+-- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), and Kit.Food.Table
+-- against the vocabularies it maps between. Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
@@ -150,6 +150,110 @@ test("stateWord: a ticket's state as the panel's word; Served and unknown have n
 	eq(FoodRules.stateWord("Plating", T, true), T.ChefPlateState, "the chef's plate from its claim on")
 	eq(FoodRules.stateWord("Carried", T, true), T.ChefPlateState)
 	eq(FoodRules.stateWord("Served", T, true), nil, "served: off the panel all the same")
+end)
+
+-- ---------------------------------------------------------------- what a delivered tray lays (layPieces, Kit's own)
+-- the menu items a tray carries (MenuData's shape: a meat item may name its tone ramp, a refill item is marked)
+local LAY_ITEMS = {
+	{ key = "Soju", class = "Drink" },
+	{ key = "Samgyeopsal", class = "MeatThick", meat = "Pork" },
+	{ key = "Jjigae", class = "Stew" },
+	{ key = "Bingsu", class = "Dessert" },
+	{ key = "Banchan", class = "Banchan" },
+	{ key = "Refill", class = "Banchan", refill = true },
+}
+local KT, KA = Kit.Food.Table, Kit.Food.Detail.Attr
+local FIRST_LEVEL = Kit.Food.Models.Levels[1]
+local function noPick(): string
+	error("a player's tray picks no cut")
+end
+-- the pieces as "Recipe:FoodItem" in order, so a whole tray compares in one line
+local function recipes(pieces): string
+	local out = {}
+	for _, p in pieces do
+		table.insert(out, p.recipe .. ":" .. tostring(p.attrs[KA.FoodItem]))
+	end
+	return table.concat(out, ",")
+end
+local function rep(text: string, n: number): string
+	return string.rep(text .. ",", n - 1) .. text
+end
+
+test("layPieces: drinks only, a SojuBottle per GlassesPerBottle drinks then a SojuGlass per drink, full", function()
+	local n = 3
+	local pieces, refill = FoodRules.layPieces({ items = { Drink = n }, payload = { basket = { Soju = n } } }, LAY_ITEMS,
+		Kit, false, noPick)
+	eq(recipes(pieces), rep("SojuBottle:Soju", math.ceil(n / KT.GlassesPerBottle)) .. "," .. rep("SojuGlass:Soju", n))
+	eq(refill, false, "no refill")
+	local bottle, glass = pieces[1], pieces[#pieces]
+	eq(bottle.kind, "SojuBottle", "the bottle's footprint")
+	eq(bottle.attrs[KA.FoodKind], "Bottle")
+	eq(glass.attrs[KA.FoodKind], "Glass")
+	eq(glass.attrs[KA.Fill], 1, "a full glass")
+	eq(glass.attrs[KA.Seed], nil, "the layer's seed, not the rule's")
+end)
+
+test("layPieces: meat and soju, a MeatPlate per meat item with its cut and tone ramp; the lane keeps its own", function()
+	local basket = { Samgyeopsal = 2, Soju = 1 }
+	local pieces = FoodRules.layPieces({ items = { MeatSet = 2, Drink = 1 }, payload = { basket = basket } }, LAY_ITEMS,
+		Kit, false, noPick)
+	eq(recipes(pieces), "MeatPlate:Samgyeopsal,MeatPlate:Samgyeopsal,SojuBottle:Soju,SojuGlass:Soju",
+		"the basket's items by key")
+	local plate, class = pieces[1], KT.GrillClass.MeatThick
+	eq(plate.attrs[KA.Class], class, "the item's grill class")
+	eq(plate.attrs[KA.Pieces], KT.PlatePieces, "a plate's raw pieces")
+	eq(plate.attrs[KA.MeatClass], "Pork", "the item's tone ramp")
+	eq(plate.attrs[KA.FoodKind], "Meat")
+	eq(plate.cutKind, KT.CutKind[class], "the footprint's cut")
+	eq(plate.count, KT.PlatePieces, "the footprint's pieces")
+	-- the fast lane's ticket carries only the drink
+	pieces = FoodRules.layPieces({ items = { Drink = 1 }, payload = { basket = basket } }, LAY_ITEMS, Kit, false, noPick)
+	eq(recipes(pieces), "SojuBottle:Soju,SojuGlass:Soju", "the fast lane's tray")
+end)
+
+test("layPieces: a stew a StewPot, a dessert a Plate, both at the first Level", function()
+	local pieces = FoodRules.layPieces({ items = { Stew = 1, Plate = 2 }, payload = { basket = { Jjigae = 1, Bingsu = 2 } } },
+		LAY_ITEMS, Kit, false, noPick)
+	eq(recipes(pieces), "Plate:Bingsu,Plate:Bingsu,StewPot:Jjigae")
+	eq(pieces[3].attrs[KA.Level], FIRST_LEVEL, "a full pot")
+	eq(pieces[3].attrs[KA.FoodKind], "Stew")
+	eq(pieces[1].attrs[KA.FoodKind], "Plate")
+end)
+
+test("layPieces: banchan lays BanchanPer dishes where none are, else fills them; a refill item only fills", function()
+	local tray = { items = { Banchan = 1 }, payload = { basket = { Banchan = 1 } } }
+	local pieces, refill = FoodRules.layPieces(tray, LAY_ITEMS, Kit, false, noPick)
+	eq(recipes(pieces), rep("Banchan:Banchan", KT.BanchanPer), "new dishes")
+	eq(refill, false)
+	for i, p in pieces do
+		eq(p.attrs[KA.Food], (i - 1) % #Kit.Finish.Banchan + 1, "dish " .. i .. "'s food")
+		eq(p.attrs[KA.Level], FIRST_LEVEL)
+	end
+	pieces, refill = FoodRules.layPieces(tray, LAY_ITEMS, Kit, true, noPick)
+	eq(#pieces, 0, "dishes there: none laid")
+	eq(refill, true, "the dishes there fill")
+	pieces, refill = FoodRules.layPieces({ items = { Banchan = 1 }, payload = { basket = { Refill = 1 } } }, LAY_ITEMS,
+		Kit, false, noPick)
+	eq(#pieces, 0, "a refill lays none, even at a bare table")
+	eq(refill, true)
+end)
+
+test("layPieces: a party's tray by its classes, its meat cut picked from NpcCuts; an unknown class lays nothing", function()
+	local cut = next(KT.NpcCuts)
+	local asked = 0
+	local function pick(weights)
+		eq(weights, KT.NpcCuts, "the party's cut weights")
+		asked += 1
+		return cut
+	end
+	local pieces, refill = FoodRules.layPieces({ items = { MeatSet = 2, Drink = 1, Stew = 1, Nope = 1 } }, LAY_ITEMS, Kit,
+		false, pick)
+	eq(recipes(pieces), "SojuBottle:Drink,SojuGlass:Drink,MeatPlate:MeatSet,MeatPlate:MeatSet,StewPot:Stew",
+		"the classes by name")
+	eq(asked, 2, "a cut per meat set")
+	eq(pieces[3].attrs[KA.Class], cut)
+	eq(pieces[3].attrs[KA.MeatClass], nil, "a party's meat takes its cut's ramp")
+	eq(refill, false)
 end)
 
 -- ---------------------------------------------------------------- gifts, the check and the tablet's note
@@ -501,8 +605,12 @@ test("Kit: the gift, check and tablet words are capitals with no middle dot; the
 	truthy(string.find(Kit.Food.Models.GiftCard.Format, "%%s"), "the card's format takes a name")
 	local cardWords = string.gsub(Kit.Food.Models.GiftCard.Format, "%%%a", "")
 	truthy(cardWords == string.upper(cardWords), "the card's words are capitals")
+	-- every state has a word, but the step state, whose word is the order's step's (Step<step>)
 	for _, state in string.split(K.States, ",") do
-		truthy(type(K["State" .. state]) == "string", "no word for " .. state)
+		truthy(type(K["State" .. state]) == "string" or state == K.StepState, "no word for " .. state)
+	end
+	for _, step in string.split(K.Steps, ",") do
+		truthy(type(K["Step" .. step]) == "string", "no word for step " .. step)
 	end
 	truthy(table.find(string.split(K.States, ","), K.TabletNoteState), "the tablet's note state is a state")
 end)
