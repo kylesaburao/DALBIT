@@ -1,0 +1,332 @@
+# 31: 6b3, hand-steered eating and table ordering devices
+
+Phase 6b3 (`docs/ROADMAP.md` row 6b3). The user made it the first task of the next director session,
+once the 2026-10-31 batch has closed (every MOONLIGHT turn saved). Written by the director
+`k-bbq-roblox-93` on 2026-10-31, with main at 6ed72903.
+
+The director wrote this as a planning deliverable. Its existence doesn't authorize execution. The next
+director dispatches it after confirming the split and owners with the user (see "Before dispatch").
+
+Handoff workflow: assessed applicable (seven tasks, each run in its own builder session); excluded at the
+user's request. Builders keep the project's own practice (`docs/HANDOFF.md`, DECISIONS, the director
+handoff).
+
+## The spec (read in full before any work)
+
+The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1-food-loop.md`:
+- **Item 42:** the bug where servers don't visibly carry a tray.
+- **Item 43:** pick up and eat at the table: the hand, utensils, pickup, hinting, grilling, cutting,
+  wraps, dipping, sharing, feeding, pouring and spills, glasses, somaek, portions, water and its uses,
+  flare-ups, stew, grill sides, the toast, tipsy levels, NPC diners, CHEF and SPILL MOON, empties,
+  the scrap dish, and the hand's behaviour off the table and over UI.
+- **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
+  and Open, and every surface's class.
+
+Those three items govern. Where this brief and they disagree, they win, and the director asks the user.
+Don't re-ask anything they settle. Their decisions in one line each, for orientation only:
+- **The hand:** while seated, or standing still within reach of an Open table, the mouse moves the arm (an
+  IK arm, never an animation). The hand follows with its utensil: tongs for raw meat, chopsticks for cooked
+  food, banchan and rice, a spoon for stew, bingsu and soups, and the glass itself. Utensils auto-swap at
+  the tool rest.
+- **Pickup and placing:** click to pick and click to place; nothing is held down. A near-miss snaps to the
+  nearest item, and the topmost piece is picked first. Right-click returns the item to where it came from.
+  The cursor is hidden, so the hand is the cursor. One thing in hand at a time. Reach is the whole table.
+  A click that isn't a valid spot ticks softly and drops nothing.
+- **Hinting:** with an empty hand, only the item your hand would pick gets a thin warm brass outline. While
+  holding something, every valid spot glows faintly, the hovered one brighter, with a landing ghost. Glows
+  fade in over about 0.15 s and hold steady, and only you see them.
+- **Eating and feeding:** move the hand to your own head (it outlines) and click. On a phone, tap your
+  character. Feeding another diner just happens. Plates are open to anyone.
+- **Food and drinks on standing:** food goes back to the table when you stand. Drinks are exempt and stay
+  in your hand, so you can walk and dance with one.
+- **Grilling:**
+  - an order is 2 long strips, each cut into 4 with the scissors, one click per cut;
+  - about 20 s a side; flip by re-placing; about 20 s past done it burns;
+  - doneness shows by look and sound only, no numbers;
+  - fatty cuts flare up about every 2 min, pieces there burn twice as fast, water puts it out;
+  - a dirty grate is swapped by a server; the grill keeps cooking while you're away;
+  - grill sides: kimchi (from the banchan), plus garlic and mushrooms ordered from the GRILL menu.
+- **Drinks:**
+  - hold the click to pour; holding about 0.5 s past full spills, and the 3rd spill in a meal costs 5 MOON;
+  - drink straight from the soju bottle; somaek;
+  - every place gets a shot glass and a water cup;
+  - a steel water bottle on every table fills cups, puts out flare-ups, thins the stew and works as a
+    chaser.
+- **Tipsy:** 4 levels building on each other (TIPSY, MERRY, WOBBLY, SPINNING), coming faster the more you
+  drink. Only alcoholic drinks count. Players and NPCs both, with the full range for NPCs. The screen
+  effects are off under REDUCE MOTION.
+- **NPC diners:** a scripted routine that grills, wraps, pours and eats, and burns something in 10 to 30%
+  of parties.
+- **MOON:** CHEF +10 at CHECK if you grilled 3 or more pieces and none burnt; a burnt piece counts against
+  whoever last placed or flipped it.
+- **Ordering:**
+  - a tablet on every table and counter (on a brass stand where there's no grill table) replaces the
+    TABLET and seat MENU prompts;
+  - its screen shows TABLE n over MENU, then ON ITS WAY, then THANK YOU;
+  - Assigned tables: only members order. Open tables: anyone within about 4 studs orders, the food is
+    shared, and a server clears it after 3 min with nobody near;
+  - bare ledges are set-down only.
+- **Animations:** permitted for actions (the user uploads them). The hand's movement is IK.
+
+## Outcome and acceptance
+
+The outcome is that every seat and Open table in the house plays as item 43 and 44 describe, for players
+and NPCs, with no ordering prompts left. It's accepted when:
+1. One Play run per task on its test place passes that task's checks below. Two-player checks use a
+   scripted second participant in Play; the user never runs manual tests.
+2. A combined Play run on one test place, with every task merged, covers one full meal at a 6-seat grill
+   table: order on the tablet, cut, grill, flip, burn one, wrap, dip, eat, feed, pour and spill, somaek,
+   water on a flare-up, tipsy to level 3, CHECK with CHEF or no CHEF. It covers one Open table (the hall
+   standing table) with a scripted second diner, and an NPC party's routine at the next table. Captures:
+   the hand holding meat over the grill with the spot glows and ghost; a full grill cycle; the tablet
+   screen; tipsy level 3 from the player's camera.
+3. The console has no errors from DalbitFood, DalbitNpcs, the hand client or Tipsy.
+4. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
+   plus build_mock, joints and screen_text.
+5. The MOONLIGHT turn for 6b3-F is saved, and the console is clean in live.
+
+Non-goals:
+- player staff shifts (6c2);
+- changes to the MENU panel's layout beyond what item 44 needs;
+- palette and Lighting, which are frozen (ask the user);
+- performance checks (the user: none).
+
+## Current state to build on (main at 6ed72903; reconfirm before starting)
+
+Interfaces: `docs/detail-notes/6b/interfaces.md` (builder2 owns it).
+
+Food runtime modules:
+- **`ReplicatedStorage.DalbitFood.Interact`** (`studio/services/ReplicatedStorage/DalbitFood/Interact.luau`):
+  pure click rules. Today `Interact.click` maps a click on a target kind to an intent. The user saw
+  clicking the table pick something at random; that path goes.
+- **`ServerScriptService.DalbitFood.Eat`:** the server owns what a diner holds (the attributes HeldItem,
+  HeldKind and SipAt, and a welded Model "Held"). Its acts run through the remote Act: pick, bite, sip,
+  pour, toast, drop. NPCs call the same functions.
+- **`ReplicatedStorage.DalbitFood.Grill`:** a pure analytic piece model with two sides (raw, browning,
+  done, burnt), Kit.Food.Grill config, and place, flip, take and adopt. There are no cuts, no flare-ups
+  and no last-placer.
+- **TableItems, Setting and SettingLayout:** what lies on a table, and the per-place settings (builder1's
+  side).
+- **FoodModels, FoodRecipes and TableDetail:** the models.
+- **MenuData, MenuPanel and SeatMenuClient:** the one MENU and today's seat MENU prompt.
+
+Tablets:
+- Today only grill kinds carry one (`Kit.Food.Table.Kinds`: `^GrillTable_`, `^TerraceGrill_`, `^Soban_`,
+  `^Soban$`; Food.server.luau puts one per grill, plus the communal sections' TabletAt).
+- The TabletPlace anchors for bars, loungers, the cart and the pavilion come with 6b2
+  (23-builder4). Check that they're on main before starting 6b3-F.
+
+NPCs:
+- `studio/npc/`: Life.server.luau (parties, the seated activity), Machine, Service, Staff and Kitchen (the
+  jobs: Order, Serve, Bill, Carry), NpcWalk, SeatGroups.
+- The tray carry exists as a job, but no tray shows in hand (item 42).
+
+Settings: `studio/player/Settings.server.luau` and `client/SettingsRules.luau` (the REDUCE MOTION and
+SETTINGS panel entries).
+
+The surface inventory (the classes in item 44) came from Plan.luau and studio/build/Build/*.luau.
+Reconfirm counts at dispatch; the user's class per surface type is in item 44.
+
+## Before dispatch (the next director)
+
+1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
+   brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
+2. Give 6b3-0 first. The others start their offline groundwork against 6b3-0's draft and wait for its
+   sign-off before merging anything.
+3. Add the uploads to `USER_REQUIRED_ACTIONS.md` as 6b3-F lists them.
+
+## Tasks
+
+The file owner rule: a file has one owner across 6b3. Anyone else needing a change sends it to the
+owner, as with Seating.luau in brief 29. Every task:
+- follows docs/BUILDER.md and docs/ops/rules.md (upper-case screen text; spacing from Kit.Display; no
+  magic values: everything in Kit.Food.* by name);
+- keeps to one Play run on its test place, and the director moves the checkouts;
+- merges scripts to main through Rojo, and Build changes only at a MOONLIGHT turn;
+- messages the other 6b3 owners directly as soon as it has a result that changes their work.
+
+### 6b3-0 CONTRACTS (first; blocks the rest)
+
+Owner: whoever owns `docs/detail-notes/6b/interfaces.md` at dispatch.
+
+Write a new section "6b3" in interfaces.md, with stubs in code where noted, then get the other five
+owners' sign-off by message. It covers:
+1. **Spot schema:** every placeable spot, with its kind (plate slot, grill slot, drink spot, bowl spot,
+   dipping dish, lettuce plate, scrap dish, tool rest, standing-table spot, ledge set-down, another
+   diner's plate or glass, a diner's mouth), its capacity, the item kinds it accepts, and its owning
+   table and class (Assigned or Open). Spots are data (attributes or TableItems entries) that the client
+   reads to glow and the server checks to accept.
+2. **Hand intent protocol**, replacing the Act remote's arguments:
+   - the acts: pick(item), place(spot), return, eat(self), feed(diner), pourBegin(glass) and pourEnd,
+     cut(piece, at), dip(dish), swig(bottle);
+   - for each, the server's checks: member of an Assigned table or within reach of an Open table, one
+     thing in hand, rate limits;
+   - the result each act sends back, including a missed grab.
+3. **Hand replication:** the client sends a smoothed hand target at a low fixed rate (a named Kit value)
+   over an unreliable remote; others' clients interpolate. It's never per frame.
+4. **Held state:** the utensil, the item, wrap contents, dipped, fill, and the pour in progress.
+5. **Grill v2 piece record:** the strip and cut index, the class (meat or side), the side times, the last
+   placer or flipper's UserId, flare state, and grate dirt. Keep Grill's analytic model; extend it.
+6. **Tipsy:** a drink event (kind, shots), the level and the decay. Levels are an attribute on the
+   character that every client reads.
+7. **New job kinds** for the NPC service: TrayCarry (visible), WipeSpill, SwapGrate, ReplaceWater,
+   EmptyScrap, ClearPot, ClearOpenTable. Each needs a trigger, a place and an end.
+8. **MOON hooks:** CHEF (+10) and SPILL (-5, once per meal, never below 0), against 6c1's profile API on
+   main. The debit may need a small addition there, through its owner.
+9. **Tablet and table class API:** isMember(player, table); an Open table's reach; the tablet's
+   screen-state attribute (MENU, ON ITS WAY, THANK YOU); the device anchor for every surface class.
+
+Done when interfaces.md has the section, the stubs compile, and all five owners have replied OK.
+
+### 6b3-A HAND CLIENT
+
+Client only. It owns a new client script (the hand) and its pure helper modules.
+
+The work:
+- the IK arm (IKControl on the right arm, with LEFT-HANDED in SETTINGS swapping it), following the mouse
+  ray onto the table surface;
+- the hover height over whatever is under the hand; reaching the cursor in about 0.1 s with an ease; the
+  body leaning for far reaches;
+- hiding the cursor over the table; waiting at the table edge when the mouse is off the table; freezing
+  over UI with the arrow shown;
+- snap targeting, topmost first;
+- the outline on the pick target, the spot glows and the ghost (spots from 6b3-0);
+- phone tap-only: tap an item, tap a spot, tap yourself;
+- the mouth outline near your head;
+- sending intents and receiving results, with the missed-grab snap;
+- interpolating other diners' hands from replication.
+
+It's on while seated at a grill or Open seat, or standing still within reach of an Open table. Walking
+turns it off.
+
+Play check: a scripted diner and the player at one table; hover, pick, place, return, eat; the glows and
+ghost; a phone emulation pass; the arm seen from the second client. Captures: hand over the grill holding
+meat, with glows and ghost.
+
+### 6b3-B EAT V2 (server)
+
+It owns Eat.luau and Interact.luau.
+
+The work:
+- the intent protocol's server side;
+- utensil auto-swap at the tool rest;
+- one item in hand;
+- pick, place and return against spots;
+- eat and feed;
+- pour-hold fill and spills (spill entries; the WipeSpill job trigger);
+- swig;
+- somaek;
+- wraps built on a plate;
+- dip;
+- the scrap dish;
+- food back on stand; drinks stay (and still dance in ECLIPSE);
+- bite and sip portions (item 43);
+- the water bottle's uses: fill, flare-up (calls Grill v2), stew (calls the stew model) and the chaser
+  window;
+- the toast raising what you hold;
+- empties back to spots;
+- Open-table rules: shared, and cleared after 3 min with nobody near, via ClearOpenTable;
+- removing the random-pick path.
+
+NPCs call the same functions. Offline tests for every rule. Play check, with a scripted second diner:
+feed; a contested grab; pour into their glass with a spill; somaek; the toast.
+
+### 6b3-C GRILL V2 AND STEW (pure Luau)
+
+It owns Grill.luau and a new pure Stew module.
+
+The work:
+- strips and cuts (3 clicks make 4 pieces, cut at the hand's position);
+- item 43's times: about 20 s a side and about 20 s more to burnt;
+- sides: kimchi and garlic about 15 s with no flip; mushrooms flip;
+- flare-ups on fatty classes, about every 2 min of grilling, doubling the burn rate nearby, out on water
+  or after about 10 s;
+- grate dirt from burnt pieces, which triggers SwapGrate;
+- capacity: about 8 pieces on a 6-seat grill and 4 on a 2-seat;
+- the last placer or flipper for CHEF;
+- doneness stages for the look and the sizzle (with FoodTone);
+- the stew losing a spoonful a minute, +2 spoonfuls on water, scorching at 0 (which triggers ClearPot).
+
+Everything is in Kit.Food.Grill and Kit.Food.Stew. Offline tests drive time exactly. The Play check rides
+on 6b3-B's run (cut, flip, burn, flare-up and water, a grate swap).
+
+### 6b3-D TIPSY
+
+It owns a new pure Tipsy module, its server tracker and its client effects.
+
+The work:
+- the level machine. Level 1 at 3 shots, level 2 two more, level 3 two more, level 4 one more. A beer or
+  somaek counts 2 shots. Drinks within 30 s count 1.5. Each 3 min without a drink lowers a level.
+  Alcoholic drinks only;
+- the effects:
+  - rosy cheeks (everyone sees them);
+  - hiccups at level 2 or higher (a sound and a small hop, an uploaded animation);
+  - the camera sway (level 2 or higher) and blurred screen edge (level 3 or higher), both your own;
+  - the wobbly walk (level 3 or higher, an uploaded animation);
+  - the swirl (level 4).
+- the camera sway, edge blur and swirl are off under REDUCE MOTION;
+- the chaser relief animation;
+- the NPC side, to 6b3-E: an API NPCs read for the walk and cheeks.
+
+Offline tests for the machine. Play check: drink to each level and see the effects; REDUCE MOTION on and
+off.
+
+### 6b3-E NPC DINING
+
+It owns Life.server.luau's seated activity and Service, Staff and Kitchen's new job kinds.
+
+The work:
+- the scripted dining routine through 6b3-B's and 6b3-C's APIs: grill, flip, cut, wrap, pour, eat. 10 to
+  30% of parties burn a piece;
+- tipsy NPCs at every level, the wobbly walk included, while their paths and lift rides still arrive;
+- the visible tray carry (item 42): a tray in hand from the pickup to the table with the order's dishes,
+  set down, walking back empty; two trays a trip and the lower floor's ride-along included;
+- the new jobs: WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable.
+
+Play check: an evening's NPC parties at grill tables; the tray carry captured; each job triggered once;
+an NPC at level 3 walking to the lift.
+
+### 6b3-F CONTENT AND DEVICES (the only task with a MOONLIGHT turn)
+
+It owns FoodModels, FoodRecipes, MenuData, SettingLayout and the Build pieces it adds.
+
+The work:
+- the new models: steel water bottle, scrap dish, beer glasses, garlic dish, king oyster mushroom plate,
+  lettuce leaves, a soju bottle you can swig, the tablet stand;
+- garlic and mushrooms on the GRILL menu;
+- a shot glass in every place's empty setting (a Build change);
+- an ordering device on every surface per item 44's classes (on a brass stand where there's no grill
+  table); the bare ledges get set-down spots, not devices;
+- the tablet's screen text (TABLE n over MENU, ON ITS WAY, THANK YOU) in Kit.Display spacing;
+- removing the TABLET and seat MENU prompts;
+- the sound list: sizzle, flip sizzle, clinks, pour, crunch, sip, hiccup, chaser exhale, a wrong-spot
+  tick, a missed-grab click;
+- the animation list: hiccup hop, chaser relief, scissors cut, wobbly walk, the NPC routine's moves.
+  Built as .rbxmx under `studio/anim/out/<user-named folder>` per the animation upload rule. Send both
+  lists to the director for USER_REQUIRED_ACTIONS.
+
+Its MOONLIGHT turn deploys the Build changes with the usual trial-diffed swap, after an expected diff from
+every studio/build change on main since the last live build.
+
+Play check: every surface class has its device and the right access (member or anyone); the tablet
+screen states. Captures: a tablet on a stand at a bar and a lounge.
+
+## Dependencies and bottlenecks
+
+- 6b3-0 blocks every merge, though offline groundwork can start against its draft.
+- The critical path is 6b3-B and 6b3-C. 6b3-A and 6b3-E build against stubs and test against B and C.
+- 6b3-D's NPC walk feeds 6b3-E.
+- 6b3-F's devices need 6b2's TabletPlace anchors on main, and its Build waits for a MOONLIGHT turn
+  (serial).
+- The user's uploads (sounds, animations) gate those effects. Ship stand-ins named in Kit until the ids
+  arrive.
+- SPILL's debit needs 6c1's profile on main.
+- Two-diner checks need the scripted second participant.
+- Shared files have one owner each: Eat and Interact belong to B, Grill to C, Life.server to E, and
+  FoodModels and Setting to F, with Setting confirmed at dispatch against brief 22's owner. Changes go
+  through the owner.
+
+## Stopping condition
+
+Every task's Play check has passed, the combined run in "Outcome and acceptance" has passed, 6b3-F's
+MOONLIGHT turn is saved, and the director reports GO to the user for publish.
