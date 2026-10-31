@@ -2,16 +2,19 @@
 -- runnable alone: the driver studio/gates/tests/moon_test.py appends it to the mock (build_mock_test.luau up to its
 -- build) with the sources of studio/build. Run from the repo root:
 --   python3 studio/gates/tests/moon_test.py
--- It builds Moon.build for every plan (Kit.Moon.Cells) at the hall's radius and a lift hall's, facing plan south and
--- north, in Neon and in SmoothPlastic, and checks: a MoonBase per half and a MoonTile per plan rectangle, nothing else
--- and no light; the tiles cover every cell wholly inside one half once (none twice, none outside the halves); every
--- tile's back on the upper base's face and its face at front; every part in Kit.Moon.Material, its colour a plan tone
--- times the use's Scale under Neon, as it is otherwise; each base at its half's centre and radius (Kit.Moon.Upper,
--- Lower) in its plan tone, the upper from the back to the tiles' backs and the lower COPLANAR_SET inside it at both
--- ends, the upper's Right face toward `facing` and returned; the mirror (a north-facing moon is the south-facing one
--- turned about its vertical axis). Then Kit.Joint.audit and Kit.Joint.coplanar, the joints gate's geometry, on the
--- hall's moon: every joint pair two of its tiles (the mosaic joints.luau exempts) and no coplanar overlap. Prints the
--- counts, then "ALL PASS" or the failures; errors on a failure.
+-- It builds Moon.build for every plan (Kit.Moon.Cells) at the hall's radius (Kit.Detail.MOON_R) and a lift hall's,
+-- facing plan south and north, in Neon and in SmoothPlastic, and checks: a MoonBase and a MoonBezel per half and a
+-- MoonTile per plan rectangle, nothing else and no light; the tiles cover every cell wholly inside one half once (none
+-- twice, none outside the halves); every tile's back on the upper base's face and its face at front; every tile and
+-- base in Kit.Moon.Material, its colour a plan tone times the use's Scale under Neon, as it is otherwise; each base at
+-- its half's centre and radius (Kit.Moon.Upper, Lower) in its plan tone, the upper from the back to the tiles' backs
+-- and the lower COPLANAR_SET inside it at both ends, the upper's Right face toward `facing` and returned; each bezel
+-- disc concentric with its base, Kit.Moon.BezelW wider, Kit.Moon.BezelD inside the upper base at both ends (the
+-- lower's COPLANAR_SET further), in Kit.Finish.MoonBezel; no two discs on one face plane; the bezel's reach
+-- Kit.Moon.reach(radius); the mirror (a north-facing moon is the south-facing one turned about its vertical axis).
+-- Then Kit.Joint.audit and Kit.Joint.coplanar, the joints gate's geometry, on the hall's moon: every joint pair two of
+-- its tiles (the mosaic joints.luau exempts) and no coplanar overlap. Prints the counts, then "ALL PASS" or the
+-- failures; errors on a failure.
 
 local KitM = requireModule(kit.Kit)
 local MoonPlan = requireModule(kit.MoonPlan)
@@ -80,10 +83,12 @@ local function moon(cells, radius, facing, material, scale)
 		check(false, "Moon.build ran: " .. tostring(base))
 		return nil
 	end
-	local tiles, bases, other, lights = {}, {}, 0, 0
+	local tiles, bases, bezels, other, lights = {}, {}, {}, 0, 0
 	for _, p in methods.GetDescendants(model) do
 		if p.Name == "MoonBase" then
 			table.insert(bases, p)
+		elseif p.Name == "MoonBezel" then
+			table.insert(bezels, p)
 		elseif p.Name == "MoonTile" then
 			local cx, cy, cz = toPlan(p.CFrame.p)
 			-- Kit.box: Size X along plan x, Y vertical, Z along plan y
@@ -95,7 +100,7 @@ local function moon(cells, radius, facing, material, scale)
 			other += 1
 		end
 	end
-	return { tiles = tiles, base = base, bases = bases, model = model, other = other, lights = lights,
+	return { tiles = tiles, base = base, bases = bases, bezels = bezels, model = model, other = other, lights = lights,
 		centre = centre, front = front, parent = parent }
 end
 
@@ -104,7 +109,7 @@ local function rgbOf(c)
 end
 
 local NEON, PLASTIC = Enum.Material.Neon, Enum.Material.SmoothPlastic
-local hallR, liftR = KitM.Detail.MOON_D / 2, 2.125 -- the lift halls' radius (Kit.LiftHall.moon on hall-zone, b3)
+local hallR, liftR = KitM.Detail.MOON_R, 2.145 -- a lift hall's radius: about Kit.LiftHall.moon's on its panel
 for _, cells in K.Cells do
 	local plan = MoonPlan.PLANS[cells]
 	check(plan ~= nil, string.format("MoonPlan has the %d-cell plan", cells))
@@ -164,8 +169,8 @@ for _, cells in K.Cells do
 			end
 		end
 		check(#m.tiles == #plan.RECTS and m.other == 0 and m.lights == 0,
-			string.format("%s: %d tiles = the plan's %d rectangles, %d bases, nothing else (%d), no light (%d)", label,
-				#m.tiles, #plan.RECTS, #m.bases, m.other, m.lights))
+			string.format("%s: %d tiles = the plan's %d rectangles, %d bases, %d bezels, nothing else (%d), no light "
+				.. "(%d)", label, #m.tiles, #plan.RECTS, #m.bases, #m.bezels, m.other, m.lights))
 		check(covered == want and twice == 0 and outside == 0,
 			string.format("%s: the tiles cover the %d cells wholly inside a half (%d), none twice (%d), none outside "
 				.. "the halves (%d)", label, want, covered, twice, outside))
@@ -192,6 +197,45 @@ for _, cells in K.Cells do
 		end
 		check(baseBad == 0, string.format("%s: the bases at their halves, the upper from the back to the tiles' backs "
 			.. "and the lower inset, Right faces toward facing, in their tones (%d off)", label, baseBad))
+		-- the bezel: a disc per half, concentric with its base and BezelW wider, in Kit.Finish.MoonBezel; the upper's
+		-- face BezelD behind the upper base's face and its back BezelD in front of the back, the lower's COPLANAR_SET
+		-- further in at both ends: four distinct face planes front and back
+		local bezelBad, reach = #m.bezels == #HALVES and 0 or 1, 0
+		local F = KitM.Finish.MoonBezel
+		for h, b in m.bezels do
+			local half, inset = HALVES[h], K.BezelD + (h - 1) * D.COPLANAR_SET
+			local bx, by, bz = toPlan(b.CFrame.p)
+			local rx, ry, rz = toPlan(KitM.world(0, 0, 0) + b.CFrame.XVector)
+			local r = half[3] * radius + K.BezelW
+			reach = math.max(reach, math.sqrt((bx - c[1]) ^ 2 + (bz - c[3]) ^ 2) + b.Size.Y / 2)
+			if not (b.Shape == Enum.PartType.Cylinder and near(b.Size.Y, 2 * r)
+				and near(b.Size.X, math.abs(yBase - c[2]) - 2 * inset) and near(by, (yBase + c[2]) / 2)
+				and near(bx, c[1] - facing * half[1] * radius) and near(bz, c[3] + half[2] * radius) and near(rx, 0)
+				and near(ry, facing) and near(rz, 0) and b.Material == F[1] and b.Color == F[2]
+				and b.CanCollide == false) then
+				bezelBad += 1
+			end
+		end
+		check(bezelBad == 0, string.format("%s: the bezel, a disc per half BezelW past its base, its faces behind the "
+			.. "bases' and its backs in front of theirs, in Kit.Finish.MoonBezel (%d off)", label, bezelBad))
+		-- the face planes along the moon's axis, front and back: every disc and the tiles' backs on its own
+		local planes, clash = {}, 0
+		for _, list in { m.bases, m.bezels } do
+			for _, b in list do
+				local _, by = toPlan(b.CFrame.p)
+				for _, y in { by - b.Size.X / 2, by + b.Size.X / 2 } do
+					local key = string.format("%.4f", y)
+					if planes[key] then
+						clash += 1
+					end
+					planes[key] = true
+				end
+			end
+		end
+		check(clash == 0 and not planes[string.format("%.4f", m.front)],
+			string.format("%s: no two discs share a face plane, nor any the tiles' face (%d)", label, clash))
+		check(near(reach, KitM.Moon.reach(radius)), string.format("%s: the bezel reaches Kit.Moon.reach(r) %.4f (%.4f)",
+			label, KitM.Moon.reach(radius), reach))
 		check(m.model.Name == "MoonDisc" and m.model.Parent == m.parent, label .. ": the MoonDisc model in the parent")
 	end
 	-- the mirror: the north-facing moon is the south-facing one turned about the disc's vertical axis
@@ -224,7 +268,7 @@ for _, p in methods.GetDescendants(m.model) do
 		local material = string.match(p.Material.Name, "([^%.]+)$")
 		table.insert(records, {
 			path = "Moon." .. p.Name .. "_" .. (#records + 1),
-			shape = p.Name == "MoonBase" and "Cylinder" or "Block",
+			shape = p.Name == "MoonTile" and "Block" or "Cylinder",
 			pos = vec(cf.p),
 			axes = { vec(cf.XVector), vec(cf.YVector), vec(cf.ZVector) },
 			size = vec(p.Size),
@@ -253,8 +297,8 @@ check(open == 0, string.format("every joint pair on the hall's moon is two of it
 check(#cp.overlaps == 0, string.format("no coplanar overlap on the hall's moon (%d)", #cp.overlaps))
 
 for _, cells in K.Cells do
-	print(string.format("parts a moon at %d cells: %d tiles + %d bases", cells, #MoonPlan.PLANS[cells].RECTS,
-		#HALVES))
+	print(string.format("parts a moon at %d cells: %d tiles + %d bases + %d bezel discs = %d", cells,
+		#MoonPlan.PLANS[cells].RECTS, #HALVES, #HALVES, #MoonPlan.PLANS[cells].RECTS + 2 * #HALVES))
 end
 if #failures > 0 then
 	error("moon_test: " .. #failures .. " failure(s)")

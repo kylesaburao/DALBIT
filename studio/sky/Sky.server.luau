@@ -85,7 +85,8 @@
 -- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' module
 -- (ServerScriptService.DalbitSound.Playlists; nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
 -- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
--- (nothing where it is absent); ("Banner", text) folds the text onto one line of at most Banner.Max characters,
+-- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
+-- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
 -- filters it for broadcast (TextService:FilterStringAsync, then GetNonChatStringForBroadcastAsync) and sets SkySync's
 -- BannerText and BannerAt, which every client's Banner shows; a filter that fails refuses it. ("Event", On|Off) is the
 -- event mode (Kit.Atmosphere.Event): on, it keeps what is in force (the sky cue, the Kit.Sound.Party zones' lists, the
@@ -94,6 +95,18 @@
 -- Event is true while it is on. The chat commands "/music hall skip", "/music eclipse pick dark techno" (a zone by
 -- key or label, a track by key or title), "/crowd busy", "/banner <text>" and "/event [on|off]" ("/event" alone flips
 -- it) go through the same request.
+-- Event nights (Kit.Atmosphere.EventNights): nights follow the sky (ReplicatedStorage.DalbitSky.NightCount). The
+-- server counts a night each time the sky goes from day to night (Kit.Atmosphere.Night's from key): the cycle running
+-- into it, a jump into it, or a hold's release into it; a hold stops the count, and a move within the night or the day
+-- counts none. Each server counts from its own start, and publishes the count and whether the sky is dark on SkySync
+-- (EventNights' CountAttribute and DarkAttribute), following it at each cue and every EventNights.tick seconds, when
+-- it also takes StaffRules.nightEvent's step on NightCount.night. At an event night's dusk the event mode goes on
+-- by itself (the sky cue left as it is) or takes over a staff event already on, and the server publishes
+-- EventNights.Banner as BannerText and BannerAt, as a staff banner (the text is Kit's own, so it isn't filtered). When
+-- the sky leaves that night (its dawn, or a jump into the day) the event ends; held in the night it goes on. While
+-- that event runs SkySync's EventNights.LockAttribute is true and the requests named in EventNights.Locks (Crowd and
+-- Event) are refused (StaffRules.refused), dropped as any other refusal; the STAFF panel shows the lock from the
+-- attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason). Sky cues are never locked.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- Script at ServerScriptService.DalbitSky.Sky. Mirror of studio/sky/Sky.server.luau in the project folder.
@@ -112,6 +125,7 @@ local DalbitContext = ServerStorage:WaitForChild("DalbitContext")
 local CP = require(DalbitContext:WaitForChild("ContextPlan"))
 local Context = require(DalbitContext:WaitForChild("Context"))
 local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
+local NightCount = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("NightCount"))
 local StaffRules = require(script.Parent:WaitForChild("StaffRules"))
 
 local A = Kit.Atmosphere
@@ -186,6 +200,14 @@ assert(keyAt[night.from] and keyAt[night.to] and keyAt[night.from] < keyAt[night
 	"Kit.Atmosphere.Rain.night: its keys don't run forward within the cycle")
 local rainFrom, rainBy = keyAt[night.from], keyAt[night.to]
 assert(rainFrom + R.length.max + R.outS <= rainBy, "Kit.Atmosphere.Rain: the longest shower doesn't fit the night")
+-- the event nights' dusk and dawn, seconds into the cycle
+local EN = A.EventNights
+local cyclePeriod, dusk, dawn = NightCount.cycle(A)
+assert(cyclePeriod == period and dusk == keyAt[A.Night.from] and dawn == keyAt[A.Night.to],
+	"NightCount.cycle doesn't read Kit.Atmosphere's cycle as the server does")
+assert(dusk and dawn and dusk < dawn, "Kit.Atmosphere.Night: its keys don't run forward within the cycle")
+-- the staff event's held sky is in the night, so an event night held there keeps going
+assert(NightCount.dark(keyAt[A.Event.sky], period, dusk, dawn), "Kit.Atmosphere.Event.sky: its key isn't in the night")
 
 -- ---------------------------------------------------------------- the world frames the sky clients need
 local origin = Kit.world(0, 0, 0)
@@ -497,8 +519,20 @@ put("Cue", applied)
 
 -- seconds into the cycle at server time `now`
 local function position(now)
-	return holdAt or (now - start) % period
+	return NightCount.at(holdAt, start, now, period)
 end
+
+-- the night count (NightCount): the dusks the sky has passed since the start, and where it was last seen
+local nights, seen = 0, position(start)
+-- follow the sky to `now`, counting a dusk it passed, and publish the count and whether it is dark
+local function follow(now)
+	local at = position(now)
+	nights += NightCount.dusks(seen, at, period, dusk, dawn)
+	seen = at
+	put(EN.CountAttribute, nights)
+	put(EN.DarkAttribute, NightCount.dark(at, period, dusk, dawn))
+end
+follow(start)
 
 -- the sky cues: the Jumps (each a key), then the others
 local skyCues = {}
@@ -521,6 +555,7 @@ end
 
 local function apply(cue)
 	local now = workspace:GetServerTimeNow()
+	follow(now) -- the cycle's running up to the jump
 	local from = position(now)
 	if cue == A.Cues.cycle then
 		holdAt = nil
@@ -531,6 +566,7 @@ local function apply(cue)
 	put("HoldAt", holdAt)
 	put("CueFrom", from)
 	put("CueAt", now)
+	follow(now) -- the jump
 end
 
 -- ---------------------------------------------------------------- the showers
@@ -840,6 +876,12 @@ local function setCrowd(level)
 	end
 end
 
+-- show `text` (already fit to show) on every client's Banner from now
+local function publishBanner(text)
+	put("BannerText", text)
+	put("BannerAt", workspace:GetServerTimeNow())
+end
+
 -- The banner (request's entry point for "Banner"): the sender's text filtered for broadcast (TextService), then set on
 -- SkySync with the time, for every client's Banner. A filter that fails refuses it. Yields.
 local function banner(text, player)
@@ -857,8 +899,7 @@ local function banner(text, player)
 		warn("DalbitSky: the banner from " .. player.Name .. " could not be filtered; not shown")
 		return
 	end
-	put("BannerText", shown)
-	put("BannerAt", workspace:GetServerTimeNow())
+	publishBanner(shown)
 end
 
 -- the club's state folder (Kit.Npc.Event), the NPCs' servers': written here, never made
@@ -883,7 +924,9 @@ end
 
 -- put a state in force (each part only where its owner is running)
 local function enforce(state)
-	setCue(state.sky)
+	if state.sky ~= applied then
+		setCue(state.sky)
+	end
 	local pl = playlists()
 	for zone, keys in state.lists do
 		if pl then
@@ -899,18 +942,62 @@ local function enforce(state)
 	end
 end
 
-local kept = nil -- what the event mode saved while it is on
+-- the event mode: what it kept while on, who started it (StaffRules.AUTO or STAFF) and the last event night it took
+local mode = { kept = nil, source = nil, night = nil }
+
+-- put a step's state in force and publish the mode
+local function step(state, new)
+	mode = new
+	if state then
+		enforce(state)
+	end
+	put("Event", mode.kept ~= nil)
+	put(EN.LockAttribute, mode.source == StaffRules.AUTO)
+end
 
 -- The event mode (request's entry point for "Event"): E.on or E.off
 local function event(value)
-	local state
-	state, kept = StaffRules.event(value == E.on, inForce(), kept, E, Kit.Sound.Party)
-	if state then
-		enforce(state)
-		put("Event", kept ~= nil)
+	step(StaffRules.staffEvent(value == E.on, mode, inForce(), E, Kit.Sound.Party))
+end
+step(nil, mode)
+
+-- the event nights' banner: Kit's own text, fit to show
+local nightBanner = StaffRules.banner(EN.Banner, B.Max)
+assert(nightBanner == EN.Banner, "Kit.Atmosphere.EventNights.Banner: not one line of at most Banner.Max characters")
+
+-- the clock's step, every EventNights.tick seconds
+local function nightStep()
+	local now = workspace:GetServerTimeNow()
+	follow(now)
+	local night = NightCount.night(nights, position(now), period, dusk, dawn, EN.Cadence)
+	local state, new, dusked = StaffRules.nightEvent(night, mode, inForce(), E, Kit.Sound.Party)
+	if state or new ~= mode then
+		step(state, new)
+	end
+	if dusked then
+		publishBanner(nightBanner)
 	end
 end
-put("Event", false)
+task.spawn(function()
+	while config.Parent do
+		nightStep()
+		task.wait(EN.tick)
+	end
+end)
+
+-- The crowd level (request's entry point for "Crowd"): while the event mode is on it ends it first, putting back what
+-- it kept (the sky, the party zones' lists, the club) with the crowd at `level` (StaffRules.crowd), so LOW, NORMAL,
+-- BUSY and EVENT are one choice. Nothing while an event night's lock holds (StaffRules.staffCrowd)
+local function crowd(level)
+	local ok, restore, new = StaffRules.staffCrowd(level, mode)
+	if not ok then
+		return
+	elseif restore then
+		step(restore, new)
+	else
+		setCrowd(level)
+	end
+end
 
 -- what a request may set: SkySync's attribute, the teleport or a staff tool; `ok` reads a request's value (nil if it
 -- isn't one), `chat` a chat command's words after its alias, and `set` is the one entry point that takes it (with the
@@ -929,7 +1016,7 @@ targets.RainCue = { set = setRainCue }
 targets.RainCue.ok, targets.RainCue.chat = cues(rainCues)
 targets.Teleport = { set = teleport }
 targets.Teleport.ok, targets.Teleport.chat = cues(floors)
-targets.Crowd = { set = setCrowd }
+targets.Crowd = { set = crowd }
 targets.Crowd.ok, targets.Crowd.chat = cues(crowdLevels)
 targets.Music = {
 	set = music,
@@ -953,12 +1040,13 @@ targets.Event = { set = event }
 targets.Event.ok = cues({ E.on, E.off })
 -- "/event" alone flips it
 targets.Event.chat = function(rest)
-	return StaffRules.word({ E.on, E.off }, rest) or (if kept then E.off else E.on)
+	return StaffRules.word({ E.on, E.off }, rest) or (if mode.kept then E.off else E.on)
 end
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
 -- attribute a target and the value one its `ok` reads, Staff.gap or more since the player's last request, and the
--- player staff. Anything else is dropped without a word.
+-- player staff, and the request not refused by an event night's lock (StaffRules.refused). Anything else is dropped
+-- without a word.
 local function request(player, attribute, value)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
@@ -973,11 +1061,14 @@ local function request(player, attribute, value)
 		return
 	end
 	last[player] = now
-	if mark(player) then
+	if mark(player) and not StaffRules.refused(attribute, mode, EN) then
 		target.set(value, player)
 	end
 end
 remote.OnServerEvent:Connect(request)
+for _, name in EN.Locks do
+	assert(targets[name], "Kit.Atmosphere.EventNights.Locks: no staff request " .. name)
+end
 
 -- a chat command (server side, so Triggered carries the sender's TextSource): its words after the alias, read by
 -- `attribute`'s target's `chat`, requested as the sender
