@@ -7688,9 +7688,9 @@ Kit.Profile = {
 	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
 	-- is negligible beside a frame's work
 	AreaTick = 1,
-	-- the Roblox badge UMBRA FOUND (decision 30), awarded on first entry to UMBRA: 0 until the user creates the badge
-	-- in the Creator Hub and passes its id (no badge is awarded while it is 0)
-	UmbraBadgeId = 0,
+	-- the Roblox badge UMBRA FOUND (decision 30), awarded on first entry to UMBRA: the badge the user created in the
+	-- Creator Hub (USER_REQUIRED_ACTIONS.md)
+	UmbraBadgeId = 272749317585306,
 	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
 	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name, all in capitals
 	PointsToast = "+%d MOON %s",
