@@ -5162,14 +5162,14 @@ Kit.ClubLife = {
 		CuttingShapes = 129449485374372, -- club
 		BerlinSway = 76937383854159,   -- club: the techno sway
 		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
-		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop): sold in the MOON panel, played by the buyer;
-		-- 0 until the user uploads them
-		Tutting = 0,                   -- club: the arms in sharp right angles round the head
-		Waacking = 0,                  -- club: the arms whipping over the shoulders
-		HeelTurn = 0,                  -- club: a heel pivot into a turn
-		SteelStomp = 0,                -- club: UNBROKEN's point choreography, sharp and athletic
-		ShuffleKick = 0,               -- hard: the shuffle with a kick out
-		HardstyleKick = 0,             -- hard: the hardstyle kick on the beat
+		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user): sold in the MOON panel,
+		-- played by the buyer
+		Tutting = 71231238959226,                   -- club: the arms in sharp right angles round the head
+		Waacking = 139178943368208,                  -- club: the arms whipping over the shoulders
+		HeelTurn = 81597278917072,                  -- club: a heel pivot into a turn
+		SteelStomp = 75372414344303,                -- club: UNBROKEN's point choreography, sharp and athletic
+		ShuffleKick = 115470848718728,               -- hard: the shuffle with a kick out
+		HardstyleKick = 102176882371922,             -- hard: the hardstyle kick on the beat
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop until
@@ -7639,6 +7639,14 @@ Kit.Profile = {
 		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
 	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
 	Best = { "toastTable" },
+	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
+	-- emote wheel once owned; the shop's dances are Kit.ClubLife.Anim's, where DanceTempo reads their beats
+	Emotes = {
+		FingerHeart = 87586670568866,
+		CapFlick = 81533317656630,
+		DeepBow = 73706683992360,
+		CheersToAll = 136276114883198,
+	},
 	-- the server and the MOON panel's contract (ServerScriptService.DalbitProfile.Profile publishes these on the
 	-- Configuration ReplicatedStorage.<Folder>.<Config>, one attribute each, with the catalogue as JSON)
 	Client = {
