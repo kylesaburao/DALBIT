@@ -485,7 +485,8 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   facing out to the open ends; an oak lean rail on the
                   inside of each end's balustrade and two telescopes
                   against it (TELESCOPES). The open ends get a glass
-                  balustrade plus an invisible wall up to the soffit.
+                  balustrade, nothing over it: the updraft carries a
+                  player who jumps it back inside (section 32).
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118), under one
                   continuous oak raft (x 204-236, y 4-236) that wraps
@@ -2990,8 +2991,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                   glass-only option) from bayRuns (its runs, pure), with
                   mainLines and lowerLines (the facade lines), glassLine
                   (any openings, jambs, head, transom, parked panels, both
-                  ends, stacked panels), portalEnd (balustrade + invisible
-                  wall, either end), balustrade (shoe + glass on a straight
+                  ends, stacked panels), portalEnd (the balustrade, either
+                  end), balustrade (shoe + glass on a straight
                   run), balustradeRun (shoe + glass through corner points,
                   Kit.run; balustradeRuns, pure)
        Surfaces   tileField (any grid; holes), boards, sheet, lawn, minus
@@ -3404,9 +3405,9 @@ inside them, props in each zone's Props folder:
              sliding openings (panels parked); paving (the slice strip's
              field plus the north field); LawnBed, the full lawn with kerbs;
              the slice cabana and terrace grill (with the seating response
-             and its ember light); balustrade plus invisible wall at both
-             open ends; the oak-slat soffit for the full length. Zones
-             (offline): Terrace 2,702 + Props 684 (five more terrace grills,
+             and its ember light); the balustrade at both open ends (no
+             wall over it: the updraft, section 32); the oak-slat soffit for
+             the full length. Zones (offline): Terrace 2,702 + Props 684 (five more terrace grills,
              six heaters, six light strings; settings on all six), Lawn 340
              (two more cabanas with their dressing, the game table),
              Garden 600 (11 planters with trees, pines and the herb box, 10
@@ -4853,9 +4854,9 @@ Values        Kit.Updraft, published by the server as
               Live. Offline tests: studio/player/tests/updraft.sh (the edges,
               the zones, the carry's peaks and continuity, the sound's
               envelope, the streaks).
-Build         The portal ends' invisible walls (PortalEndInvisibleWall,
-              Facade.portalEnd) come out in a held Build change (branch
-              30-builder1, brief 30) at a MOONLIGHT turn; until then they
-              stand over the portal's balustrades. The zones are script-made
-              and the Sky Garden is unchanged.
+Build         Facade.portalEnd builds the balustrade only: the two
+              PortalEndInvisibleWall parts are gone from the kit (Portal 2
+              parts fewer, the slice 1). The live Portal keeps them until a
+              MOONLIGHT turn rebuilds it from this kit (brief 30, builder1);
+              the zones are script-made and the Sky Garden is unchanged.
 ]==]
