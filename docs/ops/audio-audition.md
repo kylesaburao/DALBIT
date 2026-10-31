@@ -20,6 +20,24 @@ The hall's playlist, shuffled by the server.
 | Afterhours Vibe (DistroKid, Aura Veraz) | https://create.roblox.com/store/asset/136675939357510 | 180 s | Hall DJ playlist |
 | Serenity Bay (DistroKid, Chillout Lounge Music) | https://create.roblox.com/store/asset/102043756780351 | 255 s | Hall DJ playlist |
 
+## Event mode: hall party candidates
+
+Chosen (the user, 2026-10-30): **Mesmerize** (86296207348812) and **Moon** (138773736757090), the hall's event set (`Kit.Sound.Party.Dj`). Not chosen: Use It Or Lose It (105843180106661).
+
+Three upscale-nightlife tracks for the hall DJ's party-night playlist: mature, sleek, steady four-on-the-floor, dark to
+warm. Not yet in the game and not yet auditioned. All three are APM Music (the Roblox-held library, like Mellowment
+and Piano Bar Jazz (b)). Lengths are the Creator Store API's whole seconds. These albums carry no mood tags and no
+descriptions, so the fit is judged from title, album and genre only; vocals are unchecked (APM production-music
+albums are normally instrumental). To add one, follow [adding-music.md](adding-music.md).
+
+Rejected (the user, 2026-10-30): Classy Deep House (1836048714), Sunset Vibes (1842632976), Shiny Dance Floor (1835974840), "They are childish."
+
+| Name | Store link | Length | Why it reads mature |
+|---|---|---|---|
+| Use It Or Lose It (APM, Luka) | https://create.roblox.com/store/asset/105843180106661 | 202 s | Album "PROGRESSIVE DEEP HOUSE", genre deep-house; progressive deep house is the sleek, steady-groove end of house, the hall's own genre. |
+| Mesmerize (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/86296207348812 | 248 s | Album "Analog Melodic Techno", genre edm; analog melodic techno is hypnotic and dark-to-warm, close to ECLIPSE's register but with melody; a title that signals trance-like, not playful. |
+| Moon (APM, Joshua Thomas Weller) | https://create.roblox.com/store/asset/138773736757090 | 200 s | Same album; a night-themed melodic techno cut with the same analog palette. |
+
 ## Dining
 
 The north and south dining rooms and the east wing on the main floor.
