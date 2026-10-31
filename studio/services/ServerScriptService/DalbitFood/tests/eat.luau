@@ -40,7 +40,9 @@ local CFG = {
 local LEAD, SETTLE = 1.5, 3
 
 -- ---------------------------------------------------------------- the stand-in world
--- a diner: { name, player, alive, seat (its table's key), pos }; an item: { Name, attrs, key (its table), pos, holder }
+-- a diner: { name, player, alive, seat (its table's key), pos }; an item is a TableItems entry's stand-in: { attrs (its
+-- attributes: Recipe, FoodKind, Level, Fill, Held, ...), key (its table folder), pos (its Pivot), holder (the diner
+-- holding its server copy) }
 local function newWorld()
 	local w = { clock = 100, plays = {}, fired = {}, timers = {}, seatsByKey = {}, items = {}, consumed = {} }
 	local world = {}
@@ -94,16 +96,16 @@ local function newWorld()
 	function world.item(m)
 		return m.attrs.FoodItem or m.attrs.Cut
 	end
-	function world.nameOf(m)
-		return m.Name
+	function world.recipeOf(m)
+		return m.attrs.Recipe
 	end
+	-- the entry stays in its folder, Held, while its copy is in the hand
 	function world.hold(c, m)
-		m.home = { name = m.Name, key = m.key }
-		m.Name, m.key, m.holder = "Held", nil, c
+		m.attrs.Held, m.holder = true, c
 		return m
 	end
 	function world.holdFood(c, source)
-		return { Name = "Held", chopsticks = true, attrs = {}, holder = c, source = source }
+		return { chopsticks = true, attrs = {}, holder = c, source = source }
 	end
 	function world.release(c, rec)
 		local m = rec.model
@@ -111,7 +113,7 @@ local function newWorld()
 			m.destroyed = true
 			return
 		end
-		m.Name, m.key, m.holder, m.home = m.home.name, m.home.key, nil, nil
+		m.attrs.Held, m.holder = nil, nil
 	end
 	function world.consume(m)
 		m.Parent = nil
@@ -190,8 +192,9 @@ local function newWorld()
 	w.toast.defaults = { anim = 42, clink = 7, lead = LEAD, settle = SETTLE }
 	w.api = Eat.core(world, CFG, Interact, w.toast)
 
-	function w.item(name, kind, key, pos, attrs)
-		local m = { Name = name, attrs = attrs or {}, key = key, pos = pos or 0, Parent = true }
+	function w.item(recipe, kind, key, pos, attrs)
+		local m = { attrs = attrs or {}, key = key, pos = pos or 0, Parent = true }
+		m.attrs.Recipe = recipe
 		m.attrs.FoodKind = kind
 		table.insert(w.items, m)
 		return m
@@ -232,7 +235,7 @@ test("pick: a dish at the seat's table becomes held food with chopsticks; the at
 	local kind, item = w.api.heldOf(me)
 	eq(kind, "Food")
 	eq(item, "RICE")
-	eq(rice.Name, "Plate", "the dish stays on the table")
+	eq(rice.attrs.Held, nil, "the dish stays on the table")
 	w.advance(1)
 	eq(select(2, w.api.pick(me, w.item("Glass", "Glass", "T1", 1))), "handFull")
 end)
@@ -341,7 +344,7 @@ test("sip: a soju glass goes in two sips; an empty glass stays in hand and refus
 	local me = w.diner("me", true, "T1", 0)
 	local glass = w.item("SojuGlass", "Glass", "T1", 1, { FoodItem = "SOJU", Fill = 1 })
 	w.api.pick(me, glass)
-	eq(glass.Name, "Held", "the glass itself is held")
+	eq(glass.attrs.Held, true, "the glass is held (its copy in the hand)")
 	w.advance(1)
 	w.api.sip(me)
 	eq(glass.attrs.Fill, 0.5)
@@ -413,7 +416,7 @@ test("drop: the glass goes back where it was picked up; the attributes clear", f
 	w.api.pick(me, glass)
 	w.advance(1)
 	eq(w.api.drop(me), true)
-	eq(glass.Name, "SojuGlass")
+	eq(glass.attrs.Held, nil)
 	eq(glass.key, "T1")
 	eq(glass.holder, nil)
 	eq(me.HeldKind, nil)

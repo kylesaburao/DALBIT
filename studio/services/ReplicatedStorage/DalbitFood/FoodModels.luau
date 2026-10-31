@@ -11,7 +11,9 @@
 --   FoodModels.tone(cutKind, stage, fraction, class)        the side's Color3, material name (FoodTone.tone)
 --   FoodModels.fatTone(cutKind, stage, fraction, class)     the same side's fat (FoodTone.fatTone)
 --   FoodModels.recolour(meat, side, stage, fraction)        recolours one side's parts by role (FoodTone.part)
---   FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)   a grey stone plate with n raw pieces
+--   FoodModels.slab(parent, name, cutKind, class, cf)      a grill piece as one Part (its far look, the server's)
+--   FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)   a grey stone plate with n raw pieces;
+--                                                           plateSize(cutKind, n), platePieceAt(cutKind, n, i), plateTop()
 --   FoodModels.stewPot(parent, x, y, z, yaw, opts)          .bubbles (tagged, for the client), .steam
 --   FoodModels.sojuBottle(parent, x, y, z, yaw, opts)       sweating: .beads
 --   FoodModels.sojuGlass / beerGlass(parent, x, y, z, yaw, opts)   FoodModels.setFill(model, fraction)
@@ -24,15 +26,21 @@
 -- RoleAttribute): FoodSide 1 (the Grill side that is down when the piece is placed) or 2, and FoodRole "tone", "fat",
 -- "sear" or "glaze".
 --
+-- FoodModels.resolve(finish) is a Kit.Food.Models finish (a Palette entry or a composition) as a Palette entry.
+--
+-- The server (the tray, the tablet, a held item's copy) and each client (TableDetail's recipes) build with it alike, so
+-- it reads Kit and Props from ReplicatedStorage.DalbitShared, the client's copies of studio/build's.
 -- The prototype in TestPlace2 has no Kit.Food and none of the new Palette entries: FoodModels.use(values, palette)
 -- swaps in a copy of Kit.Food.Models and a palette that has them.
-local ServerStorage = game:GetService("ServerStorage")
+-- ModuleScript at ReplicatedStorage.DalbitFood.FoodModels. Mirror of
+-- studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 
-local Kit = require(ServerStorage.DalbitBuild.Kit)
-local Props = require(ServerStorage.DalbitBuild.Build.Props)
-local FoodTone = require(ReplicatedStorage.DalbitFood.FoodTone)
+local DalbitShared = ReplicatedStorage:WaitForChild("DalbitShared")
+local Kit = require(DalbitShared:WaitForChild("Kit"))
+local Props = require(DalbitShared:WaitForChild("Build"):WaitForChild("Props"))
+local FoodTone = require(script.Parent:WaitForChild("FoodTone"))
 
 local FoodModels = {}
 
@@ -153,6 +161,11 @@ local function with(finish, color)
 		return { f[1], color, Transparency = f.Transparency, Reflectance = f.Reflectance }
 	end
 	return f
+end
+
+-- A finish resolved (a Palette entry as it is; a composition blended once).
+function FoodModels.resolve(finish)
+	return with(finish)
 end
 
 -- Kit.Food.Models.Finish's entry `name`, resolved.
@@ -394,15 +407,28 @@ function FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)
 	return r
 end
 
+-- ----------------------------------------------------------------------------------------- a piece's slab
+-- A grill piece as one Part (the server's on the grill, and the far recipe's): the cut's L along cf's X, W across and
+-- its own thickness (Kit.Food.Detail.SlabT) up, centred on cf, in the class's raw tone; decor, and queryable so a click
+-- finds it.
+function FoodModels.slab(parent, name, cutKind, class, cf)
+	local cut = V.Cuts[cutKind]
+	local color, material = FoodModels.tone(cutKind, "raw", 0, class)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = Vector3.new(cut.L, Kit.Food.Detail.SlabT[cutKind], cut.W)
+	p.CFrame = cf
+	Kit.finish(p, { Enum.Material[material], color }, PROP)
+	p.Parent = parent
+	return p
+end
+
 -- ----------------------------------------------------------------------------------------- footprints
 -- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
 -- keeps the delivered items this far apart). A MeatPlate's depends on its cut and its pieces (meatPlate's cutKind, n).
 function FoodModels.footprint(kind: string, cutKind: string?, n: number?): number
 	if kind == "MeatPlate" then
-		local v, cut = V.StonePlate, V.Cuts[cutKind :: string]
-		local rows = math.ceil((n :: number) / v.Cols)
-		local L = v.Cols * cut.L + (v.Cols - 1) * v.Gap + 2 * v.Margin
-		local W = rows * cut.W + (rows - 1) * v.Gap + 2 * v.Margin
+		local L, W = FoodModels.plateSize(cutKind :: string, n :: number)
 		return math.sqrt(L * L + W * W) / 2
 	elseif kind == "StewPot" then
 		local v = V.Pot
@@ -444,13 +470,30 @@ end
 
 -- A grey stone plate (decision 40: raw meat on grey stone) with n raw pieces of `cutKind` laid on it in rows; the
 -- pieces are returned for the grill's client to recolour. opts as FoodModels.meat's (class, seed, glaze).
+-- The stone plate's length and width for n pieces of `cutKind` in rows of StonePlate.Cols.
+function FoodModels.plateSize(cutKind: string, n: number): (number, number)
+	local v, cut = V.StonePlate, V.Cuts[cutKind]
+	local rows = math.ceil(n / v.Cols)
+	return v.Cols * cut.L + (v.Cols - 1) * v.Gap + 2 * v.Margin, rows * cut.W + (rows - 1) * v.Gap + 2 * v.Margin
+end
+
+-- Piece i's place on a stone plate of n: its offset along the plate and across it (before the plate's yaw).
+function FoodModels.platePieceAt(cutKind: string, n: number, i: number): (number, number)
+	local v, cut = V.StonePlate, V.Cuts[cutKind]
+	local rows = math.ceil(n / v.Cols)
+	local col, row = (i - 1) % v.Cols, math.floor((i - 1) / v.Cols)
+	return (col - (v.Cols - 1) / 2) * (cut.L + v.Gap), (row - (rows - 1) / 2) * (cut.W + v.Gap)
+end
+
+-- The stone plate's top (its slab and inset) over its foot.
+function FoodModels.plateTop(): number
+	return V.StonePlate.T + V.StonePlate.TopT
+end
+
 function FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)
 	opts = opts or {}
 	local v = V.StonePlate
-	local cut = V.Cuts[cutKind]
-	local rows = math.ceil(n / v.Cols)
-	local L = v.Cols * cut.L + (v.Cols - 1) * v.Gap + 2 * v.Margin
-	local W = rows * cut.W + (rows - 1) * v.Gap + 2 * v.Margin
+	local L, W = FoodModels.plateSize(cutKind, n)
 	local m = newModel(parent, "MeatPlate", x, y, z, yaw)
 	local stone = fin("Stone")
 	local zs = block(m, "Slab", x, y, z, L, W, v.T, yaw, stone)
@@ -466,9 +509,7 @@ function FoodModels.meatPlate(parent, x, y, z, yaw, cutKind, n, opts)
 	local pieces = {}
 	local rng = Random.new((opts.seed or 1) * 7919)
 	for i = 1, n do
-		local col, row = (i - 1) % v.Cols, math.floor((i - 1) / v.Cols)
-		local dx = (col - (v.Cols - 1) / 2) * (cut.L + v.Gap)
-		local dy = (row - (rows - 1) / 2) * (cut.W + v.Gap)
+		local dx, dy = FoodModels.platePieceAt(cutKind, n, i)
 		local ox, oy = rot(dx, dy, yaw)
 		local jitter = (rng:NextNumber() - 0.5) * 2 * v.Yaw
 		local o = table.clone(opts)
