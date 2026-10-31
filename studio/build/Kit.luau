@@ -5690,7 +5690,8 @@ Kit.Streets = {
 -- ======== phase 5g: the Sky Garden's lit ceiling art (brief 16; docs/detail-notes/5g/ink-research.md) ========
 -- The painting's palette: a Korean ink landscape in Jeong Seon's manner, a mosaic of single-colour tiles on the
 -- soffit over the Sky Garden. Brief 16 section 1 makes it the user's one exception to README section 1's no-neon and
--- one-warm-colour rules, for this ceiling only. studio/context/skyceiling_plan.py paints the tile grid from these
+-- one-warm-colour rules, for this ceiling only, its Neon at night only (DayMaterial, NightMaterial and NightNeon,
+-- below). studio/context/skyceiling_plan.py paints the tile grid from these
 -- values. Each ink step is K laid over the current paper at its coverage (paper:Lerp(K, coverage)): by day over
 -- Paper, at night over the drifting paper, so the pale steps follow the paper and the dark ones hold (research R4).
 -- The ink steps are six, on an even coverage ladder from R4's darkest, so that every step, the palest ink to the
@@ -5749,7 +5750,19 @@ Kit.SkyArt = {
 	RainDim = 0.35,                 -- night rain (RainLevel 1): the night colours and the spill this much dimmer
 	RainSoft = 0.3,                 -- night rain: each night colour this share of the way to the paper, so the ink reads
 	                                -- softer through the rain
+	NightScale = 0.5,               -- every night colour times this, the Neon emissive calibration (b2's Play run in
+	                                -- TestPlace2): Neon at the full colour blows the ceiling out to white; at 0.35 it is
+	                                -- too dim, at 0.7 too hot, and at 0.5 it reads as warm cream-gold silk with clear
+	                                -- strokes. The ink kept matte (NightNeon) takes it too
+	MoonScale = 0.8,                -- the moon's and the halo's night colours times this instead, so the moon stays the
+	                                -- brightest thing on the ceiling
 }
+-- The tiles' materials: by day every tile and seam is DayMaterial, an unlit ink painting in its day colours; at night
+-- (SkyCeilingGlow) the roles in NightNeon glow in NightMaterial and the rest, the three darkest inks, stay
+-- DayMaterial, near-black ink, for crisper contrast.
+Kit.SkyArt.DayMaterial = Enum.Material.SmoothPlastic
+Kit.SkyArt.NightMaterial = Enum.Material.Neon
+Kit.SkyArt.NightNeon = { "Paper", "Ink4", "Ink5", "Ink6", "Seam", "Indigo", "Halo", "Moon", "Seal", "Ochre", "Pavilion" }
 -- The CollectionService tag on every tile and seam strip (SkyCeiling.build), so the client finds them as they stream.
 Kit.SkyArt.Tag = "SkyCeiling"
 -- The hour the ceiling wakes (and its dawn mirror, when it sleeps): the Sky Garden's own lights' (DayNight), so the

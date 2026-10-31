@@ -33,8 +33,9 @@ Tone         Quiet future. Technology is invisible; the future shows through
              structural scale, impossible spans, slowly moving facade fins,
              the 2100 skyline and distant air traffic. No neon, no holograms,
              no sci-fi surfaces. One exception (phase 5g, the user): the
-             Sky Garden's lit ceiling art, a Neon mosaic in many colours
-             (section 27), for that ceiling only.
+             Sky Garden's lit ceiling art, a mosaic in many colours, matte
+             by day and Neon at night only (section 27), for that ceiling
+             only.
 Identity     Korean identity is subtle and abstracted: proportion, materials,
              rhythm. No literal motifs.
 Brand        DALBIT (달빛, "moonlight"): one house, three venues, one evening
@@ -1041,7 +1042,8 @@ Neon              The only self-lit material. Use it only recessed and at low
                   lines, the corona, its LED lines, panels, lenses and
                   pucks), UMBRA's chandelier cores, the terrace's
                   string-light bulbs and heater Embers (above), and the Sky
-                  Garden's ceiling art, every tile Neon (section 27). The stair's
+                  Garden's ceiling art, its paper, pale inks and colours
+                  Neon at night only (section 27). The stair's
                   Glow nosings, under each tread's nosing, are lit parts
                   without lights.
 Fixtures          Every light is built by Kit.light from its fixture type's
@@ -2896,9 +2898,10 @@ and a red seal; research and sources in docs/detail-notes/5g/
 ink-research.md. Seen from the garden and glowing out over the city at
 night, as the user's reference (reference-images/sky-garden-lit-ceiling-
 art.png).
-Exception       The user's (2026-10-30), for this ceiling only: Neon tiles
-                in many colours, against section 1's no-neon and section
-                9's one-warm-colour rules. Nowhere else.
+Exception       The user's (2026-10-30), for this ceiling only: tiles in
+                many colours, Neon at night only (matte by day), against
+                section 1's no-neon and section 9's one-warm-colour rules.
+                Nowhere else.
 Plan            studio/context/skyceiling_plan.py paints the 1-stud grid
                 (palette Kit.SkyArt), prints its checks (tone steps, the
                 cut-outs, the paper share, the export's cover) and writes
@@ -2910,8 +2913,9 @@ Build           SkyCeiling.build(garden), called by SkyGarden.build last
                 (an optional hook): the SkyCeiling model, sub-models of at
                 most SkyGardenPlan.CHUNK parts, each Atomic.
                 Tiles: one Part per rectangle, Kit.Detail.SKY_TILE_T thick,
-                their top face on the slab's underside; Neon in the day
-                colour, no collision, query, touch or shadow; named by
+                their top face on the slab's underside; SmoothPlastic
+                (Kit.SkyArt.DayMaterial) in the day colour, no collision,
+                query, touch or shadow; named by
                 role (Paper, Ink1 to Ink6, Indigo, Ochre, Moon, Halo, Seal,
                 Pavilion) and tagged Kit.SkyArt.Tag.
                 Seams: SEAM_W strips along the panel lines in the paper
@@ -2932,11 +2936,19 @@ Light           The spill (the user: "soft colour spill on the deck, pool
                 the Range over the floor. Off as built.
 Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 Kit.SkyArt's values are the model's attributes). By day
-                the tiles show their day colours (Neon glows a little: a
-                lit painting) and the spill is off. From WakeAt (the
-                garden lights' hour, DayNight's) it wakes over RampS
-                seconds to the night colours and the spill comes on; at
-                WakeAt's dawn mirror it sleeps back. The night paper drifts
+                the tiles show their day colours, matte: an unlit ink
+                painting; the spill is off. From WakeAt (the garden
+                lights' hour, DayNight's) it wakes over RampS seconds: the
+                NightNeon roles (Paper, Ink4 to Ink6, Seam, Indigo, Halo,
+                Moon, Seal, Ochre, Pavilion) turn Neon (NightMaterial) and
+                Ink1 to Ink3 stay matte, near-black ink, for contrast;
+                every colour ramps to its night colour and the spill comes
+                on. At WakeAt's dawn mirror it sleeps back, to the day
+                colours and SmoothPlastic as the ramp ends. Neon at the
+                full colour blows the ceiling out to white (b2's Play
+                look), so every night colour is times NightScale 0.5, the
+                emissive calibration (0.35 too dim, 0.7 too hot), and the
+                moon's and the halo's times MoonScale 0.8, the brightest. The night paper drifts
                 on the clock, Dusk to Deep at midnight to Predawn, times
                 NightGain (each channel clamped); the inks are K over it,
                 the indigo keeps its day ratio to it, the ochre and the
@@ -2944,8 +2956,9 @@ Night glow      SkyCeilingGlow (RunContext Client, cloned into the model;
                 values, the halo and the seams follow it. Night rain
                 (RainLevel) dims the glow and the spill by RainDim and
                 softens the inks by RainSoft. Recolours per role only when
-                a colour moves Recolour on a channel, at most Batch tiles
-                a frame.
+                a colour moves Recolour on a channel or its material
+                changes, at most Batch tiles a frame, material and colour
+                in one pass.
 Counts          Offline (studio/gates/tests/skyceiling_test.py): 7,685
                 tiles, 72 seams, 8 frame lines, 8 collars, 9 spill
                 carriers and lights: 7,782 parts; joints and coplanar PASS

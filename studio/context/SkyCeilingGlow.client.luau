@@ -1,21 +1,25 @@
 -- The Sky Garden ceiling's night glow (phase 5g; brief 16), on each client: a Script with RunContext Client, cloned
 -- into the SkyCeiling model by SkyCeiling.build, which puts Kit.SkyArt's values on the model as attributes.
--- By day the tiles show their day colours (as built) and the spill lights are off; Neon glows a little regardless, so
--- by day the ceiling reads as a lit painting. From WakeAt (the garden's lights' hour, DayNight's) the ceiling wakes
--- over RampS seconds, eased, to its night colours, and the spill lights come on; from WakeAt's dawn mirror (SkyLit)
--- it sleeps back the same way. A ClockTime jump (a staff cue) ramps too, never cuts.
+-- By day the tiles show their day colours in DayMaterial (as built: an unlit ink painting) and the spill lights are
+-- off. From WakeAt (the garden's lights' hour, DayNight's) the ceiling wakes over RampS seconds, eased: the NightNeon
+-- roles turn NightMaterial (Neon) as it starts and the rest (the darkest inks, near-black) stay DayMaterial, every
+-- colour ramps to its night colour, and the spill lights come on; from WakeAt's dawn mirror (SkyLit) it sleeps back
+-- the same way, the Neon roles back to DayMaterial and their day colours as the ramp ends. A Neon role ramps from its
+-- day colour times its scale (below), never from the full day colour, which would flash white. A ClockTime jump (a
+-- staff cue) ramps too, never cuts.
 -- The night colours, from the sky's ClockTime: the paper is the drift key for the hour, Dusk at the night's start,
 -- Deep at its middle, Predawn at its end (WakeAt to its mirror), eased between them, times NightGain with each
 -- channel clamped; ink k is K over that paper at Ink<k>; the indigo keeps its day ratio to the paper; the ochre and
 -- the pavilion hold; the moon and the seal take MoonNight and SealNight; the halo is MoonNight over the paper at Halo;
 -- a seam is the paper darkened by Seam. Night rain (RainLevel, the sky's shower) dims them by RainDim and draws them
--- RainSoft of the way to the paper at a full shower, and dims the spill with them. The spill lights are tinted with
--- the night paper and run at their built Brightness times the wake.
+-- RainSoft of the way to the paper at a full shower, and dims the spill with them. Then every night colour is times
+-- NightScale (Neon's emissive calibration), the moon's and the halo's times MoonScale. The spill lights are tinted
+-- with the night paper and run at their built Brightness times the wake.
 -- Cheap: the colours are computed per role (14 of them) each frame, and a role is recoloured only when its colour
--- has moved Recolour (of 255) on some channel since it was last set, or when a ramp ends (so the day colours come
--- back exactly); then its parts, and the parts that stream in, queue for at most Batch recolours a frame. Parts are
--- found by the Tag as they stream in and dropped as they stream out. Only this client's copies change, so nothing
--- replicates.
+-- has moved Recolour (of 255) on some channel since it was last set, its material changes, or a ramp ends (so the
+-- day colours come back exactly); then its parts, and the parts that stream in, queue for at most Batch updates a
+-- frame, each setting a part's material and colour in one pass. Parts are found by the Tag as they stream in and
+-- dropped as they stream out. Only this client's copies change, so nothing replicates.
 -- Mirror of studio/context/SkyCeilingGlow.client.luau in the project folder (the template:
 -- ServerStorage.DalbitContext.SkyCeilingGlow, disabled).
 local CollectionService = game:GetService("CollectionService")
@@ -35,6 +39,16 @@ local hours = SkyLit(sun)
 local WAKE = A.WakeAt
 local NIGHT_H = (hours.mirror(WAKE) - WAKE) % sun.day -- the night's length in hours, WakeAt to its mirror
 local STEP = A.Recolour / 255
+local DAY_MATERIAL = Enum.Material[A.DayMaterial]
+local NIGHT_MATERIAL = Enum.Material[A.NightMaterial]
+local NIGHT_NEON = {} -- the roles that glow at night
+for role in string.gmatch(A.NightNeon, "[^,]+") do
+	NIGHT_NEON[role] = true
+end
+-- each role's night scale: the moon and its halo MoonScale, the rest NightScale
+local function nightScale(role)
+	return if role == "Moon" or role == "Halo" then A.MoonScale else A.NightScale
+end
 
 -- ---------------------------------------------------------------- colours
 local BLACK = Color3.new(0, 0, 0)
@@ -95,6 +109,7 @@ local members = {} -- role -> {part = true}
 local roleOf = {} -- part -> role
 local spills = {} -- carrier -> {light, level (its built Brightness), shown (the level set), color (the tint set)}
 local target = {} -- role -> the colour its parts are set to (committed)
+local material = {} -- role -> the material its parts are set to (committed)
 local queue, head, queued = {}, 1, {}
 
 local function enqueue(part)
@@ -157,18 +172,25 @@ local function step(dt)
 	local dim = 1 - A.RainDim * rain
 	local paper = nightPaper(t)
 	local night = colours(paper, A.MoonNight, A.SealNight)
-	-- the roles' colours: commit and queue a role whose colour has moved
+	-- the roles' colours and materials: commit and queue a role whose colour has moved or whose material changed
 	for role, day in DAY do
-		local c = scale(mix(night[role], night.Paper, A.RainSoft * rain), dim)
-		c = mix(day, c, e)
-		if settle or not target[role] or moved(c, target[role]) then
-			target[role] = c
+		local k = nightScale(role)
+		local c = scale(scale(mix(night[role], night.Paper, A.RainSoft * rain), dim), k)
+		local mat = DAY_MATERIAL
+		if NIGHT_NEON[role] and e > 0 then
+			mat = NIGHT_MATERIAL
+			c = mix(scale(day, k), c, e)
+		else
+			c = mix(day, c, e)
+		end
+		if settle or not target[role] or mat ~= material[role] or moved(c, target[role]) then
+			target[role], material[role] = c, mat
 			for part in members[role] or {} do
 				enqueue(part)
 			end
 		end
 	end
-	-- at most Batch recolours a frame, each part to its role's latest colour
+	-- at most Batch recolours a frame, each part to its role's latest material and colour
 	local n = 0
 	while head <= #queue and n < A.Batch do
 		local part = queue[head]
@@ -176,7 +198,11 @@ local function step(dt)
 		head += 1
 		if queued[part] then
 			queued[part] = nil
-			part.Color = target[roleOf[part]]
+			local role = roleOf[part]
+			if part.Material ~= material[role] then
+				part.Material = material[role]
+			end
+			part.Color = target[role]
 			n += 1
 		end
 	end
