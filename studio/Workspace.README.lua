@@ -962,7 +962,7 @@ user's approval; built-in Material, Color3 RGB):
   Lawn               Grass           98,124, 72
   Cabana fabric      Fabric         232,224,208  Transparency 0.15
   Glow (diffusers)   Neon           128,106, 82  recessed only
-  Embers             Neon           110, 52, 28  under a dark grate only
+  Embers             Neon           200, 72, 28  under a dark grate only
   Grate              Metal           40, 38, 36
   Charcoal           Concrete        86, 82, 78  lower HWA walls and ceiling,
                                                 HWA coves
@@ -1496,6 +1496,18 @@ Ambient           The shared client motion script (DECISIONS 5c2-2):
                   the HWA planters) lean SwayAngle 2 deg either way over
                   SwayPeriod 7 s; the fireplace's light and ember bed
                   flicker together down to FlickerMin of their rest value;
+                  each grill's ember bed (a FlickerTag part named
+                  Kit.Motion.EmberName, the grill tables' and the communal
+                  trench's) takes Kit.Motion.EmberColor as its rest colour,
+                  so an older build glows the same; while anyone sits at its
+                  table (a Seat in the model carrying SeatedAttribute, SizzleAt;
+                  an ember with no table, the trench's, counts as sat) its
+                  colour drifts toward EmberDriftColor, its light dips up to
+                  EmberLightDip and a client-made ParticleEmitter rises
+                  EmberSparkRate sparks a second that die before the grate's
+                  top, all easing in over EmberEase s with a random phase per
+                  grill; unsat, or with the player's Setting_ReduceMotion on
+                  (Kit.Motion.ReduceMotion), it holds a steady glow;
                   each dolsot's and stockpot's steam ParticleEmitter (the
                   engine's smoke texture, SteamTexture, item 25) runs with
                   the Steam values. A piece's plan position sets its

@@ -214,6 +214,20 @@ test("tabletNote: the check's words over the tray's, nothing otherwise", functio
 	eq(FoodRules.tabletNote(false, false, M), nil)
 end)
 
+test("grillSpots: pieces wholly on the pan's circle or the section's rectangle, the denser lattice, nearest first", function()
+	local L, W = 0.8, 0.425
+	eq(#FoodRules.grillSpots(true, 0.96, 0, 0, L, W), 4, "a Small pan holds four")
+	eq(#FoodRules.grillSpots(true, 1.192, 0, 0, L, W), 8, "a Large pan eight")
+	eq(#FoodRules.grillSpots(false, 0, 1, 1, L, W), 8, "a 2 by 2 section")
+	for _, at in FoodRules.grillSpots(true, 1.192, 0, 0, L, W) do
+		local ax, az = math.abs(at.x) + L / 2, math.abs(at.z) + W / 2
+		eq(ax * ax + az * az <= 1.192 * 1.192, true, "every corner on the pan")
+	end
+	local s = FoodRules.grillSpots(false, 0, 4, 1, L, W)
+	eq(s[1].x * s[1].x + s[1].z * s[1].z <= s[#s].x * s[#s].x + s[#s].z * s[#s].z, true, "nearest the centre first")
+	eq(#FoodRules.grillSpots(true, 0.3, 0, 0, L, W), 0, "none fits a pan smaller than a piece")
+end)
+
 test("mealId: <tableKey>:<userId>:<sitting start server ms>", function()
 	eq(FoodRules.mealId("GrillTable_60_123", 42, 1730390400123), "GrillTable_60_123:42:1730390400123")
 end)
@@ -275,16 +289,14 @@ test("Setting: hide hides all but the kept names and remembers exact values; res
 	eq(glass.CanQuery, false, "glass back to its own query")
 end)
 
-test("Setting: flair is stored per player, cleared by nil; builders by slot", function()
+-- (flair builders are the clients' TableDetail.flair registry, brief 22 item 22)
+test("Setting: flair is stored per player, cleared by nil", function()
 	local p = {}
 	local set = { Chopsticks = "Gold", Cup = "Moon" }
 	Setting.equip(p, set)
 	eq(Setting.flairOf(p), set)
 	Setting.equip(p, nil)
 	eq(Setting.flairOf(p), nil)
-	local fn = function() end
-	Setting.flairBuilder("Tongs", fn)
-	eq(Setting.builders.Tongs, fn)
 end)
 
 -- ---------------------------------------------------------------- FoodBus' gift
