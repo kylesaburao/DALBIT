@@ -7,7 +7,8 @@
 -- (the junction's decks and columns stay in the Persistent own tower, Context.ownTower). Structure is locked
 -- (Kit.structural): the 181 lift lobby and core walls (Core.floor), the paving, beds and terrace fill, the stacked
 -- stone, the stairs, the guards, the deck, the pool, the stepping stones and the jeongja's structure. Telescopes,
--- plates, benches, lanterns, cushions, the tea table, the lights and every plant and rock stay editable.
+-- plates, benches, lanterns, cushions, the tea table (with the jeongja tablet's place, an Attachment tagged
+-- SG.PAVILION.tablet.tag), the lights and every plant and rock stay editable.
 -- Mirror of studio/context/SkyGarden.luau in the project folder (ServerStorage.DalbitContext.SkyGarden).
 local DalbitBuild = require(script.Parent.BuildRoot)
 local Kit = require(DalbitBuild.Kit)
@@ -385,16 +386,29 @@ function SkyGarden.pavilion(garden)
 	local T = pv.tea
 	local th = T.s / 2
 	local zu = zm + T.z
-	Kit.box(m, "TeaTable", cx - th, cy - th, zu, cx + th, cy + th, zu + T.t, F.Timber)
+	local top = Kit.box(m, "TeaTable", cx - th, cy - th, zu, cx + th, cy + th, zu + T.t, F.Timber)
 	for _, sx in { -1, 1 } do
 		for _, sy in { -1, 1 } do
 			local lx, ly = cx + sx * (th - T.leg), cy + sy * (th - T.leg)
 			Kit.box(m, "TeaTableLeg", lx - T.leg / 2, ly - T.leg / 2, zm, lx + T.leg / 2, ly + T.leg / 2, zu, F.Timber)
 		end
 	end
+	-- the tablet's place (decision 18): an Attachment on the top, at the plan's side, for the food runtime's tablet
+	-- (FoodModels.tablet), tagged and carrying its Place; its CFrame is the tablet foot's centre turned as the diners it
+	-- serves face (as a grill's TabletAt): the side's edge, the tablet's inset (the grills' TabletInset) in, looking out
+	local tp = pv.tablet
+	local out = pv.sides[tp.side]
+	local tx, ty = cx + out[1] * (th - D.HOST_TABLET_W), cy + out[2] * (th - D.HOST_TABLET_W)
+	local foot = Kit.world(tx, ty, zu + T.t)
+	local place = Instance.new("Attachment")
+	place.Name = tp.name
+	place.CFrame = top.CFrame:ToObjectSpace(CFrame.lookAt(foot, Kit.world(tx + out[1], ty + out[2], zu + T.t)))
+	place:SetAttribute("Place", tp.place)
+	place:AddTag(tp.tag)
+	place.Parent = top
 	local C = pv.cushion
 	local off = th + C.gap + C.s / 2
-	for side, v in { E = { 1, 0 }, W = { -1, 0 }, N = { 0, 1 }, S = { 0, -1 } } do
+	for side, v in pv.sides do
 		local ux, uy = cx + v[1] * off, cy + v[2] * off
 		-- the sitter faces the table: the opposite side
 		local face = ({ E = "W", W = "E", N = "S", S = "N" })[side]
