@@ -3476,7 +3476,14 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 A piece that gives up sets the body onto its end on the
                 leg's centre line, where it walks the rest of that
                 crossing; the warning gives the plan points (from, to,
-                where it stood).
+                where it stood). On a direct leg (StreetRoute.direct: the
+                plan's free width, WALK.routes[].free from district_plan
+                .py's walk_free, at least 2 x (Kit.Npc.AgentRadius +
+                StandRoom): the decks, the bridges, the wide footways) a
+                piece that finds no path walks straight to its end
+                instead (NpcWalk.walkTo's direct, counted as
+                direct_street); it is reset only when stuck for
+                StuckTime (DECISIONS 6a-34).
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung

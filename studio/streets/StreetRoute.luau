@@ -5,7 +5,13 @@
 -- from the last back to the first. A leg's ends are plan points { x, y, z } with z the level's height (LEVELS). A leg
 -- is a crossing when both its ends are on the street level (cfg.CrossLevel) and its middle lies on a roadway (a STREETS
 -- rect) inside a signalised node's crosswalk, the plan's own test (district_plan.py's pedestrian check); its length is
--- what the walker walks; the crosswalk's rect is kept on the leg.
+-- what the walker walks; the crosswalk's rect is kept on the leg. A leg's free width is the plan's (WALK.routes[].free,
+-- district_plan.py's walk_free: the least room across the leg, square to it, between its solids or its floor's edges;
+-- 0 between levels).
+--
+-- A leg is direct when its free width holds the path agent and a body's room on each side of it (2 x (AgentRadius +
+-- StandRoom), Kit.Npc's): a body on it can walk a piece straight (NpcWalk.walkTo's direct) when the navmesh gives no
+-- path, with room to pass a body standing beside its way, since a straight walk does not path round one.
 --
 -- At a crossing each body waiting or crossing holds a lane of its own: an offset across the crossing (to the right of
 -- its way across), step apart and centred on its crosswalk, from the rightmost in, so bodies at one curb stand side by
@@ -22,7 +28,8 @@
 -- where it is.
 --
 --   StreetRoute.build(plan, cfg)        -- { Route }: Route = { name, legs = { Leg }, length }; Leg = { a, b, len,
---                                       -- crossing, crosswalk (its rect { x0, y0, x1, y1 }, a crossing's only) }
+--                                       -- crossing, crosswalk (its rect { x0, y0, x1, y1 }, a crossing's only), free }
+--   StreetRoute.direct(leg, cfg)        -- whether leg is direct (above; cfg: AgentRadius, StandRoom)
 --   StreetRoute.lanes(leg, step, margin) -- a crossing's lane offsets (studs to the right of a to b), rightmost first,
 --                                       -- step apart, centred on the crosswalk, each at least margin inside both its
 --                                       -- edges; { 0 } when none fits
@@ -53,7 +60,14 @@ local StreetSignal = require(if script then script.Parent.StreetSignal else "./S
 
 local StreetRoute = {}
 
-export type Leg = { a: { number }, b: { number }, len: number, crossing: boolean, crosswalk: { number }? }
+export type Leg = {
+	a: { number },
+	b: { number },
+	len: number,
+	crossing: boolean,
+	crosswalk: { number }?,
+	free: number,
+}
 export type Route = { name: string, legs: { Leg }, length: number }
 export type Walker = { route: number, leg: number, s: number }
 
@@ -106,6 +120,7 @@ function StreetRoute.build(plan, cfg): { Route }
 					len = len,
 					crossing = crosswalk ~= nil,
 					crosswalk = crosswalk,
+					free = r.free[i],
 				})
 				length += len
 			end
@@ -113,6 +128,10 @@ function StreetRoute.build(plan, cfg): { Route }
 		table.insert(out, { name = r.name, legs = legs, length = length })
 	end
 	return out
+end
+
+function StreetRoute.direct(leg: Leg, cfg): boolean
+	return leg.free >= 2 * (cfg.AgentRadius + cfg.StandRoom)
 end
 
 -- the walker d studs along route from its start
