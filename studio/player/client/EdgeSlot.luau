@@ -88,8 +88,8 @@ end
 
 -- Where disc `name` stands on a screen screenH tall (the ScreenGui's height, under the topbar's inset) at the HUD
 -- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
--- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter: the columns
--- grow inward from the right edge.
+-- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter:
+-- the columns grow inward from the right edge.
 function EdgeSlot.place(order: string, name: string, shown: { [string]: boolean }, screenH: number, s: number, p): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
