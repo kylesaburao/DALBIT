@@ -4,13 +4,16 @@
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame (FrameColor), cool-white type,
 --     one row "TABLE 12 | SEAT 3" (LabelFormat; "SEAT 3", SeatOnlyFormat, at a table with no number), LabelLift over the near edge of the place's mat, facing the camera,
 --     LabelWidth studs wide; it fades in, holds LabelHold and fades out. Again after a SWITCH, over the new place;
---   the lit place: a thin cool-white line (Kit.Display.Led, HairlineWidth) round the place's mat while it holds;
+--   the lit place: a thin cool-white line (Kit.Display.Led, HairlineWidth) round the place's mat, shown only with the
+--     labels (item 34, the user: on all the time it "looks like a bug"): it fades in with the first-sit label, the
+--     switch note and a return to the place after being away, holds LabelHold and fades out (the label's Kit fades);
+--     never on while the player simply sits;
 --   the switch card (item 29): sitting in another chair of the table that holds no other diner's place shows, at the
 --     bottom centre (CardBottom up), SWITCH TO SEAT 5? with SWITCH and KEEP SEAT 3. SWITCH asks the server to move the
 --     place there (Remotes.<Remote>, ("switch", seat)); KEEP, or CardTimeout with no choice, leaves it and shows the
 --     note. Leaving the chair closes the card;
 --   the switch note: the label reading YOUR PLACE IS SEAT 3 (SwitchFormat) over the chair's place, as the place's
---     line brightens once (HairlineFlash); straight away in a chair where another diner's place is;
+--     line shows (the lit place); straight away in a chair where another diner's place is;
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
 --     over the top of their place's chair, above its back (the chair's far side from the grill);
 --   the tablets (item 32): a table tablet's menu prompt (Kit.Food.Table.PromptName) shows only at the table of their
@@ -155,20 +158,28 @@ end
 
 -- ---------------------------------------------------------------- the lit place
 local lines: { BasePart } = {}
+local linesAt: CFrame? = nil -- the mat the lines were drawn round
+local glowing = 0 -- counts glows, so only the latest fades the line out
 local function dropLines()
 	for _, part in lines do
 		part:Destroy()
 	end
 	table.clear(lines)
+	linesAt = nil
 end
--- the line round the place's mat
+-- the line round the place's mat, hidden until a glow; drawn again only when the place's mat moves
 local function drawLines()
-	dropLines()
 	local entry = entryOf(placeSeat())
 	local mat, size = entry and entry:GetAttribute(P.MatAttribute), entry and entry:GetAttribute(P.MatSizeAttribute)
 	if typeof(mat) ~= "CFrame" or typeof(size) ~= "Vector3" then
+		dropLines()
 		return
 	end
+	if linesAt == mat and #lines > 0 then
+		return
+	end
+	dropLines()
+	linesAt = mat
 	local w = P.HairlineWidth
 	local base = mat * CFrame.new(0, P.HairlineLift + w / 2, 0)
 	for _, side in { { 0, size.Z / 2, size.X + w, w }, { 0, -size.Z / 2, size.X + w, w },
@@ -178,19 +189,28 @@ local function drawLines()
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		part.Material = Enum.Material.Neon
 		part.Color = D.Led
-		part.Transparency = P.HairlineTransparency
+		part.Transparency = 1
 		part.Size = Vector3.new(side[3], w, side[4])
 		part.CFrame = base * CFrame.new(side[1], 0, side[2])
 		part.Parent = workspace
 		table.insert(lines, part)
 	end
 end
--- the line brightens to full once and settles back
-local function flash()
-	local half = TweenInfo.new(P.HairlineFlash / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, 0, true)
+-- the line fades in with a label, holds as long and fades out (the label's fades and hold)
+local function glow()
+	glowing += 1
+	local mine = glowing
 	for _, part in lines do
-		TweenService:Create(part, half, { Transparency = 0 }):Play()
+		TweenService:Create(part, TweenInfo.new(P.LabelFadeIn), { Transparency = P.HairlineTransparency }):Play()
 	end
+	task.delay(P.LabelFadeIn + P.LabelHold, function()
+		if glowing ~= mine then
+			return
+		end
+		for _, part in lines do
+			TweenService:Create(part, TweenInfo.new(P.LabelFadeOut), { Transparency = 1 }):Play()
+		end
+	end)
 end
 
 -- ---------------------------------------------------------------- the way-back disc
@@ -318,12 +338,12 @@ local function closeCard()
 	open = nil
 	card.Visible = false
 end
--- the note over the chair's place, and the place's line brightening once
+-- the note over the chair's place, and the place's line with it
 local function keepNote(chair: Instance)
 	local n = dine and dine:GetAttribute(P.SeatAttribute)
 	if n then
 		showLabel(entryOf(chair), string.format(P.SwitchFormat, n))
-		flash()
+		glow()
 	end
 end
 local function keep()
@@ -456,14 +476,11 @@ local function onPlace()
 	end
 	local chair = seatPart()
 	if chair and chair == placeSeat() and (key ~= shownKey or n ~= shownSeat) then
-		-- a first sit at this table, or a SWITCH: the label over the place
-		local switched = key == shownKey and shownSeat ~= nil
+		-- a first sit at this table, or a SWITCH: the label over the place, and the place's line with it
 		local name = dine:GetAttribute(P.TableAttribute)
 		showLabel(entryOf(chair), if type(name) == "string" and name ~= "" then string.format(P.LabelFormat, name, n)
 			else string.format(P.SeatOnlyFormat, n))
-		if switched then
-			flash()
-		end
+		glow()
 	end
 	shownKey, shownSeat = key, n
 end
@@ -503,6 +520,10 @@ local function setDine(d: Instance?)
 			onPlace()
 		elseif name == P.AwayAttribute then
 			drawDisc()
+			-- back in their own chair after being away: the place's line shows again, once
+			if not dine:GetAttribute(P.AwayAttribute) and seatPart() == placeSeat() then
+				glow()
+			end
 		end
 	end)
 	onPlace()
