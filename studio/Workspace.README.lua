@@ -2452,10 +2452,11 @@ like ECLIPSE LIFE's, not building geometry.
         plan (188.9, 41), facing west) pouring, ladling and wiping
         (Work.Cart: CartPour, CartLadle, CartWipe, never the same twice
         running) and, at Kit.Npc.Errands.CartDrinks.chance after a pick,
-        walks to the cart's pickup (the counter's north end, AisleGap
-        out, plan (186, 49)), carries a tray (CarryTray) to a random
-        lounger or hall-lounge seat, stands there a Serve's time and
-        walks back: a stand-in for builder2's Bartender jobs at the
+        walks to the cart's pickup (the work strip's north end,
+        AisleGap out, plan (189.5, 49); the legs between it and the post
+        walk straight where the narrow strip finds no path), carries a
+        tray (CarryTray) to a random lounger or hall-lounge seat, stands
+        there a Serve's time and walks back: a stand-in for builder2's Bartender jobs at the
         cart (6b2 interfaces item 3), off with the errand's `on` flag
         when they land. The cart's stools take no NPC party
         (Kit.Npc.Unseated). Walks into or out of UMBRA and ECLIPSE hold their
@@ -3418,7 +3419,7 @@ inside them, props in each zone's Props folder:
              and its ember light); balustrade plus invisible wall at both
              open ends; the oak-slat soffit for the full length. Zones
              (offline): Terrace 2,916 + Props 742 (five more terrace grills,
-             six heaters, six light strings, the drinks cart's 214 parts
+             six heaters, six light strings, the drinks cart's 156 parts
              (its body and canopy frame structural; its fridges, fittings,
              stools and lights not) with its 2 stools' Seats and 3 lights;
              settings on all six, the cart's 24 bottles, glasses, napkin and
