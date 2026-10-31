@@ -28,8 +28,9 @@
 -- Panel's MaxHeight of the screen and never past the screen's top or bottom ScreenMargin clear of them, and scrolls
 -- beyond that.
 -- Placement: on the right edge (clear of the thumbstick and the jump button), at its place in Kit.Display.EdgeButtons
--- (Staff) in ButtonSize + ButtonGap steps above the dance disc's spot, so the edge's discs stack in one column;
--- its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows everywhere.
+-- (the Panel's EdgeName) above the dance disc's spot, from ReplicatedStorage.DalbitPlayer.EdgeSlot as every edge disc
+-- is placed; its panel opens to its left, centred on it, as the dance panel does on the dance disc. It shows
+-- everywhere.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
 local Players = game:GetService("Players")
@@ -77,10 +78,11 @@ local labelText: number, labelH: number = cfg("LabelTextSize"), cfg("LabelHeight
 local fade = TweenInfo.new(cfg("FadeTime"), Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FONT = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")]) -- every word: the label font
 local ROUND = UDim.new(0.5, 0) -- a full round: discs and pills
--- the disc's height above the dance disc's spot: its place in Kit.Display.EdgeButtons among the discs this player
--- has, in ButtonSize + ButtonGap steps (it is the staff disc, and this panel runs only for staff, so every disc before
--- it in the list is this player's too)
-local lift = (table.find(string.split(kit("EdgeButtons"), ","), "Staff") :: number) * (buttonSize + buttonGap)
+-- The disc's place among the right-edge discs (EdgeSlot), in the GUI's own units (the scale 1 under the UIScale). It
+-- is the staff disc, and this panel runs only for staff, so every disc in the list counts (an empty `has`).
+local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
+local EDGE: string, DISC: string = kit("EdgeButtons"), cfg("EdgeName")
+local SPACING = { ScreenMargin = margin, ButtonSize = buttonSize, ButtonGap = buttonGap }
 
 local function tracked(text: string): string
 	return table.concat(string.split(string.upper(text), ""), cfg("Tracking"))
@@ -157,14 +159,13 @@ local function tween(inst, goal)
 	TweenService:Create(inst, fade, goal):Play()
 end
 
--- The disc: the dance disc's form, one ButtonSize + ButtonGap above its spot, in black glass. Its label is the panel's
+-- The disc: the dance disc's form at its EdgeSlot place (set by rescale), in black glass. Its label is the panel's
 -- first heading (TITLE) in the heading's style, one line, in full Led; its ring lights while the panel is open.
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
 toggle.Size = UDim2.fromOffset(buttonSize, buttonSize)
 toggle.AnchorPoint = Vector2.new(1, 0.5)
-toggle.Position = UDim2.new(1, -margin, 0.5, -lift)
 toggle.BackgroundColor3 = glass
 toggle.BackgroundTransparency = glassAlpha
 toggle.BorderSizePixel = 0
@@ -200,7 +201,6 @@ local panel = Instance.new("CanvasGroup")
 panel.Size = UDim2.fromOffset(contentW + (panelPad + stroke) * 2, 0)
 panel.AutomaticSize = Enum.AutomaticSize.Y
 panel.AnchorPoint = Vector2.new(1, 0.5)
-panel.Position = UDim2.new(1, -(margin + buttonSize + buttonGap), 0.5, -lift)
 panel.BackgroundTransparency = 1
 panel.Visible = false
 panel.Parent = gui
@@ -368,14 +368,18 @@ chips(teleportBox, TELEPORTS, keyCols, "Teleport", TELEPORT_LABELS)
 -- The panel round the list: the hairline inset and PanelPadding top and bottom, the heading and its rule.
 local chrome = (stroke + panelPad) * 2 + labelH + sectionGap
 -- The UIScale by the viewport's height, and the list's height: its content's, at most MaxHeight of the screen less
--- the chrome, and at most what keeps the panel (centred on the disc, `lift` above the middle) ScreenMargin inside the
--- screen's top. All in the GUI's own units (screen pixels over the scale).
+-- the chrome, and at most what keeps the panel (centred on the disc, its rise above the middle) ScreenMargin inside
+-- the screen's top. The disc and the panel stand where EdgeSlot puts the disc on this screen. All in the GUI's own
+-- units (screen pixels over the scale).
 local function rescale()
 	local camera = workspace.CurrentCamera
 	local viewH = camera and camera.ViewportSize.Y or cfg("ReferenceHeight")
 	uiScale.Scale = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
 	local screenH = gui.AbsoluteSize.Y / uiScale.Scale
-	local panelMax = math.min(maxShare * screenH, screenH - 2 * (lift + margin))
+	local slot = EdgeSlot.place(EDGE, DISC, {}, screenH, 1, SPACING) :: EdgeSlot.Slot
+	toggle.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+	panel.Position = UDim2.new(1, -(slot.inset + slot.size + buttonGap), 0.5, -slot.rise)
+	local panelMax = math.min(maxShare * screenH, screenH - 2 * (slot.rise + margin))
 	local contentH = listLayout.AbsoluteContentSize.Y / uiScale.Scale + clip * 2
 	local h = math.max(0, math.min(contentH, panelMax - chrome))
 	holder.Size = UDim2.new(1, 0, 0, h)

@@ -5,7 +5,8 @@
 -- copies of CarModel and DistrictPlan) moves them on each client from the server clock, as the air
 -- taxis move (Context.taxis, TaxiMotion). Cars are decor: unlocked, not structural, no collision.
 -- Mirror of studio/context/Traffic.luau in the project folder.
-local Kit = require(game:GetService("ServerStorage").DalbitBuild.Kit)
+local DalbitBuild = require(script.Parent.BuildRoot)
+local Kit = require(DalbitBuild.Kit)
 local Context = require(script.Parent.Context)
 local DP = require(script.Parent.DistrictPlan)
 local CarModel = require(script.Parent.CarModel)

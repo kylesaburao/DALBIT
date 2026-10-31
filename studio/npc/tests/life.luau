@@ -264,6 +264,20 @@ test("takeLook: the least worn at random, then the least near; none with no look
 	eq(HouseRules.takeLook(0, {}, fixed(0)), nil, "no looks yet")
 end)
 
+test("addWorn: a copy with the VIP dancers' looks counted, so an event dancer takes a look not yet on the VIP floor", function()
+	local uses = { [1] = 1 }
+	local pick = HouseRules.addWorn(uses, { [2] = 1, [1] = 1 })
+	eq(pick[1], 2, "summed")
+	eq(pick[2], 1, "added")
+	eq(uses[1], 1, "the original untouched")
+	eq(uses[2], nil, "the original untouched")
+	-- looks 1 and 2 are on the VIP floor: of 3 looks the unworn 3 is taken, then (all worn once) the VIP party, with
+	-- near on the VIP floor's looks, takes the one not near
+	eq(HouseRules.takeLook(3, pick, fixed(0)), 3, "the unworn one")
+	pick[3] = 1
+	eq(HouseRules.takeLook(3, pick, fixed(0), { [1] = 1, [2] = 1 }), 3, "worn alike: not near the VIP floor's looks")
+end)
+
 test("takeLook: 47 guests from 40 looks, every look once before any twice", function()
 	local uses = {}
 	for _ = 1, 47 do

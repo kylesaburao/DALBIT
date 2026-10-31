@@ -1653,8 +1653,11 @@ like ECLIPSE LIFE's, not building geometry.
         stuck (no path, or no progress for StuckTime), and one to a
         standing place that gave up ends with a reset onto it, the reason
         warned. A leaving party gathers in the lift lobby and calls a
-        lift only once everyone is there; a guest still stepping to its
-        door spot BoardPatience after the lift came is set onto it. Club
+        lift only once everyone is there; each guest steps to a spot in
+        the car clear of anyone already inside, never set onto it. The
+        doors wait on that step Kit.Lifts.BoardHold at most, and a
+        rider's floor or close request ends the wait at once; then they
+        close with whoever is aboard and the rest take the next car. Club
         guests walk back to their spot as the dancers do. Looks repeat
         past their pools: a guest takes the least-worn look, one not worn
         in its party's first venue when it can; staff past a uniform's
@@ -1663,16 +1666,19 @@ like ECLIPSE LIFE's, not building geometry.
   Walla    WallaLevel (0..1) on Building.Sound.Sound_Dining, Sound_Hwa and
         Sound_Umbra from each zone's seated count, for 5d's beds.
   Values   Kit.Npc (every tunable, the roster, the 11 animation ids) and
-        Kit.Lifts (the floors, slide time, open hold, spots); posts and
-        lift doors from Plan.
+        Kit.Lifts (the floors, slide time, open and board holds, spots);
+        posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
         (SitPrompt, the default look, a press) in every Seat of the
         Building, the ground district and the Sky Garden (Kit.Seats.Roots;
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
         no Occupant, not Disabled, not reserved in Claims (an NPC party's
-        table, a dancer's seat). A press is checked again on the server
-        (free, within Distance + Reach) and sits the player there; a
+        table, a dancer's seat), and has a clear line of sight (the prompt
+        sits on an Attachment PromptHeight above the seat, so its own
+        furniture does not block it; a seat behind a wall shows none). A press is checked again on the server
+        (free, within Distance + Reach, and a ray from the player to the
+        prompt's point passing only bodies and the seat's furniture) and sits the player there; a
         player already seated moves. A booth seat closed by the glass is
         sat at its bench's open end and slid along with the NPCs'
         NpcWalk.slide when the way is clear, else sat directly. The player
@@ -1728,9 +1734,9 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge (in
-ECLIPSE directly above the dance disc) and opens the panel to its left, in
-the house UI kit's look (Kit.Display: a black-glass disc and panel, every
+labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(directly above the dance disc's spot; its place is EdgeSlot's, section 27)
+and opens the panel to its left, in the house UI kit's look (Kit.Display: a black-glass disc and panel, every
 word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
@@ -1768,7 +1774,8 @@ steps above the dance disc's spot for staff, 1 for everyone else) or by the key 
 touch. Its slices are Kit.Emotes.List in three pages the hub steps through
 (Gestures, Dances, Classic): the 6a and 6e animations a player can use (Toast,
 Bow and the eight dances, by Kit.Npc.Anim key) and Roblox's default emotes
-(wave, point, cheer, laugh, dance, dance2, dance3, by Humanoid:PlayEmote). A
+(wave, point, cheer, laugh, dance, dance2, dance3: the Animation under the Animate
+script's StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
@@ -2796,7 +2803,11 @@ Doors           The Building's LiftDoor leaves (not structural: section
                 leaf slides its width plus COPLANAR_SET, its leading edge
                 parked inside the jamb, off the jamb's face (5o-33).
                 Door times SlideTime; Dwell open; a door line kept clear
-                reopens them, at most ReopenLimit times a closing.
+                reopens them, at most ReopenLimit times a closing. Each
+                car's state carries DoorHeld (Kit.Lifts.HeldAttribute):
+                true while its doors are held open (an NPC party's hold,
+                a reserved car, a reopen, open past the dwell), false
+                once they start to close.
 Dispatch        A hall call (the bank's panel) goes to the bank's
                 cheapest car by its time to the floor; car calls (the
                 HUD) add stops; each car serves the stops ahead in its
@@ -2838,10 +2849,16 @@ Sound           The ride's hum (LiftHum) and the arrival chime (LiftDing),
                 Kit.Sound.Assets keys, on each Cab's emitter (section 14).
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
-                give tickets with spots inside the car; a party coming in
-                from the street rides up from G, a leaving one rides down
-                to G and the doors hold until the cab is empty; every wait
-                honours its timeout. Staff never use the passenger lifts.
+                give tickets with spots inside the car, clear of anyone
+                already in it (Lifts.board); a party coming in from the
+                street rides up from G, a leaving one rides down to G and
+                the doors hold until no NPC is left in the cab. A leaving
+                party's hold on the doors lasts Kit.Lifts.BoardHold at
+                most, then they close with whoever is aboard and the rest
+                take the next car. A rider's floor or close request ends
+                every NPC hold on its car at once (Dispatch.overrule), so
+                a player never waits on NPCs. Every wait honours its
+                timeout. Staff never use the passenger lifts.
 Gates           The offline tests (studio/lifts/tests/run.luau,
                 lifts.luau). In Play, one Sonnet run: the ride G, 181,
                 150, 151 with the HUD and the camera rumble, and the
@@ -3041,14 +3058,24 @@ Changes       SettingsChange (name, value): a known name, its type, a
               always ending on its last value.
 Panel         A gear disc in the house UI kit's look (Kit.Display: black
               glass, a ring lit while open, the gear in LED dots) on the
-              right edge at its step among the edge discs the player has
+              right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons, upward from the dance disc's spot:
               three steps for staff, two for everyone else), in the dance
-              HUD's form and scale; on a screen too short for its step (a
-              staff phone) one column further in at the top. The panel
+              HUD's form and scale, placed by EdgeSlot (below). The panel
               opens to its left: SETTINGS, three sliders (drag or tap, LED
-              fill, percent in the LED digits) and the REDUCE MOTION chip
+              fill, percent in the label font) and the REDUCE MOTION chip
               (lit while on); it scrolls when the screen is shorter than it.
+Edge discs    The right edge's discs (Kit.Display.EdgeButtons: Staff,
+              Emote, Settings, Photo) are all placed by one pure module,
+              ReplicatedStorage.DalbitPlayer.EdgeSlot: rows ButtonSize +
+              ButtonGap apart above the dance disc's spot (which it keeps),
+              as many as stay ScreenMargin under the screen's top, a disc
+              the player lacks (STAFF, for everyone but staff) taking no
+              place. When the rows run out the order continues one column
+              further in, from its top down (then up the next): staff on a
+              desktop or tablet see PHOTO one column in, beside SETTINGS;
+              on a landscape phone the last two discs stand there.
+              Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
               AudioFader, one per source) between them, the Wire re-pointed

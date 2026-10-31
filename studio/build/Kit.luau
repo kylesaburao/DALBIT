@@ -255,10 +255,12 @@ Kit.Display = {
 	DoorOpen = "...#.#.#...,..##.#.##..,.###.#.###.,####.#.####,.###.#.###.,..##.#.##..,...#.#.#...",
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one step cycle while moving: a calm march
-	-- The screen's right-edge discs, comma-separated, upward from the dance disc's spot (the right edge's middle,
-	-- Kit.ClubLife.Client): each disc stands its index among the discs this player has (a disc the player lacks
-	-- takes no place) times ButtonSize + ButtonGap above that spot. The dance disc keeps its spot, shown or not.
-	EdgeButtons = "Staff,Emote,Settings",
+	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
+	-- bottom of the column), STAFF (staff only), the emote wheel, the photo mode. They stack upward from the dance disc's spot (the right edge's middle,
+	-- Kit.ClubLife.Client) in ButtonSize + ButtonGap steps, a disc the player lacks taking no place; on a screen too
+	-- short for them under ScreenMargin they continue in a second column further in, from its top down.
+	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each. The dance disc keeps its spot, shown or not.
+	EdgeButtons = "Settings,Staff,Emote,Photo",
 }
 -- ArrowTravel: the share of the arrow's height it travels each ArrowPeriod while moving, two dot rows. The arrow
 -- stands in a box (1 + ArrowTravel) of its height tall. Moving, it steps one dot row at a time in its direction from
@@ -1108,6 +1110,7 @@ Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
 	                -- rain cues' one row
 	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in letter-spaced capitals
+	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
@@ -2767,6 +2770,7 @@ Kit.Finish.PlanterSoil = Kit.Palette.Bark
 Kit.Finish.LiftFrame = Kit.Palette.Brass            -- the lift doors' architraves
 Kit.Finish.LiftCarWall = Kit.Palette.Stainless      -- the lift cars' walls (sides, back, front wall and head): brushed stainless
 Kit.Finish.LiftCarCeiling = Kit.Palette.Stainless   -- the lift cars' ceilings
+Kit.Finish.LiftCarDiffuser = Kit.Palette.LedWhite   -- the cab's ceiling diffuser, the same cool white as its light (Kit.Light.LiftCar)
 Kit.Finish.LiftCarDoor = Kit.Palette.Stainless      -- the lift cars' inner door leaves (the landing leaves stay LiftDoor's brass)
 -- the lifts' own button plates (LiftBuild: the landings' call panels and the cars' panels; Kit.Lifts.Button)
 Kit.Finish.LiftButtonPlate = Kit.Palette.Water      -- the faceplates: black glass, the house's smoked mirror
@@ -4733,6 +4737,7 @@ Kit.ClubLife = {
 	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
 	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
 	-- the stride speeds (studs a second) the walk and run match at their authored rate, on a rig of StrideHipHeight;
@@ -4802,6 +4807,10 @@ Kit.ClubLife = {
 	-- the VIP floor (phase 5q, the user): a small dancing platform, the VIP ledge's lit dance inlay (VipFloor, set below)
 	VipDancers = 5,             -- dancing there all the time (the user's 4 to 6), never sitting
 	VipEventDancers = 3,        -- more there while the club event is on: event-only dancers, by lift as the rest
+	CrowdFolder = "DalbitCrowd", -- the Workspace folder of ClubLife's bodies
+	-- the attribute on each VIP dancer's model (in CrowdFolder): its index in EventLooks.LOOKS, which Life's event
+	-- dancers count as worn (HouseRules.addWorn) so none wears a look already on the VIP floor
+	VipLookAttribute = "EventLookIndex",
 	-- published to every client
 	Client = {
 		-- camera shake (ClubShake): starts subtle; the user tunes it live in Play
@@ -4850,7 +4859,6 @@ Kit.ClubLife = {
 		ChipTextSize = 14,    -- the chips' uppercase names: "HANDS-UP WAVE" fits one line
 		LabelTextSize = 12,   -- the letter-spaced headings, slider values, the disc's DANCE and the not-uploaded hint
 		LabelHeight = 16,     -- a heading row: one line of LabelTextSize
-		ToggleTextSize = 18,  -- the disc's 춤, above its DANCE
 		KnobSize = 20,        -- the slider knob's diameter; the rail is inset by its radius so it never overhangs
 		SliderHitHeight = 32, -- the slider's touch area; the rail drawn across it stays a hairline
 		StrokeThickness = 1,  -- the LED hairlines
@@ -4972,8 +4980,7 @@ end
 -- and Groups as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
 	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonKo = "이모트",         -- the on-screen button's label, Korean over English
-	ButtonEn = "Emote",
+	ButtonLabel = "Emote",      -- the on-screen button's label
 	-- the button's place on the right edge is Kit.Display.EdgeButtons': its position among the discs this player has,
 	-- that many steps (ButtonSize + ButtonGap) above the dance disc's spot: 2 with the staff disc, 1 without
 	StaffAttribute = Kit.Atmosphere.Staff.attribute, -- the Player attribute that is true for staff: they have the staff disc
@@ -4993,46 +5000,44 @@ Kit.Emotes = {
 	RingShare = 0.355,          -- the ring's radius: the slices' centres
 	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
 	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
-	LabelKoShare = 0.42,        -- a chip's Korean line, a share of its height
-	LabelEnShare = 0.28,        -- its English line, under the Korean one; both scale to fit the chip's width
+	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
 	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubTop = 0.08,              -- the hub's group names start this share of its height down, so the page line fits under
 	HubPageGap = 0.02,          -- the hub's page line (Kit.Display.Font digits, "1/3") stands this share of its height
-	HubPageShare = 0.12,        -- under the names, this tall,
+	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
 	HubPagePad = 0.28,          -- and this share of its width in from each side
 	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
-	-- the pages, in the hub's order: key, Korean and English names. A page holds at most MaxSlices of the List
+	-- the pages, in the hub's order: key and name. A page holds at most MaxSlices of the List
 	Groups = {
-		{ key = "Gestures", ko = "제스처", en = "Gestures" },
-		{ key = "Dances", ko = "춤", en = "Dances" },
-		{ key = "Classic", ko = "기본 춤", en = "Classic" },
+		{ key = "Gestures", name = "Gestures" },
+		{ key = "Dances", name = "Dances" },
+		{ key = "Classic", name = "Classic" },
 	},
 	-- the slices, in order round the wheel from the top, clockwise, by page. anim: a Kit.Npc.Anim key (the 6a and 6e
 	-- animations, one source of their ids), loop: whether it plays until stopped (the once-off ones are Kit.Npc.Once's);
-	-- emote: one of Roblox's default emote names, played by Humanoid:PlayEmote (the Animate script's own: it ends on
-	-- movement). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
+	-- emote: one of Roblox's default emote names, whose Animation EmoteWheel takes from the character's Animate script
+	-- (the StringValue of that name; looped as loop says, as the anim ones). The work animations (Cook, Pour, CarryTray, Tablet, Grill) and the seated guests' (Eat, Drink, Chat,
 	-- and Laugh, which the default laugh stands for) are not here. Names are short so they fit a phone's chip
 	List = {
-		{ group = "Gestures", ko = "건배", en = "Toast", anim = "Toast", loop = false },
-		{ group = "Gestures", ko = "인사", en = "Bow", anim = "Bow", loop = false },
-		{ group = "Gestures", ko = "안녕", en = "Wave", emote = "wave" },
-		{ group = "Gestures", ko = "가리키기", en = "Point", emote = "point" },
-		{ group = "Gestures", ko = "환호", en = "Cheer", emote = "cheer" },
-		{ group = "Gestures", ko = "웃음", en = "Laugh", emote = "laugh" },
-		{ group = "Dances", ko = "바운스", en = "Bounce", anim = "Bounce", loop = true },
-		{ group = "Dances", ko = "투스텝", en = "2-Step", anim = "TwoStep", loop = true },
-		{ group = "Dances", ko = "스웨이", en = "Sway", anim = "ArmSway", loop = true },
-		{ group = "Dances", ko = "펌프", en = "Pump", anim = "FistPump", loop = true },
-		{ group = "Dances", ko = "셔플", en = "Shuffle", anim = "Shuffle", loop = true },
-		{ group = "Dances", ko = "점프", en = "Jump", anim = "Jump", loop = true },
-		{ group = "Dances", ko = "스핀", en = "Spin", anim = "Spin", loop = true },
-		{ group = "Dances", ko = "손들기", en = "Hands up", anim = "HandsUpWave", loop = true },
-		{ group = "Classic", ko = "춤 1", en = "Dance", emote = "dance" },
-		{ group = "Classic", ko = "춤 2", en = "Dance 2", emote = "dance2" },
-		{ group = "Classic", ko = "춤 3", en = "Dance 3", emote = "dance3" },
+		{ group = "Gestures", name = "Toast", anim = "Toast", loop = false },
+		{ group = "Gestures", name = "Bow", anim = "Bow", loop = false },
+		{ group = "Gestures", name = "Wave", emote = "wave", loop = false },
+		{ group = "Gestures", name = "Point", emote = "point", loop = false },
+		{ group = "Gestures", name = "Cheer", emote = "cheer", loop = false },
+		{ group = "Gestures", name = "Laugh", emote = "laugh", loop = false },
+		{ group = "Dances", name = "Bounce", anim = "Bounce", loop = true },
+		{ group = "Dances", name = "2-Step", anim = "TwoStep", loop = true },
+		{ group = "Dances", name = "Sway", anim = "ArmSway", loop = true },
+		{ group = "Dances", name = "Pump", anim = "FistPump", loop = true },
+		{ group = "Dances", name = "Shuffle", anim = "Shuffle", loop = true },
+		{ group = "Dances", name = "Jump", anim = "Jump", loop = true },
+		{ group = "Dances", name = "Spin", anim = "Spin", loop = true },
+		{ group = "Dances", name = "Hands up", anim = "HandsUpWave", loop = true },
+		{ group = "Classic", name = "Dance", emote = "dance", loop = true },
+		{ group = "Classic", name = "Dance 2", emote = "dance2", loop = true },
+		{ group = "Classic", name = "Dance 3", emote = "dance3", loop = true },
 	},
 }
 
@@ -5084,8 +5089,12 @@ Kit.Lifts = {
 	DoorName = "LiftDoor",      -- the door leaves' name in each lobby (Build/Core.luau); each slides its own width
 	                            -- and COPLANAR_SET (LiftBuild.slide)
 	SlideTime = 1,              -- seconds a door's leaves take to slide open or shut (the dispatch's door time)
-	OpenHold = 90,              -- seconds an NPC ticket holds a car's doors open at most for its party to come out or go
-	                            -- in: past a walk to or from it (Kit.Npc.WalkPatience) and a regroup
+	OpenHold = 90,              -- seconds an arriving party's car (reserved) and a landed party's doors stay held at most
+	                            -- for it to come out: past a walk from it (Kit.Npc.WalkPatience) and a regroup
+	BoardHold = 12,             -- seconds the doors wait at most on a leaving party's step in (Lifts.depart's hold; it
+	                            -- ends once everyone is aboard, or at once on a rider's floor or close request): a party
+	                            -- of six strolls in from its lobby spots well within it. Past it the doors close with
+	                            -- whoever is aboard and the rest take the next car, so no NPC holds a car for long
 	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
@@ -5100,6 +5109,9 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
+	HeldAttribute = "DoorHeld", -- a car's state attribute (ReplicatedStorage.DalbitLifts.Cars.<car>): true while its
+	                            -- doors are held open (an NPC party's hold, a reopen, open past the dwell), false once
+	                            -- they start to close
 	PromptText = "Call lift",   -- the call panels' ProximityPrompt action
 	GroundN = 0,                -- the street's number for the floor counters: G counts as floor 0 (the user)
 	-- the ride and the doors (the user's round 1: short and seamless)
@@ -5281,11 +5293,17 @@ end
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
 Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
--- The street (G) and Sky Garden (181) floors' levels come from the context plan (ServerStorage.DalbitContext's
--- ContextPlan, generated by studio/context/context_plan.py; plain data that requires nothing). The offline tests that
--- load this module alone have no DataModel; there the two floors are left out (no offline test reads them).
+-- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
+-- spot gap, so a spot steps aside past a body by less than a whole gap
+Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
+-- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
+-- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
+-- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
+-- have no DataModel; there the two floors are left out (no offline test reads them).
 local okContext, ContextPlan = pcall(function()
-	return require(game:GetService("ServerStorage"):FindFirstChild("DalbitContext"):FindFirstChild("ContextPlan"))
+	local up = script.Parent.Parent
+	local context = up and up:FindFirstChild("DalbitContext") or game:GetService("ServerStorage").DalbitContext
+	return require(context:FindFirstChild("ContextPlan"))
 end)
 if okContext then
 	-- the street lobby at the ground: the G lift lobby in Dalbit's G hall (Shophouse.hall builds it with Core.floor
@@ -5552,11 +5570,11 @@ Kit.Settings = {
 		Gear = "....###....,.##.###.##.,.#########.,..#######..,####...####,####...####,####...####,"
 			.. "..#######..,.#########.,.##.###.##.,....###....",
 		GearShare = 0.5,           -- the gear's dots across, a share of the disc's diameter: clear of its ring
-		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons): EdgeSelf is its name there; EdgeStaff the
-		-- STAFF disc's, which only staff have (the player attribute StaffAttribute, Kit.Atmosphere.Staff); every other
-		-- disc there every player has
+		-- the gear disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeSelf is its
+		-- name there; EdgeStaff the STAFF disc's (SkyPanel's), which only staff have (the player attribute
+		-- StaffAttribute, Kit.Atmosphere.Staff); every other disc there every player has
 		EdgeSelf = "Settings",
-		EdgeStaff = "Staff",
+		EdgeStaff = Kit.Atmosphere.Panel.EdgeName,
 		StaffAttribute = Kit.Atmosphere.Staff.attribute,
 		PanelWidth = 240,          -- px at ReferenceHeight: the panel's glass, a slider's comfortable throw on a phone
 		RailHeight = 12,           -- px of a slider's glass rail, its LED fill inside the ring: reads as a level, and
@@ -5928,6 +5946,9 @@ Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
 Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
+Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
+Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
 Kit.Npc.WalkSpeed = Kit.ClubLife.WalkSpeed
 Kit.Npc.MovingSpeed = Kit.ClubLife.MovingSpeed
 Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
@@ -5985,10 +6006,6 @@ Kit.Npc.JobCooldown = 30
 -- seconds: the lobby to the host desk is a short walk, so this leaves room for a crowd. A walk is never cut short for
 -- it; only the party's deadline counts it
 Kit.Npc.WalkPatience = 45
--- seconds after its lift comes before a leaving guest still stepping from the gathered party to its spot at the door
--- is set onto it (brief 14 §5 item 6): the step is a few studs across the lobby, so only a guest held up there reaches
--- it, and the doors (Lifts.OpenHold) stay open well past it
-Kit.Npc.BoardPatience = 15
 Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
 -- leaving guests at the street floor; where it is absent, a party is removed in its shut car
@@ -6024,6 +6041,9 @@ Kit.Streets = {
 	                            -- a party with no room is removed in its shut car, so a player waiting at the street
 	                            -- lifts never gathers a crowd
 }
+-- studs between the lanes across a crossing (StreetRoute.lanes): a standing body's width, so bodies waiting at one curb
+-- stand side by side
+Kit.Streets.LaneStep = Kit.Npc.StandRoom
 
 -- Sit on any seat (phase 5q, b4's; ServerScriptService.DalbitNpcs.SeatPrompts): a ProximityPrompt on every Seat in
 -- the roots below, shown while the seat is free (no Occupant, not Disabled, not reserved in Claims). The prompt keeps
@@ -6040,21 +6060,23 @@ Kit.Seats = {
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
 	Distance = Plan.TABLE_DEPTH + Plan.SEAT_PITCH / 2,
-	-- the prompt shows without a clear line from the camera: a seat at a table or in a booth is often behind the table
-	-- top or the booth's arm, and the short Distance keeps it to the seats around the player (the lift call's prompt
-	-- does the same)
-	LineOfSight = false,
+	-- the prompt needs a clear line from the camera to it, so one through a wall (the next room's seat, a few studs
+	-- off) is not shown. It sits on an Attachment in the seat (PointName) PromptHeight above the seat's top, so the
+	-- seat's own chair back, table top or booth arm does not block the line; the server checks the line again on a
+	-- press (SeatPrompt.ignore: the bodies and the seat's own furniture are left out)
+	LineOfSight = true,
+	PointName = "SitPromptPoint", -- the Attachment's name in its seat
+	PromptHeight = Plan.AVATAR_H / 4, -- studs above the seat's top: about a seated chest
 	-- studs the server allows past Distance when a prompt is triggered: the client checks Distance against where it
 	-- sees its character, which the server sees a moment late, about a running stride
 	Reach = 4,
-	-- seconds between checks of every prompt against Claims (it has no change signal; an Occupant change shows at
-	-- once): a reservation hides its seats' prompts within this, and a press in between is refused by the server's
-	-- re-check
+	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
+	-- sooner is ignored)
 	Tick = 0.5,
 	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
 	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
 	-- the way does not hide a bench's open end
-	BodyFolders = { "DalbitHouse", "DalbitCrowd", Kit.Streets.Folder },
+	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 
 return Kit

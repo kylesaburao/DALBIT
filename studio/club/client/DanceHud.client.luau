@@ -162,7 +162,7 @@ local function tween(inst: Instance, goal: { [string]: any })
 end
 
 -- The eclipse button: right edge, vertically centred, clear of the thumbstick (bottom left) and the jump
--- button (bottom right). A dark disc, "춤" over "DANCE" centred by a list, a thin rim (the corona).
+-- button (bottom right). A dark disc, "DANCE" centred by a list, a thin rim (the corona).
 local toggle = Instance.new("TextButton")
 toggle.Text = ""
 toggle.AutoButtonColor = false
@@ -181,12 +181,8 @@ toggleList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 toggleList.VerticalAlignment = Enum.VerticalAlignment.Center
 toggleList.SortOrder = Enum.SortOrder.LayoutOrder
 toggleList.Parent = toggle
-local toggleKo = label(toggle, "춤", UDim2.new(), cfg("ToggleTextSize"))
-toggleKo.AutomaticSize = Enum.AutomaticSize.XY
-toggleKo.LayoutOrder = 1
 local toggleEn = label(toggle, "DANCE", UDim2.new(), labelText)
 toggleEn.AutomaticSize = Enum.AutomaticSize.XY
-toggleEn.LayoutOrder = 2
 
 local hint = label(gui, "Dances are not uploaded yet", UDim2.fromOffset(0, labelH), labelText)
 hint.AutomaticSize = Enum.AutomaticSize.X
@@ -297,7 +293,7 @@ local function row(parent: Instance, left: string, right: string): (Frame, TextL
 	return f, l, r
 end
 
-row(section(), "Eclipse", "춤 DANCE")
+row(section(), "Eclipse", "DANCE")
 gapBetween(true)
 
 local grid = Instance.new("Frame")
@@ -435,7 +431,6 @@ local function refresh()
 	pillState(randomButton, randomStroke, randomOn, not none)
 	hint.Visible = none and gui.Enabled
 	toggle.Active = not none
-	toggleKo.TextTransparency = none and dimAlpha or 0
 	toggleEn.TextTransparency = none and dimAlpha or 0
 	if none then
 		panel.Visible = false
