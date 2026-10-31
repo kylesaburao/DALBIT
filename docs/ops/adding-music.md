@@ -1,7 +1,8 @@
 # Adding music
 
 Open when a music track is added to or removed from a zone's playlist (`Kit.Sound.Playlists`: Dj, Dining, Hwa,
-Umbra, Eclipse). Every ECLIPSE track also gets a cue map: the drop, break and burst times its light rig fires on.
+Umbra, Eclipse) or party list (`Kit.Sound.Party`). Every ECLIPSE track, on the club's playlist or its party set, also
+gets a cue map: the drop, break and burst times its light rig fires on.
 A track with no map still plays; the rig runs it on its loudness detector, which trails the music (the fallback is in
 `studio/build/Build/ClubRig.client.luau`, the "Cue maps" comment at its head: "A track with no map ... keeps the
 detector"). The cues test warns about every unmapped track; mapping it is the normal step.
@@ -24,7 +25,9 @@ detector"). The cues test warns about every unmapped track; mapping it is the no
    artist in brackets; `why`, what it brings to the zone; `volume`, the zone's other tracks' (read it from their
    entries; HWA's is `HWA_MUSIC`). `lowpass` is for ambience, not music.
 2. **Playlist entry**: append the key to `Kit.Sound.Playlists.<Zone>`. Never put it first: the first key names the
-   player Build builds and its fader, so changing it is a Building rebuild ([build.md](build.md)).
+   player Build builds and its fader, so changing it is a Building rebuild ([build.md](build.md)). An event-mode
+   track goes on `Kit.Sound.Party.<Zone>` instead; for ECLIPSE that is the hard set, which normal nights also mix in
+   at `Kit.Sound.PartyShare.Eclipse` of the plays, so it is mapped like the playlist (section 3).
 3. **[audio-audition.md](audio-audition.md)**: a row in the zone's table: the name as in Kit, the store link
    `https://create.roblox.com/store/asset/<id>`, the TimeLength in whole seconds, "`<Zone>` playlist".
 4. **The user's audition, by ear**: the user plays the store link and hears it in Play, and decides. Ask through
@@ -69,16 +72,16 @@ section 0):
     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
 
-It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist, a Kit string that is
-not its cues.md high-confidence string, an entry that doesn't read, or a count that differs from cues.md's
-high-confidence rows. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
-`<key>.csv`, and a cues.md section or log of a key off the playlist. Review every warning: an unmapped track ships
+It must end `ALL PASS`. It fails on a `Kit.ClubLife.Cues` key that is not on ECLIPSE's playlist or party list
+(`Kit.Sound.Playlists.Eclipse`, `Kit.Sound.Party.Eclipse`), a Kit string that is not its cues.md high-confidence
+string, an entry that doesn't read, or a count that differs from cues.md's high-confidence rows. It prints `WARN` for an ECLIPSE track with no map (it ships on the detector), a track with no
+`<key>.csv`, and a cues.md section or log of a key off the playlist and party list. Review every warning: an unmapped track ships
 only by choice. Each new track also has its audition row and the user's yes.
 
 ## 5. Removing a track
 
-The reverse: its key from the playlist (if it is the first key, the next one becomes the built player: a rebuild),
+The reverse: its key from the playlist or party list (if it is the playlist's first key, the next one becomes the built player: a rebuild),
 its `Kit.Sound.Assets` entry unless another zone uses it (search Kit for the key), and its audition row. For ECLIPSE
 also its `Kit.ClubLife.Cues` entry, its `<key>.csv` and its cues.md section. Kit asserts at load that every cue map
-is on the playlist, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the
+is on the playlist or party list, so a map left behind stops every script that requires Kit; the gate catches it offline. Then the
 tests and the merge as above.

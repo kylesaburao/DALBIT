@@ -16,11 +16,16 @@ after the last one (nothing at or above the midpoint for BREAK_CLEAR); a drop an
 burst; a build where the rms's quiet floor rises and stays up until the drop (always low confidence); a drop or break
 is high confidence when its peak-hold or its mean rms changes by HIGH_UP (HIGH_DOWN for a break) or more, a burst when
 its mean rms rises by BURST_HIGH. Hand checks and hand moves are not in it.
+Silence: a log reads rms 0 where the track is silent (before its first sound and at the end of a fade): the logger
+writes four decimals, so 0 is any level under its last digit. A window's level is read as at least QUIET, Kit's
+CLUB_QUIET (the level under which the rig reads no music, the same as the logger's last digit), so a step into or out
+of silence has a finite size.
 """
 import argparse
 import csv
 import math
 import os
+import re
 import statistics
 
 BIN = 0.05                 # s: the levels' bins, and the cue times' resolution
@@ -35,6 +40,8 @@ FLOOR_HOLD = 5             # bins either side in the quiet-floor envelope (a bui
 BUILD_LOOK = 6.0           # s: how far before a drop or burst a build is looked for
 BUILD_MIN = 0.9            # s: the least lead of a build before its drop
 HIGH_UP, HIGH_DOWN, BURST_HIGH = 1.6, 0.62, 1.8
+KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../../studio/build/Kit.luau")
+QUIET = float(re.search(r"\n\s*CLUB_QUIET\s*=\s*([\d.]+)", open(KIT).read()).group(1))
 
 
 def bins(path):
@@ -60,11 +67,11 @@ def pick(r):
 
     def med(a, b, arr):
         a, b = idx(a), idx(b)
-        return statistics.median(arr[a:b]) if b > a else None
+        return max(QUIET, statistics.median(arr[a:b])) if b > a else None
 
     def mean(a, b):
         a, b = idx(a), idx(b)
-        return sum(r[a:b]) / max(1, b - a)
+        return max(QUIET, sum(r[a:b]) / max(1, b - a))
 
     w0, w1 = WIN
     steps, t = [], w1 + 0.1

@@ -388,7 +388,7 @@ The deck values go in **ContextPlan.CLOUDS** (context_plan.py). It is part of th
   - The place's owner (`game.CreatorId` when the creator is a user, or the creating group's owner) and every member of the community 802018614 (`Kit.Atmosphere.Staff.group`, checked on the server with `Player:IsInGroup`; brief 13 §5 item 6). One server check, `isStaff`, for both ways in.
   - Phase 6c's player staff roles (server, cook, DJ shifts) are roleplay. They don't count unless the user wants them to (Q7).
 - **How staff set it:**
-  - The sky panel (`SkyPanel`, staff only): a disc above the dance disc opening a panel of chips, in the dance HUD's look. It fires the RemoteEvent `SkySync.Request` with `("Cue", cue)` or `("RainCue", cue)`.
+  - The sky panel (`SkyPanel`, staff only): a disc above the dance disc opening a panel of chips, in the house UI kit's look (Kit.Display) and the dance HUD's spacing. It fires the RemoteEvent `SkySync.Request` with `("Cue", cue)` or `("RainCue", cue)`.
   - Server-side `TextChatCommand`s (`/sky sunrise|noon|golden|sunset|blue|night|cycle`, `/rain on|off|auto`), the backup.
   - The server checks each request (strings, a known cue, the sender's rate, the sender is staff) and writes the attribute; anyone else is ignored.
   - In Studio, setting the attribute on the server view works for tests.

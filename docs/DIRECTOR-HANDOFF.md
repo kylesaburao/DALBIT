@@ -29,3 +29,6 @@ user asks the director to stop, or before the session ends or compacts.
 - Procedures by topic (Rojo, the place, reviews, compaction, pause): [`ops/README.md`](ops/README.md).
 - Earlier live states, the 2026-10-29 pause, the phase-by-phase log and past
   reviews: [`DIRECTOR-HANDOFF-history.md`](DIRECTOR-HANDOFF-history.md).
+
+- Rojo pre-map (main 9e0524b, 2026-10-30, the user's yes): every service pre-mapped under studio/services/. Each serve picks it up only on its next restart: 34872 after b1's 5g save point, the test places at their next checkout move. At the first DALBIT connect, check that Lighting's values, SoundService's sounds, TextChatService and StarterPlayer are unchanged.
+- Third publish (the user, 2026-10-30): main 396f036 and later in DALBIT. It includes round 3 (Korean modern lift halls, the VIP inlay, 5q), 5g, photo mode, the hard set with its cue maps, the loading screen as a LocalScript, and the pre-mapped services (34872 restarted; Lighting, SoundService, TextChatService, StarterPlayer and the Building verified unchanged). Not in it: b3's hud-space, bench-moon (main hall and lift-hall moons), b4's reland, b2's auto-event, b4's B2B DJs, b1's dances (b1 paused for compaction).
