@@ -317,9 +317,18 @@ local globals: any = {
 	Vector3 = Vector3,
 	CFrame = CFrame,
 	Instance = Instance,
-	UDim2 = { fromScale = function(x, y)
-		return { x, y }
-	end },
+	UDim2 = {
+		fromScale = function(x, y)
+			return { x, y }
+		end,
+		-- the lobby directory's text box and Kit.fitLine's rows
+		new = function(xs, xo, ys, yo)
+			return { xs, xo, ys, yo }
+		end,
+		fromOffset = function(x, y)
+			return { 0, x, 0, y }
+		end,
+	},
 	Random = RandomShim,
 	-- Walls.swing's door sounds (5d): an emitter's distance bounds
 	NumberRange = { new = function(a, b)

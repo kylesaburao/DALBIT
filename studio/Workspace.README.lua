@@ -2442,8 +2442,12 @@ at the stair foot, its exit signs and a staff-only sign (section 6). A floor
 zone-name inlay reads upright along the main direction people arrive from
 (the user, DECISIONS 5c2-7). The other signs are subtle brass plates
 lettered in dark stone (SurfaceGui text), Korean over English (item 9): in
-each lift lobby the directory (달빛 MOONLIGHT, then "151층  화 HWA" and
-"150층  화 HWA  ECLIPSE") and the floor number (151층 FLOOR 151 on the main floor,
+each lift lobby the directory (brief 19 items 4 and 10, the user's "Two
+columns": 달빛 MOONLIGHT across the plate, then two columns, each floor's
+number beside its venues, one to a row: "151층" beside "화 HWA", "150층"
+beside "화 HWA" with "ECLIPSE" under it; its line sized from the plate's
+width, Kit.Detail.DIRECTORY_FILL, about 0.33 on the lobbies' 3.1-wide plate,
+each label fitted to its row by Kit.fitLine) and the floor number (151층 FLOOR 151 on the main floor,
 150층 FLOOR 150 below: the user, item 23.6); the restroom plates (남자 화장실
 MEN, 여자 화장실 WOMEN); the core door's reveal and the lift lobbies carry no
 restroom sign and no menu (the user, brief 08 item 26); the stair's top plate
