@@ -260,14 +260,15 @@ test("Kit: every entry publishes as an attribute, the spacing system is Kit.Disp
 		eq(V[name], Kit.Display[name], "Kit.Events." .. name)
 	end
 	eq(V.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
-	truthy(V.PulseDepth > 0 and V.PulseDepth < Kit.Display.RingTransparency, "PulseDepth between lit and at rest")
+	truthy(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
+		"PulseDepth between the Lit and Rest ring roles")
 	truthy(V.PulsePeriod > 0 and V.Refresh > 0 and V.ScheduleCount >= 1, "the timings and the count")
 end)
 
 test("Kit: the words are upper-case English, no middle dot, and read through the rules", function()
 	for name, value in V do
 		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "^Edge")
-			and not string.match(name, "^Crowd") and name ~= "DanceShown" and name ~= "ReduceMotion" then
+			and not string.match(name, "^Crowd") and name ~= "ReduceMotion" then
 			local words = string.gsub(value, "%%%d*d", "") -- a format's numbers (%d, %02d) stay lower case
 			eq(string.upper(words), words, "Kit.Events." .. name .. " in capitals")
 			for _, c in utf8.codes(value) do

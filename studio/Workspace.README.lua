@@ -3718,9 +3718,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked, leaving the club) closes its panel. EVENTS has its
-              slot (Kit.Events.EdgeSelf) before its client exists, so the
-              column keeps its place at the top.
+              (STAFF revoked, leaving the club) closes its panel. EVENTS
+              (section 30) is always present, at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
@@ -3762,31 +3761,41 @@ Scripts       ServerScriptService.DalbitPlayer.Events publishes
               clock, the weather, the crowd and the ring's state). Offline
               tests: studio/player/tests/events.luau.
 Disc          EVENTS, the last of the right-edge discs (Kit.Display.
-              EdgeButtons), so the top of the column; placed by EdgeSlot
-              as the others. Its word Secondary at LabelTextSize, Primary
-              while the panel is open. Its ring: lit (RingLit) while the
-              panel is open; while an event is on (SkySync's Event), lit
-              and breathing, its transparency easing 0 to PulseDepth
-              (0.35) and back over PulsePeriod (3 s) on a sine, a looping
-              tween that never flickers; lit and still with REDUCE MOTION
-              on; at rest (Ring at RingTransparency) otherwise.
-Open, close   A press on the disc opens the panel; the disc again or its
-              CLOSE key closes it. Photo mode hides it with every HUD.
-Panel         One panel of Kit.Display's black glass (Glass, CornerRadius,
-              its GlassEdge line), PanelWidth (240 px, the settings
-              panel's) wide, its right edge ButtonGap left of the disc and
-              centred on it within ScreenMargin of the screen's top and
-              bottom (SettingsRules.panel); it scrolls when the screen is
-              shorter. PanelPadding inside; sections SectionGap apart with
-              an edge line across, as the STAFF panel's. Every text through
-              HudText at LabelTextSize: headings Primary with what is in
-              force Secondary on their right; a row's label Secondary, its
-              value Primary.
-              EVENTS, with CLOSE (a flush pill ringed at rest) on its right.
+              EdgeButtons' Events, Kit.Events.EdgeSelf), so the top of the
+              column, and always present (no EdgePresence entry). Placed by
+              EdgeSlot as the others (section 29): EdgeSlot.place with
+              EdgeSlot.shown on every rescale, EdgeSlot.watch once, at
+              AnchorPoint (1, 0.5), Position (1, -inset, 0.5, -rise) and
+              the slot's size. Its word through HudText, Secondary at
+              LabelTextSize times the HUD scale (HudText.scale), Primary
+              while the panel is open. Its ring, in Kit.Display's ring
+              roles: Lit while the panel is open; while an event is on
+              (SkySync's Event), Lit and breathing, its transparency
+              easing from RingLitTransparency to PulseDepth (0.35) and
+              back over PulsePeriod (3 s) on a sine, a looping tween that
+              never flickers; Lit and still with REDUCE MOTION on; Rest
+              otherwise.
+Open, close   The disc toggles the panel; there is no close key. It is one
+              of the edge panels (EdgeSlot.panel, section 29), so another
+              disc's panel or photo mode opening closes it.
+Panel         One glass plate in the Panel plate role (HudText.plate:
+              Glass, its GlassEdge line; CornerRadius), PanelWidth (240 px,
+              the settings panel's) wide, its right edge ButtonGap left of
+              the disc and centred on it within ScreenMargin of the
+              screen's top and bottom (SettingsRules.panel); it scrolls
+              when the screen is shorter, and its scroll bar (RingWidth,
+              Rest) is drawn only then, so no second line stands inside
+              the panel's right edge. PanelPadding inside; sections
+              SectionGap apart with an edge line across, as the STAFF
+              panel's. Every text through HudText at LabelTextSize:
+              headings and the title Primary, a row's label Secondary,
+              and every value Primary, a heading's on its right too. No
+              label is made without words.
+              EVENTS, the title.
               EVENT: ON or OFF on the heading; while on, STARTED BY
               AUTOMATIC (SkySync's EventLocked: the event night's own) or
               STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
-              STAFF END IT.
+              STAFF END IT (a value alone on its row).
               SCHEDULE: EVERY 3 NIGHTS on the heading (EventNights'
               Cadence); then the next ScheduleCount (3) event nights, each
               its number (NIGHT 6) and when: TONIGHT, TOMORROW or IN n
