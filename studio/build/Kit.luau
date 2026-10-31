@@ -6349,24 +6349,55 @@ Kit.ClubLife.Rave = {
 		SlamBeats = 1,
 		RampCurve = 2,
 		DjAccentBeats = 2,
+		-- the special moments (brief 18 item 51, the user: "under special circumstances, the cones do coordinate like
+		-- very fast sweeping drawing a circle"; ClubRave.moments): the only time the cones aim together. One starts on
+		-- each peak drop of a track's cue map and, at Event, on any other drop with chance MomentEventChance (drawn
+		-- from the drop's time, so every client agrees); none under reduce motion. Each runs one of MomentShapes,
+		-- never the last moment's: circle (every head tilts out to its own bearing on a true circle MomentRing of the
+		-- pit's short half out, the set spinning), fan (each head sweeps the pit's length and back, one after another
+		-- across it) or eight (a figure eight through the pit's middle, the heads strung MomentChain of a lap along
+		-- it), a lap each ClubRave.momentLap beats. The heads move in black into the shape before the drop (the
+		-- drop's dark GapBeats, else MomentBlackBeats) and light on it already in the shape (the user: "a 0.1 snap
+		-- would not be possible"). It lasts MomentPhrases phrases, every cone on at MomentBase (a share of full) and
+		-- pulsing to the flash peak (ClubRave.conePeak) every MomentPulse beats (doubled until a pulse lasts
+		-- 1 / FLASH_MAX_RATE); then each head eases back into ClubRig's own scan over MomentEaseBeats, its aim blended
+		-- from the shape's to ClubRig's. Through a moment the heads move as a real fast beam fixture: at most
+		-- MomentPanSpeed and MomentTiltSpeed (degrees a second), speeding up and slowing down at most MomentAccel
+		-- (degrees a second a second; ClubRave.slew in ClubRig's hook), the lap the fewest whole beats in which the circle
+		-- turns no head's beam faster than MomentPanSpeed (ClubRave.momentFactor), over each level's MomentPace (Club half speed). MomentForce: a player attribute that,
+		-- set to a shape's name on a client, starts that moment there (a look in the test place)
+		MomentPhrases = 1,
+		MomentEaseBeats = 2 * Kit.Detail.WASH_BEATS,   -- two bars
+		MomentEventChance = 0.25,   -- about one extra moment a track at Event (four or so plain drops a track)
+		MomentShapes = "circle,fan,eight",
+		MomentRing = 1.25,          -- past the halo's outer heads, so each turns all the way round
+		MomentChain = 0.25,
+		MomentBase = 0.6,
+		MomentPulse = 1,
+		MomentPanSpeed = 360,       -- a real fast moving head's pan (the user)
+		MomentTiltSpeed = 270,      -- a little less on tilt: the heads' own pan-to-tilt ratio, so one speed share
+		                            -- (MomentSpeed, below) caps both
+		MomentAccel = 1800,         -- to full pan speed in a fifth of a second: the speed-ups and slow-downs read
+		MomentBlackBeats = 0.5,     -- a drop with no dark gap: the heads move in black over its last half beat
+		MomentForce = "RaveMoment",
 		-- each level: Looks in turn, one each LookBars bars (whole phrases, so the lasers' look periods are whole cone
 		-- periods); flashes on a grid of Step beats, each snapping on to Peak (by the track's energy) and fading to the
 		-- Glow over Decay beats (within the beat); Density of the groups a stab fires; at most Cap of the cones
 		-- flashing in a step; a sweep SweepBeats there and back; snaps every SnapBeats; the heads at Speed of ClubRig's
-		-- pan and tilt speeds
+		-- pan and tilt speeds; a special moment's shapes at MomentPace of the cap's lap (ClubRave.momentLap)
 		Levels = {
 			-- calm: half time, fewer and softer stabs, slow sweeps (the user, item 40)
 			Club = { Looks = "fan,scan,stabs,chase,cross", LookBars = 8, Step = 2, Decay = 0.4, Peak = 1, Density = 0.35,
 				Cap = 0.35, SweepBeats = 16, SnapBeats = 4, Speed = 0.5,
-				Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6 },
+				Fill = 0.7, Kick = 0.25, ChaseKick = 0.4, PulseBeats = 0.5, DjFloor = 0.6, MomentPace = 0.5 },
 			-- sharp, on the beat
 			Rave = { Looks = "stabs,cross,alternate,scan,chase,fan", LookBars = 8, Step = 1, Decay = 0.25, Peak = 1,
 				Density = 0.5, Cap = 0.5, SweepBeats = 8, SnapBeats = 2, Speed = 0.8,
-				Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5 },
+				Fill = 0.45, Kick = 0.5, ChaseKick = 0.8, PulseBeats = 0.4, DjFloor = 0.5, MomentPace = 1 },
 			-- double time (the flashes within the cap: on the beat at club tempos, item 42), the most cones
 			Event = { Looks = "stabs,chase,cross,alternate,fan,scan", LookBars = 8, Step = 0.5, Decay = 0.2, Peak = 1,
 				Density = 0.75, Cap = 0.75, SweepBeats = 4, SnapBeats = 1, Speed = 1,
-				Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4 },
+				Fill = 0.25, Kick = 0.6, ChaseKick = 1, PulseBeats = 0.35, DjFloor = 0.4, MomentPace = 1 },
 		},
 	},
 	Levels = {
@@ -6522,6 +6553,41 @@ Kit.ClubLife.Rave = {
 			},
 		},
 	},
+	-- the silhouette haze (brief 18 item 50, the user: "Not a hard smoke but more akin to really drawing out
+	-- silhouettes", then of a first pass: "It looks like an amorphous blob - it should naturally diffuse into the club";
+	-- README "ECLIPSE rave"): published as RaveHaze_<Name> (with AccentShare and Fade, derived below), read each frame by
+	-- ClubRig's rave hook and RaveRig, so each tunes live from ClubLife's attributes. The pit's own emitters run at Base
+	-- of their build rate and a field over the whole club carries the rest, densest over the pit and thinning into the
+	-- room; the puffs glow softly in the colour (low Glow and Emission: overlapping additive puffs washed to white)
+	Haze = {
+		Density = 1.25,       -- all the haze, the pit's emitters and the field, as a multiple of the pit's build rate
+		                      -- (HAZE_WASH_DENSITY and its rings), at every level
+		Base = 0.5,           -- the pit's own emitters at this share of their build rate (the field carries the rest)
+		Cell = 2 * Kit.Detail.HAZE_SIZE,   -- the field's columns, about this many studs across, floor to ceiling: fine
+		                      -- enough that the falloff's steps never read
+		Spread = 3 * Kit.Detail.HAZE_SIZE, -- studs from the pit's edge over which the field thins to 1/e: it reaches
+		                      -- the booth, the rails and the tables, fading with no edge
+		ParticleSize = 1.5 * Kit.Detail.HAZE_SIZE, -- the field's puffs: larger and fainter than the pit's own
+		Opacity = 0.06,       -- a field puff's opacity at full (the pit's own puffs: 1 - HAZE_WASH_T)
+		Glow = 0.5,           -- every haze puff's brightness, a share of the wash haze's (HAZE_WASH_BRIGHTNESS)
+		Emission = 0.3,       -- every haze puff's LightEmission: low, so the haze reads as colour, not white
+		Tone = 0.9,           -- the haze's accent toned this far from white: near-full, so it reads red or violet
+		MistShare = 1,        -- the white mist (17o) at this share of its build rate (HAZE_MIST_DENSITY); it takes Glow,
+		                      -- Emission and, with an accent, the haze's colour
+		Patches = 3,          -- the accent's drifting patches over the pit's column, at the full accent
+		PatchSize = 3 * Kit.Detail.HAZE_SIZE, -- a patch's width (studs); it is as tall as the pit's column
+		PatchDrift = 1,       -- studs a second a patch drifts at Billow 1: a slow wander across the pit
+		Billow = 1,           -- the patches' drift speed, a multiple of PatchDrift
+		-- the haze machines' puff on each drop (RaveRig, at Club, Rave and Event): Burst puffs out of each machine's
+		-- nozzle, PeakBurst times as many on a peak drop, at PuffSpeed studs a second slowed by PuffDrag, growing from
+		-- the haze's puff size to PuffGrow times it over the haze's life, in the haze's colour and glow
+		Burst = 24,
+		PeakBurst = 2,
+		PuffSpeed = 12,
+		PuffDrag = 1,
+		PuffSpread = 20,      -- degrees either side of the nozzle's aim
+		PuffGrow = 2,
+	},
 }
 do
 	local R, D, C = Kit.ClubLife.Rave, Kit.Detail, Kit.ClubLife.Client
@@ -6605,6 +6671,25 @@ do
 		end
 		assert(distinct > R.LooksAtOnce, where .. ".Looks: none left besides the lasers'")
 	end
+	-- the moments' speed share of the heads' own caps (ClubRig's PanSpeed and TiltSpeed): the real fixture's over them,
+	-- one share for both
+	CN.MomentSpeed = CN.MomentPanSpeed / D.HEAD_PAN_SPEED
+	C.RaveCone_MomentSpeed = CN.MomentSpeed
+	assert(CN.MomentSpeed > 1 and math.abs(CN.MomentTiltSpeed / D.HEAD_TILT_SPEED - CN.MomentSpeed) < 1e-9,
+		"Kit.ClubLife.Rave.Cones.MomentPanSpeed/MomentTiltSpeed: not over the heads' caps, or not their pan-to-tilt ratio")
+	assert(CN.MomentAccel > 0 and CN.MomentBlackBeats > 0 and CN.MomentBlackBeats <= 1,
+		"Kit.ClubLife.Rave.Cones: no acceleration, or a black move off a beat")
+	-- a moment's circle under the heads (Air of the way up), so no beam turns without bound where it passes under one
+	assert(CN.Air < 1, "Kit.ClubLife.Rave.Cones.Air: a moment's circle at the heads' height")
+	assert(CL.Club.MomentPace == CL.Rave.MomentPace / 2 and CL.Rave.MomentPace == 1 and CL.Event.MomentPace == 1,
+		"Kit.ClubLife.Rave.Cones.Levels: Club's moments not half Rave's and Event's full speed")
+	assert(CN.MomentPhrases >= 1 and CN.MomentPhrases % 1 == 0 and CN.MomentEaseBeats > 0,
+		"Kit.ClubLife.Rave.Cones: a moment not whole phrases, or no ease")
+	assert(CN.MomentEventChance >= 0 and CN.MomentEventChance < 1 / 2,
+		"Kit.ClubLife.Rave.Cones.MomentEventChance: not rare")
+	assert(CN.MomentRing > 1 and CN.MomentChain >= 0 and CN.MomentChain <= 1 and CN.MomentPulse >= 1, "Kit.ClubLife.Rave.Cones: the ring not past the pit's edge, or a chain or pulse off")
+	assert(CN.MomentBase > CN.Glow and CN.MomentBase < CN.BreakPeak * math.min(CL.Club.Peak, CL.Rave.Peak, CL.Event.Peak),
+		"Kit.ClubLife.Rave.Cones.MomentBase: not between the glow and a break's flash")
 	-- the DJ front light's brightness, the Kit.Light entry's
 	C.RaveCone_DjBrightness = Kit.Light.DjFront.Brightness
 	-- the floods: the last this many heads by number (Club.halo numbers them after every ring's heads)
@@ -6614,6 +6699,15 @@ do
 	C.Rave_RedLight, C.Rave_RedLens = R.RedLight, R.RedLens
 	-- the accent's share of the lit beams: the Mix's accent of its lit
 	C.Rave_AccentLit = R.Mix.Accent / (R.Mix.White + R.Mix.Accent)
+	-- the silhouette haze's: its plain values; the accent's patches the Mix's accent share of the field; its puffs'
+	-- fade in and out the wash haze's (HAZE_WASH_FADE)
+	for name, value in R.Haze do
+		C["RaveHaze_" .. name] = value
+	end
+	C.RaveHaze_AccentShare = C.Rave_AccentLit
+	C.RaveHaze_Fade = D.HAZE_WASH_FADE
+	assert(R.Haze.Base <= R.Haze.Density and R.Haze.Opacity > 0 and R.Haze.Opacity < 1,
+		"Kit.ClubLife.Rave.Haze: Base over Density or Opacity out of range")
 	assert(math.abs(R.Mix.White + R.Mix.Accent + R.Mix.Dark - 1) < 1e-9, "Kit.ClubLife.Rave.Mix: not whole")
 	assert(R.PeakRedBeats >= R.PeakAllBeats, "Kit.ClubLife.Rave.PeakRedBeats: under PeakAllBeats")
 end
