@@ -8343,11 +8343,11 @@ Kit.Detail.BAR_PORTAL_W = 0.5         -- a casing's face width, jambs and head
 Kit.Detail.BAR_PORTAL_D = 0.4         -- its depth proud of the glass line's mullion face
 Kit.Detail.BAR_PORTAL_LED_W = 0.12    -- the reveal's lit line, across the casing's depth (centred in it)
 Kit.Detail.BAR_PORTAL_LED_T = 0.04    -- its thickness proud of the reveal
-Kit.Detail.BAR_PLAQUE_W = 3.2         -- the BAR plaque's face
-Kit.Detail.BAR_PLAQUE_H = 1
+Kit.Detail.BAR_PLAQUE_W = 4           -- the BAR plaque's face, read from across the walkway
+Kit.Detail.BAR_PLAQUE_H = 1.3
 Kit.Detail.BAR_PLAQUE_SET = 0.4       -- the plaque's foot over the head casing's top
 Kit.Detail.BAR_PLAQUE_HALO = 0.12     -- the halo panel's margin round the plaque (behind it, on the transom glass)
-Kit.Detail.BAR_PLAQUE_TEXT = 0.6      -- its letters' height
+Kit.Detail.BAR_PLAQUE_TEXT = 0.9      -- its letters' height
 Kit.Light.BarPortal = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.6, Range = 6, Angle = 60,
 	Shadows = false }                 -- the head's lit line, down into the doorway: the house's warm white
 Kit.Light.BarPlaque = { class = "SurfaceLight", Brightness = 0.4, Range = 3, Angle = 90, Shadows = false }   -- the
