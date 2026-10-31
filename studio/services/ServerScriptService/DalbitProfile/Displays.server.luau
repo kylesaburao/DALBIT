@@ -11,8 +11,9 @@
 --     so every server shows the same six; it is looked at every DayCheck seconds and the vitrine refilled when it
 --     turns.
 --   Each item is ProfileParts.display's Model (anchored, no collision, query or touch), its pivot on the anchor,
---     scaled down to fit the anchor's Room attribute when it has one and the item is larger (DisplayRules.fit, its
---     extents measured in the anchor's frame; Model:ScaleTo about the pivot, so its base stays on the anchor),
+--     scaled to fill Fill of the anchor's Room attribute when it has one, up to MaxScale times life size or down as
+--     far as it must (DisplayRules.fit, its extents measured in the anchor's frame; Model:ScaleTo about the pivot, so
+--     its base stays on the anchor),
 --     parented to the anchor's part and named by the Model format with the anchor's name; the anchor's Item attribute
 --     is its id (none when empty). A refill keeps an anchor's Model when its item is unchanged.
 --   Prompts: every ProximityPrompt tagged PromptTag gets the Item attribute the MOON panel's SHOP opens at (the client
@@ -69,7 +70,8 @@ local function clear(a: Attachment)
 	end
 end
 
--- an item larger than its anchor's Room scaled down to fit, about its pivot (its base, on the anchor), never up
+-- an item scaled to fill its share (Fill) of its anchor's Room, about its pivot (its base, on the anchor): up to
+-- MaxScale when small, down when larger
 local function fit(a: Attachment, model: Model)
 	local room = a:GetAttribute(D.RoomAttribute)
 	if typeof(room) ~= "Vector3" then
@@ -93,8 +95,8 @@ local function fit(a: Attachment, model: Model)
 	end
 	-- the anchor's frame has -Z out of the case (its LookVector), and the room's depth is centred, so the sign of Z
 	-- doesn't matter to the fit
-	local scale = DisplayRules.fit(lo, hi, room)
-	if scale < 1 then
+	local scale = DisplayRules.fit(lo, hi, room * D.Fill, D.MaxScale)
+	if scale ~= 1 then
 		model:ScaleTo(scale)
 	end
 end

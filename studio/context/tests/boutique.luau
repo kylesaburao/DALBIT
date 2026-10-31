@@ -79,19 +79,37 @@ check("Shops.build builds the boutique", function()
 	assert(ok, err)
 end)
 
-local parts, lights = 0, 0
+-- the fascia's lit sign, as Shophouse's marketFront builds it on the unit (Shops.fascia)
+local Qf = DP.DETAIL_SHOPS.kinds.boutique.fascia
+local okF, errF = xpcall(Shops.fascia, debug.traceback, model, s, wall + B.sign.inset, W - wall - B.sign.inset,
+	GD.unit_ceiling_z - Qf.drop, -Qf.top, B.shops.boutique)
+check("Shops.fascia builds the lit fascia sign", function()
+	assert(okF, errF)
+end)
+
+local parts, lights, shadowed, byName = 0, 0, 0, {}
 for _, d in methods.GetDescendants(folder) do
 	if ctx.BASEPART[d.ClassName] then
 		parts += 1
 	elseif d.ClassName == "SurfaceLight" or d.ClassName == "SpotLight" or d.ClassName == "PointLight" then
 		lights += 1
+		shadowed += d.Shadows and 1 or 0
+		byName[d.Name] = (byName[d.Name] or 0) + 1
 	end
 end
-print(string.format("boutique: %d parts, %d lights", parts, lights))
+local names = {}
+for n, k in byName do
+	table.insert(names, n .. " " .. k)
+end
+table.sort(names)
+print(string.format("boutique: %d parts, %d lights (%d shadowed): %s", parts, lights, shadowed,
+	table.concat(names, ", ")))
 
 local Q = DP.DETAIL_SHOPS.kinds.boutique
 local wall_n, flair_n = #Q.wall_slots, #Q.table_slots
-check("an anchor per place: every wall vitrine's levels and every flair group's row", function()
+local DisplayRules = assert(loadstring(srcs.DisplayRules, "DisplayRules"))()
+local Catalogue = requireModule(kit.Catalogue)
+check("an anchor per sold item: every slot's place holds its slot's sold items (DisplayRules.slotItems)", function()
 	local per = {}
 	for _, a in tags[X.AnchorTag] or {} do
 		assert(a.ClassName == "Attachment", "an anchor is not an Attachment")
@@ -101,11 +119,14 @@ check("an anchor per place: every wall vitrine's levels and every flair group's 
 		per[slot] = per[slot] or {}
 		table.insert(per[slot], a:GetAttribute(X.IndexAttribute))
 	end
-	for _, slot in Q.wall_slots do
-		assert(per[slot] and #per[slot] == Q.case.shelves * Q.case.per_shelf, "anchors for " .. slot)
-	end
-	for _, slot in Q.table_slots do
-		assert(per[slot] and #per[slot] == Q.table.group, "anchors for " .. slot)
+	for _, list in { Q.wall_slots, Q.table_slots } do
+		for _, slot in list do
+			local sold = #DisplayRules.slotItems(slot, Catalogue)
+			assert(Q.items[slot] == sold, string.format("%s: the plan counts %s sold items, the catalogue %d (re-export "
+				.. "DistrictPlan)", slot, tostring(Q.items[slot]), sold))
+			assert(per[slot] and #per[slot] == sold, string.format("%s: %d anchors for %d sold items", slot,
+				per[slot] and #per[slot] or 0, sold))
+		end
 	end
 	for slot, idx in per do
 		table.sort(idx)
@@ -113,6 +134,97 @@ check("an anchor per place: every wall vitrine's levels and every flair group's 
 			assert(v == i, slot .. "'s indices run 1 .. n")
 		end
 	end
+end)
+check("every wall vitrine's head under the wordmark where it stands below it, and under the cove", function()
+	local mark, ledge
+	local lids = {}
+	for _, d in methods.GetDescendants(folder) do
+		if d.Name == "Wordmark" then
+			mark = d
+		elseif d.Name == "CoveLedge" then
+			ledge = d
+		elseif d.Name == "VitrineLid" then
+			table.insert(lids, d)
+		end
+	end
+	assert(mark and ledge and #lids == wall_n, "the wordmark, the cove and a lid per vitrine")
+	local function span(p)
+		local c, s = p.CFrame.Position, p.Size
+		return c.X - s.X / 2, c.X + s.X / 2, c.Z - s.Z / 2, c.Z + s.Z / 2, c.Y - s.Y / 2, c.Y + s.Y / 2
+	end
+	local mx0, mx1, mz0, mz1, my0 = span(mark)
+	local _, _, _, _, ly0 = span(ledge)
+	for _, l in lids do
+		local x0, x1, z0, z1, _, y1 = span(l)
+		assert(y1 < ly0, "a vitrine reaches the cove")
+		if x0 < mx1 + Q.margin and mx0 - Q.margin < x1 and z0 < mz1 + Q.margin and mz0 - Q.margin < z1 then
+			assert(y1 < my0, "a vitrine under the wordmark reaches it")
+		end
+	end
+end)
+check("the downlights clear of the ceiling services and the cove", function()
+	local lights, others = {}, {}
+	local SERVICE = { Sprinkler = true, SprinklerHead = true, Detector = true, SpeakerPlate = true, SpeakerGrille = true,
+		DiffuserPlate = true, DiffuserFace = true, DiffuserCore = true, CoveLedge = true, CoveLip = true }
+	for _, d in methods.GetDescendants(folder) do
+		if d.Name == "DownlightRing" or d.Name == "DownlightGlow" then
+			table.insert(lights, d)
+		elseif SERVICE[d.Name] or string.find(d.Name, "^Sprinkler") then
+			table.insert(others, d)
+		end
+	end
+	assert(#lights > 0 and #others > 0, "downlights and services")
+	local function hits(p, q)
+		local a, b = p.CFrame.Position, q.CFrame.Position
+		local sa, sb = p.Size / 2, q.Size / 2
+		return math.abs(a.X - b.X) < sa.X + sb.X and math.abs(a.Z - b.Z) < sa.Z + sb.Z
+			and math.abs(a.Y - b.Y) < sa.Y + sb.Y
+	end
+	for _, l in lights do
+		for _, o in others do
+			assert(not hits(l, o), "a downlight meets the " .. o.Name)
+		end
+	end
+end)
+-- Roblox's TextScaled stops at this many px: a line's text box taller than it wastes its height
+local TEXT_CAP = 100
+-- a UDim2.fromOffset's px, as the mock keeps its arguments
+local function px(u)
+	return u[1], u[2]
+end
+check("the signs' lines: every text inside its row's pad, the rows inside the margin and a gap apart, under the cap", function()
+	local SP = X.Sign
+	local seen = 0
+	for _, g in methods.GetDescendants(folder) do
+		if g.ClassName == "SurfaceGui" and (g.Parent.Name == "SignLight" or g.Parent.Name == "Wordmark") then
+			seen += 1
+			local size = g.Parent.Size
+			local fw = (g.Face == Enum.NormalId.Left or g.Face == Enum.NormalId.Right) and size.Z or size.X
+			local W, H = fw * g.PixelsPerStud, size.Y * g.PixelsPerStud
+			local rows = {}
+			for _, row in methods.GetChildren(g) do
+				local x, y = px(row.Position)
+				local w, h = px(row.Size)
+				assert(x >= SP.margin - 1e-6 and y >= SP.margin - 1e-6 and x + w <= W - SP.margin + 1e-6
+					and y + h <= H - SP.margin + 1e-6, "a row outside the margin")
+				local label = methods.GetChildren(row)[1]
+				local lx, ly = px(label.Position)
+				local lw, lh = px(label.Size)
+				assert(lx >= SP.pad - 1e-6 and ly >= SP.pad - 1e-6 and lx + lw <= w - SP.pad + 1e-6
+					and ly + lh <= h - SP.pad + 1e-6 and lh > 0, "a text outside its row's pad")
+				assert(lh <= TEXT_CAP, string.format("%s: a line %.0f px tall, over the text cap", g.Parent.Name, lh))
+				table.insert(rows, { y, y + h })
+			end
+			table.sort(rows, function(a, b)
+				return a[1] < b[1]
+			end)
+			assert(#rows == 2, "two lines")
+			for i = 2, #rows do
+				assert(rows[i][1] - rows[i - 1][2] >= SP.gap - 1e-6, "rows closer than the gap")
+			end
+		end
+	end
+	assert(seen == 2, "the fascia's and the wordmark's lettering")
 end)
 check("an anchor stands upright, looking out level, with room for its item", function()
 	for _, a in tags[X.AnchorTag] or {} do

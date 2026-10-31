@@ -32,9 +32,11 @@ local DECOR = { decor = true, CastShadow = false }
 local GLOW = { decor = true, CastShadow = false }
 local ALL_DAY = Kit.Atmosphere.DayNight.allDay -- the lights' and glow strips' OnAt: lit at every hour
 
--- finishes by name: a Kit palette entry, a Kit finish or a Context finish
+-- finishes by name: a Kit palette entry, a Kit finish, a Context finish or one the boutique composes
+-- (Kit.Profile.Display.Finish)
+local DF = Kit.Profile.Display.Finish
 local function fin(name)
-	local f = P[name] or F[name] or CF[name]
+	local f = P[name] or F[name] or CF[name] or DF[name]
 	assert(f, "Shops: no finish " .. tostring(name))
 	return f
 end
@@ -195,6 +197,79 @@ local function lettering(part, f, lines, colour)
 		l.TextColor3 = colour
 		l.Parent = gui
 		y += line[2]
+	end
+	gui.Parent = part
+	return gui
+end
+
+-- The world-display spacing for a lettered sign (docs/ops/rules.md; Kit.Profile.Display.Sign, in Kit.Display's Unit,
+-- as LiftBuild's directories): the boxes of its lines in px of its SurfaceGui, W x H. shares: each line's share of the
+-- height the spacing leaves; sp: margin (inside the face's edge), pad (inside each line's box) and gap (between the
+-- lines' boxes). Returns, per line from the top, { row = its box in the face, text = its text's box in the face } (a
+-- box { x, y, w, h }), so no text meets an edge or another text.
+function Shops.signLayout(W, H, shares, sp)
+	local total = 0
+	for _, s in shares do
+		total += s
+	end
+	local inner = W - 2 * sp.margin
+	local lines = H - 2 * sp.margin - (#shares - 1) * sp.gap
+	assert(inner > 2 * sp.pad and lines > 2 * sp.pad * #shares, "Shops.signLayout: no room for the text inside the spacing")
+	local out = {}
+	local y = sp.margin
+	for _, s in shares do
+		local h = lines * s / total
+		table.insert(out, {
+			row = { x = sp.margin, y = y, w = inner, h = h },
+			text = { x = sp.margin + sp.pad, y = y + sp.pad, w = inner - 2 * sp.pad, h = h - 2 * sp.pad },
+		})
+		y += h + sp.gap
+	end
+	return out
+end
+
+-- the size in studs of an unturned part's face f (Kit.box's: Size X along plan x, Y up, Z along plan y)
+local function faceSize(part, f)
+	local s = part.Size
+	if f == Enum.NormalId.Left or f == Enum.NormalId.Right then
+		return s.Z, s.Y
+	end
+	return s.X, s.Y
+end
+
+-- A sign's lines (lines = { { text, share }, ... } from the top) on face f of an unturned part, laid out by
+-- Shops.signLayout at pps pixels per stud with Kit.Profile.Display.Sign's spacing, each line a row Frame with its text
+-- in the house's sign type (SIGN_FONT) scaled to its box. lit: the sign lights itself (a light box), so the world's
+-- light does not dim it. Returns the SurfaceGui.
+function Shops.signText(part, f, lines, colour, pps, lit)
+	local w, h = faceSize(part, f)
+	local shares = {}
+	for _, line in lines do
+		table.insert(shares, line[2])
+	end
+	local boxes = Shops.signLayout(w * pps, h * pps, shares, Kit.Profile.Display.Sign)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = f
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pps
+	gui.LightInfluence = lit and 0 or 1
+	for i, line in lines do
+		local b = boxes[i]
+		local row = Instance.new("Frame")
+		row.Name = "Line" .. i
+		row.BackgroundTransparency = P.Invisible.Transparency
+		row.Position = UDim2.fromOffset(b.row.x, b.row.y)
+		row.Size = UDim2.fromOffset(b.row.w, b.row.h)
+		row.Parent = gui
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = P.Invisible.Transparency
+		l.Position = UDim2.fromOffset(b.text.x - b.row.x, b.text.y - b.row.y)
+		l.Size = UDim2.fromOffset(b.text.w, b.text.h)
+		l.Text = line[1]
+		l.Font = D.SIGN_FONT
+		l.TextScaled = true
+		l.TextColor3 = colour
+		l.Parent = row
 	end
 	gui.Parent = part
 	return gui
@@ -1102,15 +1177,19 @@ local function phone(c)
 end
 
 -- ---------------------------------------------------------------- the MOONLIGHT boutique
--- 6c-design decision 27, brief 25 answers 5 to 7: a black-glass and brass interior laid out by district_plan.py's
--- boutique_fit (DistrictPlan.BOUTIQUE, the fittings in this frame). A lit wall vitrine per wearable slot, the long low
--- display table with the table flair's groups in a row, two try-on mirrors, the clerk's counter with its till and the
--- brass wordmark over the middle back vitrine. Each place an item stands is an empty Attachment tagged
--- Kit.Profile.Display.AnchorTag (Display Boutique, Slot its slot; its UpVector up, its LookVector out of the case to the
--- viewer), filled at runtime by DalbitProfile's Displays; each vitrine and each flair group carries a prompt that opens
--- SHOP at its slot (PromptTag). The vitrines' and the table's glow strips are lit all day; the table's carries the
--- shop's ShopCase light, with the two ShopDown downlights the shop's three lights.
+-- 6c-design decision 27, brief 25 answers 5 to 7, the director's look-check of 6c1's captures: a black-glass and brass
+-- interior laid out by district_plan.py's boutique_fit (DistrictPlan.BOUTIQUE, the fittings in this frame). Black
+-- lacquer walls panelled by brass reveals; a lit wall vitrine per wearable slot, sized to the slot's sold items
+-- (each fitting's `items`); the long low display table, walnut edged in brass, with the table flair's groups in a row
+-- on wool pads; two try-on mirrors; the clerk's counter with its till; the brass wordmark over the middle back
+-- vitrine under the shop's cove. Each place an item stands is an empty Attachment tagged Kit.Profile.Display.AnchorTag
+-- (Display Boutique, Slot its slot; its UpVector up, its LookVector out of the case to the viewer), filled at runtime
+-- by DalbitProfile's Displays; each vitrine and each flair group carries a prompt that opens SHOP at its slot
+-- (PromptTag). The lights: a BoutiqueCase in each vitrine's head and a BoutiqueCaseDown over its front, two
+-- BoutiqueDown over the table, the table's ShopCase under its rim, and the cove's (polish); the glow strips are lit
+-- all day.
 local DISPLAY = Kit.Profile.Display
+local FW = D.FRAME_W -- the cases' brass frame members: a picture frame's, fine round the glass
 
 -- A slot's empty display anchors on the parts they stand on: places = { { part, x, y, z, room } } (plan x, y; z above
 -- the street; room the clear space for its item, a Vector3 in the anchor's axes: width along its RightVector and
@@ -1155,134 +1234,264 @@ local function shopPrompt(part, slot)
 	return pr
 end
 
--- A brass frame on a rect from z0 to z1: rails MULLION square round its foot and its head from shared corner points
--- (the rails along a run the full length; those along d butt between them), and with `posts` a post at each corner
--- between the rings
-local function frameBox(c, name, a0, d0, a1, d1, z0, z1, f, posts)
-	for _, z in { z0, z1 - MW } do
-		box(c, name .. "Rail", a0, d0, z, a1, d0 + MW, z + MW, f)
-		box(c, name .. "Rail", a0, d1 - MW, z, a1, d1, z + MW, f)
-		box(c, name .. "Rail", a0, d0 + MW, z, a0 + MW, d1 - MW, z + MW, f)
-		box(c, name .. "Rail", a1 - MW, d0 + MW, z, a1, d1 - MW, z + MW, f)
+-- n items split over levels as evenly as they go, the extra ones on the highest levels (eye level): the count on
+-- each level from the top
+local function perLevel(n, levels)
+	local out = {}
+	for k = 1, levels do
+		out[k] = n // levels + (k <= n % levels and 1 or 0)
+	end
+	return out
+end
+
+-- A brass frame on a rect from z0 to z1: rails w square round its foot and its head from shared corner points (the
+-- rails along a run the full length; those along d butt between them), and with `posts` a post at each corner between
+-- the rings
+local function frameBox(c, name, a0, d0, a1, d1, z0, z1, f, posts, w)
+	for _, z in { z0, z1 - w } do
+		box(c, name .. "Rail", a0, d0, z, a1, d0 + w, z + w, f)
+		box(c, name .. "Rail", a0, d1 - w, z, a1, d1, z + w, f)
+		box(c, name .. "Rail", a0, d0 + w, z, a0 + w, d1 - w, z + w, f)
+		box(c, name .. "Rail", a1 - w, d0 + w, z, a1, d1 - w, z + w, f)
 	end
 	if posts then
-		for _, a in { a0, a1 - MW } do
-			for _, d in { d0, d1 - MW } do
-				box(c, name .. "Post", a, d, z0 + MW, a + MW, d + MW, z1 - MW, f)
+		for _, a in { a0, a1 - w } do
+			for _, d in { d0, d1 - w } do
+				box(c, name .. "Post", a, d, z0 + w, a + w, d + w, z1 - w, f)
 			end
 		end
 	end
 end
 
--- A wall vitrine on frame rect r (its back on the wall, open toward `open`): a black-glass plinth on a kick, a glass
--- case in a brass frame over it with a black-glass shelf halfway up, a lit glow strip in its head, the slot's anchors on the
--- plinth's top and the shelf (per_shelf a level, spread along the case), and its prompt
-local function vitrine(c, r, open, slot)
+-- the plan rect of frame rect a0, d0, a1, d1
+local function planRect(c, a0, d0, a1, d1)
+	local xa, ya = c.pt(a0, d0)
+	local xb, yb = c.pt(a1, d1)
+	return { math.min(xa, xb), math.min(ya, yb), math.max(xa, xb), math.max(ya, yb) }
+end
+
+-- n items in a grid on a pad w across (the viewer's left to right) and d deep: the columns and rows that give each cell
+-- the most room (its smaller side the largest), filled a row at a time; returns cols, rows
+local function flairGrid(n, w, d)
+	local best, bc = -1, 1
+	for cols = 1, n do
+		local side = math.min(w / cols, d / math.ceil(n / cols))
+		if side > best then
+			best, bc = side, cols
+		end
+	end
+	return bc, math.ceil(n / bc)
+end
+
+-- An item's riser on part `on` (a level's top at z): a black-glass block under a brass top plate, its share of the
+-- place's width and depth, centred on (a, d); returns the plate (the anchor's part) and its top
+local function riser(c, a, d, ra, rd, z, f, brass)
+	local rs = c.S.riser
+	box(c, "Riser", a - ra / 2, d - rd / 2, z, a + ra / 2, d + rd / 2, z + rs.h - D.BRASS_LINE_D, f)
+	return box(c, "RiserTop", a - ra / 2, d - rd / 2, z + rs.h - D.BRASS_LINE_D, a + ra / 2, d + rd / 2, z + rs.h, brass),
+		z + rs.h
+end
+
+-- A wall vitrine on frame rect r (its back on the wall, open toward `open`) for `items` items of `slot`, its case's
+-- middle at zMid: a black-glass plinth on a kick, a glass case in a fine brass frame over it with a black-glass back, a
+-- glow strip in its head carrying the case's light (BoutiqueCase) and a downlight over its front (BoutiqueCaseDown);
+-- levels case.level apart (the plinth's top and black-glass shelves, a glow strip under each shelf's front edge), up
+-- to per_shelf items a level, each on a riser with its anchor; and its prompt. Returns its wall extent { u0, u1, top }
+-- along the wall it stands on.
+local function vitrine(c, r, open, slot, items, zMid)
 	local S = c.S
 	local cs = S.case
 	local a0, d0, a1, d1 = r[1], r[2], r[3], r[4]
-	local zp, zt = c.zf + cs.plinth, c.zf + cs.h
-	local brass, body = fin(S.trim), fin(S.counter)
-	-- the plinth: its body set back over a kick on the open side, a brass line along its top edge
+	local levels = math.max(1, math.ceil(items / cs.per_shelf))
+	local hCase = levels * cs.level + FW + DT -- the levels, the glow strip and the frame's head rail
+	local zp = zMid - hCase / 2
+	local zt = zp + hCase
+	local brass, body, glass = fin(S.trim), fin(S.counter), fin(cs.glass)
+	-- the plinth: its body set back over a kick on the open side
 	-- the kick's rect: the plinth's, its open side moved KICK_D in
 	local kick = { ["+a"] = { 0, 0, D.KICK_D, 0 }, ["-a"] = { -D.KICK_D, 0, 0, 0 }, ["+d"] = { 0, 0, 0, D.KICK_D },
 		["-d"] = { 0, -D.KICK_D, 0, 0 } }
 	local o = kick[open]
 	box(c, "VitrineKick", a0 - o[1], d0 - o[2], c.zf, a1 - o[3], d1 - o[4], c.zf + D.KICK_H, P.Hood)
-	local plinth = box(c, "VitrinePlinth", a0, d0, c.zf + D.KICK_H, a1, d1, zp, body)
-	-- the case: the brass frame, glass on its open face and both ends, a glass top under the head, a dark back panel
-	frameBox(c, "Vitrine", a0, d0, a1, d1, zp, zt, brass)
-	-- between the rings: the glass front and the dark back the case's full length, the glass ends butting between them
-	local panes = {
-		["+a"] = { a1 - GT, d0, a1, d1 }, ["-a"] = { a0, d0, a0 + GT, d1 },
-		["+d"] = { a0, d1 - GT, a1, d1 }, ["-d"] = { a0, d0, a1, d0 + GT },
-	}
-	local back = { ["+a"] = "-a", ["-a"] = "+a", ["+d"] = "-d", ["-d"] = "+d" }
-	local q = panes[open]
-	box(c, "VitrineGlass", q[1], q[2], zp + MW, q[3], q[4], zt - MW, fin(cs.glass))
-	local bq = panes[back[open]]
-	box(c, "VitrineBack", bq[1], bq[2], zp + MW, bq[3], bq[4], zt - MW, P.Hood)
+	box(c, "VitrinePlinth", a0, d0, c.zf + D.KICK_H, a1, d1, zp, body)
+	-- the case: the brass frame, glass on its open face and both ends, a black-glass back
+	frameBox(c, "Vitrine", a0, d0, a1, d1, zp, zt, brass, true, FW)
+	-- between the rings and the posts: the glass front and the black-glass back, the glass ends, each a frame member
+	-- thick in the frame's outer band, butting the posts
 	local alongA = open == "+d" or open == "-d"
-	for _, e in { 0, 1 } do
+	local band = {
+		["+a"] = { a1 - FW, d0 + FW, a1, d1 - FW }, ["-a"] = { a0, d0 + FW, a0 + FW, d1 - FW },
+		["+d"] = { a0 + FW, d1 - FW, a1 - FW, d1 }, ["-d"] = { a0 + FW, d0, a1 - FW, d0 + FW },
+	}
+	local q = band[open]
+	box(c, "VitrineGlass", q[1], q[2], zp + FW, q[3], q[4], zt - FW, glass)
+	local bq = band[OPPOSITE[open]]
+	box(c, "VitrineBack", bq[1], bq[2], zp + FW, bq[3], bq[4], zt - FW, body)
+	for _, side in alongA and { "-a", "+a" } or { "-d", "+d" } do
+		local eq = band[side]
+		box(c, "VitrineEnd", eq[1], eq[2], zp + FW, eq[3], eq[4], zt - FW, glass)
+	end
+	-- the inside: within the glass front and ends and the back; (u along the case, v from its back to its front)
+	local ia0, id0, ia1, id1 = a0 + FW, d0 + FW, a1 - FW, d1 - FW
+	-- a box inside the case at u0..u1 along it, v0..v1 from its back toward its front
+	local vb, vs = ({ ["+a"] = ia0, ["-a"] = ia1, ["+d"] = id0, ["-d"] = id1 })[open], (open:sub(1, 1) == "+" and 1 or -1)
+	local function cbox(name, u0, u1, v0, v1, z0, z1, f, opts)
+		local w0, w1 = vb + vs * v0, vb + vs * v1
 		if alongA then
-			local a = e == 0 and a0 or a1 - GT
-			box(c, "VitrineEnd", a, d0 + GT, zp + MW, a + GT, d1 - GT, zt - MW, fin(cs.glass))
-		else
-			local d = e == 0 and d0 or d1 - GT
-			box(c, "VitrineEnd", a0 + GT, d, zp + MW, a1 - GT, d + GT, zt - MW, fin(cs.glass))
+			return box(c, name, u0, math.min(w0, w1), z0, u1, math.max(w0, w1), z1, f, opts)
 		end
+		return box(c, name, math.min(w0, w1), u0, z0, math.max(w0, w1), u1, z1, f, opts)
 	end
-	-- the head: a black-glass lid inside the head ring, a glow strip under it lighting the case
-	local ia0, id0, ia1, id1 = a0 + MW, d0 + MW, a1 - MW, d1 - MW
-	box(c, "VitrineLid", ia0, id0, zt - MW, ia1, id1, zt, body)
-	Kit.dayNight(box(c, "VitrineGlow", ia0, id0, zt - MW - DT, ia1, id1, zt - MW, fin(cs.light), GLOW), ALL_DAY)
-	-- the levels: the plinth's top inside the frame, and a black-glass shelf halfway up
-	local zg = zt - MW - DT -- the glow strip's foot: the top level's head room
-	local levels = { { plinth, zp } }
-	for k = 1, cs.shelves - 1 do
-		local zs = zp + k * (zg - zp) / cs.shelves
-		-- black glass, opaque: Roblox draws no transparent part behind the case's Glass front
-		table.insert(levels, { box(c, "VitrineShelf", ia0, id0, zs - GT, ia1, id1, zs, body), zs })
-	end
-	local am, dm = (ia0 + ia1) / 2, (id0 + id1) / 2
-	-- the room an item has: its share of the case's length inside the glass ends, the depth between the glass front
-	-- and the back, and the height to the next level's underside (or the glow strip)
-	local width = ((alongA and a1 - a0 or d1 - d0) - 2 * GT) / cs.per_shelf
-	local depth = (alongA and d1 - d0 or a1 - a0) - 2 * GT
+	local ul0, ul1 = alongA and ia0 or id0, alongA and ia1 or id1
+	local depth = (alongA and id1 - id0 or ia1 - ia0)
+	-- the head: a black-glass lid inside the head ring, the glow strip under it carrying the case's light
+	cbox("VitrineLid", ul0, ul1, 0, depth, zt - FW, zt, body)
+	local zg = zt - FW - DT
+	local head = cbox("VitrineGlow", ul0, ul1, 0, depth, zg, zt - FW, fin(cs.light), GLOW)
+	Kit.light(head, "BoutiqueCase")
+	Kit.dayNight(head, ALL_DAY)
+	-- the levels from the top: the top level's head room ends at the glow strip, each lower one's at the shelf over it
+	local counts = perLevel(items, levels)
 	local places = {}
-	for k, lv in levels do
-		local head = levels[k + 1] and levels[k + 1][2] - GT or zg
-		local room = Vector3.new(width, head - lv[2], depth)
-		local us = alongA and spread(ia0, ia1, cs.per_shelf) or spread(id0, id1, cs.per_shelf)
-		for _, u in us do
-			local x, y = c.pt(alongA and u or am, alongA and dm or u)
-			table.insert(places, { lv[1], x, y, G + lv[2], room })
+	for k = 1, levels do
+		local zl = zg - k * cs.level -- this level's top: the plinth's top for the lowest
+		if k < levels then
+			cbox("VitrineShelf", ul0, ul1, 0, depth, zl - ST, zl, body)
+			-- a lit strip under the shelf's front edge, a frame member wide, washing the level below
+			Kit.dayNight(cbox("ShelfGlow", ul0, ul1, depth - FW, depth, zl - ST - DT, zl - ST, fin(cs.light), GLOW),
+				ALL_DAY)
+		end
+		local zHead = zl + cs.level - (k == 1 and 0 or ST + DT)
+		local n = counts[k]
+		local width = (ul1 - ul0) / n
+		for _, u in spread(ul0, ul1, n) do
+			local um, vm = u, vb + vs * depth / 2
+			local am, dm = alongA and um or vm, alongA and vm or um
+			local ra = (alongA and width or depth) * S.riser.share
+			local rd = (alongA and depth or width) * S.riser.share
+			local top, zr = riser(c, am, dm, ra, rd, zl, body, brass)
+			local x, y = c.pt(am, dm)
+			table.insert(places, { top, x, y, G + zr, Vector3.new(width, zHead - zr, depth) })
 		end
 	end
 	anchors(slot, places, heading(c, open))
-	shopPrompt(box(c, "VitrinePromptAt", q[1], q[2], zp, q[3], q[4], zp + MW, P.Invisible, DECOR), slot)
+	shopPrompt(box(c, "VitrinePromptAt", q[1], q[2], zp, q[3], q[4], zp + FW, P.Invisible, DECOR), slot)
+	-- the downlight over the case's front, a fixture's width out from its glass
+	local out = D.DOWNLIGHT
+	local fa = ({ ["+a"] = a1 + out, ["-a"] = a0 - out })[open] or (a0 + a1) / 2
+	local fd = ({ ["+d"] = d1 + out, ["-d"] = d0 - out })[open] or (d0 + d1) / 2
+	local fx, fy = c.pt(fa, fd)
+	Kit.dayNight(Fitout.downlight(c.m, fx, fy, G + c.zc, DOWNLIGHT, "BoutiqueCaseDown"), ALL_DAY)
+	return { u0 = ul0 - FW, u1 = ul1 + FW, top = zt }
+end
+
+-- The wall's brass reveals (S.panel): strips BRASS_LINE_D square proud of the lining at joints about panel.pitch apart
+-- along wall w, from the skirting's top to the ceiling, each broken where a thing on the wall covers it (blocks: { u0,
+-- u1, z0, z1 } in w's frame, z above the street), so a strip ends on a fitting's top or foot
+local function reveals(c, w, blocks, brass)
+	local S, t = c.S, D.BRASS_LINE_D
+	local n = math.max(1, math.round((w.u1 - w.u0) / S.panel.pitch))
+	for k = 1, n - 1 do
+		local u = w.u0 + k * (w.u1 - w.u0) / n
+		-- the strip's free runs: the skirting's top to the ceiling, less every block it crosses
+		local runs = { { c.zf + Q.skirting.h, c.zc } }
+		for _, b in blocks do
+			if b.u0 < u + t / 2 and u - t / 2 < b.u1 then
+				local next = {}
+				for _, r in runs do
+					if b.z0 > r[1] then
+						table.insert(next, { r[1], math.min(r[2], b.z0) })
+					end
+					if b.z1 < r[2] then
+						table.insert(next, { math.max(r[1], b.z1), r[2] })
+					end
+				end
+				runs = next
+			end
+		end
+		for _, r in runs do
+			if r[2] - r[1] > t then
+				wbox(c, w, "Reveal", u - t / 2, 0, r[1], u + t / 2, t, r[2], brass, DECOR)
+			end
+		end
+	end
 end
 
 local function boutique(c)
-	local I, S = c.I, c.S
-	local brass = fin(S.trim)
+	local S = c.S
+	local brass, body = fin(S.trim), fin(S.counter)
 	local fits = DP.BOUTIQUE.fittings
+	local blocks = { left = {}, right = {}, back = {} }
+	-- the wall vitrines, every case centred on the tallest's middle
+	local cs = S.case
+	local most = 0
 	for _, f in fits do
-		local r = f.frame
 		if f.name == "vitrine" then
-			vitrine(c, r, f.faces[1]:sub(2, 2) .. f.faces[1]:sub(1, 1), f.slot) -- "a-" (district_plan's) as "-a"
+			most = math.max(most, math.ceil(f.items / cs.per_shelf))
 		end
 	end
-	-- the long display table
+	local zMid = c.zf + cs.plinth + (most * cs.level + FW + DT) / 2
+	for _, f in fits do
+		if f.name == "vitrine" then
+			local open = f.faces[1]:sub(2, 2) .. f.faces[1]:sub(1, 1) -- "a-" (district_plan's) as "-a"
+			local e = vitrine(c, f.frame, open, f.slot, f.items, zMid)
+			table.insert(blocks[open == "-a" and "right" or "back"], { u0 = e.u0, u1 = e.u1, z0 = c.zf, z1 = e.top })
+		end
+	end
+	-- the long display table: a walnut top edged in brass on a black-lacquer frame, a glow strip under its rim carrying
+	-- the shop's ShopCase light, tb.down BoutiqueDown downlights over it
 	local tb = S.table
 	local tr = DP.BOUTIQUE.table.frame
 	local a0, d0, a1, d1 = tr[1], tr[2], tr[3], tr[4]
 	local ztop = c.zf + tb.h
 	local zu = ztop - D.TOP_T
-	box(c, "TableTop", a0, d0, zu, a1, d1, ztop, fin(S.counter))
-	frameBox(c, "Table", a0, d0, a1, d1, c.zf, zu, brass, true)
+	local edge = D.BRASS_LINE_D
+	Kit.trimRect(c.m, "TableEdge", planRect(c, a0, d0, a1, d1), G + zu, G + ztop, edge, brass)
+	box(c, "TableTop", a0 + edge, d0 + edge, zu, a1 - edge, d1 - edge, ztop, fin(tb.top))
+	frameBox(c, "Table", a0, d0, a1, d1, c.zf, zu, fin(tb.frame), true, MW)
 	local glow = box(c, "TableGlow", a0 + MW, d0 + MW, zu - DT, a1 - MW, d1 - MW, zu, fin(tb.light), GLOW)
 	Kit.light(glow, "ShopCase", Enum.NormalId.Bottom)
 	Kit.dayNight(glow, ALL_DAY)
-	-- the flair groups: a brass tray each, its anchors in a row along the table, looking to the door's side
+	for _, a in spread(a0, a1, tb.down) do
+		local x, y = c.pt(a, (d0 + d1) / 2)
+		Kit.dayNight(Fitout.downlight(c.m, x, y, G + c.zc, DOWNLIGHT, "BoutiqueDown"), ALL_DAY)
+	end
+	-- the flair groups: a wool pad in a brass rim each, its items in a grid on it (Shops' flairGrid: the most room a
+	-- cell), the rows behind the front one (from the door's side) on black-glass steps a riser high each, each item
+	-- looking to the door's side
 	local toward = heading(c, "-d")
 	for _, f in fits do
 		if f.name == "flair" then
 			local r = f.frame
-			local ga0, ga1 = r[1] + tb.inset, r[3] - tb.inset
-			local tray = box(c, "FlairTray", ga0, d0 + tb.inset, ztop, ga1, d1 - tb.inset, ztop + tb.tray, brass)
-			-- an item's room: its share of the tray, the tray's depth, and the height up to the ceiling
-			local room = Vector3.new((ga1 - ga0) / tb.group, c.zc - ztop - tb.tray, d1 - d0 - 2 * tb.inset)
+			local ga0, ga1, gd0, gd1 = r[1] + tb.inset, r[3] - tb.inset, d0 + tb.inset, d1 - tb.inset
+			Kit.trimRect(c.m, "PadRim", planRect(c, ga0, gd0, ga1, gd1), G + ztop, G + ztop + tb.tray + edge, edge, brass)
+			local pad = box(c, "FlairPad", ga0 + edge, gd0 + edge, ztop, ga1 - edge, gd1 - edge, ztop + tb.tray,
+				fin(tb.pad))
+			local pa0, pa1, pd0, pd1 = ga0 + edge, ga1 - edge, gd0 + edge, gd1 - edge
+			local cols, rows = flairGrid(f.items, pa1 - pa0, pd1 - pd0)
+			local rowD = (pd1 - pd0) / rows
 			local places = {}
-			for _, a in spread(ga0, ga1, tb.group) do
-				local x, y = c.pt(a, (d0 + d1) / 2)
-				table.insert(places, { tray, x, y, G + ztop + tb.tray, room })
+			for k = 1, rows do
+				-- row 1 the back (+d), the highest step
+				local rd0 = pd1 - k * rowD
+				local zr = ztop + tb.tray
+				local on = pad
+				if k < rows then
+					zr += (rows - k) * S.riser.h
+					on = box(c, "FlairStep", pa0, rd0, ztop + tb.tray, pa1, rd0 + rowD, zr, body)
+				end
+				local n = math.min(cols, f.items - (k - 1) * cols)
+				local width = (pa1 - pa0) / n
+				for _, a in spread(pa0, pa1, n) do
+					local x, y = c.pt(a, rd0 + rowD / 2)
+					table.insert(places, { on, x, y, G + zr, Vector3.new(width, c.zc - zr, rowD) })
+				end
 			end
 			anchors(f.slot, places, toward)
-			shopPrompt(tray, f.slot)
+			shopPrompt(pad, f.slot)
 		end
 	end
-	-- the try-on mirrors: a smoked mirror in a brass frame proud of the left wall's lining
+	-- the try-on mirrors: a mirror in a brass frame proud of the left wall's lining
 	local L = c.walls.left
 	local mr = S.mirror
 	for _, f in fits do
@@ -1295,11 +1504,12 @@ local function boutique(c)
 			wbox(c, L, "MirrorFrame", u0 + fr, 0, z0, u1 - fr, mr.t, z0 + fr, brass)
 			wbox(c, L, "MirrorFrame", u0 + fr, 0, z1 - fr, u1 - fr, mr.t, z1, brass)
 			wbox(c, L, "Mirror", u0 + fr, 0, z0 + fr, u1 - fr, mr.t - D.RECESS, z1 - fr, fin(S.mirror_finish))
+			table.insert(blocks.left, { u0 = u0, u1 = u1, z0 = z0, z1 = z1 })
 		end
 	end
 	-- the clerk's counter (DistrictPlan.KEEPERS) with its till, a brass line along its front's top edge
 	local k = c.counter
-	counter(c, L, "BoutiqueCounter", k.u0, k.u1, k.v0, k.v1, Plan.COUNTER_Z, fin(S.counter))
+	counter(c, L, "BoutiqueCounter", k.u0, k.u1, k.v0, k.v1, Plan.COUNTER_Z, body)
 	local zt = c.zf + Plan.COUNTER_Z
 	wbox(c, L, "CounterLine", k.u0, k.v1, zt - D.TOP_T - MW, k.u1, k.v1 + D.RECESS, zt - D.TOP_T, brass, DECOR)
 	local tl, km = S.till, (k.u0 + k.u1) / 2
@@ -1309,10 +1519,40 @@ local function boutique(c)
 	-- the wordmark on the back wall over the middle back vitrine: a brass plate lettered in dark stone
 	local sg, sr = S.sign, DP.BOUTIQUE.sign
 	local B = c.walls.back
-	local plate = wbox(c, B, "Wordmark", sr.frame[1], 0, c.zf + sg.z - sg.h / 2, sr.frame[3], sg.t,
-		c.zf + sg.z + sg.h / 2, brass)
-	lettering(plate, face(c, B.room), { { sr.text[1], SIGN.kr }, { sr.text[2], SIGN.en } }, P.BlackStone[2])
-	downlights(c, Q.down, (I.d0 + I.d1) / 2)
+	local zs0, zs1 = c.zf + sg.z - sg.h / 2, c.zf + sg.z + sg.h / 2
+	local plate = wbox(c, B, "Wordmark", sr.frame[1], 0, zs0, sr.frame[3], sg.t, zs1, brass)
+	Shops.signText(plate, face(c, B.room), { { sr.text[1], SIGN.kr }, { sr.text[2], SIGN.en } }, P.BlackStone[2],
+		DISPLAY.Sign.WordmarkPps, false)
+	table.insert(blocks.back, { u0 = sr.frame[1], u1 = sr.frame[3], z0 = zs0, z1 = zs1 })
+	-- the cove along the back wall (polish): its ledge from COVE_DROP under the ceiling, COVE_D out from the wall
+	local cove = { u0 = -math.huge, u1 = math.huge, z0 = c.zc - D.COVE_DROP, z1 = c.zc }
+	local coveWall = X.cove_walls.boutique
+	table.insert(blocks[coveWall], cove)
+	-- the side walls' ends under the cove's ledge, at the back corner
+	for _, side in { "left", "right" } do
+		if coveWall == "back" then
+			table.insert(blocks[side], { u0 = c.walls[side].u1 - D.COVE_D, u1 = math.huge, z0 = c.zc - D.COVE_DROP,
+				z1 = c.zc })
+		end
+	end
+	for name, list in blocks do
+		reveals(c, c.walls[name], list, brass)
+	end
+end
+
+-- A shop's lit fascia sign (its kind's `fascia` in DETAIL_SHOPS; Shophouse's marketFront builds it on the boutique's
+-- unit): a bronze light box on the shopfront's plane (d = 0 in the shop's frame) from a0 to a1 along it and z0 to z1
+-- above the street, standing SIGN.box_d out toward the street, its Glow face a MULLION in from the box's edges and
+-- lettered Korean over English in the house's dark (Shops.signText at the fascia's pps, self-lit); unlocked, as it
+-- lights. Returns the face.
+function Shops.fascia(parent, s, a0, a1, z0, z1, name)
+	local c = { m = parent, pt = frame(s.rect, s.front), front = s.front }
+	box(c, "SignBox", a0, -SIGN.box_d, z0, a1, 0, z1, P.Fin)
+	local lit = box(c, "SignLight", a0 + MW, -SIGN.box_d - DT, z0 + MW, a1 - MW, -SIGN.box_d, z1 - MW, P.Glow, GLOW)
+	Shops.signText(lit, face(c, "-d"), { { name[1], SIGN.kr }, { name[2], SIGN.en } }, P.Hood[2],
+		Kit.Profile.Display.Sign.FasciaPps, true)
+	Kit.dayNight(lit, ALL_DAY)
+	return lit
 end
 
 -- 5g's finish on every shop (DETAIL_POLISH.shop): one lit cove (Fitout.cove, its Cove light) along the shopfront

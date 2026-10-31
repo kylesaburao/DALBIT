@@ -1731,34 +1731,53 @@ def catalogue_field(name):
 
 _SHOWN = [s for s in catalogue_field("Slots") if s not in catalogue_field("Played") and s != catalogue_field("Title")]
 _FLAIR = set(re.findall(r"^\t([A-Z]+) = \{ house = ", _CAT_TEXT, re.M))   # Catalogue.PartSlots' table flair
+_SOLD = {}                  # each slot's sold items (a price) in Catalogue.List: the boutique shows every one
+for _slot in re.findall(r'slot = "([A-Z]+)", price = ', _CAT_TEXT):
+    _SOLD[_slot] = _SOLD.get(_slot, 0) + 1
 DETAIL_SHOPS["kinds"]["boutique"] = dict(
-    floor="PolishedBlack", wall="Water", ceiling="Black", skirting="Brass", counter="Water", stool=["Black", "Brass"],
-    trim="Brass",              # the vitrines' and mirrors' frames, the counter's edge and kick line
+    # black glass and brass (the director, 6c1's captures): the house's black lacquer (Palette.Lacquer: SmoothPlastic, a
+    # faint gloss) for the walls, the counter and the cases' bodies, as UMBRA's walls; Water's Glass material mirrors
+    # the sky's cubemap indoors and read as light grey
+    floor="PolishedBlack", wall="Lacquer", ceiling="Black", skirting="Brass", counter="Lacquer", stool=["Black", "Brass"],
+    trim="Brass",              # the vitrines' and mirrors' frames, the reveals, the counter's line, the table's edge
     till=_TILL,
     counter_len=_TILL["len"],  # the clerk's counter on the left wall, at the back: one till's length
     margin=1,                  # a wall fitting stands this clear of a corner, the shopfront or the next fitting
-    case=dict(d=1.5, len=4, h=8, plinth=2, shelves=2, per_shelf=2, glass="Glass", light="Glow",
-              why="a wall vitrine 1.2 m long, 0.45 m deep, 2.4 m tall: a black-glass plinth 0.6 m high under a glass "
-                  "case in a brass frame, its items on two levels (the plinth's top and a black-glass shelf halfway "
-                  "up), "
-                  "two on each, a glow strip in the case's head"),
+    case=dict(d=1.5, len=4, plinth=2, level=1.5, per_shelf=2, glass="CaseGlass", light="Glow",
+              why="a wall vitrine 1.2 m long and 0.45 m deep: a black-glass plinth under a glass case in a fine brass "
+                  "frame, its slot's sold items two to a level on levels 0.45 m apart (the plinth's top and black-glass "
+                  "shelves, each with a lit strip under its front edge), a glow strip in the case's head. The "
+                  "tallest case (the most levels) stands on a 0.6 m plinth; the others are as much shorter and stand "
+                  "on taller plinths, every case centred on the tallest's middle (about eye height), so the items "
+                  "stand at eye level and the small sets in small cases"),
+    riser=dict(h=0.3, share=0.6, why="each item stands on a black-glass riser 0.09 m high with a brass top, 0.6 of its "
+                                     "place's width and depth: a jeweller's block that lifts it off the shelf"),
+    items={sl: n for sl, n in _SOLD.items() if sl in _SHOWN},   # each shown slot's sold items: a vitrine's levels
+                                                               # and a flair group's rows hold every one
     wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
                                                          # wall right to left, half on each
     table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
                                                            # its left end seen from the door (brief 25 answers 5 and 6)
-    table=dict(w=3, h=plan_scalar("SOBAN_Z"), glass="Glass", light="Glow", group=3, tray=0.1, inset=0.3,
-               why="one long, low display table 0.9 m wide at a soban's height across the room: a "
-                   "black-glass top on a brass frame, the four flair groups in a row on it, each on a brass tray "
-                   "0.03 m thick, 0.09 m in from its share of the top, up to three items a group, lit from under its "
-                   "rim"),
+    table=dict(w=3, h=plan_scalar("SOBAN_Z"), top="Walnut", frame="Lacquer", pad="CharcoalWool", light="Glow",
+               tray=0.1, inset=0.3, down=2,
+               why="one long, low display table 0.9 m wide at a soban's height across the room: a walnut top edged "
+                   "in brass on a black-lacquer frame, the four flair groups in a row on it, each on a charcoal wool "
+                   "pad 0.03 m thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives "
+                   "each the most room, the rows behind the front one on black-glass steps, lit from under its rim and by "
+                   "two ceiling downlights over it"),
     mirror=dict(n=2, w=3, t=0.3, h=8, z=0.5, frame=0.2, gap=2,
                 why="full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m "
                     "up, 0.6 m apart, on the left wall in front of the counter"),
-    mirror_finish="Water",     # the house's smoked mirror
-    sign=dict(w=10, h=2, z=9.5, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall "
-                                              "over the middle back vitrine, facing the shopfront"),
+    mirror_finish="Mirror",    # Kit.Profile.Display.Finish.Mirror: a bright, pale reflective glass
+    panel=dict(pitch=4, why="the black-glass walls panelled about every 1.2 m by brass reveals proud of the lining, "
+                            "skirting to ceiling, broken by the fittings and the wordmark"),
+    sign=dict(w=10, h=2, z=8.75, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall "
+                                               "over the middle back vitrine, facing the shopfront, under the cove"),
+    fascia=dict(drop=2, top=0.25, why="decision 27's lit sign 달빛 MOONLIGHT BOUTIQUE on the shopfront: a light box "
+                                      "across the front between the unit's walls, on the unit ceiling's face and over "
+                                      "the glazing's head, its foot 0.6 m under the ceiling (the English line about "
+                                      "0.2 m tall) and its top 0.08 m under the plaza's edge; the blade stays"),
 )
-
 _KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
 
 
@@ -1986,6 +2005,7 @@ def boutique_export(bld):
             row.update(faces=list(_faces(f)), sides=[_plan_face(I, q) for q in _faces(f)])
         if f.get("slot"):
             row["slot"] = f["slot"]
+            row["items"] = DETAIL_SHOPS["kinds"]["boutique"]["items"].get(f["slot"], 0)
         rows.append(row)
     return dict(building=bld.index(b) + 1, fittings=rows, table=dict(frame=rr(table), rect=rr(_plan_rect(I, table))),
                 sign=dict(frame=rr(sign), rect=rr(_plan_rect(I, sign)), text=DETAIL_BUILDINGS["shops"]["boutique"]))
@@ -2011,8 +2031,15 @@ def check_boutique(bld):
     ok &= report(mine <= others[0][0], f"the {b['level']} unit {tuple(b['rect'])} (front {b['front']}, door "
                  f"{s['door']}) is the glazed shopfront nearest the G hall door {G_HALL_DOOR}: {mine:.1f} to its lot; "
                  f"the next free one {others[0][1]} ({others[0][2]}) {others[0][0]:.1f}")
-    ok &= report(b["sign"] == "lit", f"its fascia sign is a lit box: {' '.join(DETAIL_BUILDINGS['shops']['boutique'])}")
+    ok &= report(b["sign"] == "lit" and bool(S.get("fascia")),
+                 f"its signs are lit: the blade, and the fascia's light box "
+                 f"{' '.join(DETAIL_BUILDINGS['shops']['boutique'])}")
     fitsl, table, sign = boutique_fit(I)
+    shown = [f["slot"] for f in fitsl if f.get("slot")]
+    counts = {sl: S["items"].get(sl, 0) for sl in shown}
+    ok &= report(all(v > 0 for v in counts.values()),
+                 "every sold item on show, its slot's place sized to the count: " +
+                 ", ".join(f"{sl} {v}" for sl, v in counts.items()))
     slots = [f["slot"] for f in fitsl if f.get("slot")]
     flair = [s_ for s_ in _SHOWN if s_ in _FLAIR]
     ok &= report(sorted(slots) == sorted(S["wall_slots"] + flair) and len(slots) == len(set(slots))
@@ -2207,7 +2234,8 @@ DETAIL_POLISH = dict(
         mat=(4, 2.5),          # the door mat inside each shop: across the door's opening, a stride deep
         goods=dict(facings=2, low=0.75,
                    why="each shelf cell holds two packs side by side, every other one three quarters as tall"),
-        cove_walls={"bookshop": "left"},   # the lit cove's wall where not the front (the reading nook's lantern hangs there)
+        cove_walls={"bookshop": "left",    # the lit cove's wall where not the front (the reading nook's lantern hangs there)
+                    "boutique": "back"},   # the boutique's over the back vitrines and the wordmark, seen from the door
         hood="Hood",           # the noodle bar's hood: matte black (a large Metal face mirrors the sky indoors)
         backs={                # behind the keeper's counter, where its wall is free (the others have shelving there)
             "noodle bar": dict(wall="back", full=True, tiles="Ceramic", z1=["hood", "z"]),   # a splashback to the hood
