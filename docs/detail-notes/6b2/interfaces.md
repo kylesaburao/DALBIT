@@ -81,3 +81,11 @@ against them in its offline tests.
    Call panel (builder3): Landings["181"] also takes `side` (-1 or +1, the side of the door
    the call panel stands on, away from the core's corner; 151 uses -1, south) and `clad`
    (the wall covering's depth under the panel: 0 if bare, PANELLING_D on slats).
+15. HEXA's guest set (23-builder4-club f9b566d): GuestSet.start(lookKey, starKey, opts),
+   GuestSet.stop(starKey), GuestSet.showing(starKey); ServerStorage.DalbitClub.GuestSetEnded
+   (starKey, played). Kit.ClubLife.GuestSet.Rail: UNBROKEN's standing spots behind the VIP
+   rail stools. Open integration (one body per star): today ClubLife spawns its own HEXA and
+   rail members while Life's party bodies are still in the club, so each shows twice. The
+   fix: GuestSet takes over Life's own bodies (HEXA handed over at the B2B route's navmesh
+   end, the DJ front; the members walked by Life to the rail spots), and ClubLife spawns
+   none for a visiting star.
