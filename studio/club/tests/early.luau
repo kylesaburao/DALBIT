@@ -1,10 +1,12 @@
 -- Offline tests for the B2B DJs' early arrivals (the pure module studio/club/EarlyDjs.luau): the draw inside the
 -- window, the lead, a server starting inside it, a jump of the sky clock, a held sky, the dark night, a cancelled
--- night, early arrivals off and the VIP inlay's cap for lounging. Run from the repo root:
+-- night, early arrivals off, the VIP inlay's cap for lounging, and the waiting spots at an event starting mid-guest-set
+-- (GuestSet.freeSide). Run from the repo root:
 --     luau studio/club/tests/early.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The cfg and the
 -- random numbers are the tests' own, so the expectations don't move when Kit is tuned.
 local EarlyDjs = require("../EarlyDjs")
+local GuestSet = require("../GuestSet")
 
 local passed, failed = 0, {}
 
@@ -125,6 +127,22 @@ test("the VIP inlay's cap: a lounging DJ only below VipMax and off the event", f
 	-- the event's dancers go past the cap (all the tiles) and no DJ lounges: they are in the booth
 	eq(EarlyDjs.mayLounge(dancers, true, vipMax), false, "event on, below the cap: no lounging")
 	eq(EarlyDjs.mayLounge(dancers + 3, true, vipMax), false, "event on, past the cap: no lounging")
+end)
+
+-- the guest set (GuestSet): early DJs lounging when the event starts mid-set head for the booth's free waiting spots;
+-- with Hina and the guest holding the deck and one spot, the DJ due on the held one stays out for the set
+test("the event starting mid-guest-set: an early DJ takes a free waiting spot, or stays out", function()
+	-- the guest at the deck, Hina on the south spot (1): the first early DJ (its own side 1) takes the north one
+	local held = { [1] = true }
+	local first = GuestSet.freeSide(held, 1, 2)
+	eq(first, 2, "the first early DJ: the free north spot")
+	held[first :: number] = true
+	eq(GuestSet.freeSide(held, 2, 2), nil, "the second: no spot, it stays out (benched) for the set")
+	-- the set over: Hina back at the deck, the guest gone, her spot free; the second walks in to it
+	held[1] = nil
+	eq(GuestSet.freeSide(held, 2, 2), 1, "after the set: the spot Hina left")
+	-- the rail members stand on their own rail spots, not the inlay: the cap counts only the inlay's bodies
+	eq(EarlyDjs.mayLounge(5, false, 6), true, "rail members never fill the inlay's cap")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

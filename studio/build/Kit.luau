@@ -5874,6 +5874,44 @@ do
 	B.EarlyWindow = { B.EarlyHours[1] * cycle / HOURS_A_DAY, B.EarlyHours[2] * cycle / HOURS_A_DAY }
 	assert(table.find(Kit.ClubLife.Dances, B.DropMove), "Kit.ClubLife.B2B.DropMove: not one of Dances")
 end
+-- A visiting DJ's guest set (6b2, docs/detail-notes/6b-design.md decisions 56 and 72; brief 23 answer 8): HEXA, in on a
+-- celebrity visit, plays Kit.Celeb.Stars.hexa.guestSet.tracks tracks at the deck (ServerScriptService.DalbitClub's
+-- GuestSet, ClubLife runs it); with the rail group (guestSet.rail, UNBROKEN) visiting too, its members watch from the
+-- VIP rail. The set's length and the rail group are the star's (Kit.Celeb); the club's own values are here.
+Kit.ClubLife.GuestSet = {
+	Ended = "GuestSetEnded",  -- the BindableEvent on ServerStorage.<Event.folder>, fired (starKey, played) as a set ends
+	RailMoves = { "FanCheer", "StarWave" }, -- Kit.Npc.Anim's (Kit.Celeb.Anim): a cheer and a wave to the booth
+	RailGap = Kit.ClubLife.B2B.LoungeGap, -- seconds between them: as often as an early DJ's lounge gestures
+}
+do
+	local G, C = Kit.ClubLife.GuestSet, Kit.ClubLife
+	-- the rail spots (plan x, y, on the VIP ledge): the rail group's members stand behind the VIP rail tables' stools
+	-- (Plan.VIP_RAIL_TABLE, against the rail's north run), one between each pair of a table's stools, a body's room
+	-- (Room, half a SpotSpacing) behind the stools' approaches (ApproachGap past their edge), so the stools stay free
+	-- to sit on; they look over the stools and the rail to the booth
+	G.Room = C.SpotSpacing / 2
+	local y = Plan.VIP_RAIL_STOOL_Y - Plan.STOOL_HALF - C.ApproachGap - G.Room
+	G.Rail = {}
+	for i, t in Plan.VIP_RAIL_TABLE do
+		local xs = Plan.VIP_RAIL_STOOLS[i]
+		for j = 2, #xs do
+			local x = (xs[j - 1] + xs[j]) / 2
+			assert(x > t[1] and x < t[3], "Kit.ClubLife.GuestSet.Rail: a spot off its table's run")
+			table.insert(G.Rail, { x, y })
+		end
+	end
+	-- each spot on the ledge, clear of the dance inlay's dancers (a tile's centre plus a body's room) and of the host
+	-- stand by a body's room
+	local ledge, inlay, stand = Plan.VIP_LEDGE, Plan.CLUB_VIP_DANCE, Plan.VIP_HOST_STAND
+	for i, p in G.Rail do
+		assert(p[1] - G.Room >= ledge[1] and p[1] + G.Room <= ledge[3] and p[2] - G.Room >= ledge[2],
+			"Kit.ClubLife.GuestSet.Rail: spot " .. i .. " off the VIP ledge")
+		assert(p[2] - G.Room >= inlay[4], "Kit.ClubLife.GuestSet.Rail: spot " .. i .. " on the dance inlay")
+		local dx = math.max(stand[1] - p[1], 0, p[1] - stand[3])
+		local dy = math.max(stand[2] - p[2], 0, p[2] - stand[4])
+		assert(math.sqrt(dx * dx + dy * dy) >= G.Room, "Kit.ClubLife.GuestSet.Rail: spot " .. i .. " at the host stand")
+	end
+end
 -- The DJs at the gear (brief 18 items 52 to 57): the deck DJ's mix, build, drop and idle sequence and the upcoming
 -- B2B DJ's prep, played on each client (DjGear, its schedule DjPlan's) off the shared clock; the swap after the mix
 -- (ClubLife, B2B.swapAt). Times in seconds unless named in beats or phrases.
