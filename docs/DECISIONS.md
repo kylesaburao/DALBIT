@@ -1508,6 +1508,5 @@ Brief `docs/prompts/16-sky-garden-ceiling-art.md` (the user's answers in its §1
 
 ### Open for the place run (5g ceiling)
 
-- The place build: the garden rebuilt (Build5o.garden, then the swap) after the merge into main; the ceiling adds 7,782 parts to the 5o total of 147,590 (cap 250,000).
-- The Play looks only DALBIT can give: the glow script arriving under streaming and recolouring, the spill at 0.8 Brightness (5g-e), the collars where they meet the own tower's columns and rings at the soffit (no offline harness gates across roots), and the glow at noon, dusk, midnight and in rain.
+- The glow in DALBIT's Play: TestPlace2's Play run covered noon and 21:00 (the user's OK, 5g-n); dusk's ramp, midnight's drift and night rain are not yet looked at, nor the collars against the own tower's columns and rings at the soffit (no offline harness gates across roots).
 - The coplanar gate's hidden-first-overlap weakness (5g-h).
