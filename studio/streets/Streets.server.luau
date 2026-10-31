@@ -4,7 +4,10 @@
 -- from ServerStorage.DalbitContext as they are); the street values are Kit.Streets'; bodies and walking are 6a's
 -- (ServerScriptService.DalbitNpcs: NpcBody, NpcWalk) with Kit.Npc's values, so a pedestrian walks, steps round players
 -- and is set onto its way only when truly stuck, as the house's NPCs are. Looks are the street pool (StreetLooks): the
--- k-th walker wears the k-th look, round again past the pool, none of them the house's.
+-- k-th walker wears the k-th look, round again past the pool, none of them the house's. A few walkers (Kit.ClubLife.
+-- ClubberStreetShare of them, by index) are the night's experienced clubbers: they wear ClubberLookData's looks and
+-- take bodies only between dusk and dawn (Kit.ClubLife.ClubberNight on SkySync's clock); at dawn one keeps its body
+-- until it streams out of view, then walks on as a position until the next night.
 --
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
 -- round its route at start, WALK.per_route a route. Every Tick the walkers without bodies move on (StreetRoute.advance:
@@ -37,6 +40,7 @@
 -- script removes the folder and every body.
 -- Mirror of studio/streets/Streets.server.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -46,6 +50,7 @@ local DistrictPlan = require(ServerStorage:WaitForChild("DalbitContext"):WaitFor
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
 local NpcBody = require(DalbitNpcs:WaitForChild("NpcBody"))
 local NpcWalk = require(DalbitNpcs:WaitForChild("NpcWalk"))
+local Clubbers = require(DalbitNpcs:WaitForChild("Clubbers"))
 local StreetSignal = require(script.Parent:WaitForChild("StreetSignal"))
 local StreetRoute = require(script.Parent:WaitForChild("StreetRoute"))
 local StreetStream = require(script.Parent:WaitForChild("StreetStream"))
@@ -105,6 +110,38 @@ end
 for k, wk in walkers do
 	wk.name = "Pedestrian" .. k
 	wk.look = looks[(k - 1) % #looks + 1]
+end
+
+-- the night's clubbers (brief 18 item 25): the walkers Clubbers.isClubber picks at Kit.ClubLife.ClubberStreetShare
+-- (an even spread over the routes) wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
+-- ClubLooks.build), round again past the pool, and take bodies only at night (Kit.ClubLife.ClubberNight on the sky's
+-- shared clock, ReplicatedStorage.SkySync); none where the looks are absent
+local clubberLooks, clubberBuild = {}, nil
+local club = ServerScriptService:FindFirstChild("DalbitClub")
+local clubberData = club and club:FindFirstChild("ClubberLookData")
+local clubLooks = club and club:FindFirstChild("ClubLooks")
+if clubberData and clubLooks then
+	local ok, data = pcall(require, clubberData)
+	local okBuild, built = pcall(require, clubLooks)
+	if ok and okBuild then
+		clubberLooks, clubberBuild = data.LOOKS, built.build
+	end
+end
+if #clubberLooks > 0 then
+	local n = 0
+	for k, wk in walkers do
+		if Clubbers.isClubber(k, Kit.ClubLife.ClubberStreetShare) then
+			n += 1
+			wk.night, wk.look, wk.build = true, clubberLooks[(n - 1) % #clubberLooks + 1], clubberBuild
+		end
+	end
+end
+local SKY = Clubbers.sky(Kit.Atmosphere.Segments)
+-- whether it is the clubbers' night now (Clubbers.nightLeft); false with no sky running
+local function isNight(): boolean
+	local sync = ReplicatedStorage:FindFirstChild("SkySync")
+	return sync ~= nil and Clubbers.nightLeft(Clubbers.skyTime(workspace:GetServerTimeNow(), sync:GetAttributes(), SKY),
+		SKY, Kit.ClubLife.ClubberNight) ~= nil
 end
 
 local function worldOf(p: { number }): Vector3
@@ -388,7 +425,7 @@ local function giveBody(wk)
 	wk.spawning = true
 	local gen = wk.gen
 	task.spawn(function()
-		local npc, err = NpcBody.spawn(wk.look, StreetLooks.build, cfg)
+		local npc, err = NpcBody.spawn(wk.look, wk.build or StreetLooks.build, cfg)
 		wk.spawning = false
 		if not npc then
 			-- not tried again: one warning, and this walker stays a position
@@ -450,9 +487,11 @@ local function stream()
 	dropGuests(players, inRadius)
 	streamKeepers(players, inRadius)
 	local want = StreetStream.want(points, players, bodied, inRadius, inRadius + S.OutMargin)
+	local night = isNight()
 	for k, wk in walkers do
 		wk.wanted = want[k] == true
-		if wk.wanted and not wk.npc and not wk.spawning and not wk.failed then
+		-- a night walker gains a body only at night; one it has at dawn it keeps till the stream lets it go (out of view)
+		if wk.wanted and not wk.npc and not wk.spawning and not wk.failed and (night or not wk.night) then
 			giveBody(wk)
 		elseif not wk.wanted and wk.npc then
 			dropBody(wk)

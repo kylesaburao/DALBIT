@@ -1,4 +1,5 @@
--- Offline tests for the ground pedestrians' logic (pure modules: StreetSignal, StreetRoute, StreetStream). Run from
+-- Offline tests for the ground pedestrians' logic (pure modules: StreetSignal, StreetRoute, StreetStream; and the night's
+-- clubber walkers, Clubbers'). Run from
 -- the repo root:
 --     luau studio/streets/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The signal and
@@ -9,6 +10,7 @@ local StreetRoute = require("../StreetRoute")
 local StreetStream = require("../StreetStream")
 local DistrictPlan = require("../../context/DistrictPlan")
 local StreetLookData = require("../StreetLookData")
+local Clubbers = require("../../npc/Clubbers")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -302,6 +304,34 @@ end)
 test("looks: a route's walkers fit in the street pool, so the k-th-look rule puts no twins on one route", function()
 	eq(#ROUTES * DistrictPlan.WALK.per_route, 32, "walkers: 8 routes of 4 (brief 14 §5 item 8)")
 	truthy(DistrictPlan.WALK.per_route <= #StreetLookData.PEDESTRIANS, "a route holds more walkers than there are looks")
+end)
+
+
+test("the night's clubber walkers: a fixed, even subset of the walker indices, with bodies only between dusk and dawn", function()
+	-- the street's walkers, listed route by route as Streets lists them (8 routes of 4), at a share of 1/8
+	local walkers = #DistrictPlan.WALK.routes * DistrictPlan.WALK.per_route
+	local picked = {}
+	for k = 1, walkers do
+		if Clubbers.isClubber(k, 1 / 8) then
+			table.insert(picked, k)
+		end
+	end
+	eq(table.concat(picked, ","), "4,12,20,28", "one on every other route")
+	-- night by the sky's clock: Blue (150 s into the cycle) to Dawn (570 s), the tests' own day of 1200 s
+	local sky = Clubbers.sky({
+		{ from = "Golden", to = "Blue", seconds = 150 },
+		{ from = "Blue", to = "Dawn", seconds = 420 },
+		{ from = "Dawn", to = "Golden", seconds = 630 },
+	})
+	local night = { from = "Blue", to = "Dawn" }
+	local function at(serverNow, attrs)
+		return Clubbers.nightLeft(Clubbers.skyTime(serverNow, attrs, sky), sky, night) ~= nil
+	end
+	truthy(not at(100, { CycleStart = 0 }), "golden hour: no clubbers")
+	truthy(at(300, { CycleStart = 0 }), "the night: clubbers")
+	truthy(not at(1200 + 600, { CycleStart = 0 }), "the next morning: none")
+	truthy(at(1200 + 600, { CycleStart = 0, HoldAt = 200 }), "a held Night jump: clubbers")
+	truthy(not at(300, {}), "no sky running: none")
 end)
 
 -- ---------------------------------------------------------------- totals

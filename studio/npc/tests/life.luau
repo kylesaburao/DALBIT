@@ -1,5 +1,5 @@
 -- Offline tests for the house life's pure parts (phase 6a): HouseRules, the lifts' door and spot formulas (the
--- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), and the service queue's skip and the
+-- pure part of studio/lifts/Lifts.luau), the club's pit spots (ClubSpots), the experienced clubbers' rules (Clubbers), and the service queue's skip and the
 -- servers' job cooldown (Service, Staff). Run from the repo root:
 --     luau studio/npc/tests/life.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Every expected value
@@ -8,6 +8,7 @@
 local HouseRules = require("../HouseRules")
 local Lifts = require("../../lifts/Lifts")
 local ClubSpots = require("../ClubSpots")
+local Clubbers = require("../Clubbers")
 local Machine = require("../Machine")
 local Service = require("../Service")
 local Staff = require("../Staff")
@@ -95,6 +96,7 @@ local PLAN = {
 	SECURITY_PODIUM = { 149, 159, 153, 162 },
 	COAT_CHECK = { 148, 178, 160, 181 },
 	VIP_RISE = 1,
+	DJ_CLUB = { 223, 158, 227, 182 },
 	CLUB_VIP_DANCE_SPOTS = { { 180, 107 }, { 184, 107 }, { 188, 107 }, { 192, 107 }, { 180, 111 }, { 184, 111 },
 		{ 188, 111 }, { 192, 111 } },
 }
@@ -622,6 +624,107 @@ test("ClubSpots: the VIP floor's 8 spots, the dance inlay's tile centres in Plan
 		eq(p[3], 1, "spot " .. i .. " on the ledge, VIP_RISE up")
 	end
 	eq(ClubSpots.vipKey(7), "Vip:7")
+end)
+
+test("ClubSpots.nearBooth: the share of the pit's spots nearest the club console's centre, ties to the lower index", function()
+	local b = ClubSpots.booth(PLAN)
+	same({ b }, "(225,170)", "DJ_CLUB's centre")
+	local cfg = { SpotInset = 2, SpotSpacing = 4 }
+	local function list(set)
+		local out = {}
+		for i in set do
+			table.insert(out, i)
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	-- ceil(85 * 0.1) = 9: the east column (x 207, spots 79 to 85, at most sqrt(18^2 + 12^2) = 21.6 off), then the next
+	-- column's middle (203,170) at 22 (spot 72) and (203,166) or (203,174) at 22.4, spots 71 and 73: the lower, 71
+	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0.1)), "71,72,79,80,81,82,83,84,85", "a tenth")
+	eq(list(ClubSpots.nearBooth(PLAN, cfg, 0)), "82", "one at least: the east column's middle, (207,170)")
+	local all = 0
+	for _ in ClubSpots.nearBooth(PLAN, cfg, 1) do
+		all += 1
+	end
+	eq(all, 85, "the whole share: every spot")
+end)
+
+-- ---------------------------------------------------------------- Clubbers
+test("Clubbers.isClubber: an even spread whose first n slots hold round(n * share)", function()
+	local picked = {}
+	for k = 1, 16 do
+		if Clubbers.isClubber(k, 1 / 3) then
+			table.insert(picked, k)
+		end
+	end
+	eq(table.concat(picked, ","), "2,5,8,11,14", "a third of ClubLife's 16 slots")
+	eq(Clubbers.count(16, 1 / 3), 5)
+	for _, share in { 1 / 3, 1 / 8, 0.1, 0, 1 } do
+		local n = 0
+		for k = 1, 100 do
+			if Clubbers.isClubber(k, share) then
+				n += 1
+			end
+			eq(n, math.round(k * share), "the first " .. k .. " at " .. share)
+		end
+	end
+end)
+
+test("Clubbers.clubLeg, prefer and umbraClubber", function()
+	local venues = { Hwa = {}, Umbra = {}, Eclipse = { club = true } }
+	eq(Clubbers.clubLeg({ "Hwa", "Umbra", "Eclipse" }, venues), 3)
+	eq(Clubbers.clubLeg({ "Eclipse" }, venues), 1)
+	eq(Clubbers.clubLeg({ "Hwa", "Umbra" }, venues), nil)
+	eq(table.concat(Clubbers.prefer({ 5, 2, 9, 4 }, { [9] = true, [4] = true, [1] = true }), ","), "9,4", "near ones")
+	local free = { 5, 2 }
+	eq(Clubbers.prefer(free, { [9] = true }), free, "none near: free itself")
+	local umbra = { venue = "Umbra", chance = 0.1 }
+	truthy(Clubbers.umbraClubber({ "Hwa", "Umbra" }, 0.05, umbra), "under the chance")
+	truthy(not Clubbers.umbraClubber({ "Hwa", "Umbra" }, 0.1, umbra), "at the chance: not")
+	truthy(not Clubbers.umbraClubber({ "Hwa", "Eclipse" }, 0, umbra), "no UMBRA leg")
+end)
+
+-- the sky's day as Kit.Atmosphere.Segments lays it out (the tests' own seconds)
+local SEGMENTS = {
+	{ from = "Golden", to = "Sunset", seconds = 90 },
+	{ from = "Sunset", to = "Blue", seconds = 60 },
+	{ from = "Blue", to = "Night", seconds = 150 },
+	{ from = "Night", to = "NightEnd", seconds = 120 },
+	{ from = "NightEnd", to = "Dawn", seconds = 150 },
+	{ from = "Dawn", to = "Sunrise", seconds = 90 },
+	{ from = "Sunrise", to = "Noon", seconds = 240 },
+	{ from = "Noon", to = "Golden", seconds = 300 },
+}
+
+test("Clubbers.sky and skyTime: the keys' places in the cycle; the clock from CycleStart, or a held jump", function()
+	local sky = Clubbers.sky(SEGMENTS)
+	eq(sky.period, 1200)
+	eq(sky.keys.Golden, 0)
+	eq(sky.keys.Blue, 150)
+	eq(sky.keys.Dawn, 570)
+	eq(sky.keys.Noon, 900)
+	eq(Clubbers.skyTime(1000 + 2 * 1200 + 200, { CycleStart = 1000 }, sky), 200, "two days and 200 s on")
+	eq(Clubbers.skyTime(5000, { CycleStart = 1000, HoldAt = 300 }, sky), 300, "held")
+	eq(Clubbers.skyTime(5000, {}, sky), nil, "no sky running")
+end)
+
+test("Clubbers.nightLeft and stay: a clubber stays through the night, never less than the usual stay", function()
+	local sky = Clubbers.sky(SEGMENTS)
+	local night = { from = "Blue", to = "Dawn" }
+	eq(Clubbers.nightLeft(200, sky, night), 370, "Blue (150) to Dawn (570)")
+	eq(Clubbers.nightLeft(150, sky, night), 420, "from the night's start")
+	eq(Clubbers.nightLeft(569, sky, night), 1, "a second before dawn")
+	eq(Clubbers.nightLeft(570, sky, night), nil, "dawn: day")
+	eq(Clubbers.nightLeft(100, sky, night), nil, "before dusk")
+	eq(Clubbers.nightLeft(nil, sky, night), nil, "no sky")
+	-- a night round the cycle's end: Noon (900) to Sunset (90)
+	local wrap = { from = "Noon", to = "Sunset" }
+	eq(Clubbers.nightLeft(1100, sky, wrap), 190)
+	eq(Clubbers.nightLeft(50, sky, wrap), 40)
+	eq(Clubbers.nightLeft(100, sky, wrap), nil)
+	eq(Clubbers.stay(200, nil), 200, "by day: the usual stay")
+	eq(Clubbers.stay(200, 370), 370, "at night: till dawn")
+	eq(Clubbers.stay(400, 30), 400, "near dawn: the usual stay still")
 end)
 
 -- ---------------------------------------------------------------- totals
