@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Contact sheets for the 6a NPC animations, drawn from build_anims.py's own rig model.
+"""Contact sheets for the animations, drawn from build_anims.py's own rig model.
 
-Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py
-It writes docs/detail-notes/6a/anim-sheets/<Name>.png: one column per keyframe, the side
-view on top (the character faces left) and the front view below (facing the viewer), with
-the modelled furniture (table and seat, or the work top), the hand targets (x) and each
-hand's path over the whole animation (dotted). Unkeyed arms are grey: the base track
-plays them. For eyeballing poses without Studio; the checks live in build_anims.py.
+Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py [--out DIR] [Name ...]
+With no names it draws the 6a NPC set into docs/detail-notes/6a/anim-sheets/<Name>.png; a
+club animation (ANIMATIONS) is drawn when named, into --out (default: the same folder).
+Each sheet has one column per keyframe, the side view on top (the character faces left) and
+the front view below (facing the viewer), with the modelled furniture (table and seat, or
+the work top), the hand targets (x) and each hand's path over the whole animation (dotted).
+Unkeyed arms and legs are grey: the base track plays them; a club animation keys the whole
+body, so its legs and feet (heel to toe) are drawn in each side's colour over the floor. For
+eyeballing poses without Studio; the checks live in build_anims.py.
 """
 
 import os
@@ -76,13 +79,15 @@ def draw(ax, frame, keys, paths, side_view):
     pose = frame["pose"]
     j = joints(pose)
     w = j["world"]
-    for _, fr, c, h in frame["furniture"]:
+    dance = "furniture" not in frame
+    for _, fr, c, h in frame.get("furniture", ()):
         draw_box(ax, B.box_corners(w[fr], c, h), side_view, color=COLOUR["furniture"], alpha=0.6, lw=0)
-    for _, fr, c, h in frame["obstacles"]:
+    for _, fr, c, h in frame.get("obstacles", ()):
         if (_, fr, c, h) not in frame["furniture"]:
             draw_box(ax, B.box_corners(w[fr], c, h), side_view, color=COLOUR["unkeyed"], alpha=0.35, lw=0)
-    seated = frame["obstacles"] != frame["furniture"]
-    if seated:
+    if dance:
+        ax.axhline(-B.LEG, color=COLOUR["furniture"], lw=1.2)               # the floor (the rig's ankles at rest)
+    elif frame["obstacles"] != frame["furniture"]:
         ax.axhline(-B.SEAT_HIP, color=COLOUR["furniture"], lw=1.2)          # the seat top
     else:
         ax.axhline(-B.STAND_HIP, color=COLOUR["furniture"], lw=1.2)         # the floor
@@ -91,7 +96,11 @@ def draw(ax, frame, keys, paths, side_view):
     for name, _ in B.SIDES:
         hip, knee, ankle = j["legs"][name]
         pts = [view(p, side_view) for p in (hip, knee, ankle)]
-        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=COLOUR["unkeyed"], lw=5, solid_capstyle="round")
+        col = COLOUR[name] if dance else COLOUR["unkeyed"]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=col, lw=5, solid_capstyle="round")
+        if dance:
+            _, toe, heel = [view(p, side_view) for p in B.sole(w, name)]
+            ax.plot([toe[0], heel[0]], [toe[1], heel[1]], color=col, lw=3, solid_capstyle="butt")
     order = ("Left", "Right") if side_view else ("Right", "Left")
     for name in order:
         keyed = name + "UpperArm" in keys
@@ -101,7 +110,7 @@ def draw(ax, frame, keys, paths, side_view):
         ax.plot([pts[2][0], pts[3][0]], [pts[2][1], pts[3][1]], color=col, lw=8, solid_capstyle="butt")
         if keyed:
             ax.plot([p[0] for p in paths[name]], [p[1] for p in paths[name]], ":", color=col, lw=0.8)
-    for _, target in frame["reach"]:
+    for _, target in frame.get("reach", ()):
         p = view(target, side_view)
         ax.plot(p[0], p[1], "x", color=COLOUR["target"], ms=6, mew=1.5)
     Rn, pn = w["neck"]
@@ -109,8 +118,12 @@ def draw(ax, frame, keys, paths, side_view):
     ax.plot(face[0], face[1], "o", color=COLOUR["body"], ms=3)
 
 
-def sheet(name):
-    build, body, keys = B.NPC_ANIMATIONS[name]
+def sheet(name, out):
+    if name in B.ANIMATIONS:
+        build, keys = B.ANIMATIONS[name], {n for n, _ in B.TREE}
+        body = f"{B.BEATS[name]['beats']} beats"
+    else:
+        build, body, keys = B.NPC_ANIMATIONS[name]
     period, loop, frames = build()
     paths = {side: [] for side, _ in B.SIDES}
     for i in range(len(frames) - 1):
@@ -127,7 +140,7 @@ def sheet(name):
             draw(ax, frame, keys, vp, side_view)
             ax.set_aspect("equal")
             ax.set_xlim(-3.2, 1.6) if side_view else ax.set_xlim(-2.4, 2.4)
-            ax.set_ylim(-2.2, 3.4)
+            ax.set_ylim(-2.2, 4.4 if name in B.AIRBORNE else 3.4)
             ax.set_xticks([])
             ax.set_yticks([])
             if row == 0:
@@ -136,16 +149,19 @@ def sheet(name):
     axes[1][0].set_ylabel("front", fontsize=8)
     fig.suptitle(f"{name}: {body}, {period:g} s, {'loop' if loop else 'once'}, keys {len(keys)} poses", fontsize=10)
     fig.tight_layout()
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, name + ".png")
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, name + ".png")
     fig.savefig(path, dpi=110)
     plt.close(fig)
     return path
 
 
 def main():
-    for name in (sys.argv[1:] or B.NPC_ANIMATIONS):
-        print(sheet(name))
+    args, out = sys.argv[1:], OUT
+    if args[:1] == ["--out"]:
+        out, args = args[1], args[2:]
+    for name in (args or B.NPC_ANIMATIONS):
+        print(sheet(name, out))
 
 
 if __name__ == "__main__":
