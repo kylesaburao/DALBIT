@@ -93,6 +93,7 @@ local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChi
 local raveBus = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubRave")).bus -- rave hook
 
 local TURN = 2 * math.pi -- a full turn, in radians
+local GOLDEN = (1 + math.sqrt(5)) / 2 -- the golden ratio: the haze patches' second axis, so a path never repeats -- rave hook
 local rig = script.Parent
 local function a(name)
 	return script:GetAttribute(name)
@@ -272,10 +273,16 @@ end
 -- its build rate, filled at once so joining mid-set needs no wait (the white mist, Mist, runs by itself)
 local hazes = {}
 local wash = rig:FindFirstChild("Wash")
+-- the silhouette haze (brief 18 item 50): each emitter's build rate kept (q[3]) beside the rate it runs at; the column -- rave hook
+-- over the pit (the tallest haze box), which the accent's patches drift through; the patches, made on the first frame -- rave hook
+local hazeBand, patches, hazeLast = nil, {}, nil -- rave hook
 if wash then
 	for _, e in wash:GetDescendants() do
 		if e:IsA("ParticleEmitter") and e.Name == "Haze" then
 			table.insert(hazes, { e, e.Rate })
+			hazes[#hazes][3] = e.Rate -- rave hook
+			local box = e.Parent -- rave hook
+			if box:IsA("BasePart") and not (hazeBand and hazeBand.Size.Y >= box.Size.Y) then hazeBand = box end -- rave hook
 			e.Enabled = true
 			e:Emit(math.round(e.Rate * e.Lifetime.Max))
 		end
@@ -642,6 +649,23 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	-- ---- rave hook (begin) ----
+	-- The silhouette haze (brief 18 item 50, README "ECLIPSE rave"; ClubLife's RaveHaze_ values, Kit.ClubLife.Rave.Haze,
+	-- read each frame so they tune live): the haze runs at Density times its build rate at every level. While RaveRig
+	-- hands the wash the room's accent, AccentShare of it drifts in the accent's patches and the rest takes the accent
+	-- toned toward white (Tone of the way from white), so the haze shows white and one accent, never two accents; with
+	-- no accent (Normal) it is the wash's colour as before, with no patches
+	local hazeDensity = life and life:GetAttribute("RaveHaze_Density") or 1
+	local accentShare = raveAccent and life:GetAttribute("RaveHaze_AccentShare") or 0
+	for _, q in hazes do
+		q[2] = q[3] * hazeDensity * (1 - accentShare)
+	end
+	local hazeColor = raveAccent and white:Lerp(raveAccent, life:GetAttribute("RaveHaze_Tone") or 1) or washColor
+	local washSeq = nil
+	if hazeColor ~= hazeLast then
+		hazeLast, washSeq = hazeColor, ColorSequence.new(hazeColor)
+	end
+	-- ---- rave hook (end) ----
 	-- the wash's haze: on but under "Off", breathing with the swell in the room's colour; a burst lifts its glow and
 	-- its puffs by hazeBurst at full
 	for _, q in hazes do
@@ -656,6 +680,63 @@ RunService.RenderStepped:Connect(function(dt)
 			haze.Color = washSeq
 		end
 	end
+	-- ---- rave hook (begin) ----
+	-- the accent's patches: Patches emitters (copies of the column's), each in a box PatchSize across and as tall as the
+	-- column, drifting over it on the shared clock at about PatchDrift times Billow studs a second, each on its own
+	-- path; their puffs stay where they rise, so each patch trails a soft billow. Together AccentShare of the haze's
+	-- rate, in the accent (with none, the wash's colour, at no rate: the last puffs fade where they are)
+	local patchN = hazeBand and life and life:GetAttribute("RaveHaze_Patches") or 0
+	if patchN ~= #patches then
+		for _, p in patches do
+			p.box:Destroy()
+		end
+		table.clear(patches)
+		local source = hazeBand:FindFirstChildOfClass("ParticleEmitter")
+		for k = 1, patchN do
+			local box = Instance.new("Part")
+			box.Name, box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch = "HazePatch", true, false, false, false
+			box.Transparency, box.CastShadow = 1, false
+			local e = source:Clone()
+			e.Name, e.Rate = "HazePatch", 0
+			e.Parent = box
+			box.Parent = wash
+			patches[k] = { box = box, e = e, color = nil, size = nil }
+		end
+	end
+	if patchN > 0 then
+		local total = 0
+		for _, q in hazes do
+			total += q[3]
+		end
+		local rate = total * hazeDensity * accentShare * (1 + hazeBurst * open) / patchN
+		local patchColor = raveAccent or hazeColor
+		local size = life:GetAttribute("RaveHaze_PatchSize")
+		local mid, half = hazeBand.Position, hazeBand.Size / 2
+		local reach = Vector3.new(math.max(half.X - size / 2, 0), 0, math.max(half.Z - size / 2, 0))
+		-- radians a second along each patch's path: its drift over the column's longer half-width
+		local w = life:GetAttribute("RaveHaze_PatchDrift") * life:GetAttribute("RaveHaze_Billow")
+			/ math.max(reach.X, reach.Z, size)
+		for k, p in patches do
+			-- each path a Lissajous figure, the second axis at the golden ratio of the first so it never repeats, the
+			-- patches spread a turn apart over their count
+			local phase = TURN * k / patchN
+			if p.size ~= size then
+				p.size, p.box.Size = size, Vector3.new(size, hazeBand.Size.Y, size)
+			end
+			p.box.CFrame = CFrame.new(mid + Vector3.new(reach.X * math.sin(w * t + phase), 0,
+				reach.Z * math.sin(w * t * GOLDEN + 2 * phase)))
+			if off and p.e.Enabled then
+				p.e:Clear()
+			end
+			p.e.Enabled = not off
+			p.e.Brightness = hazeBright * breath * (1 + hazeBurst * open)
+			p.e.Rate = rate
+			if p.color ~= patchColor then
+				p.color, p.e.Color = patchColor, ColorSequence.new(patchColor)
+			end
+		end
+	end
+	-- ---- rave hook (end) ----
 	-- the par cans: the room's colour, breathing with the swell
 	local breathAll = breath -- rave hook
 	for _, q in pars do

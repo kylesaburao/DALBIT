@@ -1100,7 +1100,9 @@ ECLIPSE           The one zone exception, inside the club only (B3, F14;
                   instances), breathing with the set's swell (the raw
                   level smoothed twice over HALO_SWELL_TAU, mapped over
                   HALO_LEVEL_LO..HI, the swell's own p5..p95), lifted by
-                  HAZE_WASH_BURST on a burst; the mist is a steady faint
+                  HAZE_WASH_BURST on a burst, at ClubLife's RaveHaze_Density
+                  times its build rate (the silhouette haze, "ECLIPSE
+                  rave"); the mist is a steady faint
                   white. At rest the eight moving heads (ClubHead
                   SpotLights, shadowed: the user's choice) open wide and
                   dim (WASH_ANGLE, WASH_LEVEL, their light dying out at the
@@ -1597,7 +1599,18 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   wash (the heads' wash and lenses, their beams, the haze, the
                   pars) through the rig attributes RaveAccent and
                   RaveAccentLens, which take the place of the wash's violet
-                  and blue; colours its own lasers (at Rave and Event each
+                  and blue; the silhouette haze (brief 18 item 50, DECISIONS
+                  rave-9; Kit.ClubLife.Rave.Haze, ClubLife's RaveHaze_
+                  attributes, read each frame so they tune live): ClubRig's
+                  hook runs the pit's haze at Density times its build rate
+                  at every level; with an accent, AccentShare of it drifts
+                  in Patches accent patches (PatchSize across, as tall as
+                  the column, PatchDrift times Billow studs a second on
+                  the shared clock) and the rest takes the accent toned
+                  Tone of the way from white, so the haze shows white and
+                  one accent only; on each drop's start (not at Normal)
+                  RaveRig puffs Burst puffs from each haze machine's nozzle
+                  (PeakBurst times as many on a peak drop); colours its own lasers (at Rave and Event each
                   group white or the accent, about a third of the lit beams
                   accent (Rave_AccentLit, from Kit.ClubLife.Rave.Mix: 60%
                   white, 30% accent, 10% dark), the units always alike; at
