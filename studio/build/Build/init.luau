@@ -4829,7 +4829,7 @@ function PropZones.Lower.Rooms(f)
 	settingOf(m, WEST_SOBAN, function(scratch)
 		Props.tableSetting(scratch, Fitout.sobanGeometry(Plan.WEST_SOBAN, zL + Plan.WEST_PLATFORM_RISE), spread)
 	end)
-	Build.Dining.numberPlate(m, numbers[SOBAN_SETTING])
+	Build.Dining.numberPlate(m, assert(numbers[SOBAN_SETTING], "PropZones.Lower.Rooms: no table number for the soban"))
 	flush(f)
 	local rw, wi, h = Plan.ROOM_WALL, Plan.LOWER_WALL[2], D.ROOM_ART_W / 2
 	local z0, art = zL + D.ROOM_ART_Z, { frame = F.ScreenFrame, canvas = F.Upholstery }
