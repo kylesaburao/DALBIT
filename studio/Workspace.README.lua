@@ -2910,7 +2910,10 @@ On and off    P (Key; nothing else binds it) or the PHOTO disc, the last of
               EdgeSlot). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
-              changed) or a new CurrentCamera.
+              changed) or a new CurrentCamera. In a lift car the disc
+              stays in place dimmed (label and ring at the house HUDs'
+              DisabledTransparency, 0.8) and takes no press until the
+              player leaves the car.
 Hidden        Every ScreenGui in PlayerGui that was on, but its own and
               Keep's (TeleportFade, clear but for a fade; TouchGui, whose
               thumbstick flies the camera on a phone), and every core UI

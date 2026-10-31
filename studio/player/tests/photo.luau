@@ -148,6 +148,19 @@ test("a tap is a short, still press", function()
 	truthy(not PhotoRules.isTap(0, M.TapTime * 2, M.TapSlop, M.TapTime), "held long")
 end)
 
+test("the disc dims and takes no press in a lift car, and comes back at rest after", function()
+	local rest, ringRest = Kit.Display.LedDim, Kit.Display.RingTransparency
+	local label, ring, responds = PhotoRules.disc(true, rest, ringRest, M.DisabledTransparency)
+	near(label, M.DisabledTransparency, "label dimmed")
+	near(ring, M.DisabledTransparency, "ring dimmed")
+	truthy(not responds, "no press in a car")
+	truthy(M.DisabledTransparency > rest and M.DisabledTransparency > ringRest, "dimmer than at rest")
+	label, ring, responds = PhotoRules.disc(false, rest, ringRest, M.DisabledTransparency)
+	near(label, rest, "label at rest")
+	near(ring, ringRest, "ring at rest")
+	truthy(responds, "a press out of the car")
+end)
+
 -- ---------------------------------------------------------------- the bookkeeping
 test("the camera's fields come back in order, CameraType last, a dropped field left alone", function()
 	local fields = { "FieldOfView", "Focus", "CFrame", "CameraSubject", "CameraType" }
