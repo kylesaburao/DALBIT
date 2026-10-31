@@ -11,7 +11,7 @@
 -- keyed by their paths under studio/build, as this chunk's argument). Prints the
 -- totals (parts, lights, shadowed lights), the parts per system folder and per zone and Props folder, the audio
 -- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, the
--- tablet places' seats and their tablets' facing, and Build.slice's; errors on any constructor failure.
+-- tablet places' seats, their tablets' facing and clearance, and Build.slice's; errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
@@ -1128,6 +1128,78 @@ do
 	end
 	table.sort(names)
 	print(string.format("Tablet facing: %d places checked (%s)", #names, table.concat(names, ", ")))
+	-- every tablet place with a tablet keeps its tablet clear (Props.offTablet: a counter prop never stands on a tablet
+	-- place's footprint): the runtime's tablet (FoodModels.tablet) placed there, no part of the Building or the stand-in
+	-- garden that shows (Transparency under 1: an invisible light carrier or haze volume is no clash) has a box that
+	-- reaches into a box of the tablet's parts; and the built tablet stands inside the footprint Props.offTablet keeps
+	-- clear, the square of its slab width (Kit.Food.Models.Tablet.W) centred on its pivot
+	local function box(cfr, size)
+		local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+		for _, sx in { -1, 1 } do
+			for _, sy in { -1, 1 } do
+				for _, sz in { -1, 1 } do
+					local p = cfr * (size / 2 * Vector3.new(sx, sy, sz))
+					lo, hi = lo:Min(p), hi:Max(p)
+				end
+			end
+		end
+		return lo, hi
+	end
+	local pivot, half = built.model.WorldPivot, Kit.Food.Models.Tablet.W / 2
+	local own = {} -- the tablet's parts, each its CFrame in the tablet's own frame and its size
+	for _, d in methods.GetDescendants(built.model) do
+		if BASEPART[d.ClassName] then
+			local rel = pivot:ToObjectSpace(d.CFrame)
+			table.insert(own, { cf = rel, size = d.Size })
+			local lo, hi = box(rel, d.Size)
+			if lo.X < -half or hi.X > half or lo.Z < -half or hi.Z > half then
+				clash("the tablet's " .. d.Name .. " reaches out of Props.offTablet's footprint")
+			end
+		end
+	end
+	local function clash(what)
+		table.insert(failures, "tablets clear: " .. what)
+	end
+	local touch = 1e-3 -- studs: parts meeting face to face (the tablet's foot on its top or pad) don't clash
+	local places = {} -- the tablet places with a tablet: the jeongja's on the stand-in garden, and the Building's
+	for _, d in methods.GetDescendants(garden) do
+		if d.ClassName == "Attachment" and methods.HasTag(d, TP.TabletPlaceTag) then
+			table.insert(places, { name = d:GetAttribute(TP.TabletPlaceKeyAttribute), at = d.Parent.CFrame * d.CFrame })
+		end
+	end
+	for key, p in tabletPlaces do
+		if p.tablet then
+			table.insert(places, { name = key, at = p.attachment.Parent.CFrame * p.attachment.CFrame })
+		end
+	end
+	local clear = {}
+	for _, pl in places do
+		local boxes = {}
+		for _, t in own do
+			local lo, hi = box(pl.at * t.cf, t.size)
+			table.insert(boxes, { lo = lo, hi = hi })
+		end
+		local before = #failures
+		for _, where in { root, garden } do
+			for _, d in methods.GetDescendants(where) do
+				if BASEPART[d.ClassName] and d.Transparency < 1 then
+					local lo, hi = box(d.CFrame, d.Size)
+					for _, t in boxes do
+						if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
+							and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
+							clash(string.format("%s's tablet clashes with %s", tostring(pl.name), methods.GetFullName(d)))
+							break
+						end
+					end
+				end
+			end
+		end
+		if #failures == before then
+			table.insert(clear, tostring(pl.name))
+		end
+	end
+	table.sort(clear)
+	print(string.format("Tablets clear: %d of %d places (%s)", #clear, #places, table.concat(clear, ", ")))
 end
 
 local slice = new("Folder")
