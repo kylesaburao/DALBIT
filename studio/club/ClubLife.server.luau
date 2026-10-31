@@ -469,14 +469,15 @@ local function release(npc)
 end
 
 -- walk to a free spot in its area (TargetTries spots), else (stuck on every try) reset onto one, the reason warned;
--- true when standing on a spot
+-- true when standing on a spot. A walk that finds no path from a pocket narrower than the path agent (a stool's side,
+-- where a dancer steps off its seat) steps out of it once (NpcWalk.roomNear, stepOff) before the next try.
 local function goDance(npc)
 	if npc.humanoid.SeatPart then
 		standUp(npc)
 	end
 	local spots = npc.area.spots
-	local why
-	for _ = 1, C.TargetTries do
+	local why, out = nil, false
+	for try = 1, C.TargetTries do
 		local i = freeSpot(npc)
 		if not i then
 			break
@@ -488,6 +489,14 @@ local function goDance(npc)
 			return true
 		end
 		release(npc)
+		if why == "NoPath" and not out and try < C.TargetTries then
+			out = true
+			local p = NpcWalk.roomNear(npc)
+			if p then
+				NpcWalk.count("stepOuts", npc.group)
+				NpcWalk.stepOff(npc, nil, p)
+			end
+		end
 	end
 	local i = freeSpot(npc)
 	if not i then
