@@ -505,3 +505,33 @@ both rec; 6b2 goes to design1 in brief 23)
     - Toast: you raise what you're holding. Glasses clink in the middle, and everyone who raised a drink
       sips after the clink. A diner with no drink raises an empty hand.
     - No teaching hints; the glow is enough.
+    - Water's other uses: putting out a flare-up; thinning the stew (a splash brings it back and adds 2
+      spoonfuls); a chaser, where a water sip within about 5 s of a soju shot plays a small relief
+      animation (an exhale and a head shake).
+    - Flare-ups: only fatty meats (pork belly, jowl, galbi), about once every 2 min of grilling. Flames
+      show over that spot and pieces there burn twice as fast. Water puts it out, or it dies down after
+      about 10 s.
+    - Stew boils down on its burner, losing a spoonful a minute. When it runs dry the pot scorches dark,
+      a server takes it away, and it can be reordered.
+    - Grill sides: kimchi (a piece from the banchan), garlic and king oyster mushrooms can be grilled.
+    - Garlic and king oyster mushrooms are both GRILL menu items: a dish of sliced garlic, and a plate of
+      6 mushroom slices. Kimchi comes from the banchan.
+    - Sides cook faster with no flip: kimchi and garlic in about 15 s; mushrooms flip like meat. All
+      burn if left. They don't count toward CHEF.
+    - Plates are open: any diner can take from any plate, and the grill and shared dishes are open too.
+    - A cooked piece can be eaten straight off the grill; the plate is optional.
+    - Standing up leaves the grill running: pieces keep cooking and can burn while you're away, and
+      tablemates can tend them.
+    - Doneness shows by look and sound only. The top starts raw pink and gets browned edges; a flip shows
+      the browned side; cooked is golden on both sides; burnt is black with a smoke wisp. The sizzle
+      softens when a side is done. No bars or numbers.
+    - The hand plays everywhere food is served: lounge low tables, bar counters and the carts' seats use
+      it for drinks and snacks (pick, eat, drink, pour, put down; no grill there).
+    - Plates and desserts are shared, eaten like banchan, with the utensil chosen by dish: noodles and
+      tteokbokki with chopsticks; bingsu, rice dishes and soups with the spoon. A plate is 6 bites.
+    - CHEF credit: a burnt piece counts against whoever last placed or flipped it. A piece a tablemate
+      rescued and finished counts for them.
+    - A small scrap dish on every table takes burnt pieces and lettuce stems, and a server empties it.
+    - Drinking has a tipsy effect (the user). Its details are being asked. A note for the maturity label,
+      which the user handles (design decision 35): showing drinking with an effect is alcohol
+      consumption, which the questionnaire asks about.
