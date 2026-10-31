@@ -524,10 +524,14 @@ Stair foot        The east flight lands north of the void. The underside of
                   9+, 8 under the landing's edge guards), so from the foot
                   you walk under the stair straight to
                   the bar; 12-wide walkways also run around both sides.
-Glass bar         South of the stair, x 42-94, y 5-40, glass on three sides
+Glass bar         South of the stair, x 42-94, y 5-40, smoked-bronze glass
+                  (BarGlass, SmokedBronze: brief 21 item 11) on three sides
                   to the ceiling, double glass door (x 48-60) under the west
                   flight, in line with the walk-under lane from the stair
-                  foot; both leaves park inside east of the door. 12 clear
+                  foot; both leaves park inside east of the door. On the
+                  walkway side the door has a brass portal frame with a
+                  warm Glow line in its reveal and a backlit "BAR" plaque
+                  over it (BarPortal, brief 21 item 12). 12 clear
                   between the stair void and the glass. Walnut counter
                   (BAR_COUNTER x 50-86, y 20-23: BAR_DEPTH 3, top at
                   COUNTER_Z) with a brass edge, a detailed front and
@@ -622,13 +626,32 @@ Open floor        Two 4-seat grill tables (HWA_OPEN_TABLES, (102, 26) and
                   (137, 150), long axis x), as the rooms' tables, their
                   hoods on rods from the lower ceiling.
 HWA extras        The dry-aging cabinet (AGING_CABINET: a lit case with a
-                  salt-brick wall and cuts), the soju and kimchi fridges
-                  (SOJU_FRIDGE, KIMCHI_FRIDGE), four slatted screens
+                  salt-brick wall and cuts) and the soju fridge
+                  (SOJU_FRIDGE) on the core's south face west of the core
+                  door, the kimchi fridge (KIMCHI_FRIDGE), four slatted screens
                   (HWA_SCREENS), five planters (HWA_PLANTERS), three wall
                   shelf runs (HWA_SHELVES) with onggi, ceramics and books,
                   and at the stair foot the flush brass floor inlay
                   "화 HWA" (HWA_INLAY), reading upright to guests coming
                   down the stair.
+HWA decor         Brief 21 (zone HwaDecor, its props, and Build/Ink): wrap
+                  benches round A1 (COL_BENCH_ARCS, 30-135) and B1, an L of
+                  bench round a corner table in each of B2's inside corners
+                  (COL_CROSS_BENCHES, COL_CROSS_CORNERS), drink ledges
+                  (COL_LEDGE_ARCS, COL_CROSS_LEDGES; walnut on charcoal), all
+                  off the cladding's face; nine hanging scrolls with ink
+                  landscapes and calligraphy (COL_ART_PANELS,
+                  WEST_NOOK_PANEL), each with its picture light; the tea
+                  alcove under the landing (TEA_ALCOVE platform, TEA_SOBAN,
+                  four cushions, a brass lamp, a tea set); the art screen at
+                  the stair foot (ART_SCREEN, a byeongpung painted with an
+                  ink landscape under the moon, its picture light on the
+                  core); the west nook at A2 (ledges, two standing
+                  high-tops, two cognac wing chairs with side tables and
+                  reading lamps, library shelving with a ladder); A1's
+                  lounge pocket (two cognac wing chairs face to face across
+                  a round low table, a floor lamp). Every seat floats off
+                  the walls (rules.md).
 HWA detail        Walnut panelling on the private rooms' back walls (the
                   bar-lounge wall stays bare), skirting standing proud of
                   it (SKIRTING_D) and a crown; cladding on the columns in
@@ -959,6 +982,10 @@ user's approval; built-in Material, Color3 RGB):
   Eclipse glass      Glass           12, 12, 14  Reflectance 0.25,
                                                 Transparency 0.5: the tinted
                                                 lower facade (ECLIPSE, UMBRA)
+  Smoked bronze      Glass           92, 66, 42  Reflectance 0.15,
+                                                Transparency 0.5: the glass
+                                                bar's walls and door (the
+                                                user, brief 21 item 11)
   UV violet          Neon           118, 64,232  ECLIPSE only: the door leak,
                                                 the wash's violet lenses
   Blue LED           Neon            28, 58,224  ECLIPSE only: the wash's
@@ -994,7 +1021,11 @@ Bookcase Walnut and BookcaseInside Lacquer (the bookcase doors' outside and
 UMBRA faces);
 UmbraSeat TealVelvet, UmbraSeatRoyal RoyalVelvet (Fabric, rgb 30, 44, 112: the
 royal-blue lounge clusters' seats and rug fields, 5c3-27), UmbraFrame Lacquer, UmbraGold Gold; TintedGlass
-EclipseGlass; BarSoju and BarBrown the soju and brown glass without their
+EclipseGlass; BarGlass SmokedBronze (Glass, rgb 92, 66, 42, transparency 0.5,
+reflectance 0.15: the glass bar's walls and door, brief 21 item 11); BarPortal
+Brass, BarPortalLed Glow, BarPlaque Hood (the door's portal frame and plaque);
+ScrollMount CharcoalWool and InkPaper the cream Fabric, opaque (brief 21's
+scrolls and art screen); BarSoju and BarBrown the soju and brown glass without their
 transparency (the glass bar's bottles) and BarIce the Crystal colour, opaque
 (its ice); Books, the book-spine tones in turn.
 ECLIPSE (phase 5c1): ClubDoor Black; ClubRigging and ClubFixture Hood (plates,
@@ -3058,8 +3089,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
    counts, TURN and UDim2.fromScale(1, 1); yaws that are not right angles
    (UMBRA's turned clusters and chairs) live only in Plan data.
    The lower floor's zones are Lower/Bar, Communal, BarLounge, Rooms,
-   HwaOpen, Nook, HwaExtras, HwaDetail, HwaCoves, HwaCeiling, Eclipse and
-   Umbra in Build.ZONES, all but HwaDetail, HwaCoves and HwaCeiling with
+   HwaOpen, Nook, HwaExtras, HwaDecor, HwaDetail, HwaCoves, HwaCeiling,
+   Eclipse and Umbra in Build.ZONES, all but HwaDetail, HwaCoves and HwaCeiling with
    props in Build.PROPS. The main floor's zones are Main/Hall, Lounge, Dining,
    Kitchen, Restrooms, Lobby, Stair, Architecture and Water, EastWing/Dining
    and Portal/Terrace, Lawn and Garden, with props for Main/Hall, Dining and
@@ -3335,10 +3366,13 @@ inside them, props in each zone's Props folder:
              518 + Props 172 (the two open-floor tables; settings), Nook
              262 + Props 65 (wing chairs, side table, floor lamp, rug,
              glass case, plant group, bench, picture light, jamb glow
-             lines), HwaExtras 473 + Props 409 (the inlay, aging cabinet,
+             lines), HwaExtras 473 + Props 417 (the inlay, aging cabinet,
              fridges, slat screens, planters, wall shelving; salt-brick
-             cuts, onggi, ceramics, books), HwaDetail 706 (panelling,
-             skirting and crown, column cladding, thresholds, door pulls,
+             cuts, onggi, ceramics, books), HwaDecor 1486 + Props 251
+             (brief 21: column wraps, scrolls, the tea alcove, the art
+             screen, the west nook, A1's lounge; books, the tea set, tea
+             lights), HwaDetail 716 (panelling, skirting and crown, column
+             cladding, thresholds, door pulls, the glass bar's portal,
              exit and staff signs), HwaCoves 20, HwaCeiling 326 (26
              downlights, the ceiling services), Eclipse 5114 +
              Props 682 (the DJ platform with its gear,

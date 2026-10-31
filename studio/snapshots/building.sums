@@ -13,12 +13,14 @@ Lower/Communal count 1604 checksum 585520052
 Lower/Communal/Props count 584 checksum 418191850
 Lower/Eclipse count 5247 checksum 355016743
 Lower/Eclipse/Props count 686 checksum 479163240
-Lower/GlassBar count 35 checksum 665437044
+Lower/GlassBar count 35 checksum 93953869
 Lower/HwaCeiling count 326 checksum 747263209
 Lower/HwaCoves count 20 checksum 660468352
-Lower/HwaDetail count 706 checksum 441894816
-Lower/HwaExtras count 473 checksum 51793912
-Lower/HwaExtras/Props count 409 checksum 791712057
+Lower/HwaDecor count 1486 checksum 771630189
+Lower/HwaDecor/Props count 251 checksum 449148510
+Lower/HwaDetail count 716 checksum 475888380
+Lower/HwaExtras count 473 checksum 135324423
+Lower/HwaExtras/Props count 417 checksum 834547216
 Lower/HwaOpen count 518 checksum 195445407
 Lower/HwaOpen/Props count 172 checksum 86260703
 Lower/Lobby count 132 checksum 315082429
@@ -51,4 +53,4 @@ Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 422725877
 Structure count 443 checksum 967227558
-(total) count 55957 checksum 593989321
+(total) count 57712 checksum 659635073
