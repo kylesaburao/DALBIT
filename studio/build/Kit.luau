@@ -158,7 +158,7 @@ Kit.Finish = {
 	ClubLens = Kit.Palette.LedWhite,          -- head and strobe lenses, LED wall panels, fixture displays
 	ClubLine = Kit.Palette.LedWhite,          -- thin LED lines: pit nosings, the door frame, the north mullions
 	ClubUv = Kit.Palette.UvViolet,            -- the light under the flush door; the head and par lenses in the wash's violet
-	ClubBlue = Kit.Palette.BlueLed,           -- the laser lenses (blue only, the user); the head and par lenses in the wash's blue
+	ClubBlue = Kit.Palette.BlueLed,           -- the laser lenses as built (lit with their beams); the head and par lenses in the wash's blue
 	ClubPlaque = Kit.Palette.Black,           -- the backlit ECLIPSE plaque by the flush door
 	ClubHalo = Kit.Palette.Fin,               -- the halo's dark bronze bands, joint collars and ring clamps
 	-- ECLIPSE furniture and dressing (phase 5c1): frames stay ClubFurniture (black)

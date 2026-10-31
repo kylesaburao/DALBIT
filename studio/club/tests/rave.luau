@@ -1696,7 +1696,7 @@ local NumberSequence = {
 			end
 			return setmetatable({ text = "NS(" .. table.concat(parts, ",") .. ")" }, seqMeta)
 		end
-		return setmetatable({ text = "NS(" .. fmt(a) .. "," .. fmt(b or a) .. ")" }, seqMeta)
+		return setmetatable({ text = "NS(" .. fmt(a) .. "," .. fmt(b or a) .. ")", value = a }, seqMeta)
 	end,
 }
 local ColorSequence = {
@@ -1729,9 +1729,11 @@ local RIG_ATTRS = {
 	LaserFade = 1, LaserT = Kit.Detail.LASER_T, BurstRatio = 1.3, BurstSwell = 0.5, BurstHold = 4, BurstCool = 8,
 }
 
--- the loop's built colour (the LED white), one object, so a restore is checked by identity; the lasers' built blue
+-- the loop's built colour (the LED white), one object, so a restore is checked by identity; the lasers' built blue, and
+-- their lenses' (the build's ClubBlue, the rig's LensB)
 local LED_WHITE = color(1, 1, 1)
 local BUILT_BLUE = ColorSequence.new(color(0.1, 0.25, 1))
+local BUILT_LENS = RIG_ATTRS.LensB
 
 local function world(opts)
 	local w = { handlers = {}, deferred = {}, time = 0 }
@@ -1828,7 +1830,8 @@ local function world(opts)
 	end
 	local lasers = new("Model", "Lasers", rig)
 	for i = 1, 2 do
-		local lens = new("Part", "Lens", new("Model", "Laser_" .. i, lasers), { CFrame = cframe(v3(10 * i, 8, 0)) })
+		local lens = new("Part", "Lens", new("Model", "Laser_" .. i, lasers), { CFrame = cframe(v3(10 * i, 8, 0)),
+			Color = BUILT_LENS, Transparency = 0 })
 		local origin = new("Attachment", "Origin", lens, { Position = v3(0.05, 0, 0) })
 		for k = 1, 7 do
 			local target = new("Attachment", "Target", lens, { Position = v3(10, 1, 0) })
@@ -2022,6 +2025,16 @@ local function offHaze(lines: { string }): { string }
 	end
 	return out
 end
+-- the lines off the laser lenses' transparency, which ClubRig's hook writes with their beams (brief 19 item 12)
+local function offLens(lines: { string }): { string }
+	local out = {}
+	for _, line in lines do
+		if not string.find(string.match(line, "^%d+ %S+ ([^=]+)=") or "", "%.Lasers%.[^%.]+%.Lens%.Transparency$") then
+			table.insert(out, line)
+		end
+	end
+	return out
+end
 -- the haze emitter's writes in a log, keyed by frame and property ("<frame> <prop>"), the patches' aside
 local function hazeWrites(lines: { string }): { [string]: string }
 	local out = {}
@@ -2073,8 +2086,9 @@ test("Normal: reduce motion and staff cues write exactly what today's ClubRig wr
 		local base = baseWrites(opts)
 		truthy(#base > 0, "the base wrote nothing")
 		local lines = writes(opts, { "ClubRig", "RaveRig" })
-		sameLogs(offHaze(lines), offHaze(base), what)
-		sameLogs(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true)), offHaze(base), what .. ", handlers reversed")
+		sameLogs(offLens(offHaze(lines)), offHaze(base), what)
+		sameLogs(offLens(offHaze(writes(opts, { "ClubRig", "RaveRig" }, true))), offHaze(base),
+			what .. ", handlers reversed")
 		-- the pit's haze: today's, its rate Base of today's and its glow Glow of today's, and no patch lit
 		local was, now = hazeWrites(base), hazeWrites(lines)
 		for key, v in was do
@@ -2243,7 +2257,7 @@ test("Club: every write off the loop is today's ClubRig's; the loop is RaveRig's
 		local base = baseWrites(opts)
 		for _, reversed in { false, true } do
 			local lines, w = writes(opts, { "ClubRig", "RaveRig" }, reversed)
-			sameLogs(offHaze(offCones(offColour(offLoop(lines)))), offHaze(offCones(offColour(offLoop(base)))),
+			sameLogs(offLens(offHaze(offCones(offColour(offLoop(lines))))), offHaze(offCones(offColour(offLoop(base)))),
 				"Club, off the loop, the accent's colours and the cones" .. (reversed and ", reversed" or ""))
 			local raveLoop = 0
 			for _, line in lines do
@@ -2517,6 +2531,68 @@ test("moments on the mock rig: the halo's heads move through a moment, never one
 	truthy(after > 0, "no moment eased out on the mock")
 end)
 
+-- the laser lenses follow their beams (brief 19 item 12): a check of world w's units as they stand at a frame's end (run
+-- as play's `each`, so from frame 3, once RaveRig's ask is answered): a unit with no beam on is at Dim; else it is lit as
+-- its brightest beam shows (its transparency between 1 and a full beam's, the rig's LaserT or the level's); lit or not,
+-- it is in the lens colour the heads pair with its beams' light colour (its lit beams', or all of them with none lit;
+-- the accent's where they differ). Counts the unit frames lit and dark, and the lit ones' colours.
+local function lensCheck(w)
+	local a, life = RIG_ATTRS, data[w.life].attrs
+	local tone = life.Rave_ClubLaserTone
+	local lensOf = {}
+	local function pair(light, lens)
+		lensOf[tostring(light)] = lens
+	end
+	pair(BUILT_BLUE.color, BUILT_LENS)
+	pair(a.White, a.LensWhite)
+	for _, accent in { { a.WashA, a.LensA }, { life.Rave_RedLight, life.Rave_RedLens } } do
+		pair(accent[1], accent[2])
+		pair(a.White:Lerp(accent[1], tone), a.LensWhite:Lerp(accent[2], tone))
+	end
+	local fulls = { a.LaserT, life.Rave_Rave_LaserT, life.Rave_Event_LaserT }
+	local seen = { dark = 0, lit = 0, colours = {} }
+	return function(f: number)
+		if f < 3 then
+			return
+		end
+		for _, l in w.rig.Lasers:GetChildren() do
+			local lens, shares, light, any = l.Lens, {}, nil, nil
+			for _, b in lens:GetChildren() do
+				if b.ClassName == "Beam" then
+					local col = b.Color.color
+					if b.Enabled then
+						for k, full in fulls do
+							shares[k] = math.max(shares[k] or 0, (1 - b.Transparency.value) / (1 - full))
+						end
+						if not light or tostring(light) == tostring(a.White) then
+							light = col
+						end
+					end
+					if not any or tostring(any) == tostring(a.White) then
+						any = col
+					end
+				end
+			end
+			local what = "frame " .. f .. " " .. l.Name .. "'s lens"
+			local want = lensOf[tostring(light or any)]
+			truthy(want and tostring(lens.Color) == tostring(want),
+				what .. " " .. tostring(lens.Color) .. " with its beams " .. tostring(light or any))
+			if not light then
+				near(lens.Transparency, a.Dim, what .. " with its beams off")
+				seen.dark += 1
+			else
+				local match = false
+				for _, v in shares do
+					match = match or math.abs(lens.Transparency - a.Dim * (1 - math.min(v, 1))) < 1e-9
+				end
+				truthy(match, what .. " at " .. lens.Transparency .. ", not as its beams show")
+				seen.lit += 1
+				seen.colours[tostring(want)] = true
+			end
+		end
+	end, seen
+end
+
 test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loop's colours restored exactly", function()
 	local w = world({ track = TRACK_CLUB, tempo = 120, violet = 0.6 })
 	run(w, "ClubRig", rigSrc)
@@ -2558,9 +2634,10 @@ test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loo
 		end },
 	}
 	local seg = 8 * 60
+	local check, seen = lensCheck(w)
 	for k, step in steps do
 		step[2]()
-		play(w, (k - 1) * seg, seg)
+		play(w, (k - 1) * seg, seg, false, check)
 		if step[1] == "Rave" or step[1] == "Event" then
 			truthy(violetSeen(), step[1] .. ": the loop never took the accent")
 		elseif step[1] ~= "Normal" then
@@ -2575,7 +2652,9 @@ test("hand-offs Club, Rave, Event, Normal: never two writers in a frame, the loo
 				truthy(rawequal(b.Color, BUILT_BLUE), "a beam's built colour not restored")
 			end
 		end
+		truthy(rawequal(l.Lens.Color, BUILT_LENS), "a laser lens's built colour not restored")
 	end
+	truthy(seen.lit > 0 and seen.dark > 0, "the lenses lit " .. seen.lit .. ", dark " .. seen.dark .. " unit frames")
 	local lines = log
 	log = nil
 	-- the room's colours, frame by frame (every coloured fixture's last write): never violet and red together, and no
@@ -2721,7 +2800,8 @@ test("Rave to Club: the beams get their built widths and ClubRig takes the laser
 	for _, line in lines do
 		local f, who, target = string.match(line, "^(%d+) (%S+) ([^=]+)=")
 		if who == "RaveRig" and tonumber(f) > 10 * 60 then
-			truthy(string.find(target, "@") ~= nil or isLoop(target) or string.find(target, "Beam%.Color$") ~= nil,
+			truthy(string.find(target, "@") ~= nil or isLoop(target) or string.find(target, "Beam%.Color$") ~= nil
+				or string.find(target, "Lens%.Color$") ~= nil,
 				"RaveRig wrote " .. target .. " in frame " .. f)
 		end
 		clubLasers = clubLasers or (who == "ClubRig" and string.find(target, "Lasers") ~= nil)
@@ -2736,6 +2816,56 @@ test("Rave to Club: the beams get their built widths and ClubRig takes the laser
 		end
 	end
 	truthy(data[w.rig].attrs[CLIENT.Rave_Own] == CLIENT.Rave_OwnLoop, "RaveRig asks the loop alone")
+end)
+
+-- a run of the hooked ClubRig with RaveRig, the lenses checked every frame
+local function lensRun(opts, reversed: boolean?)
+	local w = world(opts)
+	run(w, reversed and "RaveRig" or "ClubRig", reversed and raveSrc or rigSrc)
+	run(w, reversed and "ClubRig" or "RaveRig", reversed and rigSrc or raveSrc)
+	local check, seen = lensCheck(w)
+	log = {}
+	play(w, 0, FRAMES, false, check)
+	local lines = log
+	log = nil
+	return seen, lines, w
+end
+
+test("the laser lenses follow their beams: Normal's blue, Club's colour, Rave's and Event's white or accent, else Dim", function()
+	local blue, white = tostring(BUILT_LENS), tostring(RIG_ATTRS.LensWhite)
+	for _, reversed in { false, true } do
+		for _, case in {
+			{ "Normal", { track = TRACK_CLUB, calm = true } },
+			{ "Normal", { track = TRACK_HARD, cue = "Scan" } },
+			{ "Normal", { track = TRACK_HARD, cue = "Hold" } },
+			{ "Club", { track = TRACK_CLUB, tempo = 128 } },
+			{ "Club", { track = TRACK_CLUB, violet = 0.5 } },
+			{ "Rave", { track = TRACK_HARD, tempo = 120 } },
+			{ "Event", { track = TRACK_CLUB, event = true } },
+		} do
+			local look, opts = case[1], case[2]
+			local what = look .. " " .. (opts.cue or "") .. (reversed and " reversed" or "")
+			local seen, lines = lensRun(opts, reversed)
+			truthy(seen.lit > 0, what .. ": no lens lit")
+			if look == "Normal" then
+				-- the built blue lens, never recoloured
+				truthy(seen.colours[blue] and next(seen.colours, next(seen.colours)) == nil, what .. ": not the built blue")
+				for _, line in lines do
+					truthy(not string.find(line, "%.Lasers%.%S-%.Lens%.Color="), what .. ": a lens recoloured at Normal: " .. line)
+				end
+			else
+				truthy(not seen.colours[blue], what .. ": a blue lens")
+				truthy(seen.dark > 0, what .. ": no lens dark")
+			end
+			if look == "Rave" or look == "Event" then
+				local accent = false
+				for c in seen.colours do
+					accent = accent or c ~= white
+				end
+				truthy(seen.colours[white] and accent, what .. ": white and the accent not both lit")
+			end
+		end
+	end
 end)
 
 test("the silhouette haze: its patches lit at Club, Rave and Event, never violet and red together", function()

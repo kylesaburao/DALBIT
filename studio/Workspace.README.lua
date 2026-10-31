@@ -955,6 +955,7 @@ user's approval; built-in Material, Color3 RGB):
                                                 the wash's violet lenses
   Blue LED           Neon            28, 58,224  ECLIPSE only: the wash's
                                                 blue lenses, the laser lenses
+                                                as built
   Club leather       Leather         26, 24, 24  ECLIPSE seating only
   Charcoal wool      Fabric          62, 60, 58  HWA lower upholstery
   Cognac leather     Leather         92, 58, 38  the reading nook's armchairs
@@ -992,7 +993,8 @@ ECLIPSE (phase 5c1): ClubDoor Black; ClubRigging and ClubFixture Hood (plates,
 heads, strobes, pars, cabinets, lasers, haze machines, DJ gear); ClubMetal Grate
 (grilles, fins, plates); ClubCable Stainless; ClubCone Black; ClubLens and
 ClubLine LedWhite; ClubUv UvViolet (the door leak; head and par lenses in
-violet); ClubBlue BlueLed (the laser lenses; head and par lenses in blue);
+violet); ClubBlue BlueLed (the laser lenses as built, lit with their beams; head
+and par lenses in blue);
 ClubPlaque Black; ClubHalo Fin (the halo's dark bronze); ClubSeat ClubLeather;
 ClubPiping Hood; ClubTrim Brass; ClubTop PolishedBlack; ClubSteel Stainless;
 ClubIce Crystal; ClubAcoustic Hood; ClubMirror Water (a smoked mirror);
@@ -1637,7 +1639,11 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   accent (Rave_AccentLit, from Kit.ClubLife.Rave.Mix: 60%
                   white, 30% accent, 10% dark), the units always alike; at
                   Club the whole fan in the accent toned to Rave_ClubLaserTone
-                  of it, ClubRig's motion unchanged); and lerps each glow part
+                  of it, ClubRig's motion unchanged); each laser's lens
+                  follows its beams (rave-12): ClubRig lights it with its
+                  fan, Dim while the beams are off, and RaveRig colours it in
+                  the matching lens colour, the accent while any lit beam
+                  takes it; and lerps each glow part
                   and corona light from its built white toward the accent's
                   lens colour by HaloShow's accent share (none at Club, where
                   the halo stays white), in Rave_ColorSteps steps. For the

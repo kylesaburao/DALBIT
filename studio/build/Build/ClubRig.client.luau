@@ -417,7 +417,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- light the heads and strobes FlashBoost times as bright. While RaveRig sets the rig attributes Rave_AccentAttr and
 	-- Rave_AccentLensAttr name (the room's accent, brief 18 item 35), the wash (the heads' wash and lenses, their beams,
 	-- the haze, the pars) takes that colour in place of its violet and blue. Unasked and unset, every line below runs as
-	-- without this block.
+	-- without this block, except the lasers' lenses, which always follow their beams (the lines marked for item 12).
 	local ownName, yieldName = life and life:GetAttribute("Rave_Own"), life and life:GetAttribute("Rave_Yield")
 	local flashName = life and life:GetAttribute("Rave_Flash")
 	local owns = ownName ~= nil and rig:GetAttribute(ownName) or nil
@@ -888,6 +888,9 @@ RunService.RenderStepped:Connect(function(dt)
 				b.Transparency = fade
 			end
 		end
+		-- the lens follows its beams (brief 19 item 12): lit as far as the fan shows them, at Dim (as the rig's other -- rave hook
+		-- LED parts) while they are off; its colour is its beams' (RaveRig's, else the built blue) -- rave hook
+		l.part.Transparency = dim * (1 - (safe and fan > 0 and (1 - tr) / (1 - laserT) or 0)) -- rave hook
 	end
 	end -- rave hook
 	-- the north glass: a wave chasing along its lines
