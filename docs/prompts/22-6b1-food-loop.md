@@ -505,3 +505,12 @@ both rec; 6b2 goes to design1 in brief 23)
     - Toast: you raise what you're holding. Glasses clink in the middle, and everyone who raised a drink
       sips after the clink. A diner with no drink raises an empty hand.
     - No teaching hints; the glow is enough.
+    - Water's other uses: putting out a flare-up; thinning the stew (a splash brings it back and adds 2
+      spoonfuls); a chaser, where a water sip within about 5 s of a soju shot plays a small relief
+      animation (an exhale and a head shake).
+    - Flare-ups: only fatty meats (pork belly, jowl, galbi), about once every 2 min of grilling. Flames
+      show over that spot and pieces there burn twice as fast. Water puts it out, or it dies down after
+      about 10 s.
+    - Stew boils down on its burner, losing a spoonful a minute. When it runs dry the pot scorches dark,
+      a server takes it away, and it can be reordered.
+    - Grill sides: kimchi (a piece from the banchan), garlic and king oyster mushrooms can be grilled.
