@@ -197,3 +197,51 @@ while the host is retired. Nothing else: parties, seating, the queue and the kit
    walkability change); add them to render_plan.py only if the director wants every fixture there.
 8. Security, VIP host and coat check jobs wait for 6b2 (celebrities, coats). Rec: ship the chips, uniforms and swap
    now; hook 6b2's events nil-safe when its interfaces are on main.
+
+## Slice 2 contract (the servers and the HUDs)
+
+Everything below is in Kit.Work.Client (published by Work on `ReplicatedStorage.DalbitWork.Config`, one attribute
+each, plus the JSON attributes) and the modules' headers; this is the summary the slices build to.
+
+### Server modules (ServerScriptService.DalbitWork)
+
+- `Work` (Script): makes `ReplicatedStorage.DalbitWork.{Config, Request, State}` and
+  `ServerStorage.DalbitWork.Shift` (BindableEvent, the profile's seam: `(player, "ClockIn", role)`,
+  `(player, "Job", stat or nil)`, `(player, "ClockOut")`); builds the two clocks; keeps the WorkRules book; on
+  ClockIn: `StaffBus.clockIn(player, WorkRules.free(book, chip))` (a names chip refused when that returns nil while
+  the house runs; with no house, the first free name), `WorkRules.clockIn`, `Uniform.wear`, the Shift event,
+  `Jobs.start`, `Decks.start` for a deck chip, the HostDesk hooks for the host; on ClockOut, the idle clock-out, an
+  event starting (ECLIPSE DJ) and PlayerRemoving: the reverse. Every `Kit.Work.Tick` it counts moves, runs the idle
+  rule, `Jobs.step(now)` and `Decks.step(now)`, and sends a player's State when its JSON changed.
+- `Jobs` (ModuleScript): `Jobs.new(ctx)` with the queue's getter (`FoodBus.kitchen`), `StaffBus`, the Tables module
+  (nil-safe), the stations found by name in the Building, and `ctx.done(player, verb)` (the Shift event and MOON);
+  `jobs:start(player, shift, chip, entry)`, `jobs:stop(player)` (its held jobs given back), `jobs:step(now)` (holds,
+  cover, offers), `jobs:view(player)` (State.job below), `jobs:request(player, verb, ...)`.
+- `Uniform` (ModuleScript): `Uniform.wear(player, key)` and `Uniform.remove(player)`, worn again on CharacterAdded
+  while on shift.
+- `Decks` (ModuleScript): `Decks.new(ctx)`, `decks:start(player, chip)`, `decks:stop(player)`, `decks:step(now)`,
+  `decks:view(player)` (State.deck), `decks:request(player, verb, value)`; Playlists through a nil-safe watch of
+  `ServerScriptService.DalbitSound.Playlists`.
+
+### Request (client to server; each at most one a RequestGap per verb)
+
+`("ClockIn", chipId)`, `("ClockOut")`, `("Close")` (the WORK panel shut), `("Do", verb, offerId)` (a station prompt:
+COOK, a cook step, TAKE TRAY, DELIVER, RUN, MIX, GREET), `("Match", plateId, ticketId)` and `("Call", ticketId)` (the
+PASS card), `("Mix", taps, method)` (the mixer), `("Assign", requestId, grillKey)` (the HOST panel), `("Deck", verb,
+value)` (DECKS: `"Next", key`, `"Skip"`, `"Crossfade", seconds`, `"Pad", name`, `"Hype"`).
+
+### State (server to its own player, JSON)
+
+```
+{ open = bool,                                  -- the WORK panel is up (a clock's prompt)
+  chips = { { id, state = "Open" | "Full" } },  -- Kit.Work.Chips' order (Config's Chips attribute: id, group, word)
+  shift = { chip, since } | nil,                -- the ON SHIFT pill
+  job = {                                       -- Jobs.view, nil off shift
+    offers = { { id, verb, step?, at = { x, y, z }, hold? } }, -- the station prompts to show (client-made)
+    card = { verb, dish?, steps?, step?, table?, look? } | nil,  -- the job in hand
+    pass = { plates = { { id, dish } }, tickets = { { id, table } }, picked? } | nil, -- the PASS card
+    mix = { drink? } | nil,                     -- the mixer open (drink nil: free mixing, no job)
+    line = string | nil },                      -- a passing line (Kit.Work.Client.Released)
+  host = { open = bool, pending = { { id, party, size, tables = { key } } } } | nil, -- the HOST panel
+  deck = { zone, track, start, length, list = { key }, next, crossfade, pads = { [name] = untilTime } } | nil }
+```
