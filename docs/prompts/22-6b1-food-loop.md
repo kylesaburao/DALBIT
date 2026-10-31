@@ -52,8 +52,10 @@ Stage B: design1's addendum (6b-design.md decisions 24-46), 6b1's share
 B1. The working service lift on 150 and 151 (26, 28): unlock and open ServiceLiftDoor (its
     lock class changes; record it), a small stainless service car, the passenger lifts'
     stationary ride and teleport (README §22: no shaft), call panels like the passenger lifts,
-    anyone may ride; runners load trays on 151, lower servers unload on 150. Propose the car's
-    look and size and the panels to the director with a capture before the MOONLIGHT build.
+    anyone may ride; runners load trays on 151, lower servers unload on 150. The car's look,
+    footprint and doors are settled (6b-design.md 60-61: a stainless freight car in SVC_LIFT,
+    doors SVC_DOOR_MAIN west and SVC_DOOR_LOWER north, panel keys 150 and 151 now, 181 in 6b2);
+    send a capture to the director before the MOONLIGHT build.
 B2. The full menu (31-33, 36 STAGE CORN DOGS and LIGHTSTICK SODA included) as the menu data
     module, with the place filter (30) for the grill tables and the communal trench (6b1's
     places); propose a glyph per item and the K-pop items' category (design1 suggests
