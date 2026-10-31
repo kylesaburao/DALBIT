@@ -22,6 +22,7 @@ local Fitout = require(BuildModules.Fitout)
 local Furniture = require(BuildModules.Furniture)
 local Props = require(BuildModules.Props)
 local Context = require(script.Parent.Context)
+local StreetKit = require(script.Parent.StreetKit)
 local CP = require(script.Parent.ContextPlan)
 local DP = require(script.Parent.DistrictPlan)
 local Plan, P, D, F, CF = Kit.Plan, Kit.Palette, Kit.Detail, Kit.Finish, Context.Finish
@@ -1281,7 +1282,7 @@ local function coffer(m, a0, b0, a1, b1, zc, south)
 end
 
 -- The G hall's concourse (brief 17 answer 5) into the hall's chunk m and the block parent, on the floor G + FT: the
--- trees in planters (the house's bare tree; the lounges' two Korean maples), the water channels with stepping cubes
+-- trees in planters (the street tree at the hall's scale; the lounges' two Korean maples), the water channels with stepping cubes
 -- and seokdeung (the main hall's, on a low kerb), two lounge groups (the main floor's Main/Lounge recipe), the coffee
 -- counter with stools and its menu, the newsstand, the concierge desk's props and the hanji moon on the core's south
 -- face (Build/Hall's). Everything stays out of the aisle from the lift lobby to the doors (district_plan.py's check).
@@ -1290,19 +1291,22 @@ local function concourse(parent, m, desk, zc, zbm)
 	local zF = G + FT
 	-- planters with trees
 	local hp = DP.DETAIL_BUILDINGS.hall.planter / 2
+	local ST = DP.GROUND.street
 	local maple = {}
-	for _, i in X5.maples do
-		maple[i] = true
+	for k, i in X5.maples do
+		maple[i] = ST.hall_maples[k]
 	end
 	for i, c in X5.planters do
-		local spec = {
-			height = D.TREE_H, trunk = D.TREE_TRUNK, stems = D.TREE_STEMS, levels = D.TREE_LEVELS,
-			lean = D.TREE_LEAN, kink = D.TREE_KINK, branch = D.TREE_BRANCH, branchLen = D.TREE_BRANCH_LEN,
-			taper = D.TREE_TAPER, seed = D.TREE_SEED + i, finish = P.Bark, collideBelow = zF + Plan.AVATAR_H,
-			foliage = maple[i] and { finish = CF.MapleRed, size = D.HEAD_TREE_FOLIAGE } or nil,
-		}
-		Fitout.planter(m, { c[1] - hp, c[2] - hp, c[1] + hp, c[2] + hp }, zF,
-			{ box = P.BlackStone, lip = P.Brass, soil = P.Bark }, spec)
+		local zSoil = Fitout.planter(m, { c[1] - hp, c[2] - hp, c[1] + hp, c[2] + hp }, zF,
+			{ box = P.BlackStone, lip = P.Brass, soil = P.Bark })
+		-- each tree its own chunk (furniture, unlocked), keeping the hall's under the chunk size
+		local tm, flush = Kit.chunk("HallTree_" .. i)
+		if maple[i] then
+			StreetKit.maple(tm, maple[i], zSoil, D.PLANTER_GRASS_DROP)
+		else
+			StreetKit.tree(tm, c[1], c[2], zSoil, D.TREE_SEED + i, ST.D.tree.hall, ST.hall_crowns[i])
+		end
+		flush(parent)
 	end
 	-- water channels on a low kerb (the slab under the hall has no recess), cubes and seokdeung
 	local zK = zF + X5.rill

@@ -934,7 +934,6 @@ def planting():
 
 
 PINE_LIST, MAPLE_LIST, CULMS, LEAVES, AZALEAS, ROCKS = planting()
-MP["part_leaves"](MAPLE_LIST)
 UPLIGHTS = []
 for p in PINE_LIST:
     if p["uplit"]:
@@ -1495,7 +1494,6 @@ def export_luau(path_out):
         TONE=TONE,
         PINES=[dict(trunk=p["trunk"], r=p["r"], pads=p["pads"], branches=p["branches"]) for p in PINE_LIST],
         PINE=dict(pad_h=PINE["pad_h"], pad_top=PINE["pad_top"], pad_mid=PINE["pad_mid"], branch_r=PINE["branch_r"]),
-        MAPLE=MP["SHAPE"],
         BAMBOO=dict(lean=BAMBOO["lean"], leaf_h=BAMBOO["leaf_h"], leaf_drop=BAMBOO["leaf_drop"], node=BAMBOO["node"], node_r=BAMBOO["node_r"],
                     node_h=BAMBOO["node_h"]),
         MAPLES=[MP["export"](m) for m in MAPLE_LIST],
@@ -1526,7 +1524,7 @@ def estimate():
             "pool and stones": len(STONES) + 30, "pavilion": pav,
             "observatory": len(SCOPES) * 8 + len(PLATES) * 2 + len(BENCHES) * 8,
             "pines": sum(3 + 3 * len(p["pads"]) + len(p["branches"]) for p in PINE_LIST),
-            "maples": sum(2 + 2 * len(m["clusters"]) + len(m["branches"]) for m in MAPLE_LIST),
+            "maples": sum(2 + len(m["leaves"]) + len(m["branches"]) for m in MAPLE_LIST),
             "bamboo": sum(1 + int((c["h"] - 1e-9) // BAMBOO["node"]) for c in CULMS) + len(LEAVES),
             "azaleas and rocks": 2 * len(AZALEAS) + len(ROCKS),
             "lights": 3 * len(BOLLARDS) + len(STAIRS) + len(UPLIGHTS)}

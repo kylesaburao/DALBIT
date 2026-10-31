@@ -1,7 +1,7 @@
 -- The street's pieces (phase 5g), built in the house's vocabulary (HWA's fit-out: built pieces, two or three finishes,
 -- brass lines): the bronze street lamp with its flush head and recessed diffuser, the seokdeung lantern on its stone
 -- pedestal (Hall.seokdeung on top), the slatted bench on cast end frames, the bin, the bollard, the planter
--- (Fitout.planter), the tree grate in its frame, the street tree (Fitout.tree), the Korean maple (Context.maple) and its
+-- (Fitout.planter), the tree grate in its frame, the street tree (a zelkova), the Korean maple (Context.maple) and its
 -- trough, and the street life: the cafe set, the bike rack with its bikes, the A-frame menu board,
 -- produce crates, the potted plant and the delivery cart. Each is the one constructor of its piece in the district. Sizes come from
 -- DistrictPlan GROUND.street (district_plan.py's STREET) and the house's Kit and Plan; finishes are Kit.Palette's
@@ -37,6 +37,13 @@ local F = {
 StreetKit.Finish = F
 -- Out of reach (heads, canopies, lettering): no collision. Uprights a walker meets: collide, without shadows.
 local DECOR = { decor = true, CastShadow = false }
+local CROWN = { decor = true }   -- a tree's limbs and leaves: out of reach, no collision, their shade cast
+local TURN = 2 * math.pi         -- a full turn, in radians
+local HALF_CUBE = math.sqrt(3) / 2   -- a turned cube's reach from its centre, per unit of side
+
+local function hypot(a, b)
+	return math.sqrt(a * a + b * b)
+end
 local UPRIGHT = { CastShadow = false }
 
 -- ------------------------------------------------------------------------------------------- the frame
@@ -206,19 +213,119 @@ function StreetKit.grate(m, x, y, z)
 	Kit.box(m, "TreeGrate", r[1] + w, r[2] + w, z - pt, r[3] - w, r[4] - w, z + pt + KD.COPLANAR_SET, F.Grate)
 end
 
--- The street tree: the house tree (Fitout.tree) with foliage, from seed; its stems collide up to a standing head.
-function StreetKit.tree(m, x, y, z, seed)
-	local T = S.tree
-	Fitout.tree(m, x, y, z, {
-		height = T.height, trunk = T.trunk, stems = T.stems, levels = T.levels, lean = T.lean, kink = T.kink,
-		branch = T.branch, branchLen = T.branch_len, taper = T.taper, seed = seed, finish = F.Bark,
-		collideBelow = z + Plan.AVATAR_H, foliage = { finish = F.Foliage, size = T.foliage },
-	})
+-- The street tree (the plan's tree, a zelkova), its trunk from (x, y, z), every size times `scale` (1 on the
+-- street): the trunk in a few lengths, each leaning a little, to the fork a standing head and a jump up; limbs out
+-- of the fork in a vase, each in lengths rising toward the light, forking into twigs; leaf masses (balls and
+-- turned blocks) at the twigs' ends and over a dome round them, the gaps between showing the limbs. A crown
+-- reaching wider than `crown` (the plan's crown times scale if not given) is drawn in to it about the trunk. Drawn
+-- from `seed`, so no two match. The trunk collides; the limbs, twigs and leaves, all above the fork, don't.
+function StreetKit.tree(m, x, y, z, seed, scale, crown)
+	local T, k = S.tree, scale or 1
+	local rng = Random.new(seed)
+	local function draw(r)
+		return rng:NextNumber(r[1], r[2])
+	end
+	local function count(r)
+		return rng:NextInteger(r[1], r[2])
+	end
+	-- a point len from a, leaning tilt (radians) from upright toward the plan heading h
+	local function toward(a, tilt, h, len)
+		local s = math.sin(tilt) * len
+		return { a[1] + math.cos(h) * s, a[2] + math.sin(h) * s, a[3] + math.cos(tilt) * len }
+	end
+	local kink, spread = math.rad(T.kink), math.rad(T.twig_spread)
+	local wood, leaves = {}, {}     -- { a, b, r, collides }; { centre, size, ball, turn }
+	local a, r = { x, y, z }, T.trunk_r * k
+	local rise = T.clear * k / T.trunk_segs
+	for _ = 1, T.trunk_segs do
+		local tilt = rng:NextNumber(0, kink)
+		local b = toward(a, tilt, rng:NextNumber(0, TURN), rise / math.cos(tilt))
+		table.insert(wood, { a, b, r, true })
+		a, r = b, r * T.taper
+	end
+	local fork, tips = a, {}
+	local n, h0 = count(T.limbs), rng:NextNumber(0, TURN)
+	for i = 1, n do
+		local h = h0 + TURN * (i - 1) / n + rng:NextNumber(-kink, kink)
+		local lean = math.rad(draw(T.limb_lean))
+		local p, w = fork, r * T.limb_r
+		for s = 1, T.limb_segs do
+			if s > 1 then
+				lean -= kink
+				h += rng:NextNumber(-kink, kink)
+			end
+			local b = toward(p, lean, h, draw(T.limb_len) * k)
+			table.insert(wood, { p, b, w, false })
+			p, w = b, w * T.taper
+		end
+		for _ = 1, count(T.twigs) do
+			local b = toward(p, lean + rng:NextNumber(-spread, spread), h + rng:NextNumber(-spread, spread),
+				draw(T.twig_len) * k)
+			table.insert(wood, { p, b, w * T.taper, false })
+			table.insert(tips, b)
+		end
+	end
+	local function leaf(c)
+		local size = draw(T.leaf) * k
+		local turn = { rng:NextNumber(0, TURN), rng:NextNumber(0, TURN), rng:NextNumber(0, TURN) }
+		table.insert(leaves, { c, size, rng:NextNumber() < T.ball, turn })
+	end
+	-- the dome round the twigs' ends: centred over the fork, as wide as the farthest end, from the lowest end to
+	-- `dome` over the highest
+	local R, zLo, zHi = 0, math.huge, -math.huge
+	for _, b in tips do
+		R = math.max(R, hypot(b[1] - fork[1], b[2] - fork[2]))
+		zLo, zHi = math.min(zLo, b[3]), math.max(zHi, b[3])
+		for _ = 1, count(T.tip_leaves) do
+			local j = T.leaf[2] * k * T.tip_jitter
+			leaf({ b[1] + rng:NextNumber(-j, j), b[2] + rng:NextNumber(-j, j), b[3] + rng:NextNumber(-j, j) })
+		end
+	end
+	local zMid = (zLo + zHi + T.dome * k) / 2
+	local Rv = zHi + T.dome * k - zMid
+	for _ = 1, count(T.fill) do
+		local h = rng:NextNumber(0, TURN)
+		local up = math.asin(rng:NextNumber(T.fill_low, 1))
+		local out = draw(T.fill_out)
+		local d = R * math.cos(up) * out
+		leaf({ fork[1] + math.cos(h) * d, fork[2] + math.sin(h) * d, zMid + Rv * math.sin(up) * out })
+	end
+	-- draw a crown reaching past the plan's crown in about the trunk's axis
+	local reach, half = 0, 0
+	for _, l in leaves do
+		reach = math.max(reach, hypot(l[1][1] - x, l[1][2] - y))
+		half = math.max(half, l[2] * HALF_CUBE)
+	end
+	for _, wd in wood do
+		reach = math.max(reach, hypot(wd[2][1] - x, wd[2][2] - y))
+	end
+	local q = math.min(1, ((crown or T.crown * k) - half) / reach)
+	local function fit(c)
+		return { x + (c[1] - x) * q, y + (c[2] - y) * q, c[3] }
+	end
+	-- each length runs its radius past both ends, so the joints close at the bends
+	for _, wd in wood do
+		local a, b, w = fit(wd[1]), fit(wd[2]), wd[3]
+		local d = { b[1] - a[1], b[2] - a[2], b[3] - a[3] }
+		local e = w / math.sqrt(d[1] * d[1] + d[2] * d[2] + d[3] * d[3])
+		Kit.tube(m, if wd[4] then "TreeTrunk" else "TreeBranch", a[1] - d[1] * e, a[2] - d[2] * e, a[3] - d[3] * e,
+			b[1] + d[1] * e, b[2] + d[2] * e, b[3] + d[3] * e, w, F.Bark, if wd[4] then nil else CROWN)
+	end
+	for _, l in leaves do
+		local c, size, t = fit(l[1]), l[2], l[4]
+		local p = Kit.boxAt(m, "TreeLeaves", c[1], c[2], c[3], size, size, if l[3] then size else size * T.leaf_flat,
+			0, F.Foliage, CROWN)
+		if l[3] then
+			p.Shape = Enum.PartType.Ball
+		end
+		p.CFrame = CFrame.new(Kit.world(c[1], c[2], c[3])) * CFrame.Angles(t[1], t[2], t[3])
+	end
+	return m
 end
 
 -- A red Korean maple (the plan's record t, its heights levels over z), its trunk sunk `sink` into the ground.
 function StreetKit.maple(m, t, z, sink)
-	Context.maple(m, t, z, sink, ST.maple, F.Maple)
+	Context.maple(m, t, z, sink, F.Maple)
 end
 
 -- A maple's trough: the house's planter box over plan rect r with the maple t in its soil.
