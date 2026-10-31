@@ -338,11 +338,11 @@ local function place()
 	-- that cuts it short
 	local right, centre = screen.X - slot.inset, screen.Y / 2 - slot.rise
 	local content = layout.AbsoluteContentSize.Y + 2 * panelPad * s
-	local pRight, top, h = SettingsRules.panel(right, centre, slot.size, content, screen.Y, s, V)
+	local pRight, top, h, cut = SettingsRules.panel(right, centre, slot.size, content, screen.Y, s, V)
 	panel.Position = UDim2.fromOffset(pRight, top)
 	scale.Scale = s
 	list.Size = UDim2.new(1, 0, 0, h / s)
-	list.ScrollBarThickness = if h < content then RING_WIDTH else 0
+	list.ScrollBarThickness = if cut then RING_WIDTH else 0
 end
 EdgeSlot.watch(player, PRESENCE, place)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
