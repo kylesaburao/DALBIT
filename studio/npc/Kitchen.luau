@@ -10,7 +10,7 @@
 --
 -- A ticket is {} with these fields (read them; only Kitchen changes them): id, batch, owner (the party's key, or the
 -- player's), key (the table's), zone (the table's service area), floor (the table's floor, nil for the main floor),
--- isPlayer, priority (1 for a player's ticket, else 0), items (class -> count), cooks (it has a cook step), lift (it
+-- isPlayer, priority (seconds it counts as older: cfg.PlayerLead for a player's ticket, else 0), items (class -> count), cooks (it has a cook step), lift (it
 -- rides the service lift), payload (the caller's, opaque), state, born, times (the milestones' times: released,
 -- cooked, plated, loaded, arrived, served).
 --
@@ -32,7 +32,8 @@
 --
 -- The soft cap (decision 13): a table has at most cfg.OpenOrders orders released at once; a further order is Held on
 -- the rail, with no refusal, and released as the table's earlier ones are served. A player's tickets are taken before
--- the NPCs' at every step (the job's priority) and head the rail (Kitchen.rail).
+-- the NPCs' at every step (the job's priority: they count as cfg.PlayerLead seconds older, so an NPC ticket waits
+-- at most that much longer for them) and head the rail (Kitchen.rail).
 --
 --   Kitchen.new(q, cfg)             -- an empty kitchen over the service queue q; cfg is Kit.Food.Kitchen
 --   Kitchen.order(k, spec, now)     -- spec { owner, key, zone, floor?, items, isPlayer?, payload? }: prints the
@@ -49,8 +50,9 @@
 --                                   -- tickets whose load into the car it saw end this call
 --   Kitchen.drop(k, owner)          -- removes the owner's tickets and their jobs (the party left or went on)
 --   Kitchen.rail(k)                 -- the tickets still on the rail (Held to Plating), in the order they will be taken:
---                                   -- those a worker has first, then by priority (a player's first), then oldest
---   Kitchen.lamps(k)                -- the trays under the lamps (Plated), by priority, then plated first
+--                                   -- those a worker has first, then oldest, a player's ticket counting as older by
+--                                   -- cfg.PlayerLead (so it heads the rail unless an NPC's has waited longer)
+--   Kitchen.lamps(k)                -- the trays under the lamps (Plated), plated first, a player's counting as older
 --   Kitchen.get(k, id)              -- a ticket by id, or nil
 --   Kitchen.of(k, owner)            -- the owner's tickets, oldest first
 --   Kitchen.openOrders(k, key)      -- the table's orders released and not yet served
@@ -201,7 +203,7 @@ function Kitchen.order(k: Kitchen, spec, now: number): { Ticket }
 			end
 			local isPlayer = spec.isPlayer == true
 			local t: Ticket = { id = k.nextTicket, batch = batch.id, owner = spec.owner, key = spec.key,
-				zone = spec.zone, floor = spec.floor, isPlayer = isPlayer, priority = if isPlayer then 1 else 0,
+				zone = spec.zone, floor = spec.floor, isPlayer = isPlayer, priority = if isPlayer then k.cfg.PlayerLead else 0,
 				items = table.clone(items), cooks = cookTime ~= nil, lift = spec.floor ~= nil
 					and k.cfg.LiftRide[spec.floor] ~= nil, payload = spec.payload, state = "Held", born = now,
 				times = {}, stage = "held", job = nil, arriveAt = nil, cookTime = cookTime, plateTime = plateTime }
@@ -329,8 +331,9 @@ function Kitchen.rail(k: Kitchen): { Ticket }
 		if ta ~= tb then
 			return ta
 		end
-		if a.priority ~= b.priority then
-			return a.priority > b.priority
+		local ka, kb = a.born - a.priority, b.born - b.priority
+		if ka ~= kb then
+			return ka < kb
 		end
 		return a.id < b.id
 	end)
@@ -345,10 +348,7 @@ function Kitchen.lamps(k: Kitchen): { Ticket }
 		end
 	end
 	table.sort(out, function(a, b)
-		if a.priority ~= b.priority then
-			return a.priority > b.priority
-		end
-		local pa, pb = a.times.plated or 0, b.times.plated or 0
+		local pa, pb = (a.times.plated or 0) - a.priority, (b.times.plated or 0) - b.priority
 		if pa ~= pb then
 			return pa < pb
 		end

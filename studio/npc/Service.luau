@@ -24,11 +24,12 @@
 --   Service.post(q, kind, party, zone, now, opts) -- raises a job. A party's own job (no opts.ticket): one open per
 --                                   -- party, a new one replaces the old. A ticket's step (opts.ticket, the ticket's
 --                                   -- id): party is the ticket's owner, and it replaces only that ticket's job.
---                                   -- opts.priority (default 0; a player's ticket 1): higher is taken first;
+--                                   -- opts.priority (default 0): seconds the job counts as older than it is, so a
+--                                   -- player's ticket goes ahead of the NPCs' posted less than that long before it;
 --                                   -- opts.duration: seconds the taker acts (default cfg.ActTime[kind])
 --   Service.mayTake(role, kind, cfg)  -- whether a taker in role may take jobs of kind (cfg.JobRoles[kind][role])
 --   Service.take(q, staff, zones, now, skip) -- the best open job in zones (a set { [zone] = true }) for staff, or
---                                   -- nil: the highest priority, then the oldest; skip(job), when given, passes over
+--                                   -- nil: the oldest, counting posted - priority; skip(job), when given, passes over
 --                                   -- the jobs it returns true for
 --   Service.takeAs(q, staff, role, zones, now, cfg, skip) -- take limited to the kinds role may take
 --   Service.finish(q, job)          -- removes a taken job and marks it done; returns the event to send its party
@@ -91,12 +92,12 @@ function Service.mayTake(role: string, kind: string, cfg): boolean
 	return roles ~= nil and roles[role] == true
 end
 
--- jobs are kept in posting order, so the first of the highest priority is the oldest
+-- jobs are kept in posting order, so of equal age the first posted is taken
 function Service.take(q: Queue, staff: any, zones: { [string]: boolean }, now: number, skip: ((Job) -> boolean)?): Job?
 	local best: Job? = nil
 	for _, job in q.jobs do
 		if job.staff == nil and zones[job.zone] and job.posted <= now and not (skip and skip(job))
-			and (best == nil or job.priority > best.priority) then
+			and (best == nil or job.posted - job.priority < best.posted - best.priority) then
 			best = job
 		end
 	end
