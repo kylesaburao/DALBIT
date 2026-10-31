@@ -2379,11 +2379,12 @@ end
 -- plane; inside, opts.shelves f.shelf shelves evenly between base and cap, and opts.rails stainless rails along it
 -- under the cap (hanging cuts); a glow strip (f.glow, decor) along the front under the cap with a light of kind
 -- `light` shining down (default CaseGlow). Roblox draws nothing transparent behind Glass: fill it with opaque
--- props. Returns its inside (Fitout.vitrineLayout). About 12 parts with no shelves or rails.
+-- props. opts.base: the base's height (default VITRINE_BASE_H). Returns its inside (Fitout.vitrineLayout). About 12
+-- parts with no shelves or rails.
 function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
 	opts = opts or {}
 	local fore = OPPOSITE[back]
-	local zb, zc = zFloor + D.VITRINE_BASE_H, zTop - D.VITRINE_CAP_H
+	local zb, zc = zFloor + (opts.base or D.VITRINE_BASE_H), zTop - D.VITRINE_CAP_H
 	Fitout.block(m, "VitrineBase", r, zFloor, zb, f.frame, { kick = { [fore] = true } })
 	Kit.box(m, "VitrineCap", r[1], r[2], zc, r[3], r[4], zTop, f.frame)
 	onFace(m, "VitrineBack", r, back, -D.BACK_T, 0, zb, zc, f.back)
@@ -2415,13 +2416,13 @@ function Fitout.vitrine(m, r, back, zFloor, zTop, f, light, opts)
 end
 
 -- The inside of a Fitout.vitrine over rect r against a wall on its `back` side, on zFloor, its top at zTop, with
--- its opts (shelves, rails), for its props: {rect (inside the glass, the posts and the back), zFloor (the base's
+-- its opts (shelves, rails, base), for its props: {rect (inside the glass, the posts and the back), zFloor (the base's
 -- top), zTop (the cap's underside), shelves (their tops, evenly between), rails ({x0, y0, x1, y1, z} each: evenly
 -- across its depth, VITRINE_RAIL_DROP under the cap)}.
 function Fitout.vitrineLayout(r, back, zFloor, zTop, opts)
 	opts = opts or {}
 	local fore = OPPOSITE[back]
-	local zb, zc = zFloor + D.VITRINE_BASE_H, zTop - D.VITRINE_CAP_H
+	local zb, zc = zFloor + (opts.base or D.VITRINE_BASE_H), zTop - D.VITRINE_CAP_H
 	local mu = D.MULLION
 	local inner = inset(inset(r, fore, mu), back, D.BACK_T)
 	for _, side in BESIDE[back] do

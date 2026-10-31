@@ -68,7 +68,9 @@
 -- kitchen pass upstairs, the service lift downstairs) for a Serve, to the table, acting there (Tablet for an order, a
 -- bill or a visit; CarryTray from the pickup), and back to their station. The host greets parties in turn and players
 -- stepping out of the main lift core: a bow and the line on every client. The rest are anchored at their posts facing
--- their work, looping it (Kit.Npc.Work). A player sitting at a free table gets a server's visit once per sitting.
+-- their work, looping it (Kit.Npc.Work). The terrace cart's bartender, behind the cart, now and then walks a tray from
+-- the cart's pickup to a lounger or the hall lounge and back (Kit.Npc.Errands.CartDrinks, until builder2's Bartender
+-- jobs replace it). A player sitting at a free table gets a server's visit once per sitting.
 --
 -- The crowd level (phase 5q): ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Crowd.name>'s Level attribute (made with
 -- the default when missing; servers write it) scales the customer ceiling by Kit.Npc.CrowdScale (Population), read at
@@ -512,11 +514,15 @@ local POSTS = {
 	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
 	Station = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceLift, side = "N", gap = C.AisleGap, floor = LOWER },
+	-- the terrace drinks cart's bartender: behind its counter in the work strip, facing the guests
+	Cart = { rect = Plan.CART_COUNTER, side = "E", gap = C.CounterGap, floor = MAIN },
 }
--- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door
+-- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door; and the drinks
+-- cart's, half an aisle out of its work strip's north end, where a tray leaves the cart (its bartender's errands)
 local PICKUPS = {
 	Pass = { rect = Plan.KITCHEN_PASS, side = "N", gap = C.AisleGap, floor = MAIN },
 	ServiceLift = { rect = serviceDoor, side = "N", gap = C.AisleGap, floor = LOWER },
+	Cart = { rect = Plan.CART_STRIP, side = "N", gap = C.AisleGap, floor = MAIN },
 }
 
 -- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it
@@ -677,7 +683,8 @@ end
 -- says so; true on arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is
 -- tried again after HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be
 -- rebuilding round a door or a car that moved. Its caller sets it onto its place once after that, where it does
-local function go(r, goal, reach, to, keep)
+-- (direct: NpcWalk.walkTo's, a straight walk where no path is found: a short way out of a narrow spot)
+local function go(r, goal, reach, to, keep, direct)
 	local npc = r.npc
 	local venues = doorVenues(r.at, to)
 	r.doorVenues, r.walking = venues, true
@@ -688,7 +695,7 @@ local function go(r, goal, reach, to, keep)
 	local since, tries = os.clock(), 0
 	local ok, arrived, why
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep)
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, nil, keep, direct)
 		tries += 1
 		if not ok or arrived or why ~= "NoPath" then
 			break
@@ -2586,11 +2593,64 @@ local function zoneSet(list)
 	return out
 end
 
--- a posted worker's loop (Kit.Npc.Work): its animations by weight, each for a gap
+-- a posted worker's loop (Kit.Npc.Work): its animations by weight, each for a gap; after a pick, a worker whose errand
+-- is on (Kit.Npc.Errands) walks it at the errand's chance
 local function workLoop(r)
 	local work = C.Work[r.entry.work]
 	if not work then
 		return
+	end
+	local errand = work.errand and C.Errands[work.errand]
+	local pickupSpec = errand and PICKUPS[errand.pickup]
+	local pickup = pickupSpec and place(pickupSpec, 1, 1).at
+	-- the errand (a stand-in for the Kitchen's Bartender jobs): a seat of one of its targets (picked evenly, then a seat
+	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, back to the
+	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
+	-- pickup walk straight where no path is found (the cart's strip is narrower than the path agent)
+	local function errandWalk()
+		local t = errand.targets[rng:NextInteger(1, #errand.targets)]
+		local folder = find(building, t.zone)
+		local seats = {}
+		for _, d in if folder then folder:GetDescendants() else {} do
+			if d:IsA("Seat") then
+				local holder, node = d, d.Parent
+				while node and node ~= folder do
+					if node:IsA("Model") then
+						holder = node
+					end
+					node = node.Parent
+				end
+				if not t.holder or string.match(holder.Name, t.holder) then
+					table.insert(seats, d)
+				end
+			end
+		end
+		if #seats == 0 then
+			return
+		end
+		local seat = seats[rng:NextInteger(1, #seats)]
+		local points = NpcWalk.approaches(seat, cfg)
+		if #points == 0 then
+			return
+		end
+		local npc = r.npc
+		overlay(npc, nil)
+		hold(npc, false)
+		go(r, pickup, C.SpotReach, nil, nil, true)
+		overlay(npc, errand.carry)
+		if go(r, points[1], C.SitReach) then
+			face(r, seat.Position)
+			overlay(npc, nil)
+			task.wait(errand.stay)
+		end
+		overlay(npc, nil)
+		go(r, pickup, C.SpotReach)
+		if not go(r, r.post.at, C.SpotReach, nil, nil, true) then
+			setOnto(r, r.post.at, r.post.face, "its errand's walk back gave up")
+		end
+		face(r, r.post.face)
+		hold(npc, true)
+		animate(npc)
 	end
 	local current = nil
 	while alive and r.npc.model.Parent do
@@ -2602,6 +2662,13 @@ local function workLoop(r)
 			overlay(r.npc, name)
 		end
 		task.wait(rng:NextNumber(work.gap[1], work.gap[2]))
+		if errand and errand.on and pickup and rng:NextNumber() < errand.chance then
+			local ok, err = pcall(errandWalk)
+			if not ok then
+				warn("Life: " .. tostring(r.name) .. "'s errand: " .. tostring(err))
+			end
+			current = nil
+		end
 	end
 end
 
