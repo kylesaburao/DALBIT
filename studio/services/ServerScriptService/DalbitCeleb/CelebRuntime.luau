@@ -14,7 +14,7 @@
 --                                 -- { offer(model, starId, opts) } (the star prompts' maker: opts { seated, open },
 --                                 -- open false takes them off) and now() (seconds; os.clock where absent)
 -- A runtime R:
---   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or "RANDOM": "Start" (a visit
+--   R.visit(key)                  -- the STAFF row (70): key a star's id, a group's key or cfg.Random: "Start" (a visit
 --                                 -- waits to come in), "Home" (it was in or waiting: sent home), "Full" (Overlap
 --                                 -- parties in already) or "Unknown"
 --   R.sendHome(key)               -- every visit of that act (or with that star) goes home: true when one did
@@ -119,7 +119,7 @@ function CelebRuntime.new(deps)
 
 	local function chipFor(key: string)
 		for _, chip in cfg.StaffChips do
-			if (key == "RANDOM" and not chip.star and not chip.group) or chip.star == key or chip.group == key then
+			if (key == cfg.Random and not chip.star and not chip.group) or chip.star == key or chip.group == key then
 				return chip
 			end
 		end

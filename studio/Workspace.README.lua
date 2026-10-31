@@ -2635,8 +2635,9 @@ car (LiftCar), seated, dead or already teleporting; otherwise it fades the
 player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
-Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4): four more sections
-in the panel's list, between RAIN and TELEPORT, every word English. MUSIC
+Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
+five more sections in the panel's list, between RAIN and TELEPORT, every
+word English. MUSIC
 HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
 paused), then a chip per track of the zone's list in force, by its short
 title (Kit.trackTitle: the library name without its credit), the playing
