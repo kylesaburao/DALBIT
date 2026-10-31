@@ -1306,7 +1306,7 @@ local function concourse(parent, m, desk, zc, zbm)
 	end
 	-- water channels on a low kerb (the slab under the hall has no recess), cubes and seokdeung
 	local zK = zF + X5.rill
-	local zWater = zK - Plan.CHANNEL_DROP
+	local zWater = zK + X5.coping.t - Plan.CHANNEL_DROP   -- the house's drop under the visible edge: the coping's top
 	local hc = X5.cube / 2
 	for k, ch in X5.channels do
 		local cm, flush = Kit.chunk("WaterChannel_" .. k)
