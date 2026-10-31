@@ -56,3 +56,9 @@ Stop and switch when the 6c brief arrives if this isn't finished; note where you
      anyone: on a blocked sidestep, fall back to the plain path.
    This also covers items 3 and 4's class. Offline tests for the lane and sidestep rules; check it in
    the same Play run with a crowd (a full Evening).
+   Exception (the user: "Obvious walking exception for crowded locations like clubbing
+   (ECLIPSE)"): inside ECLIPSE (the club zone, including its dance floor, bars and rails), there is
+   no keep-right and no wide wall buffer. NPCs pack close and brush past each other, as in a
+   club crowd, and ClubLife's own placement and movement rules govern there. Avoidance shrinks to
+   not overlapping bodies. The manners switch on again at the club's exits. Other packed
+   spots, like the lobby gathering rows and the bar queues, use the same crowd mode.
