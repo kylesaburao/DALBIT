@@ -39,11 +39,16 @@
 --   Tables.places()             -- the tablet places' keys, sorted
 --   Tables.placeOf(key)         -- a tablet place's menu place, or nil (a grill's key, or none)
 --   Tables.anchorOf(key)        -- a tablet place's Attachment, or nil
+--   Tables.titleOf(key)         -- a tablet place's own title-row words (its T.TabletPlaceTitleAttribute), or nil
+--   Tables.hasTablet(key)       -- whether a tablet place builds a tablet (false for T.TabletPlaceTabletAttribute =
+--                               -- false; false for a grill's key or none)
+--   Tables.tabletKeyOf(key)     -- the key whose tablet takes a tablet place's pieces with no top (FoodRules.tabletKey:
+--                               -- its own, else another key of its place with a tablet), or nil
 --   Tables.configure(T, grillCfg, names, menu) / Tables.add(key, part, seats, size, model) / Tables.setPlaces(list) /
 --   Tables.reset()              -- the registry's pure core, which start and syncPlaces drive and the offline tests
 --                               -- call with stand-ins (T: Kit.Food.Table; grillCfg: Kit.Food.Grill; names: Kit.Grills;
 --                               -- menu: Kit.Food.Menu;
---                               -- list: { { key, place, anchor, seats } }, the places now; it returns the keys it
+--                               -- list: { { key, place, anchor, seats, name?, tablet? } }, the places now; it returns the keys it
 --                               -- refused, key -> "taken")
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Tables.luau in the project folder.
 local Grill = require(if script then game:GetService("ReplicatedStorage"):WaitForChild("DalbitFood"):WaitForChild("Grill")
@@ -53,7 +58,7 @@ local FoodRules = require(if script then script.Parent:WaitForChild("FoodRules")
 local Tables = {}
 
 type Entry = { key: string, part: any, seats: { any }, size: string, grill: Grill.GrillRecord, model: any? }
-type Place = { key: string, place: string, anchor: any, seats: { any } }
+type Place = { key: string, place: string, anchor: any, seats: { any }, name: string?, tablet: boolean? }
 
 local T, grillCfg, N, M = nil, nil, nil, nil
 local entries: { [string]: Entry } = {}
@@ -125,7 +130,8 @@ function Tables.setPlaces(list: { Place }): { [string]: string }
 	end
 	table.clear(placeEntries)
 	for key, r in keep do
-		placeEntries[key] = { key = key, place = r.place, anchor = r.anchor, seats = r.seats }
+		placeEntries[key] = { key = key, place = r.place, anchor = r.anchor, seats = r.seats, name = r.name,
+			tablet = r.tablet ~= false }
 		for _, seat in r.seats do
 			if seatKey[seat] == nil then
 				seatKey[seat] = key
@@ -152,6 +158,24 @@ end
 function Tables.anchorOf(key: string): any?
 	local e = placeEntries[key]
 	return e and e.anchor
+end
+
+function Tables.titleOf(key: string): string?
+	local e = placeEntries[key]
+	return e and e.name
+end
+
+function Tables.hasTablet(key: string): boolean
+	local e = placeEntries[key]
+	return e ~= nil and e.tablet
+end
+
+function Tables.tabletKeyOf(key: string): string?
+	local places = {}
+	for k, e in placeEntries do
+		places[k] = { place = e.place, tablet = e.tablet }
+	end
+	return FoodRules.tabletKey(key, places)
 end
 
 function Tables.grillKeyOf(seat: any): string?
@@ -326,7 +350,7 @@ function Tables.syncPlaces()
 		if anchor:IsA("Attachment") and anchor.Name == T.TabletPlaceName and anchor:IsDescendantOf(workspace) then
 			local r, why = FoodRules.tabletPlace(anchor:GetAttributes(), T, M)
 			if r then
-				table.insert(list, { key = r.key, place = r.place, anchor = anchor,
+				table.insert(list, { key = r.key, place = r.place, anchor = anchor, name = r.name, tablet = r.tablet,
 					seats = seatsNamed(anchor:FindFirstChild(T.TabletPlaceSeats)) or {} })
 				warned[anchor] = nil
 			elseif warned[anchor] ~= why then
