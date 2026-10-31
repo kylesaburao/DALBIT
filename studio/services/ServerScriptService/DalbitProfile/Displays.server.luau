@@ -32,7 +32,7 @@ local D = K.Display
 local folder = ReplicatedStorage:WaitForChild(K.Client.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local DisplayRules = require(folder:WaitForChild("DisplayRules"))
-local ProfileParts = require(script.Parent:WaitForChild("ProfileParts"))
+local ProfileParts = require(folder:WaitForChild("ProfileParts"))
 
 -- the rules' values for the day alone (no star roster needed)
 local R = ProfileRules.new(K, Catalogue, nil)
