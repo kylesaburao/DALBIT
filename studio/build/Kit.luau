@@ -7282,10 +7282,10 @@ Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK 
 -- darkens the ambient as an interior zone (Kit.Atmosphere.Interiors LiftHall) and its floor is a polished pale stone
 -- (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots, shadows on, pick out each lift door and the floor
 -- in front of it (Core.floor, so every hall), and the floor number plate, the console's moon jar and the planters
--- (Circulation.lobby). The end wall's hanji panel and moon glow on their own lights; the exit sign and the call
--- buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the ceiling slats
--- inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
--- (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
+-- (Circulation.lobby). The main lobby's vitrine, the end wall's hanji panel and moon glow on their own lights; the exit
+-- sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the
+-- ceiling slats inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the
+-- hall's geometry (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
 -- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness), so the floor between the spots' pools
@@ -7398,6 +7398,20 @@ LH.BAMBOO = {
 }
 -- a culm: the wall slats' wood in the planting's green
 Kit.Finish.LiftHallBamboo = { Kit.Palette.Walnut[1], Kit.Palette.Foliage[2] }
+-- the vitrine (the main lobby's north-east corner, Circulation.lobbyPieces; 6c-design decision 27, brief 25 item 6):
+-- the console's vocabulary under glass. A dark stone plinth on a kick under a pale stone top (the case's floor), and on
+-- it a glass case in a fine brass frame on its two open sides (the lobby's west and the south), lined in the walls'
+-- matte black against the cladding, under a walnut cap that hides a lit diffuser (Kit.Light.LiftVitrineGlow). The
+-- night's featured items (Kit.Profile.Display.Featured) stand VITRINE_PER_LEVEL to a level on the top and on pale stone
+-- shelves (opaque: Roblox draws nothing transparent behind Glass), the levels evenly up to the diffuser
+LH.VITRINE_Z0 = Kit.Detail.CONSOLE_Z     -- the case's floor over the hall's floor: the console's top, one line along
+                                         -- the back wall either side of the fire door
+LH.VITRINE_Z1 = Plan.LIFT_DOOR_H         -- the cap's top: the lift door heads' line it stands beside
+LH.VITRINE_FRAME = Kit.Detail.FRAME_W    -- the brass frame's members, square: a picture frame's, fine round the glass
+LH.VITRINE_GLASS = LH.VITRINE_FRAME / 3  -- the glass, in the frame's middle plane: a third of it, a brass lip each side
+LH.VITRINE_LINING = Kit.Detail.PANELLING_D -- the black lining against the cladding: the house panelling's depth
+LH.VITRINE_PER_LEVEL = 2                 -- items side by side on a level, along the case's length: two fit its 2.5
+                                         -- studs, three would stand closer than an item is wide
 
 
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
@@ -7467,6 +7481,10 @@ Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Bri
 Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,
 	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
+-- the vitrine's glow (the main lobby's case, Circulation.lobby; the user, brief 25 answer 5: "The case's own light
+-- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case, a lit glass case's
+-- light (CaseGlow, the house's lit cases), so its levels and the night's items read out of the dim hall
+Kit.Light.LiftVitrineGlow = table.clone(Kit.Light.CaseGlow)
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
@@ -7903,6 +7921,45 @@ do
 		StonewareClay = { M.Concrete, P.Charcoal[2] }, -- its unglazed rim and foot
 	}
 end
+-- The catalogue on show (6c-design decision 27; brief 25 item 6): the boutique at G (Shops' boutique, DistrictPlan.BOUTIQUE)
+-- and the vitrine in the 151 lift hall (Circulation.lobby's vitrine). Each place an item stands is an empty Attachment
+-- tagged AnchorTag (the builds make them): in the boutique Display = Boutique and Slot = its catalogue slot (a wall
+-- vitrine's wearable slot, or a flair group's on the long table); in the lift hall Display = Lift and Index = 1 ..
+-- Featured. The server (DalbitProfile's Displays) builds each slot's items at the boutique's anchors and the night's
+-- featured items at the vitrine's, anchored and unlit. The vitrine's ProximityPrompt (tagged PromptTag, PromptText as its
+-- ActionText) opens the MOON panel's SHOP (ProfileState.openShop) on the client; the boutique's vitrines carry the
+-- same prompt with the anchor's slot as its Slot attribute.
+Kit.Profile.Display = {
+	AnchorTag = "DalbitDisplayAnchor", -- CollectionService tag of every display anchor (an Attachment)
+	PromptTag = "DalbitShopPrompt",    -- CollectionService tag of every prompt that opens SHOP
+	DisplayAttribute = "Display",      -- an anchor's place: one of Places
+	Places = { Boutique = "Boutique", Lift = "Lift" },
+	SlotAttribute = "Slot",            -- a boutique anchor's (and its prompt's) catalogue slot
+	IndexAttribute = "Index",          -- a lift anchor's place in the night's featured list, 1 .. Featured; a boutique
+	                                   -- anchor's place among its slot's anchors, which take the slot's items in order
+	ItemAttribute = "Item",            -- the item id an anchor shows (the server sets it, the prompt reads it)
+	RoomAttribute = "Room",            -- an anchor's room (a Vector3 in its own axes: X width along its RightVector,
+	                                   -- Y height up from it, Z depth along its LookVector, centred on it in X and Z):
+	                                   -- an item larger shows scaled down to fit (DisplayRules.fit); without one, life
+	                                   -- size
+	Featured = 6,                     -- the vitrine's items each night (decision 27: six featured items)
+	PromptText = "SHOP",               -- the prompts' ActionText: the MOON panel's tab it opens
+	PromptDistance = 8,                -- studs from a player to a display prompt (its MaxActivationDistance): an arm's
+	                                   -- reach in front of a case, under the lift call's CallDistance
+	Model = "Display_%s",              -- an item's Model under its anchor's part, by the anchor's name
+	DayCheck = 60,                     -- seconds between the server's looks for a new UTC day (the featured items
+	                                   -- change at 00:00 UTC, with DAILY): a minute late at most, one clock read a minute
+	-- the rig part sizes a wearable on show is built at (ProfileParts.display: every length in its unit, a rig part's
+	-- size along an axis): Roblox's blocky R15 at body scale 1, as tests/parts.luau's stand-in rig, so an item shows
+	-- life size, as worn by a body of AVATAR_H. It holds just the rig parts that Catalogue.PartSlots and the item specs
+	-- take a unit from (tests/display.luau checks each is here)
+	Rig = {
+		UpperTorso = Vector3.new(2, 1.6, 1),
+		Head = Vector3.new(1.2, 1.2, 1.2),
+		LeftHand = Vector3.new(1, 0.3, 1),
+		LeftUpperLeg = Vector3.new(1, 1.2, 1),
+	},
+}
 -- (section end: Kit.Profile)
 -- ======================================================================================================
 
@@ -8795,6 +8852,11 @@ do
 	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
 	-- Config's JSON attributes the panel reads: the catalogue and the star roster
 	V.CatalogueAttribute, V.StarsAttribute = P.CatalogueAttribute, P.StarsAttribute
+	-- the catalogue on show (Kit.Profile.Display): a prompt with this tag opens SHOP at its Item attribute's item; its
+	-- words name the tab it opens
+	local D = Kit.Profile.Display
+	V.ShopPromptTag, V.ShopPromptItemAttribute = D.PromptTag, D.ItemAttribute
+	assert(D.PromptText == V["Tab_" .. V.ShopTab], "Kit.Profile.Display.PromptText: not the SHOP tab's word")
 	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
 	local H = Kit.Profile.Held
 	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card

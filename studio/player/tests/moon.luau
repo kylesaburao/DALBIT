@@ -527,6 +527,7 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 		if type(value) == "string" and not string.match(name, "Attribute$") and name ~= "Tabs" and name ~= "EdgeSelf"
 			and name ~= "EventsTab" and name ~= "ShopTab" and name ~= "EmotePage"
 			and name ~= "YesNoStats" and name ~= "ReduceMotion" and name ~= "DateFormat" and name ~= "HeldCard"
+			and name ~= "ShopPromptTag"
 			and not table.find({ "Folder", "Config", "Request", "State", "Toast" }, name) then
 			local words = string.gsub(value, "%%%d*[ds]", "") -- a format's slots (%d, %s) stay lower case
 			eq(string.upper(words), words, "Kit.MoonPanel." .. name .. " in capitals")

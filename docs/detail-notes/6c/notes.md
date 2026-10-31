@@ -196,11 +196,49 @@ Vitrine (`plans/render_plan.py`, `Plan.LOBBY_VITRINE_D`, mirrored in `Circulatio
 - `Circulation.lobby` gives the vitrine its own empty branch and builds planters only by name, so nothing is built
   until the case's model.
 
-For the build stage:
-- The district export now carries a `boutique` kind. `Shops.build` asserts on a kind with no interior, so
-  `Shops.BUILD.boutique` lands with or before this export reaches main.
-- The clerk needs a `StreetLooks.SHOPKEEPERS.boutique` look (boutique black). Without it, Streets warns and places no
-  clerk.
-- `streets/tests/looks.luau` lists six shop kinds.
-- Removing the 151 planter drops one `LiftPlanterSpot` light; the vitrine case's own light replaces it (the user,
-  brief 25 answer 5).
+The user kept the table at 7.39 x 3 (brief 25 answer 7).
+
+## Boutique and vitrine build (brief 25 item 6, offline)
+
+- The boutique (`Shops.BUILD.boutique`, from `DistrictPlan.BOUTIQUE`):
+  - Each of the six wall vitrines is a black-glass plinth on a kick, with a brass line on top. Over it stands a glass
+    case in brass rails: a full-length glass front, a dark back, glass ends butting between them, a black-glass lid
+    and a glow strip.
+  - Items stand on two levels: the plinth's top and a black-glass shelf. The shelf is opaque because Roblox draws no
+    transparent part behind the Glass front.
+  - The long table has a black-glass top on brass legs and rails, and a glow strip that carries the shop's ShopCase
+    light. On it, the four flair groups each sit on a brass tray.
+  - Two try-on mirrors stand in brass frames.
+  - The clerk's counter has a brass line and the till.
+  - The brass wordmark over the middle back vitrine is lettered in dark stone.
+  - The lit fascia is Shophouse's: 달빛 over MOONLIGHT BOUTIQUE.
+  - The build has 176 parts and 4 lights: two downlights, the table's, and the cove.
+- Display anchors (`Kit.Profile.Display`):
+  - Each is an empty Attachment on the part it stands on, upright, looking out to the viewer.
+  - A vitrine has 4 (two levels x two) and a flair group has 3. Each carries Slot and an Index (1..n per slot, top
+    level first, then left to right as seen) and a Room (the clear space its item has).
+  - Each vitrine and each flair tray has a SHOP prompt with its Slot.
+- The 151 lift-hall vitrine (`Circulation.lobby`'s hallVitrine; Kit.LiftHall's VITRINE values):
+  - A dark stone plinth with a pale stone top at the console's height carries a glass case in a brass frame, up to
+    the lift door heads.
+  - Inside are two pale stone shelves (opaque, for the same reason as the boutique's), a walnut cap and a glow strip
+    carrying `LiftVitrineGlow`.
+  - That light is a clone of `Kit.Light.CaseGlow` and stands in for the planter's LiftPlanterSpot (brief 25 answer
+    5); the Building is back to 448 lights.
+  - It has six anchors, Featured1..6, with Index and Room, and a SHOP prompt on its west glass.
+- The clerk (`StreetLookData.SHOPKEEPERS.boutique`, "Narae") wears a black knit sweater and black straight-leg
+  trousers with black dress shoes. Garments have no turtleneck kind, so the knit stands in for one. The Sonnet
+  look-check from captures comes at 6c1's Studio run.
+- The runtime fill (`DalbitProfile/Displays.server.luau`, `DisplayRules`, `ProfileParts.display`):
+  - The server builds each item at its anchor and scales it down to the anchor's Room when bigger (HEAD to about
+    0.54, NECK about 0.64).
+  - A boutique slot shows its priced items in catalogue order. The vitrine shows the day's six featured items: three
+    wearables and three flair, one per slot, stepping each day.
+  - "Each night" is the UTC day, the DAILY rule's day, so every server shows the same six. SkySync's NightCount
+    counts from each server's start and can't give that.
+- The prompts: MoonHud listens on ProximityPromptService for the prompt tag (published as
+  `Kit.MoonPanel.ShopPromptTag`) and calls `ProfileState.openShop(the prompt's Item)`.
+- The joints gate accepts one pair, with its own entry in `joints.luau`'s ACCEPT list: two boutique wall vitrines'
+  glass fronts at the back-north corner are separate cases a margin apart, not one run turning. This is for
+  DECISIONS at the record step.
+- `streets/tests/looks.luau` counts seven shopkeepers: four women and three men.

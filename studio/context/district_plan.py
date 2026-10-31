@@ -1737,16 +1737,20 @@ DETAIL_SHOPS["kinds"]["boutique"] = dict(
     till=_TILL,
     counter_len=_TILL["len"],  # the clerk's counter on the left wall, at the back: one till's length
     margin=1,                  # a wall fitting stands this clear of a corner, the shopfront or the next fitting
-    case=dict(d=1.5, len=4, h=8, plinth=2, shelves=2, glass="Glass", light="Glow",
+    case=dict(d=1.5, len=4, h=8, plinth=2, shelves=2, per_shelf=2, glass="Glass", light="Glow",
               why="a wall vitrine 1.2 m long, 0.45 m deep, 2.4 m tall: a black-glass plinth 0.6 m high under a glass "
-                  "case in a brass frame, two lit glass shelves, its item on the middle one"),
+                  "case in a brass frame, its items on two levels (the plinth's top and a black-glass shelf halfway "
+                  "up), "
+                  "two on each, a glow strip in the case's head"),
     wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
                                                          # wall right to left, half on each
     table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
                                                            # its left end seen from the door (brief 25 answers 5 and 6)
-    table=dict(w=3, h=plan_scalar("SOBAN_Z"), glass="Glass", light="Glow",
+    table=dict(w=3, h=plan_scalar("SOBAN_Z"), glass="Glass", light="Glow", group=3, tray=0.1, inset=0.3,
                why="one long, low display table 0.9 m wide at a soban's height across the room: a "
-                   "black-glass top on a brass frame, the four flair groups in a row on it, lit from under its rim"),
+                   "black-glass top on a brass frame, the four flair groups in a row on it, each on a brass tray "
+                   "0.03 m thick, 0.09 m in from its share of the top, up to three items a group, lit from under its "
+                   "rim"),
     mirror=dict(n=2, w=3, t=0.3, h=8, z=0.5, frame=0.2, gap=2,
                 why="full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m "
                     "up, 0.6 m apart, on the left wall in front of the counter"),

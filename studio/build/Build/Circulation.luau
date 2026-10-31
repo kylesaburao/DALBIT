@@ -1012,6 +1012,114 @@ local function moonJar(m, x, y, z)
 	return zLip + D.COPLANAR_SET
 end
 
+-- A featured item's place (Kit.Profile.Display) on the top face of `part` (a vitrine level) at plan (x, y), its top
+-- at z: an empty Attachment named Featured<i>, tagged AnchorTag, with Display = Lift, Index = i and Room = `room` (a
+-- Vector3 in its own axes), its UpVector world up and its LookVector out through the case's west glass to the lobby.
+-- Its Position as well as its CFrame: Roblox sets one from the other, the offline stand-ins read Position.
+local function vitrineAnchor(part, x, y, z, i, room)
+	local PD = Kit.Profile.Display
+	local o = part.CFrame:PointToObjectSpace(Kit.world(x, y, z))
+	local p = Vector3.new(o.X, part.Size.Y / 2, o.Z) -- on the top face, half the part's height up from its centre
+	-- a stud toward plan west, the lobby: the anchor's look
+	local look = part.CFrame:PointToObjectSpace(Kit.world(x - 1, y, z)) - o
+	local a = Instance.new("Attachment")
+	a.Name = "Featured" .. i
+	a.CFrame = CFrame.lookAt(p, p + look)
+	a.Position = p
+	a:SetAttribute(PD.DisplayAttribute, PD.Places.Lift)
+	a:SetAttribute(PD.IndexAttribute, i)
+	a:SetAttribute(PD.RoomAttribute, room)
+	a:AddTag(PD.AnchorTag)
+	a.Parent = part
+	return a
+end
+
+-- The main lobby's vitrine (Kit.LiftHall VITRINE_*, 6c-design decision 27) over plan rect q in the hall's north-east
+-- corner, its east and north sides at the cladding's face and its west (the lobby) and south sides open, on zF:
+-- - a LiftHallStone kick KICK_H high, set back KICK_D on the open sides; on it the plinth, set back RECESS there, so
+--   the LiftHallFloor top over all of q (LEDGE_T thick, its top at VITRINE_Z0: the case's floor) casts a shadow line;
+-- - the case on the top, plumb over the plinth's faces, up to VITRINE_Z1: brass posts VITRINE_FRAME square at its open
+--   corner and where each open side meets a wall; brass rails as square along the open sides' foot and head between
+--   the posts (each member's ends on its neighbours' faces); VITRINE_GLASS glass in the frame's middle plane inside
+--   each side's frame; a LiftHallBacking lining VITRINE_LINING thick on each wall side (the north one dying into the
+--   east one); a walnut cap VITRINE_CAP_H deep over it all, and under the cap, inside the frame's head, a LiftHallGlow
+--   diffuser DIFFUSER_T deep with the LiftVitrineGlow light shining down;
+-- - the levels of Kit.Profile.Display.Featured items, evenly from the case's floor to the diffuser: the top, then
+--   LiftHallFloor shelves WALL_SHELF_T thick inside the frame and linings; VITRINE_PER_LEVEL anchors (vitrineAnchor)
+--   a level, each centred on its share of the level's length and on its depth, its room that share, the depth and the
+--   clear height over the level. Index 1 is the top level's north (the left as seen from the lobby), then along the
+--   level and down;
+-- - a ProximityPrompt (Kit.Profile.Display's SHOP prompt, styled as LiftBuild's call prompts) in an Attachment at the
+--   west glass's centre.
+-- Lobby furniture: unlocked; the diffuser decor. Returns the model.
+local function hallVitrine(m, q, zF)
+	local LH, PD = Kit.LiftHall, Kit.Profile.Display
+	local fw, lin = LH.VITRINE_FRAME, LH.VITRINE_LINING
+	local zFloor, z1 = zF + LH.VITRINE_Z0, zF + LH.VITRINE_Z1
+	local zCap = z1 - D.VITRINE_CAP_H
+	local zKick, set = zF + D.KICK_H, D.RECESS
+	Kit.box(m, "VitrineKick", q[1] + D.KICK_D, q[2] + D.KICK_D, zF, q[3], q[4], zKick, F.LiftHallStone)
+	Kit.box(m, "VitrinePlinth", q[1] + set, q[2] + set, zKick, q[3], q[4], zFloor - D.LEDGE_T, F.LiftHallStone)
+	local top = Kit.box(m, "VitrineTop", q[1], q[2], zFloor - D.LEDGE_T, q[3], q[4], zFloor, F.LiftHallFloor)
+	-- the case's outline, plumb over the plinth
+	local x0, y0, x1, y1 = q[1] + set, q[2] + set, q[3], q[4]
+	-- the posts: the open corner, the west side's north end, the south side's east end
+	for _, c in { { x0, y0 }, { x0, y1 - fw }, { x1 - fw, y0 } } do
+		Kit.box(m, "VitrinePost", c[1], c[2], zFloor, c[1] + fw, c[2] + fw, zCap, P.Brass)
+	end
+	-- the rails between the posts, at the foot and the head of the west and the south sides
+	for _, z in { zFloor, zCap - fw } do
+		Kit.box(m, "VitrineRail", x0, y0 + fw, z, x0 + fw, y1 - fw, z + fw, P.Brass)
+		Kit.box(m, "VitrineRail", x0 + fw, y0, z, x1 - fw, y0 + fw, z + fw, P.Brass)
+	end
+	-- the glass inside each side's frame, in its middle plane
+	local g0, g1 = (fw - LH.VITRINE_GLASS) / 2, (fw + LH.VITRINE_GLASS) / 2
+	local west = Kit.box(m, "VitrineGlass", x0 + g0, y0 + fw, zFloor + fw, x0 + g1, y1 - fw, zCap - fw, P.Glass)
+	Kit.box(m, "VitrineGlass", x0 + fw, y0 + g0, zFloor + fw, x1 - fw, y0 + g1, zCap - fw, P.Glass)
+	-- the linings on the wall sides, from the posts' inside faces
+	Kit.box(m, "VitrineLining", x1 - lin, y0 + fw, zFloor, x1, y1, zCap, F.LiftHallBacking)
+	Kit.box(m, "VitrineLining", x0 + fw, y1 - lin, zFloor, x1 - lin, y1, zCap, F.LiftHallBacking)
+	Kit.box(m, "VitrineCap", x0, y0, zCap, x1, y1, z1, F.LiftHallWalnut)
+	-- inside: the frame's inside faces to the linings
+	local ix0, iy0, ix1, iy1 = x0 + fw, y0 + fw, x1 - lin, y1 - lin
+	local zGlow = zCap - D.DIFFUSER_T
+	local glow = Kit.box(m, "VitrineGlow", ix0, iy0, zGlow, ix1, iy1, zCap, F.LiftHallGlow,
+		{ decor = true, CastShadow = false })
+	Kit.light(glow, "LiftVitrineGlow")
+	-- the levels and their anchors
+	local per = LH.VITRINE_PER_LEVEL
+	local levels = PD.Featured // per
+	assert(levels * per == PD.Featured, "Circulation: the vitrine's featured items don't fill whole levels")
+	local step = (zGlow - zFloor) / levels
+	local share = (iy1 - iy0) / per
+	local i = 0
+	for l = levels - 1, 0, -1 do
+		local z = zFloor + l * step
+		local part = top
+		if l > 0 then
+			part = Kit.box(m, "VitrineShelf", ix0, iy0, z - D.WALL_SHELF_T, ix1, iy1, z, F.LiftHallFloor)
+		end
+		-- clear up to the next shelf's underside, or to the diffuser over the top level
+		local clear = l == levels - 1 and step or step - D.WALL_SHELF_T
+		local room = Vector3.new(share, clear, ix1 - ix0)
+		for k = 1, per do
+			i += 1
+			vitrineAnchor(part, (ix0 + ix1) / 2, iy1 - (k - 1 / 2) * share, z, i, room)
+		end
+	end
+	local pa = Instance.new("Attachment")
+	pa.Name = "Prompt"
+	pa.Position = Vector3.zero
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = PD.PromptText
+	prompt.MaxActivationDistance = PD.PromptDistance
+	prompt.RequiresLineOfSight = false
+	prompt:AddTag(PD.PromptTag)
+	prompt.Parent = pa
+	pa.Parent = west
+	return m
+end
+
 -- A planter's bamboo (Kit.LiftHall.BAMBOO), the i'th lobby piece's, on the soil at zSoil round plan (cx, cy), the
 -- soil hw across half: `culms` upright LiftHallBamboo culms `trunk` square (Kit.segment), evenly round a ring `ring`
 -- of hw out from the centre, each `height` tall less up to `vary` of it (Random, `seed` + i); on each `tufts` Foliage
@@ -1055,10 +1163,10 @@ local function bamboo(m, i, cx, cy, zSoil, hw)
 end
 
 -- The lift lobby's pieces on `level` into f: the brass lift-door architraves (locked), the benches, the console with
--- its moon jar, the planters with bamboo, the directory and the floor number with their spots (Kit.LiftHall: the jar,
--- each planter, the floor number); on the main floor also the fire stair's plate and exit sign, and the house's signs
--- outside the lobby (Circulation.signs). The call panels and displays at the doors are LiftBuild's. No restroom sign
--- and no menu at the lift portal (brief 08 item 26).
+-- its moon jar, the planters with bamboo (on the main floor the vitrine with its own glow instead), the directory and
+-- the floor number with their spots (Kit.LiftHall: the jar, each planter, the floor number); on the main floor also the
+-- fire stair's plate and exit sign, and the house's signs outside the lobby (Circulation.signs). The call panels and
+-- displays at the doors are LiftBuild's. No restroom sign and no menu at the lift portal (brief 08 item 26).
 -- at (optional): the same lobby on another floor (the ground district's G lobby, laid out as the lower floor's):
 -- { zF = its floor, plate = {ko, en} (the floor number plate's two lines) }.
 function Circulation.lobby(f, level, at)
@@ -1072,7 +1180,7 @@ function Circulation.lobby(f, level, at)
 	end
 	Kit.structural(m)
 	flush(f)
-	-- benches, the console with its moon jar, the planters: each on its plan rect with its wall sides at the
+	-- benches, the console with its moon jar, the planters, the vitrine: each on its plan rect with its wall sides at the
 	-- cladding's face (Kit.LiftHall.CLAD_D; a planter's at its lip) and its front where the rect puts it (the lift
 	-- riders' clearance)
 	local LH = Kit.LiftHall
@@ -1102,8 +1210,9 @@ function Circulation.lobby(f, level, at)
 			zJar = moonJar(m, cx, cy, zTop)
 			LH.spot(m, "LiftVaseSpot", Kit.world(cx, cy, zF + LH.MOUNT_Z))
 		elseif piece.name == "vitrine" then
-			-- the main lobby's vitrine (6c-design decision 27): its plan place only; its case is not built yet (6c1
-			-- builds it after the director's review of the plan crops)
+			-- the main lobby's vitrine (6c-design decision 27): its glow stands in for the planter's spot (the user,
+			-- brief 25 answer 5)
+			hallVitrine(m, clad(r), zF)
 		elseif piece.name == "planter" then
 			-- the planter's lip stands RECESS proud of its walls (Fitout.planter): its walls stand that far off the
 			-- cladding, so the lip meets the wainscot's face rather than sinking into it flush with its top

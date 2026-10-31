@@ -1,4 +1,4 @@
--- Offline tests for the street's looks (phases 5o and 5q): StreetLookData's 32 pedestrians and 6 shopkeepers, checked
+-- Offline tests for the street's looks (phases 5o and 5q): StreetLookData's 32 pedestrians and 7 shopkeepers, checked
 -- against what NpcLooks can wear, the house's looks (HouseLookData) and ECLIPSE's looks (ClubLookData and the
 -- experienced clubbers' ClubberLookData). Run from the repo root:
 --     luau studio/streets/tests/looks.luau
@@ -71,7 +71,7 @@ local SCALES = { "height", "width", "depth", "head", "proportion", "bodyType" }
 local GARMENT_KINDS = { Apron = true, Chain = true, ChefFront = true, Harness = true, Waistcoat = true }
 
 -- DistrictPlan.SHOPS' kinds: the enterable shops of the ground district, one shopkeeper each
-local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop" }
+local SHOP_KINDS = { "flower shop", "phone repair", "convenience store", "noodle bar", "bookshop", "tea shop", "boutique" }
 
 
 -- the 12 skin tones the club and the house use, as 0..255 channels
@@ -212,7 +212,7 @@ test("the night-out looks wear nothing daytime", function()
 	end
 end)
 
-test("there are six shopkeepers, one per shop kind, the kinds exactly DistrictPlan's six", function()
+test("there are seven shopkeepers, one per shop kind, the kinds exactly DistrictPlan's seven", function()
 	local n = 0
 	for kind, l in SHOPKEEPERS do
 		n += 1
@@ -225,7 +225,7 @@ test("there are six shopkeepers, one per shop kind, the kinds exactly DistrictPl
 	end
 end)
 
-test("the shopkeepers are three women and three men", function()
+test("the shopkeepers are four women and three men", function()
 	local women = 0
 	for _, kind in SHOP_KINDS do
 		local torso = SHOPKEEPERS[kind].body.Torso.name
@@ -234,7 +234,7 @@ test("the shopkeepers are three women and three men", function()
 			women += 1
 		end
 	end
-	eq(women, 3, "women")
+	eq(women, 4, "women")
 end)
 
 test("every look has every slot NpcLooks needs, shoes and an intent", function()

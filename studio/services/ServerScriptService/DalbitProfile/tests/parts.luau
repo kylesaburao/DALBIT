@@ -494,6 +494,46 @@ test("every cup's liquid fits inside the hollow walls round it", function()
 	end
 end)
 
+test("the display rig (Kit.Profile.Display.Rig) is the stand-in rig's sizes", function()
+	for name, size in K.Display.Rig do
+		local mine = RIG[name]
+		check(mine, "the stand-in rig has no " .. name)
+		check(size.X == mine[1].X and size.Y == mine[1].Y and size.Z == mine[1].Z, name .. ": another size")
+	end
+end)
+
+test("every wearable and flair item builds on show: anchored, still, its base at its pivot", function()
+	for _, item in Catalogue.List do
+		local kind = kindOf(item.slot)
+		if kind then
+			local m = ProfileParts.display(item.id, Kit, Catalogue)
+			check(m, item.id .. ": nothing on show")
+			local parts = m:GetChildren()
+			local built = if kind == "wear" then ProfileParts.wear(rig(), item.id, Kit, Catalogue)
+				else ProfileParts.flair(item.id, Kit, Catalogue)
+			check(#parts == #built:GetChildren(), item.id .. ": not the worn item's parts")
+			local pivot = m.WorldPivot.p
+			local lo, hi = math.huge, -math.huge
+			local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+			for _, p in parts do
+				check(p.Anchored == true and p.CanCollide == false and p.CanQuery == false and p.CanTouch == false,
+					item.id .. "." .. p.Name .. ": not still")
+				check(sizeOk(p), item.id .. "." .. p.Name .. ": a bad size")
+				for _, c in corners(p) do
+					lo, hi = math.min(lo, c.Y), math.max(hi, c.Y)
+					x0, x1, z0, z1 = math.min(x0, c.X), math.max(x1, c.X), math.min(z0, c.Z), math.max(z1, c.Z)
+				end
+			end
+			check(lo >= pivot.Y - EPS, item.id .. ": below its base by " .. (pivot.Y - lo))
+			check(hi > pivot.Y, item.id .. ": nothing over its base")
+			check(pivot.X >= x0 - EPS and pivot.X <= x1 + EPS and pivot.Z >= z0 - EPS and pivot.Z <= z1 + EPS,
+				item.id .. ": its base outside its footprint")
+		end
+	end
+	check(ProfileParts.display("title_vip", Kit, Catalogue) == nil, "a title on show")
+	check(ProfileParts.display("move_tutting", Kit, Catalogue) == nil, "a dance on show")
+end)
+
 test("no item without parts builds, and a missing rig part builds nothing", function()
 	check(ProfileParts.wear(rig(), "title_vip", Kit, Catalogue) == nil, "a title built")
 	check(ProfileParts.flair("pin_brass_moon", Kit, Catalogue) == nil, "a pin built as flair")
