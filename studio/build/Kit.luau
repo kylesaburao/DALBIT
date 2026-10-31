@@ -268,13 +268,14 @@ Kit.Display = {
 	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
 	                                      -- arrow's glide
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
-	-- bottom of the column), DANCE (only in ECLIPSE), STAFF (staff only), the emote wheel, the photo mode. They stack
+	-- bottom of the column), DANCE (only in ECLIPSE), STAFF (staff only), the emote wheel, the photo mode, EVENTS (the
+	-- user: at the top). They stack
 	-- upward in ButtonSize + ButtonGap steps (the spacing system's) from one step under the right edge's middle,
 	-- so in ECLIPSE the gear stands under DANCE and DANCE at the middle; a disc the player lacks or that is hidden
 	-- takes no place, so elsewhere the gear keeps that lowest spot and the rest close up over it. On a screen too short
 	-- for them under ScreenMargin they continue in a second column further in, from its top down.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
-	EdgeButtons = "Settings,Dance,Staff,Emote,Photo",
+	EdgeButtons = "Settings,Dance,Staff,Emote,Photo,Events",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -6716,5 +6717,92 @@ Kit.Loading = {
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
 Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
+
+-- The EVENTS dialog (phase 5q, brief 18 §5 item 19; README section 30; studio/player/client/EventsHud.client.luau),
+-- for every player: the EVENTS disc on the right edge (Kit.Display.EdgeButtons' Events, the top of the column, placed
+-- by EdgeSlot) opens one black-glass panel in the lift HUD's look beside it, every text through HudText: EVENT (on or
+-- off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights on this server's own
+-- night count, from TONIGHT) and SERVER (the players here, the in-game time, the weather, the crowd level). The disc
+-- again or the panel's CLOSE key closes it. While an event is on the disc's ring is lit (RingLit) and breathes: its
+-- transparency eases from 0 to PulseDepth and back over PulsePeriod (a sine, so it never flickers); steady lit with
+-- the player's reduce motion on, and while the panel is open; at rest (Ring at RingTransparency) otherwise.
+-- It reads only what the server already publishes: SkySync's night count (EventNights' CountAttribute and
+-- DarkAttribute), Event and EventLocked (true: the event night's own, automatic event; Event alone: a staff event), its
+-- rain (RainLevel), Lighting.ClockTime (SkyCycle sets it) and the crowd level's attribute. ServerScriptService.DalbitPlayer.Events publishes this table on
+-- ReplicatedStorage.DalbitPlayer.Events (a Configuration, one attribute per entry). The pure text and schedule rules
+-- are ReplicatedStorage.DalbitPlayer.EventsRules (offline tests studio/player/tests/events.luau).
+Kit.Events = {
+	EdgeSelf = "Events",            -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "EVENTS",          -- the edge disc's word
+	Title = "EVENTS",               -- the panel's first heading
+	CloseText = "CLOSE",            -- the key at the title's right that closes it
+	-- EVENT: its heading names the state on its right; while on, who started it and when it ends
+	EventHeading = "EVENT",
+	On = "ON",
+	Off = "OFF",
+	SourceLabel = "STARTED BY",
+	Automatic = "AUTOMATIC",        -- the event night's own (SkySync's EventLocked)
+	Staff = "STAFF",                -- a staff event (Event without the lock)
+	EndsAutomatic = "ENDS AT DAWN", -- the event night's own ends at its dawn (Kit.Atmosphere.Night's `to`)
+	EndsStaff = "UNTIL STAFF END IT", -- a staff event runs until staff end it, past dawn
+	-- SCHEDULE: its heading names the cadence on its right; one row per event night, its number and when
+	ScheduleHeading = "SCHEDULE",
+	Every = "EVERY %d NIGHTS",      -- string.format with Cadence
+	NightNumber = "NIGHT %d",       -- string.format with the night's number on this server's count
+	Tonight = "TONIGHT",            -- the night under way while dark, the next one by day
+	Tomorrow = "TOMORROW",          -- the night after it
+	InNights = "IN %d NIGHTS",      -- string.format with how many nights after tonight's
+	ScheduleCount = 3,              -- the event nights listed: nine nights ahead at every third (three hours)
+	-- SERVER
+	ServerHeading = "SERVER",
+	PlayersLabel = "PLAYERS",
+	TimeLabel = "TIME",
+	WeatherLabel = "WEATHER",
+	CrowdLabel = "CROWD",
+	PlayersFormat = "%d",           -- string.format with the players in this server
+	ClockFormat = "%02d:%02d",      -- string.format with the hour and the minute of Lighting.ClockTime
+	Clear = "CLEAR",
+	Rain = "RAIN",
+	RainAbove = 0,                  -- RAIN while the rain level (RainLevel, 0..1) is over this: any shower falling,
+	                                -- fading in or out
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid)
+	PanelWidth = 60 * Kit.Display.Unit, -- the settings panel's width, so the two read as one family; holds every
+	                                -- label beside its value at LabelTextSize
+	Refresh = 0.5,                  -- seconds between the open panel's updates: the clock's minute turns about every
+	                                -- 0.83 s (a day in 20 minutes), so it is never more than this late
+	-- the disc's breath while an event is on
+	PulsePeriod = 3,                -- seconds of one breath, lit to dim and back: slow, never a blink
+	PulseDepth = 0.35,              -- the ring's transparency at the dim end: still clearly lit beside a ring at rest
+	                                -- (Kit.Display.RingTransparency)
+}
+do
+	local V, A, EN = Kit.Events, Kit.Atmosphere, Kit.Atmosphere.EventNights
+	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
+	Kit.displaySpacing(V)
+	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Events: no edge disc " .. V.EdgeSelf)
+	assert(V.PulseDepth > 0 and V.PulseDepth < Kit.Display.RingTransparency,
+		"Kit.Events.PulseDepth: not between lit and a ring at rest")
+	-- the event nights' cadence, and SkySync's night count as the server publishes it (Kit.Atmosphere.EventNights):
+	-- the nights the sky has entered and whether it is dark
+	V.Cadence = EN.Cadence
+	V.CountAttribute, V.DarkAttribute = EN.CountAttribute, EN.DarkAttribute
+	-- the event's state on SkySync (Kit.Atmosphere.Attributes): on, and locked (the event night's own)
+	V.EventAttribute, V.LockAttribute = "Event", EN.LockAttribute
+	for _, name in { V.EventAttribute, V.LockAttribute } do
+		assert(A.Attributes[name], "Kit.Events: SkySync has no attribute " .. name)
+	end
+	-- the crowd level (Kit.Npc.Crowd): its Configuration and attribute, its levels, and what missing reads as
+	local C = Kit.Npc.Crowd
+	V.CrowdFolder, V.CrowdName, V.CrowdAttribute, V.CrowdDefault = C.folder, C.name, C.attribute, C.default
+	V.CrowdLevels = A.Panel.CrowdLevels
+	-- the discs under it that not everyone has (EdgeSlot), as photo mode's
+	V.StaffAttribute = A.Staff.attribute
+	V.EdgeStaff = A.Panel.EdgeName
+	V.EdgeDance = Kit.ClubLife.Client.EdgeName
+	V.DanceShown = Kit.ClubLife.Client.ShownAttribute
+	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
+	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+end
 
 return Kit
