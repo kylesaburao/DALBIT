@@ -65,3 +65,19 @@ Answers after the build (2026-10-31, on builder3's 77272eef and its captures in 
    the longest floor name (하늘정원 SKY GARDEN), and the number stays the largest. Offline: a
    layout test that fails any overlap or any gap under the base unit, for every floor and car;
    one capture each of the longest name and of 151.
+10. The LED when the car is already there (the user, 2026-10-31, a bug: "the indicator stating
+    which elevator to use does not appear, if the elevator to use is already at the floor").
+    Every call that gets a car shows it on the call LED (▲ 3), including a call answered at once
+    by a car already standing at that floor. The LED stays lit while that car's doors are open
+    for the call and clears when they start to close. The same rule applies to the car's door
+    display pulse. Offline test: a call at a floor where a car is idle shows its number.
+11. Riders are aboard before the doors open (the user, 2026-10-31, a bug: "NPC should ALREADY be in
+    the elevator BEFORE the door open[s]. There is a bug where the door starts opening first, then
+    they pop-in existence"). On an arrival, every rider (NPC, and players too) is placed inside the
+    car, standing and facing the doors, before the doors start to open. That covers the teleport
+    landing, any streaming or spawn of the NPC body, and its animation settling. The doors open
+    only once every rider for that floor is in place, with a short named Kit hold as the margin.
+    This holds for the passenger banks and the service car (builder3's rider tickets and
+    builder2's ride-along servers). Agree the NPC side with builder5 (Life's lift legs) and
+    builder2 (servers). Offline: an ordering test that the open comes after the place. One
+    capture taken the instant the doors begin to open, with riders already inside.
