@@ -8,11 +8,14 @@
 --     labels (item 34, the user: on all the time it "looks like a bug"): it fades in with the first-sit label, the
 --     switch note and a return to the place after being away, holds LabelHold and fades out (the label's Kit fades);
 --     never on while the player simply sits;
---   the switch card (item 29): sitting in another chair of the table that holds no other diner's place shows, at the
---     bottom centre (CardBottom up), SWITCH TO SEAT 5? with SWITCH and KEEP SEAT 3. SWITCH asks the server to move the
+--   the switch card (items 29 and 38): sitting in another chair of the table that holds no other diner's place shows,
+--     at the bottom centre (CardBottom up), SWITCH TO SEAT 5? with SWITCH and KEEP SEAT 3; settling in a seat at
+--     another table (the server's offer on Dine: OfferRef, OfferSeat, OfferTable, OfferJoin) shows SWITCH TO TABLE 14,
+--     SEAT 2? at an empty table or JOIN TABLE 14, SEAT 2? where others sit, with KEEP TABLE 12, SEAT 3. SWITCH asks the server to move the
 --     place there (Remotes.<Remote>, ("switch", seat)); KEEP, or CardTimeout with no choice, leaves it and shows the
 --     note. Leaving the chair closes the card;
---   the switch note: the label reading YOUR PLACE IS SEAT 3 (SwitchFormat) over the chair's place, as the place's
+--   the switch note: the label reading YOUR PLACE IS TABLE 12, SEAT 3 (NoteTableFormat; SwitchFormat at a table with no
+--     number) over the chair's place (at another table, its OfferMat), as the place's
 --     line shows (the lit place); straight away in a chair where another diner's place is;
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
 --     over the top of their place's chair, above its back (the chair's far side from the grill);
@@ -124,10 +127,9 @@ local function dropLabel()
 		label = nil
 	end
 end
--- the label `text` over the near edge of the mat of `entry`'s seat; fades in, holds, fades out
-local function showLabel(entry: ObjectValue?, text: string)
+-- the label `text` over the near edge of a mat (its centre and size); fades in, holds, fades out
+local function showLabelAt(mat: any, size: any, text: string)
 	dropLabel()
-	local mat, size = entry and entry:GetAttribute(P.MatAttribute), entry and entry:GetAttribute(P.MatSizeAttribute)
 	if typeof(mat) ~= "CFrame" or typeof(size) ~= "Vector3" then
 		return
 	end
@@ -154,6 +156,11 @@ local function showLabel(entry: ObjectValue?, text: string)
 			end
 		end)
 	end)
+end
+
+-- the label over the mat of `entry`'s seat (a seat of the place's table)
+local function showLabel(entry: ObjectValue?, text: string)
+	showLabelAt(entry and entry:GetAttribute(P.MatAttribute), entry and entry:GetAttribute(P.MatSizeAttribute), text)
 end
 
 -- ---------------------------------------------------------------- the lit place
@@ -338,13 +345,33 @@ local function closeCard()
 	open = nil
 	card.Visible = false
 end
--- the note over the chair's place, and the place's line with it
-local function keepNote(chair: Instance)
+-- the place's table and seat in a format: "%s ... %d" with its table's name, else the seat-only one
+local function placeWords(withName: string, seatOnly: string): string?
 	local n = dine and dine:GetAttribute(P.SeatAttribute)
-	if n then
-		showLabel(entryOf(chair), string.format(P.SwitchFormat, n))
-		glow()
+	if not n then
+		return nil
 	end
+	local name = dine:GetAttribute(P.TableAttribute)
+	return if type(name) == "string" and name ~= "" then string.format(withName, name, n) else string.format(seatOnly, n)
+end
+-- the offer's seat at another table (item 38), while the player sits on it
+local function offerSeat(): Instance?
+	local ref = dine and dine:FindFirstChild(P.OfferRef)
+	return ref and (ref :: ObjectValue).Value
+end
+-- the note over the chair's place (YOUR PLACE IS TABLE 12, SEAT 3), and the place's line with it
+local function keepNote(chair: Instance)
+	local words = placeWords(P.NoteTableFormat, P.SwitchFormat)
+	if not words then
+		return
+	end
+	local entry = entryOf(chair)
+	if entry then
+		showLabel(entry, words)
+	elseif dine and chair == offerSeat() then
+		showLabelAt(dine:GetAttribute(P.OfferMatAttribute), dine:GetAttribute(P.OfferMatSizeAttribute), words)
+	end
+	glow()
 end
 local function keep()
 	local o = open
@@ -353,12 +380,10 @@ local function keep()
 		keepNote(o.seat)
 	end
 end
-local function openCard(chair: Instance, to: number, from: number)
+local function openCard(chair: Instance, words: string, keepWords: string)
 	epoch += 1
 	local mine = { seat = chair, epoch = epoch }
 	open = mine
-	local words = string.format(P.AskFormat, to)
-	local keepWords = string.format(P.KeepFormat, from)
 	HudText.text(ask, words)
 	HudText.text(switchChip, P.SwitchText)
 	HudText.text(keepChip, keepWords)
@@ -501,8 +526,26 @@ local function onChair()
 	if entry:GetAttribute(P.HeldAttribute) then
 		keepNote(chair) -- another diner's place is there: theirs stays, and the note says where
 	else
-		openCard(chair, n, from)
+		openCard(chair, string.format(P.AskFormat, n), string.format(P.KeepFormat, from))
 	end
+end
+-- a seat at another table (item 38): the server's offer, once they have settled in it
+local function onOffer()
+	local chair = offerSeat()
+	local n = dine and dine:GetAttribute(P.OfferSeatAttribute)
+	if not (chair and n and seatPart() == chair) or (open and open.seat == chair) then
+		return
+	end
+	if dine:GetAttribute(P.OfferHeldAttribute) then
+		keepNote(chair)
+		return
+	end
+	local name = dine:GetAttribute(P.OfferTableAttribute)
+	local named = type(name) == "string" and name ~= ""
+	local words = if dine:GetAttribute(P.OfferJoinAttribute)
+		then (if named then string.format(P.JoinFormat, name, n) else string.format(P.JoinSeatFormat, n))
+		else (if named then string.format(P.AskTableFormat, name, n) else string.format(P.AskFormat, n))
+	openCard(chair, words, placeWords(P.KeepTableFormat, P.KeepFormat) or "")
 end
 
 local function setDine(d: Instance?)
@@ -518,6 +561,8 @@ local function setDine(d: Instance?)
 	dine.AttributeChanged:Connect(function(name)
 		if name == P.SeatAttribute or name == P.KeyAttribute then
 			onPlace()
+		elseif name == P.OfferSeatAttribute then
+			onOffer()
 		elseif name == P.AwayAttribute then
 			drawDisc()
 			-- back in their own chair after being away: the place's line shows again, once

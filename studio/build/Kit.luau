@@ -7446,6 +7446,9 @@ end
 -- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+-- each way's word on its call prompt (the prompt's ObjectText), in capitals as every prompt's words (the user, brief 22
+-- item 39); Ways stays the key in names and attributes
+Kit.Lifts.WayWords = { [1] = "UP", [-1] = "DOWN" }
 Kit.Lifts.HallsName = "Halls"
 Kit.Lifts.CallLedTag = "LiftCallLed"
 -- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
@@ -9047,6 +9050,13 @@ Kit.Seats = {
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+-- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
+-- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
+-- a rebuild
+Kit.SwingDoors = {
+	ActionText = "OPEN",
+	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
+}
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
@@ -9854,13 +9864,24 @@ Kit.Food = {
 		MatAttribute = "Mat",       -- a CFrame: the mat's centre on the top, X along the diner's right, -Z toward the grill
 		MatSizeAttribute = "MatSize", -- a Vector3: X across the place, Z along it
 		HeldAttribute = "Held",
+		-- the offer (item 38): sitting at another table while their place holds, Dine carries the ObjectValue OfferRef
+		-- (that seat) and OfferTable (its table's name, "" with no number), OfferJoin (others sit there), OfferHeld
+		-- (another diner's place is on that seat), OfferMat and OfferMatSize (that seat's mat), then OfferSeat (its number)
+		OfferRef = "Offer",
+		OfferTableAttribute = "OfferTable",
+		OfferSeatAttribute = "OfferSeat",
+		OfferJoinAttribute = "OfferJoin",
+		OfferHeldAttribute = "OfferHeld",
+		OfferMatAttribute = "OfferMat",
+		OfferMatSizeAttribute = "OfferMatSize",
 		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
 		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
 		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
 		-- cool-white type, one row, over the near edge of the place, facing the camera
 		LabelFormat = "%s | SEAT %d",      -- the table's name and the seat's number, on first sitting
 		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
-		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP
+		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
+		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
 		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
 		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
 		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
@@ -9881,9 +9902,13 @@ Kit.Food = {
 		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
 		-- height, just above a phone's jump button
 		CardBottom = Kit.Display.ScreenMargin + Kit.Display.ButtonSize,
-		AskFormat = "SWITCH TO SEAT %d?",
+		AskFormat = "SWITCH TO SEAT %d?",            -- another seat at their own table
+		AskTableFormat = "SWITCH TO %s, SEAT %d?",   -- a seat at an empty table (item 38)
+		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
+		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
 		SwitchText = "SWITCH",
-		KeepFormat = "KEEP SEAT %d",
+		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
+		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
 		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules

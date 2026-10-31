@@ -7,7 +7,9 @@ script that makes the prompt reads them. This fails on:
   - a Kit key ending in ActionText, ObjectText or PromptText whose string is not upper case;
   - outside Kit, an ActionText or ObjectText set to a string literal that is not upper case.
 A site whose owner is changing it is in PENDING (path -> the owner and what is to change): its findings print as
-PENDING and don't fail; it comes off the list the moment its change lands. Run from the repo root:
+PENDING and don't fail; it comes off the list the moment its change lands. A site in COVERED (path -> the script that
+sets its words from Kit at run start, so the built literal never shows) prints as COVERED and doesn't fail while that
+script exists. Run from the repo root:
     python3 studio/gates/tests/prompt_text_test.py
 """
 import glob
@@ -20,12 +22,15 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 KIT = os.path.join("studio", "build", "Kit.luau")
 # Sites outside this branch's owner's files, each passed to its owner (brief 22 item 39).
 PENDING = {
-    os.path.join("studio", "build", "Build", "Walls.luau"): "the door's ActionText literal",
-    os.path.join("studio", "lifts", "LiftBuild.luau"): "ObjectText from Kit.Lifts.Ways (Up, Down: also attribute names)",
 }
 
 KIT_WORD = re.compile(r'\b(\w*(?:ActionText|ObjectText|PromptText))\s*=\s*"([^"]*)"')
 LITERAL = re.compile(r'\.(ActionText|ObjectText)\s*=\s*"([^"]*)"')
+# Build sites whose live words a served script sets at run start, without a rebuild (the director, item 39)
+COVERED = {
+    os.path.join("studio", "build", "Build", "Walls.luau"):
+        os.path.join("studio", "services", "ServerScriptService", "DoorWords.server.luau"),
+}
 WAYS = re.compile(r"\.ObjectText\s*=\s*L\.Ways\[")
 
 
@@ -50,7 +55,7 @@ def code_of(line):
 
 def main():
     os.chdir(REPO)
-    failures, pending, words = [], [], 0
+    failures, pending, covered, words = [], [], [], 0
     with open(KIT, encoding="utf-8") as f:
         for n, line in enumerate(f, 1):
             for key, text in KIT_WORD.findall(code_of(line)):
@@ -69,15 +74,19 @@ def main():
                     found.append("ObjectText = L.Ways[...] (Kit.Lifts.Ways' mixed-case way names)")
                 for what in found:
                     entry = f"{path}:{n}: {what}"
-                    if path in PENDING:
+                    if path in COVERED and os.path.exists(COVERED[path]):
+                        covered.append(f"{entry} [set at run start by {COVERED[path]}]")
+                    elif path in PENDING:
                         pending.append(f"{entry} [{PENDING[path]}]")
                     else:
                         failures.append(entry)
     for p in pending:
         print("PENDING " + p)
+    for c in covered:
+        print("COVERED " + c)
     for f in failures:
         print("FAIL    " + f)
-    print(f"{words} Kit prompt words, {len(paths)} files checked, {len(pending)} pending, {len(failures)} failures")
+    print(f"{words} Kit prompt words, {len(paths)} files checked, {len(pending)} pending, {len(covered)} covered, {len(failures)} failures")
     if failures:
         sys.exit(1)
     print("ALL PASS")
