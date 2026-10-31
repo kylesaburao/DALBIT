@@ -1,11 +1,13 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
--- EVENT requests and /music's words) and the values Kit publishes for them (Kit.Sound.Staff and Party,
--- Kit.Atmosphere.Event, Banner and the Panel's tool entries). Plan.luau and Kit.luau are passed in as source text and
--- loaded in a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
+-- EVENT requests and /music's words) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
+-- entries). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- studio/lifts/tests/hud.luau's). Run from the repo root:
 --     luau studio/sky/tests/staff.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
+local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
 assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
@@ -67,6 +69,10 @@ local function eq(actual, expected, what: string)
 		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
 	end
 end
+
+-- the ECLIPSE mix's draws (studio/sound/Shuffle.luau, on Kit's lists and share): the tests' own seed, count and
+-- tolerance on the share of plays
+local MIX_SEED, MIX_DRAWS, MIX_TOLERANCE = 18, 20000, 0.02
 
 -- ---------------------------------------------------------------- the rules, on the tests' own values
 local ZONES = { "Dj", "Hwa", "Eclipse" }
@@ -167,9 +173,11 @@ test("Kit: the staff zones are the hall, HWA and ECLIPSE, each labelled", functi
 	eq(Kit.Atmosphere.Panel.MusicPick, S.verbs.pick, "the pick verb published")
 end)
 
-test("Kit: the party lists (ECLIPSE's three, the hall's falling back to them)", function()
+test("Kit: the party lists (ECLIPSE's hard set, the hall's two), each pickable", function()
 	local P = Kit.Sound.Party
-	eq(table.concat(P.Eclipse, ","), "EclipseDarkTechno,EclipseDarkHouse,EclipseTechnoPulse", "ECLIPSE (brief 18 §5 item 1)")
+	eq(table.concat(P.Eclipse, ","),
+		"EclipseIndustrialHeartbeat,EclipseGravityPulse,EclipseDarkMatter,EclipseAcidWasteland,EclipseHardstyle",
+		"ECLIPSE (brief 18 §5 item 9)")
 	assert(#P.Dj > 0, "the hall's party list is empty")
 	for zone, list in P do
 		assert(table.find(Kit.Sound.Staff.zones, zone), zone .. ": a party zone the staff can't control")
@@ -177,9 +185,63 @@ test("Kit: the party lists (ECLIPSE's three, the hall's falling back to them)", 
 			assert(Kit.Atmosphere.Panel.TrackTitles[key], zone .. ": " .. key .. " has no pick title")
 		end
 	end
-	for _, key in P.Eclipse do
-		assert(Kit.ClubLife.Cues[key] and Kit.ClubLife.Cues[key] ~= "", key .. ": an ECLIPSE party track with no cue map")
+	-- every track ECLIPSE plays publishes its cue map, empty until mapped (the rig's loudness detector meanwhile;
+	-- docs/ops/adding-music.md): an unmapped track is the fallback, not a failure (the cues gate warns)
+	for _, list in { Kit.Sound.Playlists.Eclipse, P.Eclipse } do
+		for _, key in list do
+			eq(Kit.ClubLife.Client["CueMap_" .. key], Kit.ClubLife.Cues[key] or "", key .. "'s published cue map")
+		end
 	end
+end)
+
+test("Kit: ECLIPSE's normal night mixes its hard set in at its share of the plays, never two running", function()
+	local share, hard = Kit.Sound.PartyShare.Eclipse, Kit.Sound.Party.Eclipse
+	assert(share, "ECLIPSE has no party share")
+	local rotation = Kit.Sound.Rotation.Eclipse
+	eq(#rotation, #Kit.Sound.Playlists.Eclipse + #hard, "the normal list: the club set and the hard set")
+	for _, key in hard do
+		assert(table.find(rotation, key), key .. ": not on the normal list, so not pickable there")
+	end
+	for _, zone in Kit.Sound.Staff.zones do
+		if not Kit.Sound.PartyShare[zone] then
+			eq(table.concat(Kit.Sound.Rotation[zone], ","), table.concat(Kit.Sound.Playlists[zone], ","),
+				zone .. ": a normal list with no share")
+		end
+	end
+	math.randomseed(MIX_SEED)
+	local function draws(list, last)
+		local bags, keys = Shuffle.bags(), {}
+		for i = 1, MIX_DRAWS do
+			last = Shuffle.draw(list, hard, share, last, bags, math.random)
+			keys[i] = last
+		end
+		return keys
+	end
+	local function mixed(list, last, what)
+		local keys, n = draws(list, last), 0
+		for i, key in keys do
+			if table.find(hard, key) then
+				n += 1
+				assert(not table.find(hard, keys[i - 1] or last or ""), what .. ": two hard tracks running at draw " .. i)
+			end
+		end
+		assert(math.abs(n / MIX_DRAWS - share) <= MIX_TOLERANCE,
+			string.format("%s: hard plays %.4f, the share %.2f", what, n / MIX_DRAWS, share))
+		return keys[#keys]
+	end
+	local last = mixed(rotation, nil, "the normal night")
+	-- the event mode on (StaffRules.event puts Kit.Sound.Party in force): the hard set alone; off: the normal list back
+	local E = Kit.Atmosphere.Event
+	local on, kept = StaffRules.event(true, { sky = E.sky, crowd = E.crowd, lists = { Eclipse = rotation }, club = false },
+		nil, E, Kit.Sound.Party)
+	assert(on and kept, "the event didn't turn on")
+	local keys = draws(on.lists.Eclipse, last)
+	for i, key in keys do
+		assert(table.find(hard, key), "a club track in the event mode at draw " .. i .. ": " .. key)
+	end
+	local off = StaffRules.event(false, on, kept, E, Kit.Sound.Party)
+	assert(off, "the event didn't turn off")
+	mixed(off.lists.Eclipse, keys[#keys], "after the event")
 end)
 
 test("Kit: every pick title is short English, no middle dot", function()
