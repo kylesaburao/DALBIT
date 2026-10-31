@@ -1040,7 +1040,8 @@ end
 --   the LiftHallFloor top over all of q (LEDGE_T thick, its top at VITRINE_Z0: the case's floor) casts a shadow line;
 -- - the case on the top, plumb over the plinth's faces, up to VITRINE_Z1: brass posts VITRINE_FRAME square at its open
 --   corner and where each open side meets a wall; brass rails as square along the open sides' foot and head between
---   the posts (each member's ends on its neighbours' faces); VITRINE_GLASS glass in the frame's middle plane inside
+--   the posts (each member's ends on its neighbours' faces); VITRINE_GLASS glass (Kit.Profile.Display's CaseGlass, so
+--   the items' own glass and crystal show through it) in the frame's middle plane inside
 --   each side's frame; a LiftHallBacking lining VITRINE_LINING thick on each wall side (the north one dying into the
 --   east one); a walnut cap VITRINE_CAP_H deep over it all, and under the cap, inside the frame's head, a LiftHallGlow
 --   diffuser DIFFUSER_T deep with the LiftVitrineGlow light shining down;
@@ -1049,8 +1050,8 @@ end
 --   a level, each centred on its share of the level's length and on its depth, its room that share, the depth and the
 --   clear height over the level. Index 1 is the top level's north (the left as seen from the lobby), then along the
 --   level and down;
--- - a ProximityPrompt (Kit.Profile.Display's SHOP prompt, styled as LiftBuild's call prompts) in an Attachment at the
---   west glass's centre.
+-- - a ProximityPrompt (Kit.Profile.Display's SHOP prompt, its ObjectText FeaturedText, styled as LiftBuild's call
+--   prompts) in an Attachment at the west glass's centre.
 -- Lobby furniture: unlocked; the diffuser decor. Returns the model.
 local function hallVitrine(m, q, zF)
 	local LH, PD = Kit.LiftHall, Kit.Profile.Display
@@ -1074,8 +1075,9 @@ local function hallVitrine(m, q, zF)
 	end
 	-- the glass inside each side's frame, in its middle plane
 	local g0, g1 = (fw - LH.VITRINE_GLASS) / 2, (fw + LH.VITRINE_GLASS) / 2
-	local west = Kit.box(m, "VitrineGlass", x0 + g0, y0 + fw, zFloor + fw, x0 + g1, y1 - fw, zCap - fw, P.Glass)
-	Kit.box(m, "VitrineGlass", x0 + fw, y0 + g0, zFloor + fw, x1 - fw, y0 + g1, zCap - fw, P.Glass)
+	local glass = PD.Finish.CaseGlass
+	local west = Kit.box(m, "VitrineGlass", x0 + g0, y0 + fw, zFloor + fw, x0 + g1, y1 - fw, zCap - fw, glass)
+	Kit.box(m, "VitrineGlass", x0 + fw, y0 + g0, zFloor + fw, x1 - fw, y0 + g1, zCap - fw, glass)
 	-- the linings on the wall sides, from the posts' inside faces
 	Kit.box(m, "VitrineLining", x1 - lin, y0 + fw, zFloor, x1, y1, zCap, F.LiftHallBacking)
 	Kit.box(m, "VitrineLining", x0 + fw, y1 - lin, zFloor, x1 - lin, y1, zCap, F.LiftHallBacking)
@@ -1112,6 +1114,7 @@ local function hallVitrine(m, q, zF)
 	pa.Position = Vector3.zero
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = PD.PromptText
+	prompt.ObjectText = PD.FeaturedText
 	prompt.MaxActivationDistance = PD.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt:AddTag(PD.PromptTag)

@@ -15,18 +15,20 @@
 -- floors' numbers: G counts as GroundN and shows G; LiftGui.floor puts the display's FloorUnit after a numeral), its
 -- direction arrow (LiftGui's triangle: gliding the way the car goes and fading in and out while it rides, LiftGui.glide
 -- on the shared clock; still and full otherwise, or while the player has reduce motion on), and the Korean and English
--- names of that floor (the destination's during a ride) on one line below. A landing display (LiftFloor) whose car is
--- the one assigned to a hall call at its floor (its Halls, read in ReplicatedStorage.DalbitLifts' Halls) pulses its
--- car's number while the car comes (LiftGui.pulse; steady with reduce motion on). While its car's doors are in a
--- Kit.Lifts.InvertStates state (opening or open, waiting for passengers), a landing display whose car stands at its
--- floor, and the car's own, fade over Kit.Display.InvertFade (on the clock) to the inverted look: the Field solid
--- InvertField, the words, the rule and the arrow InvertInk; back to black glass and Led as the doors start to close.
+-- names of that floor (the destination's during a ride) after it on the same baseline (one row, laid out by
+-- LiftBuild). A landing display (LiftFloor) whose car is the one assigned to a hall call at its floor (its Halls, read
+-- in ReplicatedStorage.DalbitLifts' Halls) pulses its car's number while the car comes (LiftGui.pulse; steady with
+-- reduce motion on). While its car's doors are in a Kit.Lifts.InvertStates state (opening or open, waiting for
+-- passengers), a landing display whose car stands at its floor, and the car's own, fade over Kit.Display.InvertFade
+-- (on the clock) to the inverted look: the Field solid InvertField, the words, the rule and the arrow InvertInk; back
+-- to black glass and Led as the doors start to close.
 -- The arrow fades and the number pulses by colour, toward the screen's field (its part's colour, or InvertField), as
 -- the arrow's frames overlap. The displays are SurfaceGuis, not screen UI: their own font and colours, their lines
 -- marked "3D display" for the screen-text check (studio/gates/tests/screen_text_test.py).
 -- Call LEDs. Every LED window tagged Config's CallLedTag (over each call panel's buttons) shows, for each of its rows
 -- (a way, its Hall the Halls attribute of that way's call there), while that call is lit: its arrow, and the assigned
--- car's number (that car state's Number) once one is assigned; dark while it is not lit. Both ways show when both are
+-- car's number (that car state's Number) once one is assigned, the two centred across for that number (the row's
+-- LiftGui.ledAt places); dark while it is not lit. Both ways show when both are
 -- lit; the server clears a call as its car opens there.
 -- Held strips. Every member tagged HeldTag (round each landing door and each car's) pulses from HeldOff to HeldLit
 -- and back every HeldPulse seconds (a cosine, on the shared clock, so every strip of a car throbs together) while its
@@ -180,7 +182,8 @@ if LED_TAG then
 end
 
 -- the lit hall calls (ReplicatedStorage.DalbitLifts' Halls: per bank, floor and way, the assigned car's name, "" before
--- one is assigned, absent while not lit), or nil while the server publishes none
+-- one is assigned; the car stays named while it stands open for the call, until its doors begin to close; absent
+-- otherwise), or nil while the server publishes none
 local function halls(): Instance?
 	return if HALLS then folder:FindFirstChild(HALLS) else nil
 end
@@ -266,8 +269,8 @@ local function invertOf(plate: BasePart, s: Instance): boolean
 	return INVERT_STATES[s:GetAttribute("DoorState")] == true
 end
 
--- whether landing display plate's car (state s) is the one assigned to a hall call at its floor: one of its Halls
--- names that car
+-- whether landing display plate's car (state s) is the one assigned to a hall call at its floor, or standing open for
+-- one it served there: one of its Halls names that car
 local function coming(plate: BasePart, s: Instance, lit: Instance?): boolean
 	local list = plate:GetAttribute("Halls")
 	if not (lit and list) then
@@ -358,7 +361,7 @@ local function boards(t: number, still: boolean)
 			setText(rec.number, figure)
 			setText(rec.unit, unit)
 			local ko, en = names(floor)
-			setText(rec.name, if floor then ko .. " " .. en else "")
+			setText(rec.name, if floor then LiftGui.names(ko, en) else "")
 			-- the arrow: the car's way, gliding and fading while it rides
 			local dir = s:GetAttribute("Dir") or 0
 			local offset, glow = LiftGui.glide(t, dir, s:GetAttribute("Riding") == true and not still, PERIOD, GLIDE)
@@ -385,9 +388,18 @@ local function lamps()
 			local hall = row:GetAttribute("Hall")
 			if hall then
 				local car = if lit then lit:GetAttribute(hall) else nil
-				set(row:FindFirstChild("Arrow"), "Visible", car ~= nil)
+				local arrow, number = row:FindFirstChild("Arrow"), row:FindFirstChild("Number")
+				set(arrow, "Visible", car ~= nil)
 				local s = if car and car ~= "" then cars:FindFirstChild(car) else nil
-				setText(row:FindFirstChild("Number"), if s then s:GetAttribute("Number") or "" else "")
+				local text = if s then s:GetAttribute("Number") or "" else ""
+				setText(number, text)
+				-- the line's content centred across for that number (LiftBuild's places, LiftGui.ledAt)
+				local arrowAt, numberAt = LiftGui.ledAt(text)
+				local a, n = row:GetAttribute(arrowAt), row:GetAttribute(numberAt)
+				if a and n then
+					set(arrow, "Position", UDim2.fromScale(a.X, a.Y))
+					set(number, "Position", UDim2.fromScale(n.X, n.Y))
+				end
 			end
 		end
 	end

@@ -4,12 +4,9 @@
 -- small stand-in for the Roblox instance and CFrame API (no Studio), then checks what they built: every part
 -- anchored and finite, the lock split (structure locked, nothing else), every light from Kit.Light, the parts and
 -- lights per zone, and the joints gate's audit (Kit.Joint.audit, as studio/gates/joints.luau reads the parts) over
--- each zone's parts: 0 offenders. The modules are passed as source text. Run from the repo root:
---   luau studio/gates/tests/circulation_build_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Walls.luau)" "$(cat studio/build/Build/Surfaces.luau)" \
---     "$(cat studio/build/Build/Fitout.luau)" "$(cat studio/build/Build/Furniture.luau)" \
---     "$(cat studio/build/Build/Facade.luau)" "$(cat studio/build/Build/Stair.luau)" \
---     "$(cat studio/build/Build/Circulation.luau)"
+-- each zone's parts: 0 offenders. The modules are passed as source text, in NAMES' order, by the driver (the sources
+-- outgrow a luau -a command line). Run from the repo root:
+--   python3 studio/gates/tests/circulation_build_test.py
 -- Stair.luau must carry Stair.guardRuns, and Plan GUARD_JOINT_W and GUARD_JOINT_E (both 5j-shell's); before that
 -- merge pass that branch's Stair.luau and a Plan with its two GUARD_JOINT lines added.
 -- An optional tenth argument is another Kit's source whose Kit.Joint audits the parts instead (a branch with a newer

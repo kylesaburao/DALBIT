@@ -28,8 +28,10 @@
 --     Model name), rebuilt when the slot's item changes, removed when it is cleared; built again on respawn and once
 --     the character's appearance has loaded (its body parts and their scale are final then). Cosmetic: massless, no
 --     collision. A rig part a character lacks wears nothing there.
---   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder2's Setting (equip), which places each at
---     the owner's seat through the builders registered here (ProfileParts.flair).
+--   Table flair: the equipped CHOPSTICKS, CUP, PLATE and TONGS go to builder1's Setting (equip, the set keyed by
+--     Kit.Profile.Flair's values), which writes each as the FlairId of the owner's place (the Tongs on the table's
+--     ToolRest). TableDetail builds it from that id through ProfileParts.flairs, registered by ProfileFlair: here on the
+--     server's TableDetail (a held copy), and on each client's by ProfileFlairClient.
 --   STAFF (brief 25 answer 3): a player with the sky's staff attribute (Kit.Atmosphere.Staff.attribute) may equip and
 --     use every item the shop sells without owning it (ProfileRules.usable): their view shows those equips, the save
 --     never stores them, and when the attribute goes the session's equips of items they don't own are dropped
@@ -61,7 +63,8 @@ local EN = Kit.Atmosphere.EventNights
 local folder = ReplicatedStorage:WaitForChild(C.Folder)
 local ProfileRules = require(folder:WaitForChild("ProfileRules"))
 local ProfileAreas = require(folder:WaitForChild("ProfileAreas"))
-local ProfileParts = require(script.Parent:WaitForChild("ProfileParts"))
+local ProfileParts = require(folder:WaitForChild("ProfileParts"))
+local ProfileFlair = require(folder:WaitForChild("ProfileFlair"))
 
 -- the wearable slots (a rig part to weld to) in the catalogue's order, and those worn on the head (the title stands over
 -- them)
@@ -147,7 +150,7 @@ end
 
 -- ---------------------------------------------------------------- 6b's modules, once they appear
 
-local Setting = nil -- builder2's ServerScriptService.DalbitFood.Setting: the table flair at the owner's seat
+local Setting = nil -- builder1's ServerScriptService.DalbitFood.Setting: the table flair at the owner's seat
 local Celeb = nil   -- builder4's ServerScriptService.DalbitCeleb.Celeb: a held photocard
 local sky = nil     -- ReplicatedStorage.SkySync: the night count
 
@@ -280,12 +283,11 @@ local function wear(player: Player, s, v, fresh: boolean?)
 	end
 end
 
--- the table flair Setting.equip takes ({ Chopsticks = id, ... }) and a key for it
+-- the table flair Setting.equip takes (ProfileParts.flairSet) and a key for it
 local function flairOf(v)
-	local set, parts = {}, {}
-	for slot, name in K.Flair do
-		set[name] = v.equipped[slot]
-		table.insert(parts, name .. "=" .. tostring(v.equipped[slot]))
+	local set, parts = ProfileParts.flairSet(Kit, v.equipped), {}
+	for name, id in set do
+		table.insert(parts, name .. "=" .. id)
 	end
 	table.sort(parts)
 	return set, table.concat(parts, ",")
@@ -554,7 +556,7 @@ request.OnServerEvent:Connect(function(player, action, a, b)
 		if ts and ProfileRules.gift(s.session, ts.session, a, player.DisplayName, t, R) then
 			changed(player, s)
 			changed(target, ts)
-			toast(target, string.format(K.GiftToast, string.upper(player.DisplayName)))
+			toast(target, string.format(K.GiftToast, player.DisplayName))
 		end
 	elseif action == "Equip" and type(a) == "string" and (b == nil or type(b) == "string") then
 		if ProfileRules.equip(s.session, a, b, t, R, isStaff(player)) then
@@ -647,21 +649,33 @@ local function watch(path: string, onFound: (Instance) -> ())
 	step(game:GetService(names[1]), 2)
 end
 
--- a ModuleScript's table, or nil (a module that errors is warned and left out)
+-- a ModuleScript's table, or nil: a module that errors, or lacks a function in needs, is left out with one warning
+-- (naming what it lacks) per module instance
+local unused = setmetatable({}, { __mode = "k" })
 local function module(m: Instance, needs: { string })
 	if not m:IsA("ModuleScript") then
 		return nil
 	end
 	local ok, t = pcall(require, m)
+	local why
 	if ok and type(t) == "table" then
+		local missing = {}
 		for _, fn in needs do
 			if type(t[fn]) ~= "function" then
-				return nil
+				table.insert(missing, fn)
 			end
 		end
-		return t
+		if #missing == 0 then
+			return t
+		end
+		why = "it lacks " .. table.concat(missing, ", ")
+	else
+		why = tostring(t)
 	end
-	warn("DalbitProfile: " .. m:GetFullName() .. " not used: " .. tostring(t))
+	if not unused[m] then
+		unused[m] = true
+		warn("DalbitProfile: " .. m:GetFullName() .. " not used: " .. why)
+	end
 	return nil
 end
 
@@ -748,30 +762,28 @@ watch(H.FoodBus, function(m)
 	end
 end)
 
--- The table flair's parts: Setting.flairBuilder(slot, fn) for each of Kit.Profile.Flair's slots, fn(itemId) -> Model
--- (builder1's live setting pivots it onto the house piece at the owner's place); nil for an id that is not that slot's
--- item, so the house piece stays.
-local function registerFlairBuilders(setting)
-	for slot, name in K.Flair do
-		setting.flairBuilder(name, function(id)
-			local item = Catalogue.Items[id]
-			return if item and item.slot == slot then ProfileParts.flair(id, Kit, Catalogue) else nil
-		end)
-	end
-end
-
+-- The table flair's set: Setting.equip(player, { [Kit.Profile.Flair value] = itemId }) (applyPublic), resent to each
+-- ready player when Setting appears
 watch(H.Setting, function(m)
-	local t = module(m, { "equip", "flairBuilder" })
+	local t = module(m, { "equip" })
 	if not t then
 		return
 	end
 	Setting = t
-	registerFlairBuilders(t)
 	for player, s in states do
 		if s.ready then
 			s.flairKey = nil
 			applyPublic(player, s, (viewOf(player, s)))
 		end
+	end
+end)
+
+-- The table flair's parts: the server's TableDetail builds a held copy of a place's piece (Eat), so it wears the
+-- flair as the clients' do
+watch(H.TableDetail, function(m)
+	local t = module(m, { "flair" })
+	if t then
+		ProfileFlair.register(t)
 	end
 end)
 
@@ -874,6 +886,9 @@ Players.PlayerRemoving:Connect(function(player)
 	if Setting then
 		pcall(Setting.equip, player, nil)
 	end
+	-- a shift still open ends here (decision 7: the points so far still count), before the save: the WORK server's
+	-- ClockOut for a leaving player comes after this and finds no state
+	ProfileRules.clockOut(s.session, now(), R)
 	save(player, s)
 end)
 

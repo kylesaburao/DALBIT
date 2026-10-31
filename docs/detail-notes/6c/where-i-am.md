@@ -51,10 +51,11 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   `/Users/kyle/Documents/MOONLIGHT/k-bbq-roblox-6c-panel` (branch `6c-panel`): MoonHud plus MoonRules plus moon.luau,
   the toast, EVENTS folded in as the fifth tab, EdgeButtons "Settings,Staff,Dance,Emote,Moon,Photo", the edge and
   events tests, rules.md and README 29 and 30. Both branch from 80cc3ae; merge them into 6c-builder5 when they report.
-- Next: the wearables and table flair parts (Catalogue.Parts; Garments.luau's pattern from 6a-14; register
-  Setting.flairBuilder; the look-check), dimmed unbought entries in DANCE and the emote wheel opening SHOP, the
+- Next: the wearables and table flair parts (Catalogue.Parts; Garments.luau's pattern from 6a-14; the clients'
+  TableDetail.flair; the look-check), dimmed unbought entries in DANCE and the emote wheel opening SHOP, the
   boutique (district_plan.py) and the vitrine (render_plan.py), crops to the director first, then 6c1's Play run.
-- Interfaces: builder2 (b2-food 1dfc098 and later): Setting.equip, flairOf, flairBuilder; FoodBus.setGiftRule and
+- Interfaces: builder2 (b2-food 1dfc098 and later): Setting.equip, flairOf (flair built on clients via
+  TableDetail.flair); FoodBus.setGiftRule and
   gift; GiftDelivered; MealComplete; ToastDone(key, players, count, kind); StaffBus clockIn/clockOut (6c2);
   MenuData's `unlock = "Profile_UmbraFound"` for AFTER DARK. builder4 (23-builder4): Kit.Celeb.Stars ids,
   CardGranted, ToastedWith, Celeb.grant(restore), Celeb.hold(player, starId or nil).
@@ -63,30 +64,30 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   merging, and merge only after the director releases MOONLIGHT for 6c.
 - The UMBRA FOUND badge id is in Kit.Profile.UmbraBadgeId (272749317585306, the user's, 2026-10-31).
 
-## State (2026-10-31, later)
+## State (2026-10-31, latest)
 
-- 6c1 offline is complete on 6c1-builder5 (56f23c92):
-  - the profile server, the MOON panel (Kit.MoonPanel), ProfileState and the dimmed MOVE/EMOTE entries (dances
-    mixed in by style: Catalogue.Style, answer 4)
-  - wearables and flair (ProfileParts, Catalogue.Parts)
-  - the UMBRA badge id
-  - the boutique (answers 5-7: the north-south table 7.39 x 3) and the 151 vitrine, both built
-  - Displays (the featured six by UTC day)
-  - origin/main merged at fed3f821
-  Next: 6c1's Studio run, which needs a test place. It deletes EventsHud, so moving a served checkout needs the
-  director's restart. Ask the director. Then DECISIONS and the merge after the MOONLIGHT release.
-- Brief 24: origin/24-spots holds items 3-7 and main. The first Play run (e6bb7f22) didn't pass:
-  - the plinth-3 stills
-  - street stuck 41
-  - sidestepRefused at 10x sidesteps
-  - waiters nose-to-wall at the 150 hall's directory sign
-  The steering-core subagent is fixing these in the 24-spots worktree and merging main (builder3's assignedCar,
-  77272eef). Then a second Play run (watch a far-car regather), its captures to the director, and the merge to main.
-- 6c2 split (the director, brief 29, e5a3757e): party seating and private-room booking (decisions 32-33) are builder1's.
-  The rest of 6c2 stays mine. builder1 will ask me for one hook: a party's TABLE FOR N request shown on the player
-  host's tablet while a host is on shift.
-- Brief 24 items 3-8: merged to main at 43039c6e (DECISIONS 24-3 to 24-8). A follow-up after 6c1: house guests can't
-  leave the G lift landing for the street exit (street noPath and stuck, maybe the TestPlace5 setup).
-- 6c1: bdbd9108 (main merged) sent to the director to move TestPlace5. Next is 6c1's Studio run. TestPlace5's console
-  says DataStore access isn't allowed, so the run tests the saving-off path. Don't change place settings for it.
-
+- Brief 24: done, on main at 43039c6e, accepted by the director. Follow-ups on main: Life arrival waits for its guests
+  to enter (b51fcf32, 147ef8d2: Kit.Npc.ArriveEntryWait, ArriveLimit counts it and Lifts.SettleHold); Streets' walkTo
+  keeps on the walker's liveness, so the G-landing street warnings (stream drops) are gone (d20c6985).
+- 6c1: branch 6c-builder5 at e59d3359 (pushed as origin/6c1-builder5), with the flair wiring (server Setting.equip,
+  client TableDetail.flair), the SHOP scroll settle watch and DancePlay.loaded, and the item looks merged. All
+  offline tests pass. The director accepted both deviations and said carry on with the re-check.
+  - Running: the boutique look subagent in the 6c-shops worktree (black glass and walnut with Palette brass, mirrors,
+    lighting, readable item scale, the MOONLIGHT BOUTIQUE fascia laid out like LiftBuild.directoryLayout, the vitrine's
+    light throw and ObjectText): merged at 956d0209.
+  - TestPlace5 is at 956d0209 (the director restarted its serve after the tests/parts.luau rename crashed it; the DR
+    check is reported with no exclusions). After the director confirms the reconnect, run the re-check:
+    flair at the table, scroll units (CANVAS_PX may need scale.Scale), DeepBow first play,
+    DANCE width on a phone, the boutique capture (the director wants it before the merge), the item look-check, and
+    the Bloom A/B frames for the glowing head (report only; Lighting is frozen).
+  - MOONLIGHT turn: moonlight-turn.md (stop the serve first; one commit with four deletes: EventsHud script and meta,
+    the ProfileParts stub, builder2's FoodModels stub, builder1's SettingModels stub, rebuilt on the final head;
+    whole district built as a sibling, trial-diffed, swapped with a DalbitDistrict_Pre6c1 backup; report on any
+    _Pre5o backup before deleting it). Tell the director before the EventsHud delete; merge only after release.
+    origin/6c1-merge-prep (cff540ff) holds the EventsHud delete.
+  - Waiting on builder2: TableDetail rebuilds entries when a flair builder registers late (sha pending).
+- 6c2: worktree k-bbq-roblox-6c2, branch 6c2-builder5. Slice 1 committed (Kit.Work, WorkRules, JobRules, DeckRules
+  and 19 tests; StaffBus seams in Life; the slice 2 contract at d3834248). Slice 2 agents (work server, WORK HUD,
+  DECKS) are building there; review and commit when they report. Party seating and booking are builder1's (brief 29);
+  the HostDesk hook agreed with builder1: setPicker(fn or nil), isHost, openHost, record { id, players, party, size,
+  at } (builder1's branch 29b-builder1).

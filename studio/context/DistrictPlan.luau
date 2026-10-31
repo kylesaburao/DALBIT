@@ -1556,10 +1556,10 @@ return {
 			},
 			boutique = {
 				floor = "PolishedBlack",
-				wall = "Water",
+				wall = "Lacquer",
 				ceiling = "Black",
 				skirting = "Brass",
-				counter = "Water",
+				counter = "Lacquer",
 				stool = {"Black", "Brass"},
 				trim = "Brass",
 				till = {
@@ -1576,25 +1576,43 @@ return {
 				case = {
 					d = 1.5,
 					len = 4,
-					h = 8,
 					plinth = 2,
-					shelves = 2,
+					level = 1.5,
 					per_shelf = 2,
-					glass = "Glass",
+					glass = "CaseGlass",
 					light = "Glow",
-					why = "a wall vitrine 1.2 m long, 0.45 m deep, 2.4 m tall: a black-glass plinth 0.6 m high under a glass case in a brass frame, its items on two levels (the plinth's top and a black-glass shelf halfway up), two on each, a glow strip in the case's head",
+					why = "a wall vitrine 1.2 m long and 0.45 m deep: a black-glass plinth under a glass case in a fine brass frame, its slot's sold items two to a level on levels 0.45 m apart (the plinth's top and black-glass shelves, each with a lit strip under its front edge), a glow strip in the case's head. The tallest case (the most levels) stands on a 0.6 m plinth; the others are as much shorter and stand on taller plinths, every case centred on the tallest's middle (about eye height), so the items stand at eye level and the small sets in small cases",
+				},
+				riser = {
+					h = 0.3,
+					share = 0.6,
+					why = "each item stands on a black-glass riser 0.09 m high with a brass top, 0.6 of its place's width and depth: a jeweller's block that lifts it off the shelf",
+				},
+				items = {
+					CHOPSTICKS = 4,
+					CUP = 6,
+					TONGS = 4,
+					PLATE = 3,
+					PIN = 4,
+					NECK = 7,
+					HEAD = 5,
+					FACE = 3,
+					POCKET = 1,
+					HAND = 3,
 				},
 				wall_slots = {"PIN", "NECK", "HEAD", "FACE", "POCKET", "HAND"},
 				table_slots = {"PLATE", "CUP", "TONGS", "CHOPSTICKS"},
 				table = {
 					w = 3,
 					h = 1.4,
-					glass = "Glass",
+					top = "Walnut",
+					frame = "Lacquer",
+					pad = "CharcoalWool",
 					light = "Glow",
-					group = 3,
 					tray = 0.1,
 					inset = 0.3,
-					why = "one long, low display table 0.9 m wide at a soban's height across the room: a black-glass top on a brass frame, the four flair groups in a row on it, each on a brass tray 0.03 m thick, 0.09 m in from its share of the top, up to three items a group, lit from under its rim",
+					down = 2,
+					why = "one long, low display table 0.9 m wide at a soban's height across the room: a walnut top edged in brass on a black-lacquer frame, the four flair groups in a row on it, each on a charcoal wool pad 0.03 m thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives each the most room, the rows behind the front one on black-glass steps, lit from under its rim and by two ceiling downlights over it",
 				},
 				mirror = {
 					n = 2,
@@ -1606,13 +1624,22 @@ return {
 					gap = 2,
 					why = "full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m up, 0.6 m apart, on the left wall in front of the counter",
 				},
-				mirror_finish = "Water",
+				mirror_finish = "Mirror",
+				panel = {
+					pitch = 4,
+					why = "the black-glass walls panelled about every 1.2 m by brass reveals proud of the lining, skirting to ceiling, broken by the fittings and the wordmark",
+				},
 				sign = {
 					w = 10,
 					h = 2,
-					z = 9.5,
+					z = 8.75,
 					t = 0.2,
-					why = "a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall over the middle back vitrine, facing the shopfront",
+					why = "a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall over the middle back vitrine, facing the shopfront, under the cove",
+				},
+				fascia = {
+					drop = 2,
+					top = 0.25,
+					why = "decision 27's lit sign 달빛 MOONLIGHT BOUTIQUE on the shopfront: a light box across the front between the unit's walls, on the unit ceiling's face and over the glazing's head, its foot 0.6 m under the ceiling (the English line about 0.2 m tall) and its top 0.08 m under the plaza's edge; the blade stays",
 				},
 			},
 		},
@@ -1636,6 +1663,7 @@ return {
 			faces = {"a-"},
 			sides = {"S"},
 			slot = "PIN",
+			items = 4,
 		}, {
 			name = "vitrine",
 			frame = {27.3, 8.88, 28.8, 12.88},
@@ -1643,6 +1671,7 @@ return {
 			faces = {"a-"},
 			sides = {"S"},
 			slot = "NECK",
+			items = 7,
 		}, {
 			name = "vitrine",
 			frame = {27.3, 15.3, 28.8, 19.3},
@@ -1650,6 +1679,7 @@ return {
 			faces = {"a-"},
 			sides = {"S"},
 			slot = "HEAD",
+			items = 5,
 		}, {
 			name = "vitrine",
 			frame = {22.3, 20.3, 26.3, 21.8},
@@ -1657,6 +1687,7 @@ return {
 			faces = {"d-"},
 			sides = {"E"},
 			slot = "FACE",
+			items = 3,
 		}, {
 			name = "vitrine",
 			frame = {15.75, 20.3, 19.75, 21.8},
@@ -1664,6 +1695,7 @@ return {
 			faces = {"d-"},
 			sides = {"E"},
 			slot = "POCKET",
+			items = 1,
 		}, {
 			name = "vitrine",
 			frame = {9.2, 20.3, 13.2, 21.8},
@@ -1671,6 +1703,7 @@ return {
 			faces = {"d-"},
 			sides = {"E"},
 			slot = "HAND",
+			items = 3,
 		}, {
 			name = "mirror",
 			frame = {1.2, 3.3, 1.5, 6.3},
@@ -1694,6 +1727,7 @@ return {
 			faces = {"d-", "d+"},
 			sides = {"E", "W"},
 			slot = "PLATE",
+			items = 3,
 		}, {
 			name = "flair",
 			frame = {15.76, 7.45, 17.6, 10.45},
@@ -1701,6 +1735,7 @@ return {
 			faces = {"d-", "d+"},
 			sides = {"E", "W"},
 			slot = "CUP",
+			items = 6,
 		}, {
 			name = "flair",
 			frame = {17.6, 7.45, 19.45, 10.45},
@@ -1708,6 +1743,7 @@ return {
 			faces = {"d-", "d+"},
 			sides = {"E", "W"},
 			slot = "TONGS",
+			items = 4,
 		}, {
 			name = "flair",
 			frame = {19.45, 7.45, 21.3, 10.45},
@@ -1715,6 +1751,7 @@ return {
 			faces = {"d-", "d+"},
 			sides = {"E", "W"},
 			slot = "CHOPSTICKS",
+			items = 4,
 		}},
 		table = {
 			frame = {13.91, 7.45, 21.3, 10.45},
@@ -1778,6 +1815,7 @@ return {
 			},
 			cove_walls = {
 				bookshop = "left",
+				boutique = "back",
 			},
 			hood = "Hood",
 			backs = {

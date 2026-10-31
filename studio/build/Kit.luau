@@ -5320,6 +5320,7 @@ Kit.ClubLife = {
 	                            -- back have none (NpcWalk.approaches): out to a bench's open end
 	StandDirs = 16,             -- points on each ring: 8 missed the gap in front of a U-booth's middle back seat
 	SlideTime = 1,              -- seconds a sitter slides along a bench between its open end and a seat further in
+	SlidingAttribute = "Sliding", -- on a character while it slides along a bench (NpcWalk.slide): not yet in its seat
 	                            -- (SeatGroups.bench, NpcWalk.slide), like shuffling into a booth
 	AvoidRadius = 4,            -- a player closer than this ahead is walked round
 	AvoidCone = 0.3,            -- the dot product over which a player counts as ahead
@@ -6181,6 +6182,10 @@ Kit.Emotes = {
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
+	-- seconds an emote waits for its animation to arrive (its track's Length) before it plays, and a dance before it
+	-- is placed on its beat again (DancePlay.loaded): a first download on a slow connection; past it, it plays as it
+	-- stands
+	LoadWait = 5,
 	-- the Player attribute the DANCE panel's speed slider publishes (a number, which a playing dance follows; its default
 	-- is the slider's). DanceGroups (set below) names the DANCE panel's tabs
 	SpeedAttribute = "DanceSpeed",
@@ -6890,10 +6895,19 @@ Kit.Lifts = {
 	                            -- doors open for them at most, from their opening (the user's choice, brief 18 item 43:
 	                            -- streaming lag can freeze a rider for a while); then the server sets every player
 	                            -- still aboard out in front of the doors (Lifts.front) and the car is free again
-	ArrivalLoadMax = 10,        -- seconds a car that has landed with players aboard keeps its doors shut at most while
-	                            -- their destination streams in (each rider's RequestStreamAroundAsync, made as the ride
-	                            -- starts): the user's choice (brief 18 item 44a); the HUD shows Hud.LoadingText meanwhile
-	Step = 2,                   -- studs from the door line where the first row of spots stands: clear of the sliding
+	ArrivalLoadMax = 10,        -- seconds a car that has landed loading keeps its doors shut at most: while its players'
+	                            -- destination streams in (each rider's RequestStreamAroundAsync, made as the ride
+	                            -- starts) and its carried NPCs and trays settle (SettleHold): the user's choice (brief 18
+	                            -- item 44a); the HUD shows Hud.LoadingText meanwhile
+	SettleHold = 1,             -- seconds a car's doors stay shut past the NPC riders' placing before they open (brief
+	                            -- 26 item 11, the user: every rider stands in the car before its doors open): the
+	                            -- carried riders and trays from the ride's move (the car lands loading, the HUD showing
+	                            -- Hud.LoadingText), an arrival's party from ticket.open (Life calls it once every guest
+	                            -- stands idling in the shut car). It covers the bodies' replication to every client and
+	                            -- their idle track's first blend, a few network round trips and an animation's fade in:
+	                            -- a second, short enough not to read as a stalled car. Below ArrivalLoadMax (asserted at
+	                            -- Lifts.start), which still caps a landing
+	Step = 2,                  -- studs from the door line where the first row of spots stands: clear of the sliding
 	                            -- leaves
 	SpotGap = 3,                -- studs between spots: a 1.2x body is about 2.4 wide, plus a little room
 	SpotRow = 3,                -- spots a row: a party of six stands in two rows
@@ -6908,7 +6922,7 @@ Kit.Lifts = {
 	CallTag = "LiftCall",       -- CollectionService tag on every landing call panel: each client turns its prompt off
 	                            -- while the player is in a car
 	PlayerAttribute = "LiftCar", -- a player's attribute: the car their character is in, or nil
-	PromptText = "Call lift",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
+	PromptText = "CALL LIFT",   -- the call panels' ProximityPrompts' action; each prompt's ObjectText names its way
 	                            -- (Ways)
 	-- each way's call prompt's keys (Enum.KeyCode names; Ways' 1 up, -1 down): a key of its own, so both of a panel's
 	-- prompts show at once (a ProximityPrompt's default Exclusivity shows one prompt a key) and a press calls one way: E
@@ -6980,16 +6994,21 @@ Kit.Lifts = {
 	-- two-way panel's stands (so every panel has one outline), the LED window (brief 26 item 3, the user: "The small LED
 	-- panel is ABOVE the call lift button"): led.h tall, led.inset in from the bezel at its sides, the faceplate's top
 	-- led.inset over it; a screen inset in the faceplate as a display's (Finish.LiftScreen, COPLANAR_SET proud of the
-	-- glass) with a self-lit SurfaceGui, a row per way the panel offers (the up row over the down; each half the window,
-	-- a one-way panel's row centred): the way's arrow
-	-- (LiftGui's triangle, led.arrowH of the row's height, centred in the arrow column) and the assigned car's number
-	-- (Kit.Lifts.Numbers) in the number column, both shares of the window's width. The number in LabelFont at
-	-- led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
-	-- displays keep LabelFontWeight), its text box led.numberH of the row's height, centred on the row: a little larger
-	-- than the row, the face's own line padding keeping the digit inside it
+	-- glass) with a self-lit SurfaceGui, a line per way the panel offers (the up line over the down, a one-way panel's
+	-- line centred), each one row (brief 26 item 9, the world-display rule in docs/ops/rules.md): the way's arrow and
+	-- the assigned car's number (Kit.Lifts.Numbers) after it, LiftGui.ledRows' layout. Its spacing is in Kit.Display's
+	-- Unit at the displays' resolution (Display.pps; LiftBuild scales it to led.pps, so a unit is one length in studs on
+	-- every lift display): margin inside the window's edge, rowGap between the two lines, space between the arrow and
+	-- the number. The arrow is as tall as the digits (Display.cap of their size) and every line as tall as a two-way
+	-- window's, so every LED's arrow and digit are one size; the digits as large as that fits. The number in LabelFont
+	-- at led.numberWeight (brief 26 item 8, the user: "Bold LED digits", so a 1 reads as a figure, not a bracket; the
+	-- displays keep LabelFontWeight)
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4,
-		led = { h = 0.6, gap = 0.12, inset = 0.12, arrowH = 0.6, arrow = { 0.08, 0.46 }, number = { 0.5, 0.92 },
-			numberWeight = "Bold", numberH = 1.2 } },
+		led = { h = 0.6, gap = 0.12, inset = 0.12, numberWeight = "Bold",
+			margin = Kit.Display.Unit, -- a unit: the window is small and its glass border (inset) frames it already
+			rowGap = Kit.Display.Unit, -- the two lines a unit apart: two rows of digits as large as the window holds
+			space = Kit.Display.Unit, -- the arrow a unit clear of its number: one reading, "▲ 3"
+		} },
 	CallPrompt = 1,             -- each call prompt's attachment, this far past the call panel's edge: the up prompt's over
 	                            -- its top edge, the down prompt's under its foot, so each stands on its own button's side,
 	                            -- clear of the buttons' rings and the LED, whose lit and dim state reads
@@ -7015,32 +7034,51 @@ Kit.Lifts = {
 	},
 	-- the LED floor displays (LiftBuild: over every landing door and over each car's doors inside): a black glass
 	-- faceplate in a brass bezel, as wide as the door, with a black screen inset in it carrying the digits (a
-	-- SurfaceGui; brief 26 item 2): at the left the car's number (Kit.Lifts.Numbers) large with a small CarUnit label
-	-- after it, a thin rule, then on the right the car's floor with a small FloorUnit after the numeral (none after G:
-	-- LiftGui.floor) and its direction arrow on the top band, the floor's Korean and English names smaller below. The
-	-- columns are shares of the screen's width. The landing display's foot (z0) is set below the table
+	-- SurfaceGui; brief 26 items 2 and 9): one row, read left to right (the user: "Text should be on 1 row, not
+	-- stacked ... There should be margin and padding between sections and within sections"; the world-display rule in
+	-- docs/ops/rules.md): the car's section, its number (Kit.Lifts.Numbers) with a small CarUnit after it; a thin rule;
+	-- the floor's section, the direction arrow (its column kept while it is hidden, so the row never moves), the floor's
+	-- figure with a small FloorUnit after a numeral (none after G: LiftGui.floor) and the floor's Korean and English
+	-- names, every text on one baseline. LiftGui.displayRow lays it out from the texts' measured widths
+	-- (LiftBuild.measure) over every live floor, every car number and every figure a ride passes, so it is the same for
+	-- every floor and never reflows. Its spacing is in Kit.Display's Unit, px of the screen's SurfaceGui (at pps):
+	-- margin inside the screen's edge, pad inside each section, ruleGap either side of the rule (equal), space between a
+	-- section's pieces, unitGap from a number to its unit. The type is one scale (type, shares of the car number's size)
+	-- as large as fits the row on the widest names and the screen's height, the car's number the largest. The landing
+	-- display's foot (z0) is set below the table
 	Display = {
 		gap = 0.15,             -- its foot clear over the car's door head or the landing door's architrave
-		h = 1.7,                -- the faceplate's height: the floor and the arrow over the names, read across the
-		                        -- lobby, clear under the car's ceiling (CarH)
+		h = 1.7,                -- the faceplate's height: the row read across the lobby, clear under the car's ceiling
+		                        -- (CarH)
 		t = 0.1,                -- the faceplate's glass, proud of the wall
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round: a black glass border
-		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: the names stand about a third
-		                        -- of a stud high, so twice the signs' resolution keeps them crisp across the lobby
-		band = 0.6,             -- the top band's share of the screen's height (the floor and the arrow); the names
-		                        -- take the rest
-		car = { 0.02, 0.14 },   -- the car number's column, the screen's full height: one large figure
-		carUnit = { 0.14, 0.25 }, -- its CarUnit label's column, on the lower part of the screen's height (unitY)
-		rule = 0.265,           -- the rule's centre between the car's side and the floor's
+		pps = 2 * Kit.Detail.WORDMARK_PPS, -- the screen's SurfaceGui pixels per stud: twice the signs' resolution
+		                        -- keeps the names crisp across the lobby
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside each section, all round
+		ruleGap = 2 * Kit.Display.Unit, -- either side of the rule: with pad, the car's side and the floor's equally clear
+		space = 3 * Kit.Display.Unit,  -- between a section's pieces (the arrow, the floor, the names): more than a word
+		                               -- space, so each reads as its own
+		unitGap = Kit.Display.Unit,    -- from a number to its unit: one reading, "151층", the glyphs still apart
 		ruleW = 0.03,           -- the rule's width, studs: a thin line, a few of the screen's pixels at pps
-		ruleY = { 0.12, 0.88 }, -- the rule's run, shares of the screen's height
-		arrow = { 0.28, 0.42 }, -- the arrow's column: its box (the top band tall, the arrow 1 / (1 + ArrowGlide) of it)
-		                        -- stands centred in it
-		number = { 0.42, 0.8 }, -- the floor's column, its figure against the unit's
-		unit = { 0.8, 0.9 },    -- the floor's FloorUnit column
-		unitY = { 0.5, 0.9 },   -- the small labels' (FloorUnit and CarUnit) run down their row (the top band, the screen):
-		                        -- the lower part, as a counter word sits after a numeral
-		name = { 0.28, 0.98 },  -- the names' line
+		-- the type, shares of the car number's size: the floor's figure a step under it, the units and the names one
+		-- small size
+		type = { car = 1, figure = 0.75, unit = 0.4, names = 0.4 },
+		-- LabelFont's metrics, shares of a TextSize, for the one baseline: cap, the height of a figure or capital over
+		-- the baseline (an arrow is as tall as its figures); descent, the line's foot under the baseline (a label
+		-- bottom-aligned in a box its TextSize tall has its baseline descent of the size over the box's foot). Measured
+		-- in the place (TestPlace3 captures of the 151 LED and a riding door display, 2026-10-31): a figure's ink is 0.59
+		-- of its TextSize at Medium and at Bold alike (the engine's TextSize is the line, about 1.2 of Gotham's em, and
+		-- Gotham's cap height 0.7 of the em), and the figures' feet sit on the arrows' at descent 0.2
+		cap = 0.59,
+		descent = 0.2,
+		textMax = 100,          -- px: Roblox's largest TextSize (an engine limit, not a choice): the type's ceiling,
+		                        -- and the size LiftBuild.measure measures at, the largest, so its rounding is least
+		-- the width model, em shares of a TextSize, where TextService cannot measure (the offline build mock; a server
+		-- whose TextService fails warns and uses it): wider than Gotham Medium's own advances (a Hangul syllable 1 em,
+		-- capitals and figures about 0.6 to 0.7, M and W about 0.85 to 0.95, a space about 0.3), so a row laid out from
+		-- it is never short of room
+		estimate = { hangul = 1.05, wide = 1, wideLetters = "MW", cap = 0.8, digit = 0.7, space = 0.35, other = 1 },
 		FloorUnit = "층",       -- after a floor's numeral (the user: "so it's clear what the numbers mean"); G has none
 		CarUnit = "호기",       -- after the car's number: the Korean term for a lift car's number (the user's)
 	},
@@ -7049,7 +7087,11 @@ Kit.Lifts = {
 	-- SurfaceGui, Kit.Display's Led and fonts) listing every live floor top to bottom, each a row: its key (the LED
 	-- digit face), its Korean and English names and its venues (Kit.Venues); the hall's own floor lit. The board's
 	-- width is the wall between the two doors less each door's architrave (Detail.LIFT_FRAME_W) and Margin; its
-	-- height is its title and rows, so it is as tall as the floors that are live
+	-- height is its title and rows with the spacing round them, so it is as tall as the floors that are live. Its
+	-- spacing follows the world-display rule (docs/ops/rules.md): in Kit.Display's Unit, px of the screen's SurfaceGui
+	-- (at pps), as a display's: margin inside the screen's edge, pad inside the title's row and each floor's row,
+	-- titleGap between the title and the floors, space between the key and the names, rowGap between a row's names
+	-- and its venues (LiftBuild.directoryLayout)
 	Directory = {
 		Bank = 1,               -- the bank (an index into Banks) whose wall carries it: the west bank
 		Between = 2,            -- its door (counted from the south) whose wall to the next door the board takes: the
@@ -7061,14 +7103,19 @@ Kit.Lifts = {
 		inset = 0.1,            -- the screen's edge in from the bezel's, all round
 		title = 0.7,            -- studs: the title's row
 		row = 0.8,              -- studs: a floor's row
-		key = { 0.04, 0.26 },   -- the key's column, shares of the screen's width
-		text = { 0.3, 0.97 },   -- the names' column
-		nameShare = 0.5,        -- the share of a row the floor's name takes over its venues' line (a floor with no
-		                        -- venues has its name alone, centred)
+		margin = 3 * Kit.Display.Unit, -- inside the screen's edge, all round: the frame's breathing room
+		pad = 2 * Kit.Display.Unit,    -- inside the title's row and each floor's row, all round
+		titleGap = 2 * Kit.Display.Unit, -- between the title's row and the first floor's: the two sections apart
+		space = 3 * Kit.Display.Unit,  -- between the key and the names: each reads as its own
+		rowGap = Kit.Display.Unit,     -- between a row's names and its venues: two lines, the glyphs apart
+		key = 0.22,             -- the key's column, a share of a row's width inside its pad; the names take the rest
+		nameShare = 0.5,        -- the share of a row's two lines the floor's name takes over its venues' line (a floor
+		                        -- with no venues has its name alone, centred)
 		Rest = 0.35,            -- transparency over Led of a floor that is not the hall's own: it reads dimmer than the
 		                        -- lit one
 		HereTint = 0.85,        -- transparency of the lit row's backing (Display.RingLit): the hall's own floor
-		HereBar = 0.02,         -- width of the lit bar at the lit row's left edge, a share of the screen's width
+		HereBar = Kit.Display.Unit, -- px: the lit bar's width at the lit row's left edge, inside the row's pad, so the
+		                        -- key stands clear of it
 	},
 	-- sound (5d owns sound: b3 picks the ride's hum and the arrival chime)
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
@@ -7232,10 +7279,15 @@ end
 -- Hall calls by direction (brief 26): a call panel's way 1 (up) or -1 (down), named in attributes by Ways. Lifts
 -- publishes every bank's lit hall calls as attributes of ReplicatedStorage.DalbitLifts' HallsName Configuration, one
 -- per bank, floor and way, named <bank>_<floor>_<Ways[way]> (West_150_Up): the assigned car's name (its state's
--- name under Cars), or "" while the call is lit with no car assigned yet; absent while not lit. An assignment, once
--- made, never changes until that car opens there (Dispatch's locked hall calls). Each call panel part carries LiftBank
+-- name under Cars) from its assignment until that car's doors begin to close there after serving it (a call taken at
+-- once by a car standing open names it too: brief 26 item 10), or "" while the call is lit with no car assigned yet;
+-- absent otherwise. An assignment, once made, never changes until that car opens there (Dispatch's locked hall
+-- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
+-- each way's word on its call prompt (the prompt's ObjectText), in capitals as every prompt's words (the user, brief 22
+-- item 39); Ways stays the key in names and attributes
+Kit.Lifts.WayWords = { [1] = "UP", [-1] = "DOWN" }
 Kit.Lifts.HallsName = "Halls"
 Kit.Lifts.CallLedTag = "LiftCallLed"
 -- the Halls attribute's name for bank's hall call at floor in way dir: the one maker of the format above. LiftBuild
@@ -7584,9 +7636,12 @@ Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,
 	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
 -- the vitrine's glow (the main lobby's case, Circulation.lobby; the user, brief 25 answer 5: "The case's own light
--- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case, a lit glass case's
--- light (CaseGlow, the house's lit cases), so its levels and the night's items read out of the dim hall
-Kit.Light.LiftVitrineGlow = table.clone(Kit.Light.CaseGlow)
+-- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case: the house's lit
+-- back-bar shelves' Brightness (BackBar), unshadowed, so it lights every level through the shelves; its Range the lift
+-- door's height, from the diffuser past the case's floor to the hall's floor, so the night's items read out of the dim
+-- hall and the case stands in a soft pool
+Kit.Light.LiftVitrineGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.BackBar.Brightness, Range = Plan.LIFT_DOOR_H, Shadows = false }
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
@@ -7618,7 +7673,8 @@ Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
 -- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
 Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
 
--- The district's six enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop.
+-- The district's enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop; the boutique's own
+-- lights follow ShopTask.
 -- a shop's ceiling downlight (Fitout.downlight): Range 16 reaches the floor from the 14-stud shop ceiling (the tea
 -- shop's 11.5) with margin; half a HwaDown, as a small lit room needs no more; shadows on (fittings stand under it)
 Kit.Light.ShopDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 16, Angle = 90 }
@@ -7631,6 +7687,22 @@ Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
 -- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
 Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
 	Shadows = false }
+-- The MOONLIGHT boutique (Shops' boutique, 6c-design decision 27): a black-glass and brass room lit as a jeweller's,
+-- the cases and the table its brightest places.
+-- a ceiling downlight over the long table: HWA's hidden downlight (its Brightness and its 60 degree pool, about the
+-- table's width from the ceiling) with ShopDown's Range for a shop's ceiling; shadows on, so the flair throws its
+-- shadows on the pads
+Kit.Light.BoutiqueDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness,
+	Range = Kit.Light.ShopDown.Range, Angle = Kit.Light.HwaDown.Angle }
+-- a ceiling downlight over a wall vitrine's front: BoutiqueDown's, unshadowed, so it reaches the case's levels through
+-- its lid and shelves as well as lighting its glass front and plinth
+Kit.Light.BoutiqueCaseDown = table.clone(Kit.Light.BoutiqueDown)
+Kit.Light.BoutiqueCaseDown.Shadows = false
+-- a wall vitrine's case light, on the glow strip in its head shining down: the house's lit back-bar shelves'
+-- Brightness (BackBar); a lamp's Range, so it reaches the tallest case's lowest level from its head; unshadowed, so it
+-- lights every level through the shelves
+Kit.Light.BoutiqueCase = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.BackBar.Brightness,
+	Range = Kit.Light.Lamp.Range, Shadows = false }
 
 -- ======== phase 5o atmosphere (b3; docs/detail-notes/5o-atmos/design.md): the street's and the Sky Garden's sound,
 -- the lifts' hum, and the outdoor lights on the 20-minute day ========
@@ -7901,12 +7973,13 @@ Kit.Profile = {
 	-- Creator Hub (USER_REQUIRED_ACTIONS.md)
 	UmbraBadgeId = 272749317585306,
 	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
-	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name, all in capitals
+	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
 	PointsToast = "+%d MOON %s",
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
 		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
 	GiftToast = "GIFT FROM %s",
-	-- the table flair slots (Catalogue) by builder2's Setting.equip keys: the four sent to the table setting
+	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
+	-- sent to the table setting
 	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
 	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
 	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
@@ -7924,7 +7997,8 @@ Kit.Profile = {
 		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
 		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
-		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip, flairBuilder
+		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
+		TableDetail = "ReplicatedStorage.DalbitFood.TableDetail", -- ModuleScript: flair (the server's and each client's)
 		CardGranted = "ServerStorage.DalbitCeleb.CardGranted",  -- (player, starId)
 		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
 		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
@@ -7936,7 +8010,7 @@ Kit.Profile = {
 	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
 	-- Kit.Celeb.Held once 6b2 is on main, as Hooks' paths are
 	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
-	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ServerScriptService.DalbitProfile's
+	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ReplicatedStorage.DalbitProfile's
 	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
 	Parts = {
 		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot
@@ -8009,11 +8083,17 @@ do
 		ShieldLens = P.Water,        -- the shield shades: dark, opaque, mirror-bright
 		Onggi = { P.Ceramic[1], P.Walnut[2], Reflectance = 0.08 }, -- onggi's brown glaze: the walnut's brown, fired
 		OnggiClay = { M.Slate, P.Bark[2] }, -- onggi's unglazed foot: the darker raw clay
-		SmokedGlass = P.SmokedBronze,
+		SmokedGlass = { Base = P.EclipseGlass, Toward = P.Glass, Mix = 0.45 }, -- smoked glass: the lower facade's
+		                             -- near-black tint lifted toward the house glass to a cool smoke grey, so a small
+		                             -- cup reads grey, not black; it keeps the tint's transparency and sheen
 		Celadon = P.Celadon,
 		Ceramic = P.Ceramic,         -- the celadon's white inlay (sanggam)
-		Crystal = P.Crystal,
-		Glass = P.Glass,
+		Crystal = { Base = P.Glass, Toward = P.LedWhite, Mix = 0.5, Transparency = 0.45, Reflectance = 0.25 }, -- cut
+		                             -- crystal: the house glass's cool clear brightened toward the cool-white LED (the
+		                             -- Palette's Crystal is the chandelier's warm cream), less transparent than the house
+		                             -- glass so a small cut piece keeps its facets, with a crystal's sparkle
+		Glass = { Base = P.Glass, Transparency = 0.5, Reflectance = 0.2 }, -- the house glass, less transparent, so the
+		                             -- thin walls of a piece this small still show
 		-- the liquid a cup is poured: the house glass's soju (Kit.Food.Models.Finish.SojuLiquid), opaque, since a
 		-- transparent part vanishes behind Glass
 		Liquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
@@ -8055,6 +8135,36 @@ Kit.Profile.Display = {
 	Model = "Display_%s",              -- an item's Model under its anchor's part, by the anchor's name
 	DayCheck = 60,                     -- seconds between the server's looks for a new UTC day (the featured items
 	                                   -- change at 00:00 UTC, with DAILY): a minute late at most, one clock read a minute
+	FeaturedText = "FEATURED",         -- the vitrine's prompt's ObjectText: what the case shows (the day's featured
+	                                   -- items), as a boutique prompt's is its slot
+	-- an item's display scale (DisplayRules.fit): it fills Fill of its anchor's Room, scaled up to MaxScale times life
+	-- size or down as far as it must. MaxScale 3: a 0.22-stud soju cup or a pin shows about 0.66 studs (20 cm), which
+	-- reads from the aisle (PromptDistance off); more would turn jewellery into props. Fill keeps a gap between
+	-- neighbours and to the glass
+	MaxScale = 3,
+	Fill = 0.85,
+	-- the boutique's finishes that the Palette composes (Shops' fin reads them by name): CaseGlass, the cases' glass
+	-- (the vitrines' and the 151 lift hall's), SmoothPlastic in the house glass's tint, as clear as low-iron display
+	-- glass: Roblox draws no Glass-material part behind Glass, and the items' smoked glass and crystal must show through
+	-- it; Mirror, the try-on mirrors, Glass material opaque in the house glass's pale tint with a mirror's Reflectance (a
+	-- mirror in Roblox reflects the sky's cubemap, so it reads as a bright pale sheet), where Foil's crinkle would read
+	-- as gold leaf and SmoothPlastic as a flat grey panel
+	Finish = {
+		CaseGlass = { Enum.Material.SmoothPlastic, Kit.Palette.Glass[2], Transparency = 0.9, Reflectance = 0.1 },
+		Mirror = { Enum.Material.Glass, Kit.Palette.Glass[2], Reflectance = 0.6 },
+	},
+	-- the boutique's lettered signs (the fascia's lit box and the brass wordmark; Shops.signText): the world-display
+	-- spacing (docs/ops/rules.md) in Kit.Display's Unit, px of the sign's SurfaceGui, as the lift directories': margin
+	-- inside the face's edge, pad inside each line's box, gap between the lines' boxes. pps per sign so each line's
+	-- text stays under Roblox's 100 px text cap: the fascia's at the wordmark's density, the smaller brass wordmark's at
+	-- twice it (its spacing half as many studs)
+	Sign = {
+		margin = 3 * Kit.Display.Unit,
+		pad = 2 * Kit.Display.Unit,
+		gap = 2 * Kit.Display.Unit,
+		FasciaPps = Kit.Detail.WORDMARK_PPS,
+		WordmarkPps = 2 * Kit.Detail.WORDMARK_PPS,
+	},
 	-- the rig part sizes a wearable on show is built at (ProfileParts.display: every length in its unit, a rig part's
 	-- size along an axis): Roblox's blocky R15 at body scale 1, as tests/parts.luau's stand-in rig, so an item shows
 	-- life size, as worn by a body of AVATAR_H. It holds just the rig parts that Catalogue.PartSlots and the item specs
@@ -8648,6 +8758,7 @@ Kit.Npc.StandStep = Kit.ClubLife.StandStep
 Kit.Npc.StandRings = Kit.ClubLife.StandRings
 Kit.Npc.StandDirs = Kit.ClubLife.StandDirs
 Kit.Npc.SlideTime = Kit.ClubLife.SlideTime
+Kit.Npc.SlidingAttribute = Kit.ClubLife.SlidingAttribute
 Kit.Npc.FloorProbe = Kit.ClubLife.FloorProbe
 Kit.Npc.SeatChoice = Kit.ClubLife.SeatChoice
 Kit.Npc.StartMin = Kit.ClubLife.StartMin
@@ -8690,9 +8801,12 @@ Kit.Npc.StreetFloor = Kit.Lifts.STREET
 -- the ServerScriptService folder of the street's scripts (5o's ground pedestrians), whose StreetGuests takes the
 -- leaving guests at the street floor; where it is absent, a party is removed in its shut car
 Kit.Npc.StreetScripts = "DalbitStreets"
--- an arriving party not out of the lift by now (a lift call and a walk, each at its longest) is failed and removed,
--- so none waits in Arrive for ever (seconds)
-Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.WalkPatience
+-- the longest an arrival's shut car waits for its guests to enter before Life opens it (seconds): an entry is a parent,
+-- one frame and the base tracks' load, so this covers a busy server with room to spare
+Kit.Npc.ArriveEntryWait = 5
+-- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
+-- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
+Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
@@ -8879,7 +8993,7 @@ Kit.Seats = {
 	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
 	-- seated player sees no sit prompt
 	ClientAttribute = "SitPromptName",
-	ActionText = "Sit",
+	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
 	-- studs from the player to a seat's prompt: across a table (its depth) and half a seat on, so a booth's far seats
 	-- are reached from the aisle, while the next table's stay out of reach
@@ -8907,6 +9021,13 @@ Kit.Seats = {
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt
 -- taking E where the two reaches overlap
 Kit.Seats.CallClear = Kit.Lifts.CallDistance
+-- the swing doors' prompt (Walls.swing builds each with a ProximityPrompt and a clone of the DoorSwing template): its
+-- words, which ServerScriptService.DoorWords sets on every swing door at run start, so a built door shows them without
+-- a rebuild
+Kit.SwingDoors = {
+	ActionText = "OPEN",
+	ScriptName = "DoorSwing", -- the template's name (studio/build/Build/DoorSwing.server.luau), its clone's in each door
+}
 
 -- The STAFF panel's MUSIC, CROWD, EVENT and BANNER sections (phase 5q, brief 18 §1 item 3), published on SkySync's
 -- Panel with the rest: the music zones in order with their labels and the verbs (Kit.Sound.Staff), each track's
@@ -9064,6 +9185,10 @@ Kit.MoonPanel = {
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
 	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- a shop request's scroll (ProfileState.openShop) waits for the layout to read alike two frames running, at most
+	-- this many frames with its row drawn: the panel's automatic sizes settle within a few, and past it the scroll
+	-- still lands with the canvas as it stands
+	ScrollSettleFrames = 10,
 	-- OWNED: the items by slot, EQUIP lit on what's worn; a gift carries its ribbon line
 	Equip = "EQUIP",
 	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
@@ -9088,8 +9213,9 @@ Kit.MoonPanel = {
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
-	-- their own named ButtonText. One the player may not use shows dimmed with its price under its name, and a tap on
-	-- it opens this panel on ShopTab at that item (ReplicatedStorage.DalbitPlayer.ProfileState)
+	-- their own named ButtonText. One the player may not use shows dimmed with its price (after its name on a DANCE
+	-- chip, under it on a wheel chip), and a tap on it opens this panel on ShopTab at that item
+	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
 	EmotePage = "MoonEmotes",       -- the wheel page's key
 }
 do
@@ -9149,10 +9275,10 @@ do
 	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
 	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
-	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
-	-- BannerAt, shown Hold then faded over Fade)
+	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
+	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
-	V.ToastFade = B.Fade
+	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
@@ -9217,9 +9343,15 @@ Kit.Food = {
 			MeatSet = { cook = 35, plate = 8 },     -- the cut and portioned raw meat for the table grill, with its
 			                                        -- side dishes: with the carry it lands in decision 13's 1 to 2 minutes
 		},
-		-- seconds a lower-floor tray rides in the service lift once loaded: the doors close (Lifts.Dwell) and the
-		-- car makes the hop between adjacent floors (Lifts.RideNear), by the floor it goes to
+		-- the floors whose trays ride the service lift from the kitchen (Kitchen.ride reads an entry): seconds a tray
+		-- rides once loaded, by the floor it goes to: the doors close (Lifts.Dwell) and the car makes the hop between
+		-- adjacent floors (Lifts.RideNear). An entry { Seconds = n, RideAlong = true } is a floor a server rides up to
+		-- with the tray and carries it on from (the Sky Garden's, set below where the service car stops there)
 		LiftRide = { [Kit.Lifts.LOWER] = Kit.Lifts.Dwell + Kit.Lifts.RideNear },
+		-- the service area a ride-along tray's Lift job is posted in (Kitchen), so a main-floor server takes it, never
+		-- the pass: the south dining room's, an area three main-floor servers cover (ServerSouth, ServerFloater,
+		-- ServerDining in Kit.Npc.Staff)
+		RideZone = Kit.Npc.Areas["Main.Dining"].south,
 		-- seconds past LiftRide before the ride timer delivers a tray the car has not reported: the car may be on a
 		-- passenger's far ride when the tray is loaded, so it gets one far ride more before the timer steps in, and
 		-- no tray hangs where there is no car
@@ -9528,16 +9660,28 @@ Kit.Food = {
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
 		-- ---- the tablet's note (decisions 39, 41): a short line or two of Kit.Food.Menu's words on the screen's face, in the
-		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the check
+		-- house sign type and the UI kit's lit type (Kit.Display.Led), over the faint rows while a tray is coming and after the
+		-- check (FoodModels.note). The world-display rule's spacing is the screen UI's, drawn at the note's text size: Px studs
+		-- for each px of Kit.Display's spacing at LabelTextSize (a label's), so each line is its own label of LabelHeight,
+		-- RowGap apart, PanelPadding in from the screen's edges (set below)
 		V.TabletNote = {
 			Name = "Note",            -- the SurfaceGui's name on the screen part
 			Pps = 4 * D.WORDMARK_PPS, -- its pixels per stud: the screen is a few tenths of a stud, so four times the signs'
-			Line = 0.06,              -- a line's text height, studs
-			Margin = 0.03,            -- clear of the screen's edge, studs
+			Line = 0.04,              -- a line's text height, studs: ORDER ON ITS WAY in one row inside the screen's margins
+			Lines = 2,                -- the most lines a note has (THANK YOU over 0 WON)
 			Color = Kit.Display.Led,  -- the lit type's colour
 		}
+		do
+			local n, Dp = V.TabletNote, Kit.Display
+			n.Px = n.Line / Dp.LabelTextSize
+			n.Margin, n.Row, n.Gap = Dp.PanelPadding * n.Px, Dp.LabelHeight * n.Px, Dp.RowGap * n.Px
+			local depth = V.Tablet.D - 2 * V.Tablet.Bezel -- the screen's height on its face
+			assert(n.Lines * n.Row + (n.Lines - 1) * n.Gap + 2 * n.Margin <= depth,
+				"Kit.Food.Models.TabletNote: its lines and margins don't fit the screen")
+		end
 		-- ---- the gift card (decision 28 of 6c-design; Food lays it beside a gift's first item): a folded paper tent
-		-- card standing on its two feet, the sender on both faces, a brass strip along each foot
+		-- card standing on its two feet, FROM over the sender's name on both faces (brief 22 item 39), a brass strip along
+		-- each foot
 		V.GiftCard = {
 			W = 0.34,           -- the card's width, studs (along its fold)
 			Base = 0.1,         -- the tent's footprint across the fold: its two feet this far apart
@@ -9546,10 +9690,21 @@ Kit.Food = {
 			Trim = { H = 0.012, T = 0.012 }, -- the brass strip on each foot: its height, and its thickness across the panel
 			Paper = P.Ceramic, Ink = P.Hood, Brass = P.Brass, -- the cream paper, the dark lettering, the strips
 			Pps = 8 * D.WORDMARK_PPS, -- the lettering's pixels per stud: a card is a few tenths of a stud wide
-			Text = 0.045,       -- the lettering's height, studs
-			Format = "FROM %s", -- string.format with the sender's name; shown in capitals
+			Text = 0.021,       -- the lettering's height, studs: FROM and the name each one row of LabelHeight, RowGap
+			                    -- apart, PanelPadding round them on a panel's face (as the tablet's note: Px, set below);
+			                    -- a 20-character name fits the face's width at this size (tests/menulayout.luau), a wider
+			                    -- one is set smaller, still one row (FoodModels.giftCard)
+			From = "FROM",      -- the first row; the sender's name, in capitals, is the second
 			GuiName = "GiftFrom", -- the SurfaceGui's name on each face
 		}
+		do
+			local g, Dp = V.GiftCard, Kit.Display
+			g.Px = g.Text / Dp.LabelTextSize
+			g.Margin, g.Row, g.Gap = Dp.PanelPadding * g.Px, Dp.LabelHeight * g.Px, Dp.RowGap * g.Px
+			local face = math.sqrt(g.H * g.H + (g.Base / 2) ^ 2) -- a panel's slope length: its face's height
+			assert(2 * g.Row + g.Gap + 2 * g.Margin <= face, "Kit.Food.Models.GiftCard: its rows and margins don't fit a face")
+			assert(g.Margin >= g.Trim.H, "Kit.Food.Models.GiftCard: its lettering would reach the brass strip")
+		end
 		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
@@ -9567,6 +9722,12 @@ Kit.Food = {
 		                    -- UMBRA's, ECLIPSE's service bar and the terrace cart (the jeongja has none: its tea comes from the kitchen)
 		BarClasses = "Drink", -- what a bar makes at its place (MenuData.barMakes): the drinks; food comes from the kitchen
 		                    -- (decision 19)
+		BarAllPlaces = "Cart", -- the bar places whose bar makes every class on its menu instead of BarClasses (answer 19:
+		                    -- the cart's drinks, plates, stews, desserts and corn dogs are the cart bartender's)
+		-- each place's words for the MENU panel's title row at a tablet place (OpenMenu's where.name, unless its
+		-- Attachment names itself: Kit.Food.Table.TabletPlaceTitleAttribute)
+		PlaceNames = { Grill = "GRILL", Trench = "TRENCH", GlassBar = "GLASS BAR", Umbra = "UMBRA", Eclipse = "ECLIPSE",
+			Cart = "THE CART", Jeongja = "JEONGJA" },
 		DefaultPlace = "Grill", -- the place a table's menu lists until the table says its own
 		PlaceAttribute = "Place", -- the attribute on a table's tablet naming its place (one of Places); DefaultPlace without it
 		ItemsAttribute = "Items", -- the attribute holding the item list as JSON
@@ -9577,16 +9738,25 @@ Kit.Food = {
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key and its place, or nil to close
 		RemoteOrder = "Order",       -- client to server: the table's key and the basket
 		RemoteCheck = "Check",       -- client to server: the table's key
-		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders and whether the check was asked for
+		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
+		                             -- and its open items ({ player, table, seated }: MenuData.held's counts)
 		RemoteGifts = "Gifts",       -- server to client: whether gift orders are on, and the tables a gift may go to
 		RemoteGift = "Gift",         -- client to server: the table to send to and the item
 		RemoteGiftResult = "GiftResult", -- server to client: whether the gift went, and why not when it did not
 		States = "Sent,Cooking,ChefPlate,OnItsWay", -- an open order's states, in the order it passes through them
 		                             -- (ChefPlate in place of Cooking and OnItsWay once 6b2's chef plates it)
+		-- the kitchen step an item's `step` names (MenuData), in the order the panel prefers when two items finish
+		-- together: an order in StepState shows its slowest item's Step<step> word (MenuData.step; brief 22 item 31)
+		Steps = "Pouring,Preparing,Cooking",
+		StepState = "Cooking",
 		-- limits the server holds a client to (MenuRules); the panel stops at the same numbers
 		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
 		MaxLines = 8,       -- different items in one order
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
+		-- open items (brief 22 item 30): an item is open from its order until its tray is delivered (sent, cooking, chef's
+		-- plate or on its way); an order fits only while the player's and the table's open items stay within these caps
+		MaxOpenPerPlayer = 24, -- one player's open items at their table
+		MaxOpenPerDiner = 24,  -- a table's open items per diner seated there now (its occupied seats): 144 at a full 6-top
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
 		OrderGap = 2,       -- seconds between one player's orders: a double press never sends twice
 		CheckGap = 10,      -- seconds between one player's checks
@@ -9596,6 +9766,15 @@ Kit.Food = {
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
 		CheckText = "CHECK",
+		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
+		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
+		-- PartyClient, builder1's) is there; a press calls its openJoin()
+		JoinText = "JOIN",
+		JoinPlaces = "Grill,Trench",
+		JoinModule = "PartyClient",
+		-- the title row's place name (OpenMenu's `where`, a tablet place's name): at most this many characters, so it fits
+		-- beside the title and SEND with its seat (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		WhereNameMax = 24,
 		OrdersHeading = "YOUR ORDERS",
 		NoOrders = "NO OPEN ORDERS",
 		NoItems = "NOTHING HERE YET", -- a category with no item for this table
@@ -9603,6 +9782,8 @@ Kit.Food = {
 		MinusText = "-",
 		OrderLineFormat = "%d X %s", -- string.format with an item's count and name, in an open order's line
 		OrderLineSeparator = ", ",
+		MoreFormat = "+%d MORE",     -- an open order's line is its first item and this, with the count of its other items'
+		                             -- kinds (MenuLayout.orderLine): one row however long the order
 		SendText = "SEND",              -- the chip that starts a gift order (shown only while gift orders are on)
 		GiftTitleItem = "SEND: PICK AN ITEM", -- the title while a gift's item is being picked
 		GiftTitleTable = "SEND %s TO",  -- string.format with the picked item's name, while its table is being picked
@@ -9622,19 +9803,31 @@ Kit.Food = {
 		TabletOnItsWay = "ORDER ON ITS WAY", -- the tablet's note while a player's tray is coming
 		TabletNoteState = "OnItsWay",  -- the state (one of States) of a ticket whose tray the tablet announces
 		StateSent = "SENT",
-		StateCooking = "COOKING",
+		StepPouring = "POURING",     -- a drink
+		StepPreparing = "PREPARING", -- raw cuts and sets for the grill, desserts and the banchan refill
+		StepCooking = "COOKING",     -- hot plates and stews
+		-- the counts on the item rows and the order row; a counter at its cap is lit
+		CountFormat = "%d / %d",     -- string.format with an item's count in the basket and MaxPerItem
+		OpenPlayerFormat = "YOU %d / %d",  -- string.format with the player's open items and basket, and MaxOpenPerPlayer
+		OpenTableFormat = "TABLE %d / %d", -- string.format with the table's open items and basket, and its cap
+		-- why ORDER is held (MenuData.held's reason): the words ORDER shows instead
+		HeldWordPlayerFull = "WAIT FOR DELIVERY",
+		HeldWordTableFull = "TABLE FULL",
 		StateOnItsWay = "ON ITS WAY",
 		StateChefPlate = "CHEF'S PLATE",
 		-- the panel's sizes, px at ReferenceHeight under the HUD scale (the spacing system's grid)
-		PanelWidth = 104 * Kit.Display.Unit, -- three category chips a row, each a whole 30 Units, between PanelPadding and RowGap
-		PanelHeight = 160 * Kit.Display.Unit, -- the panel's height on a tall screen: the list, the order bar and the open orders
-		                    -- all show; a shorter screen takes the list's share
+		PanelWidth = 110 * Kit.Display.Unit, -- three category chips a row, each a whole 32 Units, between PanelPadding and
+		                    -- RowGap; an item row's text column holds the longest English line and a name with its tag
+		                    -- (studio/services/ReplicatedStorage/DalbitFood/tests/menulayout.luau)
+		ListRows = 6,       -- the item list's whole rows on a tall screen; a shorter one shows fewer whole rows, one at
+		                    -- least (MenuLayout.fit), and the panel's height follows
+		MinListRows = 2,    -- the fewest whole rows the list shows while the screen has room: on a screen where the chips'
+		                    -- grid would leave fewer, the chips stand in one row that scrolls across (MenuLayout.fit)
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
-		CountWidth = 6 * Kit.Display.Unit, -- the count between the - and + chips: two digits of ChipTextSize
-		OrdersHeight = 14 * Kit.Display.Unit, -- the open orders' window: three lines of LabelHeight and RowGap; more scroll
+		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 	},
@@ -9669,11 +9862,6 @@ Kit.Food = {
 		-- what a delivered tray lays on the table, per item of its class (PlatePieces is set below, from the stone plate)
 		BanchanPer = 2,             -- banchan dishes per Banchan item: a pair a round
 		GlassesPerBottle = 2,       -- soju glasses poured from one bottle: a bottle for every two drinks
-		RefillBanchan = 1,          -- Banchan items a REFILL BANCHAN orders (a server brings them; free)
-		-- the delivered food's ring round the grill: items stand a plate's radius past the grill's rim, a plate's width
-		-- apart along it, so the rim stays clear for tongs and nothing touches
-		FoodRing = Kit.Detail.PLATE_R + Kit.Detail.RIM_T,
-		FoodPitch = 2 * Kit.Detail.PLATE_R,
 		GrillGap = 0.05,            -- studs between pieces laid on the grill: a sliver of grate shows between them
 		RoundAttribute = "GrillRound", -- on a grill table's runtime grill Part: its cooking area is the pan's circle
 		-- the tablet (decision 39): placed by its grill Part's Kit.Grills.TabletAt (a world CFrame: the foot's centre,
@@ -9692,11 +9880,19 @@ Kit.Food = {
 		TabletPlaceAttribute = "Place",
 		TabletPlaceKeyAttribute = "Key",
 		TabletPlaceSeats = "Seats",
+		-- optional on a tablet place's Attachment: its own words for the MENU panel's title row (in capitals; else
+		-- Kit.Food.Menu.PlaceNames' for its place), and false to build no tablet there (its seats' MENU prompts are
+		-- the way in; a tray with no top at its seat is laid at the tablet of another key of the same place)
+		TabletPlaceTitleAttribute = "Name",
+		TabletPlaceTabletAttribute = "Tablet",
+		-- every seat of a tablet place carries a MENU prompt of its own (PromptName, the tablet prompt's words and
+		-- look), tagged SeatPromptTag; the client shows it to that seat's occupant only (SeatMenuClient)
+		SeatPromptTag = "DalbitSeatMenu",
 		-- the tablet's prompt: a press (as the seats'), reached from a 6-top's far seat (one place past a seat prompt's
 		-- reach), with the seats' slack for a position the server sees late
 		PromptName = "MenuPrompt",
-		ActionText = "Menu",
-		ObjectText = "Tablet",
+		ActionText = "MENU",
+		ObjectText = "TABLET",
 		HoldDuration = Kit.Seats.HoldDuration,
 		Distance = Kit.Seats.Distance + Plan.SEAT_PITCH,
 		Reach = Kit.Seats.Reach,
@@ -9709,6 +9905,8 @@ Kit.Food = {
 		SettingsFolder = "Settings",
 		PiecesAttribute = "Pieces",
 		SettingPlate = "Plate",
+		NumberPlate = "NumberPlate", -- the table number plate's part in its empty setting (Props.tableNumber): seat 1 is
+		                            -- the seat nearest it (Kit.Food.Place)
 		MealEvent = "MealComplete",
 		-- a gift (6c's): the event in ServerStorage.<Eat.ServerFolder> fired as it is delivered, and the attributes on
 		-- the delivered models naming its giver
@@ -9725,6 +9923,74 @@ Kit.Food = {
 		-- every NpcPlaceGap seconds, while a raw meat plate has any
 		NpcOnGrill = 4,
 		NpcPlaceGap = { 3, 6 },
+	},
+	-- A diner's place, and telling a player their table and seat (brief 22 items 27-29, the user; ServerScriptService.
+	-- DalbitFood.Setting, the pure PlaceRules, the client ReplicatedStorage.DalbitFood.PlaceClient). A player's place
+	-- holds until they pay the CHECK, leave the server, or have been off the table's seats for Hold; an NPC's for
+	-- Kit.Food.Table.SittingGrace. Setting publishes a dining player's state under the Player as the Folder DineFolder
+	-- (attributes Table: the table's name, FoodRules.tableName, or "" when its plate has no number; Seat: their place's seat number; Away; the ObjectValue
+	-- Place: their place's Seat; the Folder Seats: an ObjectValue per seat of the table named by its number, with Mat
+	-- and MatSize, the place's mat round its pieces, and Held, another diner's place there). Seats are numbered
+	-- clockwise seen from above from the seat nearest the table's number plate (Kit.Food.Table.NumberPlate), or from
+	-- the seat furthest plan north at a table without one.
+	Place = {
+		Hold = 180,                 -- seconds a player's place holds while they are away (the user: 3 minutes)
+		DineFolder = "Dine",
+		SeatsFolder = "Seats",
+		PlaceRef = "Place",
+		TableAttribute = "Table",
+		KeyAttribute = "Key",       -- the table's GrillKey: its tablet's prompt shows to this player alone (item 32)
+		SeatAttribute = "Seat",
+		AwayAttribute = "Away",
+		MatAttribute = "Mat",       -- a CFrame: the mat's centre on the top, X along the diner's right, -Z toward the grill
+		MatSizeAttribute = "MatSize", -- a Vector3: X across the place, Z along it
+		HeldAttribute = "Held",
+		-- the offer (item 38): sitting at another table while their place holds, Dine carries the ObjectValue OfferRef
+		-- (that seat) and OfferTable (its table's name, "" with no number), OfferJoin (others sit there), OfferHeld
+		-- (another diner's place is on that seat), OfferMat and OfferMatSize (that seat's mat), then OfferSeat (its number)
+		OfferRef = "Offer",
+		OfferTableAttribute = "OfferTable",
+		OfferSeatAttribute = "OfferSeat",
+		OfferJoinAttribute = "OfferJoin",
+		OfferHeldAttribute = "OfferHeld",
+		OfferMatAttribute = "OfferMat",
+		OfferMatSizeAttribute = "OfferMatSize",
+		Remote = "Place",           -- Remotes.<Remote>: the client's ("switch", seat)
+		MatMargin = 0.1,            -- studs the mat reaches past its pieces' footprints
+		-- the in-world label (the user: in-world, not a screen banner): a black-glass label in a brass hairline frame,
+		-- cool-white type, one row, over the near edge of the place, facing the camera
+		LabelFormat = "%s | SEAT %d",      -- the table's name and the seat's number, on first sitting
+		SeatOnlyFormat = "SEAT %d",        -- the same at a table whose plate carries no number (Table "")
+		SwitchFormat = "YOUR PLACE IS SEAT %d", -- over a chair that is not their place, on KEEP (a table with no number)
+		NoteTableFormat = "YOUR PLACE IS %s, SEAT %d", -- the same with the place's table name (item 38)
+		LabelWidth = 3,             -- studs: the user's "about 3 studs wide"
+		LabelHeight = 0.45,         -- studs: one row (a chip's height of the spacing system, as its design px)
+		LabelLift = 1.5,            -- studs over the top: the user's "about 1.5"
+		LabelFadeIn = 0.3,          -- seconds
+		LabelHold = 3,              -- seconds shown at full: the user's "holds 3 s"
+		LabelFadeOut = 0.6,         -- seconds
+		FrameColor = Kit.Palette.Brass[2], -- the lift displays' brass, as the label's and the disc's hairline frame
+		-- the lit place: a thin cool-white line round the player's own mat, shown only with the labels (their fades and
+		-- hold) and on a return to the place (item 34)
+		HairlineWidth = 0.01,       -- studs: an outline at a diner's distance, not a selection box
+		HairlineLift = 0.01,        -- studs over the top, clear of it
+		HairlineTransparency = 0.6, -- at rest: present, quiet
+		-- the way-back disc over the player's chair while they are away
+		DiscSize = 0.5,             -- studs across: marks the chair, small beside the grill
+		DiscLift = 0.4,             -- studs over the top of the chair's back, over its far side from the grill
+		-- the switch card (item 29): bottom centre, above the jump button's zone
+		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
+		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
+		-- height, just above a phone's jump button
+		CardBottom = Kit.Display.ScreenMargin + Kit.Display.ButtonSize,
+		AskFormat = "SWITCH TO SEAT %d?",            -- another seat at their own table
+		AskTableFormat = "SWITCH TO %s, SEAT %d?",   -- a seat at an empty table (item 38)
+		JoinFormat = "JOIN %s, SEAT %d?",            -- a seat at a table where others sit
+		JoinSeatFormat = "JOIN SEAT %d?",            -- the same at a table with no number
+		SwitchText = "SWITCH",
+		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
+		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
+		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
 	-- ReplicatedStorage.DalbitFood.Interact, the client ReplicatedStorage.DalbitFood.FoodClient). Eat publishes these on
@@ -9814,12 +10080,14 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
--- grill piece; each client builds an entry in full while its table is near (same floor, within Radius) and simple
--- otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail, FoodRecipes and the TableDetailClient script).
+-- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is
+-- near (same floor, within Radius) and simple otherwise (ReplicatedStorage.DalbitFood: TableItems, TableDetail,
+-- FoodRecipes and the TableDetailClient script).
 do
 	local E, T, M, P = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Models, Kit.Palette
 	local D = {}
-	D.Radius = 50 -- studs from the player to a table's centre within which it is built in full (the user's DetailRadius)
+	D.Radius = 50 -- studs from the player to a table's centre (or a per-entry table's entry) within which it is built
+	              -- in full (the user's DetailRadius)
 	D.Hysteresis = 10 -- a near table goes simple only past Radius + Hysteresis: a step or two back and forth at the edge
 	                  -- swaps nothing
 	D.ScanSeconds = T.Tick -- seconds between the client's near and far scans (not per frame): the runtime's own beat
@@ -9838,7 +10106,8 @@ do
 		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
 		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
 		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
-		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point
+		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point; a table whose folders
+		                       -- carry none (a tablet place's) is judged per entry, each by its own Pivot and floor
 		Floor = "Floor",       -- a table folder's floor (a Kit.Lifts.Floors key)
 		TableKey = "TableKey", -- on every model a client builds (and a held copy): its table's key
 		ItemId = "ItemId",     -- and its entry's name (a grill piece's slab name)
@@ -9879,6 +10148,18 @@ do
 		assert(table.find(places, place), "Kit.Food.Menu: bar place " .. place .. " is not a place")
 		Bar.Places[place] = true
 	end
+	-- the bar places that make every class on their menu (V.BarAllPlaces): a cooked class is made at the bar too, its
+	-- make the class's cook and plate times (Kitchen.order)
+	Bar.All = {}
+	for _, place in string.split(V.BarAllPlaces, ",") do
+		assert(Bar.Places[place], "Kit.Food.Menu: BarAllPlaces' " .. place .. " is not a bar place")
+		Bar.All[place] = true
+	end
+	for _, place in places do
+		local name = V.PlaceNames[place]
+		assert(type(name) == "string", "Kit.Food.Menu.PlaceNames: no words for " .. place)
+		assert(#name <= V.WhereNameMax, "Kit.Food.Menu.PlaceNames: " .. place .. "'s words pass WhereNameMax")
+	end
 	for _, class in barClasses do
 		local kitchen = T.KitchenClass[class]
 		assert(kitchen, "Kit.Food.Menu: bar class " .. class .. " has no kitchen class")
@@ -9892,6 +10173,30 @@ do
 	end
 	local roles = Kit.Npc.JobRoles
 	assert(roles.Plate[Bar.Role] and roles.Carry[Bar.Role], "Kit.Npc.JobRoles: " .. Bar.Role .. " makes and carries")
+	-- a tablet place's seat with no top in front of it (FoodRules.seatSpots, SeatServe): the nearest top within the
+	-- diner's reach (Kit.Food.Eat.Reach of the seat) found by casts straight down, Step apart (finer than the smallest
+	-- side table a glass stands on), from Over above the seat's top (half the reach: a bar counter over a stool's seat
+	-- is found, a shelf over the diner's head is not); a top stands at least Min over the floor under the seat (half
+	-- the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug or a base is none), and a piece's
+	-- footprint lies on it where every cast is within Tol of the top's height (one flat face; an edge is off it)
+	local reach = Kit.Food.Eat.Reach
+	T.SeatTop = { Reach = reach, Over = reach / 2, Step = 1, Min = Plan.LOUNGE_TABLE_H / 2, Tol = 0.05 }
+end
+do
+	-- the Sky Garden's trays (decision 27: a server rides up with the jeongja's tray): a ride-along floor wherever the
+	-- service car stops there (Kit.Lifts.Service.Floors) and the floor is known; the ride is the doors' close and the
+	-- car's ride from the kitchen's floor (as Lifts.ride: RideNear within NearFloors, else RideFar)
+	local L, K = Kit.Lifts, Kit.Food.Kitchen
+	local garden, main = L.Floors[L.GARDEN], L.Floors[L.MAIN]
+	if table.find(L.Service.Floors, L.GARDEN) and garden then
+		local near = math.abs(garden.n - main.n) <= L.NearFloors
+		K.LiftRide[L.GARDEN] = { Seconds = L.Dwell + (if near then L.RideNear else L.RideFar), RideAlong = true }
+	end
+	local riders = false
+	for _, e in Kit.Npc.Staff do
+		riders = riders or (Kit.Npc.JobRoles.Lift[e.role] == true and table.find(e.zones or {}, K.RideZone) ~= nil)
+	end
+	assert(riders, "Kit.Food.Kitchen.RideZone: no roster entry that may take a Lift covers it")
 end
 do
 	local V, D = Kit.Food.Menu, Kit.Display
@@ -9906,8 +10211,52 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
+	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
+	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
+	-- JOIN's places are places, the default one (a grill table's) among them
+	for _, place in string.split(V.JoinPlaces, ",") do
+		assert(table.find(string.split(V.Places, ","), place), "Kit.Food.Menu: JoinPlaces names no place " .. place)
+	end
+	assert(table.find(string.split(V.JoinPlaces, ","), V.DefaultPlace), "Kit.Food.Menu: DefaultPlace is not a JoinPlace")
+	-- a full order fits an empty slate, and a lone diner's table cap is no smaller than their own
+	assert(V.MaxPerOrder <= V.MaxOpenPerPlayer and V.MaxOpenPerPlayer <= V.MaxOpenPerDiner,
+		"Kit.Food.Menu: a full order does not fit the open-items caps")
+	-- every state has its word, but the step state, which shows the order's step's (Step<step>)
+	assert(table.find(string.split(V.States, ","), V.StepState), "Kit.Food.Menu: StepState is not a state")
 	for _, state in string.split(V.States, ",") do
-		assert(type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
+		assert(state == V.StepState or type(V["State" .. state]) == "string", "Kit.Food.Menu: no word for state " .. state)
+	end
+	for _, step in string.split(V.Steps, ",") do
+		assert(type(V["Step" .. step]) == "string", "Kit.Food.Menu: no word for step " .. step)
+	end
+	-- Pace (server only: a table, not published): each menu class's place in the order the kitchen finishes its items
+	-- (MenuData.step), from its kitchen class (Kit.Food.Table.KitchenClass, Kit.Food.Kitchen.Classes): the cooked lane after
+	-- the fast lane (a class with a cook step goes through a cook before the pass), then the longer cook, then the longer
+	-- plating. Classes the kitchen works alike share a rank
+	local classes, kitchenOf = Kit.Food.Kitchen.Classes, Kit.Food.Table.KitchenClass
+	local function slower(a, b) -- whether kitchen class a finishes after b
+		local ca, cb = classes[a], classes[b]
+		local la, lb = if ca.cook then 1 else 0, if cb.cook then 1 else 0
+		if la ~= lb then
+			return la > lb
+		end
+		if (ca.cook or 0) ~= (cb.cook or 0) then
+			return (ca.cook or 0) > (cb.cook or 0)
+		end
+		return ca.plate > cb.plate
+	end
+	V.Pace = {}
+	for _, class in string.split(V.Classes, ",") do
+		local kitchen = kitchenOf[class]
+		assert(kitchen and classes[kitchen], "Kit.Food.Menu: class " .. class .. " has no kitchen class")
+		local rank = 0
+		for other in classes do
+			if slower(kitchen, other) then
+				rank += 1
+			end
+		end
+		V.Pace[class] = rank
 	end
 end
 

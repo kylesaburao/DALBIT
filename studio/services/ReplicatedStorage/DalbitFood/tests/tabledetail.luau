@@ -1,5 +1,6 @@
 -- Offline tests for table detail near the player (brief 22 items 22 and 25): TableDetail's near and far decision
--- (near, scan) and its recipe and flair registries, and TableItems' pure part (nearestFloor). Run from the repo root:
+-- (near, scan; a table judged as one and one judged per entry) and its recipe and flair registries, and TableItems'
+-- pure part (nearestFloor). Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/tabledetail.luau
 -- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
 -- hand. Exits with an error when a test fails.
@@ -92,6 +93,64 @@ test("scan: a table with no centre yet is far", function()
 	eq(near.A, nil)
 end)
 
+-- ---------------------------------------------------------------- a table judged per entry (a tablet place's)
+-- a bar's drinks as the client's units: its own ids, each the entry's Pivot point and floor. The bar's tablet at the
+-- origin; a booth's glass 70 studs off and a VIP booth's 130 (UMBRA's and ECLIPSE's spans); one on the floor below.
+local function bar()
+	return {
+		["1"] = { centre = v(0, 0, 0), floor = "151" }, -- at the bar
+		["2"] = { centre = v(70, 0, 0), floor = "151" }, -- the far booth
+		["3"] = { centre = v(130, 0, 0), floor = "151" }, -- the VIP booth
+		["4"] = { centre = v(5, -20, 0), floor = "150" }, -- below, a few studs off in plan
+	}
+end
+
+test("scan per entry: each entry by its own point, so a far booth's glass is near when the player is at it", function()
+	local near, changed = TableDetail.scan(bar(), v(0, 0, 0), "151", {}, CFG)
+	eq(near["1"], true, "at the bar")
+	eq(near["2"], nil, "the booth, 70 off")
+	eq(near["3"], nil, "the VIP booth, 130 off")
+	eq(near["4"], nil, "another floor")
+	eq(table.concat(changed, ","), "1")
+	near, changed = TableDetail.scan(bar(), v(70, 0, 0), "151", near, CFG)
+	eq(near["2"], true, "sitting at the booth: its glass is near")
+	eq(near["1"], nil, "the bar, 70 off, went far")
+	eq(near["3"], nil, "the VIP booth, 60 off and far before: past Radius")
+	eq(table.concat(changed, ","), "1,2", "only the two that swapped")
+	near, changed = TableDetail.scan(bar(), v(135, 0, 0), "151", near, CFG)
+	eq(near["3"], true, "at the VIP booth: its glass is near")
+	eq(near["2"], nil, "the booth, 65 off, went far")
+	eq(table.concat(changed, ","), "2,3")
+end)
+
+test("scan per entry: Hysteresis holds each entry on its own; another floor's entry by its own floor", function()
+	local near = TableDetail.scan(bar(), v(100, 0, 0), "151", {}, CFG)
+	eq(near["2"], true, "30 off")
+	eq(near["3"], true, "30 off")
+	local changed
+	near, changed = TableDetail.scan(bar(), v(125, 0, 0), "151", near, CFG)
+	eq(near["2"], true, "55 off, near before: held within Radius + Hysteresis")
+	eq(#changed, 0, "nothing swapped")
+	near, changed = TableDetail.scan(bar(), v(131, 0, 0), "151", near, CFG)
+	eq(near["2"], nil, "61 off: past Radius + Hysteresis")
+	eq(table.concat(changed, ","), "2")
+	near = TableDetail.scan(bar(), v(5, -20, 0), "150", near, CFG)
+	eq(near["4"], true, "the player on its floor")
+	eq(near["1"], nil, "the bar above, 21 off but on another floor")
+end)
+
+test("scan per entry: an entry that went is reported changed; a new one comes in far until near", function()
+	local units = bar()
+	local near = TableDetail.scan(units, v(0, 0, 0), "151", {}, CFG)
+	units["1"] = nil
+	units["5"] = { centre = v(10, 0, 0), floor = "151" }
+	local changed
+	near, changed = TableDetail.scan(units, v(0, 0, 0), "151", near, CFG)
+	eq(near["1"], nil, "the drink taken away")
+	eq(near["5"], true, "a new drink beside the player")
+	eq(table.concat(changed, ","), "1,5")
+end)
+
 -- ---------------------------------------------------------------- the registries
 test("define: a recipe needs a full; simple and update may be left out", function()
 	local full = function() end
@@ -110,6 +169,36 @@ test("flair: a slot's builder is kept and given back; wear without an id or a bu
 	eq(TableDetail.flairFor("Tongs"), nil)
 	eq(TableDetail.wear("Cup", nil, {}), nil, "no id")
 	eq(TableDetail.wear("Tongs", "Moon", {}), nil, "no builder")
+end)
+
+test("flair: a registration tells each listener its slot, after the builder is kept; a removed one hears nothing", function()
+	local heard, builderThen = {}, nil
+	local remove = TableDetail.onFlair(function(slot)
+		table.insert(heard, slot)
+		builderThen = TableDetail.flairFor(slot)
+	end)
+	local removeBroken = TableDetail.onFlair(function()
+		error("a broken listener")
+	end)
+	local fn = function() end
+	TableDetail.flair("Plate", fn)
+	eq(#heard, 1, "one notice, a broken listener beside it")
+	eq(heard[1], "Plate")
+	eq(builderThen, fn, "the listener sees the new builder")
+	remove()
+	removeBroken()
+	TableDetail.flair("Plate", fn)
+	eq(#heard, 1, "removed: no notice")
+end)
+
+test("flair: worn gives the slots wear was asked for with an id since the last call, builder or not", function()
+	TableDetail.worn()
+	TableDetail.wear("Chopsticks", "Moon", {})
+	TableDetail.wear("Tongs", nil, {})
+	local worn = TableDetail.worn()
+	eq(worn.Chopsticks, true, "asked with an id and no builder yet: the late registration's case")
+	eq(worn.Tongs, nil, "no id: no flair to wear")
+	eq(next(TableDetail.worn()), nil, "cleared by the read")
 end)
 
 -- ---------------------------------------------------------------- TableItems' pure part

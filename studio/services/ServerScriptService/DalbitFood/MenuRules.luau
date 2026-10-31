@@ -2,10 +2,12 @@
 -- the offline tests (studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau). Nothing a client sends is trusted:
 -- a table's key must be a short string, a basket must name known items with whole counts inside the limits, the
 -- table's place and what the player has unlocked (an item's `unlock` names a player attribute that must be true; see
--- MenuData), and each player's orders, checks and gifts are rate-limited.
+-- MenuData), an order must fit the open-items caps (the player's and the table's open items, MenuData.full), and each
+-- player's orders, checks and gifts are rate-limited. The open orders sent to the panel carry each one's step (the word
+-- its line shows while cooking: MenuData.step).
 -- It needs no game access and requires nothing: MenuRules.new takes ReplicatedStorage.DalbitFood.MenuData (`data`), the
 -- item list the server publishes (`items`) and `V`, Kit.Food.Menu's values by name (MaxPerItem, MaxLines, MaxPerOrder,
--- MaxKeyLength, the <Kind>Gap seconds, States).
+-- MaxOpenPerPlayer, MaxOpenPerDiner, MaxKeyLength, the <Kind>Gap seconds, States, Steps, Pace).
 -- Who may order at which table is not decided here (Menu's mayOrderAt).
 -- ModuleScript at ServerScriptService.DalbitFood.MenuRules. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/MenuRules.luau in the project folder.
@@ -20,6 +22,8 @@ MenuRules.Reason = {
 	WrongPlace = "WrongPlace", -- an item that is not served at the table's place
 	Locked = "Locked", -- an item whose unlock attribute the player does not have (or no attribute reader was given)
 	BadOrders = "BadOrders", -- an orders list that is not { id, items, state } entries
+	PlayerFull = "PlayerFull", -- the player's open items would pass MaxOpenPerPlayer (MenuData.Reason's)
+	TableFull = "TableFull", -- the table's open items would pass MaxOpenPerDiner times its seated diners (MenuData.Reason's)
 }
 local Reason = MenuRules.Reason
 
@@ -29,7 +33,7 @@ export type Limiter = {
 }
 export type Rules = {
 	tableKey: (key: any) -> (string?, string?),
-	basket: (basket: any, place: string?, attribute: ((name: string) -> any)?) -> ({ [string]: number }?, string?),
+	basket: (basket: any, place: string?, attribute: ((name: string) -> any)?, open: any?) -> ({ [string]: number }?, string?),
 	unlocked: (item: any, attribute: ((name: string) -> any)?) -> boolean,
 	orders: (list: any) -> ({ any }?, string?),
 	limiter: () -> Limiter,
@@ -63,9 +67,10 @@ function MenuRules.new(data, items: { any }, V): Rules
 
 	-- A basket as sent, as a clean copy, or nil and why: known items with whole counts (MenuData.basket), something in
 	-- it, no item over MaxPerItem, no more than MaxLines different items and MaxPerOrder in all, when `place` is
-	-- given every item served there, and every item (and its category's tab) unlocked for the player `attribute` reads
-	-- (Locked otherwise).
-	function rules.basket(basket: any, place: string?, attribute: ((name: string) -> any)?): ({ [string]: number }?, string?)
+	-- given every item served there, every item (and its category's tab) unlocked for the player `attribute` reads
+	-- (Locked otherwise), and when `open` is given ({ player, table, seated }: the open items now, MenuData) its items
+	-- within the open-items caps (MenuData.full: PlayerFull, TableFull).
+	function rules.basket(basket: any, place: string?, attribute: ((name: string) -> any)?, open: any?): ({ [string]: number }?, string?)
 		local clean, reason = data.basket(items, basket)
 		if not clean then
 			return nil, reason
@@ -92,11 +97,20 @@ function MenuRules.new(data, items: { any }, V): Rules
 		if data.total(clean) > V.MaxPerOrder then
 			return nil, Reason.TooMany
 		end
+		if open ~= nil then
+			local counts = data.open(open)
+			assert(counts, "MenuRules.basket: open is not { player, table, seated }")
+			local full = data.full(data.total(clean), counts, V)
+			if full then
+				return nil, full
+			end
+		end
 		return clean, nil
 	end
 
 	-- A table's open orders, as the server sends them to the panel: a list of { id (a whole number), items (a basket of
-	-- the menu's items), state (one of V.States) }, as clean copies; nil and BadOrders when one is not.
+	-- the menu's items), state (one of V.States) }, as clean copies each with its step (MenuData.step: the word its line
+	-- shows in V.StepState; nil for an order with no items); nil and BadOrders when one is not.
 	function rules.orders(list: any): ({ any }?, string?)
 		if type(list) ~= "table" then
 			return nil, Reason.BadOrders
@@ -110,7 +124,7 @@ function MenuRules.new(data, items: { any }, V): Rules
 			if not held then
 				return nil, Reason.BadOrders
 			end
-			table.insert(clean, { id = order.id, items = held, state = order.state })
+			table.insert(clean, { id = order.id, items = held, state = order.state, step = data.step(items, held, V) })
 		end
 		return clean, nil
 	end
