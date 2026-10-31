@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Contact sheets for the animations, drawn from build_anims.py's own rig model.
 
-Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py [--out DIR] [Name ...]
-With no names it draws the 6a NPC set into docs/detail-notes/6a/anim-sheets/<Name>.png; a
-club animation (ANIMATIONS) is drawn when named, into --out (default: the same folder).
+Run:  uv run --with matplotlib python3 studio/anim/render_sheets.py [--food | --out DIR] [Name ...]
+With no names it draws the 6a NPC set into docs/detail-notes/6a/anim-sheets/<Name>.png; --food
+draws the 6b1 food set (FOOD_ANIMATIONS) into docs/detail-notes/6b/anim-sheets. A club
+animation (ANIMATIONS) or any named animation is drawn into --out (default: the 6a folder).
 Each sheet has one column per keyframe, the side view on top (the character faces left) and
 the front view below (facing the viewer), with the modelled furniture (table and seat, or
 the work top), the hand targets (x) and each hand's path over the whole animation (dotted).
@@ -25,6 +26,7 @@ sys.path.insert(0, HERE)
 import build_anims as B  # noqa: E402
 
 OUT = os.path.join(B.REPO, "docs", "detail-notes", "6a", "anim-sheets")
+FOOD_OUT = os.path.join(B.REPO, "docs", "detail-notes", "6b", "anim-sheets")
 PANEL = 2.4            # inches per panel
 PATH_SAMPLES = 12      # samples of each hand's path between two keyframes
 COLOUR = {"Right": "#c0392b", "Left": "#2e6fb5", "body": "#444444", "unkeyed": "#b0b0b0",
@@ -135,7 +137,7 @@ def sheet(name, out):
         body = f"{spot}, " + (f"hit {hit:g} s" if hit is not None else f"{B.DJ_BEATS[name]['beats']} beats"
                               if name in B.DJ_BEATS else "no hit")
     else:
-        build, body, keys = B.NPC_ANIMATIONS[name]
+        build, body, keys = B.RESTAURANT_ANIMATIONS[name]
     period, loop, frames = build()
     paths = {side: [] for side, _ in B.SIDES}
     for i in range(len(frames) - 1):
@@ -173,7 +175,9 @@ def sheet(name, out):
 
 def main():
     args, out = sys.argv[1:], OUT
-    if args[:1] == ["--out"]:
+    if args[:1] == ["--food"]:
+        out, args = FOOD_OUT, args[1:] or list(B.FOOD_ANIMATIONS)
+    elif args[:1] == ["--out"]:
         out, args = args[1], args[2:]
     for name in (args or B.NPC_ANIMATIONS):
         print(sheet(name, out))
