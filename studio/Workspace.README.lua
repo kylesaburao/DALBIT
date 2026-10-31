@@ -4589,6 +4589,21 @@ OWNED         The items the player may use by slot (owned, or every sold
               tap takes it off), none on a MOVE or EMOTE (played, never
               equipped), GIFT FROM <NAME> under a gift; NOTHING YET when
               empty.
+Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
+and flair     or HAND item is built from Parts (built-in materials) and
+              welded to the character's R15 part, one Model per slot named
+              Profile_<SLOT> under the character, by the profile server
+              (ServerScriptService.DalbitProfile.ProfileParts, from
+              Catalogue.PartSlots and Catalogue.Parts, finishes in
+              Kit.Profile.Finish): massless, no collision; HAND items in the
+              left hand (the right holds food). Rebuilt on a change, on
+              respawn and once the appearance loads. HEAD items stay under
+              the title; a larger head's lifts it. The equipped CHOPSTICKS,
+              CUP, PLATE and TONGS go to the food's Setting, which lays each
+              at the owner's place through ProfileParts.flair (pivoted onto
+              the house piece; a cup's Liquid filled by the house's pour).
+              Offline tests: ServerScriptService/DalbitProfile/tests/
+              parts.luau.
 ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
               CardAspect (4:3) tall: the stars without a group by name, then
               each group's members as a set under its name and how many are
