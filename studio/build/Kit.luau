@@ -4964,11 +4964,13 @@ Kit.Lifts = {
 	RailZ = 3,                  -- the brass handrail's top above the cab floor: about 0.9 m
 	RailW = 0.2,                -- its square section
 	RailSet = 0.3,              -- its back off the wall face: room for a hand
-	CarPanel = { t = 0.1, z = 4.5, pad = 0.35 }, -- the cab's operating panel on the front wall beside the doors: a
-	                            -- mirror of the HUD, which works the lift. A button per live floor (highest at the top)
-	                            -- over the door open and door close pair: t proud, its centre z above the cab floor at
-	                            -- hand height, pad from its outline to the outermost buttons' centres; its width and
-	                            -- height follow from the buttons (one Button.pitch across, a pitch a row)
+	CarPanel = { t = 0.1, z = 4.5, pad = 0.35, columns = 2 }, -- the cab's operating panel on the front wall beside the
+	                            -- doors: a mirror of the HUD, which works the lift. A button per live floor in a grid of
+	                            -- columns, the highest floor first, filled row by row from the rider's left (a part
+	                            -- row is the bottom one, from the left), over a row of door open (first column) and
+	                            -- door close (last column): t proud, its centre z above the cab floor at hand height,
+	                            -- pad from its outline to the outermost buttons' centres; its width and height follow
+	                            -- from the buttons (a Button.pitch a column and a row)
 	-- the landings (on every floor whose lobby is built, against the lobby's lift walls)
 	CallPanel = { w = 1, h = 2, t = 0.1, z = 4 }, -- a bank's call panel on its wall between its first two doors: w along
 	                            -- the wall, h tall, t proud, its centre z above the floor at hand height. An up button
