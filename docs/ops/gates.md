@@ -222,6 +222,17 @@ In the repo, run from the repo root:
   part within GROUND_Z - 20 .. + 100, the signal lamps unlocked and tagged,
   the day-night tags), and the street's and the garden's sound; ends
   `ALL PASS`. It does not run Shophouse or Traffic.
+- `python3 studio/context/tests/boutique.py` (6c1): the MOONLIGHT boutique's
+  interior (Shops' boutique) on build_mock_test's mock in the volume
+  Shophouse's marketFront gives it, its display anchors (a wall vitrine's
+  levels, a flair group's row, indexed per slot, upright) and SHOP prompts,
+  and `studio/gates/joints.luau` on it; ends `5 passed, 0 failed`.
+- `python3 studio/context/tests/district_counts.py [region or kind ...]`
+  (6c1): District.build with every DalbitContext module on build_mock_test's
+  mock; parts and lights for the district, each region model, and each child
+  of the regions asked for (a model name such as `Block_DALBIT`, or a SHOPS
+  kind). Run it in two checkouts and diff the output to find the models a
+  change touches before a district swap.
 - `luau studio/context/tests/carmodel.luau`: CarModel against
   `district_plan.py --car-samples` and the signal schedule (36 passed).
 - `luau studio/lifts/tests/run.luau`: Dispatch (24 passed, a soak among them).

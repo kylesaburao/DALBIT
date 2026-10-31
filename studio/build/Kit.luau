@@ -283,14 +283,14 @@ Kit.Display = {
 	DoorClose = "#....#....#,##...#...##,###..#..###,####.#.####,###..#..###,##...#...##,#....#....#",
 	ArrowPeriod = 1,                      -- seconds of one cycle of every lift arrow's glide while its car rides
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
-	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE (only in ECLIPSE), the emote wheel,
-	-- the photo mode, the events. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
+	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE, the emote wheel, the MOON panel
+	-- (Kit.MoonPanel; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
 	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
 	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
-	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
+	EdgeButtons = "Settings,Staff,Dance,Emote,Moon,Photo",
 	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by
 	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
 	-- toggles its own (no close buttons).
@@ -950,6 +950,16 @@ function Kit.clubBox()
 	return a:Min(b), a:Max(b)
 end
 
+-- UMBRA as a world box (min, max): east of the faces of its west wall (INT_X, the HWA bar lounge's bookcase door in
+-- it) to the plate's east edge, from the plate's south edge (plan y 0) to the partition's north face (its doorway from
+-- ECLIPSE included), from the lower floor to the lower ceiling. UMBRA's room for MusicRooms (its plan footprint) and
+-- the profile's UMBRA area (ReplicatedStorage.DalbitProfile.ProfileAreas).
+function Kit.umbraBox()
+	local a = Kit.world(Plan.INT_X + Plan.INT_WALL, 0, Plan.Z_LOWER)
+	local b = Kit.world(Plan.PLATE, Plan.PARTITION_Y + Plan.PARTITION_T, Plan.Z_LOWER_CEIL)
+	return a:Min(b), a:Max(b)
+end
+
 -- The plan rectangle x0..x1, y0..y1 as a world Rect over X (its X) and Z (its Y): a room MusicRooms places the
 -- listener in by its footprint (Kit.Sound.Rooms).
 function Kit.worldRect(x0, y0, x1, y1)
@@ -1432,8 +1442,8 @@ Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 -- holding its own sky counts the clock's nights beneath it (an event night inside it folded in) and, released inside an
 -- event night, is taken over then; one started on another night runs until staff end it. SkySync's CountAttribute and
 -- DarkAttribute carry the count and whether its place is dark (the sky's, or the clock's during a staff event's own
--- hold, NightCount.onClock), for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every
--- `tick` seconds.
+-- hold, NightCount.onClock), for the clients (the MOON panel's EVENTS tab) and the club's DJs. The server checks the
+-- sky every `tick` seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
 	Banner = "EVENT NIGHT at MOONLIGHT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
@@ -5325,14 +5335,14 @@ Kit.ClubLife = {
 		CuttingShapes = 129449485374372, -- club
 		BerlinSway = 76937383854159,   -- club: the techno sway
 		Liquid = 125082874675856,      -- arms: the hands orbiting each other, the liquid arm wave (uploaded as Glowsticks)
-		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop): sold in the MOON panel, played by the buyer;
-		-- 0 until the user uploads them
-		Tutting = 0,                   -- club: the arms in sharp right angles round the head
-		Waacking = 0,                  -- club: the arms whipping over the shoulders
-		HeelTurn = 0,                  -- club: a heel pivot into a turn
-		SteelStomp = 0,                -- club: UNBROKEN's point choreography, sharp and athletic
-		ShuffleKick = 0,               -- hard: the shuffle with a kick out
-		HardstyleKick = 0,             -- hard: the hardstyle kick on the beat
+		-- the shop's dances (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user): sold in the MOON panel,
+		-- played by the buyer
+		Tutting = 71231238959226,                   -- club: the arms in sharp right angles round the head
+		Waacking = 139178943368208,                  -- club: the arms whipping over the shoulders
+		HeelTurn = 81597278917072,                  -- club: a heel pivot into a turn
+		SteelStomp = 75372414344303,                -- club: UNBROKEN's point choreography, sharp and athletic
+		ShuffleKick = 115470848718728,               -- hard: the shuffle with a kick out
+		HardstyleKick = 102176882371922,             -- hard: the hardstyle kick on the beat
 		DjDecks = 138149035280019,     -- Hina: hands on the decks, head nod (loop)
 		DjHeadphone = 85225637022367, -- Hina: a headphone cup pressed to one ear (loop)
 		DjHandsUp = 125751467177610,   -- Hina: hands up, then back to the decks (loop; also once on each drop until
@@ -5697,7 +5707,7 @@ Kit.ClubLife.Client.InClubAttribute = "InEclipse"
 Kit.Display.EdgePresence = table.concat({
 	Kit.Atmosphere.Panel.EdgeName .. "=" .. Kit.Atmosphere.Staff.attribute,
 }, ",")
--- (The events disc's name, Kit.Events.EdgeSelf, is checked in the EVENTS dialog's block.)
+-- (The MOON disc's name, Kit.MoonPanel.EdgeSelf, is checked in the MOON panel's block.)
 do
 	local order = string.split(Kit.Display.EdgeButtons, ",")
 	for _, name in { Kit.Atmosphere.Panel.EdgeName, Kit.ClubLife.Client.EdgeName } do
@@ -6341,6 +6351,10 @@ Kit.Emotes = {
 	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
 	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
+	-- seconds an emote waits for its animation to arrive (its track's Length) before it plays, and a dance before it
+	-- is placed on its beat again (DancePlay.loaded): a first download on a slow connection; past it, it plays as it
+	-- stands
+	LoadWait = 5,
 	-- the Player attribute the DANCE panel's speed slider publishes (a number, which a playing dance follows; its default
 	-- is the slider's). DanceGroups (set below) names the DANCE panel's tabs
 	SpeedAttribute = "DanceSpeed",
@@ -7608,10 +7622,10 @@ Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK 
 -- darkens the ambient as an interior zone (Kit.Atmosphere.Interiors LiftHall) and its floor is a polished pale stone
 -- (Kit.Finish.LiftHallFloor) that shows the pools. Tight warm spots, shadows on, pick out each lift door and the floor
 -- in front of it (Core.floor, so every hall), and the floor number plate, the console's moon jar and the planters
--- (Circulation.lobby). The end wall's hanji panel and moon glow on their own lights; the exit sign and the call
--- buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the ceiling slats
--- inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the hall's geometry
--- (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
+-- (Circulation.lobby). The main lobby's vitrine, the end wall's hanji panel and moon glow on their own lights; the exit
+-- sign and the call buttons glow on their own (Neon) and take no light. Each spot hangs from a hidden carrier under the
+-- ceiling slats inside a visible downlight disc (Kit.LiftHall.spot); its set-out, Angle and Range follow from the
+-- hall's geometry (LOBBY_H, LIFT_DOOR_H, LIFT_DOOR, AVATAR_H and the pieces' sizes).
 Kit.LiftHall = {}
 local LH = Kit.LiftHall
 -- the darkest floor value: a faint ceiling fill (a SurfaceLight's Brightness), so the floor between the spots' pools
@@ -7724,6 +7738,21 @@ LH.BAMBOO = {
 }
 -- a culm: the wall slats' wood in the planting's green
 Kit.Finish.LiftHallBamboo = { Kit.Palette.Walnut[1], Kit.Palette.Foliage[2] }
+-- the vitrine (the main lobby's north-east corner, Circulation.lobbyPieces; 6c-design decision 27, brief 25 item 6):
+-- the console's vocabulary under glass. A dark stone plinth on a kick under a pale stone top (the case's floor), and on
+-- it a glass case in a fine brass frame on its two open sides (the lobby's west and the south), lined in the slats'
+-- walnut against the cladding (a ground a black item reads on), under a walnut cap that hides a lit diffuser
+-- (Kit.Light.LiftVitrineGlow). The
+-- night's featured items (Kit.Profile.Display.Featured) stand VITRINE_PER_LEVEL to a level on the top and on pale stone
+-- shelves (opaque: Roblox draws nothing transparent behind Glass), the levels evenly up to the diffuser
+LH.VITRINE_Z0 = Kit.Detail.CONSOLE_Z     -- the case's floor over the hall's floor: the console's top, one line along
+                                         -- the back wall either side of the fire door
+LH.VITRINE_Z1 = Plan.LIFT_DOOR_H         -- the cap's top: the lift door heads' line it stands beside
+LH.VITRINE_FRAME = Kit.Detail.FRAME_W    -- the brass frame's members, square: a picture frame's, fine round the glass
+LH.VITRINE_GLASS = LH.VITRINE_FRAME / 3  -- the glass, in the frame's middle plane: a third of it, a brass lip each side
+LH.VITRINE_LINING = Kit.Detail.PANELLING_D -- the black lining against the cladding: the house panelling's depth
+LH.VITRINE_PER_LEVEL = 2                 -- items side by side on a level, along the case's length: two fit its 2.5
+                                         -- studs, three would stand closer than an item is wide
 
 
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
@@ -7793,6 +7822,15 @@ Kit.Light.LiftVaseSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom, Bri
 Kit.Light.LiftPlanterSpot = { class = "SpotLight", Face = Enum.NormalId.Bottom,
 	Brightness = Kit.Light.LiftDoorSpot.Brightness, Range = LH.MOUNT_Z / LH.REACH,
 	Angle = cone(Plan.LOBBY_PLANTER, LH.MOUNT_Z) }
+-- the vitrine's glow (the main lobby's case, Circulation.lobby; the user, brief 25 answer 5: "The case's own light
+-- replaces the LiftPlanterSpot"): on the diffuser under its cap, shining down through the case: the planter spot's
+-- Brightness (the door spots', an accent out of the dark), unshadowed, so it lights every level through the shelves;
+-- its Range puts the hall's floor, the diffuser's height under it, at REACH of it (as the hall's spots reach their
+-- aims; a Range of the drop alone leaves the floor at the falloff's end, unlit), so the night's items read out of the
+-- dim hall and the case stands in a pool on the floor round its plinth
+Kit.Light.LiftVitrineGlow = { class = "SurfaceLight", Face = Enum.NormalId.Bottom,
+	Brightness = Kit.Light.LiftPlanterSpot.Brightness,
+	Range = (LH.VITRINE_Z1 - Kit.Detail.VITRINE_CAP_H - Kit.Detail.DIFFUSER_T) / LH.REACH, Shadows = false }
 
 -- A lift hall spot of fixture type `kind` (Kit.Light) into m, on a hidden carrier (CARRIER_T square, not queryable)
 -- centred on world point `from`: turned to look at world point `to` (the spot's Face is Front), or, without `to`,
@@ -7824,7 +7862,8 @@ Kit.Light.GardenLantern = { class = "PointLight", Brightness = 0.8, Range = 14 }
 -- a feature pine's uplight at its foot, up into the canopy (Range reaches the tallest pine's top), with shadows
 Kit.Light.GardenUplight = { class = "SpotLight", Face = Enum.NormalId.Top, Brightness = 1, Range = 36, Angle = 40 }
 
--- The district's six enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop.
+-- The district's enterable shops (phase 5o, Shops.luau): warm and short, three lights a shop; the boutique's own
+-- lights follow ShopTask.
 -- a shop's ceiling downlight (Fitout.downlight): Range 16 reaches the floor from the 14-stud shop ceiling (the tea
 -- shop's 11.5) with margin; half a HwaDown, as a small lit room needs no more; shadows on (fittings stand under it)
 Kit.Light.ShopDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 0.5, Range = 16, Angle = 90 }
@@ -7837,6 +7876,22 @@ Kit.Light.ShopLantern = { class = "PointLight", Brightness = 0.8, Range = 8 }
 -- the phone repair's bench lamp: a narrow pool on the work mat under it, no shadows
 Kit.Light.ShopTask = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 1, Range = 6, Angle = 60,
 	Shadows = false }
+-- The MOONLIGHT boutique (Shops' boutique, 6c-design decision 27): a black-glass and brass room lit as a jeweller's,
+-- the cases and the table its brightest places.
+-- a ceiling downlight over the long table: HWA's hidden downlight (its Brightness and its 60 degree pool, about the
+-- table's width from the ceiling) with ShopDown's Range for a shop's ceiling; shadows on, so the flair throws its
+-- shadows on the pads
+Kit.Light.BoutiqueDown = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.HwaDown.Brightness,
+	Range = Kit.Light.ShopDown.Range, Angle = Kit.Light.HwaDown.Angle }
+-- a ceiling downlight over a wall vitrine's front: BoutiqueDown's, unshadowed, so it reaches the case's levels through
+-- its lid and shelves as well as lighting its glass front and plinth
+Kit.Light.BoutiqueCaseDown = table.clone(Kit.Light.BoutiqueDown)
+Kit.Light.BoutiqueCaseDown.Shadows = false
+-- a wall vitrine's case light, on the glow strip in its head shining down: the house's lit back-bar shelves'
+-- Brightness (BackBar); a lamp's Range, so it reaches the tallest case's lowest level from its head; unshadowed, so it
+-- lights every level through the shelves
+Kit.Light.BoutiqueCase = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = Kit.Light.BackBar.Brightness,
+	Range = Kit.Light.Lamp.Range, Shadows = false }
 
 -- ======== phase 5o atmosphere (b3; docs/detail-notes/5o-atmos/design.md): the street's and the Sky Garden's sound,
 -- the lifts' hum, and the outdoor lights on the 20-minute day ========
@@ -8015,6 +8070,307 @@ end
 -- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
 -- (and of a lit strobe lens): dim enough to read as a cue, not a light show, and never a flash (ClubRig)
 Kit.ClubLife.Client.CalmFlash = 0.15
+
+-- ======== phase 6c1, the player profile: Kit.Profile (docs/detail-notes/6c-design.md decisions 17-22, 25, 29-30) ========
+-- Each player's MOON points, cosmetics, stats, album and UMBRA discovery, kept by the profile server in the DataStore
+-- Store (key KeyPrefix .. UserId). The server holds the value stored at load plus this session's ledger of deltas and
+-- saves by merging the ledger onto whatever UpdateAsync hands it (ReplicatedStorage.DalbitProfile.ProfileRules, which
+-- is passed this table, never requires it). The catalogue is its own module, ServerStorage.DalbitBuild.Catalogue.
+Kit.Profile = {
+	Store = "DalbitProfile",   -- its own store: settings are values the player sets, the profile values the server
+	                           -- grants; a bad write to one can't take the other with it
+	KeyPrefix = Kit.Settings.KeyPrefix, -- the same per-player key as the settings
+	Version = 1,               -- the stored table's v: this format
+	LoadTries = Kit.Settings.LoadTries, -- as the settings' load: a DataStore hiccup has usually passed by the retry
+	LoadRetry = Kit.Settings.LoadRetry,
+	SaveDelay = 8,             -- seconds from the first unsaved change to its save: a burst (a meal's end, its toast,
+	                           -- a title it unlocks) makes one write, and a key is written at most once each 8 s,
+	                           -- clear of the DataStore's limit of one write to a key each 6 s
+	AutosaveEvery = 120,       -- seconds between saves at most while anything is unsaved: a failed write is tried
+	                           -- again within two minutes, one write per player each two minutes, a small share of a
+	                           -- server's budget (60 plus 10 per player a minute)
+	RetryEvery = 60,           -- seconds between background loads after a failed load (decision 22): an outage passes
+	                           -- in minutes, and one read a minute is a tenth of a player's share of the read budget
+	DaySeconds = 86400,        -- a UTC day: os.time counts seconds from 00:00 UTC, so floor(os.time() / DaySeconds) is
+	                           -- the UTC day number and turns at 00:00 UTC (DAILY, decision 18)
+	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
+	                           -- session's grants merged at once after a failed load, about 60 KB of a key's 4 MB
+	-- MOON earned per grant (decision 17); Welcome once, on a first-ever profile
+	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	-- MEAL (decision 18): MinBites bites or sips at least; one per seating, and a new seating at the same seat only
+	-- after AwaySeconds away from it
+	Meal = { MinBites = 3, AwaySeconds = 120 },
+	-- SHIFT (decision 18): clocked in MinMinutes with MinJobs jobs done at least
+	Shift = { MinMinutes = 15, MinJobs = 3 },
+	-- VISIT (decision 18): each area once ever, as the area tests name them
+	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
+	-- the STATS tab's three groups in its order (decision 21). shifts sums the per-role counts; venues, celebsMet,
+	-- photocards and umbraFound are read from the visits, the stars met, the album and the UMBRA discovery; the rest
+	-- are Counters
+	Stats = {
+		Table = { "meals", "perfectPieces", "burntPieces", "toasts", "refills" },
+		Work = { "shifts", "traysCarried", "drinksMixed", "guestsSeated", "tracksPlayed" },
+		Night = { "venues", "celebsMet", "photocards", "umbraFound", "nightsOut" },
+	},
+	StatGroups = { "Table", "Work", "Night" },
+	-- the counted stats a session adds to; skyGardenNights (server nights with a Sky Garden visit) is CLOUD WATCHER's,
+	-- not shown
+	Counters = { "meals", "perfectPieces", "burntPieces", "toasts", "refills", "traysCarried", "drinksMixed",
+		"guestsSeated", "tracksPlayed", "nightsOut", "skyGardenNights" },
+	-- the best-ever stats, which a merge keeps the highest of: toastTable, the most at one table in a toast (FULL TABLE)
+	Best = { "toastTable" },
+	-- the shop's emotes (6c, brief 25 item 3; studio/anim/out/Shop, uploaded by the user), played whole-body from the
+	-- emote wheel once owned; the shop's dances are Kit.ClubLife.Anim's, where DanceTempo reads their beats
+	Emotes = {
+		FingerHeart = 87586670568866,
+		CapFlick = 81533317656630,
+		DeepBow = 73706683992360,
+		CheersToAll = 136276114883198,
+	},
+	-- the server and the MOON panel's contract (ServerScriptService.DalbitProfile.Profile publishes these on the
+	-- Configuration ReplicatedStorage.<Folder>.<Config>, one attribute each, with the catalogue as JSON)
+	Client = {
+		Folder = "DalbitProfile",    -- ReplicatedStorage's feature folder (Rojo maps it; the server adds the rest)
+		Config = "Config",           -- the published values
+		Request = "Request",         -- RemoteEvent, client to server: ("Buy", id), ("Gift", id, userId),
+		                             -- ("Equip", slot, id or nil), ("Hold", starId or nil)
+		State = "State",             -- RemoteEvent, server to its own player only: the player's view as JSON (points
+		                             -- and stats stay private, decision 23, so never player attributes)
+		Toast = "Toast",             -- RemoteEvent, server to its own player: one toast's words
+		RequestGap = Kit.Settings.Client.ChangeGap, -- seconds inside which a repeat of a player's last request is
+		                             -- dropped, as the settings' changes: a tap's repeat can't buy twice
+		ToastSeconds = 3,            -- the points toast's time on screen (decision 20)
+		PulseBreaths = 2,            -- the MOON disc's welcome pulse (decision 17: "briefly"), in breaths of the event
+		                             -- ring's Kit.Events.PulsePeriod, so it reads as the same breathing
+		TitleAttribute = "Profile_Title",       -- public: the equipped title's id, "" for none (decision 23)
+		UmbraAttribute = "Profile_UmbraFound",  -- public: UMBRA FOUND held; builder2's MENU unlocks AFTER DARK on it
+		-- Config's JSON attributes: the catalogue { slots, title, played, items = [{ id, name, slot, price (absent for
+		-- an earned title), earned }] } in the panel's order; the stats { groups, stats = { [group] = names } }; the
+		-- star roster [{ id, name, group (absent outside a group) }] (Kit.Celeb.Stars, empty until it lands)
+		CatalogueAttribute = "Catalogue",
+		StatsAttribute = "Stats",
+		StarsAttribute = "Stars",
+		EdgeName = "Moon",           -- the disc's name in Kit.Display.EdgeButtons
+		Tabs = { "Shop", "Owned", "Album", "Stats", "Events" }, -- the panel's tabs in order; EVENTS folded in (brief 25
+		                             -- Answers 1)
+	},
+	-- the server's area test (ProfileAreas: VISIT, UMBRA found, Sky Garden nights): seconds between reads of each
+	-- player's position. A walk through a doorway counts within a second, and one position read per player a second
+	-- is negligible beside a frame's work
+	AreaTick = 1,
+	-- the Roblox badge UMBRA FOUND (decision 30), awarded on first entry to UMBRA: the badge the user created in the
+	-- Creator Hub (USER_REQUIRED_ACTIONS.md)
+	UmbraBadgeId = 272749317585306,
+	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
+	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
+	PointsToast = "+%d MOON %s",
+	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
+	GiftToast = "GIFT FROM %s",
+	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
+	-- sent to the table setting
+	Flair = { CHOPSTICKS = "Chopsticks", CUP = "Cup", PLATE = "Plate", TONGS = "Tongs" },
+	-- the equipped title under the player's name (decision 23), a BillboardGui on the character's head that everyone
+	-- sees: in the house's LabelFont in Led over a stroke of the panels' black glass, so it reads on a bright floor as
+	-- on the night sky. Sizes in studs: Width fits the longest title (UMBRA INITIATE) at a size read across a table;
+	-- Height a line of it, about a sixth of an avatar's height (Plan.AVATAR_H); Offset above the head's centre puts it
+	-- just over the head, under the name Roblox draws higher still; MaxDistance Roblox's default NameDisplayDistance,
+	-- so the title shows as far as the name does; HeadWait the seconds a new character's head is waited for at most (a
+	-- character is whole within a few seconds; one without a head shows no title rather than holding a thread)
+	Title = { Name = "ProfileTitle", Width = 8, Height = 0.9, Offset = 1.6, MaxDistance = 100, HeadWait = 10 },
+	-- 6b's events and modules the profile hooks (builder2's docs/detail-notes/6b/interfaces.md, builder4's
+	-- docs/detail-notes/6b2/interfaces.md items 9-11), each a dotted path from its service; the server watches for each
+	-- to appear and hooks it then, so none needs to be there. ReplicatedStorage.SkySync is the sky server's
+	-- Configuration (its night count, Kit.Atmosphere.EventNights)
+	Hooks = {
+		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
+		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
+		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
+		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
+		TableDetail = "ReplicatedStorage.DalbitFood.TableDetail", -- ModuleScript: flair (the server's and each client's)
+		CardGranted = "ServerStorage.DalbitCeleb.CardGranted",  -- (player, starId)
+		ToastedWith = "ServerStorage.DalbitCeleb.ToastedWith",  -- (player, starId)
+		Celeb = "ServerScriptService.DalbitCeleb.Celeb",        -- ModuleScript: hold
+		Sky = "ReplicatedStorage.SkySync",
+	},
+	-- the held photocard (builder4's 6b2 interfaces): the character's attributes HeldItem (the star's id) and HeldKind
+	-- (Card for a photocard), which the MOON panel's HOLD lights on. These are Kit.Celeb.Held's names, to be read from
+	-- Kit.Celeb.Held once 6b2 is on main, as Hooks' paths are
+	Held = { item = "HeldItem", kind = "HeldKind", card = "Card" },
+	-- the wearables' and the table flair's parts (Catalogue.Parts, built by ReplicatedStorage.DalbitProfile's
+	-- ProfileParts; decision 25 and 6a-14: part-built, welded on, the flair at the owner's seat)
+	Parts = {
+		Model = "Profile_%s",    -- a worn slot's Model under the character, and a flair piece's, by Catalogue slot
+		Liquid = "Liquid",       -- a cup's liquid: the name FoodModels.setFill looks for, so the house's sip and pour
+		                         -- drive a flair cup as they drive the place's glass
+		-- the offline test's bounds (tests/parts.luau): a wearable's parts stay within its body's box grown by Reach
+		-- studs (a cap's brim, the fan's leaf and the umbrella's crook stand off the body, nothing further) and above
+		-- the floor; a flair piece's footprint stays within its house piece's grown by FlairReach studs, the clearance
+		-- the live setting keeps round each piece (builder1's Kit.Food.Setting.Gap), so a larger cup may take its own
+		-- clearance but never reaches a neighbour
+		Reach = 0.6,
+		FlairReach = 0.06,
+	},
+	-- the house pieces the flair replaces at the diner's place (builder1's live setting on a5-b1: Kit.Food.Setting's
+	-- Chopsticks, Cup, Plate and Tongs; Setting pivots the flair Model onto the house piece's pivot): size, X along the
+	-- piece, Y up, Z across, the pivot the foot's centre. Plate and Cup from the house's tableware details (the plate's
+	-- radius out to FoodModels' rolled bead, 0.022 wide; the shot glass's foot flaring a tenth wider than its radius).
+	-- Chopsticks and Tongs are Kit.Food.Setting.Pieces' (a pair 0.95 long of two 0.045 grips 0.025 apart; tongs 1 long
+	-- with a 0.035 hinge and 0.09 heads); the chopsticks lean up from their handles' end over the house rest (0.03 high,
+	-- a fifth of their length back from the tips), as SettingModels.utensils lays them. To be read from
+	-- Kit.Food.Setting once 6b1 is on main, as Hooks' paths are
+	FlairBase = {
+		Plate = { size = Vector3.new(2 * (Kit.Detail.PLATE_R + 0.022), Kit.Detail.PLATE_T,
+			2 * (Kit.Detail.PLATE_R + 0.022)) },
+		Cup = { size = Vector3.new(2.2 * Kit.Detail.SHOT_R, Kit.Detail.SHOT_H, 2.2 * Kit.Detail.SHOT_R) },
+		Chopsticks = { size = Vector3.new(0.95, 0.018, 2 * 0.045 + 0.025), lean = math.atan2(0.03, 0.8 * 0.95) },
+		Tongs = { size = Vector3.new(1, 2 * 0.035, 2 * 0.09) },
+	},
+}
+-- The parts' finishes by name (Catalogue.Parts' f): a Palette entry where one fits, else a composition of two
+-- ({ Base, Toward, Mix, Material, Transparency, Reflectance }, as Kit.Food.Models writes them) or the item's own
+-- colour, each with its reason. Built-in materials only.
+do
+	local P = Kit.Palette
+	-- silk: the colour in SmoothPlastic with a faint sheen, so it reads as silk, not the velvets' or wools' Fabric
+	local function silk(colour)
+		return { P.Ceramic[1], colour, Reflectance = 0.06 }
+	end
+	Kit.Profile.Finish = {
+		Brass = P.Brass,
+		BrassShade = { Base = P.Brass, Toward = P.Fin, Mix = 0.45 }, -- brass in shadow: a moon's craters, hammer marks
+		Gold = P.Gold,               -- gilt and gold rims: UMBRA's gold leaf, the house's one gilded finish
+		Stainless = P.Stainless,
+		Walnut = P.Walnut,
+		Hood = P.Hood,               -- matte black hard parts: a visor, a headset, a handle
+		BlackCloth = { M.Fabric, P.Black[2] }, -- the black cap's and the umbrella's cloth
+		Lacquer = P.Lacquer,         -- black lacquer
+		RedLacquer = { P.Lacquer[1], rgb(132, 26, 30), Reflectance = P.Lacquer.Reflectance }, -- the red of red lacquer
+		                             -- ware (none in the Palette), with black lacquer's gloss
+		Pearl = { P.Ceramic[1], P.Ceramic[2], Reflectance = 0.3 }, -- the tableware's white with a pearl's lustre
+		Nacre = { Base = P.Ceramic, Toward = P.Celadon, Mix = 0.3, Reflectance = 0.35 }, -- mother-of-pearl: white
+		                             -- shot with a cool green, glossier than pearl
+		Enamel = { P.Ceramic[1], P.Ceramic[2], Reflectance = 0.15 }, -- ivory enamel: the white with a glaze's gloss
+		Graphite = P.BlackStone,     -- UNBROKEN's graphite (Kit.Celeb's group colour)
+		SignalRed = { P.Ceramic[1], P.LaserRed[2] }, -- UNBROKEN's signal red as enamel, unlit
+		SignalGlow = P.LaserRed,     -- the lightstick's lit head: the signal red's one lit use outside ECLIPSE (brief
+		                             -- 23 answer 9: the fans' lightsticks)
+		HexBlack = P.Hood,           -- HEXA's mask black (builder4's HexMask)
+		HexEdge = P.Kimchi,          -- HEXA's mask edge (builder4's HexEdge: the Palette's red outside ECLIPSE)
+		SilkOxblood = silk(P.Oxblood[2]),
+		SilkTeal = silk(P.TealVelvet[2]),
+		SilkIvory = silk(P.Ceramic[2]),
+		SilkRoyal = silk(P.RoyalVelvet[2]),
+		SilkSignal = silk(P.LaserRed[2]),
+		ChainBlack = P.Grate,        -- blackened steel
+		ToqueCloth = P.Ceramic,      -- the chef's starched white: the tableware's white in SmoothPlastic, crisp, where
+		                             -- Fabric's weave reads as a knit cap
+		Wool = P.CharcoalWool,       -- the beret, the headset's cushions
+		VisorEdge = P.UvViolet,      -- the club visor's violet edge: ECLIPSE's violet, lit
+		TintLens = P.SmokedBronze,   -- warm tinted lenses
+		ShieldLens = P.Water,        -- the shield shades: dark, opaque, mirror-bright
+		Onggi = { P.Ceramic[1], P.Walnut[2], Reflectance = 0.08 }, -- onggi's brown glaze: the walnut's brown, fired
+		OnggiClay = { M.Slate, P.Bark[2] }, -- onggi's unglazed foot: the darker raw clay
+		SmokedGlass = { Base = P.EclipseGlass, Toward = P.Glass, Mix = 0.45 }, -- smoked glass: the lower facade's
+		                             -- near-black tint lifted toward the house glass to a cool smoke grey, so a small
+		                             -- cup reads grey, not black; it keeps the tint's transparency and sheen
+		Celadon = P.Celadon,
+		Ceramic = P.Ceramic,         -- the celadon's white inlay (sanggam)
+		Crystal = { Base = P.Glass, Toward = P.LedWhite, Mix = 0.5, Material = M.SmoothPlastic, Transparency = 0.45,
+			Reflectance = 0.25 }, -- cut crystal: the house glass's cool clear brightened toward the cool-white LED (the
+		                             -- Palette's Crystal is the chandelier's warm cream), less transparent than the house
+		                             -- glass so a small cut piece keeps its facets, with a crystal's sparkle. In
+		                             -- SmoothPlastic: Roblox draws no Glass part behind Glass, and the tumbler's facet
+		                             -- blocks lap one another and its band of cuts, so in Glass they show black
+		                             -- patches; transparent SmoothPlastic draws every facet, the laps reading as the
+		                             -- cuts' lines
+		Glass = { Base = P.Glass, Transparency = 0.5, Reflectance = 0.2 }, -- the house glass, less transparent, so the
+		                             -- thin walls of a piece this small still show
+		-- the liquid a cup is poured: the house glass's soju (Kit.Food.Models.Finish.SojuLiquid), opaque, since a
+		-- transparent part vanishes behind Glass
+		Liquid = { Base = P.SojuGlass, Toward = P.Ceramic, Mix = 0.6, Material = P.Ceramic[1] },
+		Copper = { M.Metal, rgb(176, 104, 62) }, -- copper's own colour, redder than Brass
+		Moonstone = { Base = P.Ceramic, Toward = P.Glass, Mix = 0.25, Material = M.Marble, Reflectance = 0.15 }, -- a
+		                             -- milky white stone with a cool sheen
+		Titanium = { M.Metal, rgb(112, 116, 120) }, -- titanium's grey, darker and cooler than Stainless
+		TitaniumBlack = { M.Metal, P.Hood[2] }, -- matte black titanium
+		LitTip = P.LedWhite,         -- the TITANIUM 2100's lit tips: the house's cool-white LED (the HUD's Led)
+		Stoneware = P.BlackStone,    -- black stoneware's matte glaze
+		StonewareClay = { M.Concrete, P.Charcoal[2] }, -- its unglazed rim and foot
+	}
+end
+-- The catalogue on show (6c-design decision 27; brief 25 item 6): the boutique at G (Shops' boutique, DistrictPlan.BOUTIQUE)
+-- and the vitrine in the 151 lift hall (Circulation.lobby's vitrine). Each place an item stands is an empty Attachment
+-- tagged AnchorTag (the builds make them): in the boutique Display = Boutique and Slot = its catalogue slot (a wall
+-- vitrine's wearable slot, or a flair group's on the long table); in the lift hall Display = Lift and Index = 1 ..
+-- Featured. The server (DalbitProfile's Displays) builds each slot's items at the boutique's anchors and the night's
+-- featured items at the vitrine's, anchored and unlit. The vitrine's ProximityPrompt (tagged PromptTag, PromptText as its
+-- ActionText) opens the MOON panel's SHOP (ProfileState.openShop) on the client; the boutique's vitrines carry the
+-- same prompt with the anchor's slot as its Slot attribute.
+Kit.Profile.Display = {
+	AnchorTag = "DalbitDisplayAnchor", -- CollectionService tag of every display anchor (an Attachment)
+	PromptTag = "DalbitShopPrompt",    -- CollectionService tag of every prompt that opens SHOP
+	DisplayAttribute = "Display",      -- an anchor's place: one of Places
+	Places = { Boutique = "Boutique", Lift = "Lift" },
+	SlotAttribute = "Slot",            -- a boutique anchor's (and its prompt's) catalogue slot
+	IndexAttribute = "Index",          -- a lift anchor's place in the night's featured list, 1 .. Featured; a boutique
+	                                   -- anchor's place among its slot's anchors, which take the slot's items in order
+	ItemAttribute = "Item",            -- the item id an anchor shows (the server sets it, the prompt reads it)
+	RoomAttribute = "Room",            -- an anchor's room (a Vector3 in its own axes: X width along its RightVector,
+	                                   -- Y height up from it, Z depth along its LookVector, centred on it in X and Z):
+	                                   -- an item larger shows scaled down to fit (DisplayRules.fit); without one, life
+	                                   -- size
+	Featured = 6,                     -- the vitrine's items each night (decision 27: six featured items)
+	PromptText = "SHOP",               -- the prompts' ActionText: the MOON panel's tab it opens
+	PromptDistance = 8,                -- studs from a player to a display prompt (its MaxActivationDistance): an arm's
+	                                   -- reach in front of a case, under the lift call's CallDistance
+	Model = "Display_%s",              -- an item's Model under its anchor's part, by the anchor's name
+	DayCheck = 60,                     -- seconds between the server's looks for a new UTC day (the featured items
+	                                   -- change at 00:00 UTC, with DAILY): a minute late at most, one clock read a minute
+	FeaturedText = "FEATURED",         -- the vitrine's prompt's ObjectText: what the case shows (the day's featured
+	                                   -- items), as a boutique prompt's is its slot
+	-- an item's display scale (DisplayRules.fit): it fills Fill of its anchor's Room, scaled up to MaxScale times life
+	-- size or down as far as it must. MaxScale 3: a 0.22-stud soju cup or a pin shows about 0.66 studs (20 cm), which
+	-- reads from the aisle (PromptDistance off); more would turn jewellery into props. Fill keeps a gap between
+	-- neighbours and to the glass
+	MaxScale = 3,
+	Fill = 0.85,
+	-- the boutique's finishes that the Palette composes (Shops' fin reads them by name): CaseGlass, the cases' glass
+	-- (the vitrines' and the 151 lift hall's), SmoothPlastic in the house glass's tint, as clear as low-iron display
+	-- glass: Roblox draws no Glass-material part behind Glass, and the items' smoked glass and crystal must show through
+	-- it; Mirror, the try-on mirrors, a smoked boutique mirror: the Palette's dark still water (opaque dark glass) with
+	-- a mirror's Reflectance. A Roblox mirror reflects only the sky's cubemap, never the room, so in a pale tint it
+	-- reads as a frosted sheet; over a near-black tint the sky's reflection reads as the sheen on smoked glass, dark
+	-- between the brass frames, as the house's other mirrors (ClubMirror, HwaMirror: Water)
+	Finish = {
+		CaseGlass = { Enum.Material.SmoothPlastic, Kit.Palette.Glass[2], Transparency = 0.9, Reflectance = 0.1 },
+		Mirror = { Kit.Palette.Water[1], Kit.Palette.Water[2], Reflectance = 0.6 },
+	},
+	-- the boutique's lettered signs (the fascia's lit box and the brass wordmark; Shops.signText): the world-display
+	-- spacing (docs/ops/rules.md) in Kit.Display's Unit, px of the sign's SurfaceGui, as the lift directories': margin
+	-- inside the face's edge, pad inside each line's box, gap between the lines' boxes. pps per sign so each line's
+	-- text stays under Roblox's 100 px text cap: the fascia's at the wordmark's density, the smaller brass wordmark's at
+	-- twice it (its spacing half as many studs)
+	Sign = {
+		margin = 3 * Kit.Display.Unit,
+		pad = 2 * Kit.Display.Unit,
+		gap = 2 * Kit.Display.Unit,
+		FasciaPps = Kit.Detail.WORDMARK_PPS,
+		WordmarkPps = 2 * Kit.Detail.WORDMARK_PPS,
+	},
+	-- the rig part sizes a wearable on show is built at (ProfileParts.display: every length in its unit, a rig part's
+	-- size along an axis): Roblox's blocky R15 at body scale 1, as tests/parts.luau's stand-in rig, so an item shows
+	-- life size, as worn by a body of AVATAR_H. It holds just the rig parts that Catalogue.PartSlots and the item specs
+	-- take a unit from (tests/display.luau checks each is here)
+	Rig = {
+		UpperTorso = Vector3.new(2, 1.6, 1),
+		Head = Vector3.new(1.2, 1.2, 1.2),
+		LeftHand = Vector3.new(1, 0.3, 1),
+		LeftUpperLeg = Vector3.new(1, 1.2, 1),
+	},
+}
+-- (section end: Kit.Profile)
+-- ======================================================================================================
 
 -- The outdoor lights on the day (the district's street lamps, the transit shelter and the market stalls; the Sky
 -- Garden's lanterns, step lights, bollards and uplights): a part tagged `tag` (Kit.dayNight) is lit from a ClockTime
@@ -9131,24 +9487,18 @@ Kit.Loading = {
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
 Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
--- The EVENTS dialog (phase 5q, brief 18 §5 item 19; README section 30; studio/player/client/EventsHud.client.luau),
--- for every player: the EVENTS disc on the right edge (Kit.Display.EdgeButtons' Events, the top of the column, placed
--- by EdgeSlot among the discs present by Kit.Display.EdgePresence) opens one black-glass panel (the Panel plate role)
--- in the lift HUD's look beside it, every text through HudText: EVENT (on or off; if on, AUTOMATIC or STAFF and when
--- it ends), SCHEDULE (the next ScheduleCount event nights on this server's own night count, from TONIGHT) and SERVER
--- (the players here, the in-game time, the weather, the crowd level). The disc again closes it (an edge disc's panel
--- has no close key). While an event is on the disc's ring is in the Lit ring role and breathes: its transparency eases
--- from RingLitTransparency to PulseDepth and back over PulsePeriod (a sine, so it never flickers); steady Lit with the
--- player's reduce motion on, and while the panel is open; in the Rest ring role otherwise.
+-- The MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30), for every
+-- player: EVENT (on or off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights
+-- on this server's own night count, from TONIGHT) and SERVER (the players here, the in-game time, the weather, the
+-- crowd level), drawn by ReplicatedStorage.DalbitPlayer.MoonHud (Kit.MoonPanel) through HudText. While an event is on
+-- the MOON disc's ring breathes: its transparency eases from RingLitTransparency to PulseDepth and back over PulsePeriod (a
+-- sine, so it never flickers).
 -- It reads only what the server already publishes: SkySync's night count (EventNights' CountAttribute and
 -- DarkAttribute), Event and EventLocked (true: the event night's own, automatic event; Event alone: a staff event), its
 -- rain (RainLevel), Lighting.ClockTime (SkyCycle sets it) and the crowd level's attribute. ServerScriptService.DalbitPlayer.Events publishes this table on
 -- ReplicatedStorage.DalbitPlayer.Events (a Configuration, one attribute per entry). The pure text and schedule rules
 -- are ReplicatedStorage.DalbitPlayer.EventsRules (offline tests studio/player/tests/events.luau).
 Kit.Events = {
-	EdgeSelf = "Events",            -- this disc's name in Kit.Display.EdgeButtons
-	ButtonText = "EVENTS",          -- the edge disc's word
-	Title = "EVENTS",               -- the panel's first heading
 	-- EVENT: its heading names the state on its right; while on, who started it and when it ends
 	EventHeading = "EVENT",
 	On = "ON",
@@ -9178,22 +9528,15 @@ Kit.Events = {
 	Rain = "RAIN",
 	RainAbove = 0,                  -- RAIN while the rain level (RainLevel, 0..1) is over this: any shower falling,
 	                                -- fading in or out
-	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid)
-	PanelWidth = 60 * Kit.Display.Unit, -- the settings panel's width, so the two read as one family; holds every
-	                                -- label beside its value at LabelTextSize
-	Refresh = 0.5,                  -- seconds between the open panel's updates: the clock's minute turns about every
+	Refresh = 0.5,                  -- seconds between the open tab's updates: the clock's minute turns about every
 	                                -- 0.83 s (a day in 20 minutes), so it is never more than this late
-	-- the disc's breath while an event is on
+	-- the MOON disc's breath while an event is on
 	PulsePeriod = 3,                -- seconds of one breath, lit to dim and back: slow, never a blink
 	PulseDepth = 0.35,              -- the ring's transparency at the dim end: still clearly lit beside a ring at rest
 	                                -- (Kit.Display.RingRestTransparency)
 }
 do
 	local V, A, EN = Kit.Events, Kit.Atmosphere, Kit.Atmosphere.EventNights
-	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
-	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
-	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Events: no edge disc " .. V.EdgeSelf)
 	assert(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
 		"Kit.Events.PulseDepth: not between the Lit and Rest ring roles")
 	-- the event nights' cadence, and SkySync's night count as the server publishes it (Kit.Atmosphere.EventNights):
@@ -9209,8 +9552,131 @@ do
 	local C = Kit.Npc.Crowd
 	V.CrowdFolder, V.CrowdName, V.CrowdAttribute, V.CrowdDefault = C.folder, C.name, C.attribute, C.default
 	V.CrowdLevels = A.Panel.CrowdLevels
-	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
+end
+
+-- The MOON disc and panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 22, 26, 28 and 29; brief 25
+-- Answers 1; README section 30; studio/player/client/MoonHud.client.luau), for every player: the MOON disc on the right
+-- edge (Kit.Display.EdgeButtons' Moon, between EMOTE and PHOTO, placed by EdgeSlot) opens one black-glass panel in the
+-- lift HUD's look beside it, every text through HudText: the total large at the top ("MOON 1,240"), SAVING OFF while
+-- the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED, ALBUM, STATS and EVENTS (Kit.Events).
+-- The points toast is a small black-glass pill under the top bar. The profile's own values and the server's contract
+-- are Kit.Profile.Client's (copied here, so the disc, the panel and its EVENTS tab stand without the profile server);
+-- the catalogue and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>, the player's view
+-- (with its STATS rows) on State.
+-- ServerScriptService.DalbitPlayer.Moon publishes this table on ReplicatedStorage.DalbitPlayer.Moon (a Configuration,
+-- one attribute per entry). The pure rules are ReplicatedStorage.DalbitPlayer.MoonRules (offline tests
+-- studio/player/tests/moon.luau).
+-- Its own name: Kit.Moon is the moon jar's (Build/Moon).
+Kit.MoonPanel = {
+	ButtonText = "MOON",            -- the edge disc's word
+	TotalFormat = "MOON %s",        -- the total at the top: string.format with the balance as MoonRules.number gives it
+	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
+	Thousands = ",",                -- between a number's groups of three digits ("1,240")
+	SavingOff = "SAVING OFF",       -- under the total while State says the profile isn't saving (decision 22)
+	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
+	                                -- are Disabled until then
+	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
+	Owned = "OWNED",                -- an owned item's price chip
+	Buy = "BUY",
+	Gift = "GIFT",
+	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
+	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- a shop request's scroll (ProfileState.openShop) waits for the layout to read alike two frames running, at most
+	-- this many frames with its row drawn: the panel's automatic sizes settle within a few, and past it the scroll
+	-- still lands with the canvas as it stands
+	ScrollSettleFrames = 10,
+	-- OWNED: the items by slot, EQUIP lit on what's worn; a gift carries its ribbon line
+	Equip = "EQUIP",
+	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
+	NothingOwned = "NOTHING YET",
+	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
+	-- group's members as a set under its name
+	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
+	Collected = "COLLECTED",        -- a flipped card's back, over the day it was collected
+	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
+	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
+	Missing = "?",                  -- a silhouette's one glyph
+	AlbumColumns = 3,               -- cards across the panel
+	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
+	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
+	-- or NO
+	Yes = "YES",
+	No = "NO",
+	YesNoStats = "umbraFound",      -- comma-separated
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
+	-- the tab chips need it (MoonRules.panelWidth)
+	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
+	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
+	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
+	-- their own named ButtonText. One the player may not use shows dimmed with its price (after its name on a DANCE
+	-- chip, under it on a wheel chip), and a tap on it opens this panel on ShopTab at that item
+	-- (ReplicatedStorage.DalbitPlayer.ProfileState)
+	EmotePage = "MoonEmotes",       -- the wheel page's key
+}
+do
+	local V, P = Kit.MoonPanel, Kit.Profile.Client
+	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
+	Kit.displaySpacing(V)
+	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	-- the disc, the tabs and the server's contract (Kit.Profile.Client)
+	V.EdgeSelf = P.EdgeName
+	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
+		"Kit.MoonPanel: no edge disc " .. V.EdgeSelf)
+	V.Tabs = table.concat(P.Tabs, ",")
+	local words = { Shop = "SHOP", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Events = "EVENTS" }
+	for _, tab in P.Tabs do
+		V["Tab_" .. tab] = assert(words[tab], "Kit.MoonPanel: no word for the tab " .. tab)
+	end
+	V.EventsTab = "Events"          -- the tab that stands without the profile server
+	assert(table.find(P.Tabs, V.EventsTab), "Kit.MoonPanel: no tab " .. V.EventsTab)
+	V.ShopTab = "Shop"              -- the tab a tap on a dimmed dance or emote opens
+	assert(table.find(P.Tabs, V.ShopTab), "Kit.MoonPanel: no tab " .. V.ShopTab)
+	-- the wheel page is apart from Kit.Emotes' pages and DANCE tabs: a slice shows on the tab or page its group names,
+	-- so a shared key would put an emote on a DANCE tab or among the gestures
+	for _, g in Kit.Emotes.DanceTabs do
+		assert(g.key ~= V.EmotePage, "Kit.MoonPanel: " .. V.EmotePage .. " is a Kit.Emotes DANCE tab")
+	end
+	for _, g in Kit.Emotes.Groups do
+		assert(g.key ~= V.EmotePage, "Kit.MoonPanel: " .. V.EmotePage .. " is a Kit.Emotes wheel page")
+	end
+	V.Folder, V.Config, V.Request, V.State, V.Toast = P.Folder, P.Config, P.Request, P.State, P.Toast
+	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
+	-- Config's JSON attributes the panel reads: the catalogue and the star roster
+	V.CatalogueAttribute, V.StarsAttribute = P.CatalogueAttribute, P.StarsAttribute
+	-- the catalogue on show (Kit.Profile.Display): a prompt with this tag opens SHOP at its Item attribute's item; its
+	-- words name the tab it opens
+	local D = Kit.Profile.Display
+	V.ShopPromptTag, V.ShopPromptItemAttribute = D.PromptTag, D.ItemAttribute
+	assert(D.PromptText == V["Tab_" .. V.ShopTab], "Kit.Profile.Display.PromptText: not the SHOP tab's word")
+	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
+	local H = Kit.Profile.Held
+	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
+	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
+	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
+	local stats = {
+		meals = "MEALS EATEN", perfectPieces = "PERFECTLY GRILLED", burntPieces = "BURNT", toasts = "TOASTS",
+		refills = "BANCHAN REFILLS",
+		shifts = "SHIFTS", traysCarried = "TRAYS CARRIED", drinksMixed = "DRINKS MIXED", guestsSeated = "GUESTS SEATED",
+		tracksPlayed = "TRACKS PLAYED",
+		venues = "VENUES VISITED", celebsMet = "CELEBRITIES MET", photocards = "PHOTOCARDS", umbraFound = "UMBRA FOUND",
+		nightsOut = "NIGHTS OUT",
+	}
+	for _, group in Kit.Profile.StatGroups do
+		V["Group_" .. group] = assert(groups[group], "Kit.MoonPanel: no heading for the stat group " .. group)
+		for _, name in Kit.Profile.Stats[group] do
+			V["Stat_" .. name] = assert(stats[name], "Kit.MoonPanel: no label for the stat " .. name)
+		end
+	end
+	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
+	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
+	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
+	local B = Kit.Atmosphere.Banner
+	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
+	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
+	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
 
 -- ===== phase 6b1: the food loop (docs/detail-notes/6b-design.md; brief 22) =====

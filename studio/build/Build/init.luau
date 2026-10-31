@@ -784,10 +784,11 @@ function Systems.Sound(f)
 	-- MusicRooms. Dining's rooms: north dining from its rafts' south edge; south dining east of the hall's east water
 	-- channel and south of the way to the portal door; the east wing to its glass line. The hall, the lobby, the
 	-- kitchen, core-side dining and the portal are the main floor's rest (the DJ). ECLIPSE's room is the club box's
-	-- footprint; UMBRA's runs east of the club's wall up to the club box, the partition's doorway included; HWA is the
-	-- lower floor's rest.
+	-- footprint; UMBRA's is the UMBRA box's footprint (Kit.umbraBox: east of the club's wall up to the club box, the
+	-- partition's doorway included); HWA is the lower floor's rest.
 	local R = S.Rooms
 	local clubMin, clubMax = Kit.clubBox()
+	local umbraMin, umbraMax = Kit.umbraBox()
 	local rooms = {
 		Dining = {
 			Kit.worldRect(0, math.min(Plan.NORTH_RAFTS[1][2], Plan.NORTH_RAFTS[2][2]), Plan.INT_X, PLATE),
@@ -795,7 +796,7 @@ function Systems.Sound(f)
 			Kit.worldRect(Plan.PORTAL_X1, 0, PLATE, PLATE),
 		},
 		Eclipse = { Rect.new(clubMin.X, clubMin.Z, clubMax.X, clubMax.Z) },
-		Umbra = { Kit.worldRect(Plan.INT_X + Plan.INT_WALL, 0, PLATE, Plan.PARTITION_Y + Plan.PARTITION_T) },
+		Umbra = { Rect.new(umbraMin.X, umbraMin.Z, umbraMax.X, umbraMax.Z) },
 	}
 	local music = script.MusicRooms:Clone()
 	music:SetAttribute("Interval", R.interval)

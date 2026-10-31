@@ -12,6 +12,7 @@ Tower data (slots, design extents, GROUND_Z, the floor module) come read-only fr
 context_plan.py; the own tower's core and lift lobby from studio/build/Plan.luau.
 """
 import bisect
+import html
 import math
 import random
 import re
@@ -460,6 +461,7 @@ DB = BL["DALBIT"]["rect"]                 # (-39, -162, 290, 408)
 BVN = curb("BV", +1) + ST["BV"]["sw"][1]  # back of the boulevard's north sidewalk (-146)
 LOBBY_HALL = (24.0, 3.0, 112.0, CORE[1])  # the G lobby hall: double height, both banks (b1's, Q7)
 LOBBY_DOORS = (LOBBY_AXIS - 12, LOBBY_AXIS + 12)
+G_HALL_DOOR = (LOBBY_AXIS, LOBBY_HALL[1])  # the G hall door's centre, in the hall's glass front on the lobby axis
 LOBBY_H = CP["OWN"]["lobby_floors"] * FLOOR   # double height: the own tower's podium storeys (context_plan.py)
 CANOPY = (LOBBY_HALL[0] - 4, -24.0, LOBBY_HALL[2] + 4, 0.0)
 CANOPY_Z = GROUND_STOREY + 4
@@ -649,8 +651,9 @@ ALLEYS = [
 ]
 POCKET_PARK = (130, 464, 226, 530)        # north-middle block, at the foot of the H5 stair
 
-# Enterable shops (Q8): kind, a point the shop should sit near, its level. The generator
-# picks the nearest lot that fits, trims it to SHOP_SIZE and records the door.
+# Enterable shops (Q8): kind, a point the shop should sit near, its level (None: any level). The generator
+# picks the nearest lot that fits, trims it to SHOP_SIZE and records the door. The MOONLIGHT boutique (6c-design
+# decision 27) is the glazed shopfront nearest the G hall door on any level, picked last so the others keep theirs.
 SHOP_SIZE = dict(w=(30, 40), d=(20, 30))
 ENTERABLE = [
     ("tea shop", (92, -117), "sunken"),
@@ -659,6 +662,7 @@ ENTERABLE = [
     ("flower shop", (200, -254), "street"),
     ("bookshop", (100, 464), "street"),
     ("phone repair", (-233, 200), "street"),
+    ("boutique", G_HALL_DOOR, None),
 ]
 SIGN_LIT_SHARE = 0.25     # Q5: about one shop in four has a warm backlit light box
 
@@ -694,7 +698,7 @@ def walk_legs():
         for p, q in zip(pts, pts[1:] + pts[:1]):
             if p[2] == q[2]:
                 legs.append(((p[0], p[1]), (q[0], q[1]), p[2]))
-    door = (LOBBY_AXIS, LOBBY_HALL[1])
+    door = G_HALL_DOOR
     first = min((pts[0] for _, pts in routes if pts[0][2] == "street"), key=lambda p: math.dist(door, p[:2]))
     legs.append((door, (first[0], first[1]), "street"))
     return legs
@@ -1525,13 +1529,14 @@ DETAIL_BUILDINGS = dict(
         ["바위 등산", "ROCK OUTDOORS"], ["보름 호떡", "FULL MOON HOTTEOK"], ["다람쥐 장난감", "SQUIRREL TOYS"],
         ["연못 도자기", "POND CERAMICS"], ["산마루 차집", "RIDGE TEAROOM"], ["별자리 문고", "CONSTELLATION BOOKS"],
     ],
-    shops={  # the 6 enterable shops (Q8): sign names
+    shops={  # the enterable shops (Q8, and decision 27's boutique): sign names
         "convenience store": ["모퉁이 편의점", "CORNER MART"],
         "tea shop": ["차향 찻집", "CHAHYANG TEA HOUSE"],
         "noodle bar": ["골목 국수", "ALLEY NOODLE BAR"],
         "flower shop": ["들꽃 꽃집", "WILDFLOWER FLORIST"],
         "bookshop": ["달무리 서점", "HALO BOOKS"],
         "phone repair": ["빠른 수리", "QUICK FIX PHONES"],
+        "boutique": ["달빛", "MOONLIGHT BOUTIQUE"],   # decision 27's sign: 달빛 over MOONLIGHT BOUTIQUE
     },
     shop=dict(
         ceil=_SHOP_H,          # an enterable shop's ceiling at the shopfront head: the fascia and band cover the plenum
@@ -1706,6 +1711,90 @@ DETAIL_SHOPS = dict(
 DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["d"] = (DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["board"]
                                                        + DETAIL_SHOPS["kinds"]["phone repair"]["cases"]["t"])  # the case wall's depth
 
+# The MOONLIGHT boutique (6c-design decision 27; brief 25 item 6): a black-glass and brass interior with a lit vitrine
+# for each equipped catalogue slot, try-on mirrors and the clerk's counter. The slots come from
+# studio/build/Catalogue.luau: every slot but the Played ones and the Title has a vitrine, in Slots order; the table
+# flair's (the PartSlots set at a house piece, `house`) lie in a row on one long, low display table down the middle,
+# the wearables' stand as wall vitrines on the right and back walls. boutique_fit lays them out; check_boutique keeps an aisle round everything.
+_CAT_TEXT = (HERE.parent / "build" / "Catalogue.luau").read_text()
+
+
+def catalogue_field(name):
+    """Catalogue.<name> in studio/build/Catalogue.luau: a list of strings ({ "A", "B" }) in order, a set's keys
+    ({ A = true }) in order, or a string ("A")."""
+    m = re.search(r"^Catalogue\." + name + r" = (\{.*?\}|\"[A-Z]+\")", _CAT_TEXT, re.M | re.S)
+    body = m.group(1)
+    if body.startswith('"'):
+        return body.strip('"')
+    return re.findall(r'"([A-Z]+)"', body) or re.findall(r"([A-Z]+) = true", body)
+
+
+_SHOWN = [s for s in catalogue_field("Slots") if s not in catalogue_field("Played") and s != catalogue_field("Title")]
+_FLAIR = set(re.findall(r"^\t([A-Z]+) = \{ house = ", _CAT_TEXT, re.M))   # Catalogue.PartSlots' table flair
+_SOLD = {}                  # each slot's sold items (a price) in Catalogue.List: the boutique shows every one
+for _slot in re.findall(r'slot = "([A-Z]+)", price = ', _CAT_TEXT):
+    _SOLD[_slot] = _SOLD.get(_slot, 0) + 1
+DETAIL_SHOPS["kinds"]["boutique"] = dict(
+    # black glass and brass (the director, 6c1's captures): the house's black lacquer (Palette.Lacquer: SmoothPlastic, a
+    # faint gloss) for the walls, the counter and the cases' bodies, as UMBRA's walls; Water's Glass material mirrors
+    # the sky's cubemap indoors and read as light grey
+    floor="PolishedBlack", wall="Lacquer", ceiling="Black", skirting="Brass", counter="Lacquer", stool=["Black", "Brass"],
+    trim="Brass",              # the vitrines' and mirrors' frames, the reveals, the counter's line, the table's edge
+    till=_TILL,
+    counter_len=_TILL["len"],  # the clerk's counter on the left wall, at the back: one till's length
+    margin=1,                  # a wall fitting stands this clear of a corner, the shopfront or the next fitting
+    case=dict(d=1.5, len=4, plinth=2, level=1.5, per_shelf=2, glass="CaseGlass", light="Glow", back="Walnut",
+              why="a wall vitrine 1.2 m long and 0.45 m deep: a black-glass plinth under a glass case in a fine brass "
+                  "frame, its slot's sold items two to a level on levels 0.45 m apart (the plinth's top and black-glass "
+                  "shelves, each with a lit strip under its front edge), a glow strip in the case's head. The "
+                  "tallest case (the most levels) stands on a 0.6 m plinth; the others are as much shorter and stand "
+                  "on taller plinths, every case centred on the tallest's middle (about eye height), so the items "
+                  "stand at eye level and the small sets in small cases. The back panel is walnut (the house's warm "
+                  "wood, the table's top): a mid-dark ground lit by the case, so a black item reads darker than it "
+                  "and a white or brass one lighter, where against black glass a black item vanishes"),
+    riser=dict(h=0.3, share=0.6, top="OatmealLinen",
+               why="each item stands on a black-glass riser 0.09 m high, 0.6 of its place's width and depth: a "
+                   "jeweller's block that lifts it off the shelf, topped in the house's oatmeal linen (the main "
+                   "floor's upholstery), a light warm ground under the case light: black items stand out on it, and "
+                   "brass, darker and more saturated, and the silks' colours still read"),
+    items={sl: n for sl, n in _SOLD.items() if sl in _SHOWN},   # each shown slot's sold items: a vitrine's levels
+                                                               # and a flair group's rows hold every one
+    wall_slots=[s for s in _SHOWN if s not in _FLAIR],   # the wearables: the right wall front to back, then the back
+                                                         # wall right to left, half on each
+    table_slots=["PLATE", "CUP", "TONGS", "CHOPSTICKS"],   # the table flair's groups in a row along the table from
+                                                           # its left end seen from the door (brief 25 answers 5 and 6)
+    table=dict(w=3, h=plan_scalar("SOBAN_Z"), top="Walnut", frame="Lacquer", pad="OatmealLinen", light="Glow",
+               tray=0.1, inset=0.3, down=2,
+               why="one long, low display table 0.9 m wide at a soban's height across the room: a walnut top edged "
+                   "in brass on a black-lacquer frame, the four flair groups in a row on it, each on a linen pad 0.03 m "
+                   "thick in a brass rim, 0.09 m in from its share of the top, its items in a grid that gives each the "
+                   "most room, the rows behind the front one on steps covered in the pad's linen, lit from under its "
+                   "rim and by two ceiling downlights over it. The pads and steps are the risers' oatmeal linen, so the "
+                   "black stoneware, the lacquer and titanium pieces and the smoked glass read on them as on a riser"),
+    mirror=dict(n=2, w=3, t=0.3, h=8, z=0.5, frame=0.2, gap=2,
+                why="full-length try-on mirrors 0.9 m wide and 2.4 m tall in brass frames 0.06 m wide, from 0.15 m "
+                    "up, 0.6 m apart, on the left wall in front of the counter"),
+    mirror_finish="Mirror",    # Kit.Profile.Display.Finish.Mirror: a smoked mirror, dark reflective glass
+    panel=dict(pitch=4, why="the black-glass walls panelled about every 1.2 m by brass reveals proud of the lining, "
+                            "skirting to ceiling, broken by the fittings and the wordmark"),
+    sign=dict(w=10, h=2, z=8.75, t=0.2, why="a brass 달빛 MOONLIGHT BOUTIQUE wordmark 3 x 0.6 m on the back wall "
+                                               "over the middle back vitrine, facing the shopfront, under the cove"),
+    fascia=dict(drop=2, top=0.25, why="decision 27's lit sign 달빛 MOONLIGHT BOUTIQUE on the shopfront: a light box "
+                                      "across the front between the unit's walls, on the unit ceiling's face and over "
+                                      "the glazing's head, its foot 0.6 m under the ceiling (the English line about "
+                                      "0.2 m tall) and its top 0.08 m under the plaza's edge; the blade stays"),
+    cove_field="Brass",        # the ceiling inside the back wall's cove, wall to lip: the cove's light washes up onto
+                               # it, where on the black ceiling a wash shows nothing, so the cove reads as a lit brass
+                               # band along the back wall over the wordmark
+)
+_BOUTIQUE_CASE = DETAIL_SHOPS["kinds"]["boutique"]["case"]
+# a slot whose items stand otherwise than per_shelf to a level case.level tall: its own per_shelf and level
+_BOUTIQUE_CASE["slot_layout"] = {
+    "HAND": dict(per_shelf=_SOLD["HAND"], level=2 * _BOUTIQUE_CASE["level"],
+                 why="the held items side by side on one level two levels tall, the case as tall as a two-level one: "
+                     "the furled umbrella, about 0.55 m long, shows near life size, where a 0.45 m level would scale "
+                     "it to half, small and spindly"),
+}
 _KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
 
 
@@ -1766,6 +1855,9 @@ def shop_counter(kind, I):
     if kind == "bookshop":            # on the right wall, an aisle short of the back shelves
         u1 = I["dB"] - S["shelf_d"] - ai
         return dict(wall="right", u0=u1 - S["counter_len"], u1=u1, v0=st, v1=st + cd, strip=(0, st))
+    if kind == "boutique":            # the clerk's counter on the left wall at the back, the clerk between it and the wall;
+        u1 = I["dB"] - S["case"]["d"]  # its end level with the back wall vitrines' fronts, so its front keeps an aisle
+        return dict(wall="left", u0=u1 - S["counter_len"], u1=u1, v0=st, v1=st + cd, strip=(0, st))
     if kind == "phone repair":        # the glass counter across the shop, the strip between it and the bench's stool
         v0 = cd + st + plan_scalar("BAR_STOOL_SET")
         return dict(wall="back", u0=I["aL"] + st, u1=I["aR"] - S["cases"]["d"] - ai, v0=v0, v1=v0 + S["case"]["d"],
@@ -1814,6 +1906,292 @@ def check_keepers(bld):
         ok &= report(good, f"{kind}: keeper at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) behind the {c['wall']} counter, "
                            f"{clear} clear each side of its strip, off the way in")
     return ok
+
+
+# --- 6c1: the MOONLIGHT boutique's fittings (decision 27; DistrictPlan.BOUTIQUE; Shops.luau builds them) ---------
+_FIT_STEP = 0.05            # the boutique check's grid: fine enough that an aisle exactly CLEAR wide has grid points
+                            # on its middle line (its fittings stand on hundredths of a stud)
+
+
+def _spread(n, length, u0, u1):
+    """n pieces of a length evenly spread from u0 to u1, the end ones at the ends (one alone centred): (start, end)."""
+    if n == 1:
+        return [((u0 + u1 - length) / 2, (u0 + u1 + length) / 2)]
+    gap = (u1 - u0 - n * length) / (n - 1)
+    return [(u0 + i * (length + gap), u0 + i * (length + gap) + length) for i in range(n)]
+
+
+def boutique_fit(I):
+    """The boutique's fittings in its frame (shop_inner's: a along the shopfront, d inward): a list of dict(name,
+    rect=(a0, d0, a1, d1), face, slot) with face the way its open side looks ("a+", "a-", "d+" or "d-"; None for the
+    clerk's strip and the table; a pair for a flair group, reached from either long side) and slot its catalogue slot;
+    and the table and the sign. The counter and the
+    clerk's strip are shop_counter's; the wall vitrines stand on the right wall (front to back) and the back wall
+    (right to left, from the counter's front an end margin on); the mirrors on the left wall in front of the counter,
+    a margin short of it; the table runs across the room (along a, the user's north-south: brief 25 answer 6) just
+    inside the door's way in, from an aisle off the right wall's vitrines to an aisle off the counter and the mirrors
+    (nearest to them at its left end), its flair groups in a row from its left end in equal lengths."""
+    Q = DETAIL_SHOPS
+    S = Q["kinds"]["boutique"]
+    ai, m, cs, mr = Q["aisle"], S["margin"], S["case"], S["mirror"]
+    c = shop_counter("boutique", I)
+    counter_face, right_face, back_face = I["aL"] + c["v1"], I["aR"] - cs["d"], I["dB"] - cs["d"]
+    out = [dict(name="counter", rect=(I["aL"] + c["v0"], c["u0"], counter_face, c["u1"]), face="a+"),
+           dict(name="clerk strip", rect=(I["aL"], c["u0"], I["aL"] + c["v0"], c["u1"]), face=None)]
+    ws = S["wall_slots"]
+    half = len(ws) // 2
+    assert 2 * half == len(ws), "boutique: the wall vitrines split evenly between the right and back walls"
+    for (u0, u1), slot in zip(_spread(half, cs["len"], I["d0"] + m, back_face - m), ws[:half]):
+        out.append(dict(name="vitrine", rect=(right_face, u0, I["aR"], u1), face="a-", slot=slot))
+    for (u0, u1), slot in zip(reversed(_spread(half, cs["len"], counter_face + m, right_face - m)), ws[half:]):
+        out.append(dict(name="vitrine", rect=(u0, back_face, u1, I["dB"]), face="d-", slot=slot))
+    run = mr["n"] * mr["w"] + (mr["n"] - 1) * mr["gap"]
+    lo = c["u0"] - m - run                 # by the counter, a margin short of its end
+    assert lo >= I["d0"] + m, "boutique: the mirrors don't fit between the shopfront and the counter"
+    for i in range(mr["n"]):
+        u0 = lo + i * (mr["w"] + mr["gap"])
+        out.append(dict(name="mirror", rect=(I["aL"], u0, I["aL"] + mr["t"], u0 + mr["w"]), face="a+"))
+    d0 = I["d0"] + ai                      # the door's way in's inner edge
+    d1 = d0 + S["table"]["w"]
+    a0 = 0.0                               # its left end: the least a an aisle off everything on that side
+    for f in out:
+        if f["name"] in ("counter", "mirror"):
+            r = f["rect"]
+            dy = max(0.0, r[1] - d1, d0 - r[3])  # their gap along d
+            if dy < ai:
+                a0 = max(a0, r[2] + math.sqrt(ai * ai - dy * dy))
+    table = (a0, d0, right_face - ai, d1)
+    out.append(dict(name="table", rect=table, face=None))
+    n = len(S["table_slots"])
+    step = (table[2] - table[0]) / n
+    for k, slot in enumerate(S["table_slots"]):
+        out.append(dict(name="flair", rect=(table[0] + k * step, table[1], table[0] + (k + 1) * step, table[3]),
+                        face=("d-", "d+"), slot=slot))
+    mid = [f for f in out if f["name"] == "vitrine" and f["face"] == "d-"][half // 2]["rect"]
+    sg = S["sign"]
+    sign = ((mid[0] + mid[2] - sg["w"]) / 2, I["dB"] - sg["t"], (mid[0] + mid[2] + sg["w"]) / 2, I["dB"])
+    return out, table, sign
+
+
+def _face_point(r, face, off):
+    """The point off out from the middle of a frame rect's open face."""
+    a0, d0, a1, d1 = r
+    return {"a+": (a1 + off, (d0 + d1) / 2), "a-": (a0 - off, (d0 + d1) / 2),
+            "d+": ((a0 + a1) / 2, d1 + off), "d-": ((a0 + a1) / 2, d0 - off)}[face]
+
+
+def _rect_gap(r, q):
+    """The least distance between two rects (0 where they touch or overlap)."""
+    return math.hypot(max(0.0, q[0] - r[2], r[0] - q[2]), max(0.0, q[1] - r[3], r[1] - q[3]))
+
+
+def _faces(f):
+    """A fitting's open faces as a tuple (none for the clerk's strip and the table)."""
+    return () if not f["face"] else (f["face"],) if isinstance(f["face"], str) else tuple(f["face"])
+
+
+def _boutique(bld):
+    """(building, shop record with front and level, shop_inner) of the boutique."""
+    b = [b for b in bld if b.get("shop", {}).get("kind") == "boutique"][0]
+    s = dict(b["shop"], front=b["front"], level=b["level"])
+    return b, s, shop_inner(s)
+
+
+def _plan_rect(I, r):
+    (x0, y0), (x1, y1) = I["pt"](r[0], r[1]), I["pt"](r[2], r[3])
+    return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+
+
+def _plan_face(I, face):
+    """A frame face ("a+" ...) as the plan side it looks to (N, E, S or W)."""
+    da, dd = {"a+": (1, 0), "a-": (-1, 0), "d+": (0, 1), "d-": (0, -1)}[face]
+    (x0, y0), (x1, y1) = I["pt"](0, 0), I["pt"](da, dd)
+    dx, dy = x1 - x0, y1 - y0
+    return ("E" if dx > 0 else "W") if abs(dx) > abs(dy) else ("N" if dy > 0 else "S")
+
+
+def boutique_export(bld):
+    """DistrictPlan.BOUTIQUE: its building, the fittings in its frame (Shops.luau's a, d) and on the plan (faces: the
+    frame's open faces, sides: the same as plan sides), the table and the sign."""
+    b, s, I = _boutique(bld)
+    fits, table, sign = boutique_fit(I)
+    rows = []
+    for f in fits:
+        row = dict(name=f["name"], frame=rr(f["rect"]), rect=rr(_plan_rect(I, f["rect"])))
+        if _faces(f):
+            row.update(faces=list(_faces(f)), sides=[_plan_face(I, q) for q in _faces(f)])
+        if f.get("slot"):
+            row["slot"] = f["slot"]
+            row["items"] = DETAIL_SHOPS["kinds"]["boutique"]["items"].get(f["slot"], 0)
+        rows.append(row)
+    return dict(building=bld.index(b) + 1, fittings=rows, table=dict(frame=rr(table), rect=rr(_plan_rect(I, table))),
+                sign=dict(frame=rr(sign), rect=rr(_plan_rect(I, sign)), text=DETAIL_BUILDINGS["shops"]["boutique"]))
+
+
+def check_boutique(bld):
+    """The boutique: the pick (the glazed shopfront nearest the G hall door), a vitrine per equipped slot, the door's
+    way in clear, every fitting reached at the aisle from the door, and a loop round the table."""
+    print("\nH. the MOONLIGHT boutique (6c-design decision 27; DistrictPlan.BOUTIQUE)")
+    ok = True
+    b, s, I = _boutique(bld)
+    Q = DETAIL_SHOPS
+    S = Q["kinds"]["boutique"]
+    ai, h = Q["aisle"], Q["aisle"] / 2
+    # the pick: its lot against every other glazed shopfront that fits a shop and is no other shop
+    def fits(bd):
+        r, hz = bd["rect"], bd["front"] in ("N", "S")
+        return ((r[2] - r[0]) if hz else (r[3] - r[1])) >= SHOP_SIZE["w"][0] and \
+            ((r[3] - r[1]) if hz else (r[2] - r[0])) >= SHOP_SIZE["d"][0]
+    others = sorted((rect_point_dist(bd["rect"], *G_HALL_DOOR), bd["rect"], bd["level"]) for bd in bld
+                    if bd is not b and not bd.get("shop") and bd["tag"] not in ("edge", "back") and fits(bd))
+    mine = rect_point_dist(b["rect"], *G_HALL_DOOR)
+    ok &= report(mine <= others[0][0], f"the {b['level']} unit {tuple(b['rect'])} (front {b['front']}, door "
+                 f"{s['door']}) is the glazed shopfront nearest the G hall door {G_HALL_DOOR}: {mine:.1f} to its lot; "
+                 f"the next free one {others[0][1]} ({others[0][2]}) {others[0][0]:.1f}")
+    ok &= report(b["sign"] == "lit" and bool(S.get("fascia")),
+                 f"its signs are lit: the blade, and the fascia's light box "
+                 f"{' '.join(DETAIL_BUILDINGS['shops']['boutique'])}")
+    fitsl, table, sign = boutique_fit(I)
+    shown = [f["slot"] for f in fitsl if f.get("slot")]
+    counts = {sl: S["items"].get(sl, 0) for sl in shown}
+    ok &= report(all(v > 0 for v in counts.values()),
+                 "every sold item on show, its slot's place sized to the count: " +
+                 ", ".join(f"{sl} {v}" for sl, v in counts.items()))
+    slots = [f["slot"] for f in fitsl if f.get("slot")]
+    flair = [s_ for s_ in _SHOWN if s_ in _FLAIR]
+    ok &= report(sorted(slots) == sorted(S["wall_slots"] + flair) and len(slots) == len(set(slots))
+                 and sorted(S["table_slots"]) == sorted(flair),
+                 f"one place per equipped slot: {len(S['wall_slots'])} wall vitrines ({', '.join(S['wall_slots'])}); "
+                 f"{len(flair)} flair groups in a row on the table ({', '.join(S['table_slots'])})")
+    # the clerk's strip is floor, too narrow for the aisle to enter
+    rects = [f["rect"] for f in fitsl if f["name"] != "clerk strip"]
+    inside = all(I["aL"] - 1e-9 <= r[0] and r[2] <= I["aR"] + 1e-9 and I["d0"] - 1e-9 <= r[1] and r[3] <= I["dB"] + 1e-9
+                 for r in rects)
+    ok &= report(inside, "every fitting inside the linings")
+    lo, hi = I["door"]
+    leaf = (hi - lo) / 2
+    way = (lo - leaf, I["d0"], hi + leaf, I["d0"] + ai)
+    blocked = [f["name"] for f in fitsl if overlaps(f["rect"], way)]
+    ok &= report(not blocked, f"the door's opening and parked leaves (a {way[0]:g} to {way[2]:g}) clear an aisle ({ai}) "
+                              f"deep" + ("" if not blocked else ": " + ", ".join(blocked)))
+
+    def clear(a, d):
+        g = min(a - I["aL"], I["aR"] - a, d - I["d0"], I["dB"] - d)
+        return min([g] + [rect_point_dist(r, a, d) for r in rects])
+    na, nd = int((I["aR"] - I["aL"]) / _FIT_STEP), int((I["dB"] - I["d0"]) / _FIT_STEP)
+    pt = lambda i, j: (I["aL"] + i * _FIT_STEP, I["d0"] + j * _FIT_STEP)
+    free = {(i, j) for i in range(na + 1) for j in range(nd + 1) if clear(*pt(i, j)) >= h - 1e-9}
+    door = ((lo + hi) / 2, I["d0"] + h)
+    start = min(free, key=lambda q: math.dist(pt(*q), door))
+    seen, stack = {start}, [start]
+    while stack:
+        i, j = stack.pop()
+        for q in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if q in free and q not in seen:
+                seen.add(q)
+                stack.append(q)
+    targets = [(f["name"] + (" " + f["slot"] if f.get("slot") else ""), [_face_point(f["rect"], q, h) for q in _faces(f)])
+               for f in fitsl if _faces(f)]
+
+    def reached(a, d):
+        return any(math.dist(pt(*q), (a, d)) <= _FIT_STEP * 1.5 for q in seen
+                   if abs(pt(*q)[0] - a) <= 1 and abs(pt(*q)[1] - d) <= 1)
+    bad = [n for n, pts in targets if not any(reached(a, d) for a, d in pts)]
+    ok &= report(not bad, f"from the door at the aisle ({ai}): {len(targets)} fittings reached (counter, "
+                          f"{len(S['wall_slots'])} vitrines, {len(flair)} flair groups from either side of the table, "
+                          f"{S['mirror']['n']} mirrors)" + ("" if not bad else ": " + ", ".join(bad)))
+    # the loop: the ring an aisle's half round the table (its sides offset, its corners quarter circles), walkable at
+    # the aisle all the way round
+    a0, d0, a1, d1 = table
+    sides = [((a0, d0 - h), (a1, d0 - h)), ((a1 + h, d0), (a1 + h, d1)), ((a1, d1 + h), (a0, d1 + h)),
+             ((a0 - h, d1), (a0 - h, d0))]
+    ring = [(p[0] + (q[0] - p[0]) * k / 100, p[1] + (q[1] - p[1]) * k / 100) for p, q in sides for k in range(101)]
+    ring += [(ca + h * math.cos(math.radians(g)), cd + h * math.sin(math.radians(g)))
+             for (ca, cd), g0 in (((a0, d0), 180), ((a1, d0), 270), ((a1, d1), 0), ((a0, d1), 90))
+             for g in range(g0, g0 + 91)]
+    worst = min(clear(a, d) for a, d in ring)
+    def least(pick):
+        return min(_rect_gap(table, f["rect"]) for f in fitsl if pick(f))
+    # its ends (along a): the right wall's vitrines, the counter and the mirrors; its sides (along d): the shopfront
+    # glass in front, the back wall's vitrines behind
+    gaps = dict(right=least(lambda f: f["name"] == "vitrine" and f["face"] == "a-"),
+                left=least(lambda f: f["name"] in ("counter", "mirror")),
+                front=d0 - I["d0"],
+                back=least(lambda f: f["name"] == "vitrine" and f["face"] == "d-"))
+    ok &= report(worst >= h - 1e-9 and min(gaps.values()) >= ai - 1e-9,
+                 f"a loop round the table ({a1 - a0:.2f} long, {d1 - d0:.2f} wide): aisles " +
+                 ", ".join(f"{k} {v:.2f}" for k, v in gaps.items()) + f" (min {ai}); its ring {worst:.2f} clear (min {h})")
+    k = shop_keepers(bld)["boutique"]
+    print(f"    clerk at ({k['at'][0]:.1f}, {k['at'][1]:.1f}) facing ({k['faces'][0]:.1f}, {k['faces'][1]:.1f}); "
+          f"sign {DETAIL_BUILDINGS['shops']['boutique']} on the fascia and over the back wall's middle vitrine at "
+          f"{tuple(round(v, 2) for v in _plan_rect(I, sign))}")
+    return ok
+
+
+def boutique_svg(bld):
+    """A plan of the boutique's interior (plan north up) with its fittings, the clerk, the aisle loop and the door."""
+    b, s, I = _boutique(bld)
+    fitsl, table, sign = boutique_fit(I)
+    sc, pad = 28, 60
+    x0, y0, x1, y1 = b["shop"]["rect"]
+    W, H = (x1 - x0) * sc + 2 * pad + 260, (y1 - y0) * sc + 2 * pad + 40
+    px = lambda x: pad + (x - x0) * sc
+    py = lambda y: pad + 40 + (y1 - y) * sc
+    def rect(r, **a):
+        q = _plan_rect(I, r) if a.pop("frame", True) else r
+        attrs = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in a.items())
+        return (f'<rect x="{px(q[0]):.1f}" y="{py(q[3]):.1f}" width="{(q[2] - q[0]) * sc:.1f}" '
+                f'height="{(q[3] - q[1]) * sc:.1f}" {attrs}/>')
+    def text(x, y, t, size=13, **a):
+        attrs = " ".join(f'{k.replace("_", "-")}="{v}"' for k, v in a.items())
+        return (f'<text x="{px(x):.1f}" y="{py(y):.1f}" font-size="{size}" text-anchor="middle" '
+                f'font-family="Helvetica" {attrs}>{html.escape(t)}</text>')
+    o = [f'<rect width="{W}" height="{H}" fill="#f5f2ec"/>',
+         f'<text x="16" y="30" font-size="20" font-weight="bold" font-family="Helvetica">'
+         f'{html.escape(" ".join(DETAIL_BUILDINGS["shops"]["boutique"]))}: the {b["level"]} unit '
+         f'{tuple(b["shop"]["rect"])}, plan north up, {sc} px per stud</text>']
+    o.append(f'<rect x="{px(x0):.1f}" y="{py(y1):.1f}" width="{(x1 - x0) * sc:.1f}" height="{(y1 - y0) * sc:.1f}" '
+             f'fill="#3a3836"/>')   # walls and piers
+    o.append(rect((I["aL"], I["d0"], I["aR"], I["dB"]), fill="#24272b"))   # the floor (polished black)
+    lo, hi = I["door"]
+    o.append(rect((lo, 0, hi, I["d0"]), fill="#f3d27a"))                    # the door opening in the shopfront
+    leaf = (hi - lo) / 2
+    o.append(rect((lo - leaf, I["d0"], hi + leaf, I["d0"] + DETAIL_SHOPS["aisle"]), fill="none", stroke="#f3d27a",
+                  stroke_dasharray="6 4", stroke_width=1.5))
+    h = DETAIL_SHOPS["aisle"] / 2
+    a0, d0, a1, d1 = table
+    o.append(rect((a0 - h, d0 - h, a1 + h, d1 + h), fill="none", stroke="#7fb3e0", stroke_dasharray="8 5",
+                  stroke_width=2))   # the loop's centre line
+    o.append(rect(sign, fill="#b5925a"))   # under the fittings: it hangs over the middle back vitrine
+    colour = {"counter": "#1c1d20", "clerk strip": "#3d3a35", "vitrine": "#e8d9a8", "table": "#1c1d20",
+              "flair": "#e8d9a8", "mirror": "#9fb6c8"}
+    for f in fitsl:
+        o.append(rect(f["rect"], fill=colour[f["name"]], stroke="#b5925a", stroke_width=2))
+        (cx, cy) = I["pt"]((f["rect"][0] + f["rect"][2]) / 2, (f["rect"][1] + f["rect"][3]) / 2)
+        lab = f.get("slot") or ("" if f["name"] in ("clerk strip", "table") else f["name"])
+        if f["name"] == "flair":
+            o.append(text(cx, cy - 0.2, lab, size=11, font_weight="bold", fill="#222"))
+        else:
+            o.append(text(cx, cy - 0.2, lab, size=12, font_weight="bold",
+                          fill="#f5f2ec" if f["name"] in ("counter", "clerk strip") else "#222"))
+        for q in _faces(f):
+            tx, ty = I["pt"](*_face_point(f["rect"], q, h))
+            o.append(f'<circle cx="{px(tx):.1f}" cy="{py(ty):.1f}" r="3" fill="#7fb3e0"/>')
+    k = shop_keepers(bld)["boutique"]
+    o.append(f'<circle cx="{px(k["at"][0]):.1f}" cy="{py(k["at"][1]):.1f}" r="{2.5 * sc / 2:.1f}" fill="none" '
+             f'stroke="#e07f7f" stroke-width="2"/>')
+    o.append(text(k["at"][0], k["at"][1] - 0.3, "clerk", size=12, fill="#e07f7f", font_weight="bold"))
+    dx, dy = s["door"]
+    o.append(text(dx + 2.5, dy, "door", size=13, fill="#222", font_weight="bold"))
+    lx = px(x1) + 30
+    leg = [("#e8d9a8", "lit vitrine (slot); flair group on the table"), ("#1c1d20", "long display table, counter"), ("#9fb6c8", "try-on mirror"),
+           ("#3d3a35", "clerk's strip"), ("#b5925a", "brass sign"), ("#7fb3e0", "loop centre line, approach dots"),
+           ("#f3d27a", "door; its way in (dashed)")]
+    for i, (c, lab) in enumerate(leg):
+        o.append(f'<rect x="{lx}" y="{pad + 50 + i * 24}" width="18" height="14" fill="{c}" stroke="#333"/>'
+                 f'<text x="{lx + 26}" y="{pad + 62 + i * 24}" font-size="13" font-family="Helvetica">{lab}</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W:.0f}" height="{H:.0f}" '
+            f'viewBox="0 0 {W:.0f} {H:.0f}">' + "".join(o) + "</svg>")
 
 
 # --- step 5g SHOPS: the shopfronts, the six shops, the pavilions and the G lobby hall to HWA's finish --------
@@ -1873,7 +2251,8 @@ DETAIL_POLISH = dict(
         mat=(4, 2.5),          # the door mat inside each shop: across the door's opening, a stride deep
         goods=dict(facings=2, low=0.75,
                    why="each shelf cell holds two packs side by side, every other one three quarters as tall"),
-        cove_walls={"bookshop": "left"},   # the lit cove's wall where not the front (the reading nook's lantern hangs there)
+        cove_walls={"bookshop": "left",    # the lit cove's wall where not the front (the reading nook's lantern hangs there)
+                    "boutique": "back"},   # the boutique's over the back vitrines and the wordmark, seen from the door
         hood="Hood",           # the noodle bar's hood: matte black (a large Metal face mirrors the sky indoors)
         backs={                # behind the keeper's counter, where its wall is free (the others have shelving there)
             "noodle bar": dict(wall="back", full=True, tiles="Ceramic", z1=["hood", "z"]),   # a splashback to the hood
@@ -2985,7 +3364,7 @@ def buildings():
     for kind, (px, py), level in ENTERABLE:
         best = None
         for bd in placed:
-            if bd.get("shop") or bd["level"] != level or bd["tag"] in ("edge", "back"):
+            if bd.get("shop") or (level and bd["level"] != level) or bd["tag"] in ("edge", "back"):
                 continue
             r = bd["rect"]
             horizontal = bd["front"] in ("N", "S")
@@ -6025,6 +6404,7 @@ def export_luau(path_out, bld, furn):
         STOREY=dict(ground=GROUND_STOREY, upper=FLOOR),
         DETAIL_BUILDINGS=DETAIL_BUILDINGS,
         DETAIL_SHOPS=DETAIL_SHOPS,
+        BOUTIQUE=boutique_export(bld),
         DETAIL_POLISH=dict(DETAIL_POLISH, vista=polish_vista(bld)),
         KEEPERS={n: dict(at=rr(k["at"]), faces=rr(k["faces"]), level=k["level"], z=r1(float(k["z"])),
                          counter={q: (r1(float(v)) if q != "wall" else v) for q, v in k["counter"].items()})
@@ -6100,6 +6480,7 @@ def main():
     ok &= check_places(bld)
     ok &= check_car_kit()
     ok &= check_keepers(bld)
+    ok &= check_boutique(bld)
     ok &= check_fall()
     ok &= check_street(bld)
     est = estimate(bld)
@@ -6116,6 +6497,8 @@ def main():
     for arg in sys.argv[1:]:
         if arg == "--car-samples":
             print("\n".join(car_samples()))
+        elif arg.endswith(".boutique.svg"):
+            Path(arg).write_text(boutique_svg(bld), encoding="utf-8")
         elif arg.endswith(".svg"):
             Path(arg).write_text(svg(bld, furn, pieces, seen), encoding="utf-8")
         elif arg.endswith(".luau"):

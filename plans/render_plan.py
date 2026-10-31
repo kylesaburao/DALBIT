@@ -3969,6 +3969,9 @@ RR_WALL = ROOM_WALL                         # the restroom block's walls
 LOBBY_BENCH_D = 1.6                         # lift lobby bench depth off the side wall: a seat and a thin back
 LOBBY_CONSOLE_D = 1.5                       # lift lobby console table depth off the back wall
 LOBBY_PLANTER = 2                           # lift lobby planter, square
+LOBBY_VITRINE_D = 2                         # the main lobby's vitrine (6c-design decision 27): its depth off the east
+                                            # wall in the north-east corner, as deep as the planter square it takes
+                                            # the place of, so no face comes nearer the riders' spots
 
 _RR_COL_N = RING[1] - COL_R - CLEAR_COLUMN  # a block's north face: CLEAR_COLUMN south of column A2
 RR_BLOCK_MAIN = (GLASS_IN, LOUNGE_TREE[1] + LOUNGE_PLINTH / 2 + CLEAR_AISLE, LOUNGE_SOFA_X[1][1], _RR_COL_N)
@@ -4020,10 +4023,19 @@ def _lobby_pieces(level):
     c0, c1 = (lx0 + 1, FIRE_DOOR_MAIN[0] - 1) if level == "main" else (AXIS_X - fw / 2, AXIS_X + fw / 2)
     out.append(("lobby console", (c0, ly1 - LOBBY_CONSOLE_D, c1, ly1), "S"))
     p = LOBBY_PLANTER
-    out.append(("lobby planter", (lx1 - p, ly1 - p, lx1, ly1), None))
-    if level == "lower":
+    if level == "main":
+        # the vitrine in the north-east corner: on the east wall from the north door's pier (half a stud of wall
+        # past its jamb, as the benches) to the back wall, at the far end from the call panels and off the axis
+        out.append(("lobby vitrine", (lx1 - LOBBY_VITRINE_D, west[-1][1] + jamb + LIFT_DOOR + 0.5, lx1, ly1), None))
+    else:
+        out.append(("lobby planter", (lx1 - p, ly1 - p, lx1, ly1), None))
         out.append(("lobby planter", (lx0, ly1 - p, lx0 + p, ly1), None))
     return out
+
+
+def _lobby_vitrine_spot(r):
+    """Where a shopper stands at the lobby vitrine (r): an aisle's half off its open face and off the back wall."""
+    return (r[0] - CLEAR_AISLE / 2, LOBBY[3] - CLEAR_AISLE / 2)
 
 
 def _rr_register(level):
@@ -4049,6 +4061,8 @@ def _rr_register(level):
         reg(level, name, *r)
         if f:
             target(level, name, [front_point(r, f)])
+        if name == "lobby vitrine":
+            target(level, name, [_lobby_vitrine_spot(r)])
 
 
 def _rr_draw(v, level):
@@ -4074,7 +4088,7 @@ def _rr_draw(v, level):
         out.append(v.line(vx1, vy0, vx1, vy1, stroke=LIGHT, stroke_width=lw * 4))   # the backlit mirror
         out.append(v.text(aisle[0] + 1, aisle[1], "WC", size=max(6, v.sc * 1.6), fill=INK, weight=700, halo=False))
     for (name, r, f) in _lobby_pieces(level):
-        fill = {"lobby bench": WALNUT, "lobby console": DARK_STONE, "lobby planter": PLANT}[name]
+        fill = {"lobby bench": WALNUT, "lobby console": DARK_STONE, "lobby planter": PLANT, "lobby vitrine": LIGHT}[name]
         out.append(v.rect(*r, fill=fill, stroke=BRASS, stroke_width=0.5))
     return out
 
@@ -4123,6 +4137,30 @@ def clearance_report():
         gap = benches[1][0] - benches[0][2]
         print(f"  {'ok ' if gap >= CLEAR_PRIMARY - 1e-6 else 'LOW'} {level:5s} {gap:5.2f} (need {CLEAR_PRIMARY})  "
               f"lift lobby between the benches")
+    _vitrine_report()
+
+
+def _vitrine_report():
+    """The main lobby's vitrine: off the north door's jamb, out of the core door's span (the middle walking line),
+    its prompt (the open face's middle) at least a call prompt's reach (Kit.Lifts.CallDistance) from both banks'
+    call panels (Kit.Lifts.CallPanel: on each lift wall between its first two doors), so the lift call keeps its key."""
+    import re
+    from pathlib import Path
+    kit = (Path(__file__).resolve().parent.parent / "studio" / "build" / "Kit.luau").read_text()
+    reach = float(re.search(r"^\tCallDistance = (-?[\d.]+),", kit, re.M).group(1))
+    r = [r for (n, r, f) in _lobby_pieces("main") if n == "lobby vitrine"][0]
+    west, _ = lift_shafts()
+    jamb = (LIFT_SIZE - LIFT_DOOR) / 2
+    panel_y = (west[0][3] - jamb + west[1][1] + jamb) / 2
+    prompt = (r[0], (r[1] + r[3]) / 2)
+    calls = [math.dist(prompt, (x, panel_y)) for x in (LOBBY[0], LOBBY[2])]
+    rows = [(r[1] - (west[-1][1] + jamb + LIFT_DOOR), 0, "lobby vitrine off the north lift door's jamb"),
+            (r[0] - CORE_DOOR[1], 0, "lobby vitrine east of the core door's span (the middle walking line)"),
+            (min(calls), reach, f"lobby vitrine's prompt {prompt} to the nearest call panel (y {panel_y})")]
+    print(f"  lobby vitrine (main): x {r[0]}-{r[2]}, y {r[1]}-{r[3]} ({r[2] - r[0]:.1f} x {r[3] - r[1]:.1f}), "
+          f"shopper's spot {_lobby_vitrine_spot(r)}")
+    for (gap, need, n) in rows:
+        print(f"  {'ok ' if gap >= need - 1e-6 and gap > 0 else 'LOW'} main  {gap:5.2f} (need {need:g})  {n}")
 
 
 # --- end 5c3 ---

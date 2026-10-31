@@ -164,7 +164,22 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   a walnut-slat console with a pale stone top and a white
                   moon jar on its middle under the floor number, a walnut
                   planter with a pale stone lip and bamboo in each back
-                  corner (one on the main floor);
+                  corner on the other floors; on the main floor the
+                  console runs to the west wall, the fire door east of
+                  it, and the north-east corner holds the vitrine
+                  (6c-design decision 27, brief 25 item 6; Kit.LiftHall
+                  VITRINE_*): a dark
+                  stone plinth on a kick under a pale stone top at the
+                  console's height, and on it a glass case in a fine
+                  brass frame on its open west and south sides, lined
+                  in walnut against the cladding, under a walnut cap
+                  at the lift door heads' line; inside, the top and two
+                  pale stone shelves carry six empty anchors, two a
+                  level (Kit.Profile.Display: Display Lift, Index 1 to
+                  6 from the top level's north, each with its Room),
+                  that DalbitProfile's Displays fills with the night's
+                  featured items, and a SHOP prompt at the west glass's
+                  middle opens the MOON panel's SHOP;
                   on the south wall the directory, over the console
                   the floor number, by the fire stair door its plate and an
                   exit sign (section 15). Korean modern (brief 15 item
@@ -199,6 +214,13 @@ Lift lobby        Graphite architraves round the lift doors (the call panels and
                   floor number, one on the directory (main and lower
                   lobbies; brief 19 item 15), one on the moon jar and
                   one on each planter.
+                  The vitrine glows on its own: a diffuser under its cap
+                  with its LiftVitrineGlow light (the planter spot's
+                  Brightness 3, Range with the hall's floor at REACH of it,
+                  no shadows) shining down through the case and its glass
+                  (CaseGlass) to a pool on the floor round its plinth,
+                  standing in for the planter's spot it replaced (brief 25
+                  answer 5).
                   The exit sign glows on its own (Neon), and LiftBuild's
                   call panels and displays are lit.
 Host side         In front of the wordmark the waiting lounge (WAIT_LOUNGE):
@@ -738,8 +760,8 @@ HWA coves         Charcoal cove ledges under the lower ceiling (COVE_DROP,
 Lift lobby        The core's lift lobby repeats on the lower floor, its
                   12-wide door facing south onto the stair foot, with the
                   main floor's lobby pieces (section 5) without the fire
-                  stair's plate: its console on the axis, a
-                  planter in each back corner.
+                  stair's plate and the vitrine: its console on the
+                  axis, a planter in each back corner.
 Restrooms         The lower pair fills west room 1 (x 5-36, y 40-72;
                   WEST_RESTROOM_ROOM, DECISIONS 5c2-8) inside the room's
                   walnut shell: a new walnut front on the room's line (x
@@ -1305,7 +1327,10 @@ Fixtures          Every light is built by Kit.light from its fixture type's
                   item 15), LiftVaseSpot and LiftPlanterSpot at the same; each spot's Angle and
                   Range follow from the hall's geometry, its target at
                   half its Range, REACH, in the beam's core; each spot in
-                  a LiftDownlight disc, Glow, DOWNLIGHT across); the light
+                  a LiftDownlight disc, Glow, DOWNLIGHT across; the main
+                  lobby's vitrine's LiftVitrineGlow, 3 / its diffuser's
+                  height over the floor over REACH, no shadows, on the
+                  diffuser under its cap); the light
                   shaft; the kitchen trough hood and butcher case; the
                   wordmark washers; table lamps (main lounge, bar lounge,
                   UMBRA); the HWA coves; the back-bars; the communal trench;
@@ -2523,8 +2548,11 @@ does not build them, so the Building snapshot is unchanged.
         three tabs, CLUB, HARD and MORE (Kit.Emotes.DanceTabs: CLUB
         Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
         Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
-        original eight and Roblox's three default dances, Classic 1 to 3);
-        under them, whatever the tab, RANDOM (random dances, changing as
+        original eight and Roblox's three default dances, Classic 1 to 3),
+        with the shop's six dances after their tab's own, Tutting, Waacking,
+        Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
+        on HARD (section 30's "Shop dances and emotes"); under them,
+        whatever the tab, RANDOM (random dances, changing as
         often as the NPCs do), the GLOWSTICKS toggle and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
@@ -3108,7 +3136,7 @@ stops the count, and a move within the night or the day counts none, so
 skipping ahead through nights counts them and a jump back within a night
 stays in it. Each server counts from its own start. SkySync's NightCount
 and NightDark (EventNights.CountAttribute and DarkAttribute) carry the count
-and whether the count's place is dark, for the EVENTS dialog and the club's
+and whether the count's place is dark, for the MOON panel's EVENTS tab and the club's
 DJs; the one rule is ReplicatedStorage.DalbitSky.NightCount (cycle, at,
 dark, dusks, onClock, new, follow, night, ahead, untilEvent). Every third night (Kit.Atmosphere.EventNights.Cadence)
 the event mode goes on by itself at its dusk, through the same
@@ -3148,11 +3176,13 @@ StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
-death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel,
-Wheel (the slice geometry) and EmotePages (the List split into the wheel's pages
-and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes publishes
-the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs
-as JSON).
+death or respawn. A second page, MOON, holds the shop's four emotes (section
+30's "Shop dances and emotes"); the hub steps between the pages. Client scripts:
+ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slice geometry) and
+EmotePages (the List split into the wheel's pages and the DANCE panel's tabs);
+ServerScriptService.DalbitPlayer.Emotes publishes the values on
+ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs as JSON, the
+shop's slices, tab and page after Kit.Emotes' own: EmoteList.shop).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
@@ -4632,15 +4662,41 @@ Pavilions       Each near tower's street lobby pavilion: planters with
                 trees either side of the doors, a two-seat bench, a
                 directory plate on the back wall (the tower's name over
                 LIFTS, SKY LOBBY, PARKING), a door mat.
-Shops           Six enterable interiors: a convenience store, a tea shop,
-                a noodle bar, a flower shop, a bookshop and a phone
-                repair, each with a keeper's spot behind its counter
+Shops           Seven enterable interiors: a convenience store, a tea shop,
+                a noodle bar, a flower shop, a bookshop, a phone repair
+                and the MOONLIGHT boutique, each with a keeper's spot
+                behind its counter
                 (DistrictPlan.KEEPERS, for 5o-peds' shopkeepers), a lit
                 cove, ceiling services on a grid (sprinklers, detectors,
                 speakers, diffusers), a tiled splashback or slats behind
                 the counter, a door mat and goods two packs a cell; the
-                noodle bar's hood matte black (Palette.Hood). The other
-                shopfronts glazed and lit inside, not enterable.
+                noodle bar's hood matte black (Palette.Hood). The
+                boutique (6c-design decision 27; DistrictPlan.BOUTIQUE,
+                Shops' boutique) is the sunken market unit nearest the G
+                hall door, with its lit blade and a lit fascia box 달빛
+                over MOONLIGHT BOUTIQUE across the shopfront
+                (Shops.fascia): black lacquer walls panelled by brass
+                reveals, six lit wall vitrines (PIN, NECK, HEAD on the
+                north wall, FACE, POCKET, HAND on the west), each sized
+                to its slot's sold items two to a level (HAND's three on
+                one level two tall) and centred on eye height, walnut
+                backed, every item on a riser topped in oatmeal linen,
+                the NECK items on a brass bust bar; the long low walnut
+                display table edged in brass running north-south with
+                the table flair on linen pads and steps in a row (PLATE,
+                CUP, TONGS, CHOPSTICKS from the south); two smoked try-on
+                mirrors (dark glass, Reflectance); the clerk's counter in
+                the south-west corner; a brass wordmark under the back
+                wall's cove, the cove's ceiling lined in brass. 16 lights, 3
+                shadowed (a BoutiqueCase in each vitrine's head, a
+                BoutiqueCaseDown over each vitrine's front, two
+                BoutiqueDown over the table, the table's ShopCase, the
+                cove). Its item places are empty anchors, one per sold
+                item (Kit.Profile.Display), that DalbitProfile's
+                Displays fills, and each vitrine and flair group has a
+                SHOP prompt. The signs' lines follow the world-display
+                spacing (Shops.signText, Kit.Profile.Display.Sign). The
+                other shopfronts glazed and lit inside, not enterable.
 G hall          The concourse in HWA's language: walnut panelling with
                 skirting and crown up to the brass line, coves and ceiling
                 services in the coffers, stone slab paving with a dark-
@@ -4985,8 +5041,8 @@ Scripts       ServerScriptService.DalbitPlayer.PhotoMode publishes
               PhotoRules (pure Luau: the sphere clamp, the steps, the look,
               the tap and the restore bookkeeping). Offline tests:
               studio/player/tests/photo.luau.
-On and off    P (Key; nothing else binds it) or the PHOTO disc, under EVENTS
-              among the right-edge discs (Kit.Display.EdgeButtons, placed
+On and off    P (Key; nothing else binds it) or the PHOTO disc, the top of
+              the right-edge discs (Kit.Display.EdgeButtons, placed
               by EdgeSlot, section 29). Off: P again, the overlay's EXIT, a death, a
               respawn, boarding a lift (LiftCar set; it can't start in a
               car), or another script taking the camera (its CameraType
@@ -5085,7 +5141,7 @@ Panel         A gear disc in the house UI kit's look (Kit.Display: black
               the label font) and the REDUCE MOTION chip (lit while on);
               it scrolls when the screen is shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
-              first: Settings, Staff, Dance, Emote, Photo, Events) are all
+              first: Settings, Staff, Dance, Emote, Moon, Photo) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
               which owns which discs are present too: Kit.Display.
               EdgePresence names the ones that come and go and the
@@ -5112,8 +5168,8 @@ Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               EdgeOpenAttribute, set locally) names the open disc, so
               opening one closes the other; a disc toggles its own panel
               (no close buttons), and a disc that stops being present
-              (STAFF revoked) closes its panel. EVENTS
-              (section 30) is always present, at the top.
+              (STAFF revoked) closes its panel. MOON
+              (section 30) and PHOTO are always present, PHOTO at the top.
               Offline test: studio/player/tests/edge.luau.
 Volume        The Mixer, on each client: every Wire into an AudioEmitter
               or AudioDeviceOutput gets its source's group fader (a local
@@ -5137,57 +5193,180 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               steady glow at ClubLife's CalmFlash, 0.15), the lasers and
               head beams rise over LaserFade and BeamEase, and a drop
               crossfades the wash's colour instead of cutting it. The
-              EVENTS disc's ring holds lit instead of breathing. The
+              MOON disc's ring holds lit instead of breathing. The
               updraft draws no streaks (its gust still sounds; section 32).
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               left of Roblox's jump button (0.7 of its size, 0.2 of it
               apart; Roblox's small-screen spot when there is no jump
               button) toggles sprint as Shift does; a respawn turns it off.
 
-30. EVENTS (phase 5q; docs/prompts/18-qol.md §5 item 19)
---------------------------------------------------------
-A dialog for every player: the server's event now, the next event nights
-and how this server stands. Values in Kit.Events.
-Scripts       ServerScriptService.DalbitPlayer.Events publishes
-              ReplicatedStorage.DalbitPlayer.Events (Kit.Events, one
-              attribute each). ReplicatedStorage.DalbitPlayer: EventsHud
-              (RunContext Client: the disc and the panel) and EventsRules
-              (pure Luau: the schedule, the EVENT section's words, the
-              clock, the weather, the crowd and the ring's state). Offline
-              tests: studio/player/tests/events.luau.
-Disc          EVENTS, the last of the right-edge discs (Kit.Display.
-              EdgeButtons' Events, Kit.Events.EdgeSelf), so the top of the
-              column, and always present (no EdgePresence entry). Placed by
-              EdgeSlot as the others (section 29): EdgeSlot.place with
-              EdgeSlot.shown on every rescale, EdgeSlot.watch once, at
-              AnchorPoint (1, 0.5), Position (1, -inset, 0.5, -rise) and
-              the slot's size. Its word through HudText, Secondary at
-              LabelTextSize times the HUD scale (HudText.scale), Primary
-              while the panel is open. Its ring, in Kit.Display's ring
-              roles: Lit while the panel is open; while an event is on
-              (SkySync's Event), Lit and breathing, its transparency
-              easing from RingLitTransparency to PulseDepth (0.35) and
-              back over PulsePeriod (3 s) on a sine, a looping tween that
-              never flickers; Lit and still with REDUCE MOTION on; Rest
-              otherwise.
+30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1)
+-------------------------------------------------------------
+The MOON disc's panel for every player: the player's MOON points, the shop,
+what they own, their photocards, their stats and the server's events; and
+the points toast. Values in Kit.MoonPanel (the panel), Kit.Events (its EVENTS
+tab) and Kit.Profile.Client (the profile server's contract).
+Scripts       ServerScriptService.DalbitPlayer: Moon publishes
+              ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and Events
+              publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
+              one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
+              (RunContext Client: the disc, the panel, the toast),
+              MoonRules (pure Luau: numbers, State's and Config's
+              decoding, the tabs, the rows, what the player may use, the
+              album, the ring, the toast queue, the layout), ProfileState
+              (State's one listener, below) and EventsRules (the EVENTS
+              tab's words). Offline tests: studio/player/tests/moon.luau
+              and events.luau.
+Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
+              (the catalogue and the star roster as JSON), State (the
+              player's view as JSON: balance, owned with gift ribbons,
+              equipped, album, statRows, saving, welcome, staff), Toast
+              (finished words) and Request ("Buy", "Gift", "Equip",
+              "Hold"; sent in order, at most one each RequestGap). None of
+              it is waited on: until State arrives the total reads PROFILE
+              UNAVAILABLE, the profile tabs are Disabled and EVENTS is
+              shown, so the disc and its EVENTS tab work without the
+              server. State has one listener on the client,
+              ReplicatedStorage.DalbitPlayer.ProfileState (a ModuleScript):
+              it decodes each State once (MoonRules.state) and offers the
+              view, owns and playable (MoonRules.usable, playable), the
+              price's words, a changed signal and openShop, to MoonHud,
+              DanceHud and EmoteWheel; MoonHud wires Config, Toast and
+              Request itself.
+Disc          MOON, between EMOTE and PHOTO among the right-edge discs
+              (Kit.Display.EdgeButtons' Moon, Kit.Profile.Client.EdgeName),
+              always present (no EdgePresence entry). Placed by EdgeSlot as
+              the others (section 29), at AnchorPoint (1, 0.5), Position
+              (1, -inset, 0.5, -rise) and the slot's size. Its word through
+              HudText, Secondary at LabelTextSize times the HUD scale,
+              Primary while the panel is open. Its ring, in Kit.Display's
+              ring roles: Lit while the panel is open; while an event is on
+              (SkySync's Event) or the welcome runs (State's welcome, once a
+              session, PulseBreaths (2) breaths), Lit and breathing, its
+              transparency easing from RingLitTransparency to PulseDepth
+              (0.35) and back over PulsePeriod (3 s) on a sine, a looping
+              tween that never flickers; Lit and still with REDUCE MOTION
+              on; Rest otherwise.
 Open, close   The disc toggles the panel; there is no close key. It is one
               of the edge panels (EdgeSlot.panel, section 29), so another
               disc's panel or photo mode opening closes it.
-Panel         One glass plate in the Panel plate role (HudText.plate:
-              Glass, its GlassEdge line; CornerRadius), PanelWidth (240 px,
-              the settings panel's) wide, its right edge ButtonGap left of
-              the disc and centred on it within ScreenMargin of the
-              screen's top and bottom (SettingsRules.panel); it scrolls
-              when the screen is shorter, and its scroll bar (RingWidth,
-              Rest) is drawn only then, so no second line stands inside
-              the panel's right edge. PanelPadding inside; sections
-              SectionGap apart with an edge line across, as the STAFF
-              panel's. Every text through HudText at LabelTextSize:
-              headings and the title Primary, a row's label Secondary,
-              and every value Primary, a heading's on its right too. No
-              label is made without words.
-              EVENTS, the title.
-              EVENT: ON or OFF on the heading; while on, STARTED BY
+Panel         One glass plate in the Panel plate role (CornerRadius),
+              PanelWidth (384 px) wide or as wide as its tab chips need,
+              its right edge ButtonGap left of the disc and centred on it
+              within ScreenMargin of the screen's top and bottom
+              (SettingsRules.panel); PanelPadding inside (at the sides it
+              is the header's, the edge line's and the body's own, so the
+              scroll bar rides in that lane). The header stays: the total
+              at TitleTextSize ("MOON 1,240"; PROFILE UNAVAILABLE in a row
+              as tall until the first State), SAVING OFF while
+              State says the profile isn't saving, and the tab chips SHOP,
+              OWNED, ALBUM, STATS and EVENTS (lit on the tab shown). Under
+              an edge line the tab's body scrolls when the screen cuts it
+              short, its scroll bar (RingWidth, Rest) drawn only then.
+              Sections SectionGap apart with an edge line across; headings
+              Primary, a row's label Secondary, every value Primary.
+SHOP          The priced items by slot (an earned title isn't sold), each
+              its name and its price chip ("MOON 300"; OWNED once owned;
+              Disabled when owned or unaffordable). A tapped item shows BUY
+              and GIFT, each Disabled when it can't be done, and for STAFF
+              (State's staff: every sold item usable without buying) EQUIP.
+              GIFT opens a picker of the other players in this server by
+              display name; a tap on one sends the gift. A tap on a dimmed
+              shop dance or emote (below) opens the panel on SHOP with that
+              item tapped and its row scrolled to the top once the layout
+              has settled (two frames alike, at most ScrollSettleFrames),
+              from its place on the canvas, clamped to the canvas
+              (MoonRules.scrollTo, .settled); with no State yet the panel
+              opens on EVENTS, SHOP chosen for when one comes.
+Shop dances   Decision 25. The shop's MOVE and EMOTE items stand outside the
+and emotes    panel too: the dances among the free ones on their style's
+              DANCE tab, after its own (Catalogue.Style, brief 25 answer 4
+              "Mixed in by style": the club four on CLUB, the two kicks on
+              HARD; EmoteList.shop checks each is a Kit.Emotes.DanceTabs
+              key), the emotes on the emote wheel's page MOON
+              (Kit.MoonPanel.EmotePage), each listed whether owned or not (the
+              Emotes server adds them from the catalogue: EmoteList.shop,
+              by Catalogue.Anims into Kit.ClubLife.Anim or
+              Kit.Profile.Emotes; one not uploaded is left out). One the
+              player may not use (not owned and not STAFF, or no State yet)
+              shows dimmed, ring and words in the Disabled roles, with its
+              price: on a DANCE chip after its name on one row, RowGap
+              apart, the price at LabelTextSize (the chips as wide as the
+              longest, MoonRules.pricedWidth); on a wheel chip under its
+              name, a LabelTextSize line Unit below it (a round chip can't
+              carry both on one row legibly); random mode passes it
+              over, and a tap on it opens the MOON panel's SHOP at that item
+              (ProfileState.openShop, answered by MoonHud through its
+              EdgeSlot.panel, so the DANCE panel or the wheel closes). Each
+              State redraws them, and one playing that the player can no
+              longer use stops. A shop emote's or dance's first play waits
+              for its animation (its track's Length, at most
+              Kit.Emotes.LoadWait, DancePlay.loaded): the wheel plays an
+              emote once it has arrived, so a once-off emote runs whole,
+              and a dance is placed on its beat again once it has. The
+              free dances and emotes work as ever
+              with no profile server. The Emotes server doesn't check a
+              reported shop dance against the profile (a dance plays on the
+              client; the report only drives the pair and the glowsticks).
+OWNED         The items the player may use by slot (owned, or every sold
+              item for STAFF), TITLE among them: EQUIP lit on what's worn (a
+              tap takes it off), none on a MOVE or EMOTE (played, never
+              equipped), GIFT FROM <NAME> under a gift (the name a
+              DisplayName in its own case); NOTHING YET when empty.
+Worn items    Decision 25, 6a-14. An equipped PIN, NECK, HEAD, FACE, POCKET
+and flair     or HAND item is built from Parts (built-in materials) and
+              welded to the character's R15 part, one Model per slot named
+              Profile_<SLOT> under the character, by the profile server
+              (ReplicatedStorage.DalbitProfile.ProfileParts, from
+              Catalogue.PartSlots and Catalogue.Parts, finishes in
+              Kit.Profile.Finish): massless, no collision; HAND items in the
+              left hand (the right holds food). Rebuilt on a change, on
+              respawn and once the appearance loads. HEAD items stay under
+              the title; a larger head's lifts it. The equipped CHOPSTICKS,
+              CUP, PLATE and TONGS go to the food's Setting (Setting.equip,
+              keyed Chopsticks, Cup, Plate, Tongs), which writes each as the
+              FlairId of the owner's Utensils, SojuGlass and Plate entries
+              and the Tongs on the table's ToolRest (the earliest-seated
+              diner's). Each client's TableDetail wears that id in place of
+              the house piece through the builders ProfileFlair registers
+              (ProfileParts.flair, pivoted onto the house piece; a cup's
+              Liquid filled by the house's pour): ProfileFlairClient on each
+              client, the profile server on the server's (a held copy). The
+              clients read the catalogue as ReplicatedStorage.DalbitShared.
+              Catalogue. A hooked 6b module lacking a function the profile
+              server needs is warned once and left out. Offline tests:
+              ReplicatedStorage/DalbitProfile/tests/parts.luau.
+Items on show Decision 27. Empty Attachments tagged
+              Kit.Profile.Display.AnchorTag mark where items stand: the
+              boutique's (Shops' boutique: each wall vitrine's levels, each
+              flair group's tray, by Slot and Index) and the 151 lift hall
+              vitrine's six (Circulation's vitrine, by Index). The server's
+              Displays (ServerScriptService.DalbitProfile) builds each
+              item unattached (ProfileParts.display; a NECK item on its
+              slot's brass bust bar, Catalogue.PartSlots' stand), anchored,
+              pivoted on its anchor and scaled to fill Fill of its anchor's
+              Room, up
+              to MaxScale times life size or down as far as it must:
+              a boutique slot's priced items in catalogue order, and the
+              vitrine's six featured items of the UTC day
+              (DisplayRules.featured, the DAILY rule's day, so every server
+              shows the same six; SkySync's NightCount is per server). The
+              prompts tagged PromptTag (SHOP) open the MOON panel's SHOP at
+              their item (MoonHud, ProfileState.openShop). Offline tests:
+              ReplicatedStorage/DalbitProfile/tests/display.luau,
+              studio/context/tests/boutique.py.
+ALBUM         The star roster's cards in a grid AlbumColumns (3) across,
+              centred, CardAspect (4:3) tall: the stars without a group by name, then
+              each group's members as a set under its name and how many are
+              held (2 OF 5). A collected card shows its name and group and
+              flips on a tap to COLLECTED and its day (UTC); a missing one is
+              an empty silhouette (Disabled, "?"). Under the grid the tapped
+              card's name and HOLD, lit on the card this client last took in
+              hand; a tap on it puts the card away.
+STATS         State's statRows under their groups' headings (AT THE TABLE,
+              ON SHIFT, OUT AND ABOUT), numbers grouped ("1,240"), UMBRA
+              FOUND as YES or NO.
+EVENTS        EVENT: ON or OFF on the heading; while on, STARTED BY
               AUTOMATIC (SkySync's EventLocked: the event night's own) or
               STAFF (Event without the lock), over ENDS AT DAWN or UNTIL
               STAFF END IT (a value alone on its row).
@@ -5200,18 +5379,27 @@ Panel         One glass plate in the Panel plate role (HudText.plate:
               staff cue's hour), WEATHER (RAIN while RainLevel is over 0,
               else CLEAR) and CROWD (ReplicatedStorage.DalbitNpcs.Crowd's
               Level, NORMAL while it is absent).
-              While open it updates every Refresh (0.5 s) and at once when
+              While shown it updates every Refresh (0.5 s) and at once when
               SkySync's Event, EventLocked or night count changes.
 Schedule      This server's own night count, the server's: SkySync's
               NightCount (EventNights' CountAttribute: the nights the sky
               has entered, 0 before its first dusk) and NightDark
-              (DarkAttribute: true while the count's place is dark). Tonight is the
-              night under way while dark, the next one (NightCount + 1) by
-              day; an event night is one that Cadence divides, never 0. So
-              a plain staff hold freezes the schedule, a staff event runs it on
-              the clock, and a jump forward through
-              a dusk moves it on, as it does the event nights. The dialog
-              adds no server state.
+              (DarkAttribute: true while the count's place is dark). Tonight
+              is the night under way while dark, the next one (NightCount +
+              1) by day; an event night is one that Cadence divides, never
+              0. So a plain staff hold freezes the schedule, a staff event
+              runs it on the clock, and a jump forward through a dusk moves
+              it on, as it does the event nights. The tab adds no server
+              state.
+Toast         Each Toast ("+20 MOON MEAL", "GIFT FROM <NAME>", the name in
+              its own case) shows as a small black-glass pill (the Panel
+              plate role, fully round), its words the staff banner's
+              PaddingX from its ends, ScreenMargin under the top bar,
+              centred on the screen or, while the MOON panel is open, in
+              the strip left of it, fading in and out
+              over ToastFade (the staff banner's 1 s) and shown
+              ToastSeconds (3 s); one at a time in order, and none while
+              the staff's banner holds the top of the screen.
 31. THE FOOD LOOP (phase 6b1; brief 22; docs/detail-notes/6b-design.md)
 -----------------------------------------------------------------------
 The runtime contract every 6b and 6c builder builds against is

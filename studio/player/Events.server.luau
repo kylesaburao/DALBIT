@@ -1,5 +1,5 @@
--- The EVENTS dialog's values for the clients (Kit.Events): ReplicatedStorage.DalbitPlayer.Events (a Configuration)
--- carries one attribute per Kit.Events entry; EventsHud, the client script, reads it.
+-- The EVENTS tab's values for the clients (Kit.Events): ReplicatedStorage.DalbitPlayer.Events (a Configuration)
+-- carries one attribute per Kit.Events entry; MoonHud, the client script, reads it for the MOON panel's EVENTS tab.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Events. Mirror of studio/player/Events.server.luau in
 -- the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

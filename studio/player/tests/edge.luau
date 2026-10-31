@@ -174,15 +174,16 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 	return discs
 end
 
-test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, PHOTO, EVENTS, each named by its own Kit block", function()
-	truthy(EDGE == "Settings,Staff,Dance,Emote,Photo,Events", "EdgeButtons is " .. EDGE)
+test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, each named by its own Kit block", function()
+	truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. EDGE)
 	local order = string.split(EDGE, ",")
 	truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 	truthy(order[2] == STAFF, "STAFF right on top of the gear")
 	truthy(order[3] == DANCE, "DANCE third")
 	truthy(order[4] == Kit.Emotes.EdgeSelf, "the emote wheel fourth")
-	truthy(order[5] == Kit.PhotoMode.EdgeSelf, "PHOTO fifth")
-	truthy(order[6] == Kit.Events.EdgeSelf, "EVENTS at the top")
+	truthy(order[5] == Kit.MoonPanel.EdgeSelf, "MOON fifth")
+	truthy(order[5] == Kit.Profile.Client.EdgeName, "MOON named by the profile's contract")
+	truthy(order[6] == Kit.PhotoMode.EdgeSelf, "PHOTO at the top")
 	local discs = placeAll(EDGE, true, 1920, 1080)
 	for i = 2, #discs do
 		truthy(discs[i].slot.rise > discs[i - 1].slot.rise, discs[i].name .. " over " .. discs[i - 1].name)
@@ -427,17 +428,17 @@ test("STAFF absent: the rest repack in order and recentre", function()
 	end
 end)
 
-test("not staff: the gear, DANCE, EMOTE, PHOTO and EVENTS centred, in the club or not", function()
+test("not staff: the gear, DANCE, EMOTE, MOON and PHOTO centred, in the club or not", function()
 	local discs, _, s = placeAll(EDGE, false, 1920, 1080)
 	local names = {}
 	for _, d in discs do
 		table.insert(names, d.name)
 	end
 	truthy(table.concat(names, ",") == table.concat({ Kit.Settings.Client.EdgeSelf, DANCE, Kit.Emotes.EdgeSelf,
-		Kit.PhotoMode.EdgeSelf, Kit.Events.EdgeSelf }, ","), "the five everyone has: " .. table.concat(names, ","))
+		Kit.MoonPanel.EdgeSelf, Kit.PhotoMode.EdgeSelf }, ","), "the five everyone has: " .. table.concat(names, ","))
 	near(discs[1].slot.rise, -2 * pitchAt(s), "the gear two pitches under the middle")
 	near(discs[3].slot.rise, 0, "EMOTE on the middle")
-	near(discs[5].slot.rise, 2 * pitchAt(s), "EVENTS two pitches over it")
+	near(discs[5].slot.rise, 2 * pitchAt(s), "PHOTO two pitches over it")
 end)
 
 -- The smallest supported screen: a landscape phone at 844x390 (the lift HUD's phone, studio/lifts/tests/hud.luau),
