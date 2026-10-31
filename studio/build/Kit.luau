@@ -7244,8 +7244,10 @@ end
 -- Hall calls by direction (brief 26): a call panel's way 1 (up) or -1 (down), named in attributes by Ways. Lifts
 -- publishes every bank's lit hall calls as attributes of ReplicatedStorage.DalbitLifts' HallsName Configuration, one
 -- per bank, floor and way, named <bank>_<floor>_<Ways[way]> (West_150_Up): the assigned car's name (its state's
--- name under Cars), or "" while the call is lit with no car assigned yet; absent while not lit. An assignment, once
--- made, never changes until that car opens there (Dispatch's locked hall calls). Each call panel part carries LiftBank
+-- name under Cars) from its assignment until that car's doors begin to close there after serving it (a call taken at
+-- once by a car standing open names it too: brief 26 item 10), or "" while the call is lit with no car assigned yet;
+-- absent otherwise. An assignment, once made, never changes until that car opens there (Dispatch's locked hall
+-- calls). Each call panel part carries LiftBank
 -- and LiftFloor; its LED window part (tagged CallLedTag) the same, for the clients.
 Kit.Lifts.Ways = { [1] = "Up", [-1] = "Down" }
 Kit.Lifts.HallsName = "Halls"

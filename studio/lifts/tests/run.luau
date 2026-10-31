@@ -155,6 +155,7 @@ test("one car serves a hall call, then a car call: events and times", function()
 	}, "arrives, opens")
 	eq(d:lit("150"), false, "the lamp is out")
 	eq(d:lamp("150", UP), nil, "no lamp")
+	eq(d:shown("150", UP), "A", "its display still names A while A stands open for it")
 	d:car("A", "181", 6)
 	same(lines(d:step(100)), {
 		"DoorsClosing A t=11.25 150 from=1 d=2",
@@ -292,9 +293,27 @@ test("a hall call where a car stands open is served at once and restarts its dwe
 	eq(d:hall("150", DOWN, 4), "A", "taken at once, either way")
 	same(lines(d:step(4)), { "HallServed A t=4 150 down" }, "served at once")
 	eq(d:lit("150"), false, "no lamp")
+	eq(d:shown("150", DOWN), "A", "served at once: its display names A")
+	eq(d:shown("150", UP), "A", "the earlier call's display too, A still open")
 	same(lines(d:step(9.9)), {}, "the dwell restarted: still open")
+	eq(d:shown("150", DOWN), "A", "still named while open")
 	same(lines(d:step(10)), { "DoorsClosing A t=10 150 from=1 d=2" }, "closes 6 s after the call")
+	eq(d:shown("150", DOWN), nil, "out as the doors begin to close")
+	eq(d:shown("150", UP), nil, "both ways out")
 	eq(#ofKind(d:step(100), "RideStart", "B"), 0, "B stayed")
+end)
+
+test("a car kept open names its served call; a later call there shows the car that comes", function()
+	local d = bank({ "A", "B" }, { A = "150", B = "G" })
+	d:hall("150", UP, 0)
+	d:step(2)
+	eq(d:shown("150", UP), "A", "A open for it")
+	d:summon("181", 2) -- B, the only idle car, is reserved: A stays the one open here
+	d:step(2)
+	same(lines(d:step(8)), { "DoorsClosing A t=8 150 from=1 d=2" }, "A's dwell ends")
+	eq(d:shown("150", UP), nil, "A's closing clears it")
+	eq(d:hall("150", UP, 9), "A", "A, closing, takes the next at once")
+	eq(d:shown("150", UP), "A", "named again as it reopens")
 end)
 
 test("a hall call at a floor where a car is closing reopens it", function()
@@ -326,6 +345,14 @@ local function consistent(d, ids: { string }, floors: { string }, locks: { [stri
 			local lamp = if offered then d:lamp(f, way) else nil
 			local key = f .. " " .. WAY_NAME[way]
 			eq(d:lit(f, way), lamp ~= nil, key .. ": lit agrees with its lamp")
+			local shown = if offered then d:shown(f, way) else nil
+			if lamp ~= nil then
+				eq(shown, lamp, key .. ": shown is the lamp while lit")
+			elseif shown ~= nil then
+				local st = d:state(shown)
+				truthy(st.floor == f and not st.riding and (st.doors == "Opening" or st.doors == "Open"),
+					key .. ": shown names " .. shown .. ", not open there")
+			end
 			if lamp == "" then
 				truthy(not free, key .. ": unassigned while a car is free")
 				truthy(locks == nil or locks[key] == nil, key .. ": a locked call went back to unassigned")

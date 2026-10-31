@@ -34,7 +34,9 @@
 -- clears its own stops, so a ride's destination is always still a stop when the ride ends.
 --
 -- Hall calls. A call panel's button per way (dir 1 up, -1 down; a floor offers no up on the top floor and no down on
--- the bottom). A call lights its lamp (lit, lamp) till it is served. A car of the bank already open at the floor (or
+-- the bottom). A call lights its lamp (lit, lamp) till it is served. Its display (shown) names its car from the lock
+-- until that car's doors begin to close at the floor after serving it, so a call served at once still names the car
+-- that took it while that car stands open there. A car of the bank already open at the floor (or
 -- opening or closing; not reserved, not kept) takes a new call at once, the first such by index: assigned and served
 -- in the same input, its dwell restarted or its closing doors reopened. Otherwise the call is locked to the cheapest
 -- car that is neither reserved nor kept: the estimated seconds until the car starts opening its doors at that floor,
@@ -75,6 +77,8 @@
 --   Dispatch.doorClose(d, id, now)         -- the HUD's close button: cuts the dwell down to cfg.doorTime
 --   Dispatch.blocked(d, id, now)           -- someone is in the door line: closing doors reopen (at most
 --                                          -- cfg.reopenLimit times per closing), open doors hold
+--   Dispatch.shown(d, floor, dir)         -- the call's display: lamp while lit, else the car that served it while its
+--                                          -- doors are open there for it (opening, open), else nil
 --   Dispatch.summon(d, floor, now)         -- an idle empty car moved to floor, reserved; or nil when none is free
 --   Dispatch.open(d, id, now)              -- opens a (summoned) car's doors
 --   Dispatch.release(d, id, now)           -- ends the reservation; an open car's dwell restarts
@@ -186,6 +190,9 @@ function Dispatch.new(cfg: Cfg, carIds: { string }, homeFloors: { [string]: stri
 		-- the hall lamps by way (1 up, -1 down): floor position -> index of the car the call is locked to, or 0
 		-- unassigned; absent when not lit
 		halls = { [1] = {}, [-1] = {} },
+		-- the served calls by way: floor position -> index of the car that served the call there, from serving it till
+		-- its doors begin to close (shown)
+		answered = { [1] = {}, [-1] = {} },
 		out = {}, -- events since the last step
 		t = nil, -- the time the cars have been advanced to
 	}, Dispatch)
@@ -473,6 +480,7 @@ end
 function Dispatch._answer(self, car, way: number)
 	local i = car.idx
 	self.halls[way][i] = nil
+	self.answered[way][i] = car.n
 	self:_emit("HallServed", car, { floor = self.floors[i], dir = way })
 	car.dir = self:_turn(self:_stopsOf(car), i, car.dir, way)
 end
@@ -536,6 +544,11 @@ function Dispatch._fire(self, car)
 		end
 		-- every hold has ended by now (the doors close at the last one's end at the earliest)
 		car.holds, car.reopened, car.arrived = {}, false, false
+		for _, way in WAYS do
+			if self.answered[way][car.idx] == car.n then
+				self.answered[way][car.idx] = nil
+			end
+		end
 		car.state, car.since, car.deadline, car.doorFrom = "Closing", self.t, self.t + cfg.doorTime, 1
 		self:_emit("DoorsClosing", car, { floor = self.floors[car.idx], from = 1, duration = cfg.doorTime })
 	elseif state == "Closing" then
@@ -863,6 +876,15 @@ function Dispatch.lamp(self, floor: string, dir: number): string?
 		return nil
 	end
 	return if n == 0 then "" else self.cars[n].id
+end
+
+function Dispatch.shown(self, floor: string, dir: number): string?
+	local lamp = self:lamp(floor, dir)
+	if lamp ~= nil then
+		return lamp
+	end
+	local n = self.answered[dir][self:_floor(floor)]
+	return if n then self.cars[n].id else nil
 end
 
 function Dispatch.lit(self, floor: string, dir: number?): boolean

@@ -3829,8 +3829,11 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 the panel offers, each one row, its arrow and, once a car
                 is assigned, that car's number in bold after it (▲ 3;
                 CallPanel.led's numberWeight; LiftGui.ledRows), both lines
-                when both ways are called, cleared as the car opens there
-                (the clients read ReplicatedStorage.DalbitLifts.Halls). An
+                when both ways are called; the car's number stays while
+                that car stands open for the call, a call taken at once
+                by a car already open there included, and clears as its
+                doors begin to close (Dispatch.shown; the clients read
+                ReplicatedStorage.DalbitLifts.Halls; b26-15). An
                 LED display over every door (DECISIONS 5o-35, b26-11 to
                 b26-14): black glass in a brass bezel, cool white, one row
                 read left to right: the car's number with a small 호기, a
@@ -3846,9 +3849,10 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 figure a ride passes), the car's number the largest, from
                 widths LiftBuild measures with TextService at server start
                 (LiftGui.displayRow). While the car is
-                assigned to a call at that floor and coming, the door's
-                number pulses (Kit.Display.CarPulse; steady for a player
-                with reduce motion on). Each car has the same display
+                assigned to a call at that floor and coming, and while it
+                stands open there for that call until its doors begin to
+                close, the door's number pulses (Kit.Display.CarPulse;
+                steady for a player with reduce motion on). Each car has the same display
                 inside, over its doors. Every lift arrow (the displays,
                 the call buttons and LEDs, the HUD) is one solid
                 triangle with softly rounded corners drawn from GUI

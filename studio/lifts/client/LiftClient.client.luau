@@ -181,7 +181,8 @@ if LED_TAG then
 end
 
 -- the lit hall calls (ReplicatedStorage.DalbitLifts' Halls: per bank, floor and way, the assigned car's name, "" before
--- one is assigned, absent while not lit), or nil while the server publishes none
+-- one is assigned; the car stays named while it stands open for the call, until its doors begin to close; absent
+-- otherwise), or nil while the server publishes none
 local function halls(): Instance?
 	return if HALLS then folder:FindFirstChild(HALLS) else nil
 end
@@ -267,8 +268,8 @@ local function invertOf(plate: BasePart, s: Instance): boolean
 	return INVERT_STATES[s:GetAttribute("DoorState")] == true
 end
 
--- whether landing display plate's car (state s) is the one assigned to a hall call at its floor: one of its Halls
--- names that car
+-- whether landing display plate's car (state s) is the one assigned to a hall call at its floor, or standing open for
+-- one it served there: one of its Halls names that car
 local function coming(plate: BasePart, s: Instance, lit: Instance?): boolean
 	local list = plate:GetAttribute("Halls")
 	if not (lit and list) then

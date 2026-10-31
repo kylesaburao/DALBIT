@@ -180,9 +180,34 @@ local locked = halls:GetAttribute(lamp)
 check(type(locked) == "string" and cars[locked] ~= nil and cars[locked]:GetAttribute("Bank") == "West",
 	"the West 150 up lamp names the West car it is locked to: " .. tostring(locked))
 check(halls:GetAttribute("East_150_" .. L.Ways[1]) == nil, "the East bank's lamp stays out")
-step(L.Dwell + L.RideNear + 2 * L.SlideTime)
-check(cars[locked]:GetAttribute("Floor") == "150", "that car answered the 150 call")
-check(halls:GetAttribute(lamp) == nil, "the lamp went out as it opened")
+-- steps a Scan at a time till ok() holds (limit simulated seconds at most); whether it did
+local function until_(ok, limit: number): boolean
+	local t1 = clock + limit
+	while not ok() and clock < t1 do
+		step(L.Scan)
+	end
+	return ok()
+end
+local round = L.Dwell + L.RideNear + 2 * L.SlideTime -- the test's own bound: a ride, the doors, a dwell
+check(until_(function()
+	return cars[locked]:GetAttribute("Floor") == "150" and cars[locked]:GetAttribute("DoorState") == "Open"
+end, round), "that car answered the 150 call and stands open")
+check(halls:GetAttribute(lamp) == locked, "the call still names its car while it stands open for it")
+check(until_(function()
+	return cars[locked]:GetAttribute("DoorState") == "Closing"
+end, round), "its doors begin to close")
+check(halls:GetAttribute(lamp) == nil, "the call's display clears as the doors begin to close")
+-- a call where a car stands open is taken at once: Halls names that car at once (brief 26 item 10)
+prompts[1].Triggered.fire({ GetAttribute = function() return nil end })
+step(L.Scan)
+local took = halls:GetAttribute(lamp)
+check(type(took) == "string" and cars[took] ~= nil and cars[took]:GetAttribute("Floor") == "150"
+	and cars[took]:GetAttribute("DoorState") ~= "Closed",
+	"a call taken at once names the car standing at 150: " .. tostring(took))
+check(until_(function()
+	return cars[took]:GetAttribute("DoorState") == "Closing"
+end, round), "that car's doors close again")
+check(halls:GetAttribute(lamp) == nil, "and its call's display clears")
 
 -- ---------------------------------------------------------------- a service rider
 -- 6b2's server riding to 181 (6b design decision 27) on the service car's floors here: Lifts.depart with the service
