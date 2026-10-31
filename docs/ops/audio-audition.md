@@ -22,6 +22,8 @@ The hall's playlist, shuffled by the server.
 
 ## Event mode: hall party candidates
 
+Chosen (the user, 2026-10-30): **Mesmerize** (86296207348812) and **Moon** (138773736757090), the hall's event set (`Kit.Sound.Party.Dj`). Not chosen: Use It Or Lose It (105843180106661).
+
 Three upscale-nightlife tracks for the hall DJ's party-night playlist: mature, sleek, steady four-on-the-floor, dark to
 warm. Not yet in the game and not yet auditioned. All three are APM Music (the Roblox-held library, like Mellowment
 and Piano Bar Jazz (b)). Lengths are the Creator Store API's whole seconds. These albums carry no mood tags and no

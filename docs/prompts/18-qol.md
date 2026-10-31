@@ -39,7 +39,7 @@ Design questions go to the director as numbered questions with a recommendation.
 ````
 
 ## 5. Answers after the brief (the user, 2026-10-30)
-1. Event party music: ECLIPSE plays DarkTechno, DarkHouse and TechnoPulse; b3 picks 2-3 upbeat house tracks for the hall for the user to audition, ECLIPSE's set the fallback (rec).
+1. Event party music: ECLIPSE plays DarkTechno, DarkHouse and TechnoPulse; b3 picks 2-3 upbeat house tracks for the hall for the user to audition, ECLIPSE's set the fallback (rec). The hall's set (the user, 2026-10-30, after rejecting a first round as "childish"): **Mesmerize** and **Moon** (APM, Joshua Thomas Weller, "Analog Melodic Techno"); upscale nightlife, no cue map (the hall has no light rig).
 2. Loading screen: the LED wordmark on black glass (rec).
 3. The club fill (the user's own answer: "Every Dances, Extra Dancers, and more characters dressed in Rave, Clubbing attire"): every club NPC dances; extra event-only dancers; a new rave and clubbing look set (catalogue items, the Sonnet look-check). By b4 through a hook event mode calls.
 4. Reduce motion also zeroes ECLIPSE's camera shake (the director's call).
