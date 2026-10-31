@@ -2200,7 +2200,12 @@ local function serverStep(s, now)
 			FoodBus.help(key)
 		end
 	end
-	overlay(s.npc, serverAnim(s))
+	local anim = serverAnim(s)
+	overlay(s.npc, anim)
+	-- a tray in hand (the CarryTray walk): right of way among the walkers
+	s.npc.model:SetAttribute(C.CarryAttribute, if anim == "CarryTray" then true else nil)
+	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
+	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
 end
 
 -- the roles that work the kitchen's line and pass (Kit.Npc.JobRoles' Cook and Plate takers)
@@ -2226,6 +2231,7 @@ local function workLoop(r)
 		return
 	end
 	local current = nil
+	r.npc.model:SetAttribute(C.BusyAttribute, true) -- working its post: a standing obstacle to the walkers
 	while alive and r.npc.model.Parent do
 		local name = if work.rotate then HouseRules.pickOther(work.anims, current, rng) else Machine.pick(work.anims, rng)
 		current = name

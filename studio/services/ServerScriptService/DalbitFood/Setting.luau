@@ -16,6 +16,10 @@
 --                                   -- called again as diners sit, it lays only the missing plates
 --   Setting.clear(key)              -- the plates go, the empty setting comes back
 --   Setting.plateOf(key, seat)      -- the diner's plate Model, or nil
+--   Setting.spot(key, r)            -- x, y, z, yaw: the plan point (and bearing) for the next delivered item of
+--                                   -- footprint radius r on the table, clear of the places; clear frees them all.
+--                                   -- The stub lays a ring round the grill (Kit.Food.Table.FoodRing out from the pan,
+--                                   -- FoodPitch apart; a full ring starts another further out)
 --   Setting.hide(parts, keep) / Setting.restore(memo) -- the pure bookkeeping (plain stand-ins in the offline tests)
 -- A player's tableware flair (6c's, builder5; stored here, placed by the live setting):
 --   Setting.equip(player, set?)     -- the player's set { Chopsticks?, Cup?, Plate?, Tongs? }; nil clears it
@@ -26,14 +30,14 @@
 local Setting = {}
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
-type State = { parts: { any }, memo: Memo?, plates: { [any]: any } }
+type State = { parts: { any }, memo: Memo?, plates: { [any]: any }, slot: number }
 
 local states: { [string]: State } = {}
 
 local function stateOf(key: string): State
 	local s = states[key]
 	if not s then
-		s = { parts = {}, memo = nil, plates = {} }
+		s = { parts = {}, memo = nil, plates = {}, slot = 0 }
 		states[key] = s
 	end
 	return s
@@ -167,6 +171,7 @@ function Setting.clear(key: string)
 	if not s then
 		return
 	end
+	s.slot = 0
 	for _, m in s.plates do
 		m:Destroy()
 	end
@@ -175,6 +180,26 @@ function Setting.clear(key: string)
 		Setting.restore(s.memo)
 		s.memo = nil
 	end
+end
+
+function Setting.spot(key: string, _r: number): (number, number, number, number)
+	local Tables = require(script.Parent:WaitForChild("Tables")) :: any
+	local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+	local food = Kit.Food.Table
+	local plane, pan = Tables.plane(key)
+	local s = stateOf(key)
+	local ringR = pan + food.FoodRing
+	local i = s.slot
+	local perRing = math.max(1, math.floor(2 * math.pi * ringR / food.FoodPitch))
+	while i >= perRing do
+		i -= perRing
+		ringR += food.FoodPitch
+		perRing = math.max(1, math.floor(2 * math.pi * ringR / food.FoodPitch))
+	end
+	s.slot += 1
+	local a = 2 * math.pi * i / perRing
+	local at = plane.Position + Vector3.new(0, Kit.Detail.GRATE_DROP, 0) + Vector3.new(math.cos(a), 0, -math.sin(a)) * ringR
+	return at.X, -at.Z, at.Y - Kit.Y0, math.deg(a)
 end
 
 function Setting.plateOf(key: string, seat: any): Model?

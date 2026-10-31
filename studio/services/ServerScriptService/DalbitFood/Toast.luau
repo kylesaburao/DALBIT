@@ -7,23 +7,30 @@
 --                the table holding a glass, NPC diners picking theirs up)
 --       opts     { anim: number? (the Toast animation id), clink: number? (the clink's asset id), lead: number?
 --                (seconds to the cue), settle: number? (seconds after it a member stays in the toast), play:
---                ((Model, number) -> ())? (plays an NPC's gesture; default on its Humanoid's Animator) }
+--                ((Model, number) -> ())? (plays an NPC's gesture; default on its Humanoid's Animator), key: string?
+--                (the table's or place's key the toast is at), kind: string? (what the group did: "Toast" by
+--                default; 6b2's tower passes its own) }
 --       handle   { cue (server time), centre (Vector3), members }
 --     The cue is one moment `lead` ahead on the server's clock (workspace:GetServerTimeNow()), told to every client by
 --     ToastCue (cueServerTime, centre, members, { anim, clink }): each player in members plays the Toast on their own
 --     Animator at the cue (seated or not) and every client sounds the clink at the centre (FoodClient). An NPC member
---     (no Player) plays it here on the server at the cue.
+--     (no Player) plays it here on the server at the cue. At the cue the toast is done: ServerStorage.DalbitFood.
+--     ToastDone (BindableEvent) fires (key, players {Player} in it, count of everyone in it, NPCs included, kind).
 --   Toast.gesture(model, id)           -- plays an animation once at Action on the model's Humanoid's Animator
 --   Toast.busy(model)                  -> true while the model is in a toast (from its start to `settle` after its cue)
---   Toast.bind(cueRemote, defaults)    -- the ToastCue RemoteEvent and the default opts (Eat.connect calls it)
+--   Toast.bind(cueRemote, defaults, doneEvent) -- the ToastCue RemoteEvent, the default opts and the ToastDone
+--                                      BindableEvent (Eat.connect calls it)
 --   Toast.new(world)                   -- a toast runner on a world of functions (the offline tests' stand-in):
 --       world { now() -> number, after(seconds, fn), fire(cue, centre, members, extra), centre(members, origin) ->
---               Vector3, isPlayer(model) -> boolean, play(model, animId) }
+--               Vector3, isPlayer(model) -> boolean, play(model, animId), done(key, members, kind) }
 -- ModuleScript at ServerScriptService.DalbitFood.Toast. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/Toast.luau in the project folder.
 local Toast = {}
 
-type Opts = { anim: number?, clink: number?, lead: number?, settle: number?, play: ((any, number) -> ())? }
+type Opts = { anim: number?, clink: number?, lead: number?, settle: number?, play: ((any, number) -> ())?, key: string?,
+	kind: string? }
+
+local DEFAULT_KIND = "Toast" -- what a toast with no kind of its own is (opts.kind)
 
 function Toast.new(world)
 	local runner = {}
@@ -55,15 +62,16 @@ function Toast.new(world)
 		end
 		world.fire(cue, centre, members, { anim = o.anim, clink = o.clink })
 		local play = o.play or world.play
-		if o.anim then
-			world.after(lead, function()
+		world.after(lead, function()
+			if o.anim then
 				for _, m in members do
 					if not world.isPlayer(m) then
 						play(m, o.anim :: number)
 					end
 				end
-			end)
-		end
+			end
+			world.done(o.key, members, o.kind or DEFAULT_KIND)
+		end)
 		return { cue = cue, centre = centre, members = members }
 	end
 
@@ -105,7 +113,7 @@ function Toast.gesture(model, id: number)
 	track:Play()
 end
 
-function Toast.bind(cueRemote: RemoteEvent, defaults: Opts)
+function Toast.bind(cueRemote: RemoteEvent, defaults: Opts, doneEvent: BindableEvent)
 	local Players = game:GetService("Players")
 	live = Toast.new({
 		now = function()
@@ -134,6 +142,19 @@ function Toast.bind(cueRemote: RemoteEvent, defaults: Opts)
 			return Players:GetPlayerFromCharacter(model) ~= nil
 		end,
 		play = Toast.gesture,
+		done = function(key, members, kind)
+			local players, count = {}, 0
+			for _, m in members do
+				if m.Parent then
+					count += 1
+					local p = Players:GetPlayerFromCharacter(m)
+					if p then
+						table.insert(players, p)
+					end
+				end
+			end
+			doneEvent:Fire(key, players, count, kind)
+		end,
 	})
 	live.defaults = defaults
 	return live

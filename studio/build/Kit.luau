@@ -7766,6 +7766,9 @@ Kit.Npc = {
 	DoorSettle = 1,             -- seconds more, after a held door's swing, before the walk through it: the margin the
 	                            -- pathfinding gate gives the navmesh to take the opened doorway (docs/TOOLING.md)
 	Tag = "DalbitNpc",          -- the CollectionService tag on every house NPC (agreed with b3 for 5d's NPC footsteps)
+	BusyAttribute = "NpcBusy",  -- true on a house NPC while it works in place (a server acting at a table, a cook at
+	                            -- the line, a posted worker): the walkers' manners treat it as a standing obstacle
+	CarryAttribute = "NpcCarry", -- true on a server or runner while a tray is in hand: the others give it way
 	-- the 6a animations (studio/anim/README.md, uploaded by the user, group-owned); an id of 0 is skipped. The club's
 	-- (ECLIPSE's dances and Hina's DJ loops) join them below from Kit.ClubLife.Anim, one source.
 	Anim = {
@@ -8507,9 +8510,9 @@ Kit.Food = {
 		V.MarbleMix = 0.5 -- raw marbling and fat edges sit this far toward the side's lean, so they melt into it instead of standing out
 		V.FatPull = 0.92 -- how far a fully burnt side drags its fat toward the side's tone (fat chars, a little paler than lean)
 		-- Grill-bar sear marks (a part role the client recolours with its side): the side's tone pulled Mix toward Hood's
-		-- black in matte Concrete (no sheen), shown from the ramp position From (0 raw .. 3 burnt: the start of browning)
-		-- fully by To (done)
-		V.Sear = { Base = P.Hood, Material = P.Concrete[1], Mix = 0.55, From = 1, To = 2, T = 0.004, W = 0.024, Reach = 0.8, Spread = 0.5, Proud = 0.25, Wobble = 0.03, Drift = 0.02, Yaw = 6 } -- T the stripe's thickness, W its width along the piece, Reach the fraction of the piece's width it spans; Spread the share of a segment's length that several stripes spread over; Proud the fraction of T its centre stands above the face (the rest sinks in); Wobble and Drift how far it strays along and across; Yaw its turn scatter in degrees
+		-- black in matte Concrete (no sheen), so a mark stays close to the browned meat; shown from the ramp position From
+		-- (0 raw .. 3 burnt: the start of browning) fully by To (done)
+		V.Sear = { Base = P.Hood, Material = P.Concrete[1], Mix = 0.3, From = 1, To = 2, T = 0.004, W = 0.03, Reach = { 0.25, 0.5 }, Slack = 0.7, Spread = 0.5, Proud = 0.5, Wobble = 0.03, Yaw = 8 } -- T the mark's thickness, W its width along the piece, Reach the range of the fraction of the segment's width it spans (a short dash, drawn per mark); Slack the share of the free width a mark may stray across, so none reaches an edge; Spread the share of a segment's length that several marks spread over; Proud the fraction of T its centre stands above the face (the rest sinks in); Wobble how far it strays along; Yaw its turn scatter in degrees
 		-- A marinade's gloss on a cut (opts.glaze, e.g. galbi): the side's tone pulled Mix toward BeefDone's seared soy brown, in a
 		-- shiny SmoothPlastic
 		V.Glaze = { Base = P.BeefDone, Mix = 0.4, Material = P.Ceramic[1], Reflectance = 0.03, T = 0.006, Inset = 0.012 } -- T the layer's thickness, Inset how far it stops short of the piece's edge
@@ -8532,13 +8535,13 @@ Kit.Food = {
 			thin = { -- chadolbaegi: a very thin sheet of brisket, wavy, its ends curled
 				Class = "Beef",
 				L = D.SLICE_L, W = D.SLICE_W, -- the footprint of Props.slice, so it replaces one
-				Segments = 8, Overlap = 1.5,
+				Segments = 4, Overlap = 1.3,
 				SideT = 0.014, Bands = { { "lean", 0.008 } }, -- 0.036 in all: about half the prop slice's SLICE_T, so it reads as shaved
-				Wave = { Amp = 0.012, Cycles = 1.5 }, -- the sheet rises and falls Amp (up to twice it, crest to trough) over Cycles waves along L
-				Curl = 9,         -- degrees each end segment tips up
-				Roll = 1.5, WidthJitter = 0.12, AcrossJitter = 0.02, YawJitter = 2, OutlineWaves = 1.7, OutlineSwell = 0.7, -- degrees of roll and turn; fractions of the width and of W; the outline's width swells in this many waves along L, this share of the jitter smooth and the rest random
+				Wave = { Amp = 0.006, Cycles = 1 }, -- the sheet rises and falls Amp (up to twice it, crest to trough) over Cycles waves along L
+				Curl = 6,         -- degrees each end segment tips up
+				Roll = 0.4, WidthJitter = 0.1, AcrossJitter = 0.008, YawJitter = 0.6, OutlineWaves = 1.7, OutlineSwell = 0.85, -- degrees of roll and turn; fractions of the width and of W; the outline's width swells in this many waves along L, this share of the jitter smooth and the rest random
 				Flecks = { Top = 12, Bottom = 2, R = { 0.007, 0.015 }, BlockShare = 0.2, BlockL = { 0.02, 0.04 }, BlockAspect = 0.6, T = 0.006, Proud = 0.003, Along = 0.4, Across = 0.42 }, -- Along and Across: how far from a segment's middle a fleck may sit, as fractions of its length and width
-				Sear = { 0, 1, 0, 1, 0, 1, 0, 1 }, -- grill-bar stripes per segment on each side (the sheet is too thin for more)
+				Sear = { 1, 1, 0, 1 }, -- grill-bar marks per segment on each side: a few short ones, so the sheet reads as one slice
 			},
 			thick = { -- samgyeopsal: a strip of pork belly, lean and fat in layers, a fat cap along one side, fat seams across
 				Class = "Pork",
@@ -8555,7 +8558,7 @@ Kit.Food = {
 				Roll = 2, WidthJitter = 0.16, AcrossJitter = 0.05, YawJitter = 4, OutlineWaves = 1.3, OutlineSwell = 0.7,
 				Seams = { Count = 2, W = { 0.03, 0.055 }, Yaw = 6, Spread = 0.6, Run = 0.9, Wobble = 0.03, Drift = 0.02 }, -- pale fat seams through the top, a run of one piece per segment; W the width range, Yaw the scatter in degrees, Spread the share of the lean's width the seams are spread over, Run each piece's share of its segment's length, Wobble and Drift how far a piece strays along and across the line
 				Flecks = { Top = 9, Bottom = 2, R = { 0.012, 0.026 }, BlockShare = 0.25, BlockL = { 0.04, 0.07 }, BlockAspect = 0.6, T = 0.008, Proud = 0.004, Along = 0.4, Across = 0.42 },
-				Sear = { 1, 1, 1, 1 },
+				Sear = { 1, 0, 1, 1 },
 			},
 		}
 
@@ -8604,8 +8607,12 @@ Kit.Food = {
 			ScallionCore = { Base = P.Greens, Toward = P.Ceramic, Mix = 0.55 }, -- a ring's pale core
 			Oil = { Base = P.Kimchi, Toward = P.Brass, Mix = 0.35, Material = P.Ceramic[1], Transparency = 0.6, Reflectance = 0.12 }, -- the chili oil's sheen over the stew: Kimchi's red toward Brass, a glossy see-through film
 			OilSpot = { Base = P.Kimchi, Toward = P.Brass, Mix = 0.6, Material = P.Ceramic[1], Transparency = 0.2, Reflectance = 0.15 }, -- an oil spot: lighter and clearer than the film
-			Sprout = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.6 }, -- bean sprouts' stems: Ceramic warmed toward Oak, so they part from the dish
-			SproutHead = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.9 }, -- their heads: a deeper yellow
+			Sprout = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.25 }, -- bean sprouts' stems: pale, Ceramic a little toward Oak
+			SproutHead = { Base = P.Brass, Material = P.Ceramic[1] }, -- their heads: a yellow bean, Brass's gold in SmoothPlastic (lightened by Pieces.sprout.HeadStep)
+			SproutLiner = { Base = P.Ceramic, Toward = P.Brass, Mix = 0.65 }, -- the sprout dish's lining and smear: a warm tan, far enough from the stems that they read against it
+			Sesame = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, -- a sesame seed on the spinach
+			Spinach = { Base = P.Greens, Toward = P.Hood, Mix = 0.62, Reflectance = 0.04 }, -- wilted spinach: Greens most of the way toward Hood's black, glossy with sesame oil
+			SpinachLiner = { Base = P.Greens, Toward = P.Hood, Mix = 0.75 }, -- the spinach dish's lining and smear: a dark green, so the leaves read against it
 			LeafStem = { Base = P.Kimchi, Toward = P.Ceramic, Mix = 0.7 }, -- a kimchi leaf's pale rib: Kimchi most of the way to Ceramic
 			Glow = { Base = P.LedWhite, Transparency = 0.95 },                          -- the tablet's faint glow: the house UI kit's LED white (the lift displays' and every screen's), thinned so it stays faint
 			TabletGlass = { Base = P.Water, Material = P.BlackStone[1] }, -- the tablet's black glass: the house UI kit's Water colour (the host desk's tablet) in Slate's rough sheen, with no Reflectance: a smooth or glass material mirrors the sky's blue at the slab's tilt
@@ -8719,8 +8726,8 @@ Kit.Food = {
 		-- as a fraction of W, CurlStep its tone step; heap: Sit how far a lump sinks (a fraction of its radius up)
 		V.Pieces = {
 			leaf = { L = 0.2, W = 0.12, T = 0.014, H = 0.035, Rib = 0.022, RibT = 0.006, Curl = 24, Turn = 0.55, Roll = 8, RibAt = -0.05, RibLen = 0.8, CurlW = 0.85, CurlStep = -8 }, -- kimchi: a leaf piece, how high one stands, its pale rib's width and thickness, the degrees its far end curls up, the share of its length the curled end covers
-			sprout = { L = 0.2, R = 0.009, H = 0.035, Head = 0.017, Lift = 14, Size = { 0.8, 1.2 } },          -- bean sprouts: a thin stick, how high two stand, its head's radius, the degrees it lies up off the dish
-			heap = { R = 0.055, H = 0.06, Lumps = 4, Dark = -26, Spread = 0.7, Size = { 0.6, 1.1 }, Sit = 0.7 },             -- spinach: a small dark heap, how high it stands, of this many lumps, tone steps darker, spread over this fraction of R
+			sprout = { L = 0.26, R = 0.011, H = 0.035, Head = 0.022, HeadStep = 30, Lift = 14, Size = { 0.8, 1.2 }, Split = 0.5, Bend = { 18, 34 }, Liner = "SproutLiner" }, -- bean sprouts: a thin stem of two tubes, how high two stand, its head's radius, its head's tone steps lighter, the degrees it lies up off the dish, the share of its length before the bend, the degrees it bends (to either side), the lining finish (V.Finish) the dish takes under it
+			heap = { R = 0.055, H = 0.03, Spread = 1.2, Squash = 0.5, Fit = 0.75, Blade = { 0.16, 0.24 }, BladeW = { 0.1, 0.15 }, T = 0.008, Tilt = 22, Tip = 0.4, TipW = 0.7, Curl = { 10, 30 }, Turn = 25, Stem = { L = 0.14, W = 0.008, T = 0.006, Step = 22 }, Seed = { L = 0.012, W = 0.007, T = 0.004 }, Liner = "SpinachLiner" }, -- spinach: a loose low heap of wilted leaves and stems, a cluster of two leaves, a stem and a sesame seed: R and Spread how wide a cluster spreads, Squash how far the heap is pressed down (a fraction of its height), Fit the share of a piece's length that stays inside the dish's lining; Blade and BladeW a leaf's length and width ranges, T its thickness, Tilt the degrees it tips either way, Tip the share of the first leaf's length a wilted tip takes, TipW its width as a fraction of the blade's, Curl the degrees it curls up, Turn the degrees it turns off the blade; Stem a thin stem's size and tone steps lighter; Seed a sesame seed; Liner the lining finish (V.Finish) the dish takes under it
 			cube = { S = 0.07, H = 0.07, Tilt = 18, Size = { 0.8, 1.2 } },                                     -- radish or potato: a cube, its edge and height, tilted up to this many degrees
 		}
 		V.Pile = {
@@ -8728,8 +8735,8 @@ Kit.Food = {
 			JuiceStep = -40,    -- the juice is the food colour this many tone steps darker, so the pieces part from it
 			Counts = { -- pieces in the heaped top, the half layer and the last bits, by kind
 				leaf = { Mound = 6, Layer = 6, Little = 2 },
-				sprout = { Mound = 10, Layer = 8, Little = 3 },
-				heap = { Mound = 4, Layer = 4, Little = 2 },
+				sprout = { Mound = 6, Layer = 4, Little = 4 },
+				heap = { Mound = 3, Layer = 3, Little = 2 },
 				cube = { Mound = 10, Layer = 8, Little = 3 },
 			},
 			Jitter = 14,        -- each piece's tone varies by up to this many steps
@@ -8754,7 +8761,7 @@ Kit.Food = {
 			Rows = 3, RowH = 0.016, RowGap = 0.05, RowW = { 0.7, 0.5, 0.6 }, -- faint menu rows on the screen: how many, their height, the gap, their widths as fractions of the screen's
 			RowTransparency = 0.7, -- the rows glow a little more than the screen
 		}
-		for name, cut in V.Cuts do -- a stripe count per segment
+		for name, cut in V.Cuts do -- a mark count per segment
 			assert(#cut.Sear == cut.Segments, "Kit.Food.Models: the " .. name .. " cut's Sear list is not one per segment")
 		end
 		return V
@@ -8817,7 +8824,7 @@ Kit.Food = {
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
 		-- the registry: the grill table models (their names' patterns, under the Building) whose grill the runtime tags
-		Kinds = { "^GrillTable_", "^TerraceGrill_", "^Soban" },
+		Kinds = { "^GrillTable_", "^TerraceGrill_", "^Soban_", "^Soban$" },
 		GrillPan = "GrillPan",      -- the grill's pan (Furniture.grill): its diameter is the grate's, the cooking area
 		LargeSeats = 6,             -- a table seating at least this many has the Large grill (the 6-tops, the 6-seat
 		                            -- sobans and the terrace's), fewer the Small (2-tops, lower 4-tops, the lower soban)
@@ -8904,6 +8911,7 @@ Kit.Food = {
 		GrillTag = "DalbitGrill",       -- the grill Part's tag; GrillKeyAttribute names its grill
 		GrillKeyAttribute = "GrillKey",
 		ServerFolder = "DalbitFood",    -- ServerStorage.DalbitFood, which holds CallName
+		ToastEvent = "ToastDone",       -- a BindableEvent there: (key, players, count, kind) once per toast, at its cue
 		CallName = "EatCall",           -- a BindableFunction: Invoke(name, ...) runs Eat.<name> (Eat.CALLS) in the live
 		                                -- server, for a command-bar run (its require is not the game's)
 		HeldName = "Held",              -- the held model under the character

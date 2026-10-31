@@ -179,6 +179,10 @@ local function newWorld()
 		return "centre of " .. #members
 	end
 	tw.isPlayer = world.isPlayer
+	w.done = {}
+	function tw.done(key, members, kind)
+		table.insert(w.done, { key = key, members = members, kind = kind })
+	end
 	function tw.play(m, id)
 		table.insert(w.plays, { m, "toast:" .. id })
 	end
@@ -476,6 +480,10 @@ test("toast: everyone seated at the table with a glass joins; an NPC with a free
 	eq(#w.plays, 1)
 	eq(w.plays[1][1], npcFree)
 	eq(w.plays[1][2], "toast:42")
+	eq(#w.done, 1, "the toast is done once, at its cue")
+	eq(w.done[1].key, "T1")
+	eq(#w.done[1].members, 3)
+	eq(w.done[1].kind, "Toast")
 end)
 
 test("toast: no glass, no toast; a member still in a toast can't start another", function()
