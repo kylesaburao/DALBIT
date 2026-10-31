@@ -1,6 +1,6 @@
--- Offline tests for the EVENTS dialog (phase 5q, brief 18 §5 item 19): the pure module
+-- Offline tests for the MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1): the pure module
 -- studio/player/client/EventsRules.luau (the schedule from SkySync's night count, the EVENT section's words, the clock,
--- the weather, the crowd level and the disc's ring) and Kit.Events as published. Plan.luau and Kit.luau are passed in as
+-- the weather and the crowd level) and Kit.Events as published. The disc's ring is MoonRules' (tests/moon.luau). Plan.luau and Kit.luau are passed in as
 -- source text and loaded in a shim environment (as studio/player/tests/photo.luau's). Run from the repo root:
 --     luau studio/player/tests/events.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
@@ -220,25 +220,10 @@ test("the crowd: a known level, else the default", function()
 	eq(EventsRules.crowd(3, levels, "Normal"), "Normal", "not a string")
 end)
 
-test("the ring: lit while open, breathing while an event is on, still with reduce motion, else at rest", function()
-	for _, c in {
-		{ false, false, false, "Rest" },
-		{ false, false, true, "Rest" },
-		{ false, true, false, "Pulse" },
-		{ false, true, true, "Lit" },
-		{ true, false, false, "Lit" },
-		{ true, true, false, "Lit" },
-		{ true, true, true, "Lit" },
-	} do
-		eq(EventsRules.ring(c[1], c[2], c[3]), c[4], string.format("open %s live %s still %s", tostring(c[1]),
-			tostring(c[2]), tostring(c[3])))
-	end
-end)
-
 -- ---------------------------------------------------------------- Kit.Events
-test("Kit: the disc is the top of the edge column, and its night count and event state are SkySync's", function()
-	local edge = string.split(Kit.Display.EdgeButtons, ",")
-	eq(edge[#edge], V.EdgeSelf, "EVENTS the last (top) of Kit.Display.EdgeButtons")
+test("Kit: EVENTS is a MOON panel tab, and its night count and event state are SkySync's", function()
+	truthy(table.find(Kit.Profile.Client.Tabs, Kit.Moon.EventsTab), "EVENTS among the MOON panel's tabs")
+	eq(Kit.Moon.PulsePeriod, V.PulsePeriod, "the MOON disc breathes at the event's period")
 	eq(V.Cadence, Kit.Atmosphere.EventNights.Cadence, "the server's cadence")
 	local A = Kit.Atmosphere.Attributes
 	for _, key in { "CountAttribute", "DarkAttribute", "EventAttribute", "LockAttribute" } do
@@ -251,15 +236,11 @@ test("Kit: the disc is the top of the edge column, and its night count and event
 	truthy(table.find(string.split(V.CrowdLevels, ","), V.CrowdDefault), "the crowd's default is a level")
 end)
 
-test("Kit: every entry publishes as an attribute, the spacing system is Kit.Display's", function()
+test("Kit: every entry publishes as an attribute", function()
 	for name, value in V do
 		local t = type(value)
 		truthy(t == "string" or t == "number" or t == "boolean", "Kit.Events." .. name .. " is a " .. t)
 	end
-	for _, name in Kit.DisplaySpacing do
-		eq(V[name], Kit.Display[name], "Kit.Events." .. name)
-	end
-	eq(V.PanelWidth % Kit.Display.Unit, 0, "PanelWidth on the grid")
 	truthy(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
 		"PulseDepth between the Lit and Rest ring roles")
 	truthy(V.PulsePeriod > 0 and V.Refresh > 0 and V.ScheduleCount >= 1, "the timings and the count")
@@ -267,8 +248,7 @@ end)
 
 test("Kit: the words are upper-case English, no middle dot, and read through the rules", function()
 	for name, value in V do
-		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "^Edge")
-			and not string.match(name, "^Crowd") and name ~= "ReduceMotion" then
+		if type(value) == "string" and not string.match(name, "Attribute$") and not string.match(name, "^Crowd") then
 			local words = string.gsub(value, "%%%d*d", "") -- a format's numbers (%d, %02d) stay lower case
 			eq(string.upper(words), words, "Kit.Events." .. name .. " in capitals")
 			for _, c in utf8.codes(value) do
