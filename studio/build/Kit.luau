@@ -7051,9 +7051,11 @@ Kit.Lifts = {
 		type = { car = 1, figure = 0.75, unit = 0.4, names = 0.4 },
 		-- LabelFont's metrics, shares of a TextSize, for the one baseline: cap, the height of a figure or capital over
 		-- the baseline (an arrow is as tall as its figures); descent, the line's foot under the baseline (a label
-		-- bottom-aligned in a box its TextSize tall has its baseline descent of the size over the box's foot). Gotham's
-		-- (GothamSSm) cap height is 0.7 of the em, rounded up so a figure's ink box is never short
-		cap = 0.72,
+		-- bottom-aligned in a box its TextSize tall has its baseline descent of the size over the box's foot). Measured
+		-- in the place (TestPlace3 captures of the 151 LED and a riding door display, 2026-10-31): a figure's ink is 0.59
+		-- of its TextSize at Medium and at Bold alike (the engine's TextSize is the line, about 1.2 of Gotham's em, and
+		-- Gotham's cap height 0.7 of the em), and the figures' feet sit on the arrows' at descent 0.2
+		cap = 0.59,
 		descent = 0.2,
 		textMax = 100,          -- px: Roblox's largest TextSize (an engine limit, not a choice): the type's ceiling,
 		                        -- and the size LiftBuild.measure measures at, the largest, so its rounding is least

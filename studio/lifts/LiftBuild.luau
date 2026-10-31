@@ -330,6 +330,7 @@ end
 local function rowText(parent: Instance, name: string, piece, W: number, H: number, font: Font, text: string): TextLabel
 	local t = label(parent, name, piece.x / W, piece.w / W, piece.y / H, piece.h / H, font, text)
 	t.TextScaled = false
+	t.TextWrapped = false -- one line: TextBounds rounds up a px, and a wrapped remainder would be hidden
 	t.TextSize = piece.size
 	t.TextXAlignment = Enum.TextXAlignment[piece.align]
 	t.TextYAlignment = Enum.TextYAlignment.Bottom
@@ -606,21 +607,33 @@ local function callPanel(m: Instance, axis: string, face: number, out: number, y
 	CollectionService:AddTag(screen, L.CallLedTag)
 	local gui = ledGui(screen, faceOut(axis, out), led.pps)
 	-- a line per way the panel offers (LiftGui.ledRows: the arrow and the car's number, one row), each as tall as a
-	-- two-way window's, so every LED's arrow and digit are one size; a one-way window's line stands centred
+	-- two-way window's, so every LED's arrow and digit are one size; a one-way window's line stands centred. Each line
+	-- carries its content's place for every car number and for none (LiftGui.ledAt: ledLine's, centred across), which
+	-- LiftClient moves the arrow and the number to as it shows a number
 	local W, H = ledW * led.pps, led.h * led.pps -- the window in its SurfaceGui's px
-	local numberW = 0
+	local widths, numberW = { [""] = 0 }, 0
 	for _, number in L.Numbers do
-		numberW = math.max(numberW, LiftBuild.measure(number, LED_FACE))
+		widths[number] = LiftBuild.measure(number, LED_FACE)
+		numberW = math.max(numberW, widths[number])
 	end
 	local l = LiftGui.ledRows(numberW, W, H, WAYS, led.pps / L.Display.pps, UI, led, L.Display)
 	for k, way in ways do
 		local row = frame(gui, L.Ways[way], 0, LiftGui.ledTop(l, k, #ways, H) / H, 1, l.rowH / H)
 		row:SetAttribute("Hall", L.hallName(bank, floor, way))
+		for text, w in widths do
+			local ax, nx = LiftGui.ledLine(l, w, W)
+			local arrowAt, numberAt = LiftGui.ledAt(text)
+			row:SetAttribute(arrowAt, Vector2.new(ax / W, l.arrow.y / l.rowH))
+			row:SetAttribute(numberAt, Vector2.new(nx / W, l.number.y / l.rowH))
+		end
+		local ax, nx = LiftGui.ledLine(l, 0, W)
 		local ab = l.arrow
-		local arrow = frame(row, "Arrow", ab.x / W, ab.y / l.rowH, ab.w / W, ab.h / l.rowH)
+		local arrow = frame(row, "Arrow", ax / W, ab.y / l.rowH, ab.w / W, ab.h / l.rowH)
 		arrow.Visible = false
 		LiftGui.draw(arrow, LiftGui.triangle(l.rowH, way, UI), UI.Led)
-		rowText(row, "Number", l.number, W, l.rowH, LED_FACE, "")
+		local number = table.clone(l.number)
+		number.x = nx
+		rowText(row, "Number", number, W, l.rowH, LED_FACE, "")
 	end
 	return { part = panel, buttons = buttons, prompts = prompts, led = screen }
 end
