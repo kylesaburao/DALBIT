@@ -158,6 +158,9 @@ Core door         South face on the entry axis (x = 68). West of the door
 Lift lobby        Graphite architraves round the lift doors (the call panels and
                   displays at them are LiftBuild's); two walnut benches
                   facing across the lobby (slats on dark stone plinths),
+                  on each lift wall's last pier (between the middle and
+                  north doors, under the west wall's directory board),
+                  clear of the call panel on the first pier,
                   a walnut-slat console with a pale stone top and a white
                   moon jar on its middle under the floor number, a walnut
                   planter with a pale stone lip and bamboo in each back
@@ -2949,7 +2952,8 @@ Landings        On every floor whose lobby is built: a call panel per bank
                 InvertFade; DECISIONS 5o-39). Every landing also has
                 the hall's directory board (phase 5q, DECISIONS 5q-b4-4),
                 on the west bank's wall between its middle and north doors
-                (a wall bare of the call panel, the bench and the console):
+                (bare of the call panel and the console; the bench under
+                it, the board's foot clear over the seat):
                 the displays' black glass in a brass bezel with a lit
                 screen, 달빛 DALBIT over a row per live floor, the highest
                 first: its key, its Korean and English names and its
