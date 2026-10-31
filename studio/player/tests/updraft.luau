@@ -419,6 +419,16 @@ test("the gust's sound: swells over the rise, rises in pitch, fades to nothing a
 	truthy(Rules.gust("Net", K).total > Rules.gust("Direct", K).total, "a direct set-down's gust is short")
 end)
 
+test("one announcement per carry: a Direct set-down announces, a second within its gust doesn't", function()
+	local s = { busyUntil = 0 }
+	truthy(Rules.announce(s, "Direct", 10, K), "the first Direct set-down's gust")
+	local g = Rules.gust("Direct", K)
+	truthy(not Rules.announce(s, "Direct", 10 + g.total / 2, K), "a repeat within its gust")
+	truthy(not Rules.announce(s, "Net", 10 + g.total / 2, K), "the scan's late sight of the same fall")
+	truthy(Rules.announce(s, "Band", 10 + g.total, K), "the next carry")
+	near(s.busyUntil, 10 + g.total + Rules.gust("Band", K).total, "its end")
+end)
+
 test("a streak fades in and out, faint at its most", function()
 	local r0, t0 = Rules.streak(0, K)
 	near(r0, 0, "starts at its base")

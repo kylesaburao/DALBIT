@@ -416,6 +416,18 @@ function UpdraftRules.gust(kind: string, K): { rise: number, total: number, fade
 	return { rise = K.OutTime, total = K.OutTime + K.HangTime + K.BackTime, fade = K.BackTime }
 end
 
+-- Whether a gust of `kind` is announced now for a player whose announcement record is s ({ busyUntil }): one per
+-- carry, so not while the last one's carry still runs; when it is, s holds this one's end. The server's one gate for
+-- every announcement: a carry its scan sees start, a set-down it makes, and a client's request (its own Direct
+-- set-down, made before any scan sees the body).
+function UpdraftRules.announce(s, kind: string, now: number, K): boolean
+	if now < s.busyUntil then
+		return false
+	end
+	s.busyUntil = now + UpdraftRules.gust(kind, K).total
+	return true
+end
+
 -- The gust's sound at t seconds into gust g: its volume's share (swelling over the rise, fading over the fade, 0
 -- after) and its pitch (SoundPitchFrom to SoundPitchTo over the rise).
 function UpdraftRules.envelope(g, K, t: number): (number, number)
