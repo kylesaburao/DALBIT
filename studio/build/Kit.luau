@@ -5148,8 +5148,10 @@ do
 end
 -- the cab's ceiling light, on its Glow diffuser: Brightness 1.5, so the cab reads as a lit box against the dim lift
 -- hall it opens onto (Kit.LiftHall); Range 24, twice the cab's height (DOOR_H + CarHead), puts the cab floor well
--- inside the light's falloff; shadows on (Kit.light's default)
-Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24 }
+-- inside the light's falloff; shadows on (Kit.light's default). Its colour is the displays' cool white
+-- (Kit.Display.Led), not the house's warm Kit.LightColor, so the stainless cab reads silver.
+Kit.Light.LiftCar = { class = "SurfaceLight", Face = Enum.NormalId.Bottom, Brightness = 1.5, Range = 24,
+	Color = Kit.Display.Led }
 
 -- The lift halls (G, 150, 151 and 181; brief 13 item 23): dramatic and dim. A dim fill from the ceiling slab keeps
 -- the floor walkable (Core.floor); tight warm spots, shadows on, pick out each lift door and the floor in front of it
