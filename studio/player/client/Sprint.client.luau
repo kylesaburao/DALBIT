@@ -6,7 +6,8 @@
 -- it. Bound again on each spawn; its connections last one character. NPCs are untouched: only the LocalPlayer's
 -- character.
 -- The touch disc (phase 5q, README section 29): on a touch screen whose last input was a touch, a disc in the house UI
--- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel)
+-- kit's look (ReplicatedStorage.DalbitDisplay, Kit.Display: black glass, a ring lit while on, its word SprintLabel
+-- through HudText, Primary while on and Secondary at rest)
 -- stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's JumpButton),
 -- centred on it, SprintDiscShare of its size across; with no jump button to measure, where Roblox's small-screen one
 -- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
@@ -105,6 +106,7 @@ end
 
 -- ---------------------------------------------------------------- the touch disc
 local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local HudText = require(script.Parent:WaitForChild("HudText"))
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
@@ -113,17 +115,13 @@ gui.Name = "SprintTouch"
 gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.None -- screen px; the jump button is placed from AbsolutePositions
 gui.Enabled = false
-local disc = Instance.new("TextButton")
+-- its word through HudText, scaled to the disc (sized from the jump button in screen px, not the spacing system)
+local disc = HudText.new("TextButton", nil, { text = cfg("SprintLabel"), scaled = true })
 disc.Name = "Sprint"
-disc.AutoButtonColor = false
 disc.AnchorPoint = Vector2.new(1, 0.5)
 disc.BackgroundColor3 = kit("Glass")
 disc.BackgroundTransparency = kit("GlassTransparency")
 disc.BorderSizePixel = 0
-disc.Text = string.upper(cfg("SprintLabel"))
-disc.TextColor3 = kit("Led")
-disc.FontFace = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
-disc.TextScaled = true
 local round = Instance.new("UICorner")
 round.CornerRadius = UDim.new(0.5, 0)
 round.Parent = disc
@@ -139,7 +137,7 @@ disc.Parent = gui
 showTouch = function(on: boolean)
 	ring.Color = if on then kit("RingLit") else kit("Ring")
 	ring.Transparency = if on then 0 else kit("RingTransparency")
-	disc.TextTransparency = if on then 0 else kit("LedDim")
+	HudText.role(disc, if on then "Primary" else "Secondary")
 end
 showTouch(false)
 disc.Activated:Connect(function()

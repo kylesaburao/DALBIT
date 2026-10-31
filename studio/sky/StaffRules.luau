@@ -14,6 +14,7 @@
 --                                           -- in any case, the title's spaces optional
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
+--   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
 --   StaffRules.event(want, state, kept, E, party)
 --                                           -- the event mode: want true (on) or false (off); state what is in force
 --                                           -- ({ sky, crowd, lists = { [zone] = keys }, club }), kept the state the
@@ -154,6 +155,18 @@ function StaffRules.event(want: boolean, state: State, kept: State?, E: { sky: s
 		lists[zone] = table.clone(keys)
 	end
 	return { sky = E.sky, crowd = E.crowd, lists = lists, club = true }, copy(state)
+end
+
+-- A crowd level asked for (the panel's LOW, NORMAL or BUSY, or /crowd): while the event mode is on (kept, what it
+-- saved), it ends it first, so the state to put in force is what it kept with the crowd at `level`, and nothing stays
+-- kept; while it is off, nil (only the crowd changes) and kept as it is.
+function StaffRules.crowd(level: string, kept: State?): (State?, State?)
+	if not kept then
+		return nil, nil
+	end
+	local restore = copy(kept)
+	restore.crowd = level
+	return restore, nil
 end
 
 return StaffRules
