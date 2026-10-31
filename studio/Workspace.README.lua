@@ -67,7 +67,9 @@ World        plan x -> world +X, plan y (north) -> world -Z, plan z -> world
              datum is world Y = 0 and world Y equals plan z. The origin is
              one constant (Kit.Y0, section 17); moving the building later is
              one PivotTo of Workspace.Dalbit.
-Doors        All 10 high. Widths: 14 sliding openings (portal, east wing),
+Doors        All 10 high (DOOR_H) but the lift doors, 8.5 (LIFT_DOOR_H,
+             landing and car; the lobby wall fills their openings over it).
+             Widths: 14 sliding openings (portal, east wing),
              12 double doors (core lift lobby on both floors, glass bar), 8
              (club flush and inner doors, service lift, fire stair, kitchen),
              6 (the two UMBRA bookcase doors, the four restroom doors), 5
@@ -150,7 +152,7 @@ Core door         South face on the entry axis (x = 68). West of the door
                   walnut holder of oak-bound menus (G8). The service lift
                   opens west into the kitchen's door on the main floor and
                   north toward the communal counter on the lower floor.
-Lift lobby        Brass architraves round the lift doors (the call panels and
+Lift lobby        Graphite architraves round the lift doors (the call panels and
                   displays at them are LiftBuild's); two walnut benches
                   facing across the lobby, a walnut console with a celadon vase of white
                   flowers at its west end, clear of the floor number plate
@@ -861,7 +863,7 @@ user's approval; built-in Material, Color3 RGB):
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
-BlackStone walls with Brass lift doors and a LiftHallFloor floor (the Stone
+BlackStone walls with graphite lift doors and a LiftHallFloor floor (the Stone
 colour in Marble, no Reflectance: a polished pale stone that shows the spots'
 pools; brief 13 item 24); the lift cars' floors LobbyFloor (BlackStone); lower HWA board-formed Charcoal walls,
 Charcoal ceiling, BlackStone 16 x 16 tiles; UMBRA Lacquer walls and ceiling
@@ -2211,7 +2213,7 @@ inside them, props in each zone's Props folder:
              in 2-stud bands with brass rings.
   Core       Both floors: banded outer walls, the 12-wide core door with
              brass pocket leaves, the lift lobby (dark stone walls, floor and
-             ceiling at +14 with its dim fill, six pairs of brass lift door
+             ceiling at +14 with its dim fill, six pairs of graphite lift door
              leaves, shut in Edit, not structural, slid open by the lifts:
              section 22, a spot over each pair on a hidden carrier), the
              service lift door (west on the main floor, north below) and the
@@ -2682,10 +2684,11 @@ Cars            Built at server start into Workspace.DalbitLifts, outside
                 structural. The operating panel mirrors the HUD (the HUD
                 works the lift): a black glass plate in a brass bezel
                 beside the door, a round button per floor (its key
-                engraved, the highest at the top) over door open and
-                door close; a floor's ring lights while the car has that
-                call, open and close while the doors open and close
-                (DECISIONS 5o-34).
+                engraved) in a grid (CarPanel.columns to a row), the
+                highest first, row by row from the left, over door open
+                and door close; a floor's ring lights while the car has
+                that call, open and close while the doors open and
+                close (DECISIONS 5o-34, 5o-37).
 Landings        On every floor whose lobby is built: a call panel per bank
                 (black glass in a brass bezel, an engraved up button over
                 a down one, none up on the top floor or down on the
