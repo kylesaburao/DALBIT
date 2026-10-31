@@ -105,7 +105,9 @@
 -- seat, its Work loop the idle fill; the cart's post and pickup come from Plan (CART_BAR_POST, CART_BAR_PICKUP) where it
 -- has them, and with none the cart's lane has no bartender, so its drinks go the kitchen's way. A
 -- party at a grill grills through FoodBus.npcGrill, a server acting at one sometimes helps (FoodBus.help), and a guest
--- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player.
+-- eats only with food on its table. StaffBus.clockIn and clockOut park and return an NPC for a clocked-in player (6c2:
+-- any staff NPC, the posted ones and the host too); while a player stands in for the host, StaffBus.greet is the
+-- greeting, and StaffBus.unload takes a lower-floor tray off the service car for a player at its pickup.
 -- Counts: ServerStorage.<Kit.Npc.StatsFolder> carries NpcWalk.stats as attributes, written every StatsTick seconds.
 -- Its attribute Kit.Npc.Waiting.Trace, when a Play run sets it true, has Life print each leaving party's waiting spots
 -- (plan x and y, door) as it gathers and where a halted Board walk stopped.
@@ -2436,6 +2438,11 @@ local function workLoop(r)
 	local current = nil
 	r.npc.model:SetAttribute(C.BusyAttribute, true) -- working its post: a standing obstacle to the walkers
 	while alive and r.npc.model.Parent do
+		-- a player stands in for it (StaffBus): no work till it is back at its post
+		if r.retired or r.returning then
+			task.wait(C.Tick)
+			continue
+		end
 		local name = if work.rotate then HouseRules.pickOther(work.anims, current, rng) else Machine.pick(work.anims, rng)
 		current = name
 		if work.whole then
@@ -2480,7 +2487,7 @@ local function staffMain(r, look)
 		hold(npc, true)
 		animate(npc)
 		if e.role == "Host" then
-			host.npc = npc
+			host.npc, host.record = npc, r
 		else
 			workLoop(r)
 		end
@@ -2552,7 +2559,8 @@ local function hostStep(now)
 			end
 		end
 	end
-	local done = Staff.updateHost(host.m, now, C)
+	-- while a player stands in for the host, the player's GREET (StaffBus.greet) is the greeting, not a timer
+	local done = if host.record and host.record.retired then nil else Staff.updateHost(host.m, now, C)
 	if done then
 		if partySet[done.party] then
 			Machine.handle(done.party, "Greeted", now, C, rng)
@@ -2759,21 +2767,48 @@ function Food.freshMachine(r)
 	r.m = Staff.new(r, r.m.role, r.m.zones, os.clock(), r.m.slots, r.m.trays)
 	r.since = r.m.since
 end
-StaffBus.clockIn = function(taker, role)
+-- a posted worker (the host, the hall DJ, the club's door staff, a bartender with no lane) leaves its post: its work
+-- loop pauses (workLoop), its whole-body loop and its busy mark stop, it is unheld and walks by a walker loop of its own
+function Food.unpost(r)
+	setAction(r.npc, nil)
+	r.npc.model:SetAttribute(C.BusyAttribute, nil)
+	hold(r.npc, false)
+	if r == host.record then
+		host.npc = nil
+	end
+	if not r.walker then
+		r.walker = true
+		task.spawn(walkerLoop, r, animateOnly)
+	end
+end
+-- the host's queue without the arrivals gone on: a party no longer in Greet, a player gone
+function Food.hostPrune()
+	for i = #host.m.queue, 1, -1 do
+		local a = host.m.queue[i]
+		if (a.party and a.party.state ~= "Greet") or (not a.party and not a.key.Parent) then
+			table.remove(host.m.queue, i)
+		end
+	end
+end
+StaffBus.clockIn = function(taker, names)
 	local free = {}
-	for _, r in servers do
-		if r.m and r.npc and not r.retired then
+	for _, r in staff do
+		if r.npc and not r.retired then
 			table.insert(free, r)
 		end
 	end
-	local r = StaffBus.take(Food.staffBook, taker, free, role)
+	local r = StaffBus.take(Food.staffBook, taker, free, names)
 	if not r or r.retired then
 		return r and r.name
 	end
-	r.retired = true
-	Service.giveBack(q, r)
-	Food.freshMachine(r)
+	r.retired, r.returning = true, nil
 	overlay(r.npc, nil)
+	if r.m then
+		Service.giveBack(q, r)
+		Food.freshMachine(r)
+	else
+		Food.unpost(r)
+	end
 	local want = { kind = "Walk", points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
 	r.want = want
 	task.spawn(function()
@@ -2797,8 +2832,56 @@ StaffBus.clockOut = function(taker)
 		NpcBody.enter(r.npc, facing(Food.doorOf(r), r.post.at), house)
 	end
 	hold(r.npc, false)
-	Food.freshMachine(r)
-	r.want = { kind = "Walk", points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
+	local want = { kind = "Walk", points = { r.post.at }, reach = C.SpotReach, reset = true, face = r.post.face }
+	r.want = want
+	if r.m then
+		Food.freshMachine(r)
+		return
+	end
+	-- a posted worker: held at its post again once there, its loop working, the host greeting again
+	r.returning = true
+	task.spawn(function()
+		while not want.done and not r.retired and alive do
+			task.wait(C.Tick)
+		end
+		if r.retired then
+			return
+		end
+		hold(r.npc, true)
+		r.npc.model:SetAttribute(C.BusyAttribute, true)
+		r.returning = nil
+		if r == host.record then
+			Food.hostPrune()
+			host.npc = r.npc
+		end
+	end)
+end
+-- the player standing in for the host greets the next arrival still waiting: the party gets its Greeted (an ignored
+-- one seeks its own table after Kit.Npc.GreetWait, as ever); the party's size, 0 for a player, nil for none or for a
+-- taker who is not the host's stand-in. The bow and the line are the caller's
+StaffBus.greet = function(taker)
+	local r = host.record
+	if not (r and r.retired and StaffBus.holder(Food.staffBook, r) == taker) then
+		return nil
+	end
+	Food.hostPrune()
+	local a = host.m.current or table.remove(host.m.queue, 1)
+	host.m.current, host.m.deadline, host.m.state = nil, nil, "AtPost"
+	if not a then
+		return nil
+	end
+	if partySet[a.party] then
+		Machine.handle(a.party, "Greeted", os.clock(), C, rng)
+		return a.party.size
+	end
+	return 0
+end
+-- a player took a lower-floor tray's Carry at the service lift's pickup on 150: the tray comes off the car's rack as for
+-- a server there (kitchenStep calls the car till it can)
+StaffBus.unload = function(ticketId)
+	if Food.aboard[ticketId] then
+		Food.toUnload[ticketId] = true
+	end
 end
 local wallaSent = {} -- walla model -> the level last written on it: a level is written only when it changes
 
