@@ -460,41 +460,51 @@ local function hall(pieces)
 	}
 end
 -- Kit.Npc.Waiting's values (Back: Kit.Lifts.FrontStep), typed
-local WAITING = { Back = 3.5, Gap = 3, Clear = 2 }
+local WAITING = { Back = 3.5, Body = 1, Clear = 2 }
 
-test("lobbySpots: one row 3.5 off each door wall, beside the openings, 3 apart centred in each free stretch, by the nearest door", function()
+test("lobbySpots: each door flanked: two spots 3.5 off its wall on its jamb lines, facing its opening's middle", function()
 	local byDoor = HouseRules.lobbySpots(hall(), WAITING)
-	-- the west wall: the row at x 61.5 (64.5 is in the core door's span, 62 to 74); y 120 to 148 less the openings
-	-- (120.5..125.5, 131..136, 141.5..146.5) and the panel's 125.75..130.75: the stretches 120..120.5, 125.5..125.75,
-	-- 130.75..131 hold one each (120.25, 125.625, 130.875), 136..141.5 two (137.25, 140.25), 146.5..148 one (147.25)
-	same(byDoor[1].spots, "(61.5,125.625) (61.5,120.25)", "door 1 (mid 123): its two, nearest first")
-	same(byDoor[2].spots, "(61.5,130.875) (61.5,137.25)", "door 2 (mid 133.5)")
-	same(byDoor[3].spots, "(61.5,147.25) (61.5,140.25)", "door 3 (mid 144)")
-	same({ byDoor[1].toward, byDoor[3].spots[1].toward }, "(58,123) (58,144)", "each faces its door's middle")
-	-- the east wall has no panel here: 125.5..131 holds two (126.75, 129.75) where the west's panel stood
-	local east = #byDoor[4].spots + #byDoor[5].spots + #byDoor[6].spots
-	eq(east, 6, "the east wall's six")
-	same(byDoor[4].spots, "(74.5,120.25) (74.5,126.75)", "door 4")
-	same(byDoor[5].spots, "(74.5,129.75) (74.5,137.25)", "door 5: 129.75 nearer its middle than door 4's")
+	-- the west doors' openings 120.5..125.5, 131..136, 141.5..146.5 (Lifts.doors), the row at x 61.5 (58 + 3.5, out of
+	-- the core door's span 62..74); the call panel (127.75..128.75) is clear of every body (125.5 + 1, 131 - 1); the
+	-- end walls 2.5 and 3.5 from the outer jambs, past Clear; a tie on the middle: the lower first
+	same(byDoor[1].spots, "(61.5,120.5) (61.5,125.5)", "door 1 (mid 123)")
+	same(byDoor[2].spots, "(61.5,131) (61.5,136)", "door 2 (mid 133.5)")
+	same(byDoor[3].spots, "(61.5,141.5) (61.5,146.5)", "door 3 (mid 144)")
+	same({ byDoor[1].toward, byDoor[3].spots[1].toward }, "(58,123) (58,144)", "each faces its opening's middle")
+	same(byDoor[4].spots, "(74.5,120.5) (74.5,125.5)", "door 4: the east wall at 78 - 3.5")
+	same(byDoor[6].spots, "(74.5,141.5) (74.5,146.5)", "door 6")
 end)
 
-test("lobbySpots: a piece against the wall between the doors moves the row out; a wider lane changes the rows", function()
-	-- a piece against the west wall from y 136 to 141, 1.6 deep (the bench): the west row stands its depth plus Clear
-	-- off the wall (3.6), clear of it, so nothing is cut; the east row stays at 3.5
-	local byDoor = HouseRules.lobbySpots(hall({ { 58, 136, 59.6, 141 } }), WAITING)
-	same(byDoor[2].spots, "(61.6,130.875) (61.6,137.25)", "door 2: the row at 61.6")
-	same(byDoor[4].spots, "(74.5,120.25) (74.5,126.75)", "door 4: the east row as it was")
-	-- a piece standing clear of the wall (the spawn pad, 7 off it) moves no row; it cuts what is within Clear
-	local padded = HouseRules.lobbySpots(hall({ { 65, 135, 71, 141 } }), WAITING)
-	same(padded[2].spots, "(61.5,130.875) (61.5,137.25)", "door 2 with a pad in the middle: as without")
-	-- no lane: rows step in till the hall's middle (61.5, 64.5, 67.5 on the west)
+test("lobbySpots: a jamb's body in front of a sign moves just clear toward the middle; never past it", function()
+	-- the directory board between doors 2 and 3 (136.45..141.05): door 2's north jamb 136 moves to 136.45 - 1, door
+	-- 3's south jamb 141.5 to 141.05 + 1; each now nearer its door's middle, so first; the lanes 4.45 - 2 = 2.45
+	local signed = hall()
+	table.insert(signed.panels, { axis = "x", face = 58, inward = 1, a0 = 136.45, a1 = 141.05 })
+	local byDoor = HouseRules.lobbySpots(signed, WAITING)
+	same(byDoor[2].spots, "(61.5,135.45) (61.5,131)", "door 2")
+	same(byDoor[3].spots, "(61.5,142.05) (61.5,146.5)", "door 3")
+	same(byDoor[1].spots, "(61.5,120.5) (61.5,125.5)", "door 1 as it was")
+	-- a sign across door 1's whole flank (120 to 127): each jamb would pass the middle (128 and 119): none
+	local wide = hall()
+	wide.panels = { { axis = "x", face = 58, inward = 1, a0 = 120, a1 = 127 } }
+	eq(#HouseRules.lobbySpots(wide, WAITING)[1].spots, 0, "no spot past the middle")
+end)
+
+test("lobbySpots: a piece within Clear takes a spot, its door keeping the other; none in the middle walking line", function()
+	-- the bench against the west wall (58..59.6, 136.5..141): door 2's (61.5,136) and door 3's (61.5,141.5) stand
+	-- sqrt(1.9^2 + 0.5^2) = 1.96 from it, under Clear
+	local byDoor = HouseRules.lobbySpots(hall({ { 58, 136.5, 59.6, 141 } }), WAITING)
+	same(byDoor[2].spots, "(61.5,131)", "door 2 keeps its south jamb")
+	same(byDoor[3].spots, "(61.5,146.5)", "door 3 keeps its north jamb")
+	same(byDoor[5].spots, "(74.5,131) (74.5,136)", "the east wall as it was")
+	-- a lane across both rows (61 to 75): no spots at all
 	local open = hall()
-	open.lane = { 68, 68 }
-	local rows = {}
-	for _, s in HouseRules.lobbySpots(open, WAITING)[2].spots do
-		rows[s.at[1]] = true
+	open.lane = { 61, 75 }
+	local count = 0
+	for _, d in HouseRules.lobbySpots(open, WAITING) do
+		count += #d.spots
 	end
-	eq(rows[61.5] and rows[64.5] and rows[67.5] and not rows[70.5], true, "three rows on the west")
+	eq(count, 0, "every row in the walking line")
 end)
 
 test("waitSpots: round the assigned car's door, else the nearest door with room, then the nearest others, shared last", function()
@@ -510,8 +520,8 @@ test("waitSpots: round the assigned car's door, else the nearest door with room,
 		end
 		return table.concat(out, " ")
 	end
-	-- car 3's door: its two, then by distance from its middle (58, 144): door 2's 137.25 (7.6), door 2's 130.875
-	-- (13.6), door 6's 147.25 (16.8)
+	-- car 3's door: its two, then by distance from its middle (58, 144): door 2's 136 (8.7), door 2's 131 (13.5),
+	-- door 6's 141.5 and 146.5 (16.7 each; the lower k first)
 	eq(show2(HouseRules.waitSpots(byDoor, 3, 5, nil, free)), "3:1 3:2 2:2 2:1 6:1", "five round door 3")
 	-- no car: the nearest door with room for all from the core door (68, 118): door 1 and door 4 tie on distance; the
 	-- lower index first

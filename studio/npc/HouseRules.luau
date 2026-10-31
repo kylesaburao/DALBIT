@@ -28,16 +28,15 @@
 --       (plan.CORE_DOOR)
 --   HouseRules.lobbySpots(hall, cfg) -- a lift hall's waiting spots, from its built geometry: { [door index] = {
 --       toward (the door's middle on its face), spots = { { at, toward } } } }, per lift door (hall.doors' order:
---       Lifts.doors', so door i is car i's), its spots on the first row first, nearest the door's middle first. On
---       each wall that has doors, rows a step back from it (cfg.Back from its face, or a piece's depth plus cfg.Clear
---       when deeper: a piece standing against the wall between its outermost doors; each next row cfg.Gap further in)
---       while the row stays out of the hall's middle walking line (hall.lane: the span across the hall its entry door
---       takes, { u0, u1 } along the doors' normal) and short of the hall's middle. Along a row, the door openings' spans
---       (their exit lanes: the spots stand beside each opening, angled in to its middle) and the stretches within cfg.Clear of a piece standing in the hall
---       (hall.pieces: plan rects) or of a sign's span along its own wall (hall.panels: { axis, face, inward, a0, a1 },
---       as a door) are left out; each stretch between them, cfg.Clear
---       in from the end walls, holds as many spots cfg.Gap apart as fit (and cfg.Gap from the last spot before it),
---       centred in it. Each spot belongs to the nearest door along its wall and faces that door's middle (toward).
+--       Lifts.doors', so door i is car i's), nearest the door's middle first. Each door is flanked (the user's choice,
+--       brief 24 item 8): two spots cfg.Back from its wall, their centres on its opening's jamb lines, both facing the
+--       opening's middle, so the riders' lane between the two waiters is the opening less a body. A jamb's spot whose
+--       body (cfg.Body each side) would stand in front of a sign on its wall (hall.panels: a call panel, the directory
+--       board; { axis, face, inward, a0, a1 }, as a door) moves toward the door's middle just clear of it (that door's
+--       lane narrows), never past the middle. A spot within cfg.Clear of the hall's end walls or of a piece standing in
+--       it (hall.pieces: plan rects) is left out, its door keeping the other; none on a wall whose row would stand in
+--       the hall's middle walking line (hall.lane: the span across the hall its entry door takes, { u0, u1 } along the
+--       doors' normal).
 --       hall: { rect (the hall inside its walls' faces, a plan rect), doors (Lifts.doors), at (Lifts.at), lane, pieces,
 --       panels }; cfg: Kit.Npc.Waiting.
 --   HouseRules.waitSpots(byDoor, door, n, from, free) -- where a waiting party of n stands: n { door, k } picks of
@@ -203,121 +202,59 @@ local function sameWall(a, b): boolean
 end
 
 function HouseRules.lobbySpots(hall, cfg): { { toward: { number }, spots: { { at: { number }, toward: { number } } } } }
-	local r, doors, at = hall.rect, hall.doors, hall.at
-	local out, walls = {}, {}
-	for i, d in doors do
-		out[i] = { toward = at(d, d.face, d.mid), spots = {} }
-		local wall = nil
-		for _, w in walls do
-			if sameWall(w[1], d) then
-				wall = w
-			end
+	local r, at = hall.rect, hall.at
+	local out = {}
+	for i, d in hall.doors do
+		local toward = at(d, d.face, d.mid)
+		out[i] = { toward = toward, spots = {} }
+		local u = d.face + d.inward * cfg.Back
+		-- the hall along the door's wall (v), its ends cfg.Clear in
+		local v0, v1 = if d.axis == "y" then r[1] else r[2], if d.axis == "y" then r[3] else r[4]
+		if u > hall.lane[1] and u < hall.lane[2] then
+			continue
 		end
-		if wall then
-			table.insert(wall, d)
-		else
-			table.insert(walls, { d })
-		end
-	end
-	for _, wall in walls do
-		local d = wall[1]
-		-- the hall along the wall (v) and across it (u)
-		local v0, v1, u0, u1
-		if d.axis == "y" then
-			v0, v1, u0, u1 = r[1], r[3], r[2], r[4]
-		else
-			v0, v1, u0, u1 = r[2], r[4], r[1], r[3]
-		end
-		local middle = (u0 + u1) / 2
-		-- the row's step back: cfg.Back, or further when a piece stands against this wall between its outermost
-		-- doors (a bench on a pier, where the spots beside the openings stand): that piece's depth plus Clear
-		local first, last = math.huge, -math.huge
-		for _, e in wall do
-			first, last = math.min(first, e.a0), math.max(last, e.a1)
-		end
-		local back = cfg.Back
-		for _, q in hall.pieces do
-			local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
-			local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
-			local near = math.min((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
-			local far = math.max((qu0 - d.face) * d.inward, (qu1 - d.face) * d.inward)
-			if near >= 0 and near < cfg.Clear and math.max(qv0, qv1) > first and math.min(qv0, qv1) < last then
-				back = math.max(back, far + cfg.Clear)
-			end
-		end
-		local row = 0
-		while true do
-			local u = d.face + d.inward * (back + row * cfg.Gap)
-			if (u > hall.lane[1] and u < hall.lane[2]) or (u - middle) * d.inward >= 0 then
-				break
-			end
-			-- the stretches of the row left out (open spans along v): a door opening's span on this wall (its exit lane:
-			-- the spots stand beside it), within Clear of a call panel's span on this wall, or of a piece
-			local cut = {}
-			for _, e in wall do
-				table.insert(cut, { e.a0, e.a1 })
-			end
-			for _, panel in hall.panels do
-				if sameWall(panel, d) then
-					table.insert(cut, { panel.a0 - cfg.Clear, panel.a1 + cfg.Clear })
+		-- each jamb's spot, moved toward the door's middle until its body (cfg.Body each side) is clear of every sign's
+		-- span on this wall; none past the middle
+		local candidates = {}
+		for _, side in { { v = d.a0, dir = 1 }, { v = d.a1, dir = -1 } } do
+			local v = side.v
+			local moved = true
+			while moved do
+				moved = false
+				for _, panel in hall.panels do
+					if sameWall(panel, d) and v + cfg.Body > panel.a0 and v - cfg.Body < panel.a1 then
+						v = if side.dir > 0 then panel.a1 + cfg.Body else panel.a0 - cfg.Body
+						moved = true
+					end
 				end
 			end
+			if (v - d.mid) * side.dir <= 0 then
+				table.insert(candidates, v)
+			end
+		end
+		for _, v in candidates do
+			local ok = v >= v0 + cfg.Clear and v <= v1 - cfg.Clear
 			for _, q in hall.pieces do
 				-- the piece's corners as (u, v): at swaps or keeps a plan point's two coordinates, its own inverse
 				local qu0, qv0 = table.unpack(at(d, q[1], q[2]))
 				local qu1, qv1 = table.unpack(at(d, q[3], q[4]))
 				local du = math.max(math.min(qu0, qu1) - u, 0, u - math.max(qu0, qu1))
-				if du < cfg.Clear then
-					local half = math.sqrt(cfg.Clear ^ 2 - du ^ 2)
-					table.insert(cut, { math.min(qv0, qv1) - half, math.max(qv0, qv1) + half })
-				end
+				local dv = math.max(math.min(qv0, qv1) - v, 0, v - math.max(qv0, qv1))
+				ok = ok and math.sqrt(du * du + dv * dv) >= cfg.Clear
 			end
-			-- the free stretches between them, cfg.Clear in from the end walls
-			local free, from = {}, v0 + cfg.Clear
-			table.sort(cut, function(x, y)
-				return x[1] < y[1]
-			end)
-			for _, c in cut do
-				if c[1] > from then
-					table.insert(free, { from, math.min(c[1], v1 - cfg.Clear) })
-				end
-				from = math.max(from, c[2])
+			if ok then
+				table.insert(out[i].spots, { at = at(d, u, v), toward = toward, off = math.abs(v - d.mid), v = v })
 			end
-			table.insert(free, { from, v1 - cfg.Clear })
-			-- each stretch (from Gap past the last spot before it) holds as many spots Gap apart as fit, centred in it
-			local last = -math.huge
-			for _, f in free do
-				local a, b = math.max(f[1], last + cfg.Gap), f[2]
-				if b >= a then
-					local count = math.floor((b - a) / cfg.Gap) + 1
-					local first = (a + b) / 2 - (count - 1) * cfg.Gap / 2
-					for j = 0, count - 1 do
-						local v = first + j * cfg.Gap
-						local best, bestD = d, math.huge
-						for _, e in wall do
-							if math.abs(v - e.mid) < bestD then
-								best, bestD = e, math.abs(v - e.mid)
-							end
-						end
-						local mine = out[table.find(doors, best) :: number]
-						table.insert(mine.spots, { at = at(d, u, v), toward = mine.toward, row = row, off = bestD })
-						last = v
-					end
-				end
-			end
-			row += 1
 		end
-	end
-	for _, door in out do
-		local list = door.spots
-		table.sort(list, function(a, b)
-			if a.row ~= b.row then
-				return a.row < b.row
+		-- nearest the door's middle first (a jamb moved off a sign), the lower along the wall on a tie
+		table.sort(out[i].spots, function(a, b)
+			if a.off ~= b.off then
+				return a.off < b.off
 			end
-			return a.off < b.off
+			return a.v < b.v
 		end)
-		for _, s in list do
-			s.row, s.off = nil, nil
+		for _, sp in out[i].spots do
+			sp.off, sp.v = nil, nil
 		end
 	end
 	return out
