@@ -84,6 +84,7 @@ local ClubLooks = require(script.Parent:WaitForChild("ClubLooks"))
 local EventLooks = require(script.Parent:WaitForChild("EventLooks"))
 local B2B = require(script.Parent:WaitForChild("B2B"))
 local CueClock = require(script.Parent:WaitForChild("CueClock"))
+local EarlyDjs = require(script.Parent:WaitForChild("EarlyDjs"))
 local ClubCues = require(ReplicatedStorage:WaitForChild("DalbitClub"):WaitForChild("ClubCues"))
 local Transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport"))
 local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
@@ -847,9 +848,10 @@ local NPC = Kit.Npc
 local liftDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
 local liftFront = HouseRules.post(liftDoor, "N", NPC.AisleGap).at
 
--- a route point's floor: the plinth's for a scripted (booth) point, the lower floor's for a walked one
+-- a route point's floor: its own feet when given (a lounge spot), else the plinth's for a scripted (booth) point and
+-- the lower floor's for a walked one
 local function routeFeet(p)
-	return Kit.world(p.x, p.y, if p.walk then zL else zDj)
+	return p.feet or Kit.world(p.x, p.y, if p.walk then zL else zDj)
 end
 
 -- no player's head has a clear line to a body standing at feet (the characters and the NPCs don't block it)
@@ -892,29 +894,63 @@ local function goLeg(npc, from, to, walk)
 	end
 end
 
-local trips = {} -- look -> true while its B2B DJ is on its way or in the booth
+local trips = {} -- look -> true while its B2B DJ is on its way, lounging or in the booth
+local early = {} -- look -> true while EarlyDjs wants it in the club before the event
 
--- A B2B DJ's trip: appear unseen at the service lift, walk in while the event is on and out once it is off (turning
--- round at the next route point when it changes), join the booth (a hype DJ, in djs) at its hype spot, leave the
--- booth once Hina has the deck back and any stint is over, and be removed unseen at the service lift.
+-- the lounge: the VIP floor's dance inlay tiles (standing spots no player sits on), any free one, claimed in Claims
+-- as the VIP dancers' are; its gestures are Kit.Npc.Anim's LoungeMoves
+local loungeArea = { spots = vipArea.spots, key = vipArea.key, first = nil }
+local VESTIBULE, FRONT = 3, 4 -- B2B.route's points: the lounge is reached from the vestibule and left for the DJ's front
+
+-- A B2B DJ's trip: appear unseen at the service lift; walk to the booth while the event is on, or to the lounge while
+-- it is early (EarlyDjs) and the event not yet on, or out otherwise, turning round at the next route point when that
+-- changes; in the booth it is a hype DJ (in djs), leaving it once Hina has the deck back and any stint is over; in the
+-- lounge it stands on a claimed VIP spot facing the pit and now and then plays a LoungeMoves gesture; out at the lift
+-- it is removed once no player sees it.
 local function trip(look, side)
 	local route = B2B.route(liftFront, side, Plan, B)
 	local start = routeFeet(route[1])
-	while eventOn and not unseen(start) do
+	local function wanted()
+		return if eventOn then "booth" elseif early[look] then "lounge" else "gone"
+	end
+	while wanted() ~= "gone" and not unseen(start) do
 		task.wait(C.Tick)
 	end
-	local npc = eventOn and spawnNpc(look) or nil
+	local npc = wanted() ~= "gone" and spawnNpc(look) or nil
 	if not npc then
 		trips[look] = nil
 		return
 	end
 	enter(npc, facing(start, routeFeet(route[2])))
-	npc.slot = nil
-	local pos, looping = 1, false
+	npc.area = loungeArea
+	local gestures = {}
+	for _, name in B.LoungeMoves do
+		local t = NpcBody.loadTrack(npc.animator, Kit.Npc.Anim[name], Enum.AnimationPriority.Action, false)
+		if t then
+			table.insert(gestures, t)
+		end
+	end
+	local pos, looping, lounging, nextGesture = 1, false, nil, 0
 	while npc.model.Parent do
-		local inward = eventOn
+		local want = wanted()
 		local booth = table.find(djs, npc)
-		if inward and pos == #route then
+		if lounging then
+			if want == "lounge" then
+				if os.clock() >= nextGesture then
+					nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
+					if #gestures > 0 then
+						gestures[rng:NextInteger(1, #gestures)]:Play(C.Fade)
+					end
+				end
+				task.wait(C.Tick)
+			else
+				-- off the lounge: to the DJ's front for the booth, to the vestibule on the way out
+				Claims.release(loungeArea.key(lounging), npc)
+				lounging = nil
+				pos = if want == "booth" then FRONT else VESTIBULE
+				goLeg(npc, nil, route[pos], true)
+			end
+		elseif want == "booth" and pos == #route then
 			if not booth then
 				hold(npc, true)
 				npc.root.CFrame = facing(routeFeet(route[pos]), pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
@@ -930,11 +966,21 @@ local function trip(look, side)
 		elseif booth and (npc.slot == DECK or npc.moving or (stint and stint.npc == npc)) then
 			-- the controller gives the deck back and ends a stint first
 			task.wait(C.Tick)
-		elseif not inward and pos == 1 then
+		elseif want == "gone" and pos == 1 then
 			if unseen(start) then
 				break
 			end
 			task.wait(C.Tick)
+		elseif want == "lounge" and pos == VESTIBULE then
+			local spot = freeSpot(npc)
+			if spot then
+				goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = loungeArea.spots[spot] }, true)
+				lounging = spot
+				npc.root.CFrame = facing(loungeArea.spots[spot], pitCenter) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
+				nextGesture = os.clock() + rng:NextNumber(B.LoungeGap[1], B.LoungeGap[2])
+			else
+				task.wait(C.Tick) -- every VIP spot taken: it waits in the vestibule for one
+			end
 		else
 			if booth then
 				-- out from the hype spot it holds now (a handover may have moved it to the other side)
@@ -948,10 +994,13 @@ local function trip(look, side)
 				end
 				setRole(npc, nil)
 			end
+			local inward = want == "booth" or (want == "lounge" and pos < VESTIBULE)
 			local to, walk = B2B.leg(route, pos, inward)
 			if to then
 				goLeg(npc, route[pos], route[to], walk)
 				pos = to
+			else
+				task.wait(C.Tick)
 			end
 		end
 	end
@@ -964,7 +1013,46 @@ local function trip(look, side)
 	trips[look] = nil
 end
 
--- The B2B, each Tick. While the event is on: each B2B DJ without a trip starts one (trip), and the primary follows B2B's
+-- The sky's night clock for the early arrivals: NightCount.untilEvent (ReplicatedStorage.DalbitSky.NightCount, b2's)
+-- on SkySync's NightCount attribute (Kit.Atmosphere.EventNights.CountAttribute) and the sky's place (HoldAt while held,
+-- else the server time since CycleStart, modulo the period), with the period and the night's dusk and dawn from
+-- Kit.Atmosphere.Segments and Kit.Atmosphere.Night as the sky server takes them (each segment starts where the ones
+-- before it end). Returns the seconds of running sky to the next event night's dusk and whether an auto event runs
+-- (EventNights.LockAttribute); nil when any of it is missing (no auto event nights in this place: every event is a
+-- walk-in).
+local function nightClock()
+	local A = Kit.Atmosphere
+	local EN, night = A.EventNights, A.Night
+	local sky = ReplicatedStorage:FindFirstChild("DalbitSky")
+	local module = sky and sky:FindFirstChild("NightCount")
+	local sync = ReplicatedStorage:FindFirstChild("SkySync")
+	if not (EN and night and EN.CountAttribute and EN.LockAttribute and EN.Cadence and module and sync) then
+		return nil
+	end
+	local ok, NightCount = pcall(require, module)
+	if not ok or type(NightCount) ~= "table" or type(NightCount.untilEvent) ~= "function" then
+		return nil
+	end
+	local keyAt, period = {}, 0
+	for _, seg in A.Segments do
+		keyAt[seg.from] = period
+		period += seg.seconds
+	end
+	local dusk, dawn = keyAt[night.from], keyAt[night.to]
+	local count, cycleStart = sync:GetAttribute(EN.CountAttribute), sync:GetAttribute("CycleStart")
+	if not (dusk and dawn and period > 0 and type(count) == "number" and type(cycleStart) == "number") then
+		return nil
+	end
+	local at = sync:GetAttribute("HoldAt") or (workspace:GetServerTimeNow() - cycleStart) % period
+	local ok2, left = pcall(NightCount.untilEvent, count, at, period, dusk, dawn, EN.Cadence)
+	if not ok2 or type(left) ~= "number" then
+		return nil
+	end
+	return left, sync:GetAttribute(EN.LockAttribute) == true
+end
+
+-- The B2B, each Tick. Each B2B DJ wanted in the club (the event on, or early: EarlyDjs on nightClock) and without a
+-- trip starts one (trip). While the event is on the primary follows B2B's
 -- schedule for the playing track: a new track hands over at once (the next DJ in turn); within a track the handovers
 -- fall on B2B.handovers (its cue map's drops, or NominalBpm from its start), counted from where the track was when its
 -- schedule was made; now and then (StintChance at each StintGap) a hype DJ stands in beside the primary for StintTime.
@@ -973,14 +1061,20 @@ local function b2bLoop(b2bLooks)
 	local clock = CueClock.new() -- the drop signal's timing: its track changes are the B2B's
 	local track = nil -- { key, times, base } for the playing track
 	local nextStint = 0
+	local earlyState = EarlyDjs.new()
 	while script.Parent do
-		if eventOn then
-			for i, look in b2bLooks do
-				if i < B.Djs and not trips[look] then
-					trips[look] = true
-					task.spawn(trip, look, (i - 1) % #B.Hype + 1)
-				end
+		-- early arrivals before an auto event night (EarlyDjs; a dark event night with no auto event running is
+		-- cancelled); a trip for each DJ wanted in the club
+		local left, locked = nightClock()
+		local wants = EarlyDjs.step(earlyState, left, left == 0 and not locked, rng, B, #b2bLooks)
+		for i, look in b2bLooks do
+			early[look] = wants[i]
+			if i < B.Djs and (eventOn or early[look]) and not trips[look] then
+				trips[look] = true
+				task.spawn(trip, look, (i - 1) % #B.Hype + 1)
 			end
+		end
+		if eventOn then
 			local key, pos, now, paused, length = music()
 			local n = #djs
 			if track and track.n ~= n then
