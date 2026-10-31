@@ -945,6 +945,8 @@ Colour            No painted accent colours. Colour comes only from fire,
                   (ExitGreen, DECISIONS 5c2-2).
                   Celadon (the user, item 23.4) is a further exception, on
                   the celadon vases and small ceramics only.
+                  SealRed (the user, brief 21 item 18) is another, on the
+                  calligraphy scrolls' seals only.
 Palette (FROZEN since kit lock: changing Kit.Palette or Kit.Finish needs the
 user's approval; built-in Material, Color3 RGB):
   Warm stone floor   Limestone      214,204,186  8 x 8 tiles, 0.1 joints, +/-3
@@ -1008,6 +1010,8 @@ user's approval; built-in Material, Color3 RGB):
   Oatmeal linen      Fabric         196,182,156  main-floor upholstery
   Celadon            SmoothPlastic  150,178,158  Reflectance 0.15: celadon
                                                 vases and small ceramics
+  Seal red           SmoothPlastic  178, 40, 30  the calligraphy scrolls'
+                                                seals (낙관) only
 Kit.Finish names the entry each piece uses: grill rims Brass; lift lobby
 LiftHallStone (BlackStone) wainscot under LiftHallWalnut slats on the walls and
 the ceiling, graphite lift doors, a LiftHallFloor floor (the Stone colour in

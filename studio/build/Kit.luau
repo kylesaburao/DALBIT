@@ -98,6 +98,8 @@ Kit.Palette = {
 	                                                   -- cabana cream so the seats read against the pale Oak
 	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
 	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
+	SealRed = { M.SmoothPlastic, rgb(178, 40, 30) },   -- the calligraphy scrolls' seals (낙관) only (the user, brief 21
+	                                                   -- item 18): a vermilion that still reads red in HWA's low light
 	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
 	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
 	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
