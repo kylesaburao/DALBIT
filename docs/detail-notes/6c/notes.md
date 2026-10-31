@@ -71,6 +71,20 @@ From the server slice (builder5's server agent):
 23. 6b's hook paths live in Kit.Profile.Hooks until 6b's own Kit blocks land on main; FoodBus is builder2's
     ServerScriptService.DalbitNpcs.FoodBus (its interfaces.md), not ServerStorage.DalbitFood.
 
+From the played slice (decision 25, builder5's played agent, branch 6c-played):
+24. The shop's dances sit on a DANCE tab of their own and its emotes on an emote wheel page of their own, both named
+    MOON (Kit.MoonPanel's DanceTab and EmotePage), after Kit.Emotes' own: the Gestures page holds 6 of MaxSlices 8, so
+    the four emotes need a page, and one tab keeps the shop's dances together. The Emotes server adds them from the
+    catalogue (EmoteList.shop), so every client gets them in the one List.
+25. ReplicatedStorage.DalbitPlayer.ProfileState is State's one listener on the client (decoded once by
+    MoonRules.state); MoonHud, DanceHud and EmoteWheel read the view through it, and MoonHud keeps Config, Toast and
+    Request. MoonRules.usable is the client's mirror of ProfileRules.usable (owned, or sold to STAFF).
+26. Without a State every shop dance and emote shows dimmed and the free ones play as ever; a tap on a dimmed one opens
+    the MOON panel, on EVENTS until a State comes (the profile tabs stay Disabled), with SHOP chosen for then.
+27. The Emotes server accepts a reported shop dance without checking the profile: the animation plays on the client
+    whatever the server says, and the report only drives the pair and the glowsticks.
+28. The panel's Kit table is Kit.MoonPanel: as Kit.Moon it replaced the moon jar's table and broke Build/Moon.
+
 Others:
 - The MOON disc on the smallest phone: with EVENTS folded in (Answers 1) the column is SETTINGS, STAFF, DANCE, EMOTE,
   MOON, PHOTO, one column everywhere.

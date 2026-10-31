@@ -2379,8 +2379,9 @@ does not build them, so the Building snapshot is unchanged.
         three tabs, CLUB, HARD and MORE (Kit.Emotes.DanceTabs: CLUB
         Jacking, Cutting shapes, Berlin sway, Liquid; HARD Hakken,
         Jumpstyle, Jumpstyle pair, Running man, T-step, Stomp; MORE the
-        original eight and Roblox's three default dances, Classic 1 to 3);
-        under them, whatever the tab, RANDOM (random dances, changing as
+        original eight and Roblox's three default dances, Classic 1 to 3),
+        then MOON, the shop's six dances (section 30's "Shop dances and
+        emotes"); under them, whatever the tab, RANDOM (random dances, changing as
         often as the NPCs do), the GLOWSTICKS toggle and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
@@ -2696,11 +2697,13 @@ StringValue of that name, played like the others). A
 press anywhere in a slice's wedge plays it on the player's own Animator (Action
 priority); the same slice again stops it; one emote at a time. It ends on
 walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
-death or respawn. Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel,
-Wheel (the slice geometry) and EmotePages (the List split into the wheel's pages
-and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes publishes
-the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs
-as JSON).
+death or respawn. A second page, MOON, holds the shop's four emotes (section
+30's "Shop dances and emotes"); the hub steps between the pages. Client scripts:
+ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slice geometry) and
+EmotePages (the List split into the wheel's pages and the DANCE panel's tabs);
+ServerScriptService.DalbitPlayer.Emotes publishes the values on
+ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs as JSON, the
+shop's slices, tab and page after Kit.Emotes' own: EmoteList.shop).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
@@ -4490,17 +4493,19 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
 -------------------------------------------------------------
 The MOON disc's panel for every player: the player's MOON points, the shop,
 what they own, their photocards, their stats and the server's events; and
-the points toast. Values in Kit.Moon (the panel), Kit.Events (its EVENTS
+the points toast. Values in Kit.MoonPanel (the panel), Kit.Events (its EVENTS
 tab) and Kit.Profile.Client (the profile server's contract).
 Scripts       ServerScriptService.DalbitPlayer: Moon publishes
-              ReplicatedStorage.DalbitPlayer.Moon (Kit.Moon) and Events
+              ReplicatedStorage.DalbitPlayer.Moon (Kit.MoonPanel) and Events
               publishes ReplicatedStorage.DalbitPlayer.Events (Kit.Events),
               one attribute each. ReplicatedStorage.DalbitPlayer: MoonHud
               (RunContext Client: the disc, the panel, the toast),
               MoonRules (pure Luau: numbers, State's and Config's
-              decoding, the tabs, the rows, the album, the ring, the toast
-              queue, the layout) and EventsRules (the EVENTS tab's words).
-              Offline tests: studio/player/tests/moon.luau and events.luau.
+              decoding, the tabs, the rows, what the player may use, the
+              album, the ring, the toast queue, the layout), ProfileState
+              (State's one listener, below) and EventsRules (the EVENTS
+              tab's words). Offline tests: studio/player/tests/moon.luau
+              and events.luau.
 Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               (the catalogue and the star roster as JSON), State (the
               player's view as JSON: balance, owned with gift ribbons,
@@ -4510,7 +4515,13 @@ Profile       The profile server's ReplicatedStorage.DalbitProfile: Config
               it is waited on: until State arrives the total reads PROFILE
               UNAVAILABLE, the profile tabs are Disabled and EVENTS is
               shown, so the disc and its EVENTS tab work without the
-              server.
+              server. State has one listener on the client,
+              ReplicatedStorage.DalbitPlayer.ProfileState (a ModuleScript):
+              it decodes each State once (MoonRules.state) and offers the
+              view, owns and playable (MoonRules.usable, playable), the
+              price's words, a changed signal and openShop, to MoonHud,
+              DanceHud and EmoteWheel; MoonHud wires Config, Toast and
+              Request itself.
 Disc          MOON, between EMOTE and PHOTO among the right-edge discs
               (Kit.Display.EdgeButtons' Moon, Kit.Profile.Client.EdgeName),
               always present (no EdgePresence entry). Placed by EdgeSlot as
@@ -4546,7 +4557,28 @@ SHOP          The priced items by slot (an earned title isn't sold), each
               and GIFT, each Disabled when it can't be done, and for STAFF
               (State's staff: every sold item usable without buying) EQUIP.
               GIFT opens a picker of the other players in this server by
-              display name; a tap on one sends the gift.
+              display name; a tap on one sends the gift. A tap on a dimmed
+              shop dance or emote (below) opens the panel on SHOP with that
+              item tapped and its row scrolled to the top; with no State
+              yet the panel opens on EVENTS, SHOP chosen for when one comes.
+Shop dances   Decision 25. The shop's MOVE and EMOTE items stand outside the
+and emotes    panel too: the dances on the DANCE panel's tab MOON
+              (Kit.MoonPanel.DanceTab), the emotes on the emote wheel's page
+              MOON (EmotePage), each listed whether owned or not (the
+              Emotes server adds them from the catalogue: EmoteList.shop,
+              by Catalogue.Anims into Kit.ClubLife.Anim or
+              Kit.Profile.Emotes; one not uploaded is left out). One the
+              player may not use (not owned and not STAFF, or no State yet)
+              shows dimmed, ring and words in the Disabled roles, with its
+              price under its name ("MOON 300"); random mode passes it
+              over, and a tap on it opens the MOON panel's SHOP at that item
+              (ProfileState.openShop, answered by MoonHud through its
+              EdgeSlot.panel, so the DANCE panel or the wheel closes). Each
+              State redraws them, and one playing that the player can no
+              longer use stops. The free dances and emotes work as ever
+              with no profile server. The Emotes server doesn't check a
+              reported shop dance against the profile (a dance plays on the
+              client; the report only drives the pair and the glowsticks).
 OWNED         The items the player may use by slot (owned, or every sold
               item for STAFF), TITLE among them: EQUIP lit on what's worn (a
               tap takes it off), none on a MOVE or EMOTE (played, never
