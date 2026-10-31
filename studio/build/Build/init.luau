@@ -3073,8 +3073,17 @@ local function clubRig(f)
 	Club.wallSpeaker("SwCornerSpeaker", cs[1], cs[2], Plan.CLUB_RIG_MIN_Z, { ca[1], ca[2], zL + D.SOUND_Z }).Parent = m
 	flush(f)
 	m, flush = Kit.chunk("Haze")
-	for i, q in Plan.CLUB_HAZE do
-		Club.hazeMachine("Haze_" .. i, q[1], q[2], zP, Club.toward(q[1], q[2], pitX, pitY), true).Parent = m
+	-- on the club floor in front of the south speakers (the DJs' way into the booth is the gap beside it), then on
+	-- the platform beside the console's north end, each aimed at the pit
+	local hazes = {}
+	for _, q in Plan.CLUB_HAZE_FLOOR do
+		table.insert(hazes, { q[1], q[2], zL })
+	end
+	for _, q in Plan.CLUB_HAZE do
+		table.insert(hazes, { q[1], q[2], zP })
+	end
+	for i, q in hazes do
+		Club.hazeMachine("Haze_" .. i, q[1], q[2], q[3], Club.toward(q[1], q[2], pitX, pitY), true).Parent = m
 	end
 	flush(f)
 	-- the rig, streamed to a client whole (StreamingEnabled is on), so its script starts with every piece
