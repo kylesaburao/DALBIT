@@ -272,14 +272,14 @@ Kit.Display = {
 	ArrowPeriod = 1,                      -- seconds of one cycle while moving: the 3D arrow's march, the screen
 	                                      -- arrow's glide
 	-- The screen's right-edge discs in order (comma-separated), first the lowest: the settings gear (the user: at the
-	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE (only in ECLIPSE), the emote wheel,
-	-- the photo mode, the events. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
+	-- bottom of the column), STAFF (staff only, right on top of the gear), DANCE, the emote wheel, the MOON panel
+	-- (Kit.Moon; EVENTS is its tab), the photo mode. They stack upward in ButtonSize + ButtonGap steps (the spacing system's), the column
 	-- centred on the right edge's vertical middle; a disc the player lacks or that is hidden takes no place (EdgePresence,
 	-- set below with the discs' own Kit blocks), so the rest close up and the column centres again. On a screen too
 	-- short for them inside ScreenMargin the gap tightens to RowGap (a landscape phone holds all six in one column), and
 	-- on one shorter still the rest continue in a second column further in, from its top down, centred too.
 	-- ReplicatedStorage.DalbitPlayer.EdgeSlot places each.
-	EdgeButtons = "Settings,Staff,Dance,Emote,Photo,Events",
+	EdgeButtons = "Settings,Staff,Dance,Emote,Moon,Photo",
 	-- One edge disc's panel is open at a time (photo mode counts as one): this LocalPlayer attribute, set locally by
 	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
 	-- toggles its own (no close buttons).
@@ -1421,8 +1421,8 @@ Kit.Atmosphere.Event = { sky = "Night", crowd = "Busy", on = "On", off = "Off" }
 -- holding its own sky counts the clock's nights beneath it (an event night inside it folded in) and, released inside an
 -- event night, is taken over then; one started on another night runs until staff end it. SkySync's CountAttribute and
 -- DarkAttribute carry the count and whether its place is dark (the sky's, or the clock's during a staff event's own
--- hold, NightCount.onClock), for the clients (the EVENTS dialog) and the club's DJs. The server checks the sky every
--- `tick` seconds.
+-- hold, NightCount.onClock), for the clients (the MOON panel's EVENTS tab) and the club's DJs. The server checks the
+-- sky every `tick` seconds.
 Kit.Atmosphere.EventNights = {
 	Cadence = 3,                                     -- every third night (the user)
 	Banner = "EVENT NIGHT at MOONLIGHT: the hall and ECLIPSE party until dawn", -- at the event night's dusk
@@ -5538,7 +5538,7 @@ Kit.ClubLife.Client.InClubAttribute = "InEclipse"
 Kit.Display.EdgePresence = table.concat({
 	Kit.Atmosphere.Panel.EdgeName .. "=" .. Kit.Atmosphere.Staff.attribute,
 }, ",")
--- (The events disc's name, Kit.Events.EdgeSelf, is checked in the EVENTS dialog's block.)
+-- (The MOON disc's name, Kit.Moon.EdgeSelf, is checked in the MOON panel's block.)
 do
 	local order = string.split(Kit.Display.EdgeButtons, ",")
 	for _, name in { Kit.Atmosphere.Panel.EdgeName, Kit.ClubLife.Client.EdgeName } do
@@ -8409,24 +8409,18 @@ Kit.Loading = {
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
 Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
--- The EVENTS dialog (phase 5q, brief 18 §5 item 19; README section 30; studio/player/client/EventsHud.client.luau),
--- for every player: the EVENTS disc on the right edge (Kit.Display.EdgeButtons' Events, the top of the column, placed
--- by EdgeSlot among the discs present by Kit.Display.EdgePresence) opens one black-glass panel (the Panel plate role)
--- in the lift HUD's look beside it, every text through HudText: EVENT (on or off; if on, AUTOMATIC or STAFF and when
--- it ends), SCHEDULE (the next ScheduleCount event nights on this server's own night count, from TONIGHT) and SERVER
--- (the players here, the in-game time, the weather, the crowd level). The disc again closes it (an edge disc's panel
--- has no close key). While an event is on the disc's ring is in the Lit ring role and breathes: its transparency eases
--- from RingLitTransparency to PulseDepth and back over PulsePeriod (a sine, so it never flickers); steady Lit with the
--- player's reduce motion on, and while the panel is open; in the Rest ring role otherwise.
+-- The MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30), for every
+-- player: EVENT (on or off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights
+-- on this server's own night count, from TONIGHT) and SERVER (the players here, the in-game time, the weather, the
+-- crowd level), drawn by ReplicatedStorage.DalbitPlayer.MoonHud (Kit.Moon) through HudText. While an event is on the
+-- MOON disc's ring breathes: its transparency eases from RingLitTransparency to PulseDepth and back over PulsePeriod (a
+-- sine, so it never flickers).
 -- It reads only what the server already publishes: SkySync's night count (EventNights' CountAttribute and
 -- DarkAttribute), Event and EventLocked (true: the event night's own, automatic event; Event alone: a staff event), its
 -- rain (RainLevel), Lighting.ClockTime (SkyCycle sets it) and the crowd level's attribute. ServerScriptService.DalbitPlayer.Events publishes this table on
 -- ReplicatedStorage.DalbitPlayer.Events (a Configuration, one attribute per entry). The pure text and schedule rules
 -- are ReplicatedStorage.DalbitPlayer.EventsRules (offline tests studio/player/tests/events.luau).
 Kit.Events = {
-	EdgeSelf = "Events",            -- this disc's name in Kit.Display.EdgeButtons
-	ButtonText = "EVENTS",          -- the edge disc's word
-	Title = "EVENTS",               -- the panel's first heading
 	-- EVENT: its heading names the state on its right; while on, who started it and when it ends
 	EventHeading = "EVENT",
 	On = "ON",
@@ -8456,22 +8450,15 @@ Kit.Events = {
 	Rain = "RAIN",
 	RainAbove = 0,                  -- RAIN while the rain level (RainLevel, 0..1) is over this: any shower falling,
 	                                -- fading in or out
-	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid)
-	PanelWidth = 60 * Kit.Display.Unit, -- the settings panel's width, so the two read as one family; holds every
-	                                -- label beside its value at LabelTextSize
-	Refresh = 0.5,                  -- seconds between the open panel's updates: the clock's minute turns about every
+	Refresh = 0.5,                  -- seconds between the open tab's updates: the clock's minute turns about every
 	                                -- 0.83 s (a day in 20 minutes), so it is never more than this late
-	-- the disc's breath while an event is on
+	-- the MOON disc's breath while an event is on
 	PulsePeriod = 3,                -- seconds of one breath, lit to dim and back: slow, never a blink
 	PulseDepth = 0.35,              -- the ring's transparency at the dim end: still clearly lit beside a ring at rest
 	                                -- (Kit.Display.RingRestTransparency)
 }
 do
 	local V, A, EN = Kit.Events, Kit.Atmosphere, Kit.Atmosphere.EventNights
-	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
-	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
-	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Events: no edge disc " .. V.EdgeSelf)
 	assert(V.PulseDepth > Kit.Display.RingLitTransparency and V.PulseDepth < Kit.Display.RingRestTransparency,
 		"Kit.Events.PulseDepth: not between the Lit and Rest ring roles")
 	-- the event nights' cadence, and SkySync's night count as the server publishes it (Kit.Atmosphere.EventNights):
@@ -8487,8 +8474,100 @@ do
 	local C = Kit.Npc.Crowd
 	V.CrowdFolder, V.CrowdName, V.CrowdAttribute, V.CrowdDefault = C.folder, C.name, C.attribute, C.default
 	V.CrowdLevels = A.Panel.CrowdLevels
-	-- reduce motion's player attribute (Kit.Settings): the ring holds lit instead of breathing
+end
+
+-- The MOON disc and panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 22, 26, 28 and 29; brief 25
+-- Answers 1; README section 30; studio/player/client/MoonHud.client.luau), for every player: the MOON disc on the right
+-- edge (Kit.Display.EdgeButtons' Moon, between EMOTE and PHOTO, placed by EdgeSlot) opens one black-glass panel in the
+-- lift HUD's look beside it, every text through HudText: the total large at the top ("MOON 1,240"), SAVING OFF while
+-- the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED, ALBUM, STATS and EVENTS (Kit.Events).
+-- The points toast is a small black-glass pill under the top bar. The profile's own values and the server's contract
+-- are Kit.Profile.Client's (copied here, so the disc, the panel and its EVENTS tab stand without the profile server);
+-- the catalogue and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>, the player's view
+-- (with its STATS rows) on State.
+-- ServerScriptService.DalbitPlayer.Moon publishes this table on ReplicatedStorage.DalbitPlayer.Moon (a Configuration,
+-- one attribute per entry). The pure rules are ReplicatedStorage.DalbitPlayer.MoonRules (offline tests
+-- studio/player/tests/moon.luau).
+Kit.Moon = {
+	ButtonText = "MOON",            -- the edge disc's word
+	TotalFormat = "MOON %s",        -- the total at the top: string.format with the balance as MoonRules.number gives it
+	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
+	Thousands = ",",                -- between a number's groups of three digits ("1,240")
+	SavingOff = "SAVING OFF",       -- under the total while State says the profile isn't saving (decision 22)
+	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
+	                                -- are Disabled until then
+	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
+	Owned = "OWNED",                -- an owned item's price chip
+	Buy = "BUY",
+	Gift = "GIFT",
+	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
+	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- OWNED: the items by slot, EQUIP lit on what's worn; a gift carries its ribbon line
+	Equip = "EQUIP",
+	GiftFrom = "GIFT FROM %s",      -- string.format with the sender's name (the server's `gifts`)
+	NothingOwned = "NOTHING YET",
+	-- ALBUM (decision 29): a grid of cards, a collected one flips on a tap, a missing one an empty silhouette; a
+	-- group's members as a set under its name
+	Hold = "HOLD",                  -- under the grid for the tapped card: lit while it is in hand
+	Collected = "COLLECTED",        -- a flipped card's back, over the day it was collected
+	DateFormat = "!%Y.%m.%d",       -- that day: os.date's format of the card's time, in UTC
+	SetFormat = "%d OF %d",         -- a set's heading: string.format with the cards held and the set's size
+	Missing = "?",                  -- a silhouette's one glyph
+	AlbumColumns = 3,               -- cards across the panel
+	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
+	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
+	-- or NO
+	Yes = "YES",
+	No = "NO",
+	YesNoStats = "umbraFound",      -- comma-separated
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
+	-- the tab chips need it (MoonRules.panelWidth)
+	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+}
+do
+	local V, P = Kit.Moon, Kit.Profile.Client
+	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
+	Kit.displaySpacing(V)
+	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	-- the disc, the tabs and the server's contract (Kit.Profile.Client)
+	V.EdgeSelf = P.EdgeName
+	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf), "Kit.Moon: no edge disc " .. V.EdgeSelf)
+	V.Tabs = table.concat(P.Tabs, ",")
+	local words = { Shop = "SHOP", Owned = "OWNED", Album = "ALBUM", Stats = "STATS", Events = "EVENTS" }
+	for _, tab in P.Tabs do
+		V["Tab_" .. tab] = assert(words[tab], "Kit.Moon: no word for the tab " .. tab)
+	end
+	V.EventsTab = "Events"          -- the tab that stands without the profile server
+	assert(table.find(P.Tabs, V.EventsTab), "Kit.Moon: no tab " .. V.EventsTab)
+	V.Folder, V.Config, V.Request, V.State, V.Toast = P.Folder, P.Config, P.Request, P.State, P.Toast
+	V.RequestGap, V.ToastSeconds, V.PulseBreaths = P.RequestGap, P.ToastSeconds, P.PulseBreaths
+	-- Config's JSON attributes the panel reads: the catalogue and the star roster
+	V.CatalogueAttribute, V.StarsAttribute = P.CatalogueAttribute, P.StarsAttribute
+	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
+	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
+	local stats = {
+		meals = "MEALS EATEN", perfectPieces = "PERFECTLY GRILLED", burntPieces = "BURNT", toasts = "TOASTS",
+		refills = "BANCHAN REFILLS",
+		shifts = "SHIFTS", traysCarried = "TRAYS CARRIED", drinksMixed = "DRINKS MIXED", guestsSeated = "GUESTS SEATED",
+		tracksPlayed = "TRACKS PLAYED",
+		venues = "VENUES VISITED", celebsMet = "CELEBRITIES MET", photocards = "PHOTOCARDS", umbraFound = "UMBRA FOUND",
+		nightsOut = "NIGHTS OUT",
+	}
+	for _, group in Kit.Profile.StatGroups do
+		V["Group_" .. group] = assert(groups[group], "Kit.Moon: no heading for the stat group " .. group)
+		for _, name in Kit.Profile.Stats[group] do
+			V["Stat_" .. name] = assert(stats[name], "Kit.Moon: no label for the stat " .. name)
+		end
+	end
+	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
+	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
 	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
+	-- BannerAt, shown Hold then faded over Fade)
+	local B = Kit.Atmosphere.Banner
+	V.ToastFade = B.Fade
+	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
+	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.Moon: SkySync has no attribute " .. V.BannerAttribute)
 end
 
 -- ======== brief 21: HWA lower decor (Build/init.luau Zones.Lower.HwaDetail; docs/prompts/21-hwa-lower-decor.md) ========
