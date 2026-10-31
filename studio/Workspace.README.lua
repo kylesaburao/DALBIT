@@ -2465,7 +2465,8 @@ like ECLIPSE LIFE's, not building geometry.
         meetings' toasts and the prompts, and the acts in published as
         ReplicatedStorage.DalbitCeleb.State's Visiting for the STAFF
         chips), CelebRules (pure rules), CelebRuntime, CelebLookData,
-        CelebCard (the photocards) and CelebPrompts.
+        CelebCard (the photocards), CelebHeld (the card in the hand) and
+        CelebPrompts.
         ServerStorage.DalbitCeleb: CardGranted and ToastedWith
         (BindableEvents, (player, starId)).
         Life brings a waiting visit in as a party of fixed people: a star
@@ -2491,6 +2492,27 @@ like ECLIPSE LIFE's, not building geometry.
         toasts with it (builder2's Toast when there, at that table's
         GrillKey), the players seated there or at the next table joining
         (ToastedWith).
+        CHEF ODA RYU in the kitchen (74): on half his visits
+        (kitchenChance), once his party has sat 30 s at a table on the
+        main floor (a lower private room keeps him seated), he gets up
+        and walks on the navmesh to the kitchen's door in the passage, his
+        bodyguards following and holding either side of it along the
+        kitchen's east wall; in through the door to nod at the line (6a's
+        Bow at half weight) from the east aisle, then to the pass's
+        kitchen side in the east aisle (clear of the pass cook and the
+        door's parked leaf). There each CelebPass tick he claims his
+        table's oldest Ready plate (builder2's Kitchen.claimPlate on
+        FoodBus.kitchen, taker Chef:oda_ryu; the ticket shows CHEF'S
+        PLATE) for up to 60 s: with one he plates it (6a's Cook) for the
+        ticket's plate seconds and finishes it (Service.finish; the tray
+        goes out as any plate), with none he nods; then out by the door
+        and back to his seat, his guards to their table posts. His party
+        moving on or leaving, the visit sent home or his body gone ends
+        it where it is, a claimed plate given back (Kitchen.unclaim); a
+        walk that does not get there sends him back to his seat. Life's
+        handle walks him (away, arrived, back). Values in Kit.Celeb
+        .Kitchen (the stand points from Plan's KITCHEN, KITCHEN_DOOR,
+        KITCHEN_ISLAND, KITCHEN_PASS and CORE).
         Prompts (52): each star in the house carries four ProximityPrompts
         on its own keys (never the seats' E): WAVE (F, gamepad X: it
         waves back), PHOTO (R, Y: it holds its pose 8 s for photo mode),
@@ -2511,9 +2533,10 @@ like ECLIPSE LIFE's, not building geometry.
         his portrait in chef whites over an inked plate, a brush signature
         and a vermilion hanko. No Moonlight branding. Celeb.hold welds it
         in the right hand as the Model "Held" (HeldItem the star id,
-        HeldKind Card); what the hand held first goes (a glass, bottle or
-        food back through builder2's Eat.drop), and the card goes when the
-        hand takes something else. Values in Kit.Celeb (the roster, the
+        HeldKind Card), known by its own reference since builder2's Eat
+        names its held model Held too; what the hand held first goes (a
+        glass, bottle or food back through builder2's Eat.drop), and the
+        card, only it, goes when the hand takes something else. Values in Kit.Celeb (the roster, the
         animations, CardStyles, Prompts, Sidestep) and the garments' in
         Kit.Npc.Garments.
 

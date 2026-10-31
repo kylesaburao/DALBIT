@@ -98,7 +98,9 @@
 -- from Celeb.follow), then stand at the table's posts facing out (Celeb.stands) with the members that have no seat,
 -- and step playfully into a nearing player's way and back (Celeb.sidestep); the stars wave at the host desk. The
 -- handle plays a gesture over one star or all (a prompt's wave or signing, a toast), holds a star's photo pose, and
--- names its table by builder2's GrillKey where there is one. Its ECLIPSE leg dances on the VIP floor's spots, the
+-- names its table by builder2's GrillKey where there is one. For the chef's kitchen visit (decision 74) it walks a
+-- star away from its seated party on its floor (its bodyguards following and holding where told), reports the walk,
+-- and sends it back to its seat with its guards to their stands (Visit.away, Visit.arrived, Visit.back). Its ECLIPSE leg dances on the VIP floor's spots, the
 -- bodyguards standing on theirs. A visit sent home (the STAFF row) leaves as an early party does. Its fans and its
 -- photographer come up the main lift a visit's lobbyDelay after it leaves its lift (Celeb.leftLift, Celeb.fansDue) as
 -- their own party, outside the ceiling and the leavers as the event's dancers are: the fans on the main lift lobby's
@@ -607,8 +609,9 @@ local function overlayTrack(npc, name)
 	return t or nil
 end
 
--- plays name over the base (nil: none); a looping one already playing goes on, a once-off one plays again
-local function overlay(npc, name)
+-- plays name over the base (nil: none) at weight (0..1, whole where nil); a looping one already playing goes on, a
+-- once-off one plays again
+local function overlay(npc, name, weight)
 	if npc.overlayName == name and not (name and C.Once[name]) then
 		return
 	end
@@ -618,7 +621,7 @@ local function overlay(npc, name)
 	npc.overlay, npc.overlayName = nil, name
 	local t = name and overlayTrack(npc, name)
 	if t then
-		t:Play(C.Fade)
+		t:Play(C.Fade, weight or 1)
 		npc.overlay = t
 	end
 end
@@ -1536,6 +1539,9 @@ local function floorOf(p)
 end
 
 -- ---------------------------------------------------------------- a celebrity visit's party
+-- the handle's helpers (handleFor), in one table: this script's top level is near Luau's 200 locals
+local Visit = {}
+
 -- a visit's walk: its bodyguards follow the leader on their diamond points (Follow) instead of make's walk, each ending
 -- at final(m) when given; any other party's walk is make's
 local function withGuards(p, make, final)
@@ -1576,17 +1582,18 @@ local function standsAt(p, group, venue)
 	return out
 end
 
--- an animation over the visit's stars (a wave, a toast), or over one of them (starId)
-local function gesture(p, name, starId)
+-- an animation over the visit's stars (a wave, a toast), or over one of them (starId), at weight (whole where nil)
+local function gesture(p, name, starId, weight)
 	for _, m in p.members do
 		if m.star and m.npc and m.npc.model.Parent and (starId == nil or m.star == starId) then
-			overlay(m.npc, name)
+			overlay(m.npc, name, weight)
 		end
 	end
 end
 
--- a star holding a pose for a player's photo (Kit.Celeb.PhotoHold): name looped over the base for seconds, then off
-local function pose(p, starId, name, seconds)
+-- a star holding a pose (a player's photo, Kit.Celeb.PhotoHold; the chef's plating): name looped over the base for
+-- seconds, then off; seconds 0 stops it now
+function Visit.pose(p, starId, name, seconds)
 	for _, m in p.members do
 		local npc = m.npc
 		if m.star == starId and npc and npc.model.Parent then
@@ -1596,7 +1603,10 @@ local function pose(p, starId, name, seconds)
 				t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true) or false
 				npc.poses[name] = t
 			end
-			if t then
+			if t and seconds <= 0 then
+				npc.poseUntil = nil
+				t:Stop(C.Fade)
+			elseif t then
 				t:Play(C.Fade)
 				npc.poseUntil = os.clock() + seconds
 				task.delay(seconds, function()
@@ -1611,7 +1621,7 @@ end
 
 -- a table's key for its toasts (Toast.start's opts.key, 6b2 interfaces 5): builder2's GrillKey for its first seat
 -- (ServerScriptService.<Kit.Celeb.Food.folder>.<tables>'s ofSeat), else the seat group's key
-local function tableKeyOf(group)
+function Visit.tableKeyOf(group)
 	local food = ServerScriptService:FindFirstChild(CELEB.Food.folder)
 	local module = food and food:FindFirstChild(CELEB.Food.tables)
 	if module and group.seats[1] then
@@ -1626,7 +1636,7 @@ local function tableKeyOf(group)
 end
 
 -- the players seated at group's table or the next one (the nearest other table's), decision 52's toast
-local function playersNear(group)
+function Visit.playersNear(group)
 	local out = {}
 	if not group then
 		return out
@@ -1656,6 +1666,91 @@ local function playersNear(group)
 		end
 	end
 	return out
+end
+
+-- a visit's star walking about the house while its party stays seated (the chef's kitchen visit, decision 74;
+-- CelebRuntime's chef): the member with that star, in the house
+function Visit.starOf(p, starId)
+	for _, m in p.members do
+		if m.star == starId and not m.dead and m.npc and m.npc.model.Parent then
+			return m
+		end
+	end
+	return nil
+end
+
+-- the star walks (on the navmesh, never set onto it; halted by a newer want) to spot { at, face } (plan) on floor,
+-- its walk marked away (seatStragglers leaves it there); false when it is not on that floor. With holds
+-- ({ { at, face } }, plan) its bodyguards follow it and stand on them, by their slots, once it is there
+function Visit.away(p, starId, spot, floor, holds)
+	local m, F = Visit.starOf(p, starId), FLOORS[floor]
+	if not (m and F and p.group) then
+		return false
+	end
+	local _, _, z = planOf(m.npc.root.Position)
+	if HouseRules.floorAt(z, FLOORS) ~= floor then
+		return false
+	end
+	local venue = Machine.venue(p)
+	local function walk(s, stand)
+		return { kind = "Walk", points = { floorPoint(s.at, floor) }, reach = C.SpotReach,
+			face = s.face and Kit.world(s.face[1], s.face[2], F.z), to = venue, stand = stand, epoch = p.epoch }
+	end
+	-- halt only on the star's own want (a guard's final runs under its Follow, so it is never the guard's want)
+	local want = walk(spot, false)
+	want.away, want.halt = true, true
+	-- the star's want first: a guard's Follow leads off the leader's want as it is when it starts
+	m.want = want
+	local slot = 0
+	for _, g in p.members do
+		if g.guard then
+			slot += 1
+			local h = holds and holds[slot]
+			if h and not g.dead then
+				g.want = { kind = "Follow", leader = m, slot = slot, final = walk(h, true), stand = true, epoch = p.epoch }
+			end
+		end
+	end
+	return true
+end
+
+-- the star's away walk: nil while walking, true there, false when it did not get there or another want replaced it
+function Visit.arrived(p, starId)
+	local m = Visit.starOf(p, starId)
+	local w = m and m.want
+	if not (w and w.away) then
+		return false
+	end
+	if not w.done then
+		return nil
+	end
+	return w.ok == true
+end
+
+-- the star back to its seat (set onto it once if no walk gets there: seatStragglers), its bodyguards following and on
+-- to their stands at the table (standsAt), as when the party sat down
+function Visit.back(p, starId)
+	local m = Visit.starOf(p, starId)
+	if not (m and p.group) then
+		return
+	end
+	local venue = Machine.venue(p)
+	if m.seatTarget then
+		m.forcedSeat = nil
+		m.want = { kind = "Seat", seat = m.seatTarget, to = venue, epoch = p.epoch }
+	end
+	local stands = standsAt(p, p.group, venue)
+	local slot = 0
+	for k, g in p.members do
+		if g.guard then
+			slot += 1
+			if not g.dead then
+				local f = stands[k]
+				g.want = { kind = "Follow", leader = m, slot = slot, final = f, stand = f ~= nil and f.stand,
+					epoch = p.epoch }
+			end
+		end
+	end
 end
 
 -- the visit's party as the runtime sees it (CelebRuntime's handle)
@@ -1688,7 +1783,7 @@ local function handleFor(p)
 			return out
 		end,
 		tableKey = function()
-			return p.group and tableKeyOf(p.group)
+			return p.group and Visit.tableKeyOf(p.group)
 		end,
 		stars = function()
 			local out = {}
@@ -1700,13 +1795,22 @@ local function handleFor(p)
 			return out
 		end,
 		playersNear = function()
-			return playersNear(p.group)
+			return Visit.playersNear(p.group)
 		end,
-		play = function(name, starId)
-			gesture(p, name, starId)
+		play = function(name, starId, weight)
+			gesture(p, name, starId, weight)
 		end,
 		pose = function(starId, name, seconds)
-			pose(p, starId, name, seconds)
+			Visit.pose(p, starId, name, seconds)
+		end,
+		away = function(starId, spot, floor, holds)
+			return Visit.away(p, starId, spot, floor, holds)
+		end,
+		arrived = function(starId)
+			return Visit.arrived(p, starId)
+		end,
+		back = function(starId)
+			Visit.back(p, starId)
 		end,
 	}
 end
@@ -1981,14 +2085,15 @@ local function toSeatsStep(p, now)
 end
 
 -- a guest of a seated party who is not in its seat once its walk is over (a straggler whose walk ended badly after the
--- party sat down) is set onto it, once per seat
+-- party sat down) is set onto it, once per seat; a star away from its table (Visit.away) is left where it went
 local function seatStragglers(p)
 	if not (p.group and Machine.seated(p)) then
 		return
 	end
 	for _, m in p.members do
 		local w, seat = m.want, m.seatTarget
-		if seat and m.entered and m.forcedSeat ~= seat and w and w.done and not m.npc.humanoid.SeatPart then
+		if seat and m.entered and m.forcedSeat ~= seat and w and w.done and not w.away and not m.npc.humanoid.SeatPart
+		then
 			m.forcedSeat = seat
 			m.want = { kind = "Seat", seat = seat, force = true, to = Machine.venue(p) }
 		end

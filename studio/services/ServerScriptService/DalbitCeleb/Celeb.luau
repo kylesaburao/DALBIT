@@ -17,12 +17,18 @@
 -- Adapters (builder2's, 6b2 interfaces 5 and 6), each a no-op where its owner is absent:
 --   toast: ServerScriptService.<Kit.Celeb.Food.folder>.<toast>'s start(origin, members, opts), found on each call;
 --          nil where it is absent or fails (the visits then play the toast themselves)
---   held:  a card in the hand: the character's held-item attributes (Kit.Celeb.Held: HeldItem the star id, HeldKind
---          Card) and the card (CelebCard.model) welded to the right hand as the Model "Held". Whatever the hand held
---          first goes: a glass, bottle or food through builder2's Eat.drop (it goes back where it came from; Kit.Celeb
---          .Food.eat), any other held model dropped, a card before it replaced. The card goes when the hand's
---          HeldKind stops being Card (something else took the hand). A put-away clears only a held card
+--   held:  a card in the hand (CelebHeld): the character's held-item attributes (Kit.Celeb.Held: HeldItem the star
+--          id, HeldKind Card) and the card (CelebCard.model) welded to the right hand as the Model "Held", known by
+--          its own reference (Eat's held model has that name too). Whatever the hand held first goes: a glass, bottle
+--          or food through builder2's Eat.drop (it goes back where it came from; Kit.Celeb.Food.eat), a card before it
+--          replaced. The card goes when the hand's HeldKind stops being Card (something else took the hand). A put-away
+--          clears only a held card
 --   prompts: CelebPrompts on the stars' roots, their presses to Celeb.interact
+--   kitchen: the chef at the pass (74; 6b2 interfaces 13): builder2's FoodBus, Kitchen and Service under
+--          ServerScriptService.<Kit.Celeb.Kitchen.modules.folder>, found on each call; claim(key, taker, now) is
+--          Kitchen.claimPlate on FoodBus.kitchen (the live Kitchen), its claim's finish Service.finish(k.q, ticket.job)
+--          and unclaim Kitchen.unclaim(k, ticket), each skipped once FoodBus.kitchen is another (a new Building
+--          dropped the ticket); nil where any of them is absent or fails, so the chef finds no plate and nods
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -32,6 +38,7 @@ local CelebLookData = require(script.Parent:WaitForChild("CelebLookData"))
 local CelebRuntime = require(script.Parent:WaitForChild("CelebRuntime"))
 local CelebCard = require(script.Parent:WaitForChild("CelebCard"))
 local CelebPrompts = require(script.Parent:WaitForChild("CelebPrompts"))
+local CelebHeld = require(script.Parent:WaitForChild("CelebHeld"))
 
 local C = Kit.Celeb
 
@@ -76,27 +83,17 @@ end
 
 local H = C.Held
 
--- the hand empty: a held glass, bottle or food goes back through builder2's Eat; then any held model goes and the
--- attributes clear
-local function empty(character: Model)
-	local kind = character:GetAttribute(H.kind)
-	if kind ~= nil and kind ~= H.card then
-		local eat = foodModule(C.Food.eat)
-		if eat then
-			local ok, err = pcall(function()
-				require(eat).drop(character)
-			end)
-			if not ok then
-				warn("Celeb: Eat.drop: " .. tostring(err))
-			end
+-- builder2's Eat.drop: a held glass, bottle or food back where it came from; a no-op where Eat is absent
+local function eatDrop(character: Model)
+	local eat = foodModule(C.Food.eat)
+	if eat then
+		local ok, err = pcall(function()
+			require(eat).drop(character)
+		end)
+		if not ok then
+			warn("Celeb: Eat.drop: " .. tostring(err))
 		end
 	end
-	local old = character:FindFirstChild(H.model)
-	if old then
-		old:Destroy()
-	end
-	character:SetAttribute(H.item, nil)
-	character:SetAttribute(H.kind, nil)
 end
 
 -- the card welded to the character's right hand, its top edge in the fingers (Kit.Celeb.Card.grip); false with no hand
@@ -118,30 +115,69 @@ local function attach(character: Model, card: Model): boolean
 	return true
 end
 
-local held = {
-	put = function(character, item, kind)
-		empty(character)
-		local card = CelebCard.model(item, C)
-		if not attach(character, card) then
-			card:Destroy()
-			return
-		end
-		character:SetAttribute(H.item, item)
-		character:SetAttribute(H.kind, kind)
-		-- something else took the hand (its HeldKind is no longer Card): the card goes
-		local watch = character:GetAttributeChangedSignal(H.kind):Connect(function()
-			if character:GetAttribute(H.kind) ~= H.card then
-				card:Destroy()
-			end
-		end)
-		card.Destroying:Once(function()
-			watch:Disconnect()
-		end)
+local held = CelebHeld.new(C, {
+	card = function(item)
+		return CelebCard.model(item, C)
 	end,
-	clear = function(character, kind)
-		if character:GetAttribute(H.kind) == kind then
-			empty(character)
+	attach = attach,
+	drop = eatDrop,
+})
+
+-- builder2's kitchen modules (Kit.Celeb.Kitchen.modules), found on each call; nil where one is absent
+local KM = C.Kitchen.modules
+local function npcModule(name: string): ModuleScript?
+	local folder = ServerScriptService:FindFirstChild(KM.folder)
+	local module = folder and folder:FindFirstChild(name)
+	return if module and module:IsA("ModuleScript") then module else nil
+end
+
+-- f in a pcall, warned on failure
+local function guarded(what: string, f: () -> ())
+	local ok, err = pcall(f)
+	if not ok then
+		warn("Celeb: " .. what .. ": " .. tostring(err))
+	end
+end
+
+local kitchen = {
+	claim = function(key, taker, now)
+		local busM, kitchenM, serviceM = npcModule(KM.bus), npcModule(KM.kitchen), npcModule(KM.service)
+		if not (busM and kitchenM and serviceM) then
+			return nil
 		end
+		local ok, res = pcall(function()
+			local Bus, Kitchen, Service = require(busM), require(kitchenM), require(serviceM)
+			local k = Bus.kitchen
+			if not (k and Kitchen.claimPlate) then
+				return nil
+			end
+			local t = Kitchen.claimPlate(k, key, taker, now)
+			if not t then
+				return nil
+			end
+			return {
+				seconds = t.plateTime,
+				finish = function()
+					guarded("Service.finish", function()
+						if Bus.kitchen == k and t.job then
+							Service.finish(k.q, t.job)
+						end
+					end)
+				end,
+				unclaim = function()
+					guarded("Kitchen.unclaim", function()
+						if Bus.kitchen == k then
+							Kitchen.unclaim(k, t)
+						end
+					end)
+				end,
+			}
+		end)
+		if not ok then
+			warn("Celeb: Kitchen.claimPlate: " .. tostring(res))
+			return nil
+		end
+		return res
 	end,
 }
 
@@ -163,6 +199,7 @@ Celeb = CelebRuntime.new({
 	toast = toast,
 	held = held,
 	prompts = prompts,
+	kitchen = kitchen,
 })
 
 return Celeb

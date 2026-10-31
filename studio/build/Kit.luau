@@ -8787,6 +8787,42 @@ do
 	local S = Kit.Celeb.State
 	P.VisitFolder, P.VisitName, P.VisitAttribute = S.folder, S.name, S.visiting
 end
+-- CHEF ODA RYU at the pass (74; 6b2 interfaces 13; CelebRuntime's chef): a star with a kitchenChance, once his party
+-- has sat `settle` seconds at a table on the kitchen's floor, walks to the kitchen's door (door: the passage's middle
+-- in front of it), his bodyguards following and holding there (holds, in the order the guards take them: either side
+-- of the door along the kitchen's east wall, a body's room apart, facing across the passage; one per diamond slot),
+-- goes in to nod at the line (line: the east aisle's middle inside the door, facing the cooking line; nod: 6a's Bow
+-- played at `weight`, a small nod, given `hold` seconds), then to the pass (pass: its kitchen side in the east aisle,
+-- clear of the pass cook's post at its middle and of the door's parked leaf, facing it). There builder2's
+-- Kitchen.claimPlate gives him his table's oldest Ready plate, tried each pass for up to `wait` seconds; he plates it
+-- (plateAnim, 6a's Cook, for the ticket's plate seconds), or nods with none, and walks back out by the door to his
+-- seat. modules: builder2's FoodBus, Kitchen and Service under ServerScriptService.<folder> (6b2 interfaces 13)
+do
+	local K, D, gap = Plan.KITCHEN, Plan.KITCHEN_DOOR, Kit.Lifts.SpotGap
+	local wall = K[3]                                    -- the east wall's passage face
+	local aisle = (Plan.KITCHEN_ISLAND[3] + K[3] - Plan.ROOM_WALL) / 2 -- the east aisle's middle: island to wall
+	local across = Plan.CORE[1]                          -- the passage's far side, the core's west face
+	local doorY = (D[1] + D[2]) / 2
+	local holds = {}
+	for i = 1, #Kit.Celeb.Diamond.slots do
+		-- south of the door, then north, each pair a body's room further out along the wall
+		local out = (math.ceil(i / 2) - 0.5) * gap
+		local y = if i % 2 == 1 then D[1] - out else D[2] + out
+		table.insert(holds, { at = { wall + gap / 2, y }, face = { across, y } })
+	end
+	Kit.Celeb.Kitchen = {
+		floor = Kit.Lifts.MAIN,
+		settle = 30,                -- seconds his party sits before he gets up: settled, its order taken
+		wait = 60,                  -- seconds at the pass for a Ready plate of his table's before he nods and goes back
+		door = { at = { (wall + across) / 2, doorY } },
+		holds = holds,
+		line = { at = { aisle, doorY }, face = { Plan.KITCHEN_WEST[3], doorY } },
+		pass = { at = { aisle, Plan.KITCHEN_PASS[2] - Kit.Npc.CounterGap }, face = { aisle, Plan.KITCHEN_PASS[4] } },
+		nod = { anim = "Bow", weight = 0.5, hold = 2 },
+		plateAnim = "Cook",
+		modules = { folder = "DalbitNpcs", bus = "FoodBus", kitchen = "Kitchen", service = "Service" },
+	}
+end
 -- UNBROKEN's signal red, the one reference the fans' lightsticks, the LIGHTSTICK SODA's stirrer (builder2's) and the
 -- members' accents read (brief 23 answer 9), so one change switches them all
 Kit.Celeb.SignalRed = Kit.Celeb.Groups.UNBROKEN.signal
