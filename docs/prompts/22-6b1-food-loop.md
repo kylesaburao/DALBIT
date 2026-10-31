@@ -460,3 +460,14 @@ both rec; 6b2 goes to design1 in brief 23)
       or a spoonful, and the dish stays.
     - Reward: +10 MOON "CHEF" at CHECK if you grilled at least 3 pieces and none burnt, one per meal (the
       6c earning table: MEAL 20, toast +5).
+    - Reach: the whole table.
+    - A click that isn't a valid spot does nothing, with a soft tick sound. Nothing drops.
+    - Uncooked meat waits raw on its platter until a player grills it, and clears at the end of the meal.
+      Servers never grill for players.
+    - The grill holds a fixed number of pieces (about 8 on a 6-seat grill, 4 on a 2-seat). Full spots
+      stop glowing.
+    - Timing: about 20 s to brown each side; about 20 s more after both sides turns it burnt.
+    - Portion: one grill order is 2 long strips, each cut into 4 bite pieces with the scissors.
+    - Grate: after a few burnt pieces the grate darkens, and a server comes to swap in a clean one.
+    - Sounds: a sizzle when meat touches the grill (louder on a flip); soft clinks putting down a glass,
+      bowl or utensil, and a pour; a quiet crunch for a wrap and a sip for drinks.
