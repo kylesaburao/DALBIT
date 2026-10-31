@@ -10830,15 +10830,21 @@ do
 		-- builder2's FoodRules.layPieces (the grill tables' rule), as TableItems entries under
 		-- Workspace.DalbitFood/Tables/<key>, so Eat's pick, sip, pour and toast reach them
 		Lay = {
-			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down ahead of
-			-- the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is no top):
-			-- the highest surface there above the seat's own top; the item stands past the top's near edge by its own
-			-- width (FoodModels.footprint), at most at the top's middle; several stand side by side along the top, a
-			-- width apart, clear of what is there. The items with no place there (a seat with no such top: a lounger, a
-			-- sofa) go to builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
+			-- where at the seat: the top in front of it (a counter, a table, a low table), found by looking down along a
+			-- way from the seat from Over above its top, every Step studs out to Reach, past solid parts only (a prop is
+			-- no top): the highest surface there above the seat's own top. The way is the seat's facing where that has a
+			-- top; else the way turned up to Fan either side, FanStep apart, whose top runs longest (BarRules.spots: a
+			-- booth's corner seat, a banquette's seat between two tables). The item stands past the top's near edge by
+			-- its own width (FoodModels.footprint), at most at the top's middle; several stand side by side across the
+			-- way, a width apart, clear of what is there. The items with no place there (a seat with no such top: a
+			-- lounger, a sofa) go to builder2's SeatServe.lay (Kit.Food.Table.SeatTop)
 			Over = Plan.COUNTER_Z - Plan.SEAT_Z,  -- a bar counter over the lowest seat, so a counter's top is under the cast
-			Reach = Plan.TABLE_DEPTH,             -- a table's depth: the top a diner eats at is within it
+			Reach = Plan.BOOTH / 2,               -- half a U booth: its corner seats reach the booth's table
 			Step = 0.25,                          -- a quarter stud: finer than any top's edge
+			Fan = 60,                             -- degrees: a banquette's seat between two tables, or a booth's corner
+			                                      -- seat, has its table within this of its facing
+			FanStep = 5,                          -- degrees between the ways tried: a round table's middle within half
+			                                      -- of it
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
 		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
