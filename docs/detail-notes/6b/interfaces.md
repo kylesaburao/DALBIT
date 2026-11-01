@@ -497,7 +497,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   per-place positions and the grill's plane) and for Open surfaces and ledges from their anchors (C8).
   The client glows them; the server checks a place against them. Nothing in Build carries a spot except the
   anchors C8 names.
-- Attributes (`Spots.ATTR`): `Kind` (one of `Spots.KIND`), `Pivot` (CFrame: the spot's centre, Y up), `Size`
+- Attributes (`Spots.ATTR`): `SpotKind` (one of `Spots.KIND`), `Pivot` (CFrame: the spot's centre, Y up), `Size`
   (Vector3: the area a landing may use; a point spot is its item's footprint), `Capacity` (whole number), `Seat`
   (ObjectValue child, a diner's spot only), `Class` (Assigned or Open, the table's, C8).
 - Kinds and what each accepts (`Spots.ACCEPTS[kind]`, a set of `Hand.ITEM` kinds; capacities in
@@ -563,7 +563,7 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
   kinds `Hand.ITEM`: Strip, Piece, Side, Morsel, Spoonful, Wrap, Leaf, Rice, Glass, Cup, Bottle, Water, Dish, Card),
   `Utensil` (`Hand.UTENSIL`: Chopsticks, Tongs, Spoon, Scissors, None; the resting default is Chopsticks), `HeldFrom`
-  (`"<key>/<id>"`, the return target, or the spot it was lifted from), `Fill` (0..1, a held glass or bottle), `Dipped`
+  (`Hand.ref(key, id)`, the return target, or the spot it was lifted from), `HeldFill` (0..1, a held glass or bottle), `Dipped`
   (boolean), `Wrap` (the wrapped item keys joined by `Hand.SEP`), `Pouring` (the target glass's ref while a pour
   runs, else unset), `SipAt` (as today). The welded Model `Held` shows it.
 - The utensil follows the item (`Hand.UTENSIL_FOR[itemKind]`): Strip -> Tongs, Piece, Side, Morsel, Rice, Wrap ->
