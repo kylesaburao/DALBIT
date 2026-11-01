@@ -15,15 +15,28 @@
 --   step(t) -> says             one pass over the players: meals begun, kept, ended, their orders and gifts sent;
 --       returns key -> { onItsWay, checked } over the meals seated now (FoodTablets.notes)
 --   endMeal(player)             ends the player's meal, if any
---   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open):
---       the player's, the table's (every player whose meal is there, and the player) and its seated diners; `tables`
---       caches the table's count per key within one pass
+--   openAt(player, key, tables?) -> { player, table, seated }   the open items at the table `key` (MenuData's Open;
+--       brief 22 item 46): what the table holds, the items of every player's orders there still in progress plus the
+--       delivered items on it not yet finished or cleared (TableHolds.count over Tables/<key>'s entries), the player's
+--       (their orders, the entries carrying their Owner) and the table's; and its seated diners, at an Open table
+--       Kit.Food.Open.CapDiners (so its TABLE cap is one diner's); `tables` caches the table's count per key within
+--       one pass
 --   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
 --   served(tray)                a player's delivered tray counts toward their meal wherever it was laid
 -- Values: Kit.Food.Table (SittingGrace), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu.
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
+-- this module's folder (nil offline, where the requires are relative paths)
+local thisScript = script
+local here = if thisScript then thisScript.Parent else nil
+local FoodState = (require(if here ~= nil then here.FoodState else "./FoodState") :: any) :: typeof(require(
 	"./FoodState"
 ))
+local TableHolds = (require(if here ~= nil then here.TableHolds else "./TableHolds") :: any) :: typeof(require(
+	"./TableHolds"
+))
+local FoodNames = (require(if here ~= nil then here.FoodNames else "./FoodNames") :: any) :: typeof(require(
+	"./FoodNames"
+))
+local EatNames = (require(if here ~= nil then here.EatNames else "./EatNames") :: any) :: typeof(require("./EatNames"))
 
 -- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
 -- sibling require is not)
@@ -100,22 +113,53 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return n
 	end
 
+	-- what one delivered item lays beside itself without being an item (a drink's bottle), and the entries one item lays
+	-- (banchan: a pair a round), for TableHolds
+	local holdsCfg = {
+		free = { [EatNames.KIND.Bottle] = true },
+		per = { [FoodNames.KIND.Banchan] = T.BanchanPer },
+	}
+	-- the delivered items on the table `key` (item 46): the player's and every one
+	local function heldAt(player: Inst, key: string): (number, number)
+		local A, levels = Kit.Food.Detail.Attr, Kit.Food.Models.Levels
+		local held = {}
+		for _, entry in m.TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
+			local item, kind, owner =
+				entry:GetAttribute(A.FoodItem), entry:GetAttribute(A.FoodKind), entry:GetAttribute(A.Owner)
+			table.insert(held, {
+				item = if type(item) == "string" then item else nil,
+				kind = if type(kind) == "string" then kind else nil,
+				owner = if type(owner) == "number" then owner else nil,
+				finished = FoodRules.finished(
+					entry:GetAttribute(A.Level),
+					entry:GetAttribute(A.Fill),
+					entry:GetAttribute(A.Pieces),
+					levels
+				),
+			})
+		end
+		return TableHolds.count(held, player.UserId, holdsCfg)
+	end
+
 	local function openAt(player: Inst, key: string, tables: { [string]: number }?): Open
-		local mine = openItems(player, key)
+		local heldMine, heldAll = heldAt(player, key)
+		local mine = openItems(player, key) + heldMine
 		local all = if tables ~= nil then tables[key] else nil
 		if all == nil then
-			all = 0
-			for other, meal in meals do
-				if meal.key == key and other ~= player then
-					all += openItems(other, key)
-				end
+			-- every player's orders at the table, wherever their meal is (a standing diner at an Open table has none)
+			local ordered = 0
+			for _, other in Players:GetPlayers() do
+				ordered += openItems(other, key)
 			end
-			all += mine
+			all = ordered + heldAll
 			if tables ~= nil then
 				tables[key] = all
 			end
 		end
-		return { player = mine, table = all :: number, seated = #world.occupiedSeats(key) }
+		local seated = if Tables.classOf(key) == Kit.Food.Table.Class.Open
+			then Kit.Food.Open.CapDiners
+			else #world.occupiedSeats(key)
+		return { player = mine, table = all :: number, seated = seated }
 	end
 
 	-- Sends the player's open orders at their table (whether the check was asked for, and the open items `open`) when
