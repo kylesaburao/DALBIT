@@ -139,10 +139,23 @@ function CelebRuntime.new(deps)
 				leads += 1
 			end
 		end
-		local v = { act = who.act, kind = who.kind, stars = table.clone(party.stars), size = party.size,
-			seated = cast.seated, itinerary = route.itinerary, zones = route.zones, members = cast.members,
-			lobby = cast.lobby, lobbyDelay = cfg.LobbyDelay, home = false, handle = nil, guards = guards, leads = leads,
-			seating = seatingFor(who, cast.seated) }
+		local v = {
+			act = who.act,
+			kind = who.kind,
+			stars = table.clone(party.stars),
+			size = party.size,
+			seated = cast.seated,
+			itinerary = route.itinerary,
+			zones = route.zones,
+			members = cast.members,
+			lobby = cast.lobby,
+			lobbyDelay = cfg.LobbyDelay,
+			home = false,
+			handle = nil,
+			guards = guards,
+			leads = leads,
+			seating = seatingFor(who, cast.seated),
+		}
 		table.insert(visits, v)
 		return v
 	end
@@ -355,7 +368,8 @@ function CelebRuntime.new(deps)
 	end
 
 	-- the night's visits: drawn once per night number, each started when its time in the night comes, while fewer
-	-- than Overlap are in and its act is not in already (a missed one is not tried again)
+	-- than Overlap are in and its act is not in already (a visit of it sent home doesn't count; a missed one is not
+	-- tried again)
 	local function schedule(n)
 		if not n or n.number == nil then
 			return
@@ -373,7 +387,7 @@ function CelebRuntime.new(deps)
 			local who = night.plan[i].who
 			local busy = false
 			for _, v in visits do
-				busy = busy or (who.kind == STAR and v.act == who.act)
+				busy = busy or (who.kind == STAR and v.act == who.act and v.home ~= true)
 			end
 			if not busy and rules.canStart(visits, cfg) then
 				start(who)

@@ -4,8 +4,10 @@
 -- EventsRules.schedule) and the SERVER (PLAYERS, TIME, WEATHER, CROWD), as Kit.Events words (EventsRules). Built once
 -- into its tab box and updated in place.
 --   MoonEventsTab.new(b, look, E, sync, rainLevel) -> Events
---       b the tab's box, look MoonLook's, E Kit.Events read by name, sync ReplicatedStorage.SkySync (the event's state
---       and the night count), rainLevel DalbitSky's RainLevel (the weather from SkySync and the server's time)
+--       b the tab's box, look MoonLook's, E Kit.Events read by name (its words, formats and cadence), sync
+--       ReplicatedStorage.SkySync (the event's state through ReplicatedStorage.DalbitSky.SkyEvent; the night count and
+--       its dark, SkyNames.Attr's NightCount and NightDark), rainLevel DalbitSky's RainLevel (the weather from SkySync
+--       and the server's time)
 --   events.refresh()          every row from its source now
 --   events.setShown(on)       whether the tab is on screen: while it is, it updates at once when its sources signal
 --                             (SkySync's Event, EventLocked, night count and dark; a player joining or leaving; the
@@ -21,6 +23,8 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local SkyEvent = require("../DalbitSky/SkyEvent")
+local SkyNames = require("../DalbitSky/SkyNames")
 local EventsRules = require("./EventsRules")
 local HudText = require("./HudText")
 local MoonLook = require("./MoonLook")
@@ -36,29 +40,20 @@ export type Events = {
 }
 
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local SKY = SkyNames.Attr
 
 -- the rows' sources, read now
 local function sources(E: any, sync: Instance, rainLevel: (Instance, number) -> number)
 	local s = {}
 	function s.status(): EventsRules.Status
-		return EventsRules.status(
-			sync:GetAttribute(E.EventAttribute) == true,
-			sync:GetAttribute(E.LockAttribute) == true,
-			E
-		)
+		return EventsRules.status(SkyEvent.on(sync), SkyEvent.locked(sync), E)
 	end
 	function s.schedule(): { EventsRules.Row }?
-		local nightCount = sync:GetAttribute(E.CountAttribute)
+		local nightCount = sync:GetAttribute(SKY.NightCount)
 		if type(nightCount) ~= "number" then
 			return nil
 		end
-		return EventsRules.schedule(
-			nightCount,
-			sync:GetAttribute(E.DarkAttribute) == true,
-			E.Cadence,
-			E.ScheduleCount,
-			E
-		)
+		return EventsRules.schedule(nightCount, sync:GetAttribute(SKY.NightDark) == true, E.Cadence, E.ScheduleCount, E)
 	end
 	function s.crowdSource(): Instance?
 		local f = ReplicatedStorage:FindFirstChild(E.CrowdFolder)
@@ -210,7 +205,8 @@ function MoonEventsTab.new(
 	end
 
 	local connections = events.connections
-	for _, name in { E.EventAttribute, E.LockAttribute, E.CountAttribute, E.DarkAttribute } do
+	table.insert(connections, SkyEvent.changed(sync, changed))
+	for _, name in { SKY.EventLocked, SKY.NightCount, SKY.NightDark } do
 		table.insert(connections, sync:GetAttributeChangedSignal(name):Connect(changed))
 	end
 	table.insert(connections, Players.PlayerAdded:Connect(changed))

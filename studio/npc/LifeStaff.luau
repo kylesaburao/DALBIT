@@ -11,12 +11,13 @@
 --   LifeStaff.serverStep(s, now)  -- a server's step in the pass: its walk's report (Staff.handle), the machine's update
 --                                 -- (an order's event to its party), a new walk to its goal (serverWant), the tray off
 --                                 -- the service car at the pickup, a grill helped now and then (FoodBus.help), a table
---                                 -- job's held prop (LifeJobs.holdStep), its animation (serverAnim), its carry and busy
---                                 -- attributes (a table job's thing in hand counts as carrying)
+--                                 -- job's held prop and the trays it carries (LifeJobs.holdStep), its animation
+--                                 -- (serverAnim), its carry and busy attributes (a table job's thing or trays in hand
+--                                 -- count as carrying)
 --   LifeStaff.jobGroup(job)       -- the seat group a job is at: its party's, a player's ticket's or the visited one's
 --   LifeStaff.serverWant(s, goal), serverAnim(s) -- a server's walk for its state's goal (a table job's: nearest its
---                                 -- spot first, LifeJobs.spotAt), and its animation (CarryTray with a table job's thing
---                                 -- in hand, StaffAct[kind] acting)
+--                                 -- spot first, LifeJobs.spotAt; a seatless group's stands), and its animation
+--                                 -- (CarryTray with a table job's thing in hand, StaffAct[kind] acting)
 --   LifeStaff.workLoop(r), staffMain(r, look), zoneSet(list) -- a posted worker's loop, a staff member's thread, a set
 -- Kit values: Kit.Npc (Staff, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
 -- ServeGap, StandStep, NarrowVenues, SpotReach, SitReach, SpawnGap), Kit.Food.Kitchen (Bar.Role, Zone, Slots,
@@ -121,7 +122,8 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
 	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
 	-- jeongja's maru, the floor below its railing is not a place to serve from). A table job at a spot (C6) takes the
-	-- points nearest its spot first and faces it (LifeJobs.spotAt)
+	-- points nearest its spot first and faces it (LifeJobs.spotAt). A table with no seats (an Open table's group from
+	-- LifeJobs) brings its stands, the floor points round its extent, taken as approaches
 	local job = s.m.job
 	local group = job and jobGroup(job)
 	local spot = job and LifeJobs.spotAt(job)
@@ -147,6 +149,11 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 						table.insert(beside, a)
 					end
 				end
+			end
+		end
+		if group.stands ~= nil then
+			for _, p in group.stands do
+				table.insert(beside, p)
 			end
 		end
 		local from = spot or s.npc.root.Position
@@ -213,8 +220,8 @@ local function serverAnim(s: Staffer): string?
 		end
 		return s.fillAnim
 	end
-	if Staff.held(s.m) ~= nil and s.m.state ~= N.Server.Acting then
-		return N.Anim.CarryTray -- a table job's thing in hand (LifeJobs' prop), to the table or back to its post
+	if (Staff.held(s.m) ~= nil or LifeJobs.holdsTrays(s)) and s.m.state ~= N.Server.Acting then
+		return N.Anim.CarryTray -- a table job's thing or its trays in hand (LifeJobs), to the table or back to its post
 	end
 	if not job then
 		return nil
@@ -236,6 +243,7 @@ local function serverStep(s: Staffer, now: number)
 		s.want = nil
 		Staff.handle(s.m, if w.ok then N.StaffEvent.Arrived else N.StaffEvent.Failed, now, S.q, C)
 	end
+	local acted = if s.m.state == N.Server.Acting then s.m.job else nil -- a Carry whose act ends sets its trays down
 	local done = Staff.update(s.m, S.q, now, C)
 	if done and S.partySet[done.party] then
 		Machine.handle(done.party, done.event, now, C, S.rng)
@@ -298,8 +306,8 @@ local function serverStep(s: Staffer, now: number)
 			(FoodBus.help :: any)(key)
 		end
 	end
-	-- what it holds on a table job (Staff.held), in its hand
-	LifeJobs.holdStep(s)
+	-- what it holds on a table job (Staff.held), and the trays it carries (TrayCarry), in its hand
+	LifeJobs.holdStep(s, acted)
 	-- a once-off act plays once per state (overlay replays a once-off it is handed again)
 	local anim = serverAnim(s)
 	local key = if anim and C.Once[anim] then anim .. N.Key.Sep .. tostring(s.m.since) else nil
@@ -311,7 +319,7 @@ local function serverStep(s: Staffer, now: number)
 	-- unload's plays as it leaves the pickup): right of way among the walkers
 	local carrying = (s.m.state == N.Server.ToTable and #s.m.carry > 0)
 		or (s.m.state == N.Server.ToLift and s.m.job ~= nil)
-		or (Staff.held(s.m) ~= nil and s.m.state ~= N.Server.Acting)
+		or ((Staff.held(s.m) ~= nil or LifeJobs.holdsTrays(s)) and s.m.state ~= N.Server.Acting)
 	s.npc.model:SetAttribute(C.CarryAttribute, if carrying then true else nil)
 	-- a server acting at a table, a cook at the line, the pass at its counter: a standing obstacle to the walkers
 	s.npc.model:SetAttribute(C.BusyAttribute, if Staff.acting(s.m) ~= nil then true else nil)
@@ -334,7 +342,7 @@ local function workLoop(r: Staffer)
 	end
 	local errand = work.errand and C.Errands[work.errand]
 	local pickupSpec = errand and PICKUPS[errand.pickup]
-	local pickup = pickupSpec and place(pickupSpec, 1, 1).at
+	local pickup = pickupSpec and place(pickupSpec, 1, 1, nil, r.name).at
 	-- the errand (Kit.Npc.Errands; a walk not tied to an order): a seat of one of its targets (picked evenly, then a seat
 	-- at random); from the post to the pickup, then carrying to the seat's first approach, a stay facing it, back to the
 	-- pickup and to the post (set onto it if that walk gives up), held there again. The legs between the post and the
@@ -440,7 +448,7 @@ local function staffMain(r: Staffer, look: any)
 		)
 		r.since = r.m.since
 		local pickup = PICKUPS[e.pickup]
-		r.pickup = if pickup then place(pickup, 1, 1).at else r.post.at
+		r.pickup = if pickup then place(pickup, 1, 1, nil, r.name).at else r.post.at
 		table.insert(S.servers, r)
 		walkerLoop(r, animateOnly)
 	else
@@ -472,7 +480,7 @@ local function spawnStaff()
 	for _, e in C.Staff do
 		local pickup = PICKUPS[e.pickup]
 		if pickup and not given[e.post] then
-			given[e.post] = { place(pickup, 1, 1).plan }
+			given[e.post] = { place(pickup, 1, 1, nil, e.name).plan }
 		end
 	end
 	for idx, e in C.Staff do
@@ -483,7 +491,7 @@ local function spawnStaff()
 		end
 		seen[e.post] = (seen[e.post] or 0) + 1
 		given[e.post] = given[e.post] or {}
-		local post = place(spec, seen[e.post], counts[e.post], given[e.post])
+		local post = place(spec, seen[e.post], counts[e.post], given[e.post], e.name)
 		local pool, k = HouseLooks.STAFF[e.look], lookOf[idx]
 		local look = if pool and k then pool[k] else nil
 		local r = { name = e.name, entry = e, post = post }

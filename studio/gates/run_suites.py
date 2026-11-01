@@ -20,9 +20,8 @@ background with a log (docs/BUILDER.md):
 Suites run in parallel, each suite process holding one slot of FULL_RUN_LOCK, the machine-wide pool of thread slots
 (machine_lock.py: the CPU cores minus machine_lock.ANALYZE_FREE_CORES, shared with every worktree's runs and gates,
 taken with fcntl.flock so a killed run frees its slots), with up to the pool's size running at once; --only runs use
-the pool too. Suites that run a shell script or read a generated copy (a GENERATED_SEGMENT path) share those copies, so
-they run one after another on one chain, beside the parallel ones. The PASS/FAIL lines print in discovery order
-whatever order the suites finish in. When no slot is free the run prints
+the pool too. Every suite builds its own inputs (its own Kit and Plan, any temp files in its own temp dir), so none
+depends on another having run. The PASS/FAIL lines print in discovery order whatever order the suites finish in. When no slot is free the run prints
 `waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, then `lock taken`. Each suite runs with
 machine_lock.LOCK_HELD_ENV set, so the code-quality gate run as a suite counts its parent's slot as its first worker and
 always progresses. --self-test-lock checks the pool on a temporary lock of SELF_TEST_POOL slots in seconds and prints
@@ -45,9 +44,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 STUDIO = "studio"
 TESTS_SEGMENT = "tests"
-GENERATED_SEGMENT = ".kitcheck"  # the shell suites' generated Kit copies
 SUITE_EXTS = (".luau", ".sh", ".py")
 HEADER_LINES = 60
+PLACEHOLDER = re.compile(r"<[a-z_]+>")  # a usage line in a helper's header (e.g. `<test>`), not a suite command
 SUITE_TIMEOUT_S = 1800
 TAIL_LINES = 15
 FAIL_LINE = re.compile(r"^\s*FAIL\b")
@@ -101,11 +100,11 @@ def discover():
     """[(name, command)] in path order."""
     out = subprocess.run(["git", "ls-files", "--", STUDIO], capture_output=True, text=True, check=True).stdout
     files = [p for p in out.splitlines()
-             if p.endswith(SUITE_EXTS) and TESTS_SEGMENT in p.split("/")[:-1] and GENERATED_SEGMENT not in p.split("/")]
+             if p.endswith(SUITE_EXTS) and TESTS_SEGMENT in p.split("/")[:-1]]
     commands = []
     for path in sorted(files):
         cmd = header_command(path)
-        if cmd is not None:
+        if cmd is not None and not PLACEHOLDER.search(cmd):
             cmd = OPTIONAL_ARGS.sub("", cmd)
             if cmd not in commands:
                 commands.append(cmd)
@@ -146,46 +145,18 @@ def run_suite(name, cmd, env):
     return ("known" if name in KNOWN else "fail"), out
 
 
-def shares_generated(cmd):
-    """True when cmd runs a shell script or a script that reads a generated copy (GENERATED_SEGMENT): such suites
-    write or read the same copies, so they run one after another."""
-    for script in SCRIPT.findall(cmd):
-        if script.endswith(".sh"):
-            return True
-        if os.path.exists(script):
-            with open(script, encoding="utf-8", errors="replace") as f:
-                if GENERATED_SEGMENT in f.read():
-                    return True
-    return False
-
-
 def run_suites(suites, slots):
-    """Runs suites on slots (a machine_lock.Pool), the chained ones (shares_generated) one after another on one worker
-    and the rest in parallel, printing each suite's lines in the given order as soon as it and every suite before it
-    are done. Returns the outcomes in order."""
+    """Runs suites in parallel on slots (a machine_lock.Pool), printing each suite's lines in the given order as soon
+    as it and every suite before it are done. Returns the outcomes in order."""
     env = held_env(os.environ)
 
     def run_one(name, cmd):
         with slots.slot():
             return run_suite(name, cmd, env)
 
-    futures = [concurrent.futures.Future() if shares_generated(cmd) else None for _, cmd in suites]
-    chain = [(i, name, cmd) for i, ((name, cmd), f) in enumerate(zip(suites, futures)) if f is not None]
-
-    def run_chain():
-        for i, name, cmd in chain:
-            try:
-                futures[i].set_result(run_one(name, cmd))
-            except BaseException as e:  # a crash on one chained suite reaches its line, not the chain's
-                futures[i].set_exception(e)
-
     outcomes = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=slots.size) as pool:
-        if chain:
-            pool.submit(run_chain)
-        for i, (name, cmd) in enumerate(suites):
-            if futures[i] is None:
-                futures[i] = pool.submit(run_one, name, cmd)
+        futures = [pool.submit(run_one, name, cmd) for name, cmd in suites]
         for future in futures:
             outcome, out = future.result()
             for line in out:

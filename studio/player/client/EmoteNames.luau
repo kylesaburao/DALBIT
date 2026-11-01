@@ -14,11 +14,7 @@
 --                                 PlayerNames.Roblox)
 --   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes
 --   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
---   EmoteNames.Club.<c>        -- the other systems' names DancePlay reads for the ECLIPSE set's music and the event's
---                                 state (they move with DancePlay.musicOf and eventOf to the club's ClubMusic):
---                                 ReplicatedStorage.SkySync, ClubLife's attributes EventAttribute and LockTick
---                                 (Kit.ClubLife.Client), the ClubRig script in the Model Rig and its Music value, and a
---                                 playlist player's Track and TrackStart (DalbitSound's SoundNames.Attr)
+-- Other systems' names (the club's, the sky's, the sound's, the build's) are their owners'; DancePlay reads them there.
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EmoteNames. Mirror of studio/player/client/EmoteNames.luau in the
 -- project folder.
@@ -100,16 +96,6 @@ local EmoteNames = table.freeze({
 	}),
 	Sticks = table.freeze({
 		Throw = "Throw",
-	}),
-	Club = table.freeze({
-		SkySync = "SkySync",
-		EventAttribute = "EventAttribute",
-		LockTick = "LockTick",
-		ClubRig = "ClubRig",
-		Rig = "Rig",
-		Music = "Music",
-		Track = "Track",
-		TrackStart = "TrackStart",
 	}),
 })
 

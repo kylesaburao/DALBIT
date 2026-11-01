@@ -1,3 +1,4 @@
+--!strict
 -- Eating, drinking, pouring and the toast on the server (phase 6b1, decisions 8, 9, 22, e; brief 22 A6 and item 22). The
 -- server owns what a diner holds: the character attributes HeldItem, HeldKind and SipAt, and the held model welded under
 -- the character as Model "Held" (docs/detail-notes/6b/interfaces.md). Diners are character Models, players' and NPCs'
@@ -16,8 +17,9 @@
 --       where it makes Act and ToastCue if they are missing (or a table of them).
 --   After connect, for the NPC runtime (each returns true, or false and Interact's reason; an item is an entry):
 --   Eat.pick(model, item)        picks up a dish's food with chopsticks (HeldKind Food), a glass or a bottle
---   Eat.bite(model) / Eat.sip(model)   a bite of the held food, a sip of the held glass; the dish or glass empties in
---                                visible stages (FoodModels.setLevel, setFill)
+--   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
+--                                Kit.Food.Eat.Bites, shown as Hand.ATTR.BitesLeft and on the held model), a sip of the
+--                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast: everyone seated at the model's table holding a glass, NPC
@@ -27,283 +29,194 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   Eat.pourBegin(model, target) / Eat.pourEnd(model)   the held pour into a glass entry or a diner's held glass, with
+--                                spills (EatDrinks); Eat.swig(model); Eat.douse(model, key?) and Eat.stewWater(model,
+--                                key?) with the held water bottle; Eat.jobDone(info) for FoodBus.JobDone;
+--                                Eat.drinkHooks(hooks) wires postJob, noteSpill and stewWater (EatDrinks.Hooks); the
+--                                drinks' game side is EatDrinkWorld's
+--   The hand's food acts (EatFood, brief 31 B3; the Hand remote's dispatcher calls them, as the NPC routine does):
+--   Eat.eat(model), Eat.feed(model, diner), Eat.dip(model, key, spotId), Eat.wrap(model, leafEntry), Eat.spoon(model,
+--   potEntry), Eat.stand(model) (a player's own as their Humanoid stands, watched here), Eat.restore(model) (a wrap put
+--   back: its leaf and contents show again), Eat.scrapped(key, spotId) (after a place onto a Scrap spot),
+--   Eat.stewStep(potEntry) (a pot's ClearPot when it has boiled dry) and Eat.jobDone(job) (FoodBus.JobDone's, wired
+--   here); EatFoodWorld is their world, FoodBus.postJob their jobs' way out
+--   The hand (6b3, C2 and C3): Eat.HAND is the dispatch (each Hand.ACT's api call and argument shapes) HandServer
+--   decodes Remotes.Hand by; Eat.handPick(model, key, id, pieceId?), handPlace(model, key, spotId, at?), handReturn(model)
+--   and handCut(model, key, pieceId, at) are EatHand's (the NPC routine calls them too); Eat.utensilOf(model);
+--   Eat.onTablet(fn) takes Remotes.Tablet's requests (fn(player, key)). The grill's hand acts reach EatHand through
+--   EatGrill (FoodGrill.new sets them); the game's side is EatHandWorld's.
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
--- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) is the logic
--- on a world of functions, which the offline tests drive with stand-ins.
+-- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast, deps?) ->
+-- Api is the logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold
+-- (the held record, the act context, pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite and the hand's food
+-- acts) and EatDrinks (sip, pour, the toast); the game's world is EatWorld's, with EatHeldModel's held model in the hand. Names: EatNames.
+-- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads).
 -- ModuleScript at ServerScriptService.DalbitFood.Eat. Mirror of studio/services/ServerScriptService/DalbitFood/Eat.luau
 -- in the project folder.
+local EatHold = require("./EatHold")
+local EatFood = require("./EatFood")
+local EatDrinks = require("./EatDrinks")
+local EatNames = require("./EatNames")
+local EatHand = require("./EatHand")
+local EatGrill = require("./EatGrill")
+local PourRules = require("./PourRules")
+-- the drinks' job kinds (the rest are the food's): which module a FoodBus.JobDone goes to
+local DRINK_JOBS: { [string]: boolean } = table.freeze({
+	[PourRules.JOB.WipeSpill] = true,
+	[PourRules.JOB.ReplaceWater] = true,
+})
+local function isDrinkJob(job: any): boolean
+	return type(job) == "table" and DRINK_JOBS[job.kind] == true
+end
+
+local ACT, RIG, MODULE, CONFIG, ARG = EatNames.ACT, EatNames.RIG, EatNames.MODULE, EatNames.CONFIG, EatNames.ARG
+local HELD = EatNames.HELD
+-- seconds a new character's Humanoid is waited for before its held item is left to CharacterRemoving alone
+local HUMANOID_WAIT = 10
+
+-- the API Eat.core returns: the acts of EatHold, EatFood, EatDrinks and EatHand (the hand's are there when Eat.core
+-- has deps.hand, as the live Eat always does), and eatHeld, the Hand remote's Eat
+export type Api = EatHold.HoldActs & EatFood.FoodActs & EatDrinks.DrinkActs & EatHand.HandActs & {
+	eatHeld: (char: EatHold.Diner) -> (boolean, string?),
+}
+
+-- Eat.core's optional parts: food, EatFood.deps' (the hand's food acts need them); hand, EatHand's rules (without
+-- them the API has no hand acts)
+export type Deps = { food: EatFood.Deps?, hand: EatHand.Rules? }
+
+-- the API's values (EatHold.Diner, EatHold.Entry): Instances, typed as any so the offline luau-analyze, which has no
+-- Roblox type definitions, reports only real problems
+-- the modules Eat.connect wires, by type (each found at run time where the server keeps it)
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
+type InteractT = typeof(require(game.ReplicatedStorage.DalbitFood.Interact))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
+type FoodModelsT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModels))
+type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
+type TableDetailT = typeof(require(game.ReplicatedStorage.DalbitFood.TableDetail))
+type FoodRecipesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodRecipes))
+type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type HandRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.HandRules))
+type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
+type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
+type Diner = any -- a character Model
+type Entry = any -- a TableItems entry
+
 local Eat = {}
 
 -- the functions the command-bar bridge may run
 Eat.CALLS = table.freeze({
-	pick = true, bite = true, sip = true, pour = true, toast = true, drop = true, heldOf = true, seatInfo = true,
-})
+	pick = true,
+	bite = true,
+	sip = true,
+	pour = true,
+	toast = true,
+	drop = true,
+	heldOf = true,
+	seatInfo = true,
+	pourBegin = true,
+	pourEnd = true,
+	swig = true,
+	douse = true,
+	stewWater = true,
+	-- the hand's food acts (EatFood, brief 31 B3)
+	eat = true,
+	feed = true,
+	dip = true,
+	wrap = true,
+	spoon = true,
+	stand = true,
+	scrapped = true,
+	stewStep = true,
+	jobDone = true,
+	-- the hand's pick, place, return and cut (EatHand, 6b3 C2)
+	handPick = true,
+	handPlace = true,
+	handReturn = true,
+	handCut = true,
+	eatHeld = true,
+} :: { [string]: boolean })
+
+-- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
+-- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd, Swig and Toast
+-- EatDrinks'; Eat (eatHeld: a sip of a held glass, else EatFood's eat), Feed, Dip and Wrap EatFood's. A target is an
+-- entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
+Eat.HAND = table.freeze({
+	Pick = EatHand.HAND.Pick,
+	Place = EatHand.HAND.Place,
+	Return = EatHand.HAND.Return,
+	Cut = EatHand.HAND.Cut,
+	PourBegin = { call = "pourBegin", args = { ARG.Target } },
+	PourEnd = { call = "pourEnd", args = {} },
+	Swig = { call = "swig", args = {} },
+	Eat = { call = "eatHeld", args = {} },
+	Feed = { call = "feed", args = { ARG.Diner } },
+	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
+	Wrap = { call = "wrap", args = { ARG.Entry } },
+	Toast = { call = "toast", args = {} },
+} :: { [string]: { call: string, args: { string } } })
 
 -- ---------------------------------------------------------------- the logic
 
--- world: now(); spawn(fn, ...) (task.spawn); alive(char); isPlayer(char); seatKey(char) -> GrillKey?; tableOf(model) -> GrillKey?; kindOf(model)
--- -> FoodKind | cfg.Piece | nil; holderOf(model) -> char?; distance(char, model); level(model); setLevel(model, level);
--- fill(model); setFill(model, f); item(model); recipeOf(model); hold(char, model) -> held model?; holdFood(char, source)
--- -> held model?; release(char, record); consume(model); setHeld(char, item?, kind?); setSipAt(char, t);
--- play(char, act); seats(key) -> { seat }; occupant(seat) -> char?; glassFor(key, char) -> model?;
--- bottleFor(key, char) -> model?; near(char, radius) -> { char }; seatInfo(seat) -> key?, { seat }
--- toast: a Toast runner ({ start(origin, members, opts), busy(model) })
-function Eat.core(world, cfg, Interact, toast)
-	local api = {}
-	local limiter = Interact.limiter(cfg.Gaps)
-	local held: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any -- [char] = { kind, item, recipe, model, source, bites }
-	local dishBites: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any -- [dish] = { level, n }: bites at its level
-	local listeners = {}
-
-	local function emit(char, act: string, item)
-		for _, fn in listeners do
-			world.spawn(fn, char, act, item)
-		end
-	end
-
-	local function facts(char, target)
-		local rec = held[char]
-		return {
-			alive = world.alive(char),
-			seatKey = world.seatKey(char),
-			held = rec and rec.kind,
-			fill = rec and rec.model and world.fill(rec.model),
-			targetKey = target and world.tableOf(target),
-			targetKind = target and world.kindOf(target),
-			targetHeld = target and world.holderOf(target) ~= nil,
-			distance = target and world.distance(char, target),
-			empty = target and world.level(target) == cfg.Levels[#cfg.Levels],
-		}
-	end
-
-	local function finish(char)
-		local rec = held[char]
-		held[char] = nil
-		if rec then
-			world.release(char, rec)
-		end
-		world.setHeld(char, nil, nil)
-	end
-
-	-- the act stands: Interact's check, then the rate limit (unless forced, as an NPC's toast pick-up), so only an act
-	-- that would stand spends the diner's gap
-	local function allowed(char, act: string, target, forced: boolean?): (boolean, string?)
-		local ok, why = Interact.check(act, facts(char, target), cfg)
-		if not ok then
-			return false, why
-		end
-		if not forced and not limiter.allow(char, act, world.now()) then
-			return false, "rate"
-		end
-		return true
-	end
-
-	local function gesture(char, act: string)
-		if not world.isPlayer(char) then
-			world.play(char, act)
-		end
-	end
-
-	local function pick(char, model, forced: boolean?): (boolean, string?)
-		local ok, why = allowed(char, "pick", model, forced)
-		if not ok then
-			return false, why
-		end
-		local kind = Interact.heldKindOf(world.kindOf(model), cfg.Piece)
-		local rec = { kind = kind, item = world.item(model), recipe = world.recipeOf(model), source = model, bites = 0 }
-		rec.model = if kind == "Food" then world.holdFood(char, model) else world.hold(char, model)
-		if not rec.model then
-			return false, "noHand"
-		end
-		held[char] = rec
-		world.setHeld(char, rec.item, kind)
-		emit(char, "pick", rec.item)
-		return true
-	end
-
-	function api.pick(char, model)
-		return pick(char, model, false)
-	end
-
-	function api.bite(char): (boolean, string?)
-		local ok, why = allowed(char, "bite", nil)
-		if not ok then
-			return false, why
-		end
-		local rec = held[char]
-		local source = rec.source
-		gesture(char, "bite")
-		world.setSipAt(char, world.now())
-		emit(char, "bite", rec.item)
-		local kind = source and source.Parent and world.kindOf(source)
-		if kind == cfg.Piece then
-			rec.bites += 1
-			if rec.bites >= cfg.Bites[cfg.Piece] then
-				world.consume(source)
-				finish(char)
+-- world: EatHold.HoldWorld, EatFood.FoodWorld, EatDrinks.DrinkWorld and EatHand.HandWorld's functions, one table;
+-- cfg: EatHold.Cfg; Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner); deps: Eat.Deps
+-- (the hand's food acts need deps.food, its pick, place, return and cut deps.hand). Each module types the part it reads.
+function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?): Api
+	local foodDeps = if deps ~= nil then deps.food else nil
+	local handRules = if deps ~= nil then deps.hand else nil
+	local ctx = EatHold.new(world, cfg, Interact)
+	local hold = EatHold.acts(ctx)
+	local food = EatFood.acts(ctx, world, foodDeps)
+	local drinks = EatDrinks.acts(ctx, world, toast)
+	local h: any = if handRules ~= nil then EatHand.acts(ctx, world, handRules) else {}
+	local api: any = {
+		handPick = h.handPick,
+		handPlace = h.handPlace,
+		handReturn = h.handReturn,
+		handCut = h.handCut,
+		utensilOf = h.utensilOf,
+		pick = hold.pick,
+		drop = hold.drop,
+		forget = hold.forget,
+		heldOf = hold.heldOf,
+		seatInfo = hold.seatInfo,
+		onAct = hold.onAct,
+		bite = food.bite,
+		sip = drinks.sip,
+		pour = drinks.pour,
+		toast = drinks.toast,
+		pourBegin = drinks.pourBegin,
+		pourEnd = drinks.pourEnd,
+		swig = drinks.swig,
+		douse = drinks.douse,
+		stewWater = drinks.stewWater,
+		setHooks = drinks.setHooks,
+		eat = food.eat,
+		feed = food.feed,
+		dip = food.dip,
+		wrap = food.wrap,
+		spoon = food.spoon,
+		stand = food.stand,
+		restore = food.restore,
+		scrapped = food.scrapped,
+		stewStep = food.stewStep,
+		-- the Hand remote's Eat: a held glass is a sip, anything else one bite of EatFood's eat (which refuses a drink)
+		eatHeld = function(char: EatHold.Diner): (boolean, string?)
+			if hold.heldOf(char) == HELD.Glass then
+				return drinks.sip(char)
 			end
-			return true
-		end
-		local perStep = kind and cfg.Bites[kind]
-		local levels = cfg.Levels
-		local level = perStep and world.level(source)
-		local index = level and table.find(levels, level)
-		if not index or index == #levels then
-			-- the dish is gone or was emptied by another diner: this was the last morsel
-			finish(char)
-			return true
-		end
-		local mine = dishBites[source]
-		if not mine or mine.level ~= level then
-			mine = { level = level, n = 0 }
-		end
-		mine.n += 1
-		local after = Interact.bite(levels, perStep, (index - 1) * perStep + mine.n)
-		if after ~= level then
-			world.setLevel(source, after)
-			mine = { level = after, n = 0 }
-		end
-		dishBites[source] = mine
-		if after == levels[#levels] then
-			finish(char)
-		end
-		return true
-	end
-
-	function api.sip(char): (boolean, string?)
-		local ok, why = allowed(char, "sip", nil)
-		if not ok then
-			return false, why
-		end
-		local rec = held[char]
-		world.setFill(rec.model, Interact.sip(world.fill(rec.model), Interact.sipsFor(rec.recipe, cfg)))
-		gesture(char, "sip")
-		world.setSipAt(char, world.now())
-		emit(char, "sip", rec.item)
-		return true
-	end
-
-	function api.pour(char, glass, bottle): (boolean, string?)
-		local rec = held[char]
-		local from = rec and rec.kind == "Bottle" and rec.model
-		local f
-		if from then
-			local ok, why = allowed(char, "pour", glass)
-			if not ok then
-				return false, why
+			return food.eat(char)
+		end,
+		-- FoodBus.JobDone: the drinks' jobs (ReplaceWater) and the food's (EmptyScrap, ClearPot)
+		jobDone = function(job: any): any
+			if isDrinkJob(job) then
+				return drinks.jobDone(job)
 			end
-		else
-			-- an NPC with a free hand pours from a bottle on its table without picking it up
-			if world.isPlayer(char) then
-				return false, "noBottle"
-			end
-			local key = world.seatKey(char) or world.tableOf(glass)
-			from = bottle or (key and world.bottleFor(key, char))
-			local fact = facts(char, glass)
-			fact.held, fact.fill = "Bottle", from and world.fill(from) or 0
-			local ok, why = Interact.check("pour", fact, cfg)
-			if not ok then
-				return false, why
-			end
-			if not limiter.allow(char, "pour", world.now()) then
-				return false, "rate"
-			end
-		end
-		f = Interact.pour(world.fill(from), cfg.PourShots)
-		if f == nil then
-			return false, "emptyBottle"
-		end
-		world.setFill(from, f)
-		world.setFill(glass, 1)
-		gesture(char, "pour")
-		emit(char, "pour", world.item(glass))
-		return true
-	end
-
-	function api.toast(char): (boolean, string?)
-		if toast.busy(char) then
-			return false, "busy"
-		end
-		local ok, why = allowed(char, "toast", nil)
-		if not ok then
-			return false, why
-		end
-		local key = world.seatKey(char)
-		local diners, seen = {}, {}
-		local function add(c, mayPick: boolean)
-			if seen[c] then
-				return
-			end
-			seen[c] = true
-			local rec = held[c]
-			local d = { model = c, held = rec and rec.kind, npc = not world.isPlayer(c) }
-			if mayPick and d.npc and d.held == nil and key then
-				d.glass = world.glassFor(key, c)
-			end
-			table.insert(diners, d)
-		end
-		add(char, false)
-		if key then
-			for _, seat in world.seats(key) do
-				local c = world.occupant(seat)
-				if c then
-					add(c, true)
-				end
-			end
-		else
-			for _, c in world.near(char, cfg.Reach) do
-				add(c, false)
-			end
-		end
-		local members, toPick = Interact.toastMembers(diners)
-		for _, d in toPick do
-			if not pick(d.model, d.glass, true) then
-				table.remove(members, table.find(members, d.model) :: number)
-			end
-		end
-		for i = #members, 1, -1 do
-			if members[i] ~= char and toast.busy(members[i]) then
-				table.remove(members, i)
-			end
-		end
-		toast.start(char, members, { key = key })
-		emit(char, "toast", held[char] and held[char].item)
-		return true
-	end
-
-	function api.drop(char): (boolean, string?)
-		local ok, why = allowed(char, "drop", nil)
-		if not ok then
-			return false, why
-		end
-		local item = held[char].item
-		finish(char)
-		emit(char, "drop", item)
-		return true
-	end
-
-	-- the character is going (death, respawn, leaving, an NPC removed): its item goes back, with no rate limit
-	function api.forget(char)
-		if held[char] then
-			finish(char)
-		end
-		limiter.forget(char)
-	end
-
-	function api.heldOf(char)
-		local rec = held[char]
-		return rec and rec.kind, rec and rec.item
-	end
-
-	function api.seatInfo(seat)
-		return world.seatInfo(seat)
-	end
-
-	function api.onAct(fn)
-		table.insert(listeners, fn)
-	end
-
-	return api
+			return food.jobDone(job)
+		end,
+	}
+	return api :: Api
 end
 
 -- ---------------------------------------------------------------- publishing Kit.Food.Eat to the clients
@@ -311,434 +224,99 @@ end
 -- The Configuration ReplicatedStorage.DalbitFood.<ConfigName> (replacing an old one): each number, string or boolean
 -- of Kit.Food.Eat an attribute; a table's scalar entries as <name>_<key>; the anims as Anim_<act> (Kit.Npc.Anim's ids;
 -- an id of 0 or none is left out, as the emotes'); Kit.Food.Grill as GrillJson.
-function Eat.publish(folder: Instance, Kit)
+function Eat.publish(folder: any, Kit: any): any
 	local HttpService = game:GetService("HttpService")
 	local V = Kit.Food.Eat
 	local old = folder:FindFirstChild(V.ConfigName)
-	if old then
+	if old ~= nil then
 		old:Destroy()
 	end
 	local config = Instance.new("Configuration")
 	config.Name = V.ConfigName
-	local function scalar(v)
+	local function scalar(v: any): boolean
 		local t = type(v)
 		return t == "number" or t == "string" or t == "boolean"
 	end
 	for name, value in V do
 		if scalar(value) then
 			config:SetAttribute(name, value)
-		elseif type(value) == "table" and name ~= "Anims" then
+		elseif type(value) == "table" and name ~= CONFIG.Anims then
 			for k, v in value do
 				if scalar(v) then
-					config:SetAttribute(name .. "_" .. k, v)
+					config:SetAttribute(name .. CONFIG.Separator .. k, v)
 				end
 			end
 		end
 	end
 	for act, key in V.Anims do
 		local id = Kit.Npc.Anim[key]
-		if id and id ~= 0 then
-			config:SetAttribute("Anim_" .. act, id)
+		if id ~= nil and id ~= 0 then
+			config:SetAttribute(CONFIG.AnimPrefix .. act, id)
 		end
 	end
-	config:SetAttribute("GrillJson", HttpService:JSONEncode(Kit.Food.Grill))
+	config:SetAttribute(CONFIG.GrillJson, HttpService:JSONEncode(Kit.Food.Grill))
 	config.Parent = folder
 	return config
 end
 
--- ---------------------------------------------------------------- the game's world
-
-local HELD_WELD, HELD_GRIP = "HeldWeld", "HeldGrip"
-
-local function weld(a: BasePart, b: BasePart, name: string)
-	local w = Instance.new("WeldConstraint")
-	w.Name = name
-	w.Part0, w.Part1 = a, b
-	w.Parent = b
-	return w
-end
-
-local function parts(model: Instance): { BasePart }
-	local out = {}
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			table.insert(out, d)
-		end
-	end
-	return out
-end
-
--- the largest part that is not a liquid or a foam (setFill resizes those): the held model's PrimaryPart
-local function largest(model: Model): BasePart?
-	local best, size = nil, -1
-	for _, p in parts(model) do
-		local v = p.Size.X * p.Size.Y * p.Size.Z
-		if p.Name ~= "Liquid" and p.Name ~= "Foam" and v > size then
-			best, size = p, v
-		end
-	end
-	return best
-end
-
--- m: the modules and values the world reads { V (Kit.Food.Eat), A (Kit.Food.Detail.Attr), Kit, Tables, FoodModels,
--- Grill, TableItems, TableDetail }
-local function robloxWorld(m)
-	local V, A, Kit, Tables, FoodModels, Grill, TableItems, TableDetail =
-		m.V, m.A, m.Kit, m.Tables, m.FoodModels, m.Grill, m.TableItems, m.TableDetail
-	local Players = game:GetService("Players")
-	local CollectionService = game:GetService("CollectionService")
-
-	local function root(char): BasePart?
-		return char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
-	end
-	local function humanoid(char): Humanoid?
-		return char and char:FindFirstChildOfClass("Humanoid")
-	end
-	local function foodFolder(name: string): Instance?
-		local f = workspace:FindFirstChild(V.WorkspaceFolder)
-		return f and f:FindFirstChild(name)
-	end
-	-- the table roots entries lie under: the delivered food's and the live setting's
-	local function roots(): { Instance }
-		local out = {}
-		for _, name in { V.TablesFolder, Kit.Food.Table.SettingsFolder } do
-			local f = foodFolder(name)
-			if f then
-				table.insert(out, f)
-			end
-		end
-		return out
-	end
-
-	local world = {}
-	world.copies = setmetatable({}, { __mode = "k" }) -- [entry] = its held copy (a Model under the holder)
-	world.holders = setmetatable({}, { __mode = "k" }) -- [entry] = the character holding it
-
-	function world.now()
-		return workspace:GetServerTimeNow()
-	end
-	world.spawn = task.spawn
-	function world.alive(char)
-		local h = humanoid(char)
-		return h ~= nil and h.Health > 0 and char.Parent ~= nil
-	end
-	function world.isPlayer(char)
-		return Players:GetPlayerFromCharacter(char) ~= nil
-	end
-	function world.seatKey(char)
-		local h = humanoid(char)
-		local seat = h and h.SeatPart
-		return seat and Tables.ofSeat(seat)
-	end
-	function world.holderOf(entry)
-		return if entry:GetAttribute(A.Held) == true then world.holders[entry] else nil
-	end
-	-- the grill an entry belongs to: its holder's table, or the <GrillKey> folder it lies in
-	function world.tableOf(entry)
-		local holder = world.holderOf(entry)
-		if holder then
-			return world.seatKey(holder)
-		end
-		local f = entry.Parent
-		if f and table.find(roots(), f.Parent) then
-			return f.Name
-		end
-		return nil
-	end
-	-- a Grill-encoded piece is a piece whatever else it carries: taken (Frozen), it is eaten; on the grill, the Grill
-	-- remote's
-	function world.kindOf(entry)
-		if entry:GetAttribute(Grill.ATTR.Id) ~= nil then
-			return if entry:GetAttribute(Grill.ATTR.Frozen) == true then V.Piece else nil
-		end
-		return entry:GetAttribute(A.FoodKind)
-	end
-	-- an entry's place: its holder's while held, else its Pivot
-	local function placeOf(entry): Vector3?
-		local holder = world.holderOf(entry)
-		if holder then
-			local r = root(holder)
-			return r and r.Position
-		end
-		local pivot = entry:GetAttribute(A.Pivot)
-		return if typeof(pivot) == "CFrame" then pivot.Position else nil
-	end
-	function world.distance(char, entry)
-		local r, at = root(char), placeOf(entry)
-		return r and at and (r.Position - at).Magnitude
-	end
-	function world.level(entry)
-		return entry:GetAttribute(A.Level)
-	end
-	function world.setLevel(entry, level)
-		TableItems.set(entry, { [A.Level] = level })
-	end
-	function world.fill(model)
-		return model:GetAttribute(A.Fill) or 1
-	end
-	-- the entry's Fill, shown on its held copy: the copy's liquid and foam are welded to its PrimaryPart, so they come
-	-- off for setFill to move them, and back on
-	function world.setFill(entry, f)
-		TableItems.set(entry, { [A.Fill] = f })
-		local copy = world.copies[entry]
-		if not copy then
-			return
-		end
-		local primary = copy.PrimaryPart
-		local loose = {}
-		for _, name in { "Liquid", "Foam" } do
-			local p = copy:FindFirstChild(name)
-			local w = p and p:FindFirstChild(HELD_WELD)
-			if w then
-				w:Destroy()
-				table.insert(loose, p)
-			end
-		end
-		FoodModels.setFill(copy, f)
-		for _, p in loose do
-			weld(primary, p, HELD_WELD)
-		end
-	end
-	function world.item(entry)
-		return entry:GetAttribute(A.FoodItem) or entry:GetAttribute(Grill.ATTR.Cut)
-	end
-	function world.recipeOf(entry)
-		return entry:GetAttribute(A.Recipe)
-	end
-
-	local function hand(char): BasePart?
-		return char:FindFirstChild(V.GripPart) or char:FindFirstChild(V.GripPartR6)
-	end
-
-	-- welds the model's parts to its PrimaryPart and that to the hand, unanchored and weightless
-	local function attach(char, model: Model, grip: BasePart, primary: BasePart)
-		for _, p in parts(model) do
-			if p ~= primary then
-				weld(primary, p, HELD_WELD)
-			end
-		end
-		weld(grip, primary, HELD_GRIP)
-		for _, p in parts(model) do
-			p.Anchored = false
-			p.Massless = true
-			p.CanCollide = false
-			p.CanTouch = false
-		end
-		model.Name = V.HeldName
-		model.Parent = char
-	end
-
-	-- a copy of the entry from its recipe's full, in the hand; the entry is Held
-	function world.hold(char, entry)
-		local grip = hand(char)
-		local def = grip and TableDetail.recipe(entry:GetAttribute(A.Recipe))
-		if not def then
-			return nil
-		end
-		local ok, copy = pcall(def.full, nil, TableItems.read(entry), entry)
-		local primary = ok and typeof(copy) == "Instance" and largest(copy)
-		if not primary then
-			if ok and typeof(copy) == "Instance" then
-				copy:Destroy()
-			end
-			return nil
-		end
-		-- the held part leads, and the model's pivot stays where it was on it (a part's PivotOffset)
-		local pivot = copy:GetPivot()
-		copy.PrimaryPart = primary
-		primary.PivotOffset = primary.CFrame:ToObjectSpace(pivot)
-		local height = copy:GetExtentsSize().Y
-		copy:PivotTo(grip.CFrame * CFrame.new(0, -height * V.GripDown, -V.GripOut))
-		copy:SetAttribute(A.TableKey, world.tableOf(entry))
-		copy:SetAttribute(A.ItemId, entry.Name)
-		attach(char, copy, grip, primary)
-		world.copies[entry], world.holders[entry] = copy, char
-		TableItems.set(entry, { [A.Held] = true })
-		return entry
-	end
-
-	-- the colour and material of the food a dish holds, for the morsel: a banchan's food, the stew, a taken piece's down
-	-- side as it was taken; the chopsticks' own for anything else
-	local function morselLook(source): (Enum.Material, Color3)
-		local C = V.Chopsticks
-		local food = nil
-		local kind = world.kindOf(source)
-		if kind == "Banchan" then
-			food = Kit.Finish.Banchan[source:GetAttribute(A.Food) or 1]
-		elseif kind == "Stew" then
-			food = Kit.Finish.Stew
-		elseif kind == V.Piece then
-			local piece = Grill.decode(source:GetAttributes())
-			local cutKind = piece and Kit.Food.Table.CutKind[piece.cls]
-			if piece and cutKind then
-				local stage, fraction = Grill.stage(piece, piece.down, piece.downAt, Kit.Food.Grill)
-				local color, material = FoodModels.tone(cutKind, stage, fraction, source:GetAttribute(A.MeatClass))
-				return Enum.Material[material], color
-			end
-		end
-		food = food or C.Finish
-		return food[1], food[2]
-	end
-
-	function world.holdFood(char, source)
-		local grip = hand(char)
-		if not grip then
-			return nil
-		end
-		local C, M = V.Chopsticks, V.Morsel
-		local m = Instance.new("Model")
-		local base = grip.CFrame * CFrame.new(0, 0, -V.GripOut)
-		local function part(name, size, at, material, color)
-			local p = Instance.new("Part")
-			p.Name = name
-			p.Size = size
-			p.CFrame = at
-			p.Material, p.Color = material, color
-			p.Anchored = true
-			p.Parent = m
-			return p
-		end
-		local stick
-		for i = -1, 1, 2 do
-			stick = part("Chopstick", Vector3.new(C.W, C.W, C.L), base * CFrame.new(i * C.Gap / 2, 0, -C.L / 2),
-				C.Finish[1], C.Finish[2])
-		end
-		local material, color = morselLook(source)
-		part("Morsel", Vector3.new(M.W, M.H, M.L), base * CFrame.new(0, 0, -C.L), material, color)
-		m.PrimaryPart = stick
-		attach(char, m, grip, stick)
-		return m
-	end
-
-	-- the item goes back: a held entry's copy goes and the entry shows on its table again (its Fill is already
-	-- written); the chopsticks just go (the food stays in the dish)
-	function world.release(char, rec)
-		local model = rec.model
-		if not model then
-			return
-		end
-		local copy = world.copies[model]
-		if copy then
-			world.copies[model], world.holders[model] = nil, nil
-			copy:Destroy()
-			TableItems.set(model, { [A.Held] = TableItems.NONE })
-			return
-		end
-		model:Destroy()
-	end
-	function world.consume(entry)
-		local copy = world.copies[entry]
-		if copy then
-			copy:Destroy()
-		end
-		world.copies[entry], world.holders[entry] = nil, nil
-		TableItems.remove(entry)
-	end
-	function world.setHeld(char, item, kind)
-		char:SetAttribute(V.HeldItemAttribute, item)
-		char:SetAttribute(V.HeldKindAttribute, kind)
-	end
-	function world.setSipAt(char, t)
-		char:SetAttribute(V.SipAtAttribute, t)
-	end
-	function world.play(char, act)
-		local id = Kit.Npc.Anim[V.Anims[act]]
-		if id and id ~= 0 then
-			world.gesture(char, id)
-		end
-	end
-	function world.seats(key)
-		return Tables.seatsOf(key) or {}
-	end
-	function world.occupant(seat)
-		local h = seat.Occupant
-		return h and h.Parent
-	end
-	-- the entries of a kind lying free on the table (the delivered food and the live setting's), within Reach of the
-	-- character; the best by `best` (default: the nearest)
-	local function nearest(key, char, kind: string, best: ((Instance) -> number)?)
-		local r = root(char)
-		if not r then
-			return nil
-		end
-		local pick, score = nil, math.huge
-		for _, rootFolder in roots() do
-			for _, entry in TableItems.entries(rootFolder:FindFirstChild(key)) do
-				local at = entry:GetAttribute(A.Pivot)
-				if entry:GetAttribute(A.FoodKind) == kind and entry:GetAttribute(A.Held) ~= true
-					and typeof(at) == "CFrame" then
-					local dist = (at.Position - r.Position).Magnitude
-					local s = if best then best(entry) else dist
-					if dist <= V.Reach and s < score then
-						pick, score = entry, s
-					end
-				end
-			end
-		end
-		return pick
-	end
-	function world.glassFor(key, char)
-		return nearest(key, char, "Glass")
-	end
-	function world.bottleFor(key, char)
-		return nearest(key, char, "Bottle", function(b)
-			return -world.fill(b)
-		end)
-	end
-	function world.near(char, radius)
-		local out = {}
-		local r = root(char)
-		if not r then
-			return out
-		end
-		local function consider(c)
-			local cr = root(c)
-			if cr and (cr.Position - r.Position).Magnitude <= radius then
-				table.insert(out, c)
-			end
-		end
-		for _, p in Players:GetPlayers() do
-			if p.Character then
-				consider(p.Character)
-			end
-		end
-		for _, npc in CollectionService:GetTagged(Kit.Npc.Tag) do
-			consider(npc)
-		end
-		return out
-	end
-	function world.seatInfo(seat)
-		local key = Tables.ofSeat(seat)
-		return key, key and Tables.seatsOf(key)
-	end
-	return world
-end
-
 -- ---------------------------------------------------------------- the game's wiring
 
-local live = nil
+local live: Api? = nil
+local hand: any = nil -- HandServer's, once connected
 
-function Eat.connect(remotes, Tables, Setting)
+-- the hand's food acts' wiring: the shared rules (EatFood.deps), FoodBus for their jobs (Food.server has waited for it)
+-- and their world (EatFoodWorld); the toast's raise pauses a player's IK hand. Returns the deps and FoodBus (nil, warned,
+-- where DalbitNpcs has none)
+local function foodWiring(here: any, shared: any, Kit: any, world: any, modules: any, runner: any, say: any): (any, any)
+	local FoodNames = require("./FoodNames")
+	local npcs = here.Parent:FindFirstChild(FoodNames.MODULE.Npcs) -- ServerScriptService.DalbitNpcs
+	local busModule = if npcs ~= nil then npcs:FindFirstChild(FoodNames.MODULE.FoodBus) else nil
+	local bus = if busModule ~= nil then require(busModule) :: FoodBusT else nil
+	if bus == nil then
+		say("Eat: no FoodBus: the scrap dish and the stew pot post no jobs")
+	end
+	-- the SHARED modules EatFood.deps loads, by its names
+	local loaded: { [string]: any } = {
+		[EatFood.SHARED.Hand] = modules.Hand,
+		[EatFood.SHARED.FoodModels] = modules.FoodModels,
+		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
+		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
+		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
+	}
+	local foodDeps = EatFood.deps(function(name: string): any
+		local m = loaded[name]
+		assert(m ~= nil, "Eat: EatFood.deps loads " .. name .. ", which Eat does not wire")
+		return m
+	end, Kit, bus, say)
+	local EatFoodWorld = require("./EatFoodWorld")
+	EatFoodWorld.install(world, modules, foodDeps)
+	runner.defaults.pause = world.pause
+	return foodDeps, bus
+end
+
+function Eat.connect(remotes: any, Tables: any, Setting: any): Api
+	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ServerStorage = game:GetService("ServerStorage")
-	local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+	local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 	local V = Kit.Food.Eat
 	local shared = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder) -- ReplicatedStorage.DalbitFood, Menu's
-	local Interact = require(shared:WaitForChild("Interact"))
-	local Grill = require(shared:WaitForChild("Grill"))
-	local FoodModels = require(shared:WaitForChild("FoodModels"))
-	local TableItems = require(shared:WaitForChild("TableItems"))
-	local TableDetail = require(shared:WaitForChild("TableDetail"))
-	local Toast = require(script.Parent:WaitForChild("Toast"))
+	local Interact = require(shared:WaitForChild(MODULE.Interact)) :: InteractT
+	local Grill = require(shared:WaitForChild(MODULE.Grill)) :: GrillT
+	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
+	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: TableItemsT
+	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: TableDetailT
+	local Toast = require("./Toast")
 	-- the held copies are built from the food's full recipes
-	require(shared:WaitForChild("FoodRecipes")).register(TableDetail)
+	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: FoodRecipesT
+	FoodRecipes.register(TableDetail)
 
 	Eat.publish(shared, Kit)
 	-- Act and ToastCue in the Remotes Folder, made here when the runtime has not (a table of remotes is used as given)
 	if typeof(remotes) == "Instance" then
 		for _, name in { V.RemoteAct, V.RemoteToastCue } do
-			if not remotes:FindFirstChild(name) then
+			if remotes:FindFirstChild(name) == nil then
 				local r = Instance.new("RemoteEvent")
 				r.Name = name
 				r.Parent = remotes
@@ -747,15 +325,16 @@ function Eat.connect(remotes, Tables, Setting)
 	end
 	local cfg = table.clone(V)
 	cfg.Levels = Kit.Food.Models.Levels
+	cfg.Pour = Kit.Food.Pour
 	-- ServerStorage.<ServerFolder>: the toast's done event (6c's) and, below, the command-bar bridge
 	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
-	if not serverFolder then
+	if serverFolder == nil then
 		serverFolder = Instance.new("Folder")
 		serverFolder.Name = V.ServerFolder
 		serverFolder.Parent = ServerStorage
 	end
 	local doneEvent = serverFolder:FindFirstChild(V.ToastEvent)
-	if not doneEvent then
+	if doneEvent == nil then
 		doneEvent = Instance.new("BindableEvent")
 		doneEvent.Name = V.ToastEvent
 		doneEvent.Parent = serverFolder
@@ -766,60 +345,149 @@ function Eat.connect(remotes, Tables, Setting)
 		lead = V.ToastLead,
 		settle = V.ToastSettle,
 	}, doneEvent)
-	local world = robloxWorld({ V = V, A = Kit.Food.Detail.Attr, Kit = Kit, Tables = Tables, FoodModels = FoodModels,
-		Grill = Grill, TableItems = TableItems, TableDetail = TableDetail })
+	local modules = {
+		V = V,
+		A = Kit.Food.Detail.Attr,
+		Kit = Kit,
+		Tables = Tables,
+		FoodModels = FoodModels,
+		Grill = Grill,
+		TableItems = TableItems,
+		TableDetail = TableDetail,
+	}
+	modules.Hand = require(shared:WaitForChild(MODULE.Hand)) :: HandT
+	local EatWorld = require("./EatWorld")
+	local EatHeldModel = require("./EatHeldModel")
+	local world = EatWorld.new(modules)
+	EatHeldModel.install(world, modules)
+	local EatDrinkWorld = require("./EatDrinkWorld")
+	EatDrinkWorld.install(
+		world,
+		{ A = modules.A, Kit = Kit, Tables = Tables, Grill = Grill, TableItems = TableItems, shared = shared },
+		serverFolder
+	)
 	world.gesture = Toast.gesture
+	local foodDeps, bus = foodWiring(here, shared, Kit, world, modules, runner, say)
+	-- the hand (6b3): its world, rules and remotes
+	local handModules = {
+		Hand = modules.Hand,
+		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
+		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
+	}
+	local EatHandWorld = require("./EatHandWorld")
+	EatHandWorld.install(world, {
+		V = V,
+		A = modules.A,
+		Kit = Kit,
+		Tables = Tables,
+		Grill = Grill,
+		TableItems = TableItems,
+		Hand = handModules.Hand,
+		Spots = handModules.Spots,
+	})
+	local KIND, RECIPE = EatNames.KIND, EatNames.RECIPE
+	local handRules: EatHand.Rules = {
+		Hand = handModules.Hand,
+		HandRules = handModules.HandRules,
+		Spots = handModules.Spots,
+		cfg = {
+			lift = {
+				Piece = V.Piece,
+				SpoonItems = Kit.Food.Hand.SpoonItems,
+				Kind = KIND,
+				Recipe = RECIPE,
+			},
+			snap = Kit.Food.Hand.SnapRadius,
+			sideClass = Kit.Food.Table.SideGrillClass,
+		},
+		grill = EatGrill.get,
+	}
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
-	local api = Eat.core(world, cfg, Interact, runner)
+	local api = Eat.core(world, cfg, Interact, runner, { food = foodDeps, hand = handRules })
 	live = api
+	-- FoodBus.JobDone (C6): a scrap dish emptied, a pot taken away; it lasts as long as the server
+	if bus ~= nil and bus.JobDone ~= nil then
+		bus.JobDone.Event:Connect(api.jobDone)
+	elseif bus ~= nil then
+		say("Eat: FoodBus has no JobDone: an emptied scrap dish and a cleared pot stay on the table")
+	end
 
 	-- a player's clicks: the act's name, and for pick and pour the entry it is on (its table's key and its id); the
 	-- rest is Interact's
-	local acts = {}
+	local acts: { [string]: boolean } = {}
 	for _, a in Interact.ACTS do
 		acts[a] = true
 	end
-	remotes[V.RemoteAct].OnServerEvent:Connect(function(player, act, key, id)
+	-- the acts by name, as the remote and the command-bar bridge name them: a lookup by a run-time name, which Api's
+	-- intersection type cannot index
+	local calls = api :: any
+	remotes[V.RemoteAct].OnServerEvent:Connect(function(player: any, act: unknown, key: unknown, id: unknown)
 		local char = player.Character
-		if not char or type(act) ~= "string" or not acts[act] then
+		if char == nil or type(act) ~= "string" or acts[act] ~= true then
 			return
 		end
-		if act == "pick" or act == "pour" then
-			local target = type(key) == "string" and type(id) == "string" and TableItems.find(key, id)
-			if not target then
+		if act == ACT.pick or act == ACT.pour then
+			local target = if type(key) == "string" and type(id) == "string" then TableItems.find(key, id) else nil
+			if target == nil then
 				return
 			end
-			api[act](char, target)
+			calls[act](char, target)
 		else
-			api[act](char)
+			calls[act](char)
 		end
 	end)
 
 	-- the held item goes back when the character does (death, respawn, leaving); an NPC's when its model leaves the
 	-- place (the NPC runtime may also call Eat.drop as a party leaves)
-	local function watch(player: Player)
-		player.CharacterRemoving:Connect(function(char)
-			api.forget(char)
-		end)
-		player.CharacterAdded:Connect(function(char)
-			local h = char:WaitForChild("Humanoid", 10)
-			if h then
-				(h :: Humanoid).Died:Once(function()
-					api.forget(char)
-				end)
+	-- standing up: held food goes back to its spot, a drink stays (api.stand); one connection per character, gone with it
+	local seated: { [any]: any } = {}
+	setmetatable(seated, { __mode = "k" })
+	local function watchSeat(char: Diner, h: any)
+		if seated[char] ~= nil then
+			return
+		end
+		seated[char] = h.Seated:Connect(function(active: boolean)
+			if not active then
+				api.stand(char)
 			end
 		end)
+	end
+	local function watch(player: any)
+		player.CharacterRemoving:Connect(function(char: Diner)
+			local c = seated[char]
+			if c ~= nil then
+				c:Disconnect()
+				seated[char] = nil
+			end
+			api.forget(char)
+			api.restore(char) -- a wrap in hand: its leaf and contents show on the plate again
+		end)
+		local function added(char: Diner)
+			local h = char:WaitForChild(RIG.Humanoid, HUMANOID_WAIT)
+			if h ~= nil then
+				h.Died:Once(function()
+					api.forget(char)
+					api.restore(char)
+				end)
+				watchSeat(char, h)
+			end
+		end
+		player.CharacterAdded:Connect(added)
+		if player.Character ~= nil then
+			world.spawn(added, player.Character)
+		end
 	end
 	Players.PlayerAdded:Connect(watch)
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end
-	local watched = setmetatable({}, { __mode = "k" })
+	local watched: { [any]: boolean } = {}
+	setmetatable(watched, { __mode = "k" })
 	api.onAct(function(char, act)
-		if act == "pick" and not world.isPlayer(char) and not watched[char] then
+		if act == ACT.pick and not world.isPlayer(char) and watched[char] ~= true then
 			watched[char] = true
 			char.AncestryChanged:Connect(function()
-				if not char.Parent then
+				if char.Parent == nil then
 					api.forget(char)
 				end
 			end)
@@ -828,47 +496,146 @@ function Eat.connect(remotes, Tables, Setting)
 
 	-- the command-bar bridge: a command-bar require is not the game's, so a Play run reaches the live Eat through it
 	local old = serverFolder:FindFirstChild(V.CallName)
-	if old then
+	if old ~= nil then
 		old:Destroy()
 	end
 	local bridge = Instance.new("BindableFunction")
 	bridge.Name = V.CallName
-	bridge.OnInvoke = function(name, ...)
+	bridge.OnInvoke = function(name: string, ...: any): ...any
 		assert(Eat.CALLS[name], "EatCall: no call " .. tostring(name))
-		return api[name](...)
+		return calls[name](...)
 	end
 	bridge.Parent = serverFolder
+
+	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
+	if typeof(remotes) == "Instance" then
+		local HandServer = require("./HandServer")
+		hand = HandServer.connect(remotes, api, {
+			Kit = Kit,
+			Tables = Tables,
+			Setting = Setting,
+			TableItems = TableItems,
+			Hand = handModules.Hand,
+			HandRules = handModules.HandRules,
+			Spots = handModules.Spots,
+			Interact = Interact,
+			rows = Eat.HAND,
+			seatKey = world.seatKey,
+		})
+	end
 	return api
 end
 
-local function connected()
-	assert(live, "Eat: not connected (the runtime calls Eat.connect)")
+-- fn(player, key) for each Remotes.Tablet request (C8: B4's FoodTablets opens the menu); false before connect
+function Eat.onTablet(fn: (player: any, key: string) -> ()): boolean
+	if hand == nil then
+		warn("Eat: onTablet before Eat.connect; the tablet's requests are not handled")
+		return false
+	end
+	hand.onTablet(fn)
+	return true
+end
+
+local function connected(): Api
+	assert(live ~= nil, "Eat: not connected (the runtime calls Eat.connect)")
 	return live
 end
 
-function Eat.pick(model, item)
+function Eat.pick(model: Diner, item: Entry): (boolean, string?)
 	return connected().pick(model, item)
 end
-function Eat.bite(model)
+function Eat.bite(model: Diner): (boolean, string?)
 	return connected().bite(model)
 end
-function Eat.sip(model)
+function Eat.sip(model: Diner): (boolean, string?)
 	return connected().sip(model)
 end
-function Eat.pour(fromModel, toGlass, bottle)
+function Eat.pour(fromModel: Diner, toGlass: Entry, bottle: Entry?): (boolean, string?)
 	return connected().pour(fromModel, toGlass, bottle)
 end
-function Eat.toast(model)
+function Eat.toast(model: Diner): (boolean, string?)
 	return connected().toast(model)
 end
-function Eat.drop(model)
+function Eat.drop(model: Diner): (boolean, string?)
 	return connected().drop(model)
 end
-function Eat.heldOf(model)
+function Eat.pourBegin(model: Diner, target: any): (boolean, string?)
+	return connected().pourBegin(model, target)
+end
+function Eat.pourEnd(model: Diner): (boolean, string?)
+	return connected().pourEnd(model)
+end
+function Eat.swig(model: Diner): (boolean, string?)
+	return connected().swig(model)
+end
+function Eat.douse(model: Diner, key: string?): (boolean, string?)
+	return connected().douse(model, key)
+end
+function Eat.stewWater(model: Diner, key: string?): (boolean, string?)
+	return connected().stewWater(model, key)
+end
+-- the drinks' hooks other owners wire (EatDrinks.Hooks: postJob, noteSpill, stewWater, and overrides of the rest)
+function Eat.drinkHooks(hooks: any)
+	connected().setHooks(hooks)
+end
+function Eat.handPick(model: Diner, key: string, id: string, pieceId: string?): (boolean, string?)
+	return connected().handPick(model, key, id, pieceId)
+end
+function Eat.handPlace(model: Diner, key: string, spotId: string, at: any?): (boolean, string?)
+	return connected().handPlace(model, key, spotId, at)
+end
+function Eat.handReturn(model: Diner): (boolean, string?)
+	return connected().handReturn(model)
+end
+function Eat.handCut(model: Diner, key: string, pieceId: string, at: number): (boolean, string?)
+	return connected().handCut(model, key, pieceId, at)
+end
+function Eat.utensilOf(model: Diner): string
+	return connected().utensilOf(model)
+end
+function Eat.heldOf(model: Diner): (string?, string?)
 	return connected().heldOf(model)
 end
-function Eat.onAct(fn)
+function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
 	return connected().onAct(fn)
+end
+-- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing
+-- up; after a place onto a Scrap spot, scrapped; the runtime's beat, stewStep; FoodBus.JobDone's job, jobDone
+function Eat.eat(model: Diner): (boolean, string?)
+	return connected().eat(model)
+end
+function Eat.feed(model: Diner, diner: Diner): (boolean, string?)
+	return connected().feed(model, diner)
+end
+function Eat.dip(model: Diner, key: string, spotId: string): (boolean, string?)
+	return connected().dip(model, key, spotId)
+end
+function Eat.wrap(model: Diner, leaf: Entry): (boolean, string?)
+	return connected().wrap(model, leaf)
+end
+function Eat.spoon(model: Diner, pot: Entry): (boolean, string?)
+	return connected().spoon(model, pot)
+end
+function Eat.stand(model: Diner): (boolean, string?)
+	return connected().stand(model)
+end
+function Eat.restore(model: Diner)
+	return connected().restore(model)
+end
+function Eat.scrapped(key: string, spotId: string): boolean
+	return connected().scrapped(key, spotId)
+end
+function Eat.stewStep(pot: Entry): boolean
+	return connected().stewStep(pot)
+end
+-- FoodBus.JobDone's payload (C6): a drinks job (PourRules.JOB: WipeSpill, ReplaceWater) gives EatDrinks' true or
+-- false; any other kind gives EatFood's count of entries removed (EmptyScrap, ClearPot)
+function Eat.jobDone(job: any): any
+	local api = connected()
+	if isDrinkJob(job) then
+		return api.jobDone(job :: EatDrinks.JobInfo)
+	end
+	return api.jobDone(job :: EatFood.Job)
 end
 
 return Eat
