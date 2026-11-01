@@ -82,7 +82,14 @@ function HandAim.new(): State
 	}
 end
 
-function HandAim.planeHit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): (boolean, number, number)
+function HandAim.planeHit(
+	ox: number,
+	oy: number,
+	oz: number,
+	dx: number,
+	dy: number,
+	dz: number
+): (boolean, number, number)
 	if dy == 0 then
 		return false, 0, 0
 	end

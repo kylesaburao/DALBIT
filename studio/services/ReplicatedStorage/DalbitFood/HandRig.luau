@@ -7,7 +7,8 @@
 --
 --   HandRig.new(character, chain, t) -> Rig?     chain HandArm.chain's; t Kit.Food.Hand
 --   rig:set(position: Vector3, lean: number)     the hand's target (world) and lean (0..1), each frame
---   rig:destroy()                                the IKControl and target go, the waist is put back
+--   rig:weight(w)                                the IK's weight 0..1 (a HandPause lets the animation have the arm)
+--   rig:destroy()                               the IKControl and target go, the waist is put back
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandRig. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandRig.luau.
 
 local HandArm = require(script.Parent.HandArm)
@@ -86,6 +87,14 @@ function HandRig.set(self: Rig, position: Vector3, lean: number)
 	if waist ~= nil and math.abs(lean - self.lean) >= LEAN_STEP then
 		self.lean = lean
 		waist.C0 = self.waistC0 * CFrame.Angles(-HandArm.leanAngle(lean, self.leanMax), 0, 0)
+	end
+end
+
+-- the IK's weight (HandArm.pauseWeight's: 0 while an animation has the arm)
+function HandRig.weight(self: Rig, w: number)
+	if self.ik.Weight ~= w then
+		self.ik.Weight = w
+		self.ik.Enabled = w > 0
 	end
 end
 
