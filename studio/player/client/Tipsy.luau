@@ -16,12 +16,15 @@
 --   - the quick window: a drink whose first event comes at most QuickWindow seconds after the previous drink's last
 --     event counts QuickFactor times, all its sips alike. Events sharing a `drink` id are sips of one drink (the factor
 --     is decided at its first and kept); an event with no id is a whole drink of its own (a swig from the bottle);
---   - DecayPeriod seconds without a counted event lower one level, and each drop starts the next period. A drop to
---     level L >= 1 leaves the shots DropMargin under level L + 1's threshold ("near the top of that level", the user),
---     so one more drink is straight back up; the drop to 0 clears the shots, so level n is sober exactly n periods
---     after the last counted drink (SPINNING in #Steps periods), and shots that never reached TIPSY clear after one;
+--   - at level 1 or above, DecayPeriod seconds without a counted event lower one level, and each drop starts the next
+--     period. A drop to level L >= 1 leaves the shots DropMargin under level L + 1's threshold ("near the top of that
+--     level", the user), so one more drink is straight back up; the drop to 0 clears the shots, so level n is sober
+--     exactly n periods after the last counted drink (SPINNING in #Steps periods);
+--   - at level 0, shots that never reached TIPSY clear after SettlePeriod seconds (longer than DecayPeriod) without a
+--     counted event, so paced drinks more than a DecayPeriod apart still build to TIPSY;
 --   - decay is applied lazily: settle(state, rules, now) brings the state to `now` however long it sat, and drink
---     settles to the event's time first. nextDrop says when the level next falls, for the tracker's timer.
+--     settles to the event's time first. nextDrop says when the level next falls (or level 0's shots clear), for the
+--     tracker's timer.
 --
 -- API:
 --   new() -> State                                       sober
@@ -34,10 +37,13 @@
 --                                                        drink }: the NPC side's way to build one as Eat does
 --   drink(state, rules, event) -> (level, counted)       settles to event.at, then adds; counted 0 = ignored
 --   settle(state, rules, now) -> level                   applies the decay due by `now`
---   nextDrop(state, rules, now) -> number?               the time of the next drop; nil once no shots are left
+--   nextDrop(state, rules, now) -> number?               the time of the next drop (a DecayPeriod after the clock),
+--                                                        or of level 0's shots clearing (a SettlePeriod after it);
+--                                                        nil once no shots are left
 --   decayProgress(rules, level, dropAt, now) -> number   the share of the current level's DecayPeriod still left
 --                                                        before dropAt (nextDrop's time): 1 just after a drink or a
---                                                        drop, 0 at the drop; 0 when sober or with no drop to come.
+--                                                        drop, 0 at the drop; 0 when sober (the settle shows no
+--                                                        ring) or with no drop to come.
 --                                                        The indicator's draining ring (TipsyClient on the client)
 --   feed(state, rules, event) -> (level, changed, counted)   drink, and whether the level differs from the one last
 --                                                        reported (state.level, which it updates): the tracker writes
@@ -83,6 +89,7 @@ export type Rules = {
 	QuickWindow: number,
 	QuickFactor: number,
 	DecayPeriod: number,
+	SettlePeriod: number,
 	DropMargin: number,
 	LevelAttribute: string,
 	DropAtAttribute: string,
@@ -153,12 +160,22 @@ function Tipsy.event(rules: Rules, kind: string, item: string, at: number, servi
 	return { kind = kind, shots = Tipsy.shotsFor(rules, item, servings), at = at, drink = drink }
 end
 
+-- seconds the shots hold at `level` before its next drop: a DecayPeriod at a reached level, the longer SettlePeriod
+-- for shots that never reached TIPSY
+local function periodAt(rules: Rules, level: number): number
+	return if level > 0 then rules.DecayPeriod else rules.SettlePeriod
+end
+
 function Tipsy.settle(state: State, rules: Rules, now: number): number
 	local clock = state.clock
-	while clock ~= nil and state.shots > 0 and now - clock >= rules.DecayPeriod do
+	while clock ~= nil and state.shots > 0 do
 		local level = Tipsy.levelOf(rules, state.shots)
+		local period = periodAt(rules, level)
+		if now - clock < period then
+			break
+		end
 		state.shots = if level > 1 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
-		clock += rules.DecayPeriod
+		clock += period
 	end
 	state.clock = if state.shots > 0 then clock else nil
 	return Tipsy.levelOf(rules, state.shots)
@@ -189,7 +206,7 @@ function Tipsy.nextDrop(state: State, rules: Rules, now: number): number?
 	if clock == nil then
 		return nil
 	end
-	return clock + rules.DecayPeriod
+	return clock + periodAt(rules, Tipsy.levelOf(rules, state.shots))
 end
 
 function Tipsy.decayProgress(rules: Rules, level: number, dropAt: number?, now: number): number

@@ -14,11 +14,11 @@ local Tipsy = require("../client/Tipsy")
 local MenuData = require("../../services/ReplicatedStorage/DalbitFood/MenuData")
 
 local R: Tipsy.Rules = Kit.Food.Tipsy
-local WINDOW, PERIOD = R.QuickWindow, R.DecayPeriod
+local WINDOW, PERIOD, SETTLE = R.QuickWindow, R.DecayPeriod, R.SettlePeriod
 local SLOW = WINDOW + 1 -- seconds between drinks outside the quick window
 -- seconds between the sips of one round: under a period, so the round holds the decay off, and sharing one drink id,
--- so every sip keeps the round's first factor (1 from sober). The way to add shots at face value: with QuickWindow at
--- DecayPeriod, separate drinks past the quick window come after a drop
+-- so every sip keeps the round's first factor (1 from sober). The way to add shots at face value from TIPSY up: with
+-- QuickWindow at DecayPeriod, separate drinks past the quick window come after a drop there
 local STEADY = PERIOD / 2
 local ROUND = "round" -- the drink id one round's sips share
 local KIND = "Glass" -- the held kind on an event (not read by Tipsy)
@@ -75,6 +75,7 @@ test("Kit.Food.Tipsy keeps the user's numbers", function()
 	eq(WINDOW, 30, "the quick window is 30 s")
 	eq(R.QuickFactor, 1.5, "a quick drink counts 1.5")
 	eq(PERIOD, 30, "a level wears off in 30 s")
+	eq(SETTLE, 90, "shots below TIPSY fade after about 90 s")
 	eq(R.DropMargin, 0.5, "a drop leaves the shots half a shot under the next level")
 	for item, shots in R.Shots do
 		if R.DropMargin >= shots then
@@ -227,29 +228,62 @@ test("decay: one level per DecayPeriod, the shots left near the top of the new l
 	eq(drink(s, "Soju", t + PERIOD + 1), 2, "one more shot: straight back to MERRY")
 end)
 
-test("the drop from TIPSY to sober clears the shots; shots that never reached TIPSY clear after a period", function()
+test("the drop from TIPSY to sober clears the shots after a period", function()
 	local s = Tipsy.new()
-	local t = shotsSteady(s, 3, 0)
+	local t = shotsSteady(s, Tipsy.threshold(R, 1), 0)
+	eq(Tipsy.nextDrop(s, R, t), t + PERIOD, "TIPSY drops a period on")
 	eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
 	near(s.shots, 0, "cleared")
 	eq(Tipsy.nextDrop(s, R, t + PERIOD), nil, "nothing left to drop")
-	local u = Tipsy.new()
-	local tu = shotsSteady(u, Tipsy.threshold(R, 1) - 1, 0)
-	eq(Tipsy.nextDrop(u, R, tu), tu + PERIOD, "a drop to come below TIPSY")
-	Tipsy.settle(u, R, tu + PERIOD)
-	near(u.shots, 0, "shots below TIPSY clear after a period")
-	eq(Tipsy.nextDrop(u, R, tu + PERIOD), nil, "sober again")
 end)
 
-test("with QuickWindow at DecayPeriod, a separate drink past the quick window comes after a drop", function()
-	eq(WINDOW >= PERIOD, true, "the quick window reaches the decay period")
-	local s = Tipsy.new()
-	local t = shotsSteady(s, Tipsy.threshold(R, 1), 0)
-	eq(Tipsy.settle(s, R, t), 1, "TIPSY")
-	local level, counted = drink(s, "Soju", t + SLOW)
-	near(counted, R.Shots.Soju, "past the window: not quick")
-	eq(level, Tipsy.levelOf(R, R.Shots.Soju), "TIPSY wore off first: one shot from sober")
+test("shots that never reached TIPSY clear at exactly SettlePeriod with no drinks, and not before", function()
+	local u = Tipsy.new()
+	local below = Tipsy.threshold(R, 1) - R.Shots.Soju
+	local tu = shotsSteady(u, below, 0)
+	eq(Tipsy.settle(u, R, tu), 0, "below TIPSY")
+	eq(Tipsy.nextDrop(u, R, tu), tu + SETTLE, "they settle a SettlePeriod on")
+	eq(Tipsy.settle(u, R, tu + PERIOD), 0, "still below TIPSY a period on")
+	near(u.shots, below, "a period does not clear them")
+	Tipsy.settle(u, R, tu + SETTLE - 0.001)
+	near(u.shots, below, "just before SettlePeriod: still there")
+	eq(Tipsy.nextDrop(u, R, tu + SETTLE - 0.001), tu + SETTLE, "the settle time holds")
+	local level, changed = Tipsy.tick(u, R, tu + SETTLE)
+	eq(level, 0, "sober")
+	eq(changed, false, "level 0 throughout: nothing to report")
+	near(u.shots, 0, "cleared at SettlePeriod")
+	eq(Tipsy.nextDrop(u, R, tu + SETTLE), nil, "nothing left to settle")
+	eq(u.clock, nil, "the clock stopped")
 end)
+
+test("one soju per DecayPeriod and a few seconds, past the quick window, reaches TIPSY on the third shot", function()
+	local gap = math.max(WINDOW, PERIOD) + 5
+	eq(gap > WINDOW, true, "past the quick window: each shot at face value")
+	eq(gap >= PERIOD, true, "a reached level would drop between shots")
+	eq(gap < SETTLE, true, "shots below TIPSY last from one to the next")
+	local s = Tipsy.new()
+	local want = Tipsy.threshold(R, 1) / R.Shots.Soju
+	for i = 1, want do
+		local level, counted = drink(s, "Soju", (i - 1) * gap)
+		near(counted, R.Shots.Soju, "shot " .. i .. " is not quick")
+		eq(level, if i < want then 0 else 1, "after shot " .. i)
+	end
+	eq(want, 3, "the third shot")
+end)
+
+test(
+	"from TIPSY, with QuickWindow at DecayPeriod, a separate drink past the quick window comes after a drop",
+	function()
+		eq(WINDOW >= PERIOD, true, "the quick window reaches the decay period")
+		local s = Tipsy.new()
+		local t = shotsSteady(s, Tipsy.threshold(R, 1), 0)
+		eq(Tipsy.settle(s, R, t), 1, "TIPSY")
+		local level, counted = drink(s, "Soju", t + SLOW)
+		near(counted, R.Shots.Soju, "past the window: not quick")
+		eq(level, Tipsy.levelOf(R, R.Shots.Soju), "TIPSY wore off first: one shot from sober")
+		eq(Tipsy.nextDrop(s, R, t + SLOW), t + SLOW + SETTLE, "that shot settles a SettlePeriod on")
+	end
+)
 
 test("reaching SPINNING and decaying all the way down, stepwise and in one late settle", function()
 	local s = Tipsy.new()
@@ -310,8 +344,9 @@ test("sips of one glass under a period apart hold the level; after the last, one
 	local at = 0
 	for i = 1, sips do
 		at = (i - 1) * gap
-		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", at, share, "glass"))
-		eq(Tipsy.nextDrop(s, R, at), at + PERIOD, "sip " .. i .. " restarts the period")
+		local level = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", at, share, "glass"))
+		local period = if level > 0 then PERIOD else SETTLE -- below TIPSY the sips settle
+		eq(Tipsy.nextDrop(s, R, at), at + period, "sip " .. i .. " restarts the period")
 	end
 	local top = Tipsy.maxLevel(R)
 	eq(s.level, top, "held at the top while the sips come")

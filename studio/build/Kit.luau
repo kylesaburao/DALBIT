@@ -11490,6 +11490,10 @@ Kit.Food.Tipsy = {
 	-- seconds without a counted drink that lower one level (the user: "one level wears off in 30 s"), so SPINNING is
 	-- sober #Steps periods after the last drink, in 2 minutes
 	DecayPeriod = 30,
+	-- seconds without a counted drink after which shots that never reached TIPSY (level 0) clear, longer than a
+	-- DecayPeriod so ordinary paced drinking still builds to TIPSY (the user: "drinks below TIPSY fade after about
+	-- 90 s"); asserted over DecayPeriod below
+	SettlePeriod = 90,
 	-- a drop to level L >= 1 leaves the shots this far under level L + 1's threshold ("near the top of that level",
 	-- the user), so one more drink is straight back up; under the smallest drink's Shots (asserted below). The drop to
 	-- sober clears the shots
@@ -11497,8 +11501,8 @@ Kit.Food.Tipsy = {
 	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
 	-- #Steps; the server tracker is its one writer
 	LevelAttribute = "TipsyLevel",
-	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level; absent with no drop
-	-- to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
+	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level (at level 0, when
+	-- shots below TIPSY settle to none); absent with no drop to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
 	DropAtAttribute = "TipsyDropAt",
 	-- the lowest level each effect shows at (the user's, brief 22 item 43)
 	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
@@ -11622,6 +11626,7 @@ end
 do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
+	assert(T.SettlePeriod > T.DecayPeriod, "Kit.Food.Tipsy.SettlePeriod: not over DecayPeriod")
 	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
 	assert(T.Fx.EdgeFrom >= 1 and T.Fx.EdgeFrom <= over, "Kit.Food.Tipsy.Fx.EdgeFrom: not a level")
 	for i = 1, over do
