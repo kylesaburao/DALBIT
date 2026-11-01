@@ -6,8 +6,9 @@
 --   EatHold.new(world, cfg, Interact) -> Ctx   the shared act context the other act modules (EatFood, EatDrinks) use:
 --       ctx.held[char] (the HeldRecord), ctx.hold(char, rec) (the record in hand, then each ctx.onHold hook: EatFood's
 --       sets the bites it gives), ctx.emit(char, act, item), ctx.facts(char, target) (Interact.check's facts),
---       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (the item goes back
---       and the character's attributes clear, its bites left too), ctx.gesture(char, act) (an NPC's gesture),
+--       ctx.allowed(char, act, target, forced?) (the check, then the rate limit), ctx.finish(char) (each ctx.onRelease
+--       hook, EatFood's keeps a half-eaten food's bites on its entry; then the item goes back and the character's
+--       attributes clear, its bites left too), ctx.gesture(char, act) (an NPC's gesture),
 --       ctx.limiter
 --   EatHold.pick(ctx, char, model, forced?) -> ok, why?   picks up a dish's food (HeldKind Food), a glass or a bottle;
 --       forced skips the rate limit (an NPC's pick-up for a toast)
@@ -41,6 +42,7 @@ export type HeldRecord = {
 	utensil: string?,
 	from: string?,
 	whole: boolean?,
+	laid: Entry?, -- the entry a Place laid off it (EatHand): where its bites left are kept
 	grill: { key: string, piece: any }?,
 	dipped: boolean?, -- C3's Dipped (EatFood's dip)
 	wrap: { string }?, -- C3's Wrap: the wrapped items' keys (EatFood's wrap)
@@ -119,6 +121,7 @@ export type Ctx = {
 	held: { [Diner]: HeldRecord },
 	listeners: { Listener },
 	onHold: { HoldHook },
+	onRelease: { HoldHook },
 	hold: (char: Diner, rec: HeldRecord) -> (),
 	emit: (char: Diner, act: string, item: string?) -> (),
 	facts: (char: Diner, target: Entry?) -> Facts,
@@ -144,6 +147,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 	local held: { [Diner]: HeldRecord } = setmetatable({}, { __mode = "k" }) :: any
 	local listeners: { Listener } = {}
 	local onHold: { HoldHook } = {}
+	local onRelease: { HoldHook } = {}
 	local limiter = Interact.limiter(cfg.Gaps)
 
 	-- the record in hand, then the hooks, at once (EatFood's sets the bites before the act is heard)
@@ -180,6 +184,9 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		local rec = held[char]
 		held[char] = nil
 		if rec ~= nil then
+			for _, fn in onRelease do
+				fn(char, rec)
+			end
 			world.release(char, rec)
 		end
 		world.setHeld(char, nil, nil)
@@ -220,6 +227,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 		held = held,
 		listeners = listeners,
 		onHold = onHold,
+		onRelease = onRelease,
 		hold = hold,
 		emit = emit,
 		facts = facts,

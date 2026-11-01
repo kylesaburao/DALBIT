@@ -14,9 +14,11 @@
 --                                      Gone), the target (gone: Gone; held by someone else: Missed), the spot (accepts the
 --                                      held kind and has room: Spot)
 --   HandRules.lift(target, cfg) -> Lift?        what picking an entry makes: the held kind, whether the entry lifts whole
---                                      (your rice bowl, a drink, a taken piece, a leaf on a plate) or one morsel,
---                                      spoonful, strip or side comes off it (the dish stays), and the utensil (C3: the
---                                      tool rest's scissors make Utensil Scissors with nothing held); nil: not pickable
+--                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
+--                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
+--                                      utensil (C3: the tool rest's scissors make Utensil Scissors with nothing held);
+--                                      carried: a whole entry held on its utensil (a laid morsel: it has no model of its
+--                                      own to hold); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
 --                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
 -- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
@@ -56,11 +58,11 @@ export type Target = {
 export type LiftCfg = {
 	Piece: string, -- Kit.Food.Eat.Piece
 	SpoonItems: { [string]: boolean }, -- Kit.Food.Hand.SpoonItems
-	Kind: { [string]: string }, -- the FoodKind values: Glass, Bottle, Meat, Banchan, Stew, Plate, Side, Rice
+	Kind: { [string]: string }, -- the FoodKind values: Glass, Bottle, Meat, Banchan, Stew, Plate, Side, Rice, Morsel
 	Recipe: { [string]: string }, -- the recipes: ToolRest, Basket, LettuceLeaf, WaterBottle
 }
 
-export type Lift = { kind: string?, whole: boolean, utensil: string }
+export type Lift = { kind: string?, whole: boolean, utensil: string, carried: boolean }
 
 export type GrillFacts = { side: boolean, needsCut: boolean, done: boolean }
 
@@ -130,11 +132,12 @@ function HandRules.check(act: string, f: Facts): (boolean, string?)
 	return true, nil
 end
 
-local function lift(kind: string?, whole: boolean, utensil: string?): Lift
+local function lift(kind: string?, whole: boolean, utensil: string?, carried: boolean?): Lift
 	return {
 		kind = kind,
 		whole = whole,
 		utensil = if utensil ~= nil then utensil else Hand.utensilFor((kind or I.Piece) :: Hand.ItemKind),
+		carried = carried == true,
 	}
 end
 
@@ -156,6 +159,8 @@ function HandRules.lift(t: Target, cfg: LiftCfg): Lift?
 		return lift(if recipe == RC.WaterBottle then I.Water else I.Bottle, true)
 	elseif fk == K.Rice then
 		return lift(I.Rice, true)
+	elseif fk == K.Morsel then
+		return lift(I.Morsel, true, nil, true)
 	elseif fk == K.Meat then
 		return lift(I.Strip, false)
 	elseif fk == K.Banchan then

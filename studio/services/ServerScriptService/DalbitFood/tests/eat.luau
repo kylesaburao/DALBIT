@@ -176,6 +176,12 @@ local function newWorld()
 	function world.heldLevel(m, level)
 		m.heldLevel = level
 	end
+	function world.keepBites(m, left)
+		m.attrs[Hand.ATTR.EntryBitesLeft] = left
+	end
+	function world.keptBites(m)
+		return m.attrs[Hand.ATTR.EntryBitesLeft]
+	end
 	function world.setDipped(c, on)
 		c.Dipped = if on then true else nil
 	end

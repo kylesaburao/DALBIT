@@ -13,7 +13,10 @@
 -- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
 -- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
 -- - feed: the same bite into another diner's mouth, at your table or within Kit.Food.Eat.Reach; it just happens.
--- - dip: the held piece or wrap touched to a Dip spot is Dipped (Hand.ATTR.Dipped) until it is eaten or goes back.
+-- - half-eaten: a food put back with bites left (Place, Return, drop, standing) keeps them on the entry it lands as
+--   (Hand.ATTR.EntryBitesLeft: a laid entry, or its own when held whole); the next pick resumes from them, trimmed.
+-- - dip: the held piece or wrap touched to a Dip spot is Dipped (Hand.ATTR.Dipped) until it is eaten or goes back
+--   (a drop, Return or Place clears it, and a wrap).
 -- - wrap: a leaf on a Plate spot clicked with an empty hand folds with what stands on that spot (FoodActRules
 --   .wrapContents) into a held Wrap (Hand.ATTR.Wrap, the contents' item keys); the leaf and its contents are hidden
 --   while held and show again if the wrap goes back without being eaten (restore).
@@ -57,6 +60,7 @@ type HeldRecord = {
 	bitesTotal: number?,
 	hand: string?,
 	whole: boolean?,
+	laid: Entry?,
 }
 
 -- the shared modules (ReplicatedStorage.DalbitFood), typed from their files
@@ -122,6 +126,8 @@ export type FoodWorld = {
 	setBitesLeft: (char: Diner, left: number?) -> (),
 	trimHeld: (char: Diner, scale: number) -> boolean,
 	heldLevel: (entry: Entry, level: string) -> (),
+	keepBites: (entry: Entry, left: number?) -> (),
+	keptBites: (entry: Entry) -> number?,
 	-- the hand's (EatFoodWorld's in the game)
 	apart: (a: Diner, b: Diner) -> number?,
 	atTable: (char: Diner, key: string) -> boolean,
@@ -620,6 +626,51 @@ local function jobAct(s: Shared): (job: Job) -> number
 	end
 end
 
+-- ---------------------------------------------------------------- the bites going into the hand and back
+
+-- whether a held food's bites live on its own entry: one held whole (a rice bowl, a leaf, a laid morsel) or a taken
+-- piece (a legacy hold's too); a wrap's leaf and a morsel off a dish keep none
+local function keepsOnSource(d: Deps, rec: HeldRecord, kind: string): boolean
+	return rec.whole == true or kind == d.Hand.ITEM.Piece
+end
+
+-- into the hand: its bites in all, resumed from what its entry kept (Hand.ATTR.EntryBitesLeft), shown on the holder
+-- and, half-eaten, on the held model
+local function holdBites(s: Shared, d: Deps, char: Diner, rec: HeldRecord)
+	local kind = s.kindOf(rec)
+	if kind == nil or d.Rules.FOOD[kind] ~= true then
+		return
+	end
+	local total = totalOf(d, rec, kind)
+	if rec.source ~= nil and keepsOnSource(d, rec, kind) then
+		rec.bites = d.Rules.takenFrom(total, s.world.keptBites(rec.source))
+	end
+	local left = total - rec.bites
+	s.world.setBitesLeft(char, left)
+	if left < total and d.Rules.VESSEL[kind] ~= true and not s.world.trimHeld(char, left / total) then
+		s.warnOnce(TRIM_WARNING, "a half-eaten " .. tostring(rec.item) .. " has no held model to show on")
+	end
+end
+
+-- back out of the hand: the bites left stay on the entry it lands as (a laid entry, or its own); an unbitten morsel
+-- laid off a dish takes its portion now (a bitten one took it on its first bite)
+local function releaseBites(s: Shared, d: Deps, rec: HeldRecord)
+	local kind = s.kindOf(rec)
+	local total = rec.bitesTotal
+	if kind == nil or total == nil or d.Rules.FOOD[kind] ~= true then
+		return
+	end
+	local laid, source = rec.laid, rec.source
+	local sourceLive = source ~= nil and source.Parent ~= nil
+	if laid ~= nil and rec.bites == 0 and rec.whole ~= true and sourceLive then
+		takePortion(s, d, source)
+	end
+	local target = if laid ~= nil then laid elseif keepsOnSource(d, rec, kind) then source else nil
+	if target ~= nil then
+		s.world.keepBites(target, d.Rules.keptAfter(total, rec.bites))
+	end
+end
+
 -- ---------------------------------------------------------------- the acts
 
 -- the shared state of one EatFood.acts: the rate limiter, the dish shares, the held extras, the job posting
@@ -710,19 +761,22 @@ end
 
 function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 	local s = shared(ctx, world, deps)
-	-- held food gets its bites as it goes into the hand (a drink none); without deps (a drinks-only core) nothing does
+	-- held food gets its bites as it goes into the hand and keeps what is left as it goes back (a drink neither);
+	-- without deps (a drinks-only core) nothing does
 	table.insert(ctx.onHold, function(char: Diner, rec: any)
-		if deps == nil then
-			return
-		end
-		local kind = s.kindOf(rec)
-		if kind ~= nil and deps.Rules.FOOD[kind] == true then
-			world.setBitesLeft(char, totalOf(deps, rec, kind))
+		if deps ~= nil then
+			holdBites(s, deps, char, rec)
 		end
 	end)
-	-- Eat's own put-backs (drop, a Return through the hold) end a wrap too: its leaf and contents show again
+	table.insert(ctx.onRelease, function(_char: Diner, rec: any)
+		if deps ~= nil then
+			releaseBites(s, deps, rec)
+		end
+	end)
+	-- the put-backs (drop, a Return, a Place) end a dip and a wrap: a wrap's leaf and contents show again
 	table.insert(ctx.listeners, function(char: Diner, act: string)
-		if deps ~= nil and (act == ACT.drop or act == deps.Hand.ACT.Return) and ctx.held[char] == nil then
+		local putBack = deps ~= nil and (act == ACT.drop or act == deps.Hand.ACT.Return or act == deps.Hand.ACT.Place)
+		if putBack and ctx.held[char] == nil then
 			world.setDipped(char, false)
 			world.setWrap(char, nil)
 			s.restore(char)

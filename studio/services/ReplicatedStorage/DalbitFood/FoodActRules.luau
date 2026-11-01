@@ -27,6 +27,10 @@
 --       left, whether the hand is then empty, a portion off the dish (the first bite of a morsel lifted off a shared
 --       dish), the whole entry gone (the last bite of a WHOLE or wholly held item), the share eaten a VESSEL shows, or
 --       the scale (left / total) the held food shows
+--   FoodActRules.keptAfter(total, taken) -> number?     the bites a half-eaten food put back keeps (Hand.ATTR
+--       .EntryBitesLeft): nil when none was taken or none is left
+--   FoodActRules.takenFrom(total, kept) -> number        the bites already taken of a food picked up with `kept` bites
+--       left (0 for a whole one, or a kept count out of range)
 --   FoodActRules.dishPortions(foodKind, portions) -> number?   the morsels a shared dish gives (portions.Dish)
 --   FoodActRules.levelFor(levels, eaten) -> level       the level a dish shows with that share (0..1) eaten: the last
 --       level only when all is gone
@@ -192,6 +196,18 @@ function FoodActRules.bitesFor(kind: ItemKind, bites: Bites): number
 		return n
 	end
 	return bites[FoodActRules.BITES.Default]
+end
+
+function FoodActRules.keptAfter(total: number, taken: number): number?
+	local left = total - taken
+	return if taken > 0 and left > 0 then left else nil
+end
+
+function FoodActRules.takenFrom(total: number, kept: number?): number
+	if kept == nil or not isCount(kept) or kept >= total then
+		return 0
+	end
+	return total - kept
 end
 
 function FoodActRules.biteStep(f: BiteFacts): BiteStep

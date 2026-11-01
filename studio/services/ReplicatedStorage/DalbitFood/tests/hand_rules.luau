@@ -38,6 +38,7 @@ local CFG: HandRules.LiftCfg = {
 		Stew = "Stew",
 		Plate = "Plate",
 		Side = "Side",
+		Morsel = "Morsel",
 		Rice = "Rice",
 	},
 	Recipe = { ToolRest = "ToolRest", Basket = "Basket", LettuceLeaf = "Leaf", WaterBottle = "WaterBottle" },
@@ -114,6 +115,17 @@ test("lift: whole only for drinks, the rice bowl, a taken piece and a leaf on a 
 	eq(whole(target("Banchan")), false, "a banchan dish stays")
 	eq(whole(target("Stew")), false, "the stew pot stays")
 	eq(whole(target("Meat")), false, "the platter stays")
+	eq(whole(target("Morsel", "Morsel")), true, "a morsel laid on a plate")
+end)
+
+test("lift: a morsel laid on a plate is carried whole on chopsticks; nothing else is carried", function()
+	local l = HandRules.lift(target("Morsel", "Morsel"), CFG) :: HandRules.Lift
+	eq(l.kind, I.Morsel)
+	eq(l.whole, true)
+	eq(l.carried, true)
+	eq(l.utensil, U.Chopsticks)
+	eq((HandRules.lift(target("Banchan"), CFG) :: HandRules.Lift).carried, false, "a morsel off a dish")
+	eq((HandRules.lift(target("Glass", "SojuGlass"), CFG) :: HandRules.Lift).carried, false, "a glass is held itself")
 end)
 
 test("lift: the utensil follows the item (the auto-swap): tongs, chopsticks, spoon, the glass itself", function()

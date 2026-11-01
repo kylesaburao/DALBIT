@@ -39,6 +39,7 @@ EatNames.KIND = table.freeze({
 	Plate = "Plate",
 	Side = "Side", -- FoodRules.KIND.Side
 	Rice = "Rice",
+	Morsel = "Morsel", -- a morsel laid on a plate (EatHandWorld.layEntry's FoodKind, its Hand.ITEM kind)
 })
 
 -- the recipes the hand reads (HandRules.lift's names) and lays (EatHandWorld: a lifted grill piece, and a leaf, morsel
