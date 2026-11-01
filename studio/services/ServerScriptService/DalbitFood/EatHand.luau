@@ -3,7 +3,8 @@
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
 -- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
 -- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
--- needs no act), and the scissors are a utensil held with nothing in hand. A lift goes into the hand through ctx.hold, so
+-- needs no act), and the scissors are a utensil held with nothing in hand. Before anything is lifted, the kind it
+-- would be passes ctx.mayHold (the tools' carry limit, brief 37: refused Hand.REASON.HandsFull at the most). A lift goes into the hand through ctx.hold, so
 -- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
 --     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref;
@@ -162,6 +163,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 			return false, R.Reach
 		end
 		local kind = HandRules.grillLift(gf)
+		local mayHold, refused = ctx.mayHold(char, kind)
+		if not mayHold then
+			return false, refused
+		end
 		local piece = g.lift(key, n, world.actor(char))
 		local entry = if piece ~= nil then world.mintPiece(char, key, piece) else nil
 		if entry == nil then
@@ -214,6 +219,10 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 			world.setHand(char, U.Scissors, nil)
 			ctx.emit(char, A.Pick, nil)
 			return true, nil
+		end
+		local mayHold, refused = ctx.mayHold(char, lift.kind)
+		if not mayHold then
+			return false, refused
 		end
 		local inHand
 		if lift.carried then

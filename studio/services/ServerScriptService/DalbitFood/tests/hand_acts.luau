@@ -34,6 +34,7 @@ end
 local A, R, I, U, K = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL, Spots.KIND
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3 },
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
@@ -672,13 +673,19 @@ test("return: a lifted glass shows where it stood, and an empty hand has nothing
 	eq(select(2, w.api.handReturn(me)), R.Gone)
 end)
 
-test("Eat.HAND names a row for every Hand.ACT, each argument shape a known one", function()
+test("Eat.HAND names a row for every Hand.ACT but Eat and Feed (brief 37's tools), each argument shape a known one", function()
 	local shapes = {}
 	for _, s in require("../EatNames").ARG do
 		shapes[s] = true
 	end
+	-- a bite or sip is a tool's Use (Remotes.Tools), and feeding is gone (answers 7, 8)
+	local retired = { [A.Eat] = true, [A.Feed] = true }
 	for _, act in A do
 		local row = Eat.HAND[act]
+		if retired[act] then
+			assert(row == nil, act .. " has a row")
+			continue
+		end
 		assert(row ~= nil, "no row for " .. act)
 		for _, s in row.args do
 			assert(shapes[s], act .. ": unknown shape " .. s)

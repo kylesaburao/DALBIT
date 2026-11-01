@@ -462,7 +462,8 @@ end
 -- ---------------------------------------------------------------- the grants
 
 -- MEAL (decision 18), on builder2's MealComplete: ev = { id = mealId, seat = the seat's key, bites = n, start = the
--- sitting's start (s) }. It ends the sitting at that seat for toasts too (toast's `sitting`). A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
+-- sitting's start (s), left = when the player left the seat (s; a meal kept for its carried tools completes later,
+-- brief 37 answer 80) }. The sitting ended at `left`, or at `now` when it is missing, not a number or after now. It ends the sitting at that seat for toasts too (toast's `sitting`). A sitting that starts AwaySeconds or more after the last one at that seat ended is a new
 -- seating; one MEAL per seating, at MinBites bites or more. Every sitting is remembered, granted or not.
 function ProfileRules.meal(session, ev, now: number, R)
 	if type(ev) ~= "table" or type(ev.id) ~= "string" or type(ev.seat) ~= "string" then
@@ -478,7 +479,8 @@ function ProfileRules.meal(session, ev, now: number, R)
 	local prev = seats[ev.seat]
 	local start = if type(ev.start) == "number" then ev.start else now
 	local granted = prev ~= nil and start - prev.left < R.meal.AwaySeconds and prev.granted
-	local sitting = { left = now, granted = granted }
+	local left = if type(ev.left) == "number" and ev.left <= now then ev.left else now
+	local sitting = { left = left, granted = granted }
 	seats[ev.seat] = sitting
 	if (count(ev.bites) or 0) < R.meal.MinBites then
 		return false, "bites"

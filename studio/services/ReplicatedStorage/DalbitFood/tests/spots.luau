@@ -29,7 +29,14 @@ local function pt(x: number, z: number): Spots.Point
 	return { x = x, z = z }
 end
 
-local function spot(id: string, kind: Spots.Kind, x: number, z: number, capacity: number, size: Spots.Point?): Spots.Spot
+local function spot(
+	id: string,
+	kind: Spots.Kind,
+	x: number,
+	z: number,
+	capacity: number,
+	size: Spots.Point?
+): Spots.Spot
 	return { id = id, kind = kind, centre = pt(x, z), size = size or pt(1, 1), capacity = capacity }
 end
 
@@ -93,6 +100,17 @@ test("hand names: utensils, drinks and refs", function()
 	eq((Hand.unref("nokey")), nil, "not a ref")
 	eq((Hand.unref("/x")), nil, "no key")
 end)
+
+test(
+	"raise: a point landing stands on a plate's well and the scrap dish's floor, else on the Pivot (brief 37 T9)",
+	function()
+		local heights = { well = 0.07, scrap = 0.05 }
+		eq(Spots.raise(Spots.KIND.Plate, heights), heights.well, "plate")
+		eq(Spots.raise(Spots.KIND.Scrap, heights), heights.scrap, "scrap")
+		eq(Spots.raise(Spots.KIND.Drink, heights), nil, "drink")
+		eq(Spots.raise(Spots.KIND.Grill, heights), nil, "grill")
+	end
+)
 
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then

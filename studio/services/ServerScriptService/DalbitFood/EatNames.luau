@@ -79,6 +79,7 @@ EatNames.WHY = table.freeze({
 	emptyBottle = "emptyBottle",
 	emptyGlass = "emptyGlass", -- Interact.check's sip refusal for a glass with nothing in it (HandServer tells the player)
 	busy = "busy",
+	far = "far", -- Interact.check's out-of-reach refusal, the drinks' mix's too
 })
 
 EatNames.PART = table.freeze({
@@ -112,7 +113,12 @@ EatNames.MODULE = table.freeze({
 	HandTarget = "HandTarget",
 	Spots = "Spots",
 	HandServer = "HandServer",
+	MenuData = "MenuData",
+	ToolRules = "ToolRules",
+	ToolNames = "ToolNames",
+	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
+	DropRules = "DropRules",
 })
 
 EatNames.CONFIG = table.freeze({
