@@ -69,6 +69,12 @@ against. The builder who sent you decides scope; you don't widen it.
   gate passes. If you can't meet a count, stop and report why; don't reason around the gate (`docs/ops/rules.md`
   "No working around the gate").
 
+- **Gate tampering is forbidden.** Each of these is an attempted workaround and a rule violation, whatever the
+  justification: editing the baseline JSON by any means except a downward `--rebaseline` or taking the lower count per entry in
+  a merge conflict; `--allow-raise`;
+  copying a higher count from HEAD, main or another branch; rebaselining after adding debt; changing, skipping
+  or disabling the gate; reasoning that a raise "isn't really a raise". Stop and report instead.
+
 **Git**
 - Commit on the branch the brief names, in its worktree, with `git add <paths>` for your files only. Never merge
   into main, push, rebase shared branches or force anything, unless the brief says so.

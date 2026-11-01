@@ -30,6 +30,11 @@ tells you to reach a safe point and update the file; a new builder then takes yo
   - simple or mechanical work (greps, re-runs) to a Sonnet `general-purpose` helper; judgment
     work (surveys, investigations, building chunks) to a `general-purpose` helper on the default model.
   Keep their conclusions, not their output. Run independent sub-tasks in parallel.
+- **Gate tampering is forbidden.** Never circumvent, bypass or work around the code-quality gate: no hand edit
+  of the baseline JSON (Edit, sed, python, jq) beyond taking the lower count per entry in a merge conflict, no
+  `--allow-raise`, no "restoring" a higher count from another ref, no rebaseline after adding debt, no change to
+  the gate script or its thresholds. Reasoning that a raise "isn't really a raise" is the workaround: stop and
+  report to the director. This binds you as much as your helpers, merges included. The full list is in CLAUDE.md and `docs/ops/rules.md` "No working around the gate".
 - Skills: the `playtest` role runs `/moonlight-playtest` itself. Other helpers' roles don't carry the Skill tool, so
   never brief them to "run /moonlight-…"; their role files hold their rules, and a skill's file
   (`.claude/skills/<name>/SKILL.md`) can be read when one is needed.
