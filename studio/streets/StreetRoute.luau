@@ -1,3 +1,4 @@
+--!strict
 -- The pedestrians' routes and their walk along them (phase 5o, the ground pedestrians). Pure Luau over DistrictPlan
 -- (studio/context/district_plan.py, read as it is; nothing copied into Kit), so the offline tests drive it.
 --
@@ -56,9 +57,34 @@
 --
 -- cfg: CrossLevel (the level crossings are on), WalkPhase (the signal phase walkers cross in).
 -- Mirror of studio/streets/StreetRoute.luau in the project folder.
-local StreetSignal = require(if script then script.Parent.StreetSignal else "./StreetSignal")
+-- the signal rule: by instance in the place, by path in the offline tests
+local folder: any = if script ~= nil then script.Parent else nil
+local StreetSignal = require(if folder ~= nil then folder.StreetSignal else "./StreetSignal") :: any
 
 local StreetRoute = {}
+
+-- a plan rect { x0, y0, x1, y1 }
+export type Rect = { number }
+-- a route's plan point as DistrictPlan.WALK writes it: { x, y, level } (level a LEVELS key)
+export type PlanPoint = { any }
+-- the slice of DistrictPlan these functions read (studio/context/district_plan.py writes the whole)
+export type Plan = {
+	GROUND_Z: number,
+	LEVELS: { [string]: number },
+	STREETS: { { rect: Rect } },
+	NODES: { { signal: boolean?, crosswalks: { { rect: Rect } }? } },
+	PLAZAS: { [string]: { number } },
+	WALK: { routes: { { name: string, pts: { PlanPoint }, free: { number } } } },
+}
+-- the street's values these functions read (Kit.Streets' CrossLevel and WalkPhase, Kit.Npc's AgentRadius and
+-- StandRoom; each function names the ones it reads)
+export type Cfg = { CrossLevel: string, WalkPhase: string, [string]: any }
+export type DirectCfg = { AgentRadius: number, StandRoom: number, [string]: any }
+-- the signal schedule advance passes to StreetSignal.waitFor: StreetSignal.Signals' shape, written here because a
+-- require that works both in the place and offline is untyped
+export type Signals = { cycle: number, phases: { { name: string, green: number, amber: number, allred: number } } }
+-- a body's lane at a crossing: the crossing's key, the lane's index and its offset (studs to the right)
+export type Lane = { key: string, i: number, off: number }
 
 export type Leg = {
 	a: { number },
@@ -78,7 +104,7 @@ local function inside(r: { number }, x: number, y: number): boolean
 end
 
 -- the crosswalk rect a leg crosses on, or nil when it is no crossing
-local function crosswalkOf(plan, a, b, cfg): { number }?
+local function crosswalkOf(plan: Plan, a: PlanPoint, b: PlanPoint, cfg: Cfg): Rect?
 	if a[3] ~= cfg.CrossLevel or b[3] ~= cfg.CrossLevel then
 		return nil
 	end
@@ -94,7 +120,7 @@ local function crosswalkOf(plan, a, b, cfg): { number }?
 		return nil
 	end
 	for _, node in plan.NODES do
-		if node.signal then
+		if node.signal == true and node.crosswalks ~= nil then
 			for _, cw in node.crosswalks do
 				if inside(cw.rect, mx, my) then
 					return cw.rect
@@ -105,10 +131,10 @@ local function crosswalkOf(plan, a, b, cfg): { number }?
 	return nil
 end
 
-function StreetRoute.build(plan, cfg): { Route }
-	local out = {}
+function StreetRoute.build(plan: Plan, cfg: Cfg): { Route }
+	local out: { Route } = {}
 	for _, r in plan.WALK.routes do
-		local pts, legs, length = r.pts, {}, 0
+		local pts, legs, length = r.pts, {} :: { Leg }, 0
 		for i, a in pts do
 			local b = pts[i % #pts + 1]
 			local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
@@ -130,7 +156,7 @@ function StreetRoute.build(plan, cfg): { Route }
 	return out
 end
 
-function StreetRoute.direct(leg: Leg, cfg): boolean
+function StreetRoute.direct(leg: Leg, cfg: DirectCfg): boolean
 	return leg.free >= 2 * (cfg.AgentRadius + cfg.StandRoom)
 end
 
@@ -147,14 +173,14 @@ local function located(route: Route, index: number, d: number): Walker
 end
 
 function StreetRoute.spread(route: Route, n: number, index: number): { Walker }
-	local out = {}
+	local out: { Walker } = {}
 	for k = 1, n do
 		out[k] = located(route, index, (k - 1) / n * route.length)
 	end
 	return out
 end
 
-function StreetRoute.advance(route: Route, w: Walker, t: number, dt: number, signals, cfg, speed: number)
+function StreetRoute.advance(route: Route, w: Walker, t: number, dt: number, signals: Signals, cfg: Cfg, speed: number)
 	while dt > 0 do
 		local leg = route.legs[w.leg]
 		if w.s <= 0 and leg.crossing then
@@ -183,8 +209,11 @@ end
 function StreetRoute.at(route: Route, w: Walker): { number }
 	local leg = route.legs[w.leg]
 	local f = w.s / leg.len
-	return { leg.a[1] + (leg.b[1] - leg.a[1]) * f, leg.a[2] + (leg.b[2] - leg.a[2]) * f,
-		leg.a[3] + (leg.b[3] - leg.a[3]) * f }
+	return {
+		leg.a[1] + (leg.b[1] - leg.a[1]) * f,
+		leg.a[2] + (leg.b[2] - leg.a[2]) * f,
+		leg.a[3] + (leg.b[3] - leg.a[3]) * f,
+	}
 end
 
 -- the unit vector to the right of leg's way, in plan x and y
@@ -195,7 +224,7 @@ end
 
 function StreetRoute.lanes(leg: Leg, step: number, margin: number): { number }
 	local r = leg.crosswalk
-	if not r then
+	if r == nil then
 		return { 0 }
 	end
 	local rx, ry = rightOf(leg)
@@ -210,7 +239,7 @@ function StreetRoute.lanes(leg: Leg, step: number, margin: number): { number }
 	end
 	local n = math.floor(room / step + 1e-9) + 1
 	local first = (lo + hi) / 2 + (n - 1) * step / 2
-	local out = {}
+	local out: { number } = {}
 	for k = 1, n do
 		out[k] = first - (k - 1) * step
 	end
@@ -234,13 +263,13 @@ end
 -- the lane index of a body set back on a crossing's centre line (giveUp): held by no other body, offset 0
 StreetRoute.CENTRE = 0
 
-function StreetRoute.giveUp(route: Route, w: Walker, d: number, key: string?): ({ number }, any)
+function StreetRoute.giveUp(route: Route, w: Walker, d: number, key: string?): ({ number }, Lane?)
 	local at = StreetRoute.at(route, { route = w.route, leg = w.leg, s = d })
-	return at, if key then { key = key, i = StreetRoute.CENTRE, off = 0 } else nil
+	return at, if key ~= nil then { key = key, i = StreetRoute.CENTRE, off = 0 } else nil
 end
 
 function StreetRoute.stops(leg: Leg, s: number, step: number): { number }
-	local out = {}
+	local out: { number } = {}
 	local d = s + step
 	while d < leg.len do
 		table.insert(out, d)
@@ -254,21 +283,23 @@ end
 local NONE = false
 
 -- pieces: route -> leg -> piece -> value (NONE for nil)
-local function pieceRow(pieces, w: Walker)
+export type Pieces = { [number]: { [number]: { [any]: any } } }
+
+local function pieceRow(pieces: Pieces, w: Walker): { [any]: any }
 	local legs = pieces[w.route]
-	if not legs then
+	if legs == nil then
 		legs = {}
 		pieces[w.route] = legs
 	end
 	local row = legs[w.leg]
-	if not row then
+	if row == nil then
 		row = {}
 		legs[w.leg] = row
 	end
 	return row
 end
 
-function StreetRoute.kept(pieces, w: Walker, k: any, find: () -> any): any
+function StreetRoute.kept(pieces: Pieces, w: Walker, k: any, find: () -> any): any
 	local row = pieceRow(pieces, w)
 	local v = row[k]
 	if v == nil then
@@ -279,11 +310,11 @@ function StreetRoute.kept(pieces, w: Walker, k: any, find: () -> any): any
 	return if v == NONE then nil else v
 end
 
-function StreetRoute.forget(pieces, w: Walker, k: any)
+function StreetRoute.forget(pieces: Pieces, w: Walker, k: any)
 	pieceRow(pieces, w)[k] = nil
 end
 
-function StreetRoute.exit(plan, cfg): ({ number }, number)
+function StreetRoute.exit(plan: Plan, cfg: Cfg): ({ number }, number)
 	local hall, doors = plan.PLAZAS.lobby_hall, plan.PLAZAS.lobby_doors
 	-- the hall's front is its south side (its lowest y), facing the stone plaza
 	local door = { (doors[1] + doors[2]) / 2, hall[2], plan.LEVELS[cfg.CrossLevel] }
@@ -298,7 +329,7 @@ function StreetRoute.exit(plan, cfg): ({ number }, number)
 	return door, best
 end
 
-function StreetRoute.world(plan, p: { number }): (number, number, number)
+function StreetRoute.world(plan: Plan, p: { number }): (number, number, number)
 	return p[1], plan.GROUND_Z + p[3], -p[2]
 end
 

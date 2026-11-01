@@ -1,3 +1,4 @@
+--!strict
 -- The district's signal timing for walkers (phase 5o, the ground pedestrians). Pure Luau over DistrictPlan.SIGNALS
 -- (studio/context/district_plan.py: one cycle for every signalised node, offsets 0, phases in order from 0), so the
 -- offline tests drive it. Time is the server's clock (workspace:GetServerTimeNow()), taken mod the cycle.
@@ -13,10 +14,14 @@
 -- Mirror of studio/streets/StreetSignal.luau in the project folder.
 local StreetSignal = {}
 
+-- a signal phase and the schedule (DistrictPlan.SIGNALS' shape): phases in order from 0, each green, amber, all-red
+export type Phase = { name: string, green: number, amber: number, allred: number }
+export type Signals = { cycle: number, phases: { Phase } }
+
 -- a time this close to a phase's start counts as its start (the cycle's float remainder)
 local EPS = 1e-6
 
-function StreetSignal.window(signals, name: string): (number, number, number, number)
+function StreetSignal.window(signals: Signals, name: string): (number, number, number, number)
 	local t = 0
 	for _, p in signals.phases do
 		if p.name == name then
@@ -28,7 +33,7 @@ function StreetSignal.window(signals, name: string): (number, number, number, nu
 end
 
 -- seconds from the start of name's phase in the current cycle to t, in [0, cycle)
-local function since(signals, name: string, t: number): number
+local function since(signals: Signals, name: string, t: number): number
 	local start = StreetSignal.window(signals, name)
 	local d = (t - start) % signals.cycle
 	if signals.cycle - d < EPS then
@@ -37,12 +42,12 @@ local function since(signals, name: string, t: number): number
 	return d
 end
 
-function StreetSignal.walkLeft(signals, name: string, t: number): number
+function StreetSignal.walkLeft(signals: Signals, name: string, t: number): number
 	local start, _, amberEnd = StreetSignal.window(signals, name)
 	return math.max(0, (amberEnd - start) - since(signals, name, t))
 end
 
-function StreetSignal.waitFor(signals, name: string, t: number, length: number, speed: number): number
+function StreetSignal.waitFor(signals: Signals, name: string, t: number, length: number, speed: number): number
 	if StreetSignal.walkLeft(signals, name, t) >= length / speed then
 		return 0
 	end

@@ -1,3 +1,4 @@
+--!strict
 -- The zone playlists (phase 5d, README section 14), on the server: for each zone in Kit.Sound.Playlists, its music
 -- player in Workspace.Dalbit.Building.Sound.Sound_<zone> (the AudioPlayer named by the list's first key) plays the
 -- tracks of its list in force (from the start its Kit.Sound.Rotation list) in turn, one at a time, so the emitters it
@@ -39,7 +40,9 @@
 -- player's TimePosition, NextStart and the next track's preload from the new start, as a resume does; while paused,
 -- PausedAt moves there instead (a Studio and staff test hook: Sound's watch on Kit.Sound.Staff.SeekAttribute).
 -- Clients take it as a jump: MusicSync re-seeks, ClubCues skips the cues passed, DjGear plans from the new start. A call for a zone not yet
--- started, or with no playlist, does nothing and returns nil.
+-- started, or with no playlist, does nothing and returns nil; a skip, pick, pause, resume, seek or setList that does
+-- nothing (no such zone, no such asset, nothing playing to pause, seek or resume, an empty list) warns once per zone
+-- and reason.
 -- For the STAFF panel (which can't rely on the players, as they stream), ReplicatedStorage.SoundSync carries each
 -- zone's Track_<zone> (the key playing), Paused_<zone> (true while paused) and List_<zone> (its list, comma-joined).
 -- ModuleScript at ServerScriptService.DalbitSound.Playlists; the Script beside it calls start().
@@ -50,42 +53,79 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
-local Transport = require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport))
-local Shuffle = require(script.Parent:WaitForChild(N.Module.Shuffle))
+local Transport =
+	require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport)) :: typeof(require(ReplicatedStorage.DalbitSound.Transport))
+local Shuffle =
+	require((script.Parent :: Instance):WaitForChild(N.Module.Shuffle)) :: typeof(require(script.Parent.Shuffle))
 local S = Kit.Sound
 local ASSET_URI = "rbxassetid://" -- an uploaded asset's content URI, before its id
 
+-- one zone's playlist: its name, its player, the built track (asset and volume as built), this server's copy of its
+-- list, its bags (Shuffle), the key playing (now), its TrackStart (start), its length (nil while the built track
+-- loops), PausedAt (paused, nil while playing) and the token that a newer start or preload takes over
+type Zone = {
+	name: string,
+	player: AudioPlayer,
+	built: { asset: string, volume: number },
+	list: { string },
+	bags: typeof(Shuffle.bags()),
+	now: string?,
+	start: number?,
+	length: number?,
+	paused: number?,
+	token: number,
+}
+
 local Playlists = {}
-local zones = {} -- zone name -> { name, player, built (its asset and volume as built), list (this server's copy), bags,
--- now, start (its TrackStart), length (nil while the built track loops), paused (PausedAt, nil while playing), token }
+local zones: { [string]: Zone } = {}
 local rng = Random.new()
-local function random()
+local function random(): number
 	return rng:NextNumber()
 end
-local config = nil -- ReplicatedStorage.SoundSync, made by start()
+local config: Configuration? = nil -- ReplicatedStorage.SoundSync, made by start()
+
+-- each skipped call warns once per zone and reason
+local warned: { [string]: boolean } = {}
+local function warnOnce(zone: string, reason: string)
+	local key = zone .. " " .. reason
+	if warned[key] == nil then
+		warned[key] = true
+		warn("DalbitSound.Playlists: " .. zone .. ": " .. reason)
+	end
+end
+
+-- the zone's playlist, or nil with a warning naming the call it skips
+local function zoneFor(zone: string, call: string): Zone?
+	local z = zones[zone]
+	if z == nil then
+		warnOnce(tostring(zone), call .. " skipped: no playlist started for that zone")
+	end
+	return z
+end
 
 -- the zone's state for the STAFF panel, on SoundSync
-local function publish(z)
-	config:SetAttribute(N.Prefix.Track .. z.name, z.now)
-	config:SetAttribute(N.Prefix.Paused .. z.name, z.paused ~= nil)
-	config:SetAttribute(N.Prefix.List .. z.name, table.concat(z.list, N.ListSeparator))
+local function publish(z: Zone)
+	local sync = config :: Configuration
+	sync:SetAttribute(N.Prefix.Track .. z.name, z.now)
+	sync:SetAttribute(N.Prefix.Paused .. z.name, z.paused ~= nil)
+	sync:SetAttribute(N.Prefix.List .. z.name, table.concat(z.list, N.ListSeparator))
 end
 
 -- the volume `key` plays at in zone z: its own, on the zone's own list; else the zone's built track's
-local function volume(z, key)
+local function volume(z: Zone, key: string): number
 	local own = S.Rotation[z.name]
-	return S.Assets[if table.find(own, key) then key else own[1]].volume
+	return S.Assets[if table.find(own, key) ~= nil then key else own[1]].volume
 end
 
 -- the next key of the zone's list, after the one playing
-local function draw(z)
+local function draw(z: Zone): string?
 	return Shuffle.draw(z.list, S.Party[z.name], S.PartyShare[z.name], z.now, z.bags, random)
 end
 
 -- whether the asset `a` loads, and its length: a silent probe player (wired to nothing) loads it while the zone's
 -- music plays on; nil if it doesn't load within Kit.Sound.Sync.loadTimeout or the zone moves on meanwhile. A probe
 -- that loads is returned too, kept until its track starts so the asset stays loaded; the caller destroys it.
-local function probe(z, a, my)
+local function probe(z: Zone, a: { id: number }, my: number): (number?, AudioPlayer?)
 	local q = Instance.new("AudioPlayer")
 	q.Asset = ASSET_URI .. a.id
 	q.Parent = script
@@ -104,12 +144,19 @@ end
 -- withdrawn: one that doesn't load is dropped for this server's life and the next drawn; nil once none left loads
 -- (or the zone moves on). The next track's asset is published on the player (NextAsset) as soon as it loads, so each
 -- client can load it before it starts (MusicSync).
-local function nextTrack(z, my, key)
+local function nextTrack(z: Zone, my: number, first: string?): (string?, number?, AudioPlayer?)
+	local key = first
 	while z.token == my do
-		key = key or draw(z)
+		if key == nil then
+			key = draw(z)
+		end
+		if key == nil then
+			warnOnce(z.name, "its list is empty, so no next track")
+			return nil
+		end
 		local a = S.Assets[key]
 		local length, q = probe(z, a, my)
-		if length ~= nil then
+		if length ~= nil and q ~= nil then
 			z.player:SetAttribute(N.Attr.NextAsset, q.Asset)
 			return key, length, q
 		elseif z.token ~= my then
@@ -128,7 +175,7 @@ local function nextTrack(z, my, key)
 end
 
 -- a zone with no track left that loads loops its built track
-local function fallBack(z)
+local function fallBack(z: Zone)
 	warn("DalbitSound: no track of " .. z.name .. " loads; looping the built track")
 	local p = z.player
 	z.now, z.length, z.paused = nil, nil, nil
@@ -139,13 +186,13 @@ local function fallBack(z)
 	publish(z)
 end
 
-local carryOn -- below: the next track at the end of this one
+local carryOn: (z: Zone, my: number, start: number, length: number) -> () -- below: the next track at the end of this one
 
 -- the zone's track `key` (`length` seconds) plays on from `offset` seconds into it (0 for a new track, loaded on probe
 -- `q`, starting at the server time `at`, now or just past; PausedAt for a resume, already loaded); its end is
 -- published as NextStart; Kit.Sound.Sync.lead seconds before its end the next is loaded, and it starts at the end, so
 -- the music runs on without a gap
-local function play(z, my, key, length, q, offset, at)
+local function play(z: Zone, my: number, key: string, length: number, q: AudioPlayer?, offset: number, at: number?)
 	local p, a = z.player, S.Assets[key]
 	local resuming = offset > 0 and z.now == key
 	if not resuming then
@@ -176,7 +223,7 @@ end
 
 -- Kit.Sound.Sync.lead before the end of the track that started at `start` (`length` seconds): the next is loaded, and
 -- starts at the end; nothing once the zone has moved on (token)
-function carryOn(z, my, start, length)
+function carryOn(z: Zone, my: number, start: number, length: number)
 	if z.token ~= my then
 		return
 	end
@@ -199,7 +246,7 @@ function carryOn(z, my, start, length)
 			nextQ:Destroy()
 		end
 	elseif nextKey ~= nil then
-		play(z, my, nextKey, nextLength, nextQ, 0, at)
+		play(z, my, nextKey, nextLength :: number, nextQ, 0, at)
 	else
 		fallBack(z)
 	end
@@ -207,45 +254,46 @@ end
 
 -- start `key` (or the next drawn) on the zone's player one reach (Kit.Sound.Sync.PressLead) after it has loaded, that
 -- start published as NextStart once known (cleared meanwhile); any earlier start or preload still running gives way
-local function advance(z, key)
+local function advance(z: Zone, key: string?)
 	z.token += 1
 	local my = z.token
 	z.player:SetAttribute(N.Attr.NextStart, nil)
 	local nextKey, length, q = nextTrack(z, my, key)
-	local at = nil
+	local at: number? = nil
 	if z.token == my and nextKey ~= nil then
 		at = Transport.pressAt(workspace:GetServerTimeNow(), S.Sync.PressLead)
 		z.player:SetAttribute(N.Attr.NextStart, at)
-		task.wait(at - workspace:GetServerTimeNow())
+		task.wait((at :: number) - workspace:GetServerTimeNow())
 	end
 	if z.token ~= my then
 		if q ~= nil then
 			q:Destroy()
 		end
 	elseif nextKey ~= nil then
-		play(z, my, nextKey, length, q, 0, at)
+		play(z, my, nextKey, length :: number, q, 0, at)
 	else
 		fallBack(z)
 	end
 end
 
 function Playlists.start()
-	config = Instance.new("Configuration")
-	config.Name = N.Inst.SoundSync
-	config:SetAttribute(N.Attr.Tag, S.Sync.tag)
-	config:SetAttribute(N.Attr.Tolerance, S.Sync.tolerance)
-	config.Parent = ReplicatedStorage
+	local sync = Instance.new("Configuration")
+	sync.Name = N.Inst.SoundSync
+	sync:SetAttribute(N.Attr.Tag, S.Sync.tag)
+	sync:SetAttribute(N.Attr.Tolerance, S.Sync.tolerance)
+	sync.Parent = ReplicatedStorage
+	config = sync
 	local sound = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Sound")
 	for name, list in S.Playlists do
 		assert(
 			table.find(S.Zones[name].sounds, list[1]),
 			"Kit.Sound.Playlists." .. name .. ": its first key names no player"
 		)
-		local player = sound:WaitForChild("Sound_" .. name):WaitForChild(list[1])
+		local player = sound:WaitForChild("Sound_" .. name):WaitForChild(list[1]) :: AudioPlayer
 		local built = { asset = player.Asset, volume = player.Volume }
 		player.Looping = false
 		CollectionService:AddTag(player, S.Sync.tag)
-		local z = {
+		local z: Zone = {
 			name = name,
 			player = player,
 			built = built,
@@ -263,52 +311,68 @@ function Playlists.start()
 	end
 end
 
-function Playlists.skip(zone)
-	local z = zones[zone]
+function Playlists.skip(zone: string)
+	local z = zoneFor(zone, "skip")
 	if z ~= nil then
 		task.spawn(advance, z)
 	end
 end
 
-function Playlists.pick(zone, key)
-	local z = zones[zone]
-	if z ~= nil and S.Assets[key] ~= nil then
-		task.spawn(advance, z, key)
+function Playlists.pick(zone: string, key: string)
+	local z = zoneFor(zone, "pick")
+	if z == nil then
+		return
 	end
+	if S.Assets[key] == nil then
+		warnOnce(zone, "pick skipped: no asset " .. tostring(key))
+		return
+	end
+	task.spawn(advance, z, key)
 end
 
-function Playlists.pause(zone)
-	local z = zones[zone]
-	if z == nil or z.now == nil or z.length == nil or z.paused ~= nil then
+function Playlists.pause(zone: string)
+	local z = zoneFor(zone, "pause")
+	if z == nil or z.paused ~= nil then
+		return
+	end
+	local start, length = z.start, z.length
+	if z.now == nil or start == nil or length == nil then
+		warnOnce(zone, "pause skipped: no track of its list is playing")
 		return
 	end
 	-- calls off the next track's preload and start
 	z.token += 1
-	z.paused = Transport.pause(z.start, workspace:GetServerTimeNow(), z.length)
+	local pausedAt = Transport.pause(start, workspace:GetServerTimeNow(), length)
+	z.paused = pausedAt
 	local p = z.player
 	-- PausedAt first, so a client that sees the stop already holds; no next start while paused
-	p:SetAttribute(N.Attr.PausedAt, z.paused)
+	p:SetAttribute(N.Attr.PausedAt, pausedAt)
 	p:SetAttribute(N.Attr.NextStart, nil)
 	p:Stop()
-	p.TimePosition = z.paused
+	p.TimePosition = pausedAt
 	publish(z)
 end
 
-function Playlists.resume(zone)
-	local z = zones[zone]
+function Playlists.resume(zone: string)
+	local z = zoneFor(zone, "resume")
 	if z == nil or z.paused == nil then
 		return
 	end
 	z.token += 1
-	play(z, z.token, z.now, z.length, nil, z.paused)
+	play(z, z.token, z.now :: string, z.length :: number, nil, z.paused :: number)
 end
 
-function Playlists.seek(zone, seconds)
-	local z = zones[zone]
-	if z == nil or z.now == nil or z.length == nil or type(seconds) ~= "number" then
+function Playlists.seek(zone: string, seconds: number)
+	local z = zoneFor(zone, "seek")
+	if z == nil then
 		return
 	end
-	local offset = Transport.seek(seconds, z.length)
+	local now, length = z.now, z.length
+	if now == nil or length == nil or type(seconds) ~= "number" then
+		warnOnce(zone, "seek skipped: no track of its list is playing, or no number of seconds")
+		return
+	end
+	local offset = Transport.seek(seconds, length)
 	if z.paused ~= nil then
 		z.paused = offset
 		z.player:SetAttribute(N.Attr.PausedAt, offset)
@@ -318,12 +382,16 @@ function Playlists.seek(zone, seconds)
 	end
 	-- calls off the next track's preload and start; play schedules them again from the new start
 	z.token += 1
-	play(z, z.token, z.now, z.length, nil, offset)
+	play(z, z.token, now, length, nil, offset)
 end
 
-function Playlists.setList(zone, keys)
-	local z = zones[zone]
-	if z == nil or #keys == 0 then
+function Playlists.setList(zone: string, keys: { string })
+	local z = zoneFor(zone, "setList")
+	if z == nil then
+		return
+	end
+	if #keys == 0 then
+		warnOnce(zone, "setList skipped: an empty list")
 		return
 	end
 	for _, key in keys do
@@ -331,35 +399,36 @@ function Playlists.setList(zone, keys)
 	end
 	z.list = table.clone(keys)
 	publish(z)
-	if z.now ~= nil and z.length ~= nil and z.paused == nil and table.find(keys, z.now) ~= nil then
+	local now, start, length = z.now, z.start, z.length
+	if now ~= nil and start ~= nil and length ~= nil and z.paused == nil and table.find(keys, now) ~= nil then
 		-- the playing track carries on untouched; a next already drawn from the old list is dropped and drawn again
 		z.token += 1
 		task.delay(
-			Transport.loadAt(z.start, z.length, S.Sync.lead, workspace:GetServerTimeNow()),
+			Transport.loadAt(start, length, S.Sync.lead, workspace:GetServerTimeNow()),
 			carryOn,
 			z,
 			z.token,
-			z.start,
-			z.length
+			start,
+			length
 		)
 	else
 		task.spawn(advance, z)
 	end
 end
 
-function Playlists.current(zone)
+function Playlists.current(zone: string): string?
 	local z = zones[zone]
-	return z and z.now
+	return if z ~= nil then z.now else nil
 end
 
-function Playlists.paused(zone)
+function Playlists.paused(zone: string): boolean?
 	local z = zones[zone]
-	return z and z.paused ~= nil
+	return if z ~= nil then z.paused ~= nil else nil
 end
 
-function Playlists.list(zone)
+function Playlists.list(zone: string): { string }?
 	local z = zones[zone]
-	return z and table.clone(z.list)
+	return if z ~= nil then table.clone(z.list) else nil
 end
 
 return Playlists

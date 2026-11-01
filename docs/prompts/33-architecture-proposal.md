@@ -42,3 +42,10 @@ work (code-quality migrations, 6b3 on branch `6b3-b2`) is in flight: the proposa
 contradicting it, and flags any conflict to the director. It respects the existing rules: `docs/ops/rules.md`
 "Code quality" and "Types" (no `:: any` to quiet the checker), the gate-tampering rules in CLAUDE.md, and no
 performance or FPS work.
+
+## Outcome
+
+The user approved d3's final proposal (f01898f2) on 2026-10-31 ("Approve"): its pattern guide is now
+`docs/ops/rules.md` "Architecture patterns"; the restructuring hold in `docs/BUILDER.md` is lifted; each builder takes
+its migration steps (section 4) after its current work and brief 34. Open: D1, one beat grid for the club, for a later
+club brief.
