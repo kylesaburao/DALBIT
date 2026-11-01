@@ -1,6 +1,7 @@
 -- Offline tests for which Models the grill tables' setting match collects (ServerScriptService/DalbitFood/
 -- FoodSittings.luau, isSettingChunk): a chunk named with the setting prefix, and a built name without it (the soban's,
--- BuildNames.GrillTables.SobanSetting). Run from the repo root:
+-- BuildNames.GrillTables.SobanSetting); and the key a chunk marked Kit.Grills.SettingOf belongs to (ownerOf), which no
+-- other table may claim. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/food_sittings.luau
 -- The soban's name comes from BuildNames; the prefix is a stand-in for Kit.Food.Table.SettingPrefix. The expectations are
 -- worked out by hand. Exits with an error when a test fails.
@@ -46,6 +47,13 @@ test("other models are not collected", function()
 	eq(FoodSittings.isSettingChunk("GrillTable_60_123", PREFIX, UNPREFIXED), false, "a grill table")
 	eq(FoodSittings.isSettingChunk(SOBAN .. "_1", PREFIX, UNPREFIXED), false, "a longer name")
 	eq(FoodSittings.isSettingChunk("x" .. PREFIX, PREFIX, UNPREFIXED), false, "the prefix inside a name")
+end)
+
+test("a chunk marked SettingOf belongs to the key its pieces name", function()
+	eq(FoodSittings.ownerOf({ "Soban", "Soban" }), "Soban", "marked pieces")
+	eq(FoodSittings.ownerOf({ 3, true, "Soban" }), "Soban", "the first string among other values")
+	eq(FoodSittings.ownerOf({}), nil, "no marked piece")
+	eq(FoodSittings.ownerOf({ 1, false }), nil, "no string")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
