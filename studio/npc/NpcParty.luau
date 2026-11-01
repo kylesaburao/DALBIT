@@ -29,9 +29,12 @@
 -- (wedged; counted as stalls). A released member may rejoin once the leader walks out of a crowd zone with its slots
 -- laid out, both are further than Release from their goals, and it is within CatchUp of its slot.
 -- Counts (WalkStats): narrowed, stalls, crowd, sidestepRefused (a member's aim losing its way).
+-- A member's WalkSpeed and MoveTo aim are written only on a change past cfg.Drive's tolerances, and an unchanged aim
+-- again every Drive.Refresh (NpcDrive).
 -- Mirror of studio/npc/NpcParty.luau in the project folder.
 local NpcBody = require("./NpcBody")
 local NpcCast = require("./NpcCast")
+local NpcDrive = require("./NpcDrive")
 local NpcFormation = require("./NpcFormation")
 local NpcManners = require("./NpcManners")
 local NpcSense = require("./NpcSense")
@@ -253,6 +256,8 @@ function NpcParty.follow(
 	end
 	local leader = party.members[1]
 	local senseAt, left, right, way = -math.huge, nil, nil, nil
+	-- its MoveTo and WalkSpeed are written on a change past cfg.Drive's tolerances (NpcDrive)
+	local move = NpcDrive.newMove()
 	-- the stall guard: where it last moved ProgressMin from, and when (this stint's start at first); and its last move
 	local movedFrom, stallAt, movedAt = npc.root.Position, os.clock(), since
 	while true do
@@ -320,8 +325,8 @@ function NpcParty.follow(
 			party.lagging[i] = nil
 		end
 		local share = if along > F.SlotSlack then 1 elseif along < -F.SlotSlack then F.AheadSlow else F.LeaderPace
-		h.WalkSpeed = party.pace * share
-		h:MoveTo(aim)
+		NpcDrive.speed(h, party.pace * share, cfg.Drive)
+		NpcDrive.moveTo(h, move, aim, cfg.Drive, now)
 		NpcBody.animate(npc)
 		task.wait(cfg.Tick)
 	end
