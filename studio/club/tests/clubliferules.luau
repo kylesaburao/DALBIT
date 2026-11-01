@@ -110,21 +110,32 @@ test("wanted: the guest, a benched DJ, the event and the early arrivals", functi
 	eq(Rules.wanted(false, false, false, false, false), W.Gone, "neither")
 end)
 
-local function trip(over: { [string]: any })
-	local t = {
-		lounging = false,
-		want = W.Booth,
-		pos = 2,
+-- a trip's fields a test sets; the rest take trip's defaults
+type TripOver = {
+	lounging: boolean?,
+	want: Rules.Want?,
+	pos: number?,
+	inBooth: boolean?,
+	busy: boolean?,
+	lent: boolean?,
+}
+
+local function pick<T>(value: T?, default: T): T
+	return if value ~= nil then value else default
+end
+
+local function trip(over: TripOver)
+	local t: Rules.TripState = {
+		lounging = pick(over.lounging, false),
+		want = pick(over.want, W.Booth),
+		pos = pick(over.pos, 2),
 		last = 6,
-		inBooth = false,
-		busy = false,
-		lent = false,
+		inBooth = pick(over.inBooth, false),
+		busy = pick(over.busy, false),
+		lent = pick(over.lent, false),
 		handover = 4,
 		vestibule = 3,
 	}
-	for k, v in over do
-		(t :: any)[k] = v
-	end
 	return Rules.tripAction(t)
 end
 
@@ -151,7 +162,12 @@ test("heldSides: numeric slots and pending trips", function()
 	local held = Rules.heldSides({ "deck", 2 }, { 1 })
 	eq(held[1], true, "pending side")
 	eq(held[2], true, "slot side")
-	eq(held["deck" :: any], nil, "the deck is no side")
+	local sides = 0
+	for side in held do
+		eq(type(side), "number", "every held side a number")
+		sides += 1
+	end
+	eq(sides, 2, "the deck is no side")
 end)
 
 test("the schedule: next handover, base, player on air, free side", function()

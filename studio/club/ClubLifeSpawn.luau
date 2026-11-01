@@ -115,7 +115,7 @@ function ClubLifeSpawn.dancers(dancerLooks: { Cast.Entry })
 end
 
 function ClubLifeSpawn.vip()
-	local vipLooks: { Cast.Look } = if #EventLooks.LOOKS > 0
+	local vipLooks: typeof(EventLooks.LOOKS) = if #EventLooks.LOOKS > 0
 		then HouseRules.roster(EventLooks.LOOKS, C.VipDancers, Cast.presentation, S.rng)
 		else {}
 	for _, look in vipLooks do

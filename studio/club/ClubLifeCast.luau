@@ -23,7 +23,7 @@ local ClubLifeCast = {}
 
 -- the looks the cast deals, ClubLooks' (ClubLookData's dancers and DJs) and ClubberLookData's (the clubbers), and the
 -- rules modules passed in: type-only requires (inside typeof nothing loads), so the offline tests load none of them
-export type DancerLook = typeof(require("./ClubLookData").LOOKS[1])
+export type DancerLook = typeof(require("./ClubLooks").LOOKS[1])
 export type ClubberLook = typeof(require("./ClubberLookData").LOOKS[1])
 export type Look = DancerLook | ClubberLook
 export type Entry = { look: Look, clubber: boolean }
