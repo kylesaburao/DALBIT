@@ -159,7 +159,7 @@
   "studio/services/ReplicatedStorage/DalbitFood/Hand.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ReplicatedStorage/DalbitFood/HandAim.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ReplicatedStorage/DalbitFood/HandArm.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
-  "studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau": {"strict": true, "literals": 2, "analyze": 90, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau": {"strict": true, "literals": 2, "analyze": 91, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ReplicatedStorage/DalbitFood/HandIntent.luau": {"strict": true, "literals": 0, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ReplicatedStorage/DalbitFood/HandInterp.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},

@@ -37,6 +37,7 @@ local HandArm = require(folder.HandArm)
 local HandScene = require(folder.HandScene)
 local HandRig = require(folder.HandRig)
 local HandOutline = require(folder.HandOutline)
+local Interact = require(folder.Interact)
 local Scope = require(folder.Scope)
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 
@@ -143,6 +144,7 @@ type Life = {
 
 local life: Life? = nil
 local seq = 0
+local limiter = Interact.limiter(T.Gaps)
 local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
 local function heldState(l: Life): HandIntent.HeldState
@@ -282,6 +284,10 @@ local function send(l: Life, intent: HandIntent.Intent)
 		if intent.tick then
 			play(T.Sounds.Spot)
 		end
+		return
+	end
+	-- the act's gap (Kit.Food.Hand.Gaps): a double click never sends twice; the server holds the same gaps
+	if not limiter.allow(player, act, os.clock()) then
 		return
 	end
 	local r = remote(Hand.REMOTE.Hand, REMOTE_EVENT)
