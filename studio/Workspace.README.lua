@@ -5585,7 +5585,12 @@ House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
               the ObjectText under it, a fill across it while a hold runs. On
               touch or click the pill holds the prompt. A prompt already
               Custom when found, or with the attribute PromptOff true, is left
-              to its maker. Prompt makers change nothing. Rules in
+              to its maker. Each prompt it takes carries the client-side
+              attribute PromptHouse (true). One it can't draw (no part to
+              stand on, no cap for the input, an error building the pill) is
+              put back to Roblox's default style with PromptHouse false and
+              one warning, so Roblox draws it: no prompt is left unseen.
+              Prompt makers change nothing. Rules in
               HousePromptRules; offline test
               studio/player/tests/house_prompts.luau.
 
