@@ -5,7 +5,8 @@
 -- (ServerScriptService.DalbitSky), the clients, other systems that read SkySync and the offline tests
 -- (studio/sky/tests/skynames.luau) read one table.
 --   SkyNames.Folder         -- DalbitSky: the folder in ReplicatedStorage and in ServerScriptService
---   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them)
+--   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them, and the staff
+--                           -- panel's parts: PanelUi, PanelFrame and a Panel<section> module per section)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
@@ -32,9 +33,9 @@
 --   SkyNames.Role.<r>       -- the HudText text roles the sky's screens use (Kit.Display's TextRoles)
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
---                           -- the house UI kit, the player's HUD helpers and the EVENTS tab's words, the sound's
---                           -- playlists, the celebrity visits, and the clients' copies of the build's data and
---                           -- names), until their owners export them
+--                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
+--                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, and the clients' copies
+--                           -- of the build's data and names), until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
 -- folder.
@@ -66,6 +67,17 @@ SkyNames.Module = table.freeze({
 	DawnMist = "DawnMist",
 	Outdoors = "Outdoors",
 	RainParts = "RainParts",
+	PanelWidth = "PanelWidth",
+	PanelUi = "PanelUi",
+	PanelFrame = "PanelFrame",
+	PanelTime = "PanelTime",
+	PanelRain = "PanelRain",
+	PanelDrones = "PanelDrones",
+	PanelMusic = "PanelMusic",
+	PanelCrowd = "PanelCrowd",
+	PanelBanner = "PanelBanner",
+	PanelVisit = "PanelVisit",
+	PanelTeleport = "PanelTeleport",
 })
 
 SkyNames.Inst = table.freeze({
@@ -216,6 +228,8 @@ SkyNames.Other = table.freeze({
 	DalbitCeleb = "DalbitCeleb",
 	Celeb = "Celeb",
 	DalbitShared = "DalbitShared",
+	HudLayout = "HudLayout",
+	Scope = "Scope",
 	BuildNames = "BuildNames",
 	EventsRules = "EventsRules",
 })
