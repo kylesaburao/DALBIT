@@ -230,6 +230,65 @@ test("a set another server still holds is filled again for the new taker", funct
 	eq(sets[1].holder, whoB, "A dropping its own leaves B's in the book")
 end)
 
+-- how many sets of ticket id a hand holds
+local function heldOf(hand, id: number): number
+	local n = 0
+	for _, set in hand.sets do
+		if set.id == id then
+			n += 1
+		end
+	end
+	return n
+end
+
+test("two servers carrying one ticket hold one set each, step after step: no tray tower grows", function()
+	local w = world({ [1] = 1 })
+	local fills = 0
+	local fill = w.ops.fill
+	w.ops.fill = function(t)
+		fills += 1
+		return fill(t)
+	end
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	local t = ticket(1)
+	for _ = 1, 5 do
+		TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+		TrayCarry.handStep(b, whoB, carryStep({ t }), sets, w.ops)
+	end
+	eq(heldOf(a, 1), 1, "A's sets of the ticket")
+	eq(heldOf(b, 1), 1, "B's sets of the ticket")
+	eq(fills, 2, "trayFor calls (one per hand)")
+	eq(#w.gripped, 1, "trays on B's grip")
+end)
+
+test("a hand never holds two sets of one ticket, whoever else fills it", function()
+	local w = world({ [1] = 2 })
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	local t = ticket(1)
+	TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+	TrayCarry.handStep(b, whoB, carryStep({ t }), sets, w.ops) -- B fills again: A still holds the first
+	TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+	eq(heldOf(a, 1), 1, "A keeps the one set it holds")
+	eq(w.stacked, 2, "stack welds made (one per hand's two trays)")
+	TrayCarry.handStep(a, whoA, NONE, sets, w.ops)
+	eq(TrayCarry.holds(a), false, "A drops it once it no longer carries the ticket")
+	eq(heldOf(b, 1), 1, "B carries on with its own")
+end)
+
+test("a failed grip leaves no tray in the body without a weld: the trays go loose", function()
+	local w = world({ [1] = 1, [2] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(sets[1].trays[1].parent, who, "gripped under the body")
+	who.noHand = true -- the grip fails on the next re-grip
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	eq(w.warned[1], TrayCarry.WARN.NoHand, "warned")
+	eq(sets[1].trays[1].parent, nil, "the first tray is loose, not left in the body unwelded")
+	eq(sets[2].trays[1].parent, nil, "the second tray is loose")
+end)
+
 test("a server with no grip hand is warned, and the set-down still runs", function()
 	local w = world({ [1] = 1 })
 	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S", noHand = true }
