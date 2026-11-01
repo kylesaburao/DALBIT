@@ -9,7 +9,8 @@
 -- UIScale, so its root stays ButtonSize and EdgeSlot places it in the GUI's own units, as the dance disc.
 -- The panel: a CanvasGroup (so it fades whole) the Panel's Width wide, holding the glass sheet (HudText's Panel plate,
 -- CornerRadius, PanelPadding, ScrollPadding more on the right) inset by the hairline's thickness, left of the disc and
--- centred on it as far as the screen's ScreenMargin allows; the heading STAFF alone on its row, HudLines' rule, then
+-- centred on it as far as the screen's ScreenMargin allows; the heading STAFF on its row (the row's right half kept as
+-- frame.version, where PanelVersion shows the build version), HudLines' rule, then
 -- the list: a ScrollingFrame as tall as its content, at most the Panel's MaxHeight of the screen and never past
 -- ScreenMargin from the screen's top or bottom, its thin scroll bar (ScrollBarWidth) centred in the sheet's right
 -- padding (PanelLayout.scroll) so the sections keep the content width whether it shows or not.
@@ -18,6 +19,7 @@
 --     HudIcons (Edge).
 --   frame.gui, frame.panel, frame.toggle   the ScreenGui, the CanvasGroup and the disc's root (its press)
 --   frame.list                     where the sections go (ui.section(frame.list))
+--   frame.version                  the heading row's right half, empty until PanelVersion shows the build version
 --   frame.rescale()                the UIScale by the viewport's height and the disc's, the list's and the panel's places
 --   frame.refreshDisc()            the disc lit while the panel is open, at rest otherwise (EdgeDisc.lit)
 -- The ScreenGui and its connections (the list's content size, the GUI's size, EdgeSlot.watch) are added to ui.scope.
@@ -45,6 +47,7 @@ export type Shell = {
 	panel: CanvasGroup,
 	toggle: TextButton,
 	list: ScrollingFrame,
+	version: TextLabel,
 	rescale: () -> (),
 	refreshDisc: () -> (),
 }
@@ -146,7 +149,7 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local staffDisc = disc(ui, gui, edge)
 	local toggle = staffDisc.root
 	local panel, sheet = sheetOf(ui, gui)
-	ui.row(ui.section(sheet), v.Title)
+	local version = ui.row(ui.section(sheet), v.Title)
 	ui.rule(sheet)
 	local barW, clip = v.ScrollBarWidth, math.ceil(k.RingWidth) + 1
 	local geo = PanelLayout.scroll(ui.contentW, v.PanelPadding, v.ScrollPadding, barW, clip)
@@ -189,7 +192,15 @@ function PanelFrame.new(ui: PanelUi.Ui, player: Player, edge: Edge): Shell
 	local function refreshDisc()
 		edge.disc.lit(staffDisc, panel.Visible)
 	end
-	return { gui = gui, panel = panel, toggle = toggle, list = list, rescale = rescale, refreshDisc = refreshDisc }
+	return {
+		gui = gui,
+		panel = panel,
+		toggle = toggle,
+		list = list,
+		version = version,
+		rescale = rescale,
+		refreshDisc = refreshDisc,
+	}
 end
 
 return table.freeze(PanelFrame)

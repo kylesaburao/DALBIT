@@ -3395,8 +3395,15 @@ components only (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks,
 HudInputs and HudLines; brief 36): a black-glass panel Panel.Width (460)
 wide, its content 408 (the hairline and PanelPadding each side, and
 Panel.ScrollPadding more on the right where the thin scroll bar stands;
-PanelLayout.contentWidth and scroll). The heading STAFF stands alone, then
-one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
+PanelLayout.contentWidth and scroll). The heading STAFF stands on its row,
+with the build version at the row's right end in small dim text (the
+Disabled role at LabelTextSize): BUILD <count>  <sha8>, the number of
+commits on main and the commit's first 8 characters, from the StringValue
+ReplicatedStorage.DalbitSky.BuildVersion that Rojo syncs from the
+director's gitignored studio/sky/client/BuildVersion.txt (one line
+"<count> <sha8>"; VersionText parses it, PanelVersion shows it and follows
+its Changed, so a sync updates an open panel); nothing shows while the
+value is missing, empty or malformed. Then one list of sections in PanelLayout.ORDER, a 1 px rule (HudLines.rule)
 between each; every section heading carries the state in force on its
 right (Secondary; PAUSED alone at full strength, as the alert). TIME: one
 tab track (HudTracks.tabs) of the jumps (Kit.Atmosphere.Panel.Keys) and
