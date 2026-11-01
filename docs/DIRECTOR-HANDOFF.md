@@ -23,6 +23,9 @@ user asks the director to stop, or before the session ends or compacts.
   - b1: first step is 31-b1-life 4fbe0080 (6b3-L) rebase, then the director's TestPlace move and the smoke
     run; 31-b1-tipsy 38b0ef65 (D1 to D3) merges with D4; then E1 to E4, D4, item 45, E's Play run. Tipsy
     levels 3-4 walk much slower (the user, brief 31).
+- **Subagent pause (the user, 2026-10-31):** "Please do not permit the builders to spawn any more subagents",
+  then "Pause until I say". Builders start no new subagents; the ones already running finish and get merged,
+  then the builders wait. Lift only on the user's word.
 - **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
   keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
   189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
