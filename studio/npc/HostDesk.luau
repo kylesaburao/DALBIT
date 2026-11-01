@@ -82,6 +82,7 @@ local Kit = require(build:WaitForChild("Kit"))
 local Plan = require(build:WaitForChild("Plan"))
 local Claims = require(script.Parent:WaitForChild("Claims"))
 local HostRules = require(script.Parent:WaitForChild("HostRules"))
+local FriendCache = require("./FriendCache")
 
 local P = Kit.Party
 local HostDesk = {}
@@ -113,7 +114,7 @@ local leader: ((Seat) -> boolean)? = nil
 local busy: { [Player]: boolean } = {} -- waiting or held for: no TABLE FOR N
 local reached: { [Player]: number } = {} -- when each player at the desk reached it
 local groupOf: { [Player]: { Player } } = {} -- each offered player's group at the last pass
-local friendsCache: { [string]: { value: boolean, at: number, asking: boolean? } } = {}
+local friendsCache = FriendCache.new() -- each pair of players' friend answer (FriendCache), pruned as they leave
 local invites: { [number]: { from: Player, to: Player, key: string, at: number } } = {}
 local lastInvite: { [Player]: number } = {}
 local lastMessage: { [Player]: { [any]: number } } = {} -- each player's last message per action
@@ -776,19 +777,14 @@ local function partyOf(player: Player): string
 end
 
 local function friends(a: Player, b: Player): boolean
-	local lo, hi = math.min(a.UserId, b.UserId), math.max(a.UserId, b.UserId)
-	local k = lo .. "|" .. hi
-	local c = friendsCache[k]
-	local now = os.clock()
-	if c and (c.value or c.asking or now - c.at < P.FriendRetry) then
-		return c.value
+	local value, ask = FriendCache.read(friendsCache, a.UserId, b.UserId, os.clock(), P.FriendRetry)
+	if ask then
+		task.spawn(function()
+			local ok, yes = pcall(a.IsFriendsWithAsync, a, b.UserId)
+			FriendCache.answer(friendsCache, a.UserId, b.UserId, ok and yes == true, os.clock())
+		end)
 	end
-	friendsCache[k] = { value = false, at = now, asking = true }
-	task.spawn(function()
-		local ok, yes = pcall(a.IsFriendsWith, a, b.UserId)
-		friendsCache[k] = { value = ok and yes == true, at = os.clock() }
-	end)
-	return false
+	return value
 end
 
 -- ---------------------------------------------------------------- the pass
@@ -1116,6 +1112,7 @@ function HostDesk.start()
 		HostDesk.release(player)
 		reached[player], groupOf[player], lastInvite[player], lastMessage[player] = nil, nil, nil, nil
 		busy[player] = nil
+		FriendCache.forget(friendsCache, player.UserId)
 		for id, inv in invites do
 			if inv.from == player or inv.to == player then
 				invites[id] = nil
