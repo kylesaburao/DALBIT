@@ -217,6 +217,58 @@ test("spread: rows across the direction, each next row further along it", functi
 	same(HouseRules.spread({ 10, 10 }, { 1, 0 }, 1, 3, 3), "(10,10)", "one on the centre")
 end)
 
+test("guardsBehind: the others spread from the centre, the bodyguards in rows of their own past the last", function()
+	-- facing north (dir 0,2), gap 3, rows of 3: five others in two rows, the second three along; the guards a row on
+	same(
+		HouseRules.guardsBehind({ false, false, false, false, false, true, true }, { 0, 0 }, { 0, 2 }, 3, 3),
+		"(3,0) (0,0) (-3,0) (1.5,3) (-1.5,3) (1.5,6) (-1.5,6)",
+		"two guards a row behind the others' second row"
+	)
+	-- guards anywhere in the order: each member keeps its own place, the guards' row after one row of others
+	same(
+		HouseRules.guardsBehind({ true, false, false, true }, { 0, 0 }, { 0, 2 }, 3, 3),
+		"(1.5,3) (1.5,0) (-1.5,0) (-1.5,3)",
+		"guards first and last in the order"
+	)
+	same(
+		HouseRules.guardsBehind({ false, false }, { 10, 10 }, { 1, 0 }, 3, 3),
+		show(HouseRules.spread({ 10, 10 }, { 1, 0 }, 2, 3, 3)),
+		"no guards: the party's spread"
+	)
+	-- the greeting's numbers (Plan's greeting spot, rows stepping south, a gap of 3 in rows of 3): every guard south of
+	-- every other member, and no two places nearer than half a gap
+	local guards = { false, false, false, false, false, true, true, true, true }
+	local pts = HouseRules.guardsBehind(guards, { 73.5, 111 }, { 0, -1 }, 3, 3)
+	for i, a in pts do
+		for j, b in pts do
+			if i ~= j then
+				local d = math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2)
+				truthy(d >= 1.5, string.format("places %d and %d apart (%.2f)", i, j, d))
+				if guards[i] and not guards[j] then
+					truthy(a[2] < b[2], string.format("guard %d south of member %d", i, j))
+				end
+			end
+		end
+	end
+end)
+
+test("clearStands: the stands on clear floor kept by index, the others dropped in order", function()
+	local stands = { [4] = { ok = true }, [6] = { ok = false }, [5] = { ok = true }, [3] = { ok = false } }
+	local kept, dropped = HouseRules.clearStands(stands, function(st)
+		return st.ok
+	end)
+	eq(kept[4], stands[4], "a clear stand kept at its index")
+	eq(kept[5], stands[5], "another")
+	eq(kept[3], nil, "a stand on a bench dropped")
+	eq(kept[6], nil, "a stand past the glass dropped")
+	eq(table.concat(dropped, ","), "3,6", "the dropped indices, sorted")
+	local none, empty = HouseRules.clearStands({}, function()
+		return true
+	end)
+	eq(next(none), nil, "no stands: none kept")
+	eq(#empty, 0, "and none dropped")
+end)
+
 test("post: beside each side of a rect, facing it", function()
 	-- the host desk { 76, 113.5, 82, 116 }, 0.9 south of it
 	local p = HouseRules.post({ 76, 113.5, 82, 116 }, "S", 0.9)
