@@ -112,7 +112,7 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   its share of its order's basket (FoodRules.basketOf), and a delivered ticket frees its items. `player` is the
   player's own open items at that table key; `table` is the sum over every player whose meal is at that key (the
   player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf).
-  Food.server's openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
+  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
   neither counted (a gift ticket's owner is "Gift:...", not a Player) nor held to the caps; NPC parties are not
   counted. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
   (144 at a full 6-top). MenuData.full(n, open, V): PlayerFull when open.player + n passes the player's cap, else
