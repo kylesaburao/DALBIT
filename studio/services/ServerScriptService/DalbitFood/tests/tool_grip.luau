@@ -11,6 +11,8 @@ local ehmSrc = ...
 assert(ehmSrc ~= nil, "pass EatHeldModel.luau's source (see the header)")
 
 local EatNames = require("../EatNames")
+local HeldUtensil = require("../HeldUtensil")
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Stage = require("./wrap_stage")
 local PART = EatNames.PART
 
@@ -34,7 +36,15 @@ end
 -- ---------------------------------------------------------------- EatHeldModel, loaded on the stand-ins
 local CFrame, Vector3, Instance, unwrap = Stage.CFrame, Stage.Vector3, Stage.Instance, Stage.unwrap
 local warnings = {}
-local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", { ["./EatNames"] = EatNames }, nil, warnings)
+-- the Enum values EatHeldModel reads (the spoon's bowl is a cylinder)
+local ENUM = { PartType = { Cylinder = "Cylinder" } }
+local EatHeldModel = Stage.load(
+	ehmSrc,
+	"EatHeldModel",
+	{ ["./EatNames"] = EatNames, ["./HeldUtensil"] = HeldUtensil },
+	{ Enum = ENUM },
+	warnings
+)
 
 local V = {
 	GripPart = "RightHand",
@@ -67,7 +77,13 @@ local KIT = {
 			FullSizeAttribute = "TestFullSize",
 			FullAtAttribute = "TestFullAt",
 		},
-		Hand = { Tools = { Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = SPOON_FINISH } } },
+		Hand = {
+			Tools = {
+				Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = SPOON_FINISH },
+				Tongs = { L = 1.4, W = 0.12, Gap = 0.3, Finish = SPOON_FINISH },
+			},
+		},
+		Setting = { Pieces = { Spoon = { BowlR = 0.2, BowlT = 0.05 } } },
 	},
 }
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
@@ -87,6 +103,7 @@ local function newWorld()
 		V = V,
 		A = A,
 		Kit = KIT,
+		Hand = Hand,
 		FoodModels = {},
 		Grill = {},
 		-- a carried portion's recipe builds its piece (portionLook); every other recipe a drink look 2 tall (hold's copy)
@@ -368,6 +385,56 @@ test("a portion whose recipe builds nothing shows the plain morsel, warned", fun
 	local morsel = copy:FindFirstChild(PART.Morsel)
 	assert(morsel ~= nil and morsel:IsA("BasePart"), "the plain morsel")
 	eq(#warnings, before + 1, "warned")
+end)
+
+-- the held model follows the Utensil (the MOONLIGHT lounge-booth run: a held spoonful's Utensil read Spoon while its
+-- model held two Chopstick parts)
+local function named(copy, name)
+	local n = 0
+	for _, d in copy:GetDescendants() do
+		if d.Name == name then
+			n += 1
+		end
+	end
+	return n
+end
+test(
+	"a spoonful rides a spoon: one handle and a bowl at the tip, no chopsticks, in the hand and in its Tool",
+	function()
+		local world = newWorld()
+		local char = character(CFrame.new(0, 0, 0))
+		local held = world.holdFood(char, portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
+		local loose = world.toolModel(portionEntry("KimchiJjigae"), Hand.UTENSIL.Spoon)
+		for what, copy in { held = held, tool = loose } do
+			assert(copy ~= nil, what .. ": a copy")
+			eq(named(copy, PART.SpoonHandle), 1, what .. ": one handle")
+			eq(named(copy, PART.SpoonBowl), 1, what .. ": one bowl")
+			eq(named(copy, PART.Chopstick), 0, what .. ": no chopsticks")
+			local bowl = copy:FindFirstChild(PART.SpoonBowl)
+			eq(bowl.Shape, ENUM.PartType.Cylinder, what .. ": a disc")
+			eq(bowl:GetAttribute(KIT.Food.Tools.UtensilAttribute), true, what .. ": the utensil's, not food")
+			eq(bowl.Color, SPOON_FINISH[2], what .. ": the spoon's finish")
+		end
+		local spoon = KIT.Food.Hand.Tools.Spoon
+		local bowl = loose:FindFirstChild(PART.SpoonBowl)
+		local t = KIT.Food.Setting.Pieces.Spoon.BowlT
+		eq(bowl.CFrame, CFrame.new(0, -t / 2, -spoon.L), "the bowl at the tip, its top level with it")
+	end
+)
+
+test("chopsticks and tongs are pairs named for their utensil", function()
+	local world = newWorld()
+	local sticks = world.toolModel(portionEntry("Japchae"), CHOPSTICKS)
+	eq(named(sticks, PART.Chopstick), 2, "two chopsticks")
+	eq(named(sticks, PART.SpoonBowl), 0, "no bowl")
+	local tongs = world.toolModel(portionEntry("Japchae"), Hand.UTENSIL.Tongs)
+	eq(named(tongs, PART.Tong), 2, "two tong arms")
+	eq(named(tongs, PART.Chopstick), 0, "no chopsticks")
+	eq(
+		named(world.holdFood(character(CFrame.identity), Instance.new("Folder"), nil), PART.Chopstick),
+		2,
+		"nil: chopsticks"
+	)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
