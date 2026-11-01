@@ -11,7 +11,23 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
+`ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
+send the director the 11 ids by name. Until then the living cards show a still rest pose.
+
+| Animation | Id |
+|---|---|
+| PortraitFingerHeart | |
+| PortraitCheekV | |
+| PortraitChinRest | |
+| PortraitHeartOverhead | |
+| PortraitHeldWave | |
+| PortraitLookBack | |
+| PortraitHeadsetFist | |
+| PortraitHelmetCarry | |
+| PortraitHandOnHip | |
+| PortraitArmsCrossed | |
+| PortraitHeadphoneHand | |
 
 ## Coming (not ready yet)
 

@@ -753,6 +753,39 @@ test("a Carry given back goes open again and the ticket is Plated; another serve
 	eq(delivered[1].ticket, t.id)
 end)
 
+test("acting on a Carry whose job is gone ends at once: a new kitchen's same ticket id is not its", function()
+	local k, q = crew()
+	local s = Staff.newServer("s", { Dining = true }, 0)
+	local t = Kitchen.order(k, { owner = "p1", key = "T1", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	t.stage = "carry"
+	t.job = Service.post(q, "Carry", "p1", "Dining", 0, { ticket = t.id })
+	Staff.update(s, q, 1, CFG)
+	Staff.handle(s, "Arrived", 3, q, CFG)
+	Staff.handle(s, "Arrived", 5, q, CFG)
+	eq(s.state, "Acting", "setting the tray down")
+	-- a new Building: a new queue and kitchen, whose first ticket has the same id
+	local q2 = Service.new()
+	local k2 = Kitchen.new(q2, KCFG)
+	local t2 = Kitchen.order(k2, { owner = "p2", key = "T2", zone = "Dining", items = { Drink = 1 } }, 6)[1]
+	eq(t2.id, t.id, "ids start again")
+	Staff.update(s, q2, 6, CFG)
+	eq(s.state, "Returning", "the stale act ends")
+	eq(#s.carry, 0, "nothing carried, so no hand reads ticket " .. t.id .. " of the new kitchen")
+	-- the same in one kitchen: the party leaves during the act
+	local k3, q3 = crew()
+	local c = Staff.newServer("c", { Dining = true }, 0)
+	local t3 = Kitchen.order(k3, { owner = "p3", key = "T3", zone = "Dining", items = { Drink = 1 } }, 0)[1]
+	t3.stage = "carry"
+	t3.job = Service.post(q3, "Carry", "p3", "Dining", 0, { ticket = t3.id })
+	Staff.update(c, q3, 1, CFG)
+	Staff.handle(c, "Arrived", 3, q3, CFG)
+	Staff.handle(c, "Arrived", 5, q3, CFG)
+	eq(c.state, "Acting")
+	Kitchen.drop(k3, "p3")
+	Staff.update(c, q3, 6, CFG)
+	eq(c.state, "Returning", "its ticket dropped: back to its post")
+end)
+
 test("a job lost from the queue is posted again", function()
 	local k, q = crew()
 	local t = meat(k, "p1", "T1", 0)[1]

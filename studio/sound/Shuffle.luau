@@ -4,6 +4,8 @@
 -- one rule.
 --   Shuffle.bags()                                        -- an empty pair of bags for a zone, kept across its list changes
 --   Shuffle.draw(list, party, share, last, bags, random)  -- the next key from `list`, or nil for an empty list
+--   Shuffle.after(list, key)                              -- a SKIP's key: the one after `key` in `list`, wrapping
+--   Shuffle.played(bags, key)                             -- `key`, played outside the draw, out of its round
 -- `list` is the zone's list in force; `party` its Kit.Sound.Party list and `share` its Kit.Sound.PartyShare (nil where
 -- the zone has none); `last` the key playing (or just played; nil at the start); `random` returns a number in [0, 1).
 -- The list's tracks on `party` are the party tracks, the rest its own. Each kind is drawn from its own bag: a shuffle of
@@ -15,7 +17,10 @@
 -- the next is a party one with the chance share / (1 - share): a party track is then followed by an own one and an own
 -- one by a party one at that chance, so in the long run the party tracks take `share` of the plays (s = (1 - s) p). With
 -- party tracks alone on the list (the event mode) it shuffles them; with no share or no party track on the list it
--- shuffles the list. A staff pick plays its key outside the draw; as `last` it rules the draw after it.
+-- shuffles the list. A staff SKIP plays the track after the one playing in the list's own order (the order the STAFF
+-- panel shows), wrapping at the end, and from the list's first track when the one playing is off the list or none
+-- plays. A SKIP's or pick's key plays outside the draw: Shuffle.played takes it out of its bag's round, so the draw
+-- never deals it again straight after, and as `last` it rules the draw after it, so the shuffle carries on from it.
 -- ModuleScript at ServerScriptService.DalbitSound.Shuffle. Mirror of studio/sound/Shuffle.luau in the project folder.
 local Shuffle = {}
 
@@ -74,6 +79,27 @@ function Shuffle.draw(
 		return deal(bags.party, partyOn, last, random)
 	end
 	return deal(bags.own, own, last, random)
+end
+
+function Shuffle.after(list: { string }, key: string?): string?
+	if #list == 0 then
+		return nil
+	end
+	local i = if key ~= nil then table.find(list, key) else nil
+	if i == nil or i == #list then
+		return list[1]
+	end
+	return list[i + 1]
+end
+
+-- takes `key` out of each bag's round, so the draw after a track played outside it doesn't deal it straight again
+function Shuffle.played(bags: Bags, key: string)
+	for _, bag in { bags.own, bags.party } do
+		local i = table.find(bag, key)
+		if i ~= nil then
+			table.remove(bag, i)
+		end
+	end
 end
 
 return Shuffle

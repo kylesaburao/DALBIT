@@ -28,7 +28,8 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
   model alike, dropped when the model goes.
 - On `Drink`: `Tipsy.drink(state, Kit.Food.Tipsy, event)` -> `(level, counted)`; counted 0 means the event was bad
   (non-finite or non-positive shots) and the tracker warns. It writes the level when it changes, then sets one timer
-  to `Tipsy.nextDrop(state, rules, now)` and on it calls `Tipsy.settle` and writes again.
+  to `Tipsy.nextDrop(state, rules, now)` and on it calls `Tipsy.settle` and writes again. Each timed drop's server
+  time goes to the model's `Kit.Food.Tipsy.DropAtAttribute` (`TipsyDropAt`), removed with no drop to come.
 - It is the only writer of `Kit.Food.Tipsy.LevelAttribute` (`TipsyLevel`, a number 0 sober to 4) on the model.
   A respawned character starts at 0.
 
@@ -37,10 +38,15 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
   4 SPINNING at 8. Shots stop at 8.
 - Quick: a drink whose first sip comes at most `QuickWindow` (30) s after the previous drink's last sip counts
   `QuickFactor` (1.5) for all its sips.
-- Decay: each `DecayPeriod` (180) s without a `Drink` event lowers one level; each drop starts the next period.
-  A drop to level L leaves the shots `DropMargin` (0.5, under the smallest drink's shots, asserted in Kit) under
-  level L + 1's threshold ("near the top of that level", the user), so one more drink is straight back up. A drop
-  from TIPSY leaves 2.5 shots (sober); one more period sober clears them to 0.
+- Decay: at TIPSY or above, each `DecayPeriod` (30) s without a counted `Drink` event lowers one level; each drop
+  starts the next period. A drop to level L >= 1 leaves the shots `DropMargin` (0.5, under the smallest drink's
+  shots, asserted in Kit) under level L + 1's threshold ("near the top of that level", the user), so one more drink
+  is straight back up. The drop from TIPSY to sober clears the shots to 0, so level n is sober exactly n periods
+  after the last counted drink (SPINNING in 2 minutes).
+- Settle: shots that never reached TIPSY (level 0) clear after `SettlePeriod` (90, asserted over `DecayPeriod` in
+  Kit) s without a counted `Drink` event, so paced drinks more than a `DecayPeriod` apart still build to TIPSY (brief
+  37 answer 126). `Tipsy.nextDrop` gives that time at level 0, the tracker's timer and `DropAtAttribute` follow it,
+  and the indicator ring ignores it (`Tipsy.decayProgress` is 0 at level 0).
 
 ## Readers
 - Every client reads `TipsyLevel` on any character (absent = 0) and asks
