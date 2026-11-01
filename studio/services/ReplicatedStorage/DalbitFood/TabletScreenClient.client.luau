@@ -4,10 +4,14 @@
 -- (TabletScreen.ATTR) gets this client's own SurfaceGui on its lit Screen part (FoodModels.note with a parent: one
 -- label a line, in Kit.Food.Models.TabletNote's spacing, which is Kit.Display's), showing TabletScreen.lines: TABLE n
 -- over MENU (MENU alone with no TableNumber), ON ITS WAY, THANK YOU (Kit.Food.Tablet's words). It redraws when Screen or
--- TableNumber changes and drops a tablet's gui when the tablet goes.
+-- TableNumber changes, and when its Screen part arrives after the Model (streaming: FoodDevices.tablet streams the Model
+-- Atomic, and its ChildAdded covers a part that still comes later); it drops a tablet's gui and its connections when the
+-- tablet goes. A tablet with a Screen attribute and no Screen part yet waits for the part, unwarned.
 -- A tablet with no Screen attribute is left alone: the server's note (FoodModels.note on the screen part, set by
 -- Food.server's tabletNotes) still shows there. When the food server writes Screen, it stops setting that note (one
 -- writer per screen).
+-- The Workspace's connection lasts as long as this script; the Tablets folder's is disconnected when a new folder
+-- replaces it.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.TabletScreenClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/TabletScreenClient.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -32,7 +36,8 @@ local playerGui = Players.LocalPlayer:WaitForChild(PLAYER_GUI)
 
 type Drawn = { gui: any, text: string }
 local drawn: { [Instance]: Drawn } = {}
-local watched: { [Instance]: boolean } = {}
+-- each watched tablet's connections, disconnected when it goes
+local watched: { [Instance]: { RBXScriptConnection } } = {}
 local warned: { [Instance]: boolean } = {}
 
 local function warnOnce(model: Instance, why: string)
@@ -61,8 +66,7 @@ local function draw(model: Instance)
 	end
 	local part = model:FindFirstChild(FoodModels.PART.Screen)
 	if part == nil or not part:IsA("BasePart") then
-		warnOnce(model, "no " .. FoodModels.PART.Screen .. " part to draw on")
-		return
+		return -- its Screen part has not streamed in yet: watch's ChildAdded draws when it does
 	end
 	local d = drawn[model]
 	if d == nil then
@@ -81,24 +85,46 @@ local function watch(model: Instance)
 	if not model:IsA("Model") or watched[model] ~= nil then
 		return
 	end
-	watched[model] = true
-	model:GetAttributeChangedSignal(ATTR.Screen):Connect(function()
-		draw(model)
-	end)
-	model:GetAttributeChangedSignal(ATTR.TableNumber):Connect(function()
-		draw(model)
-	end)
-	model.AncestryChanged:Connect(function(_, parent)
-		if parent == nil then
-			drop(model)
-			watched[model], warned[model] = nil, nil
-		end
-	end)
-	-- its parts may arrive after it: draw once it has them
+	local conns: { RBXScriptConnection } = {}
+	watched[model] = conns
+	table.insert(
+		conns,
+		model:GetAttributeChangedSignal(ATTR.Screen):Connect(function()
+			draw(model)
+		end)
+	)
+	table.insert(
+		conns,
+		model:GetAttributeChangedSignal(ATTR.TableNumber):Connect(function()
+			draw(model)
+		end)
+	)
+	-- its Screen part may stream in after it
+	table.insert(
+		conns,
+		model.ChildAdded:Connect(function(child)
+			if child.Name == FoodModels.PART.Screen then
+				draw(model)
+			end
+		end)
+	)
+	table.insert(
+		conns,
+		model.AncestryChanged:Connect(function(_, parent)
+			if parent == nil then
+				drop(model)
+				for _, c in conns do
+					c:Disconnect()
+				end
+				watched[model], warned[model] = nil, nil
+			end
+		end)
+	)
 	task.defer(draw, model)
 end
 
 local watchedRoot: Instance? = nil
+local rootAdded: RBXScriptConnection? = nil
 local function watchRoot()
 	local food = workspace:FindFirstChild(E.WorkspaceFolder)
 	local root = if food ~= nil then food:FindFirstChild(T.TabletsFolder) else nil
@@ -106,13 +132,16 @@ local function watchRoot()
 		return
 	end
 	watchedRoot = root
+	if rootAdded ~= nil then
+		rootAdded:Disconnect()
+	end
 	for _, child in root:GetChildren() do
 		watch(child)
 	end
-	root.ChildAdded:Connect(watch)
+	rootAdded = root.ChildAdded:Connect(watch)
 end
 
-workspace.DescendantAdded:Connect(function(d)
+local _workspaceAdded = workspace.DescendantAdded:Connect(function(d)
 	if d.Name == T.TabletsFolder or d.Name == E.WorkspaceFolder then
 		task.defer(watchRoot)
 	end
