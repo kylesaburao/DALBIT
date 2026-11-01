@@ -48,6 +48,11 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f96
      table before it arrives.
 - **Ruling (the user, 2026-10-31):** "Follow + no silent refusals" (the recommended option): sitting anywhere else carries open cart drinks and the menu with the diner (switch card shown), every refused or undeliverable order tells the player why in a toast, then one test-place check of order then deliver, and order then move.
 
+- **Follow-up (the user, 2026-10-31 night):** the switch card exists only for Setting places, and cart, bar and
+  jeongja tablet places make none (b2). "Follow with a toast": drinks follow at once with the toast YOUR DRINKS FOLLOW
+  YOU, with no ask-first card. "Drinks only": cart food stays where it was ordered, with the toast YOUR FOOD STAYS WHERE
+  YOU ORDERED.
+
 ## 2. Loungers' food lands on the floor (HEXA bug 2)
 
 - **Cause (proven by code and plan):** the wind portal's loungers (Cart_Garden, 10 loungers, no tablet) have no
