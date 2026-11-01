@@ -10571,6 +10571,14 @@ Kit.Food = {
 	},
 }
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- the hand's portions (brief 22 item 43: "Rice bowl 5 bites, stew pot 8 spoonfuls for the table, a banchan dish 6
+-- pieces. A grill piece or a wrap is 1 bite"; "A plate is 6 bites"; FoodActRules, EatFood): Bites, the bites a held item
+-- gives by its Hand.ITEM kind (any other food is 1); Dish, the morsels a shared dish gives by its FoodKind before it is
+-- empty (a garlic dish, FoodKind Side, as a banchan dish). The stew's spoonfuls are Kit.Food.Stew's
+Kit.Food.Eat.Portions = {
+	Bites = { Piece = 1, Side = 1, Morsel = 1, Spoonful = 1, Wrap = 1, Leaf = 1, Rice = 5 },
+	Dish = { Banchan = 6, Plate = 6, Side = 6 },
+}
 -- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
 -- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
 -- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in

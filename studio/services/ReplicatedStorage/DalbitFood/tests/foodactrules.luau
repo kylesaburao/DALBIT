@@ -1,0 +1,222 @@
+--!strict
+-- Offline tests for the food acts' rules (ReplicatedStorage/DalbitFood/FoodActRules.luau): eat and feed, dip, wrap,
+-- spoon, standing and the portions. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/foodactrules.luau
+-- The values are the tests' own (not Kit's). It prints one line per test and ends with the totals; it exits with an
+-- error when a test fails.
+local Hand = require("../Hand")
+local Rules = require("../FoodActRules")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local I, R = Hand.ITEM, Hand.REASON
+local LEVELS = { "full", "half", "little", "empty" }
+local PORTIONS = { Bites = { Piece = 1, Wrap = 1, Rice = 5 }, Dish = { Banchan = 6, Plate = 6 } }
+local NAMES = {
+	Piece = "Piece",
+	Food = "Food",
+	Glass = "Glass",
+	Bottle = "Bottle",
+	Stew = "Stew",
+	Leaf = "Leaf",
+	Dish = { Banchan = true, Plate = true },
+}
+
+test("heldKind reads the legacy hold by its dish and keeps a hand kind", function()
+	eq(Rules.heldKind("Food", "Piece", NAMES), I.Piece, "a taken piece")
+	eq(Rules.heldKind("Food", "Banchan", NAMES), I.Morsel, "a banchan morsel")
+	eq(Rules.heldKind("Food", "Stew", NAMES), I.Spoonful, "a spoonful")
+	eq(Rules.heldKind("Food", "Glass", NAMES), nil, "food off no dish")
+	eq(Rules.heldKind("Glass", nil, NAMES), I.Glass, "a glass")
+	eq(Rules.heldKind(I.Wrap, "Leaf", NAMES), I.Wrap, "a wrap")
+	eq(Rules.heldKind("Nonsense", nil, NAMES), nil, "an unknown kind")
+	eq(Rules.heldKind(nil, nil, NAMES), nil, "nothing")
+end)
+
+test("entryKind: a leaf by recipe, a piece, drinks; a shared dish is none", function()
+	eq(Rules.entryKind({ foodKind = nil, recipe = "Leaf" }, NAMES), I.Leaf)
+	eq(Rules.entryKind({ foodKind = "Piece", recipe = "Piece" }, NAMES), I.Piece)
+	eq(Rules.entryKind({ foodKind = "Glass", recipe = "SojuGlass" }, NAMES), I.Glass)
+	eq(Rules.entryKind({ foodKind = "Banchan", recipe = "Banchan" }, NAMES), nil)
+end)
+
+test("portions: bites by kind, 1 when unnamed; morsels by dish", function()
+	eq(Rules.bitesFor(I.Rice, PORTIONS), 5)
+	eq(Rules.bitesFor(I.Piece, PORTIONS), 1)
+	eq(Rules.bitesFor(I.Morsel, PORTIONS), 1, "unnamed")
+	eq(Rules.dishPortions("Banchan", PORTIONS), 6)
+	eq(Rules.dishPortions("Stew", PORTIONS), nil)
+	eq(Rules.dishPortions(nil, PORTIONS), nil)
+end)
+
+test("levelFor shows empty only when all is gone; eatenAt reads a level back", function()
+	eq(Rules.levelFor(LEVELS, 0), "full")
+	eq(Rules.levelFor(LEVELS, 1 / 6), "full")
+	eq(Rules.levelFor(LEVELS, 2 / 6), "half")
+	eq(Rules.levelFor(LEVELS, 4 / 6), "little")
+	eq(Rules.levelFor(LEVELS, 5 / 6), "little", "a morsel left")
+	eq(Rules.levelFor(LEVELS, 1), "empty")
+	eq(Rules.eatenAt(LEVELS, "half"), 1 / 3)
+	eq(Rules.eatenAt(LEVELS, "nope"), 0)
+end)
+
+test("checkEat: food to your mouth; a drink is a sip; nothing is gone", function()
+	eq(Rules.checkEat({ alive = true, held = I.Piece }), true)
+	local ok, why = Rules.checkEat({ alive = true, held = I.Glass })
+	eq(ok, false)
+	eq(why, Rules.WHY.Drink)
+	ok, why = Rules.checkEat({ alive = true, held = nil })
+	eq(why, R.Gone)
+	ok, why = Rules.checkEat({ alive = true, held = I.Strip })
+	eq(why, R.Spot, "raw strip")
+	ok, why = Rules.checkEat({ alive = false, held = I.Piece })
+	eq(why, R.Gone, "dead")
+end)
+
+test("checkFeed: another diner at your table or within reach", function()
+	local base = {
+		alive = true,
+		held = I.Wrap,
+		isSelf = false,
+		targetAlive = true,
+		sameTable = true,
+		distance = 50,
+		reach = 10,
+	}
+	eq(Rules.checkFeed(base), true, "same table, far")
+	local f = table.clone(base)
+	f.sameTable, f.distance = false, 4
+	eq(Rules.checkFeed(f), true, "an Open table's neighbour")
+	f.distance = 11
+	local ok, why = Rules.checkFeed(f)
+	eq(why, R.Reach)
+	f = table.clone(base)
+	f.isSelf = true
+	ok, why = Rules.checkFeed(f)
+	eq(why, R.Spot, "yourself is eat")
+	f = table.clone(base)
+	f.targetAlive = false
+	ok, why = Rules.checkFeed(f)
+	eq(why, R.Gone)
+	f = table.clone(base)
+	f.held = I.Cup
+	ok, why = Rules.checkFeed(f)
+	eq(ok, false)
+	eq(why, Rules.WHY.Drink)
+end)
+
+test("checkDip: a held piece or wrap on a Dip spot at your table", function()
+	eq(Rules.checkDip({ alive = true, held = I.Piece, isDip = true, atTable = true }), true)
+	eq(Rules.checkDip({ alive = true, held = I.Wrap, isDip = true, atTable = true }), true)
+	local _, why = Rules.checkDip({ alive = true, held = I.Morsel, isDip = true, atTable = true })
+	eq(why, R.Spot, "a morsel")
+	_, why = Rules.checkDip({ alive = true, held = I.Piece, isDip = false, atTable = true })
+	eq(why, R.Spot, "a plate")
+	_, why = Rules.checkDip({ alive = true, held = I.Piece, isDip = true, atTable = false })
+	eq(why, R.Reach)
+	_, why = Rules.checkDip({ alive = true, held = nil, isDip = true, atTable = true })
+	eq(why, R.Gone)
+end)
+
+test("checkWrap: an empty hand, a free leaf on a plate with something on it", function()
+	local base = {
+		alive = true,
+		held = nil,
+		leafKind = I.Leaf,
+		leafTaken = false,
+		onPlate = true,
+		atTable = true,
+		contents = 2,
+	}
+	eq(Rules.checkWrap(base), true)
+	local f = table.clone(base)
+	f.held = I.Piece
+	local _, why = Rules.checkWrap(f)
+	eq(why, R.Busy)
+	f = table.clone(base)
+	f.leafTaken = true
+	_, why = Rules.checkWrap(f)
+	eq(why, R.Missed)
+	f = table.clone(base)
+	f.onPlate = false
+	_, why = Rules.checkWrap(f)
+	eq(why, R.Spot, "a leaf in the basket")
+	f = table.clone(base)
+	f.contents = 0
+	_, why = Rules.checkWrap(f)
+	eq(why, R.Spot, "a bare leaf")
+	f = table.clone(base)
+	f.atTable = false
+	_, why = Rules.checkWrap(f)
+	eq(why, R.Reach)
+end)
+
+test("checkSpoon: an empty hand, a pot nobody holds, at the table", function()
+	local base = { alive = true, held = nil, isPot = true, potTaken = false, atTable = true }
+	eq(Rules.checkSpoon(base), true)
+	local f = table.clone(base)
+	f.held = I.Piece
+	local _, why = Rules.checkSpoon(f)
+	eq(why, R.Busy)
+	f = table.clone(base)
+	f.isPot = false
+	_, why = Rules.checkSpoon(f)
+	eq(why, R.Spot)
+	f = table.clone(base)
+	f.potTaken = true
+	_, why = Rules.checkSpoon(f)
+	eq(why, R.Missed)
+end)
+
+test("wrapContents: wrappables on the leaf's plate, not taken, by id", function()
+	local leaf = { name = "leaf" }
+	local cands = {
+		{ entry = leaf, id = "5", kind = I.Leaf, spot = "P1", taken = false },
+		{ entry = {}, id = "9", kind = I.Piece, spot = "P1", taken = false },
+		{ entry = {}, id = "3", kind = I.Morsel, spot = "P1", taken = false },
+		{ entry = {}, id = "4", kind = I.Piece, spot = "P2", taken = false },
+		{ entry = {}, id = "6", kind = I.Piece, spot = "P1", taken = true },
+		{ entry = {}, id = "7", kind = I.Glass, spot = "P1", taken = false },
+	}
+	local out = Rules.wrapContents(cands, leaf, "P1")
+	eq(#out, 2)
+	eq(out[1].id, "3")
+	eq(out[2].id, "9")
+end)
+
+test("joinWrap and splitWrap round-trip with Hand.SEP", function()
+	local s = Rules.joinWrap({ "Samgyeopsal", "Kimchi" })
+	eq(s, "Samgyeopsal" .. Hand.SEP .. "Kimchi")
+	local back = Rules.splitWrap(s)
+	eq(#back, 2)
+	eq(back[2], "Kimchi")
+	eq(#Rules.splitWrap(""), 0)
+end)
+
+test("backOnStand: food goes back, drinks stay", function()
+	eq(Rules.backOnStand(I.Piece), true)
+	eq(Rules.backOnStand(I.Wrap), true)
+	eq(Rules.backOnStand(I.Glass), false)
+	eq(Rules.backOnStand(I.Bottle), false)
+	eq(Rules.backOnStand(nil), false)
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("foodactrules: " .. #failed .. " failed")
+end
