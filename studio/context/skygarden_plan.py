@@ -869,7 +869,6 @@ def planting():
         OBST_TRUNK.append((x, y, 3))
     beds_garden = [(r, lv) for r, lv in PLANT_BEDS if zone_of((r[0] + r[2]) / 2, (r[1] + r[3]) / 2) == "garden"
                    and min(r[2] - r[0], r[3] - r[1]) >= 3]
-    wsum = sum(area(r) for r, _ in beds_garden)
 
     def sample(beds):
         u = rng.uniform(0, sum(area(r) for r, _ in beds))

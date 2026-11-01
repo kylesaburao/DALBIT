@@ -1341,7 +1341,6 @@ def places_deck(g):
     def place(x0, y0, x1, y1, face, text):
         if not any(overlaps((x0, y0, x1, y1), b) for b in boxes):
             signs.append([r1(x0), r1(y0), r1(x1), r1(y1), face, text[0], text[1]])
-    span_of = {n: r for n, r, _ in DECK}
     for st in STAIRS:
         if st[4] != "deck":
             continue
@@ -2783,7 +2782,6 @@ def street_plan(g, bld):
 
     # the deck: benches and planters along the long edges of its hubs and wide decks, facing in, clear of the
     # stairs, the escalators and the walkers' lines, each side keeping the deck's least width clear
-    Bn = S["bench"]
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     deck_benches, deck_planters = [], []
     deck_cuts = [grow(st[1], STAIR_W) for st in STAIRS] + [grow(e[0], STAIR_W) for e in g["esc"].values()]
@@ -3037,7 +3035,6 @@ def medians():
     if not s["median"]:
         return []
     m = s["median"] / 2
-    xs = sorted(nd["x"] for nd in NODES.values() if nd["ew"] == "BV")
     cuts = [(NODES[f"BVx{n}"]["box"][0] - APPROACH, NODES[f"BVx{n}"]["box"][2] + APPROACH)
             for n in [nd["ns"] for nd in NODES.values() if nd["ew"] == "BV"]]
     for c in LOOPS:
@@ -3496,7 +3493,6 @@ def loop_polyline(L):
         dot = hi[0] * ho[0] + hi[1] * ho[1]
         if dot < -0.5:      # U-turn: a semicircle round the median gap
             c = cs[i]
-            p_in, p_out = lin["p"], lout["p"]
             # project the corner onto both lane lines
             def proj(l):
                 return (l["p"][0] + l["h"][0] * ((c[0] - l["p"][0]) * l["h"][0] + (c[1] - l["p"][1]) * l["h"][1]),
@@ -3505,7 +3501,6 @@ def loop_polyline(L):
             ctr = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             rad = math.dist(a, b) / 2
             a0 = math.atan2(a[1] - ctr[1], a[0] - ctr[0])
-            sgn = 1 if cross >= 0 else -1
             # left U-turn (anticlockwise) for right-hand traffic
             arc = [(ctr[0] + rad * math.cos(a0 + math.pi * k / 16), ctr[1] + rad * math.sin(a0 + math.pi * k / 16))
                    for k in range(17)]
@@ -3594,7 +3589,6 @@ def build_path(L):
                 phase = "A" if abs(math.cos(hin)) > abs(math.sin(hin)) else "B"
                 phase = L.get("arrow", {}).get(nd["id"], phase)
                 # clear-of-box point: the end of the box plus the far crosswalk
-                clear_zone = grow(nd["box"], CW_GAP + CW)
                 kc = ke
                 passes.append(dict(node=nd["id"], k_in=ks, k_out=kc, move=mv, phase=phase,
                                    signal=nd["signal"]))
@@ -4322,7 +4316,6 @@ def check_traffic(verbose=True):
     spill = []
     for L in LOOPS:
         prof, path = L["prof"], L["path"]
-        pos = {k: i for i, k in enumerate(prof["order"])}
         for car in [c for c in CARS if c["loop"] == L["id"]]:
             for st in prof["stops"]:
                 s_in = st["i"] * path["ds"]
@@ -5687,7 +5680,6 @@ def g_market():
     # the guard round the opening, on the slab outside it, open where the stairs arrive
     gw = max(G["shoe"]["w"], G["rail"]["w"], G["glass_t"])
     o = grow(SUNKEN, gw / 2)
-    ring = [(o[0], o[1]), (o[2], o[1]), (o[2], o[3]), (o[0], o[3])]
     gaps = []
     for st in STAIRS:
         if st[3] == "sunken":
@@ -5868,7 +5860,7 @@ def check_ground(bld):
     walk_len = sum(max(r[2] - r[0], r[3] - r[1]) for _, r in sidewalk_rects())
     nl = len(g["furniture"]["lamp"])
     print(f"    street lamps: {nl} (one per {walk_len / nl:.0f} of block sidewalk; edge strips at {G['lamp']['edge_step']})")
-    print(f"    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
+    print("    escalators: " + ", ".join(f"{k} {v[0]} up {v[1]}" for k, v in g["esc"].items()))
     under = [n for n, r in [(st[0], st[1]) for st in STAIRS] + [(k + " escalator", v[0]) for k, v in g["esc"].items()]
              if any(overlaps(r, d) for _, d, _ in DECK)]
     ok &= report(not under, "no stair or escalator reaches under a deck span (each meets its deck edge flush)" +
