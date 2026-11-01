@@ -72,6 +72,7 @@ type Segment = { from: string, to: string, seconds: number }
 local v: { [string]: any } -- SkySync's values
 local segments: { Segment }, period: number, DAY: number
 local mistMarks: DawnMist.Marks? -- the misty dawn's window in the cycle, from the keys' starts
+local mistWarned = false -- whether its missing keys were warned of (once)
 
 -- a WeatherConfig colour table (group -> property -> { r, g, b }) as Color3s
 type Rgb = { number }
@@ -136,7 +137,8 @@ local function load()
 	DAY = v.Sun.day
 	local morning = seconds[MIST.fullAt]
 	mistMarks = if morning ~= nil then DawnMist.marks(keyAt, morning, MIST) else nil
-	if mistMarks == nil then
+	if mistMarks == nil and not mistWarned then
+		mistWarned = true
 		warn(`SkyCycle: no sky key {MIST.riseFrom} or {MIST.fullAt} for the misty dawn; no fog at dawn`)
 	end
 end
