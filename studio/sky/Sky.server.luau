@@ -84,8 +84,10 @@
 -- Staff.remote with ("Cue", a sky cue), ("RainCue", a rain cue) or ("Teleport", a floor key of Panel.Teleports), and
 -- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
 -- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
--- request is dropped unless both are strings, it comes Staff.gap seconds or more after that player's last, the
--- player is staff and the value is one of that attribute's cues; then setCue, setRainCue or teleport.
+-- request is dropped unless both are strings, the player is staff and the value is one of that attribute's cues; then
+-- setCue, setRainCue or teleport. Each control (a request's attribute and value) has its own limit, Staff.gap: a repeat
+-- of the same control within it waits its turn and is applied then (checked again), at most Staff.queue waiting
+-- (StaffRules.slot); one more is dropped with a warning. Different controls never wait on each other.
 -- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
 -- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
 -- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
@@ -510,10 +512,24 @@ local staff = SkyStaff.start(Kit, remote, function(): boolean
 end)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
--- each player's last request (os.clock), for Staff.gap
-local last: { [Player]: number } = {}
-connect(Players.PlayerRemoving:Connect(function(player: Player)
-	last[player] = nil
+-- each player's controls' next free times (os.clock) by attribute and value (StaffRules.slot), and their repeats
+-- waiting their turn, and when a dropped repeat last warned
+type Turns = { free: { [string]: { [string]: number } }, waiting: { [thread]: true }, warned: number? }
+local turns: { [Player]: Turns } = {}
+local function forget(player: Player)
+	local t = turns[player]
+	turns[player] = nil
+	if t ~= nil then
+		for thread in t.waiting do
+			task.cancel(thread)
+		end
+	end
+end
+connect(Players.PlayerRemoving:Connect(forget))
+connect(script.Destroying:Connect(function()
+	for player in turns do
+		forget(player)
+	end
 end))
 
 -- ---------------------------------------------------------------- the staff's music, crowd, banner, event and visits
@@ -856,10 +872,18 @@ local targets: { [string]: Target } = {
 	},
 }
 
+-- a request applied, now or at its turn: the player still here and staff, and not refused by an event night's lock
+local function applyRequest(player: Player, attribute: string, read: string)
+	if player.Parent ~= nil and mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
+		targets[attribute].set(read, player)
+	end
+end
+
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one its `ok` reads, Staff.gap or more since the player's last request, and the
--- player staff, and the request not refused by an event night's lock (StaffRules.refused). Anything else is dropped
--- without a word: a client's malformed or unauthorised request is never the server's to report.
+-- attribute a target and the value one its `ok` reads, then at the control's turn (StaffRules.slot: now, or after
+-- Staff.gap for a repeat of the same attribute and value) the player staff and the request not refused by an event
+-- night's lock (StaffRules.refused). Anything else is dropped without a word (a client's malformed or unauthorised
+-- request is never the server's to report), but for a repeat past Staff.queue, which warns.
 local function request(player: Player, attribute: unknown, value: unknown)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
@@ -872,14 +896,37 @@ local function request(player: Player, attribute: unknown, value: unknown)
 	if read == nil then
 		return
 	end
-	local now = os.clock()
-	local previous = last[player]
-	if previous ~= nil and now - previous < A.Staff.gap then
-		return
+	local t = turns[player]
+	if t == nil then
+		t = { free = {}, waiting = {}, warned = nil }
+		turns[player] = t
 	end
-	last[player] = now
-	if mark(player) == true and StaffRules.refused(attribute, mode, EN) == nil then
-		target.set(read, player)
+	local free = t.free[attribute]
+	if free == nil then
+		free = {}
+		t.free[attribute] = free
+	end
+	local now = os.clock()
+	local wait, nextFree = StaffRules.slot(free[read], now, A.Staff.gap, A.Staff.queue)
+	free[read] = nextFree
+	if wait == nil then
+		local warned = t.warned
+		if warned == nil or now - warned >= A.Staff.gap * A.Staff.queue then -- once per full queue's span
+			t.warned = now
+			warn(
+				"DalbitSky: " .. player.Name .. "'s " .. attribute .. " repeated past Staff.queue; the press is dropped"
+			)
+		end
+	elseif wait <= 0 then
+		applyRequest(player, attribute, read)
+	else
+		local waiting = t.waiting
+		local thread: thread
+		thread = task.delay(wait, function()
+			waiting[thread] = nil
+			applyRequest(player, attribute, read)
+		end)
+		waiting[thread] = true
 	end
 end
 connect(remote.OnServerEvent:Connect(request))

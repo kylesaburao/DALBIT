@@ -52,6 +52,11 @@
 --                                           -- kept but the sky, which stays as it is. Returns what to put in force (or
 --                                           -- nil), the new mode, and true at the dusk (the banner's time). A STAFF
 --                                           -- event started on another night is never ended here.
+--   StaffRules.slot(nextFree, now, gap, queue) -> (number?, number)
+--                                           -- one control's turn (a request's attribute and value, Staff.gap): the
+--                                           -- seconds until it applies (0: now; more: a repeat waiting its turn) and
+--                                           -- the control's next free time; nil (and nextFree as it was) when queue
+--                                           -- repeats already wait. nextFree nil: the control is free
 -- ModuleScript at ServerScriptService.DalbitSky.StaffRules. Mirror of studio/sky/StaffRules.luau in the project folder.
 local StaffRules = {}
 
@@ -317,6 +322,15 @@ function StaffRules.nightEvent(
 			true
 	end
 	return nil, mode, false
+end
+
+function StaffRules.slot(nextFree: number?, now: number, gap: number, queue: number): (number?, number)
+	local at = if nextFree ~= nil and nextFree > now then nextFree else now
+	local wait = at - now
+	if wait > gap * queue then
+		return nil, if nextFree ~= nil then nextFree else now
+	end
+	return wait, at + gap
 end
 
 return table.freeze(StaffRules)
