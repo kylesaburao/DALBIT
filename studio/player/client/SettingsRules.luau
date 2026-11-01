@@ -1,3 +1,4 @@
+--!strict
 -- The player settings' rules (phase 5q; Kit.Settings, README section 29): pure Luau on plain values, shared by the
 -- server (ServerScriptService.DalbitPlayer.Settings: what a change may be, what the store holds) and the panel
 -- (ReplicatedStorage.DalbitPlayer.Settings: a slider's value under the pointer, where the panel stands beside the gear,
@@ -9,8 +10,14 @@
 -- studio/player/client/SettingsRules.luau in the project folder.
 local SettingsRules = {}
 
+-- a setting's kind: the type of its value (KIND.Slider a volume, KIND.Toggle a switch)
+SettingsRules.KIND = table.freeze({
+	Slider = "number",
+	Toggle = "boolean",
+})
+
 export type Rules = {
-	kinds: { [string]: string }, -- a setting's name -> "number" (a slider: a volume) or "boolean" (a toggle)
+	kinds: { [string]: string }, -- a setting's name -> its KIND
 	order: { string }, -- the sliders, then the toggles: the panel's order
 	defaults: { [string]: any },
 	min: number, -- a volume's range and step
@@ -18,13 +25,31 @@ export type Rules = {
 	step: number,
 }
 
+-- the HUD sizes scale and panel read by name (Kit.Settings.Client's spacing system)
+export type Sizes = {
+	ReferenceHeight: number,
+	MinScale: number,
+	MaxScale: number,
+	ScreenMargin: number,
+	ButtonGap: number,
+}
+
+-- the gear's teeth (gear): a radial bar each
+export type Bar = { x: number, y: number, length: number, width: number, rotation: number }
+export type Gear = { ring: number, bars: { Bar } }
+
 -- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, Default_<name>, Min, Max,
 -- Step).
 function SettingsRules.fromConfig(get: (string) -> any): Rules
-	local kinds, order, defaults = {}, {}, {}
-	for _, set in { { get("Sliders"), "number" }, { get("Toggles"), "boolean" } } do
-		for _, name in string.split(set[1], ",") do
-			kinds[name] = set[2]
+	local kinds: { [string]: string }, order: { string }, defaults: { [string]: any } = {}, {}, {}
+	for _, set in
+		{
+			{ list = get("Sliders"), kind = SettingsRules.KIND.Slider },
+			{ list = get("Toggles"), kind = SettingsRules.KIND.Toggle },
+		}
+	do
+		for _, name in string.split(set.list, ",") do
+			kinds[name] = set.kind
 			table.insert(order, name)
 			defaults[name] = get("Default_" .. name)
 		end
@@ -48,7 +73,7 @@ function SettingsRules.check(r: Rules, name: any, value: any): (boolean, any)
 	if kind == nil or type(value) ~= kind then
 		return false, nil
 	end
-	if kind == "number" then
+	if kind == SettingsRules.KIND.Slider then
 		if value ~= value or math.abs(value) == math.huge then
 			return false, nil
 		end
@@ -114,7 +139,7 @@ function SettingsRules.wait(last: number, now: number, gap: number): number
 end
 
 -- the HUDs' scale for a viewport `viewH` px tall: its share of ReferenceHeight, within MinScale..MaxScale
-function SettingsRules.scale(viewH: number, p): number
+function SettingsRules.scale(viewH: number, p: Sizes): number
 	return math.clamp(viewH / p.ReferenceHeight, p.MinScale, p.MaxScale)
 end
 
@@ -124,8 +149,15 @@ end
 -- centred on the gear, moved to stay inside those margins. The fourth value is whether the margins cut the panel short of
 -- its content, the one case its list scrolls and shows a scroll bar (a canvas a rounded pixel taller than the window
 -- would otherwise draw one, flush inside the panel's edge line).
-function SettingsRules.panel(gearRight: number, gearCentre: number, size: number, contentH: number, screenH: number,
-	s: number, p): (number, number, number, boolean)
+function SettingsRules.panel(
+	gearRight: number,
+	gearCentre: number,
+	size: number,
+	contentH: number,
+	screenH: number,
+	s: number,
+	p: Sizes
+): (number, number, number, boolean)
 	local margin = p.ScreenMargin * s
 	local h = math.min(contentH, screenH - 2 * margin)
 	local top = math.max(margin, math.min(gearCentre - h / 2, screenH - margin - h))
@@ -137,11 +169,11 @@ end
 -- square-ended teeth `width` wide standing out from it evenly round to the circle, the first at the top. Each tooth is
 -- a radial bar (its centre, its length, its width, its rotation in degrees clockwise from horizontal) whose inner
 -- corners meet the ring's outer edge.
-function SettingsRules.gear(size: number, weight: number, teeth: number, width: number, share: number)
+function SettingsRules.gear(size: number, weight: number, teeth: number, width: number, share: number): Gear
 	local outer = size / 2
 	local edge = outer * (1 - share) -- the ring's outer edge
 	local inner = math.sqrt(edge * edge - (width / 2) ^ 2) -- a tooth's inner end, its corners on that edge
-	local bars = {}
+	local bars: { Bar } = {}
 	for k = 0, teeth - 1 do
 		local a = 2 * math.pi * k / teeth
 		local r = (inner + outer) / 2

@@ -19,9 +19,12 @@
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+-- the names it finds beside it: Moon.server's Configuration (Kit.MoonPanel, published) and the rules module
+local NAMES = table.freeze({ Config = "Moon", Rules = "MoonRules" })
+
 local folder = script.Parent
-local config = folder:WaitForChild("Moon") -- Kit.MoonPanel, published
-local MoonRules = require(folder:WaitForChild("MoonRules"))
+local config = folder:WaitForChild(NAMES.Config)
+local MoonRules = require(folder:WaitForChild(NAMES.Rules))
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -68,7 +71,7 @@ local function onState(json: any)
 	end
 	local ok, raw = pcall(HttpService.JSONDecode, HttpService, json)
 	local v = if ok then MoonRules.state(raw) else nil
-	if v then
+	if v ~= nil then
 		view = v
 		changedEvent:Fire()
 	end
@@ -91,7 +94,7 @@ local function attach(profile: Instance)
 	end
 end
 local profile = ReplicatedStorage:FindFirstChild(cfg("Folder"))
-if profile then
+if profile ~= nil then
 	attach(profile)
 end
 ReplicatedStorage.ChildAdded:Connect(function(c)
