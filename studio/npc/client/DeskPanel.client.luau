@@ -7,7 +7,9 @@
 -- while it is open, when the DESK prompt (Kit.Party.DeskPrompt, in the desk point) hides on this client, past its
 -- MaxActivationDistance (PromptDistance) or with every prompt off (photo mode); and when another edge panel
 -- opens (EdgeSlot.panel under Kit.Party.EdgeSelf: one panel at a time, so it has no close button). It stands where the
--- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel).
+-- MENU panel does: centred on the right, clear of the column of edge discs (SettingsRules.panel). While it shows, its
+-- plate's box is published for the HUD that keeps clear of it (EdgeBox.publish under EdgeBox.name(Kit.Display.
+-- EdgeBoxAttribute, Kit.Party.EdgeSelf): the tools' hotbar); the plate shows inside EdgeSlot.panel's apply callback.
 -- One glass plate PanelWidth wide (the Panel plate role), PanelPadding inside: the title PRIVATE ROOMS, HudLines' rule,
 -- then a row per room (Kit.Party.Rooms) RoomRowHeight tall: HudIcons' door glyph (IconSize.M), the room's name over its
 -- status, and a HudChips RowAction at the right, as DeskRows says: FREE with BOOK (unavailable while the player has a booking: one per player), BOOKED |
@@ -36,6 +38,7 @@ local Scope = require(ReplicatedStorage.DalbitShared.Scope)
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
 local SettingsRules = require(ReplicatedStorage.DalbitPlayer.SettingsRules)
 local EdgeSlot = require(ReplicatedStorage.DalbitPlayer.EdgeSlot)
+local EdgeBox = require(ReplicatedStorage.DalbitPlayer.EdgeBox)
 local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
 local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
 local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
@@ -274,6 +277,10 @@ edge = EdgeSlot.panel(player, D.EdgeOpenAttribute, D.EdgePresence, P.EdgeSelf, f
 	end
 end)
 for _, connection in edge.connections do
+	session:add(connection)
+end
+-- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+for _, connection in EdgeBox.publish(player, panel, EdgeBox.name(D.EdgeBoxAttribute, P.EdgeSelf)) do
 	session:add(connection)
 end
 
