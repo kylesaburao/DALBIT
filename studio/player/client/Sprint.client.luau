@@ -16,7 +16,8 @@
 -- height), stands SprintDiscGap of the jump button's size left of Roblox's jump button (PlayerGui.TouchGui's
 -- JumpButton, which stays Roblox's), centred on it; with no jump button to measure, where Roblox's small-screen one
 -- stands (SprintJumpSize, SprintJumpRight, SprintJumpBottom). A tap turns sprint on or off as a held Shift does, by
--- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads.
+-- the same start and stop and the same seated rule; a respawn turns it off. Hidden on keyboards, mice and gamepads;
+-- hiding it turns its sprint off. Photo mode (Kit.PhotoMode.Attribute) turning off puts it back as the last input says.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Sprint. Mirror of
 -- studio/player/client/Sprint.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -40,16 +41,19 @@ local config = folder:WaitForChild(PlayerNames.Config.Player)
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
-local scale: number = cfg("SprintScale")
+local ATTR = NAMES.Attr
+local scale: number = cfg(ATTR.SprintScale)
 local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)) :: KitT
 local Tipsy = require("./Tipsy")
 local SprintRules = require("./SprintRules")
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
+local PHOTO: string = Kit.PhotoMode.Attribute -- the LocalPlayer's, true while photo mode is on
 
 local KEYS = { Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift }
 local TOUCH = "Touch" -- the touch disc's entry among the held keys while it is on
 local toggleTouch: (() -> ())? = nil -- the bound character's toggle, nil between characters
+local releaseTouch: (() -> ())? = nil -- the bound character's: turns the touch disc's sprint off
 local showTouch: (boolean) -> () -- lights the disc's ring (set below)
 
 local connections: { RBXScriptConnection } = {}
@@ -58,7 +62,7 @@ local function unbind()
 		c:Disconnect()
 	end
 	table.clear(connections)
-	toggleTouch = nil
+	toggleTouch, releaseTouch = nil, nil
 	showTouch(false)
 end
 
@@ -98,6 +102,13 @@ local function bind(character: Model)
 		down[TOUCH] = if down[TOUCH] == true then nil else true
 		apply()
 		showTouch(down[TOUCH] == true)
+	end
+	releaseTouch = function()
+		if down[TOUCH] == true then
+			down[TOUCH] = nil
+			apply()
+			showTouch(false)
+		end
 	end
 
 	table.insert(
@@ -142,7 +153,7 @@ gui.Enabled = false
 local disc = EdgeDisc.new(gui, {
 	name = NAMES.Gui.Disc,
 	icon = HudIcons.Name.run,
-	label = cfg("SprintLabel"),
+	label = cfg(ATTR.SprintLabel),
 	onActivated = function()
 		if toggleTouch ~= nil then
 			toggleTouch()
@@ -187,20 +198,23 @@ local function place()
 		end
 	else
 		local screen = gui.AbsoluteSize
-		size = cfg("SprintJumpSize")
-		right = screen.X - cfg("SprintJumpRight") - size
-		middle = screen.Y - cfg("SprintJumpBottom") - size / 2
+		size = cfg(ATTR.SprintJumpSize)
+		right = screen.X - cfg(ATTR.SprintJumpRight) - size
+		middle = screen.Y - cfg(ATTR.SprintJumpBottom) - size / 2
 	end
 	local d = HudLook.number(HudLook.Name.ButtonSize) * SettingsRules.scale(gui.AbsoluteSize.Y, Kit.Display)
 	disc.root.Size = UDim2.fromOffset(d, d)
-	disc.root.Position = UDim2.fromOffset(right - size * cfg("SprintDiscGap"), middle)
+	disc.root.Position = UDim2.fromOffset(right - size * cfg(ATTR.SprintDiscGap), middle)
 end
 
--- shown on a touch screen while the last input is a touch
+-- shown on a touch screen while the last input is a touch; hiding it turns its sprint off, so no sprint stays on
+-- without its disc to turn it off
 local function visible()
 	local touching = UserInputService.TouchEnabled and UserInputService:GetLastInputType() == Enum.UserInputType.Touch
 	if touching then
 		place()
+	elseif releaseTouch ~= nil then
+		releaseTouch()
 	end
 	gui.Enabled = touching
 end
@@ -208,6 +222,9 @@ local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 gui.Parent = playerGui
 table.insert(scriptConnections, UserInputService.LastInputTypeChanged:Connect(visible))
 table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible))
+-- photo mode turns every HUD off and back on as it found them: when it ends, the disc is put back as the last input
+-- says (it may have changed meanwhile)
+table.insert(scriptConnections, player:GetAttributeChangedSignal(PHOTO):Connect(visible))
 table.insert(
 	scriptConnections,
 	playerGui.DescendantAdded:Connect(function(inst)
