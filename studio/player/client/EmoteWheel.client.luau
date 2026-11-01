@@ -2,7 +2,7 @@
 -- The emote wheel (phase 5q): a radial menu of the non-dance emotes, the 6a gestures a player can use and Roblox's
 -- default ones, opened by a small on-screen button (touch, mouse) or Kit.Emotes.Key and drawn from the values
 -- ServerScriptService.DalbitPlayer.Emotes publishes on ReplicatedStorage.DalbitPlayer.Emotes (Kit.Emotes: the List and
--- Groups as JSON; only the List's entries on a Groups page). Every dance, the paired Jumpstyle and the glowsticks are
+-- Groups as JSON; only the List's entries on a Groups page), read through DanceClient by EmoteNames.Attr's names. Every dance, the paired Jumpstyle and the glowsticks are
 -- the DANCE panel's (DanceHud), not the wheel's (brief 18 item 34). The shop's emotes (decision 25) are on a page of
 -- their own after Kit.Emotes' (Kit.MoonPanel's EmotePage, MOON), each listed whether the player owns it or not: one the
 -- player may not use (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet)
@@ -38,7 +38,6 @@
 -- picks something up.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of studio/player/client/EmoteWheel.client.luau
 -- in the project folder.
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -48,7 +47,8 @@ local player = Players.LocalPlayer
 local folder = script.Parent
 local N = require("./EmoteNames")
 local CHARACTER, GUI = N.Character, N.Gui
-local emotes = folder:WaitForChild(N.Config)
+local DanceClient = require("./DanceClient")
+local dance = DanceClient.open(folder)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
@@ -68,7 +68,7 @@ local function warnOnce(reason: string)
 end
 
 local function cfg(name: string): any
-	return emotes:GetAttribute(name)
+	return dance.config:GetAttribute(name)
 end
 local function look(name: string): any
 	return display:GetAttribute(name)
@@ -88,7 +88,7 @@ type Page = { group: { key: string, name: string }, slices: { Slice } }
 
 -- one page per group that has slices, in the Groups' order (the DANCE panel's tabs are not pages: EmotePages)
 local pages: { Page } = {}
-local published = EmotePages.split(HttpService:JSONDecode(cfg(N.Attr.List)), HttpService:JSONDecode(cfg(N.Attr.Groups)))
+local published = EmotePages.split(dance.list, dance.groups)
 for _, page in published do
 	if #page.slices > 0 then
 		table.insert(pages, page)
@@ -105,7 +105,7 @@ end
 local RING = table.freeze({ Lit = "Lit", Rest = "Rest", Disabled = "Disabled" })
 local TEXT = table.freeze({ Primary = "Primary", Secondary = "Secondary", Disabled = "Disabled" })
 local PLATE_PANEL, SIZE_LABEL = "Panel", "Label"
-local LABEL_PAD = cfg("LabelPad")
+local LABEL_PAD = cfg(N.Attr.LabelPad)
 
 local function round(inst: Instance)
 	local corner = Instance.new("UICorner")
@@ -133,7 +133,7 @@ local function chip(class: string, face: Color3, faceTransparency: number, top: 
 	disc.BorderSizePixel = 0
 	round(disc)
 	local opts = if size ~= nil then { size = size } else { scaled = true }
-	local name = text(disc, top, cfg("LabelShare"), LABEL_PAD, 1 - 2 * LABEL_PAD, opts)
+	local name = text(disc, top, cfg(N.Attr.LabelShare), LABEL_PAD, 1 - 2 * LABEL_PAD, opts)
 	return { disc = disc, ring = HudText.ring(disc, RING.Rest), texts = { name } }
 end
 
@@ -158,7 +158,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = GUI.Screen
 gui.ResetOnSpawn = false
-gui.DisplayOrder = cfg("DisplayOrder")
+gui.DisplayOrder = cfg(N.Attr.DisplayOrder)
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 -- a full-screen sheet under the wheel: it takes the pointer's hover, press and tap, and a press outside the wheel
@@ -176,7 +176,7 @@ disc.Name = GUI.Wheel
 disc.AnchorPoint = Vector2.new(0.5, 0.5)
 disc.Position = UDim2.fromScale(0.5, 0.5)
 disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
-disc.Size = UDim2.fromScale(cfg("WheelHeight"), cfg("WheelHeight"))
+disc.Size = UDim2.fromScale(cfg(N.Attr.WheelHeight), cfg(N.Attr.WheelHeight))
 HudText.plate(disc, PLATE_PANEL)
 disc.Visible = false
 disc.ZIndex = 2
@@ -191,15 +191,15 @@ local function place(c: Chip, share: number, dx: number, dy: number, ring: numbe
 end
 
 -- a lone name line is centred in its chip
-local CENTRED = (1 - cfg("LabelShare")) / 2
+local CENTRED = (1 - cfg(N.Attr.LabelShare)) / 2
 -- two lines, the hub's name over its smaller page line, centred together
-local hubTop = (1 - cfg("LabelShare") - cfg("HubPageGap") - cfg("HubPageShare")) / 2
-local SECOND_TOP = hubTop + cfg("LabelShare") + cfg("HubPageGap")
+local hubTop = (1 - cfg(N.Attr.LabelShare) - cfg(N.Attr.HubPageGap) - cfg(N.Attr.HubPageShare)) / 2
+local SECOND_TOP = hubTop + cfg(N.Attr.LabelShare) + cfg(N.Attr.HubPageGap)
 
 -- each slice chip: its name line, and a price line under it shown only for a dimmed shop emote (placed by placeName)
 local chips: { Chip } = {}
 local prices: { TextLabel } = {}
-for i = 1, cfg("MaxSlices") do
+for i = 1, cfg(N.Attr.MaxSlices) do
 	local c = chip("Frame", look("Button"), look("ButtonTransparency"), CENTRED)
 	c.disc.ZIndex = 2
 	prices[i] = text(c.disc, 0, 0, LABEL_PAD, 1 - 2 * LABEL_PAD, { size = SIZE_LABEL })
@@ -213,9 +213,15 @@ end
 local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
 hub.disc.Name = GUI.Hub
 hub.disc.ZIndex = 3
-local hubPage =
-	text(hub.disc, SECOND_TOP, cfg("HubPageShare"), cfg("HubPagePad"), 1 - 2 * cfg("HubPagePad"), { scaled = true })
-place(hub, cfg("HubShare"), 0, 0, 0)
+local hubPage = text(
+	hub.disc,
+	SECOND_TOP,
+	cfg(N.Attr.HubPageShare),
+	cfg(N.Attr.HubPagePad),
+	1 - 2 * cfg(N.Attr.HubPagePad),
+	{ scaled = true }
+)
+place(hub, cfg(N.Attr.HubShare), 0, 0, 0)
 lit(hub, false)
 
 -- the on-screen button
@@ -223,7 +229,7 @@ local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENT
 button.disc.Name = GUI.Button
 button.disc.AnchorPoint = Vector2.new(1, 0.5)
 button.disc.ZIndex = 3
-setName(button, cfg("ButtonLabel"))
+setName(button, cfg(N.Attr.ButtonLabel))
 lit(button, false)
 button.disc.Parent = gui
 
@@ -231,14 +237,14 @@ button.disc.Parent = gui
 -- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale, its word at
 -- LabelTextSize at that scale (the other discs' UIScale); re-placed when a disc comes or goes and when the viewport
 -- does
-local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg("EdgeSelf")
+local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg(N.Attr.EdgeSelf)
 local SPACING = {
-	ScreenMargin = cfg("ScreenMargin"),
-	ButtonSize = cfg("ButtonSize"),
-	ButtonGap = cfg("ButtonGap"),
-	RowGap = cfg("RowGap"),
+	ScreenMargin = cfg(N.Attr.ScreenMargin),
+	ButtonSize = cfg(N.Attr.ButtonSize),
+	ButtonGap = cfg(N.Attr.ButtonGap),
+	RowGap = cfg(N.Attr.RowGap),
 }
-local UNIT, LABEL_H = cfg("Unit"), cfg("LabelHeight")
+local UNIT, LABEL_H = cfg(N.Attr.Unit), cfg(N.Attr.LabelHeight)
 local hudScale = 1
 local pricedChip: { [number]: boolean } = {} -- the chips showing a price
 
@@ -249,7 +255,7 @@ local function placeName(i: number, priced: boolean)
 	local name, price = chips[i].texts[1], prices[i]
 	local below = (UNIT + LABEL_H) * hudScale -- the price line and its gap
 	name.Position = UDim2.new(LABEL_PAD, 0, CENTRED, if priced then -below / 2 else 0)
-	price.Position = UDim2.new(LABEL_PAD, 0, CENTRED + cfg("LabelShare"), UNIT * hudScale - below / 2)
+	price.Position = UDim2.new(LABEL_PAD, 0, CENTRED + cfg(N.Attr.LabelShare), UNIT * hudScale - below / 2)
 	price.Size = UDim2.new(1 - 2 * LABEL_PAD, 0, 0, LABEL_H * hudScale)
 	HudText.scale(price, hudScale)
 	price.Visible = priced
@@ -260,8 +266,8 @@ local function rescale()
 	if camera == nil then
 		warnOnce("no camera, so the wheel's button is scaled for ReferenceHeight")
 	end
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight")
-	local s = math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg(N.Attr.ReferenceHeight)
+	local s = math.clamp(viewH / cfg(N.Attr.ReferenceHeight), cfg(N.Attr.MinScale), cfg(N.Attr.MaxScale))
 	hudScale = s
 	for i in chips do
 		placeName(i, pricedChip[i] == true)
@@ -295,12 +301,12 @@ local function enumItem(enum: Enum, name: string): EnumItem
 	assert(item ~= nil, "EmoteWheel: Kit.Emotes names no " .. tostring(enum) .. " " .. name)
 	return item
 end
-local PRIORITY = enumItem(Enum.AnimationPriority, cfg("Priority")) :: Enum.AnimationPriority
-local FADE = cfg("FadeTime")
-local STOP_SPEED = cfg("StopSpeed")
-local LOAD_WAIT = cfg("LoadWait")
+local PRIORITY = enumItem(Enum.AnimationPriority, cfg(N.Attr.Priority)) :: Enum.AnimationPriority
+local FADE = cfg(N.Attr.FadeTime)
+local STOP_SPEED = cfg(N.Attr.StopSpeed)
+local LOAD_WAIT = cfg(N.Attr.LoadWait)
 local STOP_STATES: { [EnumItem]: boolean } = {}
-for _, name in string.split(cfg("StopStates"), ",") do
+for _, name in string.split(cfg(N.Attr.StopStates), ",") do
 	STOP_STATES[enumItem(Enum.HumanoidStateType, name)] = true
 end
 
@@ -491,7 +497,7 @@ local function showPage()
 		c.disc.Visible = slice ~= nil
 		if slice ~= nil then
 			local dx, dy = Wheel.direction(i, n)
-			place(c, cfg("ChipShare"), dx, dy, cfg("RingShare"))
+			place(c, cfg(N.Attr.ChipShare), dx, dy, cfg(N.Attr.RingShare))
 			setName(c, slice.name)
 			-- a dimmed shop emote: its name over its price; else its name alone, centred
 			local priced = slice.price ~= nil and not playable(slice)
@@ -538,7 +544,7 @@ local function sliceAt(position: Vector3): number?
 	local size = disc.AbsoluteSize.X
 	local centre = disc.AbsolutePosition + disc.AbsoluteSize / 2
 	local offset = (Vector2.new(position.X, position.Y) - centre) / size
-	return Wheel.index(offset.X, offset.Y, #page.slices, cfg("HubShare") / 2, 0.5)
+	return Wheel.index(offset.X, offset.Y, #page.slices, cfg(N.Attr.HubShare) / 2, 0.5)
 end
 
 keep(sheet.InputChanged:Connect(function(input)
@@ -600,7 +606,7 @@ keep(hubButton.MouseLeave:Connect(function()
 end))
 keep(openButton.Activated:Connect(edge.toggle))
 
-local KEY = enumItem(Enum.KeyCode, cfg("Key"))
+local KEY = enumItem(Enum.KeyCode, cfg(N.Attr.Key))
 keep(UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == KEY then
 		edge.toggle()
