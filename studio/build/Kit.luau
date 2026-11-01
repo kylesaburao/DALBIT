@@ -8593,6 +8593,22 @@ Kit.Npc = {
 		BurnLaugh = 97728678585902,
 		FanSmoke = 80964402853649,
 		FirstBiteNod = 116969496419219,
+		-- the 6b3 Dining set (studio/anim/out/Dining, Priority Action): stand-in ids of 0 (skipped) until the user's
+		-- upload. The tipsy looks key only the UpperTorso and Head (HiccupHop, ChaserRelief once; TipsySway loops);
+		-- WobblyWalk is a whole-body walk loop at the default walk's stride (Kit.ClubLife.WalkStride at rate 1);
+		-- ToastRaise and Swig key the waist, neck and right arm (the L ones the left arm, for LEFT-HANDED) and play
+		-- with the hand's IK paused; FeedTablemate and SpoonStew are NPC diners' (both arms). Their once-offs (all but
+		-- TipsySway and WobblyWalk) stay out of Once while their ids are 0: the kit test asks every Once name for one
+		HiccupHop = 0,
+		ChaserRelief = 0,
+		TipsySway = 0,
+		WobblyWalk = 0,
+		ToastRaise = 0,
+		ToastRaiseL = 0,
+		Swig = 0,
+		SwigL = 0,
+		FeedTablemate = 0,
+		SpoonStew = 0,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick

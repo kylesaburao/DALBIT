@@ -15,11 +15,9 @@ Nothing right now.
 
 ## Coming (not ready yet)
 
-- **6b3 animations** (b1, brief 31 6b3-G): hiccup hop, chaser relief, tipsy idle sway, wobbly walk, toast
-  raise, bottle swig, and the NPC dining moves the food set lacks. The folder name and list come when
-  authored.
-- **6b3 sounds** (b2, brief 31 6b3-F): b2 is sourcing all 18 from the Creator Store library (as with
-  Kit.Sound.Assets); only the ones it can't find will come here to upload. Expected to be few or none.
+- **6b3 animations** (b1, brief 31 6b3-G), folder `ServerStorage.DalbitAnims.Dining` (the user, 2026-10-31):
+  HiccupHop, ChaserRelief, TipsySway, WobblyWalk, ToastRaise, Swig, FeedTablemate, SpoonStew, and possibly
+  ToastRaiseL and SwigL for left-handed. Ready when b1 merges them.
 
 ## Done
 
