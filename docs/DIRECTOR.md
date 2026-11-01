@@ -33,6 +33,7 @@ context, or one resumed after compaction. To take it on, read this file and
 | Director (the entry point) | Plans phases, writes and amends briefs, asks the user every design question, relays answers, reviews each phase after its push, owns ROADMAP, DIRECTOR*.md and the briefs, keeps GitHub current, keeps the user informed, runs Rojo | Builds, writes to the place other than through Rojo, or runs Play mode; edits a file a builder owns |
 | Builder ([`BUILDER.md`](BUILDER.md)) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits, merges and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change; starts, stops or repoints Rojo |
 | Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
+| `implementer` subagents (`.claude/agents/implementer.md`) | Every delegated code change, one per sub-task, enforcing the code-quality rules and gate; commit on the brief's branch | Merge to main, push, edit files outside the brief, touch Rojo, Studio or checkouts |
 | Sonnet subagents | Trivial, mechanical or simple work: re-runs and `cmp`, snapshots, greps, captures at given cameras, Play tests | Judgment calls |
 | Independent reviewer (e.g. a Fable subagent) | A second read of a plan or phase, briefed with files, not conclusions | Sees the director's conclusions first |
 

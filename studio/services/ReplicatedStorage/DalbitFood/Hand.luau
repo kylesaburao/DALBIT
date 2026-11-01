@@ -10,7 +10,7 @@
 --   Hand.UTENSIL      the utensils (the Utensil attribute's values); Chopsticks is the resting default
 --   Hand.UTENSIL_FOR  the utensil each item kind is held with (None: the item itself, a glass or bottle)
 --   Hand.DRINKS       the item kinds that stay in hand on standing (C3)
---   Hand.ATTR         the character attributes the server writes (C3), and HandOn (C2)
+--   Hand.ATTR         the character attributes the server writes (C3), HandOn and HandPause (C2)
 --   Hand.REMOTE       the remote names under ReplicatedStorage.DalbitFood.Remotes
 --   Hand.TARGET       a pour target that is a diner's held glass rather than a table entry
 --   Hand.SEP          the separator joining a wrap's item keys and a "<key>/<id>" ref
@@ -158,6 +158,7 @@ Hand.ATTR = table.freeze({
 	Pouring = "Pouring",
 	SipAt = "SipAt",
 	HandOn = "HandOn",
+	HandPause = "HandPause",
 })
 
 Hand.REMOTE = table.freeze({
