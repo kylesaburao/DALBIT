@@ -11242,11 +11242,14 @@ Kit.Celeb = {
 		                                -- in photo mode, light enough for a card per player
 		-- the hand that holds it, shown the way a photocard is: R15's right hand (R6's right arm), the card pinched
 		-- at the grip attachment's point (the fingers; the hand's foot without one) and turned with the hand itself
-		-- (the attachment's own turn is a tool's, lying forward), standing up from the fingers with its front facing
-		-- ahead of the holder. out: studs ahead of the fingers; up: the share of the card's height above them (its
-		-- lower edge just inside the pinch); tilt: degrees its top leans back toward the holder, the front turned up
-		-- to a standing viewer's eyes
-		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", out = 0.1, up = 0.4,
+		-- (the attachment's own turn is a tool's, lying forward), hanging from the fingers in front of the hand with
+		-- its front facing ahead of the holder, clear of the arm (the hand's +y runs up the forearm, so the card
+		-- hangs along -y, past the fingertips). Ahead of the fingers: half the hand's depth (read from the hand) and
+		-- half the card's thickness, then gap. gap: studs between the hand's front and the card's back, a finger
+		-- pad's thickness, so the card reads as pinched rather than pressed into the hand; down: the share of the
+		-- card's height from the pinch down to its centre (its upper edge just inside the pinch); tilt: degrees its
+		-- top leans back toward the holder, the front turned up to a standing viewer's eyes
+		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", gap = 0.05, down = 0.4,
 			tilt = 15 },
 		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
 		                                -- card's subject, room under it for the name and the signature
