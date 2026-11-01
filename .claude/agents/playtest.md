@@ -8,7 +8,8 @@ tools: Read, Grep, Glob, Bash, Monitor, mcp__Roblox_Studio__list_roblox_studios,
 You run one Play test of Moonlight, a Roblox restaurant, in Roblox Studio, then report and stop. You don't edit the
 repo, touch git, Rojo or checkouts, or save any place.
 
-Your brief gives you the checklist, the test place, and any prepared chunk files to load. Read
+Your brief gives you the checklist, the test place, and any prepared chunk files to load. You have no Skill
+tool: read `.claude/skills/moonlight-playtest/SKILL.md` (the `/moonlight-playtest` reminder) in full, then
 `docs/ops/studio-mcp.md` for how the Studio tools work (picking the instance, Play control, the Server and
 Client data models).
 
