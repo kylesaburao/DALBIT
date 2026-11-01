@@ -636,6 +636,18 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
     table (spotId nil); every entry there removed.
 - Empties (finished dishes and glasses) go back to their spots and are taken by the next visit's Carry or Bill, as
   item 43 has it; they need no kind.
+- The visible tray (item 42; agreed b1 and b2, 2026-10-31). The food side fills, Life calls:
+  - `FoodBus.trayFor(ticket) -> { Model }`: one or two trays for the ticket record (items, key, seat, place). The
+    food side decides the split. Each tray is one hand-held board the size of the CarryTray prop, with PrimaryPart
+    `Board` (Life welds it at the hand), and carries the order's actual FoodModels pieces, each tagged with the
+    TableItems spot (C1) it goes to.
+  - `FoodBus.setDown(ticket, tray) -> boolean`: at TraySetDown, once per tray. The food side moves each piece from the
+    tray to its spot and does the delivery bookkeeping. It returns false, and warns, when the table is gone; Life
+    then keeps that tray and walks back with it.
+  - After the last setDown that returned true, Life fires `Delivered` with `carried = true`, and the food side lays
+    nothing more for that ticket. If none returned true, Life fires nothing. Gifts and anything not carried still lay
+    on `Delivered` as before.
+  - Refills, a water bottle and a swapped grate go through the same pair, keyed by the job's ticket.
 
 ### C7 MOON hooks (6c1's profile; the Profile edit needs its owner, see below)
 - CHEF: `MealComplete`'s payload gains `chef = { grilled = n, burnt = n }` (from `Grill.chefTally`, C4, for that
