@@ -1,0 +1,9 @@
+# StyLua for the code-quality gate (studio/gates/tests/code_quality_test.py runs it in check mode only), matching the
+# code's style: tabs, 120 columns (where the hand-wrapped lines break), double quotes, calls always in parentheses.
+syntax = "Luau"
+column_width = 120
+line_endings = "Unix"
+indent_type = "Tabs"
+indent_width = 4
+quote_style = "AutoPreferDouble"
+call_parentheses = "Always"

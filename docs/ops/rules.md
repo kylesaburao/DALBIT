@@ -99,7 +99,8 @@ its own scope.
   conditions) and StyLua (one formatting style, check mode), each with a per-file baseline. It fails a new
   file without `--!strict`. It fails any file whose count of literal-string accesses
   rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
-  that migrates a file lowers its baseline in the same commit.
+  that migrates a file lowers its baseline in the same commit
+  (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 

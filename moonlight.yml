@@ -1,0 +1,41 @@
+# selene's standard library for Moonlight: the generated Roblox one (roblox.yml, from `selene generate-roblox-std`)
+# with the Code quality rule's additions (docs/ops/rules.md). selene.toml names it. Its name stays "roblox": selene
+# turns on its Roblox-only lints (the `shared` global, Color3 bounds, UDim2 constructors) by the standard library's name.
+base: roblox
+name: roblox
+globals:
+  # use task.wait, task.spawn and task.delay, never wait, spawn or delay
+  wait:
+    args:
+      - required: false
+        type: number
+    deprecated:
+      message: "use task.wait (docs/ops/rules.md, Code quality)"
+      replace:
+        - "task.wait(%...)"
+  spawn:
+    args:
+      - type: function
+    deprecated:
+      message: "use task.spawn (docs/ops/rules.md, Code quality)"
+      replace:
+        - "task.spawn(%...)"
+  delay:
+    args:
+      - type: number
+      - type: function
+    deprecated:
+      message: "use task.delay (docs/ops/rules.md, Code quality)"
+      replace:
+        - "task.delay(%...)"
+  # Vector3 values: roblox.yml lists them as bare properties, so their methods (Vector3.yAxis:Cross) read as unknown fields
+  Vector3.xAxis:
+    any: true
+  Vector3.yAxis:
+    any: true
+  Vector3.zAxis:
+    any: true
+  Vector3.one:
+    any: true
+  Vector3.zero:
+    any: true
