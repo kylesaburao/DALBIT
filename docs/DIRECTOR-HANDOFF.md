@@ -246,6 +246,10 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
   Your-limit word (the user, 2026-11-01): the YOU limit's held ORDER word becomes "YOUR SHARE IS FULL" (was WAIT FOR
   DELIVERY, wrong now that limits count what the table holds; brief 22 item 46 is fixed on main e5ff8dc1).
+  Lost orders (b2's cause, 2026-11-01): (a) a held-place player could order at another grill table and the MENU never
+  showed it: now refused with ONLY AT YOUR OWN TABLE; (b) ordering at a cart or bar while holding a grill place threw
+  the grill's open orders away. The user (2026-11-01): "They stay at the grill": the grill's open orders are served
+  there as if the player never left; the cart or bar order is a separate small tab; the MENU shows the table you're at.
   Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
   only after a builder's original-scope work is in, or while it is blocked.
 - **Stash (2026-11-01):** a b2 implementer's `git stash pop` briefly applied the shared `stash@{0}` ("On
