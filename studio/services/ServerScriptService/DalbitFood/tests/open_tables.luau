@@ -1,0 +1,172 @@
+-- Offline tests for the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; interfaces.md "6b3"
+-- C6 and C8): Tables' classes (classOf from the registry, memberOf, edgeDistance, reachOf), TableHolds (what a table
+-- holds, as the order limits count it) and TableWatch (the tablet's screen, the Open table's clearing timer). Run from
+-- the repo root:
+--     luau studio/services/ServerScriptService/DalbitFood/tests/open_tables.luau
+-- The values are the tests' own (not Kit's), so the expectations don't move when Kit is tuned; they are worked out by
+-- hand. It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local Tables = require("../Tables")
+local TableHolds = require("../TableHolds")
+local TableWatch = require("../TableWatch")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual, expected, what: string)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+local function near(actual: number, expected: number, what: string)
+	if math.abs(actual - expected) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- stand-ins: the classes, a grill capacity, the grill names, the Open tables' values and the screens
+local CLASS = { Assigned = "Assigned", Open = "Open" }
+local T = { Class = CLASS }
+local GRILL = { Capacity = { Small = 4 } }
+local NAMES = {}
+local OPEN = { Reach = 4, StillSpeed = 1 }
+local SCREEN = { Menu = "Menu", OnItsWay = "OnItsWay", ThankYou = "ThankYou" }
+
+-- ---------------------------------------------------------------- Tables: classes
+test("classOf: a grill is Assigned; a place is Open where its anchor says so, else Assigned; no key is nil", function()
+	Tables.configure(T, GRILL, NAMES)
+	Tables.reset()
+	Tables.add("GrillTable_1_1", { Name = "Part" }, {}, "Small")
+	Tables.setPlaces({
+		{ key = "Hall_1", place = "Umbra", anchor = { Name = "A1" }, seats = {}, class = CLASS.Open },
+		{ key = "Lounge_1", place = "GlassBar", anchor = { Name = "A2" }, seats = {}, class = CLASS.Assigned },
+		{ key = "Cart_1", place = "Cart", anchor = { Name = "A3" }, seats = {} },
+	})
+	eq(Tables.CLASS, CLASS, "CLASS is Kit's")
+	eq(Tables.classOf("GrillTable_1_1"), CLASS.Assigned, "a grill")
+	eq(Tables.classOf("Hall_1"), CLASS.Open, "a standing table")
+	eq(Tables.classOf("Lounge_1"), CLASS.Assigned, "a booth that says Assigned")
+	eq(Tables.classOf("Cart_1"), CLASS.Assigned, "a place that says nothing")
+	eq(Tables.classOf("Nowhere"), nil, "no key")
+end)
+
+test("memberOf: anyone at an Open table; at an Assigned one a held place or a seat there", function()
+	eq(Tables.memberOf(CLASS.Open, false, false), true, "open")
+	eq(Tables.memberOf(CLASS.Assigned, true, false), true, "assigned: a held place")
+	eq(Tables.memberOf(CLASS.Assigned, false, true), true, "assigned: seated there")
+	eq(Tables.memberOf(CLASS.Assigned, false, false), false, "assigned: neither")
+end)
+
+test("edgeDistance: 0 inside, the gap past an edge, the corner's diagonal, along a turned box", function()
+	-- a 4 by 2 top at (10, 20), its X along world X
+	local box = { cx = 10, cz = 20, ax = 1, az = 0, hx = 2, hz = 1 }
+	eq(Tables.edgeDistance(box, 11, 20.5), 0, "inside")
+	near(Tables.edgeDistance(box, 15, 20), 3, "3 past its long end")
+	near(Tables.edgeDistance(box, 10, 23), 2, "2 past its side")
+	near(Tables.edgeDistance(box, 15, 25), 5, "the corner (12, 21) to (15, 25): 3, 4, 5")
+	-- the same top turned a quarter: its X along world Z, so its long half extent lies along Z
+	local turned = { cx = 10, cz = 20, ax = 0, az = 1, hx = 2, hz = 1 }
+	near(Tables.edgeDistance(turned, 10, 25), 3, "turned: 3 past its long end on Z")
+	near(Tables.edgeDistance(turned, 13, 20), 2, "turned: 2 past its side on X")
+	-- a point (a tablet place with no top part)
+	near(Tables.edgeDistance({ cx = 0, cz = 0, ax = 1, az = 0, hx = 0, hz = 0 }, 3, 4), 5, "a point")
+end)
+
+test("reachOf: Assigned is seated there; Open is within Reach, and standing still when a speed is given", function()
+	eq(Tables.reachOf(CLASS.Assigned, true, nil, nil, OPEN), true, "assigned seated")
+	eq(Tables.reachOf(CLASS.Assigned, false, 0, 0, OPEN), false, "assigned standing beside it")
+	eq(Tables.reachOf(CLASS.Open, false, 4, nil, OPEN), true, "open: at the reach's edge")
+	eq(Tables.reachOf(CLASS.Open, false, 4.01, nil, OPEN), false, "open: just past it")
+	eq(Tables.reachOf(CLASS.Open, false, nil, nil, OPEN), false, "open: no root")
+	eq(Tables.reachOf(CLASS.Open, false, 1, 0.5, OPEN), true, "open: near and still")
+	eq(Tables.reachOf(CLASS.Open, false, 1, 1, OPEN), false, "open: near and walking (at StillSpeed)")
+end)
+
+-- ---------------------------------------------------------------- TableHolds (item 46)
+local HOLDS = { free = { Bottle = true }, per = { Banchan = 2 } }
+
+test("holds: delivered food counts until finished; YOU is the player's own", function()
+	local held = {
+		{ item = "Galbi", kind = "Meat", owner = 7, finished = false },
+		{ item = "Galbi", kind = "Meat", owner = 7, finished = false },
+		{ item = "Bibim", kind = "Plate", owner = 9, finished = false },
+		{ item = "Bibim", kind = "Plate", owner = 9, finished = true }, -- emptied: frees its slot before it is taken
+	}
+	local mine, all = TableHolds.count(held, 7, HOLDS)
+	eq(mine, 2, "mine: two meat plates")
+	eq(all, 3, "all: the plates not finished")
+	mine = TableHolds.count(held, 9, HOLDS)
+	eq(mine, 1, "the other diner's")
+end)
+
+test("holds: a drink's bottle is no item; its glasses are, one an item; banchan count a pair an item", function()
+	local held = {
+		{ item = "Soju", kind = "Bottle", owner = 7, finished = false },
+		{ item = "Soju", kind = "Glass", owner = 7, finished = false },
+		{ item = "Soju", kind = "Glass", owner = 7, finished = false },
+		{ item = "Soju", kind = "Glass", owner = 7, finished = true }, -- drunk
+		{ item = "Banchan", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Banchan", kind = "Banchan", owner = 7, finished = false },
+		{ item = "Banchan", kind = "Banchan", owner = 7, finished = false }, -- a second round's one left: 2 items
+	}
+	local mine, all = TableHolds.count(held, 7, HOLDS)
+	eq(mine, 4, "two glasses and two banchan rounds")
+	eq(all, 4, "the same: all the player's")
+end)
+
+test("holds: entries with no item (a gift card, the setting) and no owner (a gift, a party's) count only at TABLE", function()
+	local held = {
+		{ item = nil, kind = nil, owner = nil, finished = false },
+		{ item = "Hotteok", kind = "Plate", owner = nil, finished = false },
+	}
+	local mine, all = TableHolds.count(held, 7, HOLDS)
+	eq(mine, 0, "nothing of the player's")
+	eq(all, 1, "the gift's plate")
+	eq((TableHolds.count(held, nil, HOLDS)), 0, "no player: nothing is theirs")
+end)
+
+-- ---------------------------------------------------------------- TableWatch: the tablet's screen
+test("screen: MENU, ON ITS WAY once ordered, MENU again once delivered, THANK YOU after the check", function()
+	eq(TableWatch.screenFor(false, false, SCREEN), SCREEN.Menu, "nothing ordered")
+	eq(TableWatch.screenFor(true, false, SCREEN), SCREEN.OnItsWay, "ordered, in progress")
+	eq(TableWatch.screenFor(false, false, SCREEN), SCREEN.Menu, "delivered")
+	eq(TableWatch.screenFor(false, true, SCREEN), SCREEN.ThankYou, "checked")
+	eq(TableWatch.screenFor(true, true, SCREEN), SCREEN.ThankYou, "checked wins over an order still coming")
+end)
+
+-- ---------------------------------------------------------------- TableWatch: the Open table's clearing
+test("clear: food with nobody near posts once after the wait; someone near or no food starts it again", function()
+	local rec = TableWatch.newClear()
+	eq(TableWatch.clearStep(rec, false, false, 0, 180), false, "no food")
+	eq(TableWatch.clearStep(rec, true, false, 10, 180), false, "food, nobody near: the wait starts at 10")
+	eq(TableWatch.clearStep(rec, true, false, 189, 180), false, "179 s in")
+	eq(TableWatch.clearStep(rec, true, false, 190, 180), true, "180 s in: post")
+	eq(TableWatch.clearStep(rec, true, false, 400, 180), false, "posted: not again")
+	eq(TableWatch.clearStep(rec, false, false, 410, 180), false, "cleared: no food")
+	eq(TableWatch.clearStep(rec, true, false, 420, 180), false, "new food: the wait starts at 420")
+	eq(TableWatch.clearStep(rec, true, true, 500, 180), false, "someone comes near")
+	eq(TableWatch.clearStep(rec, true, false, 510, 180), false, "they leave: the wait starts at 510")
+	eq(TableWatch.clearStep(rec, true, false, 689, 180), false, "179 s after they left")
+	eq(TableWatch.clearStep(rec, true, false, 690, 180), true, "180 s after: post")
+end)
+
+test("clear: a post that went nowhere tries again a full wait later", function()
+	local rec = TableWatch.newClear()
+	TableWatch.clearStep(rec, true, false, 0, 180)
+	eq(TableWatch.clearStep(rec, true, false, 180, 180), true, "post")
+	TableWatch.retry(rec, 180)
+	eq(TableWatch.clearStep(rec, true, false, 359, 180), false, "not yet")
+	eq(TableWatch.clearStep(rec, true, false, 360, 180), true, "again")
+end)
+
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("open_tables: " .. table.concat(failed, "; "))
+end

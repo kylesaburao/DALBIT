@@ -1,14 +1,16 @@
--- The grills' and tablet places' registry (phase 6b1; docs/detail-notes/6b/interfaces.md, "Tables" and "TabletPlace"):
--- every grill a diner cooks on, by its GrillKey, with its seats, its size class, its cooking plane and its Grill record (ReplicatedStorage.DalbitFood.Grill,
--- one per grill, created here). The names are Kit.Grills': a grill is a Part tagged Tag with the attributes Key and
--- Size (a Kit.Food.Grill.Capacity key); its top face's centre is the cooking plane's centre, its X and Z sizes the
--- cooking area. Its seats are the targets of the ObjectValues in the Folder (SeatList) its ObjectValue Seats points at
--- (the communal trench's sections, which arrive tagged), or else the Seats under its nearest ancestor Model holding any.
+--!strict
+-- The grills' and tablet places' registry (phase 6b1; docs/detail-notes/6b/interfaces.md, "Tables" and "TabletPlace"),
+-- and the tables' classes and access (6b3 C8): every grill a diner cooks on, by its GrillKey, with its seats, its size
+-- class, its cooking plane and its Grill record (ReplicatedStorage.DalbitFood.Grill, one per grill, created here). The
+-- names are Kit.Grills': a grill is a Part tagged Tag with the attributes Key and Size (a Kit.Food.Grill.Capacity key);
+-- its top face's centre is the cooking plane's centre, its X and Z sizes the cooking area. Its seats are the targets of
+-- the ObjectValues in the Folder (SeatList) its ObjectValue Seats points at (the communal trench's sections, which
+-- arrive tagged), or else the Seats under its nearest ancestor Model holding any.
 --
--- For the grill tables (the Building's models named by Kit.Food.Table.Kinds that carry SizzleAt, their grill top's
--- centre) start adds that Part itself, named Kit.Grills.Tag in the table's model: invisible, no collision or query,
--- its top on the grate (SizzleAt less Kit.Detail.GRATE_DROP), as wide as the grill's pan (Kit.Food.Table.GrillPan, the
--- grate's diameter); its Key is the model's name and its Size FoodRules.sizeOf its seats.
+-- For the grill tables (the Building's models named by Kit.Food.Table.Kinds that carry Kit.Motion.SeatedAttribute, their
+-- grill top's centre) start adds that Part itself, named Kit.Grills.Tag in the table's model: invisible, no collision or
+-- query, its top on the grate (that centre less Kit.Detail.GRATE_DROP), as wide as the grill's pan
+-- (Kit.Food.Table.GrillPan, the grate's diameter); its Key is the model's name and its Size FoodRules.sizeOf its seats.
 --
 --   Tables.start(building)      -- tags the Building's grill tables and registers every tagged grill, now and as they
 --                               -- come (the trench's); again on a new Building (the old registry is dropped)
@@ -34,8 +36,8 @@
 -- modelOf are nil, and it is not in all()). A key is a grill's or a place's, never both: the one registered first keeps
 -- it.
 --   Tables.syncPlaces()         -- reads every tagged Attachment and makes the places the registry's: new ones in, gone
---                               -- ones out, a changed place, anchor or seat list taken again (the runtime calls it
---                               -- every pass, so a place added or removed later follows within a pass)
+--                               -- ones out, a changed place, anchor, class or seat list taken again (the runtime calls
+--                               -- it every pass, so a place added or removed later follows within a pass)
 --   Tables.places()             -- the tablet places' keys, sorted
 --   Tables.placeOf(key)         -- a tablet place's menu place, or nil (a grill's key, or none)
 --   Tables.anchorOf(key)        -- a tablet place's Attachment, or nil
@@ -46,30 +48,107 @@
 --                               -- (FoodRules.tabletKey: its own, else another key of its place with a tablet), or nil;
 --                               -- with from (a seat's position) and reach, only a tablet whose anchor is within reach
 --                               -- of from: its own, else the nearest
---   Tables.configure(T, grillCfg, names, menu) / Tables.add(key, part, seats, size, model) / Tables.setPlaces(list) /
---   Tables.reset()              -- the registry's pure core, which start and syncPlaces drive and the offline tests
+--
+-- Classes and access (C8; Kit.Food.Table.Class, Kit.Food.Open):
+--   Tables.CLASS                -- Kit.Food.Table.Class: Assigned, Open
+--   Tables.SCREEN               -- the tablet's Screen values (TabletScreen.SCREEN, their one definition)
+--   Tables.classOf(key)         -- Assigned for a grill's key; a tablet place's class from its Attachment's
+--                               -- T.ClassAttribute (Open, or Assigned where it says so or says nothing); nil for no key
+--   Tables.isMember(player, key) -- Open: true. Assigned: Setting.assigned (a held place, or the party's lead) or seated
+--                               -- on one of its seats
+--   Tables.near(character, key) -- Assigned: seated at key. Open: the root within Kit.Food.Open.Reach of the surface's
+--                               -- edge (boxOf), standing still or not (who keeps an Open table from clearing)
+--   Tables.inReach(character, key) -- near, and at an Open table standing still (the root's flat speed under
+--                               -- Kit.Food.Open.StillSpeed): the hand's reach
+--   Tables.mayOrder(player, key) -- Assigned: isMember. Open: near (an order is a press on the MENU, not the hand's)
+--   Tables.boxOf(key)           -- the surface's flat footprint (Box): a grill's Part; a tablet place's Attachment's
+--                               -- parent Part, else the anchor as a point
+-- Pure (plain values; the offline tests drive them):
+--   Tables.memberOf(class, assigned, seatedHere) -> boolean
+--   Tables.edgeDistance(box, x, z) -> number      studs from a flat point to the box's edge, 0 inside
+--   Tables.reachOf(class, seatedHere, distance?, speed?, O) -> boolean   O: Kit.Food.Open; a nil speed skips the still
+--                               -- check (near), a nil distance is out of reach
+--
+--   Tables.configure(T, grillCfg, names, menu?, open?, motion?) / Tables.add(key, part, seats, size, model) /
+--   Tables.setPlaces(list) / Tables.reset()
+--                               -- the registry's pure core, which start and syncPlaces drive and the offline tests
 --                               -- call with stand-ins (T: Kit.Food.Table; grillCfg: Kit.Food.Grill; names: Kit.Grills;
---                               -- menu: Kit.Food.Menu;
---                               -- list: { { key, place, anchor, seats, name?, tablet? } }, the places now; it returns the keys it
---                               -- refused, key -> "taken")
+--                               -- menu: Kit.Food.Menu; open: Kit.Food.Open; motion: Kit.Motion;
+--                               -- list: { { key, place, anchor, seats, name?, tablet?, class? } }, the places now; it
+--                               -- returns the keys it refused, key -> "taken")
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Tables.luau in the project folder.
-local Grill = require(if script then game:GetService("ReplicatedStorage"):WaitForChild("DalbitFood"):WaitForChild("Grill")
-	else "../../ReplicatedStorage/DalbitFood/Grill")
-local FoodRules = require(if script then script.Parent:WaitForChild("FoodRules") else "./FoodRules")
+
+-- this module's folder and ReplicatedStorage.DalbitFood (nil offline, where the requires are relative paths)
+local thisScript = script
+local here = if thisScript then thisScript.Parent else nil
+local FoodNames = (require(if here ~= nil then here.FoodNames else "./FoodNames") :: any) :: typeof(require(
+	"./FoodNames"
+))
+local FoodRules = (require(if here ~= nil then here.FoodRules else "./FoodRules") :: any) :: typeof(require(
+	"./FoodRules"
+))
+local RIG, MODULE = FoodNames.RIG, FoodNames.MODULE
+-- the shared module FoodNames does not name
+local NAMES = table.freeze({ TabletScreen = "TabletScreen" })
+local shared = if here ~= nil then game:GetService("ReplicatedStorage"):WaitForChild(MODULE.Shared) else nil
+local Grill = (
+	require(
+		if shared ~= nil then shared:WaitForChild(MODULE.Grill) else "../../ReplicatedStorage/DalbitFood/Grill"
+	) :: any
+) :: typeof(require("../../ReplicatedStorage/DalbitFood/Grill"))
+local TabletScreen = (
+	require(
+		if shared ~= nil
+			then shared:WaitForChild(NAMES.TabletScreen)
+			else "../../ReplicatedStorage/DalbitFood/TabletScreen"
+	) :: any
+) :: typeof(require("../../ReplicatedStorage/DalbitFood/TabletScreen"))
+
+-- Instances, CFrames and Grill records, typed as any so the offline luau-analyze, which has no Roblox type definitions,
+-- reports only real problems
+type Inst = any
 
 local Tables = {}
 
-type Entry = { key: string, part: any, seats: { any }, size: string, grill: Grill.GrillRecord, model: any? }
-type Place = { key: string, place: string, anchor: any, seats: { any }, name: string?, tablet: boolean? }
+export type Class = string
+export type Classes = { Assigned: Class, Open: Class }
+-- a surface's flat footprint: its centre (cx, cz), its own X axis flattened (ax, az, a unit vector) and its half extents
+-- along that axis (hx) and the one across it (hz); a point has both half extents 0
+export type Box = { cx: number, cz: number, ax: number, az: number, hx: number, hz: number }
+export type OpenCfg = { Reach: number, StillSpeed: number }
 
-local T, grillCfg, N, M = nil, nil, nil, nil
+type Entry = { key: string, part: Inst, seats: { Inst }, size: string, grill: Inst, model: Inst? }
+type Place = {
+	key: string,
+	place: string,
+	anchor: Inst,
+	seats: { Inst },
+	name: string?,
+	tablet: boolean?,
+	class: Class?,
+}
+
+local T: any, grillCfg: any, N: any, M: any, O: any, MOTION: any = nil, nil, nil, nil, nil, nil
 local entries: { [string]: Entry } = {}
 local placeEntries: { [string]: Place } = {}
-local seatKey: { [any]: string } = {}
-local connections: { RBXScriptConnection } = {}
+local seatKey: { [Inst]: string } = {}
+local connections: { any } = {}
 
-function Tables.configure(t, g, names, menu)
+Tables.SCREEN = TabletScreen.SCREEN
+-- the classes are Kit's: on the server from the first require (the end of this file), offline once configure is called
+Tables.CLASS = nil :: Classes?
+
+function Tables.configure(t: any, g: any, names: any, menu: any?, open: any?, motion: any?)
 	T, grillCfg, N, M = t, g, names, menu
+	if open ~= nil then
+		O = open
+	end
+	if motion ~= nil then
+		MOTION = motion
+	end
+	if t ~= nil and t.Class ~= nil then
+		Tables.CLASS = t.Class
+	end
 end
 
 function Tables.reset()
@@ -80,25 +159,26 @@ end
 
 -- registers a grill: its record is made here; a key already taken by another Part (or a place) keeps the first
 -- (nil, "taken")
-function Tables.add(key: string, part: any, seats: { any }, size: string, model: any?): (Entry?, string?)
+function Tables.add(key: string, part: Inst, seats: { Inst }, size: string, model: Inst?): (Entry?, string?)
 	local old = entries[key]
-	if (old and old.part ~= part) or placeEntries[key] then
+	if (old ~= nil and old.part ~= part) or placeEntries[key] ~= nil then
 		return nil, "taken"
 	end
-	if old then
-		return old
+	if old ~= nil then
+		return old, nil
 	end
-	local entry = { key = key, part = part, seats = seats, size = size, grill = Grill.new(size, grillCfg), model = model }
+	local entry: Entry =
+		{ key = key, part = part, seats = seats, size = size, grill = Grill.new(size, grillCfg), model = model }
 	entries[key] = entry
 	for _, seat in seats do
 		seatKey[seat] = key
 	end
-	return entry
+	return entry, nil
 end
 
 function Tables.remove(key: string)
 	local entry = entries[key]
-	if entry then
+	if entry ~= nil then
 		for _, seat in entry.seats do
 			if seatKey[seat] == key then
 				seatKey[seat] = nil
@@ -111,13 +191,13 @@ end
 -- the places now, as the registry's: a key a grill holds, or one an earlier record in `list` took, is refused unless
 -- the registered place's own anchor carries it (that one is kept); a seat a grill holds stays the grill's
 function Tables.setPlaces(list: { Place }): { [string]: string }
-	local refused, keep = {}, {}
+	local refused: { [string]: string }, keep: { [string]: Place } = {}, {}
 	for _, r in list do
 		local old = placeEntries[r.key]
-		if entries[r.key] then
-			refused[r.key] = "taken"
-		elseif keep[r.key] == nil or (old and old.anchor == r.anchor and keep[r.key].anchor ~= r.anchor) then
-			if keep[r.key] then
+		local kept = keep[r.key]
+		local wins = kept == nil or (old ~= nil and old.anchor == r.anchor and kept.anchor ~= r.anchor)
+		if entries[r.key] == nil and wins then
+			if kept ~= nil then
 				refused[r.key] = "taken"
 			end
 			keep[r.key] = r
@@ -126,14 +206,21 @@ function Tables.setPlaces(list: { Place }): { [string]: string }
 		end
 	end
 	for seat, key in seatKey do
-		if placeEntries[key] then
+		if placeEntries[key] ~= nil then
 			seatKey[seat] = nil
 		end
 	end
 	table.clear(placeEntries)
 	for key, r in keep do
-		placeEntries[key] = { key = key, place = r.place, anchor = r.anchor, seats = r.seats, name = r.name,
-			tablet = r.tablet ~= false }
+		placeEntries[key] = {
+			key = key,
+			place = r.place,
+			anchor = r.anchor,
+			seats = r.seats,
+			name = r.name,
+			tablet = r.tablet ~= false,
+			class = r.class,
+		}
 		for _, seat in r.seats do
 			if seatKey[seat] == nil then
 				seatKey[seat] = key
@@ -154,36 +241,39 @@ end
 
 function Tables.placeOf(key: string): string?
 	local e = placeEntries[key]
-	return e and e.place
+	return if e ~= nil then e.place else nil
 end
 
-function Tables.anchorOf(key: string): any?
+function Tables.anchorOf(key: string): Inst?
 	local e = placeEntries[key]
-	return e and e.anchor
+	return if e ~= nil then e.anchor else nil
 end
 
 function Tables.titleOf(key: string): string?
 	local e = placeEntries[key]
-	return e and e.name
+	return if e ~= nil then e.name else nil
 end
 
 function Tables.hasTablet(key: string): boolean
 	local e = placeEntries[key]
-	return e ~= nil and e.tablet
+	return e ~= nil and e.tablet == true
 end
 
-function Tables.tabletKeyOf(key: string, from: Vector3?, reach: number?): string?
+function Tables.tabletKeyOf(key: string, from: Inst?, reach: number?): string?
 	local places = {}
 	for k, e in placeEntries do
-		places[k] = { place = e.place, tablet = e.tablet,
-			d = if from then (e.anchor.WorldPosition - from).Magnitude else nil }
+		places[k] = {
+			place = e.place,
+			tablet = e.tablet,
+			d = if from ~= nil then (e.anchor.WorldPosition - from).Magnitude else nil,
+		}
 	end
-	return FoodRules.tabletKey(key, places, if from then reach else nil)
+	return FoodRules.tabletKey(key, places, if from ~= nil then reach else nil)
 end
 
-function Tables.grillKeyOf(seat: any): string?
-	local key = seat and seatKey[seat]
-	return if key and entries[key] then key else nil
+function Tables.grillKeyOf(seat: Inst): string?
+	local key = if seat ~= nil then seatKey[seat] else nil
+	return if key ~= nil and entries[key] ~= nil then key else nil
 end
 
 function Tables.all(): { string }
@@ -195,52 +285,191 @@ function Tables.all(): { string }
 	return out
 end
 
-function Tables.grillOf(key: string): Grill.GrillRecord?
+function Tables.grillOf(key: string): Inst?
 	local e = entries[key]
-	return e and e.grill
+	return if e ~= nil then e.grill else nil
 end
 
 function Tables.size(key: string): string?
 	local e = entries[key]
-	return e and e.size
+	return if e ~= nil then e.size else nil
 end
 
-function Tables.seatsOf(key: string): { any }
-	local e = entries[key] or placeEntries[key]
-	return if e then e.seats else {}
-end
-
-function Tables.ofSeat(seat: any): string?
-	return seat and seatKey[seat]
-end
-
-function Tables.partOf(key: string): any?
+function Tables.seatsOf(key: string): { Inst }
 	local e = entries[key]
-	return e and e.part
+	if e ~= nil then
+		return e.seats
+	end
+	local p = placeEntries[key]
+	return if p ~= nil then p.seats else {}
 end
 
-function Tables.modelOf(key: string): any?
-	local e = entries[key]
-	return e and e.model
+function Tables.ofSeat(seat: Inst): string?
+	return if seat ~= nil then seatKey[seat] else nil
 end
 
-function Tables.plane(key: string): (CFrame?, number?, Vector2?, boolean?)
+function Tables.partOf(key: string): Inst?
 	local e = entries[key]
-	if not e then
+	return if e ~= nil then e.part else nil
+end
+
+function Tables.modelOf(key: string): Inst?
+	local e = entries[key]
+	return if e ~= nil then e.model else nil
+end
+
+function Tables.plane(key: string): (Inst?, number?, Inst?, boolean?)
+	local e = entries[key]
+	if e == nil then
 		return nil, nil, nil, nil
 	end
 	local p = e.part
-	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0), math.min(p.Size.X, p.Size.Z) / 2,
-		Vector2.new(p.Size.X / 2, p.Size.Z / 2), p:GetAttribute(T.RoundAttribute) == true
+	return p.CFrame * CFrame.new(0, p.Size.Y / 2, 0),
+		math.min(p.Size.X, p.Size.Z) / 2,
+		Vector2.new(p.Size.X / 2, p.Size.Z / 2),
+		p:GetAttribute(T.RoundAttribute) == true
 end
 
-function Tables.plateOf(key: string, seat: any): Instance?
-	local Setting = require(script.Parent:WaitForChild("Setting")) :: any
-	return Setting.plateOf(key, seat)
+local function settingModule(): any
+	return require((here :: any):WaitForChild(MODULE.Setting)) :: any
+end
+
+function Tables.plateOf(key: string, seat: Inst): Inst?
+	return settingModule().plateOf(key, seat)
+end
+
+-- ---------------------------------------------------------------- classes and access: the pure rules
+local function classes(): Classes
+	return assert(Tables.CLASS, "Tables: Kit.Food.Table.Class not configured")
+end
+
+function Tables.memberOf(class: Class, assigned: boolean, seatedHere: boolean): boolean
+	if class == classes().Open then
+		return true
+	end
+	return assigned or seatedHere
+end
+
+function Tables.edgeDistance(box: Box, x: number, z: number): number
+	local dx, dz = x - box.cx, z - box.cz
+	local u = dx * box.ax + dz * box.az -- along the box's X
+	local v = -dx * box.az + dz * box.ax -- across it
+	local ou, ov = math.max(math.abs(u) - box.hx, 0), math.max(math.abs(v) - box.hz, 0)
+	return math.sqrt(ou * ou + ov * ov)
+end
+
+function Tables.reachOf(class: Class, seatedHere: boolean, distance: number?, speed: number?, o: OpenCfg): boolean
+	if class ~= classes().Open then
+		return seatedHere
+	end
+	if distance == nil or distance > o.Reach then
+		return false
+	end
+	return speed == nil or speed < o.StillSpeed
+end
+
+-- ---------------------------------------------------------------- classes and access: the game's
+function Tables.classOf(key: string): Class?
+	local C = Tables.CLASS
+	if C == nil then
+		return nil
+	end
+	if entries[key] ~= nil then
+		return C.Assigned
+	end
+	local e = placeEntries[key]
+	if e == nil then
+		return nil
+	end
+	return if e.class == C.Open then C.Open else C.Assigned
+end
+
+-- a Part's footprint, flattened
+local function partBox(p: Inst): Box
+	local x = p.CFrame.XVector
+	local len = math.sqrt(x.X * x.X + x.Z * x.Z)
+	local ax = if len > 0 then x.X / len else 1
+	local az = if len > 0 then x.Z / len else 0
+	return { cx = p.Position.X, cz = p.Position.Z, ax = ax, az = az, hx = p.Size.X / 2, hz = p.Size.Z / 2 }
+end
+
+function Tables.boxOf(key: string): Box?
+	local e = entries[key]
+	if e ~= nil then
+		return partBox(e.part)
+	end
+	local anchor = Tables.anchorOf(key)
+	if anchor == nil then
+		return nil
+	end
+	local parent = anchor.Parent
+	if parent ~= nil and parent:IsA("BasePart") then
+		return partBox(parent)
+	end
+	local at = anchor.WorldPosition
+	return { cx = at.X, cz = at.Z, ax = 1, az = 0, hx = 0, hz = 0 }
+end
+
+-- whether the character sits on one of key's seats
+local function seatedAt(character: Inst, key: string): boolean
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass(RIG.Humanoid) else nil
+	local seat = if humanoid ~= nil then humanoid.SeatPart else nil
+	return seat ~= nil and seatKey[seat] == key
+end
+
+-- the root's flat distance to key's edge and its flat speed, or nil (no root, no footprint)
+local function rootFacts(character: Inst, key: string): (number?, number?)
+	local root = if character ~= nil then character:FindFirstChild(RIG.Root) else nil
+	local box = Tables.boxOf(key)
+	if root == nil or box == nil then
+		return nil, nil
+	end
+	local p, v = root.Position, root.AssemblyLinearVelocity
+	return Tables.edgeDistance(box, p.X, p.Z), math.sqrt(v.X * v.X + v.Z * v.Z)
+end
+
+function Tables.isMember(player: Inst, key: string): boolean
+	local class = Tables.classOf(key)
+	if class == nil then
+		return false
+	end
+	if class == classes().Open then
+		return true
+	end
+	return Tables.memberOf(class, settingModule().assigned(player, key) == true, seatedAt(player.Character, key))
+end
+
+local function reach(character: Inst, key: string, still: boolean): boolean
+	local class = Tables.classOf(key)
+	if class == nil or O == nil then
+		return false
+	end
+	local distance, speed = rootFacts(character, key)
+	local moving = if still then (if speed ~= nil then speed else math.huge) else nil
+	return Tables.reachOf(class, seatedAt(character, key), distance, moving, O)
+end
+
+function Tables.near(character: Inst, key: string): boolean
+	return reach(character, key, false)
+end
+
+function Tables.inReach(character: Inst, key: string): boolean
+	return reach(character, key, true)
+end
+
+function Tables.mayOrder(player: Inst, key: string): boolean
+	local class = Tables.classOf(key)
+	if class == nil then
+		return false
+	end
+	if class == classes().Open then
+		return Tables.near(player.Character, key)
+	end
+	return Tables.isMember(player, key)
 end
 
 -- ---------------------------------------------------------------- the Roblox side
-local function seatsUnder(holder: Instance): { Seat }
+local function seatsUnder(holder: Inst): { Inst }
 	local out = {}
 	for _, d in holder:GetDescendants() do
 		if d:IsA("Seat") then
@@ -251,13 +480,13 @@ local function seatsUnder(holder: Instance): { Seat }
 end
 
 -- the seats an ObjectValue names: the targets of the ObjectValues in the Folder it points at, and any Seat under it
-local function seatsNamed(ref: Instance?): { Seat }?
-	if not (ref and ref:IsA("ObjectValue") and ref.Value) then
+local function seatsNamed(ref: Inst?): { Inst }?
+	if ref == nil or not ref:IsA("ObjectValue") or ref.Value == nil then
 		return nil
 	end
 	local out = {}
 	for _, v in ref.Value:GetChildren() do
-		if v:IsA("ObjectValue") and v.Value and v.Value:IsA("Seat") then
+		if v:IsA("ObjectValue") and v.Value ~= nil and v.Value:IsA("Seat") then
 			table.insert(out, v.Value)
 		end
 	end
@@ -270,13 +499,13 @@ local function seatsNamed(ref: Instance?): { Seat }?
 end
 
 -- a tagged grill Part's seats (the contract's two ways) and the Model holding them
-local function seatsFor(part: BasePart): ({ Seat }, Model?)
+local function seatsFor(part: Inst): ({ Inst }, Inst?)
 	local named = seatsNamed(part:FindFirstChild(N.Seats))
-	if named then
+	if named ~= nil then
 		return named, nil
 	end
 	local node = part.Parent
-	while node and node ~= workspace do
+	while node ~= nil and node ~= workspace do
 		if node:IsA("Model") then
 			local seats = seatsUnder(node)
 			if #seats > 0 then
@@ -288,7 +517,7 @@ local function seatsFor(part: BasePart): ({ Seat }, Model?)
 	return {}, nil
 end
 
-local function register(part: Instance)
+local function register(part: Inst)
 	if not part:IsA("BasePart") then
 		return
 	end
@@ -299,13 +528,13 @@ local function register(part: Instance)
 	end
 	local seats, model = seatsFor(part)
 	local _, why = Tables.add(key, part, seats, size, model)
-	if why then
+	if why ~= nil then
 		warn("Tables: two grills share the key " .. key .. "; the first is kept: " .. part:GetFullName())
 	end
 end
 
-local function isGrillTable(m: Instance): boolean
-	if not m:IsA("Model") or typeof(m:GetAttribute("SizzleAt")) ~= "Vector3" then
+local function isGrillTable(m: Inst): boolean
+	if not m:IsA("Model") or typeof(m:GetAttribute(MOTION.SeatedAttribute)) ~= "Vector3" then
 		return false
 	end
 	for _, pattern in T.Kinds do
@@ -317,16 +546,16 @@ local function isGrillTable(m: Instance): boolean
 end
 
 -- the grill table's grill Part, added once (a second start finds it)
-local function tagTable(m: Model, D)
+local function tagTable(m: Inst, D: any)
 	local part = m:FindFirstChild(N.Tag)
-	if not part then
+	if part == nil then
 		local pan = m:FindFirstChild(T.GrillPan, true)
-		if not pan then
+		if pan == nil then
 			warn("Tables: no " .. T.GrillPan .. " in " .. m:GetFullName())
 			return
 		end
 		local r = pan.Size.Y / 2 -- a Kit.cylinder's local X is its axis: Y and Z are its diameter
-		local top = m:GetAttribute("SizzleAt") - Vector3.new(0, D.GRATE_DROP, 0)
+		local top = m:GetAttribute(MOTION.SeatedAttribute) - Vector3.new(0, D.GRATE_DROP, 0)
 		part = Instance.new("Part")
 		part.Name = N.Tag
 		part.Size = Vector3.new(2 * r, D.COPLANAR_SET, 2 * r)
@@ -343,18 +572,58 @@ local function tagTable(m: Model, D)
 	end
 end
 
+-- a tablet place's class from its Attachment: one of CLASS, else Assigned (none given), or Assigned with a warning once
+-- per anchor (a value that is none of them)
+local warnedClass: { [Inst]: boolean } = {}
+local function classOfAnchor(anchor: Inst): Class
+	local C = classes()
+	local value = anchor:GetAttribute(T.ClassAttribute)
+	if value == C.Open or value == C.Assigned then
+		warnedClass[anchor] = nil
+		return value
+	end
+	if value ~= nil and warnedClass[anchor] == nil then
+		warnedClass[anchor] = true
+		warn(
+			"Tables: a tablet place's "
+				.. T.ClassAttribute
+				.. " "
+				.. tostring(value)
+				.. " is none of Kit.Food.Table.Class; it is Assigned: "
+				.. anchor:GetFullName()
+		)
+	end
+	return C.Assigned
+end
+
+-- forgets the warnings of anchors no longer in the Workspace
+local function pruneWarned(map: { [Inst]: any })
+	for anchor in map do
+		if not anchor:IsDescendantOf(workspace) then
+			map[anchor] = nil
+		end
+	end
+end
+
 -- the tablet places in the Workspace now; one with bad attributes is left out, with a warning once per reason
-local warned: { [Instance]: string } = {}
+local warned: { [Inst]: string } = {}
 local warnedKeys: { [string]: boolean } = {}
 function Tables.syncPlaces()
 	local CollectionService = game:GetService("CollectionService")
-	local list = {}
+	local list: { Place } = {}
 	for _, anchor in CollectionService:GetTagged(T.TabletPlaceTag) do
 		if anchor:IsA("Attachment") and anchor.Name == T.TabletPlaceName and anchor:IsDescendantOf(workspace) then
 			local r, why = FoodRules.tabletPlace(anchor:GetAttributes(), T, M)
-			if r then
-				table.insert(list, { key = r.key, place = r.place, anchor = anchor, name = r.name, tablet = r.tablet,
-					seats = seatsNamed(anchor:FindFirstChild(T.TabletPlaceSeats)) or {} })
+			if r ~= nil then
+				table.insert(list, {
+					key = r.key,
+					place = r.place,
+					anchor = anchor,
+					name = r.name,
+					tablet = r.tablet,
+					class = classOfAnchor(anchor),
+					seats = seatsNamed(anchor:FindFirstChild(T.TabletPlaceSeats)) or {},
+				})
 				warned[anchor] = nil
 			elseif warned[anchor] ~= why then
 				warned[anchor] = why
@@ -362,11 +631,8 @@ function Tables.syncPlaces()
 			end
 		end
 	end
-	for anchor in warned do
-		if not anchor:IsDescendantOf(workspace) then
-			warned[anchor] = nil
-		end
-	end
+	pruneWarned(warned)
+	pruneWarned(warnedClass)
 	local refused = Tables.setPlaces(list)
 	for key in refused do
 		if not warnedKeys[key] then
@@ -375,16 +641,20 @@ function Tables.syncPlaces()
 		end
 	end
 	for key in warnedKeys do
-		if not refused[key] then
+		if refused[key] == nil then
 			warnedKeys[key] = nil
 		end
 	end
 end
 
-function Tables.start(building: Instance)
+local function kit(): any
+	return require(game:GetService("ServerStorage"):WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
+end
+
+function Tables.start(building: Inst)
 	local CollectionService = game:GetService("CollectionService")
-	local Kit = require(game:GetService("ServerStorage"):WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-	Tables.configure(Kit.Food.Table, Kit.Food.Grill, Kit.Grills, Kit.Food.Menu)
+	local Kit = kit()
+	Tables.configure(Kit.Food.Table, Kit.Food.Grill, Kit.Grills, Kit.Food.Menu, Kit.Food.Open, Kit.Motion)
 	local tag = N.Tag
 	for _, c in connections do
 		c:Disconnect()
@@ -405,20 +675,34 @@ function Tables.start(building: Instance)
 			register(part)
 		end
 	end
-	table.insert(connections, CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
-		-- a section built later may set its attributes just after the tag
-		task.defer(function()
-			if part:IsDescendantOf(building) then
-				register(part)
+	table.insert(
+		connections,
+		CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
+			-- a section built later may set its attributes just after the tag
+			task.defer(function()
+				if part:IsDescendantOf(building) then
+					register(part)
+				end
+			end)
+		end) :: any
+	)
+	table.insert(
+		connections,
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
+			local key = part:GetAttribute(N.Key)
+			if type(key) == "string" and entries[key] ~= nil and entries[key].part == part then
+				Tables.remove(key)
 			end
-		end)
-	end))
-	table.insert(connections, CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
-		local key = part:GetAttribute(N.Key)
-		if type(key) == "string" and entries[key] and entries[key].part == part then
-			Tables.remove(key)
-		end
-	end))
+		end) :: any
+	)
+end
+
+-- the classes, the Open tables' values and the motion names from the first require on the server (Kit is there before
+-- any script runs), so access reads them before start
+if here ~= nil then
+	local Kit = kit()
+	Tables.CLASS = Kit.Food.Table.Class
+	O, MOTION = Kit.Food.Open, Kit.Motion
 end
 
 return Tables
