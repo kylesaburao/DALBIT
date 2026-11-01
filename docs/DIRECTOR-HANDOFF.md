@@ -13,7 +13,10 @@ reports (the user: "Scope next session to include points 1 - 4. Then stop."). No
 word. Start as DIRECTOR.md "Taking the role" says (confirm MOONLIGHT, ask how many test places, Rojo, reconnect),
 then start builders for the areas below from `docs/builders/README.md` and the area files.
 
-0. **CRITICAL, first of all (the user, 2026-11-01): "the elevator hall prompts to request elevator are gone".**
+0. **CRITICAL, first of all (the user, 2026-11-01): "the elevator hall prompts to request elevator are gone";
+   then "Same with the seats, and the doors".** So it's general: lift calls, seats and doors have lost their
+   prompts, while the table tablet's TABLET MENU prompt still shows in the house look (the user's earlier
+   capture). That points at HousePrompts first.
    The lift halls' call prompts (one ProximityPrompt per way, built by `studio/lifts/LiftBuild.luau`, line 67's
    header) no longer show, so players can't call a lift. Likely a regression from this session's HUD pass. Suspects,
    in order: b3's `studio/player/client/HousePrompts.client.luau` (cd18278c), which sets every Workspace prompt to
@@ -21,8 +24,9 @@ then start builders for the areas below from `docs/builders/README.md` and the a
    it can't anchor the BillboardGui to, would vanish, since Custom prompts get no Roblox UI); a lift prompt already
    Custom or carrying PromptOff (left undrawn by design); b5's lift HUD rewrite (95972549). Areas: player features
    (HousePrompts) and lifts. Reproduce offline against HousePromptRules with the lift prompts' real parents, fix,
-   test that every lift call prompt is drawn, merge; Play-check a lift call on MOONLIGHT. Check every other prompt
-   kind for the same cause (door, shop, seat, tablet prompts) while there.
+   test that every lift call prompt is drawn, merge; Play-check a lift call on MOONLIGHT. Find what the tablet prompt has that
+   lift, seat and door prompts lack (made at runtime vs built at Edit time, parent kind, already Custom, attributes,
+   when they appear), and test every prompt kind is drawn.
 1. **The deferred Play checks**, each on a fresh `playtest` subagent: brief 35's hand (cursor-driven pick and
    outline, pour onto a table glass, silent empty click; `docs/builders/b2.md`); every brief 36 HUD panel against
    its spec screenshot (each area file's "Deferred Play checklist"); the drone wordmark reads MOONLIGHT in
