@@ -44,6 +44,9 @@
 --                             -- ride) and each floor's landing (LifePlaces.landing)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
 --   staffBook                 -- the NPCs players stand in for (StaffBus)
+--   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
+--                             -- (LifeJobs; its table is S.visitGroup[party])
+--   jobWarned                 -- LifeJobs' rate-limited warnings: reason -> when last warned (TableJobs.warnDue)
 --   connections               -- the house's connections on instances it does not own, disconnected at teardown
 -- Mirror of studio/npc/LifeState.luau in the project folder.
 
@@ -105,6 +108,8 @@ export type State = {
 	landings: { [any]: any },
 	ticketGroup: { [number]: any },
 	staffBook: any,
+	tableJobs: { [string]: { key: string, spot: string? } },
+	jobWarned: { [string]: number },
 	connections: { any },
 }
 
@@ -164,6 +169,8 @@ local S: State = {
 	landings = {},
 	ticketGroup = {},
 	staffBook = nil,
+	tableJobs = {},
+	jobWarned = {},
 	connections = {},
 }
 

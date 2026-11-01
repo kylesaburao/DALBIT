@@ -1,3 +1,4 @@
+--!strict
 -- The service queue (phase 6a, extended in 6b1): the jobs seated parties raise and the staff take. Pure Luau, no
 -- Roblox API, so the offline tests drive it. One queue per server, created by the runtime (Service.new). It is the
 -- house's only job queue: the party's own jobs and the kitchen's steps (Kitchen) are kinds of the same Job.
@@ -14,13 +15,20 @@
 --
 -- A taker is any key: an NPC's id, or a clocked-in player (6c). What it may take is its role (a key of the cfg.JobRoles
 -- of each kind), so a player on the pass takes Plate and Lift jobs like the pass cook.
+-- A table's own jobs (6b3, contract C6; posted by the food server through FoodBus.postJob, TableJobs): WipeSpill,
+-- SwapGrate, ReplaceWater, EmptyScrap, ClearPot and ClearOpenTable, each one open per (kind, table key, spot), keyed by
+-- its party (TableJobs.party). They send no party event; whoever finishes one (an NPC or a clocked-in player) calls
+-- Service.finish, which calls the job's onDone.
 --
 --   Service.JOB[state]              -- the job a party's state raises: Order -> Order, Pay -> Bill (Wait raises none:
 --                                   -- its food is the tickets')
---   Service.KINDS                   -- the job kinds: Order, Bill, Visit, Cook, Plate, Lift, Carry
+--   Service.KIND.<k>                -- each job kind's name: Order, Bill, Visit, Cook, Plate, Lift, Carry, and the table
+--                                   -- jobs WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable
+--   Service.KINDS                   -- the job kinds as a set
 --   Service.TICKET_KINDS            -- the kinds a ticket posts: Cook, Plate, Lift, Carry
+--   Service.TABLE_KINDS             -- the table jobs (C6), as a set
 --   Service.EVENT[kind]             -- the party event a finished job sends: OrderTaken, Billed (the others: none)
---   Service.new()                   -- an empty queue
+--   Service.new()                   -- an empty queue; each job posted on it gets the next id (job.id, from 1)
 --   Service.post(q, kind, party, zone, now, opts) -- raises a job. A party's own job (no opts.ticket): one open per
 --                                   -- party, a new one replaces the old. A ticket's step (opts.ticket, the ticket's
 --                                   -- id): party is the ticket's owner, and it replaces only that ticket's job.
@@ -33,7 +41,7 @@
 --                                   -- Carry, Kitchen.loaded), so no other take sees it; opts.ride: its taker rides the
 --                                   -- service car (Staff's Riding): true for a Lift (it rides with the tray after the
 --                                   -- load), a Kit.Lifts floor key for a Bill (it rides to that floor first, then to
---                                   -- the table)
+--                                   -- the table); opts.onDone(job): called by Service.finish when the job is finished
 --   Service.mayTake(role, kind, cfg)  -- whether a taker in role may take jobs of kind (cfg.JobRoles[kind][role])
 --   Service.take(q, staff, zones, now, skip) -- the best open job in zones (a set { [zone] = true }) for staff, or
 --                                   -- nil: the highest priority, then the oldest; skip(job), when given, passes over
@@ -49,18 +57,87 @@
 -- Mirror of studio/npc/Service.luau in the project folder.
 local Service = {}
 
-export type Job = { kind: string, party: any, zone: string, posted: number, staff: any?, ticket: number?,
-	priority: number, duration: number?, waiting: boolean?, ride: (boolean | string)?, done: boolean }
-export type Queue = { jobs: { Job } }
+export type Job = {
+	id: number,
+	kind: string,
+	party: any,
+	zone: string,
+	posted: number,
+	staff: any?,
+	ticket: number?,
+	priority: number,
+	duration: number?,
+	waiting: boolean?,
+	ride: (boolean | string)?,
+	onDone: ((Job) -> ())?,
+	done: boolean,
+}
+export type Queue = { jobs: { Job }, nextId: number }
+export type PostOpts = {
+	ticket: number?,
+	priority: number?,
+	duration: number?,
+	waiting: boolean?,
+	taker: any?,
+	ride: (boolean | string)?,
+	onDone: ((Job) -> ())?,
+}
 
-Service.JOB = table.freeze({ Order = "Order", Pay = "Bill" })
-Service.KINDS = table.freeze({ Order = true, Bill = true, Visit = true, Cook = true, Plate = true, Lift = true,
-	Carry = true })
-Service.TICKET_KINDS = table.freeze({ Cook = true, Plate = true, Lift = true, Carry = true })
-Service.EVENT = table.freeze({ Order = "OrderTaken", Bill = "Billed" })
+local function keyed(list: { string }): { [string]: string }
+	local out: { [string]: string } = {}
+	for _, name in list do
+		out[name] = name
+	end
+	return table.freeze(out)
+end
+
+local function setOf(list: { string }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for _, name in list do
+		out[name] = true
+	end
+	return table.freeze(out)
+end
+
+local KIND = keyed({
+	"Order",
+	"Bill",
+	"Visit",
+	"Cook",
+	"Plate",
+	"Lift",
+	"Carry",
+	"WipeSpill",
+	"SwapGrate",
+	"ReplaceWater",
+	"EmptyScrap",
+	"ClearPot",
+	"ClearOpenTable",
+})
+Service.KIND = KIND
+Service.JOB = table.freeze({ Order = KIND.Order, Pay = KIND.Bill }) :: { [string]: string }
+Service.KINDS = setOf({
+	KIND.Order,
+	KIND.Bill,
+	KIND.Visit,
+	KIND.Cook,
+	KIND.Plate,
+	KIND.Lift,
+	KIND.Carry,
+	KIND.WipeSpill,
+	KIND.SwapGrate,
+	KIND.ReplaceWater,
+	KIND.EmptyScrap,
+	KIND.ClearPot,
+	KIND.ClearOpenTable,
+})
+Service.TICKET_KINDS = setOf({ KIND.Cook, KIND.Plate, KIND.Lift, KIND.Carry })
+Service.TABLE_KINDS =
+	setOf({ KIND.WipeSpill, KIND.SwapGrate, KIND.ReplaceWater, KIND.EmptyScrap, KIND.ClearPot, KIND.ClearOpenTable })
+Service.EVENT = table.freeze({ [KIND.Order] = "OrderTaken", [KIND.Bill] = "Billed" }) :: { [string]: string }
 
 function Service.new(): Queue
-	return { jobs = {} }
+	return { jobs = {}, nextId = 0 }
 end
 
 function Service.drop(q: Queue, party: any)
@@ -80,26 +157,39 @@ function Service.dropTicket(q: Queue, ticket: number)
 	end
 end
 
-function Service.post(q: Queue, kind: string, party: any, zone: string, now: number, opts: { ticket: number?,
-	priority: number?, duration: number?, waiting: boolean?, taker: any?, ride: (boolean | string)? }?): Job
+function Service.post(q: Queue, kind: string, party: any, zone: string, now: number, opts: PostOpts?): Job
 	assert(Service.KINDS[kind], "Service.post: unknown job " .. tostring(kind))
-	local ticket = opts and opts.ticket
+	local o: PostOpts = opts or {}
+	local ticket = o.ticket
 	assert((ticket ~= nil) == (Service.TICKET_KINDS[kind] == true), "Service.post: " .. kind .. " and its ticket")
-	if ticket then
+	if ticket ~= nil then
 		Service.dropTicket(q, ticket)
 	else
 		Service.drop(q, party)
 	end
+	q.nextId += 1
 	-- with no priority given the job is a party's own (Order, Bill, Visit posted without opts): the lowest tier, which is
 	-- Kit.Npc.Priority.Party's 0 (this module reads no Kit; that entry stays 0 for it)
-	local job = { kind = kind, party = party, zone = zone, posted = now, staff = opts and opts.taker, ticket = ticket,
-		priority = opts and opts.priority or 0, duration = opts and opts.duration, waiting = opts and opts.waiting,
-		ride = opts and opts.ride, done = false }
+	local job: Job = {
+		id = q.nextId,
+		kind = kind,
+		party = party,
+		zone = zone,
+		posted = now,
+		staff = o.taker,
+		ticket = ticket,
+		priority = if o.priority ~= nil then o.priority else 0,
+		duration = o.duration,
+		waiting = o.waiting,
+		ride = o.ride,
+		onDone = o.onDone,
+		done = false,
+	}
 	table.insert(q.jobs, job)
 	return job
 end
 
-function Service.mayTake(role: string, kind: string, cfg): boolean
+function Service.mayTake(role: string, kind: string, cfg: any): boolean
 	local roles = cfg.JobRoles[kind]
 	return roles ~= nil and roles[role] == true
 end
@@ -108,19 +198,31 @@ end
 function Service.take(q: Queue, staff: any, zones: { [string]: boolean }, now: number, skip: ((Job) -> boolean)?): Job?
 	local best: Job? = nil
 	for _, job in q.jobs do
-		if job.staff == nil and zones[job.zone] and job.posted <= now and not (skip and skip(job))
-			and (best == nil or job.priority > best.priority) then
+		if
+			job.staff == nil
+			and zones[job.zone]
+			and job.posted <= now
+			and not (skip ~= nil and skip(job))
+			and (best == nil or job.priority > best.priority)
+		then
 			best = job
 		end
 	end
-	if best then
+	if best ~= nil then
 		best.staff = staff
 	end
 	return best
 end
 
-function Service.takeAs(q: Queue, staff: any, role: string, zones: { [string]: boolean }, now: number, cfg,
-	skip: ((Job) -> boolean)?): Job?
+function Service.takeAs(
+	q: Queue,
+	staff: any,
+	role: string,
+	zones: { [string]: boolean },
+	now: number,
+	cfg: any,
+	skip: ((Job) -> boolean)?
+): Job?
 	return Service.take(q, staff, zones, now, function(job)
 		return not Service.mayTake(role, job.kind, cfg) or (skip ~= nil and skip(job))
 	end)
@@ -128,16 +230,19 @@ end
 
 function Service.finish(q: Queue, job: Job): string?
 	local i = table.find(q.jobs, job)
-	if not i then
+	if i == nil then
 		return nil -- dropped meanwhile: the party moved on without it
 	end
 	table.remove(q.jobs, i)
 	job.done = true
+	if job.onDone ~= nil then
+		job.onDone(job)
+	end
 	return Service.EVENT[job.kind]
 end
 
 function Service.release(q: Queue, job: Job)
-	if table.find(q.jobs, job) then
+	if table.find(q.jobs, job) ~= nil then
 		job.staff = nil
 	end
 end
