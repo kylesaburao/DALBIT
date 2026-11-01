@@ -5,12 +5,14 @@
 -- (ReplicatedStorage.DalbitHouse.HostLine, made by LifeSetup), and HouseClient shows it with
 -- TextChatService:DisplayBubble. StaffLines picks the line and holds the rules of the rate limit.
 --
---   StaffSpeech.say(model, action, text?) -> boolean -- text, or a line of StaffLines' action (StaffSpeech.ACTION), over
---                            -- model's head, when the rate limit allows: one line per speaker every Kit.Npc.Speech.Gap
---                            -- seconds, and at most Max lines per Window on each floor (the main floor, the lower
---                            -- floor; LifeGeo.floorAt of the head). Whether it was said. A removed model, a missing
---                            -- HostLine, an action with no lines or a model with no part to speak from is warned about
---                            -- (rate-limited, Kit.Npc.Speech.WarnGap) and skipped
+--   StaffSpeech.say(model, action?, text?) -> boolean -- text, else a line of StaffLines' action (StaffSpeech.ACTION),
+--                            -- over model's head, when the rate limit allows: one line per speaker every
+--                            -- Kit.Npc.Speech.Gap seconds, and at most Max lines per Window on each floor (the main
+--                            -- floor, the lower floor; LifeGeo.floorAt of the head). Whether it was said. With text
+--                            -- given, action may be nil (the rate limit keys on the speaker, not the action). A
+--                            -- removed model, a missing HostLine, neither text nor action, an action with no lines or a
+--                            -- model with no part to speak from is warned about (rate-limited, Kit.Npc.Speech.WarnGap)
+--                            -- and skipped
 --   StaffSpeech.ACTION       -- StaffLines.ACTION, the actions a caller names
 -- State: this module owns the rate limit's book (StaffLines.newBook, speakers as weak keys), its warnings' book and
 -- its own Random; nothing else reads or writes them.
@@ -63,7 +65,7 @@ local function speakingPart(model: Model): BasePart?
 	return model.PrimaryPart
 end
 
-function StaffSpeech.say(model: Model, action: string, text: string?): boolean
+function StaffSpeech.say(model: Model, action: string?, text: string?): boolean
 	if model.Parent == nil then
 		warnLimited("Gone:" .. model.Name, model.Name .. "'s line skipped: its body is gone")
 		return false
@@ -73,10 +75,17 @@ function StaffSpeech.say(model: Model, action: string, text: string?): boolean
 		warnLimited("NoHostLine", "a staff line skipped: ReplicatedStorage.DalbitHouse has no HostLine")
 		return false
 	end
-	local line = if text ~= nil then text else StaffLines.line(action, rng)
+	local line: string? = text
 	if line == nil then
-		warnLimited("NoLine:" .. action, "no line for the action " .. action)
-		return false
+		if action == nil then
+			warnLimited("NoAction", model.Name .. "'s line skipped: neither a text nor an action was given")
+			return false
+		end
+		line = StaffLines.line(action, rng)
+		if line == nil then
+			warnLimited("NoLine:" .. action, "no line for the action " .. action)
+			return false
+		end
 	end
 	local part = speakingPart(model)
 	if part == nil then
