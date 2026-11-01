@@ -1,5 +1,5 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
--- EVENT requests and /music's words) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- EVENT requests, /music's words and the VISIT press's answer; the VISIT row's looks, studio/sky/client/VisitRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
 -- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
@@ -8,7 +8,10 @@
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
 local CrowdRow = require("../client/CrowdRow")
+local VisitRow = require("../client/VisitRow")
+local CelebRules = require("../../services/ServerScriptService/DalbitCeleb/CelebRules")
 local SkyNames = require("../client/SkyNames")
+local DroneConfig = require("../client/DroneConfig")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -442,6 +445,47 @@ test("Kit: the VISIT row's chips (RANDOM, then each named act) and where the act
 	eq(Kit.Atmosphere.Staff.commands.visit, "/visit", "the chat command")
 end)
 
+test("a VISIT press's answer: \"\" for a press taken, Kit's reason for a refusal, nil for a reason without text", function()
+	local REASON, texts = CelebRules.REASON, Kit.Celeb.ReasonText
+	eq(StaffRules.visitAnswer(true, REASON.Started, texts), "", "a visit started")
+	eq(StaffRules.visitAnswer(true, REASON.SentHome, texts), "", "the one in sent home")
+	eq(StaffRules.visitAnswer(false, REASON.Full, texts), texts.Full, "every visit slot in use")
+	eq(StaffRules.visitAnswer(false, REASON.Unknown, texts), texts.Unknown, "no such guest")
+	eq(StaffRules.visitAnswer(false, REASON.Full, {}), nil, "a refusal with no text")
+	-- every reason the runtime gives has Kit's word, upper case, one line, no middle dot, and the Panel names where
+	-- the visits waiting for a table are kept
+	for key, reason in REASON do
+		local text = texts[reason]
+		eq(type(text), "string", "Kit.Celeb.ReasonText." .. key)
+		eq(text, string.upper(text), key .. " upper case")
+		eq(string.find(text, "\n", 1, true), nil, key .. " one line")
+		eq(string.find(text, "\u{00B7}", 1, true), nil, key .. " no middle dot")
+	end
+	eq(Kit.Atmosphere.Panel.WaitingAttribute, Kit.Celeb.State.waiting, "the Panel's WaitingAttribute")
+	eq(SkyNames.Request.VisitAnswer, "VisitAnswer", "the answer's verb")
+end)
+
+test("the VISIT row's looks: waiting for a table, else in, else at rest; RANDOM waits for a VIP", function()
+	local keys = { "RANDOM", "UNBROKEN", "han_seoah", "oda_ryu" }
+	local LOOK = VisitRow.LOOK
+	eq(#VisitRow.keys(nil), 0, "no attribute yet")
+	eq(#VisitRow.keys(""), 0, "nothing waiting")
+	local two = VisitRow.keys("han_seoah,RANDOM")
+	eq(#two, 2, "two keys")
+	eq(two[1], "han_seoah", "in order")
+	eq(two[2], "RANDOM", "RANDOM for a VIP")
+	local looks = VisitRow.state(keys, "han_seoah,oda_ryu", "han_seoah,RANDOM")
+	eq(looks.han_seoah, LOOK.Waiting, "a star in and waiting for a table shows waiting")
+	eq(looks.oda_ryu, LOOK.Lit, "a star seated is lit")
+	eq(looks.RANDOM, LOOK.Waiting, "a VIP waiting marks RANDOM")
+	eq(looks.UNBROKEN, LOOK.Rest, "an act not in rests")
+	local none = VisitRow.state(keys, nil, nil)
+	for _, key in keys do
+		eq(none[key], LOOK.Rest, key .. " before the state is here")
+	end
+	eq(VisitRow.state(keys, "nobody", "nobody").nobody, nil, "a key that is no chip has no look")
+end)
+
 test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat commands as Kit does", function()
 	local A = Kit.Atmosphere
 	local EN = A.EventNights
@@ -450,7 +494,9 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
 	end
 	for key, name in SkyNames.Attr do
-		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil, true, "Attr." .. key .. " on SkySync or Rain")
+		-- or the drone show's own (DroneConfig.Attributes: DronesStart, DronesEnd and its Drones Configuration's)
+		local own = (DroneConfig.Attributes :: any)[name] ~= nil
+		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil or own, true, "Attr." .. key .. " on SkySync or Rain")
 	end
 	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
 	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
@@ -465,7 +511,8 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
 	end
 	for key, request in SkyNames.Command do
-		eq(A.Staff.commands[key] ~= nil, true, "Kit.Atmosphere.Staff.commands." .. key)
+		local own = (DroneConfig.Commands :: any)[key] ~= nil -- the drone show's own alias
+		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or DroneConfig")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
 end)

@@ -7,13 +7,19 @@
 -- The heading STAFF (the Panel's Title) alone, then one list that scrolls when the screen is short: TIME, the jumps in
 -- the day's order (Kit.Atmosphere.Jumps: Sunrise, Noon, Golden, Sunset, Blue, Night, three to a row: go to that time
 -- and hold it), then Cycle across the full row (the automatic day on the shared clock); RAIN, On, Off and Auto in one
--- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
+-- row; DRONES (brief 34), START across the row, lit while a drone light show is live (its heading LIVE), asking for
+-- ("Drones", On); the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
 -- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
 -- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; VISIT (phase 6b2,
 -- decision 70), RANDOM then a chip per named act (the Panel's VisitKeys and VisitLabels, Kit.Celeb.StaffChips), three
--- to a row, a visiting act's chip lit (ReplicatedStorage.DalbitCeleb.State's Visiting, Kit.Celeb.State): a chip asks
--- for ("Visit", its key), which starts that visit, or sends the one in home; then TELEPORT, a chip per
+-- to a row, a visiting act's chip lit (ReplicatedStorage.DalbitCeleb.State's Visiting, Kit.Celeb.State) and a chip
+-- whose visit waits for a table half lit, its ring lit and its label at rest (State's WaitingTable, the Panel's
+-- WaitingAttribute; RANDOM's for a VIP's; VisitRow.state): a chip asks for ("Visit", its key), which starts that
+-- visit, or sends the one in home. The server answers each press with ("VisitAnswer", text): a refusal's reason
+-- (Kit.Celeb.ReasonText) stands on one line under the heading in the Disabled role, as CROWD's lock reason does,
+-- until the next VISIT press or the next change of the visits' state; "" (a press it took) clears it. Then TELEPORT,
+-- a chip per
 -- lift floor lowest first (the Panel's Teleports, labelled by its TeleportLabels: the key and the English name, as the
 -- lift HUD shows them: "181 SKY GARDEN"), three to a row. A chip fires SkySync's RemoteEvent
 -- Request (Kit.Atmosphere.Staff.remote) with ("Cue", its cue), ("RainCue", its cue), ("Music", "<zone> <verb>" or
@@ -53,6 +59,9 @@ local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
 local CrowdRow = require("./CrowdRow")
+local VisitRow = require("./VisitRow")
+local DroneConfig = require("./DroneConfig")
+local DroneShow = require("./DroneShow")
 local O, R, ROLE = N.Other, N.Request, N.Role
 
 local player = Players.LocalPlayer :: Player
@@ -87,6 +96,7 @@ type PanelValues = {
 	VisitKeys: string,
 	VisitLabels: string,
 	VisitAttribute: string,
+	WaitingAttribute: string,
 	VisitFolder: string,
 	VisitName: string,
 	MaxHeight: number,
@@ -167,7 +177,7 @@ local BANNER_MAX = P.BannerMax
 -- the VISIT row (Kit.Celeb.StaffChips, published on the Panel): each chip's key and label, and where the acts in are
 local VISIT_KEYS = split(P.VisitKeys)
 local VISIT_LABELS = split(P.VisitLabels)
-local VISIT_ATTRIBUTE = P.VisitAttribute
+local VISIT_ATTRIBUTE, WAITING_ATTRIBUTE = P.VisitAttribute, P.WaitingAttribute
 -- the panel's own words: its headings, the tools' own chips and box, and a paused zone's state
 local WORDS = table.freeze({
 	Time = "Time",
@@ -181,6 +191,9 @@ local WORDS = table.freeze({
 	Send = "Send",
 	BannerHint = "Message for everyone",
 	Paused = "Paused",
+	Drones = "Drones",
+	Start = "Start",
+	Live = "Live",
 })
 local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = WORDS.Event, WORDS.Send, WORDS.BannerHint, WORDS.Paused
 local maxShare = P.MaxHeight
@@ -300,6 +313,7 @@ local chipSets: { ChipSet } = {
 	{ labels = titleList, columns = 1 },
 	{ labels = crowdSegments, columns = #crowdSegments },
 	{ labels = { SEND_CHIP, LOCK_REASON }, columns = 1 },
+	{ labels = { WORDS.Start }, columns = 1 },
 }
 for _, set in chipSets do
 	local labels, columns = set.labels, set.columns
@@ -500,6 +514,13 @@ local rainNow = row(rainBox, WORDS.Rain, "") :: TextLabel
 local rainChips = chips(rainBox, RAIN_CUES, rainCols, R.RainCue)
 rule(list)
 
+-- DRONES (brief 34): START across the row asks for ("Drones", On), a drone light show from now; while one is live
+-- (SkySync's DronesStart and DronesEnd, DroneShow.live) the chip is lit and the heading shows LIVE
+local dronesBox = section(list)
+local dronesNow = row(dronesBox, WORDS.Drones, "") :: TextLabel
+local droneChips = chips(dronesBox, { DroneConfig.On }, 1, R.Drones, { WORDS.Start })
+rule(list)
+
 -- MUSIC: a section per staff zone (Kit.Sound.Staff), its heading the zone's label with PAUSED on the right while it
 -- is paused; SKIP and PAUSE (RESUME while paused, lit) in one row; then a chip per track of the zone's list in force
 -- (ReplicatedStorage.SoundSync's List_<zone>, rebuilt as it changes: the event mode swaps it), one to a row, the
@@ -602,10 +623,23 @@ do
 end
 rule(list)
 
--- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), the acts in lit
+-- VISIT: RANDOM then a chip per named act, KeyColumns to a row; each asks for ("Visit", its key), clearing the last
+-- answer's reason line under the heading; the acts in lit, the visits waiting for a table half lit
 local visitBox = section(list)
 row(visitBox, WORDS.Visit)
-local visitChips = chips(visitBox, VISIT_KEYS, keyCols, R.Visit, VISIT_LABELS)
+local visitReason = label(visitBox, "", UDim2.new(1, 0, 0, labelH), ROLE.Disabled)
+visitReason.TextXAlignment = Enum.TextXAlignment.Left
+visitReason.LayoutOrder = nextOrder()
+visitReason.Visible = false
+-- the VISIT heading's reason line: a refused press's reason, or hidden ("")
+local function visitAnswer(text: string)
+	HudText.text(visitReason, text)
+	visitReason.Visible = text ~= ""
+end
+local visitChips = chips(visitBox, VISIT_KEYS, keyCols, function(key: string): (string?, string?)
+	visitAnswer("")
+	return R.Visit, key
+end, VISIT_LABELS)
 rule(list)
 
 local teleportBox = section(list)
@@ -657,13 +691,16 @@ black.BackgroundTransparency = 1
 black.BorderSizePixel = 0
 black.Parent = fadeGui
 local fadeTime: { [string]: number } = { [N.Fade.Out] = P.TeleportFadeOut, [N.Fade.In] = P.TeleportFadeIn }
-connect(remote.OnClientEvent:Connect(function(verb: unknown, way: unknown)
-	if verb ~= R.Fade or type(way) ~= "string" or fadeTime[way] == nil then
+connect(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown)
+	if type(value) ~= "string" then
 		return
+	elseif verb == R.VisitAnswer then
+		visitAnswer(value)
+	elseif verb == R.Fade and fadeTime[value] ~= nil then
+		TweenService:Create(black, TweenInfo.new(fadeTime[value], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = if value == N.Fade.Out then 0 else 1,
+		}):Play()
 	end
-	TweenService:Create(black, TweenInfo.new(fadeTime[way], Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		BackgroundTransparency = if way == N.Fade.Out then 0 else 1,
-	}):Play()
 end))
 
 -- State ----------------------------------------------------------------------------------------
@@ -675,6 +712,17 @@ local function pillState(chip: Chip, active: boolean)
 		{ Color = if active then ringLit else ringColor, Transparency = if active then 0 else ringAlpha }
 	)
 	HudText.role(chip.button, if active then ROLE.Primary else ROLE.Secondary, fade)
+end
+
+-- A VISIT chip's look (VisitRow.LOOK): Lit as a lit pill, Rest at rest, Waiting half lit (the ring RingLit, the label
+-- Secondary)
+local function visitLook(chip: Chip, look: VisitRow.Look)
+	local ringOn = look ~= VisitRow.LOOK.Rest
+	tween(
+		chip.stroke,
+		{ Color = if ringOn then ringLit else ringColor, Transparency = if ringOn then 0 else ringAlpha }
+	)
+	HudText.role(chip.button, if look == VisitRow.LOOK.Lit then ROLE.Primary else ROLE.Secondary, fade)
 end
 
 -- the playlists' state (ReplicatedStorage.SoundSync, the server's Playlists) and the crowd level's Configuration,
@@ -767,12 +815,26 @@ local function refresh()
 	end
 	HudText.text(timeNow, if cue ~= nil then tostring(cue) else "")
 	HudText.text(rainNow, if rainCue ~= nil then tostring(rainCue) else "")
+	local live = DroneShow.live(
+		workspace:GetServerTimeNow(),
+		sync:GetAttribute(N.Attr.DronesStart),
+		sync:GetAttribute(N.Attr.DronesEnd)
+	)
+	for _, chip in droneChips do
+		pillState(chip, live)
+	end
+	HudText.text(dronesNow, if live then WORDS.Live else "")
 	refreshMusic()
 	refreshCrowd()
-	local visitingNow = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
-	local visiting = split(if visitingNow ~= nil then tostring(visitingNow) else "")
+	local visiting = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
+	local waiting = if visitCfg ~= nil then visitCfg:GetAttribute(WAITING_ATTRIBUTE) else nil
+	local looks = VisitRow.state(
+		VISIT_KEYS,
+		if type(visiting) == "string" then visiting else nil,
+		if type(waiting) == "string" then waiting else nil
+	)
 	for key, chip in visitChips do
-		pillState(chip, table.find(visiting, key) ~= nil)
+		visitLook(chip, looks[key])
 	end
 	rim.Color = if panel.Visible then ringLit else ringColor
 	rim.Transparency = if panel.Visible then 0 else ringAlpha
@@ -782,6 +844,26 @@ connect(sync:GetAttributeChangedSignal(N.Attr.Cue):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(N.Attr.RainCue):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(N.Attr.Event):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(LOCK):Connect(refresh))
+-- a show's start lights DRONES, and its end (a wake at DronesEnd) puts it out
+local droneEnd: thread? = nil
+local function droneChanged()
+	if droneEnd ~= nil then
+		task.cancel(droneEnd)
+		droneEnd = nil
+	end
+	local finish = sync:GetAttribute(N.Attr.DronesEnd)
+	local left = if type(finish) == "number" then finish - workspace:GetServerTimeNow() else 0
+	if left > 0 then
+		droneEnd = task.delay(left, function()
+			droneEnd = nil
+			refresh()
+		end)
+	end
+	refresh()
+end
+connect(sync:GetAttributeChangedSignal(N.Attr.DronesStart):Connect(droneChanged))
+connect(sync:GetAttributeChangedSignal(N.Attr.DronesEnd):Connect(droneChanged))
+droneChanged()
 task.spawn(function()
 	local found = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
 	soundSync = found
@@ -808,7 +890,13 @@ end)
 task.spawn(function()
 	local found = ReplicatedStorage:WaitForChild(P.VisitFolder):WaitForChild(P.VisitName)
 	visitCfg = found
-	connect(found:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(refresh))
+	-- a change of the visits' state lights the chips and clears the last answer's reason
+	local function visitsChanged()
+		visitAnswer("")
+		refresh()
+	end
+	connect(found:GetAttributeChangedSignal(VISIT_ATTRIBUTE):Connect(visitsChanged))
+	connect(found:GetAttributeChangedSignal(WAITING_ATTRIBUTE):Connect(visitsChanged))
 	refresh()
 end)
 
@@ -853,6 +941,9 @@ connect(script.Destroying:Connect(function()
 	end
 	for _, c in pickClicks do
 		c:Disconnect()
+	end
+	if droneEnd ~= nil then
+		task.cancel(droneEnd)
 	end
 	gui:Destroy()
 	fadeGui:Destroy()
