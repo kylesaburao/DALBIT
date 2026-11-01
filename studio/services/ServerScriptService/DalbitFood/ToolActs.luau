@@ -679,7 +679,8 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		end
 		warnOnce("healOut", "a " .. carried.kind .. " was held with its Tool not out: the hand is cleared")
 		if tool ~= nil and world.toolAlive(tool) then
-			return -- its Tool is in the Backpack still
+			hold.sync(carried) -- its Tool is in the Backpack still
+			return
 		end
 		carried.tool = makeTool(carried)
 		if carried.tool == nil then
