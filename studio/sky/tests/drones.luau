@@ -1,7 +1,8 @@
 -- Offline tests for the drone light show (brief 34): the pure DroneShow (studio/sky/client/DroneShow.luau) and
 -- DroneFlight (studio/sky/client/DroneFlight.luau) on the real DroneConfig (studio/sky/client/DroneConfig.luau): the
 -- shapes' point counts, sizes and colours, every drone inside its swarm's stated box, the wordmark's glyphs inside
--- their cells, the same points on every run, the timeline's order and length, the event nights' schedule, and each
+-- their cells, the wordmark inside the box with its Hangul taller than the Latin cap height, denser along its strokes
+-- than the Latin and with open sky between its strokes, the same points on every run, the timeline's order and length, the event nights' schedule, and each
 -- drone's flight (no snap, a move inside Move, an overshoot that settles, arrival at its place) and drift (a small
 -- share of the gap between drones, gusts that sweep across, a twinkle only in a gust), and each swarm's whole flight
 -- clear of the skyline's towers and the air-taxi routes (studio/context/ContextPlan.luau, the context plan's export).
@@ -454,6 +455,176 @@ test("the twinkle rises only in a gust", function()
 		end
 	end
 	eq(rose, true, "a twinkle in a gust")
+end)
+
+-- the wordmark laid out in studs as DroneShow lays it (each glyph at its style's scale about the Latin's middle, the
+-- line fit to Width and centred), each style's stroke length, and the drones' spacing along each style's strokes
+type Segment = { a: { number }, b: { number }, style: DroneConfig.Style }
+local function wordmarkLayout(): ({ { Segment } }, number, { [DroneConfig.Style]: number }, number)
+	local W = DroneConfig.Wordmark
+	local cursor = 0
+	for i, g in W.glyphs do
+		cursor += (g.advance + (if i < #W.glyphs then W.gap else 0)) * g.style.scale
+	end
+	local fit = DroneConfig.Width / cursor
+	local strokes, length, at, weighted = {}, {}, 0, 0
+	for i, g in W.glyphs do
+		local s = g.style.scale
+		for _, stroke in g.strokes do
+			local segments: { Segment } = {}
+			for k = 2, #stroke do
+				local a = { (at + stroke[k - 1][1] * s - cursor / 2) * fit, (stroke[k - 1][2] - 0.5) * s * fit }
+				local b = { (at + stroke[k][1] * s - cursor / 2) * fit, (stroke[k][2] - 0.5) * s * fit }
+				local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+				length[g.style] = (length[g.style] or 0) + len
+				weighted += len * g.style.weight
+				table.insert(segments, { a = a, b = b, style = g.style })
+			end
+			table.insert(strokes, segments)
+		end
+		at += (g.advance + (if i < #W.glyphs then W.gap else 0)) * s
+	end
+	return strokes, fit, length, weighted / DroneConfig.Count
+end
+
+-- the least distance between two segments in the plane (0 where they touch or cross)
+local function segmentGap(p: Segment, q: Segment): number
+	local function toSegment(x: { number }, s: Segment): number
+		local du, dv = s.b[1] - s.a[1], s.b[2] - s.a[2]
+		local f = math.clamp(((x[1] - s.a[1]) * du + (x[2] - s.a[2]) * dv) / (du * du + dv * dv), 0, 1)
+		return math.sqrt((x[1] - s.a[1] - du * f) ^ 2 + (x[2] - s.a[2] - dv * f) ^ 2)
+	end
+	local function side(o: { number }, x: { number }, y: { number }): number
+		return (x[1] - o[1]) * (y[2] - o[2]) - (x[2] - o[2]) * (y[1] - o[1])
+	end
+	local crosses = side(p.a, p.b, q.a) * side(p.a, p.b, q.b) < 0 and side(q.a, q.b, p.a) * side(q.a, q.b, p.b) < 0
+	if crosses then
+		return 0
+	end
+	return math.min(toSegment(p.a, q), toSegment(p.b, q), toSegment(q.a, p), toSegment(q.b, p))
+end
+
+-- the Hangul's height at least this many Latin cap heights, so 달빛 reads as clearly as MOONLIGHT
+local HANGUL_RATIO = 1.3
+-- the drones along a Hangul stroke at most this share of the gap to the nearest other stroke apart (two drone
+-- spacings of open sky between strokes at the least)
+local SPACING_SHARE = 0.5
+-- studs where two segments touch (a joint) rather than stand apart
+local TOUCH = 1e-6
+-- the Latin's drones at most this many sphere widths apart: MOONLIGHT's spheres an eighth of one apart at the most
+local LATIN_LOOSEST = 9 / 8
+
+local strokes, fit, length, wordStep = wordmarkLayout()
+local Hangul, Latin = DroneConfig.Wordmark.hangul, DroneConfig.Wordmark.latin
+local hangulSpacing, latinSpacing = wordStep / Hangul.weight, wordStep / Latin.weight
+
+test("the wordmark fits the box: Width across, its tallest glyphs inside Height", function()
+	local lowU, highU, lowV, highV = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in DroneShow.shape(DroneConfig, S.Wordmark) do
+		lowU, highU = math.min(lowU, p.u), math.max(highU, p.u)
+		lowV, highV = math.min(lowV, p.v), math.max(highV, p.v)
+	end
+	eq(lowU >= -DroneConfig.Width / 2 - 1e-6 and highU <= DroneConfig.Width / 2 + 1e-6, true, "inside Width")
+	eq(lowV >= -DroneConfig.Height / 2 and highV <= DroneConfig.Height / 2, true, "inside Height")
+	near(highV - lowV, Hangul.scale * fit, "the word as tall as its Hangul")
+end)
+
+test("the Hangul stands taller than the Latin cap height", function()
+	eq(Latin.scale, 1, "the Latin sets the cap height")
+	eq(Hangul.scale >= HANGUL_RATIO, true, "the Hangul's scale")
+	local glyphs = DroneConfig.Wordmark.glyphs
+	for g = 1, 2 do
+		eq(glyphs[g].style, Hangul, "glyph " .. g .. " Hangul")
+	end
+	for g = 3, #glyphs do
+		eq(glyphs[g].style, Latin, "glyph " .. g .. " Latin")
+	end
+	-- measured on the laid-out strokes: the Hangul's height against the Latin's
+	local tall: { [DroneConfig.Style]: { number } } = {}
+	for _, segments in strokes do
+		for _, seg in segments do
+			local span = tall[seg.style] or { math.huge, -math.huge }
+			span[1] = math.min(span[1], seg.a[2], seg.b[2])
+			span[2] = math.max(span[2], seg.a[2], seg.b[2])
+			tall[seg.style] = span
+		end
+	end
+	local ratio = (tall[Hangul][2] - tall[Hangul][1]) / (tall[Latin][2] - tall[Latin][1])
+	eq(ratio >= HANGUL_RATIO - 1e-9, true, string.format("Hangul %.2f of the Latin's height", ratio))
+end)
+
+test("the Hangul's strokes are lines of drones, denser than the Latin's, with open sky between them", function()
+	-- the least gap between two Hangul strokes, or two parts of one stroke that do not meet (ㄹ's bars), that do not
+	-- touch
+	local least = math.huge
+	local hangulSegments: { { seg: Segment, stroke: number, index: number } } = {}
+	for s, segments in strokes do
+		for k, seg in segments do
+			if seg.style == Hangul then
+				table.insert(hangulSegments, { seg = seg, stroke = s, index = k })
+			end
+		end
+	end
+	for i, p in hangulSegments do
+		for j = i + 1, #hangulSegments do
+			local q = hangulSegments[j]
+			if p.stroke ~= q.stroke or math.abs(p.index - q.index) >= 2 then
+				local d = segmentGap(p.seg, q.seg)
+				if d > TOUCH then
+					least = math.min(least, d)
+				end
+			end
+		end
+	end
+	eq(least >= 2 * DroneConfig.Size, true, string.format("the strokes %.1f studs apart at the least", least))
+	eq(
+		hangulSpacing <= SPACING_SHARE * least,
+		true,
+		string.format("Hangul drones %.2f studs apart, gap %.1f", hangulSpacing, least)
+	)
+	eq(hangulSpacing < DroneConfig.Size, true, "the Hangul's spheres overlap along a stroke")
+	eq(hangulSpacing < latinSpacing, true, "the Hangul denser than the Latin")
+	eq(
+		latinSpacing <= LATIN_LOOSEST * DroneConfig.Size,
+		true,
+		string.format("Latin drones %.2f studs apart", latinSpacing)
+	)
+	eq(WOBBLE <= 0.4 * hangulSpacing, true, "each drone's own wobble under 0.4 of the Hangul's spacing")
+end)
+
+test("the sampler gives the Hangul its weighted share of the drones", function()
+	local word = DroneShow.shape(DroneConfig, S.Wordmark)
+	-- the Hangul ends left of the space's middle
+	local W = DroneConfig.Wordmark
+	local at, cursor = 0, 0
+	for i, g in W.glyphs do
+		cursor += (g.advance + (if i < #W.glyphs then W.gap else 0)) * g.style.scale
+	end
+	for g = 1, 2 do
+		at += (W.glyphs[g].advance + W.gap) * Hangul.scale
+	end
+	local split = (at + W.glyphs[3].advance / 2 - cursor / 2) * fit
+	local hangul = {}
+	for _, p in word do
+		if p.u < split then
+			table.insert(hangul, p)
+		end
+	end
+	local want = length[Hangul] / hangulSpacing
+	eq(math.abs(#hangul - want) <= 1, true, string.format("%d Hangul drones, %.1f wanted", #hangul, want))
+	local _, _, median = neighbours(hangul)
+	eq(math.abs(median - hangulSpacing) <= 0.05 * hangulSpacing, true, "the Hangul's drones at its spacing")
+	print(
+		string.format(
+			"      wordmark: Latin cap %.0f studs, drones %.2f apart (%d); Hangul %.0f tall, drones %.2f apart (%d)",
+			fit,
+			latinSpacing,
+			#word - #hangul,
+			Hangul.scale * fit,
+			hangulSpacing,
+			#hangul
+		)
+	)
 end)
 
 -- studs: the least open sky kept between a swarm's flight (its drift included) and a tower or an air taxi, so the
