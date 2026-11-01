@@ -1,5 +1,5 @@
 -- Offline tests for the 6a NPC logic (pure modules: Machine, Service, Seating, Population, Claims, SeatMemo,
--- NpcBody's gait, and NpcWalk's count and choose). Run from the repo root:
+-- NpcBody's gait, walk swap and walk speed, and NpcWalk's count and choose). Run from the repo root:
 --     luau studio/npc/tests/run.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned.
@@ -1291,6 +1291,64 @@ test("NpcBody.gait: a taller rig strides further, so its rate and run threshold 
 	name, rate = NpcBody.gait(14.4, 1.2, true, GAIT)
 	eq(name, "Run", "track")
 	near(rate, 1, "rate at the run's stride times the height scale")
+end)
+
+-- ---------------------------------------------------------------- NpcBody.setWalk and walkSpeed
+-- a fake track that logs its plays and stops; a fake body entered with its default walk (id 1) and a loop (id 2)
+-- already loaded, so setWalk swaps without loading
+local function fakeTrack(log: { string }, name: string)
+	return {
+		Play = function()
+			table.insert(log, "play " .. name)
+		end,
+		Stop = function()
+			table.insert(log, "stop " .. name)
+		end,
+	}
+end
+
+local function fakeBody(log: { string })
+	local default, loop = fakeTrack(log, "default"), fakeTrack(log, "loop")
+	local npc = {
+		cfg = { Fade = 0, Default = { Walk = 1 } },
+		baseTracks = { Walk = default },
+		walkTracks = { [1] = default, [2] = loop },
+		humanoid = { WalkSpeed = 8 },
+	}
+	return npc, default, loop
+end
+
+test("NpcBody.setWalk: swaps the Walk track, handing over at once only while it walks", function()
+	local log = {}
+	local npc, default, loop = fakeBody(log)
+	npc.base = NpcBody.Track.Idle
+	eq(NpcBody.setWalk(npc, 2), true, "loaded")
+	eq(npc.baseTracks.Walk, loop, "the loop is the walk")
+	eq(#log, 0, "nothing plays while it stands")
+	npc.base = NpcBody.Track.Walk
+	eq(NpcBody.setWalk(npc, nil), true, "back to the default")
+	eq(npc.baseTracks.Walk, default, "the default is the walk")
+	eq(table.concat(log, ", "), "stop loop, play default", "walking: handed over at once")
+	eq(NpcBody.setWalk(npc, nil), true, "again")
+	eq(#log, 2, "the same walk again changes nothing")
+end)
+
+test("NpcBody.setWalk: kept for enter before it; false when the loop does not load", function()
+	local npc = { cfg = { Default = { Walk = 1 } }, baseTracks = {} }
+	eq(NpcBody.setWalk(npc, 2), true, "before enter")
+	eq(npc.walkId, 2, "kept for enter")
+	local log = {}
+	local entered, default = fakeBody(log)
+	eq(NpcBody.setWalk(entered, 0), false, "id 0 has no track")
+	eq(entered.baseTracks.Walk, default, "the walk stays")
+end)
+
+test("NpcBody.walkSpeed: the body's own speed once set, else the fallback", function()
+	local npc = fakeBody({})
+	eq(NpcBody.walkSpeed(npc, 8), 8, "none set: the fallback")
+	NpcBody.setWalkSpeed(npc, 7)
+	eq(npc.humanoid.WalkSpeed, 7, "set as its WalkSpeed")
+	eq(NpcBody.walkSpeed(npc, 8), 7, "its own speed over the fallback")
 end)
 
 test("NpcBody.facing: toward straight over feet gives an unturned CFrame, never lookAt's NaN", function()

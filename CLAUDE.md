@@ -86,7 +86,8 @@ Then open a topic doc only when your task needs it:
     (`game`, `Instance`, `Vector3`, `BasePart`) as unknown: about 96% of its count was that noise (5,139
     diagnostics under it, 180 under luau-lsp with the definitions).
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
-  constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
+  constructor reads, which merge with their scripts, and type-only edits that change no value or built output
+  (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
   images, meshes) gets a plain name that no safety classifier could flag. Roblox rejected "TipsySway". Name the
   motion or the object, never intoxication, alcohol, drugs, violence, bodies or slang.

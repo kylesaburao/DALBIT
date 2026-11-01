@@ -13,8 +13,9 @@ user asks the director to stop, or before the session ends or compacts.
   b2's Setting.unassign is committed on b2-unassign (worktree 43c2d29d; origin 64c71302), for b2 to reconcile.
 - **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
   MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
-  TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. The
-  user connected all six. Logs: `/private/tmp/claude-501/rojo/<port>.log`. If this session ends, these die and the
+  TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. Restarted
+  2026-10-31 night under the current director session (the old serves were orphaned and stopped by the user); the
+  user reconnected all six. Logs: `/private/tmp/claude-501/rojo/<port>.log`. If this session ends, these die and the
   places lose Rojo: a new director restarts them and asks the user to reconnect.
 - **Builders: six `builder` subagents of this session** (ids for SendMessage; peers know them). Each area's state is
   in `docs/builders/<name>.md`; `docs/builders/README.md` has the map.
