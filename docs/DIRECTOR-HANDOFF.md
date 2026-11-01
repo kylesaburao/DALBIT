@@ -19,7 +19,7 @@ then start builders for the areas below from `docs/builders/README.md` and the a
    MOONLIGHT, and drone STOP. Then the HUD look review: captures to the user, one round.
 2. **The bugs below, the pick-up bug first:** served food or drink can't be picked up anywhere; a drink that never
    empties; tipsy never wears off; a server's tray flying around; a thrown glowstick starting purple; storm fog
-   left behind when the staff panel switches to CYCLE. Each entry
+   left behind when the staff panel switches to CYCLE; photo mode's plate filling the whole screen. Each entry
    below has the user's words, the area and where to start.
 3. **Brief 37** (`docs/prompts/37-food-tools.md`, answered, 125 answers): food and drinks as tools with the hotbar,
    the plate bug, tipsy muffling audio, the tipsy indicator, tipsy wearing off in 30 s per level.
@@ -153,6 +153,16 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   to sunrise instead of carrying on from the time shown (or easing to the cycle's time); (b) the storm's fog stays
   at full and takes minutes to clear after the change, where weather should ease to the new state's look on its own
   timing. Offline test: from NIGHT plus STORM, CYCLE gives no clock jump and the fog eases to the new state.
+
+- **Bug deferred to next session (the user, 2026-11-01), player features (`studio/player`, photo mode, brief 36
+  panel 15, b3's merge 7b5ecb01 this session):** "Photo mode UI is screwed up and is not a thin bar - it's vertically
+  expanding across the whole screen". Capture: `docs/bug-captures/2026-11-01-photo-mode-plate-full-height.png`: the
+  near-black plate (PlateSolid) runs from the top control row (EXIT, SPEED - 8 +, FOV - 70 +) down past the bottom of
+  the screen, darkening the whole view; the hint row (WASD FLY, E Q UP DOWN, DRAG TO LOOK, WHEEL FOV) floats mid-screen
+  inside it. The spec (`docs/ui-spec/moonlight-hud/docs/panels/15-photo.md`, screenshot 15-photo.png) draws two thin
+  plates: the controls at the top and the hints at the bottom, the scene clear between. Likely a size or AutomaticSize
+  on the plate's frame (a full-height frame, or both rows in one container). Fix with a layout test that the plates'
+  heights are their rows' heights; this is new code from this session, so check its Play checklist item too.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
