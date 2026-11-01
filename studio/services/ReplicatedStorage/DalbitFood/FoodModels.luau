@@ -42,6 +42,7 @@
 --   FoodModels.morsel(parent, x, y, z, yaw, opts)           one morsel off a dish on its own (opts.food, item, seed)
 --   FoodModels.side(parent, x, y, z, yaw, class, opts)      one grill side on its own, by its grill class
 --   FoodModels.wellTop()                                    the plate's well over its foot: where food set on it stands
+--   FoodModels.scrapFloor()                                 the scrap dish's floor over its foot: where a scrap stands
 --   FoodModels.tabletStand(parent, x, y, z, yaw)            the tablet's brass stand; .z where the tablet stands
 --   FoodModels.brownBottle(parent, x, y, z, yaw, opts)      the brown bottle a beer order brings (setFill): .beads
 --   FoodModels.spill(parent, x, y, z, yaw, opts)            a spill's thin wet puddle (Kit.Food.Pour.SpillRecipe)
@@ -106,8 +107,21 @@ FoodModels.tabletStand = FoodDevices.tabletStand
 FoodModels.brownBottle, FoodModels.spill = FoodDrinks.brownBottle, FoodDrinks.spill
 -- a laid morsel, side and the plate's well (brief 37)
 FoodModels.morsel, FoodModels.side, FoodModels.wellTop = FoodSides.morsel, FoodSides.side, FoodDishes.wellTop
+FoodModels.scrapFloor = FoodSides.scrapFloor
 
 -- ----------------------------------------------------------------------------------------- footprints
+-- the widest pile piece's half span (a laid morsel's, any food): a piece's length, a lump's spread or a cube's edge, at
+-- its largest size
+local function pieceReach(): number
+	local reach = 0
+	for _, pc in K.state.V.Pieces do
+		local span = math.max(pc.L or 0, 2 * (pc.R or 0) * (pc.Spread or 1), pc.S or 0)
+		local scale = if pc.Size ~= nil then pc.Size[2] else 1
+		reach = math.max(reach, span * scale / 2)
+	end
+	return reach
+end
+
 -- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
 -- keeps the delivered items this far apart). A MeatPlate's depends on its cut and its pieces (meatPlate's cutKind, n).
 function FoodModels.footprint(kind: string, cutKind: string?, n: number?): number
@@ -147,6 +161,14 @@ function FoodModels.footprint(kind: string, cutKind: string?, n: number?): numbe
 	elseif kind == FoodSides.NAME.Leaf then
 		local v = V.Leaf
 		return math.sqrt((v.L + v.StemL) ^ 2 + v.W ^ 2) / 2
+	elseif kind == FoodSides.NAME.Morsel then
+		return pieceReach()
+	elseif kind == FoodSides.NAME.Side then
+		local v = V.Mushroom
+		return math.max(pieceReach(), math.sqrt(v.L ^ 2 + v.W ^ 2) / 2)
+	elseif kind == FoodSides.NAME.Wrap then
+		local w = V.Leaf.Wrap
+		return math.sqrt(w.L ^ 2 + (2 * w.R) ^ 2) / 2
 	elseif kind == "GiftCard" then
 		local v = V.GiftCard
 		return math.sqrt((v.Base / 2 + v.T) ^ 2 + (v.W / 2) ^ 2)

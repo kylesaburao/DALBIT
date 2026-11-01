@@ -994,6 +994,10 @@ test("footprintOf: a meat plate by its cut and a full plate, anything else by it
 	kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "SojuGlass", [A.Fill] = 1 }, MOVE_T, A)
 	eq(kind, "SojuGlass")
 	eq(cut, nil)
+	eq(n, nil)	-- what the hand laid (brief 37): a side's grill Class is no cut, so it goes by its recipe like the rest
+	kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "Side", [A.Class] = "Garlic" }, MOVE_T, A)
+	eq(kind, "Side")
+	eq(cut, nil)
 	eq(n, nil)
 end)
 

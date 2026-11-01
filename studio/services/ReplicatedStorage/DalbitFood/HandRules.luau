@@ -42,8 +42,9 @@
 --                                      (your rice bowl, a drink, a taken piece, a leaf on a plate, a morsel laid on a
 --                                      plate) or one morsel, spoonful, strip or side comes off it (the dish stays), and the
 --                                      utensil (C3: the tool rest's scissors make Utensil Scissors with nothing held);
---                                      carried: a whole entry held on its utensil (a laid morsel: it has no model of its
---                                      own to hold); nil: not pickable
+--                                      carried: a whole entry held on its utensil (what the hand laid on a plate, FoodKind
+--                                      Morsel: it has no model of its own to hold; a laid wrap or side as its own kind,
+--                                      target.laid); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
 --                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
 -- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
@@ -78,6 +79,7 @@ export type Target = {
 	item: string?,
 	frozenPiece: boolean, -- a taken grill piece (Grill-encoded, Frozen)
 	kimchi: boolean, -- a banchan dish of kimchi: its morsel is a grill side (item 43)
+	laid: string?, -- a laid entry's own Hand.ITEM kind (Hand.ENTRY.Item), nil for any other
 }
 
 export type LiftCfg = {
@@ -223,7 +225,9 @@ function HandRules.lift(t: Target, cfg: LiftCfg): Lift?
 	elseif fk == K.Rice then
 		return lift(I.Rice, true)
 	elseif fk == K.Morsel then
-		return lift(I.Morsel, true, nil, true)
+		-- what the hand laid on a plate: carried whole as itself (a wrap or a side keeps its kind, its bites and its dip)
+		local laid = if t.laid == I.Wrap or t.laid == I.Side then t.laid else I.Morsel
+		return lift(laid, true, nil, true)
 	elseif fk == K.Meat then
 		return lift(I.Strip, false)
 	elseif fk == K.Banchan then

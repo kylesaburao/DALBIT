@@ -5,6 +5,7 @@
 --
 --   FoodSides.garlicDish(parent, x, y, z, yaw, opts?)    a banchan dish of sliced garlic (a GRILL item), full (setLevel)
 --   FoodSides.scrapDish(parent, x, y, z, yaw)            the small stainless scrap dish, empty; .floor
+--   FoodSides.scrapFloor()                               its floor over its foot: where a scrap stands
 --   FoodSides.mushroom(parent, x, y, z, yaw, name?)      one king oyster slice (a grill side)
 --   FoodSides.mushroomPlate(parent, x, y, z, yaw)        Kit.Food.Models.Mushroom.Count slices (Piece1..) on grey stone;
 --                                                        mushroomPlateSize(), mushroomAt(i) its layout
@@ -108,6 +109,12 @@ function FoodSides.scrapDish(parent: Instance, x: number, y: number, z: number, 
 	local zfl, zl = FoodDishes.bowl(m, x, y, z, v, fin("Steel"))
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zl, floor = zfl }
+end
+
+-- The scrap dish's floor over its foot (scrapDish's .floor less its z)
+function FoodSides.scrapFloor(): number
+	local v = S.V.ScrapDish
+	return v.FootH + v.FloorT
 end
 
 -- One king oyster mushroom slice (cut lengthwise; a grill side): the cream slab along yaw, its brown cap end at +x, the

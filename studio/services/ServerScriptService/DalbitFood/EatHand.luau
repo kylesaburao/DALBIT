@@ -13,7 +13,8 @@
 --     grab misses (Missed). The entry must be within Kit.Food.Eat.Reach of the diner (HandRules.reaches), else Reach:
 --     a tablet place's key can span a zone (ECLIPSE's booths), so a seat there reaches only what lies near it.
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
---     room is its slots, C4), at any table, whatever table the item came from: a whole item moves there (its Pivot the
+--     room is its slots, C4), at any table, whatever table the item came from (a setting's item, Settings/<key>, at its
+--     own table only, else Spot): a whole item moves there (its Pivot the
 --     spot's landing, its Spot the spot, its table the spot's); a morsel, side, wrap or leaf is laid there as a new entry
 --     (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a
 --     strip, a side as a side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
@@ -59,6 +60,7 @@ export type HandWorld = {
 	mintPiece: (char: Diner, key: string, piece: any) -> Entry?,
 	pieceOf: (entry: Entry) -> any,
 	moveEntry: (key: string, entry: Entry, at: any, spotId: string) -> (), -- to the spot at key's table
+	settingKey: (entry: Entry) -> string?, -- the table whose setting it is (a Settings/<key> entry), else nil
 	layEntry: (key: string, kind: string, source: Entry, at: any, spotId: string) -> Entry?,
 	consume: (entry: Entry) -> (),
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
@@ -297,6 +299,11 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		local ok, why = HandRules.check(A.Place, f)
 		if not ok or rec == nil or spot == nil then
 			return false, why or R.Spot
+		end
+		-- a setting's item (the place glass, the rice bowl) goes down at its own table only: Setting clears it there
+		local home = if rec.whole == true then world.settingKey(rec.source) else nil
+		if home ~= nil and home ~= key then
+			return false, R.Spot
 		end
 		local landing = world.landing(spot, at)
 		if spot.kind == rules.Spots.KIND.Grill then
