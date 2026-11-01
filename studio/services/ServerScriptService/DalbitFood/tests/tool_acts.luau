@@ -724,6 +724,9 @@ test("a respawn gives every carried item a new Tool; nothing else (gear is never
 	me.owner.char = fresh
 	toolsOf(w).reissue(me.owner)
 	eq(#w.tools, before + 2, "two new Tools, one per carried item")
+	eq(w.tools[#w.tools].attrs.total, 2, "a reissued Tool shows its bites before it is equipped")
+	eq(w.tools[#w.tools].attrs.left, 2)
+	eq(w.tools[#w.tools - 1].attrs.fill, 1, "a reissued glass shows its fill")
 	eq(g.carried, me.owner, "the glass stays carried")
 	eq(p.carried, me.owner, "the piece stays carried")
 	eq(g.gone, nil)
@@ -755,6 +758,15 @@ test(
 		me.StowFood = nil
 		toolsOf(w).stowFood(me, false)
 		eq(carried(w, me).tool, pieceTool, "the stowed food comes back")
+		toolsOf(w).unequip(me, pieceTool)
+		me.StowFood = true
+		w.clock += 1
+		local more = w.entry("Piece", "Piece", { Frozen = true, FoodItem = "Brisket" })
+		eq(w.api.handPick(me, KEY, more.Name), true, "food picked while dancing is carried")
+		local made = w.tools[#w.tools]
+		eq(made.carried.entry, more)
+		eq(made.attrs.left, 2, "its Tool shows its bites though it stays in the hotbar")
+		eq(carried(w, me), nil, "not out")
 	end
 )
 
