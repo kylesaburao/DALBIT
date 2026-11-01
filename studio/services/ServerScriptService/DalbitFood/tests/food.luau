@@ -961,7 +961,10 @@ test("footprintOf: a meat plate by its cut and a full plate, anything else by it
 end)
 
 test("Grill.adopt: the old grill's pieces fit the new one up to its cap, cooking on; the rest are refused", function()
-	local cfg = { Capacity = { Small = 3, Large = 6 } }
+	-- the real grill values (v2's record reads its classes, flare and dirt values as pieces come and go) with the
+	-- test's own capacities
+	local cfg = table.clone(Kit.Food.Grill)
+	cfg.Capacity = { Small = 3, Large = 6 }
 	local from, to = Grill.new("Large", cfg), Grill.new("Small", cfg)
 	Grill.place(to, "Brisket", "Thin", 0)
 	for i = 1, 3 do
