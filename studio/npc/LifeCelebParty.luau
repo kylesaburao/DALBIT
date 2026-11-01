@@ -457,6 +457,9 @@ function Visit.handleFor(p: Party): { [string]: any }
 			local st = p.state
 			return S.partySet[p] == true and (st == State.Seek or st == State.ToSeats or st == State.Leave)
 		end,
+		leaving = function(): boolean
+			return p.state == State.Leave
+		end,
 		leaderAt = function(): { number }?
 			local m = Visit.leaderOf(p)
 			if not (m and m.npc and m.npc.model.Parent) then

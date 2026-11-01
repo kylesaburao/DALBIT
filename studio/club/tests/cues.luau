@@ -1,6 +1,6 @@
 -- Offline tests for ECLIPSE's cue maps (the pure module studio/club/client/ClubCues.luau), and the release check's gate on
 -- the maps' data (docs/ops/release-check.md). Run from the repo root:
---     luau studio/club/tests/cues.luau -a "$(cat studio/build/Kit.luau)" \
+--     luau studio/club/tests/cues.luau -a "$(python3 studio/gates/kit_source.py)" \
 --       "$(cat docs/detail-notes/eclipse-cues/cues.md)" "$(ls docs/detail-notes/eclipse-cues)"
 -- The three arguments are the sources of Kit (its Kit.ClubLife.Cues strings and Tempo, Kit.Sound.Playlists.Eclipse
 -- and Kit.Sound.Party.Eclipse: ECLIPSE's playlist, below, is both), of b4's measured cue lists and the file names in

@@ -2,7 +2,7 @@
 -- studio/player/client/EventsRules.luau (the schedule from SkySync's night count, the EVENT section's words, the clock,
 -- the weather and the crowd level) and Kit.Events as published. The disc's ring is MoonRules' (tests/moon.luau). Plan.luau and Kit.luau are passed in as
 -- source text and loaded in a shim environment (as studio/player/tests/photo.luau's). Run from the repo root:
---     luau studio/player/tests/events.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/player/tests/events.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own words (W, Kit's shape), so the expectations don't move when Kit's words are tuned; Kit's own are checked
 -- at the end.
