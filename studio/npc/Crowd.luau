@@ -1,6 +1,6 @@
 --!strict
--- The crowd level's owner (phase 5q's level, behind the NPCs' API): the only writer of the level, and its readers'
--- one way in. The level lives on ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Kit.Npc.Crowd.name> (a Configuration) as
+-- The crowd level's owner (phase 5q's level, behind the NPCs' API): the API other servers call to read, set and
+-- follow the level. The sky still writes the attribute itself until it calls Crowd.set. The level lives on ReplicatedStorage.<Kit.Npc.Crowd.folder>.<Kit.Npc.Crowd.name> (a Configuration) as
 -- the string attribute Kit.Npc.Crowd.attribute, one of Kit.Npc.CrowdScale's keys. Each call finds that Configuration,
 -- making it (and its folder) when missing, with the default level (Kit.Npc.Crowd.default) when the attribute is
 -- missing; it keeps nothing between calls. Clients read the attribute themselves with Kit's names (the STAFF panel).
