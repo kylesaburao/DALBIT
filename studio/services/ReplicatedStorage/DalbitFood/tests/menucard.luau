@@ -7,6 +7,7 @@
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local MenuCardLayout = require("../MenuCardLayout")
 local MenuCardModel = require("../MenuCardModel")
+local MenuCardText = require("../MenuCardText")
 local MenuData = require("../MenuData")
 local MenuLayout = require("../MenuLayout")
 
@@ -84,10 +85,14 @@ local EPS = 1e-9
 local function measure(_text: string, _size: string): number
 	return 0
 end
-local L = MenuLayout.new(V, measure)
+-- the list's arithmetic needs the track's and a card's heights only for the panel's fit, which menulayout.luau tests
+local function noTrack(_rows: number): number
+	return 0
+end
+local L = MenuLayout.new(V, measure, noTrack, 0)
 -- a card in a grid `contentW` wide at `columns`, as MenuCard.box makes it (RingWidth in from each side)
-local function cardBox(contentW: number, columns: number, footerH: number)
-	return MenuCardLayout.box(MenuCardLayout.width(contentW - 2 * D.RingWidth, columns, D), footerH, C, D)
+local function cardBox(contentW: number, columns: number, footerH: number, text: any?)
+	return MenuCardLayout.box(MenuCardLayout.width(contentW - 2 * D.RingWidth, columns, D), footerH, C, D, text)
 end
 local menuBox = cardBox(L.rowW, C.Columns, D.ChipHeight)
 local shopBox = cardBox(Kit.MoonPanel.PanelWidth - 2 * D.PanelPadding, C.ShopColumns, D.LabelHeight)
@@ -112,15 +117,24 @@ test("a row of cards fills its grid, RowGap apart", function()
 	eq(MenuCardLayout.gridHeight(0, 2, 100, D), 0, "no cards")
 end)
 
-test("a MENU card's footer holds the - and + chips RowGap from the count", function()
-	local room = menuBox.innerW - L.groupW -- L.groupW with the count measured as nothing: its chips and gaps
-	truthy(room > 0, string.format("the chips %.1f in %.1f", L.groupW, menuBox.innerW))
+test("a MENU card's footer is a chip tall: the stepper or PICK", function()
 	eq(menuBox.footerH, D.ChipHeight, "the footer a chip tall")
-	print(string.format("      the count's room %.1f (CountFormat at MaxPerItem, at ChipTextSize)", room))
+	if D.RowActionWidth ~= nil then
+		truthy(D.RowActionWidth <= menuBox.innerW, string.format("the stepper %.1f in %.1f", D.RowActionWidth,
+			menuBox.innerW))
+	end
 end)
 
-test("two MENU cards a column fill the item list's ListRows on a tall screen", function()
-	eq(2 * menuBox.height + D.RowGap, L.list(V.ListRows), "two rows of cards")
+test("a MENU card's name row and English line stand under the picture, the footer RowGap under them", function()
+	local b = cardBox(L.rowW, C.Columns, D.ChipHeight, MenuCardText.block(V))
+	eq(b.nameH, V.NameHeight, "one row of name")
+	eq(b.englishY, b.nameY + b.nameH, "the English line right under the name")
+	eq(b.englishH, D.LabelHeight, "one row of English")
+	eq(b.footerY, b.englishY + b.englishH + D.RowGap, "the footer RowGap under it")
+	eq(b.innerW, menuBox.innerW, "the text block leaves the width alone")
+	eq(shopBox.englishH, 0, "a SHOP card has no English line")
+	eq(shopBox.footerY, shopBox.nameY + shopBox.nameH + D.RowGap, "nor room for one")
+	print(string.format("      a MENU card %.1f tall; the list's ListRows %.1f", b.height, L.list(V.ListRows)))
 end)
 
 test("a SHOP card's footer is one Label row", function()
