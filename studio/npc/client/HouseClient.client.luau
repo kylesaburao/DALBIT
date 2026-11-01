@@ -10,11 +10,13 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
-local house = ReplicatedStorage:WaitForChild("DalbitHouse")
-local hostLine: any = house:WaitForChild("HostLine")
+local NpcNames = require("./NpcNames")
+
+local house = ReplicatedStorage:WaitForChild(NpcNames.Inst.DalbitHouse)
+local hostLine = house:WaitForChild(NpcNames.Inst.HostLine) :: RemoteEvent
 
 hostLine.OnClientEvent:Connect(function(part: any, text: any)
-	local line = if type(text) == "string" then text else house:GetAttribute("HostLine")
+	local line = if type(text) == "string" then text else house:GetAttribute(NpcNames.Attr.HostLine)
 	if part ~= nil and part:IsA("BasePart") and part:IsDescendantOf(workspace) and type(line) == "string" then
 		local ok, err = pcall(TextChatService.DisplayBubble, TextChatService, part, line)
 		if not ok then

@@ -1,13 +1,8 @@
 #!/bin/sh
-# Runs studio/player/tests/tipsy.luau, tipsy_fx.luau and sprint.luau against the repo's current Kit: copies studio/build/Kit.luau
-# with the Roblox stubs of studio/npc/tests/kit.luau (their one source, between its BEGIN STUBS and END STUBS markers)
-# in front, and Plan beside it, into studio/player/tests/.kitcheck/ (generated, ignored), then runs the tests.
-# Run from the repo root: sh studio/player/tests/tipsy.sh
+# Runs studio/player/tests/tipsy.luau and tipsy_fx.luau one after another; each loads its own Kit in memory
+# (studio/npc/tests/kitload.luau) and names its own command in its header, which the suite runner runs (not this
+# script). Run from the repo root.
 set -e
-dir=studio/player/tests/.kitcheck
-mkdir -p "$dir"
-{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; python3 studio/gates/kit_source.py; } > "$dir/Kit.luau"
-cp studio/build/Plan.luau "$dir/Plan.luau"
-luau studio/player/tests/tipsy.luau
-luau studio/player/tests/tipsy_fx.luau
-luau studio/player/tests/sprint.luau
+for t in tipsy tipsy_fx; do
+	python3 studio/gates/luau_bundle.py "studio/player/tests/$t.luau" kit studio/npc/tests/kit.luau
+done

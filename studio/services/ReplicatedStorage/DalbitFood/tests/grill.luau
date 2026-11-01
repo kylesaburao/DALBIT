@@ -1,13 +1,58 @@
--- Offline tests for the grill model (ReplicatedStorage/DalbitFood/Grill.luau). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/grill.luau
+-- Offline tests for the grill model (ReplicatedStorage/DalbitFood/Grill.luau). Plan.luau and Kit.luau are passed in
+-- as source text and loaded in a shim environment (as menu.luau's). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/grill.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below
 -- are the tests' own (not Kit's), so the expectations don't move when Kit is tuned. The last test checks the real
--- Kit.Food.Grill against the module; it needs the generated Kit copy that studio/npc/tests/kit.sh makes
--- (studio/npc/tests/.kitcheck/Kit.luau) and is skipped, with a note, when that copy is missing.
+-- Kit.Food.Grill against the module.
 local Grill = require("../Grill")
 
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+-- a colour with the methods Kit's other sections call while loading
+local function colour(r, g, b)
+	return { R = r, G = g, B = b, Lerp = function(self)
+		return self
+	end }
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return colour(r / 255, g / 255, b / 255)
+			end,
+			new = colour,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
+
 -- ---------------------------------------------------------------- harness
-local passed, failed, skipped = 0, {}, 0
+local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -514,12 +559,6 @@ end)
 
 -- ---------------------------------------------------------------- the real Kit
 test("Kit.Food.Grill: the real values satisfy the module's contract", function()
-	local ok, Kit = pcall(require, "../../../../npc/tests/.kitcheck/Kit")
-	if not ok then
-		skipped += 1
-		print("      (skipped: no generated Kit copy; run `sh studio/npc/tests/kit.sh` first)")
-		return
-	end
 	local K = Kit.Food.Grill
 	truthy(K, "Kit.Food.Grill exists")
 	for cls, c in K.Classes do
@@ -547,7 +586,7 @@ test("Kit.Food.Grill: the real values satisfy the module's contract", function()
 end)
 
 -- ---------------------------------------------------------------- totals
-print(string.format("%d passed, %d failed, %d skipped for want of a generated Kit", passed, #failed, skipped))
+print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
 end

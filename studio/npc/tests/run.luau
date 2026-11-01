@@ -302,6 +302,14 @@ test("Machine: rejects bad parties", function()
 	eq(pcall(Machine.new, 1, 2, { "Nowhere" }, 0, CFG), false, "unknown venue")
 end)
 
+test("Machine: a party whose people are given takes its own ceiling; a drawn one stays under PartyMax", function()
+	local p = Machine.new(1, 7, { "Hwa" }, 0, CFG, 7)
+	eq(p.size, 7, "a given party of 7")
+	eq(pcall(Machine.new, 1, 8, { "Hwa" }, 0, CFG, 7), false, "past its own ceiling")
+	eq(pcall(Machine.new, 1, 7, { "Hwa" }, 0, CFG), false, "a drawn 7 past PartyMax")
+	eq(pcall(Machine.new, 1, 0, { "Hwa" }, 0, CFG, 7), false, "size 0 with a ceiling")
+end)
+
 test("Machine: pick follows the weights and skips zero weights", function()
 	local counts = { a = 0, b = 0, c = 0 }
 	local r = rngOf(11)

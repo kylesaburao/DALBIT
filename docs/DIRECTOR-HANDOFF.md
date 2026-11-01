@@ -11,17 +11,37 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at 37f9c947 (b1 wave2 + leave + main, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 21e9d27e, 34876 TestPlace4
-  13c19c35, 34877 TestPlace5 93f07f75 (b5-34 + main, moved this session); plus the main auto-pull. Each test checkout serves its untracked
+  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 670386f7 (b6-kit5, lent to b6 for one Play run), 34876 TestPlace4
+  9ddc0554 (b4-cq-callers, moved this session), 34877 TestPlace5 a64a2c7a (b5-s4, moved this session); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
-- **Held for the user:** none yet.
+- **Held for the user:**
+  1. **b5's architecture steps 7 and 8** (`docs/reviews/architecture-proposal.md` section 4, marked "approval for the
+     cut"). Step 7: new pure `SkyDerive` (atmosphere checks, carrier geometry) and `SkyRain` (shower planning)
+     modules, and `NightGlow` read from the build's values (b6 moves it). Step 8: split Lifts into `LiftState`,
+     `LiftCalls` (pure) and `LiftTickets`, with Lifts staying the facade, and `LiftBuild.light` moving to
+     `LiftButtons`. Both add files only, with no renames, deletes or behaviour change. Options: approve both;
+     approve one; hold. Recommendation: approve both (they serve "clear ownership, then testability").
 - **Machine lock becomes a thread pool (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2 parallel
   "threads" could be happening at the same time, instead of an insane 1 thread at a given time"; it corrects their
   earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
   (16 here); each heavy process (luau-lsp worker, suite subprocess) takes one; full runs run suites in parallel; gates
   share the pool instead of queuing.
+- **Kit test fix (the user, 2026-11-01: "Get this kit design constraint fixed. This machine lock has been causing
+  more problems than its solving, making the work 100x slower"):** offline tests shared one generated stubbed Kit at
+  `studio/npc/tests/.kitcheck/`, which forced 14 suites onto a serial chain. Contract: every test takes its own Kit
+  from `studio/gates/kit_source.py` (or its own temp dir); nothing reads or writes `.kitcheck`; no deletes. Owners:
+  b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
+  removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
+  four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
+  copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain lands next.
+- **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
+  optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
+  the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.
+- **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
+  playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
+  user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET

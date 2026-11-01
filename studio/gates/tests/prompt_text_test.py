@@ -66,7 +66,7 @@ def main():
                 if text != text.upper():
                     failures.append(f"{kit}:{n}: {key} = \"{text}\" is not upper case")
     paths = sorted(p for p in glob.glob(os.path.join("studio", "**", "*.luau"), recursive=True)
-                   if p not in KIT and os.sep + "tests" + os.sep not in p and ".kitcheck" not in p)
+                   if p not in KIT and os.sep + "tests" + os.sep not in p)
     for path in paths:
         with open(path, encoding="utf-8") as f:
             for n, line in enumerate(f, 1):
