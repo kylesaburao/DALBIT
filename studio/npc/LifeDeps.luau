@@ -9,10 +9,14 @@
 --   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus, .StaffLines
 --                                              -- ServerScriptService.DalbitNpcs'
 --   LifeDeps.Lifts                             -- ServerScriptService.DalbitLifts.Lifts
+--   LifeDeps.Tipsy, .SprintRules               -- ReplicatedStorage.DalbitPlayer's: the tipsy rules and the walk speed
+--                                              -- rule the player's walk shares (pure)
 --   LifeDeps.DalbitNpcs                        -- the folder (ServerScriptService.DalbitNpcs) the Life modules live in
 -- Mirror of studio/npc/LifeDeps.luau in the project folder.
-local ServerScriptService = game:GetService("ServerScriptService")
-local ServerStorage = game:GetService("ServerStorage")
+local dataModel = game
+local ReplicatedStorage = dataModel:GetService("ReplicatedStorage")
+local ServerScriptService = dataModel:GetService("ServerScriptService")
+local ServerStorage = dataModel:GetService("ServerStorage")
 
 local DalbitNpcs = script.Parent
 local M = (require(DalbitNpcs.LifeNames) :: any).Module
@@ -43,5 +47,8 @@ LifeDeps.Kitchen = require(DalbitNpcs:WaitForChild(M.Kitchen)) :: any
 LifeDeps.FoodBus = require(DalbitNpcs:WaitForChild(M.FoodBus)) :: any
 LifeDeps.StaffBus = require(DalbitNpcs:WaitForChild(M.StaffBus)) :: any
 LifeDeps.StaffLines = require(DalbitNpcs:WaitForChild(M.StaffLines)) :: any
+local DalbitPlayer = ReplicatedStorage:WaitForChild(M.DalbitPlayer)
+LifeDeps.Tipsy = require(DalbitPlayer:WaitForChild(M.Tipsy)) :: any
+LifeDeps.SprintRules = require(DalbitPlayer:WaitForChild(M.SprintRules)) :: any
 
 return table.freeze(LifeDeps)

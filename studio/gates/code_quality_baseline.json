@@ -143,7 +143,7 @@
   "studio/npc/LifeWalkers.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/LifeWarm.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/Machine.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
-  "studio/npc/NpcBody.luau": {"strict": false, "literals": 4, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/npc/NpcBody.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/NpcFormation.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/npc/NpcLooks.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/NpcManners.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},

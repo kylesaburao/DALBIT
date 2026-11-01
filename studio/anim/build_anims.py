@@ -3423,7 +3423,8 @@ WALK_STRIDE = read_expression(KIT, "WalkStride") * STAND_HIP / STRIDE_HIP   # st
                            # at rate 1 on this rig (Kit.ClubLife.WalkStride on a rig of StrideHipHeight, scaled to
                            # STAND_HIP): WobblyWalk's planted foot slides back this fast, so the runtime's
                            # speed / (WalkStride * height scale) rate fits it as it fits the default walk
-WOBBLY_CYCLE = 0.6         # seconds of one stride (a step of each foot) at rate 1: each foot planted for half of it
+WOBBLY_CYCLE = read_constant(KIT, "Cycle", r"^\s*{name}\s*=\s*([0-9.]+),")   # Kit.Food.Tipsy.Walk.Cycle: seconds of
+                           # one stride (a step of each foot) at rate 1, each foot planted for half of it
 WOBBLY_STEP = WALK_STRIDE * WOBBLY_CYCLE / 2   # studs a planted foot slides back over its half cycle
 WOBBLY_DIP = -0.34         # the Root's height under the spot: knees bent, so the long step stays within the leg's reach
 WOBBLY_BOB = 0.04          # its dip on each foot's landing
