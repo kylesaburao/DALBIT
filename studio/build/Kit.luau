@@ -7323,15 +7323,13 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
-	-- while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
-	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles); these are its own. A floor
-	-- button is ChipHeight tall and as wide as its number and its English name at ChipTextSize, ChipPaddingX in from
-	-- either side and RowGap apart (the longest of each, rounded up to Unit); every floor button is that size, the
-	-- floors' grid columns of them RowGap apart. The panel holds, PanelPadding in from its edge: the title (the current
-	-- floor at TitleTextSize and the arrow) one ChipHeight row, SectionGap, the floors' grid, SectionGap, and the door
-	-- row (door open and door close, each half the grid's width less half a RowGap, so in the small layout as wide as
-	-- a floor button). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
+	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftHudLayout.luau, measured by studio/lifts/tests/hud.luau):
+	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display:
+	-- the spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD
+	-- components); these are its own. The panel holds, PanelPadding in from its edge: the title row TitleTextSize tall
+	-- (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight, RowGap apart,
+	-- filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize, SectionGap
+	-- apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
 		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
@@ -7346,8 +7344,17 @@ Kit.Lifts = {
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right", ScreenMargin in: left, clear of the
 		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
-		LoadingText = "Loading", -- shown in the title's floor place (at ChipTextSize, in capitals) while the car waits,
-		                        -- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		LoadingText = "Loading", -- shown in the title's floor place (at ControlTextSize, in capitals) while the car
+		                        -- waits, doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		-- the HUD spec's panel 14 (docs/ui-spec/moonlight-hud/docs/panels/14-lift.md), px at ReferenceHeight
+		Width = 232, -- the panel's width; the small layout widens it only when its columns need it
+		ArrowSize = 36, -- the title arrow's box, beside the floor
+		-- the triangle's height, a share of ArrowSize: the spec glyph's ink in its box (its 24-grid path and round stroke)
+		ArrowInk = 0.72,
+		TrailNear = 14, -- px the trail's near copy stands behind the arrow while it glides ...
+		TrailFar = 26, -- ... and the far copy
+		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
+		TrailFarStrength = 0.12,
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
