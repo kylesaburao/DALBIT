@@ -1,6 +1,7 @@
 --!strict
--- Offline tests for the right-edge disc's look rules (studio/player/client/EdgeDiscRules.luau): which ring, icon and
--- motion a disc shows for its state (Rest, Lit, Unavailable), hovered, its motion and reduce motion, a motion's glow
+-- Offline tests for the right-edge disc's look rules (studio/player/client/EdgeDiscRules.luau): which ring, icon,
+-- motion and hover label a disc shows for its state (Rest, Lit, Unavailable), hovered, its motion and reduce motion, a
+-- motion's glow
 -- period, and an outside level's glow (when it drives, at rest or lit, and the ring and glow strengths it maps to). The
 -- periods passed in stand for Kit.Display's BreathePeriod and PulsePeriod, and the strengths for its ring and glow
 -- transparencies: any distinct values, read by the disc from Kit. Run from
@@ -35,7 +36,7 @@ end
 
 local MOTIONS = { Motion.Still, Motion.Breathe, Motion.Pulse }
 
-test("lit: full ring and icon, still, whatever else", function()
+test("lit: full ring and icon, still, no hover label (it would cover the open panel), whatever else", function()
 	for _, motion in MOTIONS do
 		for _, hovered in { false, true } do
 			for _, reduce in { false, true } do
@@ -43,26 +44,29 @@ test("lit: full ring and icon, still, whatever else", function()
 				eq(look.ring, Ring.Lit, "ring")
 				eq(look.icon, State.Lit, "icon")
 				eq(look.motion, Motion.Still, "motion")
+				eq(look.label, false, "label")
 			end
 		end
 	end
 end)
 
-test("hovered at rest: the hover ring, icon lit, still", function()
+test("hovered at rest: the hover ring, icon lit, still, its label shown", function()
 	for _, motion in MOTIONS do
 		local look = EdgeDiscRules.look(State.Rest, true, motion, false)
 		eq(look.ring, Ring.Hover, "ring")
 		eq(look.icon, State.Lit, "icon")
 		eq(look.motion, Motion.Still, "motion")
+		eq(look.label, true, "label")
 	end
 end)
 
-test("at rest: the resting ring and icon, its own motion", function()
+test("at rest: the resting ring and icon, its own motion, no label", function()
 	for _, motion in MOTIONS do
 		local look = EdgeDiscRules.look(State.Rest, false, motion, false)
 		eq(look.ring, Ring.Rest, "ring")
 		eq(look.icon, State.Rest, "icon")
 		eq(look.motion, motion, "motion")
+		eq(look.label, false, "label")
 	end
 end)
 
@@ -82,13 +86,14 @@ test("hoverable: only while available, visible and in the game", function()
 	eq(EdgeDiscRules.hoverable(State.Unavailable, true, true), false, "unavailable")
 end)
 
-test("unavailable: dimmed ring and icon, still, no hover", function()
+test("unavailable: dimmed ring and icon, still, no hover, no label", function()
 	for _, motion in MOTIONS do
 		for _, hovered in { false, true } do
 			local look = EdgeDiscRules.look(State.Unavailable, hovered, motion, false)
 			eq(look.ring, Ring.Unavailable, "ring")
 			eq(look.icon, State.Unavailable, "icon")
 			eq(look.motion, Motion.Still, "motion")
+			eq(look.label, false, "label")
 		end
 	end
 end)
