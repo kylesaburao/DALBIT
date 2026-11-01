@@ -2093,8 +2093,8 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   (no lights) over the city, the south one seen from the
                   portal's south end and the Sky Garden, the north one from
                   the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛 DALBIT
-                  wordmark, a grill table with rising wisps and a heart,
+                  as scattered stars, forms the full moon, the 달빛
+                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
                   then scatters into stars and sinks away
                   (DroneConfig.Sequence): LED white, warm gold in the moon
                   and the embers, fading in as it rises and out as it
@@ -3262,9 +3262,9 @@ through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
 HudText.luau): the label font (the sign type's family, GothamSSm Medium),
 in capitals (only a player's typed words and a track's title keep their
 case, marked HudText.Keep.Typed or Track), at one of Kit.Display's text
-sizes (Chip 14, Label 12, Title 28, Message 18), in one of its text
+sizes (Chip 14, Label 12, Title 56, Message 18), in one of its text
 roles, each a colour and a TextTransparency: Primary (lit, active, a
-value: Led at 0), Secondary (at rest: Led at LedDim), Disabled (Led at
+value: Led at 0), Secondary (at rest: Led at 0.45), Disabled (Led at
 0.8) and Inverted (InvertInk on InvertField). A state change switches the
 role. HudText also scales an edge disc's word to the HUD scale
 (HudText.scale) and sets a label of several lines (its `lines` option:
