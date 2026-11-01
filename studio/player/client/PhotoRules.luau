@@ -1,7 +1,16 @@
 --!strict
 -- Photo mode's arithmetic and bookkeeping (phase 5q; studio/player/client/PhotoCamera.client.luau): pure Luau on plain
 -- numbers and duck-typed tables, so the client runs it on Instances and the offline tests
--- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians. Exports the type Look (disc's looks).
+-- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians. Exports the types Look (disc's looks),
+-- Marks, Hint (hints' units) and Group (group's parts).
+-- The overlay's layout (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md, calculations section 11), px at
+-- ReferenceHeight:
+--   PhotoRules.hints(text, marks) -> { { Hint } }   the hint's lines, each a list of units: a unit's key caps (each
+--                                                   between marks.open and marks.close), else its gesture word (the
+--                                                   first word, `cue`), then its action (the rest)
+--   PhotoRules.valueWidth(widest, padX, unit)       a readout's width: its widest value's text with padX each side,
+--                                                   rounded up to the grid
+--   PhotoRules.group(labelW, valueW, sizes)         a SPEED or FOV group's parts: its label, minus, value and plus
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
 local PhotoRules = {}
@@ -46,9 +55,9 @@ function PhotoRules.look(
 	return yaw - dx * k, math.clamp(pitch - dy * k, -pitchMax, pitchMax)
 end
 
--- the PHOTO disc's look and whether it responds: in a lift car (inCar) the `off` look (its word's text role and its
--- ring's ring role) and no press; else the `rest` look and a press. Returns the text role, the ring role and whether
--- it responds.
+-- a disc's look and whether it responds: in a lift car (inCar) the `off` look (a text role and a ring role) and no
+-- press; else the `rest` look and a press. Returns the text role, the ring role and whether it responds. Only the
+-- offline tests call it: the PHOTO disc is an EdgeDisc, Unavailable in a car.
 export type Look = { role: string, ring: string }
 function PhotoRules.disc(inCar: boolean, rest: Look, off: Look): (string, string, boolean)
 	local l = if inCar then off else rest
@@ -119,6 +128,80 @@ function PhotoRules.coreBack(was: { [any]: boolean }, set: (any, boolean) -> ())
 	for t, on in was do
 		set(t, on)
 	end
+end
+
+-- The marks a hint's text is written with (Kit.PhotoMode's HintLine, HintUnit, KeyOpen and KeyClose).
+export type Marks = { line: string, unit: string, open: string, close: string }
+-- One hint unit: its key caps (none for a gesture), its gesture word (only when it has no keys) and its action.
+export type Hint = { keys: { string }, cue: string?, action: string? }
+
+-- text with its leading and trailing spaces dropped
+local function trim(text: string): string
+	return (string.match(text, "^%s*(.-)%s*$")) :: string
+end
+
+-- `text` split at every plain `mark`
+local function split(text: string, mark: string): { string }
+	local parts, from = {}, 1
+	while true do
+		local at = string.find(text, mark, from, true)
+		if at == nil then
+			table.insert(parts, string.sub(text, from))
+			return parts
+		end
+		table.insert(parts, string.sub(text, from, at - 1))
+		from = at + #mark
+	end
+end
+
+-- one unit's key caps (its leading open..close marks), then its words: the first word is the gesture when it has no
+-- keys, the rest its action
+local function unit(text: string, marks: Marks): Hint
+	local keys, rest = {}, trim(text)
+	while string.sub(rest, 1, #marks.open) == marks.open do
+		local close = string.find(rest, marks.close, #marks.open + 1, true)
+		if close == nil then
+			break -- an unclosed cap: the rest reads as words
+		end
+		table.insert(keys, string.sub(rest, #marks.open + 1, close - 1))
+		rest = trim(string.sub(rest, close + #marks.close))
+	end
+	local cue: string? = nil
+	if #keys == 0 then
+		local first, after = string.match(rest, "^(%S+)%s*(.*)$")
+		cue, rest = first, if after ~= nil then after else ""
+	end
+	return { keys = keys, cue = cue, action = if rest ~= "" then rest else nil }
+end
+
+function PhotoRules.hints(text: string, marks: Marks): { { Hint } }
+	local lines = {}
+	for _, line in split(text, marks.line) do
+		local units = {}
+		for _, part in split(line, marks.unit) do
+			if trim(part) ~= "" then
+				table.insert(units, unit(part, marks))
+			end
+		end
+		table.insert(lines, units)
+	end
+	return lines
+end
+
+function PhotoRules.valueWidth(widest: number, padX: number, grid: number): number
+	return math.ceil((widest + 2 * padX) / grid) * grid
+end
+
+-- A group's sizes: its label's left padding, the gap between its parts and a minus or plus button's width.
+export type GroupSizes = { padLeft: number, gap: number, button: number }
+-- A group's parts, px from its left edge, and its width (the plus button ends it, flush with the round fill).
+export type Group = { labelX: number, minusX: number, valueX: number, plusX: number, width: number }
+
+function PhotoRules.group(labelW: number, valueW: number, s: GroupSizes): Group
+	local minusX = s.padLeft + labelW + s.gap
+	local valueX = minusX + s.button + s.gap
+	local plusX = valueX + valueW + s.gap
+	return { labelX = s.padLeft, minusX = minusX, valueX = valueX, plusX = plusX, width = plusX + s.button }
 end
 
 return PhotoRules

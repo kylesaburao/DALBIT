@@ -9,13 +9,21 @@
 --     default Chip), `state` (State, default Rest), `accent?` (a Color3 replacing the lit LED: the ring while lit and
 --     the fill), `fill?` (true: the accent at AccentFillTransparency inside), `ink?` (true: an InvertInk face instead
 --     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
---     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `onActivated?`. `root` is a TextButton;
---     `icon` and `key` are the drawn icon and cap when asked for. Corners fully round. Shapes: Chip `height` tall,
---     ChipPaddingX each side of its label, as wide as its content (AutomaticSize X); RowAction RowActionWidth wide,
---     label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
---     border, the label lit); Square `height` square, an icon only.
+--     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `face?` (the label's HudText.Face; default
+--     Hud; World for an in-world chip, the tablet's MENU button; the key cap and icon keep theirs), `keep?` (a HudText.Keep
+--     reason, as a pill's: a chip showing a player's name keeps its case, also through HudChips.text), `onActivated?`.
+--     `maxWidth?` (px, a Chip only): the chip grows to fit its words up to maxWidth, past which it stays maxWidth wide and
+--     its label is cut short at its end (one line, TextTruncate AtEnd), the side padding, icon and key cap kept inside.
+--     `pressable?` (true: an Unavailable chip keeps its Unavailable look but still takes a press and fires onActivated,
+--     an unowned item that opens the shop; default false, an Unavailable chip takes no press).
+--     `root` is a TextButton; `icon` and `key` are the drawn icon and cap when asked for. Corners fully round.
+--     Shapes: Chip `height` tall, ChipPaddingX each side of its label, as wide as its content (AutomaticSize X);
+--     RowAction RowActionWidth wide, label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
+--     border, the label lit); Square `height` square, an icon only. On RowAction, Footer and Cancel the label fills the
+--     chip's width less ChipPaddingX each side and any icon and key cap (with their gaps), its words centred on one line
+--     and cut short at the end when too long (TextTruncate AtEnd), so a long label never spills.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
---     Disabled, not Active or Interactable. No hover change (the spec has none on chips). A key cap's ring follows the
+--     Disabled, not Active or Interactable unless `pressable`. No hover change (the spec has none on chips). A key cap's ring follows the
 --     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
 --     its label stays Primary.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
@@ -24,8 +32,8 @@
 --   HudChips.pill(parent, opts) -> Pill: `text`, `size` (PillSize: Small PillSmallHeight with the label size and
 --     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX), `icon?`, `keep?` (a HudText.Keep
 --     reason). The glass face (Button at ButtonTransparency), the resting ring. HudChips.show(pill, shown, tween?).
---   HudChips.tag(parent, text) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
---     Secondary.
+--   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
+--     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case.
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
@@ -55,6 +63,10 @@ export type ChipOptions = {
 	height: number?,
 	size: string?,
 	key: string?,
+	face: HudText.Face?,
+	keep: string?,
+	maxWidth: number?,
+	pressable: boolean?,
 	onActivated: (() -> ())?,
 }
 
@@ -69,6 +81,7 @@ export type Chip = {
 	accent: Color3?,
 	filled: boolean,
 	ink: boolean,
+	pressable: boolean,
 	activated: RBXScriptConnection,
 }
 
@@ -89,6 +102,8 @@ export type Pill = {
 }
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
+
+export type TagOptions = { keep: string? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -202,8 +217,8 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
 	local usable = state ~= State.Unavailable
-	chip.root.Active = usable
-	chip.root.Interactable = usable
+	chip.root.Active = usable or chip.pressable
+	chip.root.Interactable = usable or chip.pressable
 	local cancel = chip.kind == ChipKind.Cancel
 	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
 	HudText.role(chip.label, role, tween)
@@ -254,6 +269,45 @@ local function shape(root: TextButton, kind: HudNames.ChipKind, h: number)
 	end
 end
 
+-- the px a chip's row keeps beside its label: ChipPaddingX each side, the icon and the key cap (at least KeyCapSize)
+-- with their gaps
+local function besideLabel(chip: Chip): number
+	local gap = HudLook.number(N.RowGap)
+	local kept = 2 * HudLook.number(N.ChipPaddingX)
+	if chip.icon ~= nil then
+		kept += HudLook.iconPx(HudNames.IconSize.S) + gap
+	end
+	if chip.key ~= nil then
+		kept += HudLook.number(N.KeyCapSize) + gap
+	end
+	return kept
+end
+
+-- the label on one line, its text cut short at its end when it runs out of room
+local function truncate(words: TextLabel)
+	words.TextWrapped = false
+	words.TextTruncate = Enum.TextTruncate.AtEnd
+end
+
+-- caps a Chip at `maxWidth` px: the root's MaxSize, and the label's MaxSize the room left beside it
+local function capWidth(chip: Chip, maxWidth: number)
+	local cap = Instance.new("UISizeConstraint")
+	cap.MaxSize = Vector2.new(maxWidth, math.huge)
+	cap.Parent = chip.root
+	local fit = Instance.new("UISizeConstraint")
+	fit.MaxSize = Vector2.new(math.max(maxWidth - besideLabel(chip), 0), math.huge)
+	fit.Parent = chip.label
+	truncate(chip.label)
+end
+
+-- a fixed-width kind's label (RowAction, Footer, Cancel): the chip's width less the room beside it, its words centred
+-- in it and cut short at the end, so a long label never spills past the chip
+local function fitWidth(chip: Chip)
+	chip.label.AutomaticSize = Enum.AutomaticSize.None
+	chip.label.Size = UDim2.new(1, -besideLabel(chip), 1, 0)
+	truncate(chip.label)
+end
+
 function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
@@ -263,7 +317,10 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
 	local size = if opts.size ~= nil then opts.size else HudText.Size.Chip
-	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = size })
+	local words = label(
+		root,
+		{ text = if opts.text ~= nil then opts.text else "", size = size, face = opts.face, keep = opts.keep }
+	)
 	words.LayoutOrder = 1
 	words.Visible = kind ~= ChipKind.Square
 	local key: Key? = nil
@@ -286,14 +343,25 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 		accent = opts.accent,
 		filled = opts.fill == true,
 		ink = opts.ink == true,
+		pressable = opts.pressable == true,
 		activated = root.Activated:Connect(function()
-			if chip.state ~= State.Unavailable and onActivated ~= nil then
+			if (chip.state ~= State.Unavailable or chip.pressable) and onActivated ~= nil then
 				onActivated()
 			end
 		end),
 	}
 	if chip.filled and chip.accent == nil then
 		warn("HudChips.chip: fill without an accent; its face stays the glass")
+	end
+	if opts.maxWidth ~= nil then
+		if kind == ChipKind.Chip then
+			capWidth(chip, opts.maxWidth)
+		else
+			warn("HudChips.chip: maxWidth applies to a Chip only; this kind keeps its own width")
+		end
+	end
+	if kind ~= ChipKind.Chip and kind ~= ChipKind.Square then
+		fitWidth(chip)
 	end
 	HudChips.state(chip, if opts.state ~= nil then opts.state else State.Rest)
 	root.Parent = parent
@@ -381,12 +449,13 @@ local function capsule(height: number, padX: number): Frame
 	return root
 end
 
-function HudChips.tag(parent: Instance?, text: string): Tag
+function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 	local root = capsule(HudLook.number(N.TagHeight), HudLook.number(N.TagPaddingX))
 	HudLook.corner(root)
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))
-	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary })
+	local keep = if opts ~= nil then opts.keep else nil
+	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary, keep = keep })
 	root.Parent = parent
 	return { root = root, label = words, ring = ring }
 end

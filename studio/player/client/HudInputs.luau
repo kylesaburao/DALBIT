@@ -20,6 +20,9 @@
 --     of `snaps`.
 --     onChange(value, final): final false while dragging, true once on release; never for a value set by code.
 --     Width is yours (root.Size X). HudInputs.setValue(slider, value).
+--     HudInputs.setNotches(slider, notches?, snaps?, ticks?): redraws the notches and tick labels and replaces the snap
+--     list in place (no rebuild; value, drag and width kept); nil for any of them means none, as at construction. The
+--     root's height follows whether ticks are shown.
 --   HudInputs.field(parent, opts: FieldOptions) -> Field: a ChipHeight pill (glass, a FieldRing ring), its TextBox
 --     (`field.box`, Chip text, keep default HudText.Keep.Typed, the placeholder in the Secondary role). onSubmit(text)
 --     when Enter ends the typing. Width is yours.
@@ -85,6 +88,9 @@ export type Slider = {
 	readoutText: TextLabel,
 	readout: (value: number) -> string,
 	value: number,
+	snaps: { number }?,
+	notches: { Frame },
+	ticks: { TextLabel },
 }
 
 export type FieldOptions = {
@@ -365,8 +371,9 @@ local function rail(band: GuiObject, accent: Color3?): (Frame, Frame, Frame)
 end
 
 -- the notches on the rail: RingWidth wide, half the rail tall, at the resting ring's strength
-local function notches(r: Frame, at: { number })
+local function notches(r: Frame, at: { number }): { Frame }
 	local knobPx, railH = HudLook.number(N.KnobSize), HudLook.number(N.RailHeight)
+	local drawn = {}
 	for _, v in at do
 		local scale, offset = HudLayout.knobSpan(knobPx, v)
 		local notch = Instance.new("Frame")
@@ -378,12 +385,15 @@ local function notches(r: Frame, at: { number })
 		notch.BorderSizePixel = 0
 		notch.ZIndex = 1
 		notch.Parent = r
+		table.insert(drawn, notch)
 	end
+	return drawn
 end
 
 -- the tick labels under the band, a LabelHeight row at y
-local function ticks(root: Frame, y: number, list: { Tick })
+local function ticks(root: Frame, y: number, list: { Tick }): { TextLabel }
 	local knobPx, rowH = HudLook.number(N.KnobSize), HudLook.number(N.LabelHeight)
+	local drawn = {}
 	for i, tick in list do
 		local scale, offset, anchor = HudLayout.tickSpan(i, #list, tick.at, knobPx)
 		local t: TextLabel = HudText.new("TextLabel", nil, {
@@ -396,7 +406,15 @@ local function ticks(root: Frame, y: number, list: { Tick })
 		t.Size = UDim2.fromOffset(0, rowH)
 		t.AutomaticSize = Enum.AutomaticSize.X
 		t.Parent = root
+		table.insert(drawn, t)
 	end
+	return drawn
+end
+
+-- a slider's height: its label row, its band and, when it has ticks, their row
+local function sliderHeight(tickCount: number): number
+	local rowH = HudLook.number(N.LabelHeight)
+	return rowH + HudLook.number(N.SliderHitHeight) + (if tickCount > 0 then rowH else 0)
 end
 
 function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
@@ -404,7 +422,7 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 	local tickList = if opts.ticks ~= nil then opts.ticks else {}
 	local root = Instance.new("Frame")
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.new(1, 0, 0, rowH + bandH + (if #tickList > 0 then rowH else 0))
+	root.Size = UDim2.new(1, 0, 0, sliderHeight(#tickList))
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, rowH)
@@ -417,8 +435,6 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 	band.Size = UDim2.new(1, 0, 0, bandH)
 	band.Parent = root
 	local r, fill, knob = rail(band, opts.accent)
-	notches(r, if opts.notches ~= nil then opts.notches else {})
-	ticks(root, rowH + bandH, tickList)
 	local slider: Slider = {
 		kind = KIND.Slider,
 		root = root,
@@ -428,10 +444,13 @@ function HudInputs.slider(parent: Instance?, opts: SliderOptions): Slider
 		readoutText = readoutText,
 		readout = opts.readout,
 		value = HudLayout.clamp01(opts.value),
+		snaps = opts.snaps,
+		notches = notches(r, if opts.notches ~= nil then opts.notches else {}),
+		ticks = ticks(root, rowH + bandH, tickList),
 	}
 	drag(band, root, function(x: number)
 		local raw = HudLayout.valueAt(x - r.AbsolutePosition.X, r.AbsoluteSize.X, knob.AbsoluteSize.X)
-		local v = HudLayout.snap(raw, opts.snaps)
+		local v = HudLayout.snap(raw, slider.snaps)
 		if v == slider.value then
 			return
 		end
@@ -505,6 +524,21 @@ function HudInputs.setValue(handle: Stepper | Slider, value: number)
 		slider.value = HudLayout.clamp01(value)
 		paintSlider(slider)
 	end
+end
+
+function HudInputs.setNotches(slider: Slider, at: { number }?, snaps: { number }?, tickList: { Tick }?)
+	for _, notch in slider.notches do
+		notch:Destroy()
+	end
+	for _, t in slider.ticks do
+		t:Destroy()
+	end
+	local list = if tickList ~= nil then tickList else {}
+	local y = HudLook.number(N.LabelHeight) + HudLook.number(N.SliderHitHeight)
+	slider.notches = notches(slider.rail, if at ~= nil then at else {})
+	slider.ticks = ticks(slider.root, y, list)
+	slider.snaps = snaps
+	slider.root.Size = UDim2.new(slider.root.Size.X, UDim.new(0, sliderHeight(#list)))
 end
 
 function HudInputs.setMax(stepper: Stepper, max: number)

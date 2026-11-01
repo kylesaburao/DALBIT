@@ -348,13 +348,13 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
-	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on a 24 px grid, answer 4), small to
-	-- large, and its line
+	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
+	-- to large, and its line
 	D.IconSmall = 18
 	D.IconMedium = 22
 	D.IconRegular = 26
 	D.IconLarge = 34
-	D.IconStroke = 1.6 -- px of an icon's line on its 24 px grid (brief 36 answer 13)
+	D.IconStroke = 1.6 -- px of an icon's line on its HudIconShapes.Grid (brief 36 answer 13)
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -1436,15 +1436,16 @@ end
 -- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
 -- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
 -- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
--- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+-- the HUD spec's LED strip (HudLines.strip, Kit.Display's); its sizes are px at the dance HUD's ReferenceHeight, scaled
+-- as the panel is
 Kit.Atmosphere.Banner = {
-	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Max = 100,          -- characters at most: a sentence on the strip's one line
 	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
 	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
 	Top = Kit.Display.ScreenMargin,     -- from the top of the screen under the core UI's top bar
-	PaddingX = 6 * Kit.Display.Unit,    -- between its words and its ends: a pill's round end and ChipPaddingX more
-	PaddingY = 3 * Kit.Display.Unit,    -- above and below its words
-	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+	PaddingX = 6 * Kit.Display.Unit,    -- a MOON toast's words from its ends (Kit.MoonPanel's ToastPaddingX): a pill's
+	                                    -- round end and ChipPaddingX more
+	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
@@ -6356,28 +6357,59 @@ end
 -- table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List, Groups and DanceTabs
 -- as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
-	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonLabel = "Emote",      -- the on-screen button's label
-	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
-	                            -- discs (EdgeSlot)
+	Key = "B", -- the Enum.KeyCode that opens and closes the wheel
+	ButtonLabel = "Emote", -- the EMOTE edge disc's hover label
+	EdgeSelf = "Emote", -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
+	-- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
-	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
-	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
-	-- to the disc's edge, so a slice's whole wedge takes the tap, not just its chip
-	WheelHeight = 0.9,
-	HubShare = 0.28,            -- the hub: the page button at the centre
-	RingShare = 0.355,          -- the ring's radius: the slices' centres
-	ChipShare = 0.25,           -- a slice's chip diameter: at MaxSlices, 0.92 of the chord between neighbouring centres
-	MaxSlices = 8,              -- the most slices a page holds: its chips stay a thumb's width on a phone
-	LabelShare = 0.34,          -- a chip's one name line, a share of its height, centred; it scales to fit the chip's width
-	LabelPad = 0.14,            -- a chip's side padding, a share of its width, so the text stays inside its circle
-	HubPageGap = 0.02,          -- the hub's page line ("1/3", through HudText) stands this share of its height
-	HubPageShare = 0.12,        -- under the group's name, this tall (the two lines are centred together in the hub),
-	HubPagePad = 0.28,          -- and this share of its width in from each side
-	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
-	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
-	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
+	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
+	-- UIScale (px at ReferenceHeight); MaxSlices slots stand round the hub, slot k (from 1) at -90 + (k - 1) x 360 /
+	-- MaxSlices degrees (straight up, then clockwise), with a hairline spoke between neighbours from SpokeInset past the
+	-- hub's edge to SpokeInset inside the rim. A page's slices fill its first slots; the rest are empty slots, a dashed
+	-- ring. A pointer picks the slot by its angle, from the hub's edge to the disc's edge, so a slot's whole wedge takes
+	-- the tap, not just its chip. Each wheel: Diameter (the disc), Hub (the page button at the centre), Slot (a chip's
+	-- diameter) and Radius (the slots' centres from the disc's centre), px
+	Wheel = { Diameter = 400, Hub = 124, Slot = 80, Radius = 134 }, -- the gestures and the POSES pages
+	ShopWheel = { Diameter = 320, Hub = 96, Slot = 72, Radius = 116 }, -- the MOON page (Kit.MoonPanel.EmotePage)
+	MaxSlices = 8, -- the slots on a wheel, so the most slices a page holds
+	SpokeInset = 2, -- px between a spoke's ends and the hub's edge and the rim
+	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
+	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
+	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	HubLineGap = 4, -- px between the hub's page name and its page counter under it
+	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
+	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
+	PageFormat = "%d / %d", -- the hub's page counter: the page and the pages (the POSES page: 1 / 1)
+	-- each wheel slice's line icon (a HUD icon name, HudIcons), by its anim key (a Kit.Npc.Anim or Kit.Profile.Emotes
+	-- key) or its default emote's name: the gestures and the shop's emotes
+	Icons = {
+		Toast = "toast",
+		Bow = "bow",
+		wave = "wave",
+		point = "point",
+		cheer = "cheer",
+		laugh = "laugh",
+		FingerHeart = "heart",
+		CapFlick = "sparkle",
+		DeepBow = "bow",
+		CheersToAll = "toast",
+	},
+	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
+	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price
+	ButtonIcon = "wave", -- the EMOTE edge disc's icon
+	-- shares of a wheel's diameter, read only by studio/npc/tests/kit.luau's wheel test (the wheel draws from Wheel and
+	-- ShopWheel); they go with that test
+	HubShare = 0.28,
+	RingShare = 0.355,
+	ChipShare = 0.25,
+	LabelShare = 0.34,
+	HubPageGap = 0.02,
+	HubPageShare = 0.12,
+	FadeTime = 0.2, -- seconds an emote's animation takes to blend in and out
+	Priority = "Action", -- the AnimationPriority a custom emote plays at: above the walk and idle
+	StopSpeed = 1, -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
 	-- seconds an emote waits for its animation to arrive (its track's Length) before it plays, and a dance before it
 	-- is placed on its beat again (DancePlay.loaded): a first download on a slow connection; past it, it plays as it
@@ -7330,15 +7362,13 @@ Kit.Lifts = {
 	Hum = "LiftHum",            -- the ride's hum: a Kit.Sound.Assets key (b3's pick, the 5o atmosphere block below)
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
-	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftGui.luau, measured by studio/lifts/tests/hud.luau): shown
-	-- while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
-	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles); these are its own. A floor
-	-- button is ChipHeight tall and as wide as its number and its English name at ChipTextSize, ChipPaddingX in from
-	-- either side and RowGap apart (the longest of each, rounded up to Unit); every floor button is that size, the
-	-- floors' grid columns of them RowGap apart. The panel holds, PanelPadding in from its edge: the title (the current
-	-- floor at TitleTextSize and the arrow) one ChipHeight row, SectionGap, the floors' grid, SectionGap, and the door
-	-- row (door open and door close, each half the grid's width less half a RowGap, so in the small layout as wide as
-	-- a floor button). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
+	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftHudLayout.luau, measured by studio/lifts/tests/hud.luau):
+	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display:
+	-- the spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD
+	-- components); these are its own. The panel holds, PanelPadding in from its edge: the title row TitleTextSize tall
+	-- (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight, RowGap apart,
+	-- filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize, SectionGap
+	-- apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
 		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
@@ -7353,8 +7383,17 @@ Kit.Lifts = {
 		Side = "Left",          -- the screen edge it sits on, "Left" or "Right", ScreenMargin in: left, clear of the
 		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
-		LoadingText = "Loading", -- shown in the title's floor place (at ChipTextSize, in capitals) while the car waits,
-		                        -- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		LoadingText = "Loading", -- shown in the title's floor place (at ControlTextSize, in capitals) while the car
+		                        -- waits, doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		-- the HUD spec's panel 14 (docs/ui-spec/moonlight-hud/docs/panels/14-lift.md), px at ReferenceHeight
+		Width = 232, -- the panel's width; the small layout widens it only when its columns need it
+		ArrowSize = 36, -- the title arrow's box, beside the floor
+		-- the triangle's height, a share of ArrowSize: the spec glyph's ink in its box (its 24-grid path and round stroke)
+		ArrowInk = 0.72,
+		TrailNear = 14, -- px the trail's near copy stands behind the arrow while it glides ...
+		TrailFar = 26, -- ... and the far copy
+		TrailNearStrength = 0.3, -- each copy's share of the way from the glass's colour to the Primary ink
+		TrailFarStrength = 0.12,
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
@@ -7617,37 +7656,67 @@ Kit.PhotoMode = {
 	Attribute = "PhotoMode",    -- true on the LocalPlayer (set locally) while photo mode is on; the dance HUD leaves its
 	                            -- ScreenGui as photo mode set it
 	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
-	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
-	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
-	ButtonText = "PHOTO",       -- the edge disc
+	-- Roblox's touch controls, whose thumbstick flies the camera on a phone
+	EdgeSelf = "Photo", -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "PHOTO", -- the edge disc's hover label
 	ExitText = "EXIT",
-	MinusText = "-",
-	PlusText = "+",
 	SpeedText = "SPEED",
 	FovText = "FOV",
+	ValueFormat = "%g", -- a group's value (the speed in studs/s, the FieldOfView in whole degrees)
 	UpText = "UP",
 	DownText = "DOWN",
-	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
-	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the spacing system's grid: one
-	-- plate of Kit.Display's black glass in the Solid plate role (square as the lift HUD's panel) ScreenMargin under
-	-- the screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
-	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
-	-- button stands (hidden while the jump is off). Every text through HudText in the Primary role (full Led, keys at
-	-- rest too) at its Control size (Kit.Display.ControlTextSize); each key and readout as wide as its widest words
-	-- (HudText.width) with ChipPaddingX each side, rounded up to Unit; a key's ring in the Strong ring role at rest,
-	-- Lit while held
-	KeyHeight = 12 * Kit.Display.Unit, -- every key and readout: Control text with room above and below (ChipHeight is
-	                            -- for Chip text); a minus or plus key is square at it; a thumb's target at MinScale
+	-- a hint's text (PhotoRules.hints): lines split at HintLine, units split at HintUnit (drawn with a vertical rule
+	-- between), in a unit its key caps each between KeyOpen and KeyClose, then its words; a unit with no keys starts
+	-- with its gesture word (full strength), and the rest of a unit is its action (Secondary)
+	HintLine = "\n",
+	HintUnit = "|",
+	KeyOpen = "[",
+	KeyClose = "]",
+	-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), px at ReferenceHeight under the HUD scale
+	-- (MinScale on a phone), on the spacing system's grid: one plate in the Solid plate role (Kit.Display.PlateSolid)
+	-- ScreenMargin under the screen's top middle, SectionGap inside and between its rows: the controls row (EXIT in the
+	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value and a plus;
+	-- vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
+	-- (units SectionGap apart with a rule between, a unit's parts RowGap apart). On touch, UP over DOWN (FlyKeyWidth
+	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
+	-- tall with their words at HudText's Control size; hints are at its Label size
+	KeyHeight = 12 * Kit.Display.Unit, -- every control: Control text with room above and below (ChipHeight is for Chip
+	-- text); a minus or plus button is square at it; a thumb's target at MinScale
+	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
+	-- sides
+	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
+	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
 Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
--- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
-Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
-	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
-	Kit.PhotoMode.Key)
+-- the hints, from the keys above (W, A, S and D are Roblox's own walk keys), written in the hint marks
+do
+	local photo = Kit.PhotoMode
+	local function caps(...)
+		local out = {}
+		for _, k in { ... } do
+			table.insert(out, photo.KeyOpen .. k .. photo.KeyClose)
+		end
+		return table.concat(out)
+	end
+	local function line(units)
+		return table.concat(units, photo.HintUnit)
+	end
+	photo.KeysHint = line({
+		caps("WASD") .. " FLY",
+		caps(photo.Up, photo.Down) .. " UP DOWN",
+		"DRAG TO LOOK",
+		"WHEEL FOV",
+	}) .. photo.HintLine .. line({
+		caps(photo.Slower, photo.Faster) .. " SPEED",
+		"CLICK TO HIDE",
+		caps(photo.Key) .. " EXIT",
+	})
+	photo.TouchHint = line({ "TOUCH", "DRAG TO LOOK", "STICK TO FLY", "TAP TO HIDE" })
+end
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
@@ -8026,28 +8095,21 @@ Kit.Settings = {
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
-		Min = 0,                   -- a volume's range: silent
-		Max = 1,                   -- up to the group as built (the mix's own levels)
-		Step = 0.05,               -- a volume's step: twenty steps, fine enough to set by ear and landing on round
-		                           -- percentages
-		ChangeGap = 0.25,          -- seconds between a player's applied changes at least: the server holds a faster
-		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
-		                           -- drag reaches the server in a few steps and always ends on its last value
-		Title = "Settings",        -- the panel's heading (in capitals, as every screen word)
-		-- the gear on the disc (SettingsRules.gear), GearShare of the disc's diameter across, so it stands clear of the
-		-- disc's ring: a ring GlyphWeight thick and GearTeeth square-ended teeth standing out from it evenly round,
-		-- each GearToothWidth GlyphWeights wide and GearToothShare of the gear's radius long, so they read as a gear's
-		-- teeth, never as beads on a ring
-		GearTeeth = 6,
-		GearShare = 0.5,
-		GearToothWidth = 1.5,
-		GearToothShare = 1 / 3,
+		Min = 0, -- a volume's range: silent
+		Max = 1, -- up to the group as built (the mix's own levels)
+		Step = 0.05, -- a volume's step: twenty steps, fine enough to set by ear and landing on round
+		-- percentages
+		ChangeGap = 0.25, -- seconds between a player's applied changes at least: the server holds a faster
+		-- one and applies the latest at the gap's end, and the panel sends no faster, so a
+		-- drag reaches the server in a few steps and always ends on its last value
+		Title = "Settings", -- the panel's heading and the disc's hover label (in capitals, as every screen word)
+		ReadoutFormat = "%d%%", -- a slider's readout from its whole percent (SettingsRules.readout): "80%"
 		-- the gear disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs (EdgeSlot)
 		EdgeSelf = "Settings",
-		PanelWidth = 60 * Kit.Display.Unit, -- the panel's glass (240 px at ReferenceHeight): a slider's comfortable
-		                           -- throw on a phone
-		RailHeight = 3 * Kit.Display.Unit, -- a slider's glass rail, its LED fill inside the ring: reads as a level,
-		                           -- and its touch area is the taller SliderHitHeight
+		-- the panel (docs/ui-spec/moonlight-hud/docs/panels/03-settings.md): PanelWidth of glass, PanelPadding inside,
+		-- SectionGap between the heading, each slider (HudInputs.slider: its label and readout over the rail), the
+		-- rule and each switch row (its label at the left, HudInputs.switch at the right)
+		PanelWidth = 60 * Kit.Display.Unit, -- a slider's comfortable throw on a phone
 		-- the groups (the Mixer): a player tagged MusicTag (the zone playlists, Kit.Sound.Sync) or playing a
 		-- playlist's track is MusicGroup; one in a character or an NPC (a model with a Humanoid: the footsteps) is
 		-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup
@@ -9747,8 +9809,6 @@ Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
-	SavingOff = "SAVING OFF",       -- the header's saving-off mark at its right end while State says the profile
-	                                -- isn't saving (decision 22): the warn icon's name (MoonLook.warn)
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
@@ -9789,9 +9849,9 @@ Kit.MoonPanel = {
 	Yes = "YES",
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
-	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
-	-- the tab chips need it (MoonRules.panelWidth)
-	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
+	-- tab track of five across the content
+	PanelWidth = 96 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
@@ -9856,13 +9916,12 @@ do
 			V["Stat_" .. name] = assert(stats[name], "Kit.MoonPanel: no label for the stat " .. name)
 		end
 	end
-	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
-	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
-	V.ReduceMotion = Kit.House.ReduceMotion
-	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
-	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
+	-- the welcome's pulse: PulseBreaths of Kit.Events' breath (MoonRules.welcomeUntil)
+	V.PulsePeriod = Kit.Events.PulsePeriod
+	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
+	-- BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
-	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
+	V.ToastFade = B.Fade
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
@@ -10395,6 +10454,11 @@ Kit.Food = {
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
+		-- ORDER's words in the order bar (OrderBarRules.orderWord): an empty basket, one item, more (string.format with
+		-- the items in the basket)
+		OrderEmptyText = "ORDER",
+		OrderOneFormat = "ORDER %d ITEM",
+		OrderItemsFormat = "ORDER %d ITEMS",
 		CheckText = "CHECK",
 		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
 		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
@@ -10422,6 +10486,9 @@ Kit.Food = {
 		GiftNoTables = "NO TABLE SEATED TO SEND TO",
 		GiftSent = "GIFT SENT",
 		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		CancelText = "CANCEL",          -- the title's cancel while a gift is picked, and on a refusal's strip
+		GiftSentToFormat = "TO %s",     -- string.format with the table's name, under the gift's item once it is sent
+		GiftSentStatus = "SENT",        -- the sent gift's row: its status where a row's action stands
 		GiftWordNobodySeated = "NOBODY SEATED THERE",
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
@@ -10457,6 +10524,9 @@ Kit.Food = {
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
+		-- a MENU card's name stays one row (brief 36 answer 23): it shrinks from ChipTextSize just enough to fit beside its
+		-- tag, never below the Label size (MenuCardText.name)
+		NameMinTextSize = Kit.Display.LabelTextSize,
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
@@ -11325,8 +11395,14 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
-	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	-- the order bar and YOUR ORDERS (OrderBarRules): a counter's progress rail one Unit tall under its words; an open
+	-- order's line a name's line with RowGap over and under (the highlight row's padding); the check's message one line
+	-- of MessageTextSize with room above and below, as NameHeight is for ChipTextSize
+	V.OrderRailHeight = D.Unit
+	V.OrderRowHeight = V.NameHeight + 2 * D.RowGap
+	V.OrderMessageHeight = 6 * D.Unit
+	-- the open orders' window: OrdersLines order rows, RowGap apart, so it never cuts a row at rest
+	V.OrdersHeight = V.OrdersLines * V.OrderRowHeight + (V.OrdersLines - 1) * D.RowGap
 	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
 	-- JOIN's places are places, the default one (a grill table's) among them
 	for _, place in string.split(V.JoinPlaces, ",") do
@@ -11876,7 +11952,7 @@ end
 -- DalbitShared.Kit (a table, so the MENU panel's Configuration does not carry it); no Build or context constructor reads
 -- it.
 Kit.Food.Menu.Card = {
-	Columns = 2, -- the MENU panel's cards a row: the widest name and the - count + group fit a card
+	Columns = 2, -- the MENU panel's cards a row: the stepper (Kit.Display.RowActionWidth) fits a card's footer
 	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
 	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
 	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
@@ -12556,7 +12632,7 @@ do
 			                                      -- of it
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
-		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
+		-- the CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
 		-- Attachment PlaceName on its top toward the open end, built with the booth; the table's bottle service keeps
 		-- off its Footprint) as a pyramid of coupes on a tray; the guest
 		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
@@ -12740,11 +12816,20 @@ Kit.Party = {
 	MarkerLift = Kit.Food.Place.LabelLift,
 	MarkerWidth = Kit.Food.Place.LabelWidth,
 	MarkerHeight = Kit.Food.Place.LabelHeight,
+	-- the brass chevron under the marker's label, pointing down at the table (the HUD spec's world marker): design px
+	-- of the label's (a chip's height tall) across, down and its line
+	ChevronWidth = 14,
+	ChevronHeight = 9,
+	ChevronStroke = 1.4,
 	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
 	JoinTitle = "INVITE TO YOUR TABLE",
 	CancelText = "CANCEL",
-	NoPlayersText = "NO ONE ELSE IS HERE",
-	PickerRows = 5,             -- player rows shown before the list scrolls
+	NoPlayersText = "NO ONE ELSE HERE",
+	PickerRows = 5,             -- rows of player buttons shown before the grid scrolls
+	PickerColumns = 3,          -- player buttons per row, equal widths across the card's content width
+	-- px at ReferenceHeight: the picker's, the invitee's card's and the DESK panel's width, edge line included (the HUD
+	-- spec's party and desk panels)
+	PanelWidth = 105 * Kit.Display.Unit,
 	InviteFormat = "%s INVITES YOU TO %s",
 	InviteTable = "THEIR TABLE", -- the table's words when it carries no number
 	JoinText = "JOIN",
@@ -12759,6 +12844,17 @@ Kit.Party = {
 	-- ("book", room), ("release"), ("invite", userId), ("join", id), ("decline", id); server to client ("desk"),
 	-- ("lead", key, point, words) or ("lead"), ("invite", id, words)
 	Remote = "Party",
+	-- the remote's verbs (the first argument), each named once here
+	Verbs = {
+		Table = "table",
+		Book = "book",
+		Release = "release",
+		Invite = "invite",
+		Join = "join",
+		Decline = "decline",
+		Desk = "desk",
+		Lead = "lead",
+	},
 	-- the command bar's bridge (a command-bar require is not the game's HostDesk): a BindableFunction in
 	-- ServerStorage.<ServerFolder>, Invoke(name, ...) runs HostDesk.CALLS[name]
 	ServerFolder = "DalbitHost",
@@ -12772,6 +12868,9 @@ Kit.Party = {
 	DeskTitle = "PRIVATE ROOMS",
 	FreeText = "FREE",
 	BookedText = "BOOKED",
+	BookedYouText = "BOOKED | YOU", -- the local player's own booking
+	-- px at ReferenceHeight: a room's row, its name over its status beside its action
+	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
