@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the dropped items' rules (ReplicatedStorage/DalbitFood/DropRules.luau): the per-player drop limit
--- with the oldest removed first, the tidy-away expiry and a TAKE at the tool limit.
+-- with the oldest removed first, the tidy-away expiry, a TAKE at the tool limit, the TAKE prompt's words and the table a
+-- spill is at.
 -- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/drop_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -85,6 +86,37 @@ test("a TAKE at the tool limit is refused HandsFull (answer 60)", function()
 	local ok, why = DropRules.take(MAX, MAX)
 	eq(ok, false)
 	eq(why, Hand.REASON.HandsFull)
+end)
+
+test("the TAKE prompt reads the word and the name in capitals (answer 48)", function()
+	eq(DropRules.promptText("TAKE", "Somaek"), "TAKE SOMAEK")
+	eq(DropRules.promptText("TAKE", ""), "TAKE", "no name: the word alone")
+end)
+
+-- a top of 4 by 2 studs, the point at (dx, dy, dz) in its frame
+local function top(key: string, dx: number, dy: number, dz: number): DropRules.Top
+	return { key = key, dx = dx, dy = dy, dz = dz, sizeX = 4, sizeZ = 2 }
+end
+local REACH, BAND = 3, 2.5
+
+test("a point over a top is at that table", function()
+	eq(DropRules.tableAt({ top("G1", 1, 0.1, 0.5) }, REACH, BAND), "G1")
+end)
+
+test("a point beside a top within reach is at it; one past reach is at none", function()
+	eq(DropRules.tableAt({ top("G1", 2 + 2.9, -2, 0) }, REACH, BAND), "G1", "the floor beside it")
+	eq(DropRules.tableAt({ top("G1", 2 + 3.1, -2, 0) }, REACH, BAND), nil)
+end)
+
+test("a top a storey above or below is not the point's table", function()
+	eq(DropRules.tableAt({ top("G1", 0, -BAND - 1, 0) }, REACH, BAND), nil)
+	eq(DropRules.tableAt({ top("G1", 0, BAND + 1, 0) }, REACH, BAND), nil)
+end)
+
+test("of two tops the nearer wins; a tie goes to the lower key", function()
+	eq(DropRules.tableAt({ top("G2", 3, 0, 0), top("G1", 4, 0, 0) }, REACH, BAND), "G2")
+	eq(DropRules.tableAt({ top("G2", 3, 0, 0), top("G1", 3, 0, 0) }, REACH, BAND), "G1")
+	eq(DropRules.tableAt({}, REACH, BAND), nil, "no tables")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

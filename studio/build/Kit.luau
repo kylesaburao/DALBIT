@@ -11724,6 +11724,19 @@ Kit.Food.Tools = table.freeze({
 	GearDance = "Dance", -- GearAttribute's value for gear whose hotbar ring is the DANCE violet (answer 44)
 	HandsFullWord = "HANDS FULL", -- the toast when a pick or TAKE would pass Max (answers 4, 49, 60)
 	TakeWord = "TAKE", -- a dropped item's prompt action, before its name: TAKE SOMAEK (answer 48)
+	-- the dropped items (answers 11, 12, 47, 66, 67; ServerScriptService.DalbitFood.ToolDrop): each one's entry in
+	-- ServerStorage.<DroppedFolder>, its loose model in Workspace.<DropsFolder>; the model leaves the hand at DropToss
+	-- studs/s ahead of the player, turning DropSpin rad/s, so it tumbles; its TAKE prompt works within TakeReach
+	DroppedFolder = "DalbitDropped",
+	DropsFolder = "DalbitDrops",
+	DropToss = 6,
+	DropSpin = 4,
+	TakeReach = Kit.Food.Eat.Reach,
+	-- a spill's table (answers 50, 133): the one whose top's flat extent lies within Kit.Food.Eat.Reach of the spill and
+	-- whose top lies within TableBand above or below it (the floor under it, never a storey away); a spill at no table
+	-- lies in Workspace.DalbitFood/Tables/<LooseSpillKey> and clears after DropSeconds
+	TableBand = Plan.TABLE_TOP_Z * 2,
+	LooseSpillKey = "LooseSpills",
 	-- boolean attribute on a food Tool's utensil parts (its chopsticks or spoon): the hotbar's model leaves them out
 	UtensilAttribute = "ToolUtensil",
 	-- the Kit.Food.Eat.Sips key a cup holding water sips by (answer 74): the place's cup is a SojuGlass model, so its

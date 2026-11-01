@@ -19,7 +19,13 @@
 --   Grill (71): a cooked piece back on the grill at the spot, cooking on. Scrap (72): any food into the scrap dish (room
 -- by its capacity; a full one posts EmptyScrap). Fold (70): the piece goes onto the leaf's plate spot and the leaf folds
 -- it into a wrap, equipped in the piece's own Tool (its slot). Mix (63): a full soju shot into a beer glass makes somaek;
--- the shot glass stays as an empty tool. Drop is the later drops' piece (T7): refused Gone, warned once.
+-- the shot glass stays as an empty tool.
+--   Drop (answers 11, 47, 50, 91): the tool out is put away and leaves the player: its entry goes out of the carried
+-- folder (world.park, the dropped items' folder), the world makes it a loose item that falls from the hand
+-- (world.dropItem, ToolDrop's) and its Tool goes. A drink with any left spills: it lies as an empty glass and its puddle
+-- is laid where it lands (deps.drinks.spillAt: no meal spill record, answer 91). Take (12, 60, 132): a loose item taken
+-- by a player passes the carry limit (refused HandsFull, also on Remotes.ToolsResult), then its entry moves into the
+-- taker's carried folder (world.carry) and it is the taker's tool, equipped.
 --   StowFood (22, 87): set, the food tool out goes back to the hotbar and food can't come out; cleared, it comes back.
 --   Respawn (10, 100): every carried item gets a new Tool in the new Backpack (reissue); gear is not here (its owner
 -- gives it). Leaving (77): every carried entry and Tool goes (forget). CHECK (75) clears tables only: carried items stay.
@@ -32,6 +38,7 @@
 --   tools.equip(char, tool) / tools.unequip(char, tool)   a Tool's Equipped and Unequipped
 --   tools.use(char), putBack(char, key, spotId, at?), grill(char, key, spotId, at?), scrap(char, key, spotId, at?),
 --   fold(char, leaf), mix(char, target), drop(char)
+--   tools.take(char, dropped) -> ok, why?     a loose item (Dropped) taken as the character's tool
 --   tools.putAway(char) -> boolean            the tool out put away (a bottle's pick, answer 61)
 --   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
 --   tools.give(char, recipe, attrs, build?) -> ok, why?
@@ -39,7 +46,7 @@
 --                                             vessel laid back (tagged): untagged and gone, its spot free; false when it
 --                                             is gone or no longer tagged
 --   tools.hold                                the ToolHold
--- Types: World, Deps, Food, Drinks, Tools.
+-- Types: World, Deps, Food, Drinks, Dropped, Tools.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolActs. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolActs.luau.
 local EatHold = require("./EatHold")
@@ -78,6 +85,10 @@ export type World = ToolHold.World & {
 	retool: (tool: any, carried: Carried) -> boolean,
 	dropTool: (tool: any) -> (),
 	equip: (char: Diner, tool: any) -> boolean,
+	-- a dropped entry out of its owner's carried folder (false: it stays carried); the loose item made of it, falling
+	-- from the character's hand (a drink that spills lies empty), and where it lands (nil: nowhere under it)
+	park: (entry: Entry) -> boolean,
+	dropItem: (char: Diner, carried: Carried, spills: boolean) -> (boolean, any?),
 	-- the table's spots (EatHand's world)
 	spotInfo: (key: string, spotId: string) -> SpotInfo?,
 	standing: (key: string, spotId: string) -> number,
@@ -99,6 +110,16 @@ export type Food = {
 export type Drinks = {
 	sip: Act,
 	mix: (char: Diner, target: Entry) -> (boolean, string?),
+	spillAt: (at: any) -> boolean,
+}
+
+-- a loose item as a take reads it: its entry and what its carried record was
+export type Dropped = {
+	entry: Entry,
+	kind: string,
+	utensil: string?,
+	mealKey: string?,
+	build: (() -> any?)?,
 }
 
 export type Deps = ToolHold.Deps & {
@@ -122,6 +143,7 @@ export type Tools = {
 	fold: (char: Diner, leaf: Entry) -> (boolean, string?),
 	mix: (char: Diner, target: Entry) -> (boolean, string?),
 	drop: Act,
+	take: (char: Diner, dropped: Dropped) -> (boolean, string?),
 	putAway: (char: Diner) -> boolean,
 	stowFood: (char: Diner, on: boolean) -> (),
 	reissue: (owner: any) -> (),
@@ -427,9 +449,57 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return ok, refused
 	end
 
-	local function drop(_char: Diner): (boolean, string?)
-		warnOnce("drop", "dropping a tool is not built yet (brief 37 T7): refused")
-		return false, R.Gone
+	local function drop(char: Diner): (boolean, string?)
+		local carried, why = outOf(char)
+		if carried == nil then
+			return false, why
+		end
+		local entry = carried.entry
+		local spills = not isFood(carried.kind) and world.fill(entry) > 0
+		hold.putAway(char)
+		if not world.park(entry) then
+			warnOnce("park", "a " .. carried.kind .. " could not leave the carried folder: it stays carried")
+			return false, R.Gone
+		end
+		local ok, landing = world.dropItem(char, carried, spills)
+		if not ok then
+			-- the world warned: no loose item, so it goes back into the carried folder, still in the hotbar
+			world.carry(carried.owner, entry)
+			return false, R.Gone
+		end
+		letGo(carried)
+		if spills and landing ~= nil then
+			deps.drinks.spillAt(landing)
+		end
+		return true, nil
+	end
+
+	local function take(char: Diner, dropped: Dropped): (boolean, string?)
+		local owner = world.ownerOf(char)
+		if owner == nil then
+			return false, R.Gone
+		end
+		local ok, why = gate(char, dropped.kind)
+		if not ok then
+			return false, why
+		end
+		local entry = world.carry(owner, dropped.entry)
+		if entry == nil then
+			warnOnce("take", "a dropped " .. dropped.kind .. " could not be carried: it stays where it lies")
+			return false, R.Gone
+		end
+		local carried: Carried = {
+			owner = owner,
+			entry = entry,
+			kind = dropped.kind,
+			utensil = dropped.utensil,
+			mealKey = dropped.mealKey,
+			build = dropped.build,
+		}
+		if not carry(char, owner, carried, nil) then
+			return false, R.Gone
+		end
+		return true, nil
 	end
 
 	local function putAway(char: Diner): boolean
@@ -549,6 +619,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		fold = fold,
 		mix = mix,
 		drop = drop,
+		take = take,
 		putAway = putAway,
 		stowFood = stowFood,
 		reissue = reissue,

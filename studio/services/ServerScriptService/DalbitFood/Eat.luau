@@ -119,6 +119,7 @@ type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
 type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
+type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -209,7 +210,7 @@ local function toolsOf(
 			takePortion = food.takePortion,
 			scrapped = food.scrapped,
 		},
-		drinks = { sip = drinks.sip, mix = drinks.mix },
+		drinks = { sip = drinks.sip, mix = drinks.mix, spillAt = drinks.spillAt },
 		grill = handRules.grill,
 	})
 end
@@ -519,6 +520,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			ToolNames = toolModules.ToolNames,
 			ToolRules = toolModules.ToolRules,
 			Scope = toolModules.Scope,
+			DropRules = require(shared:WaitForChild(MODULE.DropRules)) :: DropRulesT,
 		})
 		else nil
 	local toolCfg = if toolPrep ~= nil then { max = Kit.Food.Tools.Max, ToolRules = toolModules.ToolRules } else nil

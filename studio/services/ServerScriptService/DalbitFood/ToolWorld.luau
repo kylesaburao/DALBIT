@@ -2,8 +2,8 @@
 -- The tools' world on Roblox (brief 37): the functions ToolActs and ToolHold read (ToolActs.World), added to Eat's world
 -- beside EatHeldModel's held model, EatHandWorld's spots and CarriedItems' entries.
 --   A carried item's Tool (item 4: the server makes every one) is made in its owner's Backpack: RequiresHandle false (no
--- Handle, so Roblox's own straight-arm tool pose never plays), CanBeDropped false (drops are the later T7's),
--- ManualActivationOnly true (a bite is the Tools remote's Use, never the Tool's own click); its Name the item's key, its
+-- Handle, so Roblox's own straight-arm tool pose never plays), CanBeDropped false (a drop is the Tools remote's Drop,
+-- ToolDrop's), ManualActivationOnly true (a bite is the Tools remote's Use, never the Tool's own click); its Name the item's key, its
 -- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
 -- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked

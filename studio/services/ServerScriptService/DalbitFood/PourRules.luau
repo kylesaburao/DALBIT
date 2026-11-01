@@ -79,6 +79,7 @@ PourRules.MODULE = table.freeze({
 	Tipsy = "Tipsy",
 	Spots = "Spots",
 	Hand = "Hand",
+	DropRules = "DropRules", -- the spill's table (DropPlace)
 })
 
 -- Kit.Food.Pour.Volume: the glass recipe one shot fills, and the items that count by volume (MenuData's item ids)
