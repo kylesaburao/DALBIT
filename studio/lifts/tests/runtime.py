@@ -3,7 +3,7 @@
 service lift's round trip, an NPC rider's ticket on it, the riders standing in the car before its doors open, and a
 player's arrival waiting for their client's Loaded). Bundles build_mock_test.py's sources (its bundle() owns
 the list) with the test and the sources of studio/lifts/Lifts.luau and the modules it requires (LiftGeometry,
-LiftBodies, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch), ServiceLift.luau and of the client's
+LiftBodies, LiftConfig, LiftBuild, LiftParts, ServiceBuild, Dispatch, LiftRules, LiftTypes), ServiceLift.luau and of the client's
 LiftClient.client.luau, LiftGui.luau, LiftNames.luau and Rumble.luau, runs the chunk with luau and exits with its
 status. The harness runs after PROLOGUE, which stands LiftGui and LiftNames where Rojo puts them in the place
 (ReplicatedStorage.DalbitLifts: the server's modules require both) before Lifts loads. Run from the repo root (a few
@@ -49,7 +49,7 @@ def main():
         harness = PROLOGUE + f.read()
     paths = {name: "studio/lifts/" + name + ".luau"
              for name in ("Lifts", "LiftGeometry", "LiftBodies", "LiftConfig", "LiftBuild", "LiftParts", "ServiceBuild", "Dispatch",
-                         "ServiceLift")}
+                         "ServiceLift", "LiftRules", "LiftTypes")}
     paths.update({name: "studio/lifts/client/" + name + ".luau" for name in ("LiftGui", "LiftNames", "Rumble")})
     paths["LiftClient"] = "studio/lifts/client/LiftClient.client.luau"
     sources = "return { %s }" % ", ".join("%s = %s" % (name, source(path)) for name, path in paths.items())
