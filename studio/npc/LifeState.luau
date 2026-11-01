@@ -31,7 +31,7 @@
 --   dalbit, building          -- Workspace.Dalbit and the Building the tables were scanned from
 --   groups, seatsByZone, seatsTotal, clubSeats, doors -- LifeBuilding.scan's: seat groups, seats per zone, all seats,
 --                             -- ECLIPSE's seats, swing door -> venue
---   crowdConfig, crowdScale   -- the crowd level's Configuration and its factor (Population.crowdScale)
+--   crowdScale                -- the crowd level's factor (Population.crowdScale of Crowd.get)
 --   clubState, eventOn        -- the club event's folder and whether its Event is on
 --   config, hostLine, house, stats, parked -- ReplicatedStorage.DalbitHouse, its HostLine, Workspace.DalbitHouse, the
 --                             -- stats folder, ServerStorage.DalbitHouseParked
@@ -81,7 +81,6 @@ export type State = {
 	seatsTotal: number,
 	clubSeats: { any },
 	doors: { [any]: string },
-	crowdConfig: any,
 	crowdScale: number,
 	clubState: any,
 	eventOn: boolean,
@@ -143,7 +142,6 @@ local S: State = {
 	seatsTotal = 0,
 	clubSeats = {},
 	doors = {},
-	crowdConfig = nil,
 	crowdScale = 1,
 	clubState = nil,
 	eventOn = false,

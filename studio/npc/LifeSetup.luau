@@ -9,14 +9,15 @@
 --                           -- (the NPCs' folder) and the stats folder (NpcWalk.publish every StatsTick); S.cfg and
 --                           -- S.narrowCfg; the service queue, the kitchen on it (FoodBus.kitchen), the staff book, the
 --                           -- arrivals' books and the host's machine; then it waits for Workspace.Dalbit.Building. Then
---                           -- the crowd level: ReplicatedStorage.<Crowd.folder>.<Crowd.name>'s attribute, made with the
---                           -- default when missing (it outlives the house: only servers write it, the staff's verb and
---                           -- event mode too); its factor (Population.crowdScale, an unknown value as the default's) read
---                           -- now and on each change. Then the club event: ServerStorage.<Event.folder>'s attributes, made
---                           -- when missing (Event false), its dancers' count 0; S.eventOn read now and on each change
+--                           -- the crowd level through its owner, Crowd (which makes its Configuration with the default
+--                           -- when missing; it outlives the house, and the staff's verb and event mode set it too): its
+--                           -- factor (Population.crowdScale of Crowd.get) read now and on each change (Crowd.changed,
+--                           -- the connection on S.connections). Then the club event: ServerStorage.<Event.folder>'s
+--                           -- attributes, made when missing (Event false), its dancers' count 0; S.eventOn read now and
+--                           -- on each change
 --   LifeSetup.tracing()     -- whether the waiting trace is on: Kit.Npc.Waiting.Trace true on the stats folder (a Play
 --                           -- run's switch, off unless set)
--- Kit values: Kit.Npc (Client, StatsFolder, StatsTick, Waiting.Trace, AgentRadiusUmbra, Crowd, Event), Kit.Food.Kitchen.
+-- Kit values: Kit.Npc (Client, StatsFolder, StatsTick, Waiting.Trace, AgentRadiusUmbra, Event), Kit.Food.Kitchen.
 -- Mirror of studio/npc/LifeSetup.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -25,6 +26,7 @@ local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 local N = require(DalbitNpcs.LifeNames) :: any
+local Crowd = require("./Crowd")
 
 local Kit, Service, Population, Staff, NpcWalk, Kitchen, FoodBus, StaffBus =
 	D.Kit, D.Service, D.Population, D.Staff, D.NpcWalk, D.Kitchen, D.FoodBus, D.StaffBus
@@ -89,27 +91,13 @@ end
 
 -- the crowd level (see the header)
 local function crowd()
-	local CROWD = C.Crowd
-	local crowdFolder = ReplicatedStorage:FindFirstChild(CROWD.folder)
-	if not crowdFolder then
-		crowdFolder = Instance.new("Folder")
-		crowdFolder.Name = CROWD.folder
-		crowdFolder.Parent = ReplicatedStorage
-	end
-	S.crowdConfig = crowdFolder:FindFirstChild(CROWD.name)
-	if not S.crowdConfig then
-		S.crowdConfig = Instance.new("Configuration")
-		S.crowdConfig.Name = CROWD.name
-		S.crowdConfig.Parent = crowdFolder
-	end
-	if S.crowdConfig:GetAttribute(CROWD.attribute) == nil then
-		S.crowdConfig:SetAttribute(CROWD.attribute, CROWD.default)
-	end
-	S.crowdScale = Population.crowdScale(S.crowdConfig:GetAttribute(CROWD.attribute), C)
-	local connection: any = S.crowdConfig:GetAttributeChangedSignal(CROWD.attribute):Connect(function()
-		S.crowdScale = Population.crowdScale(S.crowdConfig:GetAttribute(CROWD.attribute), C)
-	end)
-	table.insert(S.connections, connection)
+	S.crowdScale = Population.crowdScale(Crowd.get(), C)
+	table.insert(
+		S.connections,
+		Crowd.changed(function(level: string)
+			S.crowdScale = Population.crowdScale(level, C)
+		end)
+	)
 end
 
 -- the club event (see the header)
