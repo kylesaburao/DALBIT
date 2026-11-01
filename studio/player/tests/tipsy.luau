@@ -1,0 +1,284 @@
+-- Offline tests for the tipsy level machine (6b3-D: the pure module studio/player/client/Tipsy.luau on the repo's
+-- Kit.Food.Tipsy; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
+--     sh studio/player/tests/tipsy.sh
+-- (it rebuilds the stubbed Kit copy this file requires, then runs it). It prints one line per test and the totals; it
+-- exits with an error when a test fails. Time is driven exactly: every `at` is a number of seconds, the window and the
+-- period Kit's. The shot counts the user gave (3, 2, 2, 1; a soju shot 1, a beer or somaek 2) are written out here on
+-- purpose: they are the spec the Kit values must keep.
+local Kit = require("./.kitcheck/Kit")
+local Tipsy = require("../client/Tipsy")
+local MenuData = require("../../services/ReplicatedStorage/DalbitFood/MenuData")
+
+local R: Tipsy.Rules = Kit.Food.Tipsy
+local WINDOW, PERIOD = R.QuickWindow, R.DecayPeriod
+local SLOW = WINDOW + 1 -- seconds between drinks outside the quick window
+local KIND = "Glass" -- the held kind on an event (not read by Tipsy)
+
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("PASS  " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(a: any, b: any, what: string)
+	if a ~= b then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > 1e-9 then
+		error(what .. ": " .. tostring(a) .. " ~= " .. tostring(b), 2)
+	end
+end
+
+-- one whole drink of `item` at `at` (no drink id: a swig or a glass in one event)
+local function drink(s: Tipsy.State, item: string, at: number, servings: number?, id: string?): (number, number)
+	return Tipsy.drink(s, R, Tipsy.event(R, KIND, item, at, servings, id))
+end
+
+-- `n` soju shots, SLOW apart from `t0`; the time of the last
+local function shotsSlow(s: Tipsy.State, n: number, t0: number): number
+	local t = t0
+	for i = 1, n do
+		t = t0 + (i - 1) * SLOW
+		drink(s, "Soju", t)
+	end
+	return t
+end
+
+test("Kit.Food.Tipsy keeps the user's numbers", function()
+	eq(#R.Steps, 4, "four levels")
+	eq(Tipsy.threshold(R, 1), 3, "level 1 at 3 shots")
+	eq(Tipsy.threshold(R, 2), 5, "level 2 two more")
+	eq(Tipsy.threshold(R, 3), 7, "level 3 two more")
+	eq(Tipsy.threshold(R, 4), 8, "level 4 one more")
+	eq(R.Shots.Soju, 1, "a soju shot counts 1")
+	eq(R.Shots.Beer, 2, "a beer counts 2")
+	eq(R.Shots.Somaek, 2, "a somaek counts 2")
+	eq(WINDOW, 30, "the quick window is 30 s")
+	eq(R.QuickFactor, 1.5, "a quick drink counts 1.5")
+	eq(PERIOD, 180, "a level fades in 3 min")
+	eq(table.concat(R.Names, ","), "TIPSY,MERRY,WOBBLY,SPINNING", "the level names")
+	eq(R.ReduceMotion, Kit.Motion.ReduceMotion, "REDUCE MOTION is the settings' attribute")
+	if R.LevelAttribute == Kit.Food.Eat.LevelAttribute then
+		error("the level attribute must not be the food models' Level")
+	end
+	for name in R.MotionEffects do
+		if (R.Effects :: any)[name] == nil then
+			error("MotionEffects names an effect Effects has no gate for: " .. name)
+		end
+	end
+end)
+
+test("every Shots item is a menu drink, and the menu's non-alcoholic drinks are not listed", function()
+	local drinks = {}
+	for _, it in MenuData.items do
+		if it.class == "Drink" then
+			drinks[it.key] = true
+		end
+	end
+	for item in R.Shots do
+		eq(drinks[item], true, item .. " is a menu drink")
+	end
+	for _, soft in { "BarleyTea", "Halo", "Moonwater", "LightstickSoda" } do
+		eq(drinks[soft], true, soft .. " is on the menu")
+		eq(Tipsy.shotsFor(R, soft), 0, soft .. " counts nothing")
+	end
+end)
+
+test("a new drinker is sober, with no effects and no drop to come", function()
+	local s = Tipsy.new()
+	eq(Tipsy.settle(s, R, 0), 0, "level")
+	eq(Tipsy.nextDrop(s, R, 0), nil, "no drop")
+	eq(Tipsy.name(R, 0), nil, "no name at 0")
+	for name, on in Tipsy.effects(R, 0, false) :: any do
+		eq(on, false, name .. " off when sober")
+	end
+end)
+
+test("thresholds: 3, 5, 7 and 8 soju shots reach levels 1 to 4", function()
+	local s = Tipsy.new()
+	local want = { 0, 0, 1, 1, 2, 2, 3, 4 }
+	for i, level in want do
+		local got = drink(s, "Soju", (i - 1) * SLOW)
+		eq(got, level, "after " .. i .. " shots")
+	end
+	eq(Tipsy.name(R, 1), "TIPSY", "level 1's name")
+	eq(Tipsy.name(R, 4), "SPINNING", "level 4's name")
+end)
+
+test("a beer or somaek counts 2 shots", function()
+	local s = Tipsy.new()
+	local level, counted = drink(s, "Beer", 0)
+	eq(level, 0, "one beer: 2 shots")
+	near(counted, 2, "a beer counts 2")
+	eq(drink(s, "Soju", SLOW), 1, "a beer and a shot reach TIPSY")
+	local t = Tipsy.new()
+	drink(t, "Somaek", 0)
+	eq(drink(t, "Somaek", SLOW), 1, "two somaek: 4 shots")
+	near(t.shots, 4, "two somaek's shots")
+end)
+
+test("the quick window: a drink within 30 s counts 1.5, at exactly 30 s too, past it 1", function()
+	local s = Tipsy.new()
+	local _, first = drink(s, "Soju", 0)
+	near(first, 1, "the first drink is never quick")
+	local _, quick = drink(s, "Soju", WINDOW)
+	near(quick, 1.5, "at the window's end")
+	local _, slow = drink(s, "Soju", 2 * WINDOW + 1)
+	near(slow, 1, "just past the window")
+	local b = Tipsy.new()
+	drink(b, "Soju", 0)
+	local level, beer = drink(b, "Beer", 10)
+	near(beer, 3, "a quick beer counts 3")
+	eq(level, 1, "a shot and a quick beer: 4 shots, TIPSY")
+	local fast = Tipsy.new()
+	drink(fast, "Soju", 0)
+	drink(fast, "Soju", 5)
+	eq(drink(fast, "Soju", 10), 1, "a fast round of three: 1 + 1.5 + 1.5 = 4 shots")
+	near(fast.shots, 4, "the fast round's shots")
+end)
+
+test("sips of one drink share its factor, and only its first sip is measured", function()
+	-- a beer in five sips 1 s apart: 2 shots, not quick; then a soju glass in two sips 10 s later: quick, 1.5
+	local s = Tipsy.new()
+	local per = R.Shots.Beer / 5
+	for i = 0, 4 do
+		local _, c = Tipsy.drink(s, R, { kind = KIND, shots = per, at = i, drink = "beer#1" })
+		near(c, per, "beer sip " .. i .. " is not quick")
+	end
+	near(s.shots, 2, "the beer counts 2")
+	local half = R.Shots.Soju / 2
+	for i = 0, 1 do
+		local _, c = Tipsy.drink(s, R, { kind = KIND, shots = half, at = 14 + i, drink = "glass#1" })
+		near(c, half * R.QuickFactor, "soju sip " .. i .. " is quick")
+	end
+	near(s.shots, 3.5, "a beer and a quick shot")
+	-- a slow glass: its first sip past the window, its second sip 2 s later is still not quick
+	for i = 0, 1 do
+		local _, c = Tipsy.drink(s, R, { kind = KIND, shots = half, at = 15 + SLOW + 2 * i, drink = "glass#2" })
+		near(c, half, "slow sip " .. i)
+	end
+end)
+
+test("non-alcoholic drinks count nothing and touch neither clock", function()
+	local s = Tipsy.new()
+	local t = shotsSlow(s, 3, 0)
+	eq(Tipsy.settle(s, R, t), 1, "TIPSY")
+	for _, item in { "Water", "Halo", "BarleyTea", "Moonwater" } do
+		local level, counted = drink(s, item, t + PERIOD - 10)
+		eq(level, 1, item .. " leaves the level")
+		eq(counted, 0, item .. " counts nothing")
+	end
+	eq(Tipsy.settle(s, R, t + PERIOD), 0, "a chaser does not hold the decay off")
+	local q = Tipsy.new()
+	drink(q, "Soju", 0)
+	drink(q, "Water", WINDOW)
+	local _, c = drink(q, "Soju", WINDOW + 10)
+	near(c, 1, "water does not start the quick window")
+end)
+
+test("bad events are ignored", function()
+	local s = Tipsy.new()
+	for _, e in { { shots = 0 / 0, at = 0 }, { shots = -1, at = 0 }, { shots = math.huge, at = 0 }, { shots = 1, at = 0 / 0 } } do
+		local level, counted = Tipsy.drink(s, R, { kind = KIND, shots = e.shots, at = e.at })
+		eq(level, 0, "level")
+		eq(counted, 0, "counted")
+	end
+	eq(Tipsy.shotsFor(R, "Soju", 0), 0, "no servings")
+	eq(Tipsy.shotsFor(R, "Soju", 0 / 0), 0, "NaN servings")
+	near(Tipsy.shotsFor(R, "Beer", 0.5), 1, "half a beer")
+end)
+
+test("decay: one level per 3 min, shots set to the new level's threshold, building back the same way", function()
+	local s = Tipsy.new()
+	local t = shotsSlow(s, 6, 0) -- 6 shots: MERRY, one toward WOBBLY
+	eq(Tipsy.settle(s, R, t), 2, "MERRY")
+	eq(Tipsy.nextDrop(s, R, t), t + PERIOD, "the next drop")
+	eq(Tipsy.settle(s, R, t + PERIOD - 0.001), 2, "just before a period")
+	eq(Tipsy.settle(s, R, t + PERIOD), 1, "one period: TIPSY")
+	near(s.shots, Tipsy.threshold(R, 1), "the shots at TIPSY's threshold")
+	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "each drop starts the next period")
+	local back = t + PERIOD + 1
+	eq(drink(s, "Soju", back), 1, "one more shot: still TIPSY")
+	eq(drink(s, "Soju", back + SLOW), 2, "two more: MERRY again, as the first time")
+	local u = Tipsy.new()
+	shotsSlow(u, 2, 0)
+	Tipsy.settle(u, R, SLOW + PERIOD)
+	near(u.shots, 0, "shots below TIPSY clear after a period")
+	eq(Tipsy.nextDrop(u, R, SLOW + PERIOD), nil, "sober again")
+end)
+
+test("reaching SPINNING and decaying all the way down, stepwise and in one late settle", function()
+	local s = Tipsy.new()
+	local t = 0
+	for i = 0, 9 do -- ten quick shots: far past the top
+		t = i * 2
+		drink(s, "Soju", t)
+	end
+	eq(Tipsy.settle(s, R, t), 4, "SPINNING")
+	near(s.shots, Tipsy.threshold(R, 4), "shots stop at the top threshold")
+	for level = 3, 0, -1 do
+		local at = t + (4 - level) * PERIOD
+		eq(Tipsy.settle(s, R, at - 0.001), level + 1, "before drop to " .. level)
+		eq(Tipsy.settle(s, R, at), level, "drop to " .. level)
+	end
+	eq(Tipsy.nextDrop(s, R, t + 4 * PERIOD), nil, "sober: no more drops")
+	local late = Tipsy.new()
+	for i = 0, 9 do
+		drink(late, "Soju", i * 2)
+	end
+	eq(Tipsy.settle(late, R, t + 3 * PERIOD + 1), 1, "three periods in one settle: TIPSY")
+	eq(Tipsy.settle(late, R, t + 60 * PERIOD), 0, "an hour later: sober")
+end)
+
+test("a drink restarts the decay period", function()
+	local s = Tipsy.new()
+	local t = shotsSlow(s, 3, 0)
+	drink(s, "Water", t + 100)
+	drink(s, "Soju", t + PERIOD - 1)
+	eq(Tipsy.settle(s, R, t + PERIOD), 1, "the clock restarted at the shot")
+	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD - 1, "from the last shot")
+end)
+
+test("effects: each at its level gate", function()
+	local want = {
+		[0] = {},
+		[1] = { Cheeks = true },
+		[2] = { Cheeks = true, Hiccups = true, Sway = true },
+		[3] = { Cheeks = true, Hiccups = true, Sway = true, Blur = true, Walk = true },
+		[4] = { Cheeks = true, Hiccups = true, Sway = true, Blur = true, Walk = true, Swirl = true },
+	}
+	for level, on in want do
+		local fx = Tipsy.effects(R, level, false) :: any
+		for name in R.Effects :: any do
+			eq(fx[name], on[name] == true, "level " .. level .. " " .. name)
+		end
+	end
+end)
+
+test("REDUCE MOTION turns off the sway, blur and swirl; the cheeks, hiccups and walk stay", function()
+	local fx = Tipsy.effects(R, 4, true)
+	eq(fx.Sway, false, "sway off")
+	eq(fx.Blur, false, "blur off")
+	eq(fx.Swirl, false, "swirl off")
+	eq(fx.Cheeks, true, "cheeks stay")
+	eq(fx.Hiccups, true, "hiccups stay")
+	eq(fx.Walk, true, "the walk stays")
+	local two = Tipsy.effects(R, 2, true)
+	eq(two.Sway, false, "no sway at MERRY either")
+	eq(two.Hiccups, true, "MERRY's hiccups stay")
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("tipsy tests failed: " .. table.concat(failed, "; "))
+end
