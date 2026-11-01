@@ -11488,13 +11488,23 @@ Kit.Food.Tipsy = {
 	-- seconds: a drink starting this soon after the last one's last sip counts QuickFactor times (the user)
 	QuickWindow = 30,
 	QuickFactor = 1.5,
-	DecayPeriod = 180, -- seconds without a counted drink that lower one level (the user: "each 3 min")
-	-- a drop to level L leaves the shots this far under level L + 1's threshold ("near the top of that level", the
-	-- user), so one more drink is straight back up; under the smallest drink's Shots (asserted below)
+	-- seconds without a counted drink that lower one level (the user: "one level wears off in 30 s"), so SPINNING is
+	-- sober #Steps periods after the last drink, in 2 minutes
+	DecayPeriod = 30,
+	-- seconds without a counted drink after which shots that never reached TIPSY (level 0) clear, longer than a
+	-- DecayPeriod so ordinary paced drinking still builds to TIPSY (the user: "drinks below TIPSY fade after about
+	-- 90 s"); asserted over DecayPeriod below
+	SettlePeriod = 90,
+	-- a drop to level L >= 1 leaves the shots this far under level L + 1's threshold ("near the top of that level",
+	-- the user), so one more drink is straight back up; under the smallest drink's Shots (asserted below). The drop to
+	-- sober clears the shots
 	DropMargin = 0.5,
 	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
 	-- #Steps; the server tracker is its one writer
 	LevelAttribute = "TipsyLevel",
+	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level (at level 0, when
+	-- shots below TIPSY settle to none); absent with no drop to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
+	DropAtAttribute = "TipsyDropAt",
 	-- the lowest level each effect shows at (the user's, brief 22 item 43)
 	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
@@ -11592,7 +11602,24 @@ Kit.Food.Tipsy = {
 	Chaser = {
 		Anim = Kit.Npc.Anim.ChaserRelief,
 	},
+	-- the muffle on everything the drinker hears (answers 105 to 115; its maths ReplicatedStorage.DalbitPlayer.
+	-- TipsyMuffleRules): a low-pass cutoff per level (CutoffHz, set below) and a soft echo from EchoFrom, off under
+	-- REDUCE MOTION and in photo mode. Changes ease over Ease seconds (an exponential time constant, the cutoff in
+	-- octaves: settled in about three Ease, "a few seconds"); the cutoff breathes with the screen sway's phase
+	Muffle = {
+		ClearHz = 20000, -- the top of hearing: a low-pass this high changes nothing (no muffle)
+		EchoFrom = 4, -- the level the echo joins at: SPINNING only (answer 107)
+		EchoWet = 0.25, -- the echo's share of the mix at EchoFrom, 0 to 1: soft, the voice stays in front
+		-- the share of the muffle's depth (its octaves under ClearHz) the sway swells and eases it either way:
+		-- "slightly" (answer 115)
+		Breathe = 0.06,
+		Ease = 1.2,
+	},
 }
+-- each level's low-pass cutoff in Hz, TIPSY to SPINNING (answer 105): TIPSY none; MERRY a slight dulling (the
+-- top air gone); WOBBLY clearly muffled (speech's upper band gone); SPINNING heavily muffled, through a wall, but
+-- speech's core band still there so it stays recognisable (and voice chat understandable, answer 113)
+Kit.Food.Tipsy.Muffle.CutoffHz = { Kit.Food.Tipsy.Muffle.ClearHz, 6000, 2000, 800 }
 Kit.Food.Tipsy.Walk.Stride = Kit.ClubLife.WalkStride * Kit.Food.Tipsy.Walk.Cycle
 for item, shots in Kit.Food.Tipsy.Shots do
 	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
@@ -11600,6 +11627,7 @@ end
 do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
+	assert(T.SettlePeriod > T.DecayPeriod, "Kit.Food.Tipsy.SettlePeriod: not over DecayPeriod")
 	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
 	assert(T.Fx.EdgeFrom >= 1 and T.Fx.EdgeFrom <= over, "Kit.Food.Tipsy.Fx.EdgeFrom: not a level")
 	for i = 1, over do
@@ -11608,6 +11636,17 @@ do
 		assert(peak > 0 and peak <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
 	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
+	local muffle = T.Muffle
+	assert(#muffle.CutoffHz == over, "Kit.Food.Tipsy.Muffle.CutoffHz: a cutoff per level")
+	for i = 1, over do
+		local hz = muffle.CutoffHz[i]
+		assert(hz > 0 and hz <= muffle.ClearHz, "Kit.Food.Tipsy.Muffle.CutoffHz: not in (0, ClearHz] at level " .. i)
+		assert(i == 1 or hz <= muffle.CutoffHz[i - 1], "Kit.Food.Tipsy.Muffle.CutoffHz: rises at level " .. i)
+	end
+	assert(muffle.EchoFrom >= 1 and muffle.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
+	assert(muffle.EchoWet >= 0 and muffle.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
+	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
+	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
