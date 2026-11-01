@@ -28,11 +28,17 @@
 --                                copy's TableKey to that table); food goes back to the dish
 --   Eat.heldOf(model)            -> HeldKind?, HeldItem?
 --   Eat.onAct(fn)                fn(model, act, item) after every act that stands (the meal's bites and sips)
+--   The hand's food acts (EatFood, brief 31 B3; the Hand remote's dispatcher calls them, as the NPC routine does):
+--   Eat.eat(model), Eat.feed(model, diner), Eat.dip(model, key, spotId), Eat.wrap(model, leafEntry), Eat.spoon(model,
+--   potEntry), Eat.stand(model) (a player's own as their Humanoid stands, watched here), Eat.restore(model) (a wrap put
+--   back: its leaf and contents show again), Eat.scrapped(key, spotId) (after a place onto a Scrap spot),
+--   Eat.stewStep(potEntry) (a pot's ClearPot when it has boiled dry) and Eat.jobDone(job) (FoodBus.JobDone's, wired
+--   here); EatFoodWorld is their world, FoodBus.postJob their jobs' way out
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
--- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast) -> Api is the
--- logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold (the held
--- record, the act context, pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite) and EatDrinks (sip, pour, the
--- toast); the game's world is EatWorld's, with EatHeldModel's held model in the hand. Names: EatNames.
+-- The rules are Interact's (ReplicatedStorage.DalbitFood.Interact); Eat.core(world, cfg, Interact, toast, foodDeps?) ->
+-- Api is the logic on a world of functions, which the offline tests drive with stand-ins. It is composed from EatHold
+-- (the held record, the act context, pick, drop, forget, heldOf, seatInfo, onAct), EatFood (bite and the hand's food
+-- acts) and EatDrinks (sip, pour, the toast); the game's world is EatWorld's, with EatHeldModel's held model in the hand. Names: EatNames.
 -- Types: Api (the acts of EatHold, EatFood and EatDrinks; each module types the world it reads).
 -- ModuleScript at ServerScriptService.DalbitFood.Eat. Mirror of studio/services/ServerScriptService/DalbitFood/Eat.luau
 -- in the project folder.
@@ -73,16 +79,27 @@ Eat.CALLS = table.freeze({
 	drop = true,
 	heldOf = true,
 	seatInfo = true,
+	-- the hand's food acts (EatFood, brief 31 B3)
+	eat = true,
+	feed = true,
+	dip = true,
+	wrap = true,
+	spoon = true,
+	stand = true,
+	scrapped = true,
+	stewStep = true,
+	jobDone = true,
 } :: { [string]: boolean })
 
 -- ---------------------------------------------------------------- the logic
 
 -- world: EatHold.HoldWorld, EatFood.FoodWorld and EatDrinks.DrinkWorld's functions, one table; cfg: EatHold.Cfg;
--- Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner). Each module types the part it reads.
-function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
+-- Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner); foodDeps: EatFood.deps' (the hand's
+-- food acts need them). Each module types the part it reads.
+function Eat.core(world: any, cfg: any, Interact: any, toast: any, foodDeps: any?): Api
 	local ctx = EatHold.new(world, cfg, Interact)
 	local hold = EatHold.acts(ctx)
-	local food = EatFood.acts(ctx, world)
+	local food = EatFood.acts(ctx, world, foodDeps)
 	local drinks = EatDrinks.acts(ctx, world, toast)
 	return {
 		pick = hold.pick,
@@ -95,6 +112,16 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any): Api
 		sip = drinks.sip,
 		pour = drinks.pour,
 		toast = drinks.toast,
+		eat = food.eat,
+		feed = food.feed,
+		dip = food.dip,
+		wrap = food.wrap,
+		spoon = food.spoon,
+		stand = food.stand,
+		restore = food.restore,
+		scrapped = food.scrapped,
+		stewStep = food.stewStep,
+		jobDone = food.jobDone,
 	}
 end
 
@@ -142,7 +169,28 @@ end
 
 local live: Api? = nil
 
+-- the hand's food acts' wiring: the shared rules (EatFood.deps), FoodBus for their jobs (Food.server has waited for it)
+-- and their world (EatFoodWorld); the toast's raise pauses a player's IK hand. Returns the deps and FoodBus (nil, warned,
+-- where DalbitNpcs has none)
+local function foodWiring(here: any, shared: any, Kit: any, world: any, modules: any, runner: any, say: any): (any, any)
+	local FoodNames = (require(here.FoodNames) :: any) :: typeof(require("./FoodNames"))
+	local npcs = here.Parent:FindFirstChild(FoodNames.MODULE.Npcs) -- ServerScriptService.DalbitNpcs
+	local busModule = if npcs ~= nil then npcs:FindFirstChild(FoodNames.MODULE.FoodBus) else nil
+	local bus = if busModule ~= nil then require(busModule) :: any else nil
+	if bus == nil then
+		say("Eat: no FoodBus: the scrap dish and the stew pot post no jobs")
+	end
+	local foodDeps = EatFood.deps(function(name: string): any
+		return require(shared:WaitForChild(name)) :: any
+	end, Kit, bus, say)
+	local EatFoodWorld = (require(here.EatFoodWorld) :: any) :: typeof(require("./EatFoodWorld"))
+	EatFoodWorld.install(world, modules, foodDeps)
+	runner.defaults.pause = world.pause
+	return foodDeps, bus
+end
+
 function Eat.connect(remotes: any, Tables: any, Setting: any): Api
+	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ServerStorage = game:GetService("ServerStorage")
@@ -154,7 +202,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any
 	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any
 	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: any
-	local Toast = require(script.Parent:WaitForChild(MODULE.Toast)) :: any
+	local Toast = require(here:WaitForChild(MODULE.Toast)) :: any
 	-- the held copies are built from the food's full recipes
 	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: any
 	FoodRecipes.register(TableDetail)
@@ -201,14 +249,21 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		TableItems = TableItems,
 		TableDetail = TableDetail,
 	}
-	local EatWorld = require(script.Parent:WaitForChild(MODULE.EatWorld)) :: any
-	local EatHeldModel = require(script.Parent:WaitForChild(MODULE.EatHeldModel)) :: any
+	local EatWorld = require(here:WaitForChild(MODULE.EatWorld)) :: any
+	local EatHeldModel = require(here:WaitForChild(MODULE.EatHeldModel)) :: any
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
 	world.gesture = Toast.gesture
+	local foodDeps, bus = foodWiring(here, shared, Kit, world, modules, runner, say)
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
-	local api = Eat.core(world, cfg, Interact, runner)
+	local api = Eat.core(world, cfg, Interact, runner, foodDeps)
 	live = api
+	-- FoodBus.JobDone (C6): a scrap dish emptied, a pot taken away; it lasts as long as the server
+	if bus ~= nil and bus.JobDone ~= nil then
+		bus.JobDone.Event:Connect(api.jobDone)
+	elseif bus ~= nil then
+		say("Eat: FoodBus has no JobDone: an emptied scrap dish and a cleared pot stay on the table")
+	end
 
 	-- a player's clicks: the act's name, and for pick and pour the entry it is on (its table's key and its id); the
 	-- rest is Interact's
@@ -235,18 +290,40 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 
 	-- the held item goes back when the character does (death, respawn, leaving); an NPC's when its model leaves the
 	-- place (the NPC runtime may also call Eat.drop as a party leaves)
+	-- standing up: held food goes back to its spot, a drink stays (api.stand); one connection per character, gone with it
+	local seated: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+	local function watchSeat(char: Diner, h: any)
+		if seated[char] ~= nil then
+			return
+		end
+		seated[char] = h.Seated:Connect(function(active: boolean)
+			if not active then
+				api.stand(char)
+			end
+		end)
+	end
 	local function watch(player: any)
 		player.CharacterRemoving:Connect(function(char: Diner)
+			local c = seated[char]
+			if c ~= nil then
+				c:Disconnect()
+				seated[char] = nil
+			end
 			api.forget(char)
 		end)
-		player.CharacterAdded:Connect(function(char: Diner)
+		local function added(char: Diner)
 			local h = char:WaitForChild(RIG.Humanoid, HUMANOID_WAIT)
 			if h ~= nil then
 				h.Died:Once(function()
 					api.forget(char)
 				end)
+				watchSeat(char, h)
 			end
-		end)
+		end
+		player.CharacterAdded:Connect(added)
+		if player.Character ~= nil then
+			world.spawn(added, player.Character)
+		end
 	end
 	Players.PlayerAdded:Connect(watch)
 	for _, p in Players:GetPlayers() do
@@ -307,6 +384,38 @@ function Eat.heldOf(model: Diner): (string?, string?)
 end
 function Eat.onAct(fn: (char: Diner, act: string, item: string?) -> ())
 	return connected().onAct(fn)
+end
+-- the hand's food acts (EatFood): eat to your own mouth, feed another diner, dip, wrap, a spoonful of stew, standing
+-- up; after a place onto a Scrap spot, scrapped; the runtime's beat, stewStep; FoodBus.JobDone's job, jobDone
+function Eat.eat(model: Diner): (boolean, string?)
+	return connected().eat(model)
+end
+function Eat.feed(model: Diner, diner: Diner): (boolean, string?)
+	return connected().feed(model, diner)
+end
+function Eat.dip(model: Diner, key: string, spotId: string): (boolean, string?)
+	return connected().dip(model, key, spotId)
+end
+function Eat.wrap(model: Diner, leaf: Entry): (boolean, string?)
+	return connected().wrap(model, leaf)
+end
+function Eat.spoon(model: Diner, pot: Entry): (boolean, string?)
+	return connected().spoon(model, pot)
+end
+function Eat.stand(model: Diner): (boolean, string?)
+	return connected().stand(model)
+end
+function Eat.restore(model: Diner)
+	return connected().restore(model)
+end
+function Eat.scrapped(key: string, spotId: string): boolean
+	return connected().scrapped(key, spotId)
+end
+function Eat.stewStep(pot: Entry): boolean
+	return connected().stewStep(pot)
+end
+function Eat.jobDone(job: any): number
+	return connected().jobDone(job)
 end
 
 return Eat
