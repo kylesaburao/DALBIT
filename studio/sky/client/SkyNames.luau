@@ -14,7 +14,7 @@
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade, the one the server fires back
+--                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, or of
@@ -44,6 +44,7 @@ SkyNames.Module = table.freeze({
 	Interior = "Interior",
 	NightCount = "NightCount",
 	CrowdRow = "CrowdRow",
+	VisitRow = "VisitRow",
 	StaffRules = "StaffRules",
 	SkyValues = "SkyValues",
 	SkyCarriers = "SkyCarriers",
@@ -106,6 +107,7 @@ SkyNames.Request = table.freeze({
 	Visit = "Visit",
 	Drones = "Drones",
 	Fade = "Fade",
+	VisitAnswer = "VisitAnswer",
 })
 
 SkyNames.Fade = table.freeze({
