@@ -29,8 +29,8 @@
 --   seat (Kit.Food.Place, TABLE 12 | SEAT 3, or SEAT 3 at a table with no number), else the place OpenMenu names (its
 --   `where`: GLASS BAR | SEAT 3, or the name alone); not while a gift is being picked or a note holds the title;
 --   the category tab track (MenuTabs.track, Kit.Food.Menu's Categories, the chosen one selected): the tabs with something
---   to list for this table's place and this player (MenuData.tabShown), and a gated tab (AFTER DARK, MenuData.tabs) as a
---   ghost until its player attribute holds (the local player's GetAttributeChangedSignal draws it again);
+--   to list for this table's place and this player (MenuData.tabShown); a gated tab (AFTER DARK, MenuData.tabs) is off
+--   the track until its player attribute holds (the local player's GetAttributeChangedSignal draws it again);
 --   the chosen category's items (MenuData.visible), each a MenuRows ordering card;
 --   the ORDER bar (OrderBar, shell.bar): YOU and TABLE over their rails, ORDER across (it sends the basket and empties
 --   it; Disabled while empty or while the open-items caps hold the order, MenuData.held, saying why), then CHECK (lit for
@@ -326,8 +326,8 @@ local function place()
 	shell.place(shownTabs, ordersOpen)
 end
 
--- The tab track (MenuTabs.track): the tabs with something to list here for this player and the gated ones still to
--- find as ghosts (MenuShell.showTabs draws it).
+-- The tab track (MenuTabs.track): the tabs with something to list here for this player, a gated one only once its
+-- attribute holds (MenuShell.showTabs draws it).
 local function refreshTabs()
 	local track = MenuTabs.track(items, categories, S.place, attribute, S.category)
 	S.category = track.chosen

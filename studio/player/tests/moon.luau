@@ -847,6 +847,21 @@ test("Kit: the words are upper-case English, no middle dot, every tab and stat h
 	eq(MoonRules.bannerUntil(0, M), Kit.Atmosphere.Banner.Hold + Kit.Atmosphere.Banner.Fade, "Kit's banner")
 end)
 
+-- the user's look round (brief 36, 07): MOON and the 56 px figure on one baseline. Both are bottom-aligned in the
+-- TitleTextSize row, so each baseline stands its size's descent over the row's foot; the label is lifted by the
+-- difference (Kit.Display.HudFontDescent, the HUD face's)
+test("the header: MOON lifted onto the figure's baseline", function()
+	local D = Kit.Display
+	truthy(type(D.HudFontDescent) == "number" and D.HudFontDescent > 0 and D.HudFontDescent < 1,
+		"Kit.Display.HudFontDescent: a share of the TextSize")
+	local lift = MoonRules.baselineLift(D.HudFontDescent, D.TitleTextSize, D.LabelTextSize)
+	eq(lift, D.HudFontDescent * (D.TitleTextSize - D.LabelTextSize), "the descent of the figure less the label's")
+	-- the label's baseline over the row's foot: its lift and its own descent; the figure's: its descent
+	eq(lift + D.HudFontDescent * D.LabelTextSize, D.HudFontDescent * D.TitleTextSize, "one baseline")
+	eq(MoonRules.baselineLift(D.HudFontDescent, D.LabelTextSize, D.LabelTextSize), 0, "one size: no lift")
+	eq(M.TitleTextSize, D.TitleTextSize, "the header row's size is Kit.Display's")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("FAILED: " .. table.concat(failed, ", "))
