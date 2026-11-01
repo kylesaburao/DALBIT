@@ -66,6 +66,12 @@ test("Kit.Food.Tipsy keeps the user's numbers", function()
 	eq(WINDOW, 30, "the quick window is 30 s")
 	eq(R.QuickFactor, 1.5, "a quick drink counts 1.5")
 	eq(PERIOD, 180, "a level fades in 3 min")
+	eq(R.DropMargin, 0.5, "a drop leaves the shots half a shot under the next level")
+	for item, shots in R.Shots do
+		if R.DropMargin >= shots then
+			error("DropMargin is not under " .. item .. "'s shots")
+		end
+	end
 	eq(table.concat(R.Names, ","), "TIPSY,MERRY,WOBBLY,SPINNING", "the level names")
 	eq(R.ReduceMotion, Kit.Motion.ReduceMotion, "REDUCE MOTION is the settings' attribute")
 	if R.LevelAttribute == Kit.Food.Eat.LevelAttribute then
@@ -198,18 +204,31 @@ test("bad events are ignored", function()
 	near(Tipsy.shotsFor(R, "Beer", 0.5), 1, "half a beer")
 end)
 
-test("decay: one level per 3 min, shots set to the new level's threshold, building back the same way", function()
+test("decay: one level per 3 min, the shots left near the top of the new level, one drink back up", function()
 	local s = Tipsy.new()
 	local t = shotsSlow(s, 6, 0) -- 6 shots: MERRY, one toward WOBBLY
 	eq(Tipsy.settle(s, R, t), 2, "MERRY")
 	eq(Tipsy.nextDrop(s, R, t), t + PERIOD, "the next drop")
 	eq(Tipsy.settle(s, R, t + PERIOD - 0.001), 2, "just before a period")
 	eq(Tipsy.settle(s, R, t + PERIOD), 1, "one period: TIPSY")
-	near(s.shots, Tipsy.threshold(R, 1), "the shots at TIPSY's threshold")
+	near(s.shots, Tipsy.threshold(R, 2) - R.DropMargin, "the shots just under MERRY's threshold")
 	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "each drop starts the next period")
-	local back = t + PERIOD + 1
-	eq(drink(s, "Soju", back), 1, "one more shot: still TIPSY")
-	eq(drink(s, "Soju", back + SLOW), 2, "two more: MERRY again, as the first time")
+	eq(drink(s, "Soju", t + PERIOD + 1), 2, "one more shot: straight back to MERRY")
+end)
+
+test("the drop from TIPSY to sober leaves shots under TIPSY; one drink is back up, one more period clears them", function()
+	local s = Tipsy.new()
+	local t = shotsSlow(s, 3, 0)
+	eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
+	near(s.shots, Tipsy.threshold(R, 1) - R.DropMargin, "the shots just under TIPSY's threshold")
+	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "a drop still to come")
+	local back = Tipsy.new()
+	local tb = shotsSlow(back, 3, 0)
+	Tipsy.settle(back, R, tb + PERIOD)
+	eq(drink(back, "Soju", tb + PERIOD + 1), 1, "one shot after the drop: TIPSY again")
+	eq(Tipsy.settle(s, R, t + 2 * PERIOD), 0, "another period sober")
+	near(s.shots, 0, "cleared")
+	eq(Tipsy.nextDrop(s, R, t + 2 * PERIOD), nil, "nothing left to drop")
 	local u = Tipsy.new()
 	shotsSlow(u, 2, 0)
 	Tipsy.settle(u, R, SLOW + PERIOD)
@@ -231,7 +250,9 @@ test("reaching SPINNING and decaying all the way down, stepwise and in one late 
 		eq(Tipsy.settle(s, R, at - 0.001), level + 1, "before drop to " .. level)
 		eq(Tipsy.settle(s, R, at), level, "drop to " .. level)
 	end
-	eq(Tipsy.nextDrop(s, R, t + 4 * PERIOD), nil, "sober: no more drops")
+	eq(Tipsy.nextDrop(s, R, t + 4 * PERIOD), t + 5 * PERIOD, "sober, the shots under TIPSY still to clear")
+	eq(Tipsy.settle(s, R, t + 5 * PERIOD), 0, "still sober")
+	eq(Tipsy.nextDrop(s, R, t + 5 * PERIOD), nil, "cleared: no more drops")
 	local late = Tipsy.new()
 	for i = 0, 9 do
 		drink(late, "Soju", i * 2)

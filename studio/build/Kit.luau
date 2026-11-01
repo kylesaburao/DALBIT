@@ -10723,6 +10723,9 @@ Kit.Food.Tipsy = {
 	QuickWindow = 30,
 	QuickFactor = 1.5,
 	DecayPeriod = 180, -- seconds without a counted drink that lower one level (the user: "each 3 min")
+	-- a drop to level L leaves the shots this far under level L + 1's threshold ("near the top of that level", the
+	-- user), so one more drink is straight back up; under the smallest drink's Shots (asserted below)
+	DropMargin = 0.5,
 	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
 	-- #Steps; the server tracker is its one writer
 	LevelAttribute = "TipsyLevel",
@@ -10733,6 +10736,9 @@ Kit.Food.Tipsy = {
 	MotionEffects = { Sway = true, Blur = true, Swirl = true },
 	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
 }
+for item, shots in Kit.Food.Tipsy.Shots do
+	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
+end
 
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
