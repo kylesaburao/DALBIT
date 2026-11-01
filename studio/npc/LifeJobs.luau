@@ -42,14 +42,18 @@
 --                                  -- was acting on before that update; a Carry's that ended sets its trays down)
 --   LifeJobs.holdsTrays(s)         -- whether a server's hand holds any tray
 --   LifeJobs.trayOps               -- TrayCarry's Ops (S.trayOps from init): FoodBus.trayFor and setDown in a pcall,
---                                  -- a tray's measure, the stack's weld, the rack's holder (a Model named
---                                  -- LifeJobs.NAME.TrayStack), the grip
+--                                  -- a tray's measure, its placing (the whole Model pivoted so its board sits at the
+--                                  -- hand's hold or at its rise on the board below), the stack's weld, the rack's
+--                                  -- holder (a Model named LifeJobs.NAME.TrayStack), the grip
 --   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob filled, and cleared
 -- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
 -- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
 -- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
 -- one weld point (Kit.Npc.TrayStackGap clear of the pieces on the tray below now, measured part by part in its board's
 -- frame each time the hand re-stacks; never more than Kit.Npc.TrayRiseMax), held by the one-handed CarryTray animation.
+-- Every tray is pivoted whole to where its weld holds it (the bottom board at the hand's Kit.Npc.TrayHold, each one above
+-- at its rise) before any weld is made or the trays are parented under the body, so each piece keeps the offset from
+-- its board that FoodTray's WeldConstraints gave it where the tray was built.
 -- As a Carry's act (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket, and those emptied trays are
 -- destroyed as the server stops acting on that ticket (the same step: TrayCarry's handStep); the trays it still holds
 -- are re-stacked.
@@ -338,15 +342,31 @@ local function gripOf(npc: any): any
 	return if hand ~= nil and hand:IsA("BasePart") then hand else nil
 end
 
+-- an offset ({ x, y, z } studs) as a CFrame
+local function offset(at: { number }): CFrame
+	return CFrame.new(at[1], at[2], at[3])
+end
+
 -- part1 held in part0's frame at at ({ x, y, z } studs): a Weld under part1, the one way LifeJobs fixes a held thing (a
--- prop's block at the hand, a tray's board at the hand or on the board below)
+-- prop's block at the hand, a tray's board at the hand or on the board below). part1 is put there first (placeBoard for
+-- a tray), so the weld moves nothing as it goes live
 local function weldAt(part0: any, part1: any, at: { number }): any
 	local weld = Instance.new("Weld")
 	weld.Part0 = part0
 	weld.Part1 = part1
-	weld.C0 = CFrame.new(at[1], at[2], at[3])
+	weld.C0 = offset(at)
 	weld.Parent = part1
 	return weld
+end
+
+-- the whole tray Model pivoted so its board (PrimaryPart) sits at target: every piece moves with it and keeps its
+-- offset from the board (its WeldConstraints were made where it was built); nothing moved with no board
+local function placeBoard(tray: any, target: CFrame)
+	local board = tray.PrimaryPart
+	if board == nil then
+		return
+	end
+	tray:PivotTo(target * board.CFrame:ToObjectSpace(tray:GetPivot()))
 end
 
 local function newModel(name: string): any
@@ -374,7 +394,8 @@ local function buildProp(npc: any, pieces: { any }): Model?
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.CFrame = hand.CFrame * weldAt(hand, p, piece.at).C0
+		p.CFrame = hand.CFrame * offset(piece.at)
+		weldAt(hand, p, piece.at)
 		p.Parent = model
 	end
 	model.Parent = npc.model
@@ -436,6 +457,18 @@ local trayOps: TrayCarry.Ops = {
 		return laid == true
 	end,
 	measure = measureTray,
+	placeHeld = function(s: any, tray: any)
+		local hand = gripOf(s.npc)
+		if hand ~= nil then
+			placeBoard(tray, hand.CFrame * offset(C.TrayHold))
+		end
+	end,
+	placeOn = function(lower: any, upper: any, rise: number)
+		local below = lower.PrimaryPart
+		if below ~= nil then
+			placeBoard(upper, below.CFrame * offset({ 0, rise, 0 }))
+		end
+	end,
 	weld = function(lower: any, upper: any, rise: number): any
 		return weldAt(lower.PrimaryPart, upper.PrimaryPart, { 0, rise, 0 })
 	end,

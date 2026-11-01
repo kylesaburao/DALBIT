@@ -12,7 +12,11 @@
 -- Two trays (or more, when a server carries two tickets) are stacked on the one weld point at the grip hand, each board
 -- welded on the one below (Ops.weld) a rise clear of the pieces on that lower tray now (TrayCarry.stack: Ops.measure
 -- each time it stacks, an emptied tray giving its board alone), never more than Ops.riseMax (a higher reading is warned
--- and held at it), the one-handed CarryTray animation holding the bottom board. For the service car's rack, whose load takes one Model a ticket, two trays go into one holder Model
+-- and held at it), the one-handed CarryTray animation holding the bottom board. No weld goes live with a tray away
+-- from where it holds it: a grip places the bottom tray at the hand (Ops.placeHeld) first, the stack places each tray
+-- at its rise on the one below (Ops.placeOn) before its weld, and the grip's weld and the parenting come last, so every
+-- piece keeps the offset from its board it was built with (a tray's pieces are welded to its board by WeldConstraints
+-- made where it was built). For the service car's rack, whose load takes one Model a ticket, two trays go into one holder Model
 -- (PrimaryPart the bottom board) and come out of it as they come off the rack.
 -- A server's hand: the sets it holds, the stack's welds and the grip's weld. Each step (TrayCarry.handStep) it takes
 -- the ready sets of the tickets it carries now (a Carry from its pickup to the table and through its act, a Lift from
@@ -56,8 +60,8 @@
 --                                       each set on or for the service car's rack handed to release(rack) first (true
 --                                       when it took the model off the car), then every set destroyed and the book
 --                                       left empty; the counts, for the caller's warning
---   TrayCarry.stack(trays, ops) -> { Tray }   each tray welded on the one below it (Ops.weld at TrayCarry.rise over
---                                       Ops.measure's now); the welds
+--   TrayCarry.stack(trays, ops) -> { Tray }   each tray placed (Ops.placeOn) and then welded (Ops.weld) on the one
+--                                       below it at TrayCarry.rise over Ops.measure's now; the welds
 --   TrayCarry.top(m) -> number          a measured tray's top over its board's centre: its highest piece on it, or its
 --                                       board's own top when it is empty
 --   TrayCarry.rise(top, gap, half, max) -> (number, boolean)   a stacked board's centre above the one below it: the
@@ -76,7 +80,12 @@ export type Ops = {
 	setDown: (ticket: any, tray: Tray) -> boolean,
 	-- a tray's board half thickness and the tops (over the board's centre) of the pieces on it now; nil with no board
 	measure: (tray: Tray) -> Measure?,
-	-- upper's board welded on lower's board, rise studs above its centre; the weld
+	-- the tray moved whole (its board and every piece on it) so its board sits where the grip's weld holds it at who's
+	-- grip hand; nothing moved when who has no grip hand or the tray no board
+	placeHeld: (who: any, tray: Tray) -> (),
+	-- the upper tray moved whole so its board sits rise studs above lower's board's centre, where its weld holds it
+	placeOn: (lower: Tray, upper: Tray, rise: number) -> (),
+	-- upper's board welded on lower's board, rise studs above its centre (upper placed there first); the weld
 	weld: (lower: Tray, upper: Tray, rise: number) -> Tray,
 	-- the gap between a stacked board and the top of the tray below it, and the most a board may stand above the one
 	-- below it (Kit.Npc.TrayStackGap, TrayRiseMax)
@@ -88,7 +97,8 @@ export type Ops = {
 	bundle: (trays: { Tray }) -> Tray,
 	-- the trays out of the holder (unparented), the holder destroyed
 	unbundle: (holder: Tray, trays: { Tray }) -> (),
-	-- the bottom tray welded at who's grip hand and every tray under its body; the weld, or nil (no hand: nothing moved)
+	-- the bottom tray welded at who's grip hand (placed there first) and every tray under its body; the weld, or nil
+	-- (no hand: nothing moved)
 	grip: (who: any, trays: { Tray }) -> Tray?,
 	-- the trays unparented
 	loose: (trays: { Tray }) -> (),
@@ -268,6 +278,9 @@ local function regrip(hand: Hand, who: any, ops: Ops)
 	if #all == 0 then
 		return
 	end
+	-- every tray where its weld will hold it before any weld is made or any tray parented: the bottom at the hand, then
+	-- each one above at its rise on the one below (TrayCarry.stack), so every piece keeps its place on its board
+	ops.placeHeld(who, all[1])
 	hand.welds = TrayCarry.stack(all, ops)
 	hand.grip = ops.grip(who, all)
 	if hand.grip == nil then
@@ -468,6 +481,7 @@ function TrayCarry.stack(all: { Tray }, ops: Ops): { Tray }
 				MODULE .. "a stacked board measured over the most a board may rise; it is held at that height"
 			)
 		end
+		ops.placeOn(all[i - 1], all[i], rise)
 		table.insert(welds, ops.weld(all[i - 1], all[i], rise))
 	end
 	return welds
