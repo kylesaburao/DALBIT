@@ -3343,8 +3343,7 @@ first counted drink and out when sober; as a dot lights or goes out the
 glass and ring brighten to full for about a second (not under reduce
 motion). Not interactive; hidden in photo mode with every HUD. It reads the
 local player's state from TipsyClient (level and changed for the dots, the
-meter's amount and activeChanged for the ring and its showing; until those
-two land, a stand-in from whole levels shows TIPSY and up only).
+meter's amount and activeChanged for the ring and its showing).
 Sky panel (staff only; phase 5d, DECISIONS 5d-19): staff are the place's
 owner (the creating user, or the creating group's owner) and the members of
 Roblox group 802018614 (Kit.Atmosphere.Staff), not phase 6's roleplay staff.

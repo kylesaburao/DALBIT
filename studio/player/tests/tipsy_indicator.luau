@@ -110,15 +110,6 @@ test("brighten: on a dot lit or gone out, never under reduce motion", function()
 	eq(Rules.brighten(0, 1, true), false, "reduce motion")
 end)
 
-test("levelAmount: each level a band of the ring, draining within it", function()
-	near(Rules.levelAmount(0, 1, DOTS), 0, "sober")
-	near(Rules.levelAmount(1, 1, DOTS), 1 / DOTS, "TIPSY just reached")
-	near(Rules.levelAmount(1, 0, DOTS), 0, "TIPSY wearing off to sober")
-	near(Rules.levelAmount(DOTS, 1, DOTS), 1, "SPINNING full")
-	near(Rules.levelAmount(3, 0.5, DOTS), 2.5 / DOTS, "half through WOBBLY")
-	near(Rules.levelAmount(DOTS + 1, 1, DOTS), 1, "held at full")
-end)
-
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("tipsy_indicator: " .. #failed .. " failed")
