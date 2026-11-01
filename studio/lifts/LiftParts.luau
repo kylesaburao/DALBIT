@@ -15,6 +15,7 @@ local TextService = game:GetService("TextService")
 local N = require(ReplicatedStorage.DalbitLifts.LiftNames)
 local LiftGui = require(ReplicatedStorage.DalbitLifts.LiftGui)
 local LiftGeometry = require("./LiftGeometry")
+local LiftTypes = require("./LiftTypes")
 -- Kit's type from its static path; the runtime require waits for it by name
 type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
 local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
@@ -36,8 +37,8 @@ export type CarButtons = { floors: { [string]: Button }, open: Button, close: Bu
 -- a car's doorway onto a landing: where someone holds its doors (zone, its centre in the cab's frame, and zoneSize), the
 -- leaves that collide while shut, and (a service car's) serves: the floors whose landing door it meets
 export type Doorway = { zone: CFrame, zoneSize: Vector3, leaves: { BasePart }, serves: { [string]: boolean }? }
--- a rack slot on the service car: its shelf and its place
-export type Slot = { part: BasePart, at: Attachment }
+-- a rack slot on the service car: its shelf and its place (LiftTypes')
+export type Slot = LiftTypes.Slot
 export type CarRecord = {
 	name: string,
 	model: Model,

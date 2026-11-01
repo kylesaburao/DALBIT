@@ -2,28 +2,23 @@
 -- Kit.Npc's itineraries, venues, animations, staff, garments, zones and walla against each other, against Kit.Lifts,
 -- Kit.ClubLife and Kit.Sound.Walla, and against HouseLookData and Garments; SeatPrompts' bench cfg against the fields
 -- NpcWalk and SeatGroups read, and Kit.Seats.CallClear against Kit.Lifts; so drift between concurrently edited Kit
--- blocks is caught. Run from the repo root, in two steps:
+-- blocks is caught. Run from the repo root:
 --
---     mkdir -p studio/npc/tests/.kitcheck && { sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' \
---       studio/npc/tests/kit.luau; python3 studio/gates/kit_source.py; } > studio/npc/tests/.kitcheck/Kit.luau && \
---       cp studio/build/Plan.luau studio/npc/tests/.kitcheck/Plan.luau
---     luau studio/npc/tests/kit.luau
+--     python3 studio/gates/luau_bundle.py studio/npc/tests/kit.luau kit studio/npc/tests/kit.luau
 --
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 --
--- Why two steps. Kit touches Roblox at load (Enum, Color3, Vector3, CFrame and `script`), and the Luau command line
+-- Kit offline. Kit touches Roblox at load (Enum, Color3, Vector3, CFrame and `script`), and the Luau command line
 -- cannot give a required module globals: every module runs on a thread whose globals chain straight to the
--- interpreter's frozen base table, so nothing a test sets (assignments, getfenv(...).X = ..., _G) reaches it, and
--- there is no file IO to read the source and load it with loadstring. The stubs therefore have to be code at the top
--- of the module itself. The shell step makes a generated copy of the CURRENT Kit.luau with the stub block below
--- (between the BEGIN and END STUBS markers of THIS file, so there is one source for it) in front, plus a copy of Plan.
--- Kit is not edited or duplicated by hand: the copy is rebuilt from the repo's Kit on every run of step one, and
--- `.kitcheck/` is a throwaway (do not commit it). Redo step one after any change to Kit.luau or Plan.luau; the test
--- cannot tell a stale copy from a fresh one. With the copy missing, this file fails with the command above.
+-- interpreter's frozen base table, so nothing a test sets (assignments, getfenv(...).X = ..., _G) reaches it. So the
+-- tests take Kit's source as text (luau_bundle.py's `kit`, the chunk studio/gates/kit_source.py writes) and
+-- studio/npc/tests/kitload.luau loads it with loadstring, with the stub block below in front (between the BEGIN and
+-- END STUBS markers of THIS file, the stubs' one source, which is why this file passes itself in too). Each run loads
+-- the CURRENT Kit and Plan in memory; nothing is written to disk.
 --
 -- The stub block makes Enum an inexhaustible table (any index or call gives another), Color3 and Vector3 plain
--- tables of their arguments, and `script.Parent.Plan` the string "./Plan", which Kit's own `require(...)` resolves
--- next to the copy. The values below are the tests' own where they are numbers (the roster's 23, the posts Life
+-- tables of their arguments, and `script.Parent.Plan` the string "./Plan", for which kitload's `require` gives Kit the
+-- Plan passed in. The values below are the tests' own where they are numbers (the roster's 23, the posts Life
 -- knows), so a Kit tune does not move them unless the roster itself changes.
 
 -- BEGIN STUBS
@@ -73,15 +68,11 @@ local SprintRules = require("../../player/client/SprintRules")
 local NpcBody = require("../NpcBody")
 local NpcNames = require("../client/NpcNames")
 
-local okKit, Kit = pcall(require, "./.kitcheck/Kit")
-if not okKit then
-	error(
-		"studio/npc/tests/.kitcheck/Kit.luau is missing or does not load; make it with the command in this file's header ("
-			.. tostring(Kit)
-			.. ")",
-		0
-	)
-end
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and this file's (see the header)")
+local KitLoad = require("./kitload")
+local PlanModule = require("../../build/Plan")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, PlanModule)
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -383,7 +374,7 @@ local SHARED_POSTS = {
 }
 
 test("staff sharing a post stand at least a standing body's room apart (HouseRules.slot)", function()
-	local Plan = require("./.kitcheck/Plan")
+	local Plan = PlanModule
 	local counts = {}
 	for _, e in N.Staff do
 		counts[e.post] = (counts[e.post] or 0) + 1
@@ -716,7 +707,7 @@ test("the house's club guests dance Kit.ClubLife.Dances in order but the crowd's
 end)
 
 test("every NpcWalk caller's cfg starts from a Kit table with the path agent's height, Plan.AVATAR_H", function()
-	local Plan = require("./.kitcheck/Plan")
+	local Plan = PlanModule
 	eq(type(N.AgentHeight), "number", "Kit.Npc.AgentHeight is a number (SeatPrompts, Life and Streets clone it)")
 	eq(N.AgentHeight, Plan.AVATAR_H, "Kit.Npc.AgentHeight")
 	eq(CL.AgentHeight, Plan.AVATAR_H, "Kit.ClubLife.AgentHeight (ClubLife clones it)")
@@ -778,7 +769,7 @@ test("the club event: its parties go to club venues, its dancers and gap are set
 end)
 
 test("the VIP floor: the dance inlay on the VIP ledge, a tile for every VIP dancer, the preferred spots first", function()
-	local Plan = require("./.kitcheck/Plan")
+	local Plan = PlanModule
 	local f, v = CL.VipFloor, Plan.VIP_LEDGE
 	eq(f, Plan.CLUB_VIP_DANCE, "VipFloor is Plan.CLUB_VIP_DANCE")
 	truthy(f[1] > v[1] and f[3] < v[3] and f[2] > v[2] and f[4] < v[4], "VipFloor inside VIP_LEDGE")
@@ -1131,7 +1122,7 @@ test("the tablet places' seat prompts, titles and tops; the cart's bar makes eve
 	truthy(T.SeatPromptTag ~= Kit.Seats.Name and T.SeatPromptTag ~= T.TabletPlaceTag, "the seat MENU prompt's own tag")
 	truthy(T.TabletPlaceTitleAttribute ~= T.TabletPlaceAttribute and T.TabletPlaceTabletAttribute ~= T.TabletPlaceKeyAttribute,
 		"the Attachment's attributes are distinct")
-	local plan = require("./.kitcheck/Plan")
+	local plan = PlanModule
 	truthy(T.SeatTop.Min > plan.FOOTREST_Z and T.SeatTop.Min < plan.LOUNGE_TABLE_H,
 		"the hall lounge's low table is a top, a foot rail is none")
 	truthy(T.SeatTop.Step > 0 and T.SeatTop.Tol > 0 and T.SeatTop.Clear > T.SeatTop.Tol, "the top search's numbers")
@@ -1150,7 +1141,7 @@ end)
 -- ---------------------------------------------------------------- the host desk (brief 29)
 test("Kit.Party: five private rooms (the north four and the soban room), the glow a Kit.Light fixture, the plate's names", function()
 	local P = Kit.Party
-	local Plan = require("./.kitcheck/Plan")
+	local Plan = PlanModule
 	eq(#P.Rooms, #Plan.NORTH_ROOMS + 1, "the north rooms and the soban room")
 	local ids = {}
 	for _, room in P.Rooms do
