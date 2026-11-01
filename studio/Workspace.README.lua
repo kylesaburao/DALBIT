@@ -2110,6 +2110,12 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
                   up to 1,440 studs across and 800 tall (DroneConfig.Scale
                   times the base box): LED white, warm gold in the moon and
                   the embers, fading in as it rises and out as it sinks.
+                  The wordmark is one line: 달빛 stands taller than the
+                  MOONLIGHT cap height (centred on its middle) in plain
+                  jamo with open sky between strokes, and its strokes
+                  carry more drones per stud than the Latin's
+                  (DroneConfig.Wordmark's styles), so the Hangul reads
+                  as lines.
                   Each sphere is 8 studs with a soft self-lit glow facing
                   the camera (a BillboardGui with the engine's smoke puff,
                   DroneConfig.Glow). Each drone flies its own way
@@ -2799,8 +2805,10 @@ does not build them, so the Building snapshot is unchanged.
         SPEED with its readout in X ("1X", "1.5X"), its rail labelled 0.5X,
         1X, 1.5X and 2X and notched only at the stops (in ECLIPSE the
         move's on-beat steps, where a drag snaps; smooth outside); in
-        ECLIPSE only, SHAKE under SPEED, labelled 0X, 1X and 2X (the player
-        attribute ClubShakeScale, which scales the camera shake); then a
+        ECLIPSE only, SHAKE under SPEED, its readout a whole percent of
+        the tuned shake ("40%", 0% to 200%) and no rail labels, as the
+        spec draws it (the player attribute ClubShakeScale, which scales
+        the camera shake); then a
         rule. Under it the open tab's dances sit in a two-column grid, and
         only the grid scrolls when the screen is short. The shop's six
         dances come after their tab's own, Tutting, Waacking, Heel turn and
@@ -3369,7 +3377,8 @@ The server asks Player:IsInGroup once per player and keeps the answer for the
 session (a failed check passes no one and is retried every 30 s), and sets
 the Player attribute SkyStaff on staff, so only their clients build the
 panel (SkyPanel, ReplicatedStorage.DalbitSky, RunContext Client). A disc
-labelled STAFF (Kit.Atmosphere.Panel.Title) sits on the right edge
+(the shared EdgeDisc, section 29: the HUD spec's ID badge icon, STAFF,
+Kit.Atmosphere.Panel.Title, its hover label) sits on the right edge
 (right on top of the settings gear; its place is EdgeSlot's, section 29)
 and opens the panel to its left, drawn to the HUD spec's 04 Staff
 (docs/ui-spec/moonlight-hud/docs/panels/04-staff.md) with the shared HUD
@@ -4854,7 +4863,10 @@ HUD             A panel ScreenMargin in from the screen's left
                 player's attribute LiftCar names a car, in the HUD spec's
                 look (brief 36 panel 14; Kit.Display and the shared HUD
                 components, section 15): a glass panel Hud.Width (232)
-                wide; the title row TitleTextSize (56) tall: the current
+                wide, its edge line included, its content 188 (the edge
+                line's RingWidth and PanelPadding in from each side, as
+                the spec's 2 px edge and 20 px padding); the title row
+                TitleTextSize (56) tall: the current
                 floor, then the lift arrow (the rounded triangle,
                 Landings above; Hud.ArrowInk of a 36 px box, faded by a
                 CanvasGroup), which glides ArrowGlide of its height in
@@ -4870,7 +4882,7 @@ HUD             A panel ScreenMargin in from the screen's left
                 lit while called, a rule, and two door discs (door open,
                 door close: ButtonSize, the drawn dooropen and doorclose
                 icons), SectionGap between the sections, PanelPadding
-                round them. Under Hud.SmallBelow (420 px of usable
+                round them inside the edge line. Under Hud.SmallBelow (420 px of usable
                 height: a phone) the small layout: the floors in 2
                 columns (the panel widens to fit them), its bottom 0.35
                 of the height up, or ScreenMargin under the top where
