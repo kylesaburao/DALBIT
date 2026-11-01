@@ -17,13 +17,18 @@
 -- The grant rules each take the session, the event, the time and R, add an entry when the grant holds and return
 -- (true, entry) or (false, reason). Reasons: "event" (a malformed event), "granted" (that grant id already counted),
 -- "bites", "seating", "shift", "short", "jobs", "stat", "area", "once", "day", "star", "night", "item", "earned",
--- "owned", "balance", "self", "slot".
+-- "owned", "balance", "self", "slot", "checked", "pieces", "burnt", "free".
+-- CHEF and SPILL (brief 22 item 43, interfaces C7) are grant rules too: CHEF earns, SPILL takes MOON back as a ledger
+-- entry with a price, like a purchase, never more than the balance it sees.
 -- ModuleScript at ReplicatedStorage.DalbitProfile.ProfileRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau in the project folder.
 local ProfileRules = {}
 
 -- the stored formats older than Kit.Profile.Version, each upgraded one step: [v] = function(raw) -> raw in format v + 1
 ProfileRules.Upgrades = {}
+
+-- the ledger kinds of the CHEF and SPILL rules (Kit.Profile.ToastWords' keys)
+ProfileRules.KIND = table.freeze({ Chef = "Chef", Spill = "Spill" })
 
 -- the stats the rules themselves write (each must be one of Kit.Profile.Counters or Best; `new` checks)
 local MEALS, TOASTS, NIGHTS_OUT, SKY_NIGHTS = "meals", "toasts", "nightsOut", "skyGardenNights"
@@ -69,6 +74,9 @@ function ProfileRules.new(K, catalogue, stars)
 	local R = {
 		version = K.Version,
 		earn = K.Earn,
+		spend = K.Spend,
+		chef = K.Chef,
+		spill = K.Spill,
 		meal = K.Meal,
 		shift = K.Shift,
 		daySeconds = K.DaySeconds,
@@ -480,6 +488,55 @@ function ProfileRules.meal(session, ev, now: number, R)
 	end
 	sitting.granted = true
 	return add(session, { id = id, kind = "Meal", points = R.earn.Meal, stats = { [MEALS] = 1 } })
+end
+
+-- CHEF (brief 22 item 43, interfaces C7), on MealComplete: ev = { id = mealId, checked = the check was asked for,
+-- grilled = pieces taken off the grill done, burnt = pieces burnt (each piece the last placer's or flipper's) }. Chef
+-- MOON once per meal, when checked, with Chef.MinPieces grilled at least and none burnt.
+function ProfileRules.chef(session, ev, _now: number, R)
+	if type(ev) ~= "table" or type(ev.id) ~= "string" then
+		return false, "event"
+	end
+	local grilled, burnt = count(ev.grilled), count(ev.burnt)
+	if grilled == nil or burnt == nil then
+		return false, "event"
+	end
+	if ev.checked ~= true then
+		return false, "checked"
+	end
+	if grilled < R.chef.MinPieces then
+		return false, "pieces"
+	end
+	if burnt > 0 then
+		return false, "burnt"
+	end
+	local id = "chef:" .. ev.id
+	if known(session, id) then
+		return false, "granted"
+	end
+	return add(session, { id = id, kind = ProfileRules.KIND.Chef, points = R.earn.Chef })
+end
+
+-- SPILL (brief 22 item 43, interfaces C7), on each spill in a meal: ev = { id = mealId, count = the meal's spills so
+-- far }. Spill.Free spills cost nothing; the next (count Spill.Free + 1) takes Spend.Spill back, once per meal, never
+-- below 0: the price is at most the balance the session sees (view), and nothing is taken from an empty balance
+-- ("balance"). Later spills in the meal cost nothing more ("free" before the charge, "granted" after).
+function ProfileRules.spill(session, ev, _now: number, R)
+	if type(ev) ~= "table" or type(ev.id) ~= "string" or count(ev.count) == nil then
+		return false, "event"
+	end
+	if ev.count ~= R.spill.Free + 1 then
+		return false, if ev.count > R.spill.Free then "granted" else "free"
+	end
+	local id = "spill:" .. ev.id
+	if known(session, id) then
+		return false, "granted"
+	end
+	local price = math.min(R.spend.Spill, ProfileRules.view(session, R).balance)
+	if price <= 0 then
+		return false, "balance"
+	end
+	return add(session, { id = id, kind = ProfileRules.KIND.Spill, price = price })
 end
 
 -- a toast (decision 17): ev = { sitting = the seat's key (meal's `seat`) while seated at a table, else nil; atTable =

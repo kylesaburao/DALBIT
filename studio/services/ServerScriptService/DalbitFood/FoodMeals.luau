@@ -3,12 +3,12 @@
 -- table, from their first sit there to Kit.Food.Place.Hold after they last sat there (their place's hold;
 -- Table.SittingGrace at a tablet place, which holds no place); seated at any grill, the meal is their place's table
 -- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
--- SWITCH (brief 22 item 38). When it ends it fires MealComplete (player, mealId, { items, bites, checked }) if it had a
--- served ticket and a bite or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt), drops
--- the player's open tickets at its table and closes their panel. Each seated player's tickets at their table go to the
--- panel (MenuServer.showOrders) when a state changes (FoodRules.stateWord), with whether the check was asked for and
--- the open items (openAt); the gift state goes with them (MenuServer.showGifts: whether FoodBus.giftRule is set, and
--- the tables a gift may go to, FoodRules.giftTargets).
+-- SWITCH (brief 22 item 38). When it ends it fires MealComplete (player, mealId, { items, bites, checked, chef }) if it
+-- had a served ticket and a bite or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt),
+-- drops the player's open tickets at its table and closes their panel. Each seated player's tickets at their table go
+-- to the panel (MenuServer.showOrders) when a state changes (FoodRules.stateWord), with whether the check was asked for
+-- and the open items (openAt); the gift state goes with them (MenuServer.showGifts: whether FoodBus.giftRule is set,
+-- and the tables a gift may go to, FoodRules.giftTargets).
 --
 --   FoodMeals.new(m, world, st) -> FoodMeals   m: { Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, Kitchen };
 --       world: FoodWorld's; st: FoodState's (its meals)
@@ -20,13 +20,23 @@
 --       caches the table's count per key within one pass
 --   joined(player)              watches the player's characters' SipAt for the meal's bites and sips
 --   served(tray)                a player's delivered tray counts toward their meal wherever it was laid
--- Values: Kit.Food.Table (SittingGrace), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu.
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
+--   noteChef(actor, grilled, burnt) -> boolean   CHEF (brief 22 item 43, interfaces C7): `grilled` pieces taken off
+--       a grill done and `burnt` pieces burnt count for the player whose UserId `actor` is (a grill piece's actor, the
+--       last to place or flip it: GrillPiece.Actor), in their meal; FoodGrill calls it once per piece, at the moment
+--       the piece's outcome is settled (grilled 1 when a Done piece is taken off the grill, burnt 1 on its Burn). An
+--       NPC's key or nobody counts for no meal (false, quietly); a player with no meal, or counts that are not whole
+--       numbers, warns once until their next meal. MealComplete's `chef` is the meal's { grilled, burnt } (MealMoon)
+--   noteSpill(player) -> number?   SPILL (item 43, C7): one more spill in the player's meal; fires the Spill event
+--       ServerStorage.<Eat.ServerFolder>.<Table.SpillEvent> (player, mealId, count) and returns the count, or nil with
+--       a warning (once until their next meal) when they have no meal. The profile decides the debit
+--       (ProfileRules.spill)
+-- The Spill event is made fresh here, beside MealComplete. Each meal's MOON record (MealMoon) is kept beside the meal
+-- and dropped with it.
+-- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu.
+local FoodState = require("./FoodState")
+local MealMoon = require("./MealMoon")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
+-- the shared state's types (FoodState's)
 type State = typeof(FoodState.new())
 type Meal = typeof(FoodState.newMeal("", 0))
 
@@ -42,6 +52,8 @@ export type FoodMeals = {
 	openAt: (player: Inst, key: string, tables: { [string]: number }?) -> Open,
 	joined: (player: Inst) -> (),
 	served: (tray: any) -> (),
+	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
+	noteSpill: (player: Inst) -> number?,
 }
 
 local FoodMealsModule = {}
@@ -53,17 +65,38 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	local Players = game:GetService("Players")
 	local meals, menuItems = st.meals, world.menuItems
 
+	-- each meal's MOON record (MealMoon), made with the meal and dropped with it; `warned` holds the players warned of
+	-- a CHEF or spill note with no meal, cleared when their next meal begins
+	local moon: { [Inst]: MealMoon.Record } = {}
+	local warned: { [Inst]: boolean } = {}
+
+	-- the Spill event (C7), made fresh beside MealComplete
+	local spillEvent: Inst
+	do
+		local parent = world.mealEvent.Parent
+		local old = parent:FindFirstChild(T.SpillEvent)
+		if old ~= nil then
+			old:Destroy()
+		end
+		spillEvent = Instance.new("BindableEvent")
+		spillEvent.Name = T.SpillEvent
+		spillEvent.Parent = parent
+	end
+
 	local function endMeal(player: Inst)
 		local meal = meals[player]
 		if not meal then
 			return
 		end
 		meals[player] = nil
+		local rec = moon[player]
+		moon[player] = nil
+		warned[player] = nil
 		if FoodRules.mealComplete(meal) then
 			world.mealEvent:Fire(
 				player,
 				FoodRules.mealId(meal.key, player.UserId, meal.startMs),
-				{ items = meal.items, bites = meal.bites, checked = meal.checked }
+				{ items = meal.items, bites = meal.bites, checked = meal.checked, chef = MealMoon.chef(rec) }
 			)
 		end
 		if FoodBus.kitchen then
@@ -188,6 +221,8 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 			if key and not meal then
 				meal = FoodState.newMeal(key, t)
 				meals[player] = meal
+				moon[player] = MealMoon.new()
+				warned[player] = nil
 			end
 			if meal then
 				if key == meal.key then
@@ -241,12 +276,54 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		end
 	end
 
+	-- a CHEF or spill note for the player that is lost (`why`), warned once until their next meal
+	local function lost(player: Inst, why: string)
+		if not warned[player] then
+			warned[player] = true
+			warn("FoodMeals: " .. why .. " for " .. player.Name .. ": not counted")
+		end
+	end
+
+	local function noteChef(actor: any, grilled: number, burnt: number): boolean
+		local userId = MealMoon.userIdOf(actor)
+		if userId == nil then
+			return false -- an NPC's key or nobody: no player's meal
+		end
+		local player = Players:GetPlayerByUserId(userId)
+		if player == nil then
+			return false -- the player has left: their meal ended with them
+		end
+		local rec = moon[player]
+		if rec == nil then
+			lost(player, "a CHEF piece outside a meal")
+			return false
+		end
+		if not MealMoon.addChef(rec, grilled, burnt) then
+			lost(player, "a CHEF note with counts that are not whole numbers")
+			return false
+		end
+		return true
+	end
+
+	local function noteSpill(player: Inst): number?
+		local meal, rec = meals[player], moon[player]
+		if meal == nil or rec == nil then
+			lost(player, "a spill outside a meal")
+			return nil
+		end
+		local count = MealMoon.addSpill(rec)
+		spillEvent:Fire(player, FoodRules.mealId(meal.key, player.UserId, meal.startMs), count)
+		return count
+	end
+
 	return {
 		step = step,
 		endMeal = endMeal,
 		openAt = openAt,
 		joined = joined,
 		served = served,
+		noteChef = noteChef,
+		noteSpill = noteSpill,
 	}
 end
 
