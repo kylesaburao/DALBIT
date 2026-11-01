@@ -36,10 +36,6 @@ export type State = {
 	giftFor: string?, -- the item the gift picker is open for
 	pickedCard: string?, -- ALBUM's tapped card
 	flipped: { [string]: boolean }, -- the ALBUM cards turned to their back
-	-- the measured widths (HudText.width yields, so they arrive a moment after the GUI): every action chip's (BUY,
-	-- GIFT, EQUIP, WORN, SEND, OWNED, HOLD) and every price chip's (the catalogue's widest)
-	actionW: number?,
-	priceW: number?,
 	panelW: number, -- the panel's width at ReferenceHeight
 	hudScale: number, -- the HUD scale the layout last set
 }
@@ -59,8 +55,6 @@ function MoonHudState.new(panelW: number): State
 		giftFor = nil,
 		pickedCard = nil,
 		flipped = {},
-		actionW = nil,
-		priceW = nil,
 		panelW = panelW,
 		hudScale = 1,
 	}

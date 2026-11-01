@@ -1,6 +1,7 @@
 -- Offline tests for photo mode (phase 5q): its names (studio/player/client/PhotoNames.luau) and the pure module
 -- studio/player/client/PhotoRules.luau (the camera's sphere clamp, the speed and FOV steps, the look, the tap, and the
--- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were) on stand-ins, and Kit.PhotoMode
+-- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were, the hint units and the overlay's
+-- groups) on stand-ins, and Kit.PhotoMode
 -- as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/player/tests/edge.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/photo.luau studio/build/Plan.luau kit
@@ -316,7 +317,7 @@ end)
 test("the overlay's text reads on a phone and its plate hides the scene", function()
 	-- every overlay text is HudText's Control size; on a phone the HUD scale is MinScale
 	truthy(Kit.Display.ControlTextSize * Kit.Display.MinScale >= 16, "Control text under 16 px on a phone")
-	truthy(M.KeyHeight > Kit.Display.ControlTextSize, "a key taller than its text")
+	truthy(M.KeyHeight > Kit.Display.ControlTextSize, "a control taller than its text")
 	near(M.KeyHeight % Kit.Display.Unit, 0, "KeyHeight on the Unit grid")
 	local D = Kit.Display
 	truthy(D.PlateSolidTransparency <= 0.1, "the Solid plate near opaque")
@@ -324,9 +325,76 @@ test("the overlay's text reads on a phone and its plate hides the scene", functi
 	truthy(D.RingStrongTransparency < D.RingRestTransparency, "Strong rings brighter than the resting ring")
 	for _, gone in { "Faint", "TextSize", "HintTextSize", "TextStroke", "TextStrokeWidth", "TextStrokeTransparency",
 		"ExitWidth", "ReadoutWidth", "StepWidth", "FlyWidth", "PlateTransparency", "PlateEdgeTransparency",
-		"KeyRingTransparency", "DisabledTransparency" } do
+		"KeyRingTransparency", "DisabledTransparency", "MinusText", "PlusText" } do
 		truthy(M[gone] == nil, gone .. " is HudText's, Kit.Display's or measured now")
 	end
+end)
+
+-- ---------------------------------------------------------------- the overlay's layout (panel 15)
+local MARKS = { line = M.HintLine, unit = M.HintUnit, open = M.KeyOpen, close = M.KeyClose }
+
+-- a unit's parts as one string, for comparing: [K][K] cue / action
+local function show(u): string
+	local out = {}
+	for _, k in u.keys do
+		table.insert(out, "[" .. k .. "]")
+	end
+	table.insert(out, if u.cue ~= nil then u.cue else "-")
+	table.insert(out, if u.action ~= nil then u.action else "-")
+	return table.concat(out, " ")
+end
+
+test("hints: key caps, gesture words and actions in units, split into lines", function()
+	local lines = PhotoRules.hints("[W] GO|[E][Q] UP DOWN|DRAG TO LOOK\n[P] EXIT|TOUCH", MARKS)
+	truthy(#lines == 2, "two lines")
+	truthy(#lines[1] == 3 and #lines[2] == 2, "units per line")
+	truthy(show(lines[1][1]) == "[W] - GO", "one key and its action: " .. show(lines[1][1]))
+	truthy(show(lines[1][2]) == "[E] [Q] - UP DOWN", "two keys: " .. show(lines[1][2]))
+	truthy(show(lines[1][3]) == "DRAG TO LOOK", "a gesture word and its action: " .. show(lines[1][3]))
+	truthy(show(lines[2][2]) == "TOUCH -", "a lone word: a gesture with no action: " .. show(lines[2][2]))
+	local open = PhotoRules.hints("[E FLY", MARKS)[1][1]
+	truthy(#open.keys == 0 and open.cue == "[E", "an unclosed cap reads as words")
+	truthy(#PhotoRules.hints("A||B", MARKS)[1] == 2, "an empty unit is dropped")
+end)
+
+test("hints: Kit's keyboard hint names the real keys (answer 7), as the spec draws it", function()
+	local lines = PhotoRules.hints(M.KeysHint, MARKS)
+	truthy(#lines == 2, "two lines")
+	local want = {
+		{ "[WASD] - FLY", "[" .. M.Up .. "] [" .. M.Down .. "] - UP DOWN", "DRAG TO LOOK", "WHEEL FOV" },
+		{ "[" .. M.Slower .. "] [" .. M.Faster .. "] - SPEED", "CLICK TO HIDE", "[" .. M.Key .. "] - EXIT" },
+	}
+	for i, line in want do
+		truthy(#lines[i] == #line, "line " .. i .. "'s units")
+		for j, text in line do
+			truthy(show(lines[i][j]) == text, "line " .. i .. " unit " .. j .. ": " .. show(lines[i][j]))
+		end
+	end
+	local touch = PhotoRules.hints(M.TouchHint, MARKS)
+	truthy(#touch == 1 and #touch[1] == 4, "the touch hint: one line, four units")
+	truthy(show(touch[1][1]) == "TOUCH -", "TOUCH first, on its own")
+	for _, u in touch[1] do
+		truthy(#u.keys == 0, "a phone shows no key caps")
+	end
+end)
+
+test("groups: SPEED and FOV parts as calculations section 11 lays them out", function()
+	local sizes = { padLeft = M.GroupPaddingX, gap = M.RowGap, button = M.KeyHeight }
+	-- the spec's value widths (40 and 56) and its button pitch (minus to plus: 104 and 120)
+	for _, case in { { 40, 104 }, { 56, 120 } } do
+		local g = PhotoRules.group(100, case[1], sizes) -- a label 100 px wide: the tests' own
+		near(g.labelX, M.GroupPaddingX, "the label in from the round end")
+		near(g.minusX, M.GroupPaddingX + 100 + M.RowGap, "minus after the label")
+		near(g.plusX - g.minusX, case[2], "minus to plus")
+		near(g.width, g.plusX + M.KeyHeight, "the plus ends the group")
+	end
+	near(M.KeyHeight, 48, "controls 48 px tall (the spec)")
+	near(M.FlyKeyWidth, 168, "UP and DOWN 168 px wide (the spec)")
+	near(M.ControlRuleLength, 32, "the controls' rules 32 px (the spec)")
+	near(M.GroupPaddingX, 20, "the group's label 20 px in (the spec)")
+	near(PhotoRules.valueWidth(30, M.ChipPaddingX, M.Unit), 56, "a two-digit value at Control size: 56 px")
+	near(PhotoRules.valueWidth(32, 12, 4), 56, "already on the grid: unchanged")
+	near(PhotoRules.valueWidth(33, 12, 4), 60, "past it: up to the next Unit")
 end)
 
 test("the ranges hold together", function()

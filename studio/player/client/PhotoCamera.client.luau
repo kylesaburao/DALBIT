@@ -14,26 +14,29 @@
 -- root's Anchored, the jump, the attribute; the camera's fields last, CameraType last of them (not when another script
 -- took the camera; the subject and CFrame not when the subject has left the game, a respawn's case).
 -- The camera. Bound to the render step at Camera plus RenderAfter, after the lift rumble and ECLIPSE's shake, so it is
--- the CFrame drawn; it starts where the camera was, at its FieldOfView clamped to FovMin..FovMax. It flies level along
--- the Humanoid's MoveDirection at Speed: whatever control system runs (WASD and the arrows, a gamepad's left stick, the
--- touch thumbstick) moves the Humanoid relative to the current camera, this one, and MoveDirection carries that as a
+-- the CFrame drawn; it starts where the camera was, at its FieldOfView in whole degrees within FovMin..FovMax. It
+-- flies level along the Humanoid's MoveDirection at Speed: whatever control system runs (WASD and the arrows, a
+-- gamepad's left stick, the touch thumbstick) moves the Humanoid relative to the current camera, this one, and MoveDirection carries that as a
 -- world direction while the root is anchored. Up and Down, a gamepad's PadUp and PadDown, or the touch UP and DOWN keys
 -- fly it straight up and down. A drag on empty screen (mouse, either button, or one finger) or a gamepad's right stick
 -- turns it, at rates for LookFov scaled by the FieldOfView, the pitch within PitchMax. Its position stays within Radius
 -- of the HumanoidRootPart, read each frame. The wheel, or the overlay's minus and plus, steps the FieldOfView by
--- FovStep; Slower and Faster, or the overlay's keys, step the speed by SpeedStep. No collision.
--- The UI, in the house UI kit's look (Kit.Display), every text through HudText (ReplicatedStorage.DalbitPlayer.HudText:
--- LabelFont, capitals, a text role and size). The PHOTO disc on the right edge, its word in the Secondary role at
--- LabelTextSize as the other discs', its place among the discs this player has from
+-- FovStep; Slower and Faster, or the overlay's minus and plus, step the speed by SpeedStep. No collision.
+-- The UI (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), in the house UI kit's look (Kit.Display) with the shared
+-- HUD components (docs/detail-notes/36/hud-components.md), every text through HudText. The PHOTO disc on the right
+-- edge is an EdgeDisc (HudIcons' camera, its hover label ButtonText), its place among the discs this player has from
 -- ReplicatedStorage.DalbitPlayer.EdgeSlot, re-placed when the screen changes or a disc comes or goes
--- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car
--- (LiftAttribute set) it stays in place dimmed, its word and its ring Disabled (Kit.Display's text and ring roles), and
--- takes no press until they leave the car. While photo mode is on, one overlay: one plate of Kit.Display's black glass
--- in the Solid plate role, ScreenMargin under the top middle, holding the controls row (EXIT, SPEED and FOV with their
--- minus and plus keys, each key's ring in the Strong ring role,
--- each as wide as its words) over the keyboard's or the touch screen's hint, and on touch UP over DOWN on a plate at
--- the bottom right. Every overlay text is in the Primary role (full Led) at HudText's Control size. A tap on empty
--- screen (moving under TapSlop, within TapTime) shows or hides it; the mouse pointer shows only with it. Sizes are px
+-- (Kit.Display.EdgePresence); hidden while photo mode is on; while the player is in a lift car (LiftAttribute set) it
+-- stays in place Unavailable (dimmed, EdgeDisc.state) and takes no press until they leave the car. While photo mode is
+-- on, one overlay: a plate in the Solid plate role (Kit.Display.PlateSolid, near opaque) ScreenMargin under the top
+-- middle, SectionGap inside and between its rows: the controls row (EXIT a HudChips cancel chip; SPEED and FOV each a
+-- group on the track fill holding its label, a HudIcons minus chip, its value and a plus chip at PhotoRules.group's
+-- places; HudLines vertical rules between), a rule, and the keyboard's hint (PhotoRules.hints: units of HudChips key
+-- caps, a gesture word in Primary and an action in Secondary, split by vertical rules). On a touch screen, UP over DOWN
+-- (HudChips, each with its key's cap, Up and Down; lit while held) on a plate at the bottom right; on one without a
+-- keyboard the touch hint on a plate under them takes the keyboard's hint's place. Every control is KeyHeight tall in
+-- its slot with its words at HudText's Control size; the hints' words are at its Label size. A tap on empty screen
+-- (moving under TapSlop, within TapTime) shows or hides the overlay; the mouse pointer shows only with it. Sizes are px
 -- at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
 -- MinScale..MaxScale).
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay; the
@@ -64,6 +67,12 @@ local display = ReplicatedStorage:WaitForChild(PLACE.Display)
 local PhotoRules = require("./PhotoRules")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
+local HudLook = require("./HudLook")
+local HudNames = require("./HudNames")
+local HudChips = require("./HudChips")
+local HudLines = require("./HudLines")
+local HudIcons = require("./HudIcons")
+local EdgeDisc = require("./EdgeDisc")
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -118,49 +127,68 @@ local function getCore(t: Enum.CoreGuiType): boolean
 	return StarterGui:GetCoreGuiEnabled(t)
 end
 
--- ---------------------------------------------------------------- the look (Kit.Display)
+-- ---------------------------------------------------------------- the look (Kit.Display, the shared components)
 local RING_WIDTH = look("RingWidth")
-local KEY_H, GAP, PAD_X, UNIT = cfg("KeyHeight"), cfg("RowGap"), cfg("ChipPaddingX"), cfg("Unit")
-local SIZE = "Control" -- HudText's size for every overlay text: Kit.Display.ControlTextSize
-local ROLE = "Primary" -- every overlay text, keys at rest too: full Led
+local CONTROL_H: number = cfg("KeyHeight") -- every control's slot in the controls row and the UP and DOWN plate
+local ROW_GAP: number, SECTION_GAP: number, PAD_X: number = cfg("RowGap"), cfg("SectionGap"), cfg("ChipPaddingX")
+local GROUP_PAD: number, UNIT: number = cfg("GroupPaddingX"), cfg("Unit")
+local CONTROL = HudText.Size.Control -- the controls row's words (Kit.Display.ControlTextSize)
+local HINT = HudText.Size.Label -- the hints' words (Kit.Display.LabelTextSize)
 
--- the width a key or readout needs for the widest of `texts` at SIZE: ChipPaddingX each side, rounded up to Unit,
--- at least `least`
-local function widthFor(texts: { string }, least: number): number
-	local w = 0
-	for _, t in texts do
-		w = math.max(w, HudText.width(t, SIZE))
+-- a clear Frame `name`d (when given), as large as `size` or its content
+local function box(parent: Instance?, name: string?, size: UDim2, auto: Enum.AutomaticSize): Frame
+	local f = Instance.new("Frame")
+	if name ~= nil then
+		f.Name = name
 	end
-	return math.max(least, math.ceil((w + 2 * PAD_X) / UNIT) * UNIT)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Size = size
+	f.AutomaticSize = auto
+	f.Parent = parent
+	return f
 end
 
-local function list(parent: Instance, direction: Enum.FillDirection): UIListLayout
+-- children of `parent` in a row or a column, `gap` apart, centred both ways
+local function list(parent: Instance, direction: Enum.FillDirection, gap: number): UIListLayout
 	local l = Instance.new("UIListLayout")
 	l.FillDirection = direction
 	l.SortOrder = Enum.SortOrder.LayoutOrder
 	l.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	l.VerticalAlignment = Enum.VerticalAlignment.Center
-	l.Padding = UDim.new(0, GAP)
+	l.Padding = UDim.new(0, gap)
 	l.Parent = parent
 	return l
 end
 
--- A flush key: the plate's glass a touch darker (Button), its words through HudText, its ring in the Strong ring role;
--- lit() switches it to Lit.
-type Key = { button: TextButton, ring: UIStroke }
-local function key(parent: Instance, text: string, width: number, order: number): Key
-	local b = HudText.new("TextButton", nil, { text = text, role = ROLE, size = SIZE })
-	b.Size = UDim2.fromOffset(width, KEY_H)
-	b.LayoutOrder = order
-	b.BackgroundColor3 = look("Button")
-	b.BackgroundTransparency = look("ButtonTransparency")
-	b.BorderSizePixel = 0
-	b.Parent = parent
-	return { button = b, ring = HudText.ring(b, "Strong") }
+local function padding(parent: Instance, x: number, y: number)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, x), UDim.new(0, x)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, y), UDim.new(0, y)
+	pad.Parent = parent
 end
-local function lit(k: Key, on: boolean)
-	HudText.ringRole(k.ring, if on then "Lit" else "Strong")
+
+-- A control's slot: a clear Frame `width` x CONTROL_H at `order` in its row, the chip (HudChips) centred in it,
+-- CONTROL_H tall with its words at the Control size, so the row's geometry (PhotoRules.group, calculations section 11)
+-- holds.
+local function control(
+	parent: Instance,
+	width: number,
+	order: number,
+	opts: HudChips.ChipOptions
+): (HudChips.Chip, Frame)
+	local slot = box(parent, nil, UDim2.fromOffset(width, CONTROL_H), Enum.AutomaticSize.None)
+	slot.LayoutOrder = order
+	opts.height, opts.size = CONTROL_H, CONTROL
+	local chip = HudChips.chip(slot, opts)
+	chip.root.AnchorPoint = Vector2.new(0.5, 0.5)
+	chip.root.Position = UDim2.fromScale(0.5, 0.5)
+	return chip, slot
 end
+
+-- photo mode off (set below, with the state it puts back); restoreCamera false leaves the camera to the script
+-- that took it
+local leave: (boolean) -> ()
 
 -- ---------------------------------------------------------------- the GUI
 local gui = Instance.new("ScreenGui")
@@ -169,133 +197,210 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
--- the PHOTO disc: black glass, a ring, its word through HudText at LabelTextSize (times the HUD scale, as the other
--- discs' words), in the Secondary role at rest as theirs
-local disc = HudText.new("TextButton")
-disc.Name = Names.Inst.Disc
-disc.AnchorPoint = Vector2.new(1, 0.5)
-disc.BackgroundColor3 = look("Glass")
-disc.BackgroundTransparency = look("GlassTransparency")
-disc.BorderSizePixel = 0
-local discWord = HudText.new("TextLabel", disc, { text = cfg("ButtonText"), role = "Secondary", size = "Label" })
-discWord.Size = UDim2.fromScale(1, 1)
-do
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.5, 0)
-	c.Parent = disc
-end
-local discRing = HudText.ring(disc, "Rest")
-disc.Parent = gui
+-- photo mode on (set below, with the state it records)
+local enter: () -> ()
+-- the PHOTO disc (EdgeDisc: the camera icon, its hover label ButtonText), sized in screen px by place; a press turns
+-- photo mode on
+local disc = EdgeDisc.new(gui, {
+	name = cfg("EdgeSelf"),
+	icon = HudIcons.Name.camera,
+	label = cfg("ButtonText"),
+	onActivated = function()
+		enter()
+	end,
+})
+disc.root.AnchorPoint = Vector2.new(1, 0.5)
 
--- the disc dimmed and unresponsive in a lift car (its word and its ring Disabled), at rest elsewhere
+-- the disc Unavailable (dimmed, no press) in a lift car, at rest elsewhere
 local function dim()
-	local role, ring, responds = PhotoRules.disc(
-		player:GetAttribute(LIFT) ~= nil,
-		{ role = "Secondary", ring = "Rest" },
-		{ role = "Disabled", ring = "Disabled" }
-	)
-	HudText.role(discWord, role)
-	HudText.ringRole(discRing, ring)
-	disc.Interactable = responds
+	EdgeDisc.state(disc, if player:GetAttribute(LIFT) ~= nil then HudNames.State.Unavailable else HudNames.State.Rest)
 end
 dim()
 
--- the overlay: each piece on the black glass plate, at the HUD scale
-local overlay = Instance.new("Frame")
-overlay.Name = Names.Inst.Overlay
-overlay.Size = UDim2.fromScale(1, 1)
-overlay.BackgroundTransparency = 1
+-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md): each piece on a plate, at the HUD scale
+local overlay = box(nil, Names.Inst.Overlay, UDim2.fromScale(1, 1), Enum.AutomaticSize.None)
 overlay.Visible = false
 overlay.Parent = gui
--- a holder for a plate, padded by RingWidth so the plate's edge line (drawn outside it) lies inside the holder on
--- every side; nothing above it clips
-local function holder(name: string, anchor: Vector2): (Frame, UIScale)
-	local f = Instance.new("Frame")
-	f.Name = name
+-- a holder for plates, padded by RingWidth so a plate's edge line (drawn outside it) lies inside the holder on every
+-- side; nothing above it clips
+local function holder(name: string, anchor: Vector2, align: Enum.HorizontalAlignment): (Frame, UIScale)
+	local f = box(overlay, name, UDim2.new(), Enum.AutomaticSize.XY)
 	f.AnchorPoint = anchor
-	f.AutomaticSize = Enum.AutomaticSize.XY
-	f.BackgroundTransparency = 1
-	f.ClipsDescendants = false
-	f.Parent = overlay
-	list(f, Enum.FillDirection.Vertical)
-	local pad = Instance.new("UIPadding")
-	local p = UDim.new(0, RING_WIDTH)
-	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
-	pad.Parent = f
+	list(f, Enum.FillDirection.Vertical, ROW_GAP).HorizontalAlignment = align
+	padding(f, RING_WIDTH, RING_WIDTH)
 	local scale = Instance.new("UIScale")
 	scale.Parent = f
 	return f, scale
 end
 
--- A plate: Kit.Display's black glass in the Solid plate role, square as the lift HUD's panel, sized to its content
--- with RowGap inside; a press on it is not a tap on empty screen.
-local function plate(parent: Instance, name: string, order: number, direction: Enum.FillDirection): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
+-- A plate: a glass plate in the Solid plate role (Kit.Display.PlateSolid, near opaque), CornerRadius corners, sized to
+-- its content with padX and padY inside and its children `gap` apart; a press on it is not a tap on empty screen.
+local function plate(parent: Instance, name: string, order: number, padX: number, padY: number): Frame
+	local f = box(nil, name, UDim2.new(), Enum.AutomaticSize.XY)
 	f.LayoutOrder = order
 	f.Active = true
-	f.AutomaticSize = Enum.AutomaticSize.XY
-	HudText.plate(f, "Solid")
-	local pad = Instance.new("UIPadding")
-	local p = UDim.new(0, GAP)
-	pad.PaddingTop, pad.PaddingBottom, pad.PaddingLeft, pad.PaddingRight = p, p, p, p
-	pad.Parent = f
-	list(f, direction)
+	HudText.plate(f, HudText.PlateRole.Solid)
+	HudLook.corner(f, cfg("CornerRadius"))
+	padding(f, padX, padY)
 	f.Parent = parent
 	return f
 end
 
--- the top: one plate at the top middle, the controls row over the hint
-local top, topScale = holder(Names.Inst.Top, Vector2.new(0.5, 0))
-local topPlate = plate(top, Names.Inst.Plate, 1, Enum.FillDirection.Vertical)
-local bar = Instance.new("Frame")
-bar.Name = Names.Inst.Controls
-bar.LayoutOrder = 1
-bar.AutomaticSize = Enum.AutomaticSize.XY
-bar.BackgroundTransparency = 1
-list(bar, Enum.FillDirection.Horizontal)
-bar.Parent = topPlate
-
--- a readout's words: its name and its value
-local function readoutText(name: string, value: number): string
-	return string.format("%s %g", cfg(name), value)
-end
--- the readouts as wide as their widest values; the minus and plus keys square, EXIT as wide as its word
-local READOUT_W = widthFor({
-	readoutText("SpeedText", cfg("SpeedMax")),
-	readoutText("SpeedText", cfg("SpeedMin")),
-	readoutText("FovText", cfg("FovMax")),
-	readoutText("FovText", cfg("FovMin")),
-}, KEY_H)
-local STEP_W = widthFor({ cfg("MinusText"), cfg("PlusText") }, KEY_H)
-local function readout(order: number): TextLabel
-	local t = HudText.new("TextLabel", bar, { role = ROLE, size = SIZE })
+-- a text at `size` in `role`, as wide as its words (or `width`, centred) and its parent's height, at `order`
+local function words(
+	parent: Instance,
+	text: string,
+	size: string,
+	role: string,
+	order: number,
+	width: number?
+): TextLabel
+	local t = HudText.new("TextLabel", nil, { text = text, size = size, role = role })
 	t.LayoutOrder = order
-	t.Size = UDim2.fromOffset(READOUT_W, KEY_H)
+	if width ~= nil then
+		t.Size = UDim2.new(0, width, 1, 0)
+	else
+		t.Size = UDim2.fromScale(0, 1)
+		t.AutomaticSize = Enum.AutomaticSize.X
+	end
+	t.Parent = parent
 	return t
 end
 
-local exitKey = key(bar, cfg("ExitText"), widthFor({ cfg("ExitText") }, KEY_H), 1)
-local speedDown = key(bar, cfg("MinusText"), STEP_W, 2)
-local speedText = readout(3)
-local speedUp = key(bar, cfg("PlusText"), STEP_W, 4)
-local fovDown = key(bar, cfg("MinusText"), STEP_W, 5)
-local fovText = readout(6)
-local fovUp = key(bar, cfg("PlusText"), STEP_W, 7)
+-- the top: one plate at the top middle, the controls row, a rule and the keyboard's hint, SectionGap apart
+local top, topScale = holder(Names.Inst.Top, Vector2.new(0.5, 0), Enum.HorizontalAlignment.Center)
+local topPlate = plate(top, Names.Inst.Plate, 1, SECTION_GAP, SECTION_GAP)
+list(topPlate, Enum.FillDirection.Vertical, SECTION_GAP)
+local bar = box(topPlate, Names.Inst.Controls, UDim2.new(), Enum.AutomaticSize.XY)
+bar.LayoutOrder = 1
+list(bar, Enum.FillDirection.Horizontal, SECTION_GAP)
 
--- the hint: one or two lines (the keyboard's), as wide as its longest
-local hint = HudText.new("TextLabel", topPlate, { role = ROLE, size = SIZE, lines = true })
-hint.Name = Names.Inst.Hint
-hint.LayoutOrder = 2
-hint.Size = UDim2.new()
-hint.AutomaticSize = Enum.AutomaticSize.XY
+-- a group's value at ValueFormat
+local function valueText(value: number): string
+	return string.format(cfg("ValueFormat"), value)
+end
+-- a vertical rule ControlRuleLength tall between the row's groups
+local function divider(order: number)
+	HudLines.rule(bar, { vertical = true, length = cfg("ControlRuleLength") }).LayoutOrder = order
+end
 
--- on touch: UP over DOWN at the bottom right, as wide as the wider word
-local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1))
-local flyPlate = plate(flyPad, Names.Inst.Keys, 1, Enum.FillDirection.Vertical)
-local FLY_W = widthFor({ cfg("UpText"), cfg("DownText") }, KEY_H)
-local upKey = key(flyPlate, cfg("UpText"), FLY_W, 1)
-local downKey = key(flyPlate, cfg("DownText"), FLY_W, 2)
+-- EXIT in the cancel fill, as wide as its word with GroupPaddingX each side
+control(bar, PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT), 1, {
+	text = cfg("ExitText"),
+	kind = HudNames.ChipKind.Cancel,
+	onActivated = function()
+		leave(true)
+	end,
+})
+divider(2)
+
+-- A SPEED or FOV group on the track fill: its label, a minus, its value (as wide as its widest value) and a plus, at
+-- PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
+local function group(name: string, label: string, least: number, most: number, order: number, step: (number) -> ())
+	local labelW = HudText.width(label, CONTROL)
+	local widest = math.max(HudText.width(valueText(least), CONTROL), HudText.width(valueText(most), CONTROL))
+	local valueW = PhotoRules.valueWidth(widest, PAD_X, UNIT)
+	local at = PhotoRules.group(labelW, valueW, { padLeft = GROUP_PAD, gap = ROW_GAP, button = CONTROL_H })
+	local g = box(bar, name, UDim2.fromOffset(at.width, CONTROL_H), Enum.AutomaticSize.None)
+	g.BackgroundColor3 = look("Led")
+	g.BackgroundTransparency = HudLook.number(HudLook.Name.TrackFillTransparency)
+	g.LayoutOrder = order
+	HudLook.corner(g)
+	words(g, label, CONTROL, HudText.Role.Primary, 0).Position = UDim2.fromOffset(at.labelX, 0)
+	local _, minus = control(g, CONTROL_H, 0, {
+		icon = HudIcons.Name.minus,
+		kind = HudNames.ChipKind.Square,
+		onActivated = function()
+			step(-1)
+		end,
+	})
+	minus.Position = UDim2.fromOffset(at.minusX, 0)
+	local value = words(g, "", CONTROL, HudText.Role.Primary, 0, valueW)
+	value.Position = UDim2.fromOffset(at.valueX, 0)
+	local _, plus = control(g, CONTROL_H, 0, {
+		icon = HudIcons.Name.plus,
+		kind = HudNames.ChipKind.Square,
+		onActivated = function()
+			step(1)
+		end,
+	})
+	plus.Position = UDim2.fromOffset(at.plusX, 0)
+	return value
+end
+-- the speed and the FieldOfView (set on entering), and their readouts
+local speed, fov = 0, 0
+local speedText: TextLabel, fovText: TextLabel
+local function readouts()
+	HudText.text(speedText, valueText(speed))
+	HudText.text(fovText, valueText(fov))
+end
+speedText = group(Names.Inst.Speed, cfg("SpeedText"), cfg("SpeedMin"), cfg("SpeedMax"), 3, function(by: number)
+	speed = PhotoRules.step(speed, by * cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
+	readouts()
+end)
+divider(4)
+fovText = group(Names.Inst.Fov, cfg("FovText"), cfg("FovMin"), cfg("FovMax"), 5, function(by: number)
+	fov = PhotoRules.step(fov, by * cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
+	readouts()
+end)
+
+local topRule = HudLines.rule(topPlate)
+topRule.LayoutOrder = 2
+
+-- A hint (PhotoRules.hints of Kit's text): its lines RowGap apart, each line's units SectionGap apart with a vertical
+-- rule between, a unit's key caps (HudChips.key), gesture word (Primary) and action (Secondary) RowGap apart.
+local MARKS: PhotoRules.Marks =
+	{ line = cfg("HintLine"), unit = cfg("HintUnit"), open = cfg("KeyOpen"), close = cfg("KeyClose") }
+local function hintLine(parent: Instance, units: { PhotoRules.Hint }, order: number)
+	local row = box(parent, nil, UDim2.new(), Enum.AutomaticSize.XY)
+	row.LayoutOrder = order
+	list(row, Enum.FillDirection.Horizontal, SECTION_GAP)
+	for i, u in units do
+		if i > 1 then
+			HudLines.rule(row, { vertical = true }).LayoutOrder = 2 * i - 1
+		end
+		local cell = box(row, nil, UDim2.fromOffset(0, cfg("LabelHeight")), Enum.AutomaticSize.XY)
+		cell.LayoutOrder = 2 * i
+		list(cell, Enum.FillDirection.Horizontal, ROW_GAP)
+		for k, key in u.keys do
+			HudChips.key(cell, key).root.LayoutOrder = k
+		end
+		if u.cue ~= nil then
+			words(cell, u.cue, HINT, HudText.Role.Primary, #u.keys + 1)
+		end
+		if u.action ~= nil then
+			words(cell, u.action, HINT, HudText.Role.Secondary, #u.keys + 2)
+		end
+	end
+end
+local function hint(parent: Instance, text: string, gap: number)
+	list(parent, Enum.FillDirection.Vertical, gap)
+	for i, units in PhotoRules.hints(text, MARKS) do
+		hintLine(parent, units, i)
+	end
+end
+local keysHint = box(topPlate, Names.Inst.Hint, UDim2.new(), Enum.AutomaticSize.XY)
+keysHint.LayoutOrder = 3
+hint(keysHint, cfg("KeysHint"), ROW_GAP)
+
+-- on touch, at the bottom right: UP over DOWN (FlyKeyWidth wide) on a plate, the touch hint on a plate under it
+local flyPad, padScale = holder(Names.Inst.Fly, Vector2.new(1, 1), Enum.HorizontalAlignment.Right)
+local flyPlate = plate(flyPad, Names.Inst.Keys, 1, SECTION_GAP, SECTION_GAP)
+list(flyPlate, Enum.FillDirection.Vertical, ROW_GAP)
+local upKey: HudChips.Chip =
+	control(flyPlate, cfg("FlyKeyWidth"), 1, { text = cfg("UpText"), kind = HudNames.ChipKind.Footer, key = cfg("Up") })
+local downKey: HudChips.Chip = control(
+	flyPlate,
+	cfg("FlyKeyWidth"),
+	2,
+	{ text = cfg("DownText"), kind = HudNames.ChipKind.Footer, key = cfg("Down") }
+)
+-- a fly key lit while it is held, at rest otherwise
+local function lit(k: HudChips.Chip, on: boolean)
+	HudChips.state(k, if on then HudNames.State.Lit else HudNames.State.Rest)
+end
+local touchHint = plate(flyPad, Names.Inst.TouchHint, 2, SECTION_GAP, PAD_X)
+hint(touchHint, cfg("TouchHint"), ROW_GAP)
 
 gui.Parent = playerGui
 
@@ -312,12 +417,11 @@ local function place()
 	local s = hudScale()
 	local slot =
 		EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, P)
-	disc.Visible = slot ~= nil and not active
+	disc.root.Visible = slot ~= nil and not active
 	if slot ~= nil then
-		disc.Size = UDim2.fromOffset(slot.size, slot.size)
-		disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
+		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
+		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	HudText.scale(discWord, s)
 	local margin = cfg("ScreenMargin") * s
 	topScale.Scale, padScale.Scale = s, s
 	top.Position = UDim2.new(0.5, 0, 0, margin)
@@ -350,7 +454,7 @@ local anchoredWas = false
 local jumper: Humanoid? = nil -- the Humanoid whose jump photo mode turned off, and how it was
 local jumpWas = true
 local cameraWatch: RBXScriptConnection? = nil
-local pos, yaw, pitch, fov, speed = Vector3.zero, 0, 0, 0, 0
+local pos, yaw, pitch = Vector3.zero, 0, 0
 -- the press turning the view: the input, whether it is the mouse's, when it began and how far it has moved
 type Drag = { input: InputObject, mouse: boolean, at: number, moved: number }
 local drag: Drag? = nil
@@ -367,11 +471,6 @@ end
 
 local function skip(g: Instance): boolean
 	return g == gui or not g:IsA("ScreenGui") or KEEP[g.Name] == true
-end
-
-local function readouts()
-	HudText.text(speedText, readoutText("SpeedText", speed))
-	HudText.text(fovText, readoutText("FovText", fov))
 end
 
 local function showOverlay(on: boolean)
@@ -430,7 +529,6 @@ local function rate(degrees: number): number
 	return math.rad(degrees) * fov / cfg("LookFov")
 end
 
-local leave: (boolean) -> ()
 -- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
 -- disc's panel, and another disc's panel opening turns it off
 local edge: EdgeSlot.Panel
@@ -458,7 +556,7 @@ local function frame(dt: number)
 	PhotoRules.hold(held, playerGui:GetChildren(), skip)
 end
 
-local function enter()
+enter = function()
 	local camera = workspace.CurrentCamera
 	local humanoid, root = bodyOf()
 	-- already on, or in a lift car (its disc dimmed, by design): nothing to start
@@ -474,7 +572,8 @@ local function enter()
 	local cf = camera.CFrame
 	local rx, ry = cf:ToEulerAnglesYXZ()
 	pos, yaw, pitch = cf.Position, ry, math.clamp(rx, -PITCH_MAX, PITCH_MAX)
-	fov = math.clamp(camera.FieldOfView, cfg("FovMin"), cfg("FovMax"))
+	-- the camera's own FieldOfView in whole degrees (the readout's width holds whole values), within range
+	fov = math.clamp(math.round(camera.FieldOfView), cfg("FovMin"), cfg("FovMax"))
 	speed = cfg("Speed")
 	camera.CameraType = Enum.CameraType.Scriptable
 	cameraWatch = camera:GetPropertyChangedSignal("CameraType"):Connect(function()
@@ -496,8 +595,11 @@ local function enter()
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	player:SetAttribute(ATTRIBUTE, true)
 	-- the overlay
+	-- a keyboard reads the keys' hint under the controls; a touch screen without one reads the touch hint, and any
+	-- touch screen has UP and DOWN
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	HudText.text(hint, if touch then cfg("TouchHint") else cfg("KeysHint"))
+	keysHint.Visible, topRule.Visible = not touch, not touch
+	touchHint.Visible = touch
 	flyPad.Visible = UserInputService.TouchEnabled
 	readouts()
 	place()
@@ -506,7 +608,6 @@ local function enter()
 	edge.open()
 end
 
--- photo mode off; restoreCamera false leaves the camera to the script that took it
 leave = function(restoreCamera: boolean)
 	if not active then
 		return
@@ -566,31 +667,9 @@ end
 
 -- ---------------------------------------------------------------- input
 -- Every input connection is script-lifetime: its GUI (ResetOnSpawn off) and UserInputService last the whole session.
-disc.Activated:Connect(enter)
-exitKey.button.Activated:Connect(function()
-	leave(true)
-end)
-local function stepper(k: Key, by: () -> ())
-	k.button.Activated:Connect(function()
-		by()
-		readouts()
-	end)
-end
-stepper(speedDown, function()
-	speed = PhotoRules.step(speed, -cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
-end)
-stepper(speedUp, function()
-	speed = PhotoRules.step(speed, cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
-end)
-stepper(fovDown, function()
-	fov = PhotoRules.step(fov, -cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
-end)
-stepper(fovUp, function()
-	fov = PhotoRules.step(fov, cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
-end)
 -- UP and DOWN fly while a touch (or the mouse) holds them, lit meanwhile
 for _, entry in { { k = upKey, d = 1 }, { k = downKey, d = -1 } } do
-	entry.k.button.InputBegan:Connect(function(input: InputObject)
+	entry.k.root.InputBegan:Connect(function(input: InputObject)
 		local t = input.UserInputType
 		if active and (t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1) then
 			flying[input] = entry.d

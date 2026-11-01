@@ -69,6 +69,16 @@ test("reduce motion: at rest it holds still", function()
 	end
 end)
 
+test("hoverable: only while available, visible and in the game", function()
+	eq(EdgeDiscRules.hoverable(State.Rest, true, true), true, "shown at rest")
+	eq(EdgeDiscRules.hoverable(State.Lit, true, true), true, "shown lit")
+	eq(EdgeDiscRules.hoverable(State.Rest, false, true), false, "hidden at rest")
+	eq(EdgeDiscRules.hoverable(State.Lit, false, true), false, "hidden lit")
+	eq(EdgeDiscRules.hoverable(State.Rest, true, false), false, "removed at rest")
+	eq(EdgeDiscRules.hoverable(State.Lit, true, false), false, "removed lit")
+	eq(EdgeDiscRules.hoverable(State.Unavailable, true, true), false, "unavailable")
+end)
+
 test("unavailable: dimmed ring and icon, still, no hover", function()
 	for _, motion in MOTIONS do
 		for _, hovered in { false, true } do

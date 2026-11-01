@@ -35,7 +35,7 @@ local LIFT_NAMES = "LiftNames"
 folder:WaitForChild(LIFT_NAMES) -- each sibling module is waited for (it may replicate after this script), then required
 local N = require("./LiftNames")
 local M = N.Module
-for _, name in { M.Gui, M.Rumble, M.Read, M.World, M.Doors, M.Displays, M.Hud, M.Ride, M.Prompts, M.Load } do
+for _, name in { M.Gui, M.Rumble, M.Read, M.World, M.Doors, M.Displays, M.Hud, M.HudLayout, M.Ride, M.Prompts, M.Load } do
 	folder:WaitForChild(name)
 end
 local LiftWorld = require("./LiftWorld")

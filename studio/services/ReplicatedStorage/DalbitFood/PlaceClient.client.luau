@@ -3,8 +3,8 @@
 -- panel 12). Reads the Folder the server's Setting keeps under the local Player while their place holds
 -- (Kit.Food.Place.DineFolder: Table, Key, Seat, Away, the ObjectValue Place and the numbered Seats with their mats;
 -- Setting's header). The in-world parts (the label, the note, the lit place, the way-back disc and its caption) are in
--- the house sign type (PlaceWorldText, brief 36 answer 3); the switch card is screen UI (PlaceCard). The words are
--- PlaceWords'.
+-- the house sign type (HudText's world face, HudText.Face.World: brief 36 answer 3); the switch card is screen UI
+-- (PlaceCard, with the shared chips). The words are PlaceWords'.
 --   the first-sit label: on taking a place, a black-glass label in a brass hairline frame, cool-white type, one row
 --     "TABLE 12 | SEAT 3" (PlaceWords.label), LabelLift over the near edge of the place's mat, facing the camera, at
 --     least LabelWidth studs wide (wider for a longer text), the card's padding round its row, joined to the mat's edge
@@ -20,7 +20,8 @@
 --     TABLE 14, SEAT 2? where others sit, with KEEP TABLE 12, SEAT 3 (PlaceWords.seatCard, offerCard). SWITCH or JOIN
 --     asks the server to move the place there (Remotes.<Remote>, (SwitchAction, seat)); KEEP, or CardTimeout with no
 --     choice, leaves it and shows the note. Leaving the chair closes the card;
---   the switch note: the label reading YOUR PLACE IS TABLE 12, SEAT 3 (PlaceWords.note) over the chair's place (at
+--   the switch note: the label reading YOUR PLACE IS TABLE 12, SEAT 3 (PlaceWords.note), the shared pin glyph
+--     (HudIcons pin, IconSmall) before its words, over the chair's place (at
 --     another table, its OfferMat), as the place's line shows (the lit place); straight away in a chair where another
 --     diner's place is;
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
@@ -33,8 +34,8 @@
 --     Kit.Party.LedAttribute): every other one's MaxActivationDistance is 0 on this client, put back when it is theirs
 --     (the server refuses the press too). A tablet place's (the bars', Kit.Food.Table.TabletPlaceTag) is left to the
 --     server's seated rule.
--- The brass label glass is Kit.Display's world label (LabelGlassTransparency, LabelFrame, Hairline) once Kit has it,
--- else the panel glass with the FrameColor edge (warned once). The connections last as long as this script, except
+-- The brass label glass is Kit.Display's world label (Glass at LabelGlassTransparency, a LabelFrame hairline). The
+-- connections last as long as this script, except
 -- the Dine folder's and the character's, each dropped when a new one replaces it.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.PlaceClient. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/PlaceClient.client.luau in the project folder.
@@ -53,7 +54,9 @@ local NAMES = table.freeze({
 	AwayTimer = "AwayTimer",
 	PlaceWords = "PlaceWords",
 	PlaceCard = "PlaceCard",
-	PlaceWorldText = "PlaceWorldText",
+	HudChips = "HudChips",
+	HudNames = "HudNames",
+	HudIcons = "HudIcons",
 	PlayerGui = "PlayerGui",
 	Humanoid = "Humanoid",
 	SeatPart = "SeatPart",
@@ -72,7 +75,9 @@ type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRule
 type AwayTimerT = typeof(require(script.Parent.AwayTimer))
 type PlaceWordsT = typeof(require(script.Parent.PlaceWords))
 type PlaceCardT = typeof(require(script.Parent.PlaceCard))
-type PlaceWorldTextT = typeof(require(script.Parent.PlaceWorldText))
+type HudChipsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
+type HudNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
+type HudIconsT = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 local player = Players.LocalPlayer
 local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
 local playerFolder = ReplicatedStorage:WaitForChild(NAMES.PlayerFolder)
@@ -81,12 +86,14 @@ local SettingsRules = require(playerFolder:WaitForChild(NAMES.SettingsRules)) ::
 local AwayTimer = require(folder:WaitForChild(NAMES.AwayTimer)) :: AwayTimerT
 local PlaceWords = require(folder:WaitForChild(NAMES.PlaceWords)) :: PlaceWordsT
 local PlaceCard = require(folder:WaitForChild(NAMES.PlaceCard)) :: PlaceCardT
-local PlaceWorldText = require(folder:WaitForChild(NAMES.PlaceWorldText)) :: PlaceWorldTextT
+local HudChips = require(playerFolder:WaitForChild(NAMES.HudChips)) :: HudChipsT
+local HudNames = require(playerFolder:WaitForChild(NAMES.HudNames)) :: HudNamesT
+local HudIcons = require(playerFolder:WaitForChild(NAMES.HudIcons)) :: HudIconsT
 
 local P, T, E = Kit.Food.Place, Kit.Food.Table, Kit.Food.Eat
--- Kit.Display is read as published: its world label names (LabelGlassTransparency, LabelFrame, Hairline) are b5's
--- brief 36 additions, which this script tests for before it uses them
-local D: { [string]: any } = Kit.Display
+local D = Kit.Display
+-- the world face (HudText.Face.World), held as HudText's Face type: the typed require widens the frozen table's names
+local WORLD: "World" = HudText.Face.World :: "World"
 local remote = folder:WaitForChild(Kit.Food.Menu.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
 local playerGui = player:WaitForChild(NAMES.PlayerGui)
 local CENTRE = 0.5
@@ -104,26 +111,23 @@ local function pad(inst: Instance, x: number, y: number)
 		UDim.new(0, x), UDim.new(0, x), UDim.new(0, y), UDim.new(0, y)
 	p.Parent = inst
 end
--- the world label's black glass in its brass hairline frame: Kit.Display's world label once Kit has it
-local hasWorldLabel = type(D.LabelGlassTransparency) == "number"
-if not hasWorldLabel then
-	warn("PlaceClient: Kit.Display.LabelGlassTransparency is missing; the brass labels use the panel glass")
-end
+-- the world label's black glass in its brass hairline frame (Kit.Display's world label)
 local function brassGlass(inst: GuiObject)
-	if hasWorldLabel then
-		inst.BackgroundColor3 = D.Glass
-		inst.BackgroundTransparency = D.LabelGlassTransparency
-		inst.BorderSizePixel = 0
-		local edge = Instance.new("UIStroke")
-		edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		edge.Color = D.LabelFrame
-		edge.Thickness = D.Hairline
-		edge.Parent = inst
-		return
-	end
-	local edge = HudText.plate(inst :: Frame, HudText.PlateRole.Panel)
-	edge.Color = P.FrameColor
-	edge.Transparency = 0
+	inst.BackgroundColor3 = D.Glass
+	inst.BackgroundTransparency = D.LabelGlassTransparency
+	inst.BorderSizePixel = 0
+	local edge = Instance.new("UIStroke")
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Color = D.LabelFrame
+	edge.Thickness = D.Hairline
+	edge.Parent = inst
+end
+-- an in-world text filling `parent`, one row, centred unless told otherwise
+local function worldWords(parent: Instance, text: string, size: string, role: string, align: Enum.TextXAlignment?)
+	local words = HudText.new("TextLabel", parent, { text = text, size = size, role = role, face = WORLD }) :: TextLabel
+	words.Size = UDim2.fromScale(1, 1)
+	words.TextXAlignment = if align ~= nil then align else Enum.TextXAlignment.Center
+	return words
 end
 
 -- A world label: a BillboardGui on a client Attachment at `at`, `w` by `h` studs, holding a CanvasGroup of design px
@@ -257,8 +261,9 @@ local function fadeLabel(mine: Shown, canvas: CanvasGroup)
 		end)
 	end)
 end
--- the label `text` over the near edge of a mat (its centre and size); fades in, holds, fades out
-local function showLabelAt(mat: any, size: any, text: string)
+-- the label `text` over the near edge of a mat (its centre and size), with the pin glyph before it when `pin`; fades
+-- in, holds, fades out
+local function showLabelAt(mat: any, size: any, text: string, pin: boolean?)
 	dropLabel()
 	if typeof(mat) ~= "CFrame" or typeof(size) ~= "Vector3" then
 		warn("PlaceClient: no mat to show " .. text .. " over")
@@ -269,13 +274,32 @@ local function showLabelAt(mat: any, size: any, text: string)
 	-- LabelWidth wide, wider for a longer text so it is never squeezed
 	local studs = P.LabelHeight / D.ChipHeight -- studs per design px
 	local designH = D.ChipHeight + 2 * D.PanelPadding
-	local fitW = math.ceil((HudText.width(text, HudText.Size.Chip) + 2 * D.PanelPadding) / D.Unit) * D.Unit
+	local glyphW = if pin == true then D.IconSmall + D.RowGap else 0
+	local textW = HudText.width(text, HudText.Size.Chip, nil, WORLD)
+	local fitW = math.ceil((glyphW + textW + 2 * D.PanelPadding) / D.Unit) * D.Unit
 	local designW = math.max(P.LabelWidth / studs, fitW)
 	local canvas, board, anchor = worldLabel(at, designW * studs, designH * studs, designH, NAMES.Label)
 	brassGlass(canvas)
 	corner(canvas, UDim.new(0, D.CornerRadius))
 	pad(canvas, D.PanelPadding, D.PanelPadding)
-	PlaceWorldText.new(canvas, D, { text = text, px = D.ChipTextSize })
+	if pin == true then
+		-- the pin and the words as one row, centred in the label: the pin RowGap before the words
+		local row = Instance.new("Frame")
+		row.BackgroundTransparency = CLEAR
+		row.BorderSizePixel = 0
+		row.AnchorPoint = Vector2.new(CENTRE, CENTRE)
+		row.Position = UDim2.fromScale(CENTRE, CENTRE)
+		row.Size = UDim2.new(0, glyphW + textW, 1, 0)
+		row.Parent = canvas
+		local glyph = HudIcons.new(row, HudIcons.Name.pin, { size = HudNames.IconSize.S })
+		glyph.AnchorPoint = Vector2.new(0, CENTRE)
+		glyph.Position = UDim2.fromScale(0, CENTRE)
+		local words = worldWords(row, text, HudText.Size.Chip, HudText.Role.Primary, Enum.TextXAlignment.Left)
+		words.Position = UDim2.fromOffset(glyphW, 0)
+		words.Size = UDim2.new(1, -glyphW, 1, 0)
+	else
+		worldWords(canvas, text, HudText.Size.Chip, HudText.Role.Primary)
+	end
 	canvas.GroupTransparency = CLEAR
 	local link = linkPart(mat, size, at.Y - designH * studs * CENTRE)
 	local mine: Shown = { board = board, anchor = anchor, link = link }
@@ -284,9 +308,9 @@ local function showLabelAt(mat: any, size: any, text: string)
 end
 
 -- the label over the mat of `entry`'s seat (a seat of the place's table)
-local function showLabel(entry: ObjectValue?, text: string)
+local function showLabel(entry: ObjectValue?, text: string, pin: boolean?)
 	local mat, size = matOf(entry)
-	showLabelAt(mat, size, text)
+	showLabelAt(mat, size, text, pin)
 end
 
 -- ---------------------------------------------------------------- the lit place
@@ -392,11 +416,12 @@ end
 local function caption(above: Vector3)
 	local studs = P.DiscSize / D.ButtonSize -- studs per design px of the disc
 	local designH = D.LabelHeight
-	local designW = math.ceil((HudText.width(P.WayBackText, HudText.Size.Label) + 2 * D.RowGap) / D.Unit) * D.Unit
+	local textW = HudText.width(P.WayBackText, HudText.Size.Label, nil, WORLD)
+	local designW = math.ceil((textW + 2 * D.RowGap) / D.Unit) * D.Unit
 	local drop = P.DiscSize * CENTRE + (D.RowGap + designH * CENTRE) * studs
 	local at = above - Vector3.new(0, drop, 0)
 	local canvas, board, anchor = worldLabel(at, designW * studs, designH * studs, designH, NAMES.Caption)
-	PlaceWorldText.new(canvas, D, { text = P.WayBackText, px = D.LabelTextSize, role = PlaceWorldText.ROLE.Secondary })
+	worldWords(canvas, P.WayBackText, HudText.Size.Label, HudText.Role.Secondary)
 	table.insert(disc, { board = board, anchor = anchor })
 end
 
@@ -412,7 +437,7 @@ local function drawDisc()
 	local canvas, board, anchor = worldLabel(above, P.DiscSize, P.DiscSize, D.ButtonSize, NAMES.Disc)
 	brassGlass(canvas)
 	corner(canvas, UDim.new(CENTRE, 0))
-	PlaceWorldText.new(canvas, D, { text = tostring(n), px = D.ChipTextSize })
+	worldWords(canvas, tostring(n), HudText.Size.Chip, HudText.Role.Primary)
 	table.insert(disc, { board = board, anchor = anchor })
 	caption(above)
 	awayTimer.start(above, n, d)
@@ -443,9 +468,9 @@ local function keepNote(chair: Instance)
 	end
 	local entry = entryOf(chair)
 	if entry ~= nil then
-		showLabel(entry, words)
+		showLabel(entry, words, true)
 	elseif chair == offerSeat() then
-		showLabelAt(attr(P.OfferMatAttribute), attr(P.OfferMatSizeAttribute), words)
+		showLabelAt(attr(P.OfferMatAttribute), attr(P.OfferMatSizeAttribute), words, true)
 	end
 	glow()
 end
@@ -466,7 +491,7 @@ end
 card = PlaceCard.new(playerGui, Kit, {
 	HudText = HudText,
 	SettingsRules = SettingsRules,
-	choice = PlaceCard.standIn(HudText, D),
+	choice = PlaceCard.chips(HudChips, HudNames),
 	onYes = yes,
 	onKeep = keep,
 })

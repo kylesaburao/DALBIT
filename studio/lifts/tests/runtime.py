@@ -64,7 +64,7 @@ def main():
                          "ServiceLift", "LiftRules", "LiftTypes")}
     paths.update({name: "studio/lifts/client/" + name + ".luau"
                   for name in ("LiftGui", "LiftNames", "Rumble", "LiftRead", "LiftWorld", "LiftDoors", "LiftDisplays",
-                               "LiftHud", "LiftRide", "LiftPrompts", "LiftLoad")})
+                               "LiftHud", "LiftHudLayout", "LiftRide", "LiftPrompts", "LiftLoad")})
     for name in ("Scope", "Limiter", "SayOnce"):
         paths[name] = "studio/services/ReplicatedStorage/DalbitShared/" + name + ".luau"
     paths["LiftClient"] = "studio/lifts/client/LiftClient.client.luau"
