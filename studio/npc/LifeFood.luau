@@ -19,8 +19,9 @@
 --   Food.deliver(tray, now, warm), Food.kitchenStep(now) -- the pass's trays to the food runtime (FoodBus.Delivered:
 --                                 -- carried = true for a ticket a server set down on its trays, nothing when none was
 --                                 -- laid, as before for one with no trays; TrayCarry.finish); the kitchen's step
---                                 -- (Kitchen.update, a warm party's meal laid, the service car's rack with the
---                                 -- tickets' visible trays, TrayCarry's sets)
+--                                 -- (Kitchen.update, S.ticketGroup kept to the kitchen's tickets (TicketGroups), a
+--                                 -- warm party's meal laid, the service car's rack with the tickets' visible trays,
+--                                 -- TrayCarry's sets)
 --   Food.resetTrays()             -- a new Building (its ticket ids start again) or the house going: every server's
 --                                 -- hand emptied, every set on the service car's rack released from it
 --                                 -- (ServiceLift.release) and every set destroyed (TrayCarry.reset), the car's loads
@@ -44,6 +45,7 @@ local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
 local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
+local TicketGroups = require("./TicketGroups")
 
 local Kit, Machine, Service, Staff, NpcBody, HouseRules, Kitchen, FoodBus, StaffBus =
 	D.Kit, D.Machine, D.Service, D.Staff, D.NpcBody, D.HouseRules, D.Kitchen, D.FoodBus, D.StaffBus
@@ -338,6 +340,8 @@ function Food.kitchenStep(now: number)
 	for _, tray in delivered do
 		Food.deliver(tray, now, false)
 	end
+	-- a player's ticket that left the kitchen undelivered (Kitchen.drop: the meal closed) takes its seat group with it
+	TicketGroups.prune(S.ticketGroup, S.kitchen.tickets)
 	-- a warm-started party part-way through its stay has its meal on the table already (Kitchen.served), laid once
 	-- the food runtime is up to place it
 	if FoodBus.keyOf then
