@@ -4,18 +4,19 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-01, closing up at the user's word ("Start closing up").
+**Last updated:** 2026-11-01, unattended session started (serves connected, six builders running).
 
 ## Live state (2026-11-01): read this first
 
-- **Closed up (all six final reports in, nothing running):** the user asked to close up. Each builder was told to start nothing new, let running helpers
-  finish, commit and push, update `docs/builders/<name>.md`, send a final report and stop. A new director restarts
-  each builder from its file; each file is the area's state.
-- **Rojo is stopped (the user, 2026-11-01: "stop all shells"):** all six serves and both auto-pull loops (the
-  current one and an orphan from the earlier session) are stopped, so every place has lost Rojo. Checkouts as left:
-  main → MOONLIGHT (34872), TestPlace `../k-bbq-roblox-testplace` at 93d34d87 (34874), TestPlace2 fcfd84dd (34873),
-  TestPlace3 21e9d27e (34875), TestPlace4 13c19c35 (34876), TestPlace5 fb7930b3 (34877). A new director starts the
-  serves and the auto-pull (`docs/ops/rojo.md`), then asks the user to reconnect (AskUserQuestion, and wait).
+- **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
+  are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
+- **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
+  `../k-bbq-roblox-testplace` at 93d34d87, 34873 TestPlace2 fcfd84dd, 34875 TestPlace3 21e9d27e, 34876 TestPlace4
+  13c19c35, 34877 TestPlace5 fb7930b3; plus the main auto-pull. Each test checkout serves its untracked
+  `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
+- **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
+  `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
+- **Held for the user:** none yet.
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
   (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
   setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
