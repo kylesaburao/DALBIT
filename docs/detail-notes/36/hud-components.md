@@ -66,7 +66,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   (JOIN and NOT NOW, SWITCH and KEEP).
 - `HudChips.pill(parent, opts) -> Pill`: `text`, `size` (PillSize), `icon?`, `keep?` (HudText.Keep). Glass 85%,
   ring at rest. `HudChips.show(pill, shown, tween?)`, `HudChips.text(pill, text)`.
-- `HudChips.tag(parent, text) -> Tag`: 20 px, 1 px ring 40%, 12 px text 55%.
+- `HudChips.tag(parent, text, opts?) -> Tag` (`opts.keep?`, a HudText.Keep reason, as a pill's, for a tag holding a player's name): 20 px, 1 px ring 40%, 12 px text 55%.
 - `HudChips.key(parent, key, opts?) -> Key`: a key cap, 28 px minimum, radius 6, ring 50%, 12 px text; `strong?`
   for over a busy scene. Real keys only (E, Q, WASD); gestures are words.
 
