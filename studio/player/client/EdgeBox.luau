@@ -8,6 +8,8 @@
 -- (its AbsolutePosition to AbsolutePosition + AbsoluteSize), set locally by the panel's client and never by the server,
 -- while the frame is Visible, again whenever its AbsolutePosition or AbsoluteSize changes, and cleared (nil) when the
 -- frame hides. Each panel writes only its own attribute, so one opening as another closes never clears the other's.
+-- A panel shows its frame inside its EdgeSlot.panel apply callback, which runs before EdgeSlot names it in the
+-- EdgeOpenAttribute, so its box is there when a reader looks for it.
 -- A reader takes the box of the panel the EdgeOpenAttribute names (EdgeBox.read), relative to its own GUI's
 -- AbsolutePosition, so each side's IgnoreGuiInset doesn't matter. A panel opts in with one call where its client makes
 -- the panel, keeping the connections it returns for the panel's lifetime:
