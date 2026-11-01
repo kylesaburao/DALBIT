@@ -8,7 +8,11 @@
 --   replaced):
 --     OpenMenu (server to client): the table's key, its place (hooks.placeOf) and its title row (hooks.whereOf: { name,
 --       seat? } at a tablet place, nil at a grill), or nil to close the panel (the player stood up or walked away).
---     Order (client to server): the table's key and a basket { [itemKey] = count }; a refill item in it refills the dishes.
+--     Order (client to server): the table's key, a basket { [itemKey] = count } and the client's number for it (seq, a
+--       whole number); a refill item in it refills the dishes. The server answers each order on Order itself (server to
+--       client): the seq it came with and whether it was taken (hooks.onOrder returned true: the kitchen made its
+--       ticket) or refused, so the panel keeps the basket until then and puts a refused one back. A seq that is not a whole number gets no answer; it is only
+--       ever echoed.
 --     Check (client to server): the table's key.
 --     Orders (server to client): the table's key, its open orders, a list of { id, items { [itemKey] = count },
 --       state "Sent" | "Cooking" | "ChefPlate" | "OnItsWay", step (one of Kit.Food.Menu.Steps: the word the line shows
@@ -107,7 +111,7 @@ export type Hooks = {
 	mayOrderAt: (player: Player, tableKey: string) -> boolean,
 	mayCheckAt: (player: Player, tableKey: string) -> boolean,
 	placeOf: (tableKey: string) -> string,
-	onOrder: (player: Player, tableKey: string, basket: { [string]: number }) -> (),
+	onOrder: (player: Player, tableKey: string, basket: { [string]: number }) -> boolean,
 	onCheck: (player: Player, tableKey: string) -> (),
 	onGift: (player: Player, toKey: string, itemKey: string) -> (boolean, string?),
 	onOpen: (player: Player, tableKey: string) -> (),
@@ -131,8 +135,11 @@ hooks = {
 	placeOf = function(_tableKey: string): string
 		return V.DefaultPlace
 	end,
-	-- A clean order: `basket` ({ [itemKey] = count }) from `player` at `tableKey`. The kitchen makes its ticket.
-	onOrder = function(_player: Player, _tableKey: string, _basket: { [string]: number }) end,
+	-- A clean order: `basket` ({ [itemKey] = count }) from `player` at `tableKey`. The kitchen makes its ticket; true when
+	-- it did (the panel's answer: taken), false when the order went nowhere (refused: the panel puts the basket back).
+	onOrder = function(_player: Player, _tableKey: string, _basket: { [string]: number }): boolean
+		return false
+	end,
 	-- A request for the check at `tableKey`.
 	onCheck = function(_player: Player, _tableKey: string) end,
 	-- A clean gift: one `itemKey` from `player` to the table `toKey`; true, or false and why (the panel shows it).
@@ -240,18 +247,27 @@ local function refuse(player: Player, kind: string, reason: string)
 	hooks.onRefused(player, kind, reason)
 end
 
-order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
+-- the answer to an order sent with `seq` (echoed only when it is a whole number): taken or refused
+local function answer(player: Player, seq: any, taken: boolean)
+	if type(seq) == "number" and seq % 1 == 0 then
+		order:FireClient(player, seq, taken)
+	end
+end
+
+order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any, seq: any)
 	local key, why = admit(player, KIND.Order, tableKey, hooks.mayOrderAt)
 	if key == nil then
 		refuse(player, KIND.Order, why or REASON.BadKey)
+		answer(player, seq, false)
 		return
 	end
 	local clean, bad = rules.basket(basket, hooks.placeOf(key), attributesOf(player), hooks.openOf(player, key))
 	if clean == nil then
 		refuse(player, KIND.Order, bad or REASON.Empty)
+		answer(player, seq, false)
 		return
 	end
-	hooks.onOrder(player, key, clean)
+	answer(player, seq, hooks.onOrder(player, key, clean) == true)
 end)
 check.OnServerEvent:Connect(function(player: Player, tableKey: any)
 	local key, why = admit(player, KIND.Check, tableKey, hooks.mayCheckAt)
