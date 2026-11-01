@@ -17,6 +17,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 - Never block. Long suites and gates run in the background with a log and a Monitor that ends itself on DONE or the process's exit (never a bare `tail -f`). No inline `sleep` and no `pgrep` loops. In Studio, no long `task.wait` inside `execute_luau`: record over time and read back with short calls.
 
 **Code quality** (`docs/ops/rules.md` "Code quality")
+- **Code changes run on an `implementer` subagent** (`subagent_type: "implementer"`, `.claude/agents/implementer.md`), one per sub-task, briefed with scope, worktree, branch, owned files and contract. It enforces these rules and the gate.
 - No magic strings: names come from a constant table.
 - `--!strict` with typed APIs in new modules.
 - Small composed modules, pure logic apart from runtime glue.
