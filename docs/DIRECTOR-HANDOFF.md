@@ -246,6 +246,9 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
   Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
   only after a builder's original-scope work is in, or while it is blocked.
+- **Stash (2026-11-01):** a b2 implementer's `git stash pop` briefly applied the shared `stash@{0}` ("On
+  b6-cq-templates: c5-work", an old b6 entry); it conflicted, was restored, and the entry is intact. BUILDER.md now
+  forbids `git stash` in worktrees.
 - **Lift-call bug found 2026-11-01 (b4, MOONLIGHT):** Landing_151 East Prompt_Down failed 4 times with every car idle,
   then worked. Cause (b4): arriving NPC parties reserve idle cars for up to about 2 minutes and a player's call skips
   reserved cars. The user (2026-11-01): "Players always win": a player's call takes a car NPCs hold if none is free;
