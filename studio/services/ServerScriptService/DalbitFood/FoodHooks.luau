@@ -9,15 +9,16 @@
 -- table; its delivered items carry GiftFrom and GiftName, and GiftEvent fires with the table's seated players.
 --
 --   FoodHooks.new(m, world, st, lay, meals, tablets) -> FoodHooks   m: { Kit, Tables, Setting, FoodRules, MenuServer,
---       FoodBus, TableItems }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals: FoodMeals'; tablets:
+--       FoodBus }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals: FoodMeals'; tablets:
 --       FoodTablets'
 --   install()                   sets MenuServer.hooks: mayOrderAt, mayCheckAt, onOrder, placeOf, whereOf, openOf,
 --       onOpen, onCheck, onGift
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
 --       at player priority, each gift its own ticket owner (FoodNames.GIFT)
---   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay), a gift's marks and GiftEvent, the meal's
---       tally (FoodMeals.served)
--- Values: Kit.Food.Table, Kit.Food.Menu, Kit.Food.Detail.Attr.
+--   onDelivered(tray)           FoodBus.Delivered: the tray laid (FoodLay.lay, which marks a gift's entries), GiftEvent for
+--       a gift, the meal's tally (FoodMeals.served). A carried tray (tray.carried = true: Life's server set it down
+--       through FoodBus.setDown, FoodTray's, which laid it) lays nothing more; its GiftEvent and tally still run
+-- Values: Kit.Food.Table, Kit.Food.Menu.
 local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
 	"./FoodNames"
 ))
@@ -44,9 +45,9 @@ export type FoodHooks = {
 local FoodHooksModule = {}
 
 function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any, tablets: any): FoodHooks
-	local Kit, Tables, Setting, FoodRules, MenuServer, FoodBus, TableItems =
-		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus, m.TableItems
-	local T, A = Kit.Food.Table, Kit.Food.Detail.Attr
+	local Kit, Tables, Setting, FoodRules, MenuServer, FoodBus =
+		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus
+	local T = Kit.Food.Table
 	local seatOf, menuItems = world.seatOf, world.menuItems
 	local giftCount = 0 -- gifts sent: each its own ticket owner
 
@@ -172,15 +173,16 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 	end
 
 	local function onDelivered(tray: any)
-		local ok, laid = pcall(lay.lay, tray)
-		if not ok then
-			warn("FoodHooks: laying a tray at " .. tostring(tray.key) .. ": " .. tostring(laid))
+		local laidOk = true
+		if tray.carried ~= true then
+			local ok, err = pcall(lay.lay, tray)
+			if not ok then
+				laidOk = false
+				warn("FoodHooks: laying a tray at " .. tostring(tray.key) .. ": " .. tostring(err))
+			end
 		end
 		local payload = tray.payload
-		if ok and type(payload) == "table" and payload.giftFrom ~= nil then
-			for _, entry in laid do
-				TableItems.set(entry, { [A.GiftFrom] = payload.giftFrom, [A.GiftName] = payload.giftName })
-			end
+		if laidOk and type(payload) == "table" and payload.giftFrom ~= nil then
 			local itemKey = type(payload.basket) == "table" and next(payload.basket)
 			world.giftEvent:Fire(payload.giftFrom, tray.key, itemKey, world.seatedPlayers(tray.key))
 		end
