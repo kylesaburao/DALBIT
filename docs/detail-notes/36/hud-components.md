@@ -54,8 +54,11 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudChips.chip(parent, opts) -> Chip`: opts `text?`, `icon?` (HudIcons name, `IconSize.S`), `kind` (ChipKind,
   default Chip), `state` (default Rest), `accent?`, `fill?` (true: the accent at 20% inside, b4's playing dance),
   `ink?` (true: an ink #121212 face instead of the 85% glass), `height?` (px, default ChipHeight; photo's 48),
+  `maxWidth?` (px, Chip only: the chip fits its words up to maxWidth, then stays that wide and its label is cut short at the end; b1's invite picker, b2's GIFT chips),
   `size?` (the label's HudText.Size, default Chip; photo's Control), `key?` (a key cap after the label, RowGap apart:
-  photo's UP [E]), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn icon and cap (or nil).
+  photo's UP [E]), `face?` (the label's `HudText.Face`, default Hud; World for an in-world chip such as the tablet's MENU
+  button; the key cap and icon are unchanged), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn
+  icon and cap (or nil).
   Corners stay fully round. The cap's ring follows the chip's state (Rest its own key ring, Lit the lit ring or
   accent, Unavailable the disabled ring); its label stays Primary.
   - `HudChips.state(chip, state, tween?)`, `HudChips.text(chip, text)`, `HudChips.fill(chip, on)`.
@@ -64,7 +67,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   (JOIN and NOT NOW, SWITCH and KEEP).
 - `HudChips.pill(parent, opts) -> Pill`: `text`, `size` (PillSize), `icon?`, `keep?` (HudText.Keep). Glass 85%,
   ring at rest. `HudChips.show(pill, shown, tween?)`, `HudChips.text(pill, text)`.
-- `HudChips.tag(parent, text) -> Tag`: 20 px, 1 px ring 40%, 12 px text 55%.
+- `HudChips.tag(parent, text, opts?) -> Tag` (`opts.keep?`, a HudText.Keep reason, as a pill's, for a tag holding a player's name): 20 px, 1 px ring 40%, 12 px text 55%.
 - `HudChips.key(parent, key, opts?) -> Key`: a key cap, 28 px minimum, radius 6, ring 50%, 12 px text; `strong?`
   for over a busy scene. Real keys only (E, Q, WASD); gestures are words.
 
@@ -131,7 +134,9 @@ Style alone).
 
 ## HudText faces
 - `HudText.Face.Hud | World`: Hud (HudFont at HudFontWeight) for every screen text; World (LabelFont at
-  LabelFontWeight) for an in-world SurfaceGui's text. `HudText.new` takes `face?` (default Hud).
+  LabelFontWeight) for an in-world SurfaceGui's text. `HudText.new` takes `face?` (default Hud). Each name is typed as
+  its own singleton (`HudText.Face.World: "World"`), so callers pass it as a `HudText.Face` through the typed require
+  with no cast; `export type Face = "Hud" | "World"`.
 - `HudText.width(text, size, keep?, face?)`: the px width of a text as shown, for sizing a chip or a display's row.
 
 ## Kit.Display names the components read (b5's, settled)

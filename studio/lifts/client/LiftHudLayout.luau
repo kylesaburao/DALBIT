@@ -1,0 +1,204 @@
+--!strict
+-- The lift car HUD's layout (LiftHud draws it; brief 36 panel 14, docs/ui-spec/moonlight-hud/docs/panels/14-lift.md):
+-- pure Luau, plain numbers, so the offline test (studio/lifts/tests/hud.luau) measures it. Every size is in GUI units:
+-- px at Kit.Display.ReferenceHeight, which the HUD's UIScale (scale) turns into screen px.
+-- The panel, Kit.Lifts.Hud.Width wide (wider only when the small layout's columns need it), PanelPadding in from its
+-- edge, top to bottom: the title row TitleTextSize tall (the current floor, then SectionGap and the arrow's cell, or
+-- LOADING in the floor's place); SectionGap, a rule Hairline thick, SectionGap; the floor buttons, ChipHeight tall,
+-- RowGap apart, highest first, in FloorColumns columns (SmallColumns in the small layout) filling the content width;
+-- SectionGap, a rule, SectionGap; the door discs, ButtonSize across, SectionGap apart, centred.
+-- The arrow: LiftGui's triangle ArrowInk of Kit.Lifts.Hud.ArrowSize tall, resting at its cell's centre; while it glides
+-- a two-step trail follows it, TrailNear and TrailFar behind it at TrailNearStrength and TrailFarStrength (trail).
+-- API:
+--   LiftHudLayout.isSmall(usable, s) -> whether a usable height (px under the topbar's inset) takes the small layout
+--   LiftHudLayout.scale(viewH, d) -> the HUD's scale for a viewport viewH px tall
+--   LiftHudLayout.arrowHeight(s) -> the title arrow's triangle height
+--   LiftHudLayout.layout(small, floors, labelW, figureW, s, d) -> Layout
+--   LiftHudLayout.slot(l, k, d) -> (x, y, w, h): floor slot k's box in the floors' block (1 the highest)
+--   LiftHudLayout.place(viewH, usable, width, floors, labelW, figureW, s, d) -> Placement
+--   LiftHudLayout.trail(dir, s) -> { Step }: the arrow's copies, farthest first, the arrow itself last
+--   LiftHudLayout.label(key, en) -> a floor button's words: its number and its English name
+-- `s` is a Spec (Kit.Lifts.Hud's values and the Kit.Display values LiftGui.Look lacks, by those names); `d` is
+-- LiftGui.Look (Kit.Display's spacing system and arrow).
+-- Types: Spec, Layout, Placement, Step.
+-- ModuleScript at ReplicatedStorage.DalbitLifts.LiftHudLayout. Mirror of studio/lifts/client/LiftHudLayout.luau in the
+-- project folder.
+local LiftGui = require("./LiftGui")
+
+local LiftHudLayout = {}
+
+-- the screen edge the panel stands on (Kit.Lifts.Hud.Side's values)
+LiftHudLayout.Side = table.freeze({ Left = "Left", Right = "Right" })
+
+local LABEL_JOIN = " " -- between a floor's number and its English name on its button
+
+export type Spec = {
+	-- Kit.Lifts.Hud's
+	Width: number,
+	ArrowSize: number,
+	ArrowInk: number,
+	TrailNear: number,
+	TrailFar: number,
+	TrailNearStrength: number,
+	TrailFarStrength: number,
+	SmallBelow: number,
+	SmallColumns: number,
+	FloorColumns: number,
+	SmallBottom: number,
+	Side: string,
+	-- Kit.Display's
+	ButtonSize: number,
+	TitleTextSize: number,
+	Hairline: number,
+}
+
+export type Layout = {
+	columns: number, -- the floor buttons' columns
+	rows: number, -- their rows
+	cellW: number, -- a floor button's width (every one's); its height is ChipHeight
+	contentW: number, -- the content's width inside PanelPadding: the title, the rules, the floors, the door row
+	panelW: number,
+	panelH: number,
+	titleY: number, -- the title row's top (from the panel's top) ...
+	titleH: number, -- ... and its height
+	ruleTopY: number, -- the rule over the floors
+	floorsY: number, -- the floors' block's top ...
+	floorsH: number, -- ... and its height
+	ruleBottomY: number, -- the rule under the floors
+	doorsY: number, -- the door discs' top
+	disc: number, -- a door disc's diameter
+	discX: { number }, -- the door discs' lefts (door open, door close) from the content's left
+	arrowX: number, -- the arrow's cell's left from the content's left (the cell is titleH tall)
+	arrowW: number, -- the cell's width
+	arrowH: number, -- the triangle's height
+}
+
+export type Placement = {
+	scale: number,
+	small: boolean,
+	layout: Layout,
+	left: number, -- the panel's left and top, GUI units from the usable screen's top left
+	top: number,
+	screenW: number, -- the usable screen in GUI units
+	screenH: number,
+}
+
+-- one of the arrow's copies: its offset from the arrow's rest (GUI units, y down) and its strength (1 full ink, 0 none)
+export type Step = { offset: number, strength: number }
+
+function LiftHudLayout.isSmall(usable: number, s: Spec): boolean
+	return usable > 0 and usable < s.SmallBelow
+end
+
+-- its share of ReferenceHeight, within MinScale..MaxScale (the house HUDs' one scale)
+function LiftHudLayout.scale(viewH: number, d: LiftGui.Look): number
+	return math.clamp(viewH / d.ReferenceHeight, d.MinScale, d.MaxScale)
+end
+
+function LiftHudLayout.arrowHeight(s: Spec): number
+	return s.ArrowSize * s.ArrowInk
+end
+
+-- `w` rounded up to the spacing system's Unit
+local function onGrid(w: number, d: LiftGui.Look): number
+	return math.ceil(w / d.Unit - 1e-9) * d.Unit
+end
+
+-- The panel's layout for `floors` floors in the small or the desktop form: labelW the widest floor button's words at
+-- ChipTextSize, figureW the widest figure the title shows at TitleTextSize (both GUI units, measured by the client).
+function LiftHudLayout.layout(
+	small: boolean,
+	floors: number,
+	labelW: number,
+	figureW: number,
+	s: Spec,
+	d: LiftGui.Look
+): Layout
+	local columns = if small then s.SmallColumns else s.FloorColumns
+	local rows = math.ceil(floors / columns)
+	local pad, gap, section = d.PanelPadding, d.RowGap, d.SectionGap
+	local needW = onGrid(d.ChipPaddingX + labelW + d.ChipPaddingX, d)
+	local contentW = math.max(s.Width - 2 * pad, columns * needW + (columns - 1) * gap)
+	local cellW = (contentW - (columns - 1) * gap) / columns
+	local floorsH = rows * d.ChipHeight + (rows - 1) * gap
+	local titleH = s.TitleTextSize
+	local ruleTopY = pad + titleH + section
+	local floorsY = ruleTopY + s.Hairline + section
+	local ruleBottomY = floorsY + floorsH + section
+	local doorsY = ruleBottomY + s.Hairline + section
+	local disc = s.ButtonSize
+	local discLeft = (contentW - (2 * disc + section)) / 2
+	local arrowH = LiftHudLayout.arrowHeight(s)
+	local arrowW = math.max(s.ArrowSize, LiftGui.width(arrowH, d))
+	return {
+		columns = columns,
+		rows = rows,
+		cellW = cellW,
+		contentW = contentW,
+		panelW = contentW + 2 * pad,
+		panelH = doorsY + disc + pad,
+		titleY = pad,
+		titleH = titleH,
+		ruleTopY = ruleTopY,
+		floorsY = floorsY,
+		floorsH = floorsH,
+		ruleBottomY = ruleBottomY,
+		doorsY = doorsY,
+		disc = disc,
+		discX = { discLeft, discLeft + disc + section },
+		arrowX = math.min(figureW + section, contentW - arrowW),
+		arrowW = arrowW,
+		arrowH = arrowH,
+	}
+end
+
+-- Slot k's (1 is the highest floor) box in the floors' block, filled row by row: its left and top (GUI units from the
+-- block's top left) and its size.
+function LiftHudLayout.slot(l: Layout, k: number, d: LiftGui.Look): (number, number, number, number)
+	local row, col = (k - 1) // l.columns, (k - 1) % l.columns
+	return col * (l.cellW + d.RowGap), row * (d.ChipHeight + d.RowGap), l.cellW, d.ChipHeight
+end
+
+-- The panel on a screen: viewH the viewport's height (px; the scale), usable and width the ScreenGui's size under the
+-- topbar's inset (px). ScreenMargin in from its Side; centred in the height, or in the small layout its bottom
+-- SmallBottom of the height up; never nearer the top or the bottom than ScreenMargin (the top wins on a screen too
+-- short for both).
+function LiftHudLayout.place(
+	viewH: number,
+	usable: number,
+	width: number,
+	floors: number,
+	labelW: number,
+	figureW: number,
+	s: Spec,
+	d: LiftGui.Look
+): Placement
+	local k = LiftHudLayout.scale(viewH, d)
+	local small = LiftHudLayout.isSmall(usable, s)
+	local l = LiftHudLayout.layout(small, floors, labelW, figureW, s, d)
+	local screenW, screenH = width / k, usable / k
+	local left = if s.Side == LiftHudLayout.Side.Right then screenW - d.ScreenMargin - l.panelW else d.ScreenMargin
+	local top = if small then screenH * (1 - s.SmallBottom) - l.panelH else (screenH - l.panelH) / 2
+	top = math.max(d.ScreenMargin, math.min(top, screenH - d.ScreenMargin - l.panelH))
+	return { scale = k, small = small, layout = l, left = left, top = top, screenW = screenW, screenH = screenH }
+end
+
+-- The arrow pointing dir (1 up, -1 down) and its trail: the far copy, the near copy (behind it, against its
+-- direction), then the arrow itself at its rest; drawn in that order, so each nearer one lies over the farther.
+function LiftHudLayout.trail(dir: number, s: Spec): { Step }
+	local back = if dir < 0 then -1 else 1 -- behind an up arrow is down (y positive)
+	return {
+		{ offset = back * s.TrailFar, strength = s.TrailFarStrength },
+		{ offset = back * s.TrailNear, strength = s.TrailNearStrength },
+		{ offset = 0, strength = 1 },
+	}
+end
+
+function LiftHudLayout.label(key: string, en: string): string
+	if en == "" then
+		return key
+	end
+	return key .. LABEL_JOIN .. en
+end
+
+return table.freeze(LiftHudLayout)

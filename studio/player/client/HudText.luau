@@ -99,9 +99,10 @@ HudText.PlateRole = table.freeze({
 
 -- the faces: Hud (Kit.Display's HudFont, every screen text) and World (LabelFont, an in-world SurfaceGui's text)
 export type Face = "Hud" | "World"
+-- each name typed as its own singleton, so a caller passes HudText.Face.World as a Face with no cast
 HudText.Face = table.freeze({
-	Hud = "Hud" :: Face,
-	World = "World" :: Face,
+	Hud = "Hud" :: "Hud",
+	World = "World" :: "World",
 })
 
 -- HudText.new's options (all optional; see the header)
@@ -130,8 +131,8 @@ local function fontOf(family: string, weight: string): Font
 end
 
 local FACES: { [Face]: Font } = table.freeze({
-	[HudText.Face.Hud] = fontOf(HudLook.Name.HudFont, HudLook.Name.HudFontWeight),
-	[HudText.Face.World] = fontOf(HudLook.Name.LabelFont, HudLook.Name.LabelFontWeight),
+	[HudText.Face.Hud :: Face] = fontOf(HudLook.Name.HudFont, HudLook.Name.HudFontWeight),
+	[HudText.Face.World :: Face] = fontOf(HudLook.Name.LabelFont, HudLook.Name.LabelFontWeight),
 })
 local FACE = FACES[HudText.Face.Hud]
 -- the instance attributes holding its role, its keep reason and its size's name

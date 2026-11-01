@@ -14,6 +14,8 @@
 --     answer 14: a glow is a faint second ring, no blur) rises to RuleTransparency and back while the ring rises to
 --     HoverRingTransparency and back, on looping sine tweens (no per-frame callback); Still while the player's reduce
 --     motion (the LocalPlayer attribute Kit.House.ReduceMotion) is on, followed as it changes.
+-- The hover ends on MouseLeave, and also when root's Visible turns false or root leaves the DataModel (which fire no
+-- MouseLeave): the label hides and the ring goes back to its state's look.
 -- Sizes are px at ReferenceHeight. The caller places `root` (Position, AnchorPoint) and may size it in screen px
 -- (`root.Size` in offset px, as EdgeSlot.place gives: its diameter at the HUD scale): the disc's drawing follows
 -- root.Size.Y's offset over ButtonSize through its own UIScale, so a disc under a panel's UIScale keeps root at
@@ -175,23 +177,41 @@ local function face(root: TextButton, size: number, scope: Scope.Scope): (Frame,
 	return art, ring, glow
 end
 
--- the hover: the label and the ring, while a mouse is the last input
+-- whether the disc may be hovered now (EdgeDiscRules.hoverable)
+local function hoverable(disc: Disc): boolean
+	return EdgeDiscRules.hoverable(disc.state, disc.root.Visible, disc.root:IsDescendantOf(game))
+end
+
+-- the hover ends: the label hidden and the ring back to its state's look
+local function unhover(disc: Disc)
+	if disc.hovered then
+		disc.hovered = false
+		HudChips.show(disc.pill, false, fade())
+		apply(disc, fade())
+	end
+end
+
+-- the hover: the label and the ring, while a mouse is the last input; cleared when root is hidden or leaves the game,
+-- which fire no MouseLeave
 local function hover(disc: Disc)
 	local root = disc.root
 	disc.scope:add(root.MouseEnter:Connect(function()
-		if MOUSE[UserInputService:GetLastInputType()] == true and disc.state ~= State.Unavailable then
+		if MOUSE[UserInputService:GetLastInputType()] == true and hoverable(disc) then
 			disc.hovered = true
 			HudChips.show(disc.pill, true, fade())
 			apply(disc, fade())
 		end
 	end))
 	disc.scope:add(root.MouseLeave:Connect(function()
-		if disc.hovered then
-			disc.hovered = false
-			HudChips.show(disc.pill, false, fade())
-			apply(disc, fade())
-		end
+		unhover(disc)
 	end))
+	local function check()
+		if not hoverable(disc) then
+			unhover(disc)
+		end
+	end
+	disc.scope:add(root:GetPropertyChangedSignal("Visible"):Connect(check))
+	disc.scope:add(root.AncestryChanged:Connect(check))
 end
 
 -- reduce motion followed on the LocalPlayer
@@ -268,8 +288,8 @@ function EdgeDisc.state(disc: Disc, state: HudNames.State)
 	disc.root.Active = pressable
 	disc.root.Interactable = pressable
 	if not pressable and disc.hovered then
-		disc.hovered = false
-		HudChips.show(disc.pill, false, fade())
+		unhover(disc) -- re-applies the look too
+		return
 	end
 	apply(disc, fade())
 end

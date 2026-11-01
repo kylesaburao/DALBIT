@@ -3,29 +3,29 @@
 -- are made of, in the house look (Kit.Display through HudText) at Kit.MoonPanel's spacing. MoonHud makes one Look with
 -- new() and hands it to MoonPanel and to each tab's module.
 --   MoonLook.new(V, D) -> Look   V reads Kit.MoonPanel by name, D Kit.Display (each a Configuration's attributes)
---   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth (Kit.Display)
+--   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth and actionW (a
+--                                row action's width, RowActionWidth) (Kit.Display)
 --   look.round, look.cardCorner  a full round (the disc, chips and the toast's pill) and a card's CornerRadius
 --   look.corner(inst, radius), look.padAll(inst, px), look.padTwo(inst, px, across?), look.list(inst, gap, across?)
 --                                a UICorner, a UIPadding all round or at two sides, a UIListLayout
 --   look.place(inst, parent)     inst as parent's next row (its LayoutOrder from a counter per parent)
 --   look.box(parent, gap), look.row(parent, h), look.rule(parent)
---                                a frame across parent as tall as its rows; a row h tall; the SectionGap with an edge line
+--                                a frame across parent as tall as its rows; a row h tall; the SectionGap with a rule
+--                                (HudLines.rule) across its middle
 --   look.label(f, side, role, words, room?, keep?), look.line(parent, words, role, value), look.note(parent, role, words,
 --                                keep?)   a label across a row; a heading or fact with its value; a row of words alone
 --   look.chip(parent?, words, w, keep?), look.chipState(chip, ring, state), look.rightChip(f, words, w, state, x?)
 --                                the house's flush key; its state ("Lit", "Rest" or "Disabled"); one at a row's right end
 --   look.sections(b)             a tab's sections: the first, then an edge line before each next one
--- The seam: the spec's shared components the panel draws (brief 36; b3's HudChips, HudLines, HudIcons), one function
--- each, so the panel's modules never draw them themselves. Today each stands in with the house chips and labels:
---   look.action(b, f, a, w, onTap)
---                                a MoonRules.Action as a row action w wide at row f's right end (the row actions'
---                                one column): a button in its look (Lit, Rest, Unavailable: no tap), or Status as plain
---                                Secondary words centred in the column; onTap on a tap of an available button, held
---                                for tab box b (look.connect)
---   look.tag(parent, words)      a tag (GIFT FROM MINJI) as parent's next row, its words in their own case (a
---                                player's DisplayName among them)
---   look.highlight(parent)       the highlight row as parent's next row: a frame its rows go in, RowGap apart
---   look.warn(f, name)           the warn mark at row f's right end, `name` its name (SAVING OFF)
+-- The spec's shared components the panel draws (brief 36; b3's HudChips, HudLines, HudIcons), one function each:
+--   look.action(f, a, onTap)     a MoonRules.Action as a row action (HudChips RowAction, RowActionWidth) at row f's
+--                                right end, the row actions' one column: Lit, Rest or Unavailable (no tap), or Status as
+--                                plain Secondary words centred in the column; onTap on a tap (the chip's own
+--                                connection, ended with it)
+--   look.tag(parent, words)      a tag (HudChips.tag: GIFT FROM MINJI) as parent's next row
+--   look.highlight(parent)       the highlight row (HudLines.highlight, its side margin outside the text edge) as
+--                                parent's next row: the frame its rows go in, RowGap apart
+--   look.warn(f)                 the warn icon (HudIcons warn, IconSize M) at row f's right end
 --   look.connect(b, connection)  a row's connection, held for tab box b until look.clear(b)
 --   look.clear(b)                tab box b emptied: its rows destroyed, its connections disconnected, its counter reset
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
@@ -33,6 +33,10 @@
 -- Text roles and chip states are HudText's role and ring-role names.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonLook. Mirror of studio/player/client/MoonLook.luau in the project
 -- folder.
+local HudChips = require("./HudChips")
+local HudIcons = require("./HudIcons")
+local HudLines = require("./HudLines")
+local HudNames = require("./HudNames")
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
 local MoonRules = require("./MoonRules")
@@ -46,6 +50,7 @@ export type Look = {
 	labelH: number,
 	chipH: number,
 	ringWidth: number,
+	actionW: number,
 	round: UDim,
 	cardCorner: UDim,
 	corner: (inst: GuiObject, radius: UDim) -> (),
@@ -70,10 +75,10 @@ export type Look = {
 	chipState: (c: TextButton, ring: UIStroke, state: string) -> (),
 	rightChip: (f: Frame, words: string, w: number, state: string, x: number?) -> TextButton,
 	sections: (b: Frame) -> () -> Frame,
-	action: (b: Instance, f: Frame, a: MoonRules.Action, w: number, onTap: (() -> ())?) -> GuiObject,
+	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?) -> GuiObject,
 	tag: (parent: Instance, words: string) -> GuiObject,
 	highlight: (parent: Instance) -> Frame,
-	warn: (f: Frame, name: string) -> GuiObject,
+	warn: (f: Frame) -> GuiObject,
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
 	clear: (b: Frame) -> (),
 }
@@ -90,7 +95,7 @@ export type Draw = {
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 
 -- the frames and rows (Kit.MoonPanel's spacing)
-local function frames(look: Look, D: any)
+local function frames(look: Look)
 	function look.corner(inst: GuiObject, radius: UDim)
 		local c = Instance.new("UICorner")
 		c.CornerRadius = radius
@@ -149,13 +154,9 @@ local function frames(look: Look, D: any)
 	-- the SectionGap between two sections of `parent`, with an edge line across its middle (the STAFF panel's rule)
 	function look.rule(parent: Instance): Frame
 		local g = look.row(parent, look.sectionGap)
-		local r = Instance.new("Frame")
+		local r = HudLines.rule(nil)
 		r.AnchorPoint = Vector2.new(0, 0.5)
 		r.Position = UDim2.fromScale(0, 0.5)
-		r.Size = UDim2.new(1, 0, 0, look.ringWidth)
-		r.BackgroundColor3 = D.GlassEdge
-		r.BackgroundTransparency = D.GlassEdgeTransparency
-		r.BorderSizePixel = 0
 		r.Parent = g
 		return g
 	end
@@ -255,58 +256,62 @@ local function words(look: Look, D: any)
 	end
 end
 
--- the seam's stand-ins (see the header)
-local ROLE, RING, LOOK = HudText.Role, HudText.RingRole, MoonRules.Look
+-- the shared components (see the header)
+local ROLE, LOOK, STATE = HudText.Role, MoonRules.Look, HudNames.State
 local CENTRE = Enum.TextXAlignment.Center
+local RIGHT_MIDDLE = Vector2.new(1, 0.5)
 
--- a frame w wide at row f's right end, as tall as f
-local function rightEnd(inst: GuiObject, f: Frame, w: number)
-	inst.AnchorPoint = Vector2.new(1, 0.5)
+-- an Action's look as a chip's state
+local CHIP_STATE: { [string]: HudNames.State } = {
+	[LOOK.Lit] = STATE.Lit,
+	[LOOK.Rest] = STATE.Rest,
+	[LOOK.Unavailable] = STATE.Unavailable,
+}
+
+-- inst at row f's right end, centred down it
+local function rightEnd(inst: GuiObject, f: Frame)
+	inst.AnchorPoint = RIGHT_MIDDLE
 	inst.Position = UDim2.fromScale(1, 0.5)
-	inst.Size = UDim2.new(0, w, 1, 0)
 	inst.Parent = f
 end
 
-local function parts(look: Look, D: any)
-	function look.action(b: Instance, f: Frame, a: MoonRules.Action, w: number, onTap: (() -> ())?): GuiObject
-		if a.look == LOOK.Status then
+local function parts(look: Look)
+	function look.action(f: Frame, a: MoonRules.Action, onTap: (() -> ())?): GuiObject
+		local state: HudNames.State? = CHIP_STATE[a.look]
+		if state == nil then -- Status: words in the column, no button
 			local t = HudText.new("TextLabel", nil, { text = a.text, size = HudText.Size.Label, role = ROLE.Secondary })
 			t.TextXAlignment = CENTRE
-			rightEnd(t, f, w)
+			t.Size = UDim2.new(0, look.actionW, 1, 0)
+			rightEnd(t, f)
 			return t
 		end
-		local available = a.look ~= LOOK.Unavailable
-		local c = look.rightChip(
-			f,
-			a.text,
-			w,
-			if a.look == LOOK.Lit then RING.Lit elseif available then RING.Rest else RING.Disabled
+		local chip = HudChips.chip(
+			nil,
+			{ kind = HudNames.ChipKind.RowAction, text = a.text, state = state, onActivated = onTap }
 		)
-		if available and onTap ~= nil then
-			local tap: () -> () = onTap
-			look.connect(b, c.Activated:Connect(tap))
-		end
-		return c
+		rightEnd(chip.root, f)
+		return chip.root
 	end
 	function look.tag(parent: Instance, text: string): GuiObject
-		return look.note(parent, ROLE.Secondary, text, HudText.Keep.Typed)
+		local tag = HudChips.tag(nil, text)
+		look.place(tag.root, parent)
+		return tag.root
 	end
 	function look.highlight(parent: Instance): Frame
-		local f = look.box(parent, look.rowGap)
-		f.BackgroundColor3 = D.Button
-		f.BackgroundTransparency = D.ButtonTransparency
-		look.corner(f, look.cardCorner)
-		look.padAll(f, look.rowGap)
-		return f
+		-- a holder in parent's list, so the row's side margin (its Position) holds
+		local holder = Instance.new("Frame")
+		holder.BackgroundTransparency = 1
+		holder.Size = UDim2.fromScale(1, 0)
+		holder.AutomaticSize = Enum.AutomaticSize.Y
+		local row = HudLines.highlight(holder)
+		look.list(row, look.rowGap)
+		look.place(holder, parent)
+		return row
 	end
-	function look.warn(f: Frame, name: string): GuiObject
-		local t = HudText.new("TextLabel", nil, { text = name, size = HudText.Size.Label, role = ROLE.Secondary })
-		t.AutomaticSize = Enum.AutomaticSize.X
-		t.AnchorPoint = Vector2.new(1, 0.5)
-		t.Position = UDim2.fromScale(1, 0.5)
-		t.Size = UDim2.fromScale(0, 1)
-		t.Parent = f
-		return t
+	function look.warn(f: Frame): GuiObject
+		local icon = HudIcons.new(f, HudIcons.Name.warn, { size = HudNames.IconSize.M })
+		rightEnd(icon, f)
+		return icon
 	end
 end
 
@@ -318,12 +323,13 @@ function MoonLook.new(V: any, D: any): Look
 		labelH = V.LabelHeight,
 		chipH = V.ChipHeight,
 		ringWidth = D.RingWidth,
+		actionW = D.RowActionWidth,
 		round = UDim.new(0.5, 0),
 		cardCorner = UDim.new(0, V.CornerRadius),
 	} :: Look
-	frames(look, D)
+	frames(look)
 	words(look, D)
-	parts(look, D)
+	parts(look)
 	return look
 end
 
