@@ -1,11 +1,11 @@
 # Director start prompt: the same Rojo and MCP setup as the hand and HUD session
 
-Paste the block below into a new session. It only sets up the places; the work itself is
-`docs/DIRECTOR-HANDOFF.md` "Next session's scope", which needs no other prompt.
+Paste the block below into a new session. It sets up the places and points at the work; the work itself is
+`docs/DIRECTOR-HANDOFF.md` "Next session's scope" and the entries under it, which hold every answer and detail.
 
 ```text
 /moonlight-director Take the role. Set up the same Rojo and Roblox_Studio MCP as the hand and HUD session
-(2026-11-01), then do the handoff's "Next session's scope" and nothing else.
+(2026-11-01), then do docs/DIRECTOR-HANDOFF.md "Next session's scope" in its order and nothing else.
 
 Setup, in this order:
 1. Call list_roblox_studios and confirm these five instances by placeId:
@@ -15,10 +15,10 @@ Setup, in this order:
    - TestPlace3 115358272845375
    - TestPlace4 132261704591630
    Then ask me with AskUserQuestion whether these are the test places open this session (I may open fewer or more).
-2. For each test place I confirm, check its checkout is clean and an ancestor of origin/main
-   (git merge-base --is-ancestor HEAD origin/main); no serve is running, so move it with
-   git checkout -q --detach origin/main. Regenerate its testplace.project.json from default.project.json with
-   that place's placeId in servePlaceIds.
+2. Rojo is stopped everywhere. For each test place I confirm, check its checkout is clean and an ancestor of
+   origin/main (git merge-base --is-ancestor HEAD origin/main), move it with git checkout -q --detach origin/main,
+   and regenerate its testplace.project.json from default.project.json with that place's placeId in
+   servePlaceIds:
    - TestPlace:  ../k-bbq-roblox-testplace,  port 34874
    - TestPlace2: ../k-bbq-roblox-testplace2, port 34873
    - TestPlace3: ../k-bbq-roblox-testplace3, port 34875
@@ -33,9 +33,17 @@ Setup, in this order:
    off). Wait for my answer before any other step.
 
 Then start one builder per open test place (and at least one), owning the areas the scope needs
-(docs/builders/README.md), and carry out the scope in its order: the deferred Play checks and the look review,
-the bugs with the pick-up bug first, brief 37, then the photocards and the drone show. Then stop, update the
-handoff and report.
+(docs/builders/README.md; route by area, not by last session's builder names), and carry out the scope:
+1. The deferred Play checks, each on a fresh playtest subagent (brief 35's hand, every brief 36 HUD panel against
+   its spec screenshot, the drone wordmark and STOP), then one look-review round with captures for me.
+2. The bugs, the pick-up bug first: served food or drink can't be picked up; a drink that never empties; tipsy
+   never wears off; a server's tray flying around; a thrown glowstick starting purple; storm fog left after CYCLE;
+   photo mode's plate filling the screen; the staff MUSIC SKIP out of list order. Each handoff entry has my words,
+   the area, the captures in docs/bug-captures/ and my answers.
+3. Brief 37 (docs/prompts/37-food-tools.md): food and drinks as tools, the plate bug, tipsy audio, the tipsy
+   indicator, tipsy wearing off in 30 s.
+4. The living photocards and the bigger drone show (answers in the handoff).
+Then stop: update the handoff, report, and pause for compaction.
 
 Standing rules: no gate tampering, heavy runs once per merge candidate (BUILDER.md), no `:: any`, plain asset
 names, the name is always MOONLIGHT, no middle dot, never change HttpEnabled or load code over HTTP, no new
