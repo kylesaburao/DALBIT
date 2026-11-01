@@ -1,7 +1,7 @@
 --!strict
 -- ECLIPSE's LIGHTS cues (README "ECLIPSE LIGHTS", b4 features design item 1), on each client: shows the cue the server's
--- ClubLights publishes on ReplicatedStorage.ClubLife (ClubLightsNames.Attr: Kind, At, Until, and CONFETTI's own
--- ConfettiAt). It is the only runtime
+-- ClubLights publishes on ReplicatedStorage.ClubLife (ClubLightsNames.Attr: Kind, At, Until, and the own channels of
+-- CONFETTI, ConfettiAt, and FOG BLAST, FogAt). It is the only runtime
 -- writer of the rig's Cue attribute on the client (Build sets Music; ClubRig reads it each frame), and it writes it only
 -- while a LIGHTS cue runs, handing the rig back to Music when the cue ends. What each kind shows (ClubLightsRules
 -- decides when, on server time and the set's track time):
@@ -10,8 +10,10 @@
 --   STROBE BURST   Strobe for its span (ClubRig keeps the 3-a-second flash cap and reduce motion's steady glow);
 --   LASER SWEEP    the local player's ClubLightsNames.Player.Sweep true for 8 bars at the track's tempo: RaveRig then
 --                  runs at Rave at least with every laser group in unison (reduce motion keeps RaveRig's Normal);
---   FOG BLAST      each haze machine's nozzle emitter (ClubFixtures.machineOf) blows ClubLightsConfig.FogRate at
---                  FogSpeed for its span, then its own rate and speed again; a machine streaming in meanwhile joins;
+--   FOG BLAST      its own channel, beside the running cue: each haze machine's nozzle emitter
+--                  (ClubFixtures.machineOf) blows ClubLightsConfig.FogRate at FogSpeed for FogSeconds from the FogAt
+--                  (ClubLightsRules.fog; a client arriving mid-puff blows for what is left, a new FogAt starts it
+--                  again), then its own rate and speed again; a machine streaming in meanwhile joins; the cue goes on;
 --   CONFETTI       the confetti burst, once per new ConfettiAt within ClubLightsConfig.ConfettiWindow
 --                  (ClubLightsRules.confetti), through the hook below; the running cue goes on;
 --   AUTO           nothing: the cue is cleared and the show is the music's.
@@ -73,6 +75,7 @@ local show = { fog = false, sweep = false, cue = false, confetti = nil :: number
 local life: Instance? = nil
 local lifeConn: RBXScriptConnection? = nil
 local stepping: RBXScriptConnection? = nil
+local fogEnd: thread? = nil -- the puff's end, while FOG BLAST blows
 
 -- a haze machine's emitter blowing hard, its own rate and speed kept
 local function blow(e: ParticleEmitter)
@@ -195,9 +198,8 @@ local function burst()
 	end
 end
 
--- hands the rig back and goes idle
+-- hands the rig back and goes idle (a FOG BLAST puff, its own channel, blows on)
 local function stop()
-	fog(false)
 	sweep(false)
 	if show.cue then
 		cue(CUE.Music)
@@ -214,7 +216,6 @@ local function step()
 	local shown, kind = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
 	cue(shown)
 	sweep(kind == K.Sweep)
-	fog(kind == K.Fog)
 	if kind == nil then
 		stop()
 	end
@@ -246,6 +247,24 @@ local function readConfetti()
 	show.confetti = at
 end
 
+-- FOG BLAST's channel read again: the machines blow hard for what is left of the puff, then stop
+local function readFog()
+	local lf = life
+	local value = if lf ~= nil then lf:GetAttribute(A.FogAt) else nil
+	local left = Rules.fog(if type(value) == "number" then value else nil, workspace:GetServerTimeNow(), Config)
+	if fogEnd ~= nil then
+		task.cancel(fogEnd)
+		fogEnd = nil
+	end
+	fog(left ~= nil)
+	if left ~= nil then
+		fogEnd = task.delay(left, function()
+			fogEnd = nil
+			fog(false)
+		end)
+	end
+end
+
 -- ClubLife (made again when ClubLife.server restarts): its cue attributes followed
 local function hookLife(inst: Instance)
 	if inst.Name ~= ClubClientNames.Inst.ClubLife or inst == life then
@@ -260,10 +279,13 @@ local function hookLife(inst: Instance)
 			read()
 		elseif name == A.ConfettiAt then
 			readConfetti()
+		elseif name == A.FogAt then
+			readFog()
 		end
 	end)
 	read()
 	readConfetti()
+	readFog()
 end
 
 for _, d in building:GetDescendants() do
@@ -287,5 +309,10 @@ stopping = script.Destroying:Connect(function()
 	if lifeConn ~= nil then
 		lifeConn:Disconnect()
 	end
+	if fogEnd ~= nil then
+		task.cancel(fogEnd)
+		fogEnd = nil
+	end
 	stop()
+	fog(false)
 end)
