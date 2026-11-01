@@ -10370,12 +10370,20 @@ Kit.Food = {
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
 		-- the player's toast (the MOON toast, Kit.Profile.Client.Toast) when an order or a check is refused, an order
 		-- can't be delivered, or a move takes their orders along (FoodNotice): the words by reason (MenuRules.Reason,
-		-- MenuData.Reason, FoodNotice.REASON); a reason with none here shows Refused. TooSoon, Locked, PlayerFull and
-		-- TableFull are the panel's own words, set below the Kit.Food table
+		-- MenuData.Reason, FoodNotice.REASON), one for every reason an order or a check can be refused for; a reason with
+		-- none here shows Refused (the gift's, which the panel shows, and the menu's own checks never reach the toast).
+		-- TooSoon, Locked, PlayerFull and TableFull are the panel's own words, set below the Kit.Food table
 		Notice = {
 			Refused = "NOT SENT",
 			NotHere = "ONLY AT YOUR OWN TABLE",
 			WrongPlace = "NOT SERVED HERE",
+			UnknownItem = "NOT ON THE MENU",
+			BadKey = "NOT A TABLE",
+			NotATable = "ORDER NOT READ",
+			BadCount = "NOT A WHOLE COUNT",
+			Empty = "NOTHING IN THE ORDER",
+			TooManyLines = "TOO MANY DIFFERENT ITEMS",
+			TooMany = "TOO MANY IN ONE ORDER",
 			NoKitchen = "KITCHEN CLOSED",
 			NotServed = "NOBODY SERVES HERE NOW",
 			Followed = "YOUR DRINKS FOLLOW YOU",
