@@ -23,7 +23,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the names module's own name: the one name this script needs before it has the names
 local SOUND_NAMES = "SoundNames"
-local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: typeof(require(script.Parent.SoundNames))
+type SoundNamesT = typeof(require(script.Parent.SoundNames))
+local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: SoundNamesT
 local WetSteps = require("./WetSteps")
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync):WaitForChild(N.Inst.Footsteps)
