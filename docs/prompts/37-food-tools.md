@@ -1,8 +1,10 @@
 # Brief 37: food and drinks as tools, and the plate bug (next session)
 
-Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Owner:
-b2 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client); b1 for the servers' tidying (answer 29); b4
-for the dance hand-off (answer 22). Not started.
+Status: answered, for the NEXT director session (the user, 2026-11-01: "Document pivot for next session"). Areas
+(the next session's director routes them to whichever builders own these areas then): food and ordering
+(DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
+Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
+22). Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -81,7 +83,7 @@ plate."
     (answer 18); a tap on a hotbar slot switches or puts away.
 28. **Burnt pieces** become tools like any piece, eaten with a grimace reaction instead of the usual bite (an
     existing animation or expression; no upload); they can still go in the scrap dish.
-29. **Servers tidy:** NPC servers collect empty glasses and cups left on tables on their rounds (b1's Service);
+29. **Servers tidy:** NPC servers collect empty glasses and cups left on tables on their rounds (`studio/npc` Service);
     dropped items still clear after 2 minutes on their own.
 30. **No giving:** to share, a player drops a tool near someone, who picks it up; there's no give action.
 31. **A drop over any table** lands as a loose item (the E prompt, cleared after 2 minutes), never as that table's
