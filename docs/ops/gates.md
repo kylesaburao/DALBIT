@@ -33,19 +33,21 @@ writing its command in its header. It prints `PASS <name> (<last line>)` or
 and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
-(printed `KNOWN`, not failing the run) until its fix lands. A full run (no
-`--only`) first claims slots of one machine-wide lock, `/private/tmp/moonlight-full-suite.lock`
-(`studio/gates/machine_lock.py`): a budget of two slots per CPU core ("Increase machine
-gate lock to 2x cpu cores", the user, 2026-11-01), taken with `fcntl.flock`. A full run
-and the code-quality gate's analyze step (the sourcemap and the luau-lsp workers) each
-claim the gate's worker count (cores minus 2), so runs whose claims fit run at once and
-the next one queues. While its claim doesn't fit, a run prints
-`waiting for lock <path> (<need> slots needed, <free> of <budget> free; held by <holders>)`,
-each holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`
-when it starts. Slots are freed when the run exits, even if killed; the analyze step frees
-its slots as soon as analysis ends, and skips the lock when run as a suite under a full run
-that already holds it (`MOONLIGHT_LOCK_HELD`). `--only` runs never wait for it themselves.
-`--self-test-lock` checks the budget on a small temporary lock in seconds.
+(printed `KNOWN`, not failing the run) until its fix lands. Suites run in
+parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
+(`studio/gates/machine_lock.py`): CPU cores minus 2 slots ("What I intended was
+MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the user,
+2026-11-01), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
+its slots. One slot is one running heavy process: each suite process (full and `--only`
+runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
+processes. Suites that run a shell script or read a generated `.kitcheck` copy run one
+after another on one chain beside the parallel ones, and the `PASS`/`FAIL` lines print in
+suite order. When no slot is free a run prints
+`waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
+holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
+The gate run as a suite counts the slot its parent holds for it as its first worker
+(`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
+(holders, waiters, a killed holder) on a small temporary pool in seconds.
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 
