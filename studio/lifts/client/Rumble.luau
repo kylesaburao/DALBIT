@@ -1,3 +1,4 @@
+--!strict
 -- The lift ride's camera rumble (phase 5o; docs/detail-notes/5o/lifts.md): pure Luau, plain numbers, so LiftClient
 -- draws it and the offline tests (studio/lifts/tests/rumble.luau) drive it. Three parts over a ride of length d
 -- seconds, at t seconds since its start (the car's RideT0 on the server clock):
@@ -10,6 +11,23 @@
 -- PivotTo at the ride's end moves an unshaken camera. Values are Kit.Lifts.Rumble's (and RideFar), by those names.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.Rumble. Mirror of studio/lifts/client/Rumble.luau in the project folder.
 local Rumble = {}
+
+-- Kit.Lifts.Rumble's values and RideFar, by those names
+export type Params = {
+	JoltTime: number,
+	JoltCycles: number,
+	JoltMove: number,
+	JoltRoll: number,
+	RampIn: number,
+	RampOut: number,
+	RideFar: number,
+	RumbleFreq: number,
+	RumbleMove: number,
+	RumbleRoll: number,
+	SettleTime: number,
+	SettleMove: number,
+	SettleRoll: number,
+}
 
 -- 0 at u <= 0 rising smoothly to 1 at u >= 1, flat at both ends
 local function ease(u: number): number
@@ -24,7 +42,7 @@ end
 
 -- the camera's offset in its own frame at t seconds into a ride of d seconds: x right, y up (studs), and the roll about
 -- the view (radians)
-function Rumble.at(t: number, d: number, p): (number, number, number)
+function Rumble.at(t: number, d: number, p: Params): (number, number, number)
 	if t <= 0 or t >= d then
 		return 0, 0, 0
 	end
