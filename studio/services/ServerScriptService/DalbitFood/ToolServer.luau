@@ -23,8 +23,8 @@
 -- there (tools.reissue, waiting Kit.Food.Tools.ReissueWait). A leaving player's carried entries and Tools go
 -- (tools.forget, CarriedItems' folder).
 --
---   ToolServer.prepare(remotes, world, m) -> Prepared   m: { Kit, TableItems, Spots, Hand, MenuData, ToolNames, ToolRules,
---       Scope, DropRules } (the shared modules, found by the runtime and passed in)
+--   ToolServer.prepare(remotes, world, m) -> Prepared   m: { Kit, TableItems, Spots, Hand, Grill, MenuData, ToolNames,
+--       ToolRules, Scope, DropRules } (the shared modules, found by the runtime and passed in)
 --   ToolServer.connect(prepared, tools, hand, m) -> Server   m: { Kit, Hand, TableItems, Interact, ToolNames, Scope,
 --       notice? }
 --   server.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty's (answers 29, 81: tools.collectEmpty)
@@ -46,6 +46,7 @@ type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
 type InteractT = typeof(require(game.ReplicatedStorage.DalbitFood.Interact))
 type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
@@ -99,6 +100,7 @@ function ToolServer.prepare(
 		TableItems: TableItemsT,
 		Spots: SpotsT,
 		Hand: HandT,
+		Grill: GrillT,
 		MenuData: MenuDataT,
 		ToolNames: ToolNamesT,
 		ToolRules: ToolRulesT,
@@ -135,6 +137,7 @@ function ToolServer.prepare(
 	local hooks = ToolWorld.install(world, {
 		Kit = m.Kit,
 		Hand = m.Hand,
+		Grill = m.Grill,
 		MenuData = m.MenuData,
 		Scope = m.Scope,
 		ToolRules = m.ToolRules,

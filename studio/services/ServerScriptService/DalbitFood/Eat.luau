@@ -518,6 +518,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			TableItems = TableItems,
 			Spots = handModules.Spots,
 			Hand = handModules.Hand,
+			Grill = Grill,
 			MenuData = require(shared:WaitForChild(MODULE.MenuData)) :: MenuDataT,
 			ToolNames = toolModules.ToolNames,
 			ToolRules = toolModules.ToolRules,

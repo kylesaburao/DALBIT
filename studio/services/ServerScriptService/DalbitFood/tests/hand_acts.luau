@@ -34,6 +34,7 @@ end
 local A, R, I, U, K = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL, Spots.KIND
 local CFG = {
 	Reach = 10,
+	ToastRange = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3 },
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },

@@ -10820,8 +10820,8 @@ Kit.Food = {
 		-- Grill Class (Thin, Thick) does not give it
 		MeatClassAttribute = "MeatClass",
 		Piece = "Piece", -- the kind Interact gives a taken piece (a Grill-encoded Model off the grill): eaten like a dish
-		-- reach: studs from a diner's root to the item they pick or the glass they pour into, and from a standing toaster
-		-- to the glass holders who join: two table depths, across a table and along a six-top from a corner seat
+		-- reach: studs from a diner's root to the item they pick or the glass they pour into: two table depths, across a
+		-- table and along a six-top from a corner seat
 		Reach = Plan.TABLE_DEPTH * 2,
 		ClickRange = 100, -- studs a click's ray reaches from the camera: a camera zoomed out over a table still hits it;
 		                  -- the server holds the Reach
@@ -10889,6 +10889,8 @@ do
 	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
+-- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
+Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
 -- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
 -- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
@@ -11775,8 +11777,8 @@ Kit.Food.Tools = table.freeze({
 	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
 	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
 	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction; played at UsePriority,
-	-- above the hold pose. The bottle's swig and the toast's raise, with their LEFT-HANDED ones, are named for ToolAnim
-	-- but no press plays them: the toast plays its cue's gesture (FoodClient)
+	-- above the hold pose. The bottle's swig and the toast's raise have LEFT-HANDED ones; the swig is the server's (the
+	-- hand's Swig), and the raise plays at a house toast's cue on each player's own client (FoodClient, ToolAnim.raisesOwn)
 	UseAnims = table.freeze({
 		Bite = Kit.Food.Eat.Anims.bite,
 		Sip = Kit.Food.Eat.Anims.sip,

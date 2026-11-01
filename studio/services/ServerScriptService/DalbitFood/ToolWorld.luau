@@ -5,7 +5,9 @@
 -- Handle, so Roblox's own straight-arm tool pose never plays), CanBeDropped false (a drop is the Tools remote's Drop,
 -- ToolDrop's), ManualActivationOnly true (a bite is the Tools remote's Use, never the Tool's own click); its Name the item's key, its
 -- ToolTip the menu's name for it (MenuData, the hotbar's name pill); Kit.Food.Tools.ToolAttr's attributes (Id, Kind,
--- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; and its visible copy as a child Model named
+-- BitesLeft, BitesTotal, Fill, Empty, MealKey) for the hotbar; Kit.Food.Tools.BurntAttribute, true on a piece's Tool
+-- while its piece is burnt (Grill.state on the entry's Grill attributes, at each dress: answer 28's grimace on the
+-- client); and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked
 -- Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the hand where it is (EatHeldModel.gripModel), so
 -- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets; their
@@ -18,11 +20,11 @@
 -- folder still empty.
 --   ToolsResult (seq, ok, reason) on the Remotes ToolServer makes: a refusal the hotbar hears (HANDS FULL).
 --
---   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, MenuData, Scope, ToolRules, items (CarriedItems'), result (the
---       ToolsResult RemoteEvent) }
+--   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, Grill, MenuData, Scope, ToolRules, items (CarriedItems'),
+--       result (the ToolsResult RemoteEvent) }; world.pieceOf (EatHandWorld's) reads a piece entry's Grill attributes
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 -- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
--- HoldPriority), Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
+-- HoldPriority, BurntAttribute), Kit.Food.Grill, Kit.Food.Eat (HeldName, TablesFolder, WorkspaceFolder), Kit.Food.Detail.Attr.Fill, Kit.Npc.Anim,
 -- Kit.Food.Hand.LeftHandedAttr.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolWorld. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolWorld.luau.
@@ -34,6 +36,7 @@ local ToolStore = require("./ToolStore")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
 type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
@@ -42,6 +45,7 @@ type Carried = ToolStore.Carried
 export type Deps = {
 	Kit: KitT,
 	Hand: HandT,
+	Grill: GrillT,
 	MenuData: MenuDataT,
 	Scope: ScopeT,
 	ToolRules: ToolRulesT,
@@ -245,6 +249,19 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		end)
 	end
 
+	-- whether a carried piece is burnt (answer 28): its entry's Grill state now; any other kind is not
+	local function burnt(carried: Carried): boolean
+		if carried.kind ~= m.Hand.ITEM.Piece then
+			return false
+		end
+		local piece = world.pieceOf(carried.entry)
+		if piece == nil then
+			warnOnce("noPiece", "a piece's entry has no Grill attributes: its Tool is never burnt")
+			return false
+		end
+		return m.Grill.state(piece, world.now(), Kit.Food.Grill) == m.Grill.STATE.Burnt
+	end
+
 	-- the Tool's name, its look and its numbers for a carried item
 	local function dress(tool: Tool, carried: Carried): boolean
 		local entry = carried.entry
@@ -267,6 +284,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		tool:SetAttribute(N.Id, entry.Name)
 		tool:SetAttribute(N.Kind, carried.kind)
 		tool:SetAttribute(N.MealKey, carried.mealKey)
+		tool:SetAttribute(T.BurntAttribute, burnt(carried))
 		model.Parent = tool
 		return true
 	end
