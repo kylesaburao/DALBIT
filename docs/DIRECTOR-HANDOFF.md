@@ -65,7 +65,18 @@ user asks the director to stop, or before the session ends or compacts.
   photocard, similar to the 3d rendering in the menu and stores". The album's card (brief 36 panel 08) and the
   physical photocard show that celebrity's real look as a 3D render, the way the menu and shop cards show their item
   in a ViewportFrame (MenuCard, MenuCardModel); the look comes from the celebrity's looks (DalbitCeleb looks). This
-  replaces brief 36 answer 11's "cards keep their current art". Interview the user on the details before briefing.
+  replaces brief 36 answer 11's "cards keep their current art". The user: "the photocard itself should be
+  \"futuristic\", it renders the person as well". Interview answers (the user, 2026-11-01):
+  1. A 3D portrait inside each card's own design: every card keeps its style, its picture area shows the celebrity's
+     real 3D look; the drawn portraits go.
+  2. Head and shoulders, a classic idol photocard crop.
+  3. A signature still pose each (a finger heart, a chef's crossed arms, a DJ's hand on headphones), from existing
+     animations.
+  4. The front shows the person; the back keeps its design and signature.
+  5. Futuristic: a living glass card. A thin glass card whose face is a screen: the person moves gently in their pose
+     (a short idle loop), with a faint shimmer as the card tilts.
+  6. Each celebrity's design is kept as the screen's glowing frame and type around the living portrait.
+  7. The MOON album shows the same living card, moving the same way, turning when hovered like the shop cards.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
