@@ -25,8 +25,8 @@
 --   HudChips.pill(parent, opts) -> Pill: `text`, `size` (PillSize: Small PillSmallHeight with the label size and
 --     ChipPaddingX, Large ChipHeight with the chip size and PillLargePaddingX), `icon?`, `keep?` (a HudText.Keep
 --     reason). The glass face (Button at ButtonTransparency), the resting ring. HudChips.show(pill, shown, tween?).
---   HudChips.tag(parent, text) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
---     Secondary.
+--   HudChips.tag(parent, text, opts?) -> Tag: TagHeight tall, a Hairline ring at RingTransparency, the label size in
+--     Secondary. `opts.keep?` (a HudText.Keep reason, as a pill's) lets a tag holding a player's name keep its case.
 --   HudChips.key(parent, key, opts?) -> Key: a key cap at least KeyCapSize square, KeyCapRadius corners, a ring at
 --     KeyRingTransparency (`strong`: the Strong ring role, over a busy scene), the label size in Primary.
 --   HudChips.destroy(handle).
@@ -91,6 +91,8 @@ export type Pill = {
 }
 
 export type Tag = { root: Frame, label: TextLabel, ring: UIStroke }
+
+export type TagOptions = { keep: string? }
 
 export type KeyOptions = { strong: boolean? }
 
@@ -383,12 +385,13 @@ local function capsule(height: number, padX: number): Frame
 	return root
 end
 
-function HudChips.tag(parent: Instance?, text: string): Tag
+function HudChips.tag(parent: Instance?, text: string, opts: TagOptions?): Tag
 	local root = capsule(HudLook.number(N.TagHeight), HudLook.number(N.TagPaddingX))
 	HudLook.corner(root)
 	local ring =
 		HudLook.stroke(root, HudLook.color(N.Led), HudLook.number(N.RingTransparency), HudLook.number(N.Hairline))
-	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary })
+	local keep = if opts ~= nil then opts.keep else nil
+	local words = label(root, { text = text, size = HudText.Size.Label, role = HudText.Role.Secondary, keep = keep })
 	root.Parent = parent
 	return { root = root, label = words, ring = ring }
 end
