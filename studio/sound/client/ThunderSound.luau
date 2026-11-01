@@ -1,10 +1,10 @@
 --!strict
 -- Thunder after each lightning flash, on a client (brief 34 item 4; b5 note item 9, "Club stays sealed"). b5's storm
--- writes SkySync's FlashAt (the flash's server time) and FlashStrength (0..1) per flash; on each new FlashAt this
--- plays the thunder WeatherSoundRules.thunderDelay after the flash (a stronger flash is closer: sooner), unless its
--- time passed more than Config.Thunder.late ago (a late join hears no old thunder). It plays where the listener is
--- then (the character, else the camera): full in the portal, the Sky Garden, the street and the open air; muffled
--- through a low-pass inside the main floor; faint on the lower floor and in UMBRA; nothing in ECLIPSE
+-- writes SkySync's FlashAt (the flash's server time) and FlashStrength (0..1) per flash (SkyNames.Attr); on each new
+-- FlashAt this plays the thunder WeatherSoundRules.thunderDelay after the flash (a stronger flash is closer: sooner),
+-- unless its time passed more than Config.Thunder.late ago (a late join hears no old thunder). It plays where the
+-- listener is then (the character, else the camera): full in the portal, the Sky Garden, the street and the open air;
+-- muffled through a low-pass inside the main floor; faint on the lower floor and in UMBRA; nothing in ECLIPSE
 -- (WeatherSoundRules.thunder, Config.Thunder's places). Two takes, the close roll and the far one, each a local
 -- AudioPlayer in `folder` wired through one AudioFilter to the device output, not placed in the world. An asset not
 -- loaded after Config.Thunder.loadTimeout gives way to the fallback, warned. A FlashAt or FlashStrength that isn't a
@@ -12,13 +12,14 @@
 --   ThunderSound.start(deps) -> stop
 -- ModuleScript at ReplicatedStorage.DalbitSound.ThunderSound. Mirror of studio/sound/client/ThunderSound.luau in the
 -- project folder.
+local SkyNames = require("../DalbitSky/SkyNames")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
 local Rules = require("./WeatherSoundRules")
 local WeatherAudio = require("./WeatherAudio")
 
 local T = Config.Thunder
-local SKY = N.Sky
+local SKY = SkyNames.Attr
 -- the low-pass a muffled thunder goes through, as the club's music through its doors (Kit.Sound.Muffle's filter type)
 local FILTER = Enum.AudioFilterType.Lowpass24dB
 

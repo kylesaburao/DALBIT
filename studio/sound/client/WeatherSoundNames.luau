@@ -10,9 +10,8 @@
 --   Hum.<h>     the drone hum's points (the portal's two open ends, the Sky Garden's south and north guard lines)
 --   Reach.<r>   how far the thunder reaches a place: Full, Muffled, Faint or None
 --   Wet         the wet footstep group's key, beside SoundSync.Footsteps' groups
--- Names other systems own, held here until their owners publish them (each switch is one line):
---   Sky.<s>     the sky's (ServerScriptService.DalbitSky, b5): its client folder, SkySync, the RainLevel module and
---               b5's storm and drone attributes on SkySync. studio/sky/client/SkyNames.luau will own them.
+-- Names other systems own, held here until their owners publish them (each switch is one line); the sky's come from
+-- its own ReplicatedStorage.DalbitSky.SkyNames:
 --   Busker.<b>  b5's busker (studio/streets): the tag on the busker's root part and its boolean Playing attribute.
 --   Profile.<p> the profile system's client folder and its ProfileAreas module (the place helper reused here).
 --   Area.<a>    ProfileAreas' area names (the boxes it builds; Kit.Profile.VisitAreas lists them).
@@ -63,17 +62,6 @@ WeatherSoundNames.Reach = table.freeze({
 })
 
 WeatherSoundNames.Wet = "Wet"
-
--- the sky's names (SkyNames will own them)
-WeatherSoundNames.Sky = table.freeze({
-	Folder = "DalbitSky",
-	Sync = "SkySync",
-	RainLevel = "RainLevel",
-	FlashAt = "FlashAt", -- number: the server time of the latest lightning flash
-	FlashStrength = "FlashStrength", -- number 0..1: that flash's strength
-	DronesStart = "DronesStart", -- number: the server time a drone show starts
-	DronesEnd = "DronesEnd", -- number: the server time it ends
-})
 
 -- b5's busker (studio/streets owns them)
 WeatherSoundNames.Busker = table.freeze({
