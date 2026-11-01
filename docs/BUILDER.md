@@ -9,6 +9,7 @@ arrangement. Every brief points to it, and the brief's own rules add to it.
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **A builder is the director's subagent** (the user, 2026-10-31), started as `subagent_type: "builder"` (`.claude/agents/builder.md`). It reports to the director as `main` with `SendMessage` and in its final message each turn, spawns its own `implementer`, `playtest` and `general-purpose` helpers, and never talks to the user. Wherever this file says "session", read "builder subagent".
 - **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo; "Starting Rojo" (now "Connected, and reconnecting" in [`ops/rojo.md`](ops/rojo.md)) applies only to the director, and only to send `ROJO CONNECT NEEDED` when the plugin drops.
 - **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.

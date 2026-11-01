@@ -14,7 +14,7 @@ You coordinate; you never build. Read `docs/DIRECTOR.md`, then `docs/DIRECTOR-HA
 - No time estimates; describe scope instead.
 
 **Builders**
-- Hand a builder a step with `SendMessage` and `notify_when_idle: true`. If the idle notice arrives without a report, ask for its state.
+- Builders are your subagents: start each with the Agent tool, `subagent_type: "builder"`, named (b1, b2), in the background; hand later steps with `SendMessage` to its name. Its final message each turn is its step report. If a completion notice arrives without a report, ask for its state.
 - When granting a Play run, say "a new `playtest` subagent" (pinned to Sonnet) and ask which agent ran it.
 - Rule changes go into the docs (`docs/ops/rules.md`, `docs/BUILDER.md`, `CLAUDE.md`). Message the builders the change affects.
 

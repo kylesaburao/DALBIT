@@ -14,6 +14,7 @@ context, or one resumed after compaction. To take it on, read this file and
 
 ## Process rules (the user, 2026-10-30): these override anything below
 
+- **Builders are the director's subagents** (the user, 2026-10-31: "transition the seperate builder sessions to instead become subagents (a new subagent role) of the director. The builder subagents are then allowed to spawn their own subagents such as implementer, play tester, and general"). The director starts each builder with the Agent tool, `subagent_type: "builder"` (`.claude/agents/builder.md`, the director's model), named b1, b2 and so on, in the background, and resumes it with `SendMessage` to its name or id. A builder's turn ends with its step report; the completion notice replaces the idle notice. Builders spawn their own `implementer`, `playtest` and `general-purpose` helpers and message each other and the director (`main`) directly. They never talk to the user; every question comes through the director.
 - **Rojo is the director's and always on.** The director runs `rojo serve` from the main checkout and never stops or repoints it. Builders work in their own worktree and go live by merging into main (the user: "BUILDERS WORK ON WORKTREE, THEN THEIR CHANGES ARE MERGED INTO MAIN"). Builders never start, stop or repoint Rojo; "Starting Rojo" (now "Connected, and reconnecting" in [`ops/rojo.md`](ops/rojo.md)) applies only to the director, and only to send `ROJO CONNECT NEEDED` when the plugin drops.
 - **Standing yes in scope** (the user's answer, rec): once a phase brief is answered, the builder merges, builds and swaps without asking. Ask the user only for things outside the brief: Palette, Finish or Lighting changes, and anything destructive beyond the builder's own backups.
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
@@ -47,7 +48,10 @@ context, or one resumed after compaction. To take it on, read this file and
 3. Restart Rojo and the auto-pull loop from the main checkout at once
    ([`ops/rojo.md`](ops/rojo.md)), and re-subscribe to each builder's idle
    notice.
-4. Don't assume any builder session from the handoff still exists. Names
+4. Builders are subagents of this session ("Builders are the director's subagents" above). If the handoff names
+   builder subagents from an earlier director session, start new `builder` subagents under the same names,
+   pointed at the handoff notes in their brief. Older wording, for separate builder sessions only:
+   Don't assume any builder session from the handoff still exists. Names
    belong to the sessions of their time. Ask the user (`AskUserQuestion`)
    for the Claude session names of the sessions to delegate to, and which
    takes which phase. Then confirm each with `ListAgents` (peers are
