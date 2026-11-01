@@ -23,7 +23,9 @@
 --     a Configuration per group with Volume and Speed.
 --   Ambience.start()              -- the ambience's loops and the footsteps' config; the Script beside it calls it
 --   Ambience.walla(zone, level)   -- a walla zone's level, 0..1 (Kit.Sound.Walla.zones' keys); for studio/npc
--- Names: the Building's tree from PlaceNames (Root, Building, SoundPrefix) and BuildNames.Sound (Folder, FaderSuffix).
+-- Names: the Building's tree from PlaceNames (Root, Building, SoundPrefix) and BuildNames.Sound (Folder, FaderSuffix);
+-- the sky's RainLevel and SkySync from SkyNames. The curves and picks are AmbienceRules' (rain, wind, one-shots) and
+-- WallaRules' (the walla's level and volume).
 -- ModuleScript at ServerScriptService.DalbitSound.Ambience; the Script beside it calls start() after the playlists'.
 -- Mirror of studio/sound/Ambience.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,13 +36,17 @@ local TweenService = game:GetService("TweenService")
 type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
 type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
 type BuildNamesT = typeof(require(ServerStorage.DalbitBuild.BuildNames))
+type SkyNamesT = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
+type RainLevelT = typeof(require(ReplicatedStorage.DalbitSky.RainLevel))
 
 -- the names this module needs before it has the names tables: the kit's folder and PlaceNames in it (PlaceNames.Build
--- owns the first)
+-- owns the first), and the sky's folder and its names module (SkyNames.Folder owns the first)
 local BOOT = table.freeze({
 	Build = "DalbitBuild",
 	PlaceNames = "PlaceNames",
 	BuildNames = "BuildNames",
+	Sky = "DalbitSky",
+	SkyNames = "SkyNames",
 })
 
 local build = ServerStorage:WaitForChild(BOOT.Build)
@@ -49,6 +55,7 @@ local B = require(build:WaitForChild(BOOT.BuildNames)) :: BuildNamesT
 local Kit = require(build:WaitForChild(P.Kit)) :: KitT
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
 local WallaRules = require("./WallaRules")
+local AmbienceRules = require("./AmbienceRules")
 local S = Kit.Sound
 
 local Ambience = {}
@@ -102,19 +109,22 @@ local function rain(sound: Instance)
 		local fader = sound:WaitForChild(P.SoundPrefix .. zone):WaitForChild(key .. B.Sound.FaderSuffix) :: AudioFader
 		table.insert(winds, { fader = fader, dry = fader.Volume })
 	end
-	local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
+	local sky = ReplicatedStorage:WaitForChild(BOOT.Sky)
+	local SkyNames = require(sky:WaitForChild(BOOT.SkyNames)) :: SkyNamesT
+	local rainLevel = require(sky:WaitForChild(SkyNames.Module.RainLevel)) :: RainLevelT
 	-- Kit.Sound.Rain.interval's cadence: the level is a function of the server clock, with no event to follow
 	while true do
-		local sync = ReplicatedStorage:FindFirstChild("SkySync")
+		local sync = ReplicatedStorage:FindFirstChild(SkyNames.Inst.SkySync)
 		if sync == nil then
 			warnOnce("skysync", "no ReplicatedStorage.SkySync; the rain stays silent until it is there")
 		end
-		local level = if sync ~= nil then rainLevel(sync, workspace:GetServerTimeNow()) else 0
+		local level =
+			AmbienceRules.rainLevel(if sync ~= nil then rainLevel(sync, workspace:GetServerTimeNow()) else nil)
 		for _, fader in faders do
 			fader.Volume = level
 		end
 		for _, w in winds do
-			w.fader.Volume = w.dry + level * R.windLift
+			w.fader.Volume = AmbienceRules.wind(w.dry, level, R.windLift)
 		end
 		task.wait(R.interval)
 	end
@@ -122,13 +132,14 @@ end
 
 local function oneShots(sound: Instance)
 	for name, zone in S.Zones do
-		if zone.oneShot and zone.every ~= nil then
+		local every = zone.every
+		if AmbienceRules.isOneShot(zone) and every ~= nil then
 			local model = sound:WaitForChild(P.SoundPrefix .. name)
 			task.spawn(function()
 				-- a random wait of every[1]..every[2] seconds between plays: a timer, with no event to follow
 				while true do
-					task.wait(rng:NextNumber(zone.every[1], zone.every[2]))
-					local key = zone.sounds[rng:NextInteger(1, #zone.sounds)]
+					task.wait(AmbienceRules.oneShotWait(every, rng:NextNumber()))
+					local key = AmbienceRules.oneShotPick(zone.sounds, rng:NextNumber())
 					local player = model:FindFirstChild(key) :: AudioPlayer?
 					if player ~= nil then
 						-- a restart, whatever the server's playback state reads
