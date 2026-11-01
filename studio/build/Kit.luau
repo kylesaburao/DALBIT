@@ -228,6 +228,10 @@ Kit.Display = {
 	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
 	-- toggles its own (no close buttons).
 	EdgeOpenAttribute = "EdgeOpen",
+	-- An open edge panel's box on the screen, for the HUD that keeps clear of it (the tools' hotbar): the LocalPlayer
+	-- attribute this prefix and the panel's EdgeSlot.panel name make (EdgeBoxMenu), a Rect, set locally by the panel's
+	-- client while it shows (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract)
+	EdgeBoxAttribute = "EdgeBox",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
