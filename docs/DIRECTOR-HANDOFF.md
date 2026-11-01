@@ -6,7 +6,27 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
 
-## Live state (2026-10-31, closed up at the user's word): read this first
+## Resume attempt (2026-10-31, later; the user restarted Claude before builders started): read this first
+
+- The user: "MOONLIGHT roblox studio MCP is the published game. All the other TestPlace from MCP query are
+  available for use on MCP and [Rojo]." All six places were listed in the MCP: MOONLIGHT and TestPlace 1 to 5.
+- At the user's word ("Please kill the prior ROJO servers and restart for all of them") the director stopped the
+  old serves and the auto-pull, then started six serves from its session: 34872 main → MOONLIGHT, 34874
+  `../k-bbq-roblox-testplace` (still at 5bd48f71, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
+  (still at fcfd84dd, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main 060fb73b before their
+  serves started. The user answered "All six connected". Those serves ran in the director session's
+  background and likely ended with it: a new director checks `curl :PORT/api/rojo` for each, restarts any
+  that are down, and asks the user to reconnect those places.
+- **Builder split for five test places (the user's answer, the recommended option):** b1 TestPlace (34874)
+  NPCs, staff, animation, tipsy, celebrities; b2 TestPlace2 (34873) food, ordering, MOON shop, bars;
+  b3 TestPlace3 (34875) player features (sprint, emotes, settings, photo mode, events, updraft, HUD helpers)
+  and sound; b4 TestPlace4 (34876) the ECLIPSE club; b5 TestPlace5 (34877) lifts, sky, streets, and the
+  building and city build code (`studio/build`, `studio/context`). b3 to b5 need new `docs/builders/<name>.md`
+  files and rows in `docs/builders/README.md`. No builders were started.
+- **Pending question:** whether to lift the subagent pause. The user wanted to clarify it before answering; ask
+  what they want to clarify first.
+
+## Live state (2026-10-31, closed up at the user's word)
 
 - **Closed up:** the director session ended with both builder subagents idle and their state on main
   (`docs/builders/b1.md`, `b2.md`); the builders' subagent pause is still in force. A new director: take the
