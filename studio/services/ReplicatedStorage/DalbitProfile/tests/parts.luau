@@ -13,7 +13,7 @@
 -- source; and ProfileParts.flairs, registered on the real TableDetail, wears a slot's own items and nothing else. How an
 -- item looks is the Studio look-check's. Plan.luau, Kit.luau and Profile.server.luau are passed in as source text, the
 -- first two loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitProfile/tests/parts.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" "$(cat studio/services/ServerScriptService/DalbitProfile/Profile.server.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/parts.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" "$(cat studio/services/ServerScriptService/DalbitProfile/Profile.server.luau)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local ProfileParts = require("../ProfileParts")
 local Catalogue = require("../../../../build/Catalogue")

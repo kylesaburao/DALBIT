@@ -11,6 +11,7 @@ trap 'rm -r "$TMP"' EXIT
 mkdir "$TMP/tests"
 cp -R studio/club/client "$TMP/client"
 git show $BASE:studio/build/Build/ClubRig.client.luau > "$TMP/base.luau"
+python3 studio/gates/kit_source.py > "$TMP/Kit.luau"
 python3 - "$TMP" <<'EOF'
 import os, sys
 sys.path.insert(0, os.path.join("studio", "gates", "tests"))
@@ -19,7 +20,7 @@ from build_mock_test import long_string
 tmp = sys.argv[1]
 sources = [
     "studio/build/Plan.luau",
-    "studio/build/Kit.luau",
+    os.path.join(tmp, "Kit.luau"),
     "studio/build/Build/ClubRig.client.luau",
     os.path.join(tmp, "base.luau"),
     "studio/club/client/RaveRig.client.luau",

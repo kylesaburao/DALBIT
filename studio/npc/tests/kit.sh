@@ -5,6 +5,6 @@
 set -e
 dir=studio/npc/tests/.kitcheck
 mkdir -p "$dir"
-{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; cat studio/build/Kit.luau; } > "$dir/Kit.luau"
+{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; python3 studio/gates/kit_source.py; } > "$dir/Kit.luau"
 cp studio/build/Plan.luau "$dir/Plan.luau"
 luau studio/npc/tests/kit.luau

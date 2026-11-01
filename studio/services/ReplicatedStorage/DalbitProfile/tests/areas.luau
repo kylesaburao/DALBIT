@@ -2,7 +2,7 @@
 -- studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau on the real plans (Plan, ContextPlan,
 -- SkyGardenPlan) and Kit's world mapping, Kit.clubBox and Kit.umbraBox. Plan.luau and Kit.luau are passed in as source
 -- text and loaded in a shim environment (as tests/profile.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/services/ReplicatedStorage/DalbitProfile/tests/areas.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Each point is
 -- worked by hand in plan coordinates (x east, y north, z above the lower floor) from the plan values named beside it,
 -- one inside and one just outside each area; world = (x, z, -y).
