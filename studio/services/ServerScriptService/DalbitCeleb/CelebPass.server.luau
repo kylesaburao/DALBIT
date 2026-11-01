@@ -10,7 +10,8 @@
 -- (ServerScriptService.DalbitNpcs' Life) brings the waiting visits in. Each pass it also publishes the acts in
 -- (Celeb.visiting) and the visits waiting for a table (Celeb.waitingKeys) for the STAFF panel's VISIT chips:
 -- ReplicatedStorage.<Kit.Celeb.State.folder>.<name> (a Configuration, made when missing) carries each comma-joined,
--- as its <visiting> and <waiting> attributes.
+-- as its <visiting> and <waiting> attributes. At its start it spawns the stars' portrait templates' build
+-- (CelebPortraits.publish) for the clients' living photocards.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -18,6 +19,7 @@ local Kit = require(ServerStorage.DalbitBuild.Kit)
 local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
 local SkyNames = require(ReplicatedStorage.DalbitSky.SkyNames)
 local Celeb = require("./Celeb")
+local CelebPortraits = require("./CelebPortraits")
 
 -- the night now: { number, fraction }, or nil with no sky (SkySync absent, or without its clock or night count yet)
 local function night(): { number: number, fraction: number? }?
@@ -57,6 +59,8 @@ local function publish()
 	publishKeys(STATE.visiting, Celeb.visiting())
 	publishKeys(STATE.waiting, Celeb.waitingKeys())
 end
+
+task.spawn(CelebPortraits.publish)
 
 local alive = true
 local destroying = script.Destroying:Connect(function()
