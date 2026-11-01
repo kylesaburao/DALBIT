@@ -137,6 +137,11 @@ its own scope.
   building.sums for the Building, context.sums for the context and district), other builders' included.
   Found 2026-10-31, when 6c1's district swap met two approved directory-sign commits that had never gone
   live.
+- **When `studio/build` merges.** Build modules, Plan and geometry or Build-read Kit values merge to main
+  only at the builder's MOONLIGHT turn, so another turn's rebuild never picks up an unreleased change.
+  Exception (the user, 2026-10-31): additive, gameplay-only Kit values (new keys or tables that no Build
+  constructor reads, such as grill times or screen text) merge with their scripts at any time. Changing or
+  removing an existing Kit value, or adding one a constructor reads, still waits for the turn.
 - **Keep `Workspace.README` current.** Its mirror `studio/Workspace.README.lua`
   and the module mirrors in `studio/build/` and `studio/context/` reach the
   place through Rojo when merged into main ([rojo.md](rojo.md)); never retype

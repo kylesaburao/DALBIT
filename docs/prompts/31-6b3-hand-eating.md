@@ -147,6 +147,11 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
   then B0 (the Eat split), 6b3-C GRILL V2 AND STEW, 6b3-B EAT V2 (item 46 included), 6b3-A HAND CLIENT,
   6b3-F CONTENT AND DEVICES (day one: the sound list to the director). Owns Eat, Interact, Grill,
   FoodModels, FoodRecipes, MenuData, SettingLayout and Setting.
+- Kit merges (b2 asked; the user, 2026-10-31, "allow gameplay-only adds"): additive Kit values no Build
+  constructor reads merge with their scripts at any time; geometry or Build-read changes wait for 6b3-F's
+  turn (`docs/ops/rules.md`).
+- TableItems.luau (the director, 2026-10-31): owned by b2 with Setting and SettingLayout, since it carries
+  C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
   TestPlace2; the combined run on TestPlace.
 
