@@ -351,6 +351,18 @@ every studio/build change on main since the last live build.
 No Play run: build_mock checks every surface class has its device, and an offline test checks access
 (member or anyone) and the screen states. The combined run uses the tablet.
 
+**6b3-F item: ordering cards (the user, 2026-10-31).** "I want the food/drink/item model rendered inside the
+tablet UI as part of its listing. The ordering UI should switch to item pictures with the name and amount to
+order, under the picture. Essentialy each item is its own card." Answers:
+- Where ("which ordering screens get them?"): "Every ordering screen": the table tablet, the bar, cart and
+  lounge ordering.
+- Amount ("how should you set the amount?"): "− count + under the name": a minus, the count and a plus under
+  the name; tapping the picture adds one; one ORDER button sends everything picked.
+- Model view ("how should the model sit in its card?"): "Turn on hover only": still at a fixed three-quarter
+  view from slightly above, and it turns while the hand or cursor is over the card.
+The picture is the item's real model from FoodModels in a ViewportFrame, so a new dish needs no image.
+Screen text stays upper case with Kit.Display spacing; card size, columns and the turn speed are Kit values.
+
 ### 6b3-L LIFE SPLIT (wave 0, first; blocks every NPC change)
 
 Owner: the NPC code's owner at dispatch.
