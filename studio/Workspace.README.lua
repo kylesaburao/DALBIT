@@ -3277,7 +3277,10 @@ like ECLIPSE LIFE's, not building geometry.
         its screens warm (LS12's occupancy glow: Kit.Light.CaseGlow on
         each ScreenFabric and LeafFabric part, toward the corridor). It
         lasts while the booker is in the server, until RELEASE or they
-        leave, and then everything it added goes. No lock: anyone may sit.
+        leave, and then everything it added goes. RELEASE also drops the
+        booker from every hold at the room's tables (a hold nobody is
+        left in ends) and ends their place there (Setting.unassign).
+        No lock: anyone may sit.
         ReplicatedStorage.DalbitFood.Rooms carries each room's booker
         (name, and <id>By their UserId). The command bar's bridge:
         ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.
