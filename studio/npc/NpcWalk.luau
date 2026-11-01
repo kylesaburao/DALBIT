@@ -575,6 +575,7 @@ function NpcWalk.unplanned(goal, direct)
 	return nil
 end
 
+-- out of a pocket to roomNear's point (the header's stepOut): a walk's before its first plan, and a caller's
 function NpcWalk.stepOut(npc): boolean
 	local room = NpcWalk.roomNear(npc)
 	if room == nil then
@@ -671,14 +672,14 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 		end
 		-- the path whose Blocked event counts: one planned here, not a kept or a straight walk
 		local planned = nil
+		if points == nil and not lookedOut and lastOn == nil then
+			lookedOut = true
+			steppedOut = NpcWalk.stepOut(npc)
+		end
 		local start = npc.root.Position
 		if points then
 			NpcWalk.stats.pathHits += 1
 		else
-			if not lookedOut and lastOn == nil then
-				lookedOut = true
-				steppedOut = NpcWalk.stepOut(npc)
-			end
 			path = path or NpcWalk.newPath(cfg)
 			NpcWalk.stats.paths += 1
 			local ok = pcall(path.ComputeAsync, path, npc.root.Position, goal)
