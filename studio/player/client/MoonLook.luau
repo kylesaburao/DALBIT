@@ -5,6 +5,8 @@
 --   MoonLook.new(V, D) -> Look   V reads Kit.MoonPanel by name, D Kit.Display (each a Configuration's attributes)
 --   look.<spacing>               panelPad, sectionGap, rowGap, labelH, chipH (Kit.MoonPanel), ringWidth and actionW (a
 --                                row action's width, RowActionWidth) (Kit.Display)
+--   look.nameKeep                how the panel shows a player's name: a HudText.Keep reason (Typed, the name as typed) or
+--                                nil (the house capitals); GIFT TO's name chips and OWNED's GIFT FROM tags read it
 --   look.round, look.cardCorner  a full round (the disc, chips and the toast's pill) and a card's CornerRadius
 --   look.corner(inst, radius), look.padAll(inst, px), look.padTwo(inst, px, across?), look.list(inst, gap, across?)
 --                                a UICorner, a UIPadding all round or at two sides, a UIListLayout
@@ -24,6 +26,9 @@
 --                                connection, ended with it)
 --   look.tag(parent, words, keep?)  a tag (HudChips.tag: GIFT FROM and the sender's name) as parent's next row, in its
 --                                own case with a HudText.Keep reason `keep`
+--   look.nameChip(f, name, maxW)  a player's name as a chip (HudChips Chip, Rest, in look.nameKeep's case) at row f's left
+--                                end, as wide as the name up to maxW px (then cut short at its end); not interactable,
+--                                the row's action is its own chip
 --   look.highlight(parent)       the highlight row (HudLines.highlight, its side margin outside the text edge) as
 --                                parent's next row: the frame its rows go in, RowGap apart
 --   look.warn(f)                 the warn icon (HudIcons warn, IconSize M) at row f's right end
@@ -52,6 +57,7 @@ export type Look = {
 	chipH: number,
 	ringWidth: number,
 	actionW: number,
+	nameKeep: string?,
 	round: UDim,
 	cardCorner: UDim,
 	corner: (inst: GuiObject, radius: UDim) -> (),
@@ -78,6 +84,7 @@ export type Look = {
 	sections: (b: Frame) -> () -> Frame,
 	action: (f: Frame, a: MoonRules.Action, onTap: (() -> ())?) -> GuiObject,
 	tag: (parent: Instance, words: string, keep: string?) -> GuiObject,
+	nameChip: (f: Frame, name: string, maxW: number) -> GuiObject,
 	highlight: (parent: Instance) -> Frame,
 	warn: (f: Frame) -> GuiObject,
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
@@ -261,6 +268,7 @@ end
 local ROLE, LOOK, STATE = HudText.Role, MoonRules.Look, HudNames.State
 local CENTRE = Enum.TextXAlignment.Center
 local RIGHT_MIDDLE = Vector2.new(1, 0.5)
+local LEFT_MIDDLE = Vector2.new(0, 0.5)
 
 -- an Action's look as a chip's state
 local CHIP_STATE: { [string]: HudNames.State } = {
@@ -298,6 +306,22 @@ local function parts(look: Look)
 		look.place(tag.root, parent)
 		return tag.root
 	end
+	function look.nameChip(f: Frame, name: string, maxW: number): GuiObject
+		local chip = HudChips.chip(nil, {
+			kind = HudNames.ChipKind.Chip,
+			text = name,
+			state = STATE.Rest,
+			keep = look.nameKeep,
+			maxWidth = maxW,
+		})
+		-- a name, not a button: no press, no gamepad stop (its row's action takes the tap)
+		chip.root.Active = false
+		chip.root.Interactable = false
+		chip.root.AnchorPoint = LEFT_MIDDLE
+		chip.root.Position = UDim2.fromScale(0, 0.5)
+		chip.root.Parent = f
+		return chip.root
+	end
 	function look.highlight(parent: Instance): Frame
 		-- a holder in parent's list, so the row's side margin (its Position) holds
 		local holder = Instance.new("Frame")
@@ -325,6 +349,7 @@ function MoonLook.new(V: any, D: any): Look
 		chipH = V.ChipHeight,
 		ringWidth = D.RingWidth,
 		actionW = D.RowActionWidth,
+		nameKeep = HudText.Keep.Typed,
 		round = UDim.new(0.5, 0),
 		cardCorner = UDim.new(0, V.CornerRadius),
 	} :: Look
