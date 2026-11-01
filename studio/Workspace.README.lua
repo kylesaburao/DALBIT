@@ -4803,10 +4803,16 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
                 is locked to that car (a second call the same way joins
                 it; no other car opening there clears it) until that car
                 opens there; with every car reserved or kept it waits
-                unassigned. Car calls (the HUD) add stops; each car
-                serves the stops ahead in its direction (a car or hall
-                call its way), then the farthest call against it, then
-                reverses; an idle empty car moves unseen.
+                unassigned. Players win: a player's call (a panel
+                prompt, not an NPC party's) that finds no car free
+                takes the cheapest car reserved for an arriving party
+                that is still shut, empty and not yet standing ready
+                for it; that party's ticket summons another car (the
+                ticket waits as before), and once its car stands ready
+                the reservation is firm. Car calls (the HUD) add stops;
+                each car serves the stops ahead in its direction (a car
+                or hall call its way), then the farthest call against
+                it, then reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
@@ -4925,13 +4931,20 @@ Service lift    Kit.Lifts.Service: one car (ServiceLift) in the core's
 6a tickets      House NPC parties ride the same cars: Lifts.arrive(floor,
                 n, timeout, from) and Lifts.depart(floor, n, timeout, to)
                 give tickets with spots inside the car, clear of anyone
-                already in it (Lifts.board); a party coming in from the
+                already in it (Lifts.board), each deep enough that its
+                straight way to the doorway's middle clears both jambs
+                by the path agent's radius (Kit.Npc.AgentRadius; a
+                passenger door's first row stands deeper than Step); a
+                party coming in from the
                 street rides up from G and its car lands shut and stays
                 shut (ticket.ready) while Life sets its guests in it,
                 idling; ticket.open then holds Kit.Lifts.SettleHold more
                 and opens, so no guest appears in an open car (b26-16; a
                 car never opened opens anyway the ticket's timeout and
                 SettleHold after it stood ready, or as the ticket ends).
+                Until the car stands ready a player's hall call may take
+                it (Dispatch's Players win); ticket.ready then waits for
+                another car summoned the same way, within its timeout.
                 It stays open until none of its guests is left in it
                 (the ticket's aboard; the reservation's
                 Kit.Lifts.OpenHold at most). A leaving one rides down to

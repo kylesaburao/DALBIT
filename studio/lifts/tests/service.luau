@@ -43,6 +43,11 @@ local function list(t: { any }): string
 end
 
 local PLAN = {
+	LOBBY = { 58, 118, 78, 150 },
+	LOBBY_WALL = 1,
+	LIFT_SIZE = 10,
+	LIFT_DOOR = 5,
+	LIFT_PITCH = 10.5,
 	LIFTS_PER_BANK = 3,
 	CORE = { 44, 116, 92, 164 },
 	CORE_WALL = 2,
@@ -71,6 +76,9 @@ local function config(floors: { string })
 	}
 end
 local CFG = config({ "150", "151" })
+-- the path agent's radius the cab's spots keep clear of the jambs (Kit.Npc.AgentRadius, as typed here): an 8-wide service
+-- door leaves the first row at Step
+local RADIUS = 2
 
 test(
 	"serviceDoors: 150's door in the core's north face, 151's in its west face, each opening out of the core",
@@ -196,15 +204,39 @@ end)
 test("cab: a rider's spots past each door's line, rows across the door's wall", function()
 	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
 	-- 151, west: 14.4 deep, rows at x 49.1, 52.1, 55.1, 58.1 (a fifth at 61.1 would stand 0.4 from the east wall)
-	eq(spotList(Lifts.cab(doors["151"], s, 4, CFG)), "49.1,153.0 49.1,156.0 49.1,159.0 52.1,156.0", "151: four")
-	eq(#Lifts.cab(doors["151"], s, 13, CFG), 12, "151: four rows of three")
+	eq(spotList(Lifts.cab(doors["151"], s, 4, CFG, RADIUS)), "49.1,153.0 49.1,156.0 49.1,159.0 52.1,156.0", "151: four")
+	eq(#Lifts.cab(doors["151"], s, 13, CFG, RADIUS), 12, "151: four rows of three")
 	-- 150, north: 9.4 deep, rows at y 158.9 and 155.9; across along x, out (-1) turned a quarter: the first is the east
-	eq(spotList(Lifts.cab(doors["150"], s, 4, CFG)), "55.0,158.9 52.0,158.9 49.0,158.9 52.0,155.9", "150: four")
-	eq(#Lifts.cab(doors["150"], s, 8, CFG), 6, "150: two rows of three")
+	eq(spotList(Lifts.cab(doors["150"], s, 4, CFG, RADIUS)), "55.0,158.9 52.0,158.9 49.0,158.9 52.0,155.9", "150: four")
+	eq(#Lifts.cab(doors["150"], s, 8, CFG, RADIUS), 6, "150: two rows of three")
 	for _, key in { "150", "151" } do
-		for _, p in Lifts.cab(doors[key], s, 12, CFG) do
+		for _, p in Lifts.cab(doors[key], s, 12, CFG, RADIUS) do
 			if p[1] < s.inner[1] or p[1] > s.inner[3] or p[2] < s.inner[2] or p[2] > s.inner[4] then
 				error(string.format("%s: spot %.1f,%.1f outside the cab", key, p[1], p[2]))
+			end
+		end
+	end
+end)
+
+-- the least distance from point c to the segment a to b (plan points)
+local function toSegment(c, a, b): number
+	local dx, dy = b[1] - a[1], b[2] - a[2]
+	local t = math.clamp(((c[1] - a[1]) * dx + (c[2] - a[2]) * dy) / (dx * dx + dy * dy), 0, 1)
+	return math.sqrt((a[1] + t * dx - c[1]) ^ 2 + (a[2] + t * dy - c[2]) ^ 2)
+end
+
+test("cab: a rider's spots: the straight way to the doorway's middle clears the jambs by RADIUS", function()
+	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
+	for _, key in { "150", "151" } do
+		local door = doors[key]
+		local _, frontIn = Lifts.depth(door, s)
+		local middle = Lifts.at(door, frontIn, door.mid)
+		for _, p in Lifts.cab(door, s, 12, CFG, RADIUS) do
+			for _, a in { door.a0, door.a1 } do
+				local gap = toSegment(Lifts.at(door, frontIn, a), p, middle)
+				if gap < RADIUS - 1e-9 then
+					error(string.format("%s: spot %.2f,%.2f passes a jamb %.2f away", key, p[1], p[2], gap))
+				end
 			end
 		end
 	end
@@ -213,15 +245,15 @@ end)
 test("board: through the north door a taken spot moves to the nearest clear grid point", function()
 	local doors, s = Lifts.serviceDoors(PLAN, CFG), Lifts.serviceShaft(PLAN, CFG)
 	eq(
-		spotList(Lifts.board(doors["150"], s, 2, {}, CFG)),
-		spotList(Lifts.cab(doors["150"], s, 2, CFG)),
+		spotList(Lifts.board(doors["150"], s, 2, {}, CFG, RADIUS)),
+		spotList(Lifts.cab(doors["150"], s, 2, CFG, RADIUS)),
 		"nobody aboard"
 	)
 	-- a body on the one rider's spot (52, 158.9): the grid's first point 3 clear is 49, 158.9 (55, 158.9 and 52, 155.9
 	-- tie and come later)
-	eq(spotList(Lifts.board(doors["150"], s, 1, { { 52, 158.9 } }, CFG)), "49.0,158.9", "beside the body")
+	eq(spotList(Lifts.board(doors["150"], s, 1, { { 52, 158.9 } }, CFG, RADIUS)), "49.0,158.9", "beside the body")
 	-- through the west door the same: the body on 49.1, 156; the grid across 153 to 159 every 1.5
-	eq(spotList(Lifts.board(doors["151"], s, 1, { { 49.1, 156 } }, CFG)), "49.1,153.0", "151: beside the body")
+	eq(spotList(Lifts.board(doors["151"], s, 1, { { 49.1, 156 } }, CFG, RADIUS)), "49.1,153.0", "151: beside the body")
 end)
 
 -- ---------------------------------------------------------------- the tray rack (ServiceLift)
