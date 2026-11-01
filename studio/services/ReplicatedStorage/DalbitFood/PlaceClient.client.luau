@@ -20,6 +20,12 @@
 --     line shows (the lit place); straight away in a chair where another diner's place is;
 --   the way-back disc: while they are away, a small black-glass disc with a brass rim and their seat number, DiscLift
 --     over the top of their place's chair, above its back (the chair's far side from the grill);
+--   the away timer: a thin brass ring (FrameColor, AwayRingWidth) round the way-back disc that starts a full circle and
+--     sweeps shut clockwise to nothing over Hold, from the server's away start (Dine's AwaySinceAttribute, a
+--     workspace:GetServerTimeNow() time, so every client's ring agrees), with a small copy at the screen edge in the
+--     EdgeSlot column (EdgeName, AwayScreenSize). The sweep's maths is AwayRing, its drawing AwayRingGui, its running
+--     AwayTimer (started and stopped here with the disc); both go
+--     when they sit back down or the place is released (the copy's EdgeShownAttribute on the LocalPlayer follows);
 --   the tablets (item 32): a table tablet's menu prompt (Kit.Food.Table.PromptName) shows only at the table of their
 --     place, or at the table the host desk holds for them on their way (brief 29, the Player attribute
 --     Kit.Party.LedAttribute, which Setting.assigned counts on the server): every other one's MaxActivationDistance
@@ -35,11 +41,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local folder = script.Parent
+local PlayerGuiClass = "PlayerGui" -- the class of the player's GUI container
+local AwayTimerName = "AwayTimer" -- the ModuleScript beside this script that runs the away ring
 local player = Players.LocalPlayer
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local playerFolder = ReplicatedStorage:WaitForChild("DalbitPlayer")
 local HudText = require(playerFolder:WaitForChild("HudText"))
 local SettingsRules = require(playerFolder:WaitForChild("SettingsRules"))
+local AwayTimer = require(folder:WaitForChild(AwayTimerName))
 
 local P, D, T, E = Kit.Food.Place, Kit.Display, Kit.Food.Table, Kit.Food.Eat
 local remote = folder:WaitForChild(Kit.Food.Menu.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
@@ -228,9 +237,20 @@ local function glow()
 	end)
 end
 
+-- ---------------------------------------------------------------- the away timer
+local awayTimer = AwayTimer.new({
+	kit = Kit,
+	player = player,
+	gui = player:FindFirstChildOfClass(PlayerGuiClass),
+	worldLabel = worldLabel,
+	brassGlass = brassGlass,
+	corner = corner,
+})
+
 -- ---------------------------------------------------------------- the way-back disc
 local disc: { board: BillboardGui, anchor: Attachment }? = nil
 local function dropDisc()
+	awayTimer.stop()
 	if disc then
 		disc.board:Destroy()
 		disc.anchor:Destroy()
@@ -271,7 +291,8 @@ local function drawDisc()
 	if not (dine and dine:GetAttribute(P.AwayAttribute) and seat and seat:IsA("BasePart") and n) then
 		return
 	end
-	local canvas, board, anchor = worldLabel(overChair(seat :: BasePart), P.DiscSize, P.DiscSize, D.ButtonSize,
+	local above = overChair(seat :: BasePart)
+	local canvas, board, anchor = worldLabel(above, P.DiscSize, P.DiscSize, D.ButtonSize,
 		"DalbitPlaceDisc")
 	brassGlass(canvas)
 	corner(canvas, UDim.new(0.5, 0))
@@ -279,6 +300,7 @@ local function drawDisc()
 	words.Size = UDim2.fromScale(1, 1)
 	words.TextXAlignment = Enum.TextXAlignment.Center
 	disc = { board = board, anchor = anchor }
+	awayTimer.start(above, n, dine)
 end
 
 -- ---------------------------------------------------------------- the switch card (item 29)
@@ -579,10 +601,10 @@ local function setDine(d: Instance?)
 			onPlace()
 		elseif name == P.OfferSeatAttribute then
 			onOffer()
-		elseif name == P.AwayAttribute then
+		elseif name == P.AwayAttribute or name == P.AwaySinceAttribute then
 			drawDisc()
 			-- back in their own chair after being away: the place's line shows again, once
-			if not dine:GetAttribute(P.AwayAttribute) and seatPart() == placeSeat() then
+			if name == P.AwayAttribute and not dine:GetAttribute(P.AwayAttribute) and seatPart() == placeSeat() then
 				glow()
 			end
 		end
