@@ -218,18 +218,18 @@ local function ridingOf(s: Instance?, player: Player): Instance?
 	return nil
 end
 
--- folder's child named name, waiting on ChildAdded until it arrives (no timeout and no warning: Lifts.start publishes
--- Config last, after building every car and landing, which can take longer than WaitForChild's warning allows)
+-- folder's child named name, looked up again after each ChildAdded until it is there (no timeout and no warning:
+-- Lifts.start publishes Config last, after building every car and landing, which can take longer than WaitForChild's
+-- warning allows). Several children can replicate in one step and a ChildAdded fired between two waits is missed, so
+-- the lookup, not the event's child, decides.
 local function arrived(folder: Instance, name: string): Instance
-	local found = folder:FindFirstChild(name)
-	if found ~= nil then
-		return found
+	while true do
+		local found = folder:FindFirstChild(name)
+		if found ~= nil then
+			return found
+		end
+		folder.ChildAdded:Wait()
 	end
-	local child = folder.ChildAdded:Wait()
-	while child.Name ~= name do
-		child = folder.ChildAdded:Wait()
-	end
-	return child
 end
 
 function LiftWorld.new(folder: Instance, player: Player, own: Own): World
