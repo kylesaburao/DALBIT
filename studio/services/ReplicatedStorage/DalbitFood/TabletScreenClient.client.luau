@@ -43,9 +43,9 @@ local ATTR = TabletScreen.ATTR
 local playerGui = Players.LocalPlayer:WaitForChild(PLAYER_GUI)
 
 -- the drawing seam's dependencies: the glyph comes from the shared icon set once it is wired in (none yet), and the
--- layout's sizes, read once
+-- layout's sizes and widest word, read once
 local DEPS = {}
-local SIZES = TabletDraw.sizes(Kit, DEPS)
+local FIT = TabletDraw.sizes(Kit, DEPS)
 -- each drawn tablet's screen (TabletDraw's Drawn)
 type Drawn = { show: (any) -> (), destroy: () -> () }
 local drawn: { [Instance]: Drawn } = {}
@@ -83,7 +83,7 @@ local function draw(model: Instance)
 	end
 	local d = drawn[model]
 	if d == nil then
-		d = TabletDraw.new(part, playerGui, Kit, DEPS, SIZES)
+		d = TabletDraw.new(part, playerGui, Kit, DEPS, FIT)
 		drawn[model] = d
 	end
 	d.show(TabletScreen.content(screen, model:GetAttribute(ATTR.TableNumber), model:GetAttribute(ATTR.OrderLine), W))

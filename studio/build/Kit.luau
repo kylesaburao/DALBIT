@@ -11642,9 +11642,10 @@ do
 	-- recipe (FoodRecipes) of its dish
 	Kit.Food.Table.SideRecipe = { Garlic = "GarlicDish", Mushroom = "MushroomPlate" }
 	-- the tablet's screen (item 44, brief 36 panel 12; ReplicatedStorage.DalbitFood.TabletScreen, TabletLayout,
-	-- TabletDraw): the header row (the house wordmark, TABLE n), then the menu prompt (the meat glyph, the lit MENU
-	-- button, TAP TO ORDER), an order on its way (the cloche, ORDER ON ITS WAY, the order's line) or the thank-you
-	-- (THANK YOU over the figure 0 WON). In-world type: Kit.Display.LabelFont, the spacing system's px on the screen
+	-- TabletDraw): inside a brass frame, the header row (the house wordmark, TABLE n), then the glyph beside the menu
+	-- prompt (the meat glyph, the lit MENU button, TAP TO ORDER), an order on its way (the cloche, ORDER ON ITS WAY, the
+	-- order's line) or the thank-you (THANK YOU over the figure 0 WON). In-world type: Kit.Display.LabelFont, the
+	-- spacing system's px on the screen
 	local Dp = Kit.Display
 	Kit.Food.Tablet = {
 		TableFormat = Kit.Food.Menu.TableFormat, -- string.format with the table's number: TABLE 12
@@ -11655,10 +11656,13 @@ do
 		Wordmark = Kit.Venues.Title, -- the header row's left: the house's wordmark
 		TapToOrder = "TAP TO ORDER", -- the quiet line under MENU
 		GuiName = "TabletScreen", -- the client's SurfaceGui on the tablet's Screen part
-		-- design px on the screen (TabletLayout's sizes): the least width across it (the spec's tablet less its bezel
-		-- insets), the header row's inset from the screen's sides, top and bottom, the gap between the stacked parts
-		ScreenWidth = 60 * Dp.Unit,
-		Inset = Dp.SectionGap,
+		-- design px on the screen (TabletLayout's sizes; brief 36 answer 18: laid out across the landscape screen): the
+		-- brass frame (FrameColor, RingWidth thick, FrameRadius round) FrameInset in from the screen's edge, the content
+		-- FramePadding inside it, the gap between the screen's parts
+		FrameColor = Kit.Food.Place.FrameColor,
+		FrameInset = Dp.RowGap,
+		FrameRadius = 22, -- the spec's tablet bezel radius
+		FramePadding = 3 * Dp.Unit,
 		Gap = 3 * Dp.Unit,
 		-- the figure under THANK YOU, px: under the HUD's big figure, so 0 WON clears the screen's edge (the spec)
 		FigureSize = 48,
