@@ -13,10 +13,10 @@
 --     Vector3 within Kit.Food.Hand.ArmReach of the root, lean a finite number, and at most SendRate a second; then sent
 --     on to every other player within ShowRadius as (character, target, lean, serverTime).
 --   Remotes.Tablet (key): a string key at most Gaps.Tablet apart per player, handed to onTablet's functions (B4's).
---   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick: on, with the table's
---     key, while seated at a table with spots (TableItems.spotsOf), or standing still within reach of an Open tablet
---     place (Tables.places, classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is
---     sampled.
+--   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.handKey:
+--     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
+--     one way to pick what is served there), or standing still within reach of an Open tablet place (Tables.places,
+--     classOf and inReach, B4's C8, when present). A timer, not seat events: standing still is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
 --       when missing); api: Eat's live api (its calls by name); m: { Kit, Tables, Setting, TableItems, Hand, HandRules,
@@ -303,21 +303,22 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 	end)
 
 	-- ------------------------------------------------------------ HandOn and HandKey
-	local function presence(char: Inst)
-		local key = m.seatKey(char)
-		if key ~= nil and next(TableItems.spotsOf(key)) == nil then
-			key = nil
-		end
+	-- the Open table the character stands still within reach of (B4's C8), or nil
+	local function openInReach(char: Inst): string?
 		local classOf: any, inReach: any = Tables.classOf, Tables.inReach
-		if key == nil and classOf ~= nil and inReach ~= nil then
-			-- standing still within reach of an Open table (B4's C8)
-			for _, place in Tables.places() do
-				if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
-					key = place
-					break
-				end
+		if classOf == nil or inReach == nil then
+			return nil
+		end
+		for _, place in Tables.places() do
+			if callOptional(classOf, place) == Spots.CLASS.Open and callOptional(inReach, char, place) then
+				return place
 			end
 		end
+		return nil
+	end
+	local function presence(char: Inst)
+		local seated = m.seatKey(char)
+		local key = HandRules.handKey(seated, if seated == nil then openInReach(char) else nil)
 		if char:GetAttribute(ATTR.HandKey) ~= key then
 			char:SetAttribute(ATTR.HandKey, key)
 		end
