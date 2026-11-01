@@ -10944,6 +10944,10 @@ Kit.Food.Hand = {
 	ReturnClickMove = 6,
 	-- after a pause (Hand.ATTR.HandPause: ToastRaise or Swig keys the arm) the IK eases back in over PauseEase
 	PauseEase = 0.2,
+	-- on foot (HandStand): a click's reach goes out to what was clicked and back over StandReachTime; a held item rides
+	-- at chest height, Carry studs from the upper torso's centre (Side to the hand's side, Up, Ahead of the chest)
+	StandReachTime = 0.4,
+	Carry = { Side = 0.6, Up = 0.2, Ahead = 1.1 },
 	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
 	TapHead = 1,
 	TapBody = 1.3,
@@ -11194,10 +11198,10 @@ end
 for use, key in Kit.Food.Hand.Sounds do
 	assert(S6[key] ~= nil, "Kit.Food.Hand.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
 end
--- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
--- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
--- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
--- with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+-- the hand's server side (6b3-B2): seconds between the server's passes over the players for HandOn (on foot: an item
+-- they may pick within Kit.Food.Eat.Reach, or something held); the raw pieces on the meat platter one lifted strip
+-- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
+-- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
 Kit.Food.Hand.PresenceTick = 0.25
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
