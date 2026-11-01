@@ -88,7 +88,7 @@
 --   Setting.onMoved(fn) -> unhook   -- fn(player, fromKey, toKey, toSeat, { oldEmpty, newOccupied, shared }) after a
 --                                   -- move across tables: oldEmpty and newOccupied count every other diner's place,
 --                                   -- seated or away within its hold; shared = oldEmpty and not newOccupied
---   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's ("switch", seat)
+--   Setting.connect(remotes)        -- makes Remotes.<Kit.Food.Place.Remote> and takes the client's (Kit.Food.Place.SwitchAction, seat)
 --   Setting.clear(key)              -- the entries go, the spots free, the empty setting comes back
 --   Setting.plateOf(key, seat)      -- the Plate entry of the diner on that seat (their place's), else the seat's, or
 --                                   -- nil
@@ -152,8 +152,19 @@ local sitOrder = 0 -- counts sittings, so the earliest-seated diner has the lowe
 local function stateOf(key: string): State
 	local s = states[key]
 	if not s then
-		s = { parts = {}, sat = false, hidden = {}, under = {}, checked = {}, plans = {}, places = {}, diners = {},
-			owners = {}, seated = {}, ring = 0 }
+		s = {
+			parts = {},
+			sat = false,
+			hidden = {},
+			under = {},
+			checked = {},
+			plans = {},
+			places = {},
+			diners = {},
+			owners = {},
+			seated = {},
+			ring = 0,
+		}
 		states[key] = s
 	end
 	return s
@@ -464,8 +475,11 @@ local function topOf(s: State, key: string, plane: CFrame, panR: number): number
 		local toward = Vector3.new(seat.Position.X - c.X, 0, seat.Position.Z - c.Z)
 		if toward.Magnitude > 0 then
 			local at = c + toward.Unit * d
-			local hit = workspace:Raycast(Vector3.new(at.X, c.Y + cfg.Lift, at.Z),
-				Vector3.new(0, -(cfg.Lift + cfg.Drop), 0), params)
+			local hit = workspace:Raycast(
+				Vector3.new(at.X, c.Y + cfg.Lift, at.Z),
+				Vector3.new(0, -(cfg.Lift + cfg.Drop), 0),
+				params
+			)
 			if hit and hit.Normal.Y > cfg.Level then
 				y = if y then math.max(y, hit.Position.Y) else hit.Position.Y
 			end
@@ -746,8 +760,12 @@ local function layCentre(s: State, key: string, layout)
 	local basketR = (m.SettingModels.half("Basket"))
 	local v, yaw = spotFor(basketR, "Basket")
 	if v then
-		laid.Basket = m.TableItems.add(folder, "Basket", pivotAt(footOn(s, v, { { v.X, v.Z, basketR } }), yaw :: number),
-			{ Seed = rng:NextInteger(1, 1e6) })
+		laid.Basket = m.TableItems.add(
+			folder,
+			"Basket",
+			pivotAt(footOn(s, v, { { v.X, v.Z, basketR } }), yaw :: number),
+			{ Seed = rng:NextInteger(1, 1e6) }
+		)
 	end
 	if #missing > 0 then
 		warn("Setting: no room at " .. key .. " for " .. table.concat(missing, ", "))
@@ -1058,8 +1076,10 @@ local function publish(player: any)
 		(offerRef :: ObjectValue).Value = offer.seat
 		local _, theirNumber = numberPlate(there)
 		local at, size = matOf(there, offer.seat)
-		dine:SetAttribute(P.OfferTableAttribute,
-			if theirNumber then m.FoodRules.tableName(theirNumber, offer.key, m.Kit.Food.Menu) else "")
+		dine:SetAttribute(
+			P.OfferTableAttribute,
+			if theirNumber then m.FoodRules.tableName(theirNumber, offer.key, m.Kit.Food.Menu) else ""
+		)
 		dine:SetAttribute(P.OfferJoinAttribute, anyoneBut(there, player))
 		dine:SetAttribute(P.OfferHeldAttribute, not m.PlaceRules.free(there.owners, offer.seat, player))
 		dine:SetAttribute(P.OfferMatAttribute, at)
@@ -1070,8 +1090,15 @@ local function publish(player: any)
 			offerRef:Destroy()
 		end
 		dine:SetAttribute(P.OfferSeatAttribute, nil)
-		for _, name in { P.OfferTableAttribute, P.OfferJoinAttribute, P.OfferHeldAttribute, P.OfferMatAttribute,
-			P.OfferMatSizeAttribute } do
+		for _, name in
+			{
+				P.OfferTableAttribute,
+				P.OfferJoinAttribute,
+				P.OfferHeldAttribute,
+				P.OfferMatAttribute,
+				P.OfferMatSizeAttribute,
+			}
+		do
 			dine:SetAttribute(name, nil)
 		end
 	end
@@ -1410,8 +1437,12 @@ local function relay(s: State, key: string, place: Place, to: any, fromKey: stri
 				m.TableItems.set(entry, { [A.Pivot] = at + shift })
 				m.TableItems.seat(entry, to) -- whoever moves an entry seats it: the place's end clears it by its seat
 				if fromKey and fromKey ~= key then
-					into = into or m.TableItems.table(child(child(workspace, E.WorkspaceFolder), E.TablesFolder), key,
-						Vector3.new(plateAt.Position.X, s.top or plateAt.Position.Y, plateAt.Position.Z))
+					into = into
+						or m.TableItems.table(
+							child(child(workspace, E.WorkspaceFolder), E.TablesFolder),
+							key,
+							Vector3.new(plateAt.Position.X, s.top or plateAt.Position.Y, plateAt.Position.Z)
+						)
 					entry.Parent = into
 				end
 			end
@@ -1523,14 +1554,15 @@ function Setting.move(player: any, toSeat: any): boolean
 	return true
 end
 
--- the client's remote (Kit.Food.Place.Remote under remotes): ("switch", seat). Once, from the runtime.
+-- the client's remote (Kit.Food.Place.Remote under remotes): (Kit.Food.Place.SwitchAction, seat). Once, from the runtime.
 local connected = false
 function Setting.connect(remotes: Instance)
 	if connected then
 		return
 	end
 	connected = true
-	local name = M().Kit.Food.Place.Remote
+	local place = M().Kit.Food.Place
+	local name, switchAction = place.Remote, place.SwitchAction
 	local remote = remotes:FindFirstChild(name)
 	if not remote then
 		remote = Instance.new("RemoteEvent")
@@ -1538,7 +1570,7 @@ function Setting.connect(remotes: Instance)
 		remote.Parent = remotes
 	end
 	(remote :: RemoteEvent).OnServerEvent:Connect(function(player, action, seat)
-		if action == "switch" and typeof(seat) == "Instance" and seat:IsA("Seat") then
+		if action == switchAction and typeof(seat) == "Instance" and seat:IsA("Seat") then
 			Setting.move(player, seat)
 		end
 	end)
