@@ -114,6 +114,9 @@ EatNames.MODULE = table.freeze({
 	Spots = "Spots",
 	HandServer = "HandServer",
 	MenuData = "MenuData",
+	ToolRules = "ToolRules",
+	ToolNames = "ToolNames",
+	Scope = "Scope",
 	EatHandWorld = "EatHandWorld",
 })
 

@@ -18,7 +18,7 @@
 -- folder still empty.
 --   ToolsResult (seq, ok, reason) on the Remotes ToolServer makes: a refusal the hotbar hears (HANDS FULL).
 --
---   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, MenuData, items (CarriedItems'), result (the
+--   ToolWorld.install(world, m) -> Hooks   m: { Kit, Hand, MenuData, Scope, ToolRules, items (CarriedItems'), result (the
 --       ToolsResult RemoteEvent) }
 --   hooks.equipped(char, tool) / hooks.unequipped(char, tool)   set by ToolServer: a Tool's Equipped and Unequipped
 -- Values: Kit.Food.Tools (ToolAttr, UtensilAttribute, EmptyTag, SpotKeyAttribute, StowFoodAttribute, Anims,
@@ -30,11 +30,12 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local CarriedItems = require("./CarriedItems")
-local Scope = require("../../ReplicatedStorage/DalbitFood/Scope")
 local ToolStore = require("./ToolStore")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
+type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
 type Carried = ToolStore.Carried
 
@@ -42,6 +43,8 @@ export type Deps = {
 	Kit: KitT,
 	Hand: HandT,
 	MenuData: MenuDataT,
+	Scope: ScopeT,
+	ToolRules: ToolRulesT,
 	items: CarriedItems.Items,
 	result: RemoteEvent,
 }
@@ -209,6 +212,39 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		vessel:SetAttribute(T.SpotKeyAttribute, nil)
 	end
 
+	-- the Tool's name and ToolTip from its item (the menu's name for it)
+	local function name(tool: Tool, carried: Carried)
+		local item = world.item(carried.entry)
+		local found = if type(item) == "string" then m.MenuData.find(m.MenuData.items, item) else nil
+		tool.Name = if type(item) == "string" then item else carried.kind
+		tool.ToolTip = if found ~= nil then found.name else ""
+	end
+
+	-- a drink's Tool follows its entry: a pour into it while it is out (answers 13, 93) fills it again, a shot dropped in
+	-- makes it somaek (63); one connection a Tool, for the entry it carries now
+	local follows: { [Tool]: RBXScriptConnection } = {}
+	setmetatable(follows, WEAK)
+	local function follow(tool: Tool, carried: Carried)
+		local was: RBXScriptConnection? = follows[tool]
+		if was ~= nil then
+			was:Disconnect()
+			follows[tool] = nil
+		end
+		if not m.ToolRules.isDrink(carried.kind) then
+			return
+		end
+		local N = T.ToolAttr
+		follows[tool] = carried.entry.AttributeChanged:Connect(function(attr: string)
+			if attr == A.Fill then
+				local fill = world.fill(carried.entry)
+				tool:SetAttribute(N.Fill, fill)
+				tool:SetAttribute(N.Empty, fill <= 0)
+			elseif attr == A.FoodItem then
+				name(tool, carried)
+			end
+		end)
+	end
+
 	-- the Tool's name, its look and its numbers for a carried item
 	local function dress(tool: Tool, carried: Carried): boolean
 		local entry = carried.entry
@@ -225,10 +261,8 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 			old:Destroy()
 		end
 		model.Name = E.HeldName
-		local item = world.item(entry)
-		local found = if type(item) == "string" then m.MenuData.find(m.MenuData.items, item) else nil
-		tool.Name = if type(item) == "string" then item else carried.kind
-		tool.ToolTip = if found ~= nil then found.name else ""
+		name(tool, carried)
+		follow(tool, carried)
 		local N = T.ToolAttr
 		tool:SetAttribute(N.Id, entry.Name)
 		tool:SetAttribute(N.Kind, carried.kind)
@@ -239,7 +273,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 
 	-- the Tool's Equipped and Unequipped, to ToolServer's hooks; gone with the Tool
 	local function watch(tool: Tool)
-		local scope = Scope.new()
+		local scope = m.Scope.new()
 		scope:add(tool.Equipped:Connect(function()
 			local char = tool.Parent
 			local fn = hooks.equipped
@@ -256,6 +290,11 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 			end
 		end))
 		scope:add(tool.Destroying:Connect(function()
+			local f: RBXScriptConnection? = follows[tool]
+			if f ~= nil then
+				f:Disconnect()
+				follows[tool] = nil
+			end
 			scope:clean()
 		end))
 	end

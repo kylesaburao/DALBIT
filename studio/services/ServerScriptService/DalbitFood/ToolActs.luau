@@ -45,9 +45,9 @@
 local EatHold = require("./EatHold")
 local ToolHold = require("./ToolHold")
 local ToolStore = require("./ToolStore")
-local Hand = require("../../ReplicatedStorage/DalbitFood/Hand")
-local Spots = require("../../ReplicatedStorage/DalbitFood/Spots")
-local ToolRules = require("../../ReplicatedStorage/DalbitFood/ToolRules")
+
+-- the shared rules (ReplicatedStorage.DalbitFood), typed from their files and passed in (deps): a type only, never run
+type SpotsT = typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
 
 type Diner = EatHold.Diner
 type Entry = EatHold.Entry
@@ -102,6 +102,7 @@ export type Drinks = {
 }
 
 export type Deps = ToolHold.Deps & {
+	Spots: SpotsT,
 	max: number, -- Kit.Food.Tools.Max
 	food: Food,
 	drinks: Drinks,
@@ -132,15 +133,24 @@ export type Tools = {
 
 local ToolActs = {}
 
-local R, I, K = Hand.REASON, Hand.ITEM, Spots.KIND
-
-local function isFood(kind: string): boolean
-	return not Hand.isDrink(kind :: Hand.ItemKind)
-end
-
 function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
+	local Hand, Spots, ToolRules = deps.Hand, deps.Spots, deps.ToolRules
+	local R, I, K = Hand.REASON, Hand.ITEM, Spots.KIND
 	local store = deps.store
 	local hold = ToolHold.new(ctx, world, deps)
+	local function isFood(kind: string): boolean
+		return not hold.isDrink(kind)
+	end
+	-- Spots.accepts on names: the spot kind takes the item kind
+	local function accepts(spotKind: string, kind: string): boolean
+		local item = Hand.itemKind(kind)
+		for k, set in Spots.ACCEPTS do
+			if k == spotKind then
+				return item ~= nil and set[item] == true
+			end
+		end
+		return false
+	end
 	local warned: { [string]: boolean } = {}
 	local function warnOnce(key: string, message: string)
 		if warned[key] ~= true then
@@ -227,10 +237,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		local source = rec.source
 		local whole = rec.whole == true
 		local copy = whole and rec.model == source
-		local utensil = if copy
-			then nil
-			elseif rec.utensil ~= nil then rec.utensil
-			else Hand.utensilFor(kind :: Hand.ItemKind)
+		local utensil = if copy then nil elseif rec.utensil ~= nil then rec.utensil else hold.utensilFor(kind)
 		local mealKey = world.tableOf(source)
 		-- a wrap's contents are given up before the hand empties, so they don't show again on the plate
 		local wrapped = if kind == I.Wrap and not whole then deps.food.takeWrap(char) else nil
@@ -300,7 +307,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			return nil, R.Spot
 		end
 		local isWanted = if want ~= nil then spot.kind == want else spot.kind ~= K.Grill and spot.kind ~= K.Scrap
-		local takes = want == K.Scrap or Spots.accepts(spot.kind :: Spots.Kind, kind)
+		local takes = want == K.Scrap or accepts(spot.kind, kind)
 		if not isWanted or not takes then
 			return nil, R.Spot
 		end

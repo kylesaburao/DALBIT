@@ -22,8 +22,10 @@
 -- there (tools.reissue, waiting Kit.Food.Tools.ReissueWait). A leaving player's carried entries and Tools go
 -- (tools.forget, CarriedItems' folder).
 --
---   ToolServer.prepare(remotes, world, m) -> Prepared   m: { Kit, TableItems, Spots, Hand, MenuData }
---   ToolServer.connect(prepared, tools, hand, m) -> Server   m: { Kit, Hand, TableItems, Interact, notice? }
+--   ToolServer.prepare(remotes, world, m) -> Prepared   m: { Kit, TableItems, Spots, Hand, MenuData, ToolNames, ToolRules,
+--       Scope } (the shared modules, found by the runtime and passed in)
+--   ToolServer.connect(prepared, tools, hand, m) -> Server   m: { Kit, Hand, TableItems, Interact, ToolNames, Scope,
+--       notice? }
 --   server.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty's (answers 29, 81: tools.collectEmpty)
 -- Connections: the remote's and Players' last as long as the server (wired once); each player's as long as that player;
 -- each character's as long as that character.
@@ -34,9 +36,7 @@ local Players = game:GetService("Players")
 local CarriedItems = require("./CarriedItems")
 local FoodNotice = require("./FoodNotice")
 local HandServer = require("./HandServer")
-local Scope = require("../../ReplicatedStorage/DalbitFood/Scope")
 local ToolActs = require("./ToolActs")
-local ToolNames = require("../../ReplicatedStorage/DalbitFood/ToolNames")
 local ToolWorld = require("./ToolWorld")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
@@ -45,6 +45,9 @@ type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
 type InteractT = typeof(require(game.ReplicatedStorage.DalbitFood.Interact))
+type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
+type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
+type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 
 export type Prepared = {
 	tools: RemoteEvent,
@@ -59,7 +62,6 @@ export type Server = {
 
 local ToolServer = {}
 
-local ACT = ToolNames.ACT
 -- Roblox's own names: the classes a client value or a player's child is checked against
 local ROBLOX = table.freeze({
 	Backpack = "Backpack",
@@ -87,8 +89,18 @@ end
 function ToolServer.prepare(
 	remotes: Instance,
 	world: any,
-	m: { Kit: KitT, TableItems: TableItemsT, Spots: SpotsT, Hand: HandT, MenuData: MenuDataT }
+	m: {
+		Kit: KitT,
+		TableItems: TableItemsT,
+		Spots: SpotsT,
+		Hand: HandT,
+		MenuData: MenuDataT,
+		ToolNames: ToolNamesT,
+		ToolRules: ToolRulesT,
+		Scope: ScopeT,
+	}
 ): Prepared
+	local ToolNames = m.ToolNames
 	local function remote(name: string): RemoteEvent
 		local found = remotes:FindFirstChild(name)
 		if found ~= nil and found:IsA(ROBLOX.RemoteEvent) then
@@ -111,12 +123,15 @@ function ToolServer.prepare(
 		TableItems = m.TableItems,
 		Spots = m.Spots,
 		Hand = m.Hand,
+		ToolRules = m.ToolRules,
 		tablesFolder = world.tablesFolder,
 	})
 	local hooks = ToolWorld.install(world, {
 		Kit = m.Kit,
 		Hand = m.Hand,
 		MenuData = m.MenuData,
+		Scope = m.Scope,
+		ToolRules = m.ToolRules,
 		items = items,
 		result = result,
 	})
@@ -131,9 +146,9 @@ local function dispatch(
 	args: { any },
 	tools: ToolActs.Tools,
 	hand: HandServer.Server,
-	m: { Hand: HandT, TableItems: TableItemsT }
+	m: { Hand: HandT, TableItems: TableItemsT, ToolNames: ToolNamesT }
 ): (boolean, string?)
-	local Hand = m.Hand
+	local Hand, ACT = m.Hand, m.ToolNames.ACT
 	local R = Hand.REASON
 	local a, b, c = args[1], args[2], args[3]
 	if act == ACT.Use then
@@ -198,10 +213,13 @@ function ToolServer.connect(
 		Hand: HandT,
 		TableItems: TableItemsT,
 		Interact: InteractT,
+		ToolNames: ToolNamesT,
+		Scope: ScopeT,
 		notice: FoodNotice.Notice?,
 	}
 ): Server
-	local Kit, Hand = m.Kit, m.Hand
+	local Kit, Hand, Scope = m.Kit, m.Hand, m.Scope
+	local ACT = m.ToolNames.ACT
 	local T, R = Kit.Food.Tools, Hand.REASON
 	local limiter = m.Interact.limiter(T.Gaps)
 	local result = prepared.result
@@ -259,26 +277,26 @@ function ToolServer.connect(
 		tools.unequip(char, tool)
 	end
 
-	-- each character: its StowFood watched, the carried items' Tools given again once its Backpack is there
-	local function character(player: Player, char: Model, scope: Scope.Scope)
-		scope:add(char:GetAttributeChangedSignal(T.StowFoodAttribute):Connect(function()
-			tools.stowFood(char, char:GetAttribute(T.StowFoodAttribute) == true)
-		end))
-		task.defer(function()
-			local backpack = player:WaitForChild(ROBLOX.Backpack, T.ReissueWait)
-			if backpack == nil then
-				warn("ToolServer: " .. player.Name .. " has no Backpack: the carried items get no Tools")
-				return
-			end
-			tools.reissue(player)
-		end)
-	end
 	local function joined(player: Player)
 		local playerScope = Scope.new()
 		local charScope = Scope.new()
+		-- each character: its StowFood watched, the carried items' Tools given again once its Backpack is there
+		local function character(char: Model)
+			charScope:add(char:GetAttributeChangedSignal(T.StowFoodAttribute):Connect(function()
+				tools.stowFood(char, char:GetAttribute(T.StowFoodAttribute) == true)
+			end))
+			task.defer(function()
+				local backpack = player:WaitForChild(ROBLOX.Backpack, T.ReissueWait)
+				if backpack == nil then
+					warn("ToolServer: " .. player.Name .. " has no Backpack: the carried items get no Tools")
+					return
+				end
+				tools.reissue(player)
+			end)
+		end
 		playerScope:add(player.CharacterAdded:Connect(function(char: Model)
 			charScope:clean()
-			character(player, char, charScope)
+			character(char)
 		end))
 		playerScope:add(player.CharacterRemoving:Connect(function()
 			charScope:clean()
@@ -290,7 +308,7 @@ function ToolServer.connect(
 			end
 		end))
 		if player.Character ~= nil then
-			character(player, player.Character, charScope)
+			character(player.Character)
 		end
 	end
 	Players.PlayerAdded:Connect(joined)

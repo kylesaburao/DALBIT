@@ -19,14 +19,17 @@
 --                                           the Tool's own Unequipped then finds nothing to do
 --   hold.out(char) -> Carried?              the carried item whose tool is out
 --   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool)
+--   hold.isDrink(kind), hold.utensilFor(kind)   ToolRules', on a kind's name
 -- Types: World, Deps, Hold.
 -- ModuleScript at ServerScriptService.DalbitFood.ToolHold. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/ToolHold.luau.
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
 local ToolStore = require("./ToolStore")
-local Hand = require("../../ReplicatedStorage/DalbitFood/Hand")
-local ToolRules = require("../../ReplicatedStorage/DalbitFood/ToolRules")
+
+-- the shared rules (ReplicatedStorage.DalbitFood), typed from their files and passed in (deps): a type only, never run
+type HandT = typeof(require("../../ReplicatedStorage/DalbitFood/Hand"))
+type ToolRulesT = typeof(require("../../ReplicatedStorage/DalbitFood/ToolRules"))
 
 local HELD = EatNames.HELD
 
@@ -64,6 +67,8 @@ export type World = {
 }
 
 export type Deps = {
+	Hand: HandT,
+	ToolRules: ToolRulesT,
 	store: ToolStore.Store,
 	-- the hand's Return (EatHand's): a hand-held item back where it came from
 	handReturn: (char: Diner) -> (boolean, string?),
@@ -77,17 +82,21 @@ export type Hold = {
 	putAway: (char: Diner) -> Carried?,
 	out: (char: Diner) -> Carried?,
 	sync: (carried: Carried) -> (),
+	isDrink: (kind: string) -> boolean,
+	utensilFor: (kind: string) -> string,
 }
 
 local ToolHold = {}
 
--- the legacy HeldKind EatHold's acts and Interact's checks read: a glass or a cup is a Glass, the rest is Food
-local function legacy(kind: string): string
-	return if Hand.isDrink(kind :: Hand.ItemKind) then HELD.Glass else HELD.Food
-end
-
 function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
+	local Hand, ToolRules = deps.Hand, deps.ToolRules
 	local store = deps.store
+
+	local isDrink, utensilFor = ToolRules.isDrink, ToolRules.utensilFor
+	-- the legacy HeldKind EatHold's acts and Interact's checks read: a glass or a cup is a Glass, the rest is Food
+	local function legacy(kind: string): string
+		return if isDrink(kind) then HELD.Glass else HELD.Food
+	end
 	local held = ctx.held
 
 	local function out(char: Diner): Carried?
@@ -105,7 +114,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		if entry == nil or entry.Parent == nil then
 			return
 		end
-		if Hand.isDrink(carried.kind :: Hand.ItemKind) then
+		if isDrink(carried.kind) then
 			local fill = world.fill(entry)
 			local afterLast = ToolRules.afterLast(carried.kind)
 			world.syncTool(carried, nil, nil, fill, fill <= 0 and afterLast == ToolRules.AFTER.Empty)
@@ -178,7 +187,7 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 			return false, Hand.REASON.Gone
 		end
 		local kind, entry = carried.kind, carried.entry
-		local utensil = if carried.utensil ~= nil then carried.utensil else Hand.utensilFor(kind :: Hand.ItemKind)
+		local utensil = if carried.utensil ~= nil then carried.utensil else utensilFor(kind)
 		ctx.hold(char, {
 			kind = legacy(kind),
 			item = world.item(entry),
@@ -209,7 +218,15 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		sync(carried)
 	end
 
-	return { equip = equip, unequip = unequip, putAway = putAway, out = out, sync = sync }
+	return {
+		equip = equip,
+		unequip = unequip,
+		putAway = putAway,
+		out = out,
+		sync = sync,
+		isDrink = isDrink,
+		utensilFor = utensilFor,
+	}
 end
 
 return table.freeze(ToolHold)

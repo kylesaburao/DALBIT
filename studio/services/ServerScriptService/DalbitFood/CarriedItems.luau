@@ -12,7 +12,8 @@
 -- landing, its Spot the spot, held no more.
 --   forget(owner): the player's folder and every entry in it go (leaving, answer 77).
 --
---   CarriedItems.new(m) -> Items   m: { Kit, TableItems, Spots, Hand, tablesFolder (EatHandWorld's world.tablesFolder) }
+--   CarriedItems.new(m) -> Items   m: { Kit, TableItems, Spots, Hand, ToolRules, tablesFolder (EatHandWorld's
+--       world.tablesFolder) }
 -- Values: Kit.Food.Tools (CarriedFolder, EmptyTag, SpotKeyAttribute), Kit.Food.Detail.Attr (Pivot, Held),
 -- Kit.Food.Table (SettingsFolder, SideGrillClass).
 -- ModuleScript at ServerScriptService.DalbitFood.CarriedItems. Mirror of
@@ -21,18 +22,19 @@ local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local EatHandWorld = require("./EatHandWorld")
-local ToolRules = require("../../ReplicatedStorage/DalbitFood/ToolRules")
 
 type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
 type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
 
 export type Deps = {
 	Kit: KitT,
 	TableItems: TableItemsT,
 	Spots: SpotsT,
 	Hand: HandT,
+	ToolRules: ToolRulesT,
 	tablesFolder: (key: string) -> Instance?,
 }
 
@@ -126,7 +128,7 @@ function CarriedItems.new(m: Deps): Items
 			food = source:GetAttribute(A.Food),
 			recipe = if type(recipe) == "string" then recipe else nil,
 		}
-		local laid, attrs = EatHandWorld.laidAttrs(ToolRules.laysAs(kind), from, "", layNames)
+		local laid, attrs = EatHandWorld.laidAttrs(m.ToolRules.laysAs(kind), from, "", layNames)
 		if laid == nil or attrs == nil then
 			warn("CarriedItems: a " .. kind .. " has no carried form")
 			return nil

@@ -91,8 +91,8 @@ export type Api = EatHold.HoldActs & EatFood.FoodActs & EatDrinks.DrinkActs & Ea
 	tools: ToolActs.Tools?,
 }
 
--- the tools' values (brief 37): Kit.Food.Tools.Max
-export type ToolCfg = { max: number }
+-- the tools' values (brief 37): Kit.Food.Tools.Max, and ToolRules (ReplicatedStorage.DalbitFood's, passed in)
+export type ToolCfg = { max: number, ToolRules: ToolRulesT }
 
 -- Eat.core's optional parts: food, EatFood.deps' (the hand's food acts need them); hand, EatHand's rules (without
 -- them the API has no hand acts); tools, the tools' values (with food and hand, the API has the tools: its world then
@@ -116,6 +116,9 @@ type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
 type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
 type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
+type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
+type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
+type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -190,6 +193,9 @@ local function toolsOf(
 	end
 	local Rules, bites = foodDeps.Rules, foodDeps.bites
 	return ToolActs.new(ctx, world, {
+		Hand = handRules.Hand,
+		Spots = handRules.Spots,
+		ToolRules = cfg.ToolRules,
 		store = ToolStore.new(),
 		max = cfg.max,
 		bitesFor = function(kind: string): number
@@ -284,6 +290,28 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 				tools.adopt(char)
 			end
 			return ok, why
+		end
+		-- with a tool out, the hand's Place is its put back (onto the grill its Grill, the scrap dish its Scrap) and the
+		-- hand's Return puts it away
+		local SK = if handRules ~= nil then handRules.Spots.KIND else nil
+		api.handPlace = function(char: EatHold.Diner, key: string, spotId: string, at: any?): (boolean, string?)
+			if tools.hold.out(char) == nil or SK == nil then
+				return h.handPlace(char, key, spotId, at)
+			end
+			local spot = world.spotInfo(key, spotId)
+			local kind = if spot ~= nil then spot.kind else nil
+			if kind == SK.Grill then
+				return tools.grill(char, key, spotId, at)
+			elseif kind == SK.Scrap then
+				return tools.scrap(char, key, spotId, at)
+			end
+			return tools.putBack(char, key, spotId, at)
+		end
+		api.handReturn = function(char: EatHold.Diner): (boolean, string?)
+			if tools.putAway(char) then
+				return true, nil
+			end
+			return h.handReturn(char)
 		end
 	end
 	return api :: Api
@@ -476,6 +504,11 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	}
 	-- the tools (brief 37): their remotes, carried entries and world, before the core composes their acts
 	local ToolServer = require("./ToolServer")
+	local toolModules = {
+		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
+		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeT,
+	}
 	local toolPrep = if typeof(remotes) == "Instance"
 		then ToolServer.prepare(remotes, world, {
 			Kit = Kit,
@@ -483,9 +516,12 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			Spots = handModules.Spots,
 			Hand = handModules.Hand,
 			MenuData = require(shared:WaitForChild(MODULE.MenuData)) :: MenuDataT,
+			ToolNames = toolModules.ToolNames,
+			ToolRules = toolModules.ToolRules,
+			Scope = toolModules.Scope,
 		})
 		else nil
-	local toolCfg = if toolPrep ~= nil then { max = Kit.Food.Tools.Max } else nil
+	local toolCfg = if toolPrep ~= nil then { max = Kit.Food.Tools.Max, ToolRules = toolModules.ToolRules } else nil
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
 	local api = Eat.core(world, cfg, Interact, runner, { food = foodDeps, hand = handRules, tools = toolCfg })
 	live = api
@@ -614,6 +650,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 				Hand = handModules.Hand,
 				TableItems = TableItems,
 				Interact = Interact,
+				ToolNames = toolModules.ToolNames,
+				Scope = toolModules.Scope,
 				notice = notice,
 			})
 		else
