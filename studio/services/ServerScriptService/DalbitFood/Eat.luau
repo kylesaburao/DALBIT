@@ -23,8 +23,10 @@
 --                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
---   Eat.toast(model)             starts the group toast: everyone seated at the model's table holding a glass, NPC
---                                diners with a free hand picking theirs up (Toast.start)
+--   Eat.toast(model)             starts the group toast (brief 37 answers 32, 88, 96): the model raises the tool out, a
+--                                drink or an empty hand; everyone seated at its table with a drink or a tool out joins
+--                                (standing, everyone within Reach with one), NPC diners with a free hand picking their
+--                                glass up (Toast.start)
 --   Eat.drop(model)              puts the held item back at its entry's Pivot as it is now: where it was picked up,
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
@@ -787,10 +789,20 @@ function Eat.give(model: Diner, recipe: string, attrs: { [string]: any }, build:
 	return tools.give(model, recipe, attrs, build)
 end
 
--- FoodBus.collectEmpty's (brief 37 answers 29, 81): an NPC server takes a laid-back empty vessel; false when it is gone
-function Eat.collectEmpty(npc: Diner, vessel: Entry): boolean
+-- FoodBus.collectEmpty (brief 37 answers 29, 81; Food.server sets it once Eat has connected): an NPC server takes a
+-- laid-back empty vessel, a TableItems entry; false when it is gone or no longer tagged, and (warned once) while the
+-- tools are not wired
+local collectWarned = false -- the warning below is said once a server, as Life's servers ask on every round
+function Eat.collectEmpty(npc: Diner, vessel: Configuration): boolean
 	local tools = connected().tools
-	return tools ~= nil and tools.collectEmpty(npc, vessel)
+	if tools == nil then
+		if not collectWarned then
+			collectWarned = true
+			warn("Eat: collectEmpty before the tools are wired: empty glasses and cups stay on the tables")
+		end
+		return false
+	end
+	return tools.collectEmpty(npc, vessel)
 end
 
 return Eat

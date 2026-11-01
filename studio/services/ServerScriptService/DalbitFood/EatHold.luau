@@ -55,6 +55,7 @@ export type Facts = {
 	alive: boolean,
 	seatKey: string?,
 	held: string?,
+	tool: boolean?, -- a carried tool is out (the held record's tool)
 	fill: number?,
 	targetKey: string?,
 	targetKind: string?,
@@ -183,6 +184,7 @@ function EatHold.new(world: HoldWorld, cfg: Cfg, Interact: InteractRules): Ctx
 			alive = world.alive(char),
 			seatKey = world.seatKey(char),
 			held = if rec ~= nil then rec.kind else nil,
+			tool = rec ~= nil and rec.tool == true,
 			fill = if rec ~= nil and rec.model ~= nil then world.fill(rec.model) else nil,
 			targetKey = if hasTarget then world.tableOf(target) else nil,
 			targetKind = if hasTarget then world.kindOf(target) else nil,
