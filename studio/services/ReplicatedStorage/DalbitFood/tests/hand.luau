@@ -33,7 +33,16 @@ local function eq(actual: any, expected: any, what: string?)
 end
 local function near(actual: number, expected: number, tol: number, what: string)
 	if math.abs(actual - expected) > tol then
-		error(string.format("%s: expected %s (within %s), got %s", what, tostring(expected), tostring(tol), tostring(actual)), 2)
+		error(
+			string.format(
+				"%s: expected %s (within %s), got %s",
+				what,
+				tostring(expected),
+				tostring(tol),
+				tostring(actual)
+			),
+			2
+		)
 	end
 end
 local function truthy(v: any, what: string)
@@ -262,7 +271,12 @@ test("glow: fades in over GlowFade, then holds with no pulse", function()
 	for _ = 1, 120 do
 		eq(HandGlow.fade(v, T.GlowBright, FRAME, T), T.GlowBright, "holds")
 	end
-	near(HandGlow.fade(T.GlowBright, T.GlowDim, FRAME, T), T.GlowBright - T.GlowBright / T.GlowFade * FRAME, 1e-9, "dims")
+	near(
+		HandGlow.fade(T.GlowBright, T.GlowDim, FRAME, T),
+		T.GlowBright - T.GlowBright / T.GlowFade * FRAME,
+		1e-9,
+		"dims"
+	)
 	eq(HandGlow.fade(0.5, 0.35, 1, T), 0.35, "never past its level")
 	eq(HandGlow.transparency(T.GlowBright), 0, "bright is opaque")
 	eq(HandGlow.transparency(0), 1, "off is clear")
@@ -344,7 +358,8 @@ end
 
 test("intent: the phone flow, tap an item, tap a spot, tap yourself", function()
 	local beef = pk("beef", 0, 0, 0.1, 0.5)
-	local plate: Spots.Spot = { id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 6 }
+	local plate: Spots.Spot =
+		{ id = "p1", kind = K.Plate, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 6 }
 	local i = HandIntent.press({ kind = nil, utensil = U.Chopsticks }, hitOn(beef, nil))
 	truthy(i.act == A.Pick and i.key == "G1" and i.id == "beef", "tap an item: pick")
 	i = HandIntent.press({ kind = I.Piece, utensil = U.Chopsticks }, hitOn(nil, plate))
@@ -360,7 +375,8 @@ test("intent: the phone flow, tap an item, tap a spot, tap yourself", function()
 end)
 
 test("intent: grill, pour, feed, dip, cut, wrap and return", function()
-	local grill: Spots.Spot = { id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 8 }
+	local grill: Spots.Spot =
+		{ id = "g", kind = K.Grill, centre = { x = 0, z = 0 }, size = { x = 2, z = 2 }, capacity = 8 }
 	local h = hitOn(nil, grill)
 	h.at = { x = 0.4, z = -0.2 }
 	local i = HandIntent.press({ kind = I.Strip, utensil = U.Tongs }, h)
@@ -380,7 +396,8 @@ test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 	truthy(i.act == A.Feed and i.diner == other.diner, "food on a diner: feed")
 	other.dinerGlass = false
 	eq(HandIntent.press({ kind = I.Glass, utensil = U.None }, other).tick, true, "a glass on a diner: nothing")
-	local dip: Spots.Spot = { id = "dip1", kind = K.Dip, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
+	local dip: Spots.Spot =
+		{ id = "dip1", kind = K.Dip, centre = { x = 0, z = 0 }, size = { x = 1, z = 1 }, capacity = 1 }
 	i = HandIntent.press({ kind = I.Wrap, utensil = U.Chopsticks }, hitOn(nil, dip))
 	truthy(i.act == A.Dip and i.id == "dip1", "a wrap in the dip")
 	eq(HandIntent.press({ kind = I.Rice, utensil = U.Chopsticks }, hitOn(nil, dip)).tick, true, "rice can't dip")
@@ -399,6 +416,7 @@ test("intent: grill, pour, feed, dip, cut, wrap and return", function()
 	eq(HandIntent.back({ kind = I.Piece, utensil = U.Chopsticks }).act, A.Return, "right click returns")
 	eq(HandIntent.back({ kind = nil, utensil = U.Scissors }).act, A.Return, "and the scissors")
 	eq(HandIntent.back({ kind = nil, utensil = U.Chopsticks }).act, nil, "nothing to return")
+	eq(HandIntent.toast().act, A.Toast, "the toast key")
 end)
 
 -- ---------------------------------------------------------------- HandArm and Scope
@@ -412,6 +430,10 @@ test("arm: LEFT-HANDED swaps the chain", function()
 	eq(HandArm.chain(arms, true).Hand, "LH", "on: the left")
 	near(HandArm.leanAngle(0.5, 20), math.rad(10), 1e-9, "half the lean")
 	near(HandArm.leanAngle(3, 20), math.rad(20), 1e-9, "clamped")
+	eq(HandArm.pauseWeight(10, nil, 0.2), 1, "no pause: the IK on")
+	eq(HandArm.pauseWeight(10, 11, 0.2), 0, "paused: the animation has the arm")
+	near(HandArm.pauseWeight(11.1, 11, 0.2), 0.5, 1e-9, "easing back in")
+	eq(HandArm.pauseWeight(12, 11, 0.2), 1, "back")
 end)
 
 test("scope: everything released once, newest first", function()

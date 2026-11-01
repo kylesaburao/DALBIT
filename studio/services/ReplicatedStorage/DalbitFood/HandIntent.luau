@@ -13,6 +13,7 @@
 --   HandIntent.press(held, hit) -> Intent        held { kind: Hand.ITEM?, utensil: Hand.UTENSIL? }
 --   HandIntent.release(pouring) -> Intent        the press's end: PourEnd while a pour runs
 --   HandIntent.back(held) -> Intent              a right click
+--   HandIntent.toast() -> Intent                 the toast key: raise what you hold
 -- An Intent's act is nil for no act (tick: the wrong-spot tick); its fields are the act's arguments in C2's order:
 -- key, id (an entry, a spot, a glass, a leaf; for a held glass Hand.TARGET.Held's diner's name), pieceId, at (a
 -- landing in the table's frame, the client converts it), cut (0..1), diner.
@@ -144,6 +145,10 @@ end
 
 function HandIntent.release(pouring: boolean): Intent
 	return if pouring then act(A.PourEnd) else none(false)
+end
+
+function HandIntent.toast(): Intent
+	return act(A.Toast)
 end
 
 function HandIntent.back(held: HeldState): Intent

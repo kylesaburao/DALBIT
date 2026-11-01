@@ -256,11 +256,8 @@ local function slider(name: string)
 	row.Size = UDim2.new(1, 0, 0, labelH)
 	row.Parent = box
 	-- the label at the left and the percent at the right, each across the row
-	local l = HudText.new(
-		"TextLabel",
-		row,
-		{ text = SettingsRules.labelOf(rules, name), size = "Label", role = "Secondary" }
-	)
+	local l =
+		HudText.new("TextLabel", row, { text = SettingsRules.labelOf(rules, name), size = "Label", role = "Secondary" })
 	l.Size = UDim2.fromScale(1, 1)
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	local readout = HudText.new("TextLabel", row, { size = "Label" })

@@ -38,7 +38,10 @@ function HandTap.rayGap(
 end
 
 function HandTap.onSelf(ray: Ray, head: Point3?, torso: Point3?, t: Tuning): boolean
-	if head ~= nil and HandTap.rayGap(ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, head.x, head.y, head.z) <= t.TapHead then
+	if
+		head ~= nil
+		and HandTap.rayGap(ray.ox, ray.oy, ray.oz, ray.dx, ray.dy, ray.dz, head.x, head.y, head.z) <= t.TapHead
+	then
 		return true
 	end
 	return torso ~= nil

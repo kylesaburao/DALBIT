@@ -10567,6 +10567,8 @@ Kit.Food.Hand = {
 	-- drag turns the camera)
 	ReturnClickTime = 0.3,
 	ReturnClickMove = 6,
+	-- after a pause (Hand.ATTR.HandPause: ToastRaise or Swig keys the arm) the IK eases back in over PauseEase
+	PauseEase = 0.2,
 	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
 	TapHead = 1,
 	TapBody = 1.3,

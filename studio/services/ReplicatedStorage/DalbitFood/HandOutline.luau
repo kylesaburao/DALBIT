@@ -122,15 +122,12 @@ local function proxyFor(self: Outline, id: string, config: Instance): Proxy?
 end
 
 function HandOutline.spot(self: Outline, id: string, config: Instance?, level: number)
-	local p = self.proxies[id]
-	if p == nil then
-		if level <= 0 or config == nil then
-			return
-		end
+	local p: Proxy? = self.proxies[id]
+	if p == nil and level > 0 and config ~= nil then
 		p = proxyFor(self, id, config)
-		if p == nil then
-			return
-		end
+	end
+	if p == nil then
+		return
 	end
 	p.box.Transparency = HandGlow.transparency(level)
 	p.box.Visible = level > 0
