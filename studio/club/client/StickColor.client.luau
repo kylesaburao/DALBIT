@@ -1,3 +1,4 @@
+--!strict
 -- The glowsticks follow ECLIPSE's colour (brief 27, the user: "when inside ECLIPSE club, the glowsticks color follow
 -- the club's color. Outside, they remain purple."): inside the club (ClubLife's ClubMin..ClubMax, vestibule included,
 -- the zone of the crowd) every glowstick, a player's or the crowd's, takes the wash colour of ClubRig on this client,
@@ -9,81 +10,102 @@
 -- ClubLife's ReduceMotion names).
 -- Which sticks: every StickScan seconds, the parts named StickName in the players' characters and in the models of
 -- Workspace.<CrowdFolder> (ClubDance.sticks makes them there). Colours are set here alone, on this client; nothing is
--- sent to the server.
+-- sent to the server. Every name is ClubClientNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.StickColor. Mirror of
 -- studio/club/client/StickColor.client.luau in the project folder.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local N = require("./ClubClientNames")
+local StickTone = require("./StickTone")
+local C, G, CLASS = N.Config, N.Geometry, N.Class
+
 local player = Players.LocalPlayer
-local life = ReplicatedStorage:WaitForChild("ClubLife")
-local StickTone = require(script.Parent:WaitForChild("StickTone"))
+local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
+-- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers, strings, colours by name)
 local function cfg(name: string): any
 	return life:GetAttribute(name)
 end
 
 type Stick = { part: BasePart, light: PointLight? }
 local sticks: { Stick } = {}
-local mixOf: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any -- kept across scans, gone with the part
+local mixOf: { [BasePart]: number } = {} -- kept across scans, gone with the part
+setmetatable(mixOf, { __mode = "k" })
 
 local function scan()
-	local name = cfg("StickName")
+	local name = cfg(C.StickName)
 	local found: { Stick } = {}
 	local function add(body: Instance)
 		for _, child in body:GetChildren() do
-			if child.Name == name and child:IsA("BasePart") then
-				table.insert(found, { part = child, light = child:FindFirstChildOfClass("PointLight") })
+			if child.Name == name and child:IsA(CLASS.BasePart) then
+				local light = child:FindFirstChildOfClass(CLASS.PointLight) :: PointLight?
+				table.insert(found, { part = child :: BasePart, light = light })
 			end
 		end
 	end
-	local crowd = workspace:FindFirstChild(cfg("CrowdFolder"))
-	if crowd then
+	local crowd = workspace:FindFirstChild(cfg(C.CrowdFolder))
+	if crowd ~= nil then
 		for _, body in crowd:GetChildren() do
 			add(body)
 		end
 	end
 	for _, p in Players:GetPlayers() do
-		if p.Character then
-			add(p.Character)
+		local character = p.Character
+		if character ~= nil then
+			add(character)
 		end
 	end
 	sticks = found
 end
 
+-- the scan runs every StickScan seconds while this script lives
+local alive = true
 task.spawn(function()
-	while true do
+	while alive do
 		scan()
-		task.wait(cfg("StickScan"))
+		task.wait(cfg(C.StickScan))
 	end
 end)
 
-RunService.RenderStepped:Connect(function(dt)
+-- one stick's colour and its light's at this frame's mix
+local function paint(s: Stick, mix: number, wash: Color3?, own: Color3, ownLight: Color3)
+	local part = s.part
+	local colour = StickTone.colour(own, wash, mix)
+	if part.Color ~= colour then
+		part.Color = colour
+	end
+	local light = s.light
+	if light ~= nil and light.Parent ~= nil then
+		local lit = StickTone.colour(ownLight, wash, mix)
+		if light.Color ~= lit then
+			light.Color = lit
+		end
+	end
+end
+
+local rendered = RunService.RenderStepped:Connect(function(dt: number)
 	if #sticks == 0 then
 		return
 	end
-	local wash: Color3? = cfg(cfg("StickWashAttribute"))
-	local reduce = cfg("ReduceMotion")
+	local wash: Color3? = cfg(cfg(C.StickWashAttribute))
+	local reduce = cfg(C.ReduceMotion)
 	local calm = reduce ~= nil and player:GetAttribute(reduce) == true
-	local lo, hi, fade = cfg("ClubMin"), cfg("ClubMax"), cfg("StickFade")
-	local own, ownLight = cfg("StickColor"), cfg("StickLightColor")
+	local lo, hi, fade = cfg(G.ClubMin), cfg(G.ClubMax), cfg(C.StickFade)
+	local own, ownLight = cfg(C.StickColor), cfg(C.StickLightColor)
 	for _, s in sticks do
 		local part = s.part
-		if part.Parent then
+		if part.Parent ~= nil then
 			local inside = StickTone.inside(part.Position, lo, hi)
-			local mix = StickTone.step(mixOf[part] or (if inside then 1 else 0), inside, dt, fade, calm)
+			local last = mixOf[part]
+			local mix = StickTone.step(if last ~= nil then last elseif inside then 1 else 0, inside, dt, fade, calm)
 			mixOf[part] = mix
-			local colour = StickTone.colour(own, wash, mix)
-			if part.Color ~= colour then
-				part.Color = colour
-			end
-			local light = s.light
-			if light and light.Parent then
-				local lit = StickTone.colour(ownLight, wash, mix)
-				if light.Color ~= lit then
-					light.Color = lit
-				end
-			end
+			paint(s, mix, wash, own, ownLight)
 		end
 	end
+end)
+
+script.Destroying:Connect(function()
+	alive = false
+	rendered:Disconnect()
 end)
