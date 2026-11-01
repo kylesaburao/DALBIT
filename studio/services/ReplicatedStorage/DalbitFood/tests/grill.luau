@@ -72,7 +72,7 @@ local CFG = {
 	-- v2's sub-tables (6b3-C), which the tests of tests/grill_v2.luau exercise; these tests use whole pieces only
 	Strip = { Pieces = 4, BiteMax = 0.4, MinPiece = 0.1, NpcCutAt = 0.5 },
 	Flare = { Every = { 100, 140 }, Lasts = 10, Radius = 1, Rate = 2 },
-	Dirt = { PerBurnt = 1, SwapAt = 3 },
+	Dirt = { PerBurnt = 1, SwapAt = 3, RetryAfter = 30 },
 }
 
 local function withChance(chance: number)

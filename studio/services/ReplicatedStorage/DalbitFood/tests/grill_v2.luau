@@ -80,7 +80,7 @@ local CFG = {
 	HelpAfter = 6,
 	Strip = { Pieces = 4, BiteMax = 0.4, MinPiece = 0.1, NpcCutAt = 0.5 },
 	Flare = { Every = { 100, 140 }, Lasts = 10, Radius = 1, Rate = 2 },
-	Dirt = { PerBurnt = 1, SwapAt = 3 },
+	Dirt = { PerBurnt = 1, SwapAt = 3, RetryAfter = 30 },
 }
 
 local S, ST, L, E = Grill.STAGE, Grill.STATE, Grill.LOOK, Grill.EVENT
@@ -348,6 +348,23 @@ test("grate: burnt pieces add dirt; past the threshold SwapGrate is posted once;
 	eq(#Grill.step(g, 100, MID), 0, "below the threshold again")
 end)
 
+test("grate: a dirty grate raises SwapGrate again each RetryAfter until it is swapped, never after", function()
+	local retry = CFG.Dirt.RetryAfter
+	local g = Grill.new("Large", CFG)
+	for _ = 1, CFG.Dirt.SwapAt do
+		Grill.place(g, "x", "Lean", 0)
+	end
+	eq(Grill.needsSwap(g, 40), true, "dirty at 40")
+	eq(kinds(Grill.step(g, 40, MID)), E.SwapGrate, "raised")
+	eq(#Grill.step(g, 40 + retry - 1, MID), 0, "not again before the interval")
+	eq(kinds(Grill.step(g, 40 + retry, MID)), E.SwapGrate, "raised again once the interval has passed (the job dropped)")
+	eq(#Grill.step(g, 40 + retry + 1, MID), 0, "and not again at once")
+	Grill.swapGrate(g, 40 + retry + 2)
+	for _, t in { 40 + 2 * retry, 40 + 3 * retry, 40 + 10 * retry } do
+		eq(#Grill.step(g, t, MID), 0, "never after the swap, at " .. t)
+	end
+end)
+
 -- ---------------------------------------------------------------- the last actor and CHEF
 test("chef: the last placer or flipper owns the piece; a rescue counts for the rescuer; sides don't count", function()
 	local A, B, NPC = 101, 202, "Party3.Guest1"
@@ -566,6 +583,7 @@ test("Kit.Food.Grill: item 43's times and v2's values satisfy the modules", func
 	truthy(1 / K.Strip.Pieces <= K.Strip.BiteMax and K.Strip.BiteMax < 0.5, "a quarter is a bite, a half is not")
 	truthy(K.SizzleDone < 1 and K.SizzleBurnt < K.SizzleDone, "the sizzle softens at done, more once burnt")
 	truthy(K.Flare.Every[1] <= K.Flare.Every[2], "range ordered")
+	truthy(type(K.Dirt.RetryAfter) == "number" and K.Dirt.RetryAfter > 0, "a dirty grate's SwapGrate retry")
 	-- an evening of fatty grilling on the real values flares about every 2 minutes
 	local g = Grill.new("Large", K)
 	Grill.place(g, "x", "Thick", 0, 1, { x = 0, z = 0 })
