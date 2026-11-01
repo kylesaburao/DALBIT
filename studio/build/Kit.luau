@@ -6381,10 +6381,9 @@ Kit.Emotes = {
 	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
 	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
 	ChipLabelInset = 8, -- px from each side of a chip to its name's box: the name stands on one row inside it
-	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize, or shrunk just enough (a whole px) to
-	-- fit its box (HudLayout.fitText), never below this (px): the size at which the longest names on the wheel's pages
-	-- (CHEERS TO ALL in the MOON page's chip, ARM OVER BACK in the POSES page's) fit by the offline width estimate
-	-- (studio/player/tests/wheel.luau)
+	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize (every wheel name fits there by the
+	-- offline width estimate, studio/player/tests/wheel.luau, ShortNames and SeatPoses.Short among them), or, for a
+	-- name still too long, shrunk just enough (a whole px) to fit its box (HudLayout.fitText), never below this (px)
 	ChipNameMinTextSize = 7,
 	HubLineGap = 4, -- px between the hub's page name and its page counter under it
 	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
@@ -6403,6 +6402,13 @@ Kit.Emotes = {
 		CapFlick = "sparkle",
 		DeepBow = "bow",
 		CheersToAll = "toast",
+	},
+	-- a wheel chip's shorter name, by the same keys as Icons, for a slice whose full name doesn't fit its chip on one row
+	-- at the Label size (the user's, 2026-11-01): the MOON emotes, whose full names (Catalogue) the shop keeps
+	-- (EmotePages.wheelName; a seated pose's is SeatPoses.Short)
+	ShortNames = {
+		FingerHeart = "HEART",
+		CheersToAll = "CHEERS",
 	},
 	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
 	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price

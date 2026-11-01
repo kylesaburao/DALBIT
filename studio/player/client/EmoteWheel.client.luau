@@ -16,8 +16,9 @@
 -- the rest clockwise, a hairline spoke (HudLines' rule) between neighbours. A page's slices fill its first slots, each a
 -- round chip (Kit.Display's Button face at ButtonTransparency, a ring in HudText's ring roles) holding its line icon
 -- (HudIcons, Kit.Emotes.Icons by its anim key or default emote, PoseIcon for a pose, LockIcon over the price for a
--- locked shop emote) over its name (HudText, on one row inside the chip's ChipLabelInset: at the Label size, or shrunk
--- just enough to fit, never below ChipNameMinTextSize; HudLayout.fitText); the other slots are empty, a
+-- locked shop emote) over its name on the wheel (EmotePages.wheelName: a short name from Kit.Emotes.ShortNames or
+-- SeatPoses.Short where it has one; HudText, on one row inside the chip's ChipLabelInset: at the Label size, or, still
+-- too long, shrunk just enough to fit, never below ChipNameMinTextSize; HudLayout.fitText); the other slots are empty, a
 -- dashed ring of short rules. A chip is Rest (ring Rest, icon and name Secondary), Lit (the slot the pointer is on and
 -- the emote or pose playing: ring Lit, Primary) or Unavailable (a locked emote or an unready pose: ring and text
 -- Disabled). One group shows at a time; the hub (Kit.Display's PlateSolid face, its own ring) shows the group's name over
@@ -127,6 +128,7 @@ end
 local SLOTS: number = E.MaxSlices
 local SHOP_PAGE: string = Kit.MoonPanel.EmotePage
 local ICONS: { [string]: string } = E.Icons
+local SHORT_NAMES: { [string]: string } = E.ShortNames
 local RING_WIDTH, HAIRLINE = HudLook.number(LOOK.RingWidth), HudLook.number(LOOK.Hairline)
 -- a chip state's ring and text roles (the icon takes the text's)
 local RING_OF: { [HudNames.State]: string } =
@@ -573,10 +575,11 @@ local function iconOf(slice: Slice, locked: boolean): string?
 	return glyph
 end
 
--- a slot's words: a locked shop emote's price, else its name
+-- a slot's words: a locked shop emote's price, else its name on the wheel (EmotePages.wheelName: its short name where
+-- it has one)
 local function wordsOf(slice: Slice): (string, boolean)
 	local locked = slice.price ~= nil and not playable(slice)
-	return if locked then tostring(slice.price) else slice.name, locked
+	return if locked then tostring(slice.price) else EmotePages.wheelName(slice, SHORT_NAMES), locked
 end
 
 -- the page's spokes, chips and empty slots, drawn afresh in a clear frame on the disc (the old page's goes). Every

@@ -3523,7 +3523,12 @@ straight up and the rest clockwise, with hairline spokes between them
 (Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
 Kit.Emotes.ShopWheel). A page's emotes fill its
 first slots, each a round chip with a line icon over its name
-(Kit.Emotes.Icons); the other slots are dashed empty rings. The hub reads the
+(Kit.Emotes.Icons) on one row: its wheel name (EmotePages.wheelName: a MOON
+emote's short name from Kit.Emotes.ShortNames, HEART and CHEERS, while the shop
+keeps the full ones; a pose's from SeatPoses.Short) at the Label size, a name
+still too long shrunk just enough to fit (never below
+Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
+empty rings. The hub reads the
 page's name over its counter ("1 / 2"); a press on it steps the page (no key
 turns the page). It holds the non-dance emotes only (brief 18 item 34: every
 dance is the DANCE panel's): the List's entries on its first page, Gestures
@@ -3545,7 +3550,8 @@ EmoteList.shop).
 Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
 wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
 each chip the seat icon over its name): LEAN BACK,
-CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
+CROSS LEGS, CHIN ON HAND and ARM OVER BACK (on the chips CHIN REST and ARM
+BACK, SeatPoses.Short), played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
 or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
@@ -5631,10 +5637,13 @@ Touch sprint  On a touch screen whose last input was a touch, a RUN disc
               as Shift does; a respawn turns it off. Roblox's jump button
               stays as it is (brief 36 answer 11).
 Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
-              icon disc for any client: glass, a ring, a drawn icon; lit
-              while its panel is open (an accent colour for DANCE); on mouse
-              hover its label as a small pill left of it and a brighter
-              ring; at rest a faint second ring breathing (BreathePeriod)
+              icon disc for any client: glass, a ring, a drawn icon, the
+              ring inside the disc (its outer edge ButtonSize across, as
+              the spec's 64 px disc includes its ring); lit while its panel
+              is open (an accent colour for DANCE); on mouse hover at rest
+              its label as a small pill RowGap left of it and a brighter
+              ring (no label while lit, so it never covers the open
+              panel); at rest a faint second ring breathing (BreathePeriod)
               or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
               EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
 House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)

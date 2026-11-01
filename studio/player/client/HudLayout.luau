@@ -34,6 +34,9 @@
 --     height's inset at the left when off, at the right when on.
 --   HudLayout.hoverLabel(disc, gap) -> px from a disc's right edge to its hover label's right edge (the label stands
 --     `gap` left of the disc).
+--   HudLayout.discFace(size, ring) -> a disc's face across inside its ring, so the ring (a line `ring` wide drawn
+--     outside the face's border) ends at the disc's outer edge `size` across, as the spec draws a disc (its 64 px
+--     include the ring).
 --   HudLayout.fitText(width, room, px, minPx) -> (size, fits): the text size that keeps a one-row text inside `room`:
 --     `px` when its width there (`width`) fits, else shrunk just enough (a whole px), never below `minPx`; fits is
 --     whether the whole text fits at that size (false only at the floor).
@@ -191,6 +194,10 @@ end
 
 function HudLayout.hoverLabel(disc: number, gap: number): number
 	return disc + gap
+end
+
+function HudLayout.discFace(size: number, ring: number): number
+	return size - 2 * ring
 end
 
 function HudLayout.fitText(width: number, room: number, px: number, minPx: number): (number, boolean)
