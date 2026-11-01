@@ -5,8 +5,8 @@
 -- Kit.Joint.audit, the joints gate's geometry: 0 offenders, and every T where a member stops on another found. No
 -- Roblox runtime: Plan.luau, Kit.luau and Hall.luau are passed in as source text and loaded in a shim environment
 -- (as joints_test.luau). Run from the repo root:
---   luau studio/gates/tests/hall_joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" \
---     "$(cat studio/build/Build/Hall.luau)"
+--   python3 studio/gates/luau_bundle.py studio/gates/tests/hall_joints_test.luau studio/build/Plan.luau kit \
+--     studio/build/Build/Hall.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, hallSrc = ...
 assert(planSrc and kitSrc and hallSrc, "pass Plan.luau, Kit.luau and Hall.luau source as arguments (see the header)")

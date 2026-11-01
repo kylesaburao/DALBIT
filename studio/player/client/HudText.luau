@@ -41,7 +41,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local PlayerNames = require("./PlayerNames")
+
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house UI kit
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end

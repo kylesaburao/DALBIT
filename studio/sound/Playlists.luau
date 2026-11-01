@@ -57,10 +57,11 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
+type TransportT = typeof(require(ReplicatedStorage.DalbitSound.Transport))
+type ShuffleT = typeof(require(script.Parent.Shuffle))
 local Transport =
-	require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport)) :: typeof(require(ReplicatedStorage.DalbitSound.Transport))
-local Shuffle =
-	require((script.Parent :: Instance):WaitForChild(N.Module.Shuffle)) :: typeof(require(script.Parent.Shuffle))
+	require(ReplicatedStorage:WaitForChild(N.Module.Folder):WaitForChild(N.Module.Transport)) :: TransportT
+local Shuffle = require((script.Parent :: Instance):WaitForChild(N.Module.Shuffle)) :: ShuffleT
 local PlaylistRules = require("./PlaylistRules")
 local S = Kit.Sound
 local rules = PlaylistRules.new(Transport)

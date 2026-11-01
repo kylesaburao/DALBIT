@@ -11,7 +11,8 @@ script. So a new suite joins by writing its command in its header.
 
 It prints one line per suite, `PASS <name> (<its last output line>)` or `FAIL <name>` with the tail of its output, then
 `DONE <n> passed, <m> failed` (and the known failures, KNOWN below, counted apart), and exits nonzero on a failure.
-A suite's name is the path under studio/ of the script its command runs last. Run from the repo root, in the
+A suite's name is the path under studio/ of the script its command runs last (for
+`python3 studio/gates/luau_bundle.py <test> ...`, the test it runs). Run from the repo root, in the
 background with a log (docs/BUILDER.md):
     python3 studio/gates/run_suites.py [--only NAME ...] [--skip NAME ...] [--list] [--self-test-lock]
 --only and --skip match a name or part of it (run.luau matches every run.luau).
@@ -57,6 +58,7 @@ CONTINUATION_PREFIX = re.compile(r"^(?:--|#)?\s*")
 OPTIONAL_ARGS = re.compile(r"\s*\[[^\]]*\]\s*$")
 SCRIPT = re.compile(r"\bstudio/\S+\.(?:luau|sh|py)\b")
 PLAIN_LUAU = re.compile(r"^luau (studio/\S+\.luau)$")
+BUNDLE_RUNNER = "studio/gates/luau_bundle.py"  # runs the test named after it, so the test names the suite
 
 # Suites that fail on main for a reason outside this runner, by name, with the reason: they print KNOWN instead of
 # FAIL and don't fail the run. A suite comes off the list the moment its fix lands.
@@ -83,7 +85,7 @@ def header_command(path):
 
 
 def suite_name(cmd):
-    scripts = SCRIPT.findall(cmd.split("&&")[-1]) or SCRIPT.findall(cmd)
+    scripts = [s for s in SCRIPT.findall(cmd.split("&&")[-1]) or SCRIPT.findall(cmd) if s != BUNDLE_RUNNER]
     return scripts[0][len(STUDIO) + 1:] if scripts else cmd
 
 
