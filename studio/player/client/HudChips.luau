@@ -8,12 +8,16 @@
 --   HudChips.chip(parent, opts) -> Chip: opts `text?`, `icon?` (a HudIcons name, IconSize.S), `kind` (ChipKind,
 --     default Chip), `state` (State, default Rest), `accent?` (a Color3 replacing the lit LED: the ring while lit and
 --     the fill), `fill?` (true: the accent at AccentFillTransparency inside), `ink?` (true: an InvertInk face instead
---     of the glass), `onActivated?`. `root` is a TextButton. Shapes: Chip ChipHeight tall, ChipPaddingX each side of
---     its label, as wide as its content (AutomaticSize X); RowAction RowActionWidth wide, label centred; Footer and
---     Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching border, the label lit);
---     Square ChipHeight square, an icon only.
+--     of the glass), `height?` (px; default ChipHeight), `size?` (the label's HudText.Size; default Chip), `key?` (a
+--     HudChips.key cap after the label, RowGap apart: photo mode's UP [E]), `onActivated?`. `root` is a TextButton;
+--     `icon` and `key` are the drawn icon and cap when asked for. Corners fully round. Shapes: Chip `height` tall,
+--     ChipPaddingX each side of its label, as wide as its content (AutomaticSize X); RowAction RowActionWidth wide,
+--     label centred; Footer and Cancel its parent's width, label centred (Cancel: the CancelFill face and a matching
+--     border, the label lit); Square `height` square, an icon only.
 --     States: Rest ring Rest, text Secondary; Lit ring Lit (or the accent), text Primary; Unavailable ring and text
---     Disabled, not Active or Interactable. No hover change (the spec has none on chips).
+--     Disabled, not Active or Interactable. No hover change (the spec has none on chips). A key cap's ring follows the
+--     state: Rest its own KeyRingTransparency ring, Lit the Lit ring (or the accent), Unavailable the Disabled ring;
+--     its label stays Primary.
 --   HudChips.state(chip, state, tween?), HudChips.fill(chip, on), HudChips.text(chip | pill, text).
 --   HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame): two chips (kind default Footer) in equal halves
 --     RowGap apart, in a transparent row ChipHeight tall and its parent's width.
@@ -48,6 +52,9 @@ export type ChipOptions = {
 	accent: Color3?,
 	fill: boolean?,
 	ink: boolean?,
+	height: number?,
+	size: string?,
+	key: string?,
 	onActivated: (() -> ())?,
 }
 
@@ -55,6 +62,7 @@ export type Chip = {
 	root: TextButton,
 	label: TextLabel,
 	icon: Frame?,
+	key: Key?,
 	ring: UIStroke,
 	kind: HudNames.ChipKind,
 	state: HudNames.State,
@@ -175,6 +183,21 @@ local function face(chip: Chip): (Color3, number)
 	return colour, HudLook.number(N.ButtonTransparency)
 end
 
+-- a key cap's ring for its chip's state (the cap's own key ring at rest)
+local function paintKeyRing(chip: Chip, tween: TweenInfo?)
+	local key = chip.key
+	if key == nil then
+		return
+	end
+	if chip.state == State.Lit and chip.accent ~= nil then
+		paintRing(key.ring, chip.accent, HudLook.number(N.RingLitTransparency), tween)
+	elseif chip.state == State.Rest then
+		paintRing(key.ring, HudLook.color(N.Led), HudLook.number(N.KeyRingTransparency), tween)
+	else
+		HudText.ringRole(key.ring, RING_ROLE[chip.state], tween)
+	end
+end
+
 function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
@@ -194,6 +217,7 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	else
 		HudText.ringRole(chip.ring, RING_ROLE[state], tween)
 	end
+	paintKeyRing(chip, tween)
 	local colour, alpha = face(chip)
 	paintFace(chip.root, colour, alpha, tween)
 end
@@ -212,9 +236,8 @@ function HudChips.text(handle: Chip | Pill, text: string)
 	HudText.text(handle.label, text)
 end
 
--- a chip's size for its kind; ChipPaddingX inside a Chip's sides (the others centre their label)
-local function shape(root: TextButton, kind: HudNames.ChipKind)
-	local h = HudLook.number(N.ChipHeight)
+-- a chip's size for its kind, `h` px tall; ChipPaddingX inside a Chip's sides (the others centre their label)
+local function shape(root: TextButton, kind: HudNames.ChipKind, h: number)
 	if kind == ChipKind.Chip then
 		root.Size = UDim2.fromOffset(0, h)
 		root.AutomaticSize = Enum.AutomaticSize.X
@@ -235,18 +258,28 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BorderSizePixel = 0
-	shape(root, kind)
+	shape(root, kind, if opts.height ~= nil then opts.height else HudLook.number(N.ChipHeight))
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])
 	local onActivated = opts.onActivated
-	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = HudText.Size.Chip })
+	local size = if opts.size ~= nil then opts.size else HudText.Size.Chip
+	local words = label(root, { text = if opts.text ~= nil then opts.text else "", size = size })
 	words.LayoutOrder = 1
 	words.Visible = kind ~= ChipKind.Square
+	local key: Key? = nil
+	if opts.key ~= nil and kind ~= ChipKind.Square then
+		local cap = HudChips.key(root, opts.key)
+		cap.root.LayoutOrder = 2
+		key = cap
+	elseif opts.key ~= nil then
+		warn("HudChips.chip: a Square chip draws an icon only; its key cap is left out")
+	end
 	local chip: Chip
 	chip = {
 		root = root,
 		label = words,
 		icon = icon,
+		key = key,
 		ring = HudText.ring(root, HudText.RingRole.Rest),
 		kind = kind,
 		state = State.Rest,
