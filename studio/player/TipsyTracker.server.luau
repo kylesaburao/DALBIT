@@ -32,10 +32,16 @@ local NAMES = table.freeze({
 	AssetPrefix = "rbxassetid://",
 })
 
+-- the modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
+type TipsyT = typeof(require(ReplicatedStorage.DalbitPlayer.Tipsy))
+type TipsyLookT = typeof(require(ReplicatedStorage.DalbitPlayer.TipsyLook))
+type TipsyState = typeof(require(ReplicatedStorage.DalbitPlayer.Tipsy).new())
+
 local playerFolder = ReplicatedStorage:WaitForChild(NAMES.Player)
-local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
-local Tipsy = require(playerFolder:WaitForChild(NAMES.Tipsy)) :: any
-local TipsyLook = require(playerFolder:WaitForChild(NAMES.Look)) :: any
+local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: KitT
+local Tipsy = require(playerFolder:WaitForChild(NAMES.Tipsy)) :: TipsyT
+local TipsyLook = require(playerFolder:WaitForChild(NAMES.Look)) :: TipsyLookT
 
 local RULES = Kit.Food.Tipsy
 local LEVEL: string = RULES.LevelAttribute
@@ -43,7 +49,7 @@ local HICCUP = RULES.Hiccup
 
 type Entry = {
 	model: Model,
-	state: any, -- Tipsy.State
+	state: TipsyState,
 	drop: thread?,
 	hiccup: thread?,
 	tracks: { [number]: AnimationTrack },
