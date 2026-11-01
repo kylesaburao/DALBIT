@@ -6,8 +6,9 @@
 -- left out), the shop's dances among them on their style's tab after the tab's own (Catalogue.Style: CLUB or HARD;
 -- decision 25, brief 25 answer 4), each listed whether the player owns it or not: one the player may not use
 -- (ReplicatedStorage.DalbitPlayer.ProfileState.playable: not owned and not STAFF, or no profile yet) shows dimmed with
--- its price after its name on one row (TUTTING MOON 300), random mode passes it over, and a tap on it opens the MOON
--- panel's SHOP at that item (ProfileState.openShop; the MOON panel's opening closes this one); the chips redraw on each
+-- its lock and price after its name on one row (TUTTING MOON 300) and random mode passes it over; its chip is
+-- Unavailable (HudChips), which takes no press, so it opens no SHOP (DanceHudDance.choose would open the MOON panel's
+-- SHOP at that item, ProfileState.openShop, were the press delivered); the chips redraw on each
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
@@ -18,7 +19,7 @@
 -- server keeps the real gap) and a speed slider
 -- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below), and under it in ECLIPSE a camera-shake slider (ShakeSliderMin..ShakeSliderMax in ShakeSliderStep steps, starting at the local player's
 -- attribute ClubShakeScale or, unset, ShakeSliderDefault) that sets ClubShakeScale (a number; 0 is no shake; ClubShake
--- reads it). Both sliders come from one helper and look alike (DanceHudSlider). Below them the tab's dances scroll.
+-- reads it). Both sliders are the shared HudInputs.slider through one wrapper and look alike (DanceHudSlider). Below them the tab's dances scroll.
 -- The speed slider sets the player attribute Kit.Emotes.SpeedAttribute (unset until touched), which a playing dance
 -- follows. A dance plays as ReplicatedStorage.DalbitPlayer.DancePlay says: in ECLIPSE a move with a beat at the step
 -- the slider picks (0.5x, 1x, 1.5x and, for a double-time move, 2x of its own beats at the playing track's tempo;
@@ -28,8 +29,8 @@
 -- LocalPlayer attribute InClubAttribute (Kit.ClubLife.Client), which this script keeps: true while the local
 -- character's HumanoidRootPart is in the club (DanceHudLayout.inClub: inside ClubMin..ClubMax and not inside the
 -- vestibule VestibuleMin..VestibuleMax, checked every CheckInterval seconds). In ECLIPSE the tempo follows the music
--- (DancePlay), the disc's rim breathes and the shake slider shows.
--- Place: the disc DANCE (EdgeName) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
+-- (DancePlay) and the shake slider shows.
+-- Place: the disc DANCE (EdgeName; an EdgeDisc) at its place among the right-edge discs, from ReplicatedStorage.DalbitPlayer.EdgeSlot
 -- as every edge disc is placed (Kit.Display.EdgeButtons, the discs present by Kit.Display.EdgePresence; DANCE is always
 -- present), re-placed when the screen, the panel, the head, the body's content or a disc's presence changes; its panel
 -- opens to its left, centred on it as far as the screen's margins allow. One edge panel is open at a time
@@ -38,9 +39,11 @@
 -- slider, which stay.
 -- This script is the wiring; the parts are its sibling modules in ReplicatedStorage.DalbitClub, each with its contract:
 --   DanceHudNames (every name), DanceHudConfig (the values and instances), DanceHudLayout and DanceHudRules (pure
---   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets, DanceHudControls and
---   DanceHudSlider (the building blocks; Controls and Slider stand in for b3's shared HUD components until they land), DanceHudView (the GUI and its placing), DanceHudDance (the dancing, the server's pair calls, the
---   character and the HUD's state) and DanceHudLook (the chips' and the disc's look, the rim's breath).
+--   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets (the sheet's blocks),
+--   DanceHudSlider (the sliders: HudInputs.slider rebuilt as the notches change), DanceHudView (the GUI, built from the
+--   shared HUD components in ReplicatedStorage.DalbitPlayer, and its placing), DanceHudDance (the dancing, the server's
+--   pair calls, the character and the HUD's state) and DanceHudLook (the chips', tabs', switch's and disc's look).
+--   DanceHudControls is unused.
 -- Mirror of studio/club/client/DanceHud.client.luau in the project folder; Rojo maps it to
 -- ReplicatedStorage.DalbitClub.DanceHud (a Script, RunContext Client).
 local HttpService = game:GetService("HttpService")
@@ -167,39 +170,6 @@ local function refresh()
 	end
 end
 
-local shakeScale = player:GetAttribute(N.Attr.ClubShakeScale)
-local view = DanceHudView.build(c, {
-	player = player,
-	tabs = TABS,
-	slices = SLICES,
-	shakeValue = if type(shakeScale) == "number" then shakeScale else c.shake.default,
-	onShake = function(v: number)
-		player:SetAttribute(N.Attr.ClubShakeScale, v)
-	end,
-	speedValue = player:GetAttribute(c.speedAttribute) :: number?,
-	onSpeed = function(v: number)
-		player:SetAttribute(c.speedAttribute, v)
-	end,
-	-- what the speed slider shows follows the dance playing
-	readSpeed = function(v: number?): (number, { number }?)
-		local playing = state.playing
-		return dance.reading(if playing ~= nil then DanceHudRules.nameOf(playing, state.mirrored) else nil, v)
-	end,
-	onTab = function(i: number)
-		if look ~= nil then
-			look.showTab(i)
-		end
-	end,
-	-- the glowsticks switch asks the server; its attribute sets the switch once the server has them on or off
-	onSticks = function(on: boolean)
-		c.remotes.sticks:FireServer(on)
-	end,
-})
-local connections: { RBXScriptConnection } = table.clone(view.connections)
-local function hold(list: { RBXScriptConnection })
-	table.move(list, 1, #list, #connections + 1, connections)
-end
-
 local dancer = DanceHudDance.new({
 	config = c,
 	state = state,
@@ -209,16 +179,6 @@ local dancer = DanceHudDance.new({
 	inClub = inClub,
 	refresh = refresh,
 })
-local hud = DanceHudLook.new({
-	player = player,
-	config = c,
-	view = view,
-	state = state,
-	tabs = TABS,
-	randomChoices = dancer.randomChoices,
-	throwReady = throwReady,
-})
-look = hud
 
 -- the HUD's lifetime: false once its GUI goes (its connections end, the club check and the cooldown's refresh stop)
 local alive = true
@@ -246,27 +206,73 @@ local function throw()
 	end
 end
 
--- Input: the chips, RANDOM, THROW, the disc and the profile's State (the tabs and the switch call the view's spec)
+-- the disc's press toggles its panel through EdgeSlot.panel, which needs the look, so it is bound in wireInput
+local edgeToggle: (() -> ())? = nil
+
+local shakeScale = player:GetAttribute(N.Attr.ClubShakeScale)
+local view = DanceHudView.build(c, {
+	player = player,
+	tabs = TABS,
+	slices = SLICES,
+	shakeValue = if type(shakeScale) == "number" then shakeScale else c.shake.default,
+	onShake = function(v: number)
+		player:SetAttribute(N.Attr.ClubShakeScale, v)
+	end,
+	speedValue = player:GetAttribute(c.speedAttribute) :: number?,
+	onSpeed = function(v: number)
+		player:SetAttribute(c.speedAttribute, v)
+	end,
+	-- what the speed slider shows follows the dance playing
+	readSpeed = function(v: number?): (number, { number }?)
+		local playing = state.playing
+		return dance.reading(if playing ~= nil then DanceHudRules.nameOf(playing, state.mirrored) else nil, v)
+	end,
+	onTab = function(i: number)
+		if look ~= nil then
+			look.showTab(i)
+		end
+	end,
+	-- the glowsticks switch asks the server; the switch flips at once (HudInputs) and refresh sets it back to the
+	-- server's attribute whenever the two differ
+	onSticks = function(on: boolean)
+		c.remotes.sticks:FireServer(on)
+	end,
+	onRandom = function()
+		dancer.toggleRandom(#dancer.randomChoices() > 0)
+	end,
+	onThrow = throw,
+	onChoose = dancer.choose,
+	onDisc = function()
+		if edgeToggle ~= nil then
+			edgeToggle()
+		else
+			warn("DanceHud: the disc was pressed before its panel was wired; the press is dropped")
+		end
+	end,
+})
+local connections: { RBXScriptConnection } = {}
+local function hold(list: { RBXScriptConnection })
+	table.move(list, 1, #list, #connections + 1, connections)
+end
+
+local hud = DanceHudLook.new({
+	player = player,
+	config = c,
+	view = view,
+	state = state,
+	tabs = TABS,
+	randomChoices = dancer.randomChoices,
+	throwReady = throwReady,
+})
+look = hud
+
+-- Input: the disc's panel and the profile's State (the chips, the tabs, the switch and the disc call the view's spec)
 local function wireInput()
-	for slice, chip in view.moveChips do
-		table.insert(
-			connections,
-			chip.button.Activated:Connect(function()
-				dancer.choose(slice)
-			end)
-		)
-	end
 	table.insert(connections, player:GetAttributeChangedSignal(c.sticksAttribute):Connect(refresh))
-	table.insert(connections, view.throw.button.Activated:Connect(throw))
-	table.insert(
-		connections,
-		view.random.button.Activated:Connect(function()
-			dancer.toggleRandom(view.random.button.Active)
-		end)
-	)
 	-- the disc toggles its panel, and another disc's panel closes it
 	local edge = EdgeSlot.panel(player, c.edgeOpenAttribute, c.edgePresence, c.disc, hud.showPanel)
 	hold(edge.connections)
+	edgeToggle = edge.toggle
 	-- each State: a dance the player can no longer use stops; the chips redraw
 	table.insert(
 		connections,
@@ -279,7 +285,6 @@ local function wireInput()
 			end
 		end)
 	)
-	table.insert(connections, view.toggle.Activated:Connect(edge.toggle))
 end
 
 -- The server's pair calls (Emotes.server) and the character's hooks
@@ -319,14 +324,11 @@ end
 
 wireInput()
 wireServer()
-hold(hud.watchRig())
 wirePresence()
 
--- in ECLIPSE: the tempo follows the music (DancePlay), the rim breathes and the shake slider shows
+-- in ECLIPSE: the tempo follows the music (DancePlay) and the shake slider shows
 local function clubChanged()
-	local here = inClub()
-	hud.breathe(here)
-	view.shake.root.Visible = here
+	view.shake.root.Visible = inClub()
 	dancer.syncGlass()
 	refresh()
 end
@@ -338,7 +340,6 @@ table.insert(
 	connections,
 	view.gui.Destroying:Connect(function()
 		alive = false
-		hud.breathe(false)
 		for _, connection in connections do
 			connection:Disconnect()
 		end

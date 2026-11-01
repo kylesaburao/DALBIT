@@ -12,10 +12,6 @@
 --                                                       each side, PanelPadding each side and the ScrollGutter on the
 --                                                       right
 --   DanceHudLayout.columnWidth(contentW, columns, gap) -> number    one of `columns` equal columns, gap apart
---   DanceHudLayout.tabWidth(trackW, border, pad, tabs, gap) -> number
---                                                       one of `tabs` equal tabs inside a tab track trackW wide: its ring
---                                                       and its padding each side, gap between tabs
---   DanceHudLayout.trackHeight(tabH, border, pad) -> number   a one-row tab track: a tab, its padding and its ring
 --   DanceHudLayout.scrollBarInset(padRight, gap, bar) -> number
 --                                                       how far in from the glass's right the scrolling body ends, so
 --                                                       its scrollbar (bar wide, at the body's right) stands gap right of
@@ -37,22 +33,12 @@
 --   DanceHudLayout.panelRise(screenH, margin, panelH, rise) -> number
 --                                                       the panel's rise off the screen's middle: the disc's, kept so
 --                                                       the panel stays ScreenMargin inside the top and bottom
---   DanceHudLayout.fraction(x, left, width) -> number   where x falls along a rail, 0..1
 --   DanceHudLayout.valueAt(fraction, min, max, step?) -> number     a slider's value at a fraction, snapped to step
 --                                                       within min..max (smooth with no step)
 --   DanceHudLayout.fractionOf(value, min, max) -> number            a value's place along the rail
---   DanceHudLayout.along(fraction, knob) -> (number, number)       a rail's knob centre (and its fill's end) at a
---                                                       fraction, as a UDim's scale and offset: the knob stays whole
---                                                       inside the rail, its centre knob / 2 in from each end
---   DanceHudLayout.railFraction(x, left, width, knob) -> number     where x falls between the knob's two end centres
 --   DanceHudLayout.ticks(min, max, step) -> { number }  the values from min to max in steps (max included)
---   DanceHudLayout.tickPlace(i, n, fraction, knob) -> Tick          a rail label's place: the first pinned to the
---                                                       rail's left, the last to its right, the rest centred on their
---                                                       value's knob centre
---   DanceHudLayout.thumbX(on, innerW, innerH, thumb) -> number      a switch thumb's left inside its ring: as far in
---                                                       from the left (off) or the right (on) as from the top
---   DanceHudLayout.LOCK, DanceHudLayout.ICON_GRID       the spec's lock glyph on its grid square
---   DanceHudLayout.lockParts(size) -> LockParts         its body and shackle boxes (the lines' centres) at `size` px
+--   DanceHudLayout.fractions(values, min, max) -> { number }        each value's place along the rail
+--   DanceHudLayout.sameList(a, b) -> boolean            two lists of numbers equal entry by entry (nil as empty)
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudLayout. Mirror of studio/club/client/DanceHudLayout.luau in the
 -- project folder.
 local DanceHudLayout = {}
@@ -61,21 +47,6 @@ export type Point = { X: number, Y: number, Z: number }
 export type ClubBox = { clubMin: Point, clubMax: Point, vestMin: Point, vestMax: Point }
 -- a grid cell: its row and first column (from 1) and the columns it spans
 export type Place = { row: number, col: number, span: number }
--- a rail label's place: its UDim's scale and offset along the rail and its AnchorPoint's X
-export type Tick = { scale: number, offset: number, anchor: number }
--- a box on the lock glyph's grid, and a corner radius
-export type Box = { x: number, y: number, w: number, h: number, r: number }
-export type LockParts = { body: Box, shackle: Box }
-
--- The spec's lock glyph (docs/ui-spec/moonlight-hud panels' lock: source/generator/kit.py ICONS.lock) on its
--- ICON_GRID square: a rounded body and, over it, a shackle arc whose legs meet the body's top. The shackle is drawn as
--- a box rounded to its half width, its lower half hidden behind the body. Replace with b3's shared HudIcons lock when
--- it lands.
-DanceHudLayout.ICON_GRID = 24
-DanceHudLayout.LOCK = table.freeze({
-	body = table.freeze({ x = 5.5, y = 10.5, w = 13, h = 9.5, r = 2 }),
-	shackle = table.freeze({ x = 8.5, y = 4.5, w = 7, h = 9.5, r = 3.5 }),
-})
 
 function DanceHudLayout.inBox(x: number, y: number, z: number, lo: Point, hi: Point): boolean
 	return x >= lo.X and x <= hi.X and y >= lo.Y and y <= hi.Y and z >= lo.Z and z <= hi.Z
@@ -97,14 +68,6 @@ end
 
 function DanceHudLayout.columnWidth(contentW: number, columns: number, gap: number): number
 	return (contentW - gap * (columns - 1)) / columns
-end
-
-function DanceHudLayout.tabWidth(trackW: number, border: number, pad: number, tabs: number, gap: number): number
-	return (trackW - 2 * (border + pad) - gap * (tabs - 1)) / tabs
-end
-
-function DanceHudLayout.trackHeight(tabH: number, border: number, pad: number): number
-	return tabH + 2 * (border + pad)
 end
 
 function DanceHudLayout.scrollBarInset(padRight: number, gap: number, bar: number): number
@@ -168,10 +131,6 @@ function DanceHudLayout.panelRise(screenH: number, margin: number, panelH: numbe
 	return math.clamp(rise, -reach, reach)
 end
 
-function DanceHudLayout.fraction(x: number, left: number, width: number): number
-	return math.clamp((x - left) / math.max(width, 1), 0, 1)
-end
-
 function DanceHudLayout.valueAt(fraction: number, min: number, max: number, step: number?): number
 	if step ~= nil then
 		return math.clamp(math.round(fraction * (max - min) / step) * step + min, min, max)
@@ -183,14 +142,6 @@ function DanceHudLayout.fractionOf(value: number, min: number, max: number): num
 	return (value - min) / (max - min)
 end
 
-function DanceHudLayout.along(fraction: number, knob: number): (number, number)
-	return fraction, knob / 2 - knob * fraction
-end
-
-function DanceHudLayout.railFraction(x: number, left: number, width: number, knob: number): number
-	return DanceHudLayout.fraction(x, left + knob / 2, width - knob)
-end
-
 function DanceHudLayout.ticks(min: number, max: number, step: number): { number }
 	local out = {}
 	local count = math.round((max - min) / step) -- whole steps: float error never adds or drops the last
@@ -200,29 +151,26 @@ function DanceHudLayout.ticks(min: number, max: number, step: number): { number 
 	return out
 end
 
-function DanceHudLayout.tickPlace(i: number, n: number, fraction: number, knob: number): Tick
-	if i == 1 then
-		return { scale = 0, offset = 0, anchor = 0 }
-	elseif i == n then
-		return { scale = 1, offset = 0, anchor = 1 }
+function DanceHudLayout.fractions(values: { number }, min: number, max: number): { number }
+	local out = table.create(#values)
+	for i, v in values do
+		out[i] = DanceHudLayout.fractionOf(v, min, max)
 	end
-	local scale, offset = DanceHudLayout.along(fraction, knob)
-	return { scale = scale, offset = offset, anchor = 0.5 }
+	return out
 end
 
-function DanceHudLayout.thumbX(on: boolean, innerW: number, innerH: number, thumb: number): number
-	local inset = (innerH - thumb) / 2
-	return if on then innerW - inset - thumb else inset
-end
-
--- a glyph box scaled from the grid by k
-local function scaled(b: Box, k: number): Box
-	return { x = b.x * k, y = b.y * k, w = b.w * k, h = b.h * k, r = b.r * k }
-end
-
-function DanceHudLayout.lockParts(size: number): LockParts
-	local k = size / DanceHudLayout.ICON_GRID
-	return { body = scaled(DanceHudLayout.LOCK.body, k), shackle = scaled(DanceHudLayout.LOCK.shackle, k) }
+function DanceHudLayout.sameList(a: { number }?, b: { number }?): boolean
+	local x: { number } = if a ~= nil then a else {}
+	local y: { number } = if b ~= nil then b else {}
+	if #x ~= #y then
+		return false
+	end
+	for i, v in x do
+		if v ~= y[i] then
+			return false
+		end
+	end
+	return true
 end
 
 return table.freeze(DanceHudLayout)

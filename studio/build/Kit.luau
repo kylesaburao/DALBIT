@@ -5593,31 +5593,27 @@ Kit.ClubLife = {
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-ECLIPSE checks: a dance's tempo follows within a quarter second
 		DisplayOrder = Kit.House.HudDisplayOrder, -- the house HUDs' order (Kit.House)
-		MoveColumns = 2,      -- a tab's grid's columns, equal widths across the panel's content
+		MoveColumns = 2, -- a tab's grid's columns, equal widths across the panel's content
 		PanelWidth = 100 * Kit.Display.Unit, -- the panel's fixed outer width, its edge line included
-		ScrollGutter = 2 * Kit.Display.Unit, -- added to PanelPadding on the panel's right: the dance grid's scrollbar
-		                      -- stands in it, SectionGap right of the grid
-		BorderThickness = Kit.Display.RingWidth, -- the panel's edge line and every chip's, switch's and track's ring
-		PanelTransparency = 0,        -- the panel's matte black ink: solid
+		-- added to PanelPadding on the panel's right: the dance grid's scrollbar stands in it, SectionGap right of the grid
+		ScrollGutter = 2 * Kit.Display.Unit,
+		-- the panel's edge line, and the shared chips' outward ring each dance's grid cell leaves room for
+		BorderThickness = Kit.Display.RingWidth,
+		PanelTransparency = 0, -- the panel's matte black ink: solid
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
-		HairlineTransparency = Kit.Display.RingTransparency, -- a resting chip's or switch's ring
-		ScrollBarTransparency = 0.55, -- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a
-		                      -- resting ring
-		NotchHeight = 6,      -- a speed notch's tick across the rail, under the knob's diameter
-		NotchTransparency = 0.65, -- a notch's tick: plain on the rail, under the lit fill
-		ThumbRestTransparency = Kit.Display.LedDim, -- the GLOWSTICKS switch's thumb while off
-		ReadoutDecimals = 2,  -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")
-		ShakeTickStep = 1,    -- the shake rail's labels: one at each whole multiple from ShakeSliderMin to ShakeSliderMax
-		FadeTime = 0.15,      -- seconds; ECLIPSE's UI motion stays under 0.2 s
-		PanelColor = Kit.Palette.Black[2],    -- ECLIPSE's matte black
-		LedColor = Kit.Palette.LedWhite[2],   -- the club's LED lines (hairlines); its text takes Kit.Display's roles
+		HairlineTransparency = Kit.Display.RingTransparency, -- the panel's resting line
+		-- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a resting ring
+		ScrollBarTransparency = 0.55,
+		ReadoutDecimals = 2, -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")
+		ShakeTickStep = 1, -- the shake rail's labels: one at each whole multiple from ShakeSliderMin to ShakeSliderMax
+		FadeTime = 0.15, -- seconds; ECLIPSE's UI motion stays under 0.2 s
+		PanelColor = Kit.Palette.Black[2], -- ECLIPSE's matte black
+		LedColor = Kit.Palette.LedWhite[2], -- the club's LED lines (hairlines); its text takes Kit.Display's roles
 		AccentColor = Kit.Palette.UvViolet[2], -- the one accent: the active state only
 	},
 }
--- the dance HUD's spacing, text sizes and scale: the house spacing system's (Kit.Display); a move not uploaded yet
--- dims its ring to the Disabled text role's transparency, as its label
+-- the dance HUD's spacing, text sizes and scale: the house spacing system's (Kit.Display)
 Kit.displaySpacing(Kit.ClubLife.Client)
-Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
 -- pit spots keep this far in from the pit floor's edge: the path agent's radius plus a voxel, so an edge spot stays on
 -- the walkable area the navmesh rounds to its voxels (ClubSpots.grid)
 Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize

@@ -17,8 +17,10 @@
 -- joins, the server sets the second in front, and both start on the server's clock (Start), the joiner on the partner
 -- half; when the other leaves, the server says Solo and the player swaps to the first half; Stop is the server ending
 -- the dance. A jump leaves the pair (offering or paired): the stop reaches the server, which hands the partner Solo.
--- The pair's JOIN prompt on the player's own character is drawn by the others only (its Style is Custom here, which
--- draws nothing, and its PromptOff attribute keeps the house prompt look off it).
+-- The pair's JOIN prompt on the player's own character is drawn by the others only: the server makes and parents it
+-- (Emotes.server), so this client marks it as it arrives (the character's DescendantAdded): its Style Custom, which
+-- draws nothing, and HudNames.Attr.PromptOff true, which the house prompt look (HousePrompts) leaves alone or, if it
+-- took the prompt first, stops drawing.
 -- While a dance plays in ECLIPSE with a glass in the hand (the character's HeldKind is Kit.Bars.HeldKind: the champagne
 -- tower's coupe, builder2's glasses), the GlassHold arm override plays over it (GlassHold, Kit.Bars.GlassHold), on as
 -- either starts and off as either ends.
@@ -44,6 +46,7 @@ local DanceHudRules = require("./DanceHudRules")
 local GlassHold = require("./GlassHold")
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
 local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay)
+local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
 
 local DanceHudDance = {}
 
@@ -260,7 +263,7 @@ local function hooks(env: Env, d: Dance, character: Model, humanoid: Humanoid): 
 	local function hideOwn(inst: Instance)
 		if inst:IsA(N.Class.ProximityPrompt) and inst.Name == env.config.pairPrompt then
 			(inst :: ProximityPrompt).Style = Enum.ProximityPromptStyle.Custom
-			inst:SetAttribute(N.Attr.PromptOff, true) -- the house prompt look leaves it unshown too
+			inst:SetAttribute(HudNames.Attr.PromptOff, true) -- the house prompt look leaves it unshown too
 		end
 	end
 	for _, desc in character:GetDescendants() do

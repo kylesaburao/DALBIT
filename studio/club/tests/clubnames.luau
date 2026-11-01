@@ -129,7 +129,6 @@ test("same spelling: the club tables' copies match ClubNames", function()
 		{ ClubLifeNames.Attr.AnimPrefix, N.AnimPrefix, "ClubLifeNames.Attr.AnimPrefix" },
 		{ ClubClientNames.Player.ClubShakeScale, N.Player.ClubShakeScale, "ClubClientNames.Player.ClubShakeScale" },
 		{ DanceHudNames.Attr.ClubShakeScale, N.Player.ClubShakeScale, "DanceHudNames.Attr.ClubShakeScale" },
-		{ DanceHudNames.Attr.Swell, N.Signal.Swell, "DanceHudNames.Attr.Swell" },
 		{ RaveRigNames.Life.EventAttribute, N.Config.EventAttribute, "RaveRigNames.Life.EventAttribute" },
 		{ RaveRigNames.Life.ReduceMotion, N.Config.ReduceMotion, "RaveRigNames.Life.ReduceMotion" },
 		{ ClubClientNames.ListSep, N.ListSep, "ClubClientNames.ListSep" },
