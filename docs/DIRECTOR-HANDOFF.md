@@ -69,6 +69,9 @@ It has:
     CART_STRIP to 4.5);
   - 6c1 (MOON, boutique, EVENTS in MOON);
   - fixA and fixB scripts, builder2's SeatServe fixes, the DANCE and STAFF rest look.
+- **Priority report logged at shutdown, unassigned:** brief 25 item 9: a shop item can be equipped without
+  buying it. This is likely STAFF's free use by design (answer 3); first check whether the user was STAFF. If
+  not, it's a priority bug for builder5.
 - **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
   the diner moves to another table (seen by the user in the published game). Likely cause: the Order remote dropping orders after the first (the HEXA run's bug 1 above).
 - **Bug logged at shutdown, unassigned:** brief 22 item 46: the YOU and TABLE limits count only in-progress
