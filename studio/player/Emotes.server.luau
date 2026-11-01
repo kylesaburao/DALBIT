@@ -30,6 +30,16 @@
 --   (Humanoid.MoveDirection times WalkSpeed over StopSpeed), whose client reports no dance, dies or leaves, ends their
 --   dance (told Stop when it was the server's call); the other is told (Solo) to carry on alone and offers the pair
 --   again.
+-- The food hand (brief 37 answers 22, 87, 88; EmoteFood, the pure rules): the wheel reports the emote it plays (Emote,
+-- Kit.Emotes.RemoteEmote: a wheel emote's key or default emote, ReportGap after the player's last start, from a living
+-- character; nil when it ends), and DanceSession tells each dance's start and end (its dancing effect). While either
+-- plays the server sets the character attribute Kit.Food.Tools.StowFoodAttribute true, and clears it when neither
+-- does, at death, a new character or leaving: DalbitFood puts a food tool away meanwhile (drinks stay in hand); this
+-- script never touches tools. CHEERS TO ALL (Kit.Emotes.CheersEmote) asks first (Cheers, Kit.Emotes.RemoteCheers): with
+-- a drink out (the character's Kit.Food.Eat.HeldKindAttribute, a kind of ReplicatedStorage.DalbitFood's Hand.DRINKS)
+-- the server starts the food's toast (Eat.toast, ServerScriptService.DalbitFood.Eat, found by FoodNames), which raises
+-- the real glass, and replies EmoteNames.Cheers.Glass; else, or when the toast is refused or fails (warned once), it
+-- replies Empty and the client plays the emote as it is.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Emotes. Mirror of studio/player/Emotes.server.luau in
 -- the project folder.
 local HttpService = game:GetService("HttpService")
@@ -50,6 +60,9 @@ type ClubThrowNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubThrowName
 type ClubThrowT = typeof(require(ServerScriptService.DalbitClub.ClubThrow))
 type ClubNamesT = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubStickToolT = typeof(require(ServerScriptService.DalbitClub.ClubStickTool))
+type FoodNamesT = typeof(require(ServerScriptService.DalbitFood.FoodNames))
+type EatT = typeof(require(ServerScriptService.DalbitFood.Eat))
+type HandT = typeof(require(ReplicatedStorage.DalbitFood.Hand))
 
 -- the club's folder (one name in ServerScriptService and ReplicatedStorage): ClubNames.Inst.DalbitClub, ClubNames
 -- required by its static path (ReplicatedStorage.DalbitClub.ClubNames; the server has the place's tree at start), nil
@@ -79,7 +92,10 @@ local EmoteList = require("./EmoteList")
 local DanceSession = require("./DanceSession")
 local ThrowRules = require("./ThrowRules")
 local ThrowConfig = require("./ThrowConfig")
+local EmoteFood = require("./EmoteFood")
 local E = Kit.Emotes
+local STOW_FOOD, HELD_KIND = Kit.Food.Tools.StowFoodAttribute, Kit.Food.Eat.HeldKindAttribute
+assert(Kit.Profile.Emotes[E.CheersEmote] ~= nil, "Emotes: Kit.Emotes.CheersEmote is no Kit.Profile.Emotes key")
 local ROBLOX = PlayerNames.Roblox
 
 -- a warning naming the module, once per reason
@@ -128,6 +144,7 @@ end
 local playing, start, solo, stop =
 	remote(E.RemotePlaying), remote(E.RemoteStart), remote(E.RemoteSolo), remote(E.RemoteStop)
 local sticksRemote = remote(E.RemoteSticks)
+local emoteRemote, cheersRemote = remote(E.RemoteEmote), remote(E.RemoteCheers)
 
 -- the dances a client may report (the shop's among them: the profile is the panel's, so a report isn't checked against
 -- what the player owns), and the one that is a pair (its pair entry's anim key)
@@ -138,6 +155,14 @@ for _, slice in list do
 		if slice.pair then
 			pairKey = slice.key
 		end
+	end
+end
+-- the wheel's emotes a client may report playing (Emote): each non-dance slice's anim key or default emote
+local emotes: { [string]: boolean } = {}
+for _, slice in list do
+	local key = if slice.key ~= nil then slice.key else slice.emote
+	if not slice.dance and key ~= nil then
+		emotes[key] = true
 	end
 end
 
@@ -241,12 +266,28 @@ local function begin(first: Player, second: Player)
 	start:FireClient(second, true, startedAt)
 end
 
+-- the food put away while an emote or a dance plays: Kit.Food.Tools.StowFoodAttribute on the character, true or cleared
+-- (DalbitFood reacts; brief 37 answers 22, 87)
+local stow = EmoteFood.tracker(function(player: Player, on: boolean)
+	local character = player.Character
+	if character == nil then
+		if on then
+			warnOnce("an emote or a dance began for a player with no character, so no food is put away")
+		end
+		return
+	end
+	character:SetAttribute(STOW_FOOD, if on then true else nil)
+end)
+
 session = DanceSession.new({
 	sticks = sticks,
 	offer = offer,
 	start = begin,
 	solo = function(player: Player)
 		solo:FireClient(player)
+	end,
+	dancing = function(player: Player, on: boolean)
+		stow:dance(player, on)
 	end,
 })
 
@@ -263,6 +304,114 @@ playing.OnServerEvent:Connect(function(player: Player, key: unknown, pair: unkno
 		return
 	end
 	session:report(player, key, pair == true and key == pairKey)
+end)
+
+-- each player's last Emote start and Cheers ask (os.clock), cleared when they leave; ThrowRules.allow is the limiter
+local lastEmote: { [Player]: number } = {}
+local lastCheers: { [Player]: number } = {}
+
+-- the Emote report: nil (the emote ended) always goes through; a start must be a wheel emote, from a living character,
+-- ReportGap after the player's last
+emoteRemote.OnServerEvent:Connect(function(player: Player, key: unknown)
+	if key == nil then
+		stow:emote(player, false)
+		return
+	end
+	if type(key) ~= "string" or emotes[key] ~= true then
+		warnOnce("an Emote report of an emote that is not on the wheel is ignored")
+		return
+	end
+	local who = humanoidOf(player)
+	if who == nil or who.Health <= 0 then
+		warnOnce("an Emote report from a player with no living character is ignored")
+		return
+	end
+	local now = os.clock()
+	if not ThrowRules.allow(lastEmote[player], now, E.ReportGap) then
+		warnOnce("an Emote start within Kit.Emotes.ReportGap of the player's last is ignored, so no food is put away")
+		return
+	end
+	lastEmote[player] = now
+	stow:emote(player, true)
+end)
+
+-- ---------------------------------------------------------------- CHEERS TO ALL and the food's toast
+-- DalbitFood's names (FoodNames, required by its static path, as ClubNames is above), its server folder (FoodNames'
+-- own) and the two modules CHEERS TO ALL needs: Eat (Eat.toast, the toast path) and ReplicatedStorage.DalbitFood's
+-- Hand (Hand.itemKind, Hand.isDrink: which held kinds are drinks; FoodNames.MODULE.Hand). Found at the first CHEERS, nil
+-- (warned once) while any is missing or fails to load
+type Food = { eat: EatT, hand: HandT }
+local food: Food? = nil
+
+local function foodModules(): Food?
+	if food ~= nil then
+		return food
+	end
+	local ok, found = pcall(function(): Food
+		local namesModule = ServerScriptService.DalbitFood.FoodNames
+		local names = require(namesModule) :: FoodNamesT
+		local server = namesModule.Parent :: Instance
+		local eatModule = server:FindFirstChild(names.MODULE.Eat)
+		local shared = ReplicatedStorage:FindFirstChild(names.MODULE.Shared)
+		local handModule = if shared ~= nil then shared:FindFirstChild(names.MODULE.Hand) else nil
+		assert(eatModule ~= nil and eatModule:IsA(MODULE_SCRIPT), "no ServerScriptService.DalbitFood.Eat")
+		assert(handModule ~= nil and handModule:IsA(MODULE_SCRIPT), "no ReplicatedStorage.DalbitFood.Hand")
+		return { eat = require(eatModule) :: EatT, hand = require(handModule) :: HandT }
+	end)
+	if not ok then
+		warnOnce("DalbitFood's Eat or Hand did not load, so CHEERS TO ALL plays empty-handed: " .. tostring(found))
+		return nil
+	end
+	food = found
+	return found
+end
+
+-- the food's toast for the character; false (warned once) when it is refused or fails
+local function toastWith(eat: EatT, character: Model): boolean
+	local ok, stood, why = pcall(eat.toast, character)
+	if not ok then
+		warnOnce("Eat.toast failed, so CHEERS TO ALL plays empty-handed: " .. tostring(stood))
+		return false
+	elseif not stood then
+		warnOnce("Eat.toast refused CHEERS TO ALL with a drink out (" .. tostring(why) .. "), so it plays empty-handed")
+		return false
+	end
+	return true
+end
+
+-- the Cheers ask: a drink out raises the real glass through the food's toast (the client plays nothing); else, or when
+-- the toast is refused, the player is too soon after their last ask or has no living character, the reply is Empty and
+-- the client plays the emote as it is
+cheersRemote.OnServerEvent:Connect(function(player: Player)
+	local character = player.Character
+	local who = humanoidOf(player)
+	local now = os.clock()
+	local glass = false
+	if character == nil or who == nil or who.Health <= 0 then
+		warnOnce("a Cheers ask from a player with no living character raises no glass")
+	elseif not ThrowRules.allow(lastCheers[player], now, E.ReportGap) then
+		warnOnce("a Cheers ask within Kit.Emotes.ReportGap of the player's last raises no glass")
+	else
+		lastCheers[player] = now
+		local f = foodModules()
+		if f ~= nil then
+			local hand = f.hand
+			-- a kind of Hand.DRINKS, the set Hand.isDrink reads (walked here, as a kind named by a string reaches
+			-- Hand.isDrink's typed parameter only through a cast)
+			local isDrink = function(kind: string): boolean
+				for drink, on in hand.DRINKS do
+					if drink == kind then
+						return on
+					end
+				end
+				return false
+			end
+			glass = EmoteFood.cheers(character:GetAttribute(HELD_KIND), isDrink, function(): boolean
+				return toastWith(f.eat, character)
+			end)
+		end
+	end
+	cheersRemote:FireClient(player, if glass then N.Cheers.Glass else N.Cheers.Empty)
 end)
 
 -- the club's glowsticks Tool (ClubStickTool), required once at start; nil (warned once) when the club or the module
@@ -401,6 +550,7 @@ local function watch(player: Player)
 		end
 		w.died = (who :: Humanoid).Died:Once(function()
 			session:gone(player)
+			stow:gone(player)
 		end)
 		if stickTool ~= nil then
 			stickTool.give(player)
@@ -411,6 +561,7 @@ local function watch(player: Player)
 		w.connections,
 		player.CharacterRemoving:Connect(function()
 			session:gone(player)
+			stow:gone(player)
 		end)
 	)
 	if player.Character ~= nil then
@@ -424,7 +575,9 @@ for _, player in Players:GetPlayers() do
 end
 Players.PlayerRemoving:Connect(function(player: Player)
 	session:gone(player)
+	stow:gone(player)
 	lastThrow[player] = nil
+	lastEmote[player], lastCheers[player] = nil, nil
 	local w = watching[player]
 	watching[player] = nil
 	if w ~= nil then
