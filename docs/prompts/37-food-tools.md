@@ -278,6 +278,8 @@ Second round (the user, 2026-11-01, all recommended):
      no refusal, no placement, no UI hint"). No tick, no auto-return, no hint.
 139. **Letting go of a held bottle stays as is** (the user, 2026-11-01): a quick right-click puts it back; no R key,
      no new hint.
+140. **A food or drink tool clicked onto a full spot of your own table: nothing happens** (the user, 2026-11-01: "Both
+     do nothing"), for food and drink alike; not moved to the nearest free spot. To eat, click away from the table.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
