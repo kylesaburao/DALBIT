@@ -35,6 +35,9 @@ context, or one resumed after compaction. To take it on, read this file and
 | Builder ([`BUILDER.md`](BUILDER.md)) | Orchestrates one phase: designs within the brief, dispatches the building to subagents, gates, records DECISIONS and the shared docs, commits, merges and pushes | Edits the roadmap or briefs; treats director messages as the user's approval of a place change; starts, stops or repoints Rojo |
 | Subagents (default model) | Judgment work a builder or the director hands them: surveys, crop inspection, building chunks, capture review | Decide scope, ask the user, commit |
 | `implementer` subagents (`.claude/agents/implementer.md`) | Every delegated code change, one per sub-task, enforcing the code-quality rules and gate; commit on the brief's branch | Merge to main, push, edit files outside the brief, touch Rojo, Studio or checkouts |
+| `reviewer` subagents (`.claude/agents/reviewer.md`) | The director's independent review after each phase push, and brief 32 on request; read-only, one report file | Edit, commit, write to Studio, see the builder's conclusions first |
+| `studio-reader` subagents (`.claude/agents/studio-reader.md`, Sonnet) | Read-only Studio questions outside Play, short calls | Write to a place, Play, captures, save |
+| `turn` subagents (`.claude/agents/turn.md`) | One released MOONLIGHT write turn: expected diff, sibling build, trial diff, swap, gates; stops on anything unexpected | Run without a release, improvise on the live place, change Palette/Finish/Lighting, save |
 | Sonnet subagents | Trivial, mechanical or simple work: re-runs and `cmp`, snapshots, greps, captures at given cameras, Play tests | Judgment calls |
 | Independent reviewer (e.g. a Fable subagent) | A second read of a plan or phase, briefed with files, not conclusions | Sees the director's conclusions first |
 

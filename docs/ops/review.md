@@ -1,7 +1,9 @@
 # The director's review
 
 Open when a builder reports a phase (or a fix) as done. The builder's report
-is a claim, not evidence: verify independently. The checks are simple work,
+is a claim, not evidence: verify independently. Hand the review to a new `reviewer` subagent
+(`.claude/agents/reviewer.md`), briefed with the brief, the commit range and the report file, not the
+builder's conclusions. The checks are simple work,
 so Sonnet subagents run them ([subagents.md](subagents.md)); Studio reads
 wait until the holding builder confirms it is between writes and in Edit
 mode ([place.md](place.md)).
