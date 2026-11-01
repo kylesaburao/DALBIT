@@ -67,8 +67,6 @@
 --                                        -- { guards = tableGuards', extras = { { at, face } } }: the followers with
 --                                        -- no seat in a row a diamond's reach past the first guard's side, facing
 --                                        -- the table
---   CelebRules.nightFraction(at, period, dusk, dawn) -- how far into the night the sky's place `at` is, 0..1, or nil
---                                        -- by day (NightCount's cycle positions)
 --   CelebRules.due(plan, fraction, fired) -- the indices of a night's plan (CelebRules.night's) whose `at` the night
 --                                        -- has reached and that have not been fired (a set of indices), in order
 --   CelebRules.sidestep(post, star, player, cfg) -- a guard's playful step into the way (52): with the player within
@@ -526,15 +524,6 @@ function CelebRules.tableStands(rect: { number }, guards: number, extras: number
 		table.insert(out.extras, { at = p, face = centre })
 	end
 	return out
-end
-
-function CelebRules.nightFraction(at: number, period: number, dusk: number, dawn: number): number?
-	local len = (dawn - dusk) % period
-	local into = (at - dusk) % period
-	if len <= 0 or into >= len then
-		return nil
-	end
-	return into / len
 end
 
 function CelebRules.due(plan: { { at: number, who: any } }, fraction: number, fired: { [number]: boolean }): { number }

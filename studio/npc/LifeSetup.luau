@@ -13,14 +13,19 @@
 --                           -- when missing; it outlives the house, and the staff's verb and event mode set it too): its
 --                           -- factor (Population.crowdScale of Crowd.get) read now and on each change (Crowd.changed,
 --                           -- the connection on S.connections). Then the club event: ServerStorage.<Event.folder>'s
---                           -- attributes, made when missing (Event false), its dancers' count 0; S.eventOn read now and
---                           -- on each change
+--                           -- attributes, made when missing (Event false), its dancers' count 0; S.eventOn is
+--                           -- whether an event is on (ReplicatedStorage.DalbitSky.SkyEvent over
+--                           -- ReplicatedStorage.SkySync), read now and on each change (SkyEvent.changed, on
+--                           -- S.connections); while SkySync is absent it reads off (warned of) until SkySync appears
 --   LifeSetup.tracing()     -- whether the waiting trace is on: Kit.Npc.Waiting.Trace true on the stats folder (a Play
 --                           -- run's switch, off unless set)
 -- Kit values: Kit.Npc (Client, StatsFolder, StatsTick, Waiting.Trace, AgentRadiusUmbra, Event), Kit.Food.Kitchen.
 -- Mirror of studio/npc/LifeSetup.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+
+local SkyEvent = require(ReplicatedStorage.DalbitSky.SkyEvent)
+local SkyNames = require(ReplicatedStorage.DalbitSky.SkyNames)
 
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -100,6 +105,36 @@ local function crowd()
 	)
 end
 
+-- S.eventOn from SkySync's event (SkyEvent), now and on each change
+local function trackEvent(sync: Instance)
+	S.eventOn = SkyEvent.on(sync)
+	table.insert(
+		S.connections,
+		SkyEvent.changed(sync, function(on: boolean)
+			S.eventOn = on
+		end)
+	)
+end
+
+-- whether an event is on (see the header): SkySync followed now, or once the sky publishes it
+local function followEvent()
+	local sync = ReplicatedStorage:FindFirstChild(SkyNames.Inst.SkySync)
+	if sync ~= nil then
+		trackEvent(sync)
+		return
+	end
+	S.eventOn = false
+	warn("LifeSetup: no ReplicatedStorage.SkySync yet; the club event reads off until the sky publishes it")
+	local waiting: RBXScriptConnection? = nil
+	waiting = ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
+		if child.Name == SkyNames.Inst.SkySync and waiting ~= nil then
+			waiting:Disconnect()
+			trackEvent(child)
+		end
+	end)
+	table.insert(S.connections, waiting)
+end
+
 -- the club event (see the header)
 local function clubEvent()
 	local EVENT = C.Event
@@ -113,11 +148,7 @@ local function clubEvent()
 		S.clubState:SetAttribute(EVENT.event, false)
 	end
 	S.clubState:SetAttribute(EVENT.count, 0)
-	S.eventOn = S.clubState:GetAttribute(EVENT.event) == true
-	local connection: any = S.clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
-		S.eventOn = S.clubState:GetAttribute(EVENT.event) == true
-	end)
-	table.insert(S.connections, connection)
+	followEvent()
 end
 
 function LifeSetup.init()
