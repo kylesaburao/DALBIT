@@ -30,8 +30,8 @@ Priority **Action**, so the character's default animations play underneath.
 - **The portrait set** (11, the living photocards, in `out/portraits`): each celebrity's signature pose held on
   their photocard, breathing and shifting a little. Upper body only.
 - **The tools set** (2, brief 37, in `out/tools`, a provisional folder: `TOOLS_FOLDER` in `anims/sets/tools.py`): a
-  food or drink held as a tool, relaxed at chest height with a slow breath, and its LEFT-HANDED mirror. The waist,
-  neck and holding arm only, so it layers over walking, idle and seated poses.
+  food or drink held as a tool, relaxed at chest height, the arm lifting and settling a little with a slow breath, and
+  its LEFT-HANDED mirror. The holding arm only, so it layers over walking, idle, seated poses and the tipsy looks.
 
 ## The ECLIPSE set
 
