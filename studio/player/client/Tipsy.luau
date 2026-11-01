@@ -2,9 +2,9 @@
 -- The tipsy level machine (6b3-D; brief 22 item 43, brief 31 6b3-D; contract C5,
 -- docs/detail-notes/6b/6b3-c5-tipsy.md): pure Luau on plain values, no Roblox API, every time passed in (server
 -- seconds). Its rules are Kit.Food.Tipsy (`rules` below), passed to each call. The server tracker keeps one State per
--- character Model (a player's or an NPC's) and writes the level to the model's Kit.Food.Tipsy.LevelAttribute; every
--- client reads that attribute and asks `effects` what to show. Driven by the offline tests
--- (studio/player/tests/tipsy.luau).
+-- character Model (a player's or an NPC's) and writes the level to the model's Kit.Food.Tipsy.LevelAttribute and the
+-- next drop's time to its DropAtAttribute; every client reads them and asks `effects` what to show. Driven by the
+-- offline tests (studio/player/tests/tipsy.luau).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.Tipsy. Mirror of studio/player/client/Tipsy.luau in the project folder.
 --
 -- The rules (the user's):
@@ -17,9 +17,9 @@
 --     event counts QuickFactor times, all its sips alike. Events sharing a `drink` id are sips of one drink (the factor
 --     is decided at its first and kept); an event with no id is a whole drink of its own (a swig from the bottle);
 --   - DecayPeriod seconds without a counted event lower one level, and each drop starts the next period. A drop to
---     level L leaves the shots DropMargin under level L + 1's threshold ("near the top of that level", the user), so
---     one more drink is straight back up: a drop from 1 to 0 leaves threshold(1) - DropMargin (sober), and one more
---     period sober clears them to 0;
+--     level L >= 1 leaves the shots DropMargin under level L + 1's threshold ("near the top of that level", the user),
+--     so one more drink is straight back up; the drop to 0 clears the shots, so level n is sober exactly n periods
+--     after the last counted drink (SPINNING in #Steps periods), and shots that never reached TIPSY clear after one;
 --   - decay is applied lazily: settle(state, rules, now) brings the state to `now` however long it sat, and drink
 --     settles to the event's time first. nextDrop says when the level next falls, for the tracker's timer.
 --
@@ -34,7 +34,11 @@
 --                                                        drink }: the NPC side's way to build one as Eat does
 --   drink(state, rules, event) -> (level, counted)       settles to event.at, then adds; counted 0 = ignored
 --   settle(state, rules, now) -> level                   applies the decay due by `now`
---   nextDrop(state, rules, now) -> number?               the time of the next drop; nil while sober
+--   nextDrop(state, rules, now) -> number?               the time of the next drop; nil once no shots are left
+--   decayProgress(rules, level, dropAt, now) -> number   the share of the current level's DecayPeriod still left
+--                                                        before dropAt (nextDrop's time): 1 just after a drink or a
+--                                                        drop, 0 at the drop; 0 when sober or with no drop to come.
+--                                                        The indicator's draining ring (TipsyClient on the client)
 --   feed(state, rules, event) -> (level, changed, counted)   drink, and whether the level differs from the one last
 --                                                        reported (state.level, which it updates): the tracker writes
 --                                                        the level when changed
@@ -81,6 +85,7 @@ export type Rules = {
 	DecayPeriod: number,
 	DropMargin: number,
 	LevelAttribute: string,
+	DropAtAttribute: string,
 	Effects: Gates,
 	MotionEffects: { [string]: boolean },
 	ReduceMotion: string,
@@ -99,7 +104,7 @@ export type Hiccup = { MinGap: number, MaxGap: number }
 export type Drink = { kind: string, shots: number, at: number, drink: string? }
 
 -- one drinker's machine: the shots so far, the last counted event's time (the quick window's start), the drink it
--- belonged to and that drink's factor, the decay clock (the last counted event or drop; nil while sober) and the level
+-- belonged to and that drink's factor, the decay clock (the last counted event or drop; nil once no shots are left) and the level
 -- last reported by feed or tick
 export type State = { shots: number, lastAt: number?, drink: string?, factor: number, clock: number?, level: number }
 
@@ -152,7 +157,7 @@ function Tipsy.settle(state: State, rules: Rules, now: number): number
 	local clock = state.clock
 	while clock ~= nil and state.shots > 0 and now - clock >= rules.DecayPeriod do
 		local level = Tipsy.levelOf(rules, state.shots)
-		state.shots = if level > 0 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
+		state.shots = if level > 1 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
 		clock += rules.DecayPeriod
 	end
 	state.clock = if state.shots > 0 then clock else nil
@@ -185,6 +190,13 @@ function Tipsy.nextDrop(state: State, rules: Rules, now: number): number?
 		return nil
 	end
 	return clock + rules.DecayPeriod
+end
+
+function Tipsy.decayProgress(rules: Rules, level: number, dropAt: number?, now: number): number
+	if level <= 0 or dropAt == nil or not finite(dropAt) or not finite(now) or rules.DecayPeriod <= 0 then
+		return 0
+	end
+	return math.clamp((dropAt - now) / rules.DecayPeriod, 0, 1)
 end
 
 function Tipsy.feed(state: State, rules: Rules, event: Drink): (number, boolean, number)

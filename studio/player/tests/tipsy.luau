@@ -15,6 +15,11 @@ local MenuData = require("../../services/ReplicatedStorage/DalbitFood/MenuData")
 local R: Tipsy.Rules = Kit.Food.Tipsy
 local WINDOW, PERIOD = R.QuickWindow, R.DecayPeriod
 local SLOW = WINDOW + 1 -- seconds between drinks outside the quick window
+-- seconds between the sips of one round: under a period, so the round holds the decay off, and sharing one drink id,
+-- so every sip keeps the round's first factor (1 from sober). The way to add shots at face value: with QuickWindow at
+-- DecayPeriod, separate drinks past the quick window come after a drop
+local STEADY = PERIOD / 2
+local ROUND = "round" -- the drink id one round's sips share
 local KIND = "Glass" -- the held kind on an event (not read by Tipsy)
 
 local passed, failed = 0, {}
@@ -47,12 +52,12 @@ local function drink(s: Tipsy.State, item: string, at: number, servings: number?
 	return Tipsy.drink(s, R, Tipsy.event(R, KIND, item, at, servings, id))
 end
 
--- `n` soju shots, SLOW apart from `t0`; the time of the last
-local function shotsSlow(s: Tipsy.State, n: number, t0: number): number
+-- `n` soju shots as one round's sips, STEADY apart from `t0` (at face value from sober); the time of the last
+local function shotsSteady(s: Tipsy.State, n: number, t0: number): number
 	local t = t0
 	for i = 1, n do
-		t = t0 + (i - 1) * SLOW
-		drink(s, "Soju", t)
+		t = t0 + (i - 1) * STEADY
+		drink(s, "Soju", t, nil, ROUND)
 	end
 	return t
 end
@@ -68,7 +73,7 @@ test("Kit.Food.Tipsy keeps the user's numbers", function()
 	eq(R.Shots.Somaek, 2, "a somaek counts 2")
 	eq(WINDOW, 30, "the quick window is 30 s")
 	eq(R.QuickFactor, 1.5, "a quick drink counts 1.5")
-	eq(PERIOD, 180, "a level fades in 3 min")
+	eq(PERIOD, 30, "a level wears off in 30 s")
 	eq(R.DropMargin, 0.5, "a drop leaves the shots half a shot under the next level")
 	for item, shots in R.Shots do
 		if R.DropMargin >= shots then
@@ -117,7 +122,7 @@ test("thresholds: 3, 5, 7 and 8 soju shots reach levels 1 to 4", function()
 	local s = Tipsy.new()
 	local want = { 0, 0, 1, 1, 2, 2, 3, 4 }
 	for i, level in want do
-		local got = drink(s, "Soju", (i - 1) * SLOW)
+		local got = drink(s, "Soju", (i - 1) * STEADY, nil, ROUND)
 		eq(got, level, "after " .. i .. " shots")
 	end
 	eq(Tipsy.name(R, 1), "TIPSY", "level 1's name")
@@ -126,13 +131,13 @@ end)
 
 test("a beer or somaek counts 2 shots", function()
 	local s = Tipsy.new()
-	local level, counted = drink(s, "Beer", 0)
+	local level, counted = drink(s, "Beer", 0, nil, ROUND)
 	eq(level, 0, "one beer: 2 shots")
 	near(counted, 2, "a beer counts 2")
-	eq(drink(s, "Soju", SLOW), 1, "a beer and a shot reach TIPSY")
+	eq(drink(s, "Soju", STEADY, nil, ROUND), 1, "a beer and a shot reach TIPSY")
 	local t = Tipsy.new()
-	drink(t, "Somaek", 0)
-	eq(drink(t, "Somaek", SLOW), 1, "two somaek: 4 shots")
+	drink(t, "Somaek", 0, nil, ROUND)
+	eq(drink(t, "Somaek", STEADY, nil, ROUND), 1, "two somaek: 4 shots")
 	near(t.shots, 4, "two somaek's shots")
 end)
 
@@ -180,7 +185,7 @@ end)
 
 test("non-alcoholic drinks count nothing and touch neither clock", function()
 	local s = Tipsy.new()
-	local t = shotsSlow(s, 3, 0)
+	local t = shotsSteady(s, 3, 0)
 	eq(Tipsy.settle(s, R, t), 1, "TIPSY")
 	for _, item in { "Water", "Halo", "BarleyTea", "Moonwater" } do
 		local level, counted = drink(s, item, t + PERIOD - 10)
@@ -209,9 +214,9 @@ test("bad events are ignored", function()
 	near(Tipsy.shotsFor(R, "Beer", 0.5), 1, "half a beer")
 end)
 
-test("decay: one level per 3 min, the shots left near the top of the new level, one drink back up", function()
+test("decay: one level per DecayPeriod, the shots left near the top of the new level, one drink back up", function()
 	local s = Tipsy.new()
-	local t = shotsSlow(s, 6, 0) -- 6 shots: MERRY, one toward WOBBLY
+	local t = shotsSteady(s, 6, 0) -- 6 shots: MERRY, one toward WOBBLY
 	eq(Tipsy.settle(s, R, t), 2, "MERRY")
 	eq(Tipsy.nextDrop(s, R, t), t + PERIOD, "the next drop")
 	eq(Tipsy.settle(s, R, t + PERIOD - 0.001), 2, "just before a period")
@@ -221,28 +226,29 @@ test("decay: one level per 3 min, the shots left near the top of the new level, 
 	eq(drink(s, "Soju", t + PERIOD + 1), 2, "one more shot: straight back to MERRY")
 end)
 
-test(
-	"the drop from TIPSY to sober leaves shots under TIPSY; one drink is back up, one more period clears them",
-	function()
-		local s = Tipsy.new()
-		local t = shotsSlow(s, 3, 0)
-		eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
-		near(s.shots, Tipsy.threshold(R, 1) - R.DropMargin, "the shots just under TIPSY's threshold")
-		eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "a drop still to come")
-		local back = Tipsy.new()
-		local tb = shotsSlow(back, 3, 0)
-		Tipsy.settle(back, R, tb + PERIOD)
-		eq(drink(back, "Soju", tb + PERIOD + 1), 1, "one shot after the drop: TIPSY again")
-		eq(Tipsy.settle(s, R, t + 2 * PERIOD), 0, "another period sober")
-		near(s.shots, 0, "cleared")
-		eq(Tipsy.nextDrop(s, R, t + 2 * PERIOD), nil, "nothing left to drop")
-		local u = Tipsy.new()
-		shotsSlow(u, 2, 0)
-		Tipsy.settle(u, R, SLOW + PERIOD)
-		near(u.shots, 0, "shots below TIPSY clear after a period")
-		eq(Tipsy.nextDrop(u, R, SLOW + PERIOD), nil, "sober again")
-	end
-)
+test("the drop from TIPSY to sober clears the shots; shots that never reached TIPSY clear after a period", function()
+	local s = Tipsy.new()
+	local t = shotsSteady(s, 3, 0)
+	eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
+	near(s.shots, 0, "cleared")
+	eq(Tipsy.nextDrop(s, R, t + PERIOD), nil, "nothing left to drop")
+	local u = Tipsy.new()
+	local tu = shotsSteady(u, Tipsy.threshold(R, 1) - 1, 0)
+	eq(Tipsy.nextDrop(u, R, tu), tu + PERIOD, "a drop to come below TIPSY")
+	Tipsy.settle(u, R, tu + PERIOD)
+	near(u.shots, 0, "shots below TIPSY clear after a period")
+	eq(Tipsy.nextDrop(u, R, tu + PERIOD), nil, "sober again")
+end)
+
+test("with QuickWindow at DecayPeriod, a separate drink past the quick window comes after a drop", function()
+	eq(WINDOW >= PERIOD, true, "the quick window reaches the decay period")
+	local s = Tipsy.new()
+	local t = shotsSteady(s, Tipsy.threshold(R, 1), 0)
+	eq(Tipsy.settle(s, R, t), 1, "TIPSY")
+	local level, counted = drink(s, "Soju", t + SLOW)
+	near(counted, R.Shots.Soju, "past the window: not quick")
+	eq(level, Tipsy.levelOf(R, R.Shots.Soju), "TIPSY wore off first: one shot from sober")
+end)
 
 test("reaching SPINNING and decaying all the way down, stepwise and in one late settle", function()
 	local s = Tipsy.new()
@@ -258,9 +264,8 @@ test("reaching SPINNING and decaying all the way down, stepwise and in one late 
 		eq(Tipsy.settle(s, R, at - 0.001), level + 1, "before drop to " .. level)
 		eq(Tipsy.settle(s, R, at), level, "drop to " .. level)
 	end
-	eq(Tipsy.nextDrop(s, R, t + 4 * PERIOD), t + 5 * PERIOD, "sober, the shots under TIPSY still to clear")
-	eq(Tipsy.settle(s, R, t + 5 * PERIOD), 0, "still sober")
-	eq(Tipsy.nextDrop(s, R, t + 5 * PERIOD), nil, "cleared: no more drops")
+	near(s.shots, 0, "sober and cleared")
+	eq(Tipsy.nextDrop(s, R, t + 4 * PERIOD), nil, "no more drops")
 	local late = Tipsy.new()
 	for i = 0, 9 do
 		drink(late, "Soju", i * 2)
@@ -269,10 +274,25 @@ test("reaching SPINNING and decaying all the way down, stepwise and in one late 
 	eq(Tipsy.settle(late, R, t + 60 * PERIOD), 0, "an hour later: sober")
 end)
 
+test("SPINNING with no drinks is sober at exactly 4 x DecayPeriod", function()
+	local s = Tipsy.new()
+	local top = Tipsy.maxLevel(R)
+	local last = shotsSteady(s, Tipsy.threshold(R, top), 0)
+	eq(Tipsy.settle(s, R, last), top, "SPINNING")
+	local sober = last + top * PERIOD
+	eq(Tipsy.tick(s, R, sober - 0.001), 1, "TIPSY just before")
+	local level, changed = Tipsy.tick(s, R, sober)
+	eq(level, 0, "sober at #Steps periods")
+	eq(changed, true, "the drop to sober is reported")
+	near(s.shots, 0, "no shots left")
+	eq(Tipsy.nextDrop(s, R, sober), nil, "no drop to come")
+	eq(s.clock, nil, "the decay clock stopped")
+end)
+
 test("a drink restarts the decay period", function()
 	local s = Tipsy.new()
-	local t = shotsSlow(s, 3, 0)
-	drink(s, "Water", t + 100)
+	local t = shotsSteady(s, 3, 0)
+	drink(s, "Water", t + PERIOD / 3)
 	drink(s, "Soju", t + PERIOD - 1)
 	eq(Tipsy.settle(s, R, t + PERIOD), 1, "the clock restarted at the shot")
 	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD - 1, "from the last shot")
@@ -284,7 +304,7 @@ end)
 test("sips of one glass under a period apart hold the level; after the last, one level per period to sober", function()
 	local s = Tipsy.new()
 	local share = 1 / Kit.Food.Eat.Sips.BeerGlass -- one sip's share of a full beer glass
-	local gap = PERIOD / 2 -- sips well inside a period, well outside the quick window
+	local gap = STEADY -- sips well inside a period; one drink id, so they keep the first sip's factor
 	local sips = 4 * #R.Steps * Kit.Food.Eat.Sips.BeerGlass -- far more sips than any glass gives
 	local at = 0
 	for i = 1, sips do
@@ -300,10 +320,7 @@ test("sips of one glass under a period apart hold the level; after the last, one
 		eq(Tipsy.tick(s, R, due - 0.001), level + 1, "no drop before " .. due)
 		eq(Tipsy.tick(s, R, due), level, "one level down at " .. due)
 	end
-	local cleared = last + (top + 1) * PERIOD
-	eq(Tipsy.nextDrop(s, R, last + top * PERIOD), cleared, "the sober remainder clears a period later")
-	Tipsy.tick(s, R, cleared)
-	eq(Tipsy.nextDrop(s, R, cleared), nil, "nothing left to drop")
+	eq(Tipsy.nextDrop(s, R, last + top * PERIOD), nil, "sober: nothing left to drop")
 end)
 
 test("effects: each at its level gate", function()
@@ -339,8 +356,8 @@ test("feed reports a change only when the level moves, and an ignored event chan
 	local s = Tipsy.new()
 	local changes = 0
 	for i = 1, Tipsy.threshold(R, 1) do
-		local level, changed, counted = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * SLOW))
-		eq(counted, 1, "a slow soju shot counts 1")
+		local level, changed, counted = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * STEADY, nil, ROUND))
+		eq(counted, R.Shots.Soju, "a round's soju shot counts at face value")
 		if changed then
 			changes += 1
 			eq(level, 1, "the change is to TIPSY")
@@ -348,20 +365,20 @@ test("feed reports a change only when the level moves, and an ignored event chan
 	end
 	eq(changes, 1, "one change on the way to TIPSY")
 	eq(s.level, 1, "the reported level")
-	local level, changed, counted = Tipsy.feed(s, R, { kind = KIND, shots = -1, at = 3 * SLOW })
+	local level, changed, counted = Tipsy.feed(s, R, { kind = KIND, shots = -1, at = 3 * STEADY })
 	eq(level, 1, "still TIPSY")
 	eq(changed, false, "no change")
 	eq(counted, 0, "ignored")
 end)
 
 test(
-	"the tracker's drop timer: tick at each nextDrop walks WOBBLY down to sober, a margin under each next level",
+	"the tracker's drop timer: tick at each nextDrop walks WOBBLY down to sober, a margin under each next level, then none",
 	function()
 		local s = Tipsy.new()
 		local t = 0
 		for i = 1, Tipsy.threshold(R, 3) do
-			t = (i - 1) * SLOW
-			Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+			t = (i - 1) * STEADY
+			Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t, nil, ROUND))
 		end
 		eq(s.level, 3, "WOBBLY")
 		local at = Tipsy.nextDrop(s, R, t)
@@ -373,14 +390,34 @@ test(
 			level, changed = Tipsy.tick(s, R, at)
 			eq(changed, true, "the drop is a change")
 			eq(level, expected, "one level down")
-			near(s.shots, Tipsy.threshold(R, expected + 1) - R.DropMargin, "DropMargin under the next level")
+			local left = if expected > 0 then Tipsy.threshold(R, expected + 1) - R.DropMargin else 0
+			near(s.shots, left, "DropMargin under the next level; none once sober")
 			at = Tipsy.nextDrop(s, R, at)
 		end
-		assert(at ~= nil, "the sober remainder still clears")
-		local level, changed = Tipsy.tick(s, R, at)
-		eq(level, 0, "sober")
-		eq(changed, false, "clearing the remainder is no change of level")
-		eq(Tipsy.nextDrop(s, R, at), nil, "no timer left")
+		eq(at, nil, "sober: no timer left")
+	end
+)
+
+test(
+	"decayProgress: 1 just after a drink or a drop, draining to 0 at the drop; 0 when sober or with no drop",
+	function()
+		local s = Tipsy.new()
+		local t = shotsSteady(s, Tipsy.threshold(R, 2), 0)
+		local level = Tipsy.settle(s, R, t)
+		local dropAt = Tipsy.nextDrop(s, R, t)
+		assert(dropAt ~= nil, "a drop to come")
+		near(Tipsy.decayProgress(R, level, dropAt, t), 1, "full just after the drink")
+		near(Tipsy.decayProgress(R, level, dropAt, t + PERIOD / 4), 3 / 4, "a quarter of the period gone")
+		near(Tipsy.decayProgress(R, level, dropAt, dropAt), 0, "empty at the drop")
+		level = Tipsy.settle(s, R, dropAt)
+		local following = Tipsy.nextDrop(s, R, dropAt)
+		assert(following ~= nil, "a drop to come after the first")
+		near(Tipsy.decayProgress(R, level, following, dropAt), 1, "full again just after the drop")
+		near(Tipsy.decayProgress(R, level, following, dropAt - PERIOD), 1, "a clock behind: never past full")
+		near(Tipsy.decayProgress(R, level, following, following + PERIOD), 0, "a clock ahead: never under empty")
+		eq(Tipsy.decayProgress(R, 0, following, dropAt), 0, "sober: empty")
+		eq(Tipsy.decayProgress(R, level, nil, dropAt), 0, "no drop to come: empty")
+		eq(Tipsy.decayProgress(R, level, 0 / 0, dropAt), 0, "a NaN drop time: empty")
 	end
 )
 
@@ -388,11 +425,11 @@ test("a drink between drops restarts the timer and is reported once", function()
 	local s = Tipsy.new()
 	local t = 0
 	for i = 1, Tipsy.threshold(R, 2) do
-		t = (i - 1) * SLOW
-		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+		t = (i - 1) * STEADY
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t, nil, ROUND))
 	end
 	local half = t + PERIOD / 2
-	local level, changed = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", half))
+	local level, changed = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", half, nil, ROUND))
 	eq(level, 3, "a beer on MERRY reaches WOBBLY")
 	eq(changed, true, "reported")
 	eq(Tipsy.nextDrop(s, R, half), half + PERIOD, "the period starts at the drink")
@@ -403,10 +440,10 @@ end)
 test("a late event: tick at now reports the drops already due before the next drop is timed", function()
 	local s = Tipsy.new()
 	for i = 1, Tipsy.threshold(R, 2) do
-		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * SLOW))
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * STEADY, nil, ROUND))
 	end
 	eq(s.level, 2, "MERRY")
-	local now = (Tipsy.threshold(R, 2) - 1) * SLOW + PERIOD -- one period after the last drink
+	local now = (Tipsy.threshold(R, 2) - 1) * STEADY + PERIOD -- one period after the last drink
 	local level, changed = Tipsy.tick(s, R, now)
 	eq(changed, true, "the due drop is reported")
 	eq(level, 1, "TIPSY")
