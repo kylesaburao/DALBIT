@@ -33,7 +33,12 @@ writing its command in its header. It prints `PASS <name> (<last line>)` or
 and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
-(printed `KNOWN`, not failing the run) until its fix lands.
+(printed `KNOWN`, not failing the run) until its fix lands. A full run (no
+`--only`) first takes one machine-wide lock, `/private/tmp/moonlight-full-suite.lock`,
+so full runs from several worktrees queue: while another holds it, it prints
+`waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then
+`lock taken` when it starts; the lock is freed when the run exits, even if killed.
+`--only` runs never wait. `--self-test-lock` checks the queue in seconds.
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 
