@@ -2,7 +2,8 @@
 -- shared by every NPC script on the server. It knows no place or Kit: values come from cfg, the npc record's own (or
 -- passed in where there is no npc), so each caller sets its own.
 --
---   NpcWalk.playerRoots()            -- every player character's HumanoidRootPart
+--   NpcWalk.playerRoots(cfg)         -- every player character's HumanoidRootPart (NpcCast.playerRoots: from the
+--                                    -- players' snapshot for cfg; taken now when cfg is nil)
 --   NpcWalk.newPath(cfg)             -- a PathfindingService path for an NPC: no jumping or climbing
 --   NpcWalk.sidestep(npc, toward)    -- a step aside from the nearest player just ahead, or nil (none, or the step
 --                                    -- has no room: fits)
@@ -103,7 +104,9 @@
 -- nothing here moves an NPC without walking except setOnto, which callers use only after a walk gave up and a step out
 -- of a pocket uses when its short walk does not get there (stepOff), and slide, which moves a sitter along a bench. It
 -- steps AvoidStep aside from the nearest player within AvoidRadius ahead of it
--- (the dot product over AvoidCone) when that step fits (else counted as sidestepRefused). It updates every Tick seconds.
+-- (the dot product over AvoidCone) when that step fits (else counted as sidestepRefused). It updates every Tick seconds;
+-- its MoveTo target and WalkSpeed are written only on a change past cfg.Drive's tolerances, and an unchanged target
+-- again every Drive.Refresh (NpcDrive), so a walker sends no near-equal write every update.
 --
 -- Manners (brief 24 item 5; cfg.Manners, Kit.Npc.Manners, its values; NpcManners, the rules): a walk with manners
 -- (opts.manners not false, and a cfg carrying Manners) senses every SenseTick (NpcSense: two probes across its heading
@@ -159,7 +162,8 @@
 -- cfg: AgentRadius, AgentHeight, WaypointSpacing, WaypointLookahead, StuckTime, WaypointReach (a step off a seat's
 -- arrival), ProgressMin, BlockedTime, Tick, AvoidRadius, AvoidCone, AvoidStep, MovingSpeed, ApproachGap (past a seat's
 -- edge), FloorProbe (the floor raycast's depth under a point), FloorExclude (the instances the floor raycast and the
--- clearance check ignore: the caller's NPCs), StandRoom and StandStep (the clearance box), StandTime, StandRings and
+-- clearance check ignore: the caller's NPCs), BodyFolders (optional: every NPC body's Workspace folder, which the
+-- raycasts past bodies exclude up front, CastFilter), StandRoom and StandStep (the clearance box), StandTime, StandRings and
 -- StandDirs (the rings searched for a place to stand by a seat), SlideTime (seconds a slide along a bench takes),
 -- SlidingAttribute (the body's mark while it slides), Tag (the NPCs' CollectionService tag, read by the manners),
 -- Manners (optional: Kit.Npc.Manners), WalkFail (optional: Kit.Npc.WalkFail, the failure line's Near, Gap and World),
@@ -167,14 +171,16 @@
 -- Mirror of studio/npc/NpcWalk.luau in the project folder.
 -- Outside Roblox (the offline tests) there are no services: only the pure parts (count, choose, advance, progress,
 -- fitsWith, pocket, unplanned) run there. Built from WalkStats (the counts), NpcCast (the place queries), NpcSense (what
--- a walker with manners senses), NpcApproach (where a body stands by a seat), NpcParty (a party's walk together) and
--- WalkFail (the failure line); the names below that they own are theirs, under NpcWalk's names.
+-- a walker with manners senses), NpcApproach (where a body stands by a seat), NpcParty (a party's walk together),
+-- NpcDrive (the MoveTo and WalkSpeed writes) and WalkFail (the failure line); the names below that they own are theirs,
+-- under NpcWalk's names.
 local PathfindingService = if game then game:GetService("PathfindingService") else nil
 local RunService = if game then game:GetService("RunService") else nil
 
 local NpcApproach = require("./NpcApproach")
 local NpcBody = require("./NpcBody")
 local NpcCast = require("./NpcCast")
+local NpcDrive = require("./NpcDrive")
 local NpcManners = require("./NpcManners")
 local NpcParty = require("./NpcParty")
 local NpcSense = require("./NpcSense")
@@ -345,7 +351,7 @@ function NpcWalk.sidestep(npc, toward, legacy: boolean?)
 	end
 	dir = dir.Unit
 	local best, bestD
-	for _, r in NpcWalk.playerRoots() do
+	for _, r in NpcWalk.playerRoots(cfg) do
 		local off = flat(r.Position) - pos
 		local d = off.Magnitude
 		if d < cfg.AvoidRadius and d > 1e-3 and off.Unit:Dot(dir) > cfg.AvoidCone and (not bestD or d < bestD) then
@@ -564,7 +570,7 @@ end
 -- is re-planned only by the no-progress rule (BlockedTime), not by a path's Blocked event. keep (optional) is asked
 -- before each plan and every update: once it answers false the walker stops where it stands, false and "Halted".
 -- direct (the caller's: its way is clear, so a straight walk is safe): a plan that finds no path walks straight to
--- goal instead (NpcWalk.unplanned; counted as direct), re-issuing MoveTo every update, stepping round players, and
+-- goal instead (NpcWalk.unplanned; counted as direct), heading for it every update, stepping round players, and
 -- re-planning and giving up by the same progress rules, so a walk that finds a path again follows it and one that
 -- is stuck still gives up after StuckTime. opts: manners and party (the header). The walk's pace is the body's own
 -- speed (NpcBody.walkSpeed: one set during the walk holds after it), else its WalkSpeed, put back however it ends.
@@ -728,6 +734,8 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 			end)
 		-- the plan's progress record (NpcWalk.progress); its first update sets the baselines
 		local st, lastTime = {}, os.clock()
+		-- the plan's MoveTo record: its first MoveTo is issued, then one on a change past cfg.Drive's (NpcDrive)
+		local move = NpcDrive.newMove()
 		local arrived, first, heldAt = false, true, nil
 		while not blocked do
 			if keep and not keep() then
@@ -788,9 +796,9 @@ local function walk(npc, goal, reach, through, points, keep, direct, opts, base)
 					through,
 					base
 				)
-				h.WalkSpeed = speed
+				NpcDrive.speed(h, speed, cfg.Drive)
 			end
-			h:MoveTo(NpcWalk.sidestep(npc, target, legacy) or target)
+			NpcDrive.moveTo(h, move, NpcWalk.sidestep(npc, target, legacy) or target, cfg.Drive, os.clock())
 			NpcBody.animate(npc)
 			-- progress (NpcWalk.progress, or a legacy walk's: a new waypoint counts); none for BlockedTime re-plans; a
 			-- steered walker with none for PlainTime follows its plain path to its next waypoint
