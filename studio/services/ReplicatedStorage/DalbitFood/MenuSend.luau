@@ -21,11 +21,12 @@
 --   MenuSend.actionText(action, V) -> string   the button's words
 --   MenuSend.targetRow(target, V) -> Row   a gift table's row
 --   MenuSend.sentRow(itemName, gift, V) -> Row   the sent gift's row
---   MenuSend.titleBox(innerW, actionW, gap, unit, title, whereW, checkW) -> TitleBox   the title row across innerW: the
---                                    button actionW wide at the right while it shows, the check glyph checkW wide at the
---                                    left with it, where the player sits (its measured width, whole `unit`s; 0 without)
---                                    right-aligned a gap left of the button, and the title's words taking the rest, a gap
---                                    from each neighbour
+--   MenuSend.titleBox(innerW, actionW, gap, actionGap, unit, title, whereW, checkW) -> TitleBox   the title row across
+--                                    innerW: the button actionW wide at the right while it shows, the check glyph checkW
+--                                    wide at the left with it, where the player sits (its measured width, whole `unit`s;
+--                                    0 without) right-aligned actionGap (the panel's SectionGap, the spec's) left of the
+--                                    button, and the title's words taking the rest, `gap` from the check and from where,
+--                                    actionGap from the button
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuSend. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuSend.luau in the project folder.
 local MenuState = require("./MenuState")
@@ -114,12 +115,13 @@ function MenuSend.titleBox(
 	innerW: number,
 	actionW: number,
 	gap: number,
+	actionGap: number,
 	unit: number,
 	t: Title,
 	whereW: number,
 	checkW: number
 ): TitleBox
-	local right = if t.actionShown then actionW + gap else 0
+	local right = if t.actionShown then actionW + actionGap else 0
 	local left = if t.check then checkW + gap else 0
 	local where = if t.where and whereW > 0 then math.ceil(whereW / unit) * unit else 0
 	local titleW = innerW - right - left - (if where > 0 then where + gap else 0)

@@ -4,7 +4,8 @@
 -- stand-ins (seat lookup, sizes, a key taken twice, the tablet places beside the grills), Setting's hide and restore
 -- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
 -- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), Kit.Food.Table against the
--- vocabularies it maps between, and Kit.Food.Menu.Notice's words for every reason the toast tells. Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- vocabularies it maps between, Kit.Food.Menu.Notice's words for every reason the toast tells, and the hand's
+-- refusals the toast tells (FoodNotice.forHand: an empty glass or bottle shows the EMPTY hint, once in NoticeGap). Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/food.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
@@ -16,6 +17,8 @@ local Setting = require("../Setting")
 local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
 local MenuRules = require("../MenuRules")
 local FoodNotice = require("../FoodNotice")
+local EatNames = require("../EatNames")
+local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local FoodBus = require("../../../../npc/FoodBus")
 local KitchenModule = require("../../../../npc/Kitchen")
 
@@ -994,6 +997,10 @@ test("footprintOf: a meat plate by its cut and a full plate, anything else by it
 	kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "SojuGlass", [A.Fill] = 1 }, MOVE_T, A)
 	eq(kind, "SojuGlass")
 	eq(cut, nil)
+	eq(n, nil)	-- what the hand laid (brief 37): a side's grill Class is no cut, so it goes by its recipe like the rest
+	kind, cut, n = FoodRules.footprintOf({ [A.Recipe] = "Side", [A.Class] = "Garlic" }, MOVE_T, A)
+	eq(kind, "Side")
+	eq(cut, nil)
 	eq(n, nil)
 end)
 
@@ -1055,6 +1062,53 @@ test("Kit: Menu.Notice has words for every reason an order, a check or a move ca
 			end
 		end
 	end
+end)
+
+test("FoodNotice.forHand: an empty glass or bottle is told, every other hand refusal is not", function()
+	eq(FoodNotice.forHand(EatNames.WHY.emptyGlass), FoodNotice.REASON.EmptyGlass, "emptyGlass")
+	eq(FoodNotice.forHand(EatNames.WHY.emptyBottle), FoodNotice.REASON.EmptyBottle, "emptyBottle")
+	for name, why in EatNames.WHY do
+		if why ~= EatNames.WHY.emptyGlass and why ~= EatNames.WHY.emptyBottle then
+			eq(FoodNotice.forHand(why), nil, "WHY." .. name)
+		end
+	end
+	for name, why in Hand.REASON do
+		eq(FoodNotice.forHand(why), nil, "Hand.REASON." .. name)
+	end
+end)
+
+test("FoodNotice: an empty glass or bottle shows Kit's EMPTY hint, quiet for NoticeGap", function()
+	local words = Kit.Food.Menu.Notice
+	local hint = words[FoodNotice.REASON.EmptyGlass]
+	eq(type(hint), "string", "EmptyGlass's words")
+	eq(words[FoodNotice.REASON.EmptyBottle], hint, "EmptyBottle's words are EmptyGlass's")
+	truthy(string.find(hint, "EMPTY", 1, true) == 1, "the words start EMPTY")
+	eq(string.find(hint, "\u{00B7}", 1, true), nil, "no middle dot")
+	local now, sent = 0, {}
+	local notice = FoodNotice.new({
+		words = words,
+		gap = Kit.Food.Menu.NoticeGap,
+		now = function()
+			return now
+		end,
+		send = function(_player, w)
+			table.insert(sent, w)
+			return true
+		end,
+		say = function() end,
+	})
+	local player = {}
+	for _, why in { EatNames.WHY.emptyGlass, EatNames.WHY.emptyBottle } do
+		local told = FoodNotice.forHand(why)
+		truthy(told ~= nil, why .. " is told")
+		eq(notice.tell(player, told :: string), true, why .. " shows")
+		eq(notice.tell(player, told :: string), false, why .. " again at once is quiet")
+	end
+	eq(#sent, 2, "one toast each")
+	eq(sent[1], hint, "the glass's toast")
+	eq(sent[2], hint, "the bottle's toast")
+	now += Kit.Food.Menu.NoticeGap
+	eq(notice.tell(player, FoodNotice.REASON.EmptyGlass), true, "after the gap it shows again")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
