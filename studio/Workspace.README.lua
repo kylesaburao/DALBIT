@@ -3564,7 +3564,7 @@ Kit.Emotes.ChipNameMinTextSize; HudLayout.fitText); the other slots are dashed
 empty rings. The hub reads the
 page's name over its counter ("1 / 2"); a press on it steps the page, and while
 the wheel is open Q and E (Kit.Emotes.PageBackKey, PageNextKey, bound over
-Roblox's High priority and sunk, so a prompt's E doesn't fire meanwhile) turn it
+Roblox's High priority and sunk, ahead of lower-priority actions on them) turn it
 back and on; on a keyboard, with more than one page, their hint (the two key
 caps and TURNS THE PAGE) stands under the wheel. The open wheel and the sheet
 that closes it on a press outside it stand in a ScreenGui of their own one step

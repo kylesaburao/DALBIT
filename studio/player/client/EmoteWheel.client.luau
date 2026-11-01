@@ -11,8 +11,8 @@
 -- (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the player can no
 -- longer use stops.
 -- Wheel. A round glass disc (HudText's Panel plate), centred, drawn in px at Kit.Display.ReferenceHeight under a
--- UIScale at the HUD scale (SettingsRules.scale), its geometry Kit.Emotes' (Wheel for the gestures and POSES pages, ShopWheel for the MOON
--- page; studio/player/client/Wheel.luau works out every place): MaxSlices slots round the hub, slot 1 straight up and
+-- UIScale at the HUD scale (SettingsRules.scale), its geometry Kit.Emotes' (Wheel for the gestures and POSES pages,
+-- ShopWheel for the MOON page; studio/player/client/Wheel.luau works out every place): MaxSlices slots round the hub, slot 1 straight up and
 -- the rest clockwise, a hairline spoke (HudLines' rule) between neighbours. A page's slices fill its first slots, each a
 -- round chip (Kit.Display's Button face at ButtonTransparency, a ring in HudText's ring roles) holding its line icon
 -- (HudIcons, Kit.Emotes.Icons by its anim key or default emote, PoseIcon for a pose, LockIcon over the price for a
@@ -24,11 +24,11 @@
 -- Disabled). One group shows at a time; the hub (Kit.Display's PlateSolid face, its own ring) shows the group's name over
 -- its page counter (Kit.Emotes.PageFormat, "1 / 2"), and a press on it steps to the next page (EmotePages.step). While
 -- the wheel is open, Kit.Emotes.PageBackKey and PageNextKey (Q, E) turn its page back and on, bound through
--- ContextActionService one step over Roblox's High priority and sunk, so nothing else that binds them (a proximity
--- prompt's key) takes them meanwhile; on a keyboard, with more than one page, their hint stands SectionGap under the
--- wheel: the two keys' caps (HudChips.key) and PageHint (Secondary, the Label size), RowGap apart. A press or tap anywhere in a slot's wedge (Wheel.index by angle) plays that slot's
--- emote and closes the wheel; pressing the one playing stops it; a press on an empty slot or outside the wheel, the
--- disc or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
+-- ContextActionService one step over Roblox's High priority and sunk, ahead of any action bound to them at a lower
+-- priority; on a keyboard, with more than one page, their hint stands SectionGap under the wheel: the two keys' caps
+-- (HudChips.key) and PageHint (Secondary, the Label size), RowGap apart. A press or tap anywhere in a slot's wedge
+-- (Wheel.index by angle) plays that slot's emote and closes the wheel; pressing the one playing stops it; a press on an
+-- empty slot or outside the wheel, the disc or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
 -- (HoverRingTransparency). Gamepads reach the disc and the hub through Roblox's GUI selection.
 -- Layers. The open wheel and its sheet stand in a ScreenGui of their own (EmoteNames.Gui.SheetScreen) at
 -- Kit.Emotes.SheetDisplayOrder, one step under the house HUDs, and the EMOTE disc in the HUDs' (Kit.Emotes.DisplayOrder):
@@ -692,7 +692,7 @@ local function turn(by: number)
 end
 
 -- the page keys, bound while the wheel is open one step over Roblox's High actions, and sunk: while it is open, Q and E
--- turn its page and nothing else that binds them takes them
+-- turn its page, ahead of any action bound to them at a lower priority
 local PAGE_PRIORITY = Enum.ContextActionPriority.High.Value + 1
 local function pageKey(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
 	if state == Enum.UserInputState.Begin then

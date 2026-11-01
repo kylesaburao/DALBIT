@@ -221,15 +221,10 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
 	local usable = state ~= State.Unavailable
-	-- every state sinks a press (Active and Interactable stay on), so a press on an Unavailable chip never falls through
-	-- to the world under it (the food hand); its Activated handler (HudChips.chip) acts only while usable or
-	-- pressable. Written only on a change, so a refresh never touches a button's input between a press's down and up
-	if not chip.root.Active then
-		chip.root.Active = true
-	end
-	if not chip.root.Interactable then
-		chip.root.Interactable = true
-	end
+	-- no state touches the button's input (its Active, set once by HudChips.chip, and its Interactable, which a caller
+	-- may own: a drawn chip that takes none), so a press on an Unavailable chip is still sunk, never falling through to
+	-- the world under it (the food hand), and a refresh never touches a button's input between a press's down and up;
+	-- the Activated handler (HudChips.chip) acts only while usable or pressable
 	local cancel = chip.kind == ChipKind.Cancel
 	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
 	HudText.role(chip.label, role, tween)
@@ -324,6 +319,7 @@ function HudChips.chip(parent: Instance?, opts: ChipOptions): Chip
 	local kind: HudNames.ChipKind = if opts.kind ~= nil then opts.kind else ChipKind.Chip
 	local root: TextButton = HudText.new("TextButton", nil, { text = "" })
 	root.BorderSizePixel = 0
+	root.Active = true -- it sinks every press in every state (HudChips.state)
 	shape(root, kind, if opts.height ~= nil then opts.height else HudLook.number(N.ChipHeight))
 	HudLook.corner(root)
 	local icon = iconOf(root, opts.icon, TEXT_ROLE[State.Rest])

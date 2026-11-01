@@ -3,8 +3,9 @@
 -- values: Kit.Display.EdgeButtons and EdgePresence, Kit.Display's spacing and scale clamp,
 -- Kit.Atmosphere.Panel.EdgeName (the STAFF disc, only staff have it) and Kit.ClubLife.Client.EdgeName (the DANCE
 -- disc, always present); a stand-in Player for the presence helpers; and that every Settings Configuration attribute
--- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key. Plan.luau and Kit.luau are passed in as
--- source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's). Run from the repo root:
+-- the gear's panel reads by name (studio/player/client/SettingsNames.luau's Attr) is a Kit.Settings.Client key.
+-- Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as studio/lifts/tests/hud.luau's).
+-- Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/edge.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local EdgeSlot = require("../client/EdgeSlot")
