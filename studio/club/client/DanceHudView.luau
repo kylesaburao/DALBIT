@@ -34,10 +34,10 @@ local DanceHudRules = require("./DanceHudRules")
 local DanceHudWidgets = require("./DanceHudWidgets")
 local DanceHudSlider = require("./DanceHudSlider")
 local playerFolder = ReplicatedStorage.DalbitPlayer
-local HudText = require(playerFolder.HudText) :: any
-local EdgeSlot = require(playerFolder.EdgeSlot) :: any
-local MoonRules = require(playerFolder.MoonRules) :: any
-local ProfileState = require(playerFolder.ProfileState) :: any
+local HudText = require(playerFolder.HudText)
+local EdgeSlot = require(playerFolder.EdgeSlot)
+local MoonRules = require(playerFolder.MoonRules)
+local ProfileState = require(playerFolder.ProfileState)
 
 local DanceHudView = {}
 
@@ -197,11 +197,13 @@ local function shopChip(w: Widgets, c: Config, grid: Frame, slice: Slice): Chip
 		HudText.new(N.Class.TextLabel, b, { text = slice.name, size = N.Size.Chip, role = N.Role.Secondary }) :: TextLabel
 	name.AutomaticSize = Enum.AutomaticSize.XY
 	name.LayoutOrder = 1
-	local price = HudText.new(
-		N.Class.TextLabel,
-		b,
-		{ text = ProfileState.price(slice.price), size = N.Size.Label, role = N.Role.Disabled }
-	) :: TextLabel
+	local amount = slice.price
+	if amount == nil then
+		warn("DanceHudView: the shop dance " .. slice.name .. " has no price; its chip shows none")
+	end
+	local priceText = if amount ~= nil then ProfileState.price(amount) else ""
+	local price =
+		HudText.new(N.Class.TextLabel, b, { text = priceText, size = N.Size.Label, role = N.Role.Disabled }) :: TextLabel
 	price.AutomaticSize = Enum.AutomaticSize.XY
 	price.LayoutOrder = 2
 	return { button = b, stroke = s, texts = { name, price }, price = price }

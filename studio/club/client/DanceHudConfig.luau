@@ -25,7 +25,7 @@ export type Config = {
 	life: Instance, -- ReplicatedStorage.ClubLife
 	emotes: Instance, -- ReplicatedStorage.DalbitPlayer.Emotes
 	building: Instance, -- Workspace.Dalbit.Building
-	live: (name: string) -> any,
+	live: (name: string) -> any, -- any: an attribute's value, whatever ClubLife published
 	club: DanceHudLayout.ClubBox,
 	panelColor: Color3,
 	ledColor: Color3,
@@ -81,12 +81,13 @@ end
 -- the glass arm over a dance (6b2, decision 22; GlassHold): Kit.Bars.GlassHold's id, priority and fade, the glass's
 -- held kind and the character attribute holding it
 local function glassOf(): Glass
-	local shared = ReplicatedStorage:WaitForChild(N.Inst.DalbitShared)
-	local Kit = require(shared:WaitForChild(N.Inst.Kit) :: ModuleScript) :: any
+	local Kit = require(ReplicatedStorage.DalbitShared.Kit)
 	local hold = Kit.Bars.GlassHold
+	local priority = Enum.AnimationPriority:FromName(hold.Priority)
+	assert(priority ~= nil, "DanceHudConfig: Kit.Bars.GlassHold.Priority is no AnimationPriority: " .. hold.Priority)
 	return {
 		id = hold.Anim,
-		priority = (Enum.AnimationPriority :: any)[hold.Priority],
+		priority = priority,
 		fade = hold.Fade,
 		kind = Kit.Bars.HeldKind,
 		attr = Kit.Food.Eat.HeldKindAttribute,
@@ -99,7 +100,7 @@ function DanceHudConfig.read(): Config
 	local display = ReplicatedStorage:WaitForChild(N.Inst.DalbitDisplay) -- Kit.Display, the house UI kit
 	local emotes = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer):WaitForChild(N.Inst.Emotes) -- Kit.Emotes
 	local building = workspace:WaitForChild(N.Inst.Dalbit):WaitForChild(N.Inst.Building)
-	local function cfg(name: string): any
+	local function cfg(name: string): any -- any: an attribute's value, typed by the Config field it fills
 		return life:GetAttribute(name)
 	end
 	return {

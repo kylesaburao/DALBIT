@@ -41,14 +41,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local N = require("./DanceHudNames")
 local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
-local GlassHold = require("./GlassHold") :: any
-local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState) :: any
+local GlassHold = require("./GlassHold")
+local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
+local DancePlay = require(ReplicatedStorage.DalbitPlayer.DancePlay)
 
 local DanceHudDance = {}
 
 type Slice = DanceHudRules.Slice
-export type Handle = { stop: () -> () }
-export type Sync = { startedAt: number?, position: number? }
+type Handle = DancePlay.Handle
+type Sync = DancePlay.Sync
+-- what DancePlay.new gives: a dance's tempo hold and the speed slider's reading
+export type Tempo = {
+	follow: (track: AnimationTrack, name: string, sync: Sync?) -> Handle,
+	reading: (name: string?, value: number?) -> (number, { number }?),
+}
 
 export type State = {
 	humanoid: Humanoid?,
@@ -61,14 +67,14 @@ export type State = {
 	randomOn: boolean,
 	randomRound: number, -- bumped on each random pick, so only the latest pick's timer acts
 	tabIndex: number, -- the open tab
-	holder: any?, -- the character's GlassHold holder
+	holder: GlassHold.Holder?, -- the character's GlassHold holder
 	warned: { [string]: boolean }, -- the warnings given, each once
 }
 
 export type Env = {
 	config: DanceHudConfig.Config,
 	state: State,
-	dance: any,
+	dance: Tempo,
 	pair: Slice?,
 	pool: { Slice },
 	inClub: () -> boolean,
@@ -89,7 +95,7 @@ export type Dance = {
 	choose: (slice: Slice) -> (),
 	toggleRandom: (canRandom: boolean) -> (),
 	randomChoices: () -> { Slice },
-	onStart: (mirror: any, startedAt: any) -> (),
+	onStart: (mirror: unknown, startedAt: unknown) -> (), -- the remote's arguments, checked
 	onSolo: () -> (),
 	bind: (character: Model) -> (),
 }
@@ -403,7 +409,7 @@ function DanceHudDance.new(env: Env): Dance
 
 	-- the pair (Emotes.server): it began, so the joiner (mirror) plays the partner half and the picker, already dancing,
 	-- is set to the start
-	function d.onStart(mirror: any, startedAt: any)
+	function d.onStart(mirror: unknown, startedAt: unknown)
 		local pair = env.pair
 		if pair == nil or type(startedAt) ~= "number" then
 			warnOnce(s, "start", "the pair's Start came with no pair uploaded or no start time; ignored")

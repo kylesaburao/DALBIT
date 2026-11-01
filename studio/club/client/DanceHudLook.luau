@@ -26,8 +26,8 @@ local DanceHudConfig = require("./DanceHudConfig")
 local DanceHudRules = require("./DanceHudRules")
 local DanceHudView = require("./DanceHudView")
 local DanceHudDance = require("./DanceHudDance")
-local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
-local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState) :: any
+local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState)
 
 local DanceHudLook = {}
 
