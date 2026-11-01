@@ -6468,6 +6468,16 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
+	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
+	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
+	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
+	-- are apart at least
+	RemoteEmote = "Emote",
+	RemoteCheers = "Cheers",
+	CheersEmote = "CheersToAll",
+	ReportGap = 0.25,
 	-- the emote wheel's pages, in the hub's order: key and name. A page holds at most MaxSlices of the List. No dance is
 	-- on a wheel page
 	Groups = {
