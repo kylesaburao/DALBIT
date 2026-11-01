@@ -1252,8 +1252,9 @@ Kit.Atmosphere.Client = {
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
--- rejoins that clock where it stands now.
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default); from a staff jump
+-- it carries on from the time shown (the server re-bases CycleStart), and from a staff event's hold it rejoins the
+-- clock.
 Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
