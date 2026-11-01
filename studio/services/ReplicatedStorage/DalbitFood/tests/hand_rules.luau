@@ -216,6 +216,14 @@ test("standingOn: an item in reach turns it on; holding keeps it on; neither is 
 	eq(HandRules.standingOn(0, false), false, "nothing in reach, empty hand")
 end)
 
+test("standingReach: on at reach, staying on out to reach and the off margin (no flicker at the edge)", function()
+	eq(HandRules.standingReach(false, 6, 1), 6, "off: turns on within reach")
+	eq(HandRules.standingReach(true, 6, 1), 7, "on: stays on a margin past it")
+	-- an item 6.5 away: an off hand stays off, an on hand stays on
+	eq(HandRules.reaches(6.5, HandRules.standingReach(false, 6, 1)), false, "off stays off")
+	eq(HandRules.reaches(6.5, HandRules.standingReach(true, 6, 1)), true, "on stays on")
+end)
+
 test("presence: on foot the hand has no key, on or off by standingOn; a seat beats it", function()
 	local on, key = HandRules.presence(nil, 2, false)
 	eq(on, true, "items in reach")

@@ -7,8 +7,10 @@
 --   - an entry counts when it is not Held, its Pivot lies within reach of the root (HandRules.reaches) and its table
 --     passes mayPick (HandServer's: HandRules.mayPick over Tables.classOf and isMember), judged once per table per scan;
 --   - the scan stops at cap (HandServer asks for 1: the hand only needs one).
+--   The reach is cfg.Reach, or the one passed (HandServer's HandRules.standingReach: wider while the hand is on).
 --
---   HandPresence.count(rootAt, mayPick, cap, cfg, rules) -> number   rootAt the root's position; mayPick(key) -> boolean
+--   HandPresence.count(rootAt, mayPick, cap, cfg, rules, reach?) -> number   rootAt the root's position;
+--       mayPick(key) -> boolean
 -- cfg: Kit's names and reach (Cfg); rules: { HandRules, Spots } (ReplicatedStorage.DalbitFood's).
 -- ModuleScript at ServerScriptService.DalbitFood.HandPresence. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/HandPresence.luau.
@@ -30,7 +32,7 @@ export type Cfg = {
 export type Rules = { HandRules: HandRules, Spots: Spots }
 
 -- whether a table's top may hold a point within reach of rootAt: its extent's, else (no extent) true
-local function tableNear(spotsRoot: Instance?, key: string, rootAt: Vector3, cfg: Cfg, rules: Rules): boolean
+local function tableNear(spotsRoot: Instance?, key: string, rootAt: Vector3, reach: number, rules: Rules): boolean
 	local extent = if spotsRoot ~= nil then spotsRoot:FindFirstChild(key) else nil
 	if extent == nil then
 		return true
@@ -41,16 +43,16 @@ local function tableNear(spotsRoot: Instance?, key: string, rootAt: Vector3, cfg
 		return true
 	end
 	local d = rootAt - pivot.Position
-	return rules.HandRules.extentNear(d.X, d.Z, size.X, size.Z, cfg.Reach)
+	return rules.HandRules.extentNear(d.X, d.Z, size.X, size.Z, reach)
 end
 
 -- the entries of one table folder within reach and not held, up to `left`
-local function countIn(folder: Instance, rootAt: Vector3, left: number, cfg: Cfg, rules: Rules): number
+local function countIn(folder: Instance, rootAt: Vector3, left: number, reach: number, cfg: Cfg, rules: Rules): number
 	local n = 0
 	for _, entry in folder:GetChildren() do
 		local pivot = entry:GetAttribute(cfg.PivotAttr)
 		if entry:GetAttribute(cfg.HeldAttr) ~= true and typeof(pivot) == "CFrame" then
-			if rules.HandRules.reaches((pivot.Position - rootAt).Magnitude, cfg.Reach) then
+			if rules.HandRules.reaches((pivot.Position - rootAt).Magnitude, reach) then
 				n += 1
 				if n >= left then
 					return n
@@ -66,8 +68,10 @@ function HandPresence.count(
 	mayPick: (key: string) -> boolean,
 	cap: number,
 	cfg: Cfg,
-	rules: Rules
+	rules: Rules,
+	reach: number?
 ): number
+	local within = if reach ~= nil then reach else cfg.Reach
 	local root = workspace:FindFirstChild(cfg.WorkspaceFolder)
 	if root == nil then
 		return 0
@@ -80,8 +84,8 @@ function HandPresence.count(
 		if tables ~= nil then
 			for _, folder in tables:GetChildren() do
 				local key = folder.Name
-				if judged[key] ~= false and tableNear(spotsRoot, key, rootAt, cfg, rules) then
-					local found = countIn(folder, rootAt, cap - n, cfg, rules)
+				if judged[key] ~= false and tableNear(spotsRoot, key, rootAt, within, rules) then
+					local found = countIn(folder, rootAt, cap - n, within, cfg, rules)
 					if found > 0 then
 						local ok = judged[key]
 						if ok == nil then
