@@ -1203,8 +1203,11 @@ do
 	table.sort(clear)
 	print(string.format("Tablets clear: %d of %d places (%s)", #clear, #places, table.concat(clear, ", ")))
 
-	-- 6b2's bars (ServerScriptService.DalbitBars, its BarRules here): a drink delivered to a seat of a U booth or a
-	-- banquette run (its Booth_, VipBooth_ or Banquette_ chunk) stands wholly on that chunk's own table (BarRules.spots over a
+	-- 6b2's bars (ServerScriptService.DalbitBars, its BarRules and BarModels here): the champagne tower stands clear on
+	-- every VIP booth's table (the runtime's BarModels.tower built at its TowerAt, as Bars builds it: no part of the
+	-- bars' floor (Kit.Bars.System) that shows reaches into a box of the tower's parts, past `touch`; the booth's
+	-- bottle service kept beside it, Props.offFootprint), and a drink delivered to a seat of a U booth or a banquette
+	-- run (its Booth_, VipBooth_ or Banquette_ chunk) stands wholly on that chunk's own table (BarRules.spots over a
 	-- cast straight down through the built parts as Bars' seatOf casts: past non-colliding parts and the seat itself)
 	local B = Kit.Bars
 	local function barFail(what)
@@ -1216,6 +1219,46 @@ do
 	barsFolder.Parent = sss
 	local BarRules = requireModule(module("BarRules", "../services/ServerScriptService/DalbitBars/BarRules.luau",
 		barsFolder))
+	local BarModels = requireModule(module("BarModels", "../services/ServerScriptService/DalbitBars/BarModels.luau",
+		barsFolder))
+	local eclipse = methods.FindFirstChild(methods.FindFirstChild(root, B.System), "Eclipse")
+	local towersClear = 0
+	for _, x0 in Plan.VIP_BOOTH_X do
+		local m = methods.FindFirstChild(eclipse, "VipBooth_" .. x0)
+		local at = m and methods.FindFirstChild(m, B.Tower.PlaceName, true)
+		local service = methods.FindFirstChild(methods.FindFirstChild(eclipse, "Props"), "BottleService_" .. x0)
+		if not (service and #methods.GetChildren(service) > 0) then
+			barFail("VipBooth_" .. x0 .. "'s bottle service was dropped off the tower's footprint")
+		end
+		if at then
+			local p = (at.Parent.CFrame * at.CFrame).Position
+			local tower = BarModels.tower(new("Folder"), p.X, -p.Z, p.Y - Kit.Y0)
+			local boxes = {}
+			for _, d in methods.GetDescendants(tower) do
+				if BASEPART[d.ClassName] then
+					local lo, hi = box(d.CFrame, d.Size)
+					table.insert(boxes, { lo = lo, hi = hi })
+				end
+			end
+			local before = #failures
+			for _, d in methods.GetDescendants(methods.FindFirstChild(root, B.System)) do
+				if BASEPART[d.ClassName] and d.Transparency < 1 then
+					local lo, hi = box(d.CFrame, d.Size)
+					for _, t in boxes do
+						if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
+							and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
+							barFail(string.format("VipBooth_%s's tower clashes with %s", x0, methods.GetFullName(d)))
+							break
+						end
+					end
+				end
+			end
+			if #failures == before then
+				towersClear += 1
+			end
+		end
+	end
+	print(string.format("Towers clear: %d of %d VIP booths", towersClear, #Plan.VIP_BOOTH_X))
 
 	-- the cast: the colliding parts of the bars' floor (Kit.Bars.System), by the plan cells (half a seat pitch: a cast
 	-- tests a handful of parts) their boxes cover
