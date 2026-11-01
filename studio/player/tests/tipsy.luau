@@ -361,6 +361,19 @@ test("a drink between drops restarts the timer and is reported once", function()
 	eq(changed, false, "the old drop time passes with no drop")
 end)
 
+test("a late event: tick at now reports the drops already due before the next drop is timed", function()
+	local s = Tipsy.new()
+	for i = 1, Tipsy.threshold(R, 2) do
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * SLOW))
+	end
+	eq(s.level, 2, "MERRY")
+	local now = (Tipsy.threshold(R, 2) - 1) * SLOW + PERIOD -- one period after the last drink
+	local level, changed = Tipsy.tick(s, R, now)
+	eq(changed, true, "the due drop is reported")
+	eq(level, 1, "TIPSY")
+	eq(Tipsy.nextDrop(s, R, now), now + PERIOD, "the next drop a period on")
+end)
+
 test("the wobbly walk's speed is its stride over its cycle, the default walk's stride speed, scaled by the rig", function()
 	local W = R.Walk
 	near(W.Stride, Kit.ClubLife.WalkStride * W.Cycle, "Stride is WalkStride x Cycle (build_anims' WALK_STRIDE)")
