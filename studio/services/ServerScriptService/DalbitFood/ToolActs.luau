@@ -29,6 +29,12 @@
 --   StowFood (22, 87): set, the food tool out goes back to the hotbar and food can't come out; cleared, it comes back.
 --   Respawn (10, 100): every carried item gets a new Tool in the new Backpack (reissue); gear is not here (its owner
 -- gives it). Leaving (77): every carried entry and Tool goes (forget). CHECK (75) clears tables only: carried items stay.
+--   Heal (the seated drink bug): a hand act first heals the hand, so a held item never locks the table. A tool record
+-- whose Tool is not out on the character (gone, destroyed, back in the Backpack) or whose carried item is gone leaves
+-- the hand (hold.release); a carried item whose Tool is gone gets a new one in the Backpack, as a respawn's. A player's
+-- hand-held tool kind (a Tool that was never made) is adopted now, or set back where it came from (the hand's Return,
+-- else set down). A Tool that can't be made or dressed (an error) is warned and its item lost, never left half made; an
+-- equip that fails leaves the item in the Backpack, not in the hand.
 --   give(char, recipe, attrs, build?) (65; C3's Eat.give): a full drink handed to a player as a glass tool, the tower's
 -- coupe with its own look (build).
 --
@@ -42,6 +48,7 @@
 --   tools.putAway(char) -> boolean            the tool out put away (a bottle's pick, answer 61)
 --   tools.stowFood(char, on)  tools.reissue(owner)  tools.forget(owner)
 --   tools.give(char, recipe, attrs, build?) -> ok, why?
+--   tools.heal(char)                          the hand healed before a hand act (Heal above)
 --   tools.collectEmpty(npc, vessel) -> boolean   FoodBus.collectEmpty (answers 29, 81): an NPC server takes an empty
 --                                             vessel laid back (tagged): untagged and gone, its spot free; false when it
 --                                             is gone or no longer tagged
@@ -85,6 +92,10 @@ export type World = ToolHold.World & {
 	retool: (tool: any, carried: Carried) -> boolean,
 	dropTool: (tool: any) -> (),
 	equip: (char: Diner, tool: any) -> boolean,
+	-- the Tool exists and is out on the character (equipped)
+	toolOut: (char: Diner, tool: any) -> boolean,
+	-- the Tool still exists (not destroyed), out or in the Backpack
+	toolAlive: (tool: any) -> boolean,
 	-- a dropped entry out of its owner's carried folder (false: it stays carried); the loose item made of it, falling
 	-- from the character's hand (a drink that spills lies empty), and where it lands (nil: nowhere under it)
 	park: (entry: Entry) -> boolean,
@@ -150,6 +161,7 @@ export type Tools = {
 	forget: (owner: any) -> (),
 	give: (char: Diner, recipe: string, attrs: { [string]: any }, build: (() -> any?)?) -> (boolean, string?),
 	collectEmpty: (npc: any, vessel: any) -> boolean,
+	heal: (char: Diner) -> (),
 	hold: ToolHold.Hold,
 }
 
@@ -209,16 +221,35 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 	end
 	table.insert(ctx.gates, gate)
 
+	-- a new Tool for a carried item, or nil (an error in the making warned, so nothing is left half made)
+	local function makeTool(carried: Carried): any?
+		local ok, made = pcall(world.makeTool, carried)
+		if not ok then
+			warnOnce("makeToolError", "making a " .. carried.kind .. "'s Tool failed: " .. tostring(made))
+			return nil
+		end
+		return made
+	end
+	-- an existing Tool given a carried item's look; false when it can't be (an error warned)
+	local function retool(tool: any, carried: Carried): boolean
+		local ok, done = pcall(world.retool, tool, carried)
+		if not ok then
+			warnOnce("retoolError", "a " .. carried.kind .. "'s Tool could not take its look: " .. tostring(done))
+			return false
+		end
+		return done
+	end
+
 	-- a carried record made, its Tool made (or an existing one given its look) and equipped
 	local function carry(char: Diner, owner: any, carried: Carried, into: any?): boolean
 		store.add(owner, carried)
 		local tool = into
-		if tool ~= nil and not world.retool(tool, carried) then
+		if tool ~= nil and not retool(tool, carried) then
 			world.dropTool(tool)
 			tool = nil
 		end
 		if tool == nil then
-			tool = world.makeTool(carried)
+			tool = makeTool(carried)
 		end
 		if tool == nil then
 			warnOnce("makeTool", "no Tool could be made for " .. tostring(world.item(carried.entry)) .. ": it is lost")
@@ -228,7 +259,11 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		end
 		carried.tool = tool
 		hold.sync(carried)
-		world.equip(char, tool)
+		if not world.equip(char, tool) then
+			-- never held without its Tool out: the item waits in the Backpack
+			warnOnce("equip", "a " .. carried.kind .. "'s Tool could not be equipped: it stays in the Backpack")
+			return true
+		end
 		hold.equip(char, carried)
 		return true
 	end
@@ -250,7 +285,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return world.mint(owner, kind, source)
 	end
 
-	local function adopt(char: Diner, into: any?): boolean
+	local function adoptNow(char: Diner, into: any?): boolean
 		local owner = world.ownerOf(char)
 		local rec = ctx.held[char]
 		local kind = if rec ~= nil then rec.hand else nil
@@ -276,6 +311,32 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			{ owner = owner, entry = entry, kind = kind, utensil = utensil, mealKey = mealKey },
 			into
 		)
+	end
+
+	-- a hand-held item that could not become a tool goes back where it came from (the hand's Return), else is set down
+	local function settle(char: Diner)
+		local rec = ctx.held[char]
+		if rec == nil or rec.tool == true then
+			return
+		end
+		local ok, why = deps.handReturn(char)
+		if not ok and ctx.held[char] ~= nil then
+			warnOnce(
+				"settle",
+				"a hand-held " .. tostring(rec.hand) .. " can't go back (" .. tostring(why) .. "): set down"
+			)
+			ctx.finish(char)
+		end
+	end
+
+	local function adopt(char: Diner, into: any?): boolean
+		local ok, adopted = pcall(adoptNow, char, into)
+		if ok then
+			return adopted
+		end
+		warnOnce("adopt", "a picked item could not become a tool (" .. tostring(adopted) .. "): it goes back")
+		settle(char)
+		return false
 	end
 
 	-- the tool out, or why there is none
@@ -548,14 +609,20 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 			and ctx.held[char] == nil
 			and store.byEntry(owner, stowed.entry) == stowed
 		then
-			world.equip(char, stowed.tool)
-			hold.equip(char, stowed)
+			if world.equip(char, stowed.tool) then
+				hold.equip(char, stowed)
+			else
+				warnOnce(
+					"restow",
+					"a stowed " .. stowed.kind .. "'s Tool could not be equipped: it stays in the Backpack"
+				)
+			end
 		end
 	end
 
 	local function reissue(owner: any)
 		for _, carried in store.list(owner) do
-			carried.tool = world.makeTool(carried)
+			carried.tool = makeTool(carried)
 			if carried.tool == nil then
 				warnOnce("reissue", "a carried " .. carried.kind .. " got no Tool after a respawn: it is lost")
 				finished(carried)
@@ -598,6 +665,51 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		return true, nil
 	end
 
+	-- a tool record whose Tool is not out: the hand cleared, a carried item whose Tool is gone given a new one
+	local function healTool(char: Diner, owner: any, source: Entry)
+		local carried = store.byEntry(owner, source)
+		local tool = if carried ~= nil then carried.tool else nil
+		if carried ~= nil and tool ~= nil and world.toolOut(char, tool) then
+			return
+		end
+		hold.release(char)
+		if carried == nil then
+			warnOnce("healGone", "a tool was held with no carried item: the hand is cleared")
+			return
+		end
+		warnOnce("healOut", "a " .. carried.kind .. " was held with its Tool not out: the hand is cleared")
+		if tool ~= nil and world.toolAlive(tool) then
+			return -- its Tool is in the Backpack still
+		end
+		carried.tool = makeTool(carried)
+		if carried.tool == nil then
+			warnOnce("healTool", "a carried " .. carried.kind .. " lost its Tool and got no new one: it is lost")
+			finished(carried)
+			return
+		end
+		hold.sync(carried)
+	end
+
+	local function heal(char: Diner)
+		local rec = ctx.held[char]
+		local owner = world.ownerOf(char)
+		if rec == nil or owner == nil then
+			return -- an empty hand, or an NPC (it carries no tools)
+		elseif rec.tool == true then
+			healTool(char, owner, rec.source)
+			return
+		end
+		local kind = rec.hand
+		if kind == nil or not ToolRules.isTool(kind) then
+			return
+		end
+		warnOnce("healAdopt", "a " .. kind .. " was hand-held with no Tool: it becomes one now")
+		local fits = ToolRules.mayTake(store.count(owner), deps.max)
+		if not fits or not adopt(char) then
+			settle(char)
+		end
+	end
+
 	local function collectEmpty(_npc: any, vessel: any): boolean
 		if vessel == nil or not world.isEmptyVessel(vessel) then
 			return false
@@ -626,6 +738,7 @@ function ToolActs.new(ctx: Ctx, world: World, deps: Deps): Tools
 		forget = forget,
 		give = give,
 		collectEmpty = collectEmpty,
+		heal = heal,
 		hold = hold,
 	}
 end
