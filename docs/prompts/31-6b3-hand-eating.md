@@ -174,8 +174,10 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
   owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
 - 6b3-D soju in a beer glass (the user, 2026-10-31): "By volume". A glass of straight soju counts toward Tipsy
   as its volume in shots (from Kit, the glass's volume over the shot's).
-- 6b3-B bites (the user, 2026-10-31): "Single bite". All food follows item 43's single bite; the older
-  multi-bite value (Kit.Food.Eat.Bites) is retired from use (its key stays until a cleanup the user approves).
+- 6b3-B bites (the user, 2026-10-31): "I want all food to support multi bite". Every food item, a lettuce wrap
+  included, takes several bites and empties in visible steps, each bite one Act "bite" (one SipAt, one
+  MealComplete bite). The count per item comes from Kit (Kit.Food.Eat.Bites, per item where they differ); no
+  single-bite path remains. This replaces the user's earlier "Single bite" answer.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
@@ -267,7 +269,7 @@ The work:
 - dip;
 - the scrap dish;
 - food back on stand; drinks stay (and still dance in ECLIPSE);
-- bite and sip portions (item 43);
+- bite and sip portions (item 43): every food item is multi-bite (the user; "Before dispatch");
 - the water bottle's uses: fill, flare-up (calls Grill v2), stew (calls the stew model) and the chaser
   window;
 - the toast raising what you hold;
