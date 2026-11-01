@@ -106,6 +106,7 @@ DanceHudNames.Inst = table.freeze({
 	DalbitDisplay = "DalbitDisplay",
 	DalbitPlayer = "DalbitPlayer",
 	Emotes = "Emotes",
+	EmoteNames = "EmoteNames",
 	PlayerGui = "PlayerGui",
 	Humanoid = "Humanoid",
 	Animator = "Animator",
@@ -145,6 +146,7 @@ DanceHudNames.Word = table.freeze({
 	Glowsticks = "Glowsticks",
 	Speed = "Speed",
 	Shake = "Shake",
+	Throw = "Throw",
 })
 
 DanceHudNames.AssetPrefix = "rbxassetid://"
