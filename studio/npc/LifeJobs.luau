@@ -79,8 +79,6 @@ LifeJobs.SPOT = table.freeze({
 LifeJobs.NAME = table.freeze({ Prop = "JobProp", TrayStack = "TrayStack" })
 -- Staff.held's phases, by Kit.Npc.JobProps' keys
 local PHASE = table.freeze({ Fresh = "Fresh", Used = "Used" })
--- the attribute value types an extent's Pivot and Size are (typeof's names)
-local TYPE = table.freeze({ CFrame = "CFrame", Vector3 = "Vector3" })
 
 -- a rate-limited warning (TableJobs.warnDue over S.jobWarned, Kit.Npc.JobWarnGap apart per reason)
 local function warnOnce(reason: string, message: string)
@@ -136,11 +134,6 @@ local function seatAt(key: string, spotId: string?): Instance?
 	return seat or groupSeat(key)
 end
 
--- typeof without its refinement (the offline analyzer has no Roblox types to refine to)
-local function isType(v: any, name: string): boolean
-	return typeof(v) == name
-end
-
 -- a world point from a TableJobs.Point
 local function toVector(p: any): any
 	return Vector3.new(p.x, p.y, p.z)
@@ -169,7 +162,7 @@ local function openGroup(key: string): (any, string?)
 		return nil, "neither a seat nor an Open extent"
 	end
 	local pivot, size = folder:GetAttribute(LifeJobs.SPOT.Pivot), folder:GetAttribute(LifeJobs.SPOT.Size)
-	if not isType(pivot, TYPE.CFrame) or not isType(size, TYPE.Vector3) then
+	if typeof(pivot) ~= "CFrame" or typeof(size) ~= "Vector3" then
 		return nil, "an Open extent with no Pivot or Size"
 	end
 	local c, right, look = pivot.Position, pivot.RightVector, pivot.LookVector
@@ -269,7 +262,7 @@ function LifeJobs.spotAt(job: any): Vector3?
 	local folder = spotsOf(at.key)
 	local spot = folder and folder:FindFirstChild(at.spot)
 	local pivot = spot and spot:GetAttribute(LifeJobs.SPOT.Pivot)
-	if not isType(pivot, TYPE.CFrame) then
+	if typeof(pivot) ~= "CFrame" then
 		warnOnce(
 			"NoSpot:" .. at.key .. TableJobs.SEP .. at.spot,
 			"LifeJobs: no spot " .. at.spot .. " at table " .. at.key .. ": its " .. job.kind .. " walks to the table"
