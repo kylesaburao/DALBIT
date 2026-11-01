@@ -37,7 +37,10 @@ function FoodMeat.tones(): any
 		return state.tones
 	end
 	local V = state.V
-	assert(table.concat(V.Stages, ",") == table.concat(FoodTone.STAGES, ","), "FoodModels: the stages differ from FoodTone's")
+	assert(
+		table.concat(V.Stages, ",") == table.concat(FoodTone.STAGES, ","),
+		"FoodModels: the stages differ from FoodTone's"
+	)
 	local classes = {}
 	for class, list in V.Tones do
 		classes[class] = {}
@@ -100,7 +103,15 @@ end
 -- waves and its ends curl. Interior bands stand in from the edge a step further each, so the cut face reads as
 -- stripes. The crusts, fat, sear marks and glaze are in per-side, per-role tables so a client can recolour a side.
 -- opts: class (Beef/Pork), seed, name, sear (false for a raw plate piece), glaze (a marinade's gloss).
-function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: number, cutKind: string, options: any?): Meat
+function FoodMeat.meat(
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	cutKind: string,
+	options: any?
+): Meat
 	local V = state.V
 	local opts: any = options or {}
 	local cut = V.Cuts[cutKind]
@@ -110,7 +121,9 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 	local m = newModel(parent, opts.name or ("Meat_" .. cutKind), x, y, z, yaw)
 	local rng = Random.new(opts.seed or 1)
 	local r: any = {
-		model = m, cutKind = cutKind, class = class,
+		model = m,
+		cutKind = cutKind,
+		class = class,
 		top = { tone = {}, fat = {}, sear = {}, glaze = {} },
 		bottom = { tone = {}, fat = {}, sear = {}, glaze = {} },
 	}
@@ -153,13 +166,22 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 			pitch += cut.Curl
 		end
 		local roll = jitter(cut.Roll)
-		local w = leanW * (1 + cut.WidthJitter * (cut.OutlineSwell * math.sin(2 * math.pi * t * cut.OutlineWaves + phase) + jitter(1 - cut.OutlineSwell)))
+		local w = leanW
+			* (
+				1
+				+ cut.WidthJitter
+					* (cut.OutlineSwell * math.sin(2 * math.pi * t * cut.OutlineWaves + phase) + jitter(
+						1 - cut.OutlineSwell
+					))
+			)
 		local dy = oy + jitter(cut.AcrossJitter) * cut.W
 		-- an end segment curls up about its inner edge: lift its middle so the curled end's low edge stays on z; the
 		-- others follow the wave, so neighbours meet along it
 		local lift = (i == 1 or i == S) and math.sin(math.rad(cut.Curl)) * segLen / 2 or 0
 		local cz = rise + lift + face
-		local frame = base * CFrame.new((t - 0.5) * cut.L, cz, -dy) * CFrame.Angles(0, math.rad(jitter(cut.YawJitter)), 0)
+		local frame = base
+			* CFrame.new((t - 0.5) * cut.L, cz, -dy)
+			* CFrame.Angles(0, math.rad(jitter(cut.YawJitter)), 0)
 			* CFrame.Angles(math.rad(roll), 0, math.rad(pitch))
 		segs[i] = { frame = frame, w = w, len = segLen }
 		top = math.max(top, cz + face + lift)
@@ -175,7 +197,12 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 		end
 		layer("BottomCrust", cut.SideT, with(raw), 0, "bottom")
 		for k, band in cut.Bands do
-			layer(band[1] == "fat" and "Fat" or "Lean", band[2], band[1] == "fat" and with(V.Fat) or with(V.Lean[class]), k)
+			layer(
+				band[1] == "fat" and "Fat" or "Lean",
+				band[2],
+				band[1] == "fat" and with(V.Fat) or with(V.Lean[class]),
+				k
+			)
 		end
 		layer("TopCrust", cut.SideT, with(raw), 0, "top")
 
@@ -191,8 +218,40 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 		if opts.glaze then
 			local gv = V.Glaze
 			local gloss = with(V.Glaze, (FoodTone.glaze(FoodMeat.tones(), class, "raw", 0)))
-			mark(boxIn(m, "GlazeTop", frame, 0, 0, T / 2 + glazeT / 2, segLen - 2 * gv.Inset, w - 2 * gv.Inset, glazeT, 0, gloss), "top", "glaze")
-			mark(boxIn(m, "GlazeBottom", frame, 0, 0, -T / 2 - glazeT / 2, segLen - 2 * gv.Inset, w - 2 * gv.Inset, glazeT, 0, gloss), "bottom", "glaze")
+			mark(
+				boxIn(
+					m,
+					"GlazeTop",
+					frame,
+					0,
+					0,
+					T / 2 + glazeT / 2,
+					segLen - 2 * gv.Inset,
+					w - 2 * gv.Inset,
+					glazeT,
+					0,
+					gloss
+				),
+				"top",
+				"glaze"
+			)
+			mark(
+				boxIn(
+					m,
+					"GlazeBottom",
+					frame,
+					0,
+					0,
+					-T / 2 - glazeT / 2,
+					segLen - 2 * gv.Inset,
+					w - 2 * gv.Inset,
+					glazeT,
+					0,
+					gloss
+				),
+				"bottom",
+				"glaze"
+			)
 		end
 	end
 
@@ -205,7 +264,23 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 				local sg = segs[i]
 				local len = sg.len / cut.Overlap * sm.Run
 				local zb = face + fl.Proud - fl.T
-				mark(boxIn(m, "Seam", sg.frame, jitter(sm.Wobble), line * sg.w + jitter(sm.Drift), zb + fl.T / 2, len, between(sm.W), fl.T, jitter(sm.Yaw), fatFinish), "top", "fat")
+				mark(
+					boxIn(
+						m,
+						"Seam",
+						sg.frame,
+						jitter(sm.Wobble),
+						line * sg.w + jitter(sm.Drift),
+						zb + fl.T / 2,
+						len,
+						between(sm.W),
+						fl.T,
+						jitter(sm.Yaw),
+						fatFinish
+					),
+					"top",
+					"fat"
+				)
 			end
 		end
 	end
@@ -220,7 +295,19 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 		local p
 		if rng:NextNumber() < fl.BlockShare then
 			local len = between(fl.BlockL)
-			p = boxIn(m, "Fleck", sg.frame, lx, ly, zb + fl.T / 2, len, len * fl.BlockAspect, fl.T, rng:NextNumber() * 180, fatFinish)
+			p = boxIn(
+				m,
+				"Fleck",
+				sg.frame,
+				lx,
+				ly,
+				zb + fl.T / 2,
+				len,
+				len * fl.BlockAspect,
+				fl.T,
+				rng:NextNumber() * 180,
+				fatFinish
+			)
 		else
 			p = discIn(m, "Fleck", sg.frame, lx, ly, zb, between(fl.R), fl.T, fatFinish)
 		end
@@ -247,7 +334,11 @@ function FoodMeat.meat(parent: Instance, x: number, y: number, z: number, yaw: n
 					local zc = (side == "top" and 1 or -1) * (face + sv.T * sv.Proud)
 					local reach = between(sv.Reach)
 					local ly = jitter((1 - reach) / 2 * sv.Slack) * sg.w
-					mark(boxIn(m, "Sear", sg.frame, lx, ly, zc, sv.W, sg.w * reach, sv.T, jitter(sv.Yaw), bar), side, "sear")
+					mark(
+						boxIn(m, "Sear", sg.frame, lx, ly, zc, sv.W, sg.w * reach, sv.T, jitter(sv.Yaw), bar),
+						side,
+						"sear"
+					)
 				end
 			end
 		end

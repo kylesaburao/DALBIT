@@ -56,7 +56,8 @@ def duplicate_kit_names(path):
 
 
 # ReplicatedStorage.DalbitFood's model modules the mock loads: FoodModels (the facade), the modules it composes and FoodTone
-FOOD_MODELS = ("FoodModels", "FoodModelKit", "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices", "FoodTone")
+FOOD_MODELS = ("FoodModels", "FoodModelKit", "FoodMeat", "FoodDishes", "FoodDrinks", "FoodPot", "FoodDevices", "FoodSides",
+               "FoodTone")
 
 
 def entries(repo=REPO):

@@ -10,9 +10,11 @@
 --   FoodModelKit  the shared state (Kit.Food.Models, the Palette, the cached ramp), part and attribute names, builders
 --   FoodMeat      tones, publishTones, tone, fatTone, recolour, meat, slab
 --   FoodDishes    plate, plateSize, platePieceAt, plateTop, meatPlate, banchan, setLevel
---   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle
+--   FoodDrinks    setFill, sojuGlass, beerGlass, sojuBottle, waterBottle
 --   FoodPot       stewPot
---   FoodDevices   tray, tablet, note, setNote, giftCard
+--   FoodDevices   tray, tablet, note, setNote, giftCard, tabletStand
+--   FoodSides     6b3-F's dishes: garlicDish, scrapDish, mushroom, mushroomPlate, lettuceLeaf, plated (on FoodDishes'
+--                 bowl and pile)
 --
 --   FoodModels.meat(parent, x, y, z, yaw, cutKind, opts)    cutKind "thin" or "thick"; .top / .bottom = { tone, fat, sear, glaze }
 --                                                           opts: class, seed, name, sear (default true), glaze (a marinade's gloss)
@@ -32,6 +34,13 @@
 --   FoodModels.tablet(parent, x, y, z, yaw)                 the table tablet; .screen for a SurfaceGui
 --   FoodModels.note(screen)                                 the tablet's note on its screen; FoodModels.setNote(note, lines)
 --   FoodModels.giftCard(parent, x, y, z, yaw, name)         a folded paper tent card reading FROM over <NAME> on both faces
+--   FoodModels.waterBottle(parent, x, y, z, yaw, opts)      the steel water bottle (setFill); beerGlass opts.drink (DRINK)
+--   FoodModels.garlicDish / scrapDish(parent, x, y, z, yaw) a banchan dish of sliced garlic (setLevel); the stainless scrap dish
+--   FoodModels.mushroomPlate(parent, x, y, z, yaw)          6 king oyster slices (Piece1..) on stone; mushroom(...) one slice
+--   FoodModels.lettuceLeaf(parent, x, y, z, yaw, opts)      a leaf, or opts.wrap the folded wrap
+--   FoodModels.plated(parent, x, y, z, yaw, item, opts)     a plate with a menu item's food on it (Kit.Food.Models.Plated)
+--   FoodModels.tabletStand(parent, x, y, z, yaw)            the tablet's brass stand; .z where the tablet stands
+--   FoodModels.NAME                                         the new models' names (FoodSides')
 --   FoodModels.footprint(kind, cutKind?, n?)                the radius a model of a kind takes on the table top
 --   FoodModels.resolve(finish)                              a Kit.Food.Models finish (a Palette entry or a composition)
 --                                                           as a Palette entry
@@ -53,6 +62,7 @@ local FoodDishes = require(if script then script.Parent.FoodDishes else "./FoodD
 local FoodDrinks = require(if script then script.Parent.FoodDrinks else "./FoodDrinks")
 local FoodPot = require(if script then script.Parent.FoodPot else "./FoodPot")
 local FoodDevices = require(if script then script.Parent.FoodDevices else "./FoodDevices")
+local FoodSides = require(if script then script.Parent.FoodSides else "./FoodSides")
 
 local FoodModels = {}
 
@@ -81,6 +91,13 @@ FoodModels.beerGlass, FoodModels.sojuBottle = FoodDrinks.beerGlass, FoodDrinks.s
 FoodModels.stewPot = FoodPot.stewPot
 FoodModels.tray, FoodModels.tablet, FoodModels.giftCard = FoodDevices.tray, FoodDevices.tablet, FoodDevices.giftCard
 FoodModels.note, FoodModels.setNote = FoodDevices.note, FoodDevices.setNote
+-- 6b3-F's (brief 31 F1; brief 22 items 43, 44 and 48)
+FoodModels.waterBottle, FoodModels.DRINK = FoodDrinks.waterBottle, FoodDrinks.DRINK
+FoodModels.garlicDish, FoodModels.scrapDish = FoodSides.garlicDish, FoodSides.scrapDish
+FoodModels.lettuceLeaf, FoodModels.plated, FoodModels.NAME = FoodSides.lettuceLeaf, FoodSides.plated, FoodSides.NAME
+FoodModels.mushroom, FoodModels.mushroomPlate = FoodSides.mushroom, FoodSides.mushroomPlate
+FoodModels.mushroomPlateSize, FoodModels.mushroomAt = FoodSides.mushroomPlateSize, FoodSides.mushroomAt
+FoodModels.tabletStand = FoodDevices.tabletStand
 
 -- ----------------------------------------------------------------------------------------- footprints
 -- The radius a model of a kind takes on the table top, from the values its constructor builds with (Setting.spot
@@ -105,6 +122,19 @@ function FoodModels.footprint(kind: string, cutKind: string?, n: number?): numbe
 		return math.max(v.R * (1 + v.FootR), v.R + v.LipR)
 	elseif kind == "BeerGlass" then
 		return V.BeerGlass.R + V.BeerGlass.LipR
+	elseif kind == "WaterBottle" then
+		return V.WaterBottle.R + V.WaterBottle.BandProud
+	elseif kind == FoodSides.NAME.ScrapDish then
+		local v = V.ScrapDish
+		return v.R + v.Lip.T - v.WallT
+	elseif kind == FoodSides.NAME.GarlicDish then
+		return FoodModels.footprint("Banchan")
+	elseif kind == FoodSides.NAME.MushroomPlate then
+		local L, W = FoodSides.mushroomPlateSize()
+		return math.sqrt(L * L + W * W) / 2
+	elseif kind == FoodSides.NAME.Leaf then
+		local v = V.Leaf
+		return math.sqrt((v.L + v.StemL) ^ 2 + v.W ^ 2) / 2
 	elseif kind == "GiftCard" then
 		local v = V.GiftCard
 		return math.sqrt((v.Base / 2 + v.T) ^ 2 + (v.W / 2) ^ 2)

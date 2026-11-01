@@ -117,21 +117,49 @@ function FoodModelKit.rot(dx: number, dy: number, yaw: number): (number, number)
 end
 
 -- Vertical cylinder of radius r and height h on z; returns its top z, and the part second.
-function FoodModelKit.disc(m: Instance, name: string, x: number, y: number, z: number, r: number, h: number, finish: any,
-	o: { [string]: any }?): (number, BasePart)
+function FoodModelKit.disc(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	r: number,
+	h: number,
+	finish: any,
+	o: { [string]: any }?
+): (number, BasePart)
 	local p = Kit.cylinder(m, name, x, y, z, z + h, r, finish, props(o))
 	return z + h, p
 end
 
 -- Block sx along its yaw, sy across, h high, standing on z.
-function FoodModelKit.block(m: Instance, name: string, x: number, y: number, z: number, sx: number, sy: number, h: number,
-	yaw: number, finish: any, o: { [string]: any }?): (number, BasePart)
+function FoodModelKit.block(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	sx: number,
+	sy: number,
+	h: number,
+	yaw: number,
+	finish: any,
+	o: { [string]: any }?
+): (number, BasePart)
 	local p = Kit.boxAt(m, name, x, y, z + h / 2, sx, sy, h, yaw, finish, props(o))
 	return z + h, p
 end
 
-function FoodModelKit.ball(m: Instance, name: string, x: number, y: number, zc: number, r: number, finish: any,
-	o: { [string]: any }?): BasePart
+function FoodModelKit.ball(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	zc: number,
+	r: number,
+	finish: any,
+	o: { [string]: any }?
+): BasePart
 	local p = Kit.boxAt(m, name, x, y, zc, 2 * r, 2 * r, 2 * r, 0, finish, props(o))
 	p.Shape = Enum.PartType.Ball
 	return p
@@ -139,16 +167,38 @@ end
 
 -- A box placed in a world frame (a piece's or a segment's, X along its length, Y up, Z the plan's -y): lx along it,
 -- ly across (plan y), lz up, turned by `byaw` degrees about the up axis. Sizes: sx along, sy across, sz thick.
-function FoodModelKit.boxIn(m: Instance, name: string, frame: CFrame, lx: number, ly: number, lz: number, sx: number,
-	sy: number, sz: number, byaw: number?, finish: any, o: { [string]: any }?): BasePart
+function FoodModelKit.boxIn(
+	m: Instance,
+	name: string,
+	frame: CFrame,
+	lx: number,
+	ly: number,
+	lz: number,
+	sx: number,
+	sy: number,
+	sz: number,
+	byaw: number?,
+	finish: any,
+	o: { [string]: any }?
+): BasePart
 	local p = Kit.boxAt(m, name, 0, 0, 0, sx, sy, sz, 0, finish, props(o))
 	p.CFrame = frame * CFrame.new(lx, lz, -ly) * CFrame.Angles(0, math.rad(byaw or 0), 0)
 	return p
 end
 
 -- A flat disc in a frame: radius r, h thick, its bottom at lz.
-function FoodModelKit.discIn(m: Instance, name: string, frame: CFrame, lx: number, ly: number, lz: number, r: number,
-	h: number, finish: any, o: { [string]: any }?): BasePart
+function FoodModelKit.discIn(
+	m: Instance,
+	name: string,
+	frame: CFrame,
+	lx: number,
+	ly: number,
+	lz: number,
+	r: number,
+	h: number,
+	finish: any,
+	o: { [string]: any }?
+): BasePart
 	local p = Kit.cylinder(m, name, 0, 0, 0, h, r, finish, props(o))
 	p.CFrame = frame * CFrame.new(lx, lz + h / 2, -ly) * CFrame.Angles(0, 0, math.pi / 2)
 	return p
@@ -156,20 +206,50 @@ end
 
 -- A round wall of n chord blocks, outer radius r, `thick` thick, h high on z. Each block overlaps its neighbour by
 -- half its thickness so the polygon's corners have no wedge gaps.
-function FoodModelKit.ring(m: Instance, name: string, x: number, y: number, z: number, r: number, h: number,
-	thick: number, n: number, finish: any, o: { [string]: any }?): number
+function FoodModelKit.ring(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	r: number,
+	h: number,
+	thick: number,
+	n: number,
+	finish: any,
+	o: { [string]: any }?
+): number
 	local rc = r - thick / 2
 	local len = 2 * rc * math.tan(math.pi / n) + thick / 2
 	for k = 0, n - 1 do
 		local a = 2 * math.pi * k / n
-		FoodModelKit.block(m, name, x + rc * math.cos(a), y + rc * math.sin(a), z, thick, len, h, math.deg(a), finish, o)
+		FoodModelKit.block(
+			m,
+			name,
+			x + rc * math.cos(a),
+			y + rc * math.sin(a),
+			z,
+			thick,
+			len,
+			h,
+			math.deg(a),
+			finish,
+			o
+		)
 	end
 	return z + h
 end
 
 -- A part with its axis along the frame's X (a coin on its edge): len along the axis, radius r.
-function FoodModelKit.coin(m: Instance, name: string, cf: CFrame, len: number, r: number, finish: any,
-	o: { [string]: any }?): BasePart
+function FoodModelKit.coin(
+	m: Instance,
+	name: string,
+	cf: CFrame,
+	len: number,
+	r: number,
+	finish: any,
+	o: { [string]: any }?
+): BasePart
 	local p = Kit.cylinder(m, name, 0, 0, 0, len, r, finish, props(o))
 	p.CFrame = cf
 	return p
@@ -215,8 +295,16 @@ function FoodModelKit.keep(p: BasePart, k: number): BasePart
 end
 
 -- A liquid: a vertical cylinder setFill scales (its full pose and height recorded).
-function FoodModelKit.liquid(m: Instance, name: string, x: number, y: number, z: number, r: number, h: number,
-	finish: any): BasePart
+function FoodModelKit.liquid(
+	m: Instance,
+	name: string,
+	x: number,
+	y: number,
+	z: number,
+	r: number,
+	h: number,
+	finish: any
+): BasePart
 	local p = Kit.cylinder(m, name, x, y, z, z + h, r, finish, props())
 	p:SetAttribute(ATTR.FullCF, p.CFrame)
 	p:SetAttribute(ATTR.FullH, h)

@@ -25,6 +25,9 @@
 --   refill    true on the one item that is the banchan refill job (REFILL BANCHAN: free, class Banchan), not new dishes;
 --             the menu has no prices, and nothing charges for any item (the check shows 0 WON, decision 41)
 --   tag       a small chip on its row, in capitals (the UNBROKEN wordmark on the K-pop items, decision 66)
+--   grill     a grill side's Grill v2 class (one of MenuData.GRILL_SIDE; brief 22 item 43, brief 31 6b3-C): the item is
+--             a side for the table grill, not meat. Its class stays a MenuData class the kitchen knows (Set: prepared raw
+--             on the line, like a cut), and what it lays is its side dish (Kit.Food.Table.SideRecipe[grill])
 --   unlock    the name of a player attribute; the item is shown and may be ordered only while that attribute is true on
 --             the player. A tab can carry one too (MenuData.tabs): it is shown only while its attribute is true. The
 --             panel reads the attribute on the local player (MenuData.visible, MenuData.tabShown); MenuRules.basket
@@ -54,11 +57,24 @@ export type Item = {
 	tag: string?,
 	refill: boolean?,
 	unlock: string?,
+	grill: string?,
 }
 export type Basket = { [string]: number }
 export type Open = { player: number, table: number, seated: number }
 -- reads a player attribute by name (nil when unset): `function(name) return player:GetAttribute(name) end`
 export type Attribute = (name: string) -> any
+
+-- The grill sides' Grill v2 classes (an item's `grill`): the class entries themselves are Kit.Food.Grill's, added by
+-- 6b3-C's Grill v2. Garlic cooks with no flip; mushrooms flip like meat.
+MenuData.GRILL_SIDE = table.freeze({
+	Garlic = "Garlic",
+	Mushroom = "Mushroom",
+})
+local GRILL_SIDE = MenuData.GRILL_SIDE
+local SIDES = {}
+for _, side in GRILL_SIDE do
+	SIDES[side] = true
+end
 
 -- why a basket or an item is refused
 MenuData.Reason = {
@@ -115,6 +131,7 @@ local function item(key: string, name: string, english: string, category: string
 end
 local SIGNATURE = { "SIGNATURE" } -- the house showpieces are listed under SIGNATURE as well as in their own tab
 local AFTER_DARK = { "AFTER DARK" }
+local GARLIC, MUSHROOM = { grill = GRILL_SIDE.Garlic }, { grill = GRILL_SIDE.Mushroom } -- the grill sides' extra
 
 -- The items, in the order the panel lists each category.
 MenuData.items = {
@@ -131,6 +148,9 @@ MenuData.items = {
 	item("MoonriseCut", "MOONRISE CUT", "SOY-PEAR GLAZED SHORT RIB", "GRILL", "MeatThick", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
 	item("HanwooOmakase", "HANWOO OMAKASE", "CHEF'S FIVE BEEF CUTS", "GRILL", "Set", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
 	item("WagyuFlight", "CULTIVATED WAGYU FLIGHT", "LAB-GROWN A5, THREE GRADES", "GRILL", "MeatThin", TABLE, "crescent", { meat = "Beef", also = SIGNATURE }),
+	-- the grill sides (item 43): a dish of sliced garlic, a plate of 6 king oyster slices
+	item("Maneul", "MANEUL", "SLICED GARLIC FOR THE GRILL", "GRILL", "Set", TABLE, "grate", GARLIC),
+	item("Saesongi", "SAESONGI", "SIX KING OYSTER SLICES", "GRILL", "Set", TABLE, "grate", MUSHROOM),
 
 	-- SETS: meat for the whole table
 	item("MoonlightSet", "MOONLIGHT SET", "PORK AND BEEF FOR THE TABLE", "SETS", "Set", TABLE, "board"),
@@ -226,6 +246,7 @@ function MenuData.check(item: any, V): (boolean, string?)
 		and (item.refill == nil or type(item.refill) == "boolean")
 		and (item.unlock == nil or (type(item.unlock) == "string" and item.unlock ~= ""))
 		and (item.also == nil or type(item.also) == "table")
+		and (item.grill == nil or SIDES[item.grill] == true)
 	if ok then
 		for _, place in item.places do
 			ok = ok and places[place] == true

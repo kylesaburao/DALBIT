@@ -4,7 +4,10 @@
 --
 --   FoodDrinks.setFill(model, fraction)                      fills a model's Liquid (and what rides on it) to 0..1
 --   FoodDrinks.sojuGlass / beerGlass(parent, x, y, z, yaw, opts?)   opts.fill (default 1)
---   FoodDrinks.sojuBottle(parent, x, y, z, yaw, opts?)       sweating: .beads, .liquid; opts.seed
+--   FoodDrinks.sojuBottle(parent, x, y, z, yaw, opts?)       sweating: .beads, .liquid; opts.seed. It serves the swig
+--                                                            (item 43): a swig is a setFill lower, as a pour is
+--   FoodDrinks.waterBottle(parent, x, y, z, yaw, opts?)      the steel water bottle; .liquid; opts.fill (default 1)
+--   FoodDrinks.DRINK                                         what a beer glass holds: opts.drink Beer (default) or Somaek
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDrinks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau in the project folder.
 local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
@@ -12,7 +15,8 @@ local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit
 local Kit = K.Kit
 local S = K.state
 local ATTR, PART = K.ATTR, K.PART
-local props, newModel, seal, rot, disc, block, ball, ring, with, fin, liquid, rides = K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.ball, K.ring, K.with, K.fin, K.liquid, K.rides
+local props, newModel, seal, rot, disc, block, ball, ring, with, fin, liquid, rides =
+	K.props, K.newModel, K.seal, K.rot, K.disc, K.block, K.ball, K.ring, K.with, K.fin, K.liquid, K.rides
 
 local FoodDrinks = {}
 
@@ -62,10 +66,17 @@ function FoodDrinks.sojuGlass(parent: Instance, x: number, y: number, z: number,
 	return r
 end
 
--- A beer glass: a tall glass that widens in three tiers to a rolled rim, amber beer and a cream head with a domed
--- crown that rides on the beer (setFill moves them).
+-- The drinks a beer glass holds (opts.drink; the menu's item keys): beer, or somaek, a shot of soju poured into it,
+-- slightly paler (item 43)
+FoodDrinks.DRINK = table.freeze({ Beer = "Beer", Somaek = "Somaek" })
+
+-- A beer glass: a tall glass that widens in three tiers to a rolled rim, amber beer (or somaek, opts.drink) and a cream
+-- head with a domed crown that rides on the beer (setFill moves them; opts.fill 0 is an empty glass).
 function FoodDrinks.beerGlass(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
 	local v = S.V.BeerGlass
+	local drink = if opts ~= nil and opts.drink == FoodDrinks.DRINK.Somaek
+		then FoodDrinks.DRINK.Somaek
+		else FoodDrinks.DRINK.Beer
 	local m = newModel(parent, "BeerGlass", x, y, z, yaw)
 	local tiers = #v.Taper
 	local tierH = (v.H - v.BaseT) / tiers
@@ -83,10 +94,22 @@ function FoodDrinks.beerGlass(parent: Instance, x: number, y: number, z: number,
 	local room = v.H - v.BaseT
 	local h = room * v.Fill
 	local inner = v.R * v.Taper[1] - v.Wall -- the beer fills the narrowest tier
-	liquid(m, PART.Liquid, x, y, z + v.BaseT, inner, h - v.HeadH, fin("Beer"))
+	liquid(m, PART.Liquid, x, y, z + v.BaseT, inner, h - v.HeadH, fin(drink))
 	local zf = z + v.BaseT + h - v.HeadH
 	rides(Kit.cylinder(m, PART.Foam, x, y, zf, zf + v.HeadH, inner, fin("Foam"), props()))
-	rides(Kit.cylinder(m, PART.FoamCrown, x, y, zf + v.HeadH, zf + v.HeadH + v.CrownH, inner * v.Crown, fin("Foam"), props()))
+	rides(
+		Kit.cylinder(
+			m,
+			PART.FoamCrown,
+			x,
+			y,
+			zf + v.HeadH,
+			zf + v.HeadH + v.CrownH,
+			inner * v.Crown,
+			fin("Foam"),
+			props()
+		)
+	)
 	local beer = m:FindFirstChild(PART.Liquid) :: any
 	beer:SetAttribute(ATTR.FullH, h - v.HeadH)
 	seal(m, x, y, z, yaw)
@@ -117,7 +140,16 @@ function FoodDrinks.sojuBottle(parent: Instance, x: number, y: number, z: number
 	local zs = zBody
 	for k = 1, v.ShoulderSteps do
 		local t = (k - 0.5) / v.ShoulderSteps
-		zs = disc(m, "Shoulder", x, y, zs, v.R + (footR - v.R) * t * t * (3 - 2 * t), v.ShoulderShare * v.H / v.ShoulderSteps, glass)
+		zs = disc(
+			m,
+			"Shoulder",
+			x,
+			y,
+			zs,
+			v.R + (footR - v.R) * t * t * (3 - 2 * t),
+			v.ShoulderShare * v.H / v.ShoulderSteps,
+			glass
+		)
 	end
 	-- the neck, widest at its foot, up to the cap
 	local zNeck = zTop - v.CapH
@@ -133,7 +165,18 @@ function FoodDrinks.sojuBottle(parent: Instance, x: number, y: number, z: number
 	for k = 0, v.CapRibs - 1 do
 		local a = 2 * math.pi * k / v.CapRibs
 		local rr = capR + v.CapRibT / 2
-		block(m, "CapRib", x + rr * math.cos(a), y + rr * math.sin(a), zNeck + v.CapH * v.CapRibLow, v.CapRibT, 2 * math.pi * capR / v.CapRibs / 2, v.CapH * v.CapRibH, math.deg(a), capFin)
+		block(
+			m,
+			"CapRib",
+			x + rr * math.cos(a),
+			y + rr * math.sin(a),
+			zNeck + v.CapH * v.CapRibLow,
+			v.CapRibT,
+			2 * math.pi * capR / v.CapRibs / 2,
+			v.CapH * v.CapRibH,
+			math.deg(a),
+			capFin
+		)
 	end
 	-- the label with a green band at each end and a dark name strip front and back
 	local l0, l1 = z + v.LabelFrom * v.H, z + v.LabelTo * v.H
@@ -152,17 +195,89 @@ function FoodDrinks.sojuBottle(parent: Instance, x: number, y: number, z: number
 		local z0, z1 = unpack(zones[i % 2 + 1])
 		local r = b.R[1] + rng:NextNumber() * (b.R[2] - b.R[1])
 		local ox, oy = rot(v.R + r * b.Sit, 0, rng:NextNumber() * 360)
-		beads[#beads + 1] = (ball(m, "Bead", x + ox, y + oy, z0 + rng:NextNumber() * (z1 - z0), r, with(b.Finish), { Transparency = b.Transparency }))
+		beads[#beads + 1] = (
+			ball(
+				m,
+				"Bead",
+				x + ox,
+				y + oy,
+				z0 + rng:NextNumber() * (z1 - z0),
+				r,
+				with(b.Finish),
+				{ Transparency = b.Transparency }
+			)
+		)
 	end
 	for _ = 1, b.Drips do
 		local ox, oy = rot(v.R + b.DripR * b.Sit, 0, rng:NextNumber() * 360)
 		local zt = zones[2][1] + rng:NextNumber() * b.DripBand
-		local _, drip = disc(m, "Drip", x + ox, y + oy, zt - b.DripLen, b.DripR, b.DripLen, with(b.Finish), { Transparency = b.Transparency })
+		local _, drip = disc(
+			m,
+			"Drip",
+			x + ox,
+			y + oy,
+			zt - b.DripLen,
+			b.DripR,
+			b.DripLen,
+			with(b.Finish),
+			{ Transparency = b.Transparency }
+		)
 		beads[#beads + 1] = drip
-		beads[#beads + 1] = (ball(m, "Bead", x + ox, y + oy, zt - b.DripLen, b.DripR * b.DripBeadR, with(b.Finish), { Transparency = b.Transparency }))
+		beads[#beads + 1] = (
+			ball(
+				m,
+				"Bead",
+				x + ox,
+				y + oy,
+				zt - b.DripLen,
+				b.DripR * b.DripBeadR,
+				with(b.Finish),
+				{ Transparency = b.Transparency }
+			)
+		)
 	end
 	seal(m, x, y, z, yaw)
 	return { model = m, z = zTop, beads = beads, liquid = lq }
+end
+
+-- ----------------------------------------------------------------------------------------- the water bottle
+-- The steel water bottle (item 43: one on every table, poured like any bottle; a server replaces it when it empties): a
+-- slim brushed-steel body on a thin floor, a short shoulder stepping in to a wide neck, a darker cap and two thin darker
+-- bands. The water inside is unseen; its Liquid carries the bottle's fill (setFill). Returns .liquid.
+function FoodDrinks.waterBottle(parent: Instance, x: number, y: number, z: number, yaw: number, opts: any?): any
+	local v = S.V.WaterBottle
+	local m = newModel(parent, "WaterBottle", x, y, z, yaw)
+	local steel, dark = fin("Steel"), fin("SteelCap")
+	local zb = z + v.BaseT
+	local zBody = z + v.BodyShare * v.H
+	local zTop = z + v.H
+	disc(m, "Base", x, y, z, v.R, v.BaseT, steel)
+	disc(m, "Body", x, y, zb, v.R, zBody - zb, steel)
+	local lq = liquid(m, PART.Liquid, x, y, zb, v.R - v.Wall, (zBody - zb) * v.Fill, fin("Water"))
+	local neckR = v.R * v.NeckR
+	local zs = zBody
+	for k = 1, v.ShoulderSteps do
+		local t = (k - 0.5) / v.ShoulderSteps
+		zs = disc(
+			m,
+			"Shoulder",
+			x,
+			y,
+			zs,
+			v.R + (neckR - v.R) * t * t * (3 - 2 * t),
+			v.ShoulderShare * v.H / v.ShoulderSteps,
+			steel
+		)
+	end
+	local zNeck = zTop - v.CapH
+	disc(m, "Neck", x, y, zs, neckR, zNeck - zs, steel)
+	disc(m, "Cap", x, y, zNeck, neckR * (1 + v.CapR), v.CapH, dark)
+	for _, at in v.Bands do
+		disc(m, "Band", x, y, z + at * v.H, v.R + v.BandProud, v.BandH, dark)
+	end
+	seal(m, x, y, z, yaw)
+	FoodDrinks.setFill(m, fillOf(opts))
+	return { model = m, z = zTop, liquid = lq }
 end
 
 return FoodDrinks
