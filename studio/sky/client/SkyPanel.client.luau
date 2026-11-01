@@ -9,7 +9,8 @@
 -- (ReplicatedStorage.DalbitDisplay, Kit.Display), requires the shared HUD components (ReplicatedStorage.DalbitPlayer's
 -- HudNames, HudChips, HudTracks, HudInputs and HudLines, and EdgeSlot, EdgeDisc and HudIcons for the disc, by
 -- SkyNames.Other's names), takes the content width from the Panel's fixed Width (PanelLayout.contentWidth), makes the
--- kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading STAFF and the scrolling list), then the
+-- kit (PanelUi) and the frame (PanelFrame: the disc, the panel, its heading STAFF and the scrolling list), the build
+-- version at the heading row's right end (PanelVersion, from this script's folder's BuildVersion value), then the
 -- sections in PanelLayout.ORDER with a rule between each: TIME (PanelTime), RAIN (PanelRain), DRONES (PanelDrones), a
 -- MUSIC section per staff zone (PanelMusic), CROWD (PanelCrowd), LIGHTS (PanelLights: ECLIPSE's LIGHTS cues, the club's
 -- names from ReplicatedStorage.DalbitClub), BANNER (PanelBanner), VISIT (PanelVisit) and TELEPORT with the teleport's
@@ -40,6 +41,7 @@ local PanelLights = require("./PanelLights")
 local PanelBanner = require("./PanelBanner")
 local PanelVisit = require("./PanelVisit")
 local PanelTeleport = require("./PanelTeleport")
+local PanelVersion = require("./PanelVersion")
 local O, R, S = N.Other, N.Request, PanelLayout.Section
 
 local player = Players.LocalPlayer :: Player
@@ -77,6 +79,13 @@ local contentW = PanelLayout.contentWidth(P.Width, P.PanelPadding, K.RingWidth, 
 local ui = PanelUi.new(P, K, HudText, comps, remote, contentW)
 local frame = PanelFrame.new(ui, player, edgeParts)
 local list = frame.list
+-- the build version in the heading row: the value Rojo syncs into this script's folder (ReplicatedStorage.DalbitSky)
+local skyFolder = script.Parent
+if skyFolder ~= nil then
+	PanelVersion.new(ui, frame.version, skyFolder)
+else
+	warn("SkyPanel: the script has no folder; the STAFF header shows no build")
+end
 
 -- every section, in the panel's order; refresh shows each from the state in force, then the disc
 local sections: { PanelUi.Section } = {}

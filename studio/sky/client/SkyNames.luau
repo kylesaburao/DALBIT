@@ -6,12 +6,14 @@
 -- (studio/sky/tests/skynames.luau) read one table.
 --   SkyNames.Folder         -- DalbitSky: the folder in ReplicatedStorage and in ServerScriptService
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them, and the staff
---                           -- panel's parts: PanelUi, PanelFrame and a Panel<section> module per section)
+--                           -- panel's parts: PanelUi, PanelFrame, a Panel<section> module per section, and
+--                           -- PanelVersion and VersionText for the header's build version)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
 --                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
---                           -- rain carriers
+--                           -- rain carriers; BuildVersion, the StringValue Rojo syncs into the sky's ReplicatedStorage
+--                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version)
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
@@ -28,8 +30,8 @@
 --                           -- the weather, the next event night, the drone show, an ad
 --   SkyNames.CommandPrefix  -- what a TextChatCommand's name starts with: CommandPrefix .. its key
 --   SkyNames.DaySound.<s>   -- a DayNight AudioFader's Kit.Atmosphere.DayNight.sound values: when it plays
---   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass) or ask
---                           -- ReplicatedStorage.DalbitPlayer.HudText to make
+--   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass), check with
+--                           -- IsA or ask ReplicatedStorage.DalbitPlayer.HudText to make
 --   SkyNames.Role.<r>       -- the HudText text roles the sky's screens use (Kit.Display's TextRoles)
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
@@ -85,6 +87,8 @@ SkyNames.Module = table.freeze({
 	PanelBanner = "PanelBanner",
 	PanelVisit = "PanelVisit",
 	PanelTeleport = "PanelTeleport",
+	PanelVersion = "PanelVersion",
+	VersionText = "VersionText",
 })
 
 SkyNames.Inst = table.freeze({
@@ -103,6 +107,7 @@ SkyNames.Inst = table.freeze({
 	Bolt = "Bolt",
 	StreetDrop = "StreetDrop",
 	StreetSplash = "StreetSplash",
+	BuildVersion = "BuildVersion",
 })
 
 SkyNames.Attr = table.freeze({
@@ -205,6 +210,7 @@ SkyNames.Class = table.freeze({
 	TextLabel = "TextLabel",
 	TextButton = "TextButton",
 	TextBox = "TextBox",
+	StringValue = "StringValue",
 })
 
 SkyNames.Role = table.freeze({
