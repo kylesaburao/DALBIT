@@ -1,7 +1,10 @@
 -- Dalbit build kit: plan -> world mapping, palette, finish details, slice extents and
 -- part helpers. The Build module and build code run through execute_luau require this
 -- module; plan coordinates come from the sibling Plan module (generated from
--- render_plan.py).
+-- render_plan.py), and the palette from the sibling KitPalette module, which Kit
+-- re-exports as Kit.Palette. The values live in ReplicatedStorage.DalbitShared.KitPalette,
+-- the module the clients' copy of Kit finds as its sibling; the server's and Edit's copy
+-- (ServerStorage.DalbitBuild.Kit) finds the forwarder DalbitBuild.KitPalette, which returns it.
 -- Mirror of studio/build/Kit.luau in the project folder.
 local Plan = require(script.Parent.Plan)
 
@@ -41,81 +44,7 @@ Kit.SLICE = {
 -- (README section 7 records them).
 local M = Enum.Material
 local rgb = Color3.fromRGB
-Kit.Palette = {
-	Stone = { M.Limestone, rgb(214, 204, 186) },        -- warm stone floor
-	Paving = { M.Limestone, rgb(200, 192, 178) },       -- portal paving
-	Oak = { M.Wood, rgb(212, 188, 152) },              -- pale oak
-	Walnut = { M.Wood, rgb(104, 74, 52) },
-	Concrete = { M.Concrete, rgb(158, 153, 145) },      -- raw board-formed concrete
-	BlackStone = { M.Slate, rgb(52, 49, 46) },
-	Brass = { M.Metal, rgb(181, 146, 88) },
-	Stainless = { M.Metal, rgb(176, 178, 178) },
-	Glass = { M.Glass, rgb(196, 210, 214), Transparency = 0.75 },
-	Fin = { M.Metal, rgb(92, 84, 74) },                 -- dark bronze
-	Hood = { M.SmoothPlastic, rgb(26, 25, 24) },        -- matte black
-	Lawn = { M.Grass, rgb(98, 124, 72) },
-	Fabric = { M.Fabric, rgb(232, 224, 208), Transparency = 0.15 }, -- cabana cream
-	Glow = { M.Neon, rgb(128, 106, 82) },               -- recessed diffusers only; low value so it never reads as neon
-	Ember = { M.Neon, rgb(200, 72, 28) },               -- under a dark grate only: a deep orange glow
-	Grate = { M.Metal, rgb(40, 38, 36) },
-	Invisible = { M.SmoothPlastic, rgb(255, 255, 255), Transparency = 1 },
-	Charcoal = { M.Concrete, rgb(86, 82, 78) },         -- lower floor (HWA, UMBRA) walls and ceiling
-	Black = { M.SmoothPlastic, rgb(18, 18, 18) },       -- ECLIPSE walls, ceiling and floor: matte black
-	Water = { M.Glass, rgb(20, 22, 24), Reflectance = 0.3 }, -- dark still water: opaque, reflective
-	Bark = { M.Wood, rgb(70, 60, 52) },                 -- tree trunks and branches
-	Foliage = { M.LeafyGrass, rgb(92, 116, 64) },       -- tree canopies and planting
-	Ceramic = { M.SmoothPlastic, rgb(236, 232, 224) },  -- tableware
-	Beef = { M.Marble, rgb(160, 60, 62) },              -- food: colour comes from fire, food and plants
-	Pork = { M.Marble, rgb(222, 176, 164) },
-	Greens = { M.SmoothPlastic, rgb(110, 150, 70) },
-	Kimchi = { M.SmoothPlastic, rgb(190, 70, 40) },
-	SojuGlass = { M.Glass, rgb(90, 150, 100), Transparency = 0.3 }, -- green soju bottles
-	BrownGlass = { M.Glass, rgb(110, 70, 40), Transparency = 0.3 },  -- brown beer bottles
-	Oxblood = { M.Fabric, rgb(92, 32, 34) },            -- unused since UMBRA went teal and gold (U4)
-	LedWhite = { M.Neon, rgb(222, 228, 236) },          -- ECLIPSE only: cool-white LED strips (F14, F16)
-	PolishedBlack = { M.Marble, rgb(24, 24, 26), Reflectance = 0.25 }, -- ECLIPSE dance pit: polished black stone (F15)
-	TealVelvet = { M.Fabric, rgb(24, 78, 82) },         -- UMBRA seating (U4, U6)
-	RoyalVelvet = { M.Fabric, rgb(30, 44, 112) },       -- UMBRA's second velvet: half its lounge clusters (5c3-27)
-	Lacquer = { M.SmoothPlastic, rgb(22, 24, 30), Reflectance = 0.12 }, -- UMBRA walls, furniture frames, ceiling
-	Crystal = { M.Glass, rgb(240, 232, 214), Transparency = 0.35 }, -- UMBRA chandelier drops
-	Gold = { M.Foil, rgb(205, 168, 92) },               -- UMBRA's gold detailing only; Brass everywhere else
-	EclipseGlass = { M.Glass, rgb(12, 12, 14), Reflectance = 0.25, Transparency = 0.5 }, -- tinted lower facade
-	SmokedBronze = { M.Glass, rgb(92, 66, 42), Reflectance = 0.15, Transparency = 0.5 }, -- the glass bar's walls and door
-	                                                   -- (brief 21 item 11, the user): warm dark bronze, the lit back-bar and
-	                                                   -- the people inside still showing through
-	UvViolet = { M.Neon, rgb(118, 64, 232) },           -- ECLIPSE only: the violet/UV accent (the door leak, the wash's violet)
-	LaserRed = { M.Neon, rgb(255, 26, 52) },            -- ECLIPSE's: the rave's red, its energy accent (lasers, washes,
-	                                                    -- pars, the halo's accents; the user's yes, brief 18 item 35).
-	                                                    -- One exception outside ECLIPSE: UNBROKEN's signal red
-	                                                    -- (Kit.Celeb.SignalRed: the fans' lightsticks, the LIGHTSTICK
-	                                                    -- SODA's stirrer, the members' accents; brief 23 answer 9)
-	BlueLed = { M.Neon, rgb(28, 58, 224) },             -- ECLIPSE only: the colour wash's deep blue on the head lenses
-	                                                    -- (item 17), as dark as UvViolet so it glows, not whitens
-	ClubLeather = { M.Leather, rgb(26, 24, 24) },       -- ECLIPSE seating only: black leather
-	-- phase 5c2 (the user, item 7 and item 19; starting values, set at the values test in the place)
-	CharcoalWool = { M.Fabric, rgb(62, 60, 58) },      -- HWA lower upholstery: darker than the Charcoal walls, warmer than Hood
-	CognacLeather = { M.Leather, rgb(92, 58, 38) },    -- the reading nook's armchairs: a warm cognac against the charcoal
-	ExitGreen = { M.Neon, rgb(40, 160, 90) },          -- exit signs only, small and dim: the one exception to no painted accents
-	-- phase 5c3 (the user, items 7 and 23; starting values, shown at the end review)
-	OatmealLinen = { M.Fabric, rgb(196, 182, 156) },   -- main-floor upholstery (item 7): a warm oatmeal, darker than the
-	                                                   -- cabana cream so the seats read against the pale Oak
-	Celadon = { M.SmoothPlastic, rgb(150, 178, 158), Reflectance = 0.15 }, -- celadon vases and small ceramics only
-	                                                   -- (item 23): tilted cool so it still reads green under the 2800 K light
-	SealRed = { M.SmoothPlastic, rgb(178, 40, 30) },   -- the calligraphy scrolls' seals (낙관) only (the user, brief 21
-	                                                   -- item 18): a vermilion that still reads red in HWA's low light
-	-- phase 6b1 (the user's yes to the frozen Palette, brief 22 point 3): the meat's four cooking tones per class, which
-	-- the grill's client blends (FoodModels.tone). Raw is the class's Beef or Pork; the props keep Beef and Pork.
-	-- Beef browns toward Bark and chars toward Hood; pork goes golden, then chars toward Hood.
-	BeefRaw = { M.Marble, rgb(160, 60, 62) },          -- raw beef: the Beef value
-	BeefBrowning = { M.Marble, rgb(140, 74, 58) },     -- beef searing: the red greying toward Bark
-	BeefDone = { M.Concrete, rgb(98, 62, 46) },        -- beef done: a seared brown, still above Bark's value; Concrete's grain
-	                                                   -- reads as a crust where Marble's white veins would read as cracks
-	BeefBurnt = { M.Concrete, rgb(44, 34, 30) },       -- beef burnt: toward Hood's black, a trace of brown left
-	PorkRaw = { M.Marble, rgb(222, 176, 164) },        -- raw pork: the Pork value
-	PorkBrowning = { M.Marble, rgb(208, 156, 118) },   -- pork turning from pink to blond
-	PorkDone = { M.Concrete, rgb(168, 112, 70) },      -- pork done: golden brown, in Concrete as BeefDone
-	PorkBurnt = { M.Concrete, rgb(54, 40, 33) },       -- pork burnt: toward Hood's black
-}
+Kit.Palette = require(script.Parent.KitPalette)
 -- Which palette entry each piece uses, where the choice is a finish decision.
 Kit.Finish = {
 	GrillRim = Kit.Palette.Brass,
@@ -3053,6 +2982,16 @@ do
 	-- the edge of the widest channel (the lotus pads float on this)
 	d.RIPPLE_REACH = d.RIPPLE_T
 		+ 2 * (Kit.Motion.RippleAmplitude + half * math.sin(math.rad(Kit.Motion.RippleTilt)))
+	-- a lounger side table (Plan.LOUNGER_TABLE_X, Fitout.loungeTable on legs): its legs' sabots stand clear of an
+	-- umbrella's stone base round the pole through its middle, and the table inside its gap between two loungers
+	assert(
+		Plan.LOUNGER_TABLE_HALF - d.TABLE_BASE_INSET - (d.STOOL_LEG_FOOT / 2 + d.COLLAR_D) > d.UMBRELLA_BASE / 2,
+		"Plan.LOUNGER_TABLE_HALF: the side table's legs stand on an umbrella's base"
+	)
+	assert(
+		Plan.LOUNGER_TABLE_HALF < (Plan.LOUNGER_X[2] - Plan.LOUNGER_X[1]) / 2 - Plan.LOUNGER_HALF,
+		"Plan.LOUNGER_TABLE_HALF: the side table is wider than the gap between loungers"
+	)
 end
 -- the terrace's and the kitchen's lights: none casts shadows (small, many, or behind fabric and grilles)
 -- a heat lamp over the pass: a small warm pool on the plates (on its cylinder lens, whose local -X faces down)
@@ -5271,6 +5210,14 @@ function Kit.Audio.chain(parent, key, zone)
 	return player, out
 end
 
+-- The house-wide values several sections share (the clubbers, the NPCs, the HUDs, the motion settings). ReduceMotion
+-- is set with Kit.Settings, whose attribute prefix names it.
+Kit.House = {
+	NpcScale = 1.2, -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
+	HudDisplayOrder = 5, -- the house HUDs' DisplayOrder: above the default GUIs, under the core UI
+	AgentRadius = 2, -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on Kit.ClubLife.VoxelSize voxels
+}
+
 -- ECLIPSE life (phase 6e, README section 14 "ECLIPSE LIFE"): the club's NPCs, camera shake and
 -- player dancing. ServerScriptService.DalbitClub.ClubLife reads this table at run time and
 -- publishes Client (and Anim as Anim_<Name>) as attributes of ReplicatedStorage.ClubLife.
@@ -5364,15 +5311,15 @@ Kit.ClubLife = {
 	ClubberShare = 1 / 3,       -- the experienced clubbers' share of the ECLIPSE crowd (brief 18 item 25: about a third,
 	                            -- mixed with the upscale looks), in ClubberLookData.LOOKS' looks: for the clubbers'
 	                            -- behaviour in ClubLife
-	NpcScale = 1.2,             -- every NPC scaled up whole (the user: "Make them 20% taller from baseline")
-	DanceTime = { 120, 240 },   -- seconds per dance stint (the user: 2 to 4 minutes)
-	SitTime = { 60, 120 },      -- seconds per sit (the user: 1 to 2 minutes)
-	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
-	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
-	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
-	SpotReach = 1.5,            -- arrived at a spot within this
-	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on VoxelSize voxels
-	VoxelSize = 4,              -- studs per navmesh voxel: the grid PathfindingService builds its walkable area on
+	NpcScale = Kit.House.NpcScale, -- every NPC's scale (Kit.House)
+	DanceTime = { 120, 240 }, -- seconds per dance stint (the user: 2 to 4 minutes)
+	SitTime = { 60, 120 }, -- seconds per sit (the user: 1 to 2 minutes)
+	StartDancing = 2 / 3, -- the share dancing at start (the user: about two thirds)
+	StartMin = 10, -- seconds left at least at start, so nobody leaves at once
+	SpotSpacing = 4, -- the grid between pit spots: a body width (about 2) plus elbow room
+	SpotReach = 1.5, -- arrived at a spot within this
+	AgentRadius = Kit.House.AgentRadius, -- the path agent's radius (Kit.House)
+	VoxelSize = 4, -- studs per navmesh voxel: the grid PathfindingService builds its walkable area on
 	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
@@ -5552,7 +5499,7 @@ Kit.ClubLife = {
 		ShakeSliderStep = 0.1, -- fine enough to tune by feel, coarse enough to land on round values
 		ShakeSliderDefault = 1, -- the shake as tuned above; also ClubShake's value while ClubShakeScale is unset
 		CheckInterval = 0.25, -- seconds between the in-ECLIPSE checks: a dance's tempo follows within a quarter second
-		DisplayOrder = 5,     -- above the default GUIs, under the core UI
+		DisplayOrder = Kit.House.HudDisplayOrder, -- the house HUDs' order (Kit.House)
 		MoveColumns = 2,      -- a tab's grid's columns: two chips fit the panel's width
 		StrokeThickness = 1,  -- the LED hairlines
 		PanelTransparency = 0.25,     -- the panel's near-black glass
@@ -5693,7 +5640,7 @@ end
 -- fade and draw order the dance HUD's, as its disc stands in the same edge column and its panel opens the same way
 Kit.displaySpacing(Kit.Atmosphere.Panel)
 Kit.Atmosphere.Panel.FadeTime = Kit.ClubLife.Client.FadeTime
-Kit.Atmosphere.Panel.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+Kit.Atmosphere.Panel.DisplayOrder = Kit.House.HudDisplayOrder
 -- ECLIPSE's cue maps (docs/detail-notes/eclipse-cues/README.md): per track ECLIPSE plays (its Kit.Sound.Playlists list
 -- and its Kit.Sound.Party list), by its Kit.Sound.Assets key, the times ClubRig fires its looks at, read by ReplicatedStorage.DalbitClub.ClubCues:
 -- "t kind, t kind", t in seconds of the track's TimePosition (two decimals), kind drop, break, build or burst; a drop
@@ -5893,8 +5840,8 @@ Kit.ClubLife.B2B = {
 	DropMove = "Jump",        -- the hype DJs' move on each drop (one of Dances)
 	-- a standing DJ's footprint at NpcScale, the widest it can be: R15's shoulder span at width scale 1 is 4 (the
 	-- UpperTorso's 2 and an arm's 1 each side) and its depth 1 (the UpperTorso's); every DJ look's width is under 1
-	BodySpan = 4 * Kit.ClubLife.NpcScale,
-	BodyDepth = 1 * Kit.ClubLife.NpcScale,
+	BodySpan = 4 * Kit.House.NpcScale,
+	BodyDepth = 1 * Kit.House.NpcScale,
 	-- the booth end both B2B DJs step in at, sidestepping through the gap between the console's end and that end's
 	-- speaker stack (1 south, 2 north): the south, the side they come from (the service lift is south of the club's
 	-- axis; the club's door is on it)
@@ -6036,7 +5983,7 @@ do
 	if hazeFloor ~= nil then
 		for i, q in hazeFloor do
 			B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
-				- Kit.ClubLife.AgentRadius
+				- Kit.House.AgentRadius
 		end
 	end
 	for side, gap in B.Clearance do
@@ -6314,7 +6261,7 @@ Kit.Emotes = {
 	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
 	                            -- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
-	DisplayOrder = Kit.ClubLife.Client.DisplayOrder,
+	DisplayOrder = Kit.House.HudDisplayOrder,
 	-- the wheel: a round glass disc, centred, WheelHeight of the usable screen's height across; the slices stand on a
 	-- ring round the hub, as shares of the disc's diameter. A pointer picks the slice by its angle, from the hub's edge
 	-- to the disc's edge, so a slice's whole wedge takes the tap, not just its chip
@@ -6494,7 +6441,7 @@ Kit.ClubLife.Client.VipDanceFlash = 0.7   -- a drop's or a burst's flash: over t
 Kit.ClubLife.Client.VipDanceDecay = 60 / Kit.Detail.WASH_BPM   -- seconds: the flash's fall time constant, one beat at
                                           -- the set's nominal tempo
 Kit.ClubLife.Client.VipDanceStill = Kit.ClubLife.Client.VipDanceBase   -- reduce motion (the player
-                                          -- attribute ClubLife's ReduceMotion names): a steady glow at the inlay's rest, no pulse
+                                          -- attribute Kit.House.ReduceMotion names): a steady glow at the inlay's rest, no pulse
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.ClubLife.Client.VipDanceBase + Kit.ClubLife.Client.VipDanceSwell
 	+ Kit.ClubLife.Client.VipDanceBeat, "Kit.ClubLife.Client.VipDanceFlash: no brighter than the inlay's breath")
 assert(Kit.ClubLife.Client.VipDanceFlash > Kit.Detail.LED_PEAK and Kit.ClubLife.Client.VipDanceFlash < 1,
@@ -7351,7 +7298,7 @@ assert(Kit.Lifts.DoorHoldMax > Kit.Lifts.Dwell, "Kit: a doorway's hold cap must 
 Kit.Lifts.VoidDepth = Plan.Z_MAIN - Plan.Z_LOWER
 -- Studs from the lobby wall's face to the first row of spots in front of a door (Lifts.front): half a spot gap past
 -- the path agent's radius, so an NPC's path can start there (at the radius itself it cannot)
-Kit.Lifts.FrontStep = Kit.ClubLife.AgentRadius + Kit.Lifts.SpotGap / 2
+Kit.Lifts.FrontStep = Kit.House.AgentRadius + Kit.Lifts.SpotGap / 2
 -- Studs between the points of a cab's floor grid a boarding spot moves to when its own is taken (Lifts.board): half a
 -- spot gap, so a spot steps aside past a body by less than a whole gap
 Kit.Lifts.BoardPitch = Kit.Lifts.SpotGap / 2
@@ -7462,6 +7409,10 @@ Kit.Lifts.CallLedTag = "LiftCallLed"
 function Kit.Lifts.hallName(bank: string, floor: string, dir: number): string
 	return bank .. "_" .. floor .. "_" .. Kit.Lifts.Ways[dir]
 end
+-- LiftRequest's per-player rate limit (ServerScriptService.DalbitLifts.Lifts, through DalbitShared.Limiter): the
+-- seconds between one player's HUD presses of one action (a floor, OPEN, CLOSE); a press closer than this is dropped.
+-- It sits under the shortest gap between a person's deliberate taps, so only scripted spam meets it
+Kit.Lifts.RequestGap = 0.1
 -- The street (G) and Sky Garden (181) floors' levels come from the context plan (the ContextPlan of the DalbitContext
 -- beside this DalbitBuild: ServerStorage's, or the fresh clone a build tree holds (BuildRoot); generated by
 -- studio/context/context_plan.py; plain data that requires nothing). The offline tests that load this module alone
@@ -7591,7 +7542,7 @@ Kit.PhotoMode = {
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
-Kit.PhotoMode.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
 -- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
 Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
@@ -8020,7 +7971,7 @@ do
 	-- the house spacing system (Kit.Display): every HUD sits on one grid and scales by the viewport's height
 	-- together; it fades and draws in order as the dance HUD
 	Kit.displaySpacing(C)
-	C.FadeTime, C.DisplayOrder = Kit.ClubLife.Client.FadeTime, Kit.ClubLife.Client.DisplayOrder
+	C.FadeTime, C.DisplayOrder = Kit.ClubLife.Client.FadeTime, Kit.House.HudDisplayOrder
 	-- the assets each group plays by name (the rest are DefaultGroup): the playlists' tracks are Music; Effects are the
 	-- grills' sizzle, the kitchen's bustle, the lobby's lift ding, the doors, and the cars' hum and chime. There are no
 	-- UI sounds.
@@ -8050,9 +8001,10 @@ do
 	-- reduce motion's player attribute, for the scripts that read their values elsewhere: ClubShake and ClubRig (from
 	-- ReplicatedStorage.ClubLife), LiftClient (from ReplicatedStorage.DalbitLifts.Config, with the rumble's values) and
 	-- the Building's Ambient script (from its attributes, Kit.Motion)
-	Kit.ClubLife.Client.ReduceMotion = C.Prefix .. "ReduceMotion"
-	Kit.Motion.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
-	Kit.Lifts.Rumble.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	Kit.House.ReduceMotion = C.Prefix .. "ReduceMotion"
+	Kit.ClubLife.Client.ReduceMotion = Kit.House.ReduceMotion
+	Kit.Motion.ReduceMotion = Kit.House.ReduceMotion
+	Kit.Lifts.Rumble.ReduceMotion = Kit.House.ReduceMotion
 end
 -- the strobes' steady glow under the "Strobe" cue for a player with reduce motion on, a share of StrobeBrightness
 -- (and of a lit strobe lens): dim enough to read as a cue, not a light show, and never a flash (ClubRig)
@@ -8639,7 +8591,7 @@ Kit.Npc = {
 	                            -- bow, clear of the core door and the host desk
 	GreetReach = 24,            -- a player is still greeted within this of the host: the hall in front of the desk
 	-- where staff stand, in studs out from an edge to the root
-	CounterGap = 0.3 + 0.5 * Kit.ClubLife.NpcScale, -- at a work top or desk: the animations' stand
+	CounterGap = 0.3 + 0.5 * Kit.House.NpcScale, -- at a work top or desk: the animations' stand
 	                            -- (studio/anim/build_anims.py: COUNTER_STAND_GAP 0.3 from the torso's front, which is
 	                            -- half a rig stud ahead of the root, at NpcScale); tuned in Play
 	AisleGap = Plan.CLEAR_AISLE / 2, -- at a pickup or a server's station: half an aisle out, where the plan's
@@ -8998,8 +8950,8 @@ Kit.Npc.Waiting = {
 	-- its opening less two of these
 	Body = Kit.ClubLife.StandRoom / 2,
 	-- a spot's centre stays this far from the hall's end walls and from every piece standing in the hall: the path
-	-- agent's radius (Kit.Npc.AgentRadius's source), so the body is clear
-	Clear = Kit.ClubLife.AgentRadius,
+	-- agent's radius (Kit.House.AgentRadius), so the body is clear
+	Clear = Kit.House.AgentRadius,
 	-- the attribute on ServerStorage.<Kit.Npc.StatsFolder> that, when true, has Life print each leaving party's waiting
 	-- spots (plan x and y, door) and where a halted Board walk stopped: off unless a Play run sets it
 	Trace = "WaitTrace",
@@ -9130,12 +9082,12 @@ end
 -- (section end: NPC walking manners and party formations)
 -- ======================================================================================================
 -- the body, walking, seating and dancing values are ECLIPSE's (Kit.ClubLife): one source for every NPC on the server
-Kit.Npc.NpcScale = Kit.ClubLife.NpcScale
+Kit.Npc.NpcScale = Kit.House.NpcScale
 Kit.Npc.Default = Kit.ClubLife.Default
 Kit.Npc.NpcHeft = Kit.ClubLife.NpcHeft
 Kit.Npc.FaceResponsiveness = Kit.ClubLife.FaceResponsiveness
 Kit.Npc.Fade = Kit.ClubLife.Fade
-Kit.Npc.AgentRadius = Kit.ClubLife.AgentRadius
+Kit.Npc.AgentRadius = Kit.House.AgentRadius
 Kit.Npc.AgentHeight = Kit.ClubLife.AgentHeight
 Kit.Npc.CrowdFolder = Kit.ClubLife.CrowdFolder
 Kit.Npc.VipLookAttribute = Kit.ClubLife.VipLookAttribute
@@ -9464,6 +9416,20 @@ Kit.Detail.SKY_SPILL_REACH = 0.75
 Kit.Light.SkySpill = { class = "SpotLight", Face = Enum.NormalId.Bottom, Brightness = 0.8, Range = 60, Angle = 120,
 	Shadows = false }
 
+-- ======== brief 34: the city screens on the skyline towers (docs/detail-notes/b5-features-design.md item 18) ========
+-- Each screen (studio/context's CityScreens, at ContextPlan.SCREENS' rectangles) is a dark LED backing inside a closed
+-- trim frame in its tower's own finish, standing off the tower's face past its slab edges. The screen client draws on
+-- the backing's Front face (BuildNames.CityScreens); the build gives it no light and no SurfaceGui.
+Kit.CityScreen = {
+	-- the unlit backing: matte black, a built-in material
+	Backing = Kit.Palette.Hood,
+	-- the frame members: width in the face plane and depth out from the face
+	Frame = 1,
+	Depth = 1,
+	-- the backing's front face sits this far behind the frame's front face, a reveal seen from afar
+	Inset = 0.25,
+}
+
 -- The food loop's grills (phase 6b1, brief 22 item 7; docs/detail-notes/6b/interfaces.md): the names the Build gives a
 -- grill Part and the food runtime (ServerScriptService.DalbitFood: Tables, Setting) reads. A grill is a Part tagged Tag,
 -- its top face the cooking plane; the Build makes the communal trench's sections such Parts (Zones.Lower.Communal).
@@ -9562,7 +9528,7 @@ do
 	P.BannerMax = Kit.Atmosphere.Banner.Max
 	-- the banner's scale by the viewport's height and its text size: the spacing system's; its draw order the panel's
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
-	Kit.Atmosphere.Banner.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	Kit.Atmosphere.Banner.DisplayOrder = Kit.House.HudDisplayOrder
 end
 -- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark
 -- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
@@ -9586,7 +9552,7 @@ Kit.Loading = {
 }
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
-Kit.Loading.DisplayOrder = math.max(Kit.ClubLife.Client.DisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
+Kit.Loading.DisplayOrder = math.max(Kit.House.HudDisplayOrder, Kit.Lifts.Hud.DisplayOrder) + 2
 
 -- The MOON panel's EVENTS tab (phase 5q, brief 18 §5 item 19; brief 25 Answers 1; README section 30), for every
 -- player: EVENT (on or off; if on, AUTOMATIC or STAFF and when it ends), SCHEDULE (the next ScheduleCount event nights
@@ -9720,7 +9686,7 @@ do
 	local V, P = Kit.MoonPanel, Kit.Profile.Client
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	V.DisplayOrder = Kit.House.HudDisplayOrder
 	-- the disc, the tabs and the server's contract (Kit.Profile.Client)
 	V.EdgeSelf = P.EdgeName
 	assert(table.find(string.split(Kit.Display.EdgeButtons, ","), V.EdgeSelf),
@@ -9772,7 +9738,7 @@ do
 	end
 	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
 	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
-	V.ReduceMotion = Kit.ClubLife.Client.ReduceMotion
+	V.ReduceMotion = Kit.House.ReduceMotion
 	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
 	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
@@ -10590,7 +10556,7 @@ Kit.Food = {
 		JoinText = "JOIN",                           -- the card's yes at a table where others sit (JoinFormat)
 		KeepFormat = "KEEP SEAT %d",                 -- KEEP names their current place
 		KeepTableFormat = "KEEP %s, SEAT %d",        -- with its table's name, when the move is to another table
-		DisplayOrder = Kit.ClubLife.Client.DisplayOrder, -- the HUDs' order
+		DisplayOrder = Kit.House.HudDisplayOrder, -- the HUDs' order
 	},
 	-- Eating, pouring and the toast (decisions 8, 9, 22, e; ServerScriptService.DalbitFood.Eat and Toast, the pure rules
 	-- ReplicatedStorage.DalbitFood.Interact, the client ReplicatedStorage.DalbitFood.FoodClient). Eat publishes these on
@@ -11221,7 +11187,7 @@ do
 	local V, D = Kit.Food.Menu, Kit.Display
 	-- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 	Kit.displaySpacing(V)
-	V.DisplayOrder = Kit.ClubLife.Client.DisplayOrder
+	V.DisplayOrder = Kit.House.HudDisplayOrder
 	-- the panel's name in the one-open rule (EdgeSlot.panel): it opens from a tablet, so it has no disc of its own
 	V.EdgeSelf = "Menu"
 	assert(not table.find(string.split(D.EdgeButtons, ","), V.EdgeSelf), "Kit.Food.Menu: " .. V.EdgeSelf .. " is a disc")
@@ -11324,7 +11290,7 @@ Kit.Food.Tipsy = {
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
 	-- hiccups and the walk stay
 	MotionEffects = { Sway = true, Blur = true, Swirl = true },
-	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
 	-- the drinker's own screen (ReplicatedStorage.DalbitPlayer.TipsyFx, its maths TipsyFxRules): the camera sway, the
 	-- dark screen edge and the swirl. Angles in degrees at an effect's gate level; each level above the gate adds Grow
 	-- of that amount. A change of level eases in and out over Ease seconds
@@ -12783,7 +12749,7 @@ Kit.Updraft = {
 	-- Sky Garden has no Sky Garden edges)
 	OwnerBuilding = "Dalbit.Building",
 	OwnerSkyGarden = "DalbitContext.SkyGarden",
-	ReduceMotion = Kit.Motion.ReduceMotion, -- the viewer's reduce motion attribute (Kit.Settings)
+	ReduceMotion = Kit.House.ReduceMotion, -- the viewer's reduce motion attribute (Kit.House, set with Kit.Settings)
 }
 do
 	local U = Kit.Updraft

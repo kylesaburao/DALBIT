@@ -1,3 +1,4 @@
+--!strict
 -- Facade constructors: facade bays (glass, sill, head, mullions, kinetic fins), glass
 -- lines with sliding openings and parked panels, and the portal's open-end balustrade.
 -- A line runs along plan axis "x" or "y" at the fixed other coordinate c. Positions on
@@ -11,24 +12,98 @@ local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Facade = {}
 
+-- A plan point {x, y}, or {x, y, z} on a run in any plane; a direction {x, y, z}.
+export type Point = { number }
+-- A palette entry {material, color, Transparency?, Reflectance?} (Kit.Palette).
+export type Finish = { [number]: Enum.Material | Color3, Transparency: number?, Reflectance: number? }
+-- A run's section (Kit.Joint.plan): a plan run's across and z0..z1, or a run in any plane's across, depth and normal.
+export type Section = { across: number, z0: number?, z1: number?, depth: number?, normal: Point? }
+-- An open run's end (Kit.Joint.plan's start and finish).
+export type RunEnd = { extend: number?, abut: number?, across: Point?, seat: number? }
+-- A run's options (Kit.Joint.plan's and Kit.run's).
+export type RunOpts = {
+	closed: boolean?,
+	start: RunEnd?,
+	finish: RunEnd?,
+	corner: (string | { [number]: string })?,
+	through: (string | { [number]: string })?,
+	cornerFinish: Finish?,
+}
+-- A run spec: Kit.run's arguments.
+export type RunSpec = { name: string, points: { Point }, section: Section, finish: Finish, opts: RunOpts }
+-- A line along plan axis "x" or "y" at the fixed other coordinate c.
+export type Axis = { axis: string, c: number }
+-- A glass tint {a0, a1, finish} over a facade line's span.
+export type Tint = { number | Finish }
+-- A facade line's options (Facade.bayRuns).
+export type BayOpts = {
+	noFins: boolean?,
+	cornerA0: boolean?,
+	cornerA1: boolean?,
+	postA0: boolean?,
+	postA1: boolean?,
+	tints: { Tint }?,
+}
+-- A facade line {axis, c, outward, a0, a1, origin} (named, with its options, from Facade.mainLines).
+export type BayLine = {
+	name: string?,
+	axis: string,
+	c: number,
+	outward: number,
+	a0: number,
+	a1: number,
+	origin: number,
+	opts: BayOpts?,
+}
+-- A mullion or corner post: its plan box {x0, y0, z0, x1, y1, z1}.
+export type Post = { name: string, box: { number }, finish: Finish }
+-- A facade line's bays (Facade.bayRuns): fins nil with noFins.
+export type Bays = { runs: { RunSpec }, posts: { Post }, fins: { RunSpec }? }
+-- A glass line {axis, c, a0, a1, lo, hi}.
+export type GlassLine = { axis: string, c: number, a0: number, a1: number, lo: string, hi: string }
+-- A glass line's parked-panel options (Facade.parkedPanels).
+export type PanelOpts = { stackHi: boolean?, panelSide: number? }
+-- A glass line's options (Facade.glassLine).
+export type GlassOpts = {
+	endA0: boolean?,
+	endA1: boolean?,
+	mullions: { origin: number, pitch: number },
+	panelSide: number?,
+	stackHi: boolean?,
+	glass: Finish?,
+}
+-- A parked panel: its span p0..p1 along the line and its centre plane `off` across it.
+export type Panel = { tag: string, p0: number, p1: number, off: number }
+
 -- Box on a line: along a0..a1, across c+o0..c+o1, z0..z1.
-local function onLine(m, line, name, a0, a1, o0, o1, z0, z1, finish, opts)
+local function onLine(
+	m: Instance,
+	line: Axis,
+	name: string,
+	a0: number,
+	a1: number,
+	o0: number,
+	o1: number,
+	z0: number,
+	z1: number,
+	finish: Finish
+)
 	if line.axis == "x" then
-		return Kit.box(m, name, a0, line.c + o0, z0, a1, line.c + o1, z1, finish, opts)
+		return Kit.box(m, name, a0, line.c + o0, z0, a1, line.c + o1, z1, finish)
 	end
-	return Kit.box(m, name, line.c + o0, a0, z0, line.c + o1, a1, z1, finish, opts)
+	return Kit.box(m, name, line.c + o0, a0, z0, line.c + o1, a1, z1, finish)
 end
 
 -- Plan angle (degrees) of the line's outward normal (line.outward = +1/-1 across).
-local function normalAngle(line)
+local function normalAngle(line: BayLine): number
 	if line.axis == "x" then
-		return line.outward > 0 and 90 or -90
+		return if line.outward > 0 then 90 else -90
 	end
-	return line.outward > 0 and 0 or 180
+	return if line.outward > 0 then 0 else 180
 end
 
 -- Plan point {x, y} on a line: along a, offset o across it.
-local function linePoint(line, a, o)
+local function linePoint(line: Axis, a: number, o: number): Point
 	if line.axis == "x" then
 		return { a, line.c + o }
 	end
@@ -37,13 +112,27 @@ end
 
 -- A run spec { name, points, section, finish, opts } (Kit.run's arguments) along a line from a0 to
 -- a1, offset o across it.
-local function lineRun(line, name, a0, a1, o, section, finish, opts)
-	return { name = name, points = { linePoint(line, a0, o), linePoint(line, a1, o) }, section = section,
-		finish = finish, opts = opts or {} }
+local function lineRun(
+	line: Axis,
+	name: string,
+	a0: number,
+	a1: number,
+	o: number,
+	section: Section,
+	finish: Finish,
+	opts: RunOpts?
+): RunSpec
+	return {
+		name = name,
+		points = { linePoint(line, a0, o), linePoint(line, a1, o) },
+		section = section,
+		finish = finish,
+		opts = if opts ~= nil then opts else {},
+	}
 end
 
 -- Builds run specs (Kit.run's arguments: { name, points, section, finish, opts }) into parent.
-function Facade.buildRuns(parent, runs)
+function Facade.buildRuns(parent: Instance, runs: { RunSpec }): Instance
 	for _, r in runs do
 		Kit.run(parent, r.name, r.points, r.section, r.finish, r.opts)
 	end
@@ -53,10 +142,18 @@ end
 -- The facade lines of the main floor, each {name, axis, c, outward, a0, a1, origin, opts} for
 -- Facade.facadeBays (Systems.Envelope builds them; other zones read their bays from here). The west
 -- and east lines own the corner posts; the lines meeting them leave their corner mullion out.
-function Facade.mainLines()
+function Facade.mainLines(): { BayLine }
 	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
 	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
-	local function line(name, axis, c, outward, a0, a1, opts)
+	local function line(
+		name: string,
+		axis: string,
+		c: number,
+		outward: number,
+		a0: number,
+		a1: number,
+		opts: BayOpts
+	): BayLine
 		return { name = name, axis = axis, c = c, outward = outward, a0 = a0, a1 = a1, origin = G, opts = opts }
 	end
 	return {
@@ -71,10 +168,18 @@ end
 
 -- The lower floor's facade lines, as Facade.mainLines (no fins: the main floor's fins run over both
 -- floors, except under the open portal). Systems.Envelope adds each line's tints.
-function Facade.lowerLines()
+function Facade.lowerLines(): { BayLine }
 	local G, w = Plan.GLASS_IN, Plan.PLATE - Plan.GLASS_IN
 	local x0, x1 = Plan.INT_X, Plan.PORTAL_X1
-	local function line(name, axis, c, outward, a0, a1, opts)
+	local function line(
+		name: string,
+		axis: string,
+		c: number,
+		outward: number,
+		a0: number,
+		a1: number,
+		opts: BayOpts
+	): BayLine
 		return { name = name, axis = axis, c = c, outward = outward, a0 = a0, a1 = a1, origin = G, opts = opts }
 	end
 	return {
@@ -106,42 +211,46 @@ end
 -- A fin is a plan run from the mullion's centre line out at FIN_ANGLE to the facade normal,
 -- abutting the mullion (its root narrowed onto the mullion's or corner post's outer face, within its
 -- width) and free FIN_DEPTH out.
-function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
-	opts = opts or {}
+function Facade.bayRuns(line: BayLine, z0: number, z1: number, finZ0: number, finZ1: number, bayOpts: BayOpts?): Bays
+	local opts: BayOpts = if bayOpts ~= nil then bayOpts else {}
 	local depth = D.MULLION_D
 	local h = depth / 2
 	local post0, post1 = opts.postA0 == true, opts.postA1 == true
 	local corner0 = post0 or opts.cornerA0 == true
 	local corner1 = post1 or opts.cornerA1 == true
-	local out = { runs = {}, posts = {}, fins = not opts.noFins and {} or nil }
+	local fins: { RunSpec }? = if opts.noFins then nil else {}
+	local out: Bays = { runs = {}, posts = {}, fins = fins }
 	-- glass, stopping on any corner post's faces
-	local g0, g1 = line.a0 + (corner0 and h or 0), line.a1 - (corner1 and h or 0)
-	local glass = { across = D.GLASS_T, z0 = z0, z1 = z1 }
-	local spans = {}
-	for _, t in opts.tints or {} do
-		local t0, t1 = math.max(t[1], g0), math.min(t[2], g1)
-		if t1 > t0 then
-			table.insert(spans, { t0, t1, t[3] })
+	local g0 = line.a0 + (if corner0 then h else 0)
+	local g1 = line.a1 - (if corner1 then h else 0)
+	local glass: Section = { across = D.GLASS_T, z0 = z0, z1 = z1 }
+	local spans: { { t0: number, t1: number, finish: Finish } } = {}
+	if opts.tints ~= nil then
+		for _, t in opts.tints do
+			local t0, t1 = math.max(t[1] :: number, g0), math.min(t[2] :: number, g1)
+			if t1 > t0 then
+				table.insert(spans, { t0 = t0, t1 = t1, finish = t[3] :: Finish })
+			end
 		end
 	end
 	table.sort(spans, function(p, q)
-		return p[1] < q[1]
+		return p.t0 < q.t0
 	end)
 	local pos = g0
 	for _, sp in spans do
-		if sp[1] > pos then
-			table.insert(out.runs, lineRun(line, "Glass", pos, sp[1], 0, glass, P.Glass))
+		if sp.t0 > pos then
+			table.insert(out.runs, lineRun(line, "Glass", pos, sp.t0, 0, glass, P.Glass))
 		end
-		table.insert(out.runs, lineRun(line, "Glass", sp[1], sp[2], 0, glass, sp[3]))
-		pos = sp[2]
+		table.insert(out.runs, lineRun(line, "Glass", sp.t0, sp.t1, 0, glass, sp.finish))
+		pos = sp.t1
 	end
 	if pos < g1 then
 		table.insert(out.runs, lineRun(line, "Glass", pos, g1, 0, glass, P.Glass))
 	end
 	-- sill and head: at a corner the post's owner runs on to the post's outer face and the meeting
 	-- line stops on the owner's inner face (a flush butt)
-	local meeting = line.axis == "x" and { 0, 1, 0 } or { 1, 0, 0 }
-	local function cornerEnd(post, corner)
+	local meeting = if line.axis == "x" then { 0, 1, 0 } else { 1, 0, 0 }
+	local function cornerEnd(post: boolean, corner: boolean): RunEnd?
 		if post then
 			return { extend = h }
 		elseif corner then
@@ -149,18 +258,32 @@ function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 		end
 		return nil
 	end
-	local function ends()
+	local function ends(): RunOpts
 		return { start = cornerEnd(post0, corner0), finish = cornerEnd(post1, corner1) }
 	end
-	table.insert(out.runs, lineRun(line, "Sill", line.a0, line.a1, 0, { across = depth, z0 = z0, z1 = z0 + D.MULLION },
-		P.Fin, ends()))
-	table.insert(out.runs, lineRun(line, "Head", line.a0, line.a1, 0, { across = depth, z0 = z1 - D.MULLION, z1 = z1 },
-		P.Fin, ends()))
+	table.insert(
+		out.runs,
+		lineRun(line, "Sill", line.a0, line.a1, 0, { across = depth, z0 = z0, z1 = z0 + D.MULLION }, P.Fin, ends())
+	)
+	table.insert(
+		out.runs,
+		lineRun(line, "Head", line.a0, line.a1, 0, { across = depth, z0 = z1 - D.MULLION, z1 = z1 }, P.Fin, ends())
+	)
 	-- posts and mullions; fins outside each mullion
-	local function post(a, w)
+	local function post(a: number, w: number)
 		local p0, p1 = linePoint(line, a - w / 2, -h), linePoint(line, a + w / 2, h)
-		table.insert(out.posts, { name = "Mullion_" .. a, box = { math.min(p0[1], p1[1]), math.min(p0[2], p1[2]), z0,
-			math.max(p0[1], p1[1]), math.max(p0[2], p1[2]), z1 }, finish = P.Fin })
+		table.insert(out.posts, {
+			name = "Mullion_" .. a,
+			box = {
+				math.min(p0[1], p1[1]),
+				math.min(p0[2], p1[2]),
+				z0,
+				math.max(p0[1], p1[1]),
+				math.max(p0[2], p1[2]),
+				z1,
+			},
+			finish = P.Fin,
+		})
 	end
 	if post0 then
 		post(line.a0, depth)
@@ -172,7 +295,7 @@ function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 	local th = math.rad(normalAngle(line) + Plan.FIN_ANGLE)
 	local dir = { math.cos(th), math.sin(th) }
 	local toFace = h / (dir[1] * nrm[1] + dir[2] * nrm[2]) -- along the fin, from the line's centre to the face
-	local along = line.axis == "x" and { 1, 0, 0 } or { 0, 1, 0 }
+	local along = if line.axis == "x" then { 1, 0, 0 } else { 0, 1, 0 }
 	local fin = { across = D.FIN_T, z0 = finZ0, z1 = finZ1 }
 	local k = math.ceil((line.a0 - line.origin) / Plan.FIN_STEP)
 	local a = line.origin + k * Plan.FIN_STEP
@@ -181,14 +304,20 @@ function Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 		if not atCorner then
 			post(a, D.MULLION)
 		end
-		if out.fins then
+		if fins ~= nil then
 			local face = linePoint(line, a, line.outward * h)
 			-- the root seated within its mullion's or corner post's face
-			local root = { abut = depth, across = along, seat = atCorner and depth or D.MULLION }
-			table.insert(out.fins, { name = "Fin_" .. a,
-				points = { { face[1] - dir[1] * toFace, face[2] - dir[2] * toFace },
-					{ face[1] + dir[1] * Plan.FIN_DEPTH, face[2] + dir[2] * Plan.FIN_DEPTH } },
-				section = fin, finish = P.Fin, opts = { start = root } })
+			local root: RunEnd = { abut = depth, across = along, seat = if atCorner then depth else D.MULLION }
+			table.insert(fins, {
+				name = "Fin_" .. a,
+				points = {
+					{ face[1] - dir[1] * toFace, face[2] - dir[2] * toFace },
+					{ face[1] + dir[1] * Plan.FIN_DEPTH, face[2] + dir[2] * Plan.FIN_DEPTH },
+				},
+				section = fin,
+				finish = P.Fin,
+				opts = { start = root },
+			})
 		end
 		a += Plan.FIN_STEP
 	end
@@ -198,7 +327,17 @@ end
 -- Facade bays on line {axis, c, outward, a0, a1, origin} (Facade.bayRuns, with its options):
 -- glass, sill, head and posts in the glass model, the fins in their own. Returns the glass model
 -- and the fins model (nil with noFins).
-function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, finZ1, opts)
+function Facade.facadeBays(
+	folder: Instance,
+	glassName: string,
+	finsName: string?,
+	line: BayLine,
+	z0: number,
+	z1: number,
+	finZ0: number,
+	finZ1: number,
+	opts: BayOpts?
+)
 	local spec = Facade.bayRuns(line, z0, z1, finZ0, finZ1, opts)
 	local glass, flushGlass = Kit.chunk(glassName)
 	Facade.buildRuns(glass, spec.runs)
@@ -206,11 +345,12 @@ function Facade.facadeBays(folder, glassName, finsName, line, z0, z1, finZ0, fin
 		local b = p.box
 		Kit.box(glass, p.name, b[1], b[2], b[3], b[4], b[5], b[6], p.finish)
 	end
-	if not spec.fins then
+	local finRuns = spec.fins
+	if finRuns == nil then
 		return Kit.structural(flushGlass(folder)), nil
 	end
-	local fins, flushFins = Kit.chunk(finsName or "Fins")
-	Facade.buildRuns(fins, spec.fins)
+	local fins, flushFins = Kit.chunk(if finsName ~= nil then finsName else "Fins")
+	Facade.buildRuns(fins, finRuns)
 	return Kit.structural(flushGlass(folder)), Kit.structural(flushFins(folder))
 end
 
@@ -224,14 +364,23 @@ end
 --   glass       the glass's finish (Palette Glass by default): the line's glass, its transoms and its panels
 -- Everything stops at a1 (a cut edge of the build); a parked panel or jamb past a1 is
 -- left out.
-function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
+function Facade.glassLine(
+	folder: Instance,
+	name: string,
+	line: GlassLine,
+	z0: number,
+	z1: number,
+	zFloor: number,
+	openings: { { number } },
+	opts: GlassOpts
+)
 	local m, flush = Kit.chunk(name)
 	local mw, depth = D.MULLION, D.MULLION_D
 	local g, h = D.GLASS_T / 2, depth / 2
 	local zDoor = zFloor + Plan.DOOR_H
-	local glass = opts.glass or P.Glass
+	local glass: Finish = if opts.glass ~= nil then opts.glass else P.Glass
 	-- glass segments between the jambs
-	local segments, pos = {}, line.a0
+	local segments: { { number } }, pos = {}, line.a0
 	for _, o in openings do
 		table.insert(segments, { pos, o[1] - mw })
 		pos = o[2] + mw
@@ -258,7 +407,7 @@ function Facade.glassLine(folder, name, line, z0, z1, zFloor, openings, opts)
 		end
 		a += mu.pitch
 	end
-	local function panel(q)
+	local function panel(q: Panel)
 		local tag, p0, p1, side = q.tag, q.p0, q.p1, q.off
 		local pre = "Panel" .. tag
 		onLine(m, line, pre .. "Frame" .. line.lo, p0, p0 + mw, side - h, side + h, zFloor, zDoor, P.Fin)
@@ -285,18 +434,27 @@ end
 -- The parked panels of opening o {d0, d1} on glass line `line` (Facade.glassLine's line and opts), in build order:
 -- each {tag, p0, p1, off}, its span p0..p1 along the line (its frame's outer edges) and its centre plane `off` across
 -- it; a panel past line.a1 is left out.
-function Facade.parkedPanels(line, o, opts)
+function Facade.parkedPanels(line: GlassLine, o: { number }, opts: PanelOpts): { Panel }
 	local half = (o[2] - o[1]) / 2
-	local list
+	local side = opts.panelSide
+	-- extra: the panel plane's offset beyond PANEL_OFFSET
+	local list: { { tag: string, p0: number, p1: number, extra: number } }
 	if opts.stackHi then
-		list = { { line.hi .. "1", o[2], o[2] + half }, { line.hi .. "2", o[2], o[2] + half, D.MULLION_D } }
+		list = {
+			{ tag = line.hi .. "1", p0 = o[2], p1 = o[2] + half, extra = 0 },
+			{ tag = line.hi .. "2", p0 = o[2], p1 = o[2] + half, extra = D.MULLION_D },
+		}
 	else
-		list = { { line.lo, o[1] - half, o[1] }, { line.hi, o[2], o[2] + half } }
+		list = {
+			{ tag = line.lo, p0 = o[1] - half, p1 = o[1], extra = 0 },
+			{ tag = line.hi, p0 = o[2], p1 = o[2] + half, extra = 0 },
+		}
 	end
-	local out = {}
+	local out: { Panel } = {}
 	for _, q in list do
-		if q[3] <= line.a1 then
-			table.insert(out, { tag = q[1], p0 = q[2], p1 = q[3], off = opts.panelSide * (Plan.PANEL_OFFSET + (q[4] or 0)) })
+		if q.p1 <= line.a1 then
+			assert(side ~= nil, "Facade.parkedPanels: a panel inside the line needs opts.panelSide")
+			table.insert(out, { tag = q.tag, p0 = q.p0, p1 = q.p1, off = side * (Plan.PANEL_OFFSET + q.extra) })
 		end
 	end
 	return out
@@ -307,7 +465,16 @@ end
 -- stands BALUSTRADE_INSET in from the edge, its glass up to BALUSTRADE_H over the floor
 -- zFloor. Nothing stands over it: the updraft (Kit.Updraft, README section 32) carries a
 -- player who jumps it back inside.
-function Facade.portalEnd(folder, name, x0, x1, edgeY, inward, zSlab, zFloor)
+function Facade.portalEnd(
+	folder: Instance,
+	name: string,
+	x0: number,
+	x1: number,
+	edgeY: number,
+	inward: number,
+	zSlab: number,
+	zFloor: number
+)
 	local m, flush = Kit.chunk(name)
 	local y = edgeY + inward * Plan.BALUSTRADE_INSET
 	local g = D.GLASS_T / 2
@@ -319,7 +486,16 @@ end
 -- Glass balustrade on a shoe along the straight run (x0, y0)-(x1, y1) (one coordinate
 -- equal), standing on zBase with its glass up to zTop. The shoe and glass are centred on
 -- the run.
-function Facade.balustrade(parent, name, x0, y0, x1, y1, zBase, zTop)
+function Facade.balustrade(
+	parent: Instance,
+	name: string,
+	x0: number,
+	y0: number,
+	x1: number,
+	y1: number,
+	zBase: number,
+	zTop: number
+): Model
 	local m = Instance.new("Model")
 	m.Name = name
 	local g, sd = D.GLASS_T / 2, D.SHOE_D / 2
@@ -338,17 +514,35 @@ end
 -- glass share one centre line, so each meets once at every corner (Kit.Joint.plan's rule), standing
 -- on zBase with the glass up to zTop. opts: Kit.Joint.plan's (closed, start, finish, corner,
 -- through).
-function Facade.balustradeRuns(points, zBase, zTop, opts)
+function Facade.balustradeRuns(points: { Point }, zBase: number, zTop: number, runOpts: RunOpts?): { RunSpec }
+	local opts: RunOpts = if runOpts ~= nil then runOpts else {}
 	return {
-		{ name = "Shoe", points = points, section = { across = D.SHOE_D, z0 = zBase, z1 = zBase + D.SHOE_H },
-			finish = P.Fin, opts = opts or {} },
-		{ name = "Glass", points = points, section = { across = D.GLASS_T, z0 = zBase, z1 = zTop }, finish = P.Glass,
-			opts = opts or {} },
+		{
+			name = "Shoe",
+			points = points,
+			section = { across = D.SHOE_D, z0 = zBase, z1 = zBase + D.SHOE_H },
+			finish = P.Fin,
+			opts = opts,
+		},
+		{
+			name = "Glass",
+			points = points,
+			section = { across = D.GLASS_T, z0 = zBase, z1 = zTop },
+			finish = P.Glass,
+			opts = opts,
+		},
 	}
 end
 
 -- Facade.balustradeRuns built as a model `name` in parent.
-function Facade.balustradeRun(parent, name, points, zBase, zTop, opts)
+function Facade.balustradeRun(
+	parent: Instance,
+	name: string,
+	points: { Point },
+	zBase: number,
+	zTop: number,
+	opts: RunOpts?
+): Model
 	local m = Instance.new("Model")
 	m.Name = name
 	Facade.buildRuns(m, Facade.balustradeRuns(points, zBase, zTop, opts))

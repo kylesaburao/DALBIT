@@ -2,19 +2,26 @@
 """Kit's source text, the one place the offline tests, drivers, tools and generators read it from.
 
 KIT_MODULES is the ordered list of Kit's source files (repo-relative paths); the first is the module the place
-requires as Kit. Today it is just studio/build/Kit.luau.
+requires as Kit (studio/build/Kit.luau), and each one after it is a sibling module Kit requires and re-exports, at
+the path that holds its source (Kit.Palette's values: studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau,
+beside the clients' copy of Kit; studio/build/KitPalette.luau is only the server's forwarder to it, never read here).
+A sibling counts only where the entry module's text requires it as `require(script.Parent.<Name>)`, its file name
+without .luau, so a revision from before a sibling existed still reads as its one Kit file.
 
 - kit_chunk(repo, ref): one self-contained Luau chunk that evaluates to Kit, as requiring Kit does, under the
-  shims the tests already load it with (a `require` that serves Plan, the Roblox stand-ins). Today it is Kit.luau's
-  text unchanged. When Kit gains sibling modules, this function inlines them into that one chunk (each sibling's
-  text where the entry module requires it), so every consumer keeps passing one Kit source and none of them changes.
+  shims the tests already load it with (a `require` that serves Plan, the Roblox stand-ins): the entry module's text
+  with each required sibling inlined where Kit requires it, as `(function()`, the sibling's text and `end)()` on lines
+  of their own. A line number in an error after an inlined sibling is the entry module's line plus the sibling's line
+  count plus one.
 - kit_text(repo, ref): every Kit source's text, concatenated in KIT_MODULES order, for the generators and checks
-  that read Kit's values by regex. Today it is Kit.luau's text.
+  that read Kit's values by regex.
 - kit_files(repo, ref): (path, text) per Kit source, for checks that report a file and line.
 
 Text is read as bytes and decoded as UTF-8, so a consumer gets exactly the file's bytes. `repo` is the checkout to
 read (default this one); `ref`, when given, reads each file at that git revision (`git show REF:PATH` in `repo`)
-instead of the working tree, and a revision git can't show raises KitSourceError.
+instead of the working tree, and a revision git can't show raises KitSourceError. A path that is a symlink at that
+revision is read through its target, as the working tree's open() does, so a revision where the DalbitShared
+KitPalette was a link to studio/build/KitPalette.luau reads the values from there.
 
 As a command, from the repo root, `python3 studio/gates/kit_source.py` writes kit_chunk() to stdout with no added
 newline; `--text` writes kit_text() instead, and `--ref GITREF` reads from git (for example the base Kit at
@@ -28,36 +35,69 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-KIT_MODULES = ("studio/build/Kit.luau",)
+KIT_MODULES = ("studio/build/Kit.luau", "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau")
+REQUIRE_FORM = "require(script.Parent.%s)"
+INLINE_FORM = "(function()\n%s\nend)()"
+LUAU_EXT = ".luau"
 ENCODING = "utf-8"
+SYMLINK_MODE = "120000"   # git's tree-entry mode for a symlink, whose blob is the link's target path
+SYMLINK_HOPS = 8          # links followed per read before it counts as a loop
 
 
 class KitSourceError(Exception):
     """A Kit source git could not show at the requested revision."""
 
 
+def _git(repo, args, what):
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True)
+    if result.returncode != 0:
+        reason = result.stderr.decode(ENCODING, "replace").strip()
+        raise KitSourceError("%s failed: %s" % (what, reason))
+    return result.stdout.decode(ENCODING)
+
+
 def _read(path, repo, ref):
     if ref is None:
         with open(os.path.join(repo, path), "rb") as f:
             return f.read().decode(ENCODING)
-    result = subprocess.run(["git", "show", "%s:%s" % (ref, path)], cwd=repo, capture_output=True)
-    if result.returncode != 0:
-        reason = result.stderr.decode(ENCODING, "replace").strip()
-        raise KitSourceError("git show %s:%s failed: %s" % (ref, path, reason))
-    return result.stdout.decode(ENCODING)
+    for _ in range(SYMLINK_HOPS):
+        entry = _git(repo, ["ls-tree", ref, "--", path], "git ls-tree %s %s" % (ref, path)).split()
+        text = _git(repo, ["show", "%s:%s" % (ref, path)], "git show %s:%s" % (ref, path))
+        if not entry or entry[0] != SYMLINK_MODE:
+            return text
+        path = os.path.normpath(os.path.join(os.path.dirname(path), text.strip())).replace(os.sep, "/")
+    raise KitSourceError("%s at %s: more than %d symlinks" % (path, ref, SYMLINK_HOPS))
+
+
+def require_text(path):
+    """The expression the entry module requires the sibling at path with."""
+    name = os.path.basename(path)
+    if name.endswith(LUAU_EXT):
+        name = name[: -len(LUAU_EXT)]
+    return REQUIRE_FORM % name
 
 
 def kit_files(repo=REPO, ref=None):
-    """[(path, text)] for every Kit source, in KIT_MODULES order."""
-    return [(path, _read(path, repo, ref)) for path in KIT_MODULES]
+    """[(path, text)] for every Kit source, in KIT_MODULES order: the entry module, then each sibling it requires."""
+    entry = KIT_MODULES[0]
+    entry_text = _read(entry, repo, ref)
+    files = [(entry, entry_text)]
+    for path in KIT_MODULES[1:]:
+        if require_text(path) in entry_text:
+            files.append((path, _read(path, repo, ref)))
+    return files
 
 
 def kit_chunk(repo=REPO, ref=None):
     """One Luau chunk that evaluates to Kit (see the module docstring)."""
     files = kit_files(repo, ref)
-    if len(files) != 1:
-        raise KitSourceError("kit_chunk inlines no sibling modules yet; KIT_MODULES lists %d" % len(files))
-    return files[0][1]
+    chunk = files[0][1]
+    for path, text in files[1:]:
+        expr = require_text(path)
+        if chunk.count(expr) != 1:
+            raise KitSourceError("%s requires %s %d times; kit_chunk inlines one" % (files[0][0], expr, chunk.count(expr)))
+        chunk = chunk.replace(expr, INLINE_FORM % text.rstrip("\n"))
+    return chunk
 
 
 def kit_text(repo=REPO, ref=None):

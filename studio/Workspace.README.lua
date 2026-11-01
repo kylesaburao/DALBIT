@@ -1170,7 +1170,10 @@ Brass, Nosing Glow, PendantGlobe the shaft's cream core. Architecture:
 PanelSlat Walnut on PanelBack Hood, Skirting BlackStone, Crown Oak, Sill
 BlackStone, ShadePocket Fin, Blind OatmealLinen, Mat CharcoalWool.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
-(Kit.Palette, Kit.Finish).
+(Kit.Palette, Kit.Finish); the Palette's values live in one module,
+ReplicatedStorage.DalbitShared.KitPalette, which Kit re-exports as
+Kit.Palette (the server's Kit reaches it through the forwarder
+ServerStorage.DalbitBuild.KitPalette).
 The context (section 20) reuses Kit.Palette and adds its own finishes in
 Context.Finish (ServerStorage.DalbitContext.Context): TowerGlass, SlabEdge,
 TaxiBody, SilverGlass, JadeGlass and FrameRed, approved by the user, values
@@ -3637,7 +3640,8 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 sizes, wall thicknesses, fin angle, spawns, rails, and the
                 walkability TARGETS and ARRIVAL points.
      Kit        plan -> world mapping (Kit.world, Kit.yaw), Kit.SLICE,
-                Kit.Palette and Kit.Finish (section 7), light colours and
+                Kit.Palette (re-exported from KitPalette) and Kit.Finish
+                (section 7), light colours and
                 Kit.Light (9), Kit.Motion (13), Kit.Sound and Kit.Audio
                 (14), Kit.Lifts (22),
                 Kit.Detail (every finish dimension, timing and seed, one
@@ -3650,6 +3654,12 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 Build/Dining, Build/Hall, Build/Service, Build/Circulation,
                 Build/Architecture, each between its "phase 5c3" banner
                 and its "section end" line).
+     KitPalette a strict forwarder Kit requires as its sibling: it returns
+                ReplicatedStorage.DalbitShared.KitPalette
+                (studio/services/ReplicatedStorage/DalbitShared/), the one
+                module holding Kit.Palette, the frozen swatches (section 7),
+                which the clients' Kit requires as its own sibling. Read the
+                Palette through Kit.
      Snapshot   one sorted line per part, light and audio instance, with a
                 checksum: proves two builds identical (docs/TOOLING.md).
      Build      Build.building(root) builds, in order: the shell plus the
@@ -4996,7 +5006,7 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 a player. They walk each leg of WALK.routes straight, so
                 every solid footprint (the street pieces, the places'
                 pieces, every deck column) keeps WALK_CLEAR
-                (Kit.ClubLife.AgentRadius, 2) off every leg on its level
+                (Kit.House.AgentRadius, 2) off every leg on its level
                 and off the G hall door's exit line: district_plan.py's
                 check_walk_clear. At a crossing's curb each body stands
                 in a lane of its own (StreetRoute.lanes):
@@ -5728,8 +5738,9 @@ Detail       The server holds a table's setting and food as data: TableItems
 Setting      An unsat grill table's empty setting (TableSetting chunks; the
              trench's and the west soban's SettingOf parts) holds its
              cutlery set and no food or drink (brief 22 item 36): at each
-             place a plate, chopsticks on their rest, a spoon, a rice bowl
-             and a water cup, empty; at a grill table's ends the table
+             place a plate, chopsticks on their rest, a spoon, a rice bowl,
+             a water cup and an empty shot glass beside it toward the diner
+             (Props.places); at a grill table's ends the table
              number, the napkin and utensil boxes, two empty shot glasses,
              the call button and the menu card (a 2-top: a bud vase, the
              number and the call button; the trench: its places alone).
@@ -5911,9 +5922,11 @@ Cards        Every ordering screen (the MENU panel at grill tables, bars,
              - count + (MenuCard, MenuCardLayout, MenuCardModel;
              Kit.Food.Menu.Card). Tapping a picture adds one; ORDER sends
              everything picked. A shop card shows OWNED or WORN.
-Sounds       The table's sounds are library picks (Kit.Sound.Assets, named
-             by use in Kit.Food.Sounds and Kit.Food.Hand.Sounds; the list
-             in docs/detail-notes/6b/6b3-sounds.md); none is uploaded.
+Sounds       The table's sounds are library picks (Kit.Sound.Assets; the
+             list in docs/detail-notes/6b/6b3-sounds.md); none is uploaded.
+             The hand's two (Kit.Food.Hand.Sounds: HandTick, HandMissed)
+             play from HandClient and the hiccup from TipsyTracker; the rest
+             are named by use in Kit.Food.Sounds for their players to read.
 Events       ServerStorage.DalbitFood: MealComplete (a sitting ends after a
              served ticket and a bite), GiftDelivered, ToastDone, EatCall
              (the command bar's bridge to Eat in Play).

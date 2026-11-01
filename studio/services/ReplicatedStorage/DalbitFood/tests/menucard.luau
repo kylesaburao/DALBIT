@@ -3,7 +3,7 @@
 -- menu item), on Kit's own values (Kit.Food.Menu.Card, Kit.Food.Menu, Kit.Display, Kit.MoonPanel, Kit.Food.Table) and
 -- every MenuData item. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- menulayout.luau's). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local MenuCardLayout = require("../MenuCardLayout")
 local MenuCardModel = require("../MenuCardModel")

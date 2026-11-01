@@ -10,6 +10,8 @@
 -- Mirror of studio/build/Build.luau in the project folder; the child modules are
 -- mirrored in studio/build/Build/.
 local Kit = require(script.Parent.Kit)
+local BuildNames = require(script.Parent.BuildNames)
+local PlaceNames = require(script.Parent.PlaceNames)
 local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Build = {
@@ -680,11 +682,12 @@ end
 -- plan (p[1], p[2]) at ear height above the lower floor (At), from which the set's spill fades (Kit.Sound.Muffle). Run
 -- again, it replaces the reference.
 local function clubDoor(music, name, leaf, room, p)
-	local ref = music:FindFirstChild("Door_" .. name) or Instance.new("ObjectValue")
-	ref.Name = "Door_" .. name
+	local N = BuildNames.MusicRooms
+	local ref = music:FindFirstChild(N.DoorPrefix .. name) or Instance.new("ObjectValue")
+	ref.Name = N.DoorPrefix .. name
 	ref.Value = leaf
-	ref:SetAttribute("Room", room)
-	ref:SetAttribute("At", Kit.world(p[1], p[2], Plan.Z_LOWER + D.SOUND_Z))
+	ref:SetAttribute(N.DoorRoom, room)
+	ref:SetAttribute(N.At, Kit.world(p[1], p[2], Plan.Z_LOWER + D.SOUND_Z))
 	ref.Parent = music
 end
 
@@ -754,7 +757,7 @@ function Systems.Sound(f)
 	points.RainLower = on(roomTables, zL)
 	local M = S.Muffle
 	for name, zone in S.Zones do
-		local m, flush = Kit.chunk("Sound_" .. name)
+		local m, flush = Kit.chunk(PlaceNames.SoundPrefix .. name)
 		local emitters = {}
 		for i, p in points[name] do
 			local _, e = Kit.Audio.carrier(m, "Emitter_" .. i, p, p[3] + D.SOUND_Z, zone)
@@ -764,10 +767,10 @@ function Systems.Sound(f)
 			local player, out = Kit.Audio.chain(m, key, zone)
 			if zone.muffle then
 				local fader = Instance.new("AudioFader")
-				fader.Name = key .. "Fader"
+				fader.Name = key .. BuildNames.Sound.FaderSuffix
 				fader.Parent = m
 				local filter = Instance.new("AudioFilter")
-				filter.Name = key .. "Filter"
+				filter.Name = key .. BuildNames.Sound.FilterSuffix
 				filter.FilterType = M.filter
 				filter.Frequency = M.Inside.frequency
 				filter.Parent = m
@@ -798,32 +801,34 @@ function Systems.Sound(f)
 		Eclipse = { Rect.new(clubMin.X, clubMin.Z, clubMax.X, clubMax.Z) },
 		Umbra = { Rect.new(umbraMin.X, umbraMin.Z, umbraMax.X, umbraMax.Z) },
 	}
-	local music = script.MusicRooms:Clone()
-	music:SetAttribute("Interval", R.interval)
-	music:SetAttribute("Fade", R.fade)
+	local N, names = BuildNames.MusicRooms, BuildNames.Sound
+	local music = script[BuildNames.Templates.MusicRooms]:Clone()
+	music:SetAttribute(N.Interval, R.interval)
+	music:SetAttribute(N.Fade, R.fade)
 	-- the floor's weight runs from the lower ceiling up to the main floor's level
-	music:SetAttribute("FloorLow", Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
-	music:SetAttribute("FloorHigh", Kit.world(0, 0, zM).Y)
-	for _, state in { "Inside", "Open" } do
-		music:SetAttribute(state .. "Frequency", M[state].frequency)
-		music:SetAttribute(state .. "Volume", M[state].volume)
-	end
-	music:SetAttribute("OpenReach", M.Open.reach)
-	for _, floor in { "Main", "Lower" } do
+	music:SetAttribute(N.FloorLow, Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y)
+	music:SetAttribute(N.FloorHigh, Kit.world(0, 0, zM).Y)
+	music:SetAttribute(N.InsideFrequency, M.Inside.frequency)
+	music:SetAttribute(N.InsideVolume, M.Inside.volume)
+	music:SetAttribute(N.OpenFrequency, M.Open.frequency)
+	music:SetAttribute(N.OpenVolume, M.Open.volume)
+	music:SetAttribute(N.OpenReach, M.Open.reach)
+	-- R's keys are the floors' names
+	for _, floor in { N.Floors.Main, N.Floors.Lower } do
 		for i, name in R[floor] do
-			local key, zone = S.Playlists[name][1], f["Sound_" .. name]
+			local key, zone = S.Playlists[name][1], f[PlaceNames.SoundPrefix .. name]
 			local ref = Instance.new("ObjectValue")
-			ref.Name = "Zone_" .. name
-			ref.Value = zone[key .. "Fader"]
-			ref:SetAttribute("Floor", floor)
-			ref:SetAttribute("Rest", i == 1)
+			ref.Name = N.ZonePrefix .. name
+			ref.Value = zone[key .. names.FaderSuffix]
+			ref:SetAttribute(N.Floor, floor)
+			ref:SetAttribute(N.Rest, i == 1)
 			for k, r in rooms[name] or {} do
-				ref:SetAttribute("Room" .. k, r)
+				ref:SetAttribute(N.RoomPrefix .. k, r)
 			end
 			if S.Zones[name].muffle then
 				local filter = Instance.new("ObjectValue")
-				filter.Name = "Filter"
-				filter.Value = zone[key .. "Filter"]
+				filter.Name = N.Filter
+				filter.Value = zone[key .. names.FilterSuffix]
 				filter.Parent = ref
 			end
 			ref.Parent = music
@@ -1307,6 +1312,19 @@ function Zones.Portal.Garden(f)
 			local ux = (lx[g] + lx[g + 1]) / 2
 			local m, flush = Kit.chunk("Umbrella_" .. ux .. "_" .. row[1])
 			Service.umbrella(m, ux, (row[1] + row[2]) / 2, zM)
+			flush(f)
+		end
+	end
+	-- a side table in each gap (Plan.LOUNGER_TABLE_X, at the row's middle), each its own chunk outside any lounger's
+	-- Model so SeatServe finds its top for the loungers either side; an umbrella gap's pole stands through its middle
+	local th = Plan.LOUNGER_TABLE_HALF
+	for _, row in Plan.LOUNGER_ROWS do
+		local ty = (row[1] + row[2]) / 2
+		for _, tx in Plan.LOUNGER_TABLE_X do
+			local m, flush = Kit.chunk("LoungerTable_" .. tx .. "_" .. row[1])
+			Fitout.loungeTable(m, { tx - th, ty - th, tx + th, ty + th }, zM, zM + Plan.LOUNGE_TABLE_H, P.Oak, {
+				legs = { frame = P.Oak, trim = P.Brass, joinery = P.Walnut },
+			})
 			flush(f)
 		end
 	end
@@ -4457,7 +4475,7 @@ end
 local Props = Build.Props
 local PropZones = { Main = {}, EastWing = {}, Portal = {}, Lower = {} } -- PropZones[system][zone](folder)
 
-local SOBAN_SETTING = "SobanSetting" -- the soban's setting chunk's name (PropZones.Lower.Rooms)
+local SOBAN_SETTING = BuildNames.GrillTables.SobanSetting -- the soban's setting chunk's name (PropZones.Lower.Rooms)
 
 -- The name of the setting chunk of the grill table centred on {tx, ty}.
 local function settingName(t)
@@ -5368,7 +5386,7 @@ function PropZones.Lower.Umbra(f)
 		local leaf = f.Parent:FindFirstChild(bc.name)
 		if leaf then
 			local carry = Instance.new("ObjectValue")
-			carry.Name = "Carry"
+			carry.Name = BuildNames.Doors.Carry
 			carry.Value = books
 			carry.Parent = leaf
 		end
@@ -5398,11 +5416,11 @@ end
 -- value as its attribute, enabled (RunContext Client, so it runs on each client and never on the server). It moves
 -- the pieces under root that the constructors tagged. Returns the script.
 function Build.motion(root)
-	local old = root:FindFirstChild("Ambient")
+	local old = root:FindFirstChild(BuildNames.Templates.Ambient)
 	if old then
 		old:Destroy()
 	end
-	local motion = script.Ambient:Clone()
+	local motion = script[BuildNames.Templates.Ambient]:Clone()
 	for k, val in Kit.Motion do
 		motion:SetAttribute(k, val)
 	end
@@ -5420,11 +5438,11 @@ end
 -- chunks and the references.
 function Build.sizzle(root)
 	local Z = Kit.Sound.Sizzle
-	local sound = Kit.folder(root, "Sound")
+	local sound = Kit.folder(root, BuildNames.Sound.Folder)
 	local split = Kit.world(0, 0, Plan.Z_LOWER_CEIL).Y
 	local floors = { Main = {}, Lower = {} }
 	for _, d in root:GetDescendants() do
-		local at = d:IsA("Model") and d:GetAttribute("SizzleAt")
+		local at = d:IsA("Model") and d:GetAttribute(BuildNames.GrillTables.SizzleAt)
 		if at then
 			table.insert(at.Y > split and floors.Main or floors.Lower, { model = d, at = at })
 		end
@@ -5473,8 +5491,8 @@ function Build.sizzle(root)
 			fader.Parent = c
 			Kit.Audio.wire(c, loops[best], fader)
 			Kit.Audio.wire(c, fader, e)
-			local ref = g.model:FindFirstChild("Sizzle") or Instance.new("ObjectValue")
-			ref.Name = "Sizzle"
+			local ref = g.model:FindFirstChild(BuildNames.GrillTables.Sizzle) or Instance.new("ObjectValue")
+			ref.Name = BuildNames.GrillTables.Sizzle
 			ref.Value = fader
 			ref.Parent = g.model
 		end

@@ -4,6 +4,7 @@
 -- A wall runs along plan axis "x" or "y" from a0 to a1, between c0 and c1 across it.
 -- Mirror of studio/build/Build/Walls.luau in the project folder.
 local Kit = require(script.Parent.Parent.Kit)
+local BuildNames = require(script.Parent.Parent.BuildNames)
 local Plan, D = Kit.Plan, Kit.Detail
 
 local Walls = {}
@@ -202,15 +203,17 @@ end
 -- half the avatar's height above zFloor, in an Attachment of the part `carrier`, and clones the
 -- script into target. The prompt needs no line of sight, so it shows from either side of the door
 -- whatever the camera is behind. `sound` names the door's kind in Kit.Sound.Doors: an emitter on
--- carrier and two one-shot players in target, DoorOpen and DoorClose, which DoorSwing plays.
+-- carrier and two one-shot players in target, DoorOpen and DoorClose, which DoorSwing plays. The names are
+-- BuildNames.Doors'.
 function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier, sound)
-	target:SetAttribute("Hinge", Kit.world(hx, hy, zFloor))
-	target:SetAttribute("HingeAxis", Vector3.yAxis)
-	target:SetAttribute("OpenYaw", openYaw)
-	target:SetAttribute("ClosedYaw", 0)
-	target:SetAttribute("Reach", width)
-	target:SetAttribute("SwingTime", D.SWING_TIME)
-	target:SetAttribute("AutoClose", D.AUTO_CLOSE)
+	local A = BuildNames.Doors.Attr
+	target:SetAttribute(A.Hinge, Kit.world(hx, hy, zFloor))
+	target:SetAttribute(A.HingeAxis, Vector3.yAxis)
+	target:SetAttribute(A.OpenYaw, openYaw)
+	target:SetAttribute(A.ClosedYaw, 0)
+	target:SetAttribute(A.Reach, width)
+	target:SetAttribute(A.SwingTime, D.SWING_TIME)
+	target:SetAttribute(A.AutoClose, D.AUTO_CLOSE)
 	local r = turn(hx, hy, openYaw)
 	local a = Instance.new("Attachment")
 	a.Name = "Prompt"
@@ -222,12 +225,13 @@ function Walls.swing(target, hx, hy, zFloor, width, openYaw, centre, carrier, so
 	a.Parent = carrier
 	local S = Kit.Sound.Doors
 	local e = Kit.Audio.emitter(carrier, S)
-	for name, key in { DoorOpen = S[sound].open, DoorClose = S[sound].close } do
+	local names = BuildNames.Doors.Sounds
+	for name, key in { [names.Open] = S[sound].open, [names.Close] = S[sound].close } do
 		-- a one-shot DoorSwing plays
 		local player = Kit.Audio.player(target, key, false, false, name)
 		Kit.Audio.wire(player, player, e)
 	end
-	local s = script.Parent.DoorSwing:Clone()
+	local s = script.Parent[BuildNames.Templates.DoorSwing]:Clone()
 	s.Enabled = true
 	s.Parent = target
 	return target
