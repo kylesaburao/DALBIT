@@ -4,38 +4,38 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-31 night, at the director's shutdown (main at or after fdcbdc72).
+**Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
 
-## Shutdown state (2026-10-31): read this first
+## Live state (2026-10-31 late, before the director's compaction): read this first
 
-- **Closed.** The user shut the session down. Every 2026-10-31 turn is saved, and the user **published** with
-  main at 1b213313, with every fix in.
-- **Nothing serves.** All Rojo serves (34872 MOONLIGHT, 34873 to 34877 test places), the main auto-pull and
-  the test-place regen loop are stopped, TestPlace4's serve (34876) included.
-- **To restart** (the next director):
-  1. `rojo serve default.project.json` from the main checkout (34872), and restart the main auto-pull
-     loop (`git fetch && git merge --ff-only` every 15 s);
-  2. a test place's serve only when that place is needed:
-     `cd ~/Documents/MOONLIGHT/k-bbq-roblox-testplaceN && rojo serve testplace.project.json --port PORT`;
-  3. the user reconnects each one.
-
-  Test checkouts are TestPlace 576fa645, TestPlace2 90e6d868, TestPlace3 3b5e083e, TestPlace4 1b213313
-  and TestPlace5 97f6f9bf. All but TestPlace4 are behind 6c1's deletes, so moving them needs a stopped
-  serve, then a checkout, then a restart.
-- **Sessions:** builder1 uds:/tmp/cc-socks/1829.sock (TestPlace, 34874), builder2 1999.sock (TestPlace2,
-  34873), builder3 2157.sock (TestPlace3, 34875), builder4 66899.sock (TestPlace4, 34876), builder5
-  75525.sock (TestPlace5, 34877). All are idle and done.
-
-## First task for the next session (the user, 2026-10-31)
-
-6b3, hand-steered eating, alongside 6c2: brief `docs/prompts/31-6b3-hand-eating.md`, ready to dispatch.
-It has:
-- the spec (brief 22 items 42 to 44);
-- 6b3-L LIFE SPLIT first;
-- the waves, the sub-tasks, contracts C1 to C8 and the chokepoints;
-- "Before dispatch": confirm the split and owners with the user.
-
-6c2 (origin/6c2-builder5, offline) and its held seams are in brief 25 and the roadmap.
+- **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
+  34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
+  three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
+  fast-forward checks in the director skill.
+- **Process change in flight:** builders are moving from separate sessions to the director's `builder`
+  subagents that own topic areas (CLAUDE.md "Builders and subagent roles", `docs/builders/README.md`).
+  - Old session **b1** (uds:/tmp/cc-socks/46905.sock): winding down. It waits for its helpers (6b3-L Life split
+    on worktree 31-b1-life; D2/D3 tipsy effects and rosy cheeks on 31-b1-tipsy), then writes
+    `docs/builders/b1.md` to main and sends the sha. Not received yet.
+  - Old session **b2** (47558.sock): handoff on main as `docs/builders/b2.md`; waiting on its last helper,
+    6b3-f (F content + item 48 hotteok; FoodModels split in at 601d0aef), then updates b2.md and sends the final
+    sha.
+  - **Next:** when each sha arrives, start a new `builder` subagent named b1 (TestPlace, area NPCs/staff/
+    animation/tipsy/celebrities) or b2 (TestPlace2, area food/ordering/MOON shop) from its file and brief 31,
+    give each the other's name, and tell the user to close the old session.
+- **6b3 (brief 31) state:** contracts C1 to C8 all signed off (b2's interfaces.md "6b3" on 6b3-b2; b1's C5 and
+  keyed-parts list). b1: 6b3-G merged (10 Dining animations, main bb2454de); Tipsy D1 done on 31-b1-tipsy
+  189b0699 (not merged). b2: B0 Eat split and Grill v2 on 6b3-b2 988dda07, held off main until B1 to B3 and one
+  TestPlace2 run; hand groundwork 6b3-a, away timer 6b3-away. New items added today, all in brief 31: ordering
+  cards on every ordering screen and the MOON shop (b2 owns MenuPanel/MenuLayout), the away timer ring, the
+  tipsy answers, TableItems and DalbitProfile (C7) to b2.
+- **User to-do:** upload the 10 Dining animations (USER_REQUIRED_ACTIONS "Ready now"); sounds need no uploads.
+- **Bugs logged today, after 6b3 (the user: "6b3 only, bugs later"):** brief 23 items 14 (photocard clips into
+  the arm) and 15 (STAFF VISIT chips do nothing), brief 29 item 9 (RELEASE keeps the booker's table), brief 22
+  item 47 (communal seats repeat SEAT 1 to 4); item 48 (hotteok empty plates) is in b2's 6b3-F. Brief 25 item 9
+  closed (the user was STAFF).
+- **Open suggestions to the user, unanswered:** one bug list per area in the builder files; clean the stale
+  `.claude/worktrees/agent-*` and give each builder a fixed worktree.
 
 ## Where things stand
 
