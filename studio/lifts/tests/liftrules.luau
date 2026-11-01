@@ -1,12 +1,14 @@
 -- Offline tests for studio/lifts/LiftRules.luau, the lifts' runtime decisions on plain values (the car state's
 -- attributes and their writes, the car panel's buttons, a rider's request, the NPC tickets' steps, a party call's car
--- and bank, the shuffle and the floors' order), and for Lifts.Rules re-exporting it. Run from the repo root:
+-- and bank, the shuffle and the floors' order, LiftRequest's limiter gaps driving DalbitShared.Limiter), and for
+-- Lifts.Rules re-exporting it. Run from the repo root:
 --     luau studio/lifts/tests/liftrules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The names and values
 -- below are the tests' own.
 local LiftRules = require("../LiftRules")
 local Lifts = require("../Lifts")
 local Dispatch = require("../Dispatch")
+local Limiter = require("../../services/ReplicatedStorage/DalbitShared/Limiter")
 
 local passed, failed = 0, {}
 
@@ -140,6 +142,41 @@ test("honoured checks the action and the floor", function()
 	eq(LiftRules.honoured("C", { 1 }, serves, ACTIONS), "C")
 	eq(LiftRules.honoured("X", "150", serves, ACTIONS), nil, "an unknown action")
 	eq(LiftRules.honoured(nil, nil, serves, ACTIONS), nil, "nothing")
+end)
+
+test("requestGaps: the press gap for each HUD action, none for anything else", function()
+	local gaps = LiftRules.requestGaps(ACTIONS, 0.25)
+	eq(gaps.F, 0.25, "Floor")
+	eq(gaps.O, 0.25, "Open")
+	eq(gaps.C, 0.25, "Close")
+	local n = 0
+	for _ in gaps do
+		n += 1
+	end
+	eq(n, 3, "only the three HUD actions")
+	eq(table.isfrozen(gaps), true, "frozen")
+end)
+
+test("requestGaps drive the shared limiter: one per gap per player and action, spam dropped", function()
+	local warned = 0
+	local limiter = Limiter.new(LiftRules.requestGaps(ACTIONS, 0.25), function()
+		warned += 1
+	end)
+	eq(limiter.allow("p1", "F", 10), true, "the first floor pick")
+	eq(limiter.allow("p1", "F", 10.125), false, "a second inside the gap")
+	eq(limiter.allow("p1", "F", 10.25), true, "the gap after the last allowed one, not the refused one")
+	eq(limiter.allow("p1", "O", 10.25), true, "another action keeps its own gap")
+	eq(limiter.allow("p2", "F", 10.25), true, "another player keeps their own")
+	local spam = 0
+	for i = 0, 63 do
+		if limiter.allow("p3", "C", 20 + i / 64) then
+			spam += 1
+		end
+	end
+	eq(spam, 4, "sixty-four presses in a second: one per gap")
+	limiter.forget("p1")
+	eq(limiter.allow("p1", "F", 10.375), true, "forgotten when they leave")
+	eq(warned, 0, "no unknown act")
 end)
 
 test("letGo: a Dispatch hold ended, or a hold till empty with no NPC left", function()

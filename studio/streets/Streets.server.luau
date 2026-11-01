@@ -7,8 +7,8 @@
 -- and is set onto its way only when truly stuck, as the house's NPCs are. Looks are the street pool (StreetLooks): the
 -- k-th walker wears the k-th look, round again past the pool, none of them the house's. A few walkers (Kit.ClubLife.
 -- ClubberStreetShare of them, by index) are the night's experienced clubbers: they wear ClubberLookData's looks and
--- take bodies only between dusk and dawn (NightCount's night on SkySync's clock); at dawn one keeps its body
--- until it streams out of view, then walks on as a position until the next night.
+-- take bodies only between dusk and dawn (SkyClock's night on SkySync); at dawn one keeps its body until it streams
+-- out of view, then walks on as a position until the next night.
 --
 -- Every walker is a position on the server (StreetRoute's walker: a route, a leg and the studs along it), spread evenly
 -- round its route at start, WALK.per_route a route. Every Tick the walkers without bodies move on (StreetRoute.advance:
@@ -50,9 +50,9 @@
 -- umbrellas and the rest hurry: each piece's walking speed is StreetUmbrellas' pace.
 --
 -- The house's leaving guests (StreetGuests): Life hands a guest's body over once its car has opened at the street
--- floor. Each pass takes the handed bodies into the folder; each walks out of the hall between its doors to the start of
--- the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed (and counted out) once
--- no player is within the out radius, or once something else removed it.
+-- floor. Each pass takes the handed bodies (StreetGuests.take) into the folder; each walks out of the hall between its
+-- doors to the start of the route nearest them (StreetRoute.exit) and on along it as a pedestrian does, and is removed
+-- (and counted out, StreetGuests.out) once no player is within the out radius, or once something else removed it.
 --
 -- Each pass and each body's walk runs in a pcall: one that errors is warned about and the rest go on. Destroying this
 -- script removes the folder and every body.
@@ -80,7 +80,8 @@ type NpcWalkApi = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))
 type ClubbersApi = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
 type ClubberLookDataApi = typeof(require(ServerScriptService.DalbitClub.ClubberLookData))
 type ClubLooksApi = typeof(require(ServerScriptService.DalbitClub.ClubLooks))
-type NightCountApi = typeof(require(ReplicatedStorage.DalbitSky.NightCount))
+type SkyNamesApi = typeof(require(ReplicatedStorage.DalbitSky.SkyNames))
+type SkyClockApi = typeof(require(ReplicatedStorage.DalbitSky.SkyClock))
 local DalbitBuild = ServerStorage:WaitForChild(N.Module.Build)
 local Kit = require(DalbitBuild:WaitForChild(N.Module.Kit)) :: KitApi
 local DalbitNpcs = ServerScriptService:WaitForChild(N.Module.Npcs)
@@ -210,8 +211,8 @@ end
 
 -- the night's clubbers (brief 18 item 25): the walkers Clubbers.isClubber picks at Kit.ClubLife.ClubberStreetShare
 -- (an even spread over the routes) wear ClubberLookData's looks (ServerScriptService.DalbitClub, built by
--- ClubLooks.build), round again past the pool, and take bodies only at night (the sky's night: NightCount's rule on
--- the shared clock, ReplicatedStorage.SkySync); none where the looks are absent
+-- ClubLooks.build), round again past the pool, and take bodies only at night (the sky's night: SkyClock's on the shared
+-- clock, ReplicatedStorage.SkySync); none where the looks are absent
 local clubberLooks: { Look }, clubberBuild: ((Look) -> Model)? = {}, nil
 local club = ServerScriptService:FindFirstChild(N.Module.Club)
 local clubberData = if club ~= nil then club:FindFirstChild(N.Module.ClubberLookData) else nil
@@ -242,31 +243,56 @@ if #clubberLooks > 0 then
 		end
 	end
 end
--- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
--- and then it is never night
-local nightCount: NightCountApi?, nightCountLooked = nil, false
-local function nightRule(): NightCountApi?
-	if not nightCountLooked then
-		local sky = ReplicatedStorage:FindFirstChild(N.Module.Sky)
-		local module = if sky ~= nil then sky:FindFirstChild(N.Module.NightCount) else nil
-		if module ~= nil and module:IsA(N.Class.ModuleScript) then
-			nightCountLooked = true
-			local ok, m = pcall(require, module)
-			nightCount = if ok then m else nil
-			if not ok then
-				warn("Streets: the sky's night rule failed to load, so it is never night: " .. tostring(m))
-			end
-		end
+-- the sky's clock (ReplicatedStorage.DalbitSky.SkyClock, with the sky's names from its SkyNames), found on first use;
+-- nil where it is absent, and then it is never night
+type Sky = { names: SkyNamesApi, clock: SkyClockApi }
+local sky: Sky?, skyLooked = nil, false
+local function skyClock(): Sky?
+	if skyLooked then
+		return sky
 	end
-	return nightCount
-end
--- the seconds left of the sky's night now (Clubbers.nightLeft); nil by day or with no sky running
-local function nightLeft(): number?
-	local sync = ReplicatedStorage:FindFirstChild(N.Inst.SkySync)
-	if sync == nil then
+	local skyFolder = ReplicatedStorage:FindFirstChild(N.Module.Sky)
+	local namesModule = if skyFolder ~= nil then skyFolder:FindFirstChild(N.Module.SkyNames) else nil
+	if skyFolder == nil or namesModule == nil or not namesModule:IsA(N.Class.ModuleScript) then
 		return nil
 	end
-	return Clubbers.nightLeft(nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
+	local okNames, names = pcall(require, namesModule)
+	if not okNames then
+		skyLooked = true
+		warn("Streets: the sky's names failed to load, so it is never night: " .. tostring(names))
+		return nil
+	end
+	local clockModule = skyFolder:FindFirstChild((names :: SkyNamesApi).Module.SkyClock)
+	if clockModule == nil or not clockModule:IsA(N.Class.ModuleScript) then
+		return nil
+	end
+	skyLooked = true
+	local okClock, clock = pcall(require, clockModule)
+	if okClock then
+		sky = { names = names :: SkyNamesApi, clock = clock :: SkyClockApi }
+	else
+		warn("Streets: the sky's clock failed to load, so it is never night: " .. tostring(clock))
+	end
+	return sky
+end
+-- the seconds left of the sky's night now (SkyClock.read's untilDawn); nil by day or with no sky running (warned once
+-- when SkySync is there but holds no clock, SkyClock.read's nil)
+local unreadWarned = false
+local function nightLeft(): number?
+	local s = skyClock()
+	local sync = if s ~= nil then ReplicatedStorage:FindFirstChild(s.names.Inst.SkySync) else nil
+	if s == nil or sync == nil then
+		return nil
+	end
+	local clock = s.clock.read(sync:GetAttributes(), Kit.Atmosphere, workspace:GetServerTimeNow())
+	if clock == nil then
+		if not unreadWarned then
+			unreadWarned = true
+			warn("Streets: SkySync holds no clock yet (SkyClock.read is nil), so it is not night until it does")
+		end
+		return nil
+	end
+	return clock.untilDawn
 end
 
 local function worldOf(p: { number }): Vector3
@@ -710,8 +736,7 @@ local function walkGuest(wk: Walker, gen: number)
 end
 
 local function takeGuests()
-	while #StreetGuests.pending > 0 do
-		local npc = table.remove(StreetGuests.pending, 1) :: Npc
+	for _, npc in StreetGuests.take() do
 		if npc.model.Parent ~= nil then
 			-- walked and counted as a pedestrian from here on
 			npc.cfg, npc.group = cfg, N.Group.Street
@@ -725,7 +750,7 @@ local function takeGuests()
 				end
 			end)
 		else
-			StreetGuests.count -= 1
+			StreetGuests.out()
 		end
 	end
 end
@@ -746,7 +771,7 @@ local function dropGuests(players: { { number } }, inRadius: number)
 			wk.gen += 1
 			npc.model:Destroy()
 			table.remove(guests, k)
-			StreetGuests.count -= 1
+			StreetGuests.out()
 		end
 	end
 end
@@ -855,12 +880,10 @@ local destroying: RBXScriptConnection
 destroying = script.Destroying:Connect(function()
 	destroying:Disconnect()
 	alive = false
-	StreetGuests.ready = false
+	StreetGuests.reset(false)
 	folder:Destroy()
-	table.clear(StreetGuests.pending)
-	StreetGuests.count = 0
 end)
-StreetGuests.ready = true
+StreetGuests.reset(true)
 
 -- ---------------------------------------------------------------- the pass
 local last = workspace:GetServerTimeNow()
