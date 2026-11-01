@@ -48,11 +48,15 @@ type WantRecord = any
 
 local LifeLeave = {}
 
--- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule
+-- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule;
+-- a guest past the last free spot (lobbyPoints warns) stands where it is
 local function gather(p: Party)
 	p.waitCar = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
+		if pts[k] == nil then
+			return { kind = Want.Stand }
+		end
 		return {
 			kind = Want.Walk,
 			points = { pts[k].at },

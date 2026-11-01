@@ -123,6 +123,7 @@ LifeNames.Module = keyed({
 	"StaffBus",
 	"HostDesk",
 	"StaffLines",
+	"StaffSpeech",
 	-- the other systems', found on first use
 	"DalbitLifts",
 	"Lifts",
