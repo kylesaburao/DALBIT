@@ -9740,8 +9740,6 @@ Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
-	SavingOff = "SAVING OFF",       -- the header's saving-off mark at its right end while State says the profile
-	                                -- isn't saving (decision 22): the warn icon's name (MoonLook.warn)
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
@@ -9782,9 +9780,9 @@ Kit.MoonPanel = {
 	Yes = "YES",
 	No = "NO",
 	YesNoStats = "umbraFound",      -- comma-separated
-	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): at least this wide, wider when
-	-- the tab chips need it (MoonRules.panelWidth)
-	PanelWidth = 96 * Kit.Display.Unit, -- a SHOP row (an item's name beside its widest price chip) at LabelTextSize
+	-- the panel, px at ReferenceHeight under the HUD scale (the spacing system's grid): the HUD spec's MOON panel, its
+	-- tab track of five across the content
+	PanelWidth = 96 * Kit.Display.Unit,
 	-- the shop's played items outside the panel (decision 25), which ServerScriptService.DalbitPlayer.Emotes adds after
 	-- Kit.Emotes' own: the dances (a Catalogue.Anims name in Kit.ClubLife.Anim) among the free ones on their style's
 	-- DANCE tab (Catalogue.Style; brief 25 answer 4), the emotes (one in Kit.Profile.Emotes) on an emote wheel page of
@@ -9849,13 +9847,12 @@ do
 			V["Stat_" .. name] = assert(stats[name], "Kit.MoonPanel: no label for the stat " .. name)
 		end
 	end
-	-- the disc's ring: Kit.Events' breath, held lit and still with the player's reduce motion on (Kit.Settings)
-	V.PulsePeriod, V.PulseDepth = Kit.Events.PulsePeriod, Kit.Events.PulseDepth
-	V.ReduceMotion = Kit.House.ReduceMotion
-	-- the toast fades as the staff's banner does, its words as far in from its round ends (PaddingX), and waits while
-	-- a banner holds the top of the screen (SkySync's BannerAt, shown Hold then faded over Fade)
+	-- the welcome's pulse: PulseBreaths of Kit.Events' breath (MoonRules.welcomeUntil)
+	V.PulsePeriod = Kit.Events.PulsePeriod
+	-- the toast fades as the staff's banner does, and waits while a banner holds the top of the screen (SkySync's
+	-- BannerAt, shown Hold then faded over Fade)
 	local B = Kit.Atmosphere.Banner
-	V.ToastFade, V.ToastPaddingX = B.Fade, B.PaddingX
+	V.ToastFade = B.Fade
 	V.BannerAttribute, V.BannerHold, V.BannerFade = "BannerAt", B.Hold, B.Fade
 	assert(Kit.Atmosphere.Attributes[V.BannerAttribute], "Kit.MoonPanel: SkySync has no attribute " .. V.BannerAttribute)
 end
