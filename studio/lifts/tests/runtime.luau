@@ -624,7 +624,7 @@ local clientServices = {
 	TweenService = { Create = function() return { Play = noop, Cancel = noop } end },
 	ReplicatedStorage = { WaitForChild = function(_, name)
 		if name == "DalbitPlayer" then
-			return { WaitForChild = function() return { __module = "HudText" } end }
+			return { WaitForChild = function(_, n) return { __module = n } end } -- the shared HUD modules' stand-ins
 		elseif name == "DalbitDisplay" then
 			return look
 		elseif name == "DalbitShared" then -- DalbitShared's modules the client requires (Scope), from the bundle
@@ -653,6 +653,31 @@ local HudText = {
 	width = function(text) return #text end,
 	role = noop,
 }
+HudText.Size = { Chip = "Chip", Title = "Title", Control = "Control" }
+HudText.Role = { Primary = "Primary", Secondary = "Secondary" }
+HudText.RingRole = { Rest = "Rest" }
+HudText.PlateRole = { Panel = "Panel" }
+HudText.plate = noop
+HudText.ring = noop
+-- the shared HUD components (DalbitPlayer's HudChips, HudLines, HudIcons, HudNames): a chip is a TextButton in its
+-- cell, a rule and an icon a Frame
+local hudShared = {
+	HudText = HudText,
+	HudChips = { chip = function(parent, opts)
+		local b = clientNew("TextButton", parent)
+		b.Text = opts.text or ""
+		return { root = b }
+	end, state = noop },
+	HudLines = { rule = function(parent)
+		local f = clientNew("Frame", parent)
+		f.Size = env.UDim2.new(1, 0, 0, Kit.Display.Hairline)
+		return f
+	end },
+	HudIcons = { Name = { dooropen = "dooropen", doorclose = "doorclose" }, new = function(parent)
+		return clientNew("Frame", parent)
+	end },
+	HudNames = { State = { Rest = "Rest", Lit = "Lit" }, ChipKind = { Footer = "Footer" }, IconSize = { Default = "Default" } },
+}
 local fired = {} -- the client's LiftRequest sends, each packed
 local clientFolder = { WaitForChild = function(_, name)
 	if srcs[name] ~= nil and name ~= "LiftClient" then -- a sibling module (LiftGui, LiftNames, LiftWorld, ...)
@@ -673,8 +698,8 @@ local function clientReq(m)
 	if type(m) == "string" then -- a sibling by its string path ("./LiftGui")
 		m = { __module = assert(string.match(m, "^%./(%w+)$"), "runtime: an unknown client require path " .. m) }
 	end
-	if m.__module == "HudText" then
-		return HudText
+	if hudShared[m.__module] ~= nil then
+		return hudShared[m.__module]
 	end
 	local name = m.__module
 	if clientLoaded[name] == nil then
