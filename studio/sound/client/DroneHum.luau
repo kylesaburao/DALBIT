@@ -1,24 +1,25 @@
 --!strict
 -- The drone show's swarm hum, on a client (brief 34 item 5; b5 note item 4): a soft hum at the portal's two open ends
 -- and on the Sky Garden's south and north guard lines while a show runs, from b5's SkySync DronesStart and DronesEnd
--- (server times; WeatherSoundRules.dronesLive: start <= now < end). One looping AudioPlayer in `folder` feeds a fader
--- and, through it, an emitter at each published hum point (SoundSync.Weather.Hum, each an Attachment this client
--- makes in Workspace.Terrain), rolling off over Config.Drones.roll. The fader swells in over Config.Drones.fade at the
--- show's start and dies away over it at the end, and the player stops once it is silent. It re-reads the window when
--- either attribute changes and at the window's next edge (one task.delay, replaced on every change). A hum point
+-- (SkyNames.Attr; server times; WeatherSoundRules.dronesLive: start <= now < end). One looping AudioPlayer in `folder`
+-- feeds a fader and, through it, an emitter at each published hum point (SoundSync.Weather.Hum, each an Attachment this
+-- client makes in Workspace.Terrain), rolling off over Config.Drones.roll. The fader swells in over Config.Drones.fade
+-- at the show's start and dies away over it at the end, and the player stops once it is silent. It re-reads the window
+-- when either attribute changes and at the window's next edge (one task.delay, replaced on every change). A hum point
 -- without its At, and a DronesStart or DronesEnd that is set but isn't a number, warn (once per kind).
 --   DroneHum.start(deps) -> stop
 -- ModuleScript at ReplicatedStorage.DalbitSound.DroneHum. Mirror of studio/sound/client/DroneHum.luau in the project
 -- folder.
 local TweenService = game:GetService("TweenService")
 
+local SkyNames = require("../DalbitSky/SkyNames")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
 local Rules = require("./WeatherSoundRules")
 local WeatherAudio = require("./WeatherAudio")
 
 local D = Config.Drones
-local SKY = N.Sky
+local SKY = SkyNames.Attr
 
 export type Deps = {
 	sync: Instance, -- ReplicatedStorage.SkySync
