@@ -11,7 +11,7 @@
 --   FoodModelKit.PART, FoodModelKit.ATTR    the part names and attributes the models write and setFill, setLevel and
 --                                           their readers find them by
 --   FoodModelKit.Kit, .Props, .FoodTone     the modules the models read
---   props(o), newModel, seal, rot, disc, block, ball, boxIn, discIn, ring, coin, with, fin, keep, liquid, rides
+--   props(o), newModel, frame, seal, rot, disc, block, ball, boxIn, discIn, ring, coin, with, fin, keep, liquid, rides
 --                                           the builders (each documented below)
 -- Every part is decor (no collision, touch or shadow) and anchored.
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodModelKit. Mirror of
@@ -97,9 +97,14 @@ function FoodModelKit.newModel(parent: Instance, name: string, x: number, y: num
 	return m
 end
 
+-- The world frame at plan (x, y, z) turned by plan yaw: a model's pivot, and the frame boxIn and discIn place in.
+function FoodModelKit.frame(x: number, y: number, z: number, yaw: number)
+	return CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+end
+
 -- The model's pivot is its foot at plan (x, y, z), turned by yaw: PivotTo moves it as a unit.
 function FoodModelKit.seal(m: Model, x: number, y: number, z: number, yaw: number)
-	m.WorldPivot = CFrame.new(Kit.world(x, y, z)) * Kit.yaw(yaw)
+	m.WorldPivot = FoodModelKit.frame(x, y, z, yaw)
 	-- a liquid's or foam's full-height pose, kept relative to the pivot so setFill still works after a PivotTo
 	for _, p in m:GetDescendants() do
 		local full = p:GetAttribute(ATTR.FullCF)

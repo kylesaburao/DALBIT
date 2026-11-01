@@ -10,7 +10,9 @@
 --   FoodDrinks.DRINK                                         what a beer glass holds: opts.drink Beer (default) or Somaek
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDrinks. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau in the project folder.
-local K = require(if script then script.Parent.FoodModelKit else "./FoodModelKit")
+local K = (
+	require(if script then script.Parent.FoodModelKit else "./FoodModelKit") :: any
+) :: typeof(require("./FoodModelKit"))
 
 local Kit = K.Kit
 local S = K.state
