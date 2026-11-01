@@ -7,9 +7,11 @@
 --   DroneShow.shape(config, name)   -- a shape (SkyNames.Shape) as config.Count points, sorted by u then v then w, so
 --                                   -- drone k moves between neighbouring places from shape to shape. Stars: a scatter
 --                                   -- over the box (Width by Height, Depth either side) from config.Seed; Moon: a
---                                   -- filled disc, warm; Wordmark: config.Wordmark's strokes fit to Width; Grill: the
---                                   -- table, its ember domes (warm) and three wisps; Heart: two outlines. A stroked
---                                   -- shape is sampled evenly along its strokes' whole length.
+--                                   -- filled disc, warm; Wordmark: config.Wordmark's strokes, each glyph at its
+--                                   -- style's scale, fit to Width; Grill: the table, its ember domes (warm) and three
+--                                   -- wisps; Heart: two outlines. A stroked shape is sampled evenly along its strokes'
+--                                   -- whole length, a wordmark stroke at its style's weight (weight 2 has its drones
+--                                   -- half as far apart).
 --   DroneShow.shapes(config)        -- config.Sequence's shapes, in its order (a shape listed twice is one list)
 --   DroneShow.place(swarm, point, drop)
 --                                   -- a point's plan position (x, y, z) in a swarm (DroneConfig.Swarms), drop studs
@@ -18,7 +20,9 @@
 --                                   -- Move), each shape held (Hold; the stars StarHold), Move between shapes, and the
 --                                   -- sink (Rise down, fading out over Move)
 --   DroneShow.at(timeline, t)       -- the swarm t seconds into the show: the shapes it moves from and to (indices of
---                                   -- config.Sequence), how far (0 to 1, eased), the drop and how lit (0 to 1)
+--                                   -- config.Sequence), how far into the step (0 to 1, not eased: each drone eases its
+--                                   -- own flight, DroneFlight.progress), the step's drop from and to, and how lit (0
+--                                   -- to 1, eased)
 --   DroneShow.slot(period, dusk, dawn, length)
 --                                   -- seconds into the cycle a show starts so its middle is the night's middle
 --   DroneShow.due(night, at, shown, slot, length, period)
@@ -61,16 +65,17 @@ local GOLDEN = math.pi * (3 - math.sqrt(5)) -- the golden angle: a sunflower's e
 -- the stars' generator (Park and Miller's): every step exact in a double, so every client draws the same
 local MODULUS, MULTIPLIER = 2147483647, 16807
 
--- a stroke and whether it is warm
-type Line = { points: Stroke, warm: boolean }
+-- a stroke, whether it is warm, and its weight: its drones per unit of length against a weight-1 line's
+type Line = { points: Stroke, warm: boolean, weight: number }
 
--- n points evenly along the lines' whole length (the gaps between lines not counted), in the lines' own units
+-- n points evenly along the lines' whole weighted length (each line's length times its weight; the gaps between lines
+-- not counted), in the lines' own units: a line's points stand step / weight apart
 local function sample(lines: { Line }, n: number): { Point }
 	local total = 0
 	for _, line in lines do
 		for i = 2, #line.points do
 			local a, b = line.points[i - 1], line.points[i]
-			total += math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+			total += math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) * line.weight
 		end
 	end
 	local out: { Point } = {}
@@ -80,7 +85,7 @@ local function sample(lines: { Line }, n: number): { Point }
 	for _, line in lines do
 		for i = 2, #line.points do
 			local a, b = line.points[i - 1], line.points[i]
-			local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+			local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2) * line.weight
 			while #out < n and nextAt <= walked + len and len > 0 do
 				local f = (nextAt - walked) / len
 				table.insert(
@@ -134,28 +139,31 @@ local function moon(config: Config, unit: number): { Point }
 	return out
 end
 
--- the wordmark's strokes laid out glyph after glyph, centred on 0 across and on the cell's middle up
+-- the wordmark's strokes laid out glyph after glyph, each at its style's scale about the Latin cell's middle, centred
+-- on 0 across and on that middle up
 local function wordmark(config: Config, unit: number): { Point }
 	local W = config.Wordmark
 	local lines: { Line } = {}
-	local cursor = 0
+	local cursor, tallest = 0, 0
 	for i, g in W.glyphs do
+		local scale = g.style.scale
 		for _, stroke in g.strokes do
 			local points: Stroke = {}
 			for _, p in stroke do
-				table.insert(points, { cursor + p[1], p[2] })
+				table.insert(points, { cursor + p[1] * scale, (p[2] - 0.5) * scale })
 			end
-			table.insert(lines, { points = points, warm = false })
+			table.insert(lines, { points = points, warm = false, weight = g.style.weight })
 		end
-		cursor += g.advance + (if i < #W.glyphs then W.gap else 0)
+		cursor += (g.advance + (if i < #W.glyphs then W.gap else 0)) * scale
+		tallest = math.max(tallest, scale)
 	end
-	local fit = config.Width / cursor -- studs per cell unit: the word as wide as Width
+	local fit = config.Width / cursor -- studs per Latin cap height: the word as wide as Width
 	local points = sample(lines, config.Count)
 	for _, p in points do
 		p.u = (p.u - cursor / 2) * fit
-		p.v = (p.v - 0.5) * fit
+		p.v *= fit
 	end
-	assert(fit <= unit * 2, "DroneConfig.Wordmark: the word fit to Width stands taller than Height")
+	assert(fit * tallest <= unit * 2, "DroneConfig.Wordmark: the word fit to Width stands taller than Height")
 	return points
 end
 
@@ -172,11 +180,11 @@ end
 local function grill(config: Config, unit: number): { Point }
 	local G, steps = config.Grill, config.CurveSteps
 	local lines: { Line } = {
-		{ points = { { -G.half, G.topV }, { G.half, G.topV } }, warm = false },
-		{ points = { { -G.legU, G.topV }, { -G.legU, G.footV } }, warm = false },
-		{ points = { { G.legU, G.topV }, { G.legU, G.footV } }, warm = false },
-		{ points = dome(G.rx, G.ry, G.topV, steps // 2), warm = true },
-		{ points = dome(G.rx * G.inner, G.ry * G.inner, G.topV, steps // 2), warm = true },
+		{ points = { { -G.half, G.topV }, { G.half, G.topV } }, warm = false, weight = 1 },
+		{ points = { { -G.legU, G.topV }, { -G.legU, G.footV } }, warm = false, weight = 1 },
+		{ points = { { G.legU, G.topV }, { G.legU, G.footV } }, warm = false, weight = 1 },
+		{ points = dome(G.rx, G.ry, G.topV, steps // 2), warm = true, weight = 1 },
+		{ points = dome(G.rx * G.inner, G.ry * G.inner, G.topV, steps // 2), warm = true, weight = 1 },
 	}
 	for i, u0 in G.wispU do
 		local points: Stroke = {}
@@ -185,7 +193,7 @@ local function grill(config: Config, unit: number): { Point }
 			local v = G.wispFrom + (G.wispTo - G.wispFrom) * f
 			table.insert(points, { u0 + G.sway * math.sin(TAU * G.waves * f + i), v })
 		end
-		table.insert(lines, { points = points, warm = false })
+		table.insert(lines, { points = points, warm = false, weight = 1 })
 	end
 	return scaled(sample(lines, config.Count), unit)
 end
@@ -201,7 +209,7 @@ local function heart(config: Config, unit: number): { Point }
 			local y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
 			table.insert(points, { x * H.scale * size, y * H.scale * size + H.lift })
 		end
-		table.insert(lines, { points = points, warm = false })
+		table.insert(lines, { points = points, warm = false, weight = 1 })
 	end
 	return scaled(sample(lines, config.Count), unit)
 end
@@ -291,7 +299,7 @@ local function ease(f: number): number
 	return x * x * (3 - 2 * x)
 end
 
-function DroneShow.at(timeline: Timeline, t: number): (number, number, number, number, number)
+function DroneShow.at(timeline: Timeline, t: number): (number, number, number, number, number, number)
 	local steps = timeline.steps
 	local step = steps[#steps]
 	for _, s in steps do
@@ -300,13 +308,8 @@ function DroneShow.at(timeline: Timeline, t: number): (number, number, number, n
 			break
 		end
 	end
-	local e = ease((t - step.start) / step.seconds)
-	local alpha = if step.from ~= step.to then e else 0
-	return step.from,
-		step.to,
-		alpha,
-		step.dropFrom + (step.dropTo - step.dropFrom) * e,
-		step.litFrom + (step.litTo - step.litFrom) * e
+	local f = math.clamp((t - step.start) / step.seconds, 0, 1)
+	return step.from, step.to, f, step.dropFrom, step.dropTo, step.litFrom + (step.litTo - step.litFrom) * ease(f)
 end
 
 function DroneShow.slot(period: number, dusk: number, dawn: number, length: number): number

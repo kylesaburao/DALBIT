@@ -238,6 +238,9 @@ Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a 
 -- Roblox's built-in family, at the spec's weight
 Kit.Display.HudFont = "rbxasset://fonts/families/Montserrat.json"
 Kit.Display.HudFontWeight = "Medium"
+-- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
+-- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
+Kit.Display.HudFontDescent = 251 / 1219
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
@@ -1252,14 +1255,15 @@ Kit.Atmosphere.Client = {
 	ContextRoot = "DalbitContext",   -- Workspace's context folder (README section 20)
 }
 
--- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default), and from a jump
--- rejoins that clock where it stands now.
+-- The staff cue besides the Jumps: Cycle runs the automatic day on the shared clock (the default); from a staff jump
+-- it carries on from the time shown (the server re-bases CycleStart), and from a staff event's hold it rejoins the
+-- clock.
 Kit.Atmosphere.Cues = { cycle = "Cycle" }
 
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; re-based when Cycle resumes a jump",
 	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
 	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
@@ -1381,7 +1385,7 @@ Kit.Atmosphere.Staff = {
 -- so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
 	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
-	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in capitals
+	Title = "Staff", -- the disc's hover label and the panel's first heading (alone on its row), in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
@@ -5606,8 +5610,9 @@ Kit.ClubLife = {
 		PanelEdgeTransparency = 0.78, -- the ink panel's white edge line: faint
 		-- the dance grid's scrollbar thumb (Kit.Display.ScrollBarWidth wide): quieter than a resting ring
 		ScrollBarTransparency = 0.55,
-		ReadoutDecimals = 2, -- a slider's readout to the hundredth at most, trailing zeros dropped ("1X", "1.5X")
-		ShakeTickStep = 1, -- the shake rail's labels: one at each whole multiple from ShakeSliderMin to ShakeSliderMax
+		-- the speed slider's readout and rail labels to the hundredth at most, trailing zeros dropped ("1X", "1.5X"); the
+		-- shake slider reads as a whole percent of the tuned shake ("40%"), with no rail labels (the HUD spec's 05)
+		ReadoutDecimals = 2,
 		FadeTime = 0.15, -- seconds; ECLIPSE's UI motion stays under 0.2 s
 		PanelColor = Kit.Palette.Black[2], -- ECLIPSE's matte black
 		LedColor = Kit.Palette.LedWhite[2], -- the club's LED lines (hairlines); its text takes Kit.Display's roles
@@ -6379,7 +6384,11 @@ Kit.Emotes = {
 	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
 	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
 	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
-	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box: the name stands on one row inside it
+	-- a chip's name never wraps and is never cut: at Kit.Display.LabelTextSize (every wheel name fits there by the
+	-- offline width estimate, studio/player/tests/wheel.luau, ShortNames and SeatPoses.Short among them), or, for a
+	-- name still too long, shrunk just enough (a whole px) to fit its box (HudLayout.fitText), never below this (px)
+	ChipNameMinTextSize = 7,
 	HubLineGap = 4, -- px between the hub's page name and its page counter under it
 	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
 	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
@@ -6397,6 +6406,13 @@ Kit.Emotes = {
 		CapFlick = "sparkle",
 		DeepBow = "bow",
 		CheersToAll = "toast",
+	},
+	-- a wheel chip's shorter name, by the same keys as Icons, for a slice whose full name doesn't fit its chip on one row
+	-- at the Label size (the user's, 2026-11-01): the MOON emotes, whose full names (Catalogue) the shop keeps
+	-- (EmotePages.wheelName; a seated pose's is SeatPoses.Short)
+	ShortNames = {
+		FingerHeart = "HEART",
+		CheersToAll = "CHEERS",
 	},
 	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
 	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price
@@ -7365,12 +7381,12 @@ Kit.Lifts = {
 	HumZone = "Lobby",          -- the Kit.Sound.Zones entry whose roll-off the car's emitter uses: the lobby's
 	Chime = "LiftDing",         -- the arrival chime: a Kit.Sound.Assets key, the lobbies' lift chime (b3's pick)
 	-- the HUD (LiftClient, its layout in studio/lifts/client/LiftHudLayout.luau, measured by studio/lifts/tests/hud.luau):
-	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display:
-	-- the spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD
-	-- components); these are its own. The panel holds, PanelPadding in from its edge: the title row TitleTextSize tall
-	-- (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight, RowGap apart,
-	-- filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize, SectionGap
-	-- apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
+	-- shown while the player's character is in a car. Its look, spacing and text are the house UI kit's (Kit.Display: the
+	-- spacing system's px at ReferenceHeight under the viewport's UIScale, the text roles, the shared HUD components);
+	-- these are its own. The panel holds, its edge line's RingWidth and PanelPadding in from its edge: the title row
+	-- TitleTextSize tall (the current floor and the arrow), SectionGap, a rule, SectionGap, the floor chips (ChipHeight,
+	-- RowGap apart, filling the content's width), SectionGap, a rule, SectionGap, and the two door discs (ButtonSize,
+	-- SectionGap apart, centred). Measured offline at 844 x 390 and 1920 x 1080 (studio/lifts/tests/hud.luau).
 	Hud = {
 		FloorColumns = 1,       -- the floor buttons' columns, filled row by row with the highest floor first
 		-- the small layout, for a usable height under SmallBelow: the floors in SmallColumns columns, so the panel is
@@ -7388,7 +7404,7 @@ Kit.Lifts = {
 		LoadingText = "Loading", -- shown in the title's floor place (at ControlTextSize, in capitals) while the car
 		                        -- waits, doors shut, for the riders' destination to stream in (ArrivalLoadMax)
 		-- the HUD spec's panel 14 (docs/ui-spec/moonlight-hud/docs/panels/14-lift.md), px at ReferenceHeight
-		Width = 232, -- the panel's width; the small layout widens it only when its columns need it
+		Width = 232, -- the panel's width, its edge line included; the small layout widens it only when its columns need it
 		ArrowSize = 36, -- the title arrow's box, beside the floor
 		-- the triangle's height, a share of ArrowSize: the spec glyph's ink in its box (its 24-grid path and round stroke)
 		ArrowInk = 0.72,
@@ -7677,8 +7693,8 @@ Kit.PhotoMode = {
 	-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), px at ReferenceHeight under the HUD scale
 	-- (MinScale on a phone), on the spacing system's grid: one plate in the Solid plate role (Kit.Display.PlateSolid)
 	-- ScreenMargin under the screen's top middle, SectionGap inside and between its rows: the controls row (EXIT in the
-	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value and a plus;
-	-- vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
+	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value (SpeedValueWidth
+	-- or FovValueWidth wide) and a plus; vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
 	-- (units SectionGap apart with a rule between, a unit's parts RowGap apart). On touch, UP over DOWN (FlyKeyWidth
 	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
 	-- tall with their words at HudText's Control size; hints are at its Label size
@@ -7687,6 +7703,8 @@ Kit.PhotoMode = {
 	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
 	-- sides
 	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
+	SpeedValueWidth = 10 * Kit.Display.Unit, -- the SPEED group's value, its words centred: the narrower readout
+	FovValueWidth = 14 * Kit.Display.Unit, -- the FOV group's value, its words centred
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
@@ -9708,25 +9726,36 @@ end
 -- run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass, in
 -- Kit.Display's look, until the world has streamed in round the spawn. ServerScriptService.DalbitDisplay.Display
 -- publishes these as the attributes of ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a
--- number or a string. Sizes are px at Kit.Display.ReferenceHeight, scaled by the viewport's height over it (unclamped:
--- the wordmark is the screen's one subject on every device).
+-- number or a string. Sizes are px at the spec's screen height (ReferenceHeight below), scaled by the viewport's height
+-- over it (unclamped: the wordmark is the screen's one subject on every device). LoadingRules (studio/first) holds the
+-- wordmark's geometry and the glow's plates.
 Kit.Loading = {
-	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
-	Latin = "MOONLIGHT",   -- its line below
-	MaxWait = 30,       -- seconds from the client's start at most: past it the screen fades whatever has streamed, so
-	                    -- a slow phone or a stuck spawn shows the world loading instead of a black screen for ever
-	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
-	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
-	                    -- to read, so the screen never flashes past
+	Korean = "달빛", -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
+	Latin = "MOONLIGHT", -- its line below
+	-- seconds from the client's start at most: past it the screen fades whatever has streamed, so a slow phone or a
+	-- stuck spawn shows the world loading instead of a black screen for ever
+	MaxWait = 30,
+	FadeTime = 1, -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
+	-- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough to read, so the
+	-- screen never flashes past
+	HoldTime = 2,
+	-- px of viewport height the sizes below are drawn for: the spec's panel 18 draws the whole screen this tall, so its
+	-- wordmark keeps the share of the screen the spec gives it
+	ReferenceHeight = 518,
 	KoreanTextSize = 112, -- 달빛's line (the spec's), px at ReferenceHeight: the larger line, as on the house's signs
-	LatinTextSize = 48, -- MOONLIGHT's line under it
-	LineGap = 12,       -- px between the two lines
-	MarkAspect = 2,     -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
-	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
-	-- the glow (answer 14: a faint second layer, no blur): behind each line the same words in the Disabled text role,
-	-- this many px taller (at ReferenceHeight) and centred on it; MOONLIGHT's softer than 달빛's
-	KoreanGlow = 8,
-	LatinGlow = 4,
+	LatinTextSize = 48, -- MOONLIGHT's line under it (the spec's)
+	LineGap = 12, -- px between the two lines (the spec's)
+	MarkAspect = 2, -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
+	MarkWidth = 0.8, -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
+	-- the glow (brief 36 answer 14: a faint second ring, no blur): behind each line GlowLayers round plates in the
+	-- Primary text colour, each a step wider, out to the line's glow reach (px at ReferenceHeight past its ink on every
+	-- side: the spec's text-shadow blur) and together the line's peak opacity where they all overlap (the spec's render:
+	-- the haze between 달빛's strokes and between MOONLIGHT's letters); a soft haze, never a second copy of the words
+	KoreanGlow = 28,
+	LatinGlow = 22,
+	KoreanGlowPeak = 0.12,
+	LatinGlowPeak = 0.06,
+	GlowLayers = 4, -- enough steps that no plate's edge reads as a line, few enough to stay a handful of frames
 	-- the wordmark is drawn at this share of its size and its UIScale makes up the rest: Roblox caps a text's size at
 	-- 100 px, under 달빛's size on most screens
 	DrawScale = 0.5,
@@ -10564,6 +10593,10 @@ Kit.Food = {
 			Followed = "YOUR DRINKS FOLLOW YOU",
 			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
 			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+			-- a held glass or bottle with nothing left (FoodNotice.forHand): it stays in hand, and the hand puts it back
+			-- by a right click or a tap on its spot (HandIntent.back, HandIntent's Place); EmptyBottle's are the same,
+			-- set below the Kit.Food table
+			EmptyGlass = "EMPTY  RIGHT-CLICK OR TAP ITS SPOT TO PUT IT BACK",
 		},
 		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
 		-- toast holds the screen
@@ -10860,6 +10893,7 @@ do
 	menu.Notice.Locked = menu.GiftWordLocked
 	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
 	menu.Notice.TableFull = menu.HeldWordTableFull
+	menu.Notice.EmptyBottle = menu.Notice.EmptyGlass
 end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
@@ -10951,6 +10985,12 @@ Kit.Food.Hand = {
 	ReturnClickMove = 6,
 	-- after a pause (Hand.ATTR.HandPause: ToastRaise or Swig keys the arm) the IK eases back in over PauseEase
 	PauseEase = 0.2,
+	-- on foot (HandStand): a click's reach goes out to what was clicked and back over StandReachTime; a held item rides
+	-- at chest height, Carry studs from the upper torso's centre (Side to the hand's side, Up, Ahead of the chest)
+	StandReachTime = 0.4,
+	-- seconds the hand waits for your seat when HandKey names a table whose frame is the seat's before warning
+	SeatWait = 2,
+	Carry = { Side = 0.6, Up = 0.2, Ahead = 1.1 },
 	-- the phone (A3): a tap within TapHead of your head or TapBody of your upper torso is a tap on yourself
 	TapHead = 1,
 	TapBody = 1.3,
@@ -11201,11 +11241,13 @@ end
 for use, key in Kit.Food.Hand.Sounds do
 	assert(S6[key] ~= nil, "Kit.Food.Hand.Sounds." .. use .. ": no Kit.Sound.Assets." .. key)
 end
--- the hand's server side (6b3-B2): seconds between the server's passes over standing players for HandOn at an Open
--- table (seated diners follow their seat at once); the raw pieces on the meat platter one lifted strip takes (a row of
--- the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates and desserts eaten
--- with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
+-- the hand's server side (6b3-B2): seconds between the server's passes over the players for HandOn (on foot: an item
+-- they may pick within Kit.Food.Eat.Reach, or something held); the raw pieces on the meat platter one lifted strip
+-- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
+-- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
 Kit.Food.Hand.PresenceTick = 0.25
+-- studs past Kit.Food.Eat.Reach an on-foot hand stays on once on (HandRules.standingReach): no flicker at the edge
+Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
@@ -11495,13 +11537,26 @@ Kit.Food.Tipsy = {
 	-- seconds: a drink starting this soon after the last one's last sip counts QuickFactor times (the user)
 	QuickWindow = 30,
 	QuickFactor = 1.5,
-	DecayPeriod = 180, -- seconds without a counted drink that lower one level (the user: "each 3 min")
-	-- a drop to level L leaves the shots this far under level L + 1's threshold ("near the top of that level", the
-	-- user), so one more drink is straight back up; under the smallest drink's Shots (asserted below)
+	-- seconds without a counted drink that lower one level (the user: "one level wears off in 30 s"), so SPINNING is
+	-- sober #Steps periods after the last drink, in 2 minutes
+	DecayPeriod = 30,
+	-- seconds without a counted drink after which shots that never reached TIPSY (level 0) clear, longer than a
+	-- DecayPeriod so ordinary paced drinking still builds to TIPSY (the user: "drinks below TIPSY fade after about
+	-- 90 s"); asserted over DecayPeriod below
+	SettlePeriod = 90,
+	-- a drop to level L >= 1 leaves the shots this far under level L + 1's threshold ("near the top of that level",
+	-- the user), so one more drink is straight back up; under the smallest drink's Shots (asserted below). The drop to
+	-- sober clears the shots
 	DropMargin = 0.5,
 	-- the level on the character Model (a player's character or an NPC's model) that every client reads: 0 sober to
 	-- #Steps; the server tracker is its one writer
 	LevelAttribute = "TipsyLevel",
+	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level (at level 0, when
+	-- shots below TIPSY settle to none); absent with no drop to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
+	DropAtAttribute = "TipsyDropAt",
+	-- the model's current shots (a number above 0; absent with none), beside the level: the drinker's indicator ring
+	-- fills from it (Tipsy.amount, TipsyClient) and shows while it is set. The server tracker is its one writer
+	ShotsAttribute = "TipsyShots",
 	-- the lowest level each effect shows at (the user's, brief 22 item 43)
 	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
@@ -11599,7 +11654,47 @@ Kit.Food.Tipsy = {
 	Chaser = {
 		Anim = Kit.Npc.Anim.ChaserRelief,
 	},
+	-- the muffle on everything the drinker hears (answers 105 to 115; its maths ReplicatedStorage.DalbitPlayer.
+	-- TipsyMuffleRules): a low-pass cutoff per level (CutoffHz, set below) and a soft echo from EchoFrom, off under
+	-- REDUCE MOTION and in photo mode. Changes ease over Ease seconds (an exponential time constant, the cutoff in
+	-- octaves: settled in about three Ease, "a few seconds"); the cutoff breathes with the screen sway's phase
+	Muffle = {
+		ClearHz = 20000, -- the top of hearing: a low-pass this high changes nothing (no muffle)
+		EchoFrom = 4, -- the level the echo joins at: SPINNING only (answer 107)
+		EchoWet = 0.25, -- the echo's share of the mix at EchoFrom, 0 to 1: soft, the voice stays in front
+		-- the echo's shape for "a soft echo" (answer 107): a short slap, not a canyon: seconds between repeats, and the
+		-- share of each repeat fed back (low, so it dies in two or three repeats)
+		EchoDelay = 0.12,
+		EchoFeedback = 0.2,
+		-- the share of the muffle's depth (its octaves under ClearHz) the sway swells and eases it either way:
+		-- "slightly" (answer 115)
+		Breathe = 0.06,
+		Ease = 1.2,
+	},
+	-- the tipsy indicator (brief 37 answers 116, 117, 120 to 123 and 127 to 129; ReplicatedStorage.DalbitPlayer.
+	-- TipsyIndicator, its geometry TipsyIndicatorRules): the HUD icon set's glass at Kit.Display.IconSmall in the screen's
+	-- bottom-left corner, ScreenMargin in, inside a thin ring that is the tipsy meter (empty sober, full at SPINNING), and a
+	-- row of one dot per level under it. Sizes are px at Kit.Display.ReferenceHeight under the HUD scale. No Build or
+	-- context constructor reads it
+	Indicator = {
+		RingGap = Kit.Display.Unit, -- from the glyph's box to the ring's line: the glass never touches its ring
+		Segments = 48, -- the ring is drawn as this many short round-ended bars, so its fill reads as one smooth line
+		Dot = 4, -- a level dot's diameter (the user's 4 px)
+		DotGap = Kit.Display.Unit, -- between two dots
+		DotsGap = Kit.Display.Unit, -- from the ring's outer edge down to the dots
+		Fade = 0.6, -- seconds the indicator takes to appear at the first counted drink and to fade out when sober
+		Brighten = 1, -- seconds the glass and ring hold at full when a dot lights or goes out (the user's "a second")
+		BrightenEase = 0.2, -- seconds of the brighten's rise and of its fall back to rest
+		-- screen px from the bottom to the top of Roblox's touch thumbstick, used on a touch screen only until its
+		-- controls exist to measure (PlayerGui.TouchGui is made after the player's scripts start): about where the small-
+		-- screen dynamic thumbstick's resting ring tops out in Roblox's own layout, so the indicator never starts under it
+		TouchClear = 128,
+	},
 }
+-- each level's low-pass cutoff in Hz, TIPSY to SPINNING (answer 105): TIPSY none; MERRY a slight dulling (the
+-- top air gone); WOBBLY clearly muffled (speech's upper band gone); SPINNING heavily muffled, through a wall, but
+-- speech's core band still there so it stays recognisable (and voice chat understandable, answer 113)
+Kit.Food.Tipsy.Muffle.CutoffHz = { Kit.Food.Tipsy.Muffle.ClearHz, 6000, 2000, 800 }
 Kit.Food.Tipsy.Walk.Stride = Kit.ClubLife.WalkStride * Kit.Food.Tipsy.Walk.Cycle
 for item, shots in Kit.Food.Tipsy.Shots do
 	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
@@ -11607,6 +11702,7 @@ end
 do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
+	assert(T.SettlePeriod > T.DecayPeriod, "Kit.Food.Tipsy.SettlePeriod: not over DecayPeriod")
 	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
 	assert(T.Fx.EdgeFrom >= 1 and T.Fx.EdgeFrom <= over, "Kit.Food.Tipsy.Fx.EdgeFrom: not a level")
 	for i = 1, over do
@@ -11615,6 +11711,19 @@ do
 		assert(peak > 0 and peak <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
 	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
+	local muffle = T.Muffle
+	assert(#muffle.CutoffHz == over, "Kit.Food.Tipsy.Muffle.CutoffHz: a cutoff per level")
+	for i = 1, over do
+		local hz = muffle.CutoffHz[i]
+		assert(hz > 0 and hz <= muffle.ClearHz, "Kit.Food.Tipsy.Muffle.CutoffHz: not in (0, ClearHz] at level " .. i)
+		assert(i == 1 or hz <= muffle.CutoffHz[i - 1], "Kit.Food.Tipsy.Muffle.CutoffHz: rises at level " .. i)
+	end
+	assert(muffle.EchoFrom >= 1 and muffle.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
+	assert(muffle.EchoWet >= 0 and muffle.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
+	assert(muffle.EchoDelay > 0, "Kit.Food.Tipsy.Muffle.EchoDelay: not positive")
+	assert(muffle.EchoFeedback >= 0 and muffle.EchoFeedback < 1, "Kit.Food.Tipsy.Muffle.EchoFeedback: not in [0, 1)")
+	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
+	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end
 
 -- Tools (brief 37): the names shared by DalbitFood, the NPC servers and the dance and emote code for empty vessels and
@@ -12250,8 +12359,9 @@ Kit.Celeb = {
 		-- top leans back toward the holder, the front turned up to a standing viewer's eyes
 		grip = { part = "RightHand", r6 = "Right Arm", attachment = "RightGripAttachment", gap = 0.05, down = 0.4,
 			tilt = 15 },
-		portrait = { 0.62, 0.48 },      -- the portrait's box on the front, a share of the face (width, height): the
-		                                -- card's subject, room under it for the name and the signature
+		portrait = { 0.62, 0.48 },      -- the screen's usual box on the front (the living portrait's; each motif lays
+		                                -- its own round it, CelebCardFaces.screen), a share of the face (width,
+		                                -- height): the card's subject, room under it for the name and the signature
 	},
 	-- each card's art (58, 65), by CardStyles key: the cards' own colours as plain Color3 (brief 23 answer 10: the
 	-- card art keeps its own colours, outside the frozen Palette; nothing but the cards reads them), each with why;
@@ -12605,6 +12715,85 @@ end
 -- the meeting's toast's animation as builder2's Toast.start takes it (opts.anim: an id): ToastAnim's in Kit.Npc.Anim
 Kit.Celeb.ToastId = Kit.Npc.Anim[Kit.Celeb.ToastAnim]
 assert(type(Kit.Celeb.ToastId) == "number", "Kit.Celeb.ToastAnim: no id in Kit.Npc.Anim")
+-- The living photocards (docs/DIRECTOR-HANDOFF.md "Next session's scope", the user's answers 1-15): the card's front is
+-- a glass screen showing the star's 3D look, head and shoulders, moving gently in a signature pose. The server
+-- publishes each star's rig as a template (DalbitCeleb.CelebPortraits); the clients' LivingCard shows it in the card's
+-- screen (CelebCardFaces.screen), in the held card and in the MOON album. Read by DalbitCeleb's server and clients; no
+-- Build or context constructor reads it.
+Kit.Celeb.Living = {
+	-- the screen on the card's front (6: the card's design is the screen's frame): the style's own stock behind the
+	-- person at alpha (transparency: a glass pane, a little of the card's motif through it) and a ring in its ink,
+	-- `ring` a share of the face's width
+	screen = { alpha = 0.15, ring = 0.006 },
+	silhouette = 0.4, -- the drawn head and shoulders' transparency in the screen while a star's template is missing
+	-- the head-and-shoulders crop (2) by MenuCardLayout's framing (the MENU cards' math): the box from the head's top to
+	-- `foot` of the UpperTorso's height under its top (the shoulders and the chest's top), the UpperTorso's width
+	-- across; the sphere round it fills Fill of the view's narrower half-angle, the camera Pitch degrees above level
+	-- with a FieldOfView-degree lens (the MENU cards')
+	foot = 0.6,
+	FieldOfView = Kit.Food.Menu.Card.FieldOfView,
+	Fill = 1,
+	Pitch = 5, -- a little above level: an idol photocard's straight-on look
+	-- the tilt (5, 14): degrees the view swings round the person each way as the card turns to the viewer or the
+	-- cursor moves across an album card, the shimmer following it
+	tilt = 25,
+	-- degrees round from a star's front its still view stands, where its pose reads better turned (0 where absent):
+	-- HAN SEOAH's look back over the shoulder (12) is held to a small turn in the rig, so the view deepens it
+	yaw = { han_seoah = -15 },
+	-- the glass shimmer (5): a pale band across the screen at `rotation` degrees, `width` a share of the screen, its
+	-- alpha (transparency) at the band's middle; it crosses `travel` of the screen from one end of the tilt to the other
+	shimmer = { color = Kit.Palette.LedWhite[2], alpha = 0.75, width = 0.3, rotation = 35, travel = 1.2 },
+	-- the screen's light: soft ambient and a key light from the viewer's upper left, so the face reads under any card
+	light = { ambient = rgb(150, 150, 160), color = rgb(255, 250, 240), direction = Vector3.new(-1, -1, -1) },
+	-- held cards (8, 15): those within `radius` studs of the camera move, at most `cap` at once (the nearest), the rest
+	-- hold their pose; `gap` seconds between the choices
+	radius = 40,
+	cap = 4,
+	gap = 0.5,
+	-- the blink (9, 13): a closed-eye face for `shut` seconds every `every` seconds ({ min, max }, drawn each time), only
+	-- for a look with a closed-eye face (its template's CelebNames.Attr.ClosedFace)
+	blink = { every = { 3, 6 }, shut = 0.15 },
+	-- each star's pose (12), an animation name of studio/anim/anims/sets/portraits.py (uploaded from
+	-- studio/anim/out/portraits): looped, a breath and a small shift within the pose
+	Portraits = {
+		unbroken_ira = "PortraitFingerHeart",
+		unbroken_gaeul = "PortraitCheekV",
+		unbroken_haneul = "PortraitChinRest",
+		unbroken_kaede = "PortraitHeartOverhead",
+		unbroken_suzu = "PortraitHeldWave",
+		han_seoah = "PortraitLookBack",
+		glitch_moon = "PortraitHeadsetFist",
+		lena_kwon = "PortraitHelmetCarry",
+		mara_jung = "PortraitHandOnHip",
+		oda_ryu = "PortraitArmsCrossed",
+		hexa = "PortraitHeadphoneHand",
+	},
+	-- each pose's uploaded id (USER_REQUIRED_ACTIONS.md once uploaded); 0 until then: the person stands at rest pose,
+	-- still, and the client warns once
+	Anim = {
+		PortraitFingerHeart = 0,
+		PortraitCheekV = 0,
+		PortraitChinRest = 0,
+		PortraitHeartOverhead = 0,
+		PortraitHeldWave = 0,
+		PortraitLookBack = 0,
+		PortraitHeadsetFist = 0,
+		PortraitHelmetCarry = 0,
+		PortraitHandOnHip = 0,
+		PortraitArmsCrossed = 0,
+		PortraitHeadphoneHand = 0,
+	},
+	-- the server's portrait templates: the house's looks module (ServerScriptService.<folder>.<module>, its build);
+	-- `tries` builds of a star before it is skipped with a warning, `retry` seconds apart
+	looks = { folder = Kit.Celeb.Kitchen.modules.folder, module = "HouseLooks" },
+	tries = 3,
+	retry = 2,
+}
+for id in Kit.Celeb.Stars do
+	local name = Kit.Celeb.Living.Portraits[id]
+	assert(name ~= nil, "Kit.Celeb.Living.Portraits: no pose for " .. id)
+	assert(Kit.Celeb.Living.Anim[name] ~= nil, "Kit.Celeb.Living.Anim: no id entry for " .. name)
+end
 
 
 -- ======== phase 6b2, the lower bars' tablets and the champagne tower (brief 23 items 3 and 5) ========
@@ -12809,9 +12998,11 @@ Kit.Party = {
 	Window = 20,                -- seconds: friends walking in together, the last a few steps behind the first
 	MinGroup = 2,               -- a group is two or more: a player alone sits where they like
 	FriendRetry = 30,           -- seconds before a failed IsFriendsWith is asked again (a pair is not friends till then)
-	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in the desk point; its own key, so it
-	-- stands beside the desk tablet's DESK prompt (both AlwaysShow)
+	-- the TABLE FOR N prompt: made on each group member's client alone (PartyHud) in its own Attachment (TablePoint, at
+	-- the desk point, untagged); its own key, and its pill stacked over the desk tablet's DESK prompt's (both
+	-- AlwaysShow; PartyLayout.promptRise), so the two never overlap
 	TablePrompt = "TablePrompt",
+	TablePoint = "HostDeskTablePoint",
 	TableFormat = "TABLE FOR %d",
 	TableKey = "F",             -- an Enum.KeyCode name: the desk's DESK prompt keeps the default E
 	TableGamepad = "ButtonY",   -- an Enum.KeyCode name: the gamepad's, beside ButtonX's DESK
@@ -12898,6 +13089,10 @@ Kit.Party = {
 	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
+	-- the DESK panel's unavailable BOOK: its text and ring at this transparency (40% strength) in place of the
+	-- Unavailable state's Kit.Display.TextDisabledTransparency; the user (2026-11-01): "the host desk's unavailable BOOK
+	-- shows at 40%; every other disabled chip stays at the spec's 20%"
+	BookUnavailableTransparency = 0.6,
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
 	-- the occupancy glow (DECISIONS LS12): a booked room's screen fabric lit warm by an existing fixture type on each
 	-- ScreenFabric and LeafFabric part, shining toward the corridor; destroyed on release (nothing else is touched)

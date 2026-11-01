@@ -1,7 +1,7 @@
 --!strict
 -- Offline tests for the STAFF panel's layout and states (the pure module studio/sky/client/PanelLayout.luau): the
 -- content width in the fixed panel, the scrolling list's geometry, the sections' order, the action rows two to a row,
--- the MUSIC zones' rows and headings, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
+-- the MUSIC zones' rows and headings, a list box's current row kept in view, VISIT's rows, RANDOM and heading, DRONES' START or STOP and BANNER's time left.
 -- The widths, keys and words are the tests' own.
 -- Run from the repo root:
 --     luau studio/sky/tests/panellayout.luau
@@ -174,6 +174,39 @@ test("drones: START asking for on at rest; STOP asking for off while live, LIVE 
 	eq(live.text, WORDS.Stop, "STOP")
 	eq(live.value, "v-off", "asks for off")
 	eq(live.heading, WORDS.Live, "LIVE")
+end)
+
+-- a list box of 3 rows in its window over 6, scrolled over a range of 30 (10 a row)
+local ROWS, TOTAL, SPAN = 3, 6, 30
+
+test("keep in view: a row in the window keeps the scroll, wherever it stands", function()
+	eq(PanelLayout.keepInView(1, ROWS, TOTAL, 0, SPAN), nil, "the first row at the top")
+	eq(PanelLayout.keepInView(3, ROWS, TOTAL, 0, SPAN), nil, "the last row in the window")
+	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 10, SPAN), nil, "a row in a scrolled window")
+	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 20, SPAN), nil, "the window's first row")
+end)
+
+test("keep in view: a row below comes in at the window's bottom", function()
+	eq(PanelLayout.keepInView(4, ROWS, TOTAL, 0, SPAN), 10, "one below the top window")
+	eq(PanelLayout.keepInView(6, ROWS, TOTAL, 0, SPAN), SPAN, "the last row: the canvas's end")
+	eq(PanelLayout.keepInView(5, ROWS, TOTAL, 5, SPAN), 20, "below a half-scrolled window")
+end)
+
+test("keep in view: a row above comes in at the window's top", function()
+	eq(PanelLayout.keepInView(1, ROWS, TOTAL, SPAN, SPAN), 0, "the first row from the end")
+	eq(PanelLayout.keepInView(2, ROWS, TOTAL, 15, SPAN), 10, "above a half-scrolled window")
+end)
+
+test("keep in view: clamped to the canvas", function()
+	eq(PanelLayout.keepInView(6, ROWS, TOTAL, -10, SPAN), SPAN, "from above the canvas: never past its end")
+	eq(PanelLayout.keepInView(1, ROWS, TOTAL, 50, SPAN), 0, "from past the end: never above its top")
+end)
+
+test("keep in view: nothing scrolls when every row fits, before layout or for no row", function()
+	eq(PanelLayout.keepInView(3, ROWS, ROWS, 0, SPAN), nil, "every row fits")
+	eq(PanelLayout.keepInView(5, ROWS, TOTAL, 0, 0), nil, "no scroll range yet")
+	eq(PanelLayout.keepInView(7, ROWS, TOTAL, 0, SPAN), nil, "no such row")
+	eq(PanelLayout.keepInView(0, ROWS, TOTAL, 0, SPAN), nil, "no row 0")
 end)
 
 test("banner: shown over fade, hold and fade from its send, nil before any or after", function()

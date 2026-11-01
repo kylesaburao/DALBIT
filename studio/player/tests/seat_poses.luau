@@ -59,6 +59,11 @@ test("the labels are the user's words", function()
 	eq(SeatPoses.Labels[P.CrossLegs], "CROSS LEGS", "CrossLegs")
 	eq(SeatPoses.Labels[P.ChinRest], "CHIN ON HAND", "ChinRest")
 	eq(SeatPoses.Labels[P.ArmOverBack], "ARM OVER BACK", "ArmOverBack")
+	-- the wheel's shorter names (the user's, 2026-11-01); the others show their labels
+	eq(SeatPoses.Short[P.ChinRest], "CHIN REST", "ChinRest short")
+	eq(SeatPoses.Short[P.ArmOverBack], "ARM BACK", "ArmOverBack short")
+	eq(SeatPoses.Short[P.LeanBack], nil, "LeanBack short")
+	eq(SeatPoses.Short[P.CrossLegs], nil, "CrossLegs short")
 end)
 
 test("the upload names are the plain asset names", function()
@@ -125,6 +130,7 @@ test("page: the poses in order under the page label", function()
 		local pose = SeatPoses.Order[i]
 		eq(slice.pose, pose, "slice " .. i .. " pose")
 		eq(slice.name, SeatPoses.Labels[pose], "slice " .. i .. " name")
+		eq(slice.short, SeatPoses.Short[pose], "slice " .. i .. " short name")
 		eq(slice.id, SeatPoses.Ids[pose], "slice " .. i .. " id")
 	end
 end)
@@ -134,6 +140,7 @@ test("page: a pose with no label stops with an error", function()
 		Ids = { [P.LeanBack] = 1 },
 		Order = { P.LeanBack },
 		Labels = {},
+		Short = {},
 		PageLabel = SeatPoses.PageLabel,
 		FadeSeconds = SeatPoses.FadeSeconds,
 		AssetPrefix = SeatPoses.AssetPrefix,

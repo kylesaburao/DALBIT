@@ -10,8 +10,9 @@
 --                                    RailBorderTransparency, and a lit Led fill (TextPrimaryTransparency) from its
 --                                    left (rail.set(fraction))
 --   rows.row(parent, height) -> Row  an open order's line, `height` tall across `parent`: HudLines.highlight's row (its
---                                    padding and side margin built in, so its text keeps the panel's text edge), clear
---                                    until row.lit(true) gives it the 8% fill (HudLines.lit)
+--                                    padding and side margin built in, so its text keeps the panel's text edge; its
+--                                    scroller leaves room for the margin, MenuLayout's orderRow), clear until
+--                                    row.lit(true) gives it the 8% fill (HudLines.lit)
 --   OrderBarDraw.bar(deps) -> Bar    deps: chrome (MenuChrome), V (Kit.Food.Menu), look (a Kit.Display value by name)
 --   OrderBarDraw.rows(chrome) -> Rows
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBarDraw. Mirror of

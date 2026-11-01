@@ -10,8 +10,10 @@
 --                                    (the list the panel owns: every signal a block connects goes in it)
 --   chrome.corner(inst, radius), chrome.padding(inst, left, right, top, bottom), chrome.vertical(parent, gap)
 --   chrome.frame(parent, size, name?) -> Frame          a frame with no face
---   chrome.scroller(parent, name) -> ScrollingFrame     no face, a vertical list RowGap apart, its scroll bar drawn only
---                                    while the content overflows it, in a RowGap margin at its right
+--   chrome.scroller(parent, name, inset?) -> ScrollingFrame     no face, a vertical list RowGap apart, its scroll bar
+--                                    drawn only while the content overflows it, in a RowGap margin at its right; with
+--                                    `inset`, it reaches that far past its box each side, padded by as much, and its
+--                                    list centred (a highlighted row's negative margins stay inside it)
 --   chrome.label(parent, text, size, role, side?) -> TextLabel   a text across `parent`, cut at its end
 --   chrome.note(parent, words)       one Secondary Label line across a list (a list with nothing in it)
 --   chrome.clearList(s)              every row, line and note in a scrolling list (not its layout or padding)
@@ -54,7 +56,7 @@ export type Chrome = {
 	padding: (inst: Instance, left: number, right: number, top: number, bottom: number) -> (),
 	vertical: (parent: Instance, gap: number) -> UIListLayout,
 	frame: (parent: Instance, size: UDim2, name: string?) -> Frame,
-	scroller: (parent: Instance, name: string) -> ScrollingFrame,
+	scroller: (parent: Instance, name: string, inset: number?) -> ScrollingFrame,
 	label: (parent: Instance, text: string, size: string, role: string, side: Enum.TextXAlignment?) -> TextLabel,
 	note: (parent: Instance, words: string) -> (),
 	clearList: (s: ScrollingFrame) -> (),
@@ -107,7 +109,7 @@ function MenuChrome.new(deps: Deps): Chrome
 		f.Parent = parent
 		return f
 	end
-	function C.scroller(parent: Instance, name: string): ScrollingFrame
+	function C.scroller(parent: Instance, name: string, inset: number?): ScrollingFrame
 		local s = Instance.new("ScrollingFrame")
 		s.Name = name
 		s.BackgroundTransparency = 1
@@ -119,8 +121,16 @@ function MenuChrome.new(deps: Deps): Chrome
 		s.ScrollBarImageColor3 = look("RingRest")
 		s.ScrollBarImageTransparency = look("RingRestTransparency")
 		s.Parent = parent
-		C.padding(s, 0, rowGap, 0, 0) -- the scroll bar stands in this margin, never over a chip
+		local side = if inset ~= nil then inset else 0
+		if side > 0 then
+			s.Position = UDim2.fromOffset(-side, 0)
+			s.Size = UDim2.new(1, 2 * side, 0, 0)
+		end
+		C.padding(s, side, side + rowGap, 0, 0) -- the scroll bar stands in the RowGap margin, never over a chip
 		local l = C.vertical(s, rowGap)
+		if side > 0 then
+			l.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		end
 		local function updateBar()
 			s.ScrollBarThickness = if l.AbsoluteContentSize.Y > s.AbsoluteSize.Y then ringWidth else 0
 		end

@@ -1,5 +1,6 @@
 -- Offline tests for the DESK panel's rows (DeskRows): a free room, a free room while the player holds another, the
--- player's own booking and another player's, and who holds a booking. Run from the repo root:
+-- player's own booking and another player's (with which BOOK is faint), and who holds a booking. Run from the repo
+-- root:
 --     luau studio/npc/tests/deskrows.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local DeskRows = require("../client/DeskRows")
@@ -33,16 +34,19 @@ test("free: FREE, BOOK at rest, a press books", function()
 		eq(r.action, A.Book, "action")
 		eq(r.state, ST.Rest, "state")
 		eq(r.strong, false, "strong")
+		eq(r.faint, false, "faint")
 		eq(r.send, A.Book, "send")
 	end
 	check(DeskRows.row(0, ME, false))
 	check(DeskRows.row(nil, ME, false))
 end)
 
-test("free while holding another: BOOK unavailable, a press does nothing", function()
+test("free while holding another: BOOK unavailable and faint, a press does nothing", function()
 	local r = DeskRows.row(0, ME, true)
 	eq(r.status, S.Free, "status")
+	eq(r.action, A.Book, "action")
 	eq(r.state, ST.Unavailable, "state")
+	eq(r.faint, true, "faint")
 	eq(r.send, nil, "send")
 end)
 
@@ -52,16 +56,18 @@ test("mine: BOOKED | YOU at full strength, RELEASE lit, a press releases", funct
 	eq(r.action, A.Release, "action")
 	eq(r.state, ST.Lit, "state")
 	eq(r.strong, true, "strong")
+	eq(r.faint, false, "faint")
 	eq(r.send, A.Release, "send")
 end)
 
-test("theirs: BOOKED, BOOK unavailable, a press does nothing, holding or not", function()
+test("theirs: BOOKED, BOOK unavailable and faint, a press does nothing, holding or not", function()
 	for _, holding in { false, true } do
 		local r = DeskRows.row(OTHER, ME, holding)
 		eq(r.status, S.Booked, "status")
 		eq(r.action, A.Book, "action")
 		eq(r.state, ST.Unavailable, "state")
 		eq(r.strong, false, "strong")
+		eq(r.faint, true, "faint")
 		eq(r.send, nil, "send")
 	end
 end)

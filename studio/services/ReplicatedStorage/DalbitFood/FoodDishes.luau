@@ -8,6 +8,8 @@
 --   FoodDishes.banchan(parent, x, y, z, yaw, food, opts?)         a dish of `food` (a Kit.Finish.Banchan entry), full
 --   FoodDishes.setLevel(model, stage)                             shows a model's contents at "full", "half", "little"
 --                                                                 or "empty"
+--   FoodDishes.piece(parent, x, y, z, yaw, food, kind, name, opts?)   one pile piece of `kind` on its own (a laid morsel)
+--   FoodDishes.wellTop()                                          the plate's well over its foot: where food on it stands
 -- ModuleScript at ReplicatedStorage.DalbitFood.FoodDishes. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/FoodDishes.luau in the project folder.
 local K = require("./FoodModelKit")
@@ -392,6 +394,52 @@ function FoodDishes.pile(
 )
 	assert(S.V.Pieces[kind] ~= nil and PIECES[kind] ~= nil, "FoodDishes.pile: no pieces of kind " .. tostring(kind))
 	pile(m, x, y, zFloor, ri, food, kind, rng)
+end
+
+-- One piece of `kind` (a V.Pieces key) of `food` (a resolved finish) standing on z at plan (x, y), in a Model `name` of
+-- its own: a morsel off a dish laid by itself, drawn as the dish's pile draws its pieces. opts.seed. .z its top.
+function FoodDishes.piece(
+	parent: Instance,
+	x: number,
+	y: number,
+	z: number,
+	yaw: number,
+	food: any,
+	kind: string,
+	name: string,
+	options: any?
+): Built
+	local V = S.V
+	local pv, pc, build = V.Pile, V.Pieces[kind], PIECES[kind]
+	assert(pc ~= nil and build ~= nil, "FoodDishes.piece: no pieces of kind " .. tostring(kind))
+	local opts: any = options or {}
+	local rng = Random.new(if opts.seed ~= nil then opts.seed else 1)
+	local m = newModel(parent, name, x, y, z, yaw)
+	build({
+		m = m,
+		pc = pc,
+		food = food,
+		rng = rng,
+		tone = function(step: number): Color3
+			return Kit.tone(food[2], step)
+		end,
+		zBase = z,
+		x = x,
+		y = y,
+		ri = math.huge, -- no dish round it: nothing pulls a piece in
+		jit = function(): number
+			return rng:NextInteger(-pv.Jitter, pv.Jitter)
+		end,
+	}, x, y, z, 1)
+	seal(m, x, y, z, yaw)
+	return { model = m, z = z + pc.H }
+end
+
+-- The height of the plate's stepped well over its foot (FoodDishes.plate's .well less its z): where food set on a plate
+-- stands
+function FoodDishes.wellTop(): number
+	local v = S.V.Plate
+	return v.FootH + v.WellT + v.StepH
 end
 
 -- Adds a kind of piece (its sizes Kit.Food.Models.Pieces[kind], its counts Pile.Counts[kind]): fn(ctx, px, py, pz, k)

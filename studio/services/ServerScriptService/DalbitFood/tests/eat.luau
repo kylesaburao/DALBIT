@@ -7,6 +7,7 @@
 local Eat = require("../Eat")
 local EatFood = require("../EatFood")
 local Toast = require("../Toast")
+local FoodNotice = require("../FoodNotice")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local Spots = require("../../../ReplicatedStorage/DalbitFood/Spots")
@@ -431,7 +432,9 @@ test("sip: a soju glass goes in two sips; an empty glass stays in hand and refus
 	w.api.sip(me)
 	eq(glass.attrs.Fill, 0)
 	w.advance(1)
-	eq(select(2, w.api.sip(me)), "emptyGlass")
+	local why = select(2, w.api.sip(me))
+	eq(why, "emptyGlass")
+	eq(FoodNotice.forHand(why), FoodNotice.REASON.EmptyGlass, "the refusal shows the EMPTY toast")
 	eq(me.HeldKind, "Glass")
 end)
 
