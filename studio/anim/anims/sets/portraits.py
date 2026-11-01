@@ -40,8 +40,8 @@ SHIFT_HEAD = -0.5          # the head's counter-roll per degree of lean, so the 
 # Hand targets (neck frame: the head's pivot at the chin; waist frame: the UpperTorso's pivot at the waist).
 FINGER_HEART = (0.25, MOUTH[1] - 0.45, MOUTH[2] - LIP_GAP - 0.1)   # the right hand just under and before the chin,
                            # a little to the right (the hand off the chin's centre so the face stays clear)
-CHIN_REST = (0.1, -(ARM_RADIUS + ON_TOP), -(HEAD_HALF[2] + ARM_RADIUS + ON_TOP))   # the right hand under the
-                           # chin: its centre a resting hand's clearance below the chin and before the face, cupping it
+CHIN_REST = (0.1, -ON_TOP, -(HEAD_HALF[2] + ON_TOP))   # the right hand under the chin: its centre a resting
+                           # hand's clearance below the chin and before the face, cupping it
 OVERHEAD_ARM = arm(155, -8, -40, 25, -20)   # PortraitHeartOverhead, each arm (mirrored by arm()'s side): both arms
                            # raised in an arch, forearms curved in over the head. The block rig's arms are too short to
                            # meet over its head with the forearms kept ARM_RADIUS off it: the most inward clear arch
