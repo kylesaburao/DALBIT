@@ -14,8 +14,14 @@
 -- character's sounds, an NPC's footsteps) CharacterGroup; one whose asset has an attribute AssetPrefix .. <id> in
 -- Settings.Groups that group (the playlists' tracks, and the effects: the sizzle, the kitchen, the lift dings, the
 -- doors, the cars' hum and chime); anything else DefaultGroup (the walla, rain, wind, the street, the garden, the
--- taxis). Chains that start elsewhere (voice chat's microphones, the listener) are left alone. Every legacy Sound
+-- taxis). Chains that start elsewhere (voice chat's microphones, the listener) get no group fader. Every legacy Sound
 -- (the classic character sounds) with no SoundGroup goes in a local SoundGroup at LegacyGroup's volume.
+-- Tipsy's muffle (brief 37 answers 105 to 115; TipsyMuffle) is started here and fed every Wire after the graph: each
+-- AudioDeviceOutput gets one local low-pass and echo chain in front of it, every Wire into the output re-pointed to the
+-- chain's input (the listener's, so every emitter and voice chat, and chains wired straight to an output), and the
+-- legacy SoundGroup carries an equalizer and an echo. The graph takes a chain's input for an output (a Wire into it
+-- gets its group fader as into the output) and leaves the rest of the chain alone, so the fader stays before the muffle
+-- in whatever order the two see a Wire.
 -- It follows Workspace and SoundService as instances arrive (streamed carriers, the clients' own taxis, street cars and
 -- NPC footsteps), and a Wire whose ends change. Nothing it makes or sets replicates. Its names: SettingsNames.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.Mixer. Mirror of
@@ -29,6 +35,7 @@ local PlayerNames = require("./PlayerNames")
 local Names = require("./SettingsNames")
 local MixerGraph = require("./MixerGraph")
 local SettingsRules = require("./SettingsRules")
+local TipsyMuffle = require("./TipsyMuffle")
 local CONFIG = PlayerNames.Config
 local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
 local groups = settings:WaitForChild(CONFIG.Groups)
@@ -67,9 +74,25 @@ local function inCharacter(inst: Instance): boolean
 	return false
 end
 
+-- the legacy Sounds' group
+local legacy = Instance.new("SoundGroup")
+legacy.Name = Names.FaderPrefix .. LEGACY
+legacy.Parent = SoundService
+
+-- the tipsy muffle: in front of every device output and on the legacy group
+local muffle = TipsyMuffle.start(legacy)
+local MUFFLE_ROLE = TipsyMuffle.ROLE
+
 local KIND = MixerGraph.KIND
 local graph = MixerGraph.new({
 	kind = function(inst: Instance): string
+		-- a muffle chain's input stands in for its output; the rest of the chain is the muffle's own
+		local role = muffle.role(inst)
+		if role == MUFFLE_ROLE.Input then
+			return KIND.Output
+		elseif role == MUFFLE_ROLE.Inner then
+			return KIND.Other
+		end
 		local class = inst.ClassName
 		if class == PLAYER_CLASS then
 			return KIND.Player
@@ -112,11 +135,6 @@ local graph = MixerGraph.new({
 	end,
 })
 
--- the legacy Sounds' group
-local legacy = Instance.new("SoundGroup")
-legacy.Name = Names.FaderPrefix .. LEGACY
-legacy.Parent = SoundService
-
 -- waiting Wires are tried again once, after the arrivals of the moment
 local retryDue = false
 local function retrySoon()
@@ -133,6 +151,7 @@ end
 local watched = setmetatable({} :: { [Wire]: { RBXScriptConnection } }, { __mode = "k" })
 local function consider(w: Wire)
 	graph:consider(w)
+	muffle.wrap(w)
 	retrySoon()
 end
 
@@ -196,3 +215,12 @@ for _, root: Instance in { workspace, SoundService } do
 		take(inst)
 	end
 end
+
+-- the muffle ends with the script
+local stopping: RBXScriptConnection? = nil
+stopping = script.Destroying:Connect(function()
+	if stopping ~= nil then
+		stopping:Disconnect()
+	end
+	muffle.stop()
+end)

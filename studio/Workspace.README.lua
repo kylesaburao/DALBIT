@@ -5558,9 +5558,22 @@ Volume        The Mixer, on each client: every Wire into an AudioEmitter
               the sizzle, kitchen, lift dings, doors and the cars' hum and
               chime are Effects; the rest (walla, rain, wind, water, the
               street, the garden, the taxis) Ambience. Voice chat and the
-              listener are left alone. Legacy Sounds go in a local
+              listener get no group fader. Legacy Sounds go in a local
               SoundGroup at the Effects volume. It follows instances as they
               stream in or are made on the client.
+Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
+              115): only the tipsy player hears it, from MERRY stronger
+              each level, with a soft echo at SPINNING. In front of each
+              AudioDeviceOutput sits one local low-pass AudioFilter into an
+              AudioEcho, and every Wire into the output is re-pointed to the
+              filter: the listener's (every emitter and voice chat) and
+              chains wired straight to an output (the thunder). The legacy
+              SoundGroup (the bite and sip, the hiccup, character sounds)
+              carries an EqualizerSoundEffect following the cutoff's slope
+              and an EchoSoundEffect. Each change eases over Kit.Food.Tipsy.
+              Muffle.Ease and breathes with the screen sway; REDUCE MOTION
+              and photo mode clear it. Sober and settled, nothing runs per
+              frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.
 Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               ClubRig flashes nothing: the heads hold their wash through
               drops and under Strobe, the strobes stay dark (under Strobe a

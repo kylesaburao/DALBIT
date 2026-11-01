@@ -13,6 +13,8 @@
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
 --                               disc is EdgeDisc's, named by its Kit.Display.EdgeButtons name, EdgeSelf)
 --   SettingsNames.FaderPrefix   a Mixer fader's and SoundGroup's name: FaderPrefix .. its group
+--   SettingsNames.Muffle.<m>    what the tipsy muffle (TipsyMuffle, wired by the Mixer) makes: each output's chain
+--                               (its Filter, Echo and their Wires) and the legacy group's Equalizer and LegacyEcho
 --   SettingsNames.Roblox.<r>    Roblox's own names the scripts find (PlayerNames.Roblox): PlayerGui (a player's
 --                               child), Humanoid (a class)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsNames. Mirror of studio/player/client/SettingsNames.luau in
@@ -39,6 +41,14 @@ SettingsNames.AssetPrefix = PlayerNames.AssetPrefix
 SettingsNames.LabelPrefix = "Label_"
 
 SettingsNames.FaderPrefix = "Mixer"
+
+SettingsNames.Muffle = table.freeze({
+	Filter = "MuffleFilter",
+	Echo = "MuffleEcho",
+	Wire = "MuffleWire",
+	Equalizer = "MuffleEqualizer",
+	LegacyEcho = "MuffleLegacyEcho",
+})
 
 SettingsNames.Roblox = table.freeze({
 	PlayerGui = PlayerNames.Roblox.PlayerGui,
