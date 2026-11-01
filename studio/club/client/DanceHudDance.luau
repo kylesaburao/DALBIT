@@ -18,7 +18,7 @@
 -- half; when the other leaves, the server says Solo and the player swaps to the first half; Stop is the server ending
 -- the dance. A jump leaves the pair (offering or paired): the stop reaches the server, which hands the partner Solo.
 -- The pair's JOIN prompt on the player's own character is drawn by the others only (its Style is Custom here, which
--- draws nothing).
+-- draws nothing, and its PromptOff attribute keeps the house prompt look off it).
 -- While a dance plays in ECLIPSE with a glass in the hand (the character's HeldKind is Kit.Bars.HeldKind: the champagne
 -- tower's coupe, builder2's glasses), the GlassHold arm override plays over it (GlassHold, Kit.Bars.GlassHold), on as
 -- either starts and off as either ends.
@@ -260,6 +260,7 @@ local function hooks(env: Env, d: Dance, character: Model, humanoid: Humanoid): 
 	local function hideOwn(inst: Instance)
 		if inst:IsA(N.Class.ProximityPrompt) and inst.Name == env.config.pairPrompt then
 			(inst :: ProximityPrompt).Style = Enum.ProximityPromptStyle.Custom
+			inst:SetAttribute(N.Attr.PromptOff, true) -- the house prompt look leaves it unshown too
 		end
 	end
 	for _, desc in character:GetDescendants() do

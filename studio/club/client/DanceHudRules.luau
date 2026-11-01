@@ -24,6 +24,11 @@
 --   DanceHudRules.breathAlpha(glowMin, swell) -> number   the lit rim's transparency with the club's swell: the halo's
 --                                                   GlowMin of full at no swell, full at full swell; full (0) while
 --                                                   either is unknown
+--   DanceHudRules.timesText(value, decimals, suffix) -> string   a slider's readout or rail label: the value to
+--                                                   `decimals` places at most, trailing zeros and a bare point dropped,
+--                                                   then suffix ("0X", "0.8X", "1X", "1.5X")
+--   DanceHudRules.spans(slice, playable) -> boolean  a dance's chip spans the grid's row: a shop dance the player may
+--                                                   not use (its name, lock and price on one row)
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudRules. Mirror of studio/club/client/DanceHudRules.luau in the
 -- project folder.
 local DanceHudRules = {}
@@ -122,6 +127,21 @@ function DanceHudRules.breathAlpha(glowMin: number?, swell: number?): number
 		return (1 - glowMin) * (1 - swell)
 	end
 	return 0
+end
+
+function DanceHudRules.timesText(value: number, decimals: number, suffix: string): string
+	local text = string.format("%." .. tostring(decimals) .. "f", value)
+	if string.find(text, ".", 1, true) ~= nil then
+		text = string.gsub(string.gsub(text, "0+$", ""), "%.$", "")
+	end
+	if text == "-0" then
+		text = "0" -- a value a hair under zero rounds to no sign
+	end
+	return text .. suffix
+end
+
+function DanceHudRules.spans(slice: Slice, playable: boolean): boolean
+	return slice.item ~= nil and not playable
 end
 
 return table.freeze(DanceHudRules)
