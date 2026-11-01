@@ -3,15 +3,18 @@
 -- design-system 5.8): pure Luau on plain values, no Roblox API, driven by the offline tests
 -- (studio/player/tests/edge_disc.luau).
 -- A disc is unavailable while its client says so (its ring and icon at the disabled strength, no hover, no motion);
--- else lit while its panel is open (its ring Lit, its icon Primary, no motion); else hovered by the mouse (its ring
--- at the hover strength, its icon Primary, no motion); else at rest (its ring Rest, its icon in the resting text role),
--- its ring glow breathing or pulsing by its motion unless the player has reduce motion on.
+-- else lit while its panel is open (its ring Lit, its icon Primary, no motion, and no hover label: the label stands
+-- RowGap left of the disc, over the open panel's controls, and the spec's lit disc shows none, panel 02 column A);
+-- else hovered by the mouse (its ring at the hover strength, its icon Primary, no motion, its label shown); else at
+-- rest (its ring Rest, its icon in the resting text role), its ring glow breathing or pulsing by its motion unless the
+-- player has reduce motion on.
 -- API:
 --   EdgeDiscRules.Ring.<r>    the ring's looks: Rest, Hover, Lit, Unavailable
---   EdgeDiscRules.look(state, hovered, motion, reduce) -> Look: { ring: Ring, icon: HudNames.State, motion }
+--   EdgeDiscRules.look(state, hovered, motion, reduce) -> Look: { ring: Ring, icon: HudNames.State, motion, label }
 --                             state a HudNames.State (Rest, Lit, Unavailable); icon the icon's state (Lit Primary,
 --                             Rest Secondary, Unavailable Disabled); motion the one the glow runs now: Still unless at
---                             rest with Breathe or Pulse and reduce off
+--                             rest with Breathe or Pulse and reduce off; label whether the hover label shows: only
+--                             hovered at rest
 --   EdgeDiscRules.hoverable(state, visible, inGame) -> boolean: whether the disc may be (or stay) hovered: not
 --                             Unavailable, its root Visible and in the DataModel (a hidden or removed root gets no
 --                             MouseLeave, so its hover is cleared instead)
@@ -42,7 +45,7 @@ local Ring: { Rest: Ring, Hover: Ring, Lit: Ring, Unavailable: Ring } = table.fr
 	Unavailable = "Unavailable" :: Ring,
 })
 
-export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion }
+export type Look = { ring: Ring, icon: HudNames.State, motion: HudNames.Motion, label: boolean }
 
 local EdgeDiscRules = {}
 
@@ -50,13 +53,13 @@ EdgeDiscRules.Ring = Ring
 
 function EdgeDiscRules.look(state: HudNames.State, hovered: boolean, motion: HudNames.Motion, reduce: boolean): Look
 	if state == State.Unavailable then
-		return { ring = Ring.Unavailable, icon = State.Unavailable, motion = Motion.Still }
+		return { ring = Ring.Unavailable, icon = State.Unavailable, motion = Motion.Still, label = false }
 	elseif state == State.Lit then
-		return { ring = Ring.Lit, icon = State.Lit, motion = Motion.Still }
+		return { ring = Ring.Lit, icon = State.Lit, motion = Motion.Still, label = false }
 	elseif hovered then
-		return { ring = Ring.Hover, icon = State.Lit, motion = Motion.Still }
+		return { ring = Ring.Hover, icon = State.Lit, motion = Motion.Still, label = true }
 	end
-	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion }
+	return { ring = Ring.Rest, icon = State.Rest, motion = if reduce then Motion.Still else motion, label = false }
 end
 
 function EdgeDiscRules.hoverable(state: HudNames.State, visible: boolean, inGame: boolean): boolean

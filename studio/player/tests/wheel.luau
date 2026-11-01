@@ -1,6 +1,7 @@
 -- Offline tests for the emote wheel's geometry (the pure module studio/player/client/Wheel.luau: the HUD spec's panel
 -- 06 and its calculations section 5), its pages (studio/player/client/EmotePages.luau: only the gestures, no dance) and
--- Kit.Emotes' wheel values (the two wheels' px against the spec's table, an icon for every wheel slice). Run from the
+-- Kit.Emotes' wheel values (the two wheels' px against the spec's table, an icon for every wheel slice, every wheel
+-- name on one row inside its chip by the offline width estimate, studio/player/tests/text_width.luau). Run from the
 -- repo root:
 --     python3 studio/gates/luau_bundle.py studio/player/tests/wheel.luau kit studio/npc/tests/kit.luau
 -- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`; kitload loads Kit
@@ -10,6 +11,11 @@
 local Wheel = require("../client/Wheel")
 local EmotePages = require("../client/EmotePages")
 local HudIconShapes = require("../client/HudIconShapes")
+local HudLayout = require("../client/HudLayout")
+local SeatPoses = require("../client/SeatPoses")
+local TextWidth = require("./text_width")
+local Catalogue = require("../../build/Catalogue")
+local EmoteList = require("../EmoteList")
 local KitLoad = require("../../npc/tests/kitload")
 local Plan = require("../../build/Plan")
 
@@ -38,6 +44,12 @@ end
 local function near(actual: number, expected: number, what: string, tolerance: number?)
 	if math.abs(actual - expected) > (tolerance or 1e-9) then
 		error(string.format("%s: expected %s, got %s", what, tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v: boolean, what: string)
+	if not v then
+		error(what, 2)
 	end
 end
 
@@ -241,6 +253,47 @@ test("every wheel slice has a HUD icon: the gestures, the shop's emotes, the pos
 	end
 	for _, glyph in { E.PoseIcon, E.LockIcon, E.ButtonIcon } do
 		eq(glyphs[glyph], true, tostring(glyph))
+	end
+end)
+
+test("every wheel name stands on one row inside its chip, at the Label size or fitted down, never cut", function()
+	local label = Kit.Display.LabelTextSize
+	-- each name on a wheel with the chip it stands in: the gestures' pages (Wheel), the shop's emotes and their
+	-- locked prices (ShopWheel), the seated poses (Wheel)
+	local names: { { words: string, g: Wheel.Geometry } } = {}
+	local pages = {}
+	for _, group in E.Groups do
+		pages[group.key] = true
+	end
+	for _, entry in E.List do
+		if pages[entry.group] then
+			table.insert(names, { words = entry.name, g = E.Wheel })
+		end
+	end
+	local shopPage = Kit.MoonPanel.EmotePage
+	local shop = EmoteList.shop(Catalogue, Kit.ClubLife.Anim, Kit.Profile.Emotes, E.DanceTabs, shopPage)
+	local onShop = 0
+	for _, slice in shop do
+		if slice.group == shopPage then
+			onShop += 1
+			table.insert(names, { words = slice.name, g = E.ShopWheel })
+			table.insert(names, { words = tostring(slice.price), g = E.ShopWheel })
+		end
+	end
+	truthy(onShop > 0, "the MOON page's emotes to check")
+	for _, words in SeatPoses.Labels do
+		table.insert(names, { words = words, g = E.Wheel })
+	end
+	truthy(#names > 0, "names to check")
+	truthy(E.ChipNameMinTextSize > 0 and E.ChipNameMinTextSize <= label, "the floor is a size at or under Label's")
+	for _, n in names do
+		local room = n.g.Slot - 2 * E.ChipLabelInset
+		local width = TextWidth.width(n.words, label)
+		local size, fits = HudLayout.fitText(width, room, label, E.ChipNameMinTextSize)
+		local what = string.format("%s (%.1f px at %d in %d)", n.words, width, label, room)
+		truthy(fits, what .. " fits at the floor")
+		truthy(size >= E.ChipNameMinTextSize and size <= label, what .. " at a size from the floor to Label's")
+		truthy(width * size / label <= room, what .. " on one row inside its box at " .. size)
 	end
 end)
 

@@ -6,10 +6,12 @@
 --   - unavailable (its client says so: the photo disc in a lift car, the settings disc until the server's values
 --     arrive): the ring Disabled and the icon Disabled, no hover, no motion, not Active or Interactable;
 --   - lit (its panel open): the ring Lit (or the accent colour passed in: DANCE's violet) and the icon Primary, still
---     unless EdgeDisc.level drives it;
---   - hovered by the mouse (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
+--     unless EdgeDisc.level drives it; no hover label, even under the mouse, so the label never covers the open
+--     panel's controls (it comes back if the panel closes while the mouse is still on the disc);
+--   - hovered by the mouse at rest (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
 --     HoverRingTransparency, the icon Primary, and the label shown as a Small HudChips pill RowGap left of the disc,
 --     centred on it (HudLayout.hoverLabel), fading in and out over the HUDs' fade (Kit.Settings.Client.FadeTime);
+--     whether the label shows is EdgeDiscRules.look's;
 --   - at rest: the ring Rest and the icon in the Secondary text role, its glow by its motion (HudNames.Motion): Still,
 --     or Breathe (BreathePeriod) and Pulse (PulsePeriod), where a faint second ring just outside the disc (brief 36
 --     answer 14: a glow is a faint second ring, no blur) rises to RuleTransparency and back while the ring rises to
@@ -149,10 +151,13 @@ local function paintLevel(disc: Disc): boolean
 	return true
 end
 
--- the disc's look now (EdgeDiscRules.look), its icon faded over `tween` when given
+-- the disc's look now (EdgeDiscRules.look), its icon and hover label faded over `tween` when given
 local function apply(disc: Disc, tween: TweenInfo?)
 	stopBreath(disc)
 	local look = EdgeDiscRules.look(disc.state, disc.hovered, disc.rest, disc.reduce)
+	if disc.pill.shown ~= look.label then
+		HudChips.show(disc.pill, look.label, tween)
+	end
 	if look.ring == Ring.Unavailable then
 		HudText.ringRole(disc.ring, HudText.RingRole.Disabled)
 	elseif look.ring == Ring.Lit then
@@ -219,23 +224,21 @@ local function hoverable(disc: Disc): boolean
 	return EdgeDiscRules.hoverable(disc.state, disc.root.Visible, disc.root:IsDescendantOf(game))
 end
 
--- the hover ends: the label hidden and the ring back to its state's look
+-- the hover ends: the label hidden and the ring back to its state's look (apply)
 local function unhover(disc: Disc)
 	if disc.hovered then
 		disc.hovered = false
-		HudChips.show(disc.pill, false, fade())
 		apply(disc, fade())
 	end
 end
 
--- the hover: the label and the ring, while a mouse is the last input; cleared when root is hidden or leaves the game,
--- which fire no MouseLeave
+-- the hover: the ring and, at rest, the label (apply), while a mouse is the last input; cleared when root is hidden or
+-- leaves the game, which fire no MouseLeave
 local function hover(disc: Disc)
 	local root = disc.root
 	disc.scope:add(root.MouseEnter:Connect(function()
 		if MOUSE[UserInputService:GetLastInputType()] == true and hoverable(disc) then
 			disc.hovered = true
-			HudChips.show(disc.pill, true, fade())
 			apply(disc, fade())
 		end
 	end))

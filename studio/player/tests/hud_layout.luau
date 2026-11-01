@@ -178,6 +178,28 @@ test("hover label: its right edge 72 px from the disc's right edge (64 disc, 8 g
 	near(HudLayout.hoverLabel(64, 8), 72, "offset")
 end)
 
+local function truthy(v: boolean, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+test("fit text: a one-row text keeps its size when it fits, else shrinks just enough, never below the floor", function()
+	-- the tests' own numbers: a 12 px text in a 56 px room
+	local size, fits = HudLayout.fitText(50, 56, 12, 7)
+	near(size, 12, "a text that fits keeps its size")
+	truthy(fits, "and fits")
+	size, fits = HudLayout.fitText(56, 56, 12, 7)
+	near(size, 12, "exactly the room: kept")
+	truthy(fits, "and fits")
+	size, fits = HudLayout.fitText(84, 56, 12, 7)
+	near(size, 8, "84 px at 12 shrinks to 8 (56 px wide there)")
+	truthy(fits and 84 * size / 12 <= 56, "and fits at 8")
+	size, fits = HudLayout.fitText(84, 56, 12, 9)
+	near(size, 9, "held at the floor")
+	truthy(not fits, "and says it doesn't fit")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)

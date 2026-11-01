@@ -16,7 +16,8 @@
 -- the rest clockwise, a hairline spoke (HudLines' rule) between neighbours. A page's slices fill its first slots, each a
 -- round chip (Kit.Display's Button face at ButtonTransparency, a ring in HudText's ring roles) holding its line icon
 -- (HudIcons, Kit.Emotes.Icons by its anim key or default emote, PoseIcon for a pose, LockIcon over the price for a
--- locked shop emote) over its name (HudText, the label size, wrapped inside the chip); the other slots are empty, a
+-- locked shop emote) over its name (HudText, on one row inside the chip's ChipLabelInset: at the Label size, or shrunk
+-- just enough to fit, never below ChipNameMinTextSize; HudLayout.fitText); the other slots are empty, a
 -- dashed ring of short rules. A chip is Rest (ring Rest, icon and name Secondary), Lit (the slot the pointer is on and
 -- the emote or pose playing: ring Lit, Primary) or Unavailable (a locked emote or an unready pose: ring and text
 -- Disabled). One group shows at a time; the hub (Kit.Display's PlateSolid face, its own ring) shows the group's name over
@@ -69,6 +70,7 @@ local EdgeSlot = require("./EdgeSlot")
 local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
+local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
@@ -180,7 +182,41 @@ local function chipState(c: Chip, state: HudNames.State)
 	end
 end
 
--- a round chip `g.Slot` across at x, y: the glass face, the Rest ring, `glyph` over `words` (wrapped inside it)
+-- a chip name's width at the Label size (HudText.width, which yields: measured once per name, in a pcall tried at most
+-- MEASURE_TRIES times), or nil when it can't be measured
+local MEASURE_TRIES = 2
+local nameWidths: { [string]: number } = {}
+local function nameWidth(words: string): number?
+	local known = nameWidths[words]
+	if known ~= nil then
+		return known
+	end
+	for _ = 1, MEASURE_TRIES do
+		local ok, width = pcall(HudText.width, words, HudText.Size.Label)
+		if ok then
+			nameWidths[words] = width
+			return width
+		end
+	end
+	return nil
+end
+
+-- the name's text size on one row inside its box `room` px wide (HudLayout.fitText from the Label size `px`, never
+-- below ChipNameMinTextSize); an unmeasured name takes that floor, so it is never cut
+local function nameSize(words: string, room: number, px: number): number
+	local width = nameWidth(words)
+	if width == nil then
+		warnOnce("a chip name could not be measured, so it shows at ChipNameMinTextSize: " .. words)
+		return E.ChipNameMinTextSize
+	end
+	local size, fits = HudLayout.fitText(width, room, px, E.ChipNameMinTextSize)
+	if not fits then
+		warnOnce("a chip name is wider than its chip at ChipNameMinTextSize, so it overhangs its box: " .. words)
+	end
+	return size
+end
+
+-- a round chip `g.Slot` across at x, y: the glass face, the Rest ring, `glyph` over `words` (one row, its size fitted)
 local function chip(g: Wheel.Geometry, x: number, y: number, glyph: string?, words: string): Chip
 	local root = square(g.Slot, x, y)
 	root.BackgroundColor3 = HudLook.color(LOOK.Button)
@@ -193,9 +229,14 @@ local function chip(g: Wheel.Geometry, x: number, y: number, glyph: string?, wor
 		drawn.LayoutOrder = 1
 		icon = drawn
 	end
-	local label = HudText.new("TextLabel", nil, { text = words, size = HudText.Size.Label, lines = true }) :: TextLabel
-	label.TextWrapped = true
-	label.Size = UDim2.fromOffset(g.Slot - 2 * E.ChipLabelInset, 0)
+	local label = HudText.new("TextLabel", nil, { text = words, size = HudText.Size.Label }) :: TextLabel
+	local room, px = g.Slot - 2 * E.ChipLabelInset, label.TextSize
+	local size = nameSize(words, room, px)
+	if size ~= px then
+		HudText.scale(label, size / px)
+	end
+	label.TextWrapped = false
+	label.Size = UDim2.fromOffset(room, size)
 	label.LayoutOrder = 2
 	label.Parent = root
 	local c = { root = root, ring = HudText.ring(root, RING.Rest), icon = icon, label = label }
