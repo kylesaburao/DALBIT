@@ -10,7 +10,8 @@
 --     setting's latest applies then.
 --   Save: UpdateAsync of { v = Version, ... } SaveDelay seconds after a player's last change, and on leaving and at
 --     shutdown (BindToClose), when there is anything unsaved; a failed save stays unsaved for the next.
--- The rules (SettingsRules) are the panel's own, from ReplicatedStorage.DalbitPlayer.
+-- The rules (SettingsRules) are the panel's own, from ReplicatedStorage.DalbitPlayer, the change and save scheduler
+-- among them; this script keeps the timers, the attributes and the store.
 -- Script (RunContext Legacy) at ServerScriptService.DalbitPlayer.Settings. Mirror of studio/player/Settings.server.luau
 -- in the project folder.
 local DataStoreService = game:GetService("DataStoreService")
@@ -55,11 +56,7 @@ type State = {
 	values: { [string]: any }, -- the settings now
 	canSave: boolean, -- loaded from the store
 	loaded: boolean, -- the attributes are set
-	pending: { [string]: any }, -- changes waiting for the gap
-	waiting: boolean, -- a flush is due at the gap's end
-	last: number, -- os.clock of the last applied change
-	dirty: boolean, -- unsaved
-	token: number, -- the save timer's
+	schedule: SettingsRules.Scheduler, -- the changes waiting for the gap, and the saves due (os.clock)
 }
 local states: { [Player]: State } = {}
 
@@ -83,36 +80,30 @@ end
 
 local function save(player: Player, s: State)
 	-- nothing unsaved, or nothing that may be saved (the load's failure warned, once)
-	if store == nil or not (s.canSave and s.dirty) then
+	if store == nil or not SettingsRules.takeSave(s.schedule, s.canSave) then
 		return
 	end
-	s.dirty = false
 	local stored = SettingsRules.encode(rules, s.values, S.Version)
 	local ok, err = pcall(store.UpdateAsync, store, keyOf(player), function()
 		return stored
 	end)
 	if not ok then
-		s.dirty = true
+		SettingsRules.saveFailed(s.schedule)
 		warn(WARN .. "settings of " .. player.Name .. " not saved: " .. tostring(err))
 	end
 end
 
 -- the pending changes apply, each setting's latest, and the save is due SaveDelay after
 local function flush(player: Player, s: State)
-	if next(s.pending) == nil then
-		return
-	end
-	for name, v in s.pending do
+	local my = SettingsRules.flush(s.schedule, os.clock(), function(name: string, v: any)
 		s.values[name] = v
 		player:SetAttribute(C.Prefix .. name, v)
+	end)
+	if my == nil then
+		return
 	end
-	table.clear(s.pending)
-	s.last = os.clock()
-	s.dirty = true
-	s.token += 1
-	local my = s.token
 	task.delay(S.SaveDelay, function()
-		if states[player] == s and s.token == my then
+		if states[player] == s and SettingsRules.isLatest(s.schedule, my) then
 			save(player, s)
 		end
 	end)
@@ -126,11 +117,7 @@ local function load(player: Player)
 		values = table.clone(rules.defaults),
 		canSave = false,
 		loaded = false,
-		pending = {},
-		waiting = false,
-		last = -math.huge,
-		dirty = false,
-		token = 0,
+		schedule = SettingsRules.scheduler(),
 	}
 	states[player] = s
 	local ok, stored = false, nil
@@ -172,18 +159,16 @@ remote.OnServerEvent:Connect(function(player: Player, name: any, value: any)
 		warnOnce(player, "not a known setting and value")
 		return
 	end
-	s.pending[name] = v
-	if s.waiting then
-		return
+	local delay = SettingsRules.queue(s.schedule, name, v, os.clock(), C.ChangeGap)
+	if delay == nil then
+		return -- a flush already waits for the gap's end, and it applies this latest value
 	end
-	local delay = SettingsRules.wait(s.last, os.clock(), C.ChangeGap)
 	if delay == 0 then
 		flush(player, s)
 		return
 	end
-	s.waiting = true
 	task.delay(delay, function()
-		s.waiting = false
+		SettingsRules.gapEnded(s.schedule)
 		if states[player] == s then
 			flush(player, s)
 		end

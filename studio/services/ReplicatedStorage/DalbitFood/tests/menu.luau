@@ -5,7 +5,7 @@
 -- as published (brief 22 items 30 and 31: the open-items caps and the step words). Plan.luau and Kit.luau are
 -- passed in as source text and loaded in a shim environment (as studio/player/tests/events.luau's). Run from the repo
 -- root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/menu.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own vocabulary and limits (V, ITEMS), so the expectations don't move when Kit's are tuned; Kit's own are
 -- checked at the end.
@@ -914,6 +914,27 @@ test("Kit: the open-items caps (24 a player, 24 a diner: 144 at a full 6-top)", 
 	truthy(real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 4, 0, 1)), "to the cap")
 	eq(select(2, real.basket({ [first] = 4 }, K.DefaultPlace, nil, open(K.MaxOpenPerPlayer - 3, 0, 1))),
 		MenuRules.Reason.PlayerFull, "over the cap")
+end)
+
+test("Kit: the toast's words (no silent refusals): every request refusal has words, in capitals, no middle dot", function()
+	local words = K.Notice
+	truthy(type(words.Refused) == "string", "the fallback")
+	for _, reason in { "TooSoon", "NotHere", "Locked", "WrongPlace", "PlayerFull", "TableFull" } do
+		truthy(type(words[MenuRules.Reason[reason]]) == "string", "words for " .. reason)
+	end
+	eq(words.TooSoon, K.GiftWordTooSoon, "a gift too soon reads as an order too soon")
+	eq(words.PlayerFull, K.HeldWordPlayerFull, "the panel's own words")
+	for key, reason in MenuRules.Reason do
+		eq(reason, key, "a reason is its own key")
+	end
+	for reason, text in words do
+		eq(text, string.upper(text), reason .. " in capitals")
+		truthy(not string.find(text, "\u{00B7}", 1, true), reason .. " has no middle dot")
+	end
+	eq(K.NoticeGap, Kit.Profile.Client.ToastSeconds, "quiet as long as a toast shows")
+	for _, kind in MenuRules.KIND do
+		truthy(type(K[kind .. "Gap"]) == "number", "the limiter's " .. kind .. " has a gap")
+	end
 end)
 
 -- ---------------------------------------------------------------- the kept basket (brief 22 item 35)

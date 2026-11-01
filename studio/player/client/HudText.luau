@@ -1,7 +1,8 @@
 --!strict
 -- Every screen text (docs/ops/rules.md "Screen UI"; README section 15, "House UI kit"): the one way a screen UI client
 -- makes a TextLabel, TextButton or TextBox and sets its words and its look, from ReplicatedStorage.DalbitDisplay
--- (Kit.Display): every word in LabelFont, in capitals, at one of the spacing system's text sizes, in one of the text
+-- (Kit.Display): every word in LabelFont at LabelFontWeight (Regular, with a warning, where Roblox has no weight of that
+-- name), in capitals, at one of the spacing system's text sizes, in one of the text
 -- roles (Primary, Secondary, Disabled, Inverted: Kit.Display's Text<Role> colour and Text<Role>Transparency).
 -- A text keeps its own case only when it is marked with one of Keep's reasons: words a player typed (the staff's
 -- banner box and the banner they send) and a track's title. Nothing else in a client sets a text's words, font,
@@ -33,6 +34,7 @@
 --   HudText.RingRole.<r>: the ring roles (Rest, Lit, Strong, Disabled);
 --   HudText.PlateRole.<r>: the plate roles (Panel, Solid);
 --   HudText.Keep.<k>: the reasons a text keeps its own case (Typed, Track).
+-- text, role and show take a TextLabel, TextButton or TextBox and error naming anything else.
 -- Each role name is checked against Kit.Display's TextRoles, RingRoles and PlateRoles when the module loads (a warning
 -- names any Kit doesn't list).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudText. Mirror of studio/player/client/HudText.luau in the project
@@ -41,7 +43,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
-local look = ReplicatedStorage:WaitForChild("DalbitDisplay") -- Kit.Display, the house UI kit
+local PlayerNames = require("./PlayerNames")
+
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house UI kit
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
@@ -95,7 +103,18 @@ export type Options = {
 	keep: string?,
 }
 
-local FACE = Font.new(kit("LabelFont"), (Enum.FontWeight :: any)[kit("LabelFontWeight")] :: Enum.FontWeight)
+-- the Enum.FontWeight Kit.Display names; a name Roblox has no weight for warns and falls back to Roblox's default
+-- weight (Regular)
+local function fontWeight(name: string): Enum.FontWeight
+	local weight = Enum.FontWeight:FromName(name)
+	if weight == nil then
+		warn("HudText: Kit.Display's LabelFontWeight " .. tostring(name) .. " is no Enum.FontWeight; texts are Regular")
+		return Enum.FontWeight.Regular
+	end
+	return weight
+end
+
+local FACE = Font.new(kit("LabelFont"), fontWeight(kit("LabelFontWeight")))
 -- the instance attributes holding its role, its keep reason and its size's name
 local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
 -- the text role and size a text takes when its caller names none, and a TextBox hint's role
@@ -140,27 +159,75 @@ function HudText.upper(text: string): string
 	return string.upper(text)
 end
 
-local function set(inst: Instance, props: { [string]: any }, tween: TweenInfo?)
+-- props tweened over `tween` when given, else `apply` (which writes the same values at once)
+local function set(inst: Instance, props: { [string]: any }, tween: TweenInfo?, apply: () -> ())
 	if tween ~= nil then
 		TweenService:Create(inst, tween, props):Play()
 	else
-		for k, v in props do
-			(inst :: any)[k] = v
-		end
+		apply()
+	end
+end
+
+-- Roblox's three text classes share Text, TextColor3 and TextTransparency but no type that can write them, so the
+-- writes below go per class; anything else is an error naming the instance
+local function notText(inst: Instance): never
+	error("HudText: " .. inst:GetFullName() .. " is not a TextLabel, TextButton or TextBox")
+end
+
+local function textOf(inst: Instance): string
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+		return inst.Text
+	end
+	return notText(inst)
+end
+
+local function writeText(inst: Instance, text: string)
+	if inst:IsA("TextLabel") then
+		local label: TextLabel = inst
+		label.Text = text
+	elseif inst:IsA("TextButton") then
+		local button: TextButton = inst
+		button.Text = text
+	elseif inst:IsA("TextBox") then
+		local box: TextBox = inst
+		box.Text = text
+	else
+		notText(inst)
+	end
+end
+
+-- its TextTransparency, and its TextColor3 when `colour` is given
+local function writeLook(inst: Instance, colour: Color3?, alpha: number)
+	if inst:IsA("TextLabel") then
+		local label: TextLabel = inst
+		label.TextColor3 = if colour ~= nil then colour else label.TextColor3
+		label.TextTransparency = alpha
+	elseif inst:IsA("TextButton") then
+		local button: TextButton = inst
+		button.TextColor3 = if colour ~= nil then colour else button.TextColor3
+		button.TextTransparency = alpha
+	elseif inst:IsA("TextBox") then
+		local box: TextBox = inst
+		box.TextColor3 = if colour ~= nil then colour else box.TextColor3
+		box.TextTransparency = alpha
+	else
+		notText(inst)
 	end
 end
 
 function HudText.text(inst: Instance, text: string)
 	local shown = if inst:GetAttribute(KEEP) ~= nil then text else HudText.upper(text)
-	if (inst :: any).Text ~= shown then
-		(inst :: any).Text = shown
+	if textOf(inst) ~= shown then
+		writeText(inst, shown)
 	end
 end
 
 function HudText.role(inst: Instance, role: string, tween: TweenInfo?)
 	local colour, alpha = roleOf(role)
 	inst:SetAttribute(ROLE, role)
-	set(inst, { TextColor3 = colour, TextTransparency = alpha }, tween)
+	set(inst, { TextColor3 = colour, TextTransparency = alpha }, tween, function()
+		writeLook(inst, colour, alpha)
+	end)
 end
 
 function HudText.show(inst: Instance, shown: boolean, tween: TweenInfo?)
@@ -178,7 +245,10 @@ function HudText.show(inst: Instance, shown: boolean, tween: TweenInfo?)
 		role = DEFAULT_ROLE
 	end
 	local _, alpha = roleOf(role :: string)
-	set(inst, { TextTransparency = if shown then alpha else 1 }, tween)
+	local target = if shown then alpha else 1
+	set(inst, { TextTransparency = target }, tween, function()
+		writeLook(inst, nil, target)
+	end)
 end
 
 function HudText.placeholder(box: TextBox, text: string)
@@ -243,7 +313,11 @@ end
 
 function HudText.ringRole(ring: UIStroke, role: string, tween: TweenInfo?)
 	assert(RING_ROLES[role], "HudText: no ring role " .. tostring(role))
-	set(ring, { Color = kit("Ring" .. role), Transparency = kit("Ring" .. role .. "Transparency") }, tween)
+	local colour: Color3, alpha: number = kit("Ring" .. role), kit("Ring" .. role .. "Transparency")
+	set(ring, { Color = colour, Transparency = alpha }, tween, function()
+		ring.Color = colour
+		ring.Transparency = alpha
+	end)
 end
 
 function HudText.ring(parent: Instance, role: string): UIStroke

@@ -6,10 +6,10 @@
 -- (with a stand-in Traffic model for the street script's clone) and SkyGardenSound.build on a stand-in garden, and
 -- checks their zones, wires and tags.
 -- Run from the repo root:
---     luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat studio/context/District.luau)"
+--     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau
 -- and with the sound:
---     luau studio/context/tests/district.luau -a "$(cat studio/build/Kit.luau)" "$(cat studio/context/District.luau)" \
---         "$(cat studio/context/DistrictSound.luau)" "$(cat studio/context/SkyGardenSound.luau)"
+--     python3 studio/gates/luau_bundle.py studio/context/tests/district.luau kit studio/context/District.luau \
+--         studio/context/DistrictSound.luau studio/context/SkyGardenSound.luau
 -- Prints the counts per family and model kind, then "ALL PASS" or the failures; errors on a failure.
 local kitSrc, districtSrc, soundSrc, gardenSoundSrc = ...
 assert(kitSrc and districtSrc, "pass Kit.luau and District.luau source as arguments (see the header)")

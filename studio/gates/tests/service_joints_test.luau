@@ -6,8 +6,8 @@
 -- together with the members of the same finish that Service builds beside it (the ticket rail, the hooks, the rods).
 -- No Roblox runtime: Plan.luau, Kit.luau and Service.luau are passed in as source text and loaded in a shim
 -- environment (as studio/gates/tests/joints_test.luau). Run from the repo root:
---   luau studio/gates/tests/service_joints_test.luau -a "$(cat studio/build/Plan.luau)" \
---     "$(cat studio/build/Kit.luau)" "$(cat studio/build/Build/Service.luau)"
+--   python3 studio/gates/luau_bundle.py studio/gates/tests/service_joints_test.luau studio/build/Plan.luau \
+--     kit studio/build/Build/Service.luau
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, serviceSrc = ...
 assert(planSrc and kitSrc and serviceSrc, "pass Plan.luau, Kit.luau and Service.luau source as arguments (see the header)")

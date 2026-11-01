@@ -1,15 +1,11 @@
 #!/bin/sh
-# Runs the celebrity visits' offline tests. Run from the repo root:
-#     sh studio/services/ServerScriptService/DalbitCeleb/tests/run.sh
-# data.luau loads the stubbed Kit copy studio/npc/tests/kit.sh makes (and kit.sh runs the house's Kit checks with it,
-# so Kit.Celeb's section is checked against the rest of Kit first); then the rules, the data, the runtime, the chef's
-# kitchen visit, the photocards' and the card in the hand's tests.
+# Runs the celebrity visits' offline tests one after another: the rules, the data, the runtime, the chef's kitchen
+# visit, the photocards' and the card in the hand's tests. Each test's header names its own command, which the suite
+# runner runs (not this script); every test but rules.luau loads its own Kit in memory (studio/npc/tests/kitload.luau).
+# Run from the repo root.
 set -e
 dir=studio/services/ServerScriptService/DalbitCeleb/tests
-sh studio/npc/tests/kit.sh
 luau "$dir/rules.luau"
-luau "$dir/data.luau"
-luau "$dir/runtime.luau"
-luau "$dir/chef.luau"
-luau "$dir/card.luau"
-luau "$dir/held.luau"
+for t in data runtime chef card held; do
+	python3 studio/gates/luau_bundle.py "$dir/$t.luau" kit studio/npc/tests/kit.luau
+done

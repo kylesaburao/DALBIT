@@ -33,7 +33,21 @@ writing its command in its header. It prints `PASS <name> (<last line>)` or
 and exits nonzero on a failure. `--list` names the suites; `--only` and
 `--skip` pick them by name or part of it. A suite that fails on main for a
 reason outside the task goes in the script's `KNOWN` table with the reason
-(printed `KNOWN`, not failing the run) until its fix lands.
+(printed `KNOWN`, not failing the run) until its fix lands. Suites run in
+parallel on one machine-wide pool of thread slots, `/private/tmp/moonlight-full-suite.lock`
+(`studio/gates/machine_lock.py`): CPU cores minus 2 slots ("What I intended was
+MAX_CPU_CORES - 2 parallel "threads" could be happening at the same time", the user,
+2026-11-01), shared by every worktree and taken with `fcntl.flock`, so a killed run frees
+its slots. One slot is one running heavy process: each suite process (full and `--only`
+runs alike), the code-quality gate's one-shot sourcemap and each of its luau-lsp
+processes. Every suite builds its own Kit, Plan and temp files (its own `mktemp -d`, never
+a shared generated copy), so all suites run in parallel and none depends on another; the
+`PASS`/`FAIL` lines print in suite order. When no slot is free a run prints
+`waiting for lock <path> (<free> of <size> slots free; held by <holders>)` once, each
+holder named as `pid <pid> in <worktree> since <start> (<n> slots)`, then `lock taken`.
+The gate run as a suite counts the slot its parent holds for it as its first worker
+(`MOONLIGHT_LOCK_HELD`), so it always progresses. `--self-test-lock` checks the pool
+(holders, waiters, a killed holder) on a small temporary pool in seconds.
 
 ## Code quality: `studio/gates/tests/code_quality_test.py`
 

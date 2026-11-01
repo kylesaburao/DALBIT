@@ -1,13 +1,21 @@
 -- Offline tests for the staff tools' rules (the pure module studio/sky/StaffRules.luau: the MUSIC, CROWD, BANNER and
--- EVENT requests and /music's words) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
+-- EVENT requests, /music's words, the VISIT press's answer and the LIGHTS request against the club's ClubLightsNames;
+-- the VISIT row's looks, studio/sky/client/VisitRow.luau; the LIGHTS row's lit chip, studio/sky/client/LightsRow.luau) and the values Kit publishes for them (Kit.Sound.Staff, Party, PartyShare and
 -- Rotation, with ECLIPSE's mix drawn by studio/sound/Shuffle.luau; Kit.Atmosphere.Event, Banner and the Panel's tool
--- entries). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- entries; SkyNames' SkySync attributes, requests and commands against Kit's). Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/lifts/tests/hud.luau's). Run from the repo root:
---     luau studio/sky/tests/staff.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     python3 studio/gates/luau_bundle.py studio/sky/tests/staff.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The rules' tests use
 -- their own zones, verbs and lists (Kit's shape, not its tracks), so they don't move when the playlists change.
 local StaffRules = require("../StaffRules")
 local CrowdRow = require("../client/CrowdRow")
+local VisitRow = require("../client/VisitRow")
+local CelebRules = require("../../services/ServerScriptService/DalbitCeleb/CelebRules")
+local SkyNames = require("../client/SkyNames")
+local DroneConfig = require("../client/DroneConfig")
+local LightsRow = require("../client/LightsRow")
+local ClubLightsNames = require("../../club/client/ClubLightsNames")
+local WeatherConfig = require("../client/WeatherConfig")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -439,6 +447,132 @@ test("Kit: the VISIT row's chips (RANDOM, then each named act) and where the act
 	eq(P.VisitName, C.State.name, "its Configuration")
 	eq(P.VisitAttribute, C.State.visiting, "its attribute")
 	eq(Kit.Atmosphere.Staff.commands.visit, "/visit", "the chat command")
+end)
+
+test("a VISIT press's answer: \"\" for a press taken, Kit's reason for a refusal, nil for a reason without text", function()
+	local REASON, texts = CelebRules.REASON, Kit.Celeb.ReasonText
+	eq(StaffRules.visitAnswer(true, REASON.Started, texts), "", "a visit started")
+	eq(StaffRules.visitAnswer(true, REASON.SentHome, texts), "", "the one in sent home")
+	eq(StaffRules.visitAnswer(false, REASON.Full, texts), texts.Full, "every visit slot in use")
+	eq(StaffRules.visitAnswer(false, REASON.Unknown, texts), texts.Unknown, "no such guest")
+	eq(StaffRules.visitAnswer(false, REASON.Full, {}), nil, "a refusal with no text")
+	-- every reason the runtime gives has Kit's word, upper case, one line, no middle dot, and the Panel names where
+	-- the visits waiting for a table are kept
+	for key, reason in REASON do
+		local text = texts[reason]
+		eq(type(text), "string", "Kit.Celeb.ReasonText." .. key)
+		eq(text, string.upper(text), key .. " upper case")
+		eq(string.find(text, "\n", 1, true), nil, key .. " one line")
+		eq(string.find(text, "\u{00B7}", 1, true), nil, key .. " no middle dot")
+	end
+	eq(Kit.Atmosphere.Panel.WaitingAttribute, Kit.Celeb.State.waiting, "the Panel's WaitingAttribute")
+	eq(SkyNames.Request.VisitAnswer, "VisitAnswer", "the answer's verb")
+end)
+
+test("the VISIT row's looks: waiting for a table, else in, else at rest; RANDOM waits for a VIP", function()
+	local keys = { "RANDOM", "UNBROKEN", "han_seoah", "oda_ryu" }
+	local LOOK = VisitRow.LOOK
+	eq(#VisitRow.keys(nil), 0, "no attribute yet")
+	eq(#VisitRow.keys(""), 0, "nothing waiting")
+	local two = VisitRow.keys("han_seoah,RANDOM")
+	eq(#two, 2, "two keys")
+	eq(two[1], "han_seoah", "in order")
+	eq(two[2], "RANDOM", "RANDOM for a VIP")
+	local looks = VisitRow.state(keys, "han_seoah,oda_ryu", "han_seoah,RANDOM")
+	eq(looks.han_seoah, LOOK.Waiting, "a star in and waiting for a table shows waiting")
+	eq(looks.oda_ryu, LOOK.Lit, "a star seated is lit")
+	eq(looks.RANDOM, LOOK.Waiting, "a VIP waiting marks RANDOM")
+	eq(looks.UNBROKEN, LOOK.Rest, "an act not in rests")
+	local none = VisitRow.state(keys, nil, nil)
+	for _, key in keys do
+		eq(none[key], LOOK.Rest, key .. " before the state is here")
+	end
+	eq(VisitRow.state(keys, "nobody", "nobody").nobody, nil, "a key that is no chip has no look")
+end)
+
+test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat commands as Kit does", function()
+	local A = Kit.Atmosphere
+	local EN = A.EventNights
+	-- every attribute the server writes on SkySync, and nothing else but the Rain Configuration's two
+	for name in A.Attributes do
+		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
+	end
+	for key, name in SkyNames.Attr do
+		-- or a config's own: the drone show's (DroneConfig.Attributes: DronesStart, DronesEnd and its Drones
+		-- Configuration's) or the weather's (WeatherConfig.Attributes), each in only one of Kit and the configs
+		local drone = (DroneConfig.Attributes :: any)[name] ~= nil
+		local weather = (WeatherConfig.Attributes :: any)[name] ~= nil
+		local own = drone or weather
+		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil or own, true, "Attr." .. key .. " on SkySync or Rain")
+		eq(own and A.Attributes[name] ~= nil, false, "Attr." .. key .. " not in both Kit and a config")
+		eq(drone and weather, false, "Attr." .. key .. " not in both DroneConfig and WeatherConfig")
+	end
+	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
+	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
+	eq(SkyNames.Attr.EventLocked, EN.LockAttribute, "EventNights.LockAttribute")
+	eq(type(A.Rain.inS), "number", "Rain.inS")
+	eq(type(A.Rain.outS), "number", "Rain.outS")
+	-- the locked requests are requests; each chat command has its request, and each of Kit's commands one
+	for _, name in EN.Locks do
+		eq((SkyNames.Request :: any)[name], name, "Request." .. name)
+	end
+	for key in A.Staff.commands do
+		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
+	end
+	for key, request in SkyNames.Command do
+		-- the drone show's or the LIGHTS row's own alias
+		local own = (DroneConfig.Commands :: any)[key] ~= nil or (LightsRow.Commands :: any)[key] ~= nil
+		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or a sky config")
+		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
+	end
+end)
+
+test("a LIGHTS request: one of the club's kinds as the panel sends it, /lights in any case; never locked", function()
+	local kinds = ClubLightsNames.KINDS
+	for _, kind in kinds do
+		eq(StaffRules.cue(kinds, kind), kind, "the chip's kind " .. kind)
+		eq(StaffRules.word(kinds, "  " .. string.upper(kind) .. " extra"), kind, "/lights " .. kind .. " in upper case")
+		eq(type(ClubLightsNames.Label[kind]), "string", "a chip label for " .. kind)
+	end
+	eq(StaffRules.cue(kinds, "blackout"), nil, "the request's kind is exact")
+	eq(StaffRules.cue(kinds, "Disco"), nil, "an unknown kind")
+	eq(StaffRules.cue(kinds, 3), nil, "not a string")
+	eq(StaffRules.word(kinds, ""), nil, "/lights alone asks for nothing")
+	eq(SkyNames.Command.lights, SkyNames.Request.Lights, "/lights makes the Lights request")
+	eq(type(LightsRow.Commands.lights), "string", "/lights' alias")
+	for _, name in Kit.Atmosphere.EventNights.Locks do
+		eq(name ~= SkyNames.Request.Lights, true, "Lights is not locked on event nights")
+	end
+end)
+
+test("the LIGHTS row's lit chip: the cue while it runs, with its time left; else AUTO", function()
+	local auto = ClubLightsNames.Kind.Auto
+	local strobe = ClubLightsNames.Kind.Strobe
+	local lit, left = LightsRow.lit(strobe, 14, 10, auto)
+	eq(lit, strobe, "a running cue is lit")
+	eq(left, 4, "its seconds left")
+	lit, left = LightsRow.lit(strobe, 10, 10, auto)
+	eq(lit, auto, "a cue at its Until is over")
+	eq(left, nil, "nothing left")
+	eq((LightsRow.lit(nil, nil, 10, auto)), auto, "no cue: AUTO")
+	eq((LightsRow.lit(strobe, nil, 10, auto)), auto, "a kind without an Until: AUTO")
+	eq((LightsRow.lit(7, 14, 10, auto)), auto, "a kind that isn't a string: AUTO")
+end)
+
+test("Kit: the weather's storm cue, misty dawn keys and staff command fit Kit's sky", function()
+	local A = Kit.Atmosphere
+	local cue = WeatherConfig.Storm.cue
+	for _, c in A.Rain.Cues do
+		eq(c ~= cue, true, "the storm cue is not one of Kit's rain cues")
+	end
+	eq(A.Staff.commands.rain ~= nil, true, "/rain carries the storm cue")
+	eq(A.Keys[WeatherConfig.Mist.riseFrom] ~= nil, true, "Mist.riseFrom a key")
+	eq(A.Keys[WeatherConfig.Mist.fullAt] ~= nil, true, "Mist.fullAt a key")
+	local starts = false
+	for _, seg in A.Segments do
+		starts = starts or seg.from == WeatherConfig.Mist.fullAt
+	end
+	eq(starts, true, "Mist.fullAt starts a segment (the morning)")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

@@ -3,10 +3,10 @@
 -- words, the meal's id and its rule, a tablet place's record, what a delivered tray lays), Tables' registry with plain
 -- stand-ins (seat lookup, sizes, a key taken twice, the tablet places beside the grills), Setting's hide and restore
 -- bookkeeping and the flair store, FoodBus' gift (refused without a rule, the payload it sends), moving a place (brief
--- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), and Kit.Food.Table
--- against the vocabularies it maps between. Kit and Plan are passed in as source text and loaded in a shim environment (as
+-- 22 item 38: shared, personal, ticketMove, footprintOf, Grill.adopt's fit and overflow), Kit.Food.Table against the
+-- vocabularies it maps between, and Kit.Food.Menu.Notice's words for every reason the toast tells. Kit and Plan are passed in as source text and loaded in a shim environment (as
 -- tests/../../../ReplicatedStorage/DalbitFood/tests/menu.luau does). Run from the repo root:
---     luau studio/services/ServerScriptService/DalbitFood/tests/food.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/food.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The expectations are
 -- worked out by hand from the stand-ins, not computed by the code under test.
 local FoodRules = require("../FoodRules")
@@ -14,6 +14,8 @@ local Grill = require("../../../ReplicatedStorage/DalbitFood/Grill")
 local Tables = require("../Tables")
 local Setting = require("../Setting")
 local MenuData = require("../../../ReplicatedStorage/DalbitFood/MenuData")
+local MenuRules = require("../MenuRules")
+local FoodNotice = require("../FoodNotice")
 local FoodBus = require("../../../../npc/FoodBus")
 local KitchenModule = require("../../../../npc/Kitchen")
 
@@ -1036,6 +1038,23 @@ test("Kit: PersonalClasses are kitchen classes, and Owner is an entry attribute"
 		truthy(Kit.Food.Kitchen.Classes[class], class .. " is no kitchen class")
 	end
 	eq(Kit.Food.Detail.Attr.Owner, "Owner")
+end)
+
+-- the reasons that never reach the player's toast (MenuServer's onRefused): the menu's own checks of its item list
+-- (MenuData's BadItem, DuplicateKey, BadTabs), the published orders' check (BadOrders) and the gift's refusals, which go
+-- back on GiftResult for the panel's GiftWord<Reason> (NotAGift, NoRule)
+local NOT_TOLD = { BadItem = true, DuplicateKey = true, BadTabs = true, BadOrders = true, NotAGift = true, NoRule = true }
+test("Kit: Menu.Notice has words for every reason an order, a check or a move can tell the player", function()
+	local words = Kit.Food.Menu.Notice
+	truthy(words[FoodNotice.FALLBACK], "the fallback " .. FoodNotice.FALLBACK .. " has words")
+	for _, reasons in { MenuData.Reason, MenuRules.Reason, FoodNotice.REASON } do
+		for _, reason in reasons do
+			if NOT_TOLD[reason] == nil then
+				eq(type(words[reason]), "string", reason .. "'s words")
+				eq(string.upper(words[reason]), words[reason], reason .. "'s words in upper case")
+			end
+		end
+	end
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))

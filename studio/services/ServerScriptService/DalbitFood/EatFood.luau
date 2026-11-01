@@ -73,7 +73,7 @@ export type Spot = {
 	capacity: number,
 }
 -- FoodBus' side the acts use (C6)
-export type Bus = { postJob: ((kind: string, key: string, spotId: string?) -> string?)? }
+export type Bus = { postJob: ((kind: string, key: string, spotId: string?) -> number?)? }
 -- FoodBus.JobDone's payload
 export type Job = { kind: string, key: string, spot: string?, id: string? }
 export type Deps = {

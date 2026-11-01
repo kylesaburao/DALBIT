@@ -23,8 +23,11 @@
 --                                        -- (handle.leaving(), where the house has brought the visit in)
 --   CelebRules.ACTION                    -- press's actions: Start, Home and Full
 --   CelebRules.press(chip, active, cfg, rng) -- a STAFF VISIT chip pressed (70): { action = ACTION.Home, party } when
---                                        -- its act is in (a second press sends it home), { action = ACTION.Start, who }
---                                        -- when it may come in, { action = ACTION.Full } at the overlap cap
+--                                        -- its act is in and not sent home (a second press sends it home),
+--                                        -- { action = ACTION.Start, who } when it may come in (a visit of that act
+--                                        -- already sent home, still on its way out, doesn't stop it; RANDOM's draw
+--                                        -- skips only the acts in and not sent home), { action = ACTION.Full } at the
+--                                        -- overlap cap
 --   CelebRules.REASON                    -- the STAFF panel's answers (Kit.Celeb.ReasonText's keys): Started, SentHome,
 --                                        -- Full, Unknown (a key no chip has) and Waiting (a visit waiting for a table)
 --   CelebRules.party(who, cfg, rng)      -- the party (48, 49, 69, 71): { stars, vips, entourage (roles), lobby
@@ -238,7 +241,7 @@ function CelebRules.press(chip, active: { any }, cfg, rng)
 	local act = chip.star or chip.group
 	if act then
 		for _, p in active do
-			if p.act == act then
+			if p.act == act and p.home ~= true then
 				return { action = ACTION.Home, party = p }
 			end
 		end
@@ -251,7 +254,9 @@ function CelebRules.press(chip, active: { any }, cfg, rng)
 	end
 	local busy = {}
 	for _, p in active do
-		busy[p.act] = true
+		if p.home ~= true then
+			busy[p.act] = true
+		end
 	end
 	return { action = ACTION.Start, who = CelebRules.draw(cfg, rng, busy) }
 end
@@ -291,8 +296,13 @@ function CelebRules.party(who, cfg, rng)
 	local counts = if group and who.whole then group.entourage else cfg.Entourage
 	local entourage = roles(order, counts, rng)
 	local lobby = roles(sortedKeys(cfg.Lobby), cfg.Lobby, rng)
-	return { stars = table.clone(who.stars), vips = 0, entourage = entourage, lobby = lobby,
-		size = #who.stars + #entourage }
+	return {
+		stars = table.clone(who.stars),
+		vips = 0,
+		entourage = entourage,
+		lobby = lobby,
+		size = #who.stars + #entourage,
+	}
 end
 
 function CelebRules.route(who, cfg, rng)
@@ -315,8 +325,14 @@ function CelebRules.route(who, cfg, rng)
 	return { itinerary = string.split(Machine.pick(pool, rng), ">"), zones = cfg.StarZones }
 end
 
-function CelebRules.formation(centre: { number }, heading: { number }, stars: number, guards: number, followers: number,
-	cfg)
+function CelebRules.formation(
+	centre: { number },
+	heading: { number },
+	stars: number,
+	guards: number,
+	followers: number,
+	cfg
+)
 	local d = cfg.Diamond
 	local slots = d.slots[guards]
 	assert(guards == 0 or slots, "CelebRules.formation: no diamond for " .. guards .. " guards")
@@ -343,8 +359,8 @@ function CelebRules.formation(centre: { number }, heading: { number }, stars: nu
 	end
 	-- the followers: rows behind the back point, a gap further back
 	local behind = depth + d.reach + d.gap
-	local followPts = HouseRules.spread({ centre[1] - hx * behind, centre[2] - hy * behind }, back, followers, d.gap,
-		d.row)
+	local followPts =
+		HouseRules.spread({ centre[1] - hx * behind, centre[2] - hy * behind }, back, followers, d.gap, d.row)
 	return { stars = starPts, guards = guardPts, followers = followPts }
 end
 

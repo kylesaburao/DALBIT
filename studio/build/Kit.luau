@@ -5156,34 +5156,6 @@ function Kit.chunk(name)
 	end
 end
 
--- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
--- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
--- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
--- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
--- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
-function Kit.tabletPlace(part, cf, place, key, name, tablet)
-	local TP = Kit.Food.Table
-	local a = Instance.new("Attachment")
-	a.Name = TP.TabletPlaceName
-	a.CFrame = part.CFrame:ToObjectSpace(cf)
-	a:SetAttribute(TP.TabletPlaceAttribute, place)
-	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
-	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
-	if tablet == false then
-		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
-	end
-	a:AddTag(TP.TabletPlaceTag)
-	local list = Instance.new("Folder")
-	list.Name = Kit.Grills.SeatList
-	list.Parent = a
-	local ref = Instance.new("ObjectValue")
-	ref.Name = TP.TabletPlaceSeats
-	ref.Value = list
-	ref.Parent = a
-	a.Parent = part
-	return a, list
-end
-
 -- Names Seat `seat` in a tablet place's seat Folder (Kit.tabletPlace) as an ObjectValue called `name`.
 function Kit.tabletSeat(list, seat, name)
 	local ref = Instance.new("ObjectValue")
@@ -5398,9 +5370,9 @@ Kit.ClubLife = {
 	StartDancing = 2 / 3,       -- the share dancing at start (the user: about two thirds)
 	StartMin = 10,              -- seconds left at least at start, so nobody leaves at once
 	SpotSpacing = 4,            -- the grid between pit spots: a body width (about 2) plus elbow room
-	SpotInset = 2,              -- pit spots keep this far in from the pit floor's edge
 	SpotReach = 1.5,            -- arrived at a spot within this
-	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on 4-stud voxels
+	AgentRadius = 2,            -- the path agent (at most 5, G1): fits the VIP ledge's 6-wide gap on VoxelSize voxels
+	VoxelSize = 4,              -- studs per navmesh voxel: the grid PathfindingService builds its walkable area on
 	AgentHeight = Plan.AVATAR_H, -- the path agent's height, and NpcWalk's clearance and sight heights: a standing body
 	WalkSpeed = 8,              -- a stroll, slower than a player
 	MovingSpeed = 0.5,          -- above this speed the walk plays
@@ -5596,6 +5568,9 @@ Kit.ClubLife = {
 -- dims its ring to the Disabled text role's transparency, as its label
 Kit.displaySpacing(Kit.ClubLife.Client)
 Kit.ClubLife.Client.DisabledTransparency = Kit.Display.TextDisabledTransparency
+-- pit spots keep this far in from the pit floor's edge: the path agent's radius plus a voxel, so an edge spot stays on
+-- the walkable area the navmesh rounds to its voxels (ClubSpots.grid)
+Kit.ClubLife.SpotInset = Kit.ClubLife.AgentRadius + Kit.ClubLife.VoxelSize
 -- the event-only dancers while Event is true: as many again as the club's own, a full floor
 Kit.ClubLife.EventDancers = Kit.ClubLife.Dancers
 -- the moves: Dances is every set's in MoveOrder; Mix.Hype is the hard row without its club share
@@ -6036,8 +6011,11 @@ do
 		for i, m in B.Monitors do
 			B.Clearance[name .. "Monitor" .. i] = toBox(m[1], m[2], x0, y0, x1, y1) - reach
 		end
-		for i, q in Plan.CLUB_HAZE or {} do
-			B.Clearance[name .. "Haze" .. i] = toBox(q[1], q[2], x0, y0, x1, y1) - hazeReach
+		local haze = Plan.CLUB_HAZE
+		if haze ~= nil then
+			for i, q in haze do
+				B.Clearance[name .. "Haze" .. i] = toBox(q[1], q[2], x0, y0, x1, y1) - hazeReach
+			end
 		end
 		-- the step forward from the lane, facing the crowd, sweeps x from the spot to the lane at the spot's y
 		for i, m in B.Monitors do
@@ -6054,9 +6032,12 @@ do
 		end
 	end
 	assert(front, "Kit.ClubLife.B2B: no Plan target club DJ (front)")
-	for i, q in Plan.CLUB_HAZE_FLOOR or {} do
-		B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
-			- Kit.ClubLife.AgentRadius
+	local hazeFloor = Plan.CLUB_HAZE_FLOOR
+	if hazeFloor ~= nil then
+		for i, q in hazeFloor do
+			B.Clearance["haze" .. i] = math.sqrt((front[1] - q[1]) ^ 2 + (B.GapY - q[2]) ^ 2) - hazeReach
+				- Kit.ClubLife.AgentRadius
+		end
 	end
 	for side, gap in B.Clearance do
 		assert(gap >= 0, "Kit.ClubLife.B2B: a DJ's body overlaps the booth's " .. side .. " by " .. -gap)
@@ -7754,7 +7735,6 @@ LH.VITRINE_LINING = Kit.Detail.PANELLING_D -- the black lining against the cladd
 LH.VITRINE_PER_LEVEL = 2                 -- items side by side on a level, along the case's length: two fit its 2.5
                                          -- studs, three would stand closer than an item is wide
 
-
 -- a spot's centre over the hall's floor: its carrier's top against the ceiling slats' underside
 LH.MOUNT_Z = Plan.LOBBY_H - LH.CEIL_D - Kit.Detail.CARRIER_T / 2
 -- the downlight disc round each spot's carrier, flush under the ceiling slats: the house's hidden downlight's size
@@ -9269,6 +9249,10 @@ Kit.Npc.ArriveEntryWait = 5
 -- an arriving party not out of the lift by now (a lift call, its guests' entry, the doors' settle and a walk, each at
 -- its longest) is failed and removed, so none waits in Arrive for ever (seconds)
 Kit.Npc.ArriveLimit = Kit.Npc.LiftWait + Kit.Npc.ArriveEntryWait + Kit.Lifts.SettleHold + Kit.Npc.WalkPatience
+-- the longest a leaving party gathers in its floor's lift hall before it calls a lift without the guests still on
+-- their way (seconds; LifeLeave, HouseRules.lateGuests): two walks' patience, from a table across the floor and through
+-- a crowd. The guests still walking at it stay where they are and are removed with the party
+Kit.Npc.LeaveGatherLimit = 2 * Kit.Npc.WalkPatience
 -- the food loop's hooks in Life (phase 6b1): a seated guest whose table has no food on it chats where it would eat; a
 -- diner's grill gesture holds this many seconds before the next pick
 Kit.Npc.NoFoodAnim = "Chat"
@@ -9279,6 +9263,9 @@ Kit.Npc.GrillActTime = 3
 Kit.Npc.GrillAnim = { place = "TongsPlace", flip = "TongsFlip", take = "ScissorsCut", burn = { "BurnLaugh", "FanSmoke" } }
 Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
+-- a seated diner's poses between bites (brief 34, b3's SeatPoses; DinerPoses, LifePoses): at an activity pick the
+-- chance (0..1) it falls into a pose instead, and the seconds { min, max } it holds one before the next pick
+Kit.Npc.SeatPose = { Chance = 0.3, Hold = { 8, 16 } }
 Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
 	Unload = "LiftUnload" }
 -- the table's own jobs (6b3 contract C6; Service.TABLE_KINDS, posted through FoodBus.postJob): servers take them at the
@@ -9503,8 +9490,7 @@ Kit.Seats = {
 	Roots = { "Dalbit.Building", "DalbitDistrict", "DalbitContext.SkyGarden" },
 	Name = "SitPrompt",         -- the prompt's name in its seat, and its CollectionService tag (the clients find the
 	                            -- prompts by it: SeatClient)
-	-- the attribute of ReplicatedStorage.DalbitNpcs that SeatPrompts publishes Name in, for SeatClient (brief 28): a
-	-- seated player sees no sit prompt
+	-- unread: SeatPrompts and SeatClient take this attribute's name from NpcNames.Attr.SitPromptName
 	ClientAttribute = "SitPromptName",
 	ActionText = "SIT",
 	HoldDuration = 0,           -- seconds: a press, as the doors' and the lift call's prompts
@@ -9524,9 +9510,7 @@ Kit.Seats = {
 	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
 	-- sooner is ignored)
 	Tick = 0.5,
-	-- the Workspace folders of the NPCs' bodies (Life's house, ClubLife's crowd, the street's walkers): left out, with
-	-- every player's character, when the bench slide looks for room to stand by a seat (NpcWalk.clear), so a body in
-	-- the way does not hide a bench's open end
+	-- unread by the runtime: SeatPrompts' BODY_FOLDERS, with the house's from NpcNames.Inst.DalbitHouse
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
@@ -10356,6 +10340,7 @@ Kit.Food = {
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
 		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		GiftWordTooSoon = "WAIT A MOMENT", -- a gift inside GiftGap of the last (MenuRules.Reason.TooSoon)
 		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
 		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
 		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
@@ -10390,6 +10375,31 @@ Kit.Food = {
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
+		-- the player's toast (the MOON toast, Kit.Profile.Client.Toast) when an order or a check is refused, an order
+		-- can't be delivered, or a move takes their orders along (FoodNotice): the words by reason (MenuRules.Reason,
+		-- MenuData.Reason, FoodNotice.REASON), one for every reason an order or a check can be refused for; a reason with
+		-- none here shows Refused (the gift's, which the panel shows, and the menu's own checks never reach the toast).
+		-- TooSoon, Locked, PlayerFull and TableFull are the panel's own words, set below the Kit.Food table
+		Notice = {
+			Refused = "NOT SENT",
+			NotHere = "ONLY AT YOUR OWN TABLE",
+			WrongPlace = "NOT SERVED HERE",
+			UnknownItem = "NOT ON THE MENU",
+			BadKey = "NOT A TABLE",
+			NotATable = "ORDER NOT READ",
+			BadCount = "NOT A WHOLE COUNT",
+			Empty = "NOTHING IN THE ORDER",
+			TooManyLines = "TOO MANY DIFFERENT ITEMS",
+			TooMany = "TOO MANY IN ONE ORDER",
+			NoKitchen = "KITCHEN CLOSED",
+			NotServed = "NOBODY SERVES HERE NOW",
+			Followed = "YOUR DRINKS FOLLOW YOU",
+			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
+			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+		},
+		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
+		-- toast holds the screen
+		NoticeGap = Kit.Profile.Client.ToastSeconds,
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -10666,6 +10676,14 @@ Kit.Food = {
 		SizzleRef = "Sizzle", -- the table model's ObjectValue naming its sizzle fader (Build.sizzle)
 	},
 }
+-- the toast's words that are the panel's own (Kit.Food.Menu.Notice's header)
+do
+	local menu = Kit.Food.Menu
+	menu.Notice.TooSoon = menu.GiftWordTooSoon
+	menu.Notice.Locked = menu.GiftWordLocked
+	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
+	menu.Notice.TableFull = menu.HeldWordTableFull
+end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
 -- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
@@ -10674,6 +10692,33 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 Kit.Food.Eat.Portions = {
 	Dish = { Banchan = 6, Plate = 6, Side = 6 },
 }
+-- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
+-- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
+-- menu place, its key and its MENU title `name`, tagged, and TabletPlaceTabletAttribute false when `tablet` is false
+-- (no tablet: then `cf` only marks its seats' group); and the Folder (Kit.Grills.SeatList) its ObjectValue
+-- TabletPlaceSeats names, which Kit.tabletSeat fills. Returns the Attachment and the Folder.
+function Kit.tabletPlace(part, cf, place, key, name, tablet)
+	local TP = Kit.Food.Table
+	local a = Instance.new("Attachment")
+	a.Name = TP.TabletPlaceName
+	a.CFrame = part.CFrame:ToObjectSpace(cf)
+	a:SetAttribute(TP.TabletPlaceAttribute, place)
+	a:SetAttribute(TP.TabletPlaceKeyAttribute, key)
+	a:SetAttribute(TP.TabletPlaceTitleAttribute, name)
+	if tablet == false then
+		a:SetAttribute(TP.TabletPlaceTabletAttribute, false)
+	end
+	a:AddTag(TP.TabletPlaceTag)
+	local list = Instance.new("Folder")
+	list.Name = Kit.Grills.SeatList
+	list.Parent = a
+	local ref = Instance.new("ObjectValue")
+	ref.Name = TP.TabletPlaceSeats
+	ref.Value = list
+	ref.Parent = a
+	a.Parent = part
+	return a, list
+end
 -- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK
 -- arm following the mouse over the table (ReplicatedStorage.DalbitFood.HandClient and its pure helpers HandAim,
 -- HandTarget, HandGlow, HandInterp, HandTap, HandIntent), and the server's checks of its acts and aims. Distances in

@@ -667,3 +667,16 @@ freeTables, assign); C8 must stay consistent with it.
 
 Every task's offline tests pass, 6b3-A's and 6b3-E's Play runs and the combined run in "Outcome and acceptance" has passed, 6b3-F's
 MOONLIGHT turn is saved, and the director reports GO to the user for publish.
+
+## The user's call (2026-10-31 night): publish-ready, agent Play runs kept
+
+"MOONLIGHT is an internal game - please get brief 31 to publish ready, then start play test. I will do my own
+playtest." Then: "I meant you should still do playtest. But I need to be able to playtest myself and that involves
+publishing." So the agent Play runs stay: the TestPlace2 run before main, and the combined run once 6b3-F is in. The
+goal is MOONLIGHT ready for the user to publish and play:
+6b3-b2 → one full suite and the gate → TestPlace2 Play run → fixes → main (Rojo syncs the scripts into MOONLIGHT) →
+6b3-F's MOONLIGHT turn (a `moonlight-writer` the director releases) → the combined Play run → the director tells the
+user it's ready to save and publish.
+- **Scope for this publish (the user, 2026-11-01):** "Keep prompts for now": F5 (tap-a-device ordering on every
+  surface, removing the TABLET and seat MENU prompts) is deferred to a follow-up; the prompts stay. "Keep for this
+  publish": Somaek and Makgeolli keep laying the soju bottle and shot glasses; their own looks come later.

@@ -4,54 +4,83 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-10-31 night, before the director's compaction (main at or after f24166a2).
+**Last updated:** 2026-11-01, unattended session started (serves connected, six builders running).
 
-## Live state (2026-10-31 night): read this first
+## Live state (2026-11-01): read this first
 
-- **Builders restarted after the user's accidental stop (2026-10-31 night):** six new `builder` subagents b1 to b6
-  were started after compaction from their files plus the in-flight list below, and each has the others' new ids.
-  b2's Setting.unassign is committed on b2-unassign (worktree 43c2d29d; origin 64c71302), for b2 to reconcile.
-- **Running in the director's session (background, keep alive, never restart a connected serve):** Rojo 34872 main →
-  MOONLIGHT, 34874 TestPlace (checkout `../k-bbq-roblox-testplace` at 5bd48f71), 34873 TestPlace2 (fcfd84dd), 34875
-  TestPlace3 (3437898c), 34876 TestPlace4 (0b415495), 34877 TestPlace5 (54889d73), plus the main auto-pull loop. The
-  user connected all six. Logs: `/private/tmp/claude-501/rojo/<port>.log`. If this session ends, these die and the
-  places lose Rojo: a new director restarts them and asks the user to reconnect.
-- **Builders: six `builder` subagents of this session** (ids for SendMessage; peers know them). Each area's state is
-  in `docs/builders/<name>.md`; `docs/builders/README.md` has the map.
-  - b1 `a56d0f174bfb59178` TestPlace: NPCs, staff, animation, tipsy, celebrities. In flight: Open-table fix on
-    31-b1-tray (goes to b2), 31-b1-celeb (bugs 7 and 8), wobble rebase and merge. Queued: bug 6 (calls b2's
-    Setting.unassign), bug 3 (with b4 for the pit), Life deps retyping, brief 34 (NPC seated poses; generates all
-    nine animations into `studio/anim/out/features34`), its section-4 steps.
-  - b2 `a2e1d33bd80a3294b` TestPlace2 : food, ordering, MOON shop,
-    bars. 6b3-b2 at 6862de3f plus bites2, soju, trayjob and unassign implementers. Next: merge them, b1's tray, main
-    after b3's stage 2, new files to 0, TestPlace2 run, bugs 1, 4 and 5, scripts to main after each owner's OK
-    (b1 FoodBus, b3 settings files, b6 Kit), then its section-4 steps.
-  - b3 `a5e3f78be0de5136f` TestPlace3: player features and sound. Stage 2: sound and emotes merged; settings
-    8ce49772, moon c31524f9 and the any-fix go as one combined sha → the director moves TestPlace3 → Play smoke
-    (incl. client string requires) → main. Then brief 34, then section 4.
-  - b4 `a31c9beb9be690121` TestPlace4: the ECLIPSE club. Wave 2 (server, clientsmall, rig, clublife, dancehud) stacks
-    into one branch → full suite → TestPlace4 Play run → main. Then brief 34, the StaffSpeech wiring, section 4.
-  - b5 `ac451968dafee8359` TestPlace5: lifts, sky, streets, display. Streets any-fix merges alone; then a combined
-    sky+lifts sha → the director moves TestPlace5 → Play run → main. Then brief 34, bug 8's panel reason, section 4.
-  - b6 `ad51bf0f06404b6d6` no test place: building code, gate tools, loose service scripts. In flight: the gate's
-    `:: any` count, C2, C5 (redirected to BuildNames), generator strict headers, the shared Kit loader, the lounger
-    side tables (bug 2, with Plan list spacing). Queued: section-4 step 1 (DalbitShared helpers, BuildNames),
-    rave.sh throughput, brief 34's LED surfaces, the remaining chunks. Building-code changes ride the integration
-    branch b6-cq to one MOONLIGHT turn at the end (a `moonlight-writer`, released by the director).
-- **Other sessions:** d2 (bug triage, then feature design: both done, stopped) and d3 (architecture proposal: done,
-  stopped). Reach a session with SendMessage to its name; the director's session name was k-bbq-roblox-51.
-- **Decided today (the user), all recorded:** subagent pause lifted, cap of five per builder (shared with a
-  replacement during a handover); builder handover trial at 400k `subagent_tokens` (likely a running total, not the
-  context); luau-lsp gate with Roblox types (CLAUDE.md); the `:: any` ban and its gate count; joints_test guard
-  narrowed to Kit.Detail and Kit.Joint; brief 33 (architecture) approved, its pattern guide in `docs/ops/rules.md`;
-  brief 34 (area features from d2's notes); the nine bugs ruled (`docs/reviews/bug-triage-2026-10-31.md`).
-- **Process rules added today (docs/BUILDER.md):** report to `main` whoever woke you; arm a self-wake (end or FAIL
-  lines only) before handing back with helpers running; unique b<n>- log names; targeted suites while working and
-  one full run before merge; Play on the test place before main for runtime restructures. Implementer hand-backs
-  often reach the director: relay them to the owning builder.
-- **For the user:** save MOONLIGHT when convenient (script syncs: chat bubbles, cleanup merges). Uploads: the nine
-  brief 34 animations go into USER_REQUIRED_ACTIONS as b1 merges each.
-- **Open:** D1 (one beat grid for the club, a later club brief).
+- **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
+  are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
+- **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
+  `../k-bbq-roblox-testplace` at 57706425 (b1 skyswitch, moved this session), 34873 TestPlace2 b2356a66 (6b3-b2 with Play fixes, moved this session), 34875 TestPlace3 d230a5ee (b6-kit5 rework, Play 6/6; back with b3; it may only move FORWARD to a commit that keeps both KitPalette paths, i.e. main after b6's turn), 34876 TestPlace4
+  4a08ea40 (b4-staffspeech, moved this session), 34877 TestPlace5 d845644a (b5-s5, moved this session); plus the main auto-pull. Each test checkout serves its untracked
+  `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
+- **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
+  `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
+- **Close-out (the user, 2026-11-01: "Stop with Brief 31 done and MOONLIGHT in publishable state. Get all other
+  work in-flight done as well, naturaly with no early exit or speed up."):** every builder finishes its in-flight
+  items normally and starts nothing new (`closeout.txt` rules, copied here): MOONLIGHT order b2's 6b3-F turn, then
+  b6's turn (b6-cq, plus kit5 and clubrig only if Play-checked), then one combined Play run, then the user is told
+  it's ready to publish. Each builder updates its file and sends "FINAL <name>".
+- **No step 7 or 8 this session (the user, 2026-11-01: "Do not start the step 7 or step 8 architecture work in
+  this session").** The approval stands for later. b5's two started branches are unmerged: uncommitted files in worktrees
+  `k-bbq-roblox-b5-s7-sky` (SkyRain) and `k-bbq-roblox-b5-s8-lifts` (LiftButtons, LiftCalls); nothing on main.
+- **Held for the user:** none.
+- **b5's architecture steps 7 and 8 approved (the user, 2026-11-01: "Step 7 and Step 8 approved."):** SkyDerive and
+  SkyRain (b6 moves NightGlow), and the Lifts split (LiftState, LiftCalls, LiftTickets; LiftBuild.light to
+  LiftButtons). Add files only; no renames or deletes. Sent to b5.
+- **Machine lock becomes a thread pool (the user, 2026-11-01: "What I intended was MAX_CPU_CORES - 2 parallel
+  "threads" could be happening at the same time, instead of an insane 1 thread at a given time"; it corrects their
+  earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
+  (16 here); each heavy process (luau-lsp worker, suite subprocess) takes one; full runs run suites in parallel; gates
+  share the pool instead of queuing.
+- **Kit test fix (the user, 2026-11-01: "Get this kit design constraint fixed. This machine lock has been causing
+  more problems than its solving, making the work 100x slower"):** offline tests shared one generated stubbed Kit at
+  `studio/npc/tests/.kitcheck/`, which forced 14 suites onto a serial chain. Contract: every test takes its own Kit
+  from `studio/gates/kit_source.py` (or its own temp dir); nothing reads or writes `.kitcheck`; no deletes. Owners:
+  b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
+  removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
+  four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
+  copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain is on main (5615998e): no serial chain, every suite in parallel; full suite 134/0 in 235 s.
+- **b3: FINAL.** On main: b3-debt (1bd3df13), throwtypes, the kit fix and kit_arg over kitload, b3-skyclock (sky clock
+  and owner names; Play 5/5 on TestPlace5). b3.md at aa8c3b42 lists the next steps. Nothing running.
+- **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
+  optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
+  the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.
+- **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
+  playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
+  user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
+- **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
+  Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
+- **b2 (brief 31):** 6b3-b2 on main at c305a18e (hand and IK arm, pick-up at tables, trays, grill clock, tablets,
+  per-table isolation; second TestPlace2 Play run passed; full suite 162/0; mock 5 same). **6b3-F MOONLIGHT turn
+  RELEASED to b2** (F3 shot glasses, +352 parts, Building only; expected diff at 946cac14 checked by the director: 53
+  commits, none missing). Then b6's turn, then the combined Play run, then the publish-ready notification.
+  Deferred: tablets at the Soban and eight grill tables show MENU (no number plate; a build change).
+- **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
+  (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
+  setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
+  rebaseline, the sha to the director → TestPlace2 move → a Play run alongside the full suite → fixes → main → b2's
+  6b3-F MOONLIGHT turn (F3 shot glasses 155f4ce2; expected diff `docs/detail-notes/6b/6b3f-expected-diff.md`) → the combined Play run → tell the user it's
+  ready to save and publish. Scope (the user): F5 deferred, prompts stay; somaek and makgeolli keep the soju look.
+- **Per builder (details in each file):**
+  - b1: wave2 (bug 3 follow-ups, Crowd, NPC seated poses, NpcNames, tipsy types, the party-size fix) at 5d126fb8 with
+    pose fixes; 31-b1-leave dfd098de (visit leave and restart) not merged or played. Open from Play: UnbrokenSuzu Stuck at
+    Greet, Kwame NoPath (stage nil). Next: merge leave, move TestPlace,
+    one Play run, full suite, main. Bug 6 (31-b1-release) and step 2 wait on 6b3-b2 reaching main.
+  - b3: brief 34 and section-4 steps 1, 2, 3, 7 and 8 on main (21e9d27e); idle. Rest of section 4 waits on b2 and b5.
+  - b4: TestPlace4 is at 13c19c35 (wave 2 plus brief 34; suite 108/0, gate pass); its Play run is the next step, then
+    main. Pit NoPath likely the VIP ledge's one gap: if Play confirms, a layout fix; the user said pit
+    dancers may take VIP ledge seats.
+  - b5: lifts/sky/streets on main (83f12362); brief 34 and bug 8's panel on b5-34 a7eda1f6 (gated); next: TestPlace5
+    move, Play, main.
+  - b6: on main: the lock, kit_source, the any-cast count, BuildNames, DalbitShared helpers, the mirror gate fix,
+    luau_bundle.py. b6-cq (city screens, C2, C5, lounger tables) waits for its MOONLIGHT turn after b2's.
+- **Gate headroom (the user, 2026-11-01):** "gate leaves 2 cores free". b6 sets ANALYZE_WORKERS to cores minus 2 as its
+  first item (b6.md). MOONLIGHT is saved (the user, 2026-11-01).
+- **Pit dancers may take VIP ledge seats (the user, 2026-11-01, "yes"),** if b4's Play run confirms the pit NoPath cause (b4.md).
+- **Decided 2026-10-31/11-01 (all recorded):** brief 34 ownership rulings and city screens; bug 1, 3 follow-ups;
+  type-only studio/build edits may land with their code; the machine-wide lock covers the gate's analyze; merge main
+  before a gate run; the DALBIT group's creator name in asset exports.
 
 ## Where things stand
 

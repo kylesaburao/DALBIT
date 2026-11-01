@@ -8,16 +8,19 @@
 -- (SwapGrate, ReplaceWater) gets one tray with its load, which leaves the tray at the set-down.
 --
 --   FoodTray.NAME                       the shared modules it finds under ReplicatedStorage.DalbitFood, the NPC runtime's
---       Service, its welds' name and the grate's
+--       Service, its welds' name, the grate's and the MeatPlate kind (FoodRules.layPieces' piece kind)
 --   FoodTray.new(m, lay, deps?) -> FoodTray   m: { Kit, Tables, FoodModels, TableItems, shared (ReplicatedStorage.
---       DalbitFood), npcs (ServerScriptService.DalbitNpcs) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?,
---       JobKinds? } (default: required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service)
+--       DalbitFood), npcs (ServerScriptService.DalbitNpcs), FoodBus?, root? (where a seat group's holder path starts;
+--       default the DataModel) }; lay: FoodLay's; deps: { TableDetail, Spots, FoodModelKit?, JobKinds? } (default:
+--       required from m.shared by NAME; JobKinds Service.KIND from m.npcs' NAME.Service)
 --   trayFor(ticket) -> { Model }        ticket: Kitchen's ticket record, of which it reads id, key, owner, items
 --       and payload (FoodLay.plan and FoodRules.layPieces read the last four). One or two unparented tray Models
 --       (FoodModels.tray, seeded by the ticket's id), each with PrimaryPart Board (FoodNames.TRAY.Base); every part
 --       unanchored, massless, not colliding, touching or queried, and welded to the board, so Life welds only the board
 --       at the hand. Each piece is a Model on the board carrying Spots.ATTR.Kind, the C1 spot kind it lands on
---       (TrayRules.spotKind), where it has one. Pieces no tray holds (TrayRules' overflow, or a piece with no
+--       (TrayRules.spotKind), where it has one. A piece takes its footprint on the board: a MeatPlate its stone plate's
+--       rectangle (FoodModels.plateSize), any other kind the square round its FoodModels.footprint; it lies as its slot
+--       says (TrayRules' turned: a quarter turn). Pieces no tray holds (TrayRules' overflow, or a piece with no
 --       footprint) ride with the last tray unseen, with a warning; a ticket whose pieces can't be planned gets no tray
 --   trayForJob(kind, key, spotId?) -> { Model }   a table job's tray (C6: SwapGrate, ReplaceWater have no ticket):
 --       one tray as trayFor's (PrimaryPart Board, welded, unanchored, massless), carrying the job's load
@@ -32,20 +35,26 @@
 --       table its pieces laid at the ticket's current key (FoodLay.place: spots, banchan refill on a plan's first, gift
 --       marks and card, Owner) and removed from the tray; at a tablet place the tray emptied only (DalbitBars lays the
 --       order at the seat on Delivered); true. False, with a warning, when the ticket's table is gone (the tray keeps
---       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails
+--       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails.
+--       A key that is neither a grill's nor a tablet place's is an NPC party's seat group (Food.foodSpec's g.key): it is
+--       there while FoodBus.groupFor(key) gives a group with seats or, with no groupFor, while the instance at its
+--       holder path (TrayRules.holderPath) stands; the tray is emptied there and nothing is laid, as Delivered lays
+--       nothing at such a key (TrayRules.TARGET.Table)
 -- A tray's record lasts until its set-down returns true or the tray is destroyed (its Destroying connection).
 -- Values: Kit.Food.Tray, Kit.Food.Models.Tray, Kit.Food.Detail.Attr, Kit.Food.Pour.WaterBottle, Kit.Npc.JobProps.
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local TrayRules = (require(if script then script.Parent.TrayRules else "./TrayRules") :: any) :: typeof(require(
-	"./TrayRules"
-))
+local FoodNames = require("./FoodNames")
+local TrayRules = require("./TrayRules")
 
 local TARGET = TrayRules.TARGET
 
 -- Instances, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only real problems
 type Inst = any
+
+-- the modules found by name in m.shared and m.npcs, typed from their fixed places (a type only, never run)
+type TableDetail = typeof(require(game.ReplicatedStorage.DalbitFood.TableDetail))
+type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type FoodModelKit = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModelKit))
+type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
 export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any? }
 
@@ -70,6 +79,7 @@ FoodTrayModule.NAME = table.freeze({
 	Service = "Service",
 	Weld = "TrayWeld",
 	Grate = "Grate",
+	MeatPlate = "MeatPlate",
 })
 local NAME = FoodTrayModule.NAME
 
@@ -101,6 +111,8 @@ end
 
 -- a fill fraction: a full bottle
 local FULL = 1
+-- a quarter turn in the degrees TableItems.pivot takes: a turned slot's yaw
+local QUARTER_TURN = 90
 
 function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	local Kit, Tables, FoodModels, TableItems = m.Kit, m.Tables, m.FoodModels, m.TableItems
@@ -108,11 +120,11 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	if deps ~= nil then
 		d = deps
 	else
-		local service = if m.npcs ~= nil then require(m.npcs:WaitForChild(NAME.Service)) :: any else nil
+		local service = if m.npcs ~= nil then require(m.npcs:WaitForChild(NAME.Service)) :: Service else nil
 		d = {
-			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: any,
-			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: any,
-			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: any,
+			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: TableDetail,
+			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: Spots,
+			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: FoodModelKit,
 			JobKinds = if service ~= nil then service.KIND else nil,
 		}
 	end
@@ -135,6 +147,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		piece: any,
 		x: number,
 		y: number,
+		yaw: number,
 		top: number,
 		kind: string?,
 		who: string
@@ -145,7 +158,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			return nil
 		end
 		local attrs = table.clone(piece.attrs)
-		attrs[A.Pivot] = TableItems.pivot(x, y, top, 0)
+		attrs[A.Pivot] = TableItems.pivot(x, y, top, yaw)
 		local ok, built = pcall(def.full, nil, attrs)
 		if not ok or typeof(built) ~= "Instance" then
 			say(
@@ -204,7 +217,8 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			table.insert(indices, slot.index)
 			local p = plan.pieces[slot.index]
 			local kind = TrayRules.spotKind(p.attrs[A.FoodKind], Spots.KIND)
-			local piece = buildPiece(model, p, slot.x, slot.y, top, kind, who)
+			local yaw = if slot.turned then QUARTER_TURN else 0
+			local piece = buildPiece(model, p, slot.x, slot.y, yaw, top, kind, who)
 			if piece ~= nil then
 				table.insert(models, piece)
 			end
@@ -214,6 +228,24 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		end
 		keep(model, { plan = plan, indices = indices, models = models })
 		return model
+	end
+
+	-- a planned piece's footprint on the board (TrayRules.Size): a MeatPlate's stone plate, else the square round its
+	-- footprint; a piece with no footprint takes no room on a board (warned): it overflows, laid with the last tray
+	local function sizeOf(piece: any, who: string): TrayRules.Size
+		if piece.kind == NAME.MeatPlate then
+			local ok, l, w = pcall(FoodModels.plateSize, piece.cutKind, piece.count)
+			if ok and type(l) == "number" and type(w) == "number" then
+				return { l = l, w = w }
+			end
+			say("FoodTray: " .. who .. ": no plate size for " .. tostring(piece.cutKind) .. ": " .. tostring(l))
+			return TrayRules.round(math.huge)
+		end
+		local ok, r = pcall(FoodModels.footprint, piece.kind, piece.cutKind, piece.count)
+		if not ok then
+			say("FoodTray: " .. who .. ": " .. tostring(r))
+		end
+		return TrayRules.round(if ok then r else math.huge)
 	end
 
 	local function trayFor(ticket: any): { Inst }
@@ -227,16 +259,11 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			say("FoodTray: " .. who .. ": its pieces were not planned; no tray: " .. tostring(plan))
 			return {}
 		end
-		-- a piece with no footprint takes no room on a board: it overflows, laid with the last tray
-		local radii = {}
+		local sizes = {}
 		for i, piece in plan.pieces do
-			local ok, r = pcall(FoodModels.footprint, piece.kind, piece.cutKind, piece.count)
-			if not ok then
-				say("FoodTray: " .. who .. ": " .. tostring(r))
-			end
-			radii[i] = if ok then r else math.huge
+			sizes[i] = sizeOf(piece, who)
 		end
-		local split = TrayRules.split(radii, board, CFG.Gap, CFG.Trays)
+		local split = TrayRules.split(sizes, board, CFG.Gap, CFG.Trays)
 		if #split.overflow > 0 then
 			say(
 				"FoodTray: "
@@ -289,7 +316,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	): Inst?
 		if load == TrayRules.LOAD.WaterBottle then
 			local piece = { recipe = Kit.Food.Pour.WaterBottle, attrs = { [A.Fill] = FULL } }
-			return buildPiece(parent, piece, 0, 0, top, spotKind, who)
+			return buildPiece(parent, piece, 0, 0, 0, top, spotKind, who)
 		end
 		local grate = buildGrate(parent, kind, top, who)
 		if grate ~= nil then
@@ -345,6 +372,29 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 		return true
 	end
 
+	-- whether an NPC party's seat group with this key stands: by FoodBus.groupFor where Life filled it, else by the
+	-- instance at the key's holder path
+	local function isSeatGroup(key: string): boolean
+		local bus = m.FoodBus
+		local groupFor = if bus ~= nil then bus.groupFor else nil
+		if groupFor ~= nil then
+			local group = groupFor(key)
+			return group ~= nil and #group.seats > 0
+		end
+		local path = TrayRules.holderPath(key)
+		local node: Inst = if m.root ~= nil then m.root else game
+		if #path == 0 then
+			return false
+		end
+		for _, name in path do
+			if node == nil then
+				return false
+			end
+			node = node:FindFirstChild(name)
+		end
+		return node ~= nil
+	end
+
 	local function setDown(ticket: any, tray: Inst): boolean
 		local held = records[tray]
 		if held ~= nil and held.job ~= nil then
@@ -356,7 +406,7 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 			return false
 		end
 		local key = ticket.key
-		local target = TrayRules.target(Tables.grillOf(key) ~= nil, Tables.placeOf(key) ~= nil)
+		local target = TrayRules.target(Tables.grillOf(key) ~= nil, Tables.placeOf(key) ~= nil, isSeatGroup(key))
 		if target == TARGET.Gone then
 			say("FoodTray: " .. who .. ": its table " .. key .. " is gone; the tray stays with its server")
 			return false

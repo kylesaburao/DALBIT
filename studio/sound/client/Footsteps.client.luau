@@ -8,10 +8,14 @@
 -- to that group's Volume and Speed times the sound's own, as first seen; a material in no group keeps the sound's
 -- own. A tagged NPC has no RbxCharacterSounds, so it gets its own Running AudioPlayer from the engine's footstep file
 -- (NpcAsset, NpcVolume, NpcSpeed) on an emitter in its root part (NpcMode, NpcNear, NpcFar), played while it moves
--- faster than NpcMoving over a floor and isn't seated. Nothing it sets replicates. Values: Kit.Sound.Footsteps,
+-- faster than NpcMoving over a floor and isn't seated (NpcMode is read on each NPC sound; a name Roblox has no mode for
+-- warns once and keeps the emitter's default). Nothing it sets replicates. Values: Kit.Sound.Footsteps,
 -- published by the server (Ambience). It reads every Interval seconds (Kit's cadence: FloorMaterial reads Air
 -- in flight, and an NPC's moving needs its speed, so it samples rather than follows events); a published value that
 -- isn't a number stops it with a warning.
+-- In rain (brief 34 item 6; WetSteps): a character on an outdoor floor with no roof over it steps in the wet group
+-- (WetSteps.GROUP, its VOLUME and SPEED, in place of the material's group) over a quiet splash bed that plays while its
+-- footstep plays; the rain starting or stopping changes the group as a new floor does.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitSound.Footsteps. Mirror of
 -- studio/sound/client/Footsteps.client.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -20,7 +24,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the names module's own name: the one name this script needs before it has the names
 local SOUND_NAMES = "SoundNames"
-local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: typeof(require(script.Parent.SoundNames))
+type SoundNamesT = typeof(require(script.Parent.SoundNames))
+local N = require((script.Parent :: Instance):WaitForChild(SOUND_NAMES)) :: SoundNamesT
+local WetSteps = require("./WetSteps")
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync):WaitForChild(N.Inst.Footsteps)
 local materials = config:WaitForChild(N.Inst.Materials)
@@ -35,13 +41,15 @@ if type(interval) ~= "number" or type(probe) ~= "number" or type(tag) ~= "string
 	)
 	return
 end
+local wet = WetSteps.new(config.Parent :: Instance)
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 
 -- one character model's footsteps: its humanoid, root, footstep sound (a player's Sound or AudioPlayer from
 -- RbxCharacterSounds, or an NPC's own AudioPlayer: typed any, as the two classes share Volume and PlaybackSpeed but
--- not one type), the sound's own volume and speed, its group, and whether the sound is this script's (an NPC's)
+-- not one type), the sound's own volume and speed, its group (WetSteps.GROUP while wet), whether the sound is this
+-- script's (an NPC's), and its wet record
 type Follow = {
 	model: Model,
 	humanoid: Humanoid,
@@ -51,10 +59,29 @@ type Follow = {
 	volume: number,
 	speed: number,
 	group: string?,
+	wet: WetSteps.State,
 }
 
 -- per character model, weak, so a model gone is dropped with it
-local states: { [Model]: Follow } = setmetatable({}, { __mode = "k" }) :: any
+local states: { [Model]: Follow } = {}
+setmetatable(states, { __mode = "k" })
+
+-- the emitter's attenuation mode NpcMode names, read on each NPC sound so the Configuration can be tuned live; a name
+-- Roblox lacks warns once and leaves the emitter's own default mode
+local modeWarned = false
+local function npcMode(): Enum.DistanceAttenuationMode?
+	local name = config:GetAttribute(N.Attr.NpcMode)
+	local mode = if type(name) == "string" then Enum.DistanceAttenuationMode:FromName(name) else nil
+	if mode == nil and not modeWarned then
+		modeWarned = true
+		warn(
+			"DalbitSound.Footsteps: SoundSync.Footsteps' NpcMode "
+				.. tostring(name)
+				.. " is no DistanceAttenuationMode; NPC footsteps keep the emitter's default"
+		)
+	end
+	return mode
+end
 
 -- an NPC's own running sound, wired to an emitter in its root part
 local function npcSound(root: BasePart): AudioPlayer
@@ -67,7 +94,10 @@ local function npcSound(root: BasePart): AudioPlayer
 	player.Parent = root
 	local e = Instance.new("AudioEmitter")
 	e.Name = N.Inst.RunningEmitter
-	e.DistanceAttenuationMode = (Enum.DistanceAttenuationMode :: any)[config:GetAttribute(N.Attr.NpcMode)]
+	local mode = npcMode()
+	if mode ~= nil then
+		e.DistanceAttenuationMode = mode
+	end
 	e.DistanceAttenuationBounds =
 		NumberRange.new(config:GetAttribute(N.Attr.NpcNear), config:GetAttribute(N.Attr.NpcFar))
 	e.Parent = root
@@ -95,6 +125,7 @@ local function follow(model: Model, own: boolean): Follow?
 			volume = 1,
 			speed = 1,
 			group = nil,
+			wet = WetSteps.state(),
 		}
 		states[model] = c
 	end
@@ -124,17 +155,28 @@ local function floorMaterial(c: Follow): Enum.Material?
 	return if hit ~= nil then hit.Material else nil
 end
 
+-- the group's volume and speed multiples: the wet group's, a published group's, or nil for the sound's own
+local function groupValues(group: string?): (any, any)
+	if group == WetSteps.GROUP then
+		return WetSteps.VOLUME, WetSteps.SPEED
+	end
+	local g = if group ~= nil then groups:FindFirstChild(group) else nil
+	if g == nil then
+		return nil, nil
+	end
+	return g:GetAttribute(N.Attr.Volume), g:GetAttribute(N.Attr.Speed)
+end
+
 local function step(c: Follow)
 	local m = floorMaterial(c)
+	local isWet = m ~= nil and wet.isWet(c.wet, c.model, c.root)
 	if m ~= nil then
 		local found = materials:GetAttribute(m.Name)
-		local group = if type(found) == "string" then found else nil
+		local group = if isWet then WetSteps.GROUP elseif type(found) == "string" then found else nil
 		if group ~= c.group then
 			c.group = group
-			local g = if group ~= nil then groups:FindFirstChild(group) else nil
 			-- no group: the sound's own (a multiple of 1)
-			local volume = if g ~= nil then g:GetAttribute(N.Attr.Volume) else nil
-			local speed = if g ~= nil then g:GetAttribute(N.Attr.Speed) else nil
+			local volume, speed = groupValues(group)
 			c.sound.Volume = c.volume * (if volume ~= nil then volume else 1)
 			c.sound.PlaybackSpeed = c.speed * (if speed ~= nil then speed else 1)
 		end
@@ -149,9 +191,11 @@ local function step(c: Follow)
 			c.sound:Stop()
 		end
 	end
+	wet.layer(c.wet, c.root, isWet and c.sound.IsPlaying)
 end
 
 while true do
+	wet.begin()
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local c = if character ~= nil then follow(character, false) else nil

@@ -1,3 +1,4 @@
+--!strict
 -- The MENU panel's server half (phase 6b1, decisions 3 and 38; Kit.Food.Menu), required by its starter
 -- (ServerScriptService.DalbitFood.Menu) and the food runtime (ServerScriptService.DalbitFood.Food); it runs once, on the
 -- first require:
@@ -22,6 +23,10 @@
 --   a clean basket within the limits, the table's place and what the player has unlocked, and for an order the
 --   open-items caps on hooks.openOf's counts) before it reaches MenuServer.hooks.onOrder, onCheck or onGift. A gift is
 --   not held to the caps (its ticket is not the giver's order).
+--   A refused order or check (a bad key, the rate limit, mayOrderAt or mayCheckAt, a basket the rules refuse) goes to
+--   hooks.onRefused(player, kind, reason) (kind MenuRules.KIND's, reason MenuRules.Reason's or MenuData.Reason's),
+--   which the food runtime turns into the player's toast (FoodNotice); until it is set, a warning. A refused gift's
+--   reason goes back on GiftResult, as its other refusals do.
 --   Who may order where is hooks.mayOrderAt's, who may ask for the check hooks.mayCheckAt's (mayOrderAt's unless set), the place a table serves hooks.placeOf's, its title row hooks.whereOf's,
 --   a panel opening hooks.onOpen's; the food runtime sets them (until then: anyone, the default place, no title row, and
 --   requests go nowhere).
@@ -35,15 +40,30 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+local FoodNames = require("./FoodNames")
+local MenuRules = require("./MenuRules")
+
+local MODULE = FoodNames.MODULE
+local KIND, REASON = MenuRules.KIND, MenuRules.Reason
+
+-- Kit's and MenuData's types (a type only, never run)
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
+
+local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 local V = Kit.Food.Menu
 local folder = ReplicatedStorage:WaitForChild(V.Folder)
-local MenuData = require(folder:WaitForChild("MenuData"))
-local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
+local MenuData = require(folder:WaitForChild(MODULE.MenuData)) :: MenuDataT
 
 local items = MenuData.items
-local ok, reason, where = MenuData.checkAll(items, V)
-assert(ok, "DalbitFood: the menu data is not Kit.Food.Menu's vocabulary: " .. tostring(reason) .. " at " .. tostring(where))
+local itemsOk, itemsWhy, itemsWhere = MenuData.checkAll(items, V)
+assert(
+	itemsOk,
+	"DalbitFood: the menu data is not Kit.Food.Menu's vocabulary: "
+		.. tostring(itemsWhy)
+		.. " at "
+		.. tostring(itemsWhere)
+)
 local rules = MenuRules.new(MenuData, items, V)
 local limiter = rules.limiter()
 
@@ -69,57 +89,84 @@ if not remotes then
 	remotes.Parent = folder
 end
 local function remote(name: string): RemoteEvent
-	local old = remotes:FindFirstChild(name)
-	if old then
-		old:Destroy()
+	local stale = remotes:FindFirstChild(name)
+	if stale then
+		stale:Destroy()
 	end
 	local r = Instance.new("RemoteEvent")
 	r.Name = name
 	r.Parent = remotes
 	return r
 end
-local openMenu, order, check, orders = remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteCheck),
-	remote(V.RemoteOrders)
+local openMenu, order, check, orders =
+	remote(V.RemoteOpen), remote(V.RemoteOrder), remote(V.RemoteCheck), remote(V.RemoteOrders)
 local gifts, gift, giftResult = remote(V.RemoteGifts), remote(V.RemoteGift), remote(V.RemoteGiftResult)
 
 -- ---------------------------------------------------------------- hooks for the kitchen and the tables
+export type Hooks = {
+	mayOrderAt: (player: Player, tableKey: string) -> boolean,
+	mayCheckAt: (player: Player, tableKey: string) -> boolean,
+	placeOf: (tableKey: string) -> string,
+	onOrder: (player: Player, tableKey: string, basket: { [string]: number }) -> (),
+	onCheck: (player: Player, tableKey: string) -> (),
+	onGift: (player: Player, toKey: string, itemKey: string) -> (boolean, string?),
+	onOpen: (player: Player, tableKey: string) -> (),
+	openOf: (player: Player, tableKey: string) -> any,
+	whereOf: (player: Player, tableKey: string) -> any,
+	onRefused: (player: Player, kind: string, reason: string) -> (),
+}
+
 local MenuServer = {}
-MenuServer.hooks = {
+local hooks: Hooks
+hooks = {
 	-- Whether `player` may order or ask for the check at the table `tableKey`.
-	mayOrderAt = function(player: Player, tableKey: string): boolean
+	mayOrderAt = function(_player: Player, _tableKey: string): boolean
 		return true
 	end,
 	-- Whether `player` may ask for the check at the table `tableKey`: as for an order unless the runtime says otherwise.
 	mayCheckAt = function(player: Player, tableKey: string): boolean
-		return MenuServer.hooks.mayOrderAt(player, tableKey)
+		return hooks.mayOrderAt(player, tableKey)
 	end,
 	-- The place the table `tableKey` serves (one of Kit.Food.Menu.Places): its items are the ones that may be ordered there.
-	placeOf = function(tableKey: string): string
+	placeOf = function(_tableKey: string): string
 		return V.DefaultPlace
 	end,
 	-- A clean order: `basket` ({ [itemKey] = count }) from `player` at `tableKey`. The kitchen makes its ticket.
-	onOrder = function(player: Player, tableKey: string, basket: { [string]: number }) end,
+	onOrder = function(_player: Player, _tableKey: string, _basket: { [string]: number }) end,
 	-- A request for the check at `tableKey`.
-	onCheck = function(player: Player, tableKey: string) end,
+	onCheck = function(_player: Player, _tableKey: string) end,
 	-- A clean gift: one `itemKey` from `player` to the table `toKey`; true, or false and why (the panel shows it).
-	onGift = function(player: Player, toKey: string, itemKey: string): (boolean, string?)
-		return false, "NoRule"
+	onGift = function(_player: Player, _toKey: string, _itemKey: string): (boolean, string?)
+		return false, REASON.NoRule
 	end,
 	-- The panel was opened for `player` at `tableKey`: whatever the panel shows is sent again.
-	onOpen = function(player: Player, tableKey: string) end,
+	onOpen = function(_player: Player, _tableKey: string) end,
 	-- The open items at `tableKey` now, { player, table, seated } (MenuData's Open), that an order from `player` is held
 	-- to; nil holds no caps.
-	openOf = function(player: Player, tableKey: string): any
+	openOf = function(_player: Player, _tableKey: string): any
 		return nil
 	end,
 	-- The panel's title row for `player` at `tableKey`, OpenMenu's `where`: { name, seat? } at a tablet place, nil at a
 	-- grill (the panel reads the player's Dine there).
-	whereOf = function(player: Player, tableKey: string): any
+	whereOf = function(_player: Player, _tableKey: string): any
 		return nil
 	end,
+	-- A request of `kind` (MenuRules.KIND) from `player` was refused for `reason` (MenuRules.Reason, MenuData.Reason):
+	-- the runtime tells the player (FoodNotice); until it is set, a warning.
+	onRefused = function(player: Player, kind: string, reason: string)
+		warn(
+			"MenuServer: "
+				.. player.Name
+				.. "'s "
+				.. kind
+				.. " refused: "
+				.. reason
+				.. " (no onRefused hook to tell them)"
+		)
+	end,
 }
+MenuServer.hooks = hooks
 MenuServer.items = items
-local hooks = MenuServer.hooks
 -- the player's attributes by name: what a locked item (MenuData's `unlock`) is checked against
 local function attributesOf(player: Player): (string) -> any
 	return function(name: string)
@@ -172,45 +219,71 @@ function MenuServer.showGifts(player: Player, on: boolean, targets: { any })
 end
 
 -- ---------------------------------------------------------------- requests
--- The key and the rate limit every request passes first; the key when it may go on, else nil.
-local function admit(player: Player, kind: string, tableKey: any, may: (Player, string) -> boolean): string?
-	local key = rules.tableKey(tableKey)
-	if not key or not limiter.allow(player, kind, os.clock()) or not may(player, key) then
-		return nil
+-- The key and the rate limit every request passes first, then `may`: the key when it may go on, else nil and why
+-- (MenuRules.Reason: BadKey, TooSoon, NotHere)
+local function admit(player: Player, kind: string, tableKey: any, may: (Player, string) -> boolean): (string?, string?)
+	local key, bad = rules.tableKey(tableKey)
+	if key == nil then
+		return nil, bad or REASON.BadKey
 	end
-	return key
+	if not limiter.allow(player, kind, os.clock()) then
+		return nil, REASON.TooSoon
+	end
+	if not may(player, key) then
+		return nil, REASON.NotHere
+	end
+	return key, nil
+end
+
+-- a refused request: the runtime tells the player why (hooks.onRefused)
+local function refuse(player: Player, kind: string, reason: string)
+	hooks.onRefused(player, kind, reason)
 end
 
 order.OnServerEvent:Connect(function(player: Player, tableKey: any, basket: any)
-	local key = admit(player, "Order", tableKey, hooks.mayOrderAt)
-	if not key then
+	local key, why = admit(player, KIND.Order, tableKey, hooks.mayOrderAt)
+	if key == nil then
+		refuse(player, KIND.Order, why or REASON.BadKey)
 		return
 	end
-	local clean = rules.basket(basket, hooks.placeOf(key), attributesOf(player), hooks.openOf(player, key))
-	if clean then
-		hooks.onOrder(player, key, clean)
+	local clean, bad = rules.basket(basket, hooks.placeOf(key), attributesOf(player), hooks.openOf(player, key))
+	if clean == nil then
+		refuse(player, KIND.Order, bad or REASON.Empty)
+		return
 	end
+	hooks.onOrder(player, key, clean)
 end)
 check.OnServerEvent:Connect(function(player: Player, tableKey: any)
-	local key = admit(player, "Check", tableKey, hooks.mayCheckAt)
-	if key then
-		hooks.onCheck(player, key)
+	local key, why = admit(player, KIND.Check, tableKey, hooks.mayCheckAt)
+	if key == nil then
+		refuse(player, KIND.Check, why or REASON.BadKey)
+		return
 	end
+	hooks.onCheck(player, key)
 end)
 -- a gift: the table to send to is any table (the player sits at their own), so the key is not held to mayOrderAt; the
 -- item must be one a single order could carry to that table (its place, what the player has unlocked), and a free refill
--- is no gift
+-- is no gift. A refusal goes back on GiftResult with its reason (the panel shows GiftWord<Reason>)
 gift.OnServerEvent:Connect(function(player: Player, toKey: any, itemKey: any)
-	local key = rules.tableKey(toKey)
-	if not key or not limiter.allow(player, "Gift", os.clock()) then
+	local key, bad = rules.tableKey(toKey)
+	if key == nil then
+		giftResult:FireClient(player, false, bad or REASON.BadKey)
 		return
 	end
-	local clean, why = rules.basket(if type(itemKey) == "string" then { [itemKey] = 1 } else nil, hooks.placeOf(key),
-		attributesOf(player))
-	if clean and MenuData.find(items, itemKey).refill then
-		clean, why = nil, "NotAGift"
+	if not limiter.allow(player, KIND.Gift, os.clock()) then
+		giftResult:FireClient(player, false, REASON.TooSoon)
+		return
 	end
-	if not clean then
+	local clean, why = rules.basket(
+		if type(itemKey) == "string" then { [itemKey] = 1 } else nil,
+		hooks.placeOf(key),
+		attributesOf(player)
+	)
+	local item = if clean ~= nil then MenuData.find(items, itemKey) else nil
+	if item ~= nil and item.refill then
+		clean, why = nil, REASON.NotAGift
+	end
+	if clean == nil then
 		giftResult:FireClient(player, false, why)
 		return
 	end

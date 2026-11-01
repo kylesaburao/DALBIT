@@ -102,10 +102,12 @@ end
 -- ----------------------------------------------------------------------------------------- the table tablet
 -- The table's order tablet (decision 39): a slim slab of the house UI kit's black glass leaning back on a small brass
 -- stand (a foot plate, a lip under its lower edge and a strut behind), with a faint lit screen and three faint menu
--- rows set in its face. .screen is the lit part, where a SurfaceGui goes. It faces local -y (the diner's side).
+-- rows set in its face. .screen is the lit part, where a SurfaceGui goes. It faces local -y (the diner's side). The
+-- Model streams Atomic, so a client gets its Screen part with it (TabletScreenClient draws there).
 function FoodDevices.tablet(parent: Instance, x: number, y: number, z: number, yaw: number): any
 	local v = S.V.Tablet
 	local m = newModel(parent, "Tablet", x, y, z, yaw)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- before its parts: they stream with it from the first
 	local brass = S.P.Brass
 	local frame = K.frame(x, y, z, yaw)
 	local f = v.Foot

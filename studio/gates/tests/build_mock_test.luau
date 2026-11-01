@@ -211,9 +211,17 @@ CFrame.identity = CFrame.new()
 
 -- ---------------------------------------------------------------- Enum and Color3
 -- Enum: every path is an enum item standing for itself; its Name is the last segment, as an EnumItem's (Enum.Material.Glass
--- is "Glass"), and tostring gives the whole path.
-local function proxy(path)
-	return setmetatable({ Name = string.match(path, "([^%.]+)$") }, {
+-- is "Glass"), and tostring gives the whole path. Each path also answers :FromName(name), an enum's lookup by item name
+-- (Enum.Material:FromName("Wood") is Enum.Material.Wood): every non-empty string names an item, anything else is nil.
+local proxy
+local function fromName(t, name)
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	return t[name]
+end
+function proxy(path)
+	return setmetatable({ Name = string.match(path, "([^%.]+)$"), FromName = fromName }, {
 		__index = function(t, k)
 			local v = proxy(path .. "." .. tostring(k))
 			rawset(t, k, v)
@@ -225,6 +233,7 @@ local function proxy(path)
 	})
 end
 local Enum = proxy("Enum")
+assert(Enum.Material:FromName("Wood") == Enum.Material.Wood and Enum.Material:FromName("") == nil, "mock: Enum FromName")
 -- Color3 with Lerp, and ToHex ("rrggbb", lowercase, each channel rounded to 0..255 as Roblox does)
 local Color3Methods = { __index = { ToHex = function(c)
 	local function channel(v)

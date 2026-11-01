@@ -42,19 +42,14 @@
 -- Pieces lie at their own point on the plane when they have one (the hand's), else on the slot spots (spotsOf).
 -- Values: Kit.Food.Table (CutKind, GrillGap, NpcOnGrill, NpcPlaceGap), Kit.Food.Eat (Piece, Gaps), Kit.Food.Grill,
 -- Kit.Food.Models (Cuts, Plate), Kit.Food.Detail (Attr, SlabT).
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local FoodState = (require(if script then script.Parent.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
 local FoodGrillHand = require("./FoodGrillHand")
 local EatGrill = require("./EatGrill")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
-type State = typeof(FoodState.new())
-type TableState = typeof(FoodState.stateOf(FoodState.new(), ""))
+-- the shared state's types (FoodState's)
+type State = FoodState.State
+type TableState = FoodState.TableState
 
 local KIND, RECIPE, PREFIX, GRILL_ACT, DONE =
 	FoodNames.KIND, FoodNames.RECIPE, FoodNames.PREFIX, FoodNames.GRILL_ACT, FoodNames.DONE
@@ -353,7 +348,8 @@ function FoodGrillModule.new(m: any, world: any, st: State): FoodGrill
 	local function clearTable(key: string)
 		local rec = Tables.grillOf(key)
 		if rec then
-			for _, p in table.clone(rec.pieces) do
+			local pieces: { { id: number } } = rec.pieces
+			for _, p in table.clone(pieces) do
 				Grill.take(rec, p.id, now())
 			end
 		end

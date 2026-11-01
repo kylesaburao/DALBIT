@@ -4,7 +4,7 @@
 -- out, the books replaced, the tables found again, the house filled again), the crowd folder excluded from the floor
 -- raycasts, the seat groups' view (SeatGroups.view), the customers and the club event's dancers counted apart (the
 -- event's count written on the club state), a waiting celebrity visit brought in (Population.starArrival, its handle
--- given to the runtime), an arrival (Population.arrival), an event dancer's party (Population.eventArrival), early
+-- given to the runtime; one whose party can't be made is warned about and dropped), an arrival (Population.arrival), an event dancer's party (Population.eventArrival), early
 -- leavers for players' tables (Population.leavers, Seating.evictions), a visit sent home, its fans let in and out, the
 -- event's dancers sent out once it is over; then each server's step, the kitchen, the grills, the host, the posted
 -- staff's greetings (LifeSpeech.postStep), each party's step (one that errors is warned about and sent out of the
@@ -89,7 +89,6 @@ local function newBuilding(b: any)
 	table.clear(S.visitOpen)
 	table.clear(S.visitGroup)
 	table.clear(S.tableJobs)
-	table.clear(S.wallaSent)
 	local ok, err = pcall(scan, b)
 	if not ok then
 		warn("Life: the new Building's seat groups: " .. tostring(err))
@@ -105,6 +104,23 @@ end
 
 local function isParty(owner: any): boolean
 	return S.partySet[owner] == true
+end
+
+-- a waiting celebrity visit brought in as a party, its handle given to the runtime; a visit whose party can't be made
+-- is warned about and dropped (Celeb.gone frees its place), so it is not tried again every pass and the rest of the
+-- pass goes on
+local function visitIn(cm: any, visit: any, now: number)
+	local ok, made = pcall(newParty, visit, now)
+	if not ok then
+		warn("Life: celebrity visit " .. tostring(visit.act) .. " could not come in, dropped: " .. tostring(made))
+		local gone, err = pcall(cm.gone, visit)
+		if not gone then
+			warn("Life: celebrity visit " .. tostring(visit.act) .. ": " .. tostring(err))
+		end
+		return
+	end
+	cm.entered(visit, Visit.handleFor(made))
+	task.spawn(arriveThread, made)
 end
 
 local function pass()
@@ -183,9 +199,7 @@ local function pass()
 		end,
 	}, now, C)
 	if visit then
-		local vp = newParty(visit, now)
-		cm.entered(visit, Visit.handleFor(vp))
-		task.spawn(arriveThread, vp)
+		visitIn(cm, visit, now)
 	end
 	local a = Population.arrival(S.pop, popView, now, C, S.rng)
 	if a then
