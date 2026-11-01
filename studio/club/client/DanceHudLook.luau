@@ -24,8 +24,8 @@
 --   look.showTab(i)                 opens tab i: its grid shown, the body scrolled to the top
 --   look.showPanel(show)            opens (on the tab of the dance playing, if any; fading in) or closes the panel
 --   look.watchRig() -> { RBXScriptConnection }   finds the Rig in the Building, now and as it streams in; the caller
---                                   holds the connections (the Building's watch, and the GUI's Destroying, which drops
---                                   the Rig's own connections) and ends them with the HUD
+--                                   holds the Building's watch and ends it with the HUD; the Rig's own connections
+--                                   (its stream-out watch, its Swell) drop on the GUI's Destroying
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceHudLook. Mirror of studio/club/client/DanceHudLook.luau in the
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -134,11 +134,14 @@ local function newBreath(env: Env, active: () -> boolean): Breath
 		update()
 	end
 
+	-- the Rig now and as it streams in; the Rig's own connections drop with the GUI (a connection on the GUI itself,
+	-- so it ends with it, whatever order the GUI's Destroying handlers run in)
 	local function watchRig(): { RBXScriptConnection }
 		for _, d in c.building:GetDescendants() do
 			take(d)
 		end
-		return { c.building.DescendantAdded:Connect(take), view.gui.Destroying:Connect(drop) }
+		view.gui.Destroying:Once(drop)
+		return { c.building.DescendantAdded:Connect(take) }
 	end
 
 	return { update = update, watchRig = watchRig }
