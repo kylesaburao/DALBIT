@@ -10,7 +10,8 @@
 --   HudNames.Motion.<m>    an edge disc's ring: Still, Breathe (BreathePeriod), Pulse (PulsePeriod)
 --   HudNames.IconSize.<i>  an icon's size: S (IconSmall), M (IconMedium), Default (IconRegular), L (IconLarge)
 --   HudNames.Attr.<a>      instance attributes: PromptOff (a ProximityPrompt's; true = the house prompt renderer leaves
---                          it alone)
+--                          it alone), PromptHouse (a ProximityPrompt's house mark, set on the client only by
+--                          HousePrompts: true = restyled by it, false = given back to Roblox's style)
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HudNames. Mirror of studio/player/client/HudNames.luau in the project
 -- folder.
 
@@ -55,6 +56,7 @@ local IconSize: { S: IconSize, M: IconSize, Default: IconSize, L: IconSize } = t
 
 local Attr = table.freeze({
 	PromptOff = "PromptOff",
+	PromptHouse = "PromptHouse",
 })
 
 return table.freeze({
