@@ -8,9 +8,10 @@
 -- the last wash under the "Off" cue, and are their own colour until ClubRig has published one. Across the boundary the
 -- colour blends over StickFade seconds (StickTone.step), at once with reduce motion on (the player attribute
 -- ClubLife's ReduceMotion names).
--- Which sticks: every StickScan seconds, the parts named StickName in the players' characters and in the models of
--- Workspace.<CrowdFolder> (ClubDance.sticks makes them there). Colours are set here alone, on this client; nothing is
--- sent to the server. Every name is ClubClientNames'.
+-- Which sticks: every StickScan seconds, the parts named StickName in the players' characters, in the models of
+-- Workspace.<CrowdFolder> (ClubDance.sticks makes them there) and on the club floor, Workspace.<ClubThrowNames.Inst.Floor>
+-- (the thrown sticks, ClubThrow's). Colours are set here alone, on this client; nothing is sent to the server. Every
+-- name is ClubClientNames' or ClubThrowNames'.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitClub.StickColor. Mirror of
 -- studio/club/client/StickColor.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -18,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local N = require("./ClubClientNames")
+local ThrowNames = require("./ClubThrowNames")
 local StickTone = require("./StickTone")
 local C, G, CLASS = N.Config, N.Geometry, N.Class
 
@@ -49,6 +51,10 @@ local function scan()
 		for _, body in crowd:GetChildren() do
 			add(body)
 		end
+	end
+	local floor = workspace:FindFirstChild(ThrowNames.Inst.Floor)
+	if floor ~= nil then
+		add(floor)
 	end
 	for _, p in Players:GetPlayers() do
 		local character = p.Character

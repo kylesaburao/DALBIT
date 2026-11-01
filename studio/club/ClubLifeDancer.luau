@@ -12,6 +12,10 @@
 --       -- sitting; one with no spot (pushed off and its spot taken) waits where it stands, then walks to another
 --   ClubLifeDancer.danceTrack(npc) -> (action, name)
 --       -- npc's next move from ClubDance, at its tempo, beat and hype (a DJ's too), and the track and name playing
+--   ClubLifeDancer.throwOnDrop(payload)
+--       -- the drop signal's listener for the glowstick throw: on a peak, ClubThrowConfig.NpcThrows' draw of the pit's
+--       -- dancers holding sticks (ClubThrowRules.npcCount) each throw one through ClubThrow.throwFrom, toward the pit's
+--       -- centre turned up to NpcSpread either way and rising by NpcLift (ClubThrowRules.aimToward)
 --
 -- A stint (dance): on npc.spot for its duration (held while the club event is on; when it ends the stint runs on
 -- part-way through a new one, so the dancers leave the floor one at a time), facing the DJ (an AlignOrientation,
@@ -29,6 +33,9 @@ local S = require("./ClubLifeState")
 local Geo = require("./ClubLifeGeo")
 local Spots = require("./ClubLifeSpots")
 local Stint = require("./ClubLifeStint")
+local ClubThrow = require("./ClubThrow")
+local ThrowConfig = require("./ClubThrowConfig")
+local ThrowRules = require("./ClubThrowRules")
 
 local Kit, NpcBody, NpcWalk, Claims, SeatGroups, GlassHold =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.SeatGroups, D.GlassHold
@@ -365,6 +372,47 @@ function ClubLifeDancer.vipLoop(npc: S.Npc)
 		end
 	end
 	Spots.release(npc)
+end
+
+-- the pit's dancers holding sticks now
+local function stickHolders(): { S.Npc }
+	local holders = {}
+	for _, npc in S.npcs do
+		local model = npc.model
+		if
+			npc.area == Geo.pitArea
+			and model ~= nil
+			and model.Parent ~= nil
+			and model:FindFirstChild(C.StickName) ~= nil
+		then
+			table.insert(holders, npc)
+		end
+	end
+	return holders
+end
+
+function ClubLifeDancer.throwOnDrop(payload: unknown)
+	-- a payload with no cue table is warned by ClubLifeMusic.onDrop, which hears the same signal
+	if type(payload) ~= "table" then
+		return
+	end
+	local cue = payload :: { peak: boolean? }
+	if cue.peak ~= true then
+		return
+	end
+	local holders = stickHolders()
+	local function draw(min: number, max: number): number
+		return S.rng:NextInteger(min, max)
+	end
+	local n = ThrowRules.npcCount(#holders, ThrowConfig.NpcThrows.min, ThrowConfig.NpcThrows.max, draw)
+	local centre = Geo.pitCenter
+	for _ = 1, n do
+		local npc = table.remove(holders, S.rng:NextInteger(1, #holders)) :: S.Npc
+		local at = npc.root.Position
+		local angle = S.rng:NextNumber(-ThrowConfig.NpcSpread, ThrowConfig.NpcSpread)
+		local x, y, z = ThrowRules.aimToward(at.X, at.Z, centre.X, centre.Z, angle, ThrowConfig.NpcLift)
+		ClubThrow.throwFrom(npc.model, Vector3.new(x, y, z))
+	end
 end
 
 return table.freeze(ClubLifeDancer)
