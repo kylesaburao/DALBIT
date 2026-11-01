@@ -13,9 +13,10 @@
 -- at a table with an extent or spots; at a tablet place the top found once per seat in front of it, else none (every
 -- tool click there eats, with a warning once per table). The found top, as SeatServe finds a top to lay on
 -- (Kit.Food.Table.SeatTop): casts straight down from Over above the floor under the seat, Step apart round it within
--- Reach, nearest first, past the characters, the house NPCs, Workspace.DalbitFood, the bars' folder, every Seat, any
--- other seat's furniture and the seat's own seat and back; the first hit at least Min over the floor is the top, widened
--- to the widest part beside it in its Model whose top lies within Tol of it (a layered top's rim). Its extent in the
+-- Reach, nearest first, past the characters, the house NPCs, Workspace.DalbitFood and this client's food models, the
+-- bars' folder, every Seat, any other seat's furniture and the seat's own seat and back; the first hit at least Min over
+-- the floor is the top, widened to the widest part beside it in its Model whose top lies within Tol of it (a layered
+-- top's rim). Its extent in the
 -- frame, EdgeMargin wider, cut to the area (HandAim.clip), and a round top's circle; scene.topPart is that part, for the
 -- glow (HandTools).
 --   The key the hand is on: the table whose spot names your seat (Spots.ATTR.Seat), else the table nearest your root.
@@ -210,10 +211,11 @@ local LATTICE: { Vector2 } = (function()
 	return table.freeze(out)
 end)()
 
--- what every top cast skips: Workspace.DalbitFood, the bars' folder, the characters and the house NPCs
+-- what every top cast skips: Workspace.DalbitFood, this client's food models (TableDetail's), the bars' folder, the
+-- characters and the house NPCs
 local function castSkips(): { Instance }
 	local skip: { Instance } = {}
-	for _, name in { E.WorkspaceFolder, Kit.Bars.Folder } do
+	for _, name in { E.WorkspaceFolder, D.ClientFolder, Kit.Bars.Folder } do
 		local f = workspace:FindFirstChild(name)
 		if f ~= nil then
 			table.insert(skip, f)
