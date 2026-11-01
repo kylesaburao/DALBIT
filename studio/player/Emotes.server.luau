@@ -28,16 +28,21 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
+-- the modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type CatalogueT = typeof(require(ServerStorage.DalbitBuild.Catalogue))
+type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+type ClubDanceT = typeof(require(ServerScriptService.DalbitClub.ClubDance))
+
 local build = ServerStorage:WaitForChild("DalbitBuild")
-local Kit = require(build:WaitForChild("Kit")) :: any
-local Catalogue = require(build:WaitForChild("Catalogue")) :: any
+local Kit = require(build:WaitForChild("Kit")) :: KitT
+local Catalogue = require(build:WaitForChild("Catalogue")) :: CatalogueT
 -- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
 local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
 local folder = ReplicatedStorage:WaitForChild(FOLDER)
-local N = require(folder:WaitForChild(NAMES_MODULE)) :: any
-local here = script.Parent
-local EmoteList = require(here:WaitForChild(N.Module.EmoteList)) :: any
-local DanceSession = require(here:WaitForChild(N.Module.DanceSession)) :: any
+local N = require(folder:WaitForChild(NAMES_MODULE)) :: EmoteNamesT
+local EmoteList = require("./EmoteList")
+local DanceSession = require("./DanceSession")
 local E = Kit.Emotes
 local CHARACTER = N.Character
 
@@ -121,7 +126,7 @@ local function sticks(player: Player): () -> ()
 	local module = if club ~= nil then club:FindFirstChild("ClubDance") else nil
 	local remove = noSticks
 	if character ~= nil and module ~= nil then
-		remove = (require(module) :: any).sticks(character)
+		remove = (require(module) :: ClubDanceT).sticks(character)
 	elseif character ~= nil then
 		warnOnce("no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
 	else

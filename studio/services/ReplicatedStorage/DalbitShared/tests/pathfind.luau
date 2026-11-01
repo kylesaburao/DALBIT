@@ -2,8 +2,9 @@
 -- Offline tests for the shared dotted-path finder PathFind (ReplicatedStorage.DalbitShared.PathFind). Run from the repo
 -- root:
 --     luau studio/services/ReplicatedStorage/DalbitShared/tests/pathfind.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tree is plain
--- tables with a FindFirstChild method (direct children only, as the Instance's).
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. PathFind.walk runs
+-- over a typed tree of plain tables, its step a node's direct child (as an Instance's FindFirstChild); find is that walk
+-- over Instances.
 local PathFind = require("../PathFind")
 
 local passed, failed = 0, {}
@@ -23,20 +24,19 @@ local function eq(actual: any, expected: any, what: string)
 	end
 end
 
-type Node = { Name: string, children: { [string]: Node }, FindFirstChild: (self: Node, name: string) -> Node? }
+type Node = { Name: string, children: { [string]: Node } }
 
 local function node(name: string, kids: { Node }?): Node
 	local children: { [string]: Node } = {}
-	for _, k in (if kids ~= nil then kids else {}) do
+	local list: { Node } = if kids ~= nil then kids else {}
+	for _, k in list do
 		children[k.Name] = k
 	end
-	return {
-		Name = name,
-		children = children,
-		FindFirstChild = function(self: Node, child: string): Node?
-			return self.children[child]
-		end,
-	}
+	return { Name = name, children = children }
+end
+
+local function child(n: Node, name: string): Node?
+	return n.children[name]
 end
 
 local lobby = node("LiftLobby")
@@ -45,31 +45,32 @@ local root = node("Workspace", {
 	node("Core", { node("CoreMain", { lobby }) }),
 	node("Other", { node("Hidden", { deep }) }),
 })
--- the fake tree stands in for Instances, so find is called through a type that takes it
-local find = PathFind.find :: (root: any, path: string) -> any
+local function find(path: string): Node?
+	return PathFind.walk(root, path, child)
+end
 
 test("one name is a direct child", function()
-	eq(find(root, "Core"), root.children.Core, "Core")
+	eq(find("Core"), root.children.Core, "Core")
 end)
 
 test("a dotted path walks child by child", function()
-	eq(find(root, "Core.CoreMain.LiftLobby"), lobby, "the lobby")
+	eq(find("Core.CoreMain.LiftLobby"), lobby, "the lobby")
 end)
 
 test("a missing name anywhere gives nil", function()
-	eq(find(root, "Nope"), nil, "missing first")
-	eq(find(root, "Core.Nope.LiftLobby"), nil, "missing middle")
-	eq(find(root, "Core.CoreMain.Nope"), nil, "missing last")
-	eq(find(root, "Core.CoreMain.LiftLobby.Below"), nil, "past a leaf")
+	eq(find("Nope"), nil, "missing first")
+	eq(find("Core.Nope.LiftLobby"), nil, "missing middle")
+	eq(find("Core.CoreMain.Nope"), nil, "missing last")
+	eq(find("Core.CoreMain.LiftLobby.Below"), nil, "past a leaf")
 end)
 
 test("it finds children only, never deeper descendants", function()
-	eq(find(root, "Deep"), nil, "not a recursive search")
-	eq(find(root, "Other.Hidden.Deep"), deep, "by its full path")
+	eq(find("Deep"), nil, "not a recursive search")
+	eq(find("Other.Hidden.Deep"), deep, "by its full path")
 end)
 
 test("an empty path names no child", function()
-	eq(find(root, ""), nil, "empty")
+	eq(find(""), nil, "empty")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
