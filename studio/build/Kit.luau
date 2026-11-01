@@ -10504,8 +10504,9 @@ Kit.Food = {
 		MaxPerItem = 10,    -- one item at most this many in an order: a big table's round, never a flood
 		MaxLines = 8,       -- different items in one order
 		MaxPerOrder = 24,   -- all items in one order: a full round for a six-top with a few extra
-		-- open items (brief 22 item 30): an item is open from its order until its tray is delivered (sent, cooking, chef's
-		-- plate or on its way); an order fits only while the player's and the table's open items stay within these caps
+		-- open items (brief 22 items 30 and 46): what the table holds, an item from its order until it is finished or
+		-- cleared (in progress, then on the table: TableHolds); an order fits only while the player's and the table's open
+		-- items stay within these caps
 		MaxOpenPerPlayer = 24, -- one player's open items at their table
 		MaxOpenPerDiner = 24,  -- a table's open items per diner seated there now (its occupied seats): 144 at a full 6-top
 		MaxKeyLength = 64,  -- characters of a table's key; the keys are short names
@@ -10571,7 +10572,7 @@ Kit.Food = {
 		OpenPlayerFormat = "YOU %d / %d",  -- string.format with the player's open items and basket, and MaxOpenPerPlayer
 		OpenTableFormat = "TABLE %d / %d", -- string.format with the table's open items and basket, and its cap
 		-- why ORDER is held (MenuData.held's reason): the words ORDER shows instead
-		HeldWordPlayerFull = "WAIT FOR DELIVERY",
+		HeldWordPlayerFull = "YOUR SHARE IS FULL",
 		HeldWordTableFull = "TABLE FULL",
 		StateOnItsWay = "ON ITS WAY",
 		StateChefPlate = "CHEF'S PLATE",
