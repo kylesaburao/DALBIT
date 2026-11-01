@@ -9,12 +9,13 @@
 -- marks the entry Held (the clients hide theirs); a sip or a pour writes the entry's Fill and shows it on the copy; the
 -- put-back destroys the copy and clears Held. Food is eaten with chopsticks from the dish where it lies.
 --
---   Eat.connect(remotes, Tables, Setting) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast to remotes.ToastCue,
+--   Eat.connect(remotes, Tables, Setting, notice?) -> api   publishes Kit.Food.Eat (Eat.publish), binds Toast to remotes.ToastCue,
 --       wires remotes.Act (the client's ("pick", key, id) | ("bite") | ("sip") | ("pour", key, id) | ("toast") |
 --       ("drop"): key the table's GrillKey, id the entry's name, TableItems.find), puts a held item back when its
 --       holder's character goes, and makes the command-bar bridge ServerStorage.DalbitFood.EatCall. The runtime calls it
 --       once, with its Tables registry (and Setting, the contract's); remotes is ReplicatedStorage.DalbitFood.Remotes,
---       where it makes Act and ToastCue if they are missing (or a table of them).
+--       where it makes Act and ToastCue if they are missing (or a table of them). notice (FoodNotice's, the runtime's)
+--       shows the player the toast for a hand act refused because the held glass or bottle is empty (HandServer).
 --   After connect, for the NPC runtime (each returns true, or false and Interact's reason; an item is an entry):
 --   Eat.pick(model, item)        picks up a dish's food with chopsticks (HeldKind Food), a glass or a bottle
 --   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
@@ -57,6 +58,7 @@ local EatHold = require("./EatHold")
 local EatFood = require("./EatFood")
 local EatDrinks = require("./EatDrinks")
 local EatNames = require("./EatNames")
+local FoodNotice = require("./FoodNotice")
 local EatHand = require("./EatHand")
 local EatGrill = require("./EatGrill")
 local PourRules = require("./PourRules")
@@ -294,7 +296,7 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 	return foodDeps, bus
 end
 
-function Eat.connect(remotes: any, Tables: any, Setting: any): Api
+function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice.Notice?): Api
 	local here, say = script.Parent, warn
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -522,6 +524,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 			Interact = Interact,
 			rows = Eat.HAND,
 			seatKey = world.seatKey,
+			notice = notice,
 		})
 	end
 	return api

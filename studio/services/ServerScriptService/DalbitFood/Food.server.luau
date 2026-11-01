@@ -18,7 +18,8 @@
 --                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
---   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice): sent on
+--   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice), or a
+--                 hand act is refused for an empty glass or bottle (Eat.connect's notice): sent on
 --                 the MOON toast (ReplicatedStorage.<Kit.Profile.Client.Folder>.<Toast>, found at each send, as the
 --                 profile server makes it afresh)
 --   FoodFollow    whether a meal at a tablet place follows its player (FoodMeals.setFollow, FoodMoves.followFromTablet)
@@ -195,7 +196,7 @@ local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
 	local ok, err = pcall(function()
-		Eat.connect(world.remotes, Tables, Setting)
+		Eat.connect(world.remotes, Tables, Setting, notice)
 	end)
 	eatConnected = ok
 	if not ok then
