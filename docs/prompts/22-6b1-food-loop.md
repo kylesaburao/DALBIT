@@ -693,3 +693,13 @@ both rec; 6b2 goes to design1 in brief 23)
     the communal table's places are numbered per group of 4 instead of across the table.
     Owner when assigned: the food owner (Tables, Setting) with the NPC owner if SeatGroups names them. Ask
     the director before choosing the numbering scheme if it isn't plain 1 to N.
+
+48. **Bug: hotteok ordered in the Sky Garden arrives as empty plates (the user, 2026-10-31: "i ordered hotteok
+    in the sky garden and I just got empty plates"; logged; maybe relevant for 6b3).**
+    Lead (the director, from a grep): "hotteok" appears in MenuData but in no FoodRecipes or FoodModels
+    entry, so the dish likely has a menu line and no model, and the plate is laid bare. Other menu items may
+    share the gap.
+    Expected: every orderable item arrives as its food model on its plate; an item with no model is caught
+    by an offline test (every MenuData item has a recipe), never laid empty.
+    Owner: b2 (FoodModels, FoodRecipes, MenuData under 6b3-F). Fold it into 6b3-F if b2 agrees it's the
+    same gap.
