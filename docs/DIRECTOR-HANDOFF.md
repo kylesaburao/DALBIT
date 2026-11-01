@@ -11,6 +11,19 @@ user asks the director to stop, or before the session ends or compacts.
 None set. The 2026-11-01 bugs-and-tools session finished its scope and the user's additions. A new director takes the
 role as DIRECTOR.md says, then asks the user what to do; the open items below are candidates, not scope.
 
+**First question to the user: the external code review.** At the end of the session the director built a read-only
+review bundle for the user: `~/Desktop/moonlight-review-a30ef274.zip` (main a30ef274, code and docs without media,
+plus `REVIEW_INSTRUCTIONS.md`: 14 system passes and 6 cross-cutting passes, findings with severity, angle,
+confidence, file:line and quoted evidence, output `review/REVIEW.md` and `review/passes/NN-*.md`). The user runs it
+outside this repo. On taking the role, ask (AskUserQuestion) whether the review was done and, if so, for its output.
+Then:
+1. File it under `docs/reviews/<date>-external-review/` (REVIEW.md and the pass files as given) and commit.
+2. Note that it reviewed a30ef274: before routing a finding, check it still holds on current main (later commits may
+   have fixed or moved it).
+3. Triage with the user before any builder works on it (the user, 2026-11-01, on scope creep: review findings go to
+   the user first). Propose a short list (Critical and High first, grouped by area) and ask which to fix.
+4. Route the chosen findings to the area builders; record the user's picks in the review folder.
+
 ## Live state (2026-11-01, end of the bugs-and-tools session): read this first
 
 - **Published (the user):** MOONLIGHT saved and published at main 34800eaa (BUILD 3607). After it, main gained brief 38
