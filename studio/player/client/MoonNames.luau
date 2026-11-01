@@ -64,6 +64,7 @@ MoonNames.Module = table.freeze({
 	MoonStatsTab = MODULE.MoonStatsTab,
 	MoonEventsTab = MODULE.MoonEventsTab,
 	MoonToast = MODULE.MoonToast,
+	MoonToastRules = MODULE.MoonToastRules,
 	MoonRequests = MODULE.MoonRequests,
 	MoonRing = MODULE.MoonRing,
 	MoonScroll = MODULE.MoonScroll,
