@@ -2,8 +2,7 @@
 -- (Kit.Joint.audit), on plain numbers: no Roblox runtime. Kit.luau and Plan.luau are passed in as
 -- source text and loaded in a shim environment (plain stand-ins for script, require, Color3, Enum,
 -- Vector3; the part helpers are never called). Run from the repo root:
---   luau studio/gates/tests/joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
---     "$(git show origin/main:studio/build/Kit.luau)"
+--   python3 studio/gates/tests/joints_test.py
 -- The third argument (optional) is another Kit to compare against: every value it defines must be
 -- unchanged in the Kit under test (the helper is opt-in: nothing that exists changes).
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
