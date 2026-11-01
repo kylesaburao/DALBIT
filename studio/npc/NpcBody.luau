@@ -54,8 +54,8 @@ local MOVING = table.freeze({ [Track.Walk] = true, [Track.Run] = true })
 local NAMES = table.freeze({
 	AssetPrefix = "rbxassetid://",
 	Root = "HumanoidRootPart",
-	Humanoid = "Humanoid",
-	Animator = "Animator",
+	Humanoid = "Humanoid", -- a class name (FindFirstChildOfClass)
+	Animator = "Animator", -- a class name (FindFirstChildOfClass)
 	SeatWeld = "SeatWeld",
 	Facing = "Facing",
 })
@@ -291,9 +291,9 @@ function NpcBody.spawn(look: any, build: (any) -> any, cfg: Cfg): (Npc?, any)
 		return nil, model
 	end
 	model:ScaleTo(cfg.NpcScale)
-	local humanoid = model:FindFirstChild(NAMES.Humanoid)
+	local humanoid = model:FindFirstChildOfClass(NAMES.Humanoid)
 	local root = model:FindFirstChild(NAMES.Root)
-	local animator = humanoid:FindFirstChild(NAMES.Animator)
+	local animator = humanoid:FindFirstChildOfClass(NAMES.Animator)
 	if animator == nil then
 		animator = Instance.new("Animator")
 		animator.Parent = humanoid
