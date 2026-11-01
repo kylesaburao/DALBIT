@@ -70,6 +70,17 @@ copied per area. Shared components live in one place, b3's (below); others use t
     at least one whole card row.
 23. **Long dish names shrink to fit one row** (the user, 2026-11-01): a card's name text gets smaller just enough to
     fit its card, never below the 12 px floor; one row always, never wrapped.
+24. **Phone menu** (the user, 2026-11-01): on phones YOUR ORDERS folds down to just its heading; a tap opens the
+    order lines.
+25. **Menu copy and the tag** (the user, 2026-11-01): the UNBROKEN tag moves from the name row to a corner of the
+    card's picture; the menu name MOONLIGHT CHAMPAGNE TOWER becomes CHAMPAGNE TOWER (the tower's own sign still
+    reads MOONLIGHT); the English lines become COUPES FOR THE BOOTH, BOARD, CUTS AND SSAM, BOURBON, JUJUBE, SUGAR,
+    MELTING DOME, CARAMEL, PORK AND BEEF TO SHARE, GRAPEFRUIT, GLOW STICK, LAB-GROWN A5, 3 GRADES, BUCKWHEAT, ICE
+    BROTH, OMIJA AND PEAR, NO ABV.
+26. **Player names in capitals** (the user, 2026-11-01): display names in the HUD (party invites, GIFT TO, GIFT
+    FROM) show in capitals like every label, not as typed.
+27. **GIFT TO names are plain full-white text** (the user, 2026-11-01), as the spec draws them; SEND is the only
+    button on the row.
 21. **Notes taken by builders, kept unless the user objects:** the shop's staff row reads FOR STAFF (b2); SPEED's
     notches sit only at the slider's stops 0.5X, 1X, 1.5X, 2X, not the spec's seven (b4).
 

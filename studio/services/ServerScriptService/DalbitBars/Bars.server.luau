@@ -12,7 +12,7 @@
 -- its place's tablet; what it leaves is warned about. So Eat's pick, sip, pour and toast reach them as they do a grill
 -- table's. An item with no laying rule is warned about, as Food does. An NPC party's tray (no seat, no owner) is not
 -- laid.
--- The DALBIT CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
+-- The CHAMPAGNE TOWER (Kit.Bars.Tower.Item) is laid apart: Tower's runner stands it at the seat's VIP booth (the
 -- Model above the seat holding a Tower.PlaceName Attachment), or at the seat's place on its top elsewhere, with the POUR
 -- prompt for the Player who ordered it (tagged, its owner's UserId on it; TowerClient shows it to that player alone).
 -- The pour hands everyone seated there (the booth's Seats; elsewhere the place's Seats within Kit.Food.Eat.Reach) and the

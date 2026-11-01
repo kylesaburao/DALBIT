@@ -10,8 +10,8 @@
 --   MoonNames.Config.<c>   -- the Configurations under ReplicatedStorage.DalbitPlayer the servers publish and MoonHud
 --                          -- reads (PlayerNames.Config): Moon (Kit.MoonPanel), Events (Kit.Events)
 --   MoonNames.Roblox.<n>   -- Roblox's own child names MoonHud waits for (the player's PlayerGui; PlayerNames.Roblox)
---   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui, the disc, the panel, its
---                          -- body and the toast
+--   MoonNames.Gui.<n>      -- the names the panel gives its own instances: the ScreenGui, the panel, its body and
+--                          -- the toast (the disc is named by its EdgeButtons name, Kit.MoonPanel.EdgeSelf)
 --   MoonNames.Tab.<t>      -- the panel's tabs (Kit.Profile.Client.Tabs, whose order Kit.MoonPanel.Tabs carries):
 --                          -- MoonHud's renderer for each
 --   MoonNames.Module.<m>   -- the modules beside MoonHud it requires (its own and the shared ones), each waited for
@@ -34,7 +34,6 @@ MoonNames.Roblox = table.freeze({
 
 MoonNames.Gui = table.freeze({
 	DalbitMoon = "DalbitMoon",
-	Disc = "Disc",
 	Panel = "Panel",
 	Body = "Body",
 	Toast = "Toast",
@@ -52,6 +51,16 @@ MoonNames.Module = table.freeze({
 	EdgeSlot = MODULE.EdgeSlot,
 	EventsRules = MODULE.EventsRules,
 	HudText = MODULE.HudText,
+	HudNames = MODULE.HudNames,
+	HudLook = MODULE.HudLook,
+	HudLayout = MODULE.HudLayout,
+	HudIconShapes = MODULE.HudIconShapes,
+	HudIcons = MODULE.HudIcons,
+	HudChips = MODULE.HudChips,
+	HudLines = MODULE.HudLines,
+	HudTracks = MODULE.HudTracks,
+	EdgeDisc = MODULE.EdgeDisc,
+	EdgeDiscRules = MODULE.EdgeDiscRules,
 	MoonRules = MODULE.MoonRules,
 	ProfileState = MODULE.ProfileState,
 	SettingsRules = MODULE.SettingsRules,
@@ -61,7 +70,10 @@ MoonNames.Module = table.freeze({
 	MoonShopTab = MODULE.MoonShopTab,
 	MoonOwnedTab = MODULE.MoonOwnedTab,
 	MoonAlbumTab = MODULE.MoonAlbumTab,
+	MoonAlbumFace = MODULE.MoonAlbumFace,
+	MoonAlbumParts = MODULE.MoonAlbumParts,
 	MoonStatsTab = MODULE.MoonStatsTab,
+	MoonStatsRows = MODULE.MoonStatsRows,
 	MoonEventsTab = MODULE.MoonEventsTab,
 	MoonToast = MODULE.MoonToast,
 	MoonToastRules = MODULE.MoonToastRules,

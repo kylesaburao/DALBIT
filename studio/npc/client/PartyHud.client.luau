@@ -1,90 +1,77 @@
--- Party seating and JOIN MY TABLE on each client (brief 29; 6c-design decision 32; HostDesk's header), in the house
--- UI kit (Kit.Display, every text through HudText) and PlaceClient's look for world labels and its switch card's:
+--!strict
+-- Party seating and JOIN MY TABLE on each client (brief 29; 6c-design decision 32; HostDesk's header), drawn to the HUD
+-- spec's party panel (docs/ui-spec/moonlight-hud/docs/panels/13-party-and-desk.md) with the shared HUD components
+-- (HudChips, HudIcons; docs/detail-notes/36/hud-components.md) and PartyLook's marker:
 --   TABLE FOR N: while the server offers the local player a table (the Player attribute Kit.Party.OfferAttribute, the
 --     group's size), a ProximityPrompt made on this client alone in the host desk's point (the Attachment tagged
 --     DeskTag) reads TABLE FOR N on its own key (TableKey, TableGamepad; AlwaysShow, beside the desk's DESK prompt);
---     a press sends ("table"). It is disabled while there is no offer;
---   the marker: the server's ("lead", key, point, words) puts a label (YOUR TABLE, or YOUR SEAT for an invitee) over
---     the held table at point, PlaceClient's black glass in a brass hairline, MarkerWidth by MarkerHeight studs; it
---     goes on ("lead") with nothing, or once the player's place is at that table (their Dine folder's Key);
---   the JOIN picker (PartyClient.openJoin, the MENU panel's JOIN chip): a card at the bottom centre (the switch card's
---     place) titled INVITE TO YOUR TABLE, a chip per other player in the server (PickerRows show, the rest scroll; NO
---     ONE ELSE IS HERE when alone) and CANCEL; a name sends ("invite", userId) and closes it; openJoin again closes it;
---   the invitee's card: the server's ("invite", id, words) shows the words with JOIN (lit) and NOT NOW; JOIN sends
---     ("join", id), NOT NOW (or CardTimeout with no choice) ("decline", id). It replaces the picker and stands
---     InviteBottom up, over PlaceClient's switch card, so the two never overlap.
--- Values: Kit.Party, Kit.Food.Place (the label's and the card's look), Kit.Display.
+--     a press sends Verbs.Table. It is disabled while there is no offer. Its look is the house prompt renderer's;
+--   the marker: the server's (Verbs.Lead, key, point, words) puts a label (YOUR TABLE, or YOUR SEAT for an invitee)
+--     over the held table at point: PartyLook's brass label with the table glyph before the words, and the brass
+--     chevron under it pointing down, MarkerWidth studs wide, the label MarkerHeight tall (the chevron adds its share
+--     below, the two centred on the point); it goes on (Verbs.Lead) with nothing, or once the player's place is at that
+--     table (their Dine folder's Key, watched by its attribute signal);
+--   the JOIN picker (PartyClient.openJoin, the MENU panel's JOIN chip): a card PanelWidth wide at the bottom centre (the
+--     switch card's place) titled INVITE TO YOUR TABLE, a Footer chip with the user glyph per other player in the
+--     server in an equal PickerColumns grid across the card's content width (PickerRows of them shown, the rest scroll;
+--     NO ONE ELSE HERE when alone; a name too wide for its chip is cut to fit) and a Cancel chip (CANCEL) across the
+--     same width; a name sends (Verbs.Invite, userId) and closes it; openJoin again closes it;
+--   the invitee's card: the server's (Verbs.Invite, id, words) shows the words at the message size, then HudChips.pair:
+--     JOIN (a lit Footer) and NOT NOW (Cancel); JOIN sends (Verbs.Join, id), NOT NOW (or CardTimeout with no choice)
+--     (Verbs.Decline, id). It replaces the picker and stands InviteBottom up, over PlaceClient's switch card, so the two
+--     never overlap.
+-- Lifetimes: the script's connections are in `session`, ended when its card GUI goes; a card's instances in
+-- `cardScope`, destroyed when the card is cleared (a chip's press connection is on its own button and goes with it); the
+-- marker's in `markerScope`, ended when it goes.
+-- Values: Kit.Party, Kit.Food.Place, Kit.Display. Names: PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.PartyHud. Mirror of studio/npc/client/PartyHud.client.luau
 -- in the project folder.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+-- the shared modules, required by path below, are in the place's first snapshot
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local Kit = require(ReplicatedStorage.DalbitShared.Kit)
+local HudLayout = require(ReplicatedStorage.DalbitShared.HudLayout)
+local Scope = require(ReplicatedStorage.DalbitShared.Scope)
+local HudText = require(ReplicatedStorage.DalbitPlayer.HudText)
+local HudNames = require(ReplicatedStorage.DalbitPlayer.HudNames)
+local HudChips = require(ReplicatedStorage.DalbitPlayer.HudChips)
+local HudIcons = require(ReplicatedStorage.DalbitPlayer.HudIcons)
+local PartyClient = require(ReplicatedStorage.DalbitFood.PartyClient)
+local PartyNames = require("./PartyNames")
+local PartyLayout = require("./PartyLayout")
+local PartyLook = require("./PartyLook")
+
 local player = Players.LocalPlayer
-local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
-local playerFolder = ReplicatedStorage:WaitForChild("DalbitPlayer")
-local HudText = require(playerFolder:WaitForChild("HudText"))
-local SettingsRules = require(playerFolder:WaitForChild("SettingsRules"))
-local food = ReplicatedStorage:WaitForChild("DalbitFood")
-local PartyClient = require(food:WaitForChild("PartyClient"))
-
 local P, PL, D = Kit.Party, Kit.Food.Place, Kit.Display
-local remote = food:WaitForChild(Kit.Food.Eat.RemotesName):WaitForChild(P.Remote) :: RemoteEvent
+local V, INST, STATE, KIND, ICON = P.Verbs, PartyNames.Inst, HudNames.State, HudNames.ChipKind, HudIcons.Name
+local remotes = ReplicatedStorage.DalbitFood:WaitForChild(Kit.Food.Eat.RemotesName)
+local remote = remotes:WaitForChild(P.Remote) :: RemoteEvent
+local playerGui = player:WaitForChild(INST.PlayerGui)
 
--- ---------------------------------------------------------------- the GUI pieces
-local function corner(inst: GuiObject, radius: UDim)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = radius
-	c.Parent = inst
-end
-local function pad(inst: Instance, x: number, y: number)
-	local p = Instance.new("UIPadding")
-	p.PaddingLeft, p.PaddingRight, p.PaddingTop, p.PaddingBottom =
-		UDim.new(0, x), UDim.new(0, x), UDim.new(0, y), UDim.new(0, y)
-	p.Parent = inst
-end
-local function list(parent: Instance, horizontal: boolean, gap: number): UIListLayout
-	local l = Instance.new("UIListLayout")
-	l.FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical
-	l.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	l.SortOrder = Enum.SortOrder.LayoutOrder
-	l.Padding = UDim.new(0, gap)
-	l.Parent = parent
-	return l
-end
-local function frame(parent: Instance, name: string): Frame
-	local f = Instance.new("Frame")
-	f.Name = name
-	f.BackgroundTransparency = 1
-	f.BorderSizePixel = 0
-	f.Parent = parent
-	return f
-end
--- a chip's width for its text, whole Units
-local function chipWidth(text: string): number
-	return math.ceil((HudText.width(text, "Chip") + 2 * D.ChipPaddingX) / D.Unit) * D.Unit
-end
-local function units(px: number): number
-	return math.ceil(px / D.Unit) * D.Unit
-end
--- a flush pill with a thin ring, lit for the suggested choice
-local function chip(parent: Instance, text: string, lit: boolean, order: number, width: number?): TextButton
-	local button = HudText.new("TextButton", parent, { text = text, role = if lit then "Primary" else "Secondary" })
-	button.LayoutOrder = order
-	button.Size = UDim2.fromOffset(width or chipWidth(text), D.ChipHeight)
-	button.BackgroundColor3 = D.Button
-	button.BackgroundTransparency = D.ButtonTransparency
-	button.BorderSizePixel = 0
-	button.AutoButtonColor = false
-	button.TextTruncate = Enum.TextTruncate.AtEnd
-	corner(button, UDim.new(0.5, 0))
-	pad(button, D.ChipPaddingX, 0)
-	HudText.ring(button, if lit then "Lit" else "Rest")
-	return button
-end
+local session = Scope.new()
+
+-- the card's content width: PanelWidth less its edge line and padding
+local INNER = PartyLayout.inner(P.PanelWidth, D.RingWidth, D.PanelPadding)
+-- the text rows: a heading, a line of chip text, a message
+local HEADING_H, LINE_H, MESSAGE_H = D.LabelHeight, D.ChipTextSize + D.Unit, D.MessageTextSize + D.Unit
 
 -- ---------------------------------------------------------------- TABLE FOR N
 local prompts: { [Attachment]: ProximityPrompt } = {}
+-- the prompt's keys by their Kit names; a name Roblox doesn't know leaves Roblox's default key, with a warning
+local function keyCode(name: string): Enum.KeyCode?
+	local code = Enum.KeyCode:FromName(name)
+	if code == nil then
+		warn("PartyHud: Kit.Party names no KeyCode " .. name .. "; TABLE FOR N keeps the default key")
+	end
+	return code
+end
+local TABLE_KEY, TABLE_PAD = keyCode(P.TableKey), keyCode(P.TableGamepad)
 local function offer(): number?
 	local n = player:GetAttribute(P.OfferAttribute)
 	return if type(n) == "number" then n else nil
@@ -96,14 +83,18 @@ local function refreshPrompts()
 			prompts[at] = nil
 		else
 			prompt.Enabled = n ~= nil
-			if n then
+			if n ~= nil then
 				prompt.ActionText = string.format(P.TableFormat, n)
 			end
 		end
 	end
 end
 local function addPrompt(at: Instance)
-	if not at:IsA("Attachment") or prompts[at] then
+	if not at:IsA("Attachment") then
+		return
+	end
+	local existing: ProximityPrompt? = prompts[at]
+	if existing ~= nil then
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
@@ -112,252 +103,304 @@ local function addPrompt(at: Instance)
 	prompt.MaxActivationDistance = P.PromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
-	prompt.KeyboardKeyCode = Enum.KeyCode[P.TableKey]
-	prompt.GamepadKeyCode = Enum.KeyCode[P.TableGamepad]
-	prompt.Triggered:Connect(function()
-		if offer() then
-			remote:FireServer("table")
+	if TABLE_KEY ~= nil then
+		prompt.KeyboardKeyCode = TABLE_KEY
+	end
+	if TABLE_PAD ~= nil then
+		prompt.GamepadKeyCode = TABLE_PAD
+	end
+	session:add(prompt.Triggered:Connect(function()
+		if offer() ~= nil then
+			remote:FireServer(V.Table)
 		end
-	end)
+	end))
 	prompt.Parent = at
 	prompts[at] = prompt
 	refreshPrompts()
 end
-CollectionService:GetInstanceAddedSignal(P.DeskTag):Connect(addPrompt)
+session:add(CollectionService:GetInstanceAddedSignal(P.DeskTag):Connect(addPrompt))
 for _, at in CollectionService:GetTagged(P.DeskTag) do
 	addPrompt(at)
 end
-player:GetAttributeChangedSignal(P.OfferAttribute):Connect(refreshPrompts)
+session:add(player:GetAttributeChangedSignal(P.OfferAttribute):Connect(refreshPrompts))
 
 -- ---------------------------------------------------------------- the marker
--- a world label (PlaceClient's): a BillboardGui on a client Attachment at `at`, w by h studs, over a CanvasGroup of
--- design px (a chip's height tall) scaled to it
-local marker: { key: string, board: BillboardGui, anchor: Attachment }? = nil
+-- a BillboardGui on a client Attachment at the point, over a design frame (the label a chip's height tall, the chevron
+-- under it) scaled to the board
+local markerScope = Scope.new()
+session:add(markerScope)
+local markerKey: string? = nil
 local function dropMarker()
-	if marker then
-		marker.board:Destroy()
-		marker.anchor:Destroy()
-		marker = nil
+	markerKey = nil
+	markerScope:clean()
+end
+-- the place is at the marked table: the marker has done its work
+local function checkArrived()
+	local dine = player:FindFirstChild(PL.DineFolder)
+	if markerKey ~= nil and dine ~= nil and dine:GetAttribute(PL.KeyAttribute) == markerKey then
+		dropMarker()
 	end
 end
 local function showMarker(key: string, at: Vector3, words: string)
 	dropMarker()
-	local anchor = Instance.new("Attachment")
-	anchor.Name = "DalbitPartyMarker"
+	local designH = D.ChipHeight
+	local designW = designH * P.MarkerWidth / P.MarkerHeight
+	local tallH = designH + P.ChevronHeight
+	local anchor = markerScope:add(Instance.new("Attachment"))
+	anchor.Name = INST.Marker
 	anchor.WorldPosition = at
 	anchor.Parent = workspace.Terrain
-	local board = Instance.new("BillboardGui")
-	board.Name = "DalbitPartyMarker"
+	local board = markerScope:add(Instance.new("BillboardGui"))
+	board.Name = INST.Marker
 	board.Adornee = anchor
-	board.Size = UDim2.fromScale(P.MarkerWidth, P.MarkerHeight)
+	board.Size = UDim2.fromScale(P.MarkerWidth, P.MarkerHeight * tallH / designH)
 	board.LightInfluence = 0
 	board.AlwaysOnTop = true
 	board.ResetOnSpawn = false
-	board.Parent = player:WaitForChild("PlayerGui")
-	local designH = D.ChipHeight
-	local designW = designH * P.MarkerWidth / P.MarkerHeight
-	local canvas = Instance.new("CanvasGroup")
-	canvas.Name = "Canvas"
-	canvas.Size = UDim2.fromOffset(designW, designH)
-	canvas.BorderSizePixel = 0
-	canvas.Parent = board
-	local edge = HudText.plate(canvas :: any, "Panel")
-	edge.Color = PL.FrameColor
-	edge.Transparency = 0
-	corner(canvas, UDim.new(0, D.Unit))
-	pad(canvas, D.ChipPaddingX, 0)
-	local text = HudText.new("TextLabel", canvas, { text = words, size = "Chip", role = "Primary" })
-	text.Size = UDim2.fromScale(1, 1)
-	text.TextXAlignment = Enum.TextXAlignment.Center
+	board.Parent = playerGui
+	local holder = Instance.new("Frame")
+	holder.Name = INST.Canvas
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(designW, tallH)
+	holder.Parent = board
+	PartyLook.brassLabel(holder, words, ICON.table, designH)
+	local chevron = PartyLook.chevron(holder, D.LabelFrame)
+	chevron.AnchorPoint = Vector2.new(0.5, 0)
+	chevron.Position = UDim2.new(0.5, 0, 0, designH)
 	local scale = Instance.new("UIScale")
-	scale.Parent = canvas
+	scale.Parent = holder
 	local function fit()
 		scale.Scale = board.AbsoluteSize.X / designW
 	end
-	board:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	markerScope:add(board:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 	fit()
-	marker = { key = key, board = board, anchor = anchor }
+	markerKey = key
+	checkArrived()
 end
--- the place is at the marked table: the marker has done its work
-task.spawn(function()
-	while true do
-		local dine = player:FindFirstChild(PL.DineFolder)
-		if marker and dine and dine:GetAttribute(PL.KeyAttribute) == marker.key then
-			dropMarker()
-		end
-		task.wait(P.Tick)
+local dineScope = Scope.new()
+session:add(dineScope)
+local function watchDine(dine: Instance)
+	dineScope:clean()
+	dineScope:add(dine:GetAttributeChangedSignal(PL.KeyAttribute):Connect(checkArrived))
+	checkArrived()
+end
+session:add(player.ChildAdded:Connect(function(child: Instance)
+	if child.Name == PL.DineFolder then
+		watchDine(child)
 	end
-end)
+end))
+local dine = player:FindFirstChild(PL.DineFolder)
+if dine ~= nil then
+	watchDine(dine)
+end
 
 -- ---------------------------------------------------------------- the card (the picker and the invite)
 local gui = Instance.new("ScreenGui")
-gui.Name = "DalbitPartyCard"
+gui.Name = INST.PartyCard
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = false
 gui.DisplayOrder = PL.DisplayOrder
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local card = Instance.new("Frame")
-card.Name = "Card"
+card.Name = INST.Card
 card.AnchorPoint = Vector2.new(0.5, 1)
 card.Visible = false
-HudText.plate(card, "Panel")
-corner(card, UDim.new(0, D.CornerRadius))
+HudText.plate(card, HudText.PlateRole.Panel)
+HudLayout.panel(card, D)
 card.Parent = gui
 local cardScale = Instance.new("UIScale")
 cardScale.Parent = card
-pad(card, D.PanelPadding, D.PanelPadding)
-list(card, false, D.SectionGap)
-gui.Parent = player:WaitForChild("PlayerGui")
+local cardList = Instance.new("UIListLayout")
+cardList.FillDirection = Enum.FillDirection.Vertical
+cardList.HorizontalAlignment = Enum.HorizontalAlignment.Left
+cardList.SortOrder = Enum.SortOrder.LayoutOrder
+cardList.Padding = UDim.new(0, D.SectionGap)
+cardList.Parent = card
+gui.Parent = playerGui
 
 local bottom = PL.CardBottom -- the picker's; the invitee's card stands higher (InviteBottom), clear of the switch card
 local function placeCard()
 	local camera = workspace.CurrentCamera
-	local s = SettingsRules.scale(if camera then camera.ViewportSize.Y else D.ReferenceHeight, D)
+	local s = HudLayout.scale(if camera ~= nil then camera.ViewportSize.Y else nil, D)
 	cardScale.Scale = s
 	card.Position = UDim2.new(0.5, 0, 1, -bottom * s)
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCard)
+session:add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeCard))
 
-local open: { kind: string, epoch: number, id: number? }? = nil
-local epoch = 0
-local function clearCard()
-	for _, child in card:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-end
+-- the card's two kinds, and what it shows now
+local PICKER, INVITE = "Picker", "Invite"
+type Open = { kind: string, id: number? }
+local open: Open? = nil
+local cardScope = Scope.new()
+session:add(cardScope)
 local function closeCard()
 	open = nil
 	card.Visible = false
-	clearCard()
+	cardScope:clean()
 end
--- the card's heading: one line across it
-local function heading(text: string, width: number)
-	local t = HudText.new("TextLabel", card, { text = text, size = "Chip", role = "Primary" })
-	t.LayoutOrder = 1
-	t.Size = UDim2.fromOffset(width, D.LabelHeight)
-	t.TextXAlignment = Enum.TextXAlignment.Center
+-- a line of text across the card at `order`
+local function line(text: string, size: string, role: string, h: number, width: number, order: number)
+	local t: TextLabel = cardScope:add(HudText.new("TextLabel", card, { text = text, size = size, role = role }))
+	t.LayoutOrder = order
+	t.Size = UDim2.fromOffset(width, h)
+	t.TextXAlignment = Enum.TextXAlignment.Left
 end
-local function show(kind: string, id: number?, inner: number, contentH: number)
-	bottom = if kind == "Invite" then P.InviteBottom else PL.CardBottom
-	card.Size = UDim2.fromOffset(inner + 2 * D.PanelPadding, 2 * D.PanelPadding + contentH)
+local function show(kind: string, id: number?, inner: number, rows: { number }): Open
+	bottom = if kind == INVITE then P.InviteBottom else PL.CardBottom
+	card.Size = UDim2.fromOffset(
+		PartyLayout.frame(inner, D.PanelPadding),
+		PartyLayout.frame(PartyLayout.stack(rows, D.SectionGap), D.PanelPadding)
+	)
 	placeCard()
 	card.Visible = true
-	epoch += 1
-	open = { kind = kind, epoch = epoch, id = id }
-	return open
+	local mine: Open = { kind = kind, id = id }
+	open = mine
+	return mine
 end
 
 -- the invitee's card: the words, JOIN and NOT NOW; NOT NOW once CardTimeout passes with no choice
 local function showInvite(id: number, words: string)
-	clearCard()
-	local joinW, laterW = chipWidth(P.JoinText), chipWidth(P.NotNowText)
-	local inner = units(math.max(HudText.width(words, "Chip"), joinW + D.RowGap + laterW))
-	heading(words, inner)
-	local row = frame(card, "Buttons")
-	row.LayoutOrder = 2
-	row.Size = UDim2.fromOffset(inner, D.ChipHeight)
-	list(row, true, D.RowGap)
-	local join = chip(row, P.JoinText, true, 1)
-	local later = chip(row, P.NotNowText, false, 2)
-	local mine = show("Invite", id, inner, D.LabelHeight + D.SectionGap + D.ChipHeight)
-	local function answer(action: string)
-		if open == mine then
+	cardScope:clean()
+	local inner = math.max(INNER, PartyLayout.units(HudText.width(words, HudText.Size.Message), D.Unit))
+	line(words, HudText.Size.Message, HudText.Role.Primary, MESSAGE_H, inner, 1)
+	-- the card's answer, once: a later press or the timeout finds another card (or none) open and does nothing
+	local mine: Open? = nil
+	local function answer(verb: string)
+		if mine ~= nil and open == mine then
 			closeCard()
-			remote:FireServer(action, id)
+			remote:FireServer(verb, id)
 		end
 	end
-	join.Activated:Connect(function()
-		answer("join")
-	end)
-	later.Activated:Connect(function()
-		answer("decline")
-	end)
-	task.delay(P.CardTimeout, function()
-		answer("decline")
-	end)
+	local _, _, row = HudChips.pair(card, {
+		text = P.JoinText,
+		kind = KIND.Footer,
+		state = STATE.Lit,
+		onActivated = function()
+			answer(V.Join)
+		end,
+	}, {
+		text = P.NotNowText,
+		kind = KIND.Cancel,
+		onActivated = function()
+			answer(V.Decline)
+		end,
+	})
+	row.Name = INST.Buttons
+	row.LayoutOrder = 2
+	cardScope:add(row)
+	mine = show(INVITE, id, inner, { MESSAGE_H, D.ChipHeight })
+	task.delay(P.CardTimeout, answer, V.Decline)
 end
 
--- the JOIN picker: a chip per other player in the server, and CANCEL
-local function showPicker()
-	clearCard()
-	local others = {}
+-- the other players in the server, by name
+local function others(): { Player }
+	local list = {}
 	for _, p in Players:GetPlayers() do
 		if p ~= player then
-			table.insert(others, p)
+			table.insert(list, p)
 		end
 	end
-	table.sort(others, function(a, b)
+	table.sort(list, function(a: Player, b: Player): boolean
 		return string.upper(a.DisplayName) < string.upper(b.DisplayName)
 	end)
-	local inner = math.max(HudText.width(P.JoinTitle, "Chip"), chipWidth(P.CancelText),
-		HudText.width(P.NoPlayersText, "Chip"))
-	for _, p in others do
-		inner = math.max(inner, chipWidth(p.DisplayName))
-	end
-	inner = units(inner)
-	heading(P.JoinTitle, inner)
-	local rows = math.min(#others, P.PickerRows)
-	local bodyH
-	if #others == 0 then
-		local note = HudText.new("TextLabel", card, { text = P.NoPlayersText, size = "Chip", role = "Secondary" })
-		note.LayoutOrder = 2
-		note.Size = UDim2.fromOffset(inner, D.LabelHeight)
-		note.TextXAlignment = Enum.TextXAlignment.Center
-		bodyH = D.LabelHeight
-	else
-		bodyH = rows * D.ChipHeight + (rows - 1) * D.RowGap
-		local scroller = Instance.new("ScrollingFrame")
-		scroller.Name = "Players"
-		scroller.LayoutOrder = 2
-		scroller.BackgroundTransparency = 1
-		scroller.BorderSizePixel = 0
-		scroller.Size = UDim2.fromOffset(inner, bodyH)
-		scroller.CanvasSize = UDim2.new()
-		scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		scroller.ScrollingDirection = Enum.ScrollingDirection.Y
-		scroller.ScrollBarThickness = if #others > rows then D.RingWidth else 0
-		scroller.ScrollBarImageColor3 = D.Ring
-		scroller.ScrollBarImageTransparency = D.RingTransparency
-		scroller.Parent = card
-		list(scroller, false, D.RowGap)
-		for i, p in others do
-			local userId = p.UserId
-			local button = chip(scroller, p.DisplayName, false, i, inner - (if #others > rows then D.RowGap else 0))
-			button.Activated:Connect(function()
-				closeCard()
-				remote:FireServer("invite", userId)
-			end)
+	return list
+end
+
+-- a player's name cut to the px a Footer chip's words may take beside the user glyph (HudChips' words take their own
+-- width), so a long name stays inside its chip
+local function fitName(name: string, room: number): string
+	local cut = name
+	while #cut > 0 and HudText.width(cut, HudText.Size.Chip) > room do
+		local last = utf8.offset(cut, -1)
+		if last == nil then
+			warn("PartyHud: a player's name is not UTF-8; its chip shows it uncut")
+			return name
 		end
+		cut = string.sub(cut, 1, last - 1)
 	end
-	local row = frame(card, "Buttons")
-	row.LayoutOrder = 3
-	row.Size = UDim2.fromOffset(inner, D.ChipHeight)
-	list(row, true, D.RowGap)
-	chip(row, P.CancelText, false, 1).Activated:Connect(closeCard)
-	show("Picker", nil, inner, D.LabelHeight + bodyH + D.ChipHeight + 2 * D.SectionGap)
+	return cut
+end
+
+-- the picker's grid of player buttons in a scrolling frame; returns its height
+local function playerGrid(list: { Player }): number
+	local grid = PartyLayout.grid(#list, P.PickerColumns, P.PickerRows, INNER, D.RowGap, D.RowGap)
+	local h = grid.shownRows * D.ChipHeight + math.max(grid.shownRows - 1, 0) * D.RowGap
+	local scroller = cardScope:add(Instance.new("ScrollingFrame"))
+	scroller.Name = INST.Players
+	scroller.LayoutOrder = 2
+	scroller.BackgroundTransparency = 1
+	scroller.BorderSizePixel = 0
+	scroller.Size = UDim2.fromOffset(INNER, h)
+	scroller.CanvasSize = UDim2.new()
+	scroller.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroller.ScrollingDirection = Enum.ScrollingDirection.Y
+	scroller.ScrollBarThickness = if grid.scrolls then D.ScrollBarWidth else 0
+	scroller.ScrollBarImageColor3 = D.Ring
+	scroller.ScrollBarImageTransparency = D.RingTransparency
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(grid.cellWidth, D.ChipHeight)
+	layout.CellPadding = UDim2.fromOffset(D.RowGap, D.RowGap)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroller
+	scroller.Parent = card
+	local room = grid.cellWidth - 2 * D.ChipPaddingX - D.IconSmall - D.RowGap
+	for i, p in list do
+		local userId = p.UserId
+		local chip = HudChips.chip(scroller, {
+			text = fitName(p.DisplayName, room),
+			icon = ICON.user,
+			kind = KIND.Footer,
+			onActivated = function()
+				closeCard()
+				remote:FireServer(V.Invite, userId)
+			end,
+		})
+		chip.root.LayoutOrder = i
+	end
+	return h
+end
+
+-- the JOIN picker: a button per other player in the server, and CANCEL
+local function showPicker()
+	cardScope:clean()
+	local list = others()
+	line(P.JoinTitle, HudText.Size.Label, HudText.Role.Primary, HEADING_H, INNER, 1)
+	local bodyH
+	if #list == 0 then
+		line(P.NoPlayersText, HudText.Size.Chip, HudText.Role.Secondary, LINE_H, INNER, 2)
+		bodyH = LINE_H
+	else
+		bodyH = playerGrid(list)
+	end
+	local cancel = HudChips.chip(card, { text = P.CancelText, kind = KIND.Cancel, onActivated = closeCard })
+	cancel.root.LayoutOrder = 3
+	cardScope:add(cancel.root)
+	show(PICKER, nil, INNER, { HEADING_H, bodyH, D.ChipHeight })
 end
 
 PartyClient.bind(function()
-	if open and open.kind == "Picker" then
+	local now = open
+	if now ~= nil and now.kind == PICKER then
 		closeCard()
-	elseif not (open and open.kind == "Invite") then
+	elseif now == nil or now.kind ~= INVITE then
 		showPicker()
 	end
 end)
 
 -- ---------------------------------------------------------------- the server's word
-remote.OnClientEvent:Connect(function(action: any, a: any, b: any, c: any)
-	if action == "lead" then
+session:add(remote.OnClientEvent:Connect(function(verb: unknown, a: unknown, b: unknown, c: unknown)
+	if verb == V.Lead then
 		if type(a) == "string" and typeof(b) == "Vector3" and type(c) == "string" then
 			showMarker(a, b, c)
 		else
 			dropMarker()
 		end
-	elseif action == "invite" and type(a) == "number" and type(b) == "string" then
+	elseif verb == V.Invite and type(a) == "number" and type(b) == "string" then
 		showInvite(a, b)
 	end
-end)
+end))
 
+session:add(gui.Destroying:Connect(function()
+	session:clean()
+end))
 placeCard()

@@ -1173,7 +1173,7 @@ test("Kit.Party: five private rooms (the north four and the soban room), the glo
 	truthy(P.Plate.WashOut > 0, "the washer stands out from the plate")
 	for _, text in { P.TableFormat, P.DeskAction, P.MarkerText, P.MarkerSeatText, P.JoinTitle, P.CancelText,
 		P.NoPlayersText, P.InviteFormat, P.InviteTable, P.JoinText, P.NotNowText, P.DeskTitle, P.FreeText, P.BookedText,
-		P.BookText, P.ReleaseText } do
+		P.BookedYouText, P.BookText, P.ReleaseText } do
 		local words = string.gsub(text, "%%%a", "") -- a format's slot (%d, %s) is not a word
 		eq(string.upper(words), words, "screen text in capitals: " .. text)
 	end

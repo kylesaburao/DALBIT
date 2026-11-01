@@ -8,11 +8,12 @@
 --   EmoteNames.Attr.<a>        -- its attributes the clients read: the JSON ones (List, Groups, DanceTabs), which
 --                                 Emotes.server builds, and the Kit.Emotes keys it publishes under their own names (the
 --                                 protocol's: the remotes' names, the Player attributes' names, the tempo prefixes and
---                                 LoadWait; and the wheel's look and play values). DanceClient reads them by these names
+--                                 LoadWait; and the wheel's button and play values). DanceClient reads them by these names
 --   EmoteNames.Module.<m>      -- the player system's modules they require by name (PlayerNames.Module)
 --   EmoteNames.Character.<c>   -- a character's parts they find (Roblox's names; Humanoid is its class name too;
 --                                 PlayerNames.Roblox)
---   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes
+--   EmoteNames.Gui.<g>         -- the instances EmoteWheel makes (its EMOTE disc is EdgeDisc's, named by its
+--                                 Kit.Display.EdgeButtons name, Attr.EdgeSelf)
 --   EmoteNames.Sticks.<v>      -- the Sticks remote's verbs besides the boolean toggle: Throw (then the aim, a Vector3)
 -- Other systems' names (the club's, the sky's, the sound's, the build's) are their owners'; DancePlay reads them there.
 -- A script finds this module by its own name (and a server script the folder it is in), written once in that script.
@@ -40,27 +41,19 @@ local EmoteNames = table.freeze({
 		RemoteSolo = "RemoteSolo",
 		RemoteStop = "RemoteStop",
 		RemoteSticks = "RemoteSticks",
-		-- the emote wheel's look and play values (EmoteWheel)
+		-- the emote wheel's button and play values (EmoteWheel; its drawing values are the client Kit's Kit.Emotes)
 		Key = "Key",
 		ButtonLabel = "ButtonLabel",
 		EdgeSelf = "EdgeSelf",
 		DisplayOrder = "DisplayOrder",
-		WheelHeight = "WheelHeight",
-		HubShare = "HubShare",
-		RingShare = "RingShare",
-		ChipShare = "ChipShare",
 		MaxSlices = "MaxSlices",
-		LabelShare = "LabelShare",
-		LabelPad = "LabelPad",
-		HubPageGap = "HubPageGap",
-		HubPageShare = "HubPageShare",
-		HubPagePad = "HubPagePad",
+		-- not a published value (Kit.Emotes has none of this name): studio/player/tests/dance_client.luau reads it as an
+		-- absent value's name
+		WheelHeight = "WheelHeight",
 		ScreenMargin = "ScreenMargin",
 		ButtonSize = "ButtonSize",
 		ButtonGap = "ButtonGap",
 		RowGap = "RowGap",
-		Unit = "Unit",
-		LabelHeight = "LabelHeight",
 		ReferenceHeight = "ReferenceHeight",
 		MinScale = "MinScale",
 		MaxScale = "MaxScale",
@@ -92,7 +85,6 @@ local EmoteNames = table.freeze({
 		Sheet = "Sheet",
 		Wheel = "Wheel",
 		Hub = "Hub",
-		Button = "Button",
 	}),
 	Sticks = table.freeze({
 		Throw = "Throw",
