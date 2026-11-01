@@ -3,13 +3,22 @@
 -- the spots under Workspace.DalbitFood/Spots/<key> (Spots.ATTR), the entries under Tables/<key> and Settings/<key>, the
 -- grill pieces under Grills/<key> and the models TableDetail built for them, and turns them into the plain records the
 -- pure helpers take, in the table's frame (the surface's axes, y up from its top: HandAim's).
---   The frame and area: the Spots/<key> folder's own Pivot and Size where it has them; otherwise the first spot's
--- turn, at the spots' centre and lowest top, over the union of their footprints, EdgeMargin wider.
+--   The frame, read again on every refresh: the Spots/<key> folder's own Pivot where it has one; otherwise the first
+-- spot's turn, at the spots' centre and lowest top; otherwise (a table with no spots and no extent: a tablet place's
+-- seat, or a grill table not laid yet) your seat's turn at its top. The area: HandAim.area over the folder's own Size,
+-- the spots and Kit.Food.Hand's EdgeMargin and ArmReach (the arm's reach round the seat where there is nothing else).
+-- So the hand works at every table you sit at, spots or none: the items lying there are its pickables either way.
 --   The key the hand is on: the table whose spot names your seat (Spots.ATTR.Seat), else the table nearest your root.
 --
 --   HandScene.keyFor(root, seat, t) -> key?
---   HandScene.new(key, t) -> Scene?          nil when the table has no spots (a warning names it)
---   scene:refresh(character, seat)           pickables, standing entries and spots again (at ScanRate, and on a click)
+--   HandScene.new(key, seat, t) -> Scene?    nil when the table has no spots, no extent and you have no seat (a warning
+--                                            names it)
+--   scene:refresh(character, seat, placeKey) the frame, pickables, standing entries and spots again (at ScanRate, and
+--                                            on a click); placeKey: your Dine place's table (Kit.Food.Place.KeyAttribute)
+--   Pickables: the hand's own table's grill pieces, and the entries at any table HandRules.mayPick lets you take (the
+-- user, 2026-11-01: everything except items not part of your table group; yours are the hand's table and your place's),
+-- within Kit.Food.Eat.Reach of your root as the server holds a Pick (HandRules.reaches); each carries its own table's
+-- key, so its Pick names it.
 --   scene:toLocal(position) -> x, y, z       a world point in the table's frame
 --   scene:toWorld(x, y, z) -> Vector3
 --   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor
@@ -25,6 +34,7 @@ local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
 local HandTarget = require("./HandTarget")
+local HandRules = require("./HandRules")
 local Grill = require("./Grill")
 local TableDetail = require("./TableDetail")
 -- the clients' copy of Kit (ReplicatedStorage.DalbitShared.Kit; the names are PlaceNames' Shared and Kit)
@@ -39,7 +49,7 @@ local live = TableDetail.live
 local HandScene = {}
 HandScene.__index = HandScene
 
-export type Tuning = { SpotsFolder: string, EdgeMargin: number }
+export type Tuning = { SpotsFolder: string, EdgeMargin: number, ArmReach: number }
 
 type Fields = {
 	key: string,
@@ -53,6 +63,7 @@ type Fields = {
 	pickableAt: { [Instance]: HandTarget.Pickable },
 	entryOf: { [HandTarget.Pickable]: Instance },
 	margin: number,
+	reach: number,
 	spotsFolder: string,
 }
 export type Scene = typeof(setmetatable({} :: Fields, HandScene))
@@ -75,8 +86,12 @@ local function pivotOf(config: Instance): CFrame?
 	return if typeof(p) == "CFrame" then p else nil
 end
 
-local function spotConfigs(spotsFolder: Instance): { Configuration }
-	local out = {}
+-- the spot Configurations in a table's Spots folder (none without one)
+local function spotConfigs(spotsFolder: Instance?): { Configuration }
+	local out: { Configuration } = {}
+	if spotsFolder == nil then
+		return out
+	end
 	for _, c in spotsFolder:GetChildren() do
 		if c:IsA(CONFIGURATION) and pivotOf(c) ~= nil then
 			table.insert(out, c :: Configuration)
@@ -110,25 +125,37 @@ function HandScene.keyFor(rootPart: BasePart, seat: Instance?, t: Tuning): strin
 	return best
 end
 
--- the frame from the folder's own Pivot, else the first spot's turn (flattened to yaw) at the spots' centre and lowest
-local function frameOf(spotsFolder: Instance, configs: { Configuration }): CFrame
-	local own = spotsFolder:GetAttribute(SA.Pivot)
-	if typeof(own) == "CFrame" then
-		return own
-	end
-	local sum, low = Vector3.zero, math.huge
-	for _, c in configs do
-		local p = pivotOf(c) :: CFrame
-		sum += p.Position
-		low = math.min(low, p.Position.Y)
-	end
-	local first = pivotOf(configs[1]) :: CFrame
-	local across = Vector3.new(first.XVector.X, 0, first.XVector.Z)
+-- a frame at `at` turned as `turn` (flattened to yaw), Y up
+local function yawFrame(at: Vector3, turn: CFrame): CFrame
+	local across = Vector3.new(turn.XVector.X, 0, turn.XVector.Z)
 	if across.Magnitude < 1e-6 then
 		across = Vector3.xAxis
 	end
-	local centre = sum / #configs
-	return CFrame.fromMatrix(Vector3.new(centre.X, low, centre.Z), across.Unit, Vector3.yAxis)
+	return CFrame.fromMatrix(at, across.Unit, Vector3.yAxis)
+end
+
+-- the frame from the folder's own Pivot, else the first spot's turn at the spots' centre and lowest, else the seat's
+-- turn at its top; nil with none of them
+local function frameOf(spotsFolder: Instance?, configs: { Configuration }, seat: Instance?): CFrame?
+	local own = if spotsFolder ~= nil then spotsFolder:GetAttribute(SA.Pivot) else nil
+	if typeof(own) == "CFrame" then
+		return own
+	end
+	if #configs > 0 then
+		local sum, low = Vector3.zero, math.huge
+		for _, c in configs do
+			local p = pivotOf(c) :: CFrame
+			sum += p.Position
+			low = math.min(low, p.Position.Y)
+		end
+		local centre = sum / #configs
+		return yawFrame(Vector3.new(centre.X, low, centre.Z), pivotOf(configs[1]) :: CFrame)
+	end
+	if seat ~= nil and seat:IsA(BASE_PART) then
+		local part = seat :: BasePart
+		return yawFrame(part.Position + Vector3.yAxis * (part.Size.Y / 2), part.CFrame)
+	end
+	return nil
 end
 
 -- a spot's record in the frame: its centre and its footprint's extent along the frame's axes
@@ -153,34 +180,27 @@ local function spotRecord(frame: CFrame, c: Configuration): Spots.Spot?
 	}
 end
 
-local function rectOf(spotsFolder: Instance, spots: { Spots.Spot }, margin: number): HandAim.Rect
-	local own = spotsFolder:GetAttribute(SA.Size)
-	if typeof(own) == "Vector3" then
-		return { cx = 0, cz = 0, hx = own.X / 2 + margin, hz = own.Z / 2 + margin }
-	end
-	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
-	for _, s in spots do
-		x0, x1 = math.min(x0, s.centre.x - s.size.x / 2), math.max(x1, s.centre.x + s.size.x / 2)
-		z0, z1 = math.min(z0, s.centre.z - s.size.z / 2), math.max(z1, s.centre.z + s.size.z / 2)
-	end
-	return { cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hx = (x1 - x0) / 2 + margin, hz = (z1 - z0) / 2 + margin }
+-- the folder's own Size as HandAim.area's width and depth, or nil when it has none
+local function ownSize(spotsFolder: Instance?): HandAim.Size2?
+	local own = if spotsFolder ~= nil then spotsFolder:GetAttribute(SA.Size) else nil
+	return if typeof(own) == "Vector3" then { x = own.X, z = own.Z } else nil
 end
 
 local warnedEmpty: { [string]: boolean } = {}
 
-function HandScene.new(key: string, t: Tuning): Scene?
+function HandScene.new(key: string, seat: Instance?, t: Tuning): Scene?
 	local spotsFolder = tableFolder(t.SpotsFolder, key)
-	local configs = if spotsFolder ~= nil then spotConfigs(spotsFolder) else {}
-	if spotsFolder == nil or #configs == 0 then
+	local frame = frameOf(spotsFolder, spotConfigs(spotsFolder), seat)
+	if frame == nil then
 		if not warnedEmpty[key] then
 			warnedEmpty[key] = true
-			warn("HandScene: table " .. key .. " has no spots (C1); the hand stays off there")
+			warn("HandScene: table " .. key .. " has no spots, no extent (C1) and no seat of yours; the hand stays off")
 		end
 		return nil
 	end
 	local self: Fields = {
 		key = key,
-		frame = frameOf(spotsFolder, configs),
+		frame = frame,
 		rect = { cx = 0, cz = 0, hx = 0, hz = 0 },
 		spots = {},
 		spotConfig = {},
@@ -190,10 +210,11 @@ function HandScene.new(key: string, t: Tuning): Scene?
 		pickableAt = {},
 		entryOf = {},
 		margin = t.EdgeMargin,
+		reach = t.ArmReach,
 		spotsFolder = t.SpotsFolder,
 	}
 	local scene = setmetatable(self, HandScene)
-	scene:refresh(nil, nil)
+	scene:refresh(nil, seat, nil)
 	return scene
 end
 
@@ -218,21 +239,24 @@ function HandScene.pickableOf(self: Scene, instance: Instance): HandTarget.Picka
 	return nil
 end
 
-local function readSpots(self: Scene)
+-- the frame again (a grill table laid after you sat gets its own Pivot), then the spots in it and the area
+local function readSpots(self: Scene, seat: Instance?)
 	table.clear(self.spots)
 	table.clear(self.spotConfig)
 	local spotsFolder = tableFolder(self.spotsFolder, self.key)
-	if spotsFolder == nil then
-		return
+	local configs = spotConfigs(spotsFolder)
+	local frame = frameOf(spotsFolder, configs, seat)
+	if frame ~= nil then
+		self.frame = frame
 	end
-	for _, c in spotConfigs(spotsFolder) do
+	for _, c in configs do
 		local record = spotRecord(self.frame, c)
 		if record ~= nil then
 			table.insert(self.spots, record)
 			self.spotConfig[record.id] = c
 		end
 	end
-	self.rect = rectOf(spotsFolder, self.spots, self.margin)
+	self.rect = HandAim.area(ownSize(spotsFolder), self.spots, self.margin, self.reach)
 end
 
 -- the entries standing on spots (Spots.ATTR.Spot), and one on the grill's spot for each grill piece
@@ -280,10 +304,18 @@ local function onOwnPlate(self: Scene, entry: Instance, seat: Instance?): boolea
 	return ref ~= nil and ref:IsA(OBJECT_VALUE) and (ref :: ObjectValue).Value == seat
 end
 
-local function addPickable(self: Scene, from: Instance, cf: CFrame, size: Vector3, id: string, pieceId: string?)
+local function addPickable(
+	self: Scene,
+	from: Instance,
+	cf: CFrame,
+	size: Vector3,
+	key: string,
+	id: string,
+	pieceId: string?
+): HandTarget.Pickable
 	local x, y, z = self:toLocal(cf.Position)
 	local p: HandTarget.Pickable = {
-		key = self.key,
+		key = key,
 		id = id,
 		pieceId = pieceId,
 		kind = nil,
@@ -299,28 +331,51 @@ local function addPickable(self: Scene, from: Instance, cf: CFrame, size: Vector
 	return p
 end
 
-local function readPickables(self: Scene, character: Model?, seat: Instance?)
-	table.clear(self.pickables)
-	table.clear(self.modelOf)
-	table.clear(self.pickableAt)
-	table.clear(self.entryOf)
+-- a table's class as the client reads it: its Spots folder's Class (a laid grill table's, an Open table's extent), else
+-- nil (HandRules.mayPick counts it Assigned, as Tables does an unmarked place)
+local function classOf(self: Scene, key: string): string?
+	local f = tableFolder(self.spotsFolder, key)
+	local class = if f ~= nil then f:GetAttribute(SA.Class) else nil
+	return if type(class) == "string" then class else nil
+end
+
+-- whether the hand may take an entry lying at key: HandRules.mayPick (yours: the hand's table or your place's), within
+-- Kit.Food.Eat.Reach of your root, as the server judges a Pick
+local function mayTake(self: Scene, entry: Instance, key: string, rootAt: Vector3?, placeKey: string?): boolean
+	if not HandRules.mayPick(key, classOf(self, key), key == self.key or key == placeKey) then
+		return false
+	end
+	local pivot = entry:GetAttribute(D.Attr.Pivot)
+	local d = if rootAt ~= nil and typeof(pivot) == "CFrame" then (pivot.Position - rootAt).Magnitude else nil
+	return HandRules.reaches(d, E.Reach)
+end
+
+-- the entries' models TableDetail built, at any table: every one HandRules.mayPick lets you take, within reach
+local function readEntries(self: Scene, character: Model?, seat: Instance?, placeKey: string?)
+	local primary = if character ~= nil then character.PrimaryPart else nil
+	local rootAt = if primary ~= nil then primary.Position else nil
 	for model, entry in live.entryOf do
-		local m = model :: Instance
-		if m:IsA(MODEL) and m.Name ~= E.HeldName and m:GetAttribute(D.Attr.TableKey) == self.key then
-			local id = m:GetAttribute(D.Attr.ItemId)
-			if type(id) == "string" and (character == nil or not m:IsDescendantOf(character)) then
+		local m, e = model :: Instance, entry :: Instance
+		local key, id = m:GetAttribute(D.Attr.TableKey), m:GetAttribute(D.Attr.ItemId)
+		local mine = character ~= nil and m:IsDescendantOf(character)
+		if m:IsA(MODEL) and m.Name ~= E.HeldName and type(key) == "string" and type(id) == "string" and not mine then
+			if mayTake(self, e, key, rootAt, placeKey) then
 				local cf, size = (m :: Model):GetBoundingBox()
-				local p = addPickable(self, m, cf, size, id, nil)
+				local p = addPickable(self, m, cf, size, key, id, nil)
 				-- the entry's own Hand.ITEM kind (Hand.ENTRY.Item) where the server wrote one, else its FoodKind's
-				local e = entry :: Instance
 				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
 				local kind = if type(item) == "string" then item else foodKind
 				p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
-				p.ownPlate = onOwnPlate(self, entry :: Instance, seat)
-				self.entryOf[p] = entry :: Instance
+				-- the plate spots are this table's (spot ids repeat across tables)
+				p.ownPlate = key == self.key and onOwnPlate(self, e, seat)
+				self.entryOf[p] = e
 			end
 		end
 	end
+end
+
+-- the hand's own table's grill pieces
+local function readGrill(self: Scene)
 	local grill = tableFolder(E.GrillsFolder, self.key)
 	if grill == nil then
 		return
@@ -329,15 +384,20 @@ local function readPickables(self: Scene, character: Model?, seat: Instance?)
 		local pieceId = slab:GetAttribute(Grill.ATTR.Id)
 		if slab:IsA(BASE_PART) and pieceId ~= nil then
 			local part = slab :: BasePart
-			addPickable(self, part, part.CFrame, part.Size, part.Name, tostring(pieceId))
+			addPickable(self, part, part.CFrame, part.Size, self.key, part.Name, tostring(pieceId))
 		end
 	end
 end
 
-function HandScene.refresh(self: Scene, character: Model?, seat: Instance?)
-	readSpots(self)
+function HandScene.refresh(self: Scene, character: Model?, seat: Instance?, placeKey: string?)
+	readSpots(self, seat)
 	readStanding(self)
-	readPickables(self, character, seat)
+	table.clear(self.pickables)
+	table.clear(self.modelOf)
+	table.clear(self.pickableAt)
+	table.clear(self.entryOf)
+	readEntries(self, character, seat, placeKey)
+	readGrill(self)
 end
 
 return HandScene
