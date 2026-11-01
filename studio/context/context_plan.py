@@ -358,6 +358,24 @@ DETAIL = dict(
 DETAIL["floor"]["lit_pitch"] = 2 * DETAIL["floor"]["person_margin"]
 SEED = 20261028                         # per-tower seeds derive from it (lit floors, people, trees)
 
+# ---- brief 34: the city screens (docs/detail-notes/b5-features-design.md item 18, the user's faces in brief 34) ----
+# Each screen's frame rectangle on its tower's face, worked out from the design's own geometry (screens() below):
+#   FarSouth: S-far's north-east tower's north face, seen straight out from the portal's south end;
+#   FarNorth: N-far's west slab's south face, seen from the portal's north end;
+#   LotusStar: SW's yaw-0 square's north face in the top band (16 points, up to the cap), the strip of it that shows
+#   on the side toward the restaurant, between where the next square's slab edges cross it and its corner fin.
+# The far screens span `floors` floors from the first floor line at or above `elev` degrees over a standing eye at
+# the portal end they face, with `margin` studs of the face left at each end; the Lotus Star strip keeps `margin`
+# from the members round it, and from the setback below and the cap above. Each stands off its face past the slab
+# edges (TIER slab_out); Kit.CityScreen holds the frame and backing.
+SCREEN_FAR = dict(elev=4, floors=2, margin=2)
+SCREEN_LOTUS = dict(margin=0.5)
+SCREEN_FACES = [
+    dict(screen="FarSouth", tower="S-far", piece=("towers", 2), side=1, end_y=0),
+    dict(screen="FarNorth", tower="N-far", piece=("slabs", 1), side=-1, end_y=PLATE),
+    dict(screen="LotusStar", tower="SW"),
+]
+
 # ---- 5d: the city's lights through dusk and the cloud deck (DECISIONS 5d-5, 5d-14) ----
 # Both run on each client only (ServerScriptService.DalbitSky publishes them on ReplicatedStorage.SkySync),
 # so the context's parts and its snapshot never change. ClockTimes are the sky's (Kit.Atmosphere.Keys).
@@ -578,6 +596,73 @@ CENTRE = (PLATE / 2, PLATE / 2)
 BY = {t["name"]: t for t in TOWERS}
 
 
+def floor_at(share, top):
+    """Context's floor-line snap: share of top, down to a whole floor."""
+    return math.floor(share * top / OWN_TOWER_FLOOR) * OWN_TOWER_FLOOR
+
+
+def far_screen(f):
+    """A far screen's frame on one slab of a slab-tower design (Context.slabTower): the piece's face on `side`
+    (+1 north, -1 south) below its first setback (and, for the Horizon Conservatory, below its ring of halls)."""
+    t = BY[f["tower"]]
+    D = DESIGNS[t["design"]]
+    kind, i = f["piece"]
+    q = D[kind][i - 1]
+    hx, hy = t["s"][0] / 2, t["s"][1] / 2
+    cx, cy = t["c"][0] + q["x"] * hx, t["c"][1] + q["y"] * hy
+    if kind == "towers":                     # the conservatory's square towers: half side s of the tower's half x
+        px, py = q["s"] * hx, q["s"] * hx
+    else:                                    # the sky park's slabs: half width w, half depth d
+        px, py = q["w"] * hx, q["d"] * hy
+    y = cy + f["side"] * py
+    m = SCREEN_FAR["margin"]
+    z0 = math.ceil((EYE_Z + abs(y - f["end_y"]) * math.tan(math.radians(SCREEN_FAR["elev"]))) / OWN_TOWER_FLOOR) \
+        * OWN_TOWER_FLOOR
+    z1 = z0 + SCREEN_FAR["floors"] * OWN_TOWER_FLOOR
+    ceiling = floor_at(q["setbacks"][0][0], floor_at(q["top"], t["top"]))
+    if "ring" in D:
+        ceiling = min(ceiling, D["ring"]["z"])
+    assert z1 < ceiling, f"{f['screen']}: the screen reaches the setback or the ring"
+    return dict(x=[cx - px + m, cx + px - m], y=y, n=f["side"], z=[z0, z1])
+
+
+def lotus_screen(f):
+    """The Lotus Star strip (Context's lotus_star): the yaw-0 square's north face in the band from the last setback
+    to the cap, scale scales[-1], where the 16-point star turns its next square yaws16[1] off it. That square's face
+    crosses the north face clear * h from the centre (as Context's floor lines measure it) and its slab edge stands
+    slab_out proud of it; the strip's back stands slab_out off the face, so its inner end clears that slab edge at
+    clear * h + slab_out / sin(turn) - slab_out / tan(turn). Its outer end clears the corner fin (fin.w wide on the
+    corner's diagonal), whose side meets the strip's back h + slab_out - fin.w / sqrt(2) from the centre."""
+    t = BY[f["tower"]]
+    D = DESIGNS[t["design"]]
+    T = TIER
+    h = min(t["s"]) / 2 * D["side"] * D["scales"][-1]
+    lo = floor_at(D["setbacks"][-1], t["top"])
+    assert floor_at(D["morph"], t["top"]) <= lo, "LotusStar: the top band is not the 16-point star"
+    turn = math.radians(D["yaws16"][1])
+    clear = math.tan(math.radians(45) - turn / 2)
+    out = T["slab_out"]
+    m = SCREEN_LOTUS["margin"]
+    a0 = clear * h + out / math.sin(turn) - out / math.tan(turn) + m
+    a1 = h + out - D["fin"]["w"] / math.sqrt(2) - m
+    assert a1 > a0, "LotusStar: no room on the face"
+    side = 1 if t["c"][0] < CENTRE[0] else -1    # the end toward the restaurant
+    xs = sorted([t["c"][0] + side * a0, t["c"][0] + side * a1])
+    return dict(x=xs, y=t["c"][1] + h, n=1, z=[lo + m, t["top"] - D["cap"]["h"] - m])
+
+
+def screens():
+    """ContextPlan.SCREENS: per screen its BuildNames key, its tower, its frame's outer edges along plan x (x) and
+    in height (z), the face's plan y and outward sign n (+1 north), and how far past the face the frame's back stands
+    (out: the slab edges' reach)."""
+    out = []
+    for f in SCREEN_FACES:
+        r = far_screen(f) if "piece" in f else lotus_screen(f)
+        out.append(dict(screen=f["screen"], tower=f["tower"], x=[round(v, 3) for v in r["x"]], y=round(r["y"], 3),
+                        n=r["n"], z=r["z"], out=TIER["slab_out"]))
+    return out
+
+
 def checks():
     ok = True
     print(f"scale {M_PER_STUD} m/stud; ground z {GROUND_Z:.0f}; sun bearing "
@@ -619,6 +704,10 @@ def checks():
         print(f"{rt['name'][:10]:10} {length:6.0f}  {length / rt['speed']:5.0f}  {dplate:8.0f}"
               f"      {dtower:6.0f}  {'ok' if good else 'FAIL'}")
     ok &= checks_5d()   # 5d: the city's lights and the cloud deck
+    print("\nscreen      tower   x               face y    z            width x height")
+    for r in screens():
+        print(f"{r['screen']:11} {r['tower']:6} {r['x'][0]:7.1f} {r['x'][1]:7.1f}  {r['y']:8.1f}  "
+              f"{r['z'][0]:5.1f} {r['z'][1]:5.1f}  {r['x'][1] - r['x'][0]:.1f} x {r['z'][1] - r['z'][0]:.1f}")
     total = 0
     for t in TOWERS:
         t["parts"] = DESIGNS[t["design"]]["target"]
@@ -758,7 +847,7 @@ def export_luau(out):
     designs = {k: {q: v for q, v in d.items() if q != "target"} for k, d in DESIGNS.items()}
     data = dict(GROUND_Z=GROUND_Z, FALL_MARGIN=FALL_MARGIN, FALL_Z=FALL_Z, TIER=TIER, OWN=OWN, DESIGNS=designs,
                 SIGNATURE_FINISHES=SIGNATURE_FINISHES, JUNCTION_H=JUNCTION_H, JUNCTION_DECK=JUNCTION_DECK, BRIDGE=BRIDGE, TAXI=TAXI,
-                DETAIL=DETAIL, TOWERS=towers, ROUTES=routes,
+                DETAIL=DETAIL, TOWERS=towers, ROUTES=routes, SCREENS=screens(),
                 CITY=CITY, CLOUDS=CLOUDS)   # 5d: the city's lights and the cloud deck
     lines = ["-- Generated by studio/context/context_plan.py (the source of truth for context",
              "-- values; it prints the checks and draws the sketch). Do not edit; change the script",
