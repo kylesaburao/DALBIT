@@ -8,7 +8,7 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Live state (2026-11-01): read this first
 
-- **Closing up:** the user asked to close up. Each builder was told to start nothing new, let running helpers
+- **Closed up (all six final reports in, nothing running):** the user asked to close up. Each builder was told to start nothing new, let running helpers
   finish, commit and push, update `docs/builders/<name>.md`, send a final report and stop. A new director restarts
   each builder from its file; each file is the area's state.
 - **Running in the director's session (keep alive; never restart a connected serve):** Rojo 34872 main → MOONLIGHT,
@@ -17,14 +17,15 @@ user asks the director to stop, or before the session ends or compacts.
   `/private/tmp/claude-501/rojo/`. If this session ends they die, and a new director restarts them and asks the user to
   reconnect (AskUserQuestion, then wait).
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
-  (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix a93754f3, main 08a469d7 or later, the Soban
+  (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
   setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
   rebaseline, the sha to the director → TestPlace2 move → a Play run alongside the full suite → fixes → main → b2's
   6b3-F MOONLIGHT turn (F3 shot glasses 155f4ce2; expected diff `docs/detail-notes/6b/6b3f-expected-diff.md`) → the combined Play run → tell the user it's
   ready to save and publish. Scope (the user): F5 deferred, prompts stay; somaek and makgeolli keep the soju look.
 - **Per builder (details in each file):**
   - b1: wave2 (bug 3 follow-ups, Crowd, NPC seated poses, NpcNames, tipsy types, the party-size fix) at 5d126fb8 with
-    pose fixes; 31-b1-leave dfd098de (visit leave and restart) not merged or played. Next: merge leave, move TestPlace,
+    pose fixes; 31-b1-leave dfd098de (visit leave and restart) not merged or played. Open from Play: UnbrokenSuzu Stuck at
+    Greet, Kwame NoPath (stage nil). Next: merge leave, move TestPlace,
     one Play run, full suite, main. Bug 6 (31-b1-release) and step 2 wait on 6b3-b2 reaching main.
   - b3: brief 34 and section-4 steps 1, 2, 3, 7 and 8 on main (21e9d27e); idle. Rest of section 4 waits on b2 and b5.
   - b4: TestPlace4 is at 13c19c35 (wave 2 plus brief 34; suite 108/0, gate pass); its Play run is the next step, then
