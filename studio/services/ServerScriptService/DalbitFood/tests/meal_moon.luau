@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for a meal's MOON record (ServerScriptService/DalbitFood/MealMoon.luau): the CHEF tally adds whole
--- counts only, the spill count climbs one a spill, the tally a copy (zeros for no record), and a grill actor names a
--- player only as a whole UserId above 0. Run from the repo root:
+-- counts only, the spill count climbs one a spill, the tally a copy (zeros for no record), a grill actor names a
+-- player only as a whole UserId above 0, an ended meal is kept while its player carries a tool from it (or a reissue is
+-- pending), and a bite, spill or CHEF note goes to the open meal, else the kept one. Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/meal_moon.luau
 -- The expectations are worked out by hand. Exits with an error when a test fails.
 local MealMoon = require("../MealMoon")
@@ -9,7 +10,9 @@ local MealMoon = require("../MealMoon")
 local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
-	local ok, err = pcall(fn)
+	local ok, err = pcall(function()
+		fn()
+	end)
 	if ok then
 		passed += 1
 		print("ok    " .. name)
@@ -40,7 +43,7 @@ test("addChef adds whole counts and refuses the rest", function()
 	eq(MealMoon.addChef(rec, -1, 0), false, "negative refused")
 	eq(MealMoon.addChef(rec, 0.5, 0), false, "a fraction refused")
 	eq(MealMoon.addChef(rec, 1, math.huge), false, "infinity refused")
-	eq(MealMoon.addChef(rec, (nil :: any), 0), false, "nil refused")
+	eq(MealMoon.addChef(rec, nil :: any, 0), false, "nil refused")
 	eq(rec.chef.grilled, 2, "two grilled")
 	eq(rec.chef.burnt, 1, "one burnt")
 end)
@@ -74,6 +77,35 @@ test("userIdOf names a player only by a whole UserId above 0", function()
 	eq(MealMoon.userIdOf(-3), nil, "negative")
 	eq(MealMoon.userIdOf(1.5), nil, "a fraction")
 	eq(MealMoon.userIdOf(math.huge), nil, "infinity")
+end)
+
+test("keeps: an ended meal is kept while a carried tool came from it or a reissue is pending", function()
+	eq(MealMoon.keeps("t1", { "t1" }, false), true, "a tool from the meal")
+	eq(MealMoon.keeps("t1", { "t2", "t1" }, false), true, "one of several")
+	eq(MealMoon.keeps("t1", { "t2" }, false), false, "a tool from another meal (a taken drop)")
+	eq(MealMoon.keeps("t1", {}, false), false, "nothing carried")
+	eq(MealMoon.keeps("t1", {}, true), true, "a respawn's reissue pending")
+end)
+
+test("creditOf: the eater's open meal, else their kept meal, else none", function()
+	eq(MealMoon.creditOf(true, false), MealMoon.CREDIT.Open, "open")
+	eq(MealMoon.creditOf(true, true), MealMoon.CREDIT.Open, "open before kept")
+	eq(MealMoon.creditOf(false, true), MealMoon.CREDIT.Kept, "kept after leaving")
+	eq(MealMoon.creditOf(false, false), nil, "no meal")
+end)
+
+test("a meal's late tool bites count once: the kept meal's bites, then completion", function()
+	-- the eater's meal at t1 ends while they carry a tool from it: kept; three bites of it later
+	local open, kept = false, true
+	local bites = 2
+	for _ = 1, 3 do
+		local credit = MealMoon.creditOf(open, kept)
+		if credit == MealMoon.CREDIT.Kept then
+			bites += 1
+		end
+	end
+	eq(bites, 5, "each late bite on the kept meal, once")
+	eq(MealMoon.keeps("t1", {}, false), false, "the last tool eaten: the meal completes")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
