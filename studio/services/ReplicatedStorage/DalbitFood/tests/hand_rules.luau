@@ -1,0 +1,164 @@
+--!strict
+-- Offline tests for the hand's server rules (ReplicatedStorage/DalbitFood/HandRules.luau): access, the order of an act's
+-- checks, what a pick lifts and the utensil it takes, and a grill piece's held kind. Run from the repo root:
+--     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand_rules.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
+local Hand = require("../Hand")
+local Spots = require("../Spots")
+local HandRules = require("../HandRules")
+
+local passed, failed = 0, {}
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+local function eq(actual: any, expected: any, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local A, R, I, U, C, K = Hand.ACT, Hand.REASON, Hand.ITEM, Hand.UTENSIL, Spots.CLASS, Spots.KIND
+
+-- the test's own names (not Kit's)
+local CFG: HandRules.LiftCfg = {
+	Piece = "Piece",
+	SpoonItems = { Bingsu = true },
+	Kind = {
+		Glass = "Glass",
+		Bottle = "Bottle",
+		Meat = "Meat",
+		Banchan = "Banchan",
+		Stew = "Stew",
+		Plate = "Plate",
+		Side = "Side",
+		Rice = "Rice",
+	},
+	Recipe = { ToolRest = "ToolRest", Basket = "Basket", LettuceLeaf = "Leaf", WaterBottle = "WaterBottle" },
+}
+
+local function facts(over: { [string]: any }?): HandRules.Facts
+	local f: any = { alive = true, member = true, seatedHere = true, inReach = true }
+	for k, v in over or {} do
+		f[k] = v
+	end
+	return f
+end
+
+local function target(foodKind: string?, recipe: string?, item: string?): HandRules.Target
+	return { foodKind = foodKind, recipe = recipe, item = item, frozenPiece = false, kimchi = false }
+end
+
+test("access: an Assigned table needs a member seated there; an Open one needs reach", function()
+	eq(HandRules.access(C.Assigned, true, true, true), true)
+	eq(select(2, HandRules.access(C.Assigned, false, true, true)), R.Member, "not a member")
+	eq(select(2, HandRules.access(C.Assigned, true, false, false)), R.Reach, "a member standing")
+	eq(HandRules.access(C.Open, false, false, true), true, "anyone in reach of an Open table")
+	eq(select(2, HandRules.access(C.Open, true, true, false)), R.Reach, "out of reach")
+end)
+
+test("check: the table acts judge access when given a class; drinks go anywhere", function()
+	eq(select(2, HandRules.check(A.Pick, facts({ class = C.Assigned, member = false }))), R.Member)
+	eq(HandRules.check(A.Pick, facts({ class = nil, member = false })), true, "no class: judged before")
+	eq(HandRules.check(A.Eat, facts({ class = C.Assigned, member = false, holding = I.Glass })), true)
+	eq(HandRules.check(A.Swig, facts({ holding = I.Bottle, seatedHere = false, inReach = false })), true)
+end)
+
+test("check: one thing in hand: a pick with a hand full is Busy; place and eat need something held", function()
+	eq(select(2, HandRules.check(A.Pick, facts({ holding = I.Piece }))), R.Busy)
+	eq(select(2, HandRules.check(A.Place, facts({ spotKind = K.Plate, room = 1 }))), R.Gone)
+	eq(select(2, HandRules.check(A.Eat, facts())), R.Gone)
+	eq(HandRules.check(A.Toast, facts()), true, "a toast raises an empty hand")
+	eq(HandRules.check(A.Return, facts({ utensil = U.Scissors })), true, "the scissors go back")
+end)
+
+test("check: a cut needs the scissors and an empty hand", function()
+	eq(select(2, HandRules.check(A.Cut, facts({ utensil = U.Chopsticks }))), R.Busy)
+	eq(HandRules.check(A.Cut, facts({ utensil = U.Scissors })), true)
+end)
+
+test("check: a contested grab: the second diner's pick of a held piece is Missed; a gone one Gone", function()
+	eq(select(2, HandRules.check(A.Pick, facts({ taken = true }))), R.Missed)
+	eq(select(2, HandRules.check(A.Pick, facts({ gone = true }))), R.Gone)
+end)
+
+test("check: the wrong spot or a full one is the soft tick (Spot)", function()
+	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Plate, room = 3 }))), R.Spot)
+	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Drink, room = 0 }))), R.Spot)
+	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Glass }))), R.Spot, "no spot")
+	eq(HandRules.check(A.Place, facts({ holding = I.Glass, spotKind = K.Drink, room = 1 })), true)
+	eq(HandRules.check(A.Place, facts({ holding = I.Strip, spotKind = K.Grill, room = 1 })), true, "raw on the grill")
+	eq(select(2, HandRules.check(A.Place, facts({ holding = I.Strip, spotKind = K.Plate, room = 6 }))), R.Spot)
+end)
+
+test("check: a dead diner does nothing", function()
+	eq(select(2, HandRules.check(A.Pick, facts({ alive = false }))), R.Gone)
+end)
+
+test("lift: whole only for drinks, the rice bowl, a taken piece and a leaf on a plate", function()
+	local function whole(t: HandRules.Target): boolean
+		local l = HandRules.lift(t, CFG)
+		return l ~= nil and l.whole
+	end
+	eq(whole(target("Glass", "SojuGlass")), true)
+	eq(whole(target("Bottle", "SojuBottle")), true)
+	eq(whole(target("Rice")), true)
+	eq(whole(target(nil, "Leaf")), true)
+	eq(whole({ foodKind = "Piece", frozenPiece = true, kimchi = false }), true)
+	eq(whole(target("Banchan")), false, "a banchan dish stays")
+	eq(whole(target("Stew")), false, "the stew pot stays")
+	eq(whole(target("Meat")), false, "the platter stays")
+end)
+
+test("lift: the utensil follows the item (the auto-swap): tongs, chopsticks, spoon, the glass itself", function()
+	local function lift(t: HandRules.Target): (string?, string?)
+		local l = HandRules.lift(t, CFG) :: HandRules.Lift
+		return l.kind, l.utensil
+	end
+	local k, u = lift(target("Meat"))
+	eq(k, I.Strip)
+	eq(u, U.Tongs, "raw meat")
+	k, u = lift(target("Banchan"))
+	eq(k, I.Morsel)
+	eq(u, U.Chopsticks, "banchan")
+	k, u = lift(target("Stew"))
+	eq(k, I.Spoonful)
+	eq(u, U.Spoon, "stew")
+	k, u = lift(target("Plate", "Plate", "Bingsu"))
+	eq(u, U.Spoon, "bingsu")
+	k, u = lift(target("Plate", "Plate", "Japchae"))
+	eq(u, U.Chopsticks, "noodles")
+	k, u = lift(target("Glass"))
+	eq(u, U.None, "the glass itself")
+	k, u = lift(target("Bottle", "WaterBottle"))
+	eq(k, I.Water)
+	k, u = lift(target(nil, "ToolRest"))
+	eq(k, nil, "the scissors hold nothing")
+	eq(u, U.Scissors)
+	eq(HandRules.lift(target(nil, "Utensils"), CFG), nil, "not pickable")
+end)
+
+test("lift: a kimchi morsel and a garlic dish's slice are grill sides", function()
+	local kimchi: HandRules.Target = { foodKind = "Banchan", frozenPiece = false, kimchi = true }
+	eq((HandRules.lift(kimchi, CFG) :: HandRules.Lift).kind, I.Side)
+	eq((HandRules.lift(target("Side", "GarlicDish"), CFG) :: HandRules.Lift).kind, I.Side)
+end)
+
+test("grillLift: sides, strips needing the scissors, raw pieces with the tongs, done pieces with chopsticks", function()
+	eq(HandRules.grillLift({ side = true, needsCut = false, done = false }), I.Side)
+	eq(HandRules.grillLift({ side = false, needsCut = true, done = true }), I.Strip, "an uncut strip")
+	eq(HandRules.grillLift({ side = false, needsCut = false, done = false }), I.Strip, "a raw piece")
+	eq(HandRules.grillLift({ side = false, needsCut = false, done = true }), I.Piece)
+	eq(Hand.utensilFor(I.Strip :: Hand.ItemKind), U.Tongs)
+end)
+
+print(string.format("%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("hand_rules: " .. table.concat(failed, ", "))
+end

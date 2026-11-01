@@ -346,8 +346,10 @@ local function hitHere(l: Life, at: Vector2): HandIntent.Hit
 		hit.glass = item.kind == ITEM.Glass or item.kind == ITEM.Cup
 		local slab = l.scene.modelOf[item]
 		if item.pieceId ~= nil and slab ~= nil and slab:IsA("BasePart") then
-			local offset = slab.CFrame:PointToObjectSpace(l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z)).X
-			hit.cut = HandTarget.along(offset, slab.Size.X)
+			-- along the strip's length: the slab's longer side, X or Z
+			local rel = slab.CFrame:PointToObjectSpace(l.scene:toWorld(l.aim.x, l.aim.y, l.aim.z))
+			local alongX = slab.Size.X >= slab.Size.Z
+			hit.cut = HandTarget.along(if alongX then rel.X else rel.Z, if alongX then slab.Size.X else slab.Size.Z)
 		end
 	end
 	if not hit.mouth and hit.spot == nil then
@@ -453,7 +455,9 @@ local function start(character: Model)
 	if humanoid == nil or root == nil then
 		return
 	end
-	local key = HandScene.keyFor(root, humanoid.SeatPart, T)
+	-- the table the server put the hand on (Hand.ATTR.HandKey), else the nearest one with spots
+	local named = character:GetAttribute(ATTR.HandKey)
+	local key = if type(named) == "string" then named else HandScene.keyFor(root, humanoid.SeatPart, T)
 	if key == nil then
 		warnOnce("nokey", "HandOn with no table's spots near (C1): the hand stays off")
 		return
@@ -600,25 +604,29 @@ local function otherOf(character: Model): Other?
 	return o
 end
 
-listen(Hand.REMOTE.HandAim, UNRELIABLE, function(character: any, target: any, lean: any)
+listen(Hand.REMOTE.HandAim, UNRELIABLE, function(character: any, target: any, lean: any, sentAt: any)
 	if typeof(character) ~= "Instance" or not character:IsA("Model") or character == player.Character then
 		return
 	end
 	if typeof(target) ~= "Vector3" or type(lean) ~= "number" or character:GetAttribute(ATTR.HandOn) ~= true then
 		return
 	end
+	if type(sentAt) ~= "number" then
+		return -- HandServer stamps every aim with its server time
+	end
 	local o = otherOf(character)
 	if o ~= nil then
-		HandInterp.push(o.buffer, os.clock(), target.X, target.Y, target.Z, lean)
+		-- by the server's send time (HandServer stamps it), so jitter in arrival doesn't wobble the arm
+		HandInterp.push(o.buffer, sentAt, target.X, target.Y, target.Z, lean)
 	end
 end)
 
 session:add(RunService.RenderStepped:Connect(function()
-	local now, serverNow = os.clock(), workspace:GetServerTimeNow()
+	local serverNow = workspace:GetServerTimeNow()
 	for character, o in others do
 		local rig = o.rig
 		if rig ~= nil then
-			local ok, x, y, z, lean = HandInterp.sample(o.buffer, now, T.Delay)
+			local ok, x, y, z, lean = HandInterp.sample(o.buffer, serverNow, T.Delay)
 			if ok then
 				rig:weight(HandArm.pauseWeight(serverNow, character:GetAttribute(ATTR.HandPause), T.PauseEase))
 				rig:set(Vector3.new(x, y, z), lean)

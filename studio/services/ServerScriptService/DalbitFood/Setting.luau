@@ -215,6 +215,7 @@ local function M()
 			PlaceRules = require(here:WaitForChild("PlaceRules")),
 			SettingPieces = require(here:WaitForChild("SettingPieces")),
 			FoodRules = require(here:WaitForChild("FoodRules")),
+			SettingSpots = require(here.SettingSpots),
 			Players = game:GetService("Players"),
 			CollectionService = game:GetService("CollectionService"),
 		}
@@ -643,6 +644,7 @@ local function layoutOf(s: State, key: string)
 	planPlaces(s, key, centre)
 	reserve(s, key, s.parts)
 	m.TableItems.table(settingsFolder(key), key, centre)
+	m.SettingSpots.table(m, key, centre, reach)
 	return s.layout
 end
 
@@ -746,6 +748,7 @@ local function layCentre(s: State, key: string, layout)
 	end
 	s.centre = laid
 	s.missing = missing
+	m.SettingSpots.centre(m, key, laid)
 	-- the table-wide parts: hidden where the grill or a centre entry stands, else kept clear (reserve)
 	local at = { grill }
 	for i = before + 1, #layout:taken() do
@@ -788,6 +791,7 @@ local function layPlace(s: State, key: string, seat: BasePart)
 	-- its wells along the diner's line, the ssamjang nearer the diner
 	place.Dish = m.TableItems.add(folder, "Dish", pivotAt(foot("Dish"), yawF + 180), { Seed = rng:NextInteger(1, 1e6) })
 	s.places[seat] = place
+	m.SettingSpots.place(m, key, seat, place)
 end
 
 -- ---------------------------------------------------------------- flair (written as FlairId; the clients wear it)
@@ -1060,6 +1064,7 @@ end
 -- ---------------------------------------------------------------- the sitting
 -- a place's entries go
 local function drop(place: Place)
+	M().SettingSpots.drop(M(), place)
 	for _, entry in place do
 		if typeof(entry) == "Instance" and entry.Parent then
 			M().TableItems.remove(entry)
@@ -1520,6 +1525,7 @@ function Setting.clear(key: string)
 			M().TableItems.remove(entry)
 		end
 	end
+	M().SettingSpots.clear(M(), key)
 	s.layout, s.top, s.restOn, s.centre, s.missing, s.tongs, s.ring, s.numbers = nil, nil, nil, nil, nil, nil, 0, nil
 	s.sat, s.centreAt = false, nil
 	table.clear(s.under)

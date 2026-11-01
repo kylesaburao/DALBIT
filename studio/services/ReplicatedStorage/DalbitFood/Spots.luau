@@ -8,6 +8,8 @@
 --   Spots.KIND                 the spot kinds
 --   Spots.ATTR                 the spot Configuration's attribute names, and Spot, the attribute an entry standing on a
 --                              spot carries (its spotId)
+--   Spots.CLASS                a table's class (C8): Assigned or Open, the Class attribute's values on a spot and on
+--                              the Spots/<key> folder (Tables.CLASS re-exports it)
 --   Spots.ACCEPTS[kind]        the set of Hand.ITEM kinds a spot of that kind takes (Dip and Rest take none by placing)
 --   Spots.AREA[kind]           true for spots whose landing point is the hand's, clamped into Size (Grill, Stand, Ledge)
 --   Spots.accepts(kind, itemKind) -> boolean
@@ -20,7 +22,7 @@
 --                                                    (the ghost's), ties to the lower id
 -- ModuleScript at ReplicatedStorage.DalbitFood.Spots. Mirror of studio/services/ReplicatedStorage/DalbitFood/Spots.luau.
 
-local Hand = require(if script then script.Parent.Hand else "./Hand")
+local Hand = require("./Hand")
 
 local Spots = {}
 
@@ -78,6 +80,13 @@ Spots.ATTR = table.freeze({
 	Spot = "Spot",
 })
 
+export type Class = "Assigned" | "Open"
+
+Spots.CLASS = table.freeze({
+	Assigned = "Assigned" :: Class,
+	Open = "Open" :: Class,
+})
+
 local K, I = Spots.KIND, Hand.ITEM
 
 local function set(list: { ItemKind }): { [ItemKind]: boolean }
@@ -88,7 +97,7 @@ local function set(list: { ItemKind }): { [ItemKind]: boolean }
 	return table.freeze(s)
 end
 
-local CARRIED = { I.Glass, I.Cup, I.Bottle, I.Water, I.Dish }
+local CARRIED: { ItemKind } = { I.Glass, I.Cup, I.Bottle, I.Water, I.Dish }
 
 Spots.ACCEPTS = table.freeze({
 	[K.Plate] = set({ I.Piece, I.Side, I.Wrap, I.Morsel, I.Leaf }),
