@@ -4,7 +4,8 @@
 -- the constructors that write them and the scripts that read them both take them from here. Owned by b6
 -- (studio/build). Plain data that requires nothing.
 -- Writers: Build/*.luau (Walls, Core, Club, Furniture, Fitout, Hall, Service, Circulation and init's systems), Kit's
--- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, SkyCeiling, SkyGardenSound).
+-- builders (Kit.tabletPlace, Kit.dayNight, Kit.interior) and studio/context (Shops, SkyCeiling, SkyGardenSound,
+-- Context).
 -- Readers: the templates (Build.DoorSwing, MusicRooms, SeatResponse, Ambient, ClubRig) and the runtime systems (food,
 -- club, sky, sound, lifts, NPCs, profile).
 -- Where Kit names the same thing (Kit.Grills, Kit.Motion's tags, Kit.Atmosphere.Interiors and DayNight,
@@ -114,6 +115,8 @@ export type BuildNames = {
 		Sizzle: string,
 		-- the model's attribute: the grill's top centre (Vector3), which marks a grill table (Kit.Motion.SeatedAttribute)
 		SizzleAt: string,
+		-- the built name of the lower west soban's setting chunk (the low table beside the grill tables)
+		SobanSetting: string,
 	},
 	-- the client motion (Build.Ambient) and the club's moving heads (Build.ClubRig)
 	Motion: {
@@ -247,6 +250,14 @@ export type BuildNames = {
 		Floor: string,
 		Slide: string,
 	},
+	-- the LED screen surfaces on the city towers (studio/context's Context writes them, b5's screen client reads
+	-- them): each screen is one part with the tag, its screen's key in Screen and its face's Width and Height in
+	-- studs; the client draws on the part's Front face
+	CityScreens: {
+		Tag: string,
+		Attr: { Screen: string, Width: string, Height: string },
+		Screens: { FarSouth: string, FarNorth: string, LotusStar: string },
+	},
 }
 
 local BuildNames: BuildNames = table.freeze({
@@ -317,6 +328,7 @@ local BuildNames: BuildNames = table.freeze({
 		PostPrefix = "Post_",
 		Sizzle = "Sizzle",
 		SizzleAt = "SizzleAt",
+		SobanSetting = "SobanSetting",
 	}),
 	Motion = table.freeze({
 		Pivot = "Pivot",
@@ -409,6 +421,11 @@ local BuildNames: BuildNames = table.freeze({
 		Car = "LiftCar",
 		Floor = "LiftFloor",
 		Slide = "LiftSlide",
+	}),
+	CityScreens = table.freeze({
+		Tag = "CityScreen",
+		Attr = table.freeze({ Screen = "Screen", Width = "Width", Height = "Height" }),
+		Screens = table.freeze({ FarSouth = "FarSouth", FarNorth = "FarNorth", LotusStar = "LotusStar" }),
 	}),
 })
 

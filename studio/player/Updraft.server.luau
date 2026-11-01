@@ -25,12 +25,26 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
-local context = ServerStorage:WaitForChild("DalbitContext")
-local SkyGardenPlan = require(context:WaitForChild("SkyGardenPlan"))
-local DistrictPlan = require(context:WaitForChild("DistrictPlan"))
+-- the modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type SkyGardenPlanT = typeof(require(ServerStorage.DalbitContext.SkyGardenPlan))
+type DistrictPlanT = typeof(require(ServerStorage.DalbitContext.DistrictPlan))
+type PlayerNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.PlayerNames))
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type UpdraftNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.UpdraftNames))
+
+-- the player system's folder in ReplicatedStorage and its names module, by their own names (written once here;
+-- PlayerNames.Folder owns the first). The folder and UpdraftRules are found by literal names so the type checker
+-- resolves UpdraftRules with its exported types (Rules.Zone); a name read from a table leaves them unknown.
 local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
-local Names = require(folder:WaitForChild("UpdraftNames"))
+local PlayerNames = require(folder:WaitForChild("PlayerNames")) :: PlayerNamesT
+local SHARED, MODULE = PlayerNames.Shared, PlayerNames.Module
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ServerStorage:WaitForChild(P.Build):WaitForChild(P.Kit)) :: KitT
+local context = ServerStorage:WaitForChild(P.Context)
+local SkyGardenPlan = require(context:WaitForChild(P.SkyGardenPlan)) :: SkyGardenPlanT
+local DistrictPlan = require(context:WaitForChild(P.DistrictPlan)) :: DistrictPlanT
+local Names = require(folder:WaitForChild(MODULE.UpdraftNames)) :: UpdraftNamesT
 local Rules = require(folder:WaitForChild("UpdraftRules"))
 local U = Kit.Updraft
 local KIND = Rules.Kind
