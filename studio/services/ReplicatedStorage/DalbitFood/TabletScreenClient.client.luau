@@ -1,15 +1,15 @@
 --!strict
--- The tablets' screens on this client (brief 22 item 44; docs/detail-notes/6b/interfaces.md "6b3" C8): every tablet
--- Model under Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.TabletsFolder> that carries the Screen attribute
--- (TabletScreen.ATTR) gets this client's own SurfaceGui on its lit Screen part (FoodModels.note with a parent: one
--- label a line, in Kit.Food.Models.TabletNote's spacing, which is Kit.Display's), showing TabletScreen.lines: TABLE n
--- over MENU (MENU alone with no TableNumber), ON ITS WAY, THANK YOU (Kit.Food.Tablet's words). It redraws when Screen or
--- TableNumber changes, and when its Screen part arrives after the Model (streaming: FoodDevices.tablet streams the Model
--- Atomic, and its ChildAdded covers a part that still comes later); it drops a tablet's gui and its connections when the
--- tablet goes. A tablet with a Screen attribute and no Screen part yet waits for the part, unwarned.
--- A tablet with no Screen attribute is left alone: the server's note (FoodModels.note on the screen part, set by
--- Food.server's tabletNotes) still shows there. When the food server writes Screen, it stops setting that note (one
--- writer per screen).
+-- The tablets' screens on this client (brief 22 item 44, brief 36 panel 12; docs/detail-notes/6b/interfaces.md "6b3"
+-- C8): every tablet Model under Workspace.<Kit.Food.Eat.WorkspaceFolder>.<Kit.Food.Table.TabletsFolder> that carries the
+-- Screen attribute (TabletScreen.ATTR) gets this client's own screen on its lit Screen part (TabletDraw): the header row
+-- (the house wordmark, TABLE n from TableNumber), then TabletScreen.content's parts for its Screen: the menu prompt
+-- (glyph, the lit MENU button, TAP TO ORDER), an order on its way (glyph, ORDER ON ITS WAY, the order's line from
+-- OrderLine) or the thank-you (THANK YOU over 0 WON), in Kit.Food.Tablet's words. It redraws when Screen, TableNumber or
+-- OrderLine changes, and when its Screen part arrives after the Model (streaming: FoodDevices.tablet streams the Model
+-- Atomic, and its ChildAdded covers a part that still comes later); it drops a tablet's screen and its connections when
+-- the tablet goes. A tablet with a Screen attribute and no Screen part yet waits for the part, unwarned.
+-- A tablet with no Screen attribute is left alone. The glyphs wait on the shared drawn icon set (ReplicatedStorage.
+-- DalbitPlayer.HudIcons, b3's): until it is wired in as TabletDraw's `icon`, the screens show no glyph.
 -- The Workspace's connection lasts as long as this script; the Tablets folder's is disconnected when a new folder
 -- replaces it.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitFood.TabletScreenClient. Mirror of
@@ -18,7 +18,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the modules this script requires and the player's GUI folder, by name (their one definition here)
-local MODULE = { Shared = "DalbitShared", Kit = "Kit", FoodModels = "FoodModels", TabletScreen = "TabletScreen" }
+local MODULE = {
+	Shared = "DalbitShared",
+	Kit = "Kit",
+	FoodModels = "FoodModels",
+	TabletScreen = "TabletScreen",
+	TabletDraw = "TabletDraw",
+}
 local PLAYER_GUI = "PlayerGui"
 
 local folder = script.Parent
@@ -26,15 +32,22 @@ local folder = script.Parent
 type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 type FoodModelsT = typeof(require(script.Parent.FoodModels))
 type TabletScreenT = typeof(require(script.Parent.TabletScreen))
+type TabletDrawT = typeof(require(script.Parent.TabletDraw))
 local Kit = require(ReplicatedStorage:WaitForChild(MODULE.Shared):WaitForChild(MODULE.Kit)) :: KitT
 local FoodModels = require(folder:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
 local TabletScreen = require(folder:WaitForChild(MODULE.TabletScreen)) :: TabletScreenT
+local TabletDraw = require(folder:WaitForChild(MODULE.TabletDraw)) :: TabletDrawT
 
 local E, T, W = Kit.Food.Eat, Kit.Food.Table, Kit.Food.Tablet
 local ATTR = TabletScreen.ATTR
 local playerGui = Players.LocalPlayer:WaitForChild(PLAYER_GUI)
 
-type Drawn = { gui: any, text: string }
+-- the drawing seam's dependencies: the glyph comes from the shared icon set once it is wired in (none yet), and the
+-- layout's sizes, read once
+local DEPS = {}
+local SIZES = TabletDraw.sizes(Kit, DEPS)
+-- each drawn tablet's screen (TabletDraw's Drawn)
+type Drawn = { show: (any) -> (), destroy: () -> () }
 local drawn: { [Instance]: Drawn } = {}
 -- each watched tablet's connections, disconnected when it goes
 local watched: { [Instance]: { RBXScriptConnection } } = {}
@@ -50,7 +63,7 @@ end
 local function drop(model: Instance)
 	local d = drawn[model]
 	if d ~= nil then
-		d.gui:Destroy()
+		d.destroy()
 		drawn[model] = nil
 	end
 end
@@ -58,7 +71,7 @@ end
 local function draw(model: Instance)
 	local screen = model:GetAttribute(ATTR.Screen)
 	if screen == nil then
-		drop(model) -- no Screen yet: the server's note shows
+		drop(model) -- no Screen yet: nothing to show
 		return
 	end
 	if not TabletScreen.isScreen(screen) then
@@ -70,15 +83,10 @@ local function draw(model: Instance)
 	end
 	local d = drawn[model]
 	if d == nil then
-		d = { gui = FoodModels.note(part, W.GuiName, playerGui), text = "" }
+		d = TabletDraw.new(part, playerGui, Kit, DEPS, SIZES)
 		drawn[model] = d
 	end
-	local lines = TabletScreen.lines(screen, model:GetAttribute(ATTR.TableNumber), W)
-	local text = table.concat(lines, "\n")
-	if text ~= d.text then
-		d.text = text
-		FoodModels.setNote(d.gui, lines)
-	end
+	d.show(TabletScreen.content(screen, model:GetAttribute(ATTR.TableNumber), model:GetAttribute(ATTR.OrderLine), W))
 end
 
 local function watch(model: Instance)
@@ -96,6 +104,12 @@ local function watch(model: Instance)
 	table.insert(
 		conns,
 		model:GetAttributeChangedSignal(ATTR.TableNumber):Connect(function()
+			draw(model)
+		end)
+	)
+	table.insert(
+		conns,
+		model:GetAttributeChangedSignal(ATTR.OrderLine):Connect(function()
 			draw(model)
 		end)
 	)

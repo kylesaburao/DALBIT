@@ -31,7 +31,17 @@ local function lines(got: { string }, want: { string }, what: string)
 end
 
 local W = { TableFormat = "T-%s", Menu = "MNU", OnItsWay = "COMING", ThankYou = "THANKS" }
+local CW = {
+	TableFormat = "T-%s",
+	Menu = "MNU",
+	OnItsWay = "COMING",
+	ThankYou = "THANKS",
+	Wordmark = "MARK",
+	TapToOrder = "TAP",
+	Total = "ZERO",
+}
 local S = TabletScreen.SCREEN
+local G = TabletScreen.GLYPH
 
 -- ---------------------------------------------------------------- the screen
 test("Menu: TABLE n over MENU, one row each", function()
@@ -69,6 +79,62 @@ test("SCREEN and ATTR: the contract's names (interfaces.md C8)", function()
 	eq(TabletScreen.ATTR.TableNumber, "TableNumber")
 end)
 
+-- ---------------------------------------------------------------- the screen's content (brief 36 panel 12)
+test("content Menu: header with TABLE n, the meat glyph, the lit button and the hint", function()
+	local c = TabletScreen.content(S.Menu, 12, "IGNORED", CW)
+	eq(c.screen, S.Menu, "screen")
+	eq(c.wordmark, "MARK", "wordmark")
+	eq(c.tableName, "T-12", "table")
+	eq(c.glyph, G.Meat, "glyph")
+	eq(c.button, "MNU", "button")
+	eq(c.hint, "TAP", "hint")
+	eq(c.message, nil, "no message")
+	eq(c.sub, nil, "no order line on the menu prompt")
+	eq(c.figure, nil, "no figure")
+end)
+
+test("content OnItsWay: the cloche, the message and the order line", function()
+	local c = TabletScreen.content(S.OnItsWay, 7, "2 X SAMGYEOPSAL", CW)
+	eq(c.screen, S.OnItsWay, "screen")
+	eq(c.tableName, "T-7", "table")
+	eq(c.glyph, G.Cloche, "glyph")
+	eq(c.message, "COMING", "message")
+	eq(c.sub, "2 X SAMGYEOPSAL", "order line")
+	eq(c.button, nil, "no button")
+	eq(c.hint, nil, "no hint")
+end)
+
+test("content OnItsWay with no order line leaves the sub-line out", function()
+	eq(TabletScreen.content(S.OnItsWay, 7, nil, CW).sub, nil, "nil")
+	eq(TabletScreen.content(S.OnItsWay, 7, "", CW).sub, nil, "empty")
+	eq(TabletScreen.content(S.OnItsWay, 7, 3, CW).sub, nil, "not a string")
+end)
+
+test("content ThankYou: the message over the figure, no glyph", function()
+	local c = TabletScreen.content(S.ThankYou, 12, "2 X SAMGYEOPSAL", CW)
+	eq(c.screen, S.ThankYou, "screen")
+	eq(c.message, "THANKS", "message")
+	eq(c.figure, "ZERO", "figure")
+	eq(c.glyph, nil, "no glyph")
+	eq(c.sub, nil, "no order line")
+end)
+
+test("content: no number leaves TABLE n out; an unknown screen shows Menu's", function()
+	local c = TabletScreen.content(S.ThankYou, nil, nil, CW)
+	eq(c.tableName, nil, "no number")
+	eq(c.wordmark, "MARK", "the wordmark stays")
+	local u = TabletScreen.content("Closed", 0, nil, CW)
+	eq(u.screen, S.Menu, "unknown is Menu")
+	eq(u.button, "MNU", "Menu's button")
+	eq(u.tableName, nil, "zero is no number")
+end)
+
+test("ATTR.OrderLine and GLYPH: their names", function()
+	eq(TabletScreen.ATTR.OrderLine, "OrderLine")
+	eq(G.Meat, "Meat")
+	eq(G.Cloche, "Cloche")
+end)
+
 -- ---------------------------------------------------------------- the grill sides on the menu
 local V = { Categories = "GRILL,PLATES", Classes = "Set,MeatThin", Places = "Grill,Trench", Steps = "Preparing" }
 
@@ -90,8 +156,16 @@ test("GRILL: garlic and mushrooms, one item each, Set-class sides at the grill t
 end)
 
 test("check: a grill side must be one of GRILL_SIDE", function()
-	local base = { key = "X", name = "X", english = "X", category = "GRILL", class = "Set", places = { "Grill" },
-		glyph = "grate", step = "Preparing" }
+	local base = {
+		key = "X",
+		name = "X",
+		english = "X",
+		category = "GRILL",
+		class = "Set",
+		places = { "Grill" },
+		glyph = "grate",
+		step = "Preparing",
+	}
 	local good = table.clone(base) :: any
 	good.grill = MenuData.GRILL_SIDE.Mushroom
 	eq((MenuData.check(good, V)), true, "a known side")
