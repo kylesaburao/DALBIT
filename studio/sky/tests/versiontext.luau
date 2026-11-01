@@ -51,7 +51,7 @@ end)
 test("a wrong sha length: nil", function()
 	eq(VersionText.header("3419 a67615f", WORD), nil, "7 characters")
 	eq(VersionText.header("3419 a67615f8a", WORD), nil, "9 characters")
-	eq(VersionText.header("3419 a67615f8a67615f8a67615f8a67615f8a6761", WORD), nil, "a full sha")
+	eq(VersionText.header("3419 a67615f8a67615f8a67615f8a67615f8a67615f8", WORD), nil, "a full sha")
 end)
 
 test("a non-hex sha: nil", function()

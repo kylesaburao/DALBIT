@@ -25,8 +25,8 @@ local function textOf(value: StringValue?, warned: { [string]: boolean }): strin
 	if value == nil then
 		return nil
 	end
-	local text = VersionText.header(value.Value, PanelUi.WORDS.Build)
 	local raw = value.Value
+	local text = VersionText.header(raw, PanelUi.WORDS.Build)
 	if text == nil and string.match(raw, "%S") ~= nil and warned[raw] == nil then
 		warned[raw] = true
 		warn(
