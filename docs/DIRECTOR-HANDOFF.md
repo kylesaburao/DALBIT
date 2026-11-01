@@ -229,6 +229,25 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   and ghost copy; the drone show's 달빛 too small and sparse.
   Loading size (the user, 2026-11-01): match the spec image's proportion (달빛 about 22% of screen height, read at
   a 518 reference; the wordmark about 39% larger); every other panel stays at the 720 reference.
+  Menu tabs (the user, 2026-11-01): AFTER DARK is hidden until UMBRA is found (2 rows until then, 3 after).
+  Faint BOOK (the user, 2026-11-01): the host desk's unavailable BOOK shows at 40%; every other disabled chip stays
+  at the spec's 20%.
+  Emote wheel names (the user, 2026-11-01): shorter names on the wheel only (CHEERS, HEART, ARM BACK, CHIN REST for
+  CHEERS TO ALL, FINGER HEART, ARM OVER BACK, CHIN ON HAND); the shop keeps the full names.
+
+- **Scope added (the user, 2026-11-01, asked which deferred bugs could be handled now): "Food", "NPCs and host desk",
+  "Lifts and sky leftovers".** Food (DalbitFood, after brief 37's tools land): remote orders dropped after the first
+  (carts never arriving), loungers laying food on the floor, Sky Garden hotteok as empty plates (check against the
+  plate-bug fix first), YOU and TABLE limits counting items on the table (brief 22 item 46), the bottle right-click
+  put-back at grill tables. NPCs and host desk (`studio/npc`, DalbitCeleb): RELEASE leaving the booker's table
+  assignment (brief 29 item 9), the held photocard clipping into the arm (brief 23 item 14), NPC NoPath and Stuck
+  (long Greet walks from the lift on a second visit), the lower communal table's repeated SEAT 1 to 4 (brief 22 item
+  47). Lifts and sky (after the lift-call bug): confirm VISIT chips work (brief 23 item 15), the leftover weak-keyed
+  tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
+  Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
+  only after a builder's original-scope work is in, or while it is blocked.
+- **Lift-call bug found 2026-11-01 (b4, MOONLIGHT):** Landing_151 East Prompt_Down failed 4 times with every car idle,
+  then worked; a stale Halls West_151_Down=Lift1 was present. In progress.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 

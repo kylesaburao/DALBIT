@@ -1,15 +1,18 @@
 --!strict
 -- The right-edge disc (docs/detail-notes/36/hud-components.md "EdgeDisc"; the HUD spec's panels 01 and 02 and
--- design-system 5.8), and the one disc look every other icon disc takes (Sprint's RUN disc): a ButtonSize circle of
--- the glass button face (Button at ButtonTransparency), a RingWidth ring and an IconRegular HudIcons icon, its look by
--- EdgeDiscRules.look:
+-- design-system 5.8), and the one disc look every other icon disc takes (Sprint's RUN disc): a ButtonSize circle (its
+-- outer edge the ring's, as the spec's 64 px disc includes its ring: the glass button face, Button at
+-- ButtonTransparency, HudLayout.discFace across, with its RingWidth ring drawn just outside it) and an IconRegular
+-- HudIcons icon, its look by EdgeDiscRules.look:
 --   - unavailable (its client says so: the photo disc in a lift car, the settings disc until the server's values
 --     arrive): the ring Disabled and the icon Disabled, no hover, no motion, not Active or Interactable;
 --   - lit (its panel open): the ring Lit (or the accent colour passed in: DANCE's violet) and the icon Primary, still
---     unless EdgeDisc.level drives it;
---   - hovered by the mouse (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
---     HoverRingTransparency, the icon Primary, and the label shown as a Small HudChips pill RowGap left of the disc,
---     centred on it (HudLayout.hoverLabel), fading in and out over the HUDs' fade (Kit.Settings.Client.FadeTime);
+--     unless EdgeDisc.level drives it; no hover label, even under the mouse, so the label never covers the open
+--     panel's controls (it comes back if the panel closes while the mouse is still on the disc);
+--   - hovered by the mouse at rest (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
+--     HoverRingTransparency, the icon Primary, and the label shown as a Small HudChips pill RowGap left of the disc's
+--     outer edge, centred on it (HudLayout.hoverLabel), fading in and out over the HUDs' fade (Kit.Settings.Client.FadeTime);
+--     whether the label shows is EdgeDiscRules.look's;
 --   - at rest: the ring Rest and the icon in the Secondary text role, its glow by its motion (HudNames.Motion): Still,
 --     or Breathe (BreathePeriod) and Pulse (PulsePeriod), where a faint second ring just outside the disc (brief 36
 --     answer 14: a glow is a faint second ring, no blur) rises to RuleTransparency and back while the ring rises to
@@ -149,10 +152,13 @@ local function paintLevel(disc: Disc): boolean
 	return true
 end
 
--- the disc's look now (EdgeDiscRules.look), its icon faded over `tween` when given
+-- the disc's look now (EdgeDiscRules.look), its icon and hover label faded over `tween` when given
 local function apply(disc: Disc, tween: TweenInfo?)
 	stopBreath(disc)
 	local look = EdgeDiscRules.look(disc.state, disc.hovered, disc.rest, disc.reduce)
+	if disc.pill.shown ~= look.label then
+		HudChips.show(disc.pill, look.label, tween)
+	end
 	if look.ring == Ring.Unavailable then
 		HudText.ringRole(disc.ring, HudText.RingRole.Disabled)
 	elseif look.ring == Ring.Lit then
@@ -180,22 +186,25 @@ local function apply(disc: Disc, tween: TweenInfo?)
 	end
 end
 
--- the disc's drawing: the glass face, its ring, the glow ring just outside it and its UIScale, inside root
+-- the disc's drawing inside root, `size` across to the ring's outer edge: the glass face (HudLayout.discFace across),
+-- its ring drawn just outside the face (a UIStroke round a border draws outside it), the glow ring just outside the
+-- disc and its UIScale
 local function face(root: TextButton, size: number, scope: Scope.Scope): (Frame, UIStroke, UIStroke)
+	local width = HudLook.number(N.RingWidth)
+	local inner = HudLayout.discFace(size, width)
 	local art = Instance.new("Frame")
 	art.AnchorPoint = CENTRE
 	art.Position = UDim2.fromScale(0.5, 0.5)
-	art.Size = UDim2.fromOffset(size, size)
+	art.Size = UDim2.fromOffset(inner, inner)
 	art.BackgroundColor3 = HudLook.color(N.Button)
 	art.BackgroundTransparency = HudLook.number(N.ButtonTransparency)
 	art.BorderSizePixel = 0
 	HudLook.corner(art)
 	local ring = HudText.ring(art, HudText.RingRole.Rest)
-	local width = HudLook.number(N.RingWidth)
 	local halo = Instance.new("Frame")
 	halo.AnchorPoint = CENTRE
 	halo.Position = UDim2.fromScale(0.5, 0.5)
-	halo.Size = UDim2.fromOffset(size + 2 * width, size + 2 * width)
+	halo.Size = UDim2.fromOffset(size, size) -- the disc's outer edge: the glow's line draws just outside it
 	halo.BackgroundTransparency = CLEAR
 	halo.BorderSizePixel = 0
 	HudLook.corner(halo)
@@ -219,23 +228,21 @@ local function hoverable(disc: Disc): boolean
 	return EdgeDiscRules.hoverable(disc.state, disc.root.Visible, disc.root:IsDescendantOf(game))
 end
 
--- the hover ends: the label hidden and the ring back to its state's look
+-- the hover ends: the label hidden and the ring back to its state's look (apply)
 local function unhover(disc: Disc)
 	if disc.hovered then
 		disc.hovered = false
-		HudChips.show(disc.pill, false, fade())
 		apply(disc, fade())
 	end
 end
 
--- the hover: the label and the ring, while a mouse is the last input; cleared when root is hidden or leaves the game,
--- which fire no MouseLeave
+-- the hover: the ring and, at rest, the label (apply), while a mouse is the last input; cleared when root is hidden or
+-- leaves the game, which fire no MouseLeave
 local function hover(disc: Disc)
 	local root = disc.root
 	disc.scope:add(root.MouseEnter:Connect(function()
 		if MOUSE[UserInputService:GetLastInputType()] == true and hoverable(disc) then
 			disc.hovered = true
-			HudChips.show(disc.pill, true, fade())
 			apply(disc, fade())
 		end
 	end))
@@ -280,7 +287,10 @@ function EdgeDisc.new(parent: Instance?, opts: Options): Disc
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	local pill = HudChips.pill(art, { text = opts.label, size = HudNames.PillSize.Small })
 	pill.root.AnchorPoint = Vector2.new(1, 0.5)
-	pill.root.Position = UDim2.new(1, -HudLayout.hoverLabel(size, HudLook.number(N.RowGap)), 0.5, 0)
+	-- from the face's right edge, which stands the ring's width inside the disc's
+	local ringW = HudLook.number(N.RingWidth)
+	local fromFace = HudLayout.hoverLabel(size, HudLook.number(N.RowGap)) - ringW
+	pill.root.Position = UDim2.new(1, -fromFace, 0.5, 0)
 	HudChips.show(pill, false)
 	local disc: Disc = {
 		root = root,
