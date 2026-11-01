@@ -246,6 +246,16 @@ level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Disp
 122. **Not interactive:** no hover or tap label.
 123. **Hidden in photo mode** like every HUD.
 
+Revision (the user, 2026-11-01: "I want the ring to also be a tipsy level indicator rather than a pure timer
+indicator. The ring shows the level of tipsy which degrades with time or increases with drinks"). Replaces 118 and
+119:
+
+127. **The ring is a continuous tipsy meter:** empty is sober, full is SPINNING; it rises with each counted drink and
+     drains smoothly as levels wear off (and as shots below TIPSY settle), not a per-level timer.
+128. **The 4 dots stay:** they mark the whole level reached (TIPSY to SPINNING); the ring shows the smooth amount.
+129. **Shown from the first counted drink:** the indicator appears as the ring starts filling below TIPSY, and fades
+     out when fully sober.
+
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
 124. **One level wears off in 30 s** without a counted drink (Kit.Food.Tipsy.DecayPeriod 30, was the user's "each 3

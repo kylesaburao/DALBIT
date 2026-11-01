@@ -11505,6 +11505,9 @@ Kit.Food.Tipsy = {
 	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level (at level 0, when
 	-- shots below TIPSY settle to none); absent with no drop to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
 	DropAtAttribute = "TipsyDropAt",
+	-- the model's current shots (a number above 0; absent with none), beside the level: the drinker's indicator ring
+	-- fills from it (Tipsy.amount, TipsyClient) and shows while it is set. The server tracker is its one writer
+	ShotsAttribute = "TipsyShots",
 	-- the lowest level each effect shows at (the user's, brief 22 item 43)
 	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
