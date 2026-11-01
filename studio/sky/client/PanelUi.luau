@@ -15,6 +15,9 @@
 --     one lifetime, DalbitShared.Scope: every connection, thread and per-zone scope its parts make is added to it)
 --   ui.names, ui.hudChips, ui.hudTracks, ui.hudInputs, ui.hudLines   the shared components
 --   ui.ask(name, value)            fires the request (name, value) on the remote
+--   ui.fadeOver(seconds) -> TweenInfo   the panel's one easing over `seconds` (ui.fade is it over FadeTime)
+--   ui.spawn(fn) -> thread         fn on a thread of its own (a wait for another system's instance), cancelled with
+--                                  ui.scope if it is still waiting then
 --   ui.subscope() -> Scope         a scope of its own (cleaned and reused by its maker), cleaned with ui.scope
 --   ui.nextOrder() -> number       the next LayoutOrder: one counter for the whole panel, in build order (its one writer)
 --   ui.corner(inst, radius), ui.pad(inst, x, y)   HudLayout's UICorner and UIPadding
@@ -31,7 +34,8 @@
 --   ui.actions(parent, labels, onPress) -> { Chip }   card-footer actions two to a row in an equal grid
 --     (HudChips.pair; an odd last one alone across the row), each calling onPress(its index)
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
---   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows
+--   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows,
+--                                  and BUILD before the header's build version (PanelVersion)
 -- Types: PanelValues, Look, Comps, Chip, List, Section (what each section's module returns), Ui, HudTextApi and the
 -- components' Api types.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelUi. Mirror of studio/sky/client/PanelUi.luau in the project folder.
@@ -129,6 +133,7 @@ export type PanelValues = {
 	MaxScale: number,
 	TeleportFadeOut: number,
 	TeleportFadeIn: number,
+	TeleportFadeColor: Color3,
 }
 
 -- the house UI kit's values (Kit.Display, ReplicatedStorage.DalbitDisplay), published once
@@ -159,6 +164,8 @@ export type Ui = {
 	hudInputs: HudInputsApi,
 	hudLines: HudLinesApi,
 	ask: (name: string, value: string) -> (),
+	fadeOver: (seconds: number) -> TweenInfo,
+	spawn: (fn: () -> ()) -> thread,
 	subscope: () -> Scope,
 	nextOrder: () -> number,
 	corner: (inst: Instance, radius: UDim) -> (),
@@ -174,7 +181,6 @@ export type Ui = {
 	actions: (parent: Instance, labels: { string }, onPress: (index: number) -> ()) -> { Chip },
 }
 
-local LIST_SEPARATOR = "," -- between the entries of a list the server publishes as one attribute
 local HALF = 0.5 -- a heading row's halves (the heading left, its state right) and a rule's middle
 
 PanelUi.WORDS = table.freeze({
@@ -198,10 +204,11 @@ PanelUi.WORDS = table.freeze({
 	Stop = "Stop",
 	Live = "Live",
 	Lights = "Lights",
+	Build = "Build",
 })
 
 function PanelUi.split(list: string): { string }
-	return string.split(list, LIST_SEPARATOR)
+	return string.split(list, N.ListSeparator)
 end
 
 -- a component's root as the next row of its section, across the content width, its own height kept
@@ -324,7 +331,10 @@ function PanelUi.new(
 		return order
 	end
 	local scope = Scope.new()
-	local fade = TweenInfo.new(values.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local function fadeOver(seconds: number): TweenInfo
+		return TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	end
+	local fade = fadeOver(values.FadeTime)
 	local section, rule = frames(values, comps.lines, nextOrder)
 	local label, row = words(values, hud, nextOrder)
 	local place = placeOf(nextOrder)
@@ -342,6 +352,14 @@ function PanelUi.new(
 		hudLines = comps.lines,
 		ask = function(name: string, value: string)
 			remote:FireServer(name, value)
+		end,
+		fadeOver = fadeOver,
+		spawn = function(fn: () -> ()): thread
+			local thread = task.spawn(fn)
+			scope:add(function() -- a thread still waiting ends with the panel (a finished one: no-op)
+				task.cancel(thread)
+			end)
+			return thread
 		end,
 		subscope = function(): Scope
 			local s = Scope.new()

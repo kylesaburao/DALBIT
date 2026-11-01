@@ -73,10 +73,11 @@ local KIT = {
 		Eat = {
 			Piece = "Piece",
 			Bites = { Default = 2, Wrap = 3, Rice = 5 },
-			Portions = { Dish = { Banchan = 6, Plate = 6, Side = 6 } },
+			Portions = { Dish = { Banchan = 6, Plate = 6, Side = 6, Stew = 8 }, LeftAttribute = "DishLeft" },
 		},
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
+		Table = { PiecesAttribute = "Pieces" },
 	},
 }
 local SHARED =
@@ -316,6 +317,14 @@ local function newWorld()
 	function world.hidden(e)
 		return e.attrs.Held == true
 	end
+	function world.attrs(e)
+		return table.clone(e.attrs)
+	end
+	function world.setAttrs(e, attrs)
+		for k, v in attrs do
+			e.attrs[k] = v
+		end
+	end
 	function world.positionOf(at)
 		return at
 	end
@@ -524,6 +533,25 @@ test("one thing in hand: a second pick is Busy", function()
 	local a, b = w.entry("SojuGlass", "Glass"), w.entry("SojuGlass", "Glass")
 	eq(w.api.handPick(me, KEY, a.Name), true)
 	eq(select(2, w.api.handPick(me, KEY, b.Name)), R.Busy)
+end)
+
+-- brief 37 answer 142: an emptied dish gives no more; the pick is refused before anything is lifted (no tools here)
+test("a pick off an emptied plate or stew pot is Gone: nothing in hand, no utensil, the dish untouched", function()
+	local w = newWorld()
+	local plate = w.entry("Plate", "Plate", { FoodItem = "Tteok", Level = "empty", DishLeft = 0 })
+	local pot = w.entry("StewPot", "Stew", { FoodItem = "DoenjangJjigae", Level = "empty" })
+	pot.attrs[Stew.ATTR.Level], pot.attrs[Stew.ATTR.At], pot.attrs[Stew.ATTR.Scorched] = 0, 0, true
+	for _, dish in { plate, pot } do
+		local me = diner("a" .. dish.Name)
+		local ok, why = w.api.handPick(me, KEY, dish.Name)
+		eq(ok, false, dish.Name .. " refused")
+		eq(why, R.Gone, dish.Name .. " is Gone")
+		eq(me.HeldKind, nil, dish.Name .. ": nothing in hand")
+		eq(me.Utensil, nil, dish.Name .. ": no utensil out")
+		eq(dish.holder, nil, dish.Name .. " stays free")
+	end
+	eq(plate.attrs.DishLeft, 0, "the plate's share stays")
+	eq(pot.attrs[Stew.ATTR.Level], 0, "the pot's level stays")
 end)
 
 test("a banchan morsel comes off with chopsticks, the dish stays, and lands on a plate as an entry", function()

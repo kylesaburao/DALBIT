@@ -2,8 +2,8 @@
 -- lift cars and spots (ArriveSpots), a stand moved off a spot with no room (StandSearch), the lift door passage a
 -- guard walks out through (the lifts' pure door formulas, studio/lifts/Lifts.luau) and its exit point in the hall
 -- (GuardExits), the order a party takes its greeting places in and when a visit's star walks to its own (FillOrder),
--- when a leaving party starts its gather (WaitHold), and the line a walk that gives up warns (WalkFail). Run from the
--- repo root:
+-- when a leaving party starts its gather (WaitHold), and the line a walk that finally gives up warns, once after its
+-- caller's last try, with its floor (WalkFail). Run from the repo root:
 --     luau studio/npc/tests/walkplaces.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers are
 -- Plan's, typed here as the tests' own, and every expected value is worked out by hand from them.
@@ -589,11 +589,14 @@ test("WalkFail.line: a Stuck walk names its waypoint, a NoPath walk the goal", f
 		bodies = 2,
 		reach = 4,
 		formation = WalkFail.Formation.Alone,
+		floor = "150",
+		retries = 0,
+		stepOut = false,
 	})
 	eq(
 		stuck,
 		"NpcWalk: ServerLowerB Stuck at plan 45.9,211.3 to 63.1,167.0: waypoint 3 of 9 at plan 41.0,205.0, "
-			.. "2 bodies within 4.0 of it, formation Alone",
+			.. "2 bodies within 4.0 of it, formation Alone, floor 150, 0 retries, no step out",
 		"Stuck"
 	)
 	local noPath = WalkFail.line({
@@ -604,13 +607,86 @@ test("WalkFail.line: a Stuck walk names its waypoint, a NoPath walk the goal", f
 		bodies = 0,
 		reach = 4,
 		formation = WalkFail.Formation.Released,
+		retries = 2,
+		stepOut = true,
 	})
 	eq(
 		noPath,
 		"NpcWalk: Ara NoPath at plan 177.8,163.6 to 152.0,171.5: no waypoint (no path), 0 bodies within 4.0 of the "
-			.. "goal, formation Released",
+			.. "goal, formation Released, floor none, 2 retries, stepped out",
 		"NoPath"
 	)
+end)
+
+-- a caller's tries (LifeWalk.go's: a NoPath tried again, anything else ends it) over scripted walk results, each
+-- { arrived, why, fail }, and the lines it warns: one per walk at most, after its last try (WalkFail.outcome). The
+-- walker's floor is HouseRules.floorNear's over these test floors (a storey apart, the band a storey), as report's
+local FLOORS = { ["150"] = { z = 0 }, ["151"] = { z = 20 } }
+local BAND = 20
+local function walkLines(results: { { any } }, stepOut: boolean, feetZ: number): { string }
+	local lines = {}
+	local tries, last = 0, nil
+	for _, r in results do
+		tries += 1
+		last = r
+		if r[1] or r[2] ~= "NoPath" then
+			break
+		end
+	end
+	local o = WalkFail.outcome(last[1], last[2], last[3], tries, stepOut)
+	if o ~= nil then
+		table.insert(
+			lines,
+			WalkFail.line({
+				name = "Ara",
+				why = o.why,
+				at = { 10, 20 },
+				goal = { 30, 40 },
+				bodies = 0,
+				reach = 4,
+				formation = o.fail.formation,
+				floor = HouseRules.floorNear(feetZ, FLOORS, BAND),
+				retries = o.retries,
+				stepOut = o.stepOut,
+			})
+		)
+	end
+	return lines
+end
+
+test(
+	"WalkFail.outcome: a walk a retry recovers warns nothing, one that gives up warns one line with its floor",
+	function()
+		local noPath = { false, "NoPath", { formation = WalkFail.Formation.Alone } }
+		eq(#walkLines({ noPath, { true } }, false, 20), 0, "NoPath, then arrived")
+		eq(#walkLines({ noPath, { true } }, true, 20), 0, "stepped out, then arrived")
+		eq(#walkLines({ { false, "Halted" } }, false, 20), 0, "halted")
+		local lines = walkLines({ noPath, noPath, noPath }, true, 20.5)
+		eq(#lines, 1, "three NoPaths: one line")
+		eq(
+			lines[1],
+			"NpcWalk: Ara NoPath at plan 10.0,20.0 to 30.0,40.0: no waypoint (no path), 0 bodies within 4.0 of the goal, "
+				.. "formation Alone, floor 151, 2 retries, stepped out",
+			"the line"
+		)
+		local stuck = { false, "Stuck", { formation = WalkFail.Formation.Leader, stepOut = true } }
+		local after = walkLines({ noPath, stuck }, false, 0)
+		eq(#after, 1, "NoPath, then Stuck: one line")
+		eq(string.find(after[1], "Stuck at plan", 1, true) ~= nil, true, "names the last try's why")
+		eq(
+			string.find(after[1], "floor 150, 1 retries, stepped out", 1, true) ~= nil,
+			true,
+			"floor, retries, walk's step"
+		)
+	end
+)
+
+test("WalkFail.outcome: nothing without a Fail record, retries never below 0", function()
+	eq(WalkFail.outcome(false, "NoPath", nil, 1, false), nil, "no record (an error)")
+	eq(WalkFail.outcome(true, nil, nil, 2, true), nil, "arrived")
+	local o = WalkFail.outcome(false, "Stuck", { formation = WalkFail.Formation.Alone }, 0, false)
+	eq(o ~= nil and o.retries, 0, "retries")
+	eq(o ~= nil and o.stepOut, false, "no step out")
 end)
 
 test("WalkFail.limiter: once a gap per key", function()

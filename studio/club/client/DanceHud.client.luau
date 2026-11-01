@@ -12,7 +12,7 @@
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
--- Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
+-- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
 -- on a THROW chip under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
 -- system's EmoteNames.Sticks.Throw, and the camera's
 -- look, and the chip dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
@@ -37,7 +37,9 @@
 -- opens to its left, centred on it as far as the screen's margins allow. One edge panel is open at a time
 -- (EdgeSlot.panel), and it has no close button: its disc toggles it. The panel is as tall as its content, up to the
 -- screen's height inside ScreenMargin; beyond that the tab's dances scroll under the tabs, the toggles and the speed
--- slider, which stay.
+-- slider, which stay. While the panel shows, its box (the panel frame's Rect) is published through
+-- ReplicatedStorage.DalbitPlayer.EdgeBox under Kit.Display.EdgeBoxAttribute and EdgeName, so the tools' hotbar keeps
+-- clear of it; DanceHudLook.showPanel, EdgeSlot.panel's apply, shows the frame before EdgeSlot names the panel open.
 -- This script is the wiring; the parts are its sibling modules in ReplicatedStorage.DalbitClub, each with its contract:
 --   DanceHudNames (every name), DanceHudConfig (the values and instances), DanceHudLayout and DanceHudRules (pure
 --   geometry and rules, tested offline by studio/club/tests/dancehud.luau), DanceHudWidgets (the sheet's blocks),
@@ -68,6 +70,7 @@ local DanceTempo = require("./DanceTempo")
 local ThrowNames = require("./ClubThrowNames")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local EdgeSlot = require(playerFolder.EdgeSlot)
+local EdgeBox = require(playerFolder.EdgeBox)
 local DancePlay = require(playerFolder.DancePlay)
 local EmotePages = require(playerFolder.EmotePages)
 local ProfileState = require(playerFolder.ProfileState)
@@ -234,10 +237,11 @@ local view = DanceHudView.build(c, {
 			look.showTab(i)
 		end
 	end,
-	-- the glowsticks switch asks the server; the switch flips at once (HudInputs) and refresh sets it back to the
-	-- server's attribute whenever the two differ
+	-- the glowsticks switch asks the server; the switch flips at once (HudInputs). refresh sets it back to the
+	-- server's attribute on a change, and once more after sticksSettle for a request the server ignored
 	onSticks = function(on: boolean)
 		c.remotes.sticks:FireServer(on)
+		task.delay(c.sticksSettle, refresh)
 	end,
 	onRandom = function()
 		dancer.toggleRandom(#dancer.randomChoices() > 0)
@@ -275,6 +279,8 @@ local function wireInput()
 	local edge = EdgeSlot.panel(player, c.edgeOpenAttribute, c.edgePresence, c.disc, hud.showPanel)
 	hold(edge.connections)
 	edgeToggle = edge.toggle
+	-- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+	hold(EdgeBox.publish(player, view.panel, EdgeBox.name(c.edgeBoxAttribute, c.disc)))
 	-- each State: a dance the player can no longer use stops; the chips redraw
 	table.insert(
 		connections,
