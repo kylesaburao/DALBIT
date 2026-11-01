@@ -3,9 +3,12 @@
 -- from the room's booker (the Rooms Configuration's <id>By attribute: a UserId, 0 or nil when free), the local
 -- player's UserId and whether they hold a booking (one per player). No Roblox API; the offline test drives it
 -- (studio/npc/tests/deskrows.luau).
---   free room:            status Free, action Book, Rest (Unavailable while the player holds another), sends Book
+--   free room:            status Free, action Book, Rest (Unavailable and faint while the player holds another), sends
+--                         Book
 --   the player's own:     status BookedYou, glyph and status at full strength, action Release, Lit, sends Release
---   another player's:     status Booked, action Book, Unavailable, sends nothing
+--   another player's:     status Booked, action Book, Unavailable and faint, sends nothing
+-- A faint action is the desk's unavailable BOOK, drawn at Kit.Party.BookUnavailableTransparency over the Unavailable
+-- state's look (DeskPanel).
 --   DeskRows.isFree(by) -> boolean
 --   DeskRows.holds(bys, me) -> boolean            whether any of the rooms' bookers is the player
 --   DeskRows.row(by, me, holding) -> Row
@@ -25,6 +28,7 @@ export type Row = {
 	action: string, -- a DeskRows.Action name: the row action's words
 	state: PartyNames.State, -- the row action's look
 	strong: boolean, -- the glyph and the status at full strength (the player's own booking)
+	faint: boolean, -- the action is an unavailable BOOK, its text and ring at the desk's own strength
 	send: string?, -- a DeskRows.Action name: what a press asks the server for; nil when the press does nothing
 }
 
@@ -50,6 +54,7 @@ function DeskRows.row(by: unknown, me: number, holding: boolean): Row
 			action = DeskRows.Action.Release,
 			state = STATE.Lit,
 			strong = true,
+			faint = false,
 			send = DeskRows.Action.Release,
 		}
 	elseif DeskRows.isFree(by) then
@@ -58,6 +63,7 @@ function DeskRows.row(by: unknown, me: number, holding: boolean): Row
 			action = DeskRows.Action.Book,
 			state = if holding then STATE.Unavailable else STATE.Rest,
 			strong = false,
+			faint = holding,
 			send = if holding then nil else DeskRows.Action.Book,
 		}
 	end
@@ -66,6 +72,7 @@ function DeskRows.row(by: unknown, me: number, holding: boolean): Row
 		action = DeskRows.Action.Book,
 		state = STATE.Unavailable,
 		strong = false,
+		faint = true,
 		send = nil,
 	}
 end

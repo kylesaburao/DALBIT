@@ -13009,6 +13009,10 @@ Kit.Party = {
 	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
+	-- the DESK panel's unavailable BOOK: its text and ring at this transparency (40% strength) in place of the
+	-- Unavailable state's Kit.Display.TextDisabledTransparency; the user (2026-11-01): "the host desk's unavailable BOOK
+	-- shows at 40%; every other disabled chip stays at the spec's 20%"
+	BookUnavailableTransparency = 0.6,
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
 	-- the occupancy glow (DECISIONS LS12): a booked room's screen fabric lit warm by an existing fixture type on each
 	-- ScreenFabric and LeafFabric part, shining toward the corridor; destroyed on release (nothing else is touched)
