@@ -1,0 +1,234 @@
+{
+ "size": {
+  "w": 1362,
+  "h": 767
+ },
+ "items": [
+  {
+   "kind": "plate",
+   "label": "EXIT / SPEED / 8 / FOV …",
+   "state": "",
+   "x": 310,
+   "y": 17,
+   "w": 742,
+   "h": 181
+  },
+  {
+   "kind": "cancel-button",
+   "label": "EXIT",
+   "state": "",
+   "x": 328,
+   "y": 35,
+   "w": 105,
+   "h": 48
+  },
+  {
+   "kind": "chip",
+   "label": "Less speed",
+   "state": "",
+   "x": 590,
+   "y": 35,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "kind": "chip",
+   "label": "More speed",
+   "state": "",
+   "x": 694,
+   "y": 35,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "kind": "chip",
+   "label": "Less fov",
+   "state": "",
+   "x": 866,
+   "y": 35,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "kind": "chip",
+   "label": "More fov",
+   "state": "",
+   "x": 986,
+   "y": 35,
+   "w": 48,
+   "h": 48
+  },
+  {
+   "kind": "key-cap",
+   "label": "WASD",
+   "state": "",
+   "x": 407,
+   "y": 116,
+   "w": 60,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "E",
+   "state": "",
+   "x": 533,
+   "y": 116,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "Q",
+   "state": "",
+   "x": 570,
+   "y": 116,
+   "w": 30,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "Z",
+   "state": "",
+   "x": 493,
+   "y": 152,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "X",
+   "state": "",
+   "x": 530,
+   "y": 152,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "P",
+   "state": "",
+   "x": 798,
+   "y": 152,
+   "w": 28,
+   "h": 28
+  },
+  {
+   "kind": "plate",
+   "label": "UP / E / DOWN / Q …",
+   "state": "",
+   "x": 1141,
+   "y": 558,
+   "w": 204,
+   "h": 140
+  },
+  {
+   "kind": "action-button",
+   "label": "UP E",
+   "state": "",
+   "x": 1159,
+   "y": 576,
+   "w": 168,
+   "h": 48
+  },
+  {
+   "kind": "key-cap",
+   "label": "E",
+   "state": "",
+   "x": 1251,
+   "y": 586,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "action-button",
+   "label": "DOWN Q",
+   "state": "",
+   "x": 1159,
+   "y": 632,
+   "w": 168,
+   "h": 48
+  },
+  {
+   "kind": "key-cap",
+   "label": "Q",
+   "state": "",
+   "x": 1275,
+   "y": 642,
+   "w": 30,
+   "h": 28
+  },
+  {
+   "kind": "plate",
+   "label": "TOUCH / DRAG / TO LOOK / STICK …",
+   "state": "",
+   "x": 837,
+   "y": 706,
+   "w": 508,
+   "h": 44
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "24px | 1.92px | rgb(222, 228, 236)",
+   "count": 5,
+   "examples": [
+    "EXIT",
+    "SPEED",
+    "8",
+    "FOV",
+    "70"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 8,
+   "examples": [
+    "WASD",
+    "E",
+    "Q",
+    "Z",
+    "X",
+    "P"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 10,
+   "examples": [
+    "FLY",
+    "UP DOWN",
+    "TO LOOK",
+    "FOV",
+    "SPEED",
+    "TO HIDE"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 7,
+   "examples": [
+    "DRAG",
+    "WHEEL",
+    "CLICK",
+    "TOUCH",
+    "STICK",
+    "TAP"
+   ]
+  },
+  {
+   "style": "24px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 2,
+   "examples": [
+    "UP",
+    "DOWN"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "PHOTO"
+   ]
+  }
+ ]
+}

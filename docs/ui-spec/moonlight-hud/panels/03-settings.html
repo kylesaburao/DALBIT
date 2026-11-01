@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings panel | 달빛 MOONLIGHT HUD</title>
+<!-- Montserrat and Noto Sans KR load from Google Fonts when online; offline the stack falls back to system sans. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050506;display:flex;justify-content:center;padding:32px}
+/* 달빛 MOONLIGHT HUD kit: shared tokens and components for every artboard */
+.dk{font-family:'Montserrat','Noto Sans KR',system-ui,sans-serif;font-weight:500;color:#DEE4EC;text-transform:uppercase;letter-spacing:.08em;-webkit-font-smoothing:antialiased;line-height:1.2}
+.dk *{box-sizing:border-box}
+.dk svg{display:block;flex:none}
+.dk :where(p,h1,h2,h3){margin:0;font:inherit}
+
+/* board tiles */
+.tile{position:relative;background:#0B0C0D;border:1px solid rgba(222,228,236,.16);border-radius:16px;overflow:hidden}
+.cap{position:absolute;top:18px;left:22px;font-size:11px;letter-spacing:.22em;color:rgba(222,228,236,.72);white-space:nowrap;z-index:9}
+.note{font-size:11px;letter-spacing:.16em;color:rgba(222,228,236,.5);white-space:nowrap}
+.stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:48px;padding:56px 32px 32px}
+
+/* glass */
+.glass{background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.3);border-radius:12px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.panel{padding:20px;display:flex;flex-direction:column;gap:16px}
+.ink{background:#121212;border:2px solid rgba(255,255,255,.22)}
+.plate{background:rgba(10,11,12,.95);border:2px solid rgba(222,228,236,.3);border-radius:12px}
+
+/* type */
+.h{font-size:12px;letter-spacing:.16em;line-height:16px;white-space:nowrap}
+.t{font-size:14px;letter-spacing:.08em;line-height:18px;white-space:nowrap}
+.msg{font-size:18px;letter-spacing:.08em;line-height:22px;white-space:nowrap}
+.big{font-size:56px;line-height:56px;letter-spacing:.01em;white-space:nowrap}
+.full{color:#DEE4EC}.half{color:rgba(222,228,236,.5)}.low{color:rgba(222,228,236,.2)}
+.ko{text-transform:none;letter-spacing:0}
+
+/* layout */
+.row{display:flex;align-items:center;gap:8px}
+/* spacing scale: 4 inside tab tracks | 8 icon to label, control to control, row to row | 16 text to control, section to section | 20 panel padding */
+.sb{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.col{display:flex;flex-direction:column;gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rule{height:1px;background:rgba(222,228,236,.18);flex:none}
+.grow{flex:1;min-width:0}
+
+/* chips */
+.chip{appearance:none;margin:0;font:inherit;font-size:14px;letter-spacing:.08em;text-transform:uppercase;height:36px;padding:0 12px;border-radius:999px;border:2px solid rgba(222,228,236,.4);background:rgba(20,22,24,.85);color:rgba(222,228,236,.5);display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;cursor:pointer;flex:none;line-height:1}
+.chip.on{border-color:#DEE4EC;color:#DEE4EC}
+.chip.na{border-color:rgba(222,228,236,.2);color:rgba(222,228,236,.2);cursor:default}
+.chip.sq{width:36px;padding:0}
+.chip.sm{height:28px;font-size:12px;padding:0 10px}
+.chip.sm.sq{width:28px;padding:0}
+.chip.w{width:100%}
+.chip.fx{flex:1}
+.chip.vio{border-color:#7640E8;color:#DEE4EC}
+.chip.vfill{border-color:#7640E8;color:#DEE4EC;background:rgba(118,64,232,.2)}
+.chip.ink{background:#121212}
+/* section tabs: a filled track, no ring per tab, so they never read as the items they own */
+.tabs{display:grid;gap:4px;padding:4px;border-radius:999px;background:rgba(222,228,236,.06);border:2px solid rgba(222,228,236,.1)}
+.tabs.multi{border-radius:20px}
+.tab{appearance:none;margin:0;font:inherit;font-size:12px;letter-spacing:.04em;text-transform:uppercase;height:28px;padding:0 4px;border:0;border-radius:999px;background:transparent;color:rgba(222,228,236,.5);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;min-width:0}
+.tab.on{background:#DEE4EC;color:#121212}
+.tab.vio{background:#7640E8;color:#DEE4EC}
+.tab.ghost{color:rgba(222,228,236,.2)}
+/* scrolling option list: any number of options, fixed height, same selected fill as tabs */
+.listbox{position:relative;display:flex;flex-direction:column;gap:4px;padding:4px 16px 4px 4px;border-radius:18px;background:rgba(222,228,236,.06);border:2px solid rgba(222,228,236,.1);overflow:hidden;flex:none}
+.opt{appearance:none;margin:0;font:inherit;font-size:12px;letter-spacing:.04em;text-transform:uppercase;height:32px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:rgba(222,228,236,.5);display:flex;align-items:center;justify-content:space-between;gap:16px;white-space:nowrap;cursor:pointer;flex:none;text-align:left}
+.opt.on{background:#DEE4EC;color:#121212}
+.opt .num{min-width:20px}
+.lbar{position:absolute;right:6px;top:8px;bottom:8px;width:2px;border-radius:1px;background:rgba(222,228,236,.1)}
+.lbar>i{position:absolute;left:0;right:0;border-radius:1px;background:rgba(222,228,236,.5)}
+/* action buttons: one fixed width, text centred */
+.chip.act{justify-content:center;padding:0 16px}
+.chip.rowact{width:120px}
+.chip.cancel{background:rgba(222,228,236,.16);border-color:rgba(222,228,236,.16);color:#DEE4EC}
+.sub{font-size:12px;letter-spacing:.04em;line-height:16px;white-space:nowrap}
+/* key caps and grouped controls */
+.key{display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:28px;padding:0 8px;border:2px solid rgba(222,228,236,.5);border-radius:6px;font-size:12px;letter-spacing:.08em;color:#DEE4EC;white-space:nowrap;flex:none}
+.hint{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.hsep{width:1px;height:16px;background:rgba(222,228,236,.22);flex:none}
+.seg{display:flex;align-items:center;gap:8px;padding:0;border-radius:999px;background:rgba(222,228,236,.06)}
+.stepper{display:inline-flex;align-items:center;justify-content:space-between;width:120px;height:36px;padding:0 2px;border-radius:999px;border:2px solid rgba(222,228,236,.4);background:rgba(20,22,24,.85);flex:none}
+.stepbtn{appearance:none;margin:0;padding:0;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:#DEE4EC;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.stepbtn:disabled{color:rgba(222,228,236,.2);cursor:default}
+.stepval{flex:1;text-align:center;font-size:12px;letter-spacing:.08em;white-space:nowrap}
+.stepper.on{border-color:#DEE4EC}
+.hirow{background:rgba(222,228,236,.08);border-radius:12px;padding:8px 12px;margin:0 -12px}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;border:1px solid rgba(222,228,236,.4);font-size:12px;letter-spacing:.08em;color:rgba(222,228,236,.5);white-space:nowrap;flex:none}
+.pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border-radius:999px;font-size:14px;letter-spacing:.08em;white-space:nowrap}
+.pill.sm{height:28px;padding:0 12px;font-size:12px}
+
+/* discs */
+.disc{appearance:none;margin:0;font:inherit;width:64px;height:64px;border-radius:50%;border:2px solid rgba(222,228,236,.4);background:rgba(20,22,24,.85);color:rgba(222,228,236,.5);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:0}
+.disc.on{border-color:#DEE4EC;color:#DEE4EC}
+.disc.vio{border-color:#7640E8;color:#DEE4EC}
+.disc.breathe{animation:dkBreathe 3.2s ease-in-out infinite}
+.disc.pulse{animation:dkBreathe 1.6s ease-in-out infinite}
+@keyframes dkBreathe{0%,100%{box-shadow:0 0 0 0 rgba(222,228,236,0);border-color:rgba(222,228,236,.4)}50%{box-shadow:0 0 16px 2px rgba(222,228,236,.25);border-color:rgba(222,228,236,.95)}}
+.dcol{display:flex;flex-direction:column;gap:16px;align-items:flex-end}
+.ditem{display:flex;align-items:center;gap:12px}
+/* disc labels are hover-only tooltips */
+.dlab{font-size:12px;letter-spacing:.16em;color:#DEE4EC;white-space:nowrap;height:28px;padding:0 12px;display:inline-flex;align-items:center;border-radius:999px;background:rgba(20,22,24,.85);border:2px solid rgba(222,228,236,.3);opacity:0;transition:opacity .15s}
+.ditem{position:relative}
+.ditem .dlab{position:absolute;right:72px;top:50%;transform:translateY(-50%)}
+.ditem:hover .dlab,.ditem.hover .dlab{opacity:1}
+.ditem.hover .disc{border-color:rgba(222,228,236,.75);color:#DEE4EC}
+
+/* icons */
+.ico{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ico.s{width:18px;height:18px;stroke-width:1.6}
+.ico.m{width:22px;height:22px}
+.ico.l{width:34px;height:34px;stroke-width:1.4}
+
+/* controls */
+.rail{position:relative;height:12px;border-radius:999px;background:rgba(222,228,236,.08);border:1px solid rgba(222,228,236,.22);flex:none;align-self:stretch}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:#DEE4EC;box-shadow:0 0 8px rgba(222,228,236,.45)}
+.knob{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#141618;border:2px solid #DEE4EC}
+.notch{position:absolute;top:50%;width:2px;height:6px;margin:-3px 0 0 -1px;background:rgba(222,228,236,.35);border-radius:1px}
+.switch{appearance:none;margin:0;padding:0;width:44px;height:24px;border-radius:999px;border:2px solid rgba(222,228,236,.4);position:relative;background:rgba(20,22,24,.85);cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:rgba(222,228,236,.5)}
+.switch.on{border-color:#DEE4EC}.switch.on::after{left:23px;background:#DEE4EC}
+.switch.vio{border-color:#7640E8}.switch.vio::after{left:23px;background:#DEE4EC}
+.field{height:36px;border-radius:999px;border:2px solid rgba(222,228,236,.3);background:rgba(11,12,13,.6);padding:0 14px;display:flex;align-items:center;font-size:14px;letter-spacing:.04em;color:#DEE4EC;text-transform:none;white-space:nowrap;flex:1;min-width:0;font-family:inherit}
+
+/* scenes */
+.scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.blur{filter:blur(7px) brightness(.85);transform:scale(1.05)}
+.brassbox{background:rgba(12,12,12,.9);border:1px solid #B59258;border-radius:12px}
+
+</style>
+</head>
+<body>
+<div class="dk tile" style="width: 680px; height: 765px">
+<div class="stage" style="gap: 16px">
+<div class="glass panel" style="width: 240px">
+<span class="h full">SETTINGS</span>
+<div class="col" style="gap:8px"><div class="sb"><span class="h full">MUSIC</span><span class="h full">80%</span></div><div class="rail" role="img" aria-label="Music 80%"><div class="fill" style="width:calc(10px + (100% - 20px) * 0.8000)"></div><span class="knob" style="left:calc(10px + (100% - 20px) * 0.8000)"></span></div></div>
+<div class="col" style="gap:8px"><div class="sb"><span class="h full">AMBIENCE</span><span class="h full">100%</span></div><div class="rail" role="img" aria-label="Ambience 100%"><div class="fill" style="width:calc(10px + (100% - 20px) * 1.0000)"></div><span class="knob" style="left:calc(10px + (100% - 20px) * 1.0000)"></span></div></div>
+<div class="col" style="gap:8px"><div class="sb"><span class="h full">EFFECTS</span><span class="h full">60%</span></div><div class="rail" role="img" aria-label="Effects 60%"><div class="fill" style="width:calc(10px + (100% - 20px) * 0.6000)"></div><span class="knob" style="left:calc(10px + (100% - 20px) * 0.6000)"></span></div></div>
+<div class="rule"></div>
+<div class="sb"><span class="h half">REDUCE MOTION</span><button type="button" class="switch" aria-label="Reduce motion" aria-pressed="false"></button></div>
+</div>
+<div class="dcol"><div class="ditem"><span class="dlab">PHOTO</span><button type="button" class="disc " aria-label="Photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="12.5" rx="2.5"/><path d="M8.5 7l1.4-2.4h4.2L15.5 7"/><circle cx="12" cy="13.2" r="3.4"/></svg></button></div><div class="ditem"><span class="dlab">MOON</span><button type="button" class="disc breathe" aria-label="Moon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z"/></svg></button></div><div class="ditem"><span class="dlab">EMOTE</span><button type="button" class="disc " aria-label="Emote"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13.5V7.6a1.25 1.25 0 0 1 2.5 0V12"/><path d="M10.5 11.2V5.6a1.25 1.25 0 0 1 2.5 0v5.6"/><path d="M13 11.2V6.6a1.25 1.25 0 0 1 2.5 0V12"/><path d="M15.5 12V9.2a1.25 1.25 0 0 1 2.5 0v5a6 6 0 0 1-6 6h-.8a5 5 0 0 1-4.1-2.2l-2.4-3.6a1.3 1.3 0 0 1 2-1.6L8 14.2"/><path d="M19.4 4.6c.9.7 1.5 1.7 1.7 2.8"/><path d="M3.4 7c.2-1.1.9-2.1 1.8-2.7"/></svg></button></div><div class="ditem"><span class="dlab">DANCE</span><button type="button" class="disc " aria-label="Dance"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M10.6 15.6V8.2l5-1.4v7.4"/><circle cx="9.2" cy="15.6" r="1.5"/><circle cx="14.2" cy="14.2" r="1.5"/></svg></button></div><div class="ditem"><span class="dlab">STAFF</span><button type="button" class="disc " aria-label="Staff"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4" width="13" height="16.5" rx="2.5"/><path d="M10 4V2.8h4V4"/><circle cx="12" cy="10.2" r="2.3"/><path d="M8.6 16.2c.8-1.7 2-2.4 3.4-2.4s2.6.7 3.4 2.4"/></svg></button></div><div class="ditem"><span class="dlab">SETTINGS</span><button type="button" class="disc on" aria-label="Settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2.2"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(0 12 12)"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(60 12 12)"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(120 12 12)"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(180 12 12)"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(240 12 12)"/><rect x="10.4" y="2.6" width="3.2" height="3" rx=".5" transform="rotate(300 12 12)"/></svg></button></div></div>
+</div>
+<p class="cap">SETTINGS</p>
+</div>
+</body>
+</html>

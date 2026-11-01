@@ -1,0 +1,188 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-01T11:55:00Z"
+ },
+ "title": "달빛 MOONLIGHT HUD",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1360,
+   "h": 765,
+   "title": "HERO",
+   "radius": 16
+  },
+  "Column.dc.html": {
+   "x": 1440,
+   "y": 0,
+   "w": 560,
+   "h": 765,
+   "title": "RIGHT-EDGE COLUMN",
+   "radius": 16
+  },
+  "Settings.dc.html": {
+   "x": 2080,
+   "y": 0,
+   "w": 680,
+   "h": 765,
+   "title": "SETTINGS",
+   "radius": 16
+  },
+  "Staff.dc.html": {
+   "x": 2840,
+   "y": 0,
+   "w": 520,
+   "h": 1760,
+   "title": "STAFF",
+   "radius": 16
+  },
+  "Dance.dc.html": {
+   "x": 0,
+   "y": 885,
+   "w": 1080,
+   "h": 840,
+   "title": "DANCE",
+   "radius": 16
+  },
+  "Emote.dc.html": {
+   "x": 1160,
+   "y": 885,
+   "w": 560,
+   "h": 840,
+   "title": "EMOTE",
+   "radius": 16
+  },
+  "MoonShop.dc.html": {
+   "x": 1800,
+   "y": 885,
+   "w": 960,
+   "h": 824,
+   "title": "MOON SHOP",
+   "radius": 16
+  },
+  "MoonInfo.dc.html": {
+   "x": 0,
+   "y": 1880,
+   "w": 1260,
+   "h": 872,
+   "title": "MOON ALBUM STATS EVENTS",
+   "radius": 16
+  },
+  "Menu.dc.html": {
+   "x": 1340,
+   "y": 1880,
+   "w": 1432,
+   "h": 684,
+   "title": "MENU",
+   "radius": 16
+  },
+  "Orders.dc.html": {
+   "x": 2852,
+   "y": 1880,
+   "w": 508,
+   "h": 1288,
+   "title": "YOUR ORDERS",
+   "radius": 16
+  },
+  "Send.dc.html": {
+   "x": 0,
+   "y": 3288,
+   "w": 1848,
+   "h": 560,
+   "title": "SEND",
+   "radius": 16
+  },
+  "Tablet.dc.html": {
+   "x": 1928,
+   "y": 3288,
+   "w": 1432,
+   "h": 716,
+   "title": "TABLET AND PLACE",
+   "radius": 16
+  },
+  "Party.dc.html": {
+   "x": 0,
+   "y": 4124,
+   "w": 1240,
+   "h": 648,
+   "title": "PARTY AND DESK",
+   "radius": 16
+  },
+  "Lift.dc.html": {
+   "x": 1320,
+   "y": 4124,
+   "w": 600,
+   "h": 765,
+   "title": "LIFT",
+   "radius": 16
+  },
+  "Photo.dc.html": {
+   "x": 2000,
+   "y": 4124,
+   "w": 1360,
+   "h": 765,
+   "title": "PHOTO",
+   "radius": 16
+  },
+  "Banner.dc.html": {
+   "x": 0,
+   "y": 5009,
+   "w": 1240,
+   "h": 518,
+   "title": "BANNER AND TOAST",
+   "radius": 16
+  },
+  "Tipsy.dc.html": {
+   "x": 1320,
+   "y": 5009,
+   "w": 1040,
+   "h": 560,
+   "title": "TIPSY EDGE",
+   "radius": 16
+  },
+  "Loading.dc.html": {
+   "x": 2440,
+   "y": 5009,
+   "w": 920,
+   "h": 518,
+   "title": "LOADING",
+   "radius": 16
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Column.dc.html",
+  "Settings.dc.html",
+  "Staff.dc.html",
+  "Dance.dc.html",
+  "Emote.dc.html",
+  "MoonShop.dc.html",
+  "MoonInfo.dc.html",
+  "Menu.dc.html",
+  "Orders.dc.html",
+  "Send.dc.html",
+  "Tablet.dc.html",
+  "Party.dc.html",
+  "Lift.dc.html",
+  "Photo.dc.html",
+  "Banner.dc.html",
+  "Tipsy.dc.html",
+  "Loading.dc.html"
+ ],
+ "notes": {
+  "title": {
+   "x": 0,
+   "y": -300,
+   "text": "달빛 MOONLIGHT HUD",
+   "kind": "title1",
+   "maxW": 3360
+  }
+ },
+ "designSystems": []
+}

@@ -1,0 +1,293 @@
+{
+ "size": {
+  "w": 1362,
+  "h": 767
+ },
+ "items": [
+  {
+   "kind": "pill",
+   "label": "+20 MOON MEAL",
+   "state": "",
+   "x": 582,
+   "y": 61,
+   "w": 198,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "MENU / TABLE 12 | SEAT 3 / SEND / GRILL …",
+   "state": "",
+   "x": 825,
+   "y": 131,
+   "w": 440,
+   "h": 506
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 1123,
+   "y": 153,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "tab-track",
+   "label": "GRILL / SETS / PLATES / DRINKS …",
+   "state": "",
+   "x": 847,
+   "y": 205,
+   "w": 396,
+   "h": 72
+  },
+  {
+   "kind": "tab",
+   "label": "GRILL",
+   "state": "lit/selected",
+   "x": 853,
+   "y": 211,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SETS",
+   "state": "",
+   "x": 982,
+   "y": 211,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "PLATES",
+   "state": "",
+   "x": 1112,
+   "y": 211,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DRINKS",
+   "state": "",
+   "x": 853,
+   "y": 243,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DESSERTS",
+   "state": "",
+   "x": 982,
+   "y": 243,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SIGNATURE",
+   "state": "",
+   "x": 1112,
+   "y": 243,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "stepper",
+   "label": "2 / 10",
+   "state": "lit/selected",
+   "x": 1123,
+   "y": 314,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1123,
+   "y": 366,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1123,
+   "y": 418,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "ORDER 3 ITEMS",
+   "state": "lit/selected",
+   "x": 847,
+   "y": 535,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "",
+   "x": 847,
+   "y": 579,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 1049,
+   "y": 579,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "disc",
+   "label": "Photo",
+   "state": "",
+   "x": 1281,
+   "y": 152,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Moon",
+   "state": "breathing ring",
+   "x": 1281,
+   "y": 232,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Emote",
+   "state": "",
+   "x": 1281,
+   "y": 312,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "",
+   "x": 1281,
+   "y": 392,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Staff",
+   "state": "",
+   "x": 1281,
+   "y": 472,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Settings",
+   "state": "",
+   "x": 1281,
+   "y": 552,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 5,
+   "examples": [
+    "+20 MOON MEAL",
+    "SAMGYEOPSAL",
+    "HANWOO GALBI",
+    "CHADOLBAEGI",
+    "ORDER 3 ITEMS"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 3,
+   "examples": [
+    "MENU",
+    "YOU",
+    "4 / 24"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 3,
+   "examples": [
+    "TABLE 12 | SEAT 3",
+    "TABLE",
+    "9 / 144"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 3,
+   "examples": [
+    "SEND",
+    "CHECK",
+    "JOIN"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgb(18, 18, 18)",
+   "count": 1,
+   "examples": [
+    "GRILL"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 8,
+   "examples": [
+    "SETS",
+    "PLATES",
+    "DRINKS",
+    "DESSERTS",
+    "SIGNATURE",
+    "PORK BELLY"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "2 / 10"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgba(222, 228, 236, 0.5)",
+   "count": 2,
+   "examples": [
+    "0 / 10"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "TABLE 12 | SEAT 3 | MENU OPEN "
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "HERO"
+   ]
+  }
+ ]
+}

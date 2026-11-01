@@ -21,6 +21,9 @@ user asks the director to stop, or before the session ends or compacts.
      b2-handmouse at main d3445a6c, not pushed, clean worktree `../k-bbq-roblox-b2-handmouse`.
   2. **The combined Play run on MOONLIGHT** (checklist in b2.md, plus the MOON shop's GIFT, never Play-tested), then
      the one publish-ready push notification. MOONLIGHT was left in Edit mode.
+- **Next session's prompt:** `docs/prompts/director-resume-hand-and-ui.md` (the user, 2026-11-01): ONLY the hand
+  selection fix (confirm the meaning with the user first) and the HUD recreation pass from the required spec in
+  `docs/ui-spec/moonlight-hud/` (zip beside it). The user published MOONLIGHT after this session's turns.
 - **Rojo:** this session's six serves and the auto-pull run as its background shells and stop when it ends. Test
   checkouts as left: TestPlace `../k-bbq-roblox-testplace` 57706425, TestPlace2 b2356a66, TestPlace3 d230a5ee
   (forward-only: main now has both KitPalette paths, so it can fast-forward to main), TestPlace4 db26c566, TestPlace5

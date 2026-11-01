@@ -1,0 +1,297 @@
+{
+ "size": {
+  "w": 1262,
+  "h": 874
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "MOON / 1,240 / SHOP / OWNED …",
+   "state": "",
+   "x": 31,
+   "y": 65,
+   "w": 384,
+   "h": 552
+  },
+  {
+   "kind": "tab-track",
+   "label": "SHOP / OWNED / ALBUM / STATS …",
+   "state": "",
+   "x": 53,
+   "y": 159,
+   "w": 340,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "SHOP",
+   "state": "",
+   "x": 59,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "OWNED",
+   "state": "",
+   "x": 125,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "ALBUM",
+   "state": "lit/selected",
+   "x": 192,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "STATS",
+   "state": "",
+   "x": 258,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "EVENTS",
+   "state": "",
+   "x": 325,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "action-button",
+   "label": "HOLD",
+   "state": "",
+   "x": 53,
+   "y": 559,
+   "w": 340,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "MOON / 1,240 / SHOP / OWNED …",
+   "state": "",
+   "x": 439,
+   "y": 65,
+   "w": 384,
+   "h": 766
+  },
+  {
+   "kind": "tab-track",
+   "label": "SHOP / OWNED / ALBUM / STATS …",
+   "state": "",
+   "x": 461,
+   "y": 159,
+   "w": 340,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "SHOP",
+   "state": "",
+   "x": 467,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "OWNED",
+   "state": "",
+   "x": 533,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "ALBUM",
+   "state": "",
+   "x": 600,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "STATS",
+   "state": "lit/selected",
+   "x": 666,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "EVENTS",
+   "state": "",
+   "x": 733,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "panel",
+   "label": "MOON / 1,240 / SHOP / OWNED …",
+   "state": "",
+   "x": 847,
+   "y": 65,
+   "w": 384,
+   "h": 574
+  },
+  {
+   "kind": "tab-track",
+   "label": "SHOP / OWNED / ALBUM / STATS …",
+   "state": "",
+   "x": 869,
+   "y": 159,
+   "w": 340,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "SHOP",
+   "state": "",
+   "x": 875,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "OWNED",
+   "state": "",
+   "x": 941,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "ALBUM",
+   "state": "",
+   "x": 1008,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "STATS",
+   "state": "",
+   "x": 1074,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "EVENTS",
+   "state": "lit/selected",
+   "x": 1141,
+   "y": 165,
+   "w": 62,
+   "h": 28
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 35,
+   "examples": [
+    "MOON",
+    "PHOTOCARDS",
+    "AT THE TABLE",
+    "42",
+    "17",
+    "3"
+   ]
+  },
+  {
+   "style": "56px | 0.56px | rgb(222, 228, 236)",
+   "count": 3,
+   "examples": [
+    "1,240"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 13,
+   "examples": [
+    "SHOP",
+    "OWNED",
+    "STATS",
+    "EVENTS",
+    "2100.11.01",
+    "ALBUM"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgb(18, 18, 18)",
+   "count": 3,
+   "examples": [
+    "ALBUM",
+    "STATS",
+    "EVENTS"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 27,
+   "examples": [
+    "2 OF 5",
+    "01",
+    "MEALS EATEN",
+    "PERFECTLY GRILLED",
+    "BURNT",
+    "TOASTS"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "COLLECTED"
+   ]
+  },
+  {
+   "style": "28px | 1.28px | rgba(222, 228, 236, 0.2)",
+   "count": 3,
+   "examples": [
+    "?"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.2)",
+   "count": 3,
+   "examples": [
+    "03",
+    "04",
+    "05"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "HOLD"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "MOON ALBUM STATS EVENTS"
+   ]
+  }
+ ]
+}

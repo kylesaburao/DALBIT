@@ -1,0 +1,183 @@
+{
+ "size": {
+  "w": 602,
+  "h": 767
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "151 / 181 SKY GARDEN / 151 MOONLIGHT / 150 LOWER …",
+   "state": "",
+   "x": 17,
+   "y": 86,
+   "w": 232,
+   "h": 398
+  },
+  {
+   "kind": "action-button",
+   "label": "181 SKY GARDEN",
+   "state": "",
+   "x": 39,
+   "y": 197,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "151 MOONLIGHT",
+   "state": "lit/selected",
+   "x": 39,
+   "y": 241,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "150 LOWER",
+   "state": "",
+   "x": 39,
+   "y": 285,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "G STREET",
+   "state": "",
+   "x": 39,
+   "y": 329,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "disc",
+   "label": "Door Open",
+   "state": "",
+   "x": 61,
+   "y": 398,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Door Close",
+   "state": "",
+   "x": 141,
+   "y": 398,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "panel",
+   "label": "LOADING / 181 SKY GARDEN / 151 MOONLIGHT / 150 LOWER …",
+   "state": "",
+   "x": 273,
+   "y": 86,
+   "w": 232,
+   "h": 398
+  },
+  {
+   "kind": "action-button",
+   "label": "181 SKY GARDEN",
+   "state": "",
+   "x": 295,
+   "y": 197,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "151 MOONLIGHT",
+   "state": "lit/selected",
+   "x": 295,
+   "y": 241,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "150 LOWER",
+   "state": "",
+   "x": 295,
+   "y": 285,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "G STREET",
+   "state": "",
+   "x": 295,
+   "y": 329,
+   "w": 188,
+   "h": 36
+  },
+  {
+   "kind": "disc",
+   "label": "Door Open",
+   "state": "",
+   "x": 317,
+   "y": 398,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Door Close",
+   "state": "",
+   "x": 397,
+   "y": 398,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "IN MOTION",
+    "TITLE VARIANT",
+    "CALLED FLOOR STAYS LIT",
+    "ARROW GLIDES UP WITH A FADED T"
+   ]
+  },
+  {
+   "style": "56px | 0.56px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "151"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 6,
+   "examples": [
+    "181 SKY GARDEN",
+    "150 LOWER",
+    "G STREET"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 2,
+   "examples": [
+    "151 MOONLIGHT"
+   ]
+  },
+  {
+   "style": "24px | 1.92px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "LOADING"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "LIFT"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,109 @@
+{
+ "size": {
+  "w": 1242,
+  "h": 520
+ },
+ "items": [
+  {
+   "kind": "pill",
+   "label": "+20 MOON MEAL",
+   "state": "",
+   "x": 421,
+   "y": 101,
+   "w": 198,
+   "h": 36
+  },
+  {
+   "kind": "pill",
+   "label": "GIFT FROM MINJI",
+   "state": "",
+   "x": 627,
+   "y": 101,
+   "w": 195,
+   "h": 36
+  },
+  {
+   "kind": "key-cap",
+   "label": "E",
+   "state": "",
+   "x": 494,
+   "y": 431,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "key-cap",
+   "label": "E",
+   "state": "",
+   "x": 600,
+   "y": 436,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "disc",
+   "label": "Run",
+   "state": "lit/selected",
+   "x": 1025,
+   "y": 415,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Jump",
+   "state": "",
+   "x": 1105,
+   "y": 383,
+   "w": 96,
+   "h": 96
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "DOORS AT NINE, ECLIPSE OPENS"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 4,
+   "examples": [
+    "+20 MOON MEAL",
+    "GIFT FROM MINJI",
+    "SIT",
+    "JOIN"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "STAFF BANNER KEEPS THE TYPED C"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 2,
+   "examples": [
+    "E"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "JUMPSTYLE PAIR"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "BANNER AND TOAST"
+   ]
+  }
+ ]
+}

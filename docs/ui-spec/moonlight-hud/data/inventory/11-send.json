@@ -1,0 +1,276 @@
+{
+ "size": {
+  "w": 1850,
+  "h": 562
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "SEND: PICK AN ITEM / CANCEL / SOJU / ORIGINAL, SERVED ICE COLD …",
+   "state": "",
+   "x": 21,
+   "y": 86,
+   "w": 440,
+   "h": 313
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 319,
+   "y": 108,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "PICK",
+   "state": "",
+   "x": 319,
+   "y": 181,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "PICK",
+   "state": "",
+   "x": 319,
+   "y": 233,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "PICK",
+   "state": "",
+   "x": 319,
+   "y": 285,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "PICK",
+   "state": "",
+   "x": 319,
+   "y": 337,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "SEND SOMAEK TO / CANCEL / TABLE 14 / 3 SEATED …",
+   "state": "",
+   "x": 477,
+   "y": 86,
+   "w": 440,
+   "h": 209
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 775,
+   "y": 108,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 775,
+   "y": 181,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 775,
+   "y": 233,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "GIFT SENT / SEND / SOMAEK / TO TABLE 14 …",
+   "state": "",
+   "x": 933,
+   "y": 86,
+   "w": 440,
+   "h": 157
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 1231,
+   "y": 108,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "NOBODY SEATED THERE / CANCEL …",
+   "state": "",
+   "x": 1389,
+   "y": 86,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 1687,
+   "y": 108,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "NOT SERVED THERE / CANCEL …",
+   "state": "",
+   "x": 1389,
+   "y": 174,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 1687,
+   "y": 196,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "NOT UNLOCKED / CANCEL …",
+   "state": "",
+   "x": 1389,
+   "y": 262,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 1687,
+   "y": 284,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "THAT IS YOUR TABLE / CANCEL …",
+   "state": "",
+   "x": 1389,
+   "y": 350,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 1687,
+   "y": 372,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "NO TABLE SEATED TO SEND TO / CANCEL …",
+   "state": "",
+   "x": 1389,
+   "y": 438,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 1687,
+   "y": 460,
+   "w": 120,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "1 | PICK AN ITEM | CANCEL LEAV",
+    "2 | PICK A TABLE",
+    "3 | SENT",
+    "4 | REFUSALS REPLACE THE TITLE"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 8,
+   "examples": [
+    "SEND: PICK AN ITEM",
+    "SEND SOMAEK TO",
+    "GIFT SENT",
+    "NOBODY SEATED THERE",
+    "NOT SERVED THERE",
+    "NOT UNLOCKED"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 14,
+   "examples": [
+    "CANCEL",
+    "SOJU",
+    "SOMAEK",
+    "MOONWATER",
+    "HALO",
+    "TABLE 14"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 7,
+   "examples": [
+    "ORIGINAL, SERVED ICE COLD",
+    "SOJU STIRRED INTO BEER",
+    "YUJA SODA, BLUE TO VIOLET",
+    "OMIJA AND PEAR, NO ALCOHOL",
+    "3 SEATED",
+    "2 SEATED"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 7,
+   "examples": [
+    "PICK",
+    "SEND"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "SENT"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "SEND"
+   ]
+  }
+ ]
+}
