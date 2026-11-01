@@ -4,9 +4,24 @@ The director's live state, so a new or compacted director session can carry
 on. The role is described in `docs/DIRECTOR.md`. Update this file when the
 user asks the director to stop, or before the session ends or compacts.
 
-**Last updated:** 2026-11-01, end of the unattended session (closed out; brief 31 pending the hand fix and the combined Play run).
+**Last updated:** 2026-11-01, hand and HUD session (in progress).
 
-## Live state (2026-11-01, end of the unattended session): read this first
+## Live state (2026-11-01, hand and HUD session): read this first
+
+- **Scope (the user):** only brief 35 (hand follows the mouse) and brief 36 (the HUD pass). **No Play runs this
+  session** (the user: "Defer playtests to NEXT director session - we are only interested in implementing, merging
+  to main, and deploying to MOONLIGHT rojo."). Each builder records its deferred Play checklist in its file.
+- **Rojo:** the director serves main on 34872 (MOONLIGHT) with the auto-pull, TestPlace 34874, TestPlace2 34873,
+  TestPlace3 34875, TestPlace4 34876; all connected; every test checkout started at main 465e0708/25b27b6a. TestPlace5
+  isn't open.
+- **Brief 35:** done by b2 at main 62b54e60 (suite 164/0, gate pass). Follow-ups 7 (pour onto a table glass) and 8
+  (silent empty click) sent to b2.
+- **Brief 36:** answered (be3057f6); survey `docs/detail-notes/36/hud-survey.md`. Builders running: b1 (TestPlace,
+  panel 13), b2 (TestPlace2, 07 to 12 and toasts, after brief 35 follow-ups), b3 (TestPlace3, shared components,
+  icons, prompts, 01 02 03 06 15 16 17 18), b4 (TestPlace4, 05), b5 (offline, Kit.Display first, then 14, 04, banner,
+  drone wordmark). b6 isn't running.
+
+## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
   area's state and next steps. A new director starts fresh builders from those files.
