@@ -6,8 +6,12 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-10-31 late, before the director's compaction (main at or after 363d2032).
 
-## Live state (2026-10-31 late): read this first
+## Live state (2026-10-31, closed up at the user's word): read this first
 
+- **Closed up:** the director session ended with both builder subagents idle and their state on main
+  (`docs/builders/b1.md`, `b2.md`); the builders' subagent pause is still in force. A new director: take the
+  role, restart Rojo and the auto-pull, ask the user to reconnect the places, start b1 and b2 from their files,
+  and ask the user whether to lift the pause.
 - **Serving (the director's session, background):** Rojo 34872 main → MOONLIGHT, 34874 TestPlace checkout,
   34873 TestPlace2 checkout, plus the main auto-pull loop (fetch + ff-only every 15 s). The user reconnected all
   three. Both test checkouts are detached at 1bcc0243 (main at dispatch); move them only by the safe
