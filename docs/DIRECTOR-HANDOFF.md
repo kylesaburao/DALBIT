@@ -77,6 +77,10 @@ user asks the director to stop, or before the session ends or compacts.
      (a short idle loop), with a faint shimmer as the card tilts.
   6. Each celebrity's design is kept as the screen's glowing frame and type around the living portrait.
   7. The MOON album shows the same living card, moving the same way, turning when hovered like the shop cards.
+  8. Held out, everyone nearby sees the living portrait.
+  9. The idle loop: breathing, a blink and a slight shift within the signature pose, looping every few seconds.
+  10. No rarity: one card per celebrity or member, all equal.
+  11. Reduce motion: the person still and no tilt shimmer.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
