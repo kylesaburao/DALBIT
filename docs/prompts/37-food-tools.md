@@ -246,11 +246,17 @@ level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Disp
 122. **Not interactive:** no hover or tap label.
 123. **Hidden in photo mode** like every HUD.
 
+## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
+
+124. **One level wears off in 30 s** without a counted drink (Kit.Food.Tipsy.DecayPeriod 30, was the user's "each 3
+     min"): SPINNING to sober in 2 minutes. The indicator's draining ring (answer 119) follows it.
+125. **The build-up stays:** Steps 3, 2, 2, 1 shots, the drink weights and the quick-drink factor unchanged.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 123 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 125 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
