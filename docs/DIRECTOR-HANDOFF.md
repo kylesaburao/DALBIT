@@ -28,6 +28,8 @@ then start builders for the areas below from `docs/builders/README.md` and the a
 
 Then stop: update this file, report to the user, and pause for compaction before anything new.
 
+Optional setup prompt with this session's places and ports: `docs/prompts/director-start-same-setup.md`.
+
 ## Live state (2026-11-01, hand and HUD session): read this first
 
 - **Scope (the user):** only brief 35 (hand follows the mouse) and brief 36 (the HUD pass). **No Play runs this
