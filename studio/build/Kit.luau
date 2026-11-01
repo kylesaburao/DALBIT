@@ -10447,6 +10447,11 @@ Kit.Food = {
 		-- the panel's words (all through HudText, in capitals)
 		Title = "MENU",
 		OrderFormat = "ORDER %d", -- string.format with the items in the basket
+		-- ORDER's words in the order bar (OrderBarRules.orderWord): an empty basket, one item, more (string.format with
+		-- the items in the basket)
+		OrderEmptyText = "ORDER",
+		OrderOneFormat = "ORDER %d ITEM",
+		OrderItemsFormat = "ORDER %d ITEMS",
 		CheckText = "CHECK",
 		-- JOIN (brief 29, builder1's JOIN MY TABLE): a chip beside CHECK, CHECK's size, shown while the panel is open at a
 		-- table of JoinPlaces (a grill table's, not a tablet place's) and the module JoinModule (ReplicatedStorage.DalbitFood.
@@ -10474,6 +10479,9 @@ Kit.Food = {
 		GiftNoTables = "NO TABLE SEATED TO SEND TO",
 		GiftSent = "GIFT SENT",
 		GiftRefused = "GIFT REFUSED",   -- the title after a refusal with no word of its own (GiftWord<Reason>)
+		CancelText = "CANCEL",          -- the title's cancel while a gift is picked, and on a refusal's strip
+		GiftSentToFormat = "TO %s",     -- string.format with the table's name, under the gift's item once it is sent
+		GiftSentStatus = "SENT",        -- the sent gift's row: its status where a row's action stands
 		GiftWordNobodySeated = "NOBODY SEATED THERE",
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
@@ -10509,6 +10517,9 @@ Kit.Food = {
 		ChipColumns = 3,    -- category chips a row: six chips in two rows of three, each wide enough for SIGNATURE
 		RowHeight = 12 * Kit.Display.Unit, -- an item row: its name (NameHeight) over its English line (LabelHeight), centred
 		NameHeight = 5 * Kit.Display.Unit, -- the name's line: one line of ChipTextSize
+		-- a MENU card's name stays one row (brief 36 answer 23): it shrinks from ChipTextSize just enough to fit beside its
+		-- tag, never below the Label size (MenuCardText.name)
+		NameMinTextSize = Kit.Display.LabelTextSize,
 		GlyphSize = 10 * Kit.Display.Unit, -- an item's glyph box, a little under the row's height
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
@@ -11377,8 +11388,14 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
-	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
+	-- the order bar and YOUR ORDERS (OrderBarRules): a counter's progress rail one Unit tall under its words; an open
+	-- order's line a name's line with RowGap over and under (the highlight row's padding); the check's message one line
+	-- of MessageTextSize with room above and below, as NameHeight is for ChipTextSize
+	V.OrderRailHeight = D.Unit
+	V.OrderRowHeight = V.NameHeight + 2 * D.RowGap
+	V.OrderMessageHeight = 6 * D.Unit
+	-- the open orders' window: OrdersLines order rows, RowGap apart, so it never cuts a row at rest
+	V.OrdersHeight = V.OrdersLines * V.OrderRowHeight + (V.OrdersLines - 1) * D.RowGap
 	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
 	-- JOIN's places are places, the default one (a grill table's) among them
 	for _, place in string.split(V.JoinPlaces, ",") do
@@ -11928,7 +11945,7 @@ end
 -- DalbitShared.Kit (a table, so the MENU panel's Configuration does not carry it); no Build or context constructor reads
 -- it.
 Kit.Food.Menu.Card = {
-	Columns = 2, -- the MENU panel's cards a row: the widest name and the - count + group fit a card
+	Columns = 2, -- the MENU panel's cards a row: the stepper (Kit.Display.RowActionWidth) fits a card's footer
 	ShopColumns = 2, -- the MOON panel's SHOP cards a row: a name and its price fit a card
 	-- the picture's height: two cards a column, RowGap apart, fill the item list's ListRows on a tall screen
 	-- (studio/services/ReplicatedStorage/DalbitFood/tests/menucard.luau)
@@ -12608,7 +12625,7 @@ do
 			                                      -- of it
 			Slots = 6,                            -- side-by-side places tried along the top (either way of the middle)
 		},
-		-- the DALBIT CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
+		-- the CHAMPAGNE TOWER (decisions 34, 73): delivered to a VIP booth, it stands on the booth's table (the
 		-- Attachment PlaceName on its top toward the open end, built with the booth; the table's bottle service keeps
 		-- off its Footprint) as a pyramid of coupes on a tray; the guest
 		-- who ordered it gets the POUR prompt (shown to them alone: TowerClient); pouring hands a coupe to everyone
@@ -12792,11 +12809,20 @@ Kit.Party = {
 	MarkerLift = Kit.Food.Place.LabelLift,
 	MarkerWidth = Kit.Food.Place.LabelWidth,
 	MarkerHeight = Kit.Food.Place.LabelHeight,
+	-- the brass chevron under the marker's label, pointing down at the table (the HUD spec's world marker): design px
+	-- of the label's (a chip's height tall) across, down and its line
+	ChevronWidth = 14,
+	ChevronHeight = 9,
+	ChevronStroke = 1.4,
 	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
 	JoinTitle = "INVITE TO YOUR TABLE",
 	CancelText = "CANCEL",
-	NoPlayersText = "NO ONE ELSE IS HERE",
-	PickerRows = 5,             -- player rows shown before the list scrolls
+	NoPlayersText = "NO ONE ELSE HERE",
+	PickerRows = 5,             -- rows of player buttons shown before the grid scrolls
+	PickerColumns = 3,          -- player buttons per row, equal widths across the card's content width
+	-- px at ReferenceHeight: the picker's, the invitee's card's and the DESK panel's width, edge line included (the HUD
+	-- spec's party and desk panels)
+	PanelWidth = 105 * Kit.Display.Unit,
 	InviteFormat = "%s INVITES YOU TO %s",
 	InviteTable = "THEIR TABLE", -- the table's words when it carries no number
 	JoinText = "JOIN",
@@ -12811,6 +12837,17 @@ Kit.Party = {
 	-- ("book", room), ("release"), ("invite", userId), ("join", id), ("decline", id); server to client ("desk"),
 	-- ("lead", key, point, words) or ("lead"), ("invite", id, words)
 	Remote = "Party",
+	-- the remote's verbs (the first argument), each named once here
+	Verbs = {
+		Table = "table",
+		Book = "book",
+		Release = "release",
+		Invite = "invite",
+		Join = "join",
+		Decline = "decline",
+		Desk = "desk",
+		Lead = "lead",
+	},
 	-- the command bar's bridge (a command-bar require is not the game's HostDesk): a BindableFunction in
 	-- ServerStorage.<ServerFolder>, Invoke(name, ...) runs HostDesk.CALLS[name]
 	ServerFolder = "DalbitHost",
@@ -12824,6 +12861,9 @@ Kit.Party = {
 	DeskTitle = "PRIVATE ROOMS",
 	FreeText = "FREE",
 	BookedText = "BOOKED",
+	BookedYouText = "BOOKED | YOU", -- the local player's own booking
+	-- px at ReferenceHeight: a room's row, its name over its status beside its action
+	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)

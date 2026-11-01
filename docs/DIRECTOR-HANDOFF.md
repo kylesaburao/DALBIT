@@ -46,6 +46,20 @@ user asks the director to stop, or before the session ends or compacts.
   unowned), the tray outliving its server or job, or network ownership of the tray. The fix comes with an offline
   test of the carry and hand-off states.
 
+- **Bug deferred to next session (the user, 2026-11-01), food and ordering area (DalbitFood), in the published
+  game:** "When picking up a drink and clicking on my character head (the current shipped code), I can keep clicking
+  the drink to my character and the drink never disappears or seems to get consumed. Therefore, I have to reset my
+  character to clear the picked up drink". The user: it "might be fixed automatically in brief 37" (sips become a
+  tool's click, answers 2, 8, 23 and 74); still, brief 37's tests must show a drink empties after its sips and
+  leaves the hand as an empty tool, and if brief 37 doesn't land first, fix the shipped sip path on its own.
+
+- **Bug deferred to next session (the user, 2026-11-01), tipsy (`studio/player` Tipsy and TipsyTracker), in the
+  published game:** "Im also play testing in shipped game and the tipsy/drunk state never seems to go away". The level
+  should drop one step per Kit.Food.Tipsy.DecayPeriod (180 s) without a counted drink. First suspect: the endless
+  drink bug above, where repeated clicks on a never-emptying drink each count as a drink and keep resetting the decay;
+  check also that the decay runs at all (client Tipsy.luau reads DecayPeriod) and survives a reset. Offline test: a
+  level with no drinks falls to sober on schedule.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
