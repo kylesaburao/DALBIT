@@ -48,7 +48,8 @@
 --   and handCut(model, key, pieceId, at) are EatHand's (the NPC routine calls them too); Eat.utensilOf(model);
 --   The tools (brief 37): with deps.tools, Eat.core composes ToolActs (api.tools): a player's hand pick or wrap that
 --   puts a tool kind in the hand passes its carry limit first (ctx.gates) and becomes a carried, equipped Tool after
---   (tools.adopt); a pick with a tool out puts the tool away first (answer 61). Eating and feeding from the hand are
+--   (tools.adopt); a pick with a tool out puts the tool away first (answer 61); a hand pick, place or return heals the
+--   hand first (tools.heal: a tool held with its Tool gone is cleared, a hand-held tool kind adopted or set back). Eating and feeding from the hand are
 --   gone (answers 7, 8): Eat.HAND has no Eat or Feed row, so Remotes.Hand refuses them; a bite or sip is the tool's
 --   Use on Remotes.Tools (ToolServer), and the NPC routine still calls Eat.eat and Eat.feed. Eat.give(model, recipe,
 --   attrs, build?) hands a player a full drink as a glass tool (C3; the tower's coupe, answer 65).
@@ -277,9 +278,10 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 		tools = tools,
 	}
 	if tools ~= nil then
-		-- a pick puts a tool out away first (answer 61); a pick or a wrap that put a tool kind in a player's hand makes
-		-- it a carried tool
+		-- each hand act heals the hand first (tools.heal), so a held item never locks the table; a pick puts a tool out
+		-- away first (answer 61); a pick or a wrap that put a tool kind in a player's hand makes it a carried tool
 		api.handPick = function(char: EatHold.Diner, key: string, id: string, pieceId: string?): (boolean, string?)
+			tools.heal(char)
 			tools.putAway(char)
 			local ok, why = h.handPick(char, key, id, pieceId)
 			if ok then
@@ -298,6 +300,7 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 		-- hand's Return puts it away
 		local SK = if handRules ~= nil then handRules.Spots.KIND else nil
 		api.handPlace = function(char: EatHold.Diner, key: string, spotId: string, at: any?): (boolean, string?)
+			tools.heal(char)
 			if tools.hold.out(char) == nil or SK == nil then
 				return h.handPlace(char, key, spotId, at)
 			end
@@ -311,6 +314,7 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 			return tools.putBack(char, key, spotId, at)
 		end
 		api.handReturn = function(char: EatHold.Diner): (boolean, string?)
+			tools.heal(char)
 			if tools.putAway(char) then
 				return true, nil
 			end

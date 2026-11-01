@@ -35,6 +35,13 @@
 --   FoodActRules.levelFor(levels, eaten) -> level       the level a dish shows with that share (0..1) eaten: the last
 --       level only when all is gone
 --   FoodActRules.eatenAt(levels, level) -> number       the share eaten a level shows at least (a dish seen first)
+--   FoodActRules.portionShown(levels, portions, left) -> (level, share)   what a shared dish with `left` of its
+--       `portions` shows: its Level, and the share left (0..1, Kit.Food.Eat.Portions.LeftAttribute) that steps its look
+--       within that Level, so every portion taken shows (6 portions over the levels' 3 steps of food)
+--   FoodActRules.portionsLeft(levels, portions, level, share?) -> number   the portions a dish has left: by its share
+--       when the share agrees with its Level, else as its Level shows (a dish seen first, or refilled to another Level)
+--   FoodActRules.stepAt(levels, level, share?) -> number?   where a dish's look stands on the levels' scale (1 full ..
+--       #levels empty): its Level's index, or between it and the next by a share that agrees with it; nil for no level
 --   FoodActRules.checkEat(f) / checkFeed(f) / checkDip(f) / checkWrap(f) / checkSpoon(f) -> ok, reason?
 --   FoodActRules.wrapContents(candidates, leaf, spotId) -> { candidate }   what folds into the leaf's wrap, by id
 --   FoodActRules.joinWrap(keys) -> string / splitWrap(s) -> { string }    the Wrap attribute (Hand.SEP between keys)
@@ -259,6 +266,38 @@ function FoodActRules.levelFor(levels: { string }, eaten: number): string
 	end
 	local i = 1 + math.floor(math.max(0, eaten) * (last - 1))
 	return levels[math.min(i, last - 1)]
+end
+
+-- the Level a share left shows: one expression for the server's write and every reader's check
+local function levelLeft(levels: { string }, share: number): string
+	return FoodActRules.levelFor(levels, 1 - share)
+end
+
+-- a share left (an attribute: anything) that is a number in 0..1 and shows `level`
+local function agrees(levels: { string }, level: string, share: any): boolean
+	return type(share) == "number" and share >= 0 and share <= 1 and levelLeft(levels, share) == level
+end
+
+function FoodActRules.portionShown(levels: { string }, portions: number, left: number): (string, number)
+	local share = math.clamp(left, 0, portions) / portions
+	return levelLeft(levels, share), share
+end
+
+function FoodActRules.portionsLeft(levels: { string }, portions: number, level: string, share: any): number
+	if agrees(levels, level, share) then
+		return math.floor(share * portions + 0.5)
+	end
+	return math.floor((1 - FoodActRules.eatenAt(levels, level)) * portions + 0.5)
+end
+
+function FoodActRules.stepAt(levels: { string }, level: string, share: any): number?
+	local i = table.find(levels, level)
+	if i == nil then
+		return nil
+	elseif agrees(levels, level, share) then
+		return 1 + (1 - share) * (#levels - 1)
+	end
+	return i
 end
 
 function FoodActRules.eatenAt(levels: { string }, level: string): number

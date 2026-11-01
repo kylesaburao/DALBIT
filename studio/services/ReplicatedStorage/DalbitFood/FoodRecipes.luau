@@ -4,7 +4,8 @@
 -- a held item's copy (the same full). Sizes and finishes are Kit.Food.Models' (full) and Kit.Food.Detail.Simple's (far).
 --
 --   Plate       full: FoodModels.plate, or its FlairId's Plate flair in its place. simple: one disc
---   Banchan     full: FoodModels.banchan of Kit.Finish.Banchan[Food], Seed, at its Level. simple: one disc
+--   Banchan     full: FoodModels.banchan of Kit.Finish.Banchan[Food], Seed, at its Level and DishLeft (its share
+--               left, stepping it within the Level). simple: one disc
 --   SojuGlass   full: FoodModels.sojuGlass at its Fill; with a FlairId the Cup flair stands in for the glass round the
 --               soju. simple: one cylinder
 --   BeerGlass   full: FoodModels.beerGlass at its Fill. simple: one cylinder
@@ -16,11 +17,11 @@
 --   StewPot     full: FoodModels.stewPot, Seed. simple: one cylinder
 --   GiftCard    full: FoodModels.giftCard reading FROM <GiftName>. simple: nothing
 --   Plate with a FoodItem (a delivered dish, brief 22 item 48): full: FoodModels.plated, the item's food on the plate at
---               its Level (Kit.Food.Models.Plated). simple: one disc
+--               its Level and DishLeft (Kit.Food.Models.Plated). simple: one disc
 --   BeerGlass   its FoodItem Somaek fills it paler (FoodModels.DRINK)
 --   WaterBottle full: FoodModels.waterBottle at its Fill. simple: one cylinder
 --   ScrapDish   full: FoodModels.scrapDish. simple: one cylinder
---   GarlicDish  full: FoodModels.garlicDish, Seed, at its Level. simple: one disc
+--   GarlicDish  full: FoodModels.garlicDish, Seed, at its Level and DishLeft. simple: one disc
 --   MushroomPlate  full: FoodModels.mushroomPlate showing its Pieces left. simple: one slab
 --   Leaf        full: FoodModels.lettuceLeaf, Seed. simple: nothing
 --   Piece       a grill piece taken onto a plate (Grill.encode's attributes, Frozen): full: FoodModels.meat cooked as
@@ -30,7 +31,8 @@
 --   Side        a side laid off its dish: full: FoodModels.side by its grill Class (a mushroom or garlic slice, else the
 --               kimchi's banchan piece by Food), Seed. simple: nothing
 --   Wrap        a wrap laid on a plate: full: FoodModels.lettuceLeaf folded (opts.wrap), Seed. simple: nothing
--- Updates on a full model: Level (Banchan; the others show none), Fill (the glasses and the bottle), Pieces (MeatPlate);
+-- Updates on a full model: Level and DishLeft (Banchan, GarlicDish, a delivered Plate), Fill (the glasses and the
+-- bottle), Pieces (MeatPlate, MushroomPlate);
 -- any other change rebuilds it.
 --   FoodRecipes.register(TableDetail)      defines them
 --   FoodRecipes.onSlab(parent, slab) -> Model?   a grill piece's near meat (FoodModels.meat) on its slab, carrying the
@@ -41,6 +43,7 @@ local FoodModelKit = require("./FoodModelKit")
 local FoodModels = require("./FoodModels")
 local TableItems = require("./TableItems")
 local Grill = require("./Grill")
+local FoodActRules = require("./FoodActRules")
 
 local Kit = FoodModelKit.Kit
 
@@ -170,6 +173,16 @@ local function trim(model: Model, left: number)
 	trimTo(model, left, T.PlatePieces)
 end
 
+-- a dish's contents at its Level, stepped within it by its share left (DishLeft); false with no Level
+local function showLevel(model: Model, attrs: Attrs): boolean
+	local level = attrs[A.Level]
+	if level == nil then
+		return false
+	end
+	FoodModels.setLevel(model, level, FoodActRules.stepAt(M.Levels, level, attrs[A.DishLeft]))
+	return true
+end
+
 -- ---------------------------------------------------------------- the recipes
 local function recipes(TableDetail: any): { [string]: Recipe }
 	local R: { [string]: Recipe } = {}
@@ -180,9 +193,7 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 			if attrs[A.FoodItem] ~= nil then
 				-- a delivered dish (item 48): the plate with its item's food, at its level
 				local model = FoodModels.plated(parent, x, y, z, yaw, attrs[A.FoodItem], { seed = attrs[A.Seed] }).model
-				if attrs[A.Level] ~= nil then
-					FoodModels.setLevel(model, attrs[A.Level])
-				end
+				showLevel(model, attrs)
 				local flair = TableDetail.wear(D.PlateSlot, attrs[A.FlairId], attrs)
 				if flair then
 					-- the flair stands in for the plate; the food stays (the parts setLevel shows and hides)
@@ -210,12 +221,12 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 			return cylinder(parent, "Plate", attrs[A.Pivot], S.Plate)
 		end,
 		update = function(model: Model, attrs: Attrs, name: string): boolean
-			if name ~= A.Level then
+			if name ~= A.Level and name ~= A.DishLeft then
 				return false
 			end
 			-- a delivered dish shows its level; the setting's bare plate has none
-			if attrs[A.FoodItem] ~= nil and attrs[A.Level] ~= nil then
-				FoodModels.setLevel(model, attrs[A.Level])
+			if attrs[A.FoodItem] ~= nil then
+				showLevel(model, attrs)
 			end
 			return true
 		end,
@@ -227,20 +238,17 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 			local foods = Kit.Finish.Banchan
 			local food = foods[attrs[A.Food] or 1] or foods[1]
 			local model = FoodModels.banchan(parent, x, y, z, yaw, food, { seed = attrs[A.Seed] }).model
-			if attrs[A.Level] then
-				FoodModels.setLevel(model, attrs[A.Level])
-			end
+			showLevel(model, attrs)
 			return model
 		end,
 		simple = function(parent: Instance, attrs: Attrs): Model?
 			return cylinder(parent, "Banchan", attrs[A.Pivot], S.Banchan)
 		end,
 		update = function(model: Model, attrs: Attrs, name: string): boolean
-			if name == A.Level and attrs[A.Level] then
-				FoodModels.setLevel(model, attrs[A.Level])
-				return true
+			if name ~= A.Level and name ~= A.DishLeft then
+				return false
 			end
-			return false
+			return showLevel(model, attrs)
 		end,
 	}
 
@@ -392,9 +400,7 @@ local function recipes(TableDetail: any): { [string]: Recipe }
 		full = function(parent: Instance, attrs: Attrs): Model?
 			local x, y, z, yaw = TableItems.planOf(attrs[A.Pivot])
 			local model = FoodModels.garlicDish(parent, x, y, z, yaw, { seed = attrs[A.Seed] }).model
-			if attrs[A.Level] then
-				FoodModels.setLevel(model, attrs[A.Level])
-			end
+			showLevel(model, attrs)
 			return model
 		end,
 		simple = function(parent: Instance, attrs: Attrs): Model?

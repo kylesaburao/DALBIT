@@ -30,6 +30,7 @@ local GROUPS = {
 	"Attr",
 	"Request",
 	"Fade",
+	"BannerAnswer",
 	"Kind",
 	"Command",
 	"DaySound",
@@ -47,6 +48,7 @@ local SELF_KEYED = {
 	"Attr",
 	"Request",
 	"Fade",
+	"BannerAnswer",
 	"Kind",
 	"DaySound",
 	"Class",
@@ -94,6 +96,12 @@ test("each chat command makes one of the requests, and no two the same", functio
 		eq(seen[request], nil, "Command." .. key .. " unique")
 		seen[request] = true
 	end
+end)
+
+test("the banner's answers and the published lists' separator", function()
+	eq(SkyNames.BannerAnswer.Taken ~= SkyNames.BannerAnswer.Refused, true, "Taken and Refused differ")
+	eq(SkyNames.Request.BannerAnswer, "BannerAnswer", "Request.BannerAnswer")
+	eq(type(SkyNames.ListSeparator) == "string" and #SkyNames.ListSeparator == 1, true, "ListSeparator one character")
 end)
 
 test("the fade's ways are the teleport fade's two", function()

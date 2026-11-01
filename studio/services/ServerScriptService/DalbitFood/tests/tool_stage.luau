@@ -54,10 +54,11 @@ local KIT = {
 			Piece = "Piece",
 			Bites = { Default = 2, Wrap = 3, Rice = 5 },
 			-- two portions a banchan dish, so one morsel's portion shows on its level
-			Portions = { Dish = { Banchan = 2, Plate = 6, Side = 6 } },
+			Portions = { Dish = { Banchan = 2, Plate = 6, Side = 6, Stew = 8 }, LeftAttribute = "DishLeft" },
 		},
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25, Place = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
+		Table = { PiecesAttribute = "Pieces" },
 	},
 }
 local SHARED =
@@ -305,6 +306,14 @@ local function newWorld()
 	function world.hidden(e)
 		return e.attrs.Held == true
 	end
+	function world.attrs(e)
+		return table.clone(e.attrs)
+	end
+	function world.setAttrs(e, attrs)
+		for k, v in attrs do
+			e.attrs[k] = v
+		end
+	end
 	function world.positionOf(at)
 		return at
 	end
@@ -342,6 +351,13 @@ local function newWorld()
 	function world.equip(c, tool)
 		c.equipped = tool
 		return true
+	end
+	-- a Tool out on the character: equipped there and not destroyed; a destroyed one is gone
+	function world.toolOut(c, tool)
+		return c.equipped == tool and tool.gone ~= true
+	end
+	function world.toolAlive(tool)
+		return tool.gone ~= true
 	end
 	function world.stowFood(c)
 		return c.StowFood == true
