@@ -1,3 +1,4 @@
+--!strict
 -- The updraft (brief 30, README section 32), on each client. Two jobs:
 --   The carry: the local player owns their character, so this client carries it. Every frame, a root past a live fall
 --   edge's guard (UpdraftRules.zoneOf: its band, or the net under it) starts a carry (UpdraftRules.carry: out, hang,
@@ -11,7 +12,11 @@
 --   and this client plays each one at that character: the gust's sound (an AudioPlayer in its root, wired to an
 --   emitter there, so 3D and in the Mixer's Effects group as a character's sound; swelling over the rise, rising in
 --   pitch, fading over the set-down; once per carry) and the streaks (thin translucent cool-white parts rising round
---   the body, none while this player's own REDUCE MOTION is on).
+--   the body, none while this player's own REDUCE MOTION is on). A gust whose character has no root part yet is not
+--   played, with a warning (once).
+-- Connections: the carry's Heartbeat, the streaks' RenderStepped and each edge's LiveAttribute last the script's lifetime
+-- (the published edges never change); each character's gust watch is replaced with its character and ends when its
+-- player leaves.
 -- Values from Kit.Updraft (the client's copy of Kit, ReplicatedStorage.DalbitShared.Kit, with Kit.world's mapping);
 -- the edges from ReplicatedStorage.DalbitPlayer.UpdraftConfig (Kit.Updraft.Config), which
 -- ServerScriptService.DalbitPlayer.Updraft publishes with NetBottom: one child Configuration per edge, its
@@ -26,33 +31,39 @@ local RunService = game:GetService("RunService")
 local folder = script.Parent
 local Names = require(folder:WaitForChild("UpdraftNames"))
 local Rules = require(folder:WaitForChild("UpdraftRules"))
+local INSTANCE = Names.Instance
 local Kit = require(ReplicatedStorage:WaitForChild("DalbitShared"):WaitForChild("Kit"))
 local K = Kit.Updraft
 local KIND = Rules.Kind
 local config = folder:WaitForChild(K.Config)
-local NET_BOTTOM: number = config:GetAttribute(Names.Attr.NetBottom)
+local NET_BOTTOM: number = config:GetAttribute(Names.Attr.NetBottom) :: number
 local ORIGIN = Kit.world(0, 0, 0)
 local EAST, NORTH, UP = Kit.world(1, 0, 0) - ORIGIN, Kit.world(0, 1, 0) - ORIGIN, Kit.world(0, 0, 1) - ORIGIN
 local player = Players.LocalPlayer
 
-local request = config:WaitForChild(K.GustRequest)
+local request = config:WaitForChild(K.GustRequest) :: RemoteEvent
 
 -- the gust's sound, loaded ahead as an audio instance carrying it (an id alone is asked for as the wrong type)
 local preload = Instance.new("AudioPlayer")
 preload.Asset = K.SoundAsset
-task.spawn(pcall, ContentProvider.PreloadAsync, ContentProvider, { preload })
+task.spawn(function()
+	local ok, err = pcall(ContentProvider.PreloadAsync, ContentProvider, { preload })
+	if not ok then
+		warn("Updraft: the gust's sound didn't preload (it loads on its first gust): " .. tostring(err))
+	end
+end)
 
-local function reader(inst: Instance)
-	return function(k: string)
+local function reader(inst: Instance): (string) -> any
+	return function(k: string): any
 		return inst:GetAttribute(k)
 	end
 end
 
 -- the edges, each live while the server says its owner is built
-local edges = {}
+local edges: { Rules.Edge } = {}
 for _, c in config:GetChildren() do
 	if c:IsA("Configuration") then
-		local pieces = {}
+		local pieces: { (string) -> any } = {}
 		for _, q in c:GetChildren() do
 			if q:IsA("Configuration") then
 				table.insert(pieces, reader(q))
@@ -60,6 +71,7 @@ for _, c in config:GetChildren() do
 		end
 		local e = Rules.fromConfig(reader(c), pieces)
 		e.live = c:GetAttribute(K.LiveAttribute) == true
+		-- for the script's lifetime: the published edges never change
 		c:GetAttributeChangedSignal(K.LiveAttribute):Connect(function()
 			e.live = c:GetAttribute(K.LiveAttribute) == true
 		end)
@@ -87,18 +99,27 @@ local function rootUp(humanoid: Humanoid, root: BasePart): number
 end
 
 -- ---------------------------------------------------------------- the carry
-local carry -- { path, edge, t0, lv, att, root }
+type Carry = {
+	path: Rules.Path,
+	edge: Rules.Edge,
+	t0: number,
+	lv: LinearVelocity,
+	att: Attachment,
+	root: BasePart,
+}
+local carry: Carry? = nil
 
 local function stop()
-	if carry ~= nil then
-		carry.lv:Destroy()
-		carry.att:Destroy()
+	local c = carry
+	if c ~= nil then
+		c.lv:Destroy()
+		c.att:Destroy()
 		carry = nil
 	end
 end
 
 -- set down at once on zone z's set-down point, standing, facing in
-local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z)
+local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
 	local e = z.edge
 	local at = world(Rules.toPlan(e, z.ra, z.ro, z.rh + rootUp(humanoid, root)))
 	local inward = worldVec(Rules.vecPlan(e, 0, -1, 0))
@@ -106,7 +127,7 @@ local function setDown(model: Model, humanoid: Humanoid, root: BasePart, z)
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
-local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
+local function begin(model: Model, humanoid: Humanoid, root: BasePart, z: Rules.Zone)
 	if z.kind == KIND.Direct then
 		setDown(model, humanoid, root, z)
 		request:FireServer() -- the server announces its gust (no scan saw the body before it was set down)
@@ -116,10 +137,10 @@ local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
 	local va, vo, vh = Rules.vecLocal(e, planVec(root.AssemblyLinearVelocity))
 	local path = Rules.carry(z, K, rootUp(humanoid, root), va, vo, vh)
 	local att = Instance.new("Attachment")
-	att.Name = "UpdraftAttachment"
+	att.Name = INSTANCE.UpdraftAttachment
 	att.Parent = root
 	local lv = Instance.new("LinearVelocity")
-	lv.Name = "Updraft"
+	lv.Name = INSTANCE.Updraft
 	lv.Attachment0 = att
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
 	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
@@ -129,9 +150,10 @@ local function begin(model: Model, humanoid: Humanoid, root: BasePart, z)
 	carry = { path = path, edge = e, t0 = os.clock(), lv = lv, att = att, root = root }
 end
 
+-- for the script's lifetime: the local player's carry, every frame
 RunService.Heartbeat:Connect(function()
 	local model = player.Character
-	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) else nil
+	local humanoid = if model ~= nil then model:FindFirstChildOfClass(Names.Class.Humanoid) :: Humanoid? else nil
 	local root = if humanoid ~= nil then humanoid.RootPart else nil
 	if model == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
 		stop()
@@ -140,23 +162,24 @@ RunService.Heartbeat:Connect(function()
 	if carry ~= nil and carry.root ~= root then
 		stop()
 	end
-	if carry ~= nil then
-		local t = os.clock() - carry.t0
-		local e = carry.edge
-		local a, o, h, va, vo, vh = Rules.sample(carry.path, t)
+	local c = carry
+	if c ~= nil then
+		local t = os.clock() - c.t0
+		local e = c.edge
+		local a, o, h, va, vo, vh = Rules.sample(c.path, t)
 		local vel = worldVec(Rules.vecPlan(e, va, vo, vh))
 		local off = world(Rules.toPlan(e, a, o, h)) - root.Position
-		if t >= carry.path.duration then
+		if t >= c.path.duration then
 			stop()
 			root.AssemblyLinearVelocity = vel
 		elseif off.Magnitude > K.CarryBreak then
 			stop()
 		else
-			carry.lv.VectorVelocity = vel + off * K.Gain
+			c.lv.VectorVelocity = vel + off * K.Gain
 		end
 		return
 	end
-	if root.Anchored or humanoid.SeatPart then
+	if root.Anchored or humanoid.SeatPart ~= nil then
 		return
 	end
 	local x, y, z = toPlan(root.Position)
@@ -170,9 +193,23 @@ end)
 local streakFolder = Instance.new("Folder")
 streakFolder.Name = K.StreakFolder
 streakFolder.Parent = workspace
-local MATERIAL = Enum.Material[K.StreakMaterial]
+local MATERIAL = Enum.Material:FromName(K.StreakMaterial)
+assert(MATERIAL ~= nil, "Updraft: Kit.Updraft.StreakMaterial names no Material")
+local SOUND_MODE = Enum.DistanceAttenuationMode:FromName(K.SoundMode)
+assert(SOUND_MODE ~= nil, "Updraft: Kit.Updraft.SoundMode names no DistanceAttenuationMode")
 local rng = Random.new()
-local gusts = {} -- model -> { root, t0, g, audio, emitter, streaks = { { part, t0, base } }, owed }
+type Streak = { part: BasePart, t0: number, base: Vector3 }
+type Playing = {
+	root: BasePart,
+	t0: number,
+	g: Rules.Gust,
+	audio: AudioPlayer,
+	emitter: AudioEmitter,
+	streaks: { Streak },
+	owed: number,
+}
+local gusts: { [Model]: Playing } = {}
+local warnedNoRoot = false
 
 local function endGust(model: Model)
 	local s = gusts[model]
@@ -188,21 +225,25 @@ local function endGust(model: Model)
 end
 
 local function startGust(model: Model)
-	local humanoid = model:FindFirstChildOfClass(Names.Class.Humanoid)
+	local humanoid = model:FindFirstChildOfClass(Names.Class.Humanoid) :: Humanoid?
 	local root = if humanoid ~= nil then humanoid.RootPart else nil
 	if root == nil then
+		if not warnedNoRoot then
+			warnedNoRoot = true
+			warn("Updraft: a gust at " .. model.Name .. " isn't played: the character has no root part")
+		end
 		return
 	end
 	endGust(model)
 	local audio = Instance.new("AudioPlayer")
-	audio.Name = "UpdraftGust"
+	audio.Name = INSTANCE.UpdraftGust
 	audio.Asset = K.SoundAsset
 	audio.Volume = 0
 	audio.PlaybackSpeed = K.SoundPitchFrom
 	audio.Parent = root
 	local emitter = Instance.new("AudioEmitter")
-	emitter.Name = "UpdraftGustEmitter"
-	emitter.DistanceAttenuationMode = Enum.DistanceAttenuationMode[K.SoundMode]
+	emitter.Name = INSTANCE.UpdraftGustEmitter
+	emitter.DistanceAttenuationMode = SOUND_MODE
 	emitter.DistanceAttenuationBounds = NumberRange.new(K.SoundNear, K.SoundFar)
 	emitter.Parent = root
 	local wire = Instance.new("Wire")
@@ -223,9 +264,9 @@ local function startGust(model: Model)
 	}
 end
 
-local function streak(root: BasePart)
+local function streak(root: BasePart): Streak
 	local part = Instance.new("Part")
-	part.Name = "Streak"
+	part.Name = INSTANCE.Streak
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -243,7 +284,8 @@ local function streak(root: BasePart)
 	return { part = part, t0 = os.clock(), base = base }
 end
 
-RunService.RenderStepped:Connect(function(dt)
+-- for the script's lifetime: every gust's sound and streaks, every frame
+RunService.RenderStepped:Connect(function(dt: number)
 	local now = os.clock()
 	local calm = player:GetAttribute(K.ReduceMotion) == true
 	for model, s in gusts do
@@ -277,18 +319,48 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 end)
 
-local function watch(model: Model)
-	model:GetAttributeChangedSignal(K.GustAttribute):Connect(function()
+-- each player's connections: its CharacterAdded and its current character's gust watch (replaced with the character)
+type Watch = { added: RBXScriptConnection, gust: RBXScriptConnection? }
+local watches: { [Player]: Watch } = {}
+local function watch(p: Player, model: Model)
+	local w = watches[p]
+	if w == nil then
+		return
+	end
+	if w.gust ~= nil then
+		w.gust:Disconnect()
+	end
+	w.gust = model:GetAttributeChangedSignal(K.GustAttribute):Connect(function()
 		startGust(model)
 	end)
 end
 local function joined(p: Player)
-	p.CharacterAdded:Connect(watch)
+	if watches[p] ~= nil then
+		return
+	end
+	watches[p] = {
+		added = p.CharacterAdded:Connect(function(model: Model)
+			watch(p, model)
+		end),
+	}
 	if p.Character ~= nil then
-		watch(p.Character)
+		watch(p, p.Character)
 	end
 end
+local function left(p: Player)
+	local w = watches[p]
+	if w == nil then
+		return
+	end
+	watches[p] = nil
+	w.added:Disconnect()
+	if w.gust ~= nil then
+		w.gust:Disconnect()
+	end
+end
+-- for the script's lifetime: players coming and going
 Players.PlayerAdded:Connect(joined)
+Players.PlayerRemoving:Connect(left)
 for _, p in Players:GetPlayers() do
 	joined(p)
 end
