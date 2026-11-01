@@ -11,11 +11,18 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 670386f7 (b6-kit5, lent to b6 for one Play run), 34876 TestPlace4
-  9ddc0554 (b4-cq-callers, moved this session), 34877 TestPlace5 76c0247e (b3-skyclock; back with b5); plus the main auto-pull. Each test checkout serves its untracked
+  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 d230a5ee (b6-kit5 rework, lent to b6 for one Play run), 34876 TestPlace4
+  4a08ea40 (b4-staffspeech, moved this session), 34877 TestPlace5 76c0247e (b3-skyclock; back with b5); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
   `docs/builders/<name>.md`, with the unattended rules and each other's ids. A new director starts fresh ones.
+- **Close-out (the user, 2026-11-01: "Stop with Brief 31 done and MOONLIGHT in publishable state. Get all other
+  work in-flight done as well, naturaly with no early exit or speed up."):** every builder finishes its in-flight
+  items normally and starts nothing new (`closeout.txt` rules, copied here): MOONLIGHT order b2's 6b3-F turn, then
+  b6's turn (b6-cq, plus kit5 and clubrig only if Play-checked), then one combined Play run, then the user is told
+  it's ready to publish. Each builder updates its file and sends "FINAL <name>".
+- **No step 7 or 8 this session (the user, 2026-11-01: "Do not start the step 7 or step 8 architecture work in
+  this session").** The approval stands for later.
 - **Held for the user:** none.
 - **b5's architecture steps 7 and 8 approved (the user, 2026-11-01: "Step 7 and Step 8 approved."):** SkyDerive and
   SkyRain (b6 moves NightGlow), and the Lifts split (LiftState, LiftCalls, LiftTickets; LiftBuild.light to
