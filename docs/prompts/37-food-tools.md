@@ -163,11 +163,17 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 76. **Standing up:** food left on the table's spots stays there; only picked tools come along.
 77. **Leaving the game:** carried tools are lost and nothing is saved (as answer 19).
 
+78. **Tipsy:** at tipsy 3 and 4 a held drink sways with the player; nothing spills on its own.
+79. **MOON meal:** bites of food that came from the player's seating count toward its meal wherever they're eaten.
+80. **Away timer:** runs as now; carried food doesn't hold the seat.
+81. **Servers tidy everywhere food is served:** grill tables, bars, carts, lounges and the Sky Garden (extends
+    answer 29).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 77 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 81 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
