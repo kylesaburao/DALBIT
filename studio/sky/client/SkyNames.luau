@@ -6,19 +6,24 @@
 -- (studio/sky/tests/skynames.luau) read one table.
 --   SkyNames.Folder         -- DalbitSky: the folder in ReplicatedStorage and in ServerScriptService
 --   SkyNames.Module.<m>     -- the sky's modules, by their names in that folder (RainLevel among them, and the staff
---                           -- panel's parts: PanelUi, PanelFrame and a Panel<section> module per section)
+--                           -- panel's parts: PanelUi, PanelFrame, a Panel<section> module per section, and
+--                           -- PanelVersion and VersionText for the header's build version)
 --   SkyNames.Inst.<i>       -- instances the sky makes or finds by name: ReplicatedStorage.SkySync, its child
 --                           -- Configurations Rain, Banner, Panel and Drones, Panel's TrackTitles, the GUIs the
 --                           -- clients make, a cloud carrier, the drones' folder and a city screen's SurfaceGui;
 --                           -- WeatherWorld (the weather's world heights and frame), a bolt's piece and the street's
---                           -- rain carriers
+--                           -- rain carriers; BuildVersion, the StringValue Rojo syncs into the sky's ReplicatedStorage
+--                           -- folder from the director's gitignored BuildVersion.txt (the STAFF header's build version)
 --   SkyNames.Attr.<a>       -- SkySync's attributes the server writes (Kit.Atmosphere.Attributes' keys and
 --                           -- Kit.Atmosphere.EventNights' CountAttribute, DarkAttribute and LockAttribute) and the Rain
 --                           -- Configuration's inS and outS (Kit.Atmosphere.Rain's); the drone show's DronesStart and
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
 --                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
+--                           -- argument a client fires, and Fade, VisitAnswer and BannerAnswer, the ones the server
+--                           -- fires back
+--   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
+--   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
@@ -28,16 +33,16 @@
 --                           -- the weather, the next event night, the drone show, an ad
 --   SkyNames.CommandPrefix  -- what a TextChatCommand's name starts with: CommandPrefix .. its key
 --   SkyNames.DaySound.<s>   -- a DayNight AudioFader's Kit.Atmosphere.DayNight.sound values: when it plays
---   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass) or ask
---                           -- ReplicatedStorage.DalbitPlayer.HudText to make
+--   SkyNames.Class.<c>      -- Roblox class names the scripts find children by (FindFirstChildOfClass), check with
+--                           -- IsA or ask ReplicatedStorage.DalbitPlayer.HudText to make
 --   SkyNames.Role.<r>       -- the HudText text roles the sky's screens use (Kit.Display's TextRoles)
 --   SkyNames.Size.<s>   -- the HudText text sizes they use (Kit.Display's <size>TextSize)
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
 --                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
---                           -- HudInputs, HudLines), and the
---                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, the club's folder and
---                           -- its LIGHTS and client names, and the clients' copies of the build's data and names),
+--                           -- HudInputs, HudLines), and the EVENTS tab's words, the sound's playlists, the celebrity
+--                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
+--                           -- values, and the clients' copies of the build's data and names),
 --                           -- until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
@@ -85,6 +90,8 @@ SkyNames.Module = table.freeze({
 	PanelBanner = "PanelBanner",
 	PanelVisit = "PanelVisit",
 	PanelTeleport = "PanelTeleport",
+	PanelVersion = "PanelVersion",
+	VersionText = "VersionText",
 })
 
 SkyNames.Inst = table.freeze({
@@ -103,6 +110,7 @@ SkyNames.Inst = table.freeze({
 	Bolt = "Bolt",
 	StreetDrop = "StreetDrop",
 	StreetSplash = "StreetSplash",
+	BuildVersion = "BuildVersion",
 })
 
 SkyNames.Attr = table.freeze({
@@ -151,7 +159,15 @@ SkyNames.Request = table.freeze({
 	Lights = "Lights",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
+	BannerAnswer = "BannerAnswer",
 })
+
+SkyNames.BannerAnswer = table.freeze({
+	Taken = "Taken",
+	Refused = "Refused",
+})
+
+SkyNames.ListSeparator = ","
 
 SkyNames.Fade = table.freeze({
 	Out = "Out",
@@ -205,6 +221,7 @@ SkyNames.Class = table.freeze({
 	TextLabel = "TextLabel",
 	TextButton = "TextButton",
 	TextBox = "TextBox",
+	StringValue = "StringValue",
 })
 
 SkyNames.Role = table.freeze({
@@ -244,6 +261,8 @@ SkyNames.Other = table.freeze({
 	DalbitClub = "DalbitClub",
 	ClubLightsNames = "ClubLightsNames",
 	ClubClientNames = "ClubClientNames",
+	ClubLightsConfig = "ClubLightsConfig",
+	ClubBlastsConfig = "ClubBlastsConfig",
 	HudNames = "HudNames",
 	HudChips = "HudChips",
 	HudTracks = "HudTracks",

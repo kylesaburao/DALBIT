@@ -220,8 +220,14 @@ function HudChips.state(chip: Chip, state: HudNames.State, tween: TweenInfo?)
 	assert(TEXT_ROLE[state] ~= nil, "HudChips: no state " .. tostring(state))
 	chip.state = state
 	local usable = state ~= State.Unavailable
-	chip.root.Active = usable or chip.pressable
-	chip.root.Interactable = usable or chip.pressable
+	-- written only on a change, so a refresh never touches a button's input between a press's down and up
+	local takes = usable or chip.pressable
+	if chip.root.Active ~= takes then
+		chip.root.Active = takes
+	end
+	if chip.root.Interactable ~= takes then
+		chip.root.Interactable = takes
+	end
 	local cancel = chip.kind == ChipKind.Cancel
 	local role = if cancel and usable then HudText.Role.Primary else TEXT_ROLE[state]
 	HudText.role(chip.label, role, tween)

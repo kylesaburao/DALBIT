@@ -59,13 +59,14 @@ test("names: the six kinds in the row's order, each labelled upper case, and the
 	truthy(Names.Label.Blackout == "BLACKOUT DROP" and Names.Label.Confetti == "CONFETTI", "labels")
 	truthy(Names.Attr.Kind ~= nil and Names.Attr.At ~= nil and Names.Attr.Until ~= nil, "attributes")
 	truthy(Names.Attr.ConfettiAt ~= nil, "CONFETTI's own channel")
+	truthy(Names.Attr.FogAt ~= nil and Names.Attr.FogAt ~= Names.Attr.ConfettiAt, "FOG BLAST's own channel")
 	truthy(Names.RigCue.Music == RaveNames.MUSIC, "Music is RaveNames'")
 end)
 
-test("config: every kind but AUTO and CONFETTI has a span; the design's lengths", function()
+test("config: every kind but AUTO, CONFETTI and FOG BLAST has a span; the design's lengths", function()
 	for _, kind in Names.KINDS do
 		local span = Config.Span[kind]
-		if kind == K.Auto or kind == K.Confetti then
+		if kind == K.Auto or kind == K.Confetti or kind == K.Fog then
 			truthy(span == nil, kind .. " has no span")
 		else
 			truthy(type(span) == "number" and span > 0, "span of " .. kind)
@@ -73,7 +74,7 @@ test("config: every kind but AUTO and CONFETTI has a span; the design's lengths"
 	end
 	near(Config.Span[K.Blackout], 32, "blackout gives up after 32 s")
 	near(Config.Span[K.Strobe], 4, "strobe 4 s")
-	near(Config.Span[K.Fog], 6, "fog 6 s")
+	near(Config.FogSeconds, 6, "fog's puff 6 s")
 	truthy(Config.SweepBars == 8, "sweep 8 bars")
 	truthy(Config.ConfettiWindow > 0, "confetti window")
 end)
@@ -145,19 +146,31 @@ test("blackout: a seek past the drop hands back; a new track settles its own dro
 	truthy(l.drop == 20 and l.track == "B", "track B's drop")
 end)
 
-test("strobe: Strobe for its span, then Music; fog Music while it runs", function()
+test("strobe: Strobe for its span, then Music", function()
 	local l = Rules.newLatch()
 	local p = published(K.Strobe, 5)
 	local cue, kind = Rules.step(l, p, 5, trackAt(0), Config)
 	truthy(cue == CUE.Strobe and kind == K.Strobe, "strobe on")
 	cue, kind = Rules.step(l, p, 5 + Config.Span[K.Strobe], trackAt(4), Config)
 	truthy(cue == CUE.Music and kind == nil, "strobe over")
-	l = Rules.newLatch()
-	p = published(K.Fog, 0)
-	cue, kind = Rules.step(l, p, Config.Span[K.Fog] - 0.01, trackAt(0), Config)
-	truthy(cue == CUE.Music and kind == K.Fog, "fog runs under Music")
-	cue, kind = Rules.step(l, p, Config.Span[K.Fog], trackAt(0), Config)
-	truthy(kind == nil, "fog over")
+end)
+
+test("fog: its own channel, a puff for FogSeconds from each FogAt; the running cue goes on", function()
+	local F = Config.FogSeconds
+	near(Rules.fog(10, 10, Config) :: number, F, "the whole puff at its FogAt")
+	near(Rules.fog(10, 10 + F - 1, Config) :: number, 1, "a client arriving late blows what is left")
+	truthy(Rules.fog(10, 10 + F, Config) == nil, "over at FogAt + FogSeconds")
+	truthy(Rules.fog(nil, 10, Config) == nil, "no FogAt: none")
+	near(Rules.fog(13, 14, Config) :: number, F - 1, "a later FogAt starts the puff again")
+	-- a strobe running is not touched: FOG BLAST is not a cue
+	local l = Rules.newLatch()
+	local p = published(K.Strobe, 0)
+	truthy(Rules.step(l, p, 0, trackAt(0), Config) == CUE.Strobe, "strobing")
+	truthy(Rules.fog(0.5, 1, Config) ~= nil, "a puff during it")
+	local cue, kind = Rules.step(l, p, 1, trackAt(1), Config)
+	truthy(cue == CUE.Strobe and kind == K.Strobe, "still strobing during the puff")
+	cue, kind = Rules.step(Rules.newLatch(), { kind = K.Fog, at = 0, untilAt = F }, 0.1, nil, Config)
+	truthy(cue == CUE.Music and kind == nil, "FOG BLAST as a cue runs nothing")
 end)
 
 test("confetti: its own channel, fired once per new ConfettiAt within its window; the running cue goes on", function()
