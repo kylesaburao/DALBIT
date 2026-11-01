@@ -1167,8 +1167,8 @@ end
 -- direct (the caller's: its way is clear, so a straight walk is safe): a plan that finds no path walks straight to
 -- goal instead (NpcWalk.unplanned; counted as direct), re-issuing MoveTo every update, stepping round players, and
 -- re-planning and giving up by the same progress rules, so a walk that finds a path again follows it and one that
--- is stuck still gives up after StuckTime. opts: manners and party (the header). The walker's WalkSpeed is put back
--- as it was when the walk ends, however it ends.
+-- is stuck still gives up after StuckTime. opts: manners and party (the header). The walk's pace is the body's own
+-- speed (NpcBody.walkSpeed: one set during the walk holds after it), else its WalkSpeed, put back however it ends.
 function NpcWalk.unplanned(goal, direct)
 	if direct then
 		return { { Position = goal } }
@@ -1398,16 +1398,16 @@ end
 
 function NpcWalk.walkTo(npc, goal, reach, through, points, keep, direct, opts)
 	local h = npc.humanoid
-	local base = h.WalkSpeed
+	local base = NpcBody.walkSpeed(npc, h.WalkSpeed) -- the body's own speed (setWalkSpeed's), else as it stands
 	local model = npc.model
 	walking[model] = true
 	local ok, arrived, why = pcall(walk, npc, goal, reach, through, points, keep, direct, opts, base)
 	walking[model] = nil
-	local party = opts and opts.party
-	if party and party.members[1] == npc then
+	local party = if opts ~= nil then opts.party else nil
+	if party ~= nil and party.members[1] == npc then
 		party.walking, party.done = false, true
 	end
-	h.WalkSpeed = base
+	h.WalkSpeed = NpcBody.walkSpeed(npc, base) -- one set during the walk (a tipsy level's) holds after it
 	if not ok then
 		error(arrived, 0)
 	end

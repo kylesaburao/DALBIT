@@ -10881,8 +10881,8 @@ Kit.Food.Tipsy = {
 	WarnGap = 30,
 	-- the wobbly walk (levels from Effects.Walk; ReplicatedStorage.DalbitPlayer.TipsyWalk on the drinker's client): the
 	-- uploaded loop WobblyWalk at Action priority over the walk while moving faster than Moving, blended over Fade.
-	-- Cycle and Stride come from studio/anim/build_anims.py's wobbly_walk() keys: one stride (a step of each foot) lasts
-	-- WOBBLY_CYCLE seconds at rate 1, and the planted foot slides back at WALK_STRIDE, which is Kit.ClubLife.WalkStride
+	-- Cycle is set here and studio/anim/build_anims.py's WOBBLY_CYCLE reads it: one stride (a step of each foot) lasts
+	-- Cycle seconds at rate 1 in wobbly_walk(), the planted foot sliding back at WALK_STRIDE, Kit.ClubLife.WalkStride
 	-- on that file's rig (STAND_HIP, equal to StrideHipHeight), so a stride covers WalkStride x Cycle studs (Stride, set
 	-- below). Tipsy.walkSpeed is Stride / Cycle times the rig's height scale (its HipHeight over Hip): the WalkSpeed
 	-- (Sprint.client sets it) at which rate 1 keeps the feet planted, a clear stagger
