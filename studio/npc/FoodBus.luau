@@ -37,10 +37,15 @@
 --   FoodBus.JobDone                 -- (BindableEvent) a table job's taker finished it (an NPC or a clocked-in player):
 --                                   -- { kind, key, spot, id }, spot the spotId or nil
 --   FoodBus.Delivered               -- (BindableEvent) each tray Kitchen.update delivers: { owner, key, ticket, batch,
---                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete }; owner is
---                                   -- the Player for a player's tray and nil for a party's (a party record does not cross
---                                   -- the event); lane is Kit.Food.Kitchen.Zone or a bar's "Bar:<Place>"; seat the
---                                   -- order's Seat (nil for a party's)
+--                                   -- isPlayer, items, payload, born, lift, lane, place, seat, times, complete,
+--                                   -- carried }; owner is the Player for a player's tray and nil for a party's (a party
+--                                   -- record does not cross the event); lane is Kit.Food.Kitchen.Zone or a bar's
+--                                   -- "Bar:<Place>"; seat the order's Seat (nil for a party's). carried is true when a
+--                                   -- server carried the ticket on its trays (trayFor at the pickup, setDown at the
+--                                   -- table) and some setDown returned true: the food side lays nothing more. When
+--                                   -- none returned true Life fires nothing for that ticket; a ticket with no trays
+--                                   -- (trayFor not filled, nil or empty, warned) fires with carried nil and is laid as
+--                                   -- before (Life's TrayCarry)
 -- The food runtime fills (the grills' state and models are its own):
 --   FoodBus.keyOf(seat)             -- the grill key a Seat belongs to, or nil (grills only)
 --   FoodBus.placeOf(seat)           -- the key and menu place of a Seat's table: a grill's key and its tablet's Place, or
@@ -54,7 +59,8 @@
 --                                   -- unparented walnut trays (the food side decides the split) with PrimaryPart Board,
 --                                   -- every part welded to it, unanchored and massless, carrying the order's own pieces,
 --                                   -- each tagged with the spot kind it lands on (DalbitFood.FoodTray)
---   FoodBus.setDown(ticket, tray)   -- at TraySetDown, once per tray (the ticket's id and key are read): its pieces
+--   FoodBus.setDown(ticket, tray)   -- at TraySetDown (Kit.Npc.StaffAct.Carry, as the server's act ends), once per tray
+--                                   -- (the ticket's id and key are read): its pieces
 --                                   -- laid at the ticket's table (the delivery's entries and marks) and gone from the
 --                                   -- tray; true. False, warned, when the table is
 --                                   -- gone (the tray keeps its pieces) or the tray is not one trayFor filled

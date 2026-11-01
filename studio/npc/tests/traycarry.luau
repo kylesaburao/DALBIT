@@ -1,0 +1,322 @@
+-- Offline tests for the visible tray's carry, Life's side (item 42: studio/npc/TrayCarry.luau): trayFor's list, the
+-- missing fill, a server's hand from the pickup to its post, the set-down and what Delivered does, the service car's
+-- holder of two trays, and the book's pruning. Run from the repo root:
+--     luau studio/npc/tests/traycarry.luau
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails. Trays, welds and
+-- holders are plain tables here; the ops record what the runtime would do to them.
+local TrayCarry = require("../TrayCarry")
+
+-- ---------------------------------------------------------------- harness
+local passed, failed = 0, {}
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("ok    " .. name)
+	else
+		table.insert(failed, name)
+		print("FAIL  " .. name .. ": " .. tostring(err))
+	end
+end
+
+local function eq(actual, expected, what: string?)
+	if actual ~= expected then
+		error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+local function truthy(v, what: string)
+	if not v then
+		error(what, 2)
+	end
+end
+
+local D = TrayCarry.DELIVERY
+
+-- fake ops: fills[id] is what trayFor gives the ticket with that id (a count of trays, or a raw value with raw = true);
+-- downs[name] what setDown answers for that tray (default true)
+local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
+	local w = { warned = {}, destroyed = {}, gripped = nil, stacked = 0, bundled = 0, unbundled = 0, laid = {} }
+	local function tray(id: number, i: number)
+		return { name = "T" .. id .. "." .. i, parent = nil }
+	end
+	w.ops = {
+		fill = function(ticket)
+			local f = fills[ticket.id]
+			if type(f) == "number" then
+				local out = {}
+				for i = 1, f do
+					table.insert(out, tray(ticket.id, i))
+				end
+				return out
+			end
+			return if type(f) == "table" then f.raw else nil
+		end,
+		setDown = function(_, t)
+			table.insert(w.laid, t.name)
+			local d = downs and downs[t.name]
+			return if d == nil then true else d
+		end,
+		stack = function(trays)
+			local welds = {}
+			for i = 2, #trays do
+				w.stacked += 1
+				table.insert(welds, { weld = trays[i].name })
+			end
+			return welds
+		end,
+		unweld = function(_) end,
+		bundle = function(trays)
+			w.bundled += 1
+			local holder = { holder = true }
+			for _, t in trays do
+				t.parent = holder
+			end
+			return holder
+		end,
+		unbundle = function(holder, trays)
+			w.unbundled += 1
+			for _, t in trays do
+				t.parent = nil
+			end
+			holder.gone = true
+		end,
+		grip = function(who, trays)
+			if who.noHand then
+				return nil
+			end
+			w.gripped = trays
+			for _, t in trays do
+				t.parent = who
+			end
+			return { grip = true }
+		end,
+		loose = function(trays)
+			for _, t in trays do
+				t.parent = nil
+			end
+		end,
+		destroy = function(t)
+			table.insert(w.destroyed, t.name or "holder")
+		end,
+		warn = function(reason, _)
+			table.insert(w.warned, reason)
+		end,
+	}
+	return w
+end
+
+local function ticket(id: number)
+	return { id = id, key = "G" .. id }
+end
+
+local function carryStep(tickets)
+	return { tickets = tickets, lift = false, atPost = false }
+end
+
+local NONE = { tickets = {}, lift = false, atPost = false }
+local POST = { tickets = {}, lift = false, atPost = true }
+
+-- ---------------------------------------------------------------- trayFor's list
+test("list: nil, a non-list and an empty list give no trays, each with its reason", function()
+	local l, why = TrayCarry.list(nil)
+	eq(l, nil, "nil")
+	eq(why, TrayCarry.WHY.NoFood, "nil's reason")
+	l, why = TrayCarry.list(5)
+	eq(l, nil, "number")
+	eq(why, TrayCarry.WHY.NotList, "number's reason")
+	l, why = TrayCarry.list({})
+	eq(l, nil, "empty")
+	eq(why, TrayCarry.WHY.Empty, "empty's reason")
+	l = TrayCarry.list({ "a", "b" })
+	eq(#(l :: any), 2, "two trays")
+end)
+
+test("a missing fill is warned once, never taken, and delivered as before", function()
+	local w = world({ [1] = { raw = {} } })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(#w.warned, 1, "one warning")
+	eq(w.warned[1], TrayCarry.WHY.Empty, "its reason")
+	eq(TrayCarry.holds(hand), false, "nothing in hand")
+	eq(TrayCarry.setDown(hand, 1, w.ops), nil, "no set to set down")
+	eq(TrayCarry.finish(sets, 1, w.ops), D.Plain, "Delivered as before")
+	eq(sets[1], nil, "out of the book")
+end)
+
+-- ---------------------------------------------------------------- a Carry, pickup to post
+test("a Carry's trays are taken at the pickup, set down, kept to the post and destroyed there", function()
+	local w = world({ [1] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	local t = ticket(1)
+	TrayCarry.handStep(hand, who, carryStep({ t }), sets, w.ops)
+	eq(TrayCarry.holds(hand), true, "in hand")
+	eq(#w.gripped, 1, "one tray gripped")
+	eq(w.gripped[1].parent, who, "under the body")
+	eq(TrayCarry.setDown(hand, 1, w.ops), true, "set down")
+	eq(TrayCarry.setDown(hand, 1, w.ops), true, "a second set-down asks nothing more")
+	eq(#w.laid, 1, "setDown once per tray")
+	eq(TrayCarry.finish(sets, 1, w.ops), D.Carried, "Delivered with carried")
+	-- the act ended: its Carry is no longer carried, but the empty tray walks back
+	TrayCarry.handStep(hand, who, NONE, sets, w.ops)
+	eq(TrayCarry.holds(hand), true, "the empty tray still in hand on the way back")
+	eq(#w.destroyed, 0, "nothing destroyed yet")
+	TrayCarry.handStep(hand, who, POST, sets, w.ops)
+	eq(TrayCarry.holds(hand), false, "put down at the post")
+	eq(#w.destroyed, 1, "destroyed at the post")
+end)
+
+test("two trays are stacked on the one grip, set down one by one; any true carries", function()
+	local w = world({ [1] = 2 }, { ["T1.2"] = false })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(#w.gripped, 2, "both gripped")
+	eq(w.stacked, 1, "the second on the first")
+	eq(TrayCarry.setDown(hand, 1, w.ops), true, "one true")
+	eq(#w.laid, 2, "setDown per tray")
+	eq(TrayCarry.finish(sets, 1, w.ops), D.Carried, "carried after the last true")
+end)
+
+test("no setDown true: Delivered fires nothing and the full trays walk back", function()
+	local w = world({ [1] = 1 }, { ["T1.1"] = false })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(TrayCarry.setDown(hand, 1, w.ops), false, "the table was gone")
+	eq(TrayCarry.finish(sets, 1, w.ops), D.None, "nothing fired")
+	TrayCarry.handStep(hand, who, NONE, sets, w.ops)
+	eq(TrayCarry.holds(hand), true, "kept on the way back")
+end)
+
+test("two tickets in one hand: the first set down, the second carried on, both stacked", function()
+	local w = world({ [1] = 1, [2] = 2 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	local a, b = ticket(1), ticket(2)
+	TrayCarry.handStep(hand, who, carryStep({ a, b }), sets, w.ops)
+	eq(#w.gripped, 3, "three trays on the grip")
+	TrayCarry.setDown(hand, 1, w.ops)
+	TrayCarry.handStep(hand, who, carryStep({ b }), sets, w.ops)
+	eq(#w.gripped, 3, "the first's empty tray stays with the second's")
+	eq(TrayCarry.finish(sets, 1, w.ops), D.Carried, "the first carried")
+	TrayCarry.setDown(hand, 2, w.ops)
+	eq(TrayCarry.finish(sets, 2, w.ops), D.Carried, "the second carried")
+end)
+
+test("a Carry given back is destroyed at once; its next taker fills again", function()
+	local w = world({ [1] = 1 })
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	TrayCarry.handStep(a, whoA, carryStep({ ticket(1) }), sets, w.ops)
+	TrayCarry.handStep(a, whoA, NONE, sets, w.ops) -- its walk failed: the job went back
+	eq(TrayCarry.holds(a), false, "out of A's hand")
+	eq(#w.destroyed, 1, "destroyed at once")
+	eq(sets[1], nil, "out of the book")
+	TrayCarry.handStep(b, whoB, carryStep({ ticket(1) }), sets, w.ops)
+	eq(TrayCarry.holds(b), true, "B fills and takes it")
+end)
+
+test("a set another server still holds is filled again for the new taker", function()
+	local w = world({ [1] = 1 })
+	local sets, a, b = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoA, whoB = { name = "A" }, { name = "B" }
+	local t = ticket(1)
+	TrayCarry.handStep(a, whoA, carryStep({ t }), sets, w.ops)
+	local first = sets[1]
+	TrayCarry.handStep(b, whoB, carryStep({ t }), sets, w.ops)
+	truthy(sets[1] ~= first, "a new set")
+	eq(sets[1].holder, whoB, "B holds the new one")
+	TrayCarry.handStep(a, whoA, NONE, sets, w.ops)
+	eq(sets[1].holder, whoB, "A dropping its own leaves B's in the book")
+end)
+
+test("a server with no grip hand is warned, and the set-down still runs", function()
+	local w = world({ [1] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S", noHand = true }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	eq(w.warned[1], TrayCarry.WARN.NoHand, "warned")
+	eq(TrayCarry.setDown(hand, 1, w.ops), true, "set down")
+end)
+
+-- ---------------------------------------------------------------- the service car
+test("a Lift's trays go from the runner's hand back for the rack; two in one holder", function()
+	local w = world({ [1] = 2 })
+	local sets, runner, server = {}, TrayCarry.newHand(), TrayCarry.newHand()
+	local whoR, whoS = { name = "R" }, { name = "S" }
+	local t = ticket(1)
+	TrayCarry.handStep(runner, whoR, { tickets = { t }, lift = true, atPost = false }, sets, w.ops)
+	eq(TrayCarry.holds(runner), true, "the runner carries them to the car")
+	TrayCarry.handStep(runner, whoR, NONE, sets, w.ops) -- the load's act ended
+	eq(TrayCarry.holds(runner), false, "out of its hand")
+	eq(#w.destroyed, 0, "not destroyed")
+	local set = sets[1]
+	eq(set.trays[1].parent, nil, "loose for the load")
+	local model = TrayCarry.rackModel(set, w.ops)
+	eq(model.holder, true, "a holder for two")
+	eq(w.bundled, 1, "bundled once")
+	eq(TrayCarry.rackModel(set, w.ops), model, "the same holder on a retry")
+	TrayCarry.handStep(server, whoS, carryStep({ t }), sets, w.ops)
+	eq(TrayCarry.holds(server), false, "not taken while on the rack")
+	TrayCarry.offRack(set, model, w.ops)
+	eq(w.unbundled, 1, "out of the holder")
+	TrayCarry.handStep(server, whoS, carryStep({ t }), sets, w.ops)
+	eq(TrayCarry.holds(server), true, "the same trays carried from the landing")
+	eq(server.sets[1], set, "the very set loaded")
+end)
+
+test("one tray rides the rack as itself", function()
+	local w = world({ [1] = 1 })
+	local sets = {}
+	local set = TrayCarry.fill(sets, ticket(1), w.ops)
+	local model = TrayCarry.rackModel(set, w.ops)
+	eq(model, set.trays[1], "the tray itself")
+	TrayCarry.offRack(set, model, w.ops)
+	eq(w.unbundled, 0, "no holder to empty")
+	eq(set.rack, nil, "off the rack")
+end)
+
+test("a missing set has nothing for the rack", function()
+	local w = world({})
+	local set = TrayCarry.fill({}, ticket(1), w.ops)
+	eq(TrayCarry.rackModel(set, w.ops), nil, "nothing to load")
+	eq(set.missing, true, "missing")
+end)
+
+-- ---------------------------------------------------------------- the book
+test("finish of a set never set down warns and destroys it when loose", function()
+	local w = world({ [1] = 1 })
+	local sets = {}
+	TrayCarry.fill(sets, ticket(1), w.ops)
+	eq(TrayCarry.finish(sets, 1, w.ops), D.Plain, "laid as before")
+	eq(w.warned[1], TrayCarry.WARN.NotLaid, "warned")
+	eq(#w.destroyed, 1, "destroyed")
+end)
+
+test("prune destroys the loose sets of tickets gone, not those held or on the rack", function()
+	local w = world({ [1] = 1, [2] = 1, [3] = 1, [4] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.fill(sets, ticket(1), w.ops) -- loose, gone
+	TrayCarry.handStep(hand, who, carryStep({ ticket(2) }), sets, w.ops) -- held, gone
+	TrayCarry.rackModel(TrayCarry.fill(sets, ticket(3), w.ops), w.ops) -- on the rack, gone
+	TrayCarry.fill(sets, ticket(4), w.ops) -- loose, alive
+	TrayCarry.prune(sets, function(id)
+		return id == 4
+	end, w.ops)
+	eq(sets[1], nil, "loose and gone: pruned")
+	truthy(sets[2] ~= nil, "held: kept")
+	truthy(sets[3] ~= nil, "on the rack: kept")
+	truthy(sets[4] ~= nil, "alive: kept")
+	eq(#w.destroyed, 1, "one destroyed")
+	TrayCarry.clear(sets, w.ops)
+	eq(next(sets), nil, "cleared")
+end)
+
+test("rise: the lower tray's top, the gap, the upper board's half", function()
+	eq(TrayCarry.rise(0.5, 0.25, 0.125), 0.875, "rise (sums exact in binary)")
+end)
+
+-- ---------------------------------------------------------------- totals
+print(string.format("\n%d passed, %d failed", passed, #failed))
+if #failed > 0 then
+	error("traycarry: " .. table.concat(failed, ", "))
+end

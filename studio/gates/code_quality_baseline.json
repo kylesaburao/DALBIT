@@ -161,6 +161,7 @@
   "studio/npc/StaffLines.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/StaffSpeech.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/TableJobs.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/TrayCarry.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/client/DeskPanel.client.luau": {"strict": false, "literals": 9, "analyze": 0, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 1},
   "studio/npc/client/HouseClient.client.luau": {"strict": true, "literals": 3, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/npc/client/PartyHud.client.luau": {"strict": false, "literals": 9, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},

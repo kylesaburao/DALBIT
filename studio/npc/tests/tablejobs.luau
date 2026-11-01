@@ -326,6 +326,47 @@ test("warnDue: once per reason per gap", function()
 	eq(TableJobs.warnDue(book, "a", 30, 30), true)
 end)
 
+-- ---------------------------------------------------------------- a table with no seat (an Open table's extent)
+local function near(a: number, b: number, what: string)
+	if math.abs(a - b) > 1e-9 then
+		error(string.format("%s: expected %s, got %s", what, tostring(b), tostring(a)), 2)
+	end
+end
+
+local function at(p, x: number, y: number, z: number, what: string)
+	near(p.x, x, what .. ".x")
+	near(p.y, y, what .. ".y")
+	near(p.z, z, what .. ".z")
+end
+
+test("standPoints: a box on the world axes, each side's middle reach past its edge", function()
+	local pts = TableJobs.standPoints({ x = 10, y = 3, z = -4 }, { x = 1, z = 0 }, { x = 0, z = 1 }, 2, 1, 1.5)
+	eq(#pts, 4, "four sides")
+	at(pts[1], 13.5, 3, -4, "+right")
+	at(pts[2], 6.5, 3, -4, "-right")
+	at(pts[3], 10, 3, -1.5, "+look")
+	at(pts[4], 10, 3, -6.5, "-look")
+end)
+
+test("standPoints: a turned box follows its own axes", function()
+	local h = math.sqrt(0.5)
+	local pts = TableJobs.standPoints({ x = 0, y = 0, z = 0 }, { x = h, z = h }, { x = -h, z = h }, 1, 3, 1)
+	at(pts[1], 2 * h, 0, 2 * h, "+right")
+	at(pts[2], -2 * h, 0, -2 * h, "-right")
+	at(pts[3], -4 * h, 0, 4 * h, "+look")
+	at(pts[4], 4 * h, 0, -4 * h, "-look")
+end)
+
+test("standPoints: a point extent stands reach round the point", function()
+	local pts = TableJobs.standPoints({ x = 5, y = 1, z = 5 }, { x = 1, z = 0 }, { x = 0, z = 1 }, 0, 0, 2)
+	for i, p in pts do
+		near(math.sqrt((p.x - 5) ^ 2 + (p.z - 5) ^ 2), 2, "point " .. i .. " off the point")
+		eq(p.y, 1, "point " .. i .. " height")
+	end
+	at(pts[1], 7, 1, 5, "+right")
+	at(pts[4], 5, 1, 3, "-look")
+end)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
