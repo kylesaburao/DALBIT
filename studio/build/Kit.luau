@@ -9688,41 +9688,85 @@ end
 -- Models (the food models' sizes and finishes), Menu (the menu data and the MENU panel), Table (the live setting
 -- and the tablet), Eat (eating, pouring and the toast).
 Kit.Food = {
-	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill; decisions 2, 5, 6, 17, 42). A side's seconds against
-	-- its class: raw until BrowningAt, browning until DoneAt, done, then charring, burnt at
-	-- DoneAt + DoneWindow + CharDelay.
+	-- The pure grill model (ReplicatedStorage.DalbitFood.Grill and its GrillPiece, GrillCuts, GrillFlare, GrillGrate and
+	-- GrillChef; decisions 2, 5, 6, 17, 42; brief 22 item 43; contract C4). A side's seconds against its class: raw
+	-- until BrowningAt, browning until DoneAt, done, then charring, burnt at DoneAt + DoneWindow + CharDelay. A class's
+	-- Kind is "meat" or "side" (Grill.KIND: sides earn no CHEF); Fatty classes feed flare-ups; a class with Flip false
+	-- is one-sided (done when its cooked side is done, no flip needed).
 	Grill = {
 		Classes = {
-			-- chadolbaegi, the wagyu flight: "about 10 s a side" (decision 42)
+			-- chadolbaegi, the wagyu flight: item 43's "about 20 s to brown each side"
 			Thin = {
-				BrowningAt = 3,  -- the first colour shows after about a third of the time to done
-				DoneAt = 10,     -- seconds to done, from decision 42
-				DoneWindow = 12, -- the "generous done window" (decision 42): a little longer than the time to done
+				Kind = "meat",
+				Fatty = false, -- lean beef: no flare-ups (item 43 names pork belly, jowl and galbi)
+				Flip = true,
+				BrowningAt = 7, -- the first colour shows after about a third of the time to done
+				DoneAt = 20, -- item 43: about 20 s a side
+				DoneWindow = 10, -- with CharDelay, item 43's "about 20 s more after both sides turns it burnt"
 			},
-			-- samgyeopsal, galbi: "about 40 s" (decision 42)
+			-- samgyeopsal, galbi (and the sets, Kit.Food.Table.GrillClass): the same 20 s a side, and fatty
 			Thick = {
-				BrowningAt = 12, -- the same third of the time to done
-				DoneAt = 40,     -- seconds to done, from decision 42
-				DoneWindow = 20, -- the "generous done window": half the time to done, so a thick cut still asks for attention
+				Kind = "meat",
+				Fatty = true, -- item 43: "only fatty meats (pork belly, jowl, galbi)" flare up
+				Flip = true,
+				BrowningAt = 7, -- the same third of the time to done
+				DoneAt = 20, -- item 43: about 20 s a side
+				DoneWindow = 10, -- as Thin: 20 s from done to burnt with CharDelay
 			},
+			-- grill sides (item 43): "kimchi and garlic in about 15 s" with no flip; "mushrooms flip like meat". All burn
+			-- if left, the same 20 s past done as the meat
+			Kimchi = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			Garlic = { Kind = "side", Fatty = false, Flip = false, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
+			-- king oyster mushroom slices: a side's 15 s, but on each side, as meat
+			Mushroom = { Kind = "side", Fatty = false, Flip = true, BrowningAt = 5, DoneAt = 15, DoneWindow = 10 },
 		},
-		CharDelay = 30,   -- seconds from the end of the done window to burnt, from decision 42 ("chars about 30 s later")
+		CharDelay = 10, -- seconds from the end of the done window to burnt: DoneWindow + CharDelay is item 43's 20 s
 		BurntDeepen = 20, -- seconds a burnt side keeps darkening to full char (it is burnt from the start of this)
-		-- pieces a grill holds, by the size class of the table it sits on (the runtime maps tables to classes)
+		-- grate slots a grill holds, by the size class of the table it sits on (the runtime maps tables to classes). A
+		-- whole piece takes one, a strip Strip.Pieces (item 43: "about 8 on a 6-seat grill, 4 on a 2-seat")
 		Capacity = {
-			Small = 6,  -- a 2-top's or a lower 4-top's grill: about three pieces a diner at two
-			Trench = 6, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
-			Large = 12, -- a 6-top's grill: larger than the others (the user), two pieces a diner at six
+			Small = 4, -- a 2-top's or a lower 4-top's grill: item 43's 2-seat 4, one strip at a time
+			Trench = 4, -- a communal trench section of four stools: as much grate a diner as a lower 4-top's
+			Large = 8, -- a 6-top's grill: item 43's 8, one order's 2 strips cut into 4 each
 		},
-		SmokeDone = 0.3,   -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
-		SizzleRaw = 0.4,   -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
-		SizzleBurnt = 0.6, -- sizzle once a side has burnt: dried out, quieter than at done but not silent
+		-- strips and cuts (item 43: "one grill order is 2 long strips, each cut into 4 bite pieces"; "3 clicks make 4")
+		Strip = {
+			Pieces = 4, -- bites a strip is cut into, and the grate slots it takes
+			-- a strip's piece at most this share of the strip may be picked: a quarter and an uneven cut's longer part
+			-- pass, a half does not, so 3 cuts by hand make 4 pickable pieces
+			BiteMax = 0.4,
+			MinPiece = 0.1, -- the shortest share a cut may leave: a click at a strip's very end cuts nothing
+			NpcCutAt = 0.5, -- where an NPC diner's scissors cut a piece: halves, so 3 cuts make 4 even pieces
+		},
+		-- flare-ups (item 43: "about once every 2 min of grilling. Flames show over that spot and pieces there burn
+		-- twice as fast. Water puts it out, or it dies down after about 10 s")
+		Flare = {
+			Every = { 90, 150 }, -- seconds of fatty grilling between flare-ups, drawn evenly: about 2 min
+			Lasts = 10, -- seconds a flare burns unless doused
+			Radius = 0.6, -- studs around the spot it covers: about a strip's length (Models' PieceScale x CUT_L)
+			Rate = 2, -- how much faster pieces under it cook: "twice as fast"
+		},
+		-- grate dirt (item 43: "after a few burnt pieces the grate darkens, and a server comes to swap in a clean one")
+		Dirt = {
+			PerBurnt = 1, -- dirt one burnt piece adds
+			SwapAt = 3, -- dirt at which SwapGrate is posted: "a few burnt pieces"
+		},
+		SmokeDone = 0.3, -- smoke level at done: a thin wisp, so smoke reads as "nearly ready" before it reads as "burning"
+		SizzleRaw = 0.4, -- sizzle level the moment a piece lands: raw meat on a hot grate is already loud
+		SizzleDone = 0.6, -- sizzle once the down side is done: item 43's "the sizzle softens when a side is done"
+		SizzleBurnt = 0.4, -- sizzle once a side has burnt: dried out, quieter still
 		-- NPC diners (decision 17)
-		NpcReact = { 1, 4 },      -- seconds after a side is done before a diner flips or takes it: attentive, not instant
+		NpcReact = { 1, 4 }, -- seconds after a side is done before a diner flips or takes it: attentive, not instant
 		NpcDistractChance = 0.08, -- chance per piece that its first side is missed: "mostly well, sometimes a burn"
-		NpcLateReact = { 1, 3 },  -- seconds after a missed side has burnt before the diner reacts
+		NpcLateReact = { 1, 3 }, -- seconds after a missed side has burnt before the diner reacts
 		-- staff help (decision 5)
 		HelpAfter = 8, -- seconds a down side may sit done before staff flip it: above NpcReact's top, so staff don't pre-empt an attentive diner
+	},
+	-- The table's stew pot on its burner (ReplicatedStorage.DalbitFood.Stew; brief 22 item 43; contract C4)
+	Stew = {
+		Spoonfuls = 8, -- a full pot: "stew pot 8 spoonfuls for the table"
+		LossEvery = 60, -- seconds per spoonful it boils away on its burner: "losing a spoonful a minute"
+		WaterAdds = 2, -- spoonfuls a splash of water brings back, never past full: "adds 2 spoonfuls"
 	},
 	-- The kitchen (studio/npc/Kitchen.luau; Kit.Npc.JobRoles says who takes each step). Seconds are of server time.
 	Kitchen = {

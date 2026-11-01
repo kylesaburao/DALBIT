@@ -55,19 +55,24 @@ end
 
 local CFG = {
 	Classes = {
-		Thin = { BrowningAt = 4, DoneAt = 10, DoneWindow = 10 }, -- burnt at 50
-		Thick = { BrowningAt = 16, DoneAt = 40, DoneWindow = 20 }, -- burnt at 90
+		Thin = { Kind = "meat", Fatty = false, Flip = true, BrowningAt = 4, DoneAt = 10, DoneWindow = 10 }, -- burnt at 50
+		Thick = { Kind = "meat", Fatty = true, Flip = true, BrowningAt = 16, DoneAt = 40, DoneWindow = 20 }, -- burnt at 90
 	},
 	CharDelay = 30,
 	BurntDeepen = 20,
 	Capacity = { Small = 2, Large = 5 },
 	SmokeDone = 0.25,
 	SizzleRaw = 0.5,
+	SizzleDone = 0.8,
 	SizzleBurnt = 0.75,
 	NpcReact = { 1, 3 },
 	NpcDistractChance = 0.1,
 	NpcLateReact = { 1, 2 },
 	HelpAfter = 6,
+	-- v2's sub-tables (6b3-C), which the tests of tests/grill_v2.luau exercise; these tests use whole pieces only
+	Strip = { Pieces = 4, BiteMax = 0.4, MinPiece = 0.1, NpcCutAt = 0.5 },
+	Flare = { Every = { 100, 140 }, Lasts = 10, Radius = 1, Rate = 2 },
+	Dirt = { PerBurnt = 1, SwapAt = 3 },
 }
 
 local function withChance(chance: number)
@@ -255,7 +260,7 @@ test("Grill.encode and decode: round trip at several times", function()
 	for _, n in Grill.ATTR do
 		table.insert(names, n)
 	end
-	eq(#names, 8, "attribute names")
+	eq(#names, 17, "attribute names (6b3-C added strip, cut index, length, slots, actor, cutter, boost)")
 	for k in Grill.encode(p) do
 		truthy(table.find(names, k), "encoded name " .. k .. " is in ATTR")
 	end
@@ -292,7 +297,7 @@ test("Grill.smoke: rises toward done, holds in the window, rises on charring, no
 	near(Grill.smoke({ p, q }, 100, CFG), 0, "plated pieces don't smoke")
 end)
 
-test("Grill.sizzle: loud on landing, full at done, quieter once burnt", function()
+test("Grill.sizzle: loud on landing, rising toward done, softer once done, quieter once burnt", function()
 	local grill = Grill.new("Large", CFG)
 	near(Grill.sizzle(grill.pieces, 0, CFG), 0, "empty grill")
 	Grill.place(grill, "x", "Thin", 0)
@@ -301,8 +306,9 @@ test("Grill.sizzle: loud on landing, full at done, quieter once burnt", function
 	end
 	near(z(0), CFG.SizzleRaw)
 	near(z(5), CFG.SizzleRaw + (1 - CFG.SizzleRaw) * 0.5)
-	near(z(10), 1)
-	near(z(30), 1, "full through the window and the charring")
+	near(z(9.999999), 1, "full just before done")
+	near(z(10), CFG.SizzleDone, "softens at done (item 43)")
+	near(z(30), CFG.SizzleDone, "soft through the window and the charring")
 	near(z(50), CFG.SizzleBurnt)
 end)
 
@@ -520,7 +526,7 @@ test("Kit.Food.Grill: the real values satisfy the module's contract", function()
 		truthy(c.BrowningAt > 0 and c.BrowningAt < c.DoneAt, cls .. ": browning before done")
 		truthy(c.DoneWindow > 0, cls .. ": a done window")
 	end
-	truthy(K.Classes.Thin.DoneAt < K.Classes.Thick.DoneAt, "thin cooks faster than thick")
+	truthy(K.Classes.Thin.DoneAt <= K.Classes.Thick.DoneAt, "thin cooks no slower than thick (item 43: 20 s a side)")
 	truthy(K.Capacity.Large > K.Capacity.Small, "a 6-top's grill is larger than a small one")
 	truthy(K.NpcDistractChance > 0 and K.NpcDistractChance < 0.5, "NPCs grill mostly well")
 	truthy(K.NpcReact[1] <= K.NpcReact[2] and K.NpcLateReact[1] <= K.NpcLateReact[2], "ranges ordered")
