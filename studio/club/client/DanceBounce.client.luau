@@ -28,7 +28,6 @@ local DanceTempo = require("./DanceTempo")
 local DanceBeats: { [string]: DanceTempo.Beat } = require("./DanceBeats")
 local ClubZone = require("./ClubZone")
 local ClubWarn = require("./ClubWarn")
-local DancePlay = require("../DalbitPlayer/DancePlay")
 local C, G, CLASS, BODY = N.Config, N.Geometry, N.Class, N.Character
 local warnOnce = ClubWarn.new(script.Name, warn)
 
@@ -36,6 +35,8 @@ local player = Players.LocalPlayer
 local life = ReplicatedStorage:WaitForChild(N.Inst.ClubLife)
 local playerFolder = ReplicatedStorage:WaitForChild(N.Inst.DalbitPlayer)
 local emotes = playerFolder:WaitForChild(N.Inst.Emotes) -- Kit.Emotes, published
+-- required once its folder has arrived (a string require does not wait for replication)
+local DancePlay = require("../DalbitPlayer/DancePlay")
 -- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers, strings, vectors by name)
 local function cfg(name: string): any
 	return life:GetAttribute(name)
