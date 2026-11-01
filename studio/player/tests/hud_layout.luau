@@ -178,6 +178,22 @@ test("hover label: its right edge 72 px from the disc's right edge (64 disc, 8 g
 	near(HudLayout.hoverLabel(64, 8), 72, "offset")
 end)
 
+test(
+	"cancel ring: a 16% border over the 16% fill reads as one layer at 29.44%, about (72, 75, 76) on the plate",
+	function()
+		local fill = 1 - 0.16 -- the spec's cancel fill and border: the LED at 16% (design-system.md, Cancel fill)
+		local ring = HudLayout.over(fill, fill)
+		near(1 - ring, 0.2944, "the ring's opacity", 1e-9)
+		-- the LED (222, 228, 236) at that opacity over the plate as sampled beside EXIT on the spec image (9, 10, 11),
+		-- against the spec image's ring sample (72, 75, 76), within a step of rounding and resampling
+		local led, plate, sample = { 222, 228, 236 }, { 9, 10, 11 }, { 72, 75, 76 }
+		for i = 1, 3 do
+			near(plate[i] + (led[i] - plate[i]) * (1 - ring), sample[i], "channel " .. i, 2)
+		end
+		near(HudLayout.over(fill, 1), fill, "over nothing: the layer itself", 1e-9)
+	end
+)
+
 print(string.format("\n%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, "; "), 0)
