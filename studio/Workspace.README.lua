@@ -2137,21 +2137,52 @@ Kit.Sound.Rotation list plays at that zone's built track's volume. Every
 track ECLIPSE plays has a cue map (Kit.ClubLife.Cues), the hard set's too
 (their ear check pending); a track with none runs ClubRig on its loudness
 detector. Every one has a tempo too (Kit.ClubLife.Tempo, asserted in Kit).
+Street soundscape (brief 34): StreetAmbience (server) places emitters from
+DistrictPlan's points, grouped by cell into models in Workspace.DalbitStreetSound
+(StreetSoundConfig's values, StreetSoundNames' names, StreetSoundRules' points):
+market chatter and stall sizzle, the moon pool's water, street EV hum and wind,
+and a far siren now and then. None is in Kit.Settings.Groups, so all sit under
+AMBIENCE. The crossings' chime when a walk starts is in
+studio/context/StreetSound.client.luau (b3's file; DistrictSound copies it, so a
+change reaches the place with a district rebuild).
+Weather sounds (brief 34): WeatherSound (server) publishes the place areas and
+the drone hum points on ReplicatedStorage.SoundSync.Weather; the client
+WeatherSound wires four parts, all under AMBIENCE. ThunderSound plays thunder on
+SkySync FlashAt and FlashStrength, its reach by place: full in the portal, the
+Sky Garden, the street and the open air; muffled on the main floor; faint on
+the lower floor and in UMBRA; none in ECLIPSE. DroneHum hums at the portal's
+two open ends and the Sky Garden's guard lines from DronesStart to DronesEnd.
+BuskerSound plays the guitar on parts tagged DalbitBusker while their Playing
+attribute is true. WetSteps (the Footsteps script's) gives steps on outdoor
+floors with no roof overhead the wet group while it rains.
 Runtime scripts, not building geometry (Rojo maps them from studio/sound/):
   ServerScriptService.DalbitSound  Playlists (ModuleScript: the shuffle;
         skip, pick, pause, resume and setList for the staff and a phase 6
-        DJ), Shuffle (ModuleScript: the draw, pure, which
+        DJ; Playlists.staff(verb, zone, key) runs a Kit.Sound.Staff verb; it
+        writes each music player's Zone attribute beside its SoundSync tag),
+        PlaylistRules (ModuleScript: the pure transport state machine
+        Playlists runs on, which studio/sound/tests/playlistrules.luau tests),
+        Shuffle (ModuleScript: the draw, pure, which
         studio/sound/tests/shuffle.luau tests), Ambience (ModuleScript: the walla, the rain faders, the
-        one-shots; publishes Footsteps) and Sound (the Script that starts
-        both).
-  ReplicatedStorage.DalbitSound    MusicSync and Footsteps (Scripts with
-        RunContext Client) and Transport (ModuleScript: the pause and
-        resume arithmetic MusicSync and Playlists share).
+        one-shots; publishes Footsteps), StreetAmbience (ModuleScript: the
+        street emitters), WeatherSound (Script: publishes the weather
+        places) and Sound (the Script that starts Playlists, Ambience and
+        StreetAmbience).
+  ReplicatedStorage.DalbitSound    MusicSync, Footsteps and WeatherSound
+        (Scripts with RunContext Client), Transport (ModuleScript: the pause
+        and resume arithmetic MusicSync and Playlists share), MusicState
+        (ModuleScript: the one reader of a music player's state for client
+        and server: read, watch by Zone, changed), SoundNames,
+        the street modules (StreetSoundConfig, StreetSoundNames,
+        StreetSoundRules) and the weather modules (ThunderSound, DroneHum,
+        BuskerSound, WetSteps, WeatherAudio, WeatherPlace,
+        WeatherSoundConfig, WeatherSoundNames, WeatherSoundRules).
   ReplicatedStorage.SoundSync      the values the clients read: the
         playlist tag and seek tolerance, and the Footsteps Configuration;
         each playlist player carries its Track, TrackStart, PausedAt
         (while paused) and NextAsset attributes; for the STAFF panel,
-        Track_<zone>, Paused_<zone> and List_<zone> per zone.
+        Track_<zone>, Paused_<zone> and List_<zone> per zone; Weather
+        (Areas and Hum).
 
 
 ECLIPSE LIFE (phase 6e)
@@ -3218,6 +3249,14 @@ EmotePages (the List split into the wheel's pages and the DANCE panel's tabs);
 ServerScriptService.DalbitPlayer.Emotes publishes the values on
 ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs as JSON, the
 shop's slices, tab and page after Kit.Emotes' own: EmoteList.shop).
+Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
+wheel on the POSES page instead (the hub names it and doesn't step): LEAN BACK,
+CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
+(client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
+holds until the player stands, picks another (picking the playing one stops it)
+or picks something up (Kit.Food.Eat's held attributes); poses show dimmed while
+holding something, or while a pose has no id (SeatPoses.Ids holds the four
+uploads). The NPC diners use the same ids (b1).
 Players' dances (brief 18 items 16 and 34): the DANCE panel's dances (on its tabs
 CLUB, HARD and MORE, a grouping apart from the crowd's Kit.ClubLife.Moves sets)
 play through ReplicatedStorage.DalbitPlayer.DancePlay, by the crowd's rule
