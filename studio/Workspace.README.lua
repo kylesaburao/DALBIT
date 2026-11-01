@@ -3427,11 +3427,12 @@ ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
 cue), ("Drones", On) (a show from now; nothing while one is live; section
 13), ("Drones", Off) (ends the live show now; nothing while none is) or
 ("Teleport", a floor key); the server drops any request that isn't
-a known cue or floor or isn't from staff. Each control (a request and its
-value) has its own limit, Staff.gap (0.5 s): pressing different controls
-quickly always works, and a repeat of the same control within its limit
-waits its turn and is applied then, at most Staff.queue (3) waiting, one
-more dropped with a server warning (StaffRules.slot). The chat commands /sky (a time or cycle), /rain (on, off,
+a known cue or floor or isn't from staff. Each control (a request, and for
+MUSIC its zone; not its value) has its own limit, Staff.gap (0.5 s): pressing
+different controls quickly always works, and a repeat of the same control
+within its limit waits and is applied when the gap ends, a newer repeat
+replacing the waiting one (latest wins): one waits per control at most and
+none is dropped (StaffRules.press, release). The chat commands /sky (a time or cycle), /rain (on, off,
 auto or storm), /drones (DroneConfig.Commands; /drones off ends the live
 show) and /tp (g, 150, 151 or
 181, any case) are the backup for the

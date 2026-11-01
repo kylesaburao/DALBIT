@@ -85,9 +85,10 @@
 -- the chat commands (TextChatCommands under TextChatService, Staff.commands) "/sky
 -- sunrise|noon|golden|sunset|blue|night|cycle", "/rain auto|on|off|storm" and "/tp g|150|151|181", case-insensitive. A
 -- request is dropped unless both are strings, the player is staff and the value is one of that attribute's cues; then
--- setCue, setRainCue or teleport. Each control (a request's attribute and value) has its own limit, Staff.gap: a repeat
--- of the same control within it waits its turn and is applied then (checked again), at most Staff.queue waiting
--- (StaffRules.slot); one more is dropped with a warning. Different controls never wait on each other.
+-- setCue, setRainCue or teleport. Each control (a request's attribute, and for MUSIC its zone; not its value) has its own
+-- limit, Staff.gap: a repeat of the same control within it waits and is applied when the gap ends (checked again), and
+-- a newer repeat replaces the waiting one, so at most one waits per control and none is dropped (StaffRules.press).
+-- Different controls never wait on each other.
 -- The teleport (to Kit.Lifts.Floors[key].teleport, on that floor's lift lobby floor just outside the west bank's
 -- doors) is refused while the player's Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated
 -- (SeatPart), without a living character, or while their last teleport is still under way. Otherwise the server fires
@@ -513,9 +514,9 @@ local staff = SkyStaff.start(Kit, remote, function(): boolean
 end)
 connect(script.Destroying:Connect(staff.stop))
 local mark, teleport, floors = staff.mark, staff.teleport, staff.floors
--- each player's controls' next free times (os.clock) by attribute and value (StaffRules.slot), and their repeats
--- waiting their turn, and when a dropped repeat last warned
-type Turns = { free: { [string]: { [string]: number } }, waiting: { [thread]: true }, warned: number? }
+-- each player's controls by attribute and control key (StaffRules.Control: next free time in os.clock, and the value
+-- waiting), and the threads of the repeats waiting
+type Turns = { controls: { [string]: { [string]: StaffRules.Control } }, waiting: { [thread]: true } }
 local turns: { [Player]: Turns } = {}
 local function forget(player: Player)
 	local t = turns[player]
@@ -795,6 +796,8 @@ type Target = {
 	ok: (string) -> string?,
 	chat: (string) -> string?,
 	set: (string, Player) -> (),
+	-- what a request changes within its attribute (nil: the attribute is the one control)
+	control: ((string) -> string?)?,
 }
 -- a target taking one of `list`'s values, by itself or as a chat command's first word
 local function cues(list: { string }, set: (string, Player) -> ()): Target
@@ -806,6 +809,7 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 			return StaffRules.word(list, rest)
 		end,
 		set = set,
+		control = nil,
 	}
 end
 local eventValues = { E.on, E.off }
@@ -818,6 +822,9 @@ local targets: { [string]: Target } = {
 	[REQ.Lights] = cues(LightsNames.KINDS, lights),
 	[REQ.Music] = {
 		set = music,
+		control = function(value: string): string?
+			return (StaffRules.music(value, M.zones, M.verbs, listOf))
+		end,
 		ok = function(value: string): string?
 			return if StaffRules.music(value, M.zones, M.verbs, listOf) ~= nil then value else nil
 		end,
@@ -826,6 +833,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Banner] = {
+		control = nil,
 		set = banner,
 		ok = function(value: string): string?
 			return StaffRules.banner(value, B.Max)
@@ -835,6 +843,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Event] = {
+		control = nil,
 		set = event,
 		ok = function(value: string): string?
 			return StaffRules.cue(eventValues, value)
@@ -849,6 +858,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Visit] = {
+		control = nil,
 		set = visit,
 		ok = function(value: string): string?
 			return StaffRules.cue(visitKeys, value)
@@ -858,6 +868,7 @@ local targets: { [string]: Target } = {
 		end,
 	},
 	[REQ.Drones] = {
+		control = nil,
 		set = function(value: string)
 			local now = workspace:GetServerTimeNow()
 			if value == DroneConfig.Off then
@@ -884,32 +895,32 @@ local function applyRequest(player: Player, attribute: string, read: string)
 	end
 end
 
--- a staff player's turns, and their controls' next free times for `attribute`, those already free forgotten (so it
--- holds only the busy ones: a banner's every text isn't kept)
-local function turnsOf(player: Player, attribute: string, now: number): (Turns, { [string]: number })
+-- a staff player's turns, and their controls for `attribute`, those free and waiting for nothing forgotten (so it holds
+-- only the busy ones: a banner's every text isn't kept)
+local function turnsOf(player: Player, attribute: string, now: number): (Turns, { [string]: StaffRules.Control })
 	local t = turns[player]
 	if t == nil then
-		t = { free = {}, waiting = {}, warned = nil }
+		t = { controls = {}, waiting = {} }
 		turns[player] = t
 	end
-	local free = t.free[attribute]
-	if free == nil then
-		free = {}
-		t.free[attribute] = free
+	local controls = t.controls[attribute]
+	if controls == nil then
+		controls = {}
+		t.controls[attribute] = controls
 	end
-	for key, at in free do
-		if at <= now then
-			free[key] = nil
+	for key, control in controls do
+		if control.free <= now and control.pending == nil then
+			controls[key] = nil
 		end
 	end
-	return t, free
+	return t, controls
 end
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
--- attribute a target and the value one its `ok` reads, the player staff, then at the control's turn (StaffRules.slot: now, or after
--- Staff.gap for a repeat of the same attribute and value) the player staff and the request not refused by an event
--- night's lock (StaffRules.refused). Anything else is dropped without a word (a client's malformed or unauthorised
--- request is never the server's to report), but for a repeat past Staff.queue, which warns.
+-- attribute a target and the value one its `ok` reads, the player staff, then at the control's turn (StaffRules.press:
+-- now, or when Staff.gap ends for a repeat of the same control, the latest repeat winning) the player staff and the
+-- request not refused by an event night's lock (StaffRules.refused). Anything else is dropped without a word (a
+-- client's malformed or unauthorised request is never the server's to report).
 local function request(player: Player, attribute: unknown, value: unknown)
 	if type(attribute) ~= "string" or type(value) ~= "string" then
 		return
@@ -923,25 +934,32 @@ local function request(player: Player, attribute: unknown, value: unknown)
 		return
 	end
 	local now = os.clock()
-	local t, free = turnsOf(player, attribute, now)
-	local wait, nextFree = StaffRules.slot(free[read], now, A.Staff.gap, A.Staff.queue)
-	free[read] = nextFree
-	if wait == nil then
-		local warned = t.warned
-		if warned == nil or now - warned >= A.Staff.gap * A.Staff.queue then -- once per full queue's span
-			t.warned = now
-			warn(
-				"DalbitSky: " .. player.Name .. "'s " .. attribute .. " repeated past Staff.queue; the press is dropped"
-			)
+	local t, controls = turnsOf(player, attribute, now)
+	local key = attribute
+	if target.control ~= nil then
+		local sub = target.control(read)
+		if sub ~= nil then
+			key = sub
 		end
-	elseif wait <= 0 then
-		applyRequest(player, attribute, read)
-	else
+	end
+	local applyNow, wait, control = StaffRules.press(controls[key], now, A.Staff.gap, read)
+	controls[key] = control
+	if applyNow ~= nil then
+		applyRequest(player, attribute, applyNow)
+	elseif wait ~= nil then
 		local waiting = t.waiting
 		local thread: thread
 		thread = task.delay(wait, function()
 			waiting[thread] = nil
-			applyRequest(player, attribute, read)
+			local waited = controls[key]
+			if waited == nil then
+				return -- a pending control is never cleared, so only a forgotten player lacks it
+			end
+			local due, after = StaffRules.release(waited, os.clock(), A.Staff.gap)
+			controls[key] = after
+			if due ~= nil then
+				applyRequest(player, attribute, due)
+			end
 		end)
 		waiting[thread] = true
 	end

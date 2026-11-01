@@ -1371,12 +1371,11 @@ Kit.Atmosphere.Staff = {
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
 	                                                 -- fires it back at a teleporting player for the fade
-	gap = 0.5,                                       -- seconds: each control's own limit (a request's attribute and
-	                                                 -- value): a repeat of the same one closer than this to its last
-	                                                 -- waits its turn and is applied then, so a spammed chip can't
-	                                                 -- thrash the cycle; different controls never wait on each other
-	queue = 3,                                       -- the most repeats of one control waiting their turn at once;
-	                                                 -- one more is dropped with a warning
+	gap = 0.5,                                       -- seconds: each control's own limit (a request's attribute, and
+	                                                 -- for MUSIC its zone): a repeat closer than this to the last
+	                                                 -- applied waits and is applied when the gap ends, a newer repeat
+	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
+	                                                 -- cycle; different controls never wait on each other
 	retry = 30,                                      -- seconds between a joining player's group checks while the
 	                                                 -- group service fails
 }
