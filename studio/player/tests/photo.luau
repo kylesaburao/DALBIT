@@ -441,6 +441,11 @@ test("the top plate is as tall as its content: padding, controls, a rule and two
 	local touch = PhotoRules.lineHeights(PhotoRules.hints(M.TouchHint, MARKS), sizes)
 	near(touch[1], M.LabelHeight, "a line without key caps is one label line tall")
 	near(PhotoRules.stack({}, M.RowGap, M.SectionGap), 2 * M.SectionGap, "an empty column is its padding")
+	near(
+		PhotoRules.stack({ M.KeyHeight, D.Hairline, M.KeyHeight }, M.SectionGap, 0),
+		2 * M.KeyHeight + D.Hairline + 2 * M.SectionGap,
+		"a row's width: its parts and the gaps between them"
+	)
 end)
 
 test("the ranges hold together", function()
