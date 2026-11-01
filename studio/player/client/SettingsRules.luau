@@ -5,7 +5,8 @@
 -- the gear's bars),
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
--- itself on the server.
+-- itself on the server. Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
+-- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
 -- studio/player/client/SettingsRules.luau in the project folder.
 local SettingsRules = {}

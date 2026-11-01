@@ -1,7 +1,7 @@
 --!strict
 -- Photo mode's arithmetic and bookkeeping (phase 5q; studio/player/client/PhotoCamera.client.luau): pure Luau on plain
 -- numbers and duck-typed tables, so the client runs it on Instances and the offline tests
--- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians.
+-- (studio/player/tests/photo.luau) drive it on stand-ins. Angles are radians. Exports the type Look (disc's looks).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.PhotoRules. Mirror of studio/player/client/PhotoRules.luau in the
 -- project folder.
 local PhotoRules = {}
