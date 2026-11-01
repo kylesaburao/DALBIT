@@ -59,6 +59,9 @@ local setWants, lobbyPoints = LifeParties.setWants, LifeParties.lobbyPoints
 type Party = any
 type Member = any
 type WantRecord = any
+-- the food registry's API (ServerScriptService.DalbitFood.Tables), for tableKeyOf: the module is found at run time by
+-- Kit.Celeb.Food's names and required only there, so loading the NPCs never loads the food runtime
+type TablesApi = typeof(require(ServerScriptService.DalbitFood.Tables))
 
 local Visit = {}
 
@@ -242,7 +245,7 @@ function Visit.tableKeyOf(group: any): any
 	local module = if food ~= nil then food:FindFirstChild(CELEB.Food.tables) else nil
 	if module ~= nil and group.seats[1] ~= nil then
 		local ok, key = pcall(function()
-			return (require(module) :: any).ofSeat(group.seats[1])
+			return (require(module) :: TablesApi).ofSeat(group.seats[1])
 		end)
 		if ok and key ~= nil then
 			return key
