@@ -45,6 +45,8 @@ PLAIN_LUAU = re.compile(r"^luau (studio/\S+\.luau)$")
 # Suites that fail on main for a reason outside this runner, by name, with the reason: they print KNOWN instead of
 # FAIL and don't fail the run. A suite comes off the list the moment its fix lands.
 KNOWN = {
+    "gates/tests/joints_test.luau": "its header passes Plan and two Kit sources as arguments (about 1.7 MB), over "
+                                    "macOS's argument limit, so luau never starts",
 }
 
 
