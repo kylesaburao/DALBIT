@@ -46,6 +46,7 @@ STUDIO = "studio"
 TESTS_SEGMENT = "tests"
 SUITE_EXTS = (".luau", ".sh", ".py")
 HEADER_LINES = 60
+PLACEHOLDER = re.compile(r"<[a-z_]+>")  # a usage line in a helper's header (e.g. `<test>`), not a suite command
 SUITE_TIMEOUT_S = 1800
 TAIL_LINES = 15
 FAIL_LINE = re.compile(r"^\s*FAIL\b")
@@ -103,7 +104,7 @@ def discover():
     commands = []
     for path in sorted(files):
         cmd = header_command(path)
-        if cmd is not None:
+        if cmd is not None and not PLACEHOLDER.search(cmd):
             cmd = OPTIONAL_ARGS.sub("", cmd)
             if cmd not in commands:
                 commands.append(cmd)
