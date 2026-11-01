@@ -101,6 +101,8 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   Cause (b2, 2026-11-01): the drink does empty; the empty glass stays in the hand by design and later clicks are
   refused silently. The user's answer for the shipped code (2026-11-01): "Keep it, show a hint": clicking an empty
   glass shows the EMPTY toast and the hint to put it back (R or right-click), until brief 37 replaces it.
+  Follow-up (the user, 2026-11-01): R stays unbound; right-click only, toast "EMPTY  RIGHT-CLICK OR TAP ITS SPOT TO
+  PUT IT BACK".
 
 - **Bug deferred to next session (the user, 2026-11-01), tipsy (`studio/player` Tipsy and TipsyTracker), in the
   published game:** "Im also play testing in shipped game and the tipsy/drunk state never seems to go away". The level
