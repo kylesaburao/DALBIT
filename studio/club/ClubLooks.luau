@@ -32,13 +32,31 @@ local ClubLooks = {}
 export type Item = NpcLooks.Item
 export type Scales = NpcLooks.Scales
 export type Body = NpcLooks.Body
-export type Look = NpcLooks.Look -- its role: ClubLooks.DANCER or ClubLooks.DJ (EventLooks' EVENT, ClubberLookData's
--- CLUBBER)
+export type Shoes = NpcLooks.Shoes
+export type Skin = ClubLookData.Skin
+-- A look: NpcLooks' Look shape with the looks' data skin (a Color3 in Roblox). Its role: ClubLooks.DANCER or
+-- ClubLooks.DJ (EventLooks' EVENT, ClubberLookData's CLUBBER).
+export type Look = {
+	name: string,
+	role: string?,
+	skin: Skin,
+	scales: Scales,
+	head: Item,
+	body: Body?,
+	face: Item,
+	pants: Item?,
+	layered: { Item },
+	hair: Item,
+	accessories: { Item },
+	shoes: Shoes?,
+	garments: { string }?,
+	intent: string?,
+}
 
 ClubLooks.DANCER = ClubLookData.DANCER
 ClubLooks.DJ = ClubLookData.DJ
 
--- annotated, not cast: ClubLookData's looks are NpcLooks' Look shape
+-- annotated, not cast: ClubLookData's looks are this module's Look shape
 local LOOKS: { Look } = ClubLookData.LOOKS
 local B2B: { Look } = ClubLookData.B2B_LOOKS
 ClubLooks.LOOKS = LOOKS
@@ -47,14 +65,42 @@ ClubLooks.B2B = B2B
 -- The torso's body colour: NpcLooks' dark charcoal base layer under the layered clothes.
 local TORSO_COLOUR = NpcLooks.BASE_LAYER
 
+-- A skin as the Color3 it is in Roblox; an offline Rgb's channels as one.
+local function color3Of(skin: Skin): Color3
+	if typeof(skin) == "Color3" then
+		return skin
+	end
+	return Color3.new(skin.R, skin.G, skin.B)
+end
+
+-- The look as NpcLooks' Look, its skin a Color3.
+local function npcLook(look: Look): NpcLooks.Look
+	return {
+		name = look.name,
+		role = look.role,
+		skin = color3Of(look.skin),
+		scales = look.scales,
+		head = look.head,
+		body = look.body,
+		face = look.face,
+		pants = look.pants,
+		layered = look.layered,
+		hair = look.hair,
+		accessories = look.accessories,
+		shoes = look.shoes,
+		garments = look.garments,
+		intent = look.intent,
+	}
+end
+
 -- A look's HumanoidDescription (NpcLooks', with the crowd's torso colour).
 function ClubLooks.describe(look: Look): HumanoidDescription
-	return NpcLooks.describe(look, TORSO_COLOUR)
+	return NpcLooks.describe(npcLook(look), TORSO_COLOUR)
 end
 
 -- A fresh character for `look`, unparented, whole at rest pose, named look.name (NpcLooks.build), in its garments.
 function ClubLooks.build(look: Look): Model
-	local model = NpcLooks.build(look, TORSO_COLOUR)
+	local model = NpcLooks.build(npcLook(look), TORSO_COLOUR)
 	Garments.dress(model, look.garments, Kit.Npc.Garments)
 	return model
 end

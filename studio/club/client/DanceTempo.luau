@@ -40,7 +40,7 @@
 --                                  -- DJs' deck loops), no dance or no bpm
 --   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
---                                  -- alone with no start
+--                                  -- alone with no start; player is the AudioPlayer or an Attributed stand-in
 --   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
 --                                  -- track's start) for an empty map
 --   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
@@ -53,6 +53,8 @@
 -- (comma-joined).
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
+local ClubCues = require("./ClubCues")
+
 local DanceTempo = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
@@ -61,7 +63,7 @@ local TIE = 1e-9 -- two values this close are equal (float rounding): a tie betw
 export type Beat = { period: number, beats: number, phase: number, airborne: boolean }
 export type Deps = {
 	beats: { [string]: Beat },
-	cues: { parse: (string?) -> ({ { t: number, kind: string } }, { string }) },
+	cues: { parse: (string?) -> ({ ClubCues.Cue }, { string }) },
 	transport: { at: (number, number?, number) -> number },
 	fold: { number },
 	hard: { string },
@@ -314,12 +316,22 @@ function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: n
 	return bounce.depth * (math.exp(-bounce.decay * x) - floor) / (1 - floor)
 end
 
-function DanceTempo.track(player: Instance): (string?, number?)
-	local key = player:GetAttribute("Track")
+-- What track reads from the AudioPlayer: its attributes (an offline test's stand-in has only GetAttribute).
+export type Attributed = { GetAttribute: (Attributed, string) -> unknown? }
+
+local function attribute(source: Instance | Attributed, name: string): unknown?
+	if typeof(source) == "Instance" then
+		return source:GetAttribute(name)
+	end
+	return source:GetAttribute(name)
+end
+
+function DanceTempo.track(player: Instance | Attributed): (string?, number?)
+	local key = attribute(player, "Track")
 	if type(key) ~= "string" then
 		return nil, nil
 	end
-	local start, paused = player:GetAttribute("TrackStart"), player:GetAttribute("PausedAt")
+	local start, paused = attribute(player, "TrackStart"), attribute(player, "PausedAt")
 	if type(paused) ~= "number" then
 		paused = nil
 	end

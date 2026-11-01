@@ -1,8 +1,8 @@
 --!strict
 -- The club event's looks (phase 5q, brief 18 §5 items 3, 7 and 8): the upscale rave and clubbing looks (ClubLookData's
 -- EVENT_LOOKS) the VIP floor's dancers (ClubLife) and the club event's extras (the Life script) wear. Server only.
--- Each look has ClubLooks' Look shape (NpcLooks.Look), role EventLooks.EVENT; each wearer takes the least-worn look
--- (HouseRules.roster and takeLook), so every look is worn once before any twice.
+-- Each look has ClubLooks' Look shape (NpcLooks.Look's, its skin ClubLookData.Skin), role EventLooks.EVENT; each
+-- wearer takes the least-worn look (HouseRules.roster and takeLook), so every look is worn once before any twice.
 --
 --   EventLooks.LOOKS         -- { Look }: the event's looks, 8 women then 4 men
 --   EventLooks.build(look)   -- a fresh character for look, unparented, at rest pose, in its garments (ClubLooks.build)
@@ -18,7 +18,7 @@ export type Look = ClubLooks.Look
 
 EventLooks.EVENT = ClubLookData.EVENT
 
--- annotated, not cast: ClubLookData's event looks are NpcLooks' Look shape
+-- annotated, not cast: ClubLookData's event looks are ClubLooks' Look shape
 local LOOKS: { Look } = ClubLookData.EVENT_LOOKS
 EventLooks.LOOKS = LOOKS
 

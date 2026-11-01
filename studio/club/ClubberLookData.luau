@@ -5,7 +5,7 @@
 -- shape is ClubLookData's (NpcLooks' Look: skin, the six body scales and Roblox-made catalogue items, each id beside its
 -- catalogue name, and an intent, the look's intended appearance in one line), plus each look's gender and its three
 -- accent flags, set from what it wears so they can't disagree with it. Pure data: no Roblox API but Color3 for the
--- skins (a plain { R, G, B } stand-in off Roblox), so the offline tests load it.
+-- skins (an Rgb of its channels off Roblox: Skin), so the offline tests load it.
 --
 --   ClubberLookData.CLUBBER            -- the looks' role
 --   ClubberLookData.FEMALE, .MALE      -- a look's gender, from its build (the Woman or the Man head and body)
@@ -32,6 +32,10 @@ ClubberLookData.CLUBBER = "Clubber"
 ClubberLookData.FEMALE = "Female"
 ClubberLookData.MALE = "Male"
 
+-- A skin colour's channels, 0 to 1: what the offline luau CLI holds where Roblox holds a Color3.
+export type Rgb = { R: number, G: number, B: number }
+-- A look's skin colour: a Color3 in Roblox, an Rgb offline (both have R, G and B).
+export type Skin = Color3 | Rgb
 -- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
 export type Item = { id: number, name: string, kind: string }
 -- A layered shoe pair: its left and right assets.
@@ -60,7 +64,7 @@ export type Look = {
 	chain: boolean, -- wears the Chain Part garment
 	cap: boolean, -- wears the black baseball cap
 	longHair: boolean, -- its hair is one of LONG_HAIR
-	skin: Color3,
+	skin: Skin,
 	scales: Scales,
 	head: Item,
 	body: Body,
@@ -76,7 +80,7 @@ export type Look = {
 -- A look as written below (look() adds its build's head and body, role, gender and accent flags).
 export type Spec = {
 	name: string,
-	skin: Color3,
+	skin: Skin,
 	scales: Scales,
 	face: Item,
 	layered: { Item },
@@ -87,13 +91,12 @@ export type Spec = {
 	intent: string,
 }
 
--- a skin colour: Color3.fromRGB in Roblox; in the offline luau CLI (no Color3, no type check) a frozen stand-in with
--- Color3's R, G and B channels, which the offline tests read
-local rgb: (number, number, number) -> Color3 = if Color3 ~= nil
+-- a skin colour: Color3.fromRGB in Roblox; in the offline luau CLI (no Color3) a frozen Rgb with Color3's R, G and B
+-- channels, which the offline tests read
+local rgb: (number, number, number) -> Skin = if Color3 ~= nil
 	then Color3.fromRGB
-	else function(r: number, g: number, b: number): Color3
-		-- any: the offline stand-in is a plain table where a Color3 belongs, and it exists only off Roblox
-		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: any
+	else function(r: number, g: number, b: number): Skin
+		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
 	end
 
 -- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face, pants and hair, the body parts' and
