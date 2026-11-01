@@ -5,8 +5,9 @@
 --   Holding something: at your mouth, a bottle is a Swig and anything else Eat; a pourer (HandTarget.POURS) on a glass
 -- entry (one standing on the table) or on a diner holding a glass begins a pour (PourBegin; the release is PourEnd);
 -- food on another diner feeds them; a Piece or a Wrap on a dipping dish's spot is a Dip; on a spot that takes it, Place
--- (with the landing for an area spot). A spot that takes it but is full (hit.full) is no act and silent: nothing is
--- sent and nothing sounds (brief 37 answer 138). A spot that won't take it, or a diner it can't go to, is no act and
+-- (with the landing for an area spot). A drink (Hand.isDrink: a glass or a bottle) onto a spot that takes it but is
+-- full (hit.full) is no act and silent: nothing is sent and nothing sounds (brief 37 answer 138); other kinds still
+-- send the Place, and the server's Spot refusal ticks. A spot that won't take it, or a diner it can't go to, is no act and
 -- the soft tick. A click on nothing (no item, spot or diner, and off every table top) with a bottle in hand takes a swig (Swig, brief 37 answer 136: the
 -- head is no target, answer 8, so the mouth hit is set by no client); with anything else it is no act and silent.
 -- Empty-handed: holding the scissors, a grill piece is cut where the
@@ -110,8 +111,8 @@ local function holding(kind: string, hit: Hit): Intent
 		return i
 	end
 	if spot ~= nil and Spots.accepts(spot.kind, kind) then
-		if hit.full then
-			return none(false) -- a full spot: nothing happens (answer 138)
+		if hit.full and Hand.isDrink(kind :: Hand.ItemKind) then
+			return none(false) -- a drink onto a full spot: nothing happens (answer 138)
 		end
 		local i = act(A.Place)
 		i.key, i.id = hit.key, spot.id
