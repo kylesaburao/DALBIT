@@ -11,11 +11,11 @@ user asks the director to stop, or before the session ends or compacts.
 - **Closed up (all six final reports in, nothing running):** the user asked to close up. Each builder was told to start nothing new, let running helpers
   finish, commit and push, update `docs/builders/<name>.md`, send a final report and stop. A new director restarts
   each builder from its file; each file is the area's state.
-- **Running in the director's session (keep alive; never restart a connected serve):** Rojo 34872 main → MOONLIGHT,
-  34874 TestPlace (`../k-bbq-roblox-testplace` at 93d34d87), 34873 TestPlace2 (fcfd84dd), 34875 TestPlace3 (21e9d27e),
-  34876 TestPlace4 (13c19c35), 34877 TestPlace5 (fb7930b3), plus the main auto-pull. Logs in
-  `/private/tmp/claude-501/rojo/`. If this session ends they die, and a new director restarts them and asks the user to
-  reconnect (AskUserQuestion, then wait).
+- **Rojo is stopped (the user, 2026-11-01: "stop all shells"):** all six serves and both auto-pull loops (the
+  current one and an orphan from the earlier session) are stopped, so every place has lost Rojo. Checkouts as left:
+  main → MOONLIGHT (34872), TestPlace `../k-bbq-roblox-testplace` at 93d34d87 (34874), TestPlace2 fcfd84dd (34873),
+  TestPlace3 21e9d27e (34875), TestPlace4 13c19c35 (34876), TestPlace5 fb7930b3 (34877). A new director starts the
+  serves and the auto-pull (`docs/ops/rojo.md`), then asks the user to reconnect (AskUserQuestion, and wait).
 - **Brief 31 (the priority; the user wants MOONLIGHT publish-ready, with our Play runs kept):** b2's 6b3-b2 at 8492803b
   (P1 merged; not on main, not played; TestPlace2 still at fcfd84dd; b2.md "Next integration pass"). Next integration pass: b1's LifeJobs fix 31-b1-jobsany 640dc7fa, main 08a469d7 or later, the Soban
   setting fix (BuildNames.GrillTables.SobanSetting) and FoodMeat's two FromName lines; then the gate, a downward
