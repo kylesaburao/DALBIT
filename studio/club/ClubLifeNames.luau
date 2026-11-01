@@ -28,7 +28,7 @@
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
 --   ClubLifeNames.Want.<w>    -- where a trip's body is wanted: Booth, Lounge, Gone (ClubLifeRules.wanted)
 --   ClubLifeNames.TripKind.Guest -- a trip key's kind for the guest set's lent body
---   ClubLifeNames.Group.Club  -- the NpcWalk.stats group the club's NPCs count in; Stat.StepOuts its count ClubLife adds to
+--   ClubLifeNames.Group.Club  -- the NpcWalk.stats group the club's NPCs count in
 --   ClubLifeNames.Why.<r>     -- a walk's reasons: NoPath (NpcWalk.walkTo's), CouldNotSit (a seat reached but not sat in)
 --   ClubLifeNames.Change.New  -- CueClock.step's change on a later track
 --   ClubLifeNames.Cue.Drop    -- a drop cue's kind (ClubCues.KINDS)
@@ -114,7 +114,6 @@ ClubLifeNames.Phase = table.freeze({ Wait = "wait", In = "in", Deck = "deck", Ou
 ClubLifeNames.Want = table.freeze({ Booth = "booth", Lounge = "lounge", Gone = "gone" })
 ClubLifeNames.TripKind = table.freeze({ Guest = "guest" })
 ClubLifeNames.Group = table.freeze({ Club = "club" })
-ClubLifeNames.Stat = table.freeze({ StepOuts = "stepOuts" })
 ClubLifeNames.Why = table.freeze({ NoPath = "NoPath", CouldNotSit = "could not sit down" })
 ClubLifeNames.Change = table.freeze({ New = "new" })
 ClubLifeNames.Cue = table.freeze({ Drop = "drop" })
