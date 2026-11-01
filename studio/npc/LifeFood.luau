@@ -257,7 +257,7 @@ function Food.deliver(tray: any, now: number, warm: boolean)
 	S.ticketGroup[tray.ticket] = nil
 	local delivery = TrayCarry.finish(S.trays, tray.ticket, S.trayOps)
 	if delivery == TrayCarry.DELIVERY.None then
-		return -- every tray's table was gone: its server walks them back
+		return -- every tray's table was gone: the trays were let go when their act ended (TrayCarry.drop)
 	end
 	local out = table.clone(tray)
 	local ownerKind = typeof(owner)
