@@ -10,6 +10,8 @@
 --   SettingsNames.AssetPrefix   a Groups attribute's name: AssetPrefix .. the asset's id (PlayerNames.AssetPrefix)
 --   SettingsNames.LabelPrefix   a setting's own label in Kit.Settings.Client: LabelPrefix .. its name (LEFT-HANDED),
 --                               read by SettingsRules.fromConfig
+--   SettingsNames.DefaultPrefix a setting's default in Kit.Settings.Client: DefaultPrefix .. its name, read by
+--                               SettingsRules.fromConfig
 --   SettingsNames.Attr.<a>      the Settings Configuration's attributes the panel reads by name: Kit.Settings.Client's
 --                               keys (with the spacing system Kit.displaySpacing copies in), each under its own name
 --   SettingsNames.Inst.<i>      what the settings scripts make: the panel's ScreenGui and its Panel and List (the
@@ -63,6 +65,8 @@ SettingsNames.Inst = table.freeze({
 SettingsNames.AssetPrefix = PlayerNames.AssetPrefix
 
 SettingsNames.LabelPrefix = "Label_"
+
+SettingsNames.DefaultPrefix = "Default_"
 
 SettingsNames.FaderPrefix = "Mixer"
 
