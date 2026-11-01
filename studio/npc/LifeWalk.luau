@@ -1,0 +1,477 @@
+--!strict
+-- The house life's doors and walking (6b3-L, the Life split): a walker (a guest, a server, the host) walks to a goal on
+-- the navmesh (NpcWalk.walkTo) holding the swing doors on its way open, tries again while it is blocked, steps out of a
+-- pocket, follows a route's scripted hops, is set onto its place only after a walk gave up, sits down and stands up
+-- (bench slides included), and carries out a Walk want. A walker is a record { name, npc (LifeBodies'), at (the venue it
+-- last walked into), want, party?, seat?, ... } that the party, staff and host modules make; this module sets walking,
+-- doorVenues, at, approach, bench, seat, clubSeat and lost on it. The doors it holds are S.held.
+--
+--   LifeWalk.holdDoors(venues)   -- hold those venues' doors open now (their HoldOpen), and wait for any that was shut to
+--                                -- swing open (its SwingTime) and settle (Kit.Npc.DoorSettle)
+--   LifeWalk.alone(opts)         -- walk opts without the party's handle: a try after the party's walk walks alone
+--   LifeWalk.go(r, goal, reach, to, keep, opts, path, direct) -> (arrived, why) -- walk r to goal, from the venue it is
+--                                -- in toward venue to, while keep() says so, along path when given (see below)
+--   LifeWalk.lose(r, why)        -- r's body is lost (warned once): something other than the house holds or moves it
+--   LifeWalk.placed(r, feet)     -- whether r's body stands on feet (within SpotReach, flat)
+--   LifeWalk.setOnto(r, feet, toward, why, what) -- the reset: set r onto feet after a walk gave up; false (lost) when
+--                                -- the body is not there after
+--   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
+--   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken), its club seat's claim given up
+--   LifeWalk.takeSeat(r, seat, force, to, opts) -- walk to one of seat's approaches and sit (true when seated)
+--   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
+--   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
+--   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there
+--   LifeWalk.doorVenues(from, to) -- the venues whose swing doors a walk from `from` to `to` passes (nil within one)
+-- Kit values: Kit.Npc (DoorSettle, StandStep, NarrowVenues, AgentRadius, SpotReach, SitReach, TargetTries, RegroupWait,
+-- Tick, WalkSpeed, BlockedTime, StuckTime).
+-- Mirror of studio/npc/LifeWalk.luau in the project folder.
+local DalbitNpcs = script.Parent
+local D = require(DalbitNpcs.LifeDeps) :: any
+local S = require(DalbitNpcs.LifeState) :: any
+local N = require(DalbitNpcs.LifeNames) :: any
+local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
+local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
+local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
+local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
+
+local NpcBody, NpcWalk, SeatGroups, Claims, HouseRules = D.NpcBody, D.NpcWalk, D.SeatGroups, D.Claims, D.HouseRules
+local C = D.Kit.Npc
+local Want, What = N.Want, N.What
+local facing, unseat, sitDown, rootHeight, animate =
+	NpcBody.facing, NpcBody.unseat, NpcBody.sitDown, NpcBody.rootHeight, NpcBody.animate
+local planOf, flat = LifeGeo.planOf, LifeGeo.flat
+local tracing = LifeSetup.tracing
+local overlay = LifeBodies.overlay
+
+-- a walker (a guest, a server, the host) and a want: loose records the party, staff and host modules make
+type Walker = any
+type WantRecord = any
+
+local LifeWalk = {}
+
+-- ---------------------------------------------------------------- doors and walking
+-- the venues whose swing doors a walk from `from` to `to` passes (none within one venue)
+local function doorVenues(from: string?, to: string?): { [string]: boolean }?
+	if from == to then
+		return nil
+	end
+	local out = nil
+	if from and LifeBuilding.doorVenue[from] then
+		out = out or {}
+		out[from] = true
+	end
+	if to and LifeBuilding.doorVenue[to] then
+		out = out or {}
+		out[to] = true
+	end
+	return out
+end
+
+-- hold those venues' doors open now, and wait for any that was shut to swing open (its own SwingTime) and settle
+local function holdDoors(venues: { [string]: boolean })
+	local wait = 0
+	for door, venue in S.doors do
+		if venues[venue] and door.Parent then
+			if not door:GetAttribute(N.Attr.Open) then
+				wait = math.max(wait, door:GetAttribute(N.Attr.SwingTime) or 0)
+			end
+			if not S.held[door] then
+				S.held[door] = true
+				door:SetAttribute(N.Attr.HoldOpen, true)
+			end
+		end
+	end
+	if wait > 0 then
+		task.wait(wait + C.DoorSettle)
+	end
+end
+
+-- walk opts without the party's handle: a try after the party's walk walks alone, with the same manners
+local function alone(opts: any): any
+	return if opts and opts.party then { manners = opts.manners } else opts
+end
+
+-- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
+-- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of followRoute's)
+-- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
+-- feet first, as a planned path's start, and goal last); true on
+-- arrival, else false and why (NpcWalk.walkTo's reason, or the error). A walk that finds no path is tried again after
+-- HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be rebuilding round
+-- a door or a car that moved. Its caller sets it onto its place once after that, where it does. A walker already there
+-- (standing within reach of goal, StandStep of its height) has arrived without a plan, as a plan from its goal can find
+-- no path. One that found no path from a pocket narrower than the path agent (a chair's end against a rail) steps out
+-- of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
+-- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone.
+-- direct is NpcWalk.walkTo's: a straight walk where no path is found (a short way out of a narrow spot)
+local function go(
+	r: Walker,
+	goal: any,
+	reach: number,
+	to: string?,
+	keep: (() -> boolean)?,
+	opts: any,
+	path: { any }?,
+	direct: boolean?
+): (boolean, string?)
+	local npc = r.npc
+	if not npc.humanoid.SeatPart then
+		local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+		if (flat(feet) - flat(goal)).Magnitude <= reach and math.abs(feet.Y - goal.Y) <= C.StandStep then
+			return true, nil
+		end
+	end
+	local venues = doorVenues(r.at, to)
+	r.doorVenues, r.walking = venues, true
+	if venues then
+		holdDoors(venues)
+	end
+	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then S.narrowCfg else S.cfg
+	local waypoints = nil
+	if path then
+		waypoints = { { Position = npc.root.Position - Vector3.new(0, rootHeight(npc), 0) } }
+		for _, p in path do
+			table.insert(waypoints, { Position = p })
+		end
+		if path[#path] ~= goal then
+			table.insert(waypoints, { Position = goal })
+		end
+	end
+	local since, tries, out = os.clock(), 0, false
+	local ok, arrived, why
+	while true do
+		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, opts)
+		tries += 1
+		opts = alone(opts)
+		if not ok or arrived or why ~= N.Why.NoPath then
+			break
+		end
+		if not out and S.alive and npc.model.Parent and (not keep or keep()) then
+			out = true
+			local room = NpcWalk.roomNear(npc)
+			if room then
+				NpcWalk.count(N.Stat.StepOuts, npc.group)
+				NpcWalk.stepOff(npc, nil, room)
+				continue
+			end
+		end
+		local wait = HouseRules.retryWait(tries, os.clock() - since, C)
+		if not wait or not S.alive or npc.model.Parent == nil or (keep and not keep()) then
+			break
+		end
+		task.wait(wait)
+	end
+	npc.cfg = S.cfg
+	r.walking, r.doorVenues = false, nil
+	if not ok then
+		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
+		return false, N.Why.Error
+	end
+	return arrived, why
+end
+
+-- r's body is lost: something other than this script holds or moves it (a set onto its place did not take, or it
+-- keeps being moved off it); warned once. prune takes a lost guest out of its party and the house
+local function lose(r: Walker, why: string)
+	if r.lost then
+		return
+	end
+	r.lost = true
+	local p = r.npc.root.Position
+	local x: number, y: number, z: number = p.X, p.Y, p.Z
+	warn(string.format("Life: %s lost: %s (at %.0f,%.0f,%.0f, at %s)", tostring(r.name), why, x, y, z, tostring(r.at)))
+end
+
+-- whether r's body stands on feet (within SpotReach, flat): a set onto it took
+local function placed(r: Walker, feet: any): boolean
+	return (flat(r.npc.root.Position) - flat(feet)).Magnitude <= C.SpotReach
+end
+
+-- set r onto feet (a floor point), facing toward when given: the reset, the only move without walking, made only
+-- after a walk gave up (why, warned when given, with what: the want's purpose, e.g. "Post"); never into a lift car.
+-- The warning gives plan x and y (from the root, to feet) and r.at, the last venue r walked into (nil before its
+-- first walk ends). True when the body is there; one that is not is lost (lose)
+local function setOnto(r: Walker, feet: any, toward: any, why: string?, what: string?): boolean
+	if why then
+		local fx, fy = planOf(r.npc.root.Position)
+		local tx, ty = planOf(feet)
+		warn(
+			string.format(
+				"Life: %s set onto its place (%s): %s (from plan %.1f,%.1f to plan %.1f,%.1f, last venue %s)",
+				tostring(r.name),
+				tostring(what),
+				why,
+				fx,
+				fy,
+				tx,
+				ty,
+				tostring(r.at)
+			)
+		)
+	end
+	NpcWalk.setOnto(r.npc, feet, if toward then facing(feet, toward).Rotation else nil)
+	if not placed(r, feet) then
+		lose(r, "a set onto its place did not take")
+		return false
+	end
+	return true
+end
+
+-- turn r where it stands to face a point
+local function face(r: Walker, toward: any)
+	local npc = r.npc
+	local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
+	if (flat(toward) - flat(feet)).Magnitude > 1e-3 then
+		npc.model:PivotTo(facing(feet, toward) + Vector3.new(0, rootHeight(npc), 0))
+	end
+end
+
+-- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, as
+-- ClubLife's sitters do
+local function standUp(r: Walker)
+	local npc = r.npc
+	overlay(npc, nil)
+	local seat = npc.humanoid.SeatPart
+	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
+	-- way (RegroupWait at most, else straight off it)
+	local bench = seat and SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+	if bench then
+		local stop = os.clock() + C.RegroupWait
+		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
+			task.wait(C.Tick)
+		end
+		if SeatGroups.clear(bench, npc.humanoid) and NpcWalk.slide(npc, seat, bench.from, bench.path) then
+			seat = bench.from
+		end
+	end
+	unseat(npc)
+	if r.seat and r.clubSeat then
+		Claims.release(r.seat, r)
+	end
+	r.seat, r.clubSeat = nil, false
+	if seat and r.approach then
+		-- off the furniture onto the floor, so the next path starts there (NpcWalk.stepOff)
+		NpcWalk.stepOff(npc, seat, r.approach)
+	end
+	r.approach = nil
+end
+
+-- whether a partymate of r is still on its way to a seat further along a bench than seat, taken past it
+local function behind(r: Walker, seat: any): boolean
+	for _, m in (r.party and r.party.members or {}) do
+		local b = m ~= r and m.bench
+		local w = m.want
+		if
+			b
+			and b.seat ~= seat
+			and table.find(b.path, seat)
+			and w
+			and w.kind == Want.Seat
+			and w.seat == b.seat
+			and not w.done
+			and m.npc
+			and m.npc.humanoid.SeatPart ~= b.seat
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- walk to one of seat's approaches (TargetTries of them) and sit from there; force: set onto the first approach (onto
+-- the seat itself when it has none) when no walk got there; true when seated. A bench seat (SeatGroups.bench) is
+-- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
+-- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
+-- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
+local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
+	local npc = r.npc
+	if not seat.Parent then
+		return false
+	end
+	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+	r.bench = bench
+	local first = if bench then bench.from else seat
+	local points = if bench then bench.points else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
+	local at = nil
+	if not force then
+		for k = 1, math.min(#points, C.TargetTries) do
+			if go(r, points[k], C.SitReach, to, nil, opts) then
+				at = points[k]
+				break
+			end
+			opts = alone(opts)
+		end
+	end
+	if not at then
+		if not force then
+			return false
+		end
+		at = points[1] or (first.Position - Vector3.new(0, first.Size.Y / 2, 0))
+		setOnto(r, at, first.Position)
+	end
+	r.approach = at
+	r.at = to
+	-- sat from where it stands: within SitReach of the approach it got to
+	if (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
+		return false
+	end
+	local function blocked()
+		return seat.Occupant ~= nil or (bench ~= nil and not SeatGroups.clear(bench, nil)) or behind(r, seat)
+	end
+	local stop = os.clock() + C.RegroupWait
+	while blocked() and os.clock() < stop do
+		task.wait(C.Tick)
+	end
+	if seat.Occupant then
+		return false
+	end
+	if bench and not SeatGroups.clear(bench, nil) then
+		if not force then
+			return false
+		end
+		bench, first = nil, seat
+	end
+	sitDown(npc, first)
+	task.wait(C.Tick)
+	if npc.humanoid.SeatPart == first and (not bench or NpcWalk.slide(npc, first, seat, bench.path)) then
+		r.seat = seat
+		animate(npc)
+		return true
+	end
+	unseat(npc)
+	return false
+end
+
+-- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
+local function walkOpts(want: WantRecord): any
+	return { manners = want.manners, party = want.party }
+end
+
+-- a Walk want: { points (tried in order, TargetTries of them), reach, to (the venue it ends in), reset (set onto the
+-- first point when no walk got there), face (a point to face on arrival), what (its purpose, named in a reset's
+-- warning: Greet, Regroup, Spot, Gather, Board, Pickup, Post or Table), halt (the walk stops where it is once a newer
+-- want replaces it, never reset then; a step of a Ride want halts with that want, its parent), path (a route's
+-- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: followRoute),
+-- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants')
+-- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
+-- (go, along the run's points), each hop a scripted leg: the body's pivot moved every Heartbeat along the straight
+-- line from where it stands to the hop point, height included (a riser or a stone is climbed, never jumped), over the
+-- time a stroll takes there (its length / C.WalkSpeed), facing the way it goes, its velocity the stroll's, then set
+-- exactly onto the hop point (NpcWalk.setOnto); true at its end, else false and why as go's (a walk that failed, or
+-- "Halted" once keep(), asked every frame of a leg, says no: the body stays where it is)
+local function followRoute(
+	r: Walker,
+	points: { any },
+	hops: { [number]: any },
+	keep: (() -> boolean)?
+): (boolean, string?)
+	local run = {}
+	local function walkRun(): (boolean, string?)
+		if #run == 0 then
+			return true, nil
+		end
+		local goal = run[#run]
+		local ok, why = go(r, goal, C.SpotReach, nil, keep, nil, if #run > 1 then table.clone(run) else nil)
+		table.clear(run)
+		return ok, why
+	end
+	for i, p in points do
+		if hops[i] then
+			local ok, why = walkRun()
+			if not ok then
+				return false, why
+			end
+			local npc = r.npc
+			local up = Vector3.new(0, rootHeight(npc), 0)
+			local feet = npc.root.Position - up
+			local leg = p - feet
+			local turn = if (flat(p) - flat(feet)).Magnitude > 1e-3
+				then facing(feet, p).Rotation
+				else npc.root.CFrame.Rotation
+			local span = leg.Magnitude / C.WalkSpeed
+			local heartbeat = game:GetService("RunService").Heartbeat
+			local still = Vector3.zero
+			NpcBody.unseat(npc)
+			local t = 0
+			while t < span do
+				t += heartbeat:Wait()
+				if keep and not keep() then
+					npc.root.AssemblyLinearVelocity = still
+					return false, N.Why.Halted
+				end
+				npc.model:PivotTo(turn + feet + leg * math.min(t / span, 1) + up)
+				npc.root.AssemblyLinearVelocity = leg / span
+			end
+			NpcWalk.setOnto(npc, p, turn)
+			npc.root.AssemblyLinearVelocity = still
+		else
+			table.insert(run, p)
+		end
+	end
+	return walkRun()
+end
+
+local function walkWant(r: Walker, want: WantRecord): boolean
+	local ok, why = false, nil
+	local keep = if want.halt
+		then function()
+			return r.want == (want.parent or want)
+		end
+		else nil
+	local opts = walkOpts(want)
+	local path = want.path
+	if path and want.hops and next(want.hops) then
+		-- a route with scripted steps is followed first; the walk goes on from its end to the first point
+		ok, why = followRoute(r, path, want.hops, keep)
+		path = nil
+	end
+	for k = 1, if why == N.Why.Halted then 0 else math.min(#want.points, C.TargetTries) do
+		ok, why = go(r, want.points[k], want.reach, want.to, keep, opts, if k == 1 then path else nil)
+		if ok or why == N.Why.Halted then
+			break
+		end
+		opts = alone(opts)
+	end
+	if why == N.Why.Halted then
+		if want.what == What.Board and tracing() then
+			local x, y = planOf(r.npc.root.Position)
+			local tx, ty = planOf(want.points[1])
+			print(
+				string.format(
+					"Life: %s's Board walk halted at plan %.1f,%.1f (to plan %.1f,%.1f)",
+					tostring(r.name),
+					x,
+					y,
+					tx,
+					ty
+				)
+			)
+		end
+		return false
+	end
+	if not ok and want.reset and want.points[1] then
+		ok = setOnto(r, want.points[1], want.face, why, want.what)
+	end
+	if ok then
+		r.at = want.to
+		if want.face then
+			face(r, want.face)
+		end
+	end
+	return ok
+end
+
+LifeWalk.doorVenues = doorVenues
+LifeWalk.holdDoors = holdDoors
+LifeWalk.alone = alone
+LifeWalk.go = go
+LifeWalk.lose = lose
+LifeWalk.placed = placed
+LifeWalk.setOnto = setOnto
+LifeWalk.face = face
+LifeWalk.standUp = standUp
+LifeWalk.takeSeat = takeSeat
+LifeWalk.walkOpts = walkOpts
+LifeWalk.followRoute = followRoute
+LifeWalk.walkWant = walkWant
+
+return LifeWalk
