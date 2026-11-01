@@ -1618,6 +1618,17 @@ end
 local function booth(x0, y0)
 	return { x0, y0, x0 + Plan.BOOTH, y0 + Plan.BOOTH }
 end
+-- A VIP booth's table's two places, plan {x, y} on its middle line across the booth: the champagne tower's
+-- (Kit.Bars.Tower.PlaceName, Footprint round) toward the open north end and the bottle service's (Props.bottleService,
+-- its tray TRAY_W deep with its rim) toward the back, the table's depth left over shared equally by the three gaps
+-- (the table's edge, between them, the table's edge).
+local function vipTablePlaces(x0)
+	local c = Fitout.boothTable(booth(x0, Plan.VIP_BOOTH_Y), "S")
+	local h, rt, rs = Plan.BOOTH_TABLE_HALF, Kit.Bars.Tower.Footprint, D.TRAY_W / 2 + D.TRAY_RIM
+	local gap = (2 * h - 2 * rt - 2 * rs) / 3
+	assert(gap > 0, "vipTablePlaces: a VIP booth's table holds the tower and the bottle service")
+	return { c[1], c[2] + h - gap - rt }, { c[1], c[2] - h + gap + rs }
+end
 -- ECLIPSE's VIP booths (A11): black frames, ClubLeather cushions with welts, tufted back pads, brass-inlaid
 -- cap rails, lit toe recesses, the A7 table on a turned pedestal
 local CLUB_BOOTH = {
@@ -3965,8 +3976,8 @@ function Zones.Lower.Eclipse(f)
 		m, flush = Kit.chunk("VipBooth_" .. x0)
 		local r = booth(x0, Plan.VIP_BOOTH_Y)
 		Fitout.booth(m, r, "S", zVip, CLUB_BOOTH)
-		-- the champagne tower's place (phase 6b2, Kit.Bars.Tower): an Attachment at the table top's centre
-		local c = Fitout.boothTable(r, "S")
+		-- the champagne tower's place (phase 6b2, Kit.Bars.Tower): an Attachment on the table's top (vipTablePlaces)
+		local c = vipTablePlaces(x0)
 		local part = m:FindFirstChildWhichIsA("BasePart")
 		local at = Instance.new("Attachment")
 		at.Name = Kit.Bars.Tower.PlaceName
@@ -5131,8 +5142,10 @@ function PropZones.Lower.Eclipse(f)
 	}
 	for _, x0 in Plan.VIP_BOOTH_X do
 		m, flush = Kit.chunk("BottleService_" .. x0)
-		local t = Fitout.boothTable(booth(x0, Plan.VIP_BOOTH_Y), "S")
-		Props.bottleService(m, t[1], t[2], zt, bottleService)
+		local tower, t = vipTablePlaces(x0)
+		Props.offFootprint(m, CFrame.new(Kit.world(tower[1], tower[2], zt)), Kit.Bars.Tower.Footprint, function(p)
+			Props.bottleService(p, t[1], t[2], zt, bottleService)
+		end)
 		flush(f)
 	end
 	m, flush = Kit.chunk("Champagne")

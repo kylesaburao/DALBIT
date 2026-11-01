@@ -65,15 +65,14 @@ for _, sx in { -1, 1 } do
 	end
 end
 
--- A counter prop never stands on a tablet place's footprint: item(scratch) builds one prop into a scratch Model, whose
--- pieces move into m unless a part of it reaches into the footprint of the tablet place `at` (its world CFrame, or nil
--- for a counter with none). The footprint is the square of the tablet's slab width (Kit.Food.Models.Tablet.W) centred
--- on the place in its own frame: it holds the tablet's foot and its leaning slab (build_mock_test checks the runtime's
--- built tablet against every part). Returns whether the prop was kept.
-function Props.offTablet(m, at, item)
+-- A prop never stands on a place's footprint: item(scratch) builds one prop into a scratch Model, whose pieces move
+-- into m unless a part of it reaches into the square 2 h wide centred on the place `at` (its world CFrame, or nil for
+-- none) in its own frame. Returns whether the prop was kept. Its places: a tablet place (offTablet) and a VIP booth
+-- table's champagne tower (Kit.Bars.Tower.Footprint); build_mock_test checks the runtime's built tablet and tower
+-- against every part.
+function Props.offFootprint(m, at, h, item)
 	local scratch = Instance.new("Model")
 	item(scratch)
-	local h = Kit.Food.Models.Tablet.W / 2
 	local clear = true
 	for _, d in (at and scratch:GetDescendants() or {}) do
 		if d:IsA("BasePart") then
@@ -95,6 +94,12 @@ function Props.offTablet(m, at, item)
 	end
 	scratch:Destroy()
 	return clear
+end
+
+-- A counter prop never stands on a tablet place's footprint (Props.offFootprint): the square of the tablet's slab
+-- width (Kit.Food.Models.Tablet.W), which holds the tablet's foot and its leaning slab.
+function Props.offTablet(m, at, item)
+	return Props.offFootprint(m, at, Kit.Food.Models.Tablet.W / 2, item)
 end
 
 -- ---------------------------------------------------------------- primitives
