@@ -1,0 +1,164 @@
+--!strict
+-- The shared HUD components' look (docs/detail-notes/36/hud-components.md, "HudLook"): the one module that names the
+-- Kit.Display attributes (ReplicatedStorage.DalbitDisplay) the components read, and the small draw helpers they share.
+-- No literal fallback: a value Kit.Display lacks is an error naming it.
+-- API:
+--   HudLook.Name.<n>          every Kit.Display attribute name the components read
+--   HudLook.number(name)      a number attribute (a px size at ReferenceHeight, a transparency or seconds)
+--   HudLook.color(name)       a Color3 attribute
+--   HudLook.text(name)        a string attribute
+--   HudLook.corner(gui, radiusPx?) -> UICorner: radiusPx px corners, or fully round when nil
+--   HudLook.stroke(gui, colour, transparency, width) -> UIStroke round gui's border (never round its text)
+--   HudLook.iconPx(size) -> px: an icon size (HudNames.IconSize: S IconSmall, M IconMedium, Default IconRegular,
+--                              L IconLarge) or a px number as it is
+-- ModuleScript at ReplicatedStorage.DalbitPlayer.HudLook. Mirror of studio/player/client/HudLook.luau in the project
+-- folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local HudNames = require("./HudNames")
+local PlayerNames = require("./PlayerNames")
+
+-- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
+type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+local SHARED = PlayerNames.Shared
+local P = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local look = ReplicatedStorage:WaitForChild(P.Display) -- Kit.Display, the house UI kit
+
+local HudLook = {}
+
+HudLook.Name = table.freeze({
+	-- the faces
+	HudFont = "HudFont",
+	HudFontWeight = "HudFontWeight",
+	LabelFont = "LabelFont",
+	LabelFontWeight = "LabelFontWeight",
+	-- colours
+	Led = "Led",
+	Glass = "Glass",
+	Button = "Button",
+	InvertInk = "InvertInk",
+	PlatePanel = "PlatePanel",
+	PlateSolid = "PlateSolid",
+	-- strengths (transparencies)
+	ButtonTransparency = "ButtonTransparency",
+	RingTransparency = "RingTransparency",
+	RingDisabledTransparency = "RingDisabledTransparency",
+	TextSecondaryTransparency = "TextSecondaryTransparency",
+	TextDisabledTransparency = "TextDisabledTransparency",
+	PlateSolidTransparency = "PlateSolidTransparency",
+	RuleTransparency = "RuleTransparency",
+	TrackFillTransparency = "TrackFillTransparency",
+	TrackBorderTransparency = "TrackBorderTransparency",
+	CancelFillTransparency = "CancelFillTransparency",
+	HighlightTransparency = "HighlightTransparency",
+	HoverRingTransparency = "HoverRingTransparency",
+	KeyRingTransparency = "KeyRingTransparency",
+	FieldRingTransparency = "FieldRingTransparency",
+	RailFillTransparency = "RailFillTransparency",
+	RailBorderTransparency = "RailBorderTransparency",
+	-- an accent's fill inside a chip (HudChips.fill); requested from Kit.Display's owner (b5), not in Kit yet
+	AccentFillTransparency = "AccentFillTransparency",
+	-- line widths
+	RingWidth = "RingWidth",
+	Hairline = "Hairline",
+	IconStroke = "IconStroke",
+	-- spacing and sizes (px at ReferenceHeight)
+	Unit = "Unit",
+	RowGap = "RowGap",
+	SectionGap = "SectionGap",
+	PanelPadding = "PanelPadding",
+	LabelHeight = "LabelHeight",
+	CornerRadius = "CornerRadius",
+	ButtonSize = "ButtonSize",
+	KnobSize = "KnobSize",
+	ChipHeight = "ChipHeight",
+	ChipPaddingX = "ChipPaddingX",
+	RowActionWidth = "RowActionWidth",
+	PillSmallHeight = "PillSmallHeight",
+	KeyCapSize = "KeyCapSize",
+	KeyCapRadius = "KeyCapRadius",
+	TagHeight = "TagHeight",
+	StripHeight = "StripHeight",
+	TabHeight = "TabHeight",
+	TrackPadding = "TrackPadding",
+	TrackRadius = "TrackRadius",
+	ListRadius = "ListRadius",
+	OptionHeight = "OptionHeight",
+	OptionRows = "OptionRows",
+	ScrollBarWidth = "ScrollBarWidth",
+	StepperButtonWidth = "StepperButtonWidth",
+	SwitchWidth = "SwitchWidth",
+	SwitchHeight = "SwitchHeight",
+	SwitchThumb = "SwitchThumb",
+	RailHeight = "RailHeight",
+	IconSmall = "IconSmall",
+	IconMedium = "IconMedium",
+	IconRegular = "IconRegular",
+	IconLarge = "IconLarge",
+	TitleTextSize = "TitleTextSize",
+	-- timings (seconds)
+	BreathePeriod = "BreathePeriod",
+	PulsePeriod = "PulsePeriod",
+})
+
+-- an attribute's value, or an error naming it when Kit.Display lacks it or holds another type
+local function read(name: string, kind: string): any
+	local value = look:GetAttribute(name)
+	if typeof(value) ~= kind then
+		error("HudLook: Kit.Display has no " .. kind .. " " .. name .. " (found " .. typeof(value) .. ")")
+	end
+	return value
+end
+
+function HudLook.number(name: string): number
+	return read(name, "number")
+end
+
+function HudLook.color(name: string): Color3
+	return read(name, "Color3")
+end
+
+function HudLook.text(name: string): string
+	return read(name, "string")
+end
+
+-- a fully round corner: half the shorter side (UDim's scale is a share of it)
+local ROUND = UDim.new(0.5, 0)
+
+function HudLook.corner(gui: GuiObject, radiusPx: number?): UICorner
+	local c = Instance.new("UICorner")
+	c.CornerRadius = if radiusPx ~= nil then UDim.new(0, radiusPx) else ROUND
+	c.Parent = gui
+	return c
+end
+
+function HudLook.stroke(gui: GuiObject, colour: Color3, transparency: number, width: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Color = colour
+	s.Transparency = transparency
+	s.Thickness = width
+	s.Parent = gui
+	return s
+end
+
+-- each icon size's Kit.Display px
+local ICON_PX: { [HudNames.IconSize]: string } = table.freeze({
+	[HudNames.IconSize.S] = HudLook.Name.IconSmall,
+	[HudNames.IconSize.M] = HudLook.Name.IconMedium,
+	[HudNames.IconSize.Default] = HudLook.Name.IconRegular,
+	[HudNames.IconSize.L] = HudLook.Name.IconLarge,
+})
+
+function HudLook.iconPx(size: HudNames.IconSize | number): number
+	if type(size) == "number" then
+		return size
+	end
+	local name = ICON_PX[size]
+	if name == nil then
+		error("HudLook: no icon size " .. tostring(size))
+	end
+	return HudLook.number(name)
+end
+
+return HudLook
