@@ -219,6 +219,8 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
   SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
+- **Published (the user, 2026-11-01):** MOONLIGHT saved and published at main 8be08f6d (items 0 to 4 except the work
+  still on branches: the tidy, glowstick tool, stow, food bug (a)/(b), npcwalk3, brief 38, gate batching).
 - **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
   the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
   the open MENU, the desk and TABLE FOR prompts overlapping, the SETTINGS hover label over a slider, the YOUR ORDERS
@@ -246,6 +248,10 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   tables (LiftDisplays, ClubShake, DjGear), the LiftWorld Config startup warning.
   Your-limit word (the user, 2026-11-01): the YOU limit's held ORDER word becomes "YOUR SHARE IS FULL" (was WAIT FOR
   DELIVERY, wrong now that limits count what the table holds; brief 22 item 46 is fixed on main e5ff8dc1).
+  Lost orders (b2's cause, 2026-11-01): (a) a held-place player could order at another grill table and the MENU never
+  showed it: now refused with ONLY AT YOUR OWN TABLE; (b) ordering at a cart or bar while holding a grill place threw
+  the grill's open orders away. The user (2026-11-01): "They stay at the grill": the grill's open orders are served
+  there as if the player never left; the cart or bar order is a separate small tab; the MENU shows the table you're at.
   Priority (the user, 2026-11-01): "Focus on getting the original scope in, then add in the bug fixes": these start
   only after a builder's original-scope work is in, or while it is blocked.
 - **Stash (2026-11-01):** a b2 implementer's `git stash pop` briefly applied the shared `stash@{0}` ("On

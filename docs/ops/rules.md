@@ -107,6 +107,13 @@ its own scope.
   (code only, not comments or strings), ratcheted down only; a new file starts at 0. Baselines only go down; a task
   that migrates a file lowers its baseline in the same commit
   (`python3 studio/gates/tests/code_quality_test.py --rebaseline`).
+- **Analyze in batches (the user, 2026-11-01).** "I want the lock to compass a batch for parallelism rather than
+  waste trying to pipeline one script at a time." The gate's analyze step runs one `luau-lsp analyze` process per
+  batch of files, each holding one slot of the machine pool, with a few batches per slot for load balance. Attribution
+  is unchanged: a sentinel file after each file ends its block of output, and each file is charged only the
+  diagnostics on its own lines in its own block, exactly as when analyzed alone (too-complex per file, a mirror charged
+  to its own entry). A batch that times out or can't be split is analyzed file by file. Thresholds, the file list and
+  the baseline are unchanged; `--per-file` and `--dump-analyze <out.json>` compare the two paths on one commit.
 - **No working around the gate (the user, 2026-10-31).** Gate tampering is forbidden. Circumventing, bypassing or working around the
   code-quality gate is a rule violation, whoever does it (director, builder, implementer, any helper) and
   whatever the justification. Each of these counts as an attempted workaround:
