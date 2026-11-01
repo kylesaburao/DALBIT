@@ -6,8 +6,8 @@
 -- (SkySync's Event), else the level in force (the crowd level's Configuration, the Panel's CrowdFolder, CrowdName and
 -- CrowdAttribute), and the heading names it on the right (CrowdRow.state). While SkySync's lock (the Panel's
 -- LockAttribute) is true (an automatic event night, which staff can't end) EVENT is selected, the levels are the
--- track's ghost tabs (HudTracks.ghost: dim and not selectable) and take no press, and the lock's reason (the Panel's
--- LockReason) stands under the heading in the Disabled role.
+-- track's unavailable tabs (HudTracks.available: dim and not selectable) and take no press, and the lock's reason (the
+-- Panel's LockReason) stands under the heading in the Disabled role.
 --   PanelCrowd.segments(values) -> { string }   the track's tabs: the crowd levels, then EVENT
 --   PanelCrowd.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
@@ -74,7 +74,7 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 		changed()
 	end)
 
-	-- its one selected tab, the Disabled levels ghosted (while locked), which take a press, the reason
+	-- its one selected tab, the Disabled levels unavailable (while locked), which take a press, the reason
 	local function refresh()
 		local level = if crowdCfg ~= nil then crowdCfg:GetAttribute(LEVEL) else nil
 		local crowd = CrowdRow.state(
@@ -86,7 +86,7 @@ function PanelCrowd.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, change
 		)
 		for _, segment in segments do
 			open[segment] = crowd.open[segment]
-			tracks.ghost(tabs, segment, crowd.roles[segment] == N.Role.Disabled)
+			tracks.available(tabs, segment, crowd.roles[segment] ~= N.Role.Disabled)
 		end
 		local index = PanelLayout.index(segments, crowd.lit)
 		if index ~= nil then

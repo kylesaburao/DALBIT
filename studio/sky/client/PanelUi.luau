@@ -31,7 +31,6 @@
 --   ui.actions(parent, labels, onPress) -> { Chip }   card-footer actions two to a row in an equal grid
 --     (HudChips.pair; an odd last one alone across the row), each calling onPress(its index)
 --   PanelUi.split(list) -> { string }   a list the server publishes as one comma-joined attribute
---   PanelUi.COMPONENTS             the shared components' module names in ReplicatedStorage.DalbitPlayer
 --   PanelUi.WORDS                  the panel's own words: its headings, the tools' actions and box, the states it shows
 --   PanelUi.ROUND                  a full round (a UDim): the disc
 -- Types: PanelValues, Look, Comps, Chip, List, Section (what each section's module returns), Ui, HudTextApi and the
@@ -180,15 +179,6 @@ local LIST_SEPARATOR = "," -- between the entries of a list the server publishes
 local ROUND = UDim.new(0.5, 0) -- a full round: the disc
 local HALF = 0.5 -- a heading row's halves (the heading left, its state right) and a rule's middle
 
--- the shared components' module names in ReplicatedStorage.DalbitPlayer (the contract's names; SkyPanel finds them)
-PanelUi.COMPONENTS = table.freeze({
-	HudNames = "HudNames",
-	HudChips = "HudChips",
-	HudTracks = "HudTracks",
-	HudInputs = "HudInputs",
-	HudLines = "HudLines",
-})
-
 PanelUi.WORDS = table.freeze({
 	Time = "Time",
 	Rain = "Rain",
@@ -286,28 +276,34 @@ end
 
 type Actions = (parent: Instance, labels: { string }, onPress: (index: number) -> ()) -> { Chip }
 
--- card-footer actions two to a row (PanelLayout.pairs), an odd last one alone
+-- card-footer actions two to a row (PanelLayout.pairs; HudChips.pair's halves are Footer chips), an odd last one alone
 local function actionsOf(comps: Comps, place: (GuiObject) -> ()): Actions
-	local footer = comps.names.ChipKind.Footer
 	return function(parent: Instance, labels: { string }, onPress: (index: number) -> ()): { Chip }
 		local out: { Chip } = {}
-		local function opts(i: number)
-			return {
-				text = labels[i],
-				kind = footer,
-				onActivated = function()
-					onPress(i)
-				end,
-			}
-		end
 		for _, row in PanelLayout.pairs(#labels) do
 			local first, second = row[1], row[2]
 			if second ~= nil then
-				local a, b, frame = comps.chips.pair(parent, opts(first), opts(second))
+				local a, b, frame = comps.chips.pair(parent, {
+					text = labels[first],
+					onActivated = function()
+						onPress(first)
+					end,
+				}, {
+					text = labels[second],
+					onActivated = function()
+						onPress(second)
+					end,
+				})
 				place(frame)
 				out[first], out[second] = a, b
 			else
-				local a = comps.chips.chip(parent, opts(first))
+				local a = comps.chips.chip(parent, {
+					text = labels[first],
+					kind = comps.names.ChipKind.Footer,
+					onActivated = function()
+						onPress(first)
+					end,
+				})
 				place(a.root)
 				out[first] = a
 			end

@@ -3369,7 +3369,7 @@ crowd to Busy and the club's Event true (b4's dancers). A level pressed
 while it is on ends it first, putting back what it kept with the crowd at
 that level (StaffRules.crowd; Kit.Atmosphere.Event). While SkySync's
 EventLocked is true (an automatic event night; Kit.Atmosphere.Panel's
-LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's ghost tabs (dim, not selectable) and take no press, and the
+LockAttribute and LockReason, Kit.Atmosphere.EventNights' own) EVENT is selected, the levels are the track's unavailable tabs (HudTracks.available: dim, not selectable) and take no press, and the
 reason stands under the heading.
 LIGHTS (PanelLights), after CROWD (the spec doesn't draw it; brief 36 answer 12 keeps it, in the spec's components): BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO, CONFETTI as card-footer actions two to a row in an equal grid, as TELEPORT (ClubLightsNames.KINDS and Label); an action sends ("Lights", kind) and /lights <kind> (LightsRow.Commands, any case) does the same, through the same request and checks, the kind checked against KINDS, to ServerScriptService.DalbitClub.ClubLights.request (section ECLIPSE LIGHTS); never locked, so event nights take it too; the running cue's action is lit (ClubLife's LightsKind before LightsUntil), else AUTO, and the heading names it.
 BANNER: a full-width text field (HudInputs.field, the staff's own case; at

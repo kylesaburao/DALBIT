@@ -40,19 +40,18 @@ type Zone = {
 
 -- the zone's section: its heading, SKIP and PAUSE, its list box
 local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: string, ask: (...string) -> ()): Zone
-	local v, footer = ui.values, ui.names.ChipKind.Footer
+	local v = ui.values
 	local box = ui.section(parent)
 	local now = ui.row(box, PanelUi.WORDS.Music .. WORD_SEPARATOR .. label, ui.hud.Keep.Track)
 	local z: Zone
+	-- HudChips.pair's halves are Footer chips
 	local _, hold, pair = ui.hudChips.pair(box, {
 		text = v.MusicSkip,
-		kind = footer,
 		onActivated = function()
 			ask(zone, v.MusicSkip)
 		end,
 	}, {
 		text = v.MusicPause,
-		kind = footer,
 		onActivated = function()
 			ask(zone, if z.paused then v.MusicResume else v.MusicPause)
 		end,
