@@ -11,7 +11,7 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at 93d34d87, 34873 TestPlace2 fcfd84dd, 34875 TestPlace3 21e9d27e, 34876 TestPlace4
+  `../k-bbq-roblox-testplace` at 37f9c947 (b1 wave2 + leave + main, moved this session), 34873 TestPlace2 fcfd84dd, 34875 TestPlace3 21e9d27e, 34876 TestPlace4
   13c19c35, 34877 TestPlace5 93f07f75 (b5-34 + main, moved this session); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
