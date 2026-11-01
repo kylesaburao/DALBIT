@@ -48,6 +48,9 @@ HudText.Keep = {
 local FACE = Font.new(kit("LabelFont"), Enum.FontWeight[kit("LabelFontWeight")])
 -- the instance attributes holding its role, its keep reason and its size's name
 local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
+-- the text role and size a text takes when its caller names none, and a TextBox hint's role (Kit.Display's TextRoles
+-- and text sizes)
+local DEFAULT_ROLE, DEFAULT_SIZE, PLACEHOLDER_ROLE = "Primary", "Chip", "Secondary"
 
 local function roles(list: string): { [string]: boolean }
 	local set = {}
@@ -74,7 +77,7 @@ function HudText.upper(text: string): string
 end
 
 local function set(inst: Instance, props, tween: TweenInfo?)
-	if tween then
+	if tween ~= nil then
 		TweenService:Create(inst, tween, props):Play()
 	else
 		for k, v in props do
@@ -84,7 +87,7 @@ local function set(inst: Instance, props, tween: TweenInfo?)
 end
 
 function HudText.text(inst: Instance, text: string)
-	local shown = if inst:GetAttribute(KEEP) then text else HudText.upper(text)
+	local shown = if inst:GetAttribute(KEEP) ~= nil then text else HudText.upper(text)
 	if (inst :: any).Text ~= shown then
 		(inst :: any).Text = shown
 	end
@@ -97,12 +100,12 @@ function HudText.role(inst: Instance, role: string, tween: TweenInfo?)
 end
 
 function HudText.show(inst: Instance, shown: boolean, tween: TweenInfo?)
-	local _, alpha = roleOf(inst:GetAttribute(ROLE) or "Primary")
+	local _, alpha = roleOf(inst:GetAttribute(ROLE) or DEFAULT_ROLE)
 	set(inst, { TextTransparency = if shown then alpha else 1 }, tween)
 end
 
 function HudText.placeholder(box: TextBox, text: string)
-	local colour, alpha = roleOf("Secondary")
+	local colour, alpha = roleOf(PLACEHOLDER_ROLE)
 	box.PlaceholderText = HudText.upper(text)
 	-- a placeholder has no transparency of its own: the role's colour at its transparency over the glass
 	box.PlaceholderColor3 = colour:Lerp(kit("Glass"), alpha)
@@ -121,8 +124,8 @@ function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?)
 		t.TextScaled = true
 	else
 		t.TextScaled = false
-		t.TextSize = sizeOf(o.size or "Chip")
-		t:SetAttribute(SIZE, o.size or "Chip")
+		t.TextSize = sizeOf(o.size or DEFAULT_SIZE)
+		t:SetAttribute(SIZE, o.size or DEFAULT_SIZE)
 	end
 	if o.lines then
 		t.LineHeight = kit("LineHeight")
@@ -135,10 +138,10 @@ function HudText.new(class: string, parent: Instance?, opts: { [string]: any }?)
 		(t :: any).AutoButtonColor = false -- a button's states are its roles and rings, never Roblox's darkening
 	end
 	t:SetAttribute(KEEP, o.keep)
-	HudText.role(t, o.role or "Primary")
+	HudText.role(t, o.role or DEFAULT_ROLE)
 	t.Text = ""
 	HudText.text(t, o.text or "")
-	if parent then
+	if parent ~= nil then
 		t.Parent = parent
 	end
 	return t
@@ -146,7 +149,7 @@ end
 
 function HudText.scale(inst: Instance, s: number)
 	local size = inst:GetAttribute(SIZE)
-	assert(size, "HudText.scale: not made at a text size")
+	assert(size ~= nil, "HudText.scale: not made at a text size")
 	local t: any = inst
 	t.TextSize = sizeOf(size) * s
 end
@@ -187,7 +190,7 @@ bounds.Font = FACE
 
 function HudText.width(text: string, size: string, keep: string?): number
 	bounds.Size = sizeOf(size)
-	bounds.Text = if keep then text else HudText.upper(text)
+	bounds.Text = if keep ~= nil then text else HudText.upper(text)
 	return TextService:GetTextBoundsAsync(bounds).X
 end
 

@@ -17,20 +17,25 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local config = ReplicatedStorage:WaitForChild("SoundSync")
-local Transport = require(script.Parent:WaitForChild("Transport"))
+-- the names module's own name: the one name this script needs before it has the names
+local SOUND_NAMES = "SoundNames"
+local folder = script.Parent
+local N = require(folder:WaitForChild(SOUND_NAMES))
 
-local function state(player): Transport.State
-	local paused = player:GetAttribute("PausedAt")
+local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
+local Transport = require(folder:WaitForChild(N.Module.Transport))
+
+local function state(player)
+	local paused = player:GetAttribute(N.Attr.PausedAt)
 	return {
-		start = player:GetAttribute("TrackStart"),
+		start = player:GetAttribute(N.Attr.TrackStart),
 		pausedAt = if type(paused) == "number" then paused else nil,
 		now = workspace:GetServerTimeNow(),
 		ready = player.IsReady,
 		length = player.TimeLength,
 		position = player.TimePosition,
 		playing = player.IsPlaying,
-		tolerance = config:GetAttribute("Tolerance"),
+		tolerance = config:GetAttribute(N.Attr.Tolerance),
 	}
 end
 
@@ -63,19 +68,20 @@ local function follow(player)
 		sync(player)
 	end
 	local preload = nil -- the silent player loading NextAsset
-	player:GetAttributeChangedSignal("NextAsset"):Connect(function()
-		if preload then
+	player:GetAttributeChangedSignal(N.Attr.NextAsset):Connect(function()
+		if preload ~= nil then
 			preload:Destroy()
 		end
+		local asset = player:GetAttribute(N.Attr.NextAsset)
 		preload = Instance.new("AudioPlayer")
-		preload.Asset = player:GetAttribute("NextAsset") or ""
+		preload.Asset = if asset ~= nil then asset else ""
 		preload.Parent = script
 	end)
-	player:GetAttributeChangedSignal("TrackStart"):Connect(again)
-	player:GetAttributeChangedSignal("PausedAt"):Connect(again)
+	player:GetAttributeChangedSignal(N.Attr.TrackStart):Connect(again)
+	player:GetAttributeChangedSignal(N.Attr.PausedAt):Connect(again)
 	player:GetPropertyChangedSignal("Asset"):Connect(again)
 	player:GetPropertyChangedSignal("IsReady"):Connect(function()
-		if preload and player.IsReady and preload.Asset == player.Asset then
+		if preload ~= nil and player.IsReady and preload.Asset == player.Asset then
 			preload:Destroy()
 			preload = nil
 		end
@@ -85,7 +91,7 @@ local function follow(player)
 	sync(player)
 end
 
-local tag = config:GetAttribute("Tag")
+local tag = config:GetAttribute(N.Attr.Tag)
 for _, player in CollectionService:GetTagged(tag) do
 	follow(player)
 end

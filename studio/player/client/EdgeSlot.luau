@@ -1,3 +1,4 @@
+--!strict
 -- Where a disc stands among the screen's right-edge discs (Kit.Display.EdgeButtons, README section 29), shared by every
 -- disc's client (the settings gear, Settings; the STAFF disc, SkyPanel; the dance disc, DanceHud; the emote disc,
 -- EmoteWheel; the MOON disc, MoonHud; the photo disc, PhotoCamera) and driven by the offline tests
@@ -30,6 +31,9 @@ local EdgeSlot = {}
 -- UDim2.new(1, -inset, 0.5, -rise).
 export type Slot = { inset: number, rise: number, size: number, column: number, row: number }
 
+-- Kit.Display's spacing values a place is worked out from (read by name), px at ReferenceHeight.
+export type Spacing = { ScreenMargin: number, ButtonSize: number, ButtonGap: number, RowGap: number }
+
 -- The discs that come and go and the attribute that shows each, from Kit.Display.EdgePresence ("<disc>=<attribute>",
 -- comma-separated).
 function EdgeSlot.presence(spec: string): { [string]: string }
@@ -57,7 +61,8 @@ end
 function EdgeSlot.watch(player: any, spec: string, callback: () -> ()): { any }
 	local connections = {}
 	for _, attribute in EdgeSlot.presence(spec) do
-		table.insert(connections, player:GetAttributeChangedSignal(attribute):Connect(callback))
+		local connection = player:GetAttributeChangedSignal(attribute):Connect(callback)
+		table.insert(connections, connection)
 	end
 	return connections
 end
@@ -114,12 +119,13 @@ function EdgeSlot.panel(player: any, attribute: string, spec: string, name: stri
 		end),
 	}
 	local shownBy = EdgeSlot.presence(spec)[name]
-	if shownBy then
-		table.insert(panel.connections, player:GetAttributeChangedSignal(shownBy):Connect(function()
+	if shownBy ~= nil then
+		local connection = player:GetAttributeChangedSignal(shownBy):Connect(function()
 			if player:GetAttribute(shownBy) ~= true then
 				panel.close()
 			end
-		end))
+		end)
+		table.insert(panel.connections, connection)
 	end
 	return panel
 end
@@ -142,14 +148,14 @@ end
 
 -- The rows one column holds on a screen screenH tall at scale s with `gap` (px at ReferenceHeight) between discs:
 -- those whose disc stays ScreenMargin inside the screen's top and bottom, at least one.
-function EdgeSlot.rows(screenH: number, s: number, p, gap: number): number
+function EdgeSlot.rows(screenH: number, s: number, p: Spacing, gap: number): number
 	local size, pitch = p.ButtonSize * s, (p.ButtonSize + gap) * s
 	return math.max(1, math.floor((screenH - 2 * p.ScreenMargin * s - size) / pitch) + 1)
 end
 
 -- The gap between `n` present discs on a screen screenH tall at scale s (px at ReferenceHeight): ButtonGap when they
 -- fit one column at it, else RowGap.
-function EdgeSlot.gap(n: number, screenH: number, s: number, p): number
+function EdgeSlot.gap(n: number, screenH: number, s: number, p: Spacing): number
 	return if EdgeSlot.rows(screenH, s, p, p.ButtonGap) >= n then p.ButtonGap else p.RowGap
 end
 
@@ -157,7 +163,14 @@ end
 -- scale s, among the discs present by `shown` (EdgeSlot.shown), with `p` Kit.Display's ScreenMargin, ButtonSize,
 -- ButtonGap and RowGap (read by name): see Slot. nil when `name` isn't in `order`. The screen's width doesn't enter:
 -- the columns grow inward from the right edge.
-function EdgeSlot.place(order: string, name: string, shown: { [string]: boolean }, screenH: number, s: number, p): Slot?
+function EdgeSlot.place(
+	order: string,
+	name: string,
+	shown: { [string]: boolean },
+	screenH: number,
+	s: number,
+	p: Spacing
+): Slot?
 	local i, n = EdgeSlot.index(order, name, shown)
 	if i == nil then
 		return nil

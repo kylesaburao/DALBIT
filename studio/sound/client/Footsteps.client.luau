@@ -15,13 +15,17 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local config = ReplicatedStorage:WaitForChild("SoundSync"):WaitForChild("Footsteps")
-local materials = config:WaitForChild("Materials")
-local groups = config:WaitForChild("Groups")
-local interval = config:GetAttribute("Interval")
-local probe = config:GetAttribute("Probe")
-local tag = config:GetAttribute("NpcTag")
-local moving = config:GetAttribute("NpcMoving")
+-- the names module's own name: the one name this script needs before it has the names
+local SOUND_NAMES = "SoundNames"
+local N = require(script.Parent:WaitForChild(SOUND_NAMES))
+
+local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync):WaitForChild(N.Inst.Footsteps)
+local materials = config:WaitForChild(N.Inst.Materials)
+local groups = config:WaitForChild(N.Inst.Groups)
+local interval = config:GetAttribute(N.Attr.Interval)
+local probe = config:GetAttribute(N.Attr.Probe)
+local tag = config:GetAttribute(N.Attr.NpcTag)
+local moving = config:GetAttribute(N.Attr.NpcMoving)
 
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -33,16 +37,17 @@ local states = setmetatable({}, { __mode = "k" })
 -- an NPC's own running sound, wired to an emitter in its root part
 local function npcSound(root)
 	local player = Instance.new("AudioPlayer")
-	player.Name = "Running"
-	player.Asset = config:GetAttribute("NpcAsset")
-	player.Volume = config:GetAttribute("NpcVolume")
-	player.PlaybackSpeed = config:GetAttribute("NpcSpeed")
+	player.Name = N.Inst.Running
+	player.Asset = config:GetAttribute(N.Attr.NpcAsset)
+	player.Volume = config:GetAttribute(N.Attr.NpcVolume)
+	player.PlaybackSpeed = config:GetAttribute(N.Attr.NpcSpeed)
 	player.Looping = true
 	player.Parent = root
 	local e = Instance.new("AudioEmitter")
-	e.Name = "RunningEmitter"
-	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[config:GetAttribute("NpcMode")]
-	e.DistanceAttenuationBounds = NumberRange.new(config:GetAttribute("NpcNear"), config:GetAttribute("NpcFar"))
+	e.Name = N.Inst.RunningEmitter
+	e.DistanceAttenuationMode = Enum.DistanceAttenuationMode[config:GetAttribute(N.Attr.NpcMode)]
+	e.DistanceAttenuationBounds =
+		NumberRange.new(config:GetAttribute(N.Attr.NpcNear), config:GetAttribute(N.Attr.NpcFar))
 	e.Parent = root
 	local w = Instance.new("Wire")
 	w.SourceInstance = player
@@ -52,7 +57,7 @@ local function npcSound(root)
 end
 
 local function follow(model, own)
-	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local humanoid = model:FindFirstChildOfClass(N.Class.Humanoid)
 	local root = humanoid and humanoid.RootPart
 	if not root then
 		return nil
@@ -65,7 +70,7 @@ local function follow(model, own)
 	if not (c.sound and c.sound.Parent == root) then
 		-- RbxCharacterSounds makes a player's after the character spawns, and makes it again on a rebind
 		c.sound, c.group = nil, nil
-		local s = root:FindFirstChild("Running") or (own and npcSound(root))
+		local s = root:FindFirstChild(N.Inst.Running) or (own and npcSound(root))
 		if s then
 			c.sound, c.volume, c.speed = s, s.Volume, s.PlaybackSpeed
 		end
@@ -86,19 +91,22 @@ end
 
 local function step(c)
 	local m = floorMaterial(c)
-	if m then
+	if m ~= nil then
 		local group = materials:GetAttribute(m.Name)
 		if group ~= c.group then
 			c.group = group
-			local g = group and groups:FindFirstChild(group)
+			local g = if group ~= nil then groups:FindFirstChild(group) else nil
 			-- no group: the sound's own (a multiple of 1)
-			c.sound.Volume = c.volume * (g and g:GetAttribute("Volume") or 1)
-			c.sound.PlaybackSpeed = c.speed * (g and g:GetAttribute("Speed") or 1)
+			local volume = if g ~= nil then g:GetAttribute(N.Attr.Volume) else nil
+			local speed = if g ~= nil then g:GetAttribute(N.Attr.Speed) else nil
+			c.sound.Volume = c.volume * (if volume ~= nil then volume else 1)
+			c.sound.PlaybackSpeed = c.speed * (if speed ~= nil then speed else 1)
 		end
 	end
 	if c.own then
 		local v = c.root.AssemblyLinearVelocity
-		local walking = m ~= nil and not c.humanoid.Sit and Vector3.new(v.X, 0, v.Z).Magnitude > moving
+		-- the horizontal speed, squared on both sides: no allocation per check
+		local walking = m ~= nil and not c.humanoid.Sit and v.X * v.X + v.Z * v.Z > moving * moving
 		if walking and not c.sound.IsPlaying then
 			c.sound:Play()
 		elseif not walking and c.sound.IsPlaying then
