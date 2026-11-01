@@ -44,8 +44,10 @@ Then stop: update this file, report to the user, and pause for compaction before
   prompts, discs, settings, photo, emote, tipsy edge, loading (cd18278c, 7b5ecb01, 83354933, 2501755b). b2: MOON,
   album, toasts, tablet and place, menu, orders, send (7ee1dd07, 0d167d58, 988ecf6b, 0f636231, 3a466b88). b1: party
   HUD and host desk (a9e2da78, 2ee39fe2). b4: DANCE (23accb15). Each area file holds its Play checklist and leftovers.
-- **All five builders finished and stopped;** nothing of theirs is running. Rojo still serves MOONLIGHT (34872, with
-  the auto-pull) and TestPlaces 1 to 4 (34874, 34873, 34875, 34876).
+- **All five builders finished and stopped;** nothing of theirs is running. **Rojo is stopped (the user, 2026-11-01: "Stop
+  all rojo"):** all five serves and the auto-pull are stopped, so every place has lost Rojo; the next director starts
+  the serves and asks the user to reconnect. Test checkouts were left at main as of this session (TestPlace,
+  TestPlace2, TestPlace3, TestPlace4 from 465e0708/25b27b6a, never moved since).
 - **Held for the user:** retiring this session's spent worktrees (b3's `k-bbq-roblox-b3-36*` set, b4's
   `-b4-36-dance`, b2's `-b2-hud-*` and `-b2-handmouse`, b5's `-b5-36-*`, b1's `-36-b1`), each after checking it is
   pushed and clean; b5's steps 7 and 8 worktrees stay untouched.
