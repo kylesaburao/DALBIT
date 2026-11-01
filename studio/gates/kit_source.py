@@ -2,9 +2,11 @@
 """Kit's source text, the one place the offline tests, drivers, tools and generators read it from.
 
 KIT_MODULES is the ordered list of Kit's source files (repo-relative paths); the first is the module the place
-requires as Kit (studio/build/Kit.luau), and each one after it is a sibling module Kit requires and re-exports
-(studio/build/KitPalette.luau, Kit.Palette). A sibling counts only where the entry module's text requires it as
-`require(script.Parent.<Name>)`, so a revision from before a sibling existed still reads as its one Kit file.
+requires as Kit (studio/build/Kit.luau), and each one after it is a sibling module Kit requires and re-exports, at
+the path that holds its source (Kit.Palette's values: studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau,
+beside the clients' copy of Kit; studio/build/KitPalette.luau is only the server's forwarder to it, never read here).
+A sibling counts only where the entry module's text requires it as `require(script.Parent.<Name>)`, its file name
+without .luau, so a revision from before a sibling existed still reads as its one Kit file.
 
 - kit_chunk(repo, ref): one self-contained Luau chunk that evaluates to Kit, as requiring Kit does, under the
   shims the tests already load it with (a `require` that serves Plan, the Roblox stand-ins): the entry module's text
@@ -17,7 +19,9 @@ requires as Kit (studio/build/Kit.luau), and each one after it is a sibling modu
 
 Text is read as bytes and decoded as UTF-8, so a consumer gets exactly the file's bytes. `repo` is the checkout to
 read (default this one); `ref`, when given, reads each file at that git revision (`git show REF:PATH` in `repo`)
-instead of the working tree, and a revision git can't show raises KitSourceError.
+instead of the working tree, and a revision git can't show raises KitSourceError. A path that is a symlink at that
+revision is read through its target, as the working tree's open() does, so a revision where the DalbitShared
+KitPalette was a link to studio/build/KitPalette.luau reads the values from there.
 
 As a command, from the repo root, `python3 studio/gates/kit_source.py` writes kit_chunk() to stdout with no added
 newline; `--text` writes kit_text() instead, and `--ref GITREF` reads from git (for example the base Kit at
@@ -31,26 +35,38 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-KIT_MODULES = ("studio/build/Kit.luau", "studio/build/KitPalette.luau")
+KIT_MODULES = ("studio/build/Kit.luau", "studio/services/ReplicatedStorage/DalbitShared/KitPalette.luau")
 REQUIRE_FORM = "require(script.Parent.%s)"
 INLINE_FORM = "(function()\n%s\nend)()"
 LUAU_EXT = ".luau"
 ENCODING = "utf-8"
+SYMLINK_MODE = "120000"   # git's tree-entry mode for a symlink, whose blob is the link's target path
+SYMLINK_HOPS = 8          # links followed per read before it counts as a loop
 
 
 class KitSourceError(Exception):
     """A Kit source git could not show at the requested revision."""
 
 
+def _git(repo, args, what):
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True)
+    if result.returncode != 0:
+        reason = result.stderr.decode(ENCODING, "replace").strip()
+        raise KitSourceError("%s failed: %s" % (what, reason))
+    return result.stdout.decode(ENCODING)
+
+
 def _read(path, repo, ref):
     if ref is None:
         with open(os.path.join(repo, path), "rb") as f:
             return f.read().decode(ENCODING)
-    result = subprocess.run(["git", "show", "%s:%s" % (ref, path)], cwd=repo, capture_output=True)
-    if result.returncode != 0:
-        reason = result.stderr.decode(ENCODING, "replace").strip()
-        raise KitSourceError("git show %s:%s failed: %s" % (ref, path, reason))
-    return result.stdout.decode(ENCODING)
+    for _ in range(SYMLINK_HOPS):
+        entry = _git(repo, ["ls-tree", ref, "--", path], "git ls-tree %s %s" % (ref, path)).split()
+        text = _git(repo, ["show", "%s:%s" % (ref, path)], "git show %s:%s" % (ref, path))
+        if not entry or entry[0] != SYMLINK_MODE:
+            return text
+        path = os.path.normpath(os.path.join(os.path.dirname(path), text.strip())).replace(os.sep, "/")
+    raise KitSourceError("%s at %s: more than %d symlinks" % (path, ref, SYMLINK_HOPS))
 
 
 def require_text(path):

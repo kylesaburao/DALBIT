@@ -1170,8 +1170,10 @@ Brass, Nosing Glow, PendantGlobe the shaft's cream core. Architecture:
 PanelSlat Walnut on PanelBack Hood, Skirting BlackStone, Crown Oak, Sill
 BlackStone, ShadePocket Fin, Blind OatmealLinen, Mat CharcoalWool.
 Build code reads all of these from ServerStorage.DalbitBuild.Kit
-(Kit.Palette, Kit.Finish); the Palette's values live in the sibling module
-KitPalette, which Kit re-exports as Kit.Palette.
+(Kit.Palette, Kit.Finish); the Palette's values live in one module,
+ReplicatedStorage.DalbitShared.KitPalette, which Kit re-exports as
+Kit.Palette (the server's Kit reaches it through the forwarder
+ServerStorage.DalbitBuild.KitPalette).
 The context (section 20) reuses Kit.Palette and adds its own finishes in
 Context.Finish (ServerStorage.DalbitContext.Context): TowerGlass, SlabEdge,
 TaxiBody, SilverGlass, JadeGlass and FrameRed, approved by the user, values
@@ -3647,9 +3649,12 @@ Own tower         Moonlight's host tower continues the plate's 240 x 240 from
                 Build/Dining, Build/Hall, Build/Service, Build/Circulation,
                 Build/Architecture, each between its "phase 5c3" banner
                 and its "section end" line).
-     KitPalette Kit.Palette, the frozen swatches (section 7), a strict
-                sibling module Kit requires and re-exports; read it
-                through Kit.
+     KitPalette a strict forwarder Kit requires as its sibling: it returns
+                ReplicatedStorage.DalbitShared.KitPalette
+                (studio/services/ReplicatedStorage/DalbitShared/), the one
+                module holding Kit.Palette, the frozen swatches (section 7),
+                which the clients' Kit requires as its own sibling. Read the
+                Palette through Kit.
      Snapshot   one sorted line per part, light and audio instance, with a
                 checksum: proves two builds identical (docs/TOOLING.md).
      Build      Build.building(root) builds, in order: the shell plus the
