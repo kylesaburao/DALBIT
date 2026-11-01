@@ -1,10 +1,10 @@
 --!strict
 -- The busker's guitar, on a client (brief 34 item 5; b5 note items 14 and 15): every part tagged with b5's busker tag
--- (WeatherSoundNames.Busker.Tag, the busker's root part) gets an emitter rolling off over Config.Busker.roll (heard
--- within about 40 studs), fed by its own looping AudioPlayer in `folder`, which plays while the part's boolean
--- Playing attribute is true and stops otherwise. Followed as the tag comes and goes (a busker streaming in or out, or
--- spawned and removed); with no busker it makes nothing. A tagged instance that isn't a part, and a Playing that is
--- set but isn't a boolean, warn (once per kind).
+-- (StreetSharedNames.Tag.Busker, ReplicatedStorage.DalbitSky's, on the busker's root part) gets an emitter rolling off
+-- over Config.Busker.roll, fed by its own looping AudioPlayer in `folder`, which plays while the part's boolean Playing
+-- attribute (StreetSharedNames.Attr.Playing) is true and stops otherwise. Followed as the tag comes and goes (a busker
+-- streaming in or out, or spawned and removed); with no busker it makes nothing. A tagged instance that isn't a part,
+-- and a Playing that is set but isn't a boolean, warn (once per kind).
 --   BuskerSound.start(deps) -> stop
 -- ModuleScript at ReplicatedStorage.DalbitSound.BuskerSound. Mirror of studio/sound/client/BuskerSound.luau in the
 -- project folder.
@@ -13,9 +13,10 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require("./WeatherSoundConfig")
 local N = require("./WeatherSoundNames")
 local WeatherAudio = require("./WeatherAudio")
+local StreetSharedNames = require("../DalbitSky/StreetSharedNames")
 
 local B = Config.Busker
-local TAG, PLAYING = N.Busker.Tag, N.Busker.Playing
+local TAG, PLAYING = StreetSharedNames.Tag.Busker, StreetSharedNames.Attr.Playing
 
 export type Deps = {
 	folder: Instance, -- the client's local weather folder, under SoundService
