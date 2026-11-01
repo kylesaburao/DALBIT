@@ -29,7 +29,7 @@
 --   FoodModels.stewPot(parent, x, y, z, yaw, opts)          .bubbles (tagged, for the client), .steam
 --   FoodModels.sojuBottle(parent, x, y, z, yaw, opts)       sweating: .beads
 --   FoodModels.sojuGlass / beerGlass(parent, x, y, z, yaw, opts)   FoodModels.setFill(model, fraction)
---   FoodModels.plate / banchan(parent, x, y, z, yaw, food, opts)   FoodModels.setLevel(model, stage, at?)
+--   FoodModels.plate / banchan(parent, x, y, z, yaw, food, opts)   FoodModels.setLevel(model, stage, step?)
 --   FoodModels.tray(parent, x, y, z, yaw)                   the walnut tray with its brass edge and corners
 --   FoodModels.tablet(parent, x, y, z, yaw)                 the table tablet; .screen for a SurfaceGui
 --   FoodModels.note(screen)                                 the tablet's note on its screen; FoodModels.setNote(note, lines)
