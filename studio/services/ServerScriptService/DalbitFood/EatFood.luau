@@ -23,7 +23,8 @@
 --   .wrapContents) into a held Wrap (Hand.ATTR.Wrap, the contents' item keys; its hand kind Hand.ITEM.Wrap); the leaf
 --   and its contents are hidden while held and show again if the wrap goes back without being eaten (restore), or go
 --   when the hand's Place lays it on a plate as one Wrap entry.
--- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew), taken as it is spooned; a spoonful lifted off
+-- - spoon: a spoonful off the table's stew pot (Stew, Kit.Food.Stew), taken as it is spooned and held on the spoon
+--   (world.holdFood with Hand.utensilFor(Hand.ITEM.Spoonful), as the hand's pick holds it); a spoonful lifted off
 --   the pot any other way takes one as a morsel takes its portion. A pot that needs clearing posts ClearPot once.
 -- - stand: the held food goes back to its spot as its holder stands; a drink stays in the hand (C3), and so does a
 --   carried tool (brief 37 answer 76).
@@ -119,7 +120,7 @@ export type FoodWorld = {
 	setLevel: (entry: Entry, level: string) -> (),
 	setSipAt: (char: Diner, t: number) -> (),
 	consume: (entry: Entry) -> (),
-	holdFood: (char: Diner, source: Entry) -> Entry?,
+	holdFood: (char: Diner, source: Entry, utensil: string?) -> Entry?, -- a Hand.UTENSIL; the chopsticks when nil
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
 	-- the bites (EatHeldModel's in the game): C3's BitesLeft, the held food trimmed to a scale of its full size, a held
 	-- dish's copy at a level
@@ -617,7 +618,7 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		if not spoonOff(s, d, pot) then
 			return false, d.Hand.REASON.Gone
 		end
-		local inHand = world.holdFood(char, pot)
+		local inHand = world.holdFood(char, pot, d.Hand.utensilFor(d.Hand.ITEM.Spoonful))
 		if inHand == nil then
 			return false, WHY.noHand
 		end

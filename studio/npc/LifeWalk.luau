@@ -92,6 +92,16 @@ local function alone(opts: any): any
 	return if opts and opts.party then { manners = opts.manners } else opts
 end
 
+-- a try's NpcWalk.walkTo opts: opts (or none) walking quiet, so go warns a failure once after its last try
+local function quiet(opts: any): { [string]: any }
+	local q: { [string]: any } = {}
+	if opts ~= nil then
+		q = table.clone(opts)
+	end
+	q.quiet = true
+	return q
+end
+
 -- walk r (a guest or a server) to goal, from the venue it is in (r.at) toward venue `to`, while keep() (when given)
 -- says so, along path (a route's floor points to goal, Vector3s: FoodBus.route's, or a run of followRoute's)
 -- instead of a planned one when given, as NpcWalk.walkTo's kept waypoints (records with a Position, the walker's own
@@ -100,8 +110,11 @@ end
 -- HouseRules.retryWait (BlockedTime, doubled each try) until StuckTime has passed: the navmesh may be rebuilding round
 -- a door or a car that moved. Its caller sets it onto its place once after that, where it does. A walker already there
 -- (standing within reach of goal, StandStep of its height) has arrived without a plan, as a plan from its goal can find
--- no path. One that found no path from a pocket narrower than the path agent (a chair's end against a rail) steps out
--- of it once (NpcWalk.roomNear, stepOff; counted as stepOuts) and plans again at once.
+-- no path. Each try's walk steps out of a pocket before its first plan (NpcWalk.walkTo); one that found no path on a
+-- re-plan from a pocket narrower than the path agent (a chair's end against a rail) steps out of it once a go
+-- (NpcWalk.stepOut) and plans again at once. Its tries walk quiet (walkTo's opts.quiet), and the walk-failure
+-- line is warned once, after the last try, only when it finally gave up Stuck or NoPath (NpcWalk.reportFail, with its
+-- retries and whether it stepped out): a walk a retry recovers warns nothing.
 -- opts: NpcWalk.walkTo's (manners, party); a party's handle is for its first try only, the tries after it walk alone.
 -- direct is NpcWalk.walkTo's: a straight walk where no path is found (a short way out of a narrow spot)
 local function go(
@@ -146,21 +159,24 @@ local function go(
 			table.insert(waypoints, { Position = goal })
 		end
 	end
-	local since, tries, out = os.clock(), 0, false
-	local ok, arrived, why
+	-- out: whether go has looked for a way out of a pocket; stepped: whether any try stepped out of one (go's or the
+	-- walk's own, its Fail record's)
+	local since, tries, out, stepped = os.clock(), 0, false, false
+	local ok, arrived, why, fail
 	while true do
-		ok, arrived, why = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, opts)
+		ok, arrived, why, fail = pcall(NpcWalk.walkTo, npc, goal, reach, nil, waypoints, keep, direct, quiet(opts))
 		tries += 1
+		if ok and fail ~= nil and fail.stepOut == true then
+			stepped = true
+		end
 		opts = alone(opts)
 		if not ok or arrived or why ~= N.Why.NoPath then
 			break
 		end
 		if not out and S.alive and npc.model.Parent and (not keep or keep()) then
 			out = true
-			local room = NpcWalk.roomNear(npc)
-			if room then
-				NpcWalk.count(N.Stat.StepOuts, npc.group)
-				NpcWalk.stepOff(npc, nil, room)
+			if NpcWalk.stepOut(npc) then
+				stepped = true
 				continue
 			end
 		end
@@ -176,6 +192,7 @@ local function go(
 		warn("Life: " .. tostring(r.name) .. " could not walk: " .. tostring(arrived))
 		return false, N.Why.Error
 	end
+	NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepped)
 	return arrived, why
 end
 

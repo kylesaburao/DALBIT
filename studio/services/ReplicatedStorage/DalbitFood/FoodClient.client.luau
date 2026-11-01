@@ -16,8 +16,8 @@
 -- SmokeTag, run by the Ambient motion script, which sets its Rate only as it switches it on) runs at SmokeRate x
 -- (1 + SmokeLift x Grill.smoke) and the table's sizzle fader (the AudioFader its SizzleRef ObjectValue names) at
 -- SizzleSeated x (1 + SizzleLift x Grill.sizzle); when its last piece goes both are put back (the fader at SizzleSeated
--- while anyone sits at the table, SizzleRest otherwise, as SeatResponse sets it). A grill with no emitter or fader is
--- skipped (warned once per table).
+-- while anyone sits at the table, SizzleRest otherwise, as SeatResponse sets it). A table with only one of the two runs
+-- that one (a table built without smoke still sizzles); one with neither is warned once.
 -- Clicks (Interact.click), only while the hand is off (the character's Hand.ATTR.HandOn unset: the hand client,
 -- HandClient, takes every click, tap and key at a table, 6b3) and photo mode is off (InputGate, Kit.PhotoMode.Attribute
 -- on the LocalPlayer: a drag to look around takes nothing): a mouse click or a tap on the world, within Reach. A click on
@@ -308,10 +308,10 @@ local function fixtureFrom(part: BasePart, model: Model): Fixture
 	local ref = model:FindFirstChild(SIZZLE_REF)
 	local value = if ref ~= nil and ref:IsA(ROBLOX.ObjectValue) then (ref :: ObjectValue).Value else nil
 	local fader = if value ~= nil and value:IsA(ROBLOX.Fader) then value :: AudioFader else nil
-	if #emitters == 0 or fader == nil then
+	if #emitters == 0 and fader == nil then
 		warnOnce(
 			model:GetFullName(),
-			model:GetFullName() .. " has no smoke emitter or no sizzle fader: that one is skipped"
+			model:GetFullName() .. " has no smoke emitter and no sizzle fader: no smoke or sizzle follows its pieces"
 		)
 	end
 	return { part = part, emitters = emitters, fader = fader, seats = seats, overridden = false }
