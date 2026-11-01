@@ -1,0 +1,1 @@
+`globalTypes.None.d.luau` is luau-lsp tag 1.70.1's `scripts/globalTypes.None.d.luau` (the Roblox type definitions); it pairs with luau-lsp 1.70.1, which the code-quality gate (`studio/gates/tests/code_quality_test.py`) runs with it.

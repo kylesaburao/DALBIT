@@ -8,8 +8,12 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      FindFirstChild, FindFirstChildOfClass and the CollectionService tag calls (GetTagged, HasTag,
                      AddTag, RemoveTag, GetInstanceAddedSignal, GetInstanceRemovedSignal) whose name argument is a
                      quoted string, and `.Name == "x"` / `~=` either way round; comments and string contents don't count;
-  - analyze:         luau-analyze's diagnostics (one per line of its plain formatter), or "too-complex" when it reports
-                     the file too complex to typecheck (its count is then partial and not ratcheted);
+  - analyze:         `luau-lsp analyze --formatter=plain` with the Roblox type definitions pinned at
+                     tools/luau/globalTypes.None.d.luau and a sourcemap that `rojo sourcemap default.project.json`
+                     writes once per run (to a temp file): the diagnostics on the file's own lines (luau-lsp also
+                     reports the modules the file requires; those lines and its [INFO]/[WARN] log lines don't count),
+                     or "too-complex" when it reports the file too complex to typecheck (its count is then partial and
+                     not ratcheted);
   - selene_errors, selene_warnings: selene's diagnostics with the repo's selene.toml (moonlight.yml, the Roblox
                      standard library with the rule's deprecated globals);
   - stylua_hunks:    the hunks StyLua's check mode would change with the repo's stylua.toml (hunks, not lines: one
@@ -39,6 +43,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -58,8 +63,18 @@ STYLUA_HUNKS = "stylua_hunks"
 COUNTS = (LITERALS, ANALYZE, SELENE_ERRORS, SELENE_WARNINGS, STYLUA_HUNKS)
 TOO_COMPLEX = "too-complex"
 
-ANALYZE_TOOL = "luau-analyze"
-ANALYZE_ARGS = ["--formatter=plain"]
+ANALYZE_TOOL = "luau-lsp"
+ANALYZE_ARGS = ["analyze", "--formatter=plain"]
+ANALYZE_DEFS = os.path.join(REPO, "tools", "luau", "globalTypes.None.d.luau")
+ANALYZE_DEFS_FLAG = "--defs="
+ANALYZE_SOURCEMAP_FLAG = "--sourcemap="
+# luau-lsp names a file mapped in the sourcemap by its absolute path then " [instance path]", and an unmapped one by
+# its path relative to the working directory then ":".
+ANALYZE_MAPPED_SUFFIX = " ["
+ANALYZE_UNMAPPED_SUFFIX = ":"
+SOURCEMAP_TOOL = "rojo"
+SOURCEMAP_PROJECT = "default.project.json"
+SOURCEMAP_SUFFIX = ".json"
 ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
 ANALYZE_WORKERS = os.cpu_count() or 1
 ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
@@ -75,7 +90,9 @@ STYLUA_CONFIG = "stylua.toml"
 TOOL_TIMEOUT_S = 600  # selene's and StyLua's one run over every file
 
 INSTALL = {
-    ANALYZE_TOOL: "install Luau's CLI (brew install luau), which provides luau-analyze",
+    ANALYZE_TOOL: "install luau-lsp 1.70.1 (the macOS zip from github.com/JohnnyMorganz/luau-lsp releases) to "
+                  "~/.local/bin/luau-lsp, on PATH; it pairs with tools/luau/globalTypes.None.d.luau",
+    SOURCEMAP_TOOL: "install Rojo (brew install rojo), which writes the sourcemap luau-lsp reads",
     SELENE_TOOL: "install selene (brew install selene)",
     STYLUA_TOOL: "install StyLua (brew install stylua)",
 }
@@ -255,21 +272,49 @@ def scope():
                   if p.endswith(SCOPE_EXT) and EXCLUDED_SEGMENT not in p.split("/")[:-1])
 
 
-def analyze_one(path):
+def own_lines(lines, path, absolute):
+    """The output lines about this file itself (path as passed, absolute its absolute path)."""
+    prefixes = (absolute + ANALYZE_MAPPED_SUFFIX, absolute + ANALYZE_UNMAPPED_SUFFIX, path + ANALYZE_UNMAPPED_SUFFIX)
+    return [line for line in lines if line.startswith(prefixes)]
+
+
+def analyze_count(lines, path, absolute):
+    """The file's analyze record from luau-lsp's output lines: its own diagnostics, or TOO_COMPLEX."""
+    own = own_lines(lines, path, absolute)
+    if any(ANALYZE_TOO_COMPLEX in line for line in own):
+        return TOO_COMPLEX
+    return sum(1 for line in own if ANALYZE_LINE.match(line))
+
+
+def analyze_one(path, sourcemap):
+    absolute = os.path.abspath(path)
+    cmd = [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap, absolute]
     try:
-        r = subprocess.run([ANALYZE_TOOL, *ANALYZE_ARGS, path], capture_output=True, text=True,
-                           timeout=ANALYZE_TIMEOUT_S)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=ANALYZE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return path, None
-    lines = (r.stdout + r.stderr).splitlines()
-    if any(ANALYZE_TOO_COMPLEX in line for line in lines):
-        return path, TOO_COMPLEX
-    return path, sum(1 for line in lines if ANALYZE_LINE.match(line))
+    return path, analyze_count((r.stdout + r.stderr).splitlines(), path, absolute)
+
+
+def write_sourcemap(target):
+    """Writes Rojo's sourcemap of the project to target; exits the run with a FAIL line if Rojo fails."""
+    r = subprocess.run([SOURCEMAP_TOOL, "sourcemap", SOURCEMAP_PROJECT, "-o", target], capture_output=True,
+                       text=True, timeout=TOOL_TIMEOUT_S)
+    if r.returncode != 0:
+        print(f"FAIL sourcemap: {SOURCEMAP_TOOL} sourcemap {SOURCEMAP_PROJECT} exited {r.returncode}: "
+              f"{(r.stderr or r.stdout).strip()}")
+        sys.exit(1)
 
 
 def analyze(paths):
-    with concurrent.futures.ThreadPoolExecutor(max_workers=ANALYZE_WORKERS) as pool:
-        return dict(pool.map(analyze_one, paths))
+    fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
+    os.close(fd)
+    try:
+        write_sourcemap(sourcemap)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=ANALYZE_WORKERS) as pool:
+            return dict(pool.map(lambda p: analyze_one(p, sourcemap), paths))
+    finally:
+        os.remove(sourcemap)
 
 
 def selene(paths):
@@ -398,7 +443,7 @@ def write_baseline(records):
 
 
 def missing_tools():
-    return [f"FAIL tool {tool} not found: {INSTALL[tool]}" for tool in (ANALYZE_TOOL, SELENE_TOOL, STYLUA_TOOL)
+    return [f"FAIL tool {tool} not found: {INSTALL[tool]}" for tool in (ANALYZE_TOOL, SOURCEMAP_TOOL, SELENE_TOOL, STYLUA_TOOL)
             if shutil.which(tool) is None]
 
 
@@ -528,6 +573,19 @@ SELF_TEST_COUNTS = [
     ('if "A" == x.Name:lower() then end', 0),
     ('local v = (y :: any):GetAttribute("A") -- and a comment x:GetAttribute("B")', 1),
 ]
+SELF_TEST_ANALYZE_PATH = "studio/a/M.luau"
+SELF_TEST_ANALYZE_ABS = "/repo/studio/a/M.luau"
+SELF_TEST_ANALYZE = [
+    (["/repo/studio/a/M.luau [game/S/M]:3:1-4: (W0) TypeError: x"], 1),
+    (["studio/a/M.luau:3:1-4: (W0) LocalShadow: x"], 1),
+    (["/repo/studio/a/M.luau:3:1: (E0) SyntaxError: x"], 1),
+    (["/repo/studio/a/Other.luau [game/S/Other]:3:1-4: (W0) TypeError: x"], 0),
+    (["studio/a/M.luau.bak:3:1: (W0) x", "studio/a/MM.luau:3:1: (W0) x"], 0),
+    (["[INFO] Loading definitions file: @roblox", "[WARN] client does not allow", "  {any} | {|  |}"], 0),
+    (["/repo/studio/a/Other.luau:1:1: (E0) CodeTooComplex: Code is too complex to typecheck!"], 0),
+    (["/repo/studio/a/M.luau [game/S/M]:1:1: (E0) CodeTooComplex: Code is too complex to typecheck!"], TOO_COMPLEX),
+    (["/repo/studio/a/M.luau: code is too complex to typecheck"], TOO_COMPLEX),
+]
 SELF_TEST_STRICT = [
     (b"--!strict\nlocal x = 1\n", True),
     (b"--!strict\r\nlocal x = 1\n", True),
@@ -550,7 +608,12 @@ def self_test():
         ok = got == want
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} strict {want} {raw!r}")
-    total = len(SELF_TEST_COUNTS) + len(SELF_TEST_STRICT)
+    for lines, want in SELF_TEST_ANALYZE:
+        got = analyze_count(lines, SELF_TEST_ANALYZE_PATH, SELF_TEST_ANALYZE_ABS)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} analyze {want} {lines!r}" + ("" if ok else f" (counted {got})"))
+    total = len(SELF_TEST_COUNTS) + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
     print(f"{total - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
