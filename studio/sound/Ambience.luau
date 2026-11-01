@@ -12,20 +12,43 @@
 --   One-shots (DECISIONS 5d-17): per oneShot zone with `every` (the lift ding, the kitchen bustle), one of its sounds
 --     at random, every min..max seconds at random, played from its start (a sound still playing restarts).
 --   Nothing sounds when someone sits (DECISIONS 5d-20).
+--   Ambience.walla(zone, level) is the owner's API for the house's seated count (studio/npc's Life): it sets the
+--     zone's WallaLevel to level clamped to 0..1 (WallaRules.level). It never yields. A zone Kit.Sound.Walla doesn't
+--     name, or one whose Sound_<zone> isn't built, is skipped with a warning once per zone.
 --   A WallaLevel that isn't a number, a missing SkySync and a one-shot sound its zone's model lacks each warn once
 --   (per zone, or once for SkySync), naming what was skipped.
 --   Footsteps (DECISIONS 5d-9): Kit.Sound.Footsteps published for the clients (Footsteps, the client script) as
 --     ReplicatedStorage.SoundSync.Footsteps, a Configuration: Interval, Probe, NpcTag and Npc<Name> per Npc value
 --     (Mode by name); its child Materials, an attribute per material name holding its group's name; its child Groups,
 --     a Configuration per group with Volume and Speed.
+--   Ambience.start()              -- the ambience's loops and the footsteps' config; the Script beside it calls it
+--   Ambience.walla(zone, level)   -- a walla zone's level, 0..1 (Kit.Sound.Walla.zones' keys); for studio/npc
+-- Names: the Building's tree from PlaceNames (Root, Building, SoundPrefix) and BuildNames.Sound (Folder, FaderSuffix).
 -- ModuleScript at ServerScriptService.DalbitSound.Ambience; the Script beside it calls start() after the playlists'.
 -- Mirror of studio/sound/Ambience.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
+-- the modules' types from their static paths; the runtime requires below wait for them by name
+type KitT = typeof(require(ServerStorage.DalbitBuild.Kit))
+type PlaceNamesT = typeof(require(ServerStorage.DalbitBuild.PlaceNames))
+type BuildNamesT = typeof(require(ServerStorage.DalbitBuild.BuildNames))
+
+-- the names this module needs before it has the names tables: the kit's folder and PlaceNames in it (PlaceNames.Build
+-- owns the first)
+local BOOT = table.freeze({
+	Build = "DalbitBuild",
+	PlaceNames = "PlaceNames",
+	BuildNames = "BuildNames",
+})
+
+local build = ServerStorage:WaitForChild(BOOT.Build)
+local P = require(build:WaitForChild(BOOT.PlaceNames)) :: PlaceNamesT
+local B = require(build:WaitForChild(BOOT.BuildNames)) :: BuildNamesT
+local Kit = require(build:WaitForChild(P.Kit)) :: KitT
 local N = require(ReplicatedStorage.DalbitSound.SoundNames)
+local WallaRules = require("./WallaRules")
 local S = Kit.Sound
 
 local Ambience = {}
@@ -44,18 +67,18 @@ local function walla(sound: Instance)
 	local W = S.Walla
 	local info = TweenInfo.new(W.ease, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	for zone, key in W.zones do
-		local model = sound:WaitForChild("Sound_" .. zone)
-		local fader = model:WaitForChild(key .. "Fader")
+		local model = sound:WaitForChild(P.SoundPrefix .. zone)
+		local fader = model:WaitForChild(key .. B.Sound.FaderSuffix)
 		local function apply()
 			local set = model:GetAttribute(W.attribute)
-			if set ~= nil and type(set) ~= "number" then
+			if not WallaRules.isLevel(set) then
 				warnOnce(
 					"walla " .. zone,
 					model:GetFullName() .. "'s " .. W.attribute .. " is not a number; its murmur stays at the floor"
 				)
 			end
-			local level = if type(set) == "number" then math.clamp(set, 0, 1) else 0
-			TweenService:Create(fader, info, { Volume = W.floor + level * (W.full - W.floor) }):Play()
+			local volume = WallaRules.volume(WallaRules.level(set), W.floor, W.full)
+			TweenService:Create(fader, info, { Volume = volume }):Play()
 		end
 		-- the server's lifetime: the zone's model is built once and never replaced while the place runs
 		model:GetAttributeChangedSignal(W.attribute):Connect(apply)
@@ -70,10 +93,13 @@ local function rain(sound: Instance)
 	local faders: { AudioFader } = {}
 	local winds: { Wind } = {}
 	for zone, key in R.faders do
-		table.insert(faders, sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader") :: AudioFader)
+		table.insert(
+			faders,
+			sound:WaitForChild(P.SoundPrefix .. zone):WaitForChild(key .. B.Sound.FaderSuffix) :: AudioFader
+		)
 	end
 	for zone, key in R.wind do
-		local fader = sound:WaitForChild("Sound_" .. zone):WaitForChild(key .. "Fader") :: AudioFader
+		local fader = sound:WaitForChild(P.SoundPrefix .. zone):WaitForChild(key .. B.Sound.FaderSuffix) :: AudioFader
 		table.insert(winds, { fader = fader, dry = fader.Volume })
 	end
 	local rainLevel = require(ReplicatedStorage:WaitForChild("DalbitSky"):WaitForChild("RainLevel"))
@@ -97,7 +123,7 @@ end
 local function oneShots(sound: Instance)
 	for name, zone in S.Zones do
 		if zone.oneShot and zone.every ~= nil then
-			local model = sound:WaitForChild("Sound_" .. name)
+			local model = sound:WaitForChild(P.SoundPrefix .. name)
 			task.spawn(function()
 				-- a random wait of every[1]..every[2] seconds between plays: a timer, with no event to follow
 				while true do
@@ -157,10 +183,37 @@ end
 
 function Ambience.start()
 	footsteps()
-	local sound = workspace:WaitForChild("Dalbit"):WaitForChild("Building"):WaitForChild("Sound")
+	local sound = workspace:WaitForChild(P.Root):WaitForChild(P.Building):WaitForChild(B.Sound.Folder)
 	task.spawn(walla, sound)
 	task.spawn(rain, sound)
 	task.spawn(oneShots, sound)
+end
+
+-- the zone's built model (Building.Sound.Sound_<zone>), found without yielding; nil while any of its tree is missing
+local function wallaModel(zone: string): Instance?
+	local root = workspace:FindFirstChild(P.Root)
+	local building = if root ~= nil then root:FindFirstChild(P.Building) else nil
+	local sound = if building ~= nil then building:FindFirstChild(B.Sound.Folder) else nil
+	return if sound ~= nil then sound:FindFirstChild(P.SoundPrefix .. zone) else nil
+end
+
+function Ambience.walla(zone: string, level: number)
+	local W = S.Walla
+	if not WallaRules.isZone(W.zones, zone) then
+		warnOnce("walla zone " .. zone, "no walla zone " .. zone .. " in Kit.Sound.Walla; its level is skipped")
+		return
+	end
+	local model = wallaModel(zone)
+	if model == nil then
+		warnOnce(
+			"walla model " .. zone,
+			"no "
+				.. table.concat({ P.Root, P.Building, B.Sound.Folder, P.SoundPrefix .. zone }, ".")
+				.. "; its walla level is skipped"
+		)
+		return
+	end
+	model:SetAttribute(W.attribute, WallaRules.level(level))
 end
 
 return Ambience
