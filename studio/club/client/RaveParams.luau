@@ -10,7 +10,8 @@ local N = require("./RaveNames")
 
 local RaveParams = {}
 
--- a record of published values by name (a level's, the cones', the cones' level's)
+-- a record of published values by name (a level's, the cones', the cones' level's): any, as they are attributes, each
+-- its own kind (numbers, strings, colours, and the lists and sets made from them)
 export type Values = { [string]: any }
 -- the rave's values: the shared ones by name, plus levels (Rave and Event, each its values with looks, a list, and
 -- fixtures, a set), clubAccents, clubFixtures, hard (sets and lists from the shared lists) and cones (the cones' shared

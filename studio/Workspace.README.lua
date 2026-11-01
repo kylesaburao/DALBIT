@@ -1444,9 +1444,37 @@ Rain              Occasional showers at night (DECISIONS 5d-15, 5d-18;
                   greys and dims (Rain.Shift, Rain.Scale) under a
                   client-made Terrain.Clouds overcast (Rain.Overcast),
                   fading in and out with the rain; the lower floor and
-                  the club are untouched. The drops and streaks are in
-                  section 13, the rain's sounds in section 14.
-Staff cues        The place's owner and the members of group 802018614
+                  the club are untouched. Below the cloud deck the
+                  street's sky greys and dims with it (Outdoors, by the
+                  camera's height; WeatherConfig.Street). The drops and
+                  streaks are in section 13, the rain's sounds in
+                  section 14.
+Storm             (brief 34; ReplicatedStorage.DalbitSky.WeatherConfig and
+                  StormPlan, pure; ServerScriptService.DalbitSky.SkyStorm.)
+                  A share of the automatic showers are thunderstorms
+                  (Storm.chance), picked from the shared clock's start and
+                  the cycle's count (StormPlan.isStorm), so every player
+                  gets the same storm; staff call one with the STORM rain
+                  cue (section 15). SkySync's Storm is true once a storm
+                  shower has started and stays while it fades out: the
+                  rain carriers emit Storm.rainScale times their rate and
+                  the overcast thickens (Storm.cover). The server plans
+                  the flashes from the same clock a few seconds ahead and,
+                  at each, writes FlashStrength (the plan's strength times
+                  the rain's level) and then FlashAt in one frame; none
+                  while the level is under Storm.minLevel. On each client
+                  SkyCycle flashes the sky from FlashAt (StormPlan.envelope:
+                  a rise, a fall and a restrike; WeatherConfig.Flash's look
+                  and exposure); with the player's REDUCE MOTION on the
+                  flash is scaled down by Flash.calmScale. The bolts are in
+                  section 13, the thunder in section 14.
+Misty dawn        (brief 34; WeatherConfig.Mist, DawnMist, pure.) While it
+                  rains in a dark night the server sets SkySync's MistNight
+                  to the night count; while MistNight is the count shown
+                  (DawnMist.armed), the dawn rises into fog round the tower,
+                  full at sunrise and cleared by mid-morning (Mist's keys
+                  and shares), on the main floor and outside.
+Staff cues       The place's owner and the members of group 802018614
                   set the hour and the rain from the sky panel or by chat
                   command (section 15); the server checks every request.
                   A time cue (Kit.Atmosphere.Jumps) eases to that key
@@ -1458,7 +1486,9 @@ Event nights      Every third night the sky passes into (nights 3, 6,
                   the count; Kit.Atmosphere.EventNights) is an event night,
                   from dusk (the Blue key, ClockTime 18.45) to dawn (the
                   Dawn key, 5.55): Kit.Atmosphere.Night, the rain's night
-                  too. See section 15 (DECISIONS 5q-en).
+                  too. See section 15 (DECISIONS 5q-en). Each event night
+                  has a drone light show whose middle is the night's
+                  middle (section 13).
 
 
 10. GREENERY
@@ -1675,8 +1705,9 @@ ECLIPSE           The one exception to slow and small, inside the club
                   frame time and drifts toward
                   workspace:GetServerTimeNow(), so every player sees about
                   the same show. The rig's Cue attribute (Music, Scan,
-                  Strobe, Hold, Off) is phase 6's hook for DJ and staff
-                  control. Parts are anchored and move by CFrame from the
+                  Strobe, Hold, Off) is the hook for DJ and staff control;
+                  the staff's LIGHTS cues set it on each client (ECLIPSE
+                  LIGHTS). Parts are anchored and move by CFrame from the
                   rest pose the server keeps, so nothing replicates and the
                   snapshot stays stable.
 ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
@@ -1927,6 +1958,65 @@ ECLIPSE rave      The rig's show has four levels (brief 18 items 21, 29, 30
                   drop, dark on the gap beat and full on the drop), never
                   under the level's DjFloor, in the accent only DjAccentBeats
                   from a drop; at Normal it stays as built.
+ECLIPSE blasts    CO2 jets and confetti, particles on each client only
+                  (b4 features item 2; ClubBlasts and ClubBlastsWire,
+                  RunContext Client, in ReplicatedStorage.DalbitClub;
+                  values ClubBlastsConfig). On every peak drop of the club
+                  set's cue map (ClubPeaks, the same once-on-its-time and
+                  skip-on-a-seek rule as ClubRig's cues, against the set's
+                  TimePosition), every night, Co2.Nozzles jets blast
+                  straight up for Co2.Seconds from invisible anchored parts
+                  on the lower floor just in front of the DJ console's pit
+                  face (Plan.DJ_CLUB's west face), in the club's LED white
+                  with the haze's texture. On an event night's peak drop
+                  (SkySync's Event) confetti also falls for
+                  Confetti.Seconds from just under the rig over the pit
+                  (Plan.DANCE less Confetti.Inset each side): tumbling
+                  squares in the LED white and in ClubRig's wash colour
+                  (violet, or red on a red peak; ClubLife's WashColor,
+                  followed as it changes), each piece vanishing before it
+                  reaches the pit floor, so nothing settles. The staff's
+                  CONFETTI cue fires the same fall on demand
+                  (ClubBlasts.confetti()). A track with no cue map has no
+                  blasts. With the player's reduce motion on every rate
+                  and the jets' speed run at ReduceShare; nothing flashes
+                  or emits light. Offline test:
+                  studio/club/tests/blasts.luau.
+ECLIPSE LIGHTS    The staff's LIGHTS cues (b4 features design item 1),
+                  on the STAFF panel's LIGHTS row (the sky panel's), which
+                  calls ServerScriptService.DalbitClub.ClubLights.request
+                  with a kind (ClubLightsNames.KINDS, in the row's order):
+                  BLACKOUT DROP, STROBE BURST, LASER SWEEP, FOG BLAST, AUTO,
+                  CONFETTI. They work on event nights too. ClubLights
+                  publishes the cue on ReplicatedStorage.ClubLife as
+                  LightsKind, LightsAt and LightsUntil (server time; Until
+                  is At plus ClubLightsConfig.Span); a new cue replaces the
+                  one running and AUTO clears it. CONFETTI has its own
+                  channel, LightsConfettiAt (server time), and leaves the
+                  running cue alone. A kind that isn't one is
+                  refused (false, no warning). On each client ClubLightsRig
+                  (ReplicatedStorage.DalbitClub, RunContext Client) shows it
+                  through ClubLightsRules, and is the only runtime writer of
+                  the rig's Cue: BLACKOUT DROP sets Off until the next
+                  mapped drop's lead (CueLead and DropMargin 0.15 s before
+                  it), then Music, so ClubRig's drop fires everything at
+                  once; with no drop ahead (or no cue map) it gives up after
+                  32 s. STROBE BURST sets Strobe for 4 s (ClubRig keeps the
+                  3-a-second cap; with reduce motion the strobes glow steady
+                  as under any Strobe). LASER SWEEP sets the local player's
+                  ClubLightsSweep for 8 bars at the track's tempo (15 s with
+                  none): RaveRig runs at Rave at least and every laser group
+                  lights and sweeps in unison (one swing, tilt and period,
+                  each group in its place); with reduce motion RaveRig stays
+                  at Normal. FOG BLAST blows each haze machine's nozzle
+                  emitter at FogRate 30 a second, FogSpeed 4 studs a second,
+                  for 6 s, then its own rate again. CONFETTI fires the
+                  confetti burst once per new LightsConfettiAt (within
+                  ConfettiWindow, 1 s) through ClubLightsRig's burst hook,
+                  ClubBlasts.confetti (before ClubBlastsWire starts the
+                  blasts it warns once and skips). When a cue ends the rig's
+                  Cue goes back to Music; a rig streaming back in takes the
+                  running cue again on the next frame.
 City lights       CityLights (ReplicatedStorage.DalbitSky, RunContext
 (phase 5d)        Client; DECISIONS 5d-5, 5d-24) wakes the skyline's lit
                   floors (section 16) by the ClockTime SkyCycle shows, so
@@ -1975,7 +2065,64 @@ Rain              Weather, while it rains (section 9), on each client:
 Sky carriers      The deck's banks and the rain's emitters are made on
                   each client from frames the server derives from Plan
                   and publishes on SkySync, so the Building's and the
-                  context's snapshots never change.
+                  context's snapshots never change. RainParts
+                  (ReplicatedStorage.DalbitSky) makes the carriers for the
+                  deck, the facade rain and the street rain alike.
+Lightning         Lightning (ReplicatedStorage.DalbitSky, RunContext Client;
+(brief 34)        WeatherConfig.Storm.Bolt): at each change of SkySync's
+                  FlashAt (section 9) the flash's bolt (StormPlan.bolt from
+                  FlashAt, the same on every client) shows inside the cloud
+                  deck below the junction, a main stroke and a branch from
+                  a pool of Neon parts under the camera, lit in two strokes
+                  with a dark flicker between; with the player's REDUCE
+                  MOTION on it holds lit without the flicker.
+Street rain       StreetRain (ReplicatedStorage.DalbitSky, RunContext
+(brief 34)        Client; WeatherConfig.Street): while it rains (RainLevel)
+                  and the camera is below the cloud deck (Outdoors.street
+                  on SkySync's WeatherWorld StreetTop), streaks fall round
+                  the camera to the ground and small splashes rise from it,
+                  two carriers under the camera, their rates scaled by the
+                  level, the street's share and, in a storm,
+                  Storm.rainScale. The walkers' umbrellas are section 23.
+Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
+(brief 34)        (pure), Drones (RunContext Client) and ServerScriptService
+                  .DalbitSky.SkyDrones: two mirrored swarms of neon spheres
+                  (no lights) over the city, the south one seen from the
+                  portal's south end and the Sky Garden, the north one from
+                  the portal's north end (DroneConfig.Swarms). A show rises
+                  as scattered stars, forms the full moon, the 달빛 DALBIT
+                  wordmark, a grill table with rising wisps and a heart,
+                  then scatters into stars and sinks away
+                  (DroneConfig.Sequence): LED white, warm gold in the moon
+                  and the embers, fading in as it rises and out as it
+                  sinks. A show is SkySync's DronesStart and DronesEnd
+                  (server times, DronesEnd written first; live between
+                  them, DroneShow.live), one at a time: the server starts
+                  one so its middle is each event night's middle
+                  (DroneShow.slot and due), and staff start one from the
+                  DRONES chip or /drones (section 15). Each client makes
+                  the parts once, anchored and non-colliding, in a folder
+                  that stands in the Workspace only while a show is live,
+                  and moves them all with one BulkMoveTo a frame from
+                  DronesStart, so every player sees the same show; nothing
+                  runs between shows.
+City screens      CityScreens (ReplicatedStorage.DalbitSky, RunContext
+(brief 34)        Client; ScreenConfig and ScreenContent, pure): the LED
+                  screens on the city's towers are the context build's
+                  parts tagged CityScreen (BuildNames.CityScreens: FarSouth,
+                  FarNorth and LotusStar). As one streams in it gets a
+                  self-lit SurfaceGui in the house look (Kit.Display's
+                  black glass, a margin and padding, HudText), destroyed as
+                  it streams out. The landscape screens show one row; the
+                  Lotus Star's portrait screen shows one short word, its
+                  letters stacked one a line like a Korean vertical sign.
+                  Every screen shows the same slot at once on the server's
+                  clock (ScreenConfig.Rotation): the time and the weather,
+                  the countdown to the next event night, the drone show
+                  while one is live, and ads for invented 2100 brands
+                  (Hanulgo air taxis, Guksu 9 robot noodles, the Gureum
+                  tea house) and Moonlight itself (ScreenConfig.Ads). It
+                  redraws only while a screen is streamed in.
 
 
 14. SOUND
@@ -2567,6 +2714,29 @@ does not build them, so the Building snapshot is unchanged.
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
         hears the Drop signal. DECISIONS 16-1 to 16-17.
+  Glowstick throw   (b4 features item 6, club only) ClubThrow
+        (ServerScriptService.DalbitClub; values ClubThrowConfig, pure
+        rules ClubThrowRules, names ReplicatedStorage.DalbitClub's
+        ClubThrowNames; offline tests studio/club/tests/clubthrow.luau)
+        owns the thrown sticks. A player with GLOWSTICKS on in the club
+        (the club box less its vestibule) presses THROW in the DANCE
+        panel; the client sends the camera's look through the Sticks
+        remote (Kit.Emotes.RemoteSticks, the player system's, which checks
+        the verb, the aim and the player) to ClubThrow.throw, which refuses
+        outside the club or within Gap of that player's last throw.
+        The OverarmThrow animation plays on the thrower's Animator and the
+        stick leaves the right hand at its Release marker (ReleaseTime
+        without one); while AnimId is 0 (not uploaded) it leaves at once.
+        The stick is a ClubStick (the held sticks' Neon stick and light),
+        loose and collidable, server-owned, launched along the aim with an
+        upward Arc; it lands, lies loose (kickable, no pickup), glows Glow,
+        then fades over FadeTime and is gone. At most MaxOnFloor
+        glow at once, the oldest fading first. They lie in
+        Workspace.ClubFloorSticks (ClubThrowNames.Inst.Floor), whose
+        ThrowGap attribute the DANCE panel's cooldown reads, and StickColor
+        gives them the wash like every stick. On a peak drop NpcThrows of the
+        pit's dancers holding sticks throw one each toward the pit's centre,
+        within NpcSpread either way (ClubLifeDancer.throwOnDrop).
   Player dancing   DanceHud (brief 18 item 34: every dance lives there)
         plays the picked dance on the player's own character (it
         replicates); walking and jumping keep it playing. Every chip
@@ -2584,7 +2754,9 @@ does not build them, so the Building snapshot is unchanged.
         Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
         on HARD (section 30's "Shop dances and emotes"); under them,
         whatever the tab, RANDOM (random dances, changing as
-        often as the NPCs do), the GLOWSTICKS toggle and the speed slider
+        often as the NPCs do), the GLOWSTICKS toggle, in ECLIPSE with
+        GLOWSTICKS on a THROW pill under them (the glowstick throw, dimmed
+        for the throw gap after a press) and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
         Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
@@ -3124,7 +3296,10 @@ word in LED in the label font, flush chips with thin rings) and the dance
 HUD's spacing, in three columns (DECISIONS 5d-31): the heading STAFF alone, then
 one list: TIME, the jumps (Kit.Atmosphere.Panel.Keys) as SUNRISE NOON
 GOLDEN over SUNSET BLUE NIGHT, then CYCLE across the full row; RAIN, ON OFF
-AUTO in one row; the staff tools (below); TELEPORT, a chip per lift floor lowest first, three to a
+AUTO STORM in one row (STORM, WeatherConfig.Storm.cue, is a thunderstorm
+from now with no end, as ON is rain; section 9); DRONES, START across the
+row, lit while a drone light show is live, its heading then LIVE; the staff
+tools (below); TELEPORT, a chip per lift floor lowest first, three to a
 row: G STREET 150 LOWER 151 MOONLIGHT over 181 SKY GARDEN (Panel.Teleports
 and TeleportLabels, from Kit.Lifts.Floors' keys and English names, as the
 lift HUD shows each floor). The panel is
@@ -3138,10 +3313,12 @@ shows the held time's name, or Cycle; the chips of the cues in force are
 lit (the ring and label full LED), read from SkySync's Cue and RainCue; the
 disc's ring lights while the panel is open. A tap fires
 ReplicatedStorage.SkySync.Request with ("Cue", a time), ("RainCue", a rain
-cue) or ("Teleport", a floor key); the server drops any request that isn't
+cue), ("Drones", On) (a show from now; nothing while one is live; section
+13) or ("Teleport", a floor key); the server drops any request that isn't
 a known cue or floor, comes within 0.5 s of the same player's last, or
-isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off
-or auto) and /tp (g, 150, 151 or 181, any case) are the backup for the
+isn't from staff. The chat commands /sky (a time or cycle), /rain (on, off,
+auto or storm), /drones (DroneConfig.Commands) and /tp (g, 150, 151 or
+181, any case) are the backup for the
 same people, through the same check (server-side TextChatCommands).
 A teleport lands on that floor's lift lobby floor, FrontStep (3.5) in from
 the west bank's doors at the lobby's middle, before its middle door, facing
@@ -3152,7 +3329,7 @@ player's screen to black (Panel.TeleportFadeOut, 0.5 s; a black sheet in
 the ScreenGui TeleportFade, above the panel), streams the spot in, moves
 the character by PivotTo and fades back in (TeleportFadeIn, 0.5 s).
 Staff tools (phase 5q, DECISIONS 5q-b3-1 to 5q-b3-4; VISIT phase 6b2):
-five more sections in the panel's list, between RAIN and TELEPORT, every
+more sections in the panel's list, between DRONES and TELEPORT, every
 word English. MUSIC
 HALL, MUSIC HWA and MUSIC ECLIPSE: SKIP and PAUSE (RESUME, lit, while
 paused), then a chip per track of the zone's list in force, by its short
@@ -3191,10 +3368,17 @@ VISIT (phase 6b2, decision 70), between BANNER and TELEPORT: RANDOM,
 UNBROKEN, SEOAH, ODA RYU, GLITCH, LENA, HEXA, MARA, three to a row
 (Kit.Celeb.StaffChips, published as the Panel's VisitKeys and
 VisitLabels). A chip starts that act's visit (RANDOM draws one not in),
-up to two celebrity parties in at once; an act's chip is lit while it
-is in or on its way (ReplicatedStorage.DalbitCeleb.State's Visiting),
-and pressing a lit chip sends it home. The server hands the key to the
-celebrity runtime (ServerScriptService.DalbitCeleb.Celeb.visit).
+up to Kit.Celeb.Overlap celebrity parties in at once; an act's chip is
+lit while it is in or on its way (ReplicatedStorage.DalbitCeleb.State's
+Visiting), and pressing a lit chip sends it home. A chip whose visit waits
+for a table (State's WaitingTable; RANDOM's for a VIP's) is half lit, its
+ring lit and its label at rest (the pure ReplicatedStorage.DalbitSky
+.VisitRow). The server hands the key to the celebrity runtime
+(ServerScriptService.DalbitCeleb.Celeb.visit) and answers the asking
+player with ("VisitAnswer", text) (StaffRules.visitAnswer): "" for a press
+it took, else the refusal's Kit.Celeb.ReasonText, which stands on one line
+under the VISIT heading in the Disabled role until the next VISIT press or
+the next change of the visits' state.
 Event nights (DECISIONS 5q-en): nights follow the sky. The server counts
 a night each time the sky goes from day to night (the Blue key): the cycle
 running into it, a staff jump into it, or a hold's release into it. A hold
@@ -4830,6 +5014,27 @@ Walkers         32 R15 pedestrians on 8 routes from 6a's system and their
                 bodies only from blue hour to dawn (NightCount's
                 night, on SkySync's clock); at dawn one keeps its body till it
                 streams out of view.
+Street life     (brief 34; ServerScriptService.DalbitStreets: StreetLifeConfig,
+                StreetActs and StreetRain pure; StreetProps, StreetUmbrellas
+                and StreetPerformers.) In rain (the sky's RainLevel at or
+                over StreetLifeConfig.Rain.WetFrom) an even share of the
+                walkers (Rain.Share) open a part-built umbrella and walk
+                with it, and the rest hurry with a hand over the head
+                (Rain.Hurry); the umbrellas go when it stops. The rain
+                itself is section 13. A busker with an acoustic guitar
+                stands at plan (17, -47) on the moon pool's north stone
+                strip, between two street trees, facing the moon ring; it
+                has a body only from dusk to late night, strums while its
+                root part's attribute Playing is true, and that part
+                carries the tag DalbitBusker (StreetNames), which the
+                guitar's sound finds (section 14); passing walkers
+                sometimes stop to watch. A vendor stands behind the counter
+                of market stall 4 (HOTTEOK) with a spatula and food on the
+                griddle; while a player is near it now and then flips a
+                piece with a sizzle and calls out a line as a chat bubble
+                (StreetLifeConfig.Vendor). An animation not uploaded
+                (id 0) leaves the plain walk or stand, the props still
+                shown.
 Furniture       StreetKit (studio/context/StreetKit.luau) builds every
                 street piece; the plan places them: 361 slim bronze street
                 lamps with a flush hidden-light head and 21 seokdeung
