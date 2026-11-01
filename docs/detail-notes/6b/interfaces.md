@@ -520,6 +520,8 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   diner's held glass and a glass entry (`pourBegin`), a grill strip (`cut`).
 - Occupancy is counted, not stored: an entry standing on a spot carries `Spots.ATTR.Spot = spotId`; a spot is full
   when `Spots.count(entries, spotId) >= Capacity`. Full spots stop glowing.
+- Server lookups for the NPC routine (TableItems, so nobody walks the folders): `TableItems.spotsOf(key) ->
+  { [spotId]: Spots.Spot }` and `TableItems.seatSpot(seat, kind) -> spotId?` (a diner's Plate, Drink and Rest).
 - Pure: `Spots.accepts(kind, itemKind) -> boolean`, `Spots.room(spot, entries) -> number`,
   `Spots.landing(spot, at: Vector3?) -> CFrame` (a point spot lands at its Pivot, an area spot at `at` clamped into
   Size), `Spots.nearest(spots, at, itemKind) -> spotId?` (the ghost's spot; ties to the nearest Pivot).
@@ -583,14 +585,17 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 ### C6 Job kinds (b1's Service; posted by the food server)
 - New kinds, `Service.KIND.*` with `Kit.Npc.JobRoles`, `ActTime` and `Priority` entries (b1): `WipeSpill`,
   `SwapGrate`, `ReplaceWater`, `EmptyScrap`, `ClearPot`, `ClearOpenTable`. Item 42's tray is the existing `Carry`,
-  made visible, with a payload kind (`Order`, `Refill`, `Water`, `Grate`): no item reaches a table except by a Carry.
+  made visible, with a payload kind (`Order`, `Refill`): no item reaches a table except carried. SwapGrate and
+  ReplaceWater are each one self-contained job whose taker carries the clean grate or the full bottle itself (b1).
 - Post: `FoodBus.postJob(kind, key, spotId?, opts?) -> id?` (nil: nobody covers that area; the food side warns); one
   open job per (kind, key, spotId), and a repost replaces it. End: `FoodBus.JobDone` fires `{ kind, key, spot, id }`
   when the taker finishes; the food side then acts (below). Each kind's trigger, place and end:
   - WipeSpill: a spill entry laid (B); at the spill's spot; the entry removed.
-  - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; `Grill.swapGrate`, and the grate look cleans. The
-    server brings the clean grate by a Carry (payload Grate) first.
-  - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; a full one by Carry (payload Water).
+  - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; the taker fetches a clean grate at the pickup (held
+    visibly), swaps it and walks back with the dirty one. JobDone fires after the swap; the food side calls
+    `Grill.swapGrate` and the grate look cleans.
+  - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; the taker brings a full bottle (held
+    visibly), sets it on the spot and takes the empty back. JobDone fires once it's set down; the food side resets Fill.
   - EmptyScrap: the scrap dish full, or at a visit with any scrap; at the Scrap spot; its entries removed.
   - ClearPot: `Stew.state` is Scorched; at the Bowl spot; the pot entry removed (reorderable).
   - ClearOpenTable: an Open table with food and nobody within reach for `Kit.Food.Open.ClearAfter` s; the whole
