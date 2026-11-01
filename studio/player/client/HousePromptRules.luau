@@ -42,6 +42,10 @@
 --                                    both sides times `scale`, rounded up to whole px
 --   HousePromptRules.settled(w, h) -> boolean: whether a measured size is laid out (both sides above 0); a 0 read
 --                                    (a new billboard before its first layout) is not
+--   HousePromptRules.endsHold(same, heldMouse, endedMouse) -> boolean: whether an input ending anywhere on the screen
+--                                    ends the pill's hold: the very input that began it (`same`, a touch), or the
+--                                    primary mouse button when the hold began with it (both `heldMouse` and
+--                                    `endedMouse`), as HudInputs' drag ends
 -- Types: Input, Parent, Reason, Parts ({ capW, capH, actionW, actionH, subW?, subH?, gap, padRight, unit, scale }).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.HousePromptRules. Mirror of studio/player/client/HousePromptRules.luau
 -- in the project folder.
@@ -164,6 +168,10 @@ end
 
 function HousePromptRules.settled(w: number, h: number): boolean
 	return w > 0 and h > 0
+end
+
+function HousePromptRules.endsHold(same: boolean, heldMouse: boolean, endedMouse: boolean): boolean
+	return same or (heldMouse and endedMouse)
 end
 
 return table.freeze(HousePromptRules)

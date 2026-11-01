@@ -1,16 +1,18 @@
 --!strict
--- Photo mode (phase 5q, README section 28), on each client: a free camera for shots, with every screen UI hidden.
+-- Photo mode (phase 5q, README section 28), on each client: a free camera for shots, with every HUD hidden.
 -- On and off. Kit.PhotoMode.Key or the PHOTO disc turns it on; the Key again or the overlay's EXIT turns it off, and so
 -- do a death, the character leaving or a new one, the player boarding a lift (the LiftAttribute set; it can't start
 -- in a car either), the camera taken by another script (its CameraType changed) or a new CurrentCamera.
--- On. It records the camera's FieldOfView, Focus, CFrame, CameraSubject and CameraType, each core UI type's state, and
--- every ScreenGui in PlayerGui that is on; then sets the camera Scriptable, turns the core UI off, and turns those
--- ScreenGuis off (all but its own and Keep's: the teleport's fade and Roblox's touch controls). Each frame it turns off
--- again any ScreenGui that has come on, recording it too. The proximity prompts are off (ProximityPromptService), the
+-- On. It records the camera's FieldOfView, Focus, CFrame, CameraSubject and CameraType and each core UI type's state;
+-- then sets the camera Scriptable, turns the core UI off, and holds the HUD off (PhotoHold): every ScreenGui and
+-- BillboardGui in PlayerGui (PhotoNames.Held: the screen HUDs and the HUD's world markers, the party's YOUR TABLE and
+-- the seat labels) but its own and Keep's (the teleport's fade and Roblox's touch controls), by events: one added or
+-- turned on meanwhile is turned off too. The proximity prompts are off (ProximityPromptService), the
 -- mouse in its default behaviour, the character still: its HumanoidRootPart anchored locally (the client owns its
 -- character, so everyone sees it hold) and the Humanoid's Jumping state off (which also hides the touch jump button).
 -- The LocalPlayer's Attribute is true, which the dance HUD reads to leave its ScreenGui alone.
--- Off. Everything goes back as recorded: the recorded ScreenGuis on, each core UI type, the prompts, the mouse, the
+-- Off. Everything goes back as recorded: the held HUD on (PhotoHold: what it turned off, and what an owner turned on
+-- meanwhile; one that left PlayerGui is not), each core UI type, the prompts, the mouse, the
 -- root's Anchored, the jump, the attribute; the camera's fields last, CameraType last of them (not when another script
 -- took the camera; the subject and CFrame not when the subject has left the game, a respawn's case).
 -- The camera. Bound to the render step at Camera plus RenderAfter, after the lift rumble and ECLIPSE's shake, so it is
@@ -40,9 +42,9 @@
 -- its slot with its words at HudText's Control size; the hints' words are at its Label size. A tap on empty screen
 -- (moving under TapSlop, within TapTime) shows or hides the overlay; the mouse pointer shows only with it. Sizes are px
 -- at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped to
--- MinScale..MaxScale).
+-- MinScale..MaxScale: SettingsRules.scale, the HUDs' one scale).
 -- Values: ReplicatedStorage.DalbitPlayer.PhotoMode (Kit.PhotoMode); the look: ReplicatedStorage.DalbitDisplay; the
--- names: PhotoNames.
+-- names: PhotoNames (Attr the Configuration's attributes, Prop the properties followed), Kit.Display's HudLook.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.PhotoCamera. Mirror of
 -- studio/player/client/PhotoCamera.client.luau in the project folder.
 local Players = game:GetService("Players")
@@ -62,11 +64,14 @@ local folder = script.Parent
 local PlayerNames = require("./PlayerNames")
 local Names = require("./PhotoNames")
 local ROBLOX, SHARED = PlayerNames.Roblox, PlayerNames.Shared
+local A, PROP = Names.Attr, Names.Prop
 local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
 local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
 local config = folder:WaitForChild(PlayerNames.Config.PhotoMode)
 local display = ReplicatedStorage:WaitForChild(PLACE.Display)
 local PhotoRules = require("./PhotoRules")
+local PhotoHold = require("./PhotoHold")
+local SettingsRules = require("./SettingsRules")
 local EdgeSlot = require("./EdgeSlot")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
@@ -75,6 +80,7 @@ local HudChips = require("./HudChips")
 local HudLines = require("./HudLines")
 local HudIcons = require("./HudIcons")
 local EdgeDisc = require("./EdgeDisc")
+local LOOK = HudLook.Name
 
 local function cfg(name: string): any
 	return config:GetAttribute(name)
@@ -82,12 +88,16 @@ end
 local function look(name: string): any
 	return display:GetAttribute(name)
 end
--- the values EdgeSlot reads (PhotoMode.server publishes them once, before the Configuration's Parent)
-local P: EdgeSlot.Spacing = table.freeze({
-	ScreenMargin = cfg("ScreenMargin"),
-	ButtonSize = cfg("ButtonSize"),
-	ButtonGap = cfg("ButtonGap"),
-	RowGap = cfg("RowGap"),
+-- the values EdgeSlot and the HUD scale (SettingsRules.scale) read (PhotoMode.server publishes them once, before the
+-- Configuration's Parent)
+local P: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
+	ReferenceHeight = cfg(A.ReferenceHeight),
+	MinScale = cfg(A.MinScale),
+	MaxScale = cfg(A.MaxScale),
+	ScreenMargin = cfg(A.ScreenMargin),
+	ButtonSize = cfg(A.ButtonSize),
+	ButtonGap = cfg(A.ButtonGap),
+	RowGap = cfg(A.RowGap),
 })
 
 -- the key Kit.PhotoMode names under `field`; a name that is no key stops the script, naming the field
@@ -99,15 +109,15 @@ local function keyCode(field: string): Enum.KeyCode
 	end
 	return code
 end
-local KEY = keyCode("Key")
-local UP, DOWN = keyCode("Up"), keyCode("Down")
-local SLOWER, FASTER = keyCode("Slower"), keyCode("Faster")
-local PAD_UP, PAD_DOWN = keyCode("PadUp"), keyCode("PadDown")
-local ATTRIBUTE: string, LIFT: string = cfg("Attribute"), cfg("LiftAttribute")
-local PRESENCE: string = look("EdgePresence")
-local RADIUS: number, PITCH_MAX: number = cfg("Radius"), math.rad(cfg("PitchMax"))
+local KEY = keyCode(A.Key)
+local UP, DOWN = keyCode(A.Up), keyCode(A.Down)
+local SLOWER, FASTER = keyCode(A.Slower), keyCode(A.Faster)
+local PAD_UP, PAD_DOWN = keyCode(A.PadUp), keyCode(A.PadDown)
+local ATTRIBUTE: string, LIFT: string = cfg(A.Attribute), cfg(A.LiftAttribute)
+local PRESENCE: string = look(LOOK.EdgePresence)
+local RADIUS: number, PITCH_MAX: number = cfg(A.Radius), math.rad(cfg(A.PitchMax))
 local KEEP: { [string]: boolean } = {}
-for _, name in string.split(cfg("Keep"), ",") do
+for _, name in string.split(cfg(A.Keep), ",") do
 	KEEP[name] = true
 end
 table.freeze(KEEP)
@@ -130,15 +140,15 @@ local function getCore(t: Enum.CoreGuiType): boolean
 end
 
 -- ---------------------------------------------------------------- the look (Kit.Display, the shared components)
-local RING_WIDTH = look("RingWidth")
-local CONTROL_H: number = cfg("KeyHeight") -- every control's slot in the controls row and the UP and DOWN plate
-local ROW_GAP: number, SECTION_GAP: number, PAD_X: number = cfg("RowGap"), cfg("SectionGap"), cfg("ChipPaddingX")
-local GROUP_PAD: number, UNIT: number = cfg("GroupPaddingX"), cfg("Unit")
+local RING_WIDTH = look(LOOK.RingWidth)
+local CONTROL_H: number = cfg(A.KeyHeight) -- every control's slot in the controls row and the UP and DOWN plate
+local ROW_GAP: number, SECTION_GAP: number, PAD_X: number = cfg(A.RowGap), cfg(A.SectionGap), cfg(A.ChipPaddingX)
+local GROUP_PAD: number, UNIT: number = cfg(A.GroupPaddingX), cfg(A.Unit)
 local CONTROL = HudText.Size.Control -- the controls row's words (Kit.Display.ControlTextSize)
 local HINT = HudText.Size.Label -- the hints' words (Kit.Display.LabelTextSize)
 local HAIRLINE = HudLook.number(HudLook.Name.Hairline) -- a rule's thickness (HudLines.rule)
 -- a hint line's sizes: a line with key caps is a cap tall, one without a label line
-local LINE: PhotoRules.LineSizes = table.freeze({ keyCap = cfg("KeyCapSize"), label = cfg("LabelHeight") })
+local LINE: PhotoRules.LineSizes = table.freeze({ keyCap = cfg(A.KeyCapSize), label = cfg(A.LabelHeight) })
 -- the top plate's sizes (PhotoRules.topHeight): every row a fixed height, so the plate is as tall as its content
 local TOP: PhotoRules.PlateSizes = table.freeze({
 	pad = SECTION_GAP,
@@ -151,9 +161,9 @@ local TOP: PhotoRules.PlateSizes = table.freeze({
 })
 -- the marks the hints are written with, and the hints' lines (PhotoRules.hints of Kit's text)
 local MARKS: PhotoRules.Marks =
-	{ line = cfg("HintLine"), unit = cfg("HintUnit"), open = cfg("KeyOpen"), close = cfg("KeyClose") }
-local KEYS_LINES = PhotoRules.hints(cfg("KeysHint"), MARKS)
-local TOUCH_LINES = PhotoRules.hints(cfg("TouchHint"), MARKS)
+	{ line = cfg(A.HintLine), unit = cfg(A.HintUnit), open = cfg(A.KeyOpen), close = cfg(A.KeyClose) }
+local KEYS_LINES = PhotoRules.hints(cfg(A.KeysHint), MARKS)
+local TOUCH_LINES = PhotoRules.hints(cfg(A.TouchHint), MARKS)
 
 -- a clear Frame `name`d (when given), as large as `size` or its content
 local function box(parent: Instance?, name: string?, size: UDim2, auto: Enum.AutomaticSize): Frame
@@ -214,7 +224,7 @@ local leave: (boolean) -> ()
 local gui = Instance.new("ScreenGui")
 gui.Name = Names.Inst.Gui
 gui.ResetOnSpawn = false
-gui.DisplayOrder = cfg("DisplayOrder")
+gui.DisplayOrder = cfg(A.DisplayOrder)
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 -- photo mode on (set below, with the state it records)
@@ -222,9 +232,9 @@ local enter: () -> ()
 -- the PHOTO disc (EdgeDisc: the camera icon, its hover label ButtonText), sized in screen px by place; a press turns
 -- photo mode on
 local disc = EdgeDisc.new(gui, {
-	name = cfg("EdgeSelf"),
+	name = cfg(A.EdgeSelf),
 	icon = HudIcons.Name.camera,
-	label = cfg("ButtonText"),
+	label = cfg(A.ButtonText),
 	onActivated = function()
 		enter()
 	end,
@@ -261,7 +271,7 @@ local function plate(parent: Instance, name: string, order: number, padX: number
 	f.LayoutOrder = order
 	f.Active = true
 	HudText.plate(f, HudText.PlateRole.Solid)
-	HudLook.corner(f, cfg("CornerRadius"))
+	HudLook.corner(f, cfg(A.CornerRadius))
 	padding(f, padX, padY)
 	f.Parent = parent
 	return f
@@ -300,21 +310,21 @@ list(bar, Enum.FillDirection.Horizontal, SECTION_GAP)
 
 -- a group's value at ValueFormat
 local function valueText(value: number): string
-	return string.format(cfg("ValueFormat"), value)
+	return string.format(cfg(A.ValueFormat), value)
 end
 -- the controls row's parts' widths in order, for the rule under it
 local barWidths: { number } = {}
 -- a vertical rule ControlRuleLength tall between the row's groups
 local function divider(order: number)
-	HudLines.rule(bar, { vertical = true, length = cfg("ControlRuleLength") }).LayoutOrder = order
+	HudLines.rule(bar, { vertical = true, length = cfg(A.ControlRuleLength) }).LayoutOrder = order
 	table.insert(barWidths, HAIRLINE)
 end
 
 -- EXIT in the cancel fill, as wide as its word with GroupPaddingX each side
-local exitWidth = PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL), GROUP_PAD, UNIT)
+local exitWidth = PhotoRules.valueWidth(HudText.width(cfg(A.ExitText), CONTROL), GROUP_PAD, UNIT)
 table.insert(barWidths, exitWidth)
 control(bar, exitWidth, 1, {
-	text = cfg("ExitText"),
+	text = cfg(A.ExitText),
 	kind = PhotoRules.exitKind(),
 	onActivated = function()
 		leave(true)
@@ -339,7 +349,7 @@ local function group(name: string, spec: GroupSpec, order: number, step: (number
 	local at = PhotoRules.group(labelW, valueW, { padLeft = GROUP_PAD, gap = ROW_GAP, button = CONTROL_H })
 	local g = box(bar, name, UDim2.fromOffset(at.width, CONTROL_H), Enum.AutomaticSize.None)
 	table.insert(barWidths, at.width)
-	g.BackgroundColor3 = look("Led")
+	g.BackgroundColor3 = look(LOOK.Led)
 	g.BackgroundTransparency = HudLook.number(HudLook.Name.TrackFillTransparency)
 	g.LayoutOrder = order
 	HudLook.corner(g)
@@ -372,16 +382,16 @@ local function readouts()
 	HudText.text(fovText, valueText(fov))
 end
 local SPEED_GROUP: GroupSpec =
-	{ label = cfg("SpeedText"), least = cfg("SpeedMin"), most = cfg("SpeedMax"), valueW = cfg("SpeedValueWidth") }
+	{ label = cfg(A.SpeedText), least = cfg(A.SpeedMin), most = cfg(A.SpeedMax), valueW = cfg(A.SpeedValueWidth) }
 local FOV_GROUP: GroupSpec =
-	{ label = cfg("FovText"), least = cfg("FovMin"), most = cfg("FovMax"), valueW = cfg("FovValueWidth") }
+	{ label = cfg(A.FovText), least = cfg(A.FovMin), most = cfg(A.FovMax), valueW = cfg(A.FovValueWidth) }
 speedText = group(Names.Inst.Speed, SPEED_GROUP, 3, function(by: number)
-	speed = PhotoRules.step(speed, by * cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
+	speed = PhotoRules.step(speed, by * cfg(A.SpeedStep), cfg(A.SpeedMin), cfg(A.SpeedMax))
 	readouts()
 end)
 divider(4)
 fovText = group(Names.Inst.Fov, FOV_GROUP, 5, function(by: number)
-	fov = PhotoRules.step(fov, by * cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
+	fov = PhotoRules.step(fov, by * cfg(A.FovStep), cfg(A.FovMin), cfg(A.FovMax))
 	readouts()
 end)
 
@@ -435,12 +445,12 @@ local flyHeight = PhotoRules.stack({ CONTROL_H, CONTROL_H }, ROW_GAP, SECTION_GA
 local flyPlate = plate(flyPad, Names.Inst.Keys, 1, SECTION_GAP, SECTION_GAP, flyHeight)
 list(flyPlate, Enum.FillDirection.Vertical, ROW_GAP)
 local upKey: HudChips.Chip =
-	control(flyPlate, cfg("FlyKeyWidth"), 1, { text = cfg("UpText"), kind = HudNames.ChipKind.Footer, key = cfg("Up") })
+	control(flyPlate, cfg(A.FlyKeyWidth), 1, { text = cfg(A.UpText), kind = HudNames.ChipKind.Footer, key = cfg(A.Up) })
 local downKey: HudChips.Chip = control(
 	flyPlate,
-	cfg("FlyKeyWidth"),
+	cfg(A.FlyKeyWidth),
 	2,
-	{ text = cfg("DownText"), kind = HudNames.ChipKind.Footer, key = cfg("Down") }
+	{ text = cfg(A.DownText), kind = HudNames.ChipKind.Footer, key = cfg(A.Down) }
 )
 -- a fly key lit while it is held, at rest otherwise
 local function lit(k: HudChips.Chip, on: boolean)
@@ -453,31 +463,37 @@ hint(touchHint, TOUCH_LINES)
 gui.Parent = playerGui
 
 -- ---------------------------------------------------------------- the layout
+-- the HUD scale now (SettingsRules.scale at the viewport's height)
 local function hudScale(): number
 	local camera = workspace.CurrentCamera
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight")
-	return math.clamp(viewH / cfg("ReferenceHeight"), cfg("MinScale"), cfg("MaxScale"))
+	return SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else P.ReferenceHeight, P)
 end
 
 local active = false
 
 local function place()
 	local s = hudScale()
-	local slot =
-		EdgeSlot.place(look("EdgeButtons"), cfg("EdgeSelf"), EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, P)
+	local slot = EdgeSlot.place(
+		look(LOOK.EdgeButtons),
+		cfg(A.EdgeSelf),
+		EdgeSlot.shown(player, PRESENCE),
+		gui.AbsoluteSize.Y,
+		s,
+		P
+	)
 	disc.root.Visible = slot ~= nil and not active
 	if slot ~= nil then
 		disc.root.Size = UDim2.fromOffset(slot.size, slot.size)
 		disc.root.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
-	local margin = cfg("ScreenMargin") * s
+	local margin = cfg(A.ScreenMargin) * s
 	topScale.Scale, padScale.Scale = s, s
 	top.Position = UDim2.new(0.5, 0, 0, margin)
 	flyPad.Position = UDim2.new(1, -margin, 1, -margin)
 end
 -- script-lifetime: the presence attributes and this script's own GUI (ResetOnSpawn off) live for the whole session
 EdgeSlot.watch(player, PRESENCE, place)
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+gui:GetPropertyChangedSignal(PROP.AbsoluteSize):Connect(place)
 local viewportWatch: RBXScriptConnection? = nil -- the current camera's, replaced with the camera
 local function watchViewport()
 	if viewportWatch ~= nil then
@@ -486,7 +502,7 @@ local function watchViewport()
 	end
 	local camera = workspace.CurrentCamera
 	if camera ~= nil then
-		viewportWatch = camera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+		viewportWatch = camera:GetPropertyChangedSignal(PROP.ViewportSize):Connect(place)
 	end
 	place()
 end
@@ -494,7 +510,7 @@ watchViewport()
 
 -- ---------------------------------------------------------------- state
 local saved: { [string]: any } = {} -- the camera's recorded fields, by name
-local held: { [ScreenGui]: boolean } = {} -- the ones photo mode turned off
+local hold: PhotoHold.Hold? = nil -- the HUD held off while photo mode is on
 local coreWas: { [Enum.CoreGuiType]: boolean } = {} -- each core UI type: on
 local promptsWere, mouseWas, iconWas = true, Enum.MouseBehavior.Default, true
 local heldRoot: BasePart? = nil -- the root photo mode anchored, and how it was
@@ -517,8 +533,10 @@ local function warnOnce(reason: string)
 	end
 end
 
+-- PlayerGui's children photo mode leaves alone: its own GUI, Keep's, and any class PhotoNames.Held doesn't name
 local function skip(g: Instance): boolean
-	return g == gui or not g:IsA("ScreenGui") or KEEP[g.Name] == true
+	local held = g:IsA(Names.Held.ScreenGui) or g:IsA(Names.Held.BillboardGui)
+	return g == gui or KEEP[g.Name] == true or not held
 end
 
 local function showOverlay(on: boolean)
@@ -566,7 +584,7 @@ local function rightStick(): Vector3?
 	end
 	for _, input in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
 		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
-			return if input.Position.Magnitude > cfg("PadDeadzone") then input.Position else nil
+			return if input.Position.Magnitude > cfg(A.PadDeadzone) then input.Position else nil
 		end
 	end
 	return nil
@@ -574,7 +592,7 @@ end
 
 -- the look's rate for `degrees` per unit at LookFov, at the current FieldOfView
 local function rate(degrees: number): number
-	return math.rad(degrees) * fov / cfg("LookFov")
+	return math.rad(degrees) * fov / cfg(A.LookFov)
 end
 
 -- photo mode is one of the edge panels, one open at a time (EdgeSlot.panel, set below): turning it on closes another
@@ -591,7 +609,7 @@ local function frame(dt: number)
 	end
 	local stick = rightStick()
 	if stick ~= nil then
-		yaw, pitch = PhotoRules.look(yaw, pitch, stick.X * dt, -stick.Y * dt, rate(cfg("PadLook")), PITCH_MAX)
+		yaw, pitch = PhotoRules.look(yaw, pitch, stick.X * dt, -stick.Y * dt, rate(cfg(A.PadLook)), PITCH_MAX)
 	end
 	local turn = CFrame.fromEulerAnglesYXZ(pitch, yaw, 0)
 	local move = humanoid.MoveDirection
@@ -601,7 +619,6 @@ local function frame(dt: number)
 	camera.CFrame = CFrame.new(pos) * turn
 	camera.Focus = CFrame.new(pos)
 	camera.FieldOfView = fov
-	PhotoRules.hold(held, playerGui:GetChildren(), skip)
 end
 
 enter = function()
@@ -621,17 +638,17 @@ enter = function()
 	local rx, ry = cf:ToEulerAnglesYXZ()
 	pos, yaw, pitch = cf.Position, ry, math.clamp(rx, -PITCH_MAX, PITCH_MAX)
 	-- the camera's own FieldOfView in whole degrees (the readout's width holds whole values), within range
-	fov = math.clamp(math.round(camera.FieldOfView), cfg("FovMin"), cfg("FovMax"))
-	speed = cfg("Speed")
+	fov = math.clamp(math.round(camera.FieldOfView), cfg(A.FovMin), cfg(A.FovMax))
+	speed = cfg(A.Speed)
 	camera.CameraType = Enum.CameraType.Scriptable
-	cameraWatch = camera:GetPropertyChangedSignal("CameraType"):Connect(function()
+	cameraWatch = camera:GetPropertyChangedSignal(PROP.CameraType):Connect(function()
 		if camera.CameraType ~= Enum.CameraType.Scriptable then
 			leave(false)
 		end
 	end)
 	-- the UI
 	coreWas = PhotoRules.coreOff(CORE, getCore, setCore, Enum.CoreGuiType.All)
-	PhotoRules.hold(held, playerGui:GetChildren(), skip)
+	hold = PhotoHold.start(playerGui, skip)
 	promptsWere = ProximityPromptService.Enabled
 	ProximityPromptService.Enabled = false
 	mouseWas, iconWas = UserInputService.MouseBehavior, UserInputService.MouseIconEnabled
@@ -653,7 +670,7 @@ enter = function()
 	readouts()
 	place()
 	showOverlay(true)
-	RunService:BindToRenderStep(Names.RenderStep, Enum.RenderPriority.Camera.Value + cfg("RenderAfter"), frame)
+	RunService:BindToRenderStep(Names.RenderStep, Enum.RenderPriority.Camera.Value + cfg(A.RenderAfter), frame)
 	edge.open()
 end
 
@@ -671,7 +688,11 @@ leave = function(restoreCamera: boolean)
 	table.clear(flying)
 	lit(upKey, false)
 	lit(downKey, false)
-	PhotoRules.release(held)
+	local holding = hold
+	if holding ~= nil then
+		hold = nil
+		holding.stop()
+	end
 	PhotoRules.coreBack(coreWas, setCore)
 	ProximityPromptService.Enabled = promptsWere
 	UserInputService.MouseBehavior = mouseWas
@@ -698,7 +719,7 @@ leave = function(restoreCamera: boolean)
 	place()
 	edge.close()
 end
-edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, cfg("EdgeSelf"), function(open: boolean)
+edge = EdgeSlot.panel(player, look(LOOK.EdgeOpenAttribute), PRESENCE, cfg(A.EdgeSelf), function(open: boolean)
 	if open then
 		enter()
 	else
@@ -753,8 +774,8 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	elseif not active then
 		return
 	elseif input.KeyCode == SLOWER or input.KeyCode == FASTER then
-		local by = if input.KeyCode == FASTER then cfg("SpeedStep") else -cfg("SpeedStep")
-		speed = PhotoRules.step(speed, by, cfg("SpeedMin"), cfg("SpeedMax"))
+		local by = if input.KeyCode == FASTER then cfg(A.SpeedStep) else -cfg(A.SpeedStep)
+		speed = PhotoRules.step(speed, by, cfg(A.SpeedMin), cfg(A.SpeedMax))
 		readouts()
 	elseif isPress(input.UserInputType) and drag == nil then
 		local mouse = input.UserInputType ~= Enum.UserInputType.Touch
@@ -772,13 +793,13 @@ UserInputService.InputChanged:Connect(function(input: InputObject, processed: bo
 	local turning = drag
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseWheel and not processed then
-		local by = if input.Position.Z > 0 then -cfg("FovStep") else cfg("FovStep") -- wheel up narrows the view
-		fov = PhotoRules.step(fov, by, cfg("FovMin"), cfg("FovMax"))
+		local by = if input.Position.Z > 0 then -cfg(A.FovStep) else cfg(A.FovStep) -- wheel up narrows the view
+		fov = PhotoRules.step(fov, by, cfg(A.FovMin), cfg(A.FovMax))
 		readouts()
 	elseif turning ~= nil and ((turning.mouse and t == Enum.UserInputType.MouseMovement) or input == turning.input) then
 		local d = input.Delta
 		turning.moved += d.Magnitude
-		local k = rate(cfg(if turning.mouse then "MouseLook" else "TouchLook"))
+		local k = rate(cfg(if turning.mouse then A.MouseLook else A.TouchLook))
 		yaw, pitch = PhotoRules.look(yaw, pitch, d.X, d.Y, k, PITCH_MAX)
 	end
 end)
@@ -791,7 +812,7 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 	end
 	local ends = if turning.mouse then input.UserInputType == turning.input.UserInputType else input == turning.input
 	if ends then
-		local tap = PhotoRules.isTap(turning.moved, os.clock() - turning.at, cfg("TapSlop"), cfg("TapTime"))
+		local tap = PhotoRules.isTap(turning.moved, os.clock() - turning.at, cfg(A.TapSlop), cfg(A.TapTime))
 		if turning.mouse then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
@@ -824,7 +845,7 @@ end)
 if player.Character ~= nil then
 	task.spawn(watchCharacter, player.Character)
 end
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+workspace:GetPropertyChangedSignal(PROP.CurrentCamera):Connect(function()
 	leave(false)
 	watchViewport()
 end)
