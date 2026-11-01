@@ -16,6 +16,8 @@ local HaloShow = require("../client/HaloShow")
 local ConePlaces = require("../client/ConePlaces")
 local RigCache = require("../client/RigCache")
 local RaveRigNames = require("../client/RaveRigNames")
+local ClubFixtures = require("../client/ClubFixtures")
+local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
@@ -170,6 +172,16 @@ test("levels: club tracks Club, hard tracks Rave, the event Event; other cues an
 	truthy(L("HardA", P.hard, true, nil, true) == "Normal", "reduce motion, event")
 end)
 
+test("levels: the staff's LASER SWEEP forces Rave at least; reduce motion and other cues keep Normal", function()
+	local L = ClubRave.level
+	truthy(L("ClubA", P.hard, false, nil, false, true) == "Rave", "club track, sweep")
+	truthy(L(nil, P.hard, false, "Music", false, true) == "Rave", "no track, sweep")
+	truthy(L("ClubA", P.hard, true, nil, false, true) == "Event", "event, sweep")
+	truthy(L("ClubA", P.hard, false, nil, true, true) == "Normal", "reduce motion, sweep")
+	truthy(L("ClubA", P.hard, false, "Off", false, true) == "Normal", "cue Off, sweep")
+	truthy(L("ClubA", P.hard, false, nil, false, false) == "Club", "no sweep")
+end)
+
 test("ownership: the scope by level; written only once ClubRig answers it; over it only for the lasers", function()
 	truthy(ClubRave.scope("Normal", P) == nil, "Normal asks nothing")
 	truthy(ClubRave.scope("Club", P) == "Loop", "Club asks the loop")
@@ -292,6 +304,34 @@ test("lasers: the second unit mirrors the first, beam for beam", function()
 				truthy(g1 == g2 and y1 == -y2 and t1 == t2, level .. ": beam " .. k .. " not mirrored")
 			end
 		end)
+	end
+end)
+
+test("lasers in unison (the staff's LASER SWEEP): every beam lit, one swing and tilt for every group, in a break too", function()
+	for _, level in { "Rave", "Event" } do
+		for _, pos in { 12.3, 33.1, 41.7, 47.9 } do
+			local s = stateAt(pos, level, nil, { unison = true })
+			local G = s.groups
+			local swing: number? = nil
+			for k = 1, N do
+				truthy(s.beamG[k] == 1, level .. " at " .. pos .. ": beam " .. k .. " dark in unison")
+				near(s.beamTilt[k], s.beamTilt[1], level .. " at " .. pos .. ": tilt in unison")
+			end
+			for gi = 1, s.groupCount do
+				local start, size = G.start[gi], G.size[gi]
+				local place = 2 * (start + (size - 1) / 2 - 1) / (N - 1) - 1
+				local first, last = s.beamYaw[start], s.beamYaw[start + size - 1]
+				if math.abs(first) < 1 and math.abs(last) < 1 then
+					local angle = first + (size - 1) / 2 * P.GroupSpacing
+					local own = (angle - place / 4) * 4 / 3
+					if swing == nil then
+						swing = own
+					else
+						near(own, swing, level .. " at " .. pos .. ": group " .. gi .. "'s swing")
+					end
+				end
+			end
+		end
 	end
 end)
 
@@ -1835,6 +1875,8 @@ local function world(opts)
 		ConePlaces = ConePlaces,
 		RigCache = RigCache,
 		RaveRigNames = RaveRigNames,
+		ClubFixtures = ClubFixtures,
+		ClubLightsNames = ClubLightsNames,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m

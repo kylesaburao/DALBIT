@@ -7,7 +7,9 @@
 -- levels, the clock, the sections, the laser patterns) is ClubRave's; the loop's patterns and colour are HaloShow's; its
 -- cache of the rig's parts and values RigCache's (the cones' places round the rig ConePlaces').
 -- The level: Event while ReplicatedStorage.SkySync's event flag (ClubLife's EventAttribute names it) is on (the staff's
--- event mode), Rave while the club set's Track is one of the hard tracks (ClubLife's Rave_Hard), else Club.
+-- event mode), Rave while the club set's Track is one of the hard tracks (ClubLife's Rave_Hard) or while the local
+-- player's ClubLightsNames.Player.Sweep is true (the staff's LASER SWEEP, which ClubLightsRig sets: every laser group
+-- then sweeps in unison, RaveLasers' s.unison), else Club.
 -- Ownership: it sets the rig attribute ClubLife's Rave_Own names (on this client only) to a scope: Rave_OwnLoop at
 -- Club, Rave_OwnAll at Rave and Event. A ClubRig with the rave hook leaves it the loop (and, under Rave_OwnAll, the
 -- lasers) and answers the scope on the attribute Rave_Yield names; only then does this script write them ("own"), so
@@ -55,6 +57,8 @@ local ClubRave = require("./ClubRave")
 local ClubCues = require("./ClubCues")
 local HaloShow = require("./HaloShow")
 local RigCache = require("./RigCache")
+local ClubFixtures = require("./ClubFixtures")
+local LightsNames = require("./ClubLightsNames")
 local N = require("./RaveRigNames")
 -- the sound system's names, once its folder has replicated
 ReplicatedStorage:WaitForChild(N.Module.SoundFolder):WaitForChild(N.Module.SoundNames)
@@ -109,11 +113,12 @@ end
 local machines: { [ParticleEmitter]: true } = {}
 local puffs: { [ParticleEmitter]: ParticleEmitter } = {}
 local function take(inst: Instance)
-	local m = inst.Parent
-	if inst.Name == N.Rig.Script and m ~= nil and m:IsA("Model") and m.Name == N.Rig.Model then
-		rig, cache = m, nil
-	elseif inst.Name == N.Rig.Haze and m ~= nil and m.Name == N.Rig.Nozzle and inst:IsA("ParticleEmitter") then
-		machines[inst] = true
+	local found = ClubFixtures.rigOf(inst)
+	local machine = if found == nil then ClubFixtures.machineOf(inst) else nil
+	if found ~= nil then
+		rig, cache = found, nil
+	elseif machine ~= nil then
+		machines[machine] = true
 	end
 end
 for _, d in building:GetDescendants() do
@@ -699,7 +704,10 @@ local function ask(r: Model, lf: Instance, params: ClubRave.Params, track: strin
 	local event = sky ~= nil and type(eventName) == "string" and sky:GetAttribute(eventName) == true
 	local calmName = lf:GetAttribute(N.Life.ReduceMotion)
 	local calm = type(calmName) == "string" and player:GetAttribute(calmName) == true
-	level = ClubRave.level(track, params.hard, event, r:GetAttribute(N.Live.Cue) :: string?, calm)
+	-- the staff's LASER SWEEP (ClubLightsRig sets the flag on this client): Rave at least, every laser group in unison
+	local sweep = player:GetAttribute(LightsNames.Player.Sweep) == true
+	state.unison = sweep
+	level = ClubRave.level(track, params.hard, event, r:GetAttribute(N.Live.Cue) :: string?, calm, sweep)
 	local scope = ClubRave.scope(level, params)
 	if scope ~= asking then
 		asking, asked = scope, 0
