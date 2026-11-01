@@ -1,5 +1,5 @@
 -- Offline tests for the table classes and the Open tables (brief 31 B4; brief 22 items 44 and 46; interfaces.md "6b3"
--- C6 and C8): Tables' classes (classOf from the registry, memberOf, edgeDistance, reachOf), TableHolds (what a table
+-- C6 and C8): Tables' classes (classOf from the registry, memberOf, orderOf, edgeDistance, reachOf), TableHolds (what a table
 -- holds, as the order limits count it) and TableWatch (the tablet's screen, the Open table's clearing timer). Run from
 -- the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/open_tables.luau
@@ -62,6 +62,16 @@ test("memberOf: anyone at an Open table; at an Assigned one a held place or a se
 	eq(Tables.memberOf(CLASS.Assigned, true, false), true, "assigned: a held place")
 	eq(Tables.memberOf(CLASS.Assigned, false, true), true, "assigned: seated there")
 	eq(Tables.memberOf(CLASS.Assigned, false, false), false, "assigned: neither")
+end)
+
+test("orderOf: a seat at an Assigned grill table orders there unless the player's place is held at another", function()
+	eq(Tables.orderOf(CLASS.Assigned, false, false, true, true), false, "seated here, place held elsewhere (KEEP)")
+	eq(Tables.orderOf(CLASS.Assigned, false, false, true, false), true, "seated here, no place elsewhere")
+	eq(Tables.orderOf(CLASS.Assigned, true, false, true, true), true, "a tablet place's seat, place elsewhere")
+	eq(Tables.orderOf(CLASS.Assigned, false, true, true, true), true, "assigned here (the host desk's lead)")
+	eq(Tables.orderOf(CLASS.Assigned, false, true, false, false), true, "assigned here, standing away")
+	eq(Tables.orderOf(CLASS.Assigned, false, false, false, false), false, "neither assigned nor seated")
+	eq(Tables.orderOf(CLASS.Open, false, false, false, true), true, "open")
 end)
 
 test("edgeDistance: 0 inside, the gap past an edge, the corner's diagonal, along a turned box", function()
