@@ -27,6 +27,11 @@ to begin to ramp up. Once the prior version of the builder is complete, the hand
 While this trial runs, the director starts it on its own, without asking:
 - **Trigger:** a builder's completion notification shows `subagent_tokens` of 400,000 or more. That field is the
   only figure the director sees; whether it is the live context or a running total is unverified.
+- **Not near close-out** (the user, 2026-11-01: "Please document a rule to not do the subagent ramp up procedure when
+  close to closeout - it's wasteful."): when the session's scope is nearly done (the builder's queue is down to work
+  already in flight, or the director is heading to the close-out), start no replacement. The builder finishes its
+  in-flight work, writes its area file at the close-out and stops; the next session starts fresh builders from the
+  file.
 - **Wind-down (the old builder):** it dispatches nothing new. Its current work and running helpers finish on their
   own; nobody presses it to cancel, cut short or hurry them (the user: "they should simply be allowed to let their
   current work finish"). It merges or pushes their work as usual. Then it writes `docs/builders/<name>.md` (as in step 1 above), merges that docs-only change
