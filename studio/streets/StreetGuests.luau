@@ -16,8 +16,9 @@
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(script.Parent.StreetNames)
--- found by name, so untyped here (as LifeDeps reads it)
-local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: any
+-- Kit, found at run time by StreetNames' names and typed from its static path
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 
 -- an NpcBody record (NpcBody.spawn's), as Life hands it over: the fields the Streets script reads and sets
 export type Guest = {
