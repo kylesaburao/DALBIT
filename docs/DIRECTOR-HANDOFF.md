@@ -83,6 +83,16 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   62b54e60: HandTarget.under, HandScene.pickableOf), how served items register as hand targets outside the grill
   tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
   plates). The fix comes with an offline test per serving path that fails before it.
+  The rule's shape (the user, 2026-11-01): "for pick up bug, we should structured the rule to operate in reverse: you
+  can pick up everything EXCEPT for items not part of your “table group”. I believe this is an equivalent condition".
+  Follow-ups (the user, 2026-11-01): the hand works while standing too ("Standing too": bars, carts, walking past
+  tables, anything within reach that isn't another group's; b2 proposes the details for the user first); a seated
+  player may also pick open tables' items in reach and their own held table's while sitting elsewhere, and a party
+  lead their table's before sitting ("Yes, as described"). Another party's table stays refused.
+  Standing pick-up (the user, 2026-11-01): b2's proposal approved with "Reach on click only": on foot the hand is on
+  while something pickable is in reach or you hold something; only the item under the cursor outlines, in reach;
+  holding, free spots in reach glow; a held item stays in hand as you walk, right-click puts it on the nearest free
+  spot in reach or back where it came from; touch by tap; the arm keeps its walk swing and moves only on the click.
 
 - **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
   (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
@@ -98,6 +108,11 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   character to clear the picked up drink". The user: it "might be fixed automatically in brief 37" (sips become a
   tool's click, answers 2, 8, 23 and 74); still, brief 37's tests must show a drink empties after its sips and
   leaves the hand as an empty tool, and if brief 37 doesn't land first, fix the shipped sip path on its own.
+  Cause (b2, 2026-11-01): the drink does empty; the empty glass stays in the hand by design and later clicks are
+  refused silently. The user's answer for the shipped code (2026-11-01): "Keep it, show a hint": clicking an empty
+  glass shows the EMPTY toast and the hint to put it back (R or right-click), until brief 37 replaces it.
+  Follow-up (the user, 2026-11-01): R stays unbound; right-click only, toast "EMPTY  RIGHT-CLICK OR TAP ITS SPOT TO
+  PUT IT BACK".
 
 - **Bug deferred to next session (the user, 2026-11-01), tipsy (`studio/player` Tipsy and TipsyTracker), in the
   published game:** "Im also play testing in shipped game and the tipsy/drunk state never seems to go away". The level
@@ -127,6 +142,17 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   9. The idle loop: breathing, a blink and a slight shift within the signature pose, looping every few seconds.
   10. No rarity: one card per celebrity or member, all equal.
   11. Reduce motion: the person still and no tilt shimmer.
+  Second round (the user, 2026-11-01, all recommended):
+  12. Poses: the five UNBROKEN idols each a different idol pose (finger heart, V by the cheek, chin rest, heart hands
+      overhead, a held wave); the actor looks back over the shoulder; the esports player a hand on the headset and a
+      fist; the racer a helmet under the arm; the model a hand on the hip; the chef crossed arms; the DJ a hand on
+      headphones.
+  13. The blink: a short swap to a closed-eye face where one exists for that look; otherwise no blink, just the
+      breathing and small shift.
+  14. The album's hover turn: a small tilt, the view swinging about a quarter turn each way around the person, the
+      shimmer following.
+  15. Held cards move within about 40 studs, at most 4 at once, the rest hold their pose still; in the album every
+      card shows the 3D person, only the hovered or picked one moves.
 
 - **Bug deferred to next session (the user, 2026-11-01), the ECLIPSE club area (`studio/club`, glowsticks):**
   "thrown glowstick inside Eclipse club does not spawn with the club color, it seems to spawn with a default purple
@@ -159,6 +185,9 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   8. 600 drones a swarm (DroneConfig.Count, today 300), about 1,200 in all.
   9. Lights steady, with a faint twinkle as a gust passes.
   10. Reduce motion changes nothing in the show (the user's choice).
+  11. Placement at 4x (the user, 2026-11-01): move both swarms clear: South farther out (-20, -920, 400), clear of the
+      towers and taxis; North raised to (170, 900, 800), 100 studs above the air-taxi route.
+  12. The show runs about 102 s with 6 s moves (the user: keep it).
 
 - **Bug deferred to next session (the user, 2026-11-01), sky area (`studio/sky`: the day's clock, weather, the staff
   sky panel):** "In staff panel set time to night, turned on storm for a few minutes, then clicked cycle. The time

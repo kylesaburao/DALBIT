@@ -1,13 +1,13 @@
 """The generator's inputs from the rest of the repo, each value read from its one source of truth: plan constants
 from plans/render_plan.py (plan_value) and Kit's values and source through studio/gates/kit_source.py (kit_constant,
-kit_expression, kit_chunk), the shared loader every generator, test and tool reads Kit with."""
+kit_expression), the shared loader every generator, test and tool reads Kit with."""
 import os
 import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.join(REPO, "studio", "gates"))
-from kit_source import kit_chunk, kit_text  # noqa: E402,F401  (kit_chunk: re-exported for the DJ set's gear_points run)
+from kit_source import kit_text  # noqa: E402
 
 KIT_LABEL = "Kit (studio/gates/kit_source.py)"   # where a Kit value's error says it looked
 NUMBER = r"([0-9.]+)"                             # a plain non-negative number

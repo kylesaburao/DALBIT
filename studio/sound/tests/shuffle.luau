@@ -1,6 +1,7 @@
 -- Offline tests for the zone playlists' draw (the pure module studio/sound/Shuffle.luau): the plain shuffle, a party
 -- list mixed into a normal night at its share of the plays with never two party tracks running, the event mode's
--- party list alone and back with the rounds carried across, and a staff pick ruling the draw after it. Run from the repo root:
+-- party list alone and back with the rounds carried across, a staff pick ruling the draw after it, and a staff SKIP
+-- walking the list in its own order with the shuffle carrying on after it. Run from the repo root:
 --     luau studio/sound/tests/shuffle.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The lists, shares,
 -- seed, draw count and tolerance are the tests' own (Kit's shape, not its tracks); Kit's own ECLIPSE mix is checked in
@@ -213,6 +214,81 @@ end)
 
 test("an empty list draws nothing", function()
 	truthy(Shuffle.draw({}, PARTY, 0.3, nil, Shuffle.bags(), random) == nil, "a key from an empty list")
+end)
+
+-- with none playing or one off the list, a SKIP plays the list's first
+test("a SKIP: from track n the list's n + 1, wrapping at the end", function()
+	for n, key in ROTATION do
+		local want = ROTATION[if n == #ROTATION then 1 else n + 1]
+		local got = Shuffle.after(ROTATION, key)
+		truthy(got == want, string.format("after %s (%d): %s, not %s", key, n, tostring(got), want))
+	end
+	truthy(Shuffle.after(ROTATION, nil) == ROTATION[1], "none playing: not the list's first")
+	truthy(Shuffle.after(OWN, PARTY[1]) == OWN[1], "one off the list: not the list's first")
+	truthy(Shuffle.after({}, OWN[1]) == nil, "a key from an empty list")
+end)
+
+test("SKIPs in a row walk the list in order, round and back", function()
+	for start = 1, #ROTATION do
+		local key = ROTATION[start]
+		for step = 1, 2 * #ROTATION do
+			key = Shuffle.after(ROTATION, key) :: string
+			local want = ROTATION[(start + step - 1) % #ROTATION + 1]
+			truthy(key == want, string.format("from %d, SKIP %d: %s, not %s", start, step, key, want))
+		end
+	end
+end)
+
+-- the key the bag `bag` deals next from `pool`: its first on the pool, or nil when it would deal a new round
+local function dealsNext(bag, pool)
+	for _, key in bag do
+		if table.find(pool, key) then
+			return key
+		end
+	end
+	return nil
+end
+
+test("after a SKIP the shuffle carries on: never the SKIP's track straight again, never two party tracks", function()
+	for _, share in { 0.3, 0.5 } do
+		for _ = 1, 200 do
+			local bags = Shuffle.bags()
+			local played = run(ROTATION, PARTY, share, 1 + math.random(12), nil, bags)
+			-- SKIP straight to the key the draw would deal next, of either kind, the hardest case for a repeat
+			for _, kind in { { bags.own, OWN }, { bags.party, PARTY } } do
+				local copy = { own = table.clone(bags.own), party = table.clone(bags.party) }
+				local skipped = dealsNext(if kind[2] == OWN then copy.own else copy.party, kind[2])
+				if skipped ~= nil then
+					Shuffle.played(copy, skipped)
+					local keys = run(ROTATION, PARTY, share, 3 * #ROTATION, skipped, copy)
+					local what = "share %.1f: %s again straight after its SKIP (%s)"
+					truthy(keys[1] ~= skipped, string.format(what, share, skipped, table.concat(played, ",")))
+					table.insert(keys, 1, skipped)
+					truthy(not runs(keys, PARTY), tostring(runs(keys, PARTY)))
+				end
+			end
+		end
+	end
+end)
+
+test("SKIPs and draws mixed: the list's order on each SKIP, a shuffle between, no track twice running", function()
+	for _, case in { { ROTATION, PARTY, 0.3 }, { ROTATION, PARTY, nil }, { PARTY, PARTY, 0.3 } } do
+		local list, party, share = case[1], case[2], case[3]
+		local bags, last = Shuffle.bags(), nil
+		for _ = 1, DRAWS // 10 do
+			local key
+			if math.random() < 0.3 then
+				key = Shuffle.after(list, last) :: string
+				local i = if last ~= nil then table.find(list, last) else nil
+				truthy(key == list[if i == nil or i == #list then 1 else i + 1], "a SKIP off the list's order")
+				Shuffle.played(bags, key)
+			else
+				key = Shuffle.draw(list, party, share, last, bags, random) :: string
+				truthy(key ~= last, "the same track twice running after " .. tostring(last))
+			end
+			last = key
+		end
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

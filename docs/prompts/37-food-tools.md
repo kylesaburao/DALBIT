@@ -246,11 +246,37 @@ level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Disp
 122. **Not interactive:** no hover or tap label.
 123. **Hidden in photo mode** like every HUD.
 
+Revision (the user, 2026-11-01: "I want the ring to also be a tipsy level indicator rather than a pure timer
+indicator. The ring shows the level of tipsy which degrades with time or increases with drinks"). Replaces 118 and
+119:
+
+127. **The ring is a continuous tipsy meter:** empty is sober, full is SPINNING; it rises with each counted drink and
+     drains smoothly as levels wear off (and as shots below TIPSY settle), not a per-level timer.
+128. **The 4 dots stay:** they mark the whole level reached (TIPSY to SPINNING); the ring shows the smooth amount.
+129. **Shown from the first counted drink:** the indicator appears as the ring starts filling below TIPSY, and fades
+     out when fully sober.
+
+Second round (the user, 2026-11-01, all recommended):
+
+130. **Hold pose:** a new keyframed hold animation, HoldFoodChest (and HoldFoodChestLeft for LEFT-HANDED), in
+     `studio/anim/out/tools` (the folder the user named) for the user to upload.
+131. **Glowsticks become tools** (the ECLIPSE club's work, after the hotbar lands) so they show in the hotbar with the
+     violet DANCE ring.
+132. **Taken food:** bites of another player's dropped food count toward the eater's MOON meal.
+133. **Puddles** from drinks dropped away from any serving spot clear on the same 2-minute timer as dropped food.
+134. **The tipsy indicator on touch screens** sits just above the thumbstick area; on desktop it stays bottom-left.
+135. **One thing in hand** (the user, 2026-11-01): glowsticks or a drink, not both; taking out the glowstick tool
+     puts a held drink back in the hotbar and the reverse, so answer 22's glass in hand while dancing holds only
+     with glowsticks off.
+
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
 124. **One level wears off in 30 s** without a counted drink (Kit.Food.Tipsy.DecayPeriod 30, was the user's "each 3
      min"): SPINNING to sober in 2 minutes. The indicator's draining ring (answer 119) follows it.
 125. **The build-up stays:** Steps 3, 2, 2, 1 shots, the drink weights and the quick-drink factor unchanged.
+126. **Drinks below TIPSY linger longer** (the user, 2026-11-01, asked because 30 s periods meant drinks more than
+     30 s apart never built up): shots below TIPSY fade after a longer settle, about 90 s, so ordinary paced drinking
+     still builds to TIPSY; each reached level still drops every 30 s, and SPINNING still clears in 2 minutes.
 
 ## Items
 
