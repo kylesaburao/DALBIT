@@ -7604,35 +7604,57 @@ Kit.PhotoMode = {
 	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
 	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
 	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
-	ButtonText = "PHOTO",       -- the edge disc
+	ButtonText = "PHOTO",       -- the edge disc's hover label
 	ExitText = "EXIT",
-	MinusText = "-",
-	PlusText = "+",
 	SpeedText = "SPEED",
 	FovText = "FOV",
+	ValueFormat = "%g",         -- a group's value (the speed in studs/s, the FieldOfView in whole degrees)
 	UpText = "UP",
 	DownText = "DOWN",
-	TouchHint = "DRAG TO LOOK   STICK TO FLY   TAP TO HIDE",
-	-- the overlay, px at ReferenceHeight under the HUD scale (MinScale on a phone), on the spacing system's grid: one
-	-- plate of Kit.Display's black glass in the Solid plate role (square as the lift HUD's panel) ScreenMargin under
-	-- the screen's top middle, holding the controls row (EXIT, then SPEED and FOV, each a readout between a minus and a
-	-- plus key) over the hint; on touch UP over DOWN on a plate of its own at the bottom right, where Roblox's jump
-	-- button stands (hidden while the jump is off). Every text through HudText in the Primary role (full Led, keys at
-	-- rest too) at its Control size (Kit.Display.ControlTextSize); each key and readout as wide as its widest words
-	-- (HudText.width) with ChipPaddingX each side, rounded up to Unit; a key's ring in the Strong ring role at rest,
-	-- Lit while held
-	KeyHeight = 12 * Kit.Display.Unit, -- every key and readout: Control text with room above and below (ChipHeight is
-	                            -- for Chip text); a minus or plus key is square at it; a thumb's target at MinScale
+	-- a hint's text (PhotoRules.hints): lines split at HintLine, units split at HintUnit (drawn with a vertical rule
+	-- between), in a unit its key caps each between KeyOpen and KeyClose, then its words; a unit with no keys starts
+	-- with its gesture word (full strength), and the rest of a unit is its action (Secondary)
+	HintLine = "\n",
+	HintUnit = "|",
+	KeyOpen = "[",
+	KeyClose = "]",
+	-- the overlay (docs/ui-spec/moonlight-hud/docs/panels/15-photo.md), px at ReferenceHeight under the HUD scale
+	-- (MinScale on a phone), on the spacing system's grid: one plate in the Solid plate role (Kit.Display.PlateSolid)
+	-- ScreenMargin under the screen's top middle, SectionGap inside and between its rows: the controls row (EXIT in the
+	-- cancel fill; SPEED and FOV, each a group on the track fill holding its label, a minus, its value and a plus;
+	-- vertical rules ControlRuleLength tall between them, SectionGap apart), a rule, then the hint's lines RowGap apart
+	-- (units SectionGap apart with a rule between, a unit's parts RowGap apart). On touch, UP over DOWN (FlyKeyWidth
+	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
+	-- tall with their words at HudText's Control size; hints are at its Label size
+	KeyHeight = 12 * Kit.Display.Unit, -- every control: Control text with room above and below (ChipHeight is for Chip
+	                            -- text); a minus or plus button is square at it; a thumb's target at MinScale
+	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
+	                            -- sides
+	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
+	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
 -- the spacing system (Kit.Display's grid, text sizes and HUD scale), one source
 Kit.displaySpacing(Kit.PhotoMode)
 -- shared with the dance HUD (Kit.ClubLife.Client): its DisplayOrder
 Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
--- the keyboard's hint under the bar, on two lines, from the keys above (W, A, S and D are Roblox's own walk keys)
-Kit.PhotoMode.KeysHint = string.format("WASD FLY   %s %s UP DOWN   DRAG TO LOOK   WHEEL FOV\n%s %s SPEED   "
-	.. "CLICK TO HIDE   %s EXIT", Kit.PhotoMode.Up, Kit.PhotoMode.Down, Kit.PhotoMode.Slower, Kit.PhotoMode.Faster,
-	Kit.PhotoMode.Key)
+-- the hints, from the keys above (W, A, S and D are Roblox's own walk keys), written in the hint marks
+do
+	local M = Kit.PhotoMode
+	local function caps(...)
+		local out = {}
+		for _, k in { ... } do
+			table.insert(out, M.KeyOpen .. k .. M.KeyClose)
+		end
+		return table.concat(out)
+	end
+	local function line(units)
+		return table.concat(units, M.HintUnit)
+	end
+	M.KeysHint = line({ caps("WASD") .. " FLY", caps(M.Up, M.Down) .. " UP DOWN", "DRAG TO LOOK", "WHEEL FOV" })
+		.. M.HintLine .. line({ caps(M.Slower, M.Faster) .. " SPEED", "CLICK TO HIDE", caps(M.Key) .. " EXIT" })
+	M.TouchHint = line({ "TOUCH", "DRAG TO LOOK", "STICK TO FLY", "TAP TO HIDE" })
+end
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
 -- faint fill from a few glowing slots in the walnut slat ceiling keeps the floor walkable (Core.floor), the hall
@@ -8018,21 +8040,14 @@ Kit.Settings = {
 		ChangeGap = 0.25,          -- seconds between a player's applied changes at least: the server holds a faster
 		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
 		                           -- drag reaches the server in a few steps and always ends on its last value
-		Title = "Settings",        -- the panel's heading (in capitals, as every screen word)
-		-- the gear on the disc (SettingsRules.gear), GearShare of the disc's diameter across, so it stands clear of the
-		-- disc's ring: a ring GlyphWeight thick and GearTeeth square-ended teeth standing out from it evenly round,
-		-- each GearToothWidth GlyphWeights wide and GearToothShare of the gear's radius long, so they read as a gear's
-		-- teeth, never as beads on a ring
-		GearTeeth = 6,
-		GearShare = 0.5,
-		GearToothWidth = 1.5,
-		GearToothShare = 1 / 3,
+		Title = "Settings",        -- the panel's heading and the disc's hover label (in capitals, as every screen word)
+		ReadoutFormat = "%d%%",    -- a slider's readout from its whole percent (SettingsRules.readout): "80%"
 		-- the gear disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs (EdgeSlot)
 		EdgeSelf = "Settings",
-		PanelWidth = 60 * Kit.Display.Unit, -- the panel's glass (240 px at ReferenceHeight): a slider's comfortable
-		                           -- throw on a phone
-		RailHeight = 3 * Kit.Display.Unit, -- a slider's glass rail, its LED fill inside the ring: reads as a level,
-		                           -- and its touch area is the taller SliderHitHeight
+		-- the panel (docs/ui-spec/moonlight-hud/docs/panels/03-settings.md): PanelWidth of glass, PanelPadding inside,
+		-- SectionGap between the heading, each slider (HudInputs.slider: its label and readout over the rail), the
+		-- rule and each switch row (its label at the left, HudInputs.switch at the right)
+		PanelWidth = 60 * Kit.Display.Unit, -- a slider's comfortable throw on a phone
 		-- the groups (the Mixer): a player tagged MusicTag (the zone playlists, Kit.Sound.Sync) or playing a
 		-- playlist's track is MusicGroup; one in a character or an NPC (a model with a Humanoid: the footsteps) is
 		-- CharacterGroup; one playing an asset in Groups is that group; anything else is DefaultGroup

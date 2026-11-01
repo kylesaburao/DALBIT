@@ -5383,23 +5383,31 @@ Camera        Scriptable, set each frame at RenderPriority.Camera +
               The wheel or the overlay steps the FieldOfView by 5. It stays
               within 40 studs (Radius) of the HumanoidRootPart, read each
               frame. No collision.
-Overlay       The house UI kit (Kit.Display, English only), every text
-              through HudText. One plate of black glass in the Solid plate
-              role (near opaque, its GlassEdge line plain on all four sides,
-              square) ScreenMargin (16 px) under the top middle, holding the
-              controls row (EXIT, SPEED and FOV with minus and plus keys,
-              each ring in the Strong ring role, stronger than Rest for
-              readability) over the keyboard's or the
-              touch screen's hint; on touch UP over DOWN on a plate of their
-              own at the bottom right. Every text, the hint's too, is in the
-              Primary role (full Led, keys at rest too) at HudText's Control
-              size (ControlTextSize 24; 16.8 px on a phone at MinScale). Keys
-              48 px tall (12 Units); each key and readout as wide as its
-              widest words (HudText.width) plus ChipPaddingX each side,
-              rounded up to Unit. The PHOTO disc's word is Secondary at
-              LabelTextSize, as the other discs', and Disabled in a car. A
-              tap or click on empty screen hides or shows the overlay for a
-              clean shot; the mouse pointer shows only with it.
+Overlay       The HUD spec's panel 15 (docs/ui-spec/moonlight-hud), in the
+              house UI kit (Kit.Display, English only) with the shared HUD
+              components, every text through HudText. One plate in the
+              Solid plate role (the palette's near-black PlateSolid, near
+              opaque, CornerRadius corners) ScreenMargin under the top
+              middle, SectionGap inside and between its rows: the controls
+              row (EXIT as a cancel chip; SPEED and FOV each a group on the
+              track fill holding its label, a minus chip, its value and a
+              plus chip, the minus and plus HudIcons; vertical rules
+              between), a rule, and the keyboard's hint in two lines of
+              units ([WASD] FLY | [E][Q] UP DOWN | DRAG TO LOOK | WHEEL FOV,
+              then [Z][X] SPEED | CLICK TO HIDE | [P] EXIT: key caps for the
+              real keys from Kit.PhotoMode, gestures as words in Primary,
+              actions in Secondary, a vertical rule between units). On a
+              touch screen UP over DOWN (lit while held) on a plate at the
+              bottom right; on one without a keyboard the touch hint
+              (TOUCH | DRAG TO LOOK | STICK TO FLY | TAP TO HIDE) on a plate
+              under them replaces the keyboard's hint. Controls stand in
+              48 px slots (KeyHeight) with their words at ControlTextSize;
+              hints at LabelTextSize. The hint text and its marks are
+              Kit.PhotoMode's (PhotoRules.hints parses them; the group
+              places are PhotoRules.group's). The PHOTO disc's word is
+              Secondary at LabelTextSize, as the other discs', and Disabled
+              in a car. A tap or click on empty screen hides or shows the
+              overlay for a clean shot; the mouse pointer shows only with it.
 
 29. PLAYER SETTINGS (phase 5q; docs/prompts/18-qol.md item 1)
 -------------------------------------------------------------
@@ -5437,10 +5445,13 @@ Panel         A gear disc in the house UI kit's look (Kit.Display: black
               right edge at its place among the edge discs the player has
               (Kit.Display.EdgeButtons: first, so lowest in the column),
               in the edge discs' form and the HUD scale, placed by
-              EdgeSlot (below). The panel opens to its left: SETTINGS,
-              three sliders (drag or tap, LED fill, percent as "100%" in
-              the label font) and the REDUCE MOTION chip (lit while on);
-              it scrolls when the screen is shorter than it.
+              EdgeSlot (below). The panel (the HUD spec's panel 03, the
+              shared HUD components) opens to its left: SETTINGS, three
+              sliders (HudInputs.slider: drag or tap, snapping to the step,
+              the readout as "80%"), a rule, then a switch row each for
+              REDUCE MOTION and LEFT-HANDED (the label at the left,
+              HudInputs.switch at the right); it scrolls when the screen is
+              shorter than it.
 Edge discs    The right edge's discs (Kit.Display.EdgeButtons, lowest
               first: Settings, Staff, Dance, Emote, Moon, Photo) are all
               placed by one module, ReplicatedStorage.DalbitPlayer.EdgeSlot,
