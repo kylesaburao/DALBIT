@@ -11505,6 +11505,9 @@ Kit.Food.Tipsy = {
 	-- the server time (workspace:GetServerTimeNow()) of the model's next drop, beside the level (at level 0, when
 	-- shots below TIPSY settle to none); absent with no drop to come. The server tracker is its one writer; the client's indicator ring drains toward it (TipsyClient)
 	DropAtAttribute = "TipsyDropAt",
+	-- the model's current shots (a number above 0; absent with none), beside the level: the drinker's indicator ring
+	-- fills from it (Tipsy.amount, TipsyClient) and shows while it is set. The server tracker is its one writer
+	ShotsAttribute = "TipsyShots",
 	-- the lowest level each effect shows at (the user's, brief 22 item 43)
 	Effects = { Cheeks = 1, Hiccups = 2, Sway = 2, Blur = 3, Walk = 3, Swirl = 4 },
 	-- the effects REDUCE MOTION turns off (the screen's: the camera sway, the edge blur, the swirl); the cheeks, the
@@ -11610,6 +11613,10 @@ Kit.Food.Tipsy = {
 		ClearHz = 20000, -- the top of hearing: a low-pass this high changes nothing (no muffle)
 		EchoFrom = 4, -- the level the echo joins at: SPINNING only (answer 107)
 		EchoWet = 0.25, -- the echo's share of the mix at EchoFrom, 0 to 1: soft, the voice stays in front
+		-- the echo's shape for "a soft echo" (answer 107): a short slap, not a canyon: seconds between repeats, and the
+		-- share of each repeat fed back (low, so it dies in two or three repeats)
+		EchoDelay = 0.12,
+		EchoFeedback = 0.2,
 		-- the share of the muffle's depth (its octaves under ClearHz) the sway swells and eases it either way:
 		-- "slightly" (answer 115)
 		Breathe = 0.06,
@@ -11645,6 +11652,8 @@ do
 	end
 	assert(muffle.EchoFrom >= 1 and muffle.EchoFrom <= over, "Kit.Food.Tipsy.Muffle.EchoFrom: not a level")
 	assert(muffle.EchoWet >= 0 and muffle.EchoWet <= 1, "Kit.Food.Tipsy.Muffle.EchoWet: not in [0, 1]")
+	assert(muffle.EchoDelay > 0, "Kit.Food.Tipsy.Muffle.EchoDelay: not positive")
+	assert(muffle.EchoFeedback >= 0 and muffle.EchoFeedback < 1, "Kit.Food.Tipsy.Muffle.EchoFeedback: not in [0, 1)")
 	assert(muffle.Breathe >= 0 and muffle.Breathe < 1, "Kit.Food.Tipsy.Muffle.Breathe: not in [0, 1)")
 	assert(muffle.Ease > 0, "Kit.Food.Tipsy.Muffle.Ease: not positive")
 end

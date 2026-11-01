@@ -6,9 +6,10 @@
 --   - DrinkEvent (model, Tipsy.Drink) on every alcoholic sip or swig: Tipsy.feed, the level written when it changes,
 --     and one task.delay per model to Tipsy.nextDrop (a DecayPeriod on at a reached level, the SettlePeriod on for
 --     shots below TIPSY), where Tipsy.tick lowers it or clears the shots and writes again. Each time the drop is timed
---     or cleared, its time goes to the model's Kit.Food.Tipsy.DropAtAttribute (removed with no drop to come), which
---     the drinker's indicator ring drains toward (only from TIPSY up). An event the machine ignores (counted 0) or that isn't
---     a model and a drink warns;
+--     or cleared, its time goes to the model's Kit.Food.Tipsy.DropAtAttribute (removed with no drop to come), and
+--     the shots to its ShotsAttribute (removed at none), each written only when it moves: the drinker's indicator ring
+--     fills from the shots and drains toward that time (Tipsy.amount). An event the machine ignores (counted 0) or
+--     that isn't a model and a drink warns;
 --   - ChaserEvent (model): the ChaserRelief animation on the model (Kit.Food.Tipsy.Chaser); the level and the decay
 --     clock are untouched.
 -- Every write (0 included) also calls TipsyLook.apply, so the cheeks replicate to every client. While the level shows
@@ -49,6 +50,7 @@ local TipsyLook = require(playerFolder:WaitForChild(NAMES.Look)) :: TipsyLookT
 local RULES = Kit.Food.Tipsy
 local LEVEL: string = RULES.LevelAttribute
 local DROP_AT: string = RULES.DropAtAttribute
+local SHOTS: string = RULES.ShotsAttribute
 local HICCUP = RULES.Hiccup
 
 type Entry = {
@@ -185,6 +187,13 @@ local function writeDropAt(entry: Entry, at: number?)
 	end
 end
 
+-- the model's shots (nil removes them), written only when they move
+local function writeShots(entry: Entry, shots: number?)
+	if entry.model:GetAttribute(SHOTS) ~= shots then
+		entry.model:SetAttribute(SHOTS, shots)
+	end
+end
+
 local function scheduleDrop(entry: Entry)
 	local thread = entry.drop
 	if thread ~= nil then
@@ -197,6 +206,8 @@ local function scheduleDrop(entry: Entry)
 		write(entry, level)
 	end
 	local at = Tipsy.nextDrop(entry.state, RULES, now())
+	local shots = entry.state.shots
+	writeShots(entry, if shots > 0 then shots else nil)
 	writeDropAt(entry, at)
 	if at == nil then
 		return
@@ -227,6 +238,7 @@ local function forget(model: Model)
 	end
 	-- a model that comes back (an NPC re-parented) starts sober, not at a level or a drop nothing tracks
 	writeDropAt(entry, nil)
+	writeShots(entry, nil)
 	if entry.state.level ~= 0 then
 		entry.state.level = 0
 		model:SetAttribute(LEVEL, 0)

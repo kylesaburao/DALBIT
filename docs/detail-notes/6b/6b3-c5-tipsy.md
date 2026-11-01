@@ -29,7 +29,10 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
 - On `Drink`: `Tipsy.drink(state, Kit.Food.Tipsy, event)` -> `(level, counted)`; counted 0 means the event was bad
   (non-finite or non-positive shots) and the tracker warns. It writes the level when it changes, then sets one timer
   to `Tipsy.nextDrop(state, rules, now)` and on it calls `Tipsy.settle` and writes again. Each timed drop's server
-  time goes to the model's `Kit.Food.Tipsy.DropAtAttribute` (`TipsyDropAt`), removed with no drop to come.
+  time goes to the model's `Kit.Food.Tipsy.DropAtAttribute` (`TipsyDropAt`), removed with no drop to come, and the
+  current shots to its `Kit.Food.Tipsy.ShotsAttribute` (`TipsyShots`, a number above 0), removed at none (a drop to
+  sober, a settle, the model forgotten). Both are written only when they move, on every counted drink, drop and
+  settle.
 - It is the only writer of `Kit.Food.Tipsy.LevelAttribute` (`TipsyLevel`, a number 0 sober to 4) on the model.
   A respawned character starts at 0.
 
@@ -45,10 +48,22 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
   after the last counted drink (SPINNING in 2 minutes).
 - Settle: shots that never reached TIPSY (level 0) clear after `SettlePeriod` (90, asserted over `DecayPeriod` in
   Kit) s without a counted `Drink` event, so paced drinks more than a `DecayPeriod` apart still build to TIPSY (brief
-  37 answer 126). `Tipsy.nextDrop` gives that time at level 0, the tracker's timer and `DropAtAttribute` follow it,
-  and the indicator ring ignores it (`Tipsy.decayProgress` is 0 at level 0).
+  37 answer 126). `Tipsy.nextDrop` gives that time at level 0, and the tracker's timer and `DropAtAttribute` follow
+  it.
 
 ## Readers
+- The drinker's indicator ring (brief 37 answers 127 to 129) is a continuous meter, read on the client through
+  `TipsyClient.amount()` = `Tipsy.amount(rules, TipsyShots, TipsyLevel, TipsyDropAt, workspace:GetServerTimeNow())`,
+  0 to 1:
+  - the fill is shots over SPINNING's threshold (the sum of `Steps`), and from now to `dropAt` it moves linearly
+    toward the shots that drop or settle leaves (`DropMargin` under the level's threshold from level 2 up, 0 from
+    TIPSY and for shots below it, over that level's `DecayPeriod` or `SettlePeriod`);
+  - so it rises at once on a counted drink, drains smoothly, is continuous at each drop and reaches 0 exactly when
+    sober (SPINNING in `#Steps` x `DecayPeriod`). No shots gives 0; a missing or non-finite `dropAt` or clock gives
+    the undrained share.
+  - `TipsyClient.activeChanged(fn)` calls `fn(true)` when `TipsyShots` goes from none to some (the first counted
+    drink: the indicator appears) and `fn(false)` when it clears (the indicator fades); not on subscribing. The four
+    dots still follow `TipsyLevel` (`TipsyClient.changed`).
 - Every client reads `TipsyLevel` on any character (absent = 0) and asks
   `Tipsy.effects(Kit.Food.Tipsy, level, reduceMotion) -> { Cheeks, Hiccups, Sway, Blur, Walk, Swirl }`:
   gates `Kit.Food.Tipsy.Effects` (cheeks 1, hiccups 2, sway 2, blur 3, walk 3, swirl 4). `reduceMotion` is the
