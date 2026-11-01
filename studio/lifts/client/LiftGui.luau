@@ -90,6 +90,7 @@ export type Layout = {
 	gridW: number, -- the floors' grid: columns of buttons RowGap apart, and the title's and the door row's width
 	floorsH: number, -- the grid's height: its rows RowGap apart
 	doorW: number, -- a door button's width: half the grid's less half a RowGap
+	titleH: number, -- the title row's height: the larger of ChipHeight and the title's TextSize, on the grid
 	panelW: number, -- the panel, PanelPadding round the grid
 	panelH: number, -- PanelPadding, the title, SectionGap, the grid, SectionGap, the door row, PanelPadding
 	arrow: number, -- the title arrow's height, its glide inside the title row's height
@@ -115,13 +116,23 @@ local function onGrid(w: number, d: Look): number
 end
 
 -- The panel's layout for `floors` floors in the small or the desktop form, with numberW and nameW the widest floor
--- number and English name at ChipTextSize (GUI units, measured by the client).
-function LiftGui.layout(small: boolean, floors: number, numberW: number, nameW: number, p: Hud, d: Look): Layout
+-- number and English name at ChipTextSize (GUI units, measured by the client), titleText the title's TextSize
+-- (Kit.Display.TitleTextSize).
+function LiftGui.layout(
+	small: boolean,
+	floors: number,
+	numberW: number,
+	nameW: number,
+	titleText: number,
+	p: Hud,
+	d: Look
+): Layout
 	local columns = if small then p.SmallColumns else p.FloorColumns
 	local rows = math.ceil(floors / columns)
 	local cellW = onGrid(d.ChipPaddingX + numberW + d.RowGap + nameW + d.ChipPaddingX, d)
 	local gridW = columns * cellW + (columns - 1) * d.RowGap
 	local floorsH = rows * d.ChipHeight + (rows - 1) * d.RowGap
+	local titleH = onGrid(math.max(d.ChipHeight, titleText), d)
 	return {
 		columns = columns,
 		rows = rows,
@@ -129,8 +140,9 @@ function LiftGui.layout(small: boolean, floors: number, numberW: number, nameW: 
 		gridW = gridW,
 		floorsH = floorsH,
 		doorW = (gridW - d.RowGap) / 2,
+		titleH = titleH,
 		panelW = gridW + 2 * d.PanelPadding,
-		panelH = 2 * d.PanelPadding + d.ChipHeight + d.SectionGap + floorsH + d.SectionGap + d.ChipHeight,
+		panelH = 2 * d.PanelPadding + titleH + d.SectionGap + floorsH + d.SectionGap + d.ChipHeight,
 		arrow = d.ChipHeight / (1 + d.ArrowGlide),
 		arrowW = LiftGui.width(d.ChipHeight / (1 + d.ArrowGlide), d),
 		door = d.ChipHeight - 2 * d.RowGap,
@@ -145,7 +157,7 @@ function LiftGui.slot(l: Layout, s: number, d: Look): (number, number, number, n
 end
 
 -- The panel on a screen: viewH the viewport's height (px; the scale), usable and width the ScreenGui's size under the
--- topbar's inset (px). Returns the scale, the layout and the panel's left and top in GUI units from the usable
+-- topbar's inset (px), titleText the title's TextSize. Returns the scale, the layout and the panel's left and top in GUI units from the usable
 -- screen's top left (the screen is usable / scale units tall): ScreenMargin in from its Side; centred in the height,
 -- or in the small layout its bottom SmallBottom of the height up; never nearer the top or the bottom than
 -- ScreenMargin.
@@ -165,12 +177,13 @@ function LiftGui.place(
 	floors: number,
 	numberW: number,
 	nameW: number,
+	titleText: number,
 	p: Hud,
 	d: Look
 ): Placement
 	local s = LiftGui.scale(viewH, d)
 	local small = LiftGui.isSmall(usable, p)
-	local l = LiftGui.layout(small, floors, numberW, nameW, p, d)
+	local l = LiftGui.layout(small, floors, numberW, nameW, titleText, p, d)
 	local screenW, screenH = width / s, usable / s
 	local left = if p.Side == LiftGui.Side.Right then screenW - d.ScreenMargin - l.panelW else d.ScreenMargin
 	local top = if small then screenH * (1 - p.SmallBottom) - l.panelH else (screenH - l.panelH) / 2
