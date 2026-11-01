@@ -24,7 +24,8 @@ local Players = game:GetService("Players")
 
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
+local LifeState = require(DalbitNpcs.LifeState)
+local S = LifeState :: any
 local N = require(DalbitNpcs.LifeNames) :: any
 local LifeLinks = require(DalbitNpcs.LifeLinks) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
@@ -72,7 +73,7 @@ local LifeController = {}
 -- a new Building (a rebuild or a swap): everyone out, the tables found again, the house filled again; the Building
 -- counts as taken only once both succeed, so a failure is tried again next pass
 local function newBuilding(b: any)
-	for _, p in table.clone(S.parties) do
+	for _, p: LifeState.Record in table.clone(S.parties :: { LifeState.Record }) do
 		removeParty(p)
 	end
 	for door in S.held do
@@ -202,11 +203,18 @@ local function pass()
 		Machine.handle(p, Event.Leave, now, C, S.rng)
 	end
 	-- a visit sent home leaves as an early party does; its fans come up lobbyDelay after it, and go when it does
-	for _, p in table.clone(S.parties) do
+	for _, p: LifeState.Record in table.clone(S.parties :: { LifeState.Record }) do
 		local going = p.state == State.Leave or p.state == State.Gone
-		if p.visit and not going and p.visit.home then
+		if p.visit ~= nil and not going and p.visit.home then
 			Machine.handle(p, Event.Leave, now, C, S.rng)
-		elseif p.visit and not going and not p.fans and #p.visit.lobby > 0 and cm and cm.fansDue(p.visit, now) then
+		elseif
+			p.visit ~= nil
+			and not going
+			and p.fans == nil
+			and #p.visit.lobby > 0
+			and cm ~= nil
+			and cm.fansDue(p.visit, now)
+		then
 			p.fans = newParty({ members = p.visit.lobby, starParty = p, itinerary = { LifePlaces.lobbyVenue } }, now)
 			task.spawn(arriveThread, p.fans)
 		elseif p.lobby and not going then
@@ -245,7 +253,7 @@ local function pass()
 	if not ok then
 		warn("Life: host: " .. tostring(err))
 	end
-	for _, p in table.clone(S.parties) do
+	for _, p: LifeState.Record in table.clone(S.parties :: { LifeState.Record }) do
 		local fine, why = pcall(stepParty, p, view, now)
 		if not fine then
 			warn("Life: party " .. p.id .. " sent out: " .. tostring(why))

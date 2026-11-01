@@ -177,8 +177,8 @@ local function newParty(a: any, now: number, event: boolean?): Party
 	-- left
 	local near = {}
 	-- an event dancer counts ClubLife's VIP dancers' looks as worn, and a VIP party also as near (the same floor)
-	local worn = if event then vipWorn() else {}
-	local pick = if next(worn) then HouseRules.addWorn(uses, worn) else uses
+	local worn: { [number]: number } = if event then vipWorn() else {}
+	local pick = if next(worn) ~= nil then HouseRules.addWorn(uses, worn) else uses
 	if p.vip then
 		for k in worn do
 			near[k] = 1
@@ -358,7 +358,7 @@ end
 -- one spot; with too few free, the rest shared. Each { at, face } (world points)
 local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 	local byDoor = lobbySpots[p.leaveFloor]
-	local function key(door, k)
+	local function key(door: number, k: number): string
 		return N.Key.Lobby .. p.leaveFloor .. N.Key.Sep .. door .. N.Key.Sep .. k
 	end
 	local from = nil

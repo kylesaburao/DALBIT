@@ -198,7 +198,7 @@ local function walkerLoop(r: Walker, idle: (Walker) -> ())
 			end
 			want.ok, want.at, want.done = ok and res == true, os.clock(), true
 		else
-			local ok, err = pcall(idle, r)
+			local ok: boolean, err: unknown = pcall(idle, r)
 			if not ok then
 				warn("Life: " .. tostring(r.name) .. ": " .. tostring(err))
 			end
@@ -286,7 +286,7 @@ end
 
 -- guestMain in a pcall: a guest whose thread errors fails, so its party never waits on it
 local function guestThread(m: Member)
-	local ok, err = pcall(guestMain, m)
+	local ok: boolean, err: unknown = pcall(guestMain, m)
 	if not ok then
 		warn("Life: " .. tostring(m.name) .. ": " .. tostring(err))
 		m.failed = "its thread failed"

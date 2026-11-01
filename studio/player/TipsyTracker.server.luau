@@ -70,32 +70,44 @@ local function now(): number
 end
 
 -- ---------------------------------------------------------------- animation and sound
+-- the entry's track for animation id, loaded onto its Animator and kept on first use; nil (warned) where it has no
+-- Animator or the load fails
+local function trackFor(entry: Entry, id: number, what: string): AnimationTrack?
+	local kept: AnimationTrack? = entry.tracks[id]
+	if kept ~= nil then
+		return kept
+	end
+	local humanoid = entry.model:FindFirstChildOfClass(NAMES.Humanoid)
+	local animator: Animator? = if humanoid ~= nil
+		then humanoid:FindFirstChildOfClass(NAMES.Animator) :: Animator?
+		else nil
+	if animator == nil then
+		warnLimited("animator", entry.model:GetFullName() .. " has no Animator; " .. what .. " not played")
+		return nil
+	end
+	local animation = Instance.new("Animation")
+	animation.AnimationId = NAMES.AssetPrefix .. id
+	local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
+	if not ok then
+		warnLimited("load" .. what, "cannot load " .. what .. " (" .. id .. "): " .. tostring(loaded))
+		return nil
+	end
+	local track: AnimationTrack = loaded
+	track.Priority = Enum.AnimationPriority.Action
+	track.Looped = false
+	entry.tracks[id] = track
+	return track
+end
+
 local function play(entry: Entry, id: number, what: string)
 	if id == 0 then
 		warnLimited(what, what .. " has no uploaded animation id yet (0 in Kit.Food.Tipsy); not played")
 		return
 	end
-	local track = entry.tracks[id]
-	if track == nil then
-		local humanoid = entry.model:FindFirstChildOfClass(NAMES.Humanoid)
-		local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(NAMES.Animator) else nil
-		if animator == nil then
-			warnLimited("animator", entry.model:GetFullName() .. " has no Animator; " .. what .. " not played")
-			return
-		end
-		local animation = Instance.new("Animation")
-		animation.AnimationId = NAMES.AssetPrefix .. id
-		local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
-		if not ok then
-			warnLimited("load" .. what, "cannot load " .. what .. " (" .. id .. "): " .. tostring(loaded))
-			return
-		end
-		track = loaded :: AnimationTrack
-		track.Priority = Enum.AnimationPriority.Action
-		track.Looped = false
-		entry.tracks[id] = track
+	local track = trackFor(entry, id, what)
+	if track ~= nil then
+		track:Play()
 	end
-	track:Play()
 end
 
 local function hiccupSound(entry: Entry)

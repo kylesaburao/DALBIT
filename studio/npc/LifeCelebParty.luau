@@ -239,10 +239,10 @@ end
 -- (ServerScriptService.<Kit.Celeb.Food.folder>.<tables>'s ofSeat), else the seat group's key
 function Visit.tableKeyOf(group: any): any
 	local food = ServerScriptService:FindFirstChild(CELEB.Food.folder)
-	local module = food and food:FindFirstChild(CELEB.Food.tables)
-	if module and group.seats[1] then
+	local module = if food ~= nil then food:FindFirstChild(CELEB.Food.tables) else nil
+	if module ~= nil and group.seats[1] ~= nil then
 		local ok, key = pcall(function()
-			return require(module).ofSeat(group.seats[1])
+			return (require(module) :: any).ofSeat(group.seats[1])
 		end)
 		if ok and key ~= nil then
 			return key

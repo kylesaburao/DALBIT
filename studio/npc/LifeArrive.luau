@@ -132,7 +132,7 @@ end
 
 -- arrive in a pcall: if it errors, every guest not yet in the house fails and the party goes on with the rest
 local function arriveThread(p: Party)
-	local ok, err = pcall(arrive, p)
+	local ok: boolean, err: unknown = pcall(arrive, p)
 	if not ok then
 		warn("Life: party " .. p.id .. "'s arrival: " .. tostring(err))
 		for _, m in p.members do
