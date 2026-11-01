@@ -23,8 +23,9 @@ export type Place = {
 	sides: { boolean }?,
 	booster: boolean?,
 }
--- A place on a grill table (Furniture.tableGeometry's places).
-type GeometryPlace = { side: number, sign: number, a: number, yaw: number }
+-- A place on a grill table (Furniture.tableGeometry's places) as Dining and Props read it: a along the axis and
+-- its side's sign.
+type GeometryPlace = { a: number, sign: number }
 -- A grill table's geometry (Furniture.tableGeometry), as Dining reads it.
 type Geometry = {
 	cx: number,
