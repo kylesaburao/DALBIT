@@ -22,6 +22,13 @@ user asks the director to stop, or before the session ends or compacts.
   earlier "Increase machine gate lock to 2x cpu cores"):** sent to b6. One machine-wide pool of cores − 2 slots
   (16 here); each heavy process (luau-lsp worker, suite subprocess) takes one; full runs run suites in parallel; gates
   share the pool instead of queuing.
+- **Kit test fix (the user, 2026-11-01: "Get this kit design constraint fixed. This machine lock has been causing
+  more problems than its solving, making the work 100x slower"):** offline tests shared one generated stubbed Kit at
+  `studio/npc/tests/.kitcheck/`, which forced 14 suites onto a serial chain. Contract: every test takes its own Kit
+  from `studio/gates/kit_source.py` (or its own temp dir); nothing reads or writes `.kitcheck`; no deletes. Owners:
+  b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
+  removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0); every
+  running gate or suite is on it.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET
