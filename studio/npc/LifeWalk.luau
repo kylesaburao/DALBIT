@@ -5,7 +5,7 @@
 -- (bench slides included), and carries out a Walk want. A walker is a record { name, npc (LifeBodies'), at (the venue it
 -- last walked into), want, party?, seat?, ... } that the party, staff and host modules make; this module sets walking,
 -- doorVenues, at, mayBeIn (a venue a walk headed into and ended short of: go holds its doors too), approach, bench,
--- seat, clubSeat and lost on it. The doors it holds are S.held.
+-- benchMemo, seat, clubSeat and lost on it. The doors it holds are S.held.
 --
 --   LifeWalk.holdDoors(venues)   -- hold those venues' doors open now (their HoldOpen), and wait for any that was shut to
 --                                -- swing open (its SwingTime) and settle (Kit.Npc.DoorSettle)
@@ -19,6 +19,9 @@
 --   LifeWalk.face(r, toward)     -- turn r where it stands to face a point
 --   LifeWalk.standUp(r)          -- off its seat (a bench seat the way it was taken), its club seat's claim given up
 --   LifeWalk.takeSeat(r, seat, force, to, opts) -- walk to one of seat's approaches and sit (true when seated)
+--   LifeWalk.benchOf(r, seat, fresh) -- seat's bench lookup (SeatGroups.bench) for r's sitting (BenchMemo, on
+--                                -- r.benchMemo): found afresh when fresh (a seat want), else the one kept for seat; one
+--                                -- sitting finds it once, at its seat want, and its take and stand-up read it
 --   LifeWalk.walkOpts(want)      -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
 --   LifeWalk.followRoute(r, points, hops, keep) -- a route with scripted steps (FoodBus.route's hops)
 --   LifeWalk.walkWant(r, want)   -- carry out a Walk want (its fields below); true when r got there
@@ -34,6 +37,7 @@ local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
 local LifeSetup = require(DalbitNpcs.LifeSetup) :: any
 local LifeBuilding = require(DalbitNpcs.LifeBuilding) :: any
 local LifeBodies = require(DalbitNpcs.LifeBodies) :: any
+local BenchMemo = require("./BenchMemo")
 
 local NpcBody, NpcWalk, SeatGroups, Claims, HouseRules = D.NpcBody, D.NpcWalk, D.SeatGroups, D.Claims, D.HouseRules
 local C = D.Kit.Npc
@@ -252,6 +256,20 @@ local function face(r: Walker, toward: any)
 	end
 end
 
+-- seat's bench lookup for r's sitting (the header's benchOf)
+local function benchOf(r: Walker, seat: any, fresh: boolean): any
+	if r.benchMemo == nil then
+		r.benchMemo = BenchMemo.new()
+	end
+	local function find(s: any): any
+		return SeatGroups.bench(s, S.cfg, NpcWalk.approaches)
+	end
+	if fresh then
+		return BenchMemo.fresh(r.benchMemo, seat, find)
+	end
+	return BenchMemo.get(r.benchMemo, seat, find)
+end
+
 -- off its seat (a club seat's claim, the guest's own, given up), stepping back to where it walked up from, as
 -- ClubLife's sitters do
 local function standUp(r: Walker)
@@ -259,8 +277,11 @@ local function standUp(r: Walker)
 	overlay(npc, nil)
 	local seat = npc.humanoid.SeatPart
 	-- a bench seat is left the way it was taken: along the bench to the seat it is taken from, once no one sits in the
-	-- way (RegroupWait at most, else straight off it)
-	local bench = seat and SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+	-- way (RegroupWait at most, else straight off it); the sitting's lookup (benchOf), forgotten as it stands
+	local bench = if seat ~= nil then benchOf(r, seat, false) else nil
+	if r.benchMemo ~= nil then
+		BenchMemo.forget(r.benchMemo)
+	end
 	if bench then
 		local stop = os.clock() + C.RegroupWait
 		while not SeatGroups.clear(bench, npc.humanoid) and os.clock() < stop do
@@ -309,12 +330,12 @@ end
 -- taken from its bench's seat with a near approach and slid into (NpcWalk.slide). Before sitting it waits its turn
 -- (RegroupWait at most): a seat on a partymate's way further in waits for that one to slide past, and a slide waits
 -- for no one to sit on its way; a forced guest whose way is still taken is sat straight in.
-local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
+local function sitAt(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
 	local npc = r.npc
 	if not seat.Parent then
 		return false
 	end
-	local bench = SeatGroups.bench(seat, S.cfg, NpcWalk.approaches)
+	local bench = benchOf(r, seat, false)
 	r.bench = bench
 	local first = if bench then bench.from else seat
 	local points = if bench then bench.points else SeatGroups.approaches(seat, S.cfg, NpcWalk.approaches)
@@ -366,6 +387,15 @@ local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts
 	end
 	unseat(npc)
 	return false
+end
+
+-- sitAt, with the sitting's bench lookup (benchOf) forgotten when it does not sit, so a later try finds it afresh
+local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts: any): boolean
+	local seated = sitAt(r, seat, force, to, opts)
+	if not seated and r.benchMemo ~= nil then
+		BenchMemo.forget(r.benchMemo)
+	end
+	return seated
 end
 
 -- a want's NpcWalk.walkTo opts: its manners and its party's walk handle
@@ -528,6 +558,7 @@ LifeWalk.setOnto = setOnto
 LifeWalk.face = face
 LifeWalk.standUp = standUp
 LifeWalk.takeSeat = takeSeat
+LifeWalk.benchOf = benchOf
 LifeWalk.walkOpts = walkOpts
 LifeWalk.followRoute = followRoute
 LifeWalk.walkWant = walkWant
