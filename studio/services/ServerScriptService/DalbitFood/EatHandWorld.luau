@@ -4,7 +4,7 @@
 -- grill piece lifted into a hand becomes a frozen Piece entry in the table's Tables/<key> folder, held.
 --
 --   EatHandWorld.install(world, m)   adds actor, entryOf, liftFacts, nearestFree, spotOf, standing, landing, holdTool,
---       mintPiece, pieceOf, moveEntry, layEntry, setHand and positionOf (EatHand.HandWorld); m: { V (Kit.Food.Eat),
+--       mintPiece, pieceOf, isHeld, moveEntry, layEntry, setHand and positionOf (EatHand.HandWorld); m: { V (Kit.Food.Eat),
 --       A (Kit.Food.Detail.Attr), Kit, Tables, Grill, TableItems, Hand, Spots }
 -- An entry laid from a dish (a morsel, a side or a leaf on a plate) carries its Hand.ITEM kind as Hand.ENTRY.Item and
 -- as its FoodKind, its dish's FoodItem and Food, and the spot it stands on; its recipe is EatNames.RECIPE's for its kind.
@@ -50,6 +50,10 @@ function EatHandWorld.install(world: any, m: any)
 	function world.actor(char: Inst): any
 		local player = Players:GetPlayerFromCharacter(char)
 		return if player ~= nil then player.UserId else char.Name
+	end
+
+	function world.isHeld(entry: Inst): boolean
+		return entry:GetAttribute(A.Held) == true
 	end
 
 	function world.entryOf(key: string, id: string): Inst?

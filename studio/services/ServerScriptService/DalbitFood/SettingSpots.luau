@@ -63,7 +63,7 @@ local function pivotOf(m: Mods, entry: Inst?): any
 end
 
 -- a round footprint's square, and a rectangle's (SettingModels.half's half length and width)
-local function square(m: Mods, r: number): any
+local function square(r: number): any
 	return Vector3.new(2 * r, 0, 2 * r)
 end
 local function rect(m: Mods, kind: string): any
@@ -136,8 +136,8 @@ function SettingSpots.place(m: Mods, key: string, seat: Inst, place: { [string]:
 		warn("SettingSpots: a place at " .. key .. " has no plate; it gets no spots")
 		return
 	end
-	write(m, key, ids[K.Plate], K.Plate, pivotOf(m, place.Plate), square(m, F.footprint(R.Plate)), seat)
-	write(m, key, ids[K.Drink], K.Drink, pivotOf(m, place.Cup), square(m, F.footprint(R.Glass)), seat)
+	write(m, key, ids[K.Plate], K.Plate, pivotOf(m, place.Plate), square(F.footprint(R.Plate)), seat)
+	write(m, key, ids[K.Drink], K.Drink, pivotOf(m, place.Cup), square(F.footprint(R.Glass)), seat)
 	write(m, key, ids[K.Rest], K.Rest, pivotOf(m, place.Chopsticks), rect(m, R.Utensils), seat)
 	write(m, key, ids[K.Dip], K.Dip, pivotOf(m, place.Dish), rect(m, R.Dish), seat)
 	if place.Cup ~= nil then

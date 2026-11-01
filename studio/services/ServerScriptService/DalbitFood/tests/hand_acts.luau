@@ -116,6 +116,9 @@ local function newWorld()
 	function world.actor(c)
 		return c.name
 	end
+	function world.isHeld(e)
+		return e.holder ~= nil or e.attrs.Held == true
+	end
 	function world.entryOf(key, id)
 		for _, e in w.entries do
 			if e.key == key and e.Name == id and not e.gone then
@@ -428,6 +431,13 @@ test("a side off the garlic dish goes on the grill as its class; a kimchi morsel
 	eq(me.HeldKind, I.Side)
 	eq(w.api.handPlace(me, KEY, "Grill"), true)
 	eq(w.side, "Kimchi")
+end)
+
+test("a wrap's hidden contents (Held, in no hand of their own) cannot be lifted", function()
+	local w = newWorld()
+	local me = diner("a")
+	local hidden = w.entry("Piece", "Piece", { Held = true, Frozen = true })
+	eq(select(2, w.api.handPick(me, KEY, hidden.Name)), R.Missed)
 end)
 
 test("return: a lifted glass shows where it stood, and an empty hand has nothing to return", function()

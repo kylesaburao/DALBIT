@@ -38,6 +38,8 @@ export type HeldRecord = {
 	from: string?,
 	whole: boolean?,
 	grill: { key: string, piece: any }?,
+	dipped: boolean?, -- C3's Dipped (EatFood's dip)
+	wrap: { string }?, -- C3's Wrap: the wrapped items' keys (EatFood's wrap)
 }
 -- Interact.check's facts
 export type Facts = {

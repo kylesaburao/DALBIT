@@ -40,6 +40,7 @@ export type HandWorld = {
 	actor: (char: Diner) -> any,
 	entryOf: (key: string, id: string) -> Entry?,
 	holderOf: (entry: Entry) -> Diner?,
+	isHeld: (entry: Entry) -> boolean,
 	liftFacts: (entry: Entry) -> any,
 	recipeOf: (entry: Entry) -> string?,
 	item: (entry: Entry) -> string?,
@@ -167,7 +168,8 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		end
 		local f = facts(char)
 		local entry = world.entryOf(key, id)
-		if entry ~= nil and world.holderOf(entry) ~= nil and world.holderOf(entry) ~= char then
+		-- held by another diner, or hidden in a hand (a wrap's contents: Held with no holder of its own)
+		if entry ~= nil and world.isHeld(entry) and world.holderOf(entry) ~= char then
 			-- contested: the nearest free one like it, else a missed grab
 			local other = world.nearestFree(entry, cfg.snap)
 			f.taken = other == nil

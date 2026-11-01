@@ -237,6 +237,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		TableItems = TableItems,
 		TableDetail = TableDetail,
 	}
+	modules.Hand = require(shared:WaitForChild(MODULE.Hand)) :: any
 	local EatWorld = require(here:WaitForChild(MODULE.EatWorld)) :: any
 	local EatHeldModel = require(here:WaitForChild(MODULE.EatHeldModel)) :: any
 	local world = EatWorld.new(modules)
@@ -244,7 +245,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	world.gesture = Toast.gesture
 	-- the hand (6b3): its world, rules and remotes
 	local handModules = {
-		Hand = require(shared:WaitForChild(MODULE.Hand)) :: any,
+		Hand = modules.Hand,
 		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: any,
 		Spots = require(shared:WaitForChild(MODULE.Spots)) :: any,
 	}
