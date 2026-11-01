@@ -2093,8 +2093,8 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   (no lights) over the city, the south one seen from the
                   portal's south end and the Sky Garden, the north one from
                   the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛 DALBIT
-                  wordmark, a grill table with rising wisps and a heart,
+                  as scattered stars, forms the full moon, the 달빛
+                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
                   then scatters into stars and sinks away
                   (DroneConfig.Sequence): LED white, warm gold in the moon
                   and the embers, fading in as it rises and out as it
