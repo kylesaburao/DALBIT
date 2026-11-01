@@ -1078,9 +1078,11 @@ end
 -- waypoints to the first point: FoodBus.route), hops (the route's scripted points, FoodBus.route's: Food.followRoute),
 -- manners (false: an exact move, NpcWalk.walkTo's), party (the party's walk handle, setWants')
 -- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
--- (go, along the run's points), each hop point stepped onto (NpcWalk.setOnto, facing the way it goes) after the time a
--- stroll takes there (C.WalkSpeed); true at its end, else false and why as go's (a walk that failed, or "Halted" once
--- keep() says no)
+-- (go, along the run's points), each hop a scripted leg: the body's pivot moved every Heartbeat along the straight
+-- line from where it stands to the hop point, height included (a riser or a stone is climbed, never jumped), over the
+-- time a stroll takes there (its length / C.WalkSpeed), facing the way it goes, its velocity the stroll's, then set
+-- exactly onto the hop point (NpcWalk.setOnto); true at its end, else false and why as go's (a walk that failed, or
+-- "Halted" once keep(), asked every frame of a leg, says no: the body stays where it is)
 function Food.followRoute(r, points, hops, keep)
 	local run = {}
 	local function walkRun()
@@ -1099,13 +1101,27 @@ function Food.followRoute(r, points, hops, keep)
 				return false, why
 			end
 			local npc = r.npc
-			local feet = npc.root.Position - Vector3.new(0, rootHeight(npc), 0)
-			local d = (flat(p) - flat(feet)).Magnitude
-			task.wait(d / C.WalkSpeed)
-			if keep and not keep() then
-				return false, "Halted"
+			local up = Vector3.new(0, rootHeight(npc), 0)
+			local feet = npc.root.Position - up
+			local leg = p - feet
+			local turn = if (flat(p) - flat(feet)).Magnitude > 1e-3 then facing(feet, p).Rotation
+				else npc.root.CFrame.Rotation
+			local span = leg.Magnitude / C.WalkSpeed
+			local heartbeat = game:GetService("RunService").Heartbeat
+			local still = Vector3.zero
+			NpcBody.unseat(npc)
+			local t = 0
+			while t < span do
+				t += heartbeat:Wait()
+				if keep and not keep() then
+					npc.root.AssemblyLinearVelocity = still
+					return false, "Halted"
+				end
+				npc.model:PivotTo(turn + feet + leg * math.min(t / span, 1) + up)
+				npc.root.AssemblyLinearVelocity = leg / span
 			end
-			NpcWalk.setOnto(npc, p, if d > 1e-3 then facing(feet, p).Rotation else nil)
+			NpcWalk.setOnto(npc, p, turn)
+			npc.root.AssemblyLinearVelocity = still
 		else
 			table.insert(run, p)
 		end

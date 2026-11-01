@@ -19,7 +19,6 @@ context, or one resumed after compaction. To take it on, read this file and
 - **Backups:** the builder deletes its own `Building_*` and `DalbitBuild_*` backups once its phase gate passes, without asking.
 - **No mirror checksums.** Rojo syncs from main, so don't compare modules or the README with their mirrors by checksum.
 - **Snapshots only at the phase start and end**, not after every build step.
-- **Captures:** a few showcase shots per phase, not a per-zone before/after set.
 - **No SESSION-LOG.** Git history and DECISIONS carry it.
 - **No FPS, frame-time or MicroProfiler checks** ("Please stop overengineering with client FPS/frametime/etc checks. It is fine."). F9 for script errors and the part cap (about 250,000 with streaming, the user, 2026-10-30) still apply.
 - **Part locks are the builder's call** ("Please stop also asking for roblox part lock, that's trivial"): classify by the 5s rule and record in DECISIONS.

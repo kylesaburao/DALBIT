@@ -2888,9 +2888,11 @@ like ECLIPSE LIFE's, not building geometry.
         furniture's table first: a booth's corner seat, a banquette's
         seat between two tables; Kit.Bars.Lay); the pieces with no place
         there go to builder2's ServerScriptService.DalbitFood.SeatServe
-        .lay (the
-        nearest top within reach, the first glass handed to the diner,
-        the rest at the place's tablet); an NPC party's tray (no seat)
+        .lay (the nearest top within reach and in sight, the seat's own
+        booth or banquette table included; the rest at its place's
+        tablet within reach; with no top or no such tablet the first
+        glass handed to the diner; what is left on the open floor beside
+        the seat); an NPC party's tray (no seat)
         is not laid. A CHECK at a tablet place is brought by a Server
         covering its area (the seat group's zone, else its place):
         ServerFloater covers the cart's places (Kit.Cart.Place) and
@@ -4845,8 +4847,10 @@ Jeongja route   The tray server's way to the tea table (decision 27):
                 JeongjaRoute.path (the route from its nearest navmesh
                 point, then the walk's goal; the way back reversed) as
                 bare feet-height points with hops, the points whose leg is
-                scripted: Life's Food.followRoute steps onto each hop and
-                walks the runs between them; any other walk there is
+                scripted: Life's Food.followRoute moves the body along
+                each hop's leg every Heartbeat (height included, a
+                stroll's time, facing the way it goes) and walks the runs
+                between them; any other walk there is
                 pathfinding's. Navmesh legs: the service door's front, the deck
                 by the door and at the garden walk, the garden walk at the
                 axis, the pool landing. Scripted point to point (no walk

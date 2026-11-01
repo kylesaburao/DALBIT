@@ -54,9 +54,12 @@
 --                                                -- accepts; "BadName": a T.TabletPlaceTitleAttribute that is not a
 --                                                -- non-empty string of at most M.WhereNameMax characters); tablet is
 --                                                -- false only for T.TabletPlaceTabletAttribute = false
---   FoodRules.tabletKey(key, places)             -- the key whose tablet serves key's pieces with no top: key itself when
+--   FoodRules.tabletKey(key, places, reach?)     -- the key whose tablet serves key's pieces with no top: key itself when
 --                                                -- it has a tablet, else the first by name of the other keys of its
---                                                -- place that have one, else nil (places: key -> { place, tablet })
+--                                                -- place that have one, else nil (places: key -> { place, tablet, d? });
+--                                                -- with reach, only a tablet within reach of the seat counts (d: its
+--                                                -- distance from the seat, none when nil): key's own, else the nearest
+--                                                -- of its place's (the first by name on a tie)
 --   FoodRules.where(name, place, seats, seat, M) -- OpenMenu's `where` at a tablet place: { name (its own, else
 --                                                -- M.PlaceNames[place]), seat (the seat's index in seats, or nil) }
 --   FoodRules.handFirst(pieces, A)               -- the index of the first piece with FoodKind "Glass" (A: Kit.Food.
@@ -69,7 +72,9 @@
 --                                                -- floor (or topZ when given); each radius gets the nearest lattice
 --                                                -- point (Step apart) whose centre and four footprint edges cast within
 --                                                -- Tol of the top, clear of taken ({ x, y, r }) and of the spots before
---                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {}
+--                                                -- it: spots[i] { x, y, z, yaw (facing the seat) } or none; no top: {};
+--                                                -- a top it found where no piece has a spot is no top ({}, nil), so the
+--                                                -- pieces go on as with none (topZ given: the spots it has)
 -- Moving a place to another table (brief 22 item 38; Food's Setting.onMoved handler applies these):
 --   FoodRules.shared(info, oldHeld)              -- whether the old table's shared things follow the mover: Setting's
 --                                                -- info.shared (the old table left with nobody seated, the new one with
@@ -223,18 +228,25 @@ function FoodRules.tabletPlace(attrs: { [string]: any }, T, M):
 	return { key = key, place = place, name = name, tablet = tablet }, nil
 end
 
-function FoodRules.tabletKey(key: string, places: { [string]: { place: string, tablet: boolean } }): string?
+function FoodRules.tabletKey(key: string, places: { [string]: { place: string, tablet: boolean, d: number? } },
+	reach: number?): string?
 	local own = places[key]
 	if not own then
 		return nil
 	end
-	if own.tablet then
+	local function near(p): boolean
+		return reach == nil or (p.d ~= nil and p.d <= reach)
+	end
+	if own.tablet and near(own) then
 		return key
 	end
 	local best = nil
 	for other, p in places do
-		if p.tablet and p.place == own.place and (best == nil or other < best) then
-			best = other
+		if other ~= key and p.tablet and p.place == own.place and near(p) then
+			local b = best and places[best]
+			if b == nil or (if reach and p.d ~= b.d then p.d < b.d else other < best) then
+				best = other
+			end
 		end
 	end
 	return best
@@ -286,7 +298,8 @@ function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> 
 		end
 		return heights[k] or nil
 	end
-	if topZ == nil then
+	local found = topZ == nil
+	if found then
 		for _, p in pts do
 			local z = height(p.x, p.y)
 			if z and z - seat.floor >= cfg.Min then
@@ -322,6 +335,9 @@ function FoodRules.seatSpots(seat, radii: { number }, cast: (number, number) -> 
 				end
 			end
 		end
+	end
+	if found and next(out) == nil then
+		return {}, nil
 	end
 	return out, topZ
 end

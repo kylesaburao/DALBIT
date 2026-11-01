@@ -759,6 +759,86 @@ test("seatSpots at a tablet (topZ given): round the tablet's foot, clear of it a
 	eq(some[40], nil, "the last has none")
 end)
 
+test("seatSpots: a top found where no piece fits is no top, so the glass goes to the hand; a given top keeps what fits", function()
+	local cfg = Kit.Food.Table.SeatTop
+	-- a ledge two studs long and one deep at a low table's height, two studs off: found first, too shallow for a 0.6
+	-- footprint, room for a 0.3 one at its middle
+	local h = modules.Plan.LOUNGE_TABLE_H
+	local pot = world({ { 2, -0.5, 4, 0.5, h } })
+	local spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.6, 0.6 }, pot, {}, cfg)
+	eq(top, nil, "no top")
+	eq(next(spots), nil, "no spots")
+	-- the same ledge given as the top (a tablet's foot): it stays the top, with nothing on it
+	spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.6 }, pot, {}, cfg, h)
+	eq(top, h, "a given top stays")
+	eq(spots[1], nil)
+	-- one piece fits, the other not: the top stays, the one laid
+	spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3, 2 }, pot, {}, cfg)
+	eq(top, h, "a top with a piece on it")
+	truthy(spots[1] ~= nil and spots[2] == nil, "the small piece laid, the big one not")
+end)
+
+test("seatSpots and SeatTop: a foot rail is no top, a counter, a table and a low lounge table are", function()
+	local cfg, plan = Kit.Food.Table.SeatTop, modules.Plan
+	local rail = world({ { 1, -3, 1.5, 3, plan.FOOTREST_Z } })
+	local _, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3 }, rail, {}, cfg)
+	eq(top, nil, "the bar's foot rail at FOOTREST_Z")
+	for _, h in { plan.LOUNGE_TABLE_H, plan.SOBAN_Z, plan.TABLE_TOP_Z + plan.TABLE_TOP_T, plan.COUNTER_Z } do
+		local spots
+		spots, top = FoodRules.seatSpots({ x = 0, y = 0, floor = 0 }, { 0.3 }, world({ { 2, -3, 5, 3, h } }), {}, cfg)
+		eq(top, h, "a top at " .. h)
+		truthy(spots[1] ~= nil, "a piece on the top at " .. h)
+	end
+end)
+
+test("SeatTop's start height: Clear over the highest top a diner eats at (Plan's table heights), from the floor", function()
+	local cfg, plan = Kit.Food.Table.SeatTop, modules.Plan
+	local highest = math.max(plan.COUNTER_Z, plan.TABLE_TOP_Z + plan.TABLE_TOP_T, plan.LOUNGE_TABLE_H, plan.SOBAN_Z)
+	eq(highest, plan.COUNTER_Z, "a bar counter is the highest top")
+	eq(cfg.Over, highest + cfg.Clear, "the casts start Clear over it")
+	truthy(cfg.Clear > cfg.Tol, "clear of a top by more than the flatness tolerance")
+end)
+
+test("tabletKey with a reach: its own tablet within reach, else the nearest of its place within reach, else nil", function()
+	local places = {
+		Cart_1 = { place = "Cart", tablet = true, d = 8 },
+		Cart_Garden = { place = "Cart", tablet = false, d = 0 },
+		Cart_2 = { place = "Cart", tablet = true, d = 5 },
+		Cart_0 = { place = "Cart", tablet = true, d = 5 },
+		Eclipse_1 = { place = "Eclipse", tablet = true, d = 146 },
+		GlassBar_1 = { place = "GlassBar", tablet = true },
+	}
+	eq(FoodRules.tabletKey("Cart_1", places, 12), "Cart_1", "its own within reach")
+	eq(FoodRules.tabletKey("Cart_1", places, 6), "Cart_0", "its own past reach: the nearest, the first by name of two")
+	eq(FoodRules.tabletKey("Cart_Garden", places, 12), "Cart_0", "the nearest, not the first by name with no reach")
+	eq(FoodRules.tabletKey("Cart_Garden", places, 4), nil, "none within reach")
+	eq(FoodRules.tabletKey("Eclipse_1", places, 12), nil, "the service bar's tablet 146 studs off is none")
+	eq(FoodRules.tabletKey("Eclipse_1", places), "Eclipse_1", "no reach: no limit")
+	eq(FoodRules.tabletKey("GlassBar_1", places, 12), nil, "no distance known: none")
+end)
+
+test("Tables.tabletKeyOf from a seat: its anchor's distance against the reach", function()
+	local P = {}
+	P.__index = P
+	local function at(x, y, z)
+		return setmetatable({ X = x, Y = y, Z = z }, P)
+	end
+	P.__sub = function(a, b)
+		return { Magnitude = math.sqrt((a.X - b.X) ^ 2 + (a.Y - b.Y) ^ 2 + (a.Z - b.Z) ^ 2) }
+	end
+	Tables.configure(T, GRILL, NAMES, MENU)
+	Tables.reset()
+	eq(show(Tables.setPlaces({
+		{ key = "Cart_1", place = "Cart", anchor = { WorldPosition = at(0, 0, 0) }, seats = { {} }, tablet = true },
+		{ key = "Cart_Garden", place = "Cart", anchor = { WorldPosition = at(0, 0, 0) }, seats = { {} }, tablet = false },
+	})), "", "nothing refused")
+	local reach = Kit.Food.Table.SeatTop.Reach
+	eq(Tables.tabletKeyOf("Cart_Garden", at(reach - 1, 0, 0), reach), "Cart_1", "within reach")
+	eq(Tables.tabletKeyOf("Cart_Garden", at(reach + 1, 0, 0), reach), nil, "past reach")
+	eq(Tables.tabletKeyOf("Cart_Garden"), "Cart_1", "no seat given: no limit")
+	Tables.reset()
+end)
+
 test("Kit: the gift, check and tablet words are capitals with no middle dot; the remotes are distinct; the card's text fits", function()
 	local K = Kit.Food.Menu
 	for name, value in K do

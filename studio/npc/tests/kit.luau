@@ -1126,9 +1126,12 @@ test("the tablet places' seat prompts, titles and tops; the cart's bar makes eve
 	truthy(T.TabletPlaceTitleAttribute ~= T.TabletPlaceAttribute and T.TabletPlaceTabletAttribute ~= T.TabletPlaceKeyAttribute,
 		"the Attachment's attributes are distinct")
 	local plan = require("./.kitcheck/Plan")
-	truthy(T.SeatTop.Min > 0 and T.SeatTop.Min < plan.LOUNGE_TABLE_H, "the hall lounge's low table is a top")
-	truthy(T.SeatTop.Over > 0 and T.SeatTop.Over <= T.SeatTop.Reach and T.SeatTop.Step > 0 and T.SeatTop.Tol > 0,
-		"the top search's numbers")
+	truthy(T.SeatTop.Min > plan.FOOTREST_Z and T.SeatTop.Min < plan.LOUNGE_TABLE_H,
+		"the hall lounge's low table is a top, a foot rail is none")
+	truthy(T.SeatTop.Step > 0 and T.SeatTop.Tol > 0 and T.SeatTop.Clear > T.SeatTop.Tol, "the top search's numbers")
+	for _, top in { plan.COUNTER_Z, plan.TABLE_TOP_Z + plan.TABLE_TOP_T, plan.LOUNGE_TABLE_H, plan.SOBAN_Z } do
+		truthy(T.SeatTop.Over >= top + T.SeatTop.Clear, "the casts start Clear over every top a diner eats at")
+	end
 	truthy(Bar.All.Cart == true and Bar.Places.Cart == true, "the cart makes everything at its bar")
 	for place in Bar.All do
 		truthy(Bar.Places[place], place .. " is a bar place")
