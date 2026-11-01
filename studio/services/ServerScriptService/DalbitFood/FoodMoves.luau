@@ -6,16 +6,24 @@
 -- all its open orders, its grill pieces (as many as the new grill holds, the rest onto the player's plate) and its
 -- table food follow, and the old table resets to its empty setting. Otherwise the shared things stay and clear as
 -- usual. One diner's place ending while the table stays sat (Setting.onEnded): the pieces on their plate go with it.
+-- Leaving a tablet place (FoodFollow: the meal there had open orders, and the player sat at another table): the meal
+-- and the MENU panel follow, their own drinks' tickets follow (as a move whose shared things stay), and the player is
+-- told what followed and what stayed (FoodNotice, m.notice). A ticket that could not move is told and warned in either
+-- move.
 --
 --   FoodMoves.new(m, world, st, lay, grill, tablets) -> FoodMoves   m: { Kit, Tables, Setting, FoodRules, MenuServer,
---       FoodBus, Grill, TableItems }; world: FoodWorld's; st: FoodState's; lay: FoodLay's; grill: FoodGrill's;
---       tablets: FoodTablets'
+--       FoodBus, Grill, TableItems, notice (FoodNotice's) }; world: FoodWorld's; st: FoodState's; lay: FoodLay's;
+--       grill: FoodGrill's; tablets: FoodTablets'
 --   connect()                   registers placeMoved with Setting.onMoved and placeEnded with Setting.onEnded (when
 --       Setting has it), each in a pcall that warns
 --   placeMoved(player, fromKey, toKey, toSeat, info)   / placeEnded(diner, key, seat?)
+--   followFromTablet(player, fromKey, toKey, toSeat?)   the follow from a tablet place (FoodMeals calls it when
+--       FoodFollow.follows); toSeat the seat at toKey the player sits on or holds
 -- Values: Kit.Food.Table, Kit.Food.Eat (HeldName, Piece), Kit.Food.Detail (Attr, SeatRef).
 local FoodNames = require("./FoodNames")
 local FoodState = require("./FoodState")
+local FoodFollow = require("./FoodFollow")
+local FoodNotice = require("./FoodNotice")
 
 -- the shared state's types (FoodState's)
 type State = FoodState.State
@@ -30,6 +38,7 @@ export type FoodMoves = {
 	connect: () -> (),
 	placeMoved: (player: Inst, fromKey: string, toKey: string, toSeat: Inst, info: any) -> (),
 	placeEnded: (diner: Inst, key: string, seat: Inst?) -> (),
+	followFromTablet: (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> (),
 }
 
 local FoodMovesModule = {}
@@ -39,22 +48,54 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		m.Kit, m.Tables, m.Setting, m.FoodRules, m.MenuServer, m.FoodBus, m.Grill, m.TableItems
 	local T, E, A = Kit.Food.Table, Kit.Food.Eat, Kit.Food.Detail.Attr
 	local tablesRoot, menuItems = world.tablesRoot, world.menuItems
+	local notice: FoodNotice.Notice = m.notice
 
 	-- the player's open orders at fromKey: their own drinks, or every one when the shared things follow
-	-- (FoodRules.ticketMove, FoodBus.move)
-	local function moveOrders(player: Inst, fromKey: string, toKey: string, toSeat: Inst, shared: boolean)
+	-- (FoodRules.ticketMove, FoodBus.move). Returns the tickets moved, the ones that should have moved and could not,
+	-- and the player's own that stay at fromKey whole or in part (not a drink)
+	local function moveOrders(
+		player: Inst,
+		fromKey: string,
+		toKey: string,
+		toSeat: Inst,
+		shared: boolean
+	): (number, number, number)
+		local moved, failed, stayed = 0, 0, 0
 		local k = FoodBus.kitchen
 		if k and FoodBus.move then
 			local place = tablets.placeOf(toKey)
-			local tickets: { { key: string } } = k.tickets
+			local tickets: { { key: string, owner: any } } = k.tickets
 			for _, ticket in table.clone(tickets) do
 				if ticket.key == fromKey then
 					local how, classes = FoodRules.ticketMove(ticket, player, shared, T)
-					if how then
-						FoodBus.move(ticket, classes, toKey, toSeat, place)
+					if how and FoodBus.move(ticket, classes, toKey, toSeat, place) ~= nil then
+						moved += 1
+					elseif how then
+						failed += 1
+					end
+					-- a split leaves the rest of the ticket (its classes are the part that moved)
+					if ticket.owner == player and (how == nil or classes ~= nil) then
+						stayed += 1
 					end
 				end
 			end
+		end
+		return moved, failed, stayed
+	end
+
+	-- tickets that should have moved and did not: the server is warned (the player is told by the caller)
+	local function warnLost(player: Inst, fromKey: string, toKey: string, failed: number)
+		if failed > 0 then
+			warn(
+				"FoodMoves: "
+					.. failed
+					.. " of "
+					.. tostring(player)
+					.. "'s orders stay at "
+					.. fromKey
+					.. ": FoodBus.move found no way to "
+					.. toKey
+			)
 		end
 	end
 
@@ -115,7 +156,11 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		-- a panel open at the old table goes on at the new one, so its orders and CHECK reach this meal
 		MenuServer.follow(player, fromKey, toKey)
 		local shared = FoodRules.shared(info, Setting.held(fromKey))
-		moveOrders(player, fromKey, toKey, toSeat, shared)
+		local _, failed = moveOrders(player, fromKey, toKey, toSeat, shared)
+		warnLost(player, fromKey, toKey, failed)
+		if failed > 0 then
+			notice.tell(player, FoodNotice.REASON.NotFollowed)
+		end
 		moveHeld(player, fromKey, toKey)
 		-- their own drinks (not in another diner's hand)
 		for _, entry in TableItems.entries(tablesRoot:FindFirstChild(fromKey)) do
@@ -157,6 +202,23 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		end
 	end
 
+	-- FoodFollow's move (FoodMeals.step, when the player sits at toKey with orders open at the tablet place fromKey):
+	-- the meal goes to toKey, the panel follows, their own drinks' tickets follow (a tablet place shares nothing, so
+	-- nothing else follows), and the player is told what followed and what stayed
+	local function followFromTablet(player: Inst, fromKey: string, toKey: string, toSeat: Inst?)
+		local meal = st.meals[player]
+		if meal ~= nil and meal.key == fromKey then
+			meal.key = toKey
+			meal.sent, meal.giftSent = nil, nil
+		end
+		MenuServer.follow(player, fromKey, toKey)
+		local moved, failed, stayed = moveOrders(player, fromKey, toKey, toSeat, false)
+		warnLost(player, fromKey, toKey, failed)
+		for _, reason in FoodFollow.notices(moved, failed, stayed, FoodNotice.REASON) do
+			notice.tell(player, reason)
+		end
+	end
+
 	local function connect()
 		-- a place's end leaves its plate when Setting has no onEnded
 		if Setting.onEnded then
@@ -186,6 +248,7 @@ function FoodMovesModule.new(m: any, world: any, st: State, lay: any, grill: any
 		connect = connect,
 		placeMoved = placeMoved,
 		placeEnded = placeEnded,
+		followFromTablet = followFromTablet,
 	}
 end
 

@@ -10327,6 +10327,7 @@ Kit.Food = {
 		GiftWordWrongPlace = "NOT SERVED THERE",
 		GiftWordLocked = "NOT UNLOCKED",
 		GiftWordOwnTable = "THAT IS YOUR TABLE",
+		GiftWordTooSoon = "WAIT A MOMENT", -- a gift inside GiftGap of the last (MenuRules.Reason.TooSoon)
 		TableFormat = "TABLE %s",       -- string.format with a table's number, in a gift's table list
 		SeatedFormat = "%d SEATED",     -- string.format with the seated count, under a table's name
 		CheckThanks = "THANK YOU",      -- the check (decision 41): the words on the panel and the tablet once it is asked for
@@ -10361,6 +10362,23 @@ Kit.Food = {
 		OrdersLines = 3,    -- the open orders' window: this many whole lines (OrdersHeight, set below); more scroll
 		FlashSeconds = 0.6, -- how long CHECK stays lit after a press, and a changed order's line stays lit: long enough to read as received
 		NoteSeconds = 3,    -- how long GIFT SENT or a gift's refusal holds the panel's title: long enough to read
+		-- the player's toast (the MOON toast, Kit.Profile.Client.Toast) when an order or a check is refused, an order
+		-- can't be delivered, or a move takes their orders along (FoodNotice): the words by reason (MenuRules.Reason,
+		-- MenuData.Reason, FoodNotice.REASON); a reason with none here shows Refused. TooSoon, Locked, PlayerFull and
+		-- TableFull are the panel's own words, set below the Kit.Food table
+		Notice = {
+			Refused = "NOT SENT",
+			NotHere = "ONLY AT YOUR OWN TABLE",
+			WrongPlace = "NOT SERVED HERE",
+			NoKitchen = "KITCHEN CLOSED",
+			NotServed = "NOBODY SERVES HERE NOW",
+			Followed = "YOUR DRINKS FOLLOW YOU",
+			FoodStays = "YOUR FOOD STAYS WHERE YOU ORDERED",
+			NotFollowed = "AN ORDER STAYED WHERE YOU ORDERED",
+		},
+		-- seconds one reason stays quiet for one player after it shows: a held tap shows it once, for as long as a
+		-- toast holds the screen
+		NoticeGap = Kit.Profile.Client.ToastSeconds,
 	},
 	-- The grill tables at runtime (ServerScriptService.DalbitFood: Tables, Setting, Food; FoodRules holds the pure rules)
 	Table = {
@@ -10637,6 +10655,14 @@ Kit.Food = {
 		SizzleRef = "Sizzle", -- the table model's ObjectValue naming its sizzle fader (Build.sizzle)
 	},
 }
+-- the toast's words that are the panel's own (Kit.Food.Menu.Notice's header)
+do
+	local menu = Kit.Food.Menu
+	menu.Notice.TooSoon = menu.GiftWordTooSoon
+	menu.Notice.Locked = menu.GiftWordLocked
+	menu.Notice.PlayerFull = menu.HeldWordPlayerFull
+	menu.Notice.TableFull = menu.HeldWordTableFull
+end
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
 -- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
