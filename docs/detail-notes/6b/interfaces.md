@@ -520,6 +520,8 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   diner's held glass and a glass entry (`pourBegin`), a grill strip (`cut`).
 - Occupancy is counted, not stored: an entry standing on a spot carries `Spots.ATTR.Spot = spotId`; a spot is full
   when `Spots.count(entries, spotId) >= Capacity`. Full spots stop glowing.
+- Server lookups for the NPC routine (TableItems, so nobody walks the folders): `TableItems.spotsOf(key) ->
+  { [spotId]: Spots.Spot }` and `TableItems.seatSpot(seat, kind) -> spotId?` (a diner's Plate, Drink and Rest).
 - Pure: `Spots.accepts(kind, itemKind) -> boolean`, `Spots.room(spot, entries) -> number`,
   `Spots.landing(spot, at: Vector3?) -> CFrame` (a point spot lands at its Pivot, an area spot at `at` clamped into
   Size), `Spots.nearest(spots, at, itemKind) -> spotId?` (the ghost's spot; ties to the nearest Pivot).
@@ -555,9 +557,18 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   rebroadcasts `(character, target, lean)` on `HandAim` to clients within `Kit.Food.Hand.ShowRadius`; they
   interpolate with a `Kit.Food.Hand.Delay` buffer. Never per frame. Hand on or off: the character attribute
   `Hand.ATTR.HandOn` (server-set from the seat or standing reach; the client stops sending when it's false).
-- Keyed parts (b1, 6b3-G): while HandOn, the IK arm owns the hand side's UpperArm, LowerArm and Hand. New player
-  animations don't key them; the food set's one-arm moves play on NPCs, or with HandOn false. b1's list
-  (animation -> parts keyed) is appended here.
+- Keyed parts (b1, 6b3-G; the list per animation: `6b3-g-keyed-parts.md`): while HandOn, the IK arm owns the hand
+  side's UpperArm, LowerArm and Hand.
+  - HiccupHop, ChaserRelief and TipsySway key no arm, so they play with the hand active.
+  - ToastRaise and Swig (ToastRaiseL and SwigL for LEFT-HANDED) key the hand-side arm. The hand client pauses the IK
+    for their length (the character attribute `Hand.ATTR.HandPause`, a server time it pauses until, set by Eat when
+    it plays them).
+  - Every food-set move, FeedTablemate, SpoonStew and the 6a set (CarryTray aside) key both arms: NPC-only, or with
+    HandOn false.
+  - Today's player gestures in Kit.Food.Eat.Anims (TongsPlace, TongsFlip, Eat, Drink, PourTwoHanded, Toast) key the
+    hand-side arm. Eat v2 doesn't play them on a player while HandOn; the IK hand is the motion.
+  - CarryTray keys the left arm, and GlassHold the right. Neither plays on a player's hand side while HandOn.
+    WobblyWalk keys the whole body and plays only while walking, when the hand is off.
 
 ### C3 Held state (one model: the pour, 6c2's bartender and a drink on the dance floor)
 - Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
@@ -575,22 +586,37 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 
 ### C4 Grill v2 piece record (drafted by 6b3-C; folded in from `6b3-c4-grill.md` when it lands)
 
-### C5 Tipsy (drafted by b1, 6b3-D; folded in when it lands)
+### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy a8fd702d)
+- The pure machine is `ReplicatedStorage.DalbitPlayer.Tipsy` (studio/player/client/Tipsy.luau; its header is the full
+  contract), with values in `Kit.Food.Tipsy`.
 - The drink source (B): Eat fires `ServerStorage.DalbitFood.Drink` (BindableEvent) on every alcoholic sip or swig:
-  `(model, { kind = Hand drink kind, shots = number, at = server time })`. Non-alcoholic drinks and water never fire it.
-  The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a shot) fires `ServerStorage.DalbitFood.Chaser (model)`.
+  `(model, { kind, shots, at, drink? })`. `shots` is weighed by the sender with `Tipsy.shotsFor(Kit.Food.Tipsy, item,
+  servings)` and split over the glass's sips (Tipsy trusts it as sent). `at` is server time. `drink` is the id the
+  sips of one fill share: `Hand.ref(key, id)` plus the glass's pour count, so the quick factor is decided at a drink's
+  first sip and kept for its others, and the level climbs sip by sip. A swig sends no id; it is a whole drink of its
+  own. Non-alcoholic drinks and water never fire it.
+- The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a shot) fires `ServerStorage.DalbitFood.Chaser (model)`:
+  the relief animation only, with no change to the level or the decay.
+- The tracker (b1's, server) is the one writer of `TipsyLevel` (`Kit.Food.Tipsy.LevelAttribute`, 0 to 4) on any
+  character or NPC model. Levels are cumulative, at 3, 5, 7 and 8 shots. A drink within 30 s of the last counts 1.5.
+  Each 180 s without a drink drops a level.
+- Readers: `Tipsy.effects(rules, level, reduceMotion)`; REDUCE MOTION turns off the sway, blur and swirl only. NPC
+  drinks fire the same `Drink` event (`Tipsy.event(...)`).
 
 ### C6 Job kinds (b1's Service; posted by the food server)
 - New kinds, `Service.KIND.*` with `Kit.Npc.JobRoles`, `ActTime` and `Priority` entries (b1): `WipeSpill`,
   `SwapGrate`, `ReplaceWater`, `EmptyScrap`, `ClearPot`, `ClearOpenTable`. Item 42's tray is the existing `Carry`,
-  made visible, with a payload kind (`Order`, `Refill`, `Water`, `Grate`): no item reaches a table except by a Carry.
+  made visible, with a payload kind (`Order`, `Refill`): no item reaches a table except carried. SwapGrate and
+  ReplaceWater are each one self-contained job whose taker carries the clean grate or the full bottle itself (b1).
 - Post: `FoodBus.postJob(kind, key, spotId?, opts?) -> id?` (nil: nobody covers that area; the food side warns); one
   open job per (kind, key, spotId), and a repost replaces it. End: `FoodBus.JobDone` fires `{ kind, key, spot, id }`
   when the taker finishes; the food side then acts (below). Each kind's trigger, place and end:
   - WipeSpill: a spill entry laid (B); at the spill's spot; the entry removed.
-  - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; `Grill.swapGrate`, and the grate look cleans. The
-    server brings the clean grate by a Carry (payload Grate) first.
-  - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; a full one by Carry (payload Water).
+  - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; the taker fetches a clean grate at the pickup (held
+    visibly), swaps it and walks back with the dirty one. JobDone fires after the swap; the food side calls
+    `Grill.swapGrate` and the grate look cleans.
+  - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; the taker brings a full bottle (held
+    visibly), sets it on the spot and takes the empty back. JobDone fires once it's set down; the food side resets Fill.
   - EmptyScrap: the scrap dish full, or at a visit with any scrap; at the Scrap spot; its entries removed.
   - ClearPot: `Stew.state` is Scorched; at the Bowl spot; the pot entry removed (reorderable).
   - ClearOpenTable: an Open table with food and nobody within reach for `Kit.Food.Open.ClearAfter` s; the whole
