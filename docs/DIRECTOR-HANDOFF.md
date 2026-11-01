@@ -85,6 +85,14 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   plates). The fix comes with an offline test per serving path that fails before it.
   The rule's shape (the user, 2026-11-01): "for pick up bug, we should structured the rule to operate in reverse: you
   can pick up everything EXCEPT for items not part of your “table group”. I believe this is an equivalent condition".
+  Follow-ups (the user, 2026-11-01): the hand works while standing too ("Standing too": bars, carts, walking past
+  tables, anything within reach that isn't another group's; b2 proposes the details for the user first); a seated
+  player may also pick open tables' items in reach and their own held table's while sitting elsewhere, and a party
+  lead their table's before sitting ("Yes, as described"). Another party's table stays refused.
+  Standing pick-up (the user, 2026-11-01): b2's proposal approved with "Reach on click only": on foot the hand is on
+  while something pickable is in reach or you hold something; only the item under the cursor outlines, in reach;
+  holding, free spots in reach glow; a held item stays in hand as you walk, right-click puts it on the nearest free
+  spot in reach or back where it came from; touch by tap; the arm keeps its walk swing and moves only on the click.
 
 - **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
   (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
