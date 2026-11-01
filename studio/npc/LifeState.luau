@@ -27,7 +27,6 @@
 --   visitOpen, visitGroup     -- the tables a player sits at (HouseRules.visits), and each visit or bill key's group
 --   host                      -- { m (Staff.newHost), npc, greeting, leading }
 --   inCore                    -- player -> inside the main lift core at the last pass (the host's greeting)
---   wallaSent                 -- walla model -> the level last written on it
 --   dalbit, building          -- Workspace.Dalbit and the Building the tables were scanned from
 --   groups, seatsByZone, seatsTotal, clubSeats, doors -- LifeBuilding.scan's: seat groups, seats per zone, all seats,
 --                             -- ECLIPSE's seats, swing door -> venue
@@ -74,7 +73,6 @@ export type State = {
 	visitGroup: { [any]: any },
 	host: Record,
 	inCore: { [any]: boolean },
-	wallaSent: { [any]: number },
 	dalbit: any,
 	building: any,
 	groups: { Record },
@@ -136,7 +134,6 @@ local S: State = {
 	visitGroup = {},
 	host = {},
 	inCore = {},
-	wallaSent = {},
 	dalbit = nil,
 	building = nil,
 	groups = {},
