@@ -1,0 +1,523 @@
+{
+ "size": {
+  "w": 522,
+  "h": 1762
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "STAFF / TIME / GOLDEN / SUNRISE …",
+   "state": "",
+   "x": 31,
+   "y": 65,
+   "w": 460,
+   "h": 1650
+  },
+  {
+   "kind": "tab-track",
+   "label": "SUNRISE / NOON / GOLDEN / SUNSET …",
+   "state": "",
+   "x": 53,
+   "y": 160,
+   "w": 408,
+   "h": 104
+  },
+  {
+   "kind": "tab",
+   "label": "SUNRISE",
+   "state": "",
+   "x": 59,
+   "y": 166,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "NOON",
+   "state": "",
+   "x": 192,
+   "y": 166,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "GOLDEN",
+   "state": "lit/selected",
+   "x": 326,
+   "y": 166,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SUNSET",
+   "state": "",
+   "x": 59,
+   "y": 198,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "BLUE",
+   "state": "",
+   "x": 192,
+   "y": 198,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "NIGHT",
+   "state": "",
+   "x": 326,
+   "y": 198,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "CYCLE",
+   "state": "",
+   "x": 59,
+   "y": 230,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab-track",
+   "label": "ON / OFF / AUTO …",
+   "state": "",
+   "x": 53,
+   "y": 321,
+   "w": 408,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "ON",
+   "state": "",
+   "x": 59,
+   "y": 327,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "OFF",
+   "state": "",
+   "x": 192,
+   "y": 327,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "AUTO",
+   "state": "lit/selected",
+   "x": 326,
+   "y": 327,
+   "w": 129,
+   "h": 28
+  },
+  {
+   "kind": "action-button",
+   "label": "STOP",
+   "state": "",
+   "x": 53,
+   "y": 418,
+   "w": 408,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "SKIP",
+   "state": "",
+   "x": 53,
+   "y": 511,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "PAUSE",
+   "state": "",
+   "x": 261,
+   "y": 511,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "listbox",
+   "label": "01 / TRACK 1 / 02 / TRACK 2 …",
+   "state": "",
+   "x": 53,
+   "y": 555,
+   "w": 408,
+   "h": 116
+  },
+  {
+   "kind": "list-option",
+   "label": "01 TRACK 1",
+   "state": "",
+   "x": 59,
+   "y": 561,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "02 TRACK 2 PLAYING",
+   "state": "lit/selected",
+   "x": 59,
+   "y": 597,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "03 TRACK 3",
+   "state": "",
+   "x": 59,
+   "y": 633,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "action-button",
+   "label": "SKIP",
+   "state": "",
+   "x": 53,
+   "y": 728,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "PAUSE",
+   "state": "",
+   "x": 261,
+   "y": 728,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "listbox",
+   "label": "01 / TRACK 1 / PLAYING / 02 …",
+   "state": "",
+   "x": 53,
+   "y": 772,
+   "w": 408,
+   "h": 116
+  },
+  {
+   "kind": "list-option",
+   "label": "01 TRACK 1 PLAYING",
+   "state": "lit/selected",
+   "x": 59,
+   "y": 778,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "02 TRACK 2",
+   "state": "",
+   "x": 59,
+   "y": 814,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "03 TRACK 3",
+   "state": "",
+   "x": 59,
+   "y": 850,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "action-button",
+   "label": "SKIP",
+   "state": "",
+   "x": 53,
+   "y": 945,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "RESUME",
+   "state": "lit/selected",
+   "x": 261,
+   "y": 945,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "listbox",
+   "label": "12 / TRACK 12 / 13 / TRACK 13 …",
+   "state": "",
+   "x": 53,
+   "y": 989,
+   "w": 408,
+   "h": 116
+  },
+  {
+   "kind": "list-option",
+   "label": "12 TRACK 12",
+   "state": "",
+   "x": 59,
+   "y": 995,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "13 TRACK 13",
+   "state": "",
+   "x": 59,
+   "y": 1031,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "14 TRACK 14 PAUSED",
+   "state": "lit/selected",
+   "x": 59,
+   "y": 1067,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "tab-track",
+   "label": "LOW / NORMAL / BUSY / EVENT …",
+   "state": "",
+   "x": 53,
+   "y": 1162,
+   "w": 408,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "LOW",
+   "state": "",
+   "x": 59,
+   "y": 1168,
+   "w": 96,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "NORMAL",
+   "state": "",
+   "x": 159,
+   "y": 1168,
+   "w": 96,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "BUSY",
+   "state": "lit/selected",
+   "x": 259,
+   "y": 1168,
+   "w": 96,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "EVENT",
+   "state": "",
+   "x": 359,
+   "y": 1168,
+   "w": 96,
+   "h": 28
+  },
+  {
+   "kind": "text-field",
+   "label": "DOORS AT NINE, ECLIPSE OPENS",
+   "state": "",
+   "x": 53,
+   "y": 1259,
+   "w": 408,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 53,
+   "y": 1303,
+   "w": 408,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "RANDOM",
+   "state": "",
+   "x": 53,
+   "y": 1396,
+   "w": 408,
+   "h": 36
+  },
+  {
+   "kind": "listbox",
+   "label": "01 / ACT 1 / 02 / ACT 2 …",
+   "state": "",
+   "x": 53,
+   "y": 1440,
+   "w": 408,
+   "h": 116
+  },
+  {
+   "kind": "list-option",
+   "label": "01 ACT 1",
+   "state": "",
+   "x": 59,
+   "y": 1446,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "02 ACT 2 ON STAGE",
+   "state": "lit/selected",
+   "x": 59,
+   "y": 1482,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "list-option",
+   "label": "03 ACT 3",
+   "state": "",
+   "x": 59,
+   "y": 1518,
+   "w": 384,
+   "h": 32
+  },
+  {
+   "kind": "action-button",
+   "label": "G STREET",
+   "state": "",
+   "x": 53,
+   "y": 1613,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "150 LOWER",
+   "state": "",
+   "x": 261,
+   "y": 1613,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "151 MOONLIGHT",
+   "state": "",
+   "x": 53,
+   "y": 1657,
+   "w": 200,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "181 SKY GARDEN",
+   "state": "",
+   "x": 261,
+   "y": 1657,
+   "w": 200,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 12,
+   "examples": [
+    "STAFF",
+    "TIME",
+    "RAIN",
+    "DRONES",
+    "MUSIC HALL",
+    "MUSIC HWA"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 8,
+   "examples": [
+    "GOLDEN",
+    "AUTO",
+    "LIVE",
+    "TRACK 2",
+    "TRACK 1",
+    "BUSY"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 27,
+   "examples": [
+    "SUNRISE",
+    "NOON",
+    "SUNSET",
+    "BLUE",
+    "NIGHT",
+    "CYCLE"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgb(18, 18, 18)",
+   "count": 15,
+   "examples": [
+    "GOLDEN",
+    "AUTO",
+    "02",
+    "TRACK 2",
+    "PLAYING",
+    "01"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 12,
+   "examples": [
+    "STOP",
+    "SKIP",
+    "PAUSE",
+    "SEND",
+    "RANDOM",
+    "G STREET"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "RESUME"
+   ]
+  },
+  {
+   "style": "14px | 0.56px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "DOORS AT NINE, ECLIPSE OPENS"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "STAFF"
+   ]
+  }
+ ]
+}

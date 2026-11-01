@@ -1,0 +1,197 @@
+{
+ "size": {
+  "w": 562,
+  "h": 767
+ },
+ "items": [
+  {
+   "kind": "disc",
+   "label": "Photo",
+   "state": "",
+   "x": 116,
+   "y": 89,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Moon",
+   "state": "breathing ring",
+   "x": 116,
+   "y": 169,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Emote",
+   "state": "",
+   "x": 116,
+   "y": 249,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "",
+   "x": 116,
+   "y": 329,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Staff",
+   "state": "",
+   "x": 116,
+   "y": 409,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Settings",
+   "state": "lit/selected",
+   "x": 116,
+   "y": 489,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Photo",
+   "state": "",
+   "x": 278,
+   "y": 129,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Moon",
+   "state": "pulsing ring",
+   "x": 278,
+   "y": 209,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Emote",
+   "state": "",
+   "x": 278,
+   "y": 289,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "",
+   "x": 278,
+   "y": 369,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Settings",
+   "state": "",
+   "x": 278,
+   "y": 449,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Photo",
+   "state": "",
+   "x": 441,
+   "y": 89,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Moon",
+   "state": "breathing ring",
+   "x": 441,
+   "y": 169,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Emote",
+   "state": "",
+   "x": 441,
+   "y": 249,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "",
+   "x": 441,
+   "y": 329,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Staff",
+   "state": "",
+   "x": 441,
+   "y": 409,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Settings",
+   "state": "",
+   "x": 441,
+   "y": 489,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 3,
+   "examples": [
+    "A",
+    "B",
+    "C"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "EMOTE"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 5,
+   "examples": [
+    "A | ALL SIX, SETTINGS OPEN AND",
+    "B | NON-STAFF, FIVE RE-CENTRED",
+    "C | LABELS STAY HIDDEN, ONE SH",
+    "ONE PANEL OPEN AT A TIME | NO ",
+    "THE DISC TOGGLES ITS PANEL"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "RIGHT-EDGE COLUMN"
+   ]
+  }
+ ]
+}

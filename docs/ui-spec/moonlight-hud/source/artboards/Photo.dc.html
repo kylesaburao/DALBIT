@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo mode overlay</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/13278470046836b8b5536794bd0aae50">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600&amp;family=Noto+Sans+KR:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0C0D}
+</style>
+</helmet>
+<div class="dk tile" style="width: 1360px; height: 765px">
+<img class="scene" src="/_blob/2d9046cc4cee50649ae8d73ed1957d1a" alt="">
+<div class="plate" style="position: absolute; top: 16px; left: 50%; transform: translateX(-50%); padding: 16px; display: flex; flex-direction: column; align-items: stretch; gap: 16px">
+<div class="row" style="gap: 16px"><button type="button" class="chip cancel act" style="height: 48px; padding: 0 20px; font-size: 24px; letter-spacing: .08em">EXIT</button><span class="hsep" style="height: 32px"></span><div class="seg" role="group" aria-label="Speed" style="padding-left: 20px"><span class="full" style="font-size: 24px; letter-spacing: .08em; margin-right: 8px">SPEED</span><button type="button" class="chip " aria-label="Less speed" style="height: 48px; width: 48px; padding: 0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12h11"/></svg></button><span class="full" style="font-size: 24px; letter-spacing: .08em; width: 40px; text-align: center">8</span><button type="button" class="chip " aria-label="More speed" style="height: 48px; width: 48px; padding: 0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12h11M12 6.5v11"/></svg></button></div><span class="hsep" style="height: 32px"></span><div class="seg" role="group" aria-label="Fov" style="padding-left: 20px"><span class="full" style="font-size: 24px; letter-spacing: .08em; margin-right: 8px">FOV</span><button type="button" class="chip " aria-label="Less fov" style="height: 48px; width: 48px; padding: 0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12h11"/></svg></button><span class="full" style="font-size: 24px; letter-spacing: .08em; width: 56px; text-align: center">70</span><button type="button" class="chip " aria-label="More fov" style="height: 48px; width: 48px; padding: 0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12h11M12 6.5v11"/></svg></button></div></div>
+<div class="rule"></div>
+<div class="col" style="gap: 8px">
+<div class="row" style="gap: 16px; justify-content: center"><span class="hint"><span class="key">WASD</span><span class="h half">FLY</span></span><span class="hsep"></span><span class="hint"><span class="key">E</span><span class="key">Q</span><span class="h half">UP DOWN</span></span><span class="hsep"></span><span class="hint"><span class="h full">DRAG</span><span class="h half">TO LOOK</span></span><span class="hsep"></span><span class="hint"><span class="h full">WHEEL</span><span class="h half">FOV</span></span></div>
+<div class="row" style="gap: 16px; justify-content: center"><span class="hint"><span class="key">Z</span><span class="key">X</span><span class="h half">SPEED</span></span><span class="hsep"></span><span class="hint"><span class="h full">CLICK</span><span class="h half">TO HIDE</span></span><span class="hsep"></span><span class="hint"><span class="key">P</span><span class="h half">EXIT</span></span></div>
+</div>
+</div>
+<div class="col" style="position: absolute; right: 16px; bottom: 16px; gap: 8px; align-items: flex-end">
+<div class="plate col" style="padding: 16px; gap: 8px"><button type="button" class="chip act" style="height: 48px; width: 168px; font-size: 24px; letter-spacing: .08em"><span>UP</span><span class="key">E</span></button><button type="button" class="chip act" style="height: 48px; width: 168px; font-size: 24px; letter-spacing: .08em"><span>DOWN</span><span class="key">Q</span></button></div>
+<div class="plate row" style="padding: 12px 16px; gap: 16px"><span class="h full">TOUCH</span><span class="hsep"></span><span class="hint"><span class="h full">DRAG</span><span class="h half">TO LOOK</span></span><span class="hsep"></span><span class="hint"><span class="h full">STICK</span><span class="h half">TO FLY</span></span><span class="hsep"></span><span class="hint"><span class="h full">TAP</span><span class="h half">TO HIDE</span></span></div>
+</div>
+<p class="cap">PHOTO</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":765}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

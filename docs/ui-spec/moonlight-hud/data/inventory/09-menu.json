@@ -1,0 +1,534 @@
+{
+ "size": {
+  "w": 1434,
+  "h": 686
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "MENU / TABLE 12 | SEAT 3 / SEND / GRILL …",
+   "state": "",
+   "x": 33,
+   "y": 82,
+   "w": 440,
+   "h": 558
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 331,
+   "y": 104,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "tab-track",
+   "label": "GRILL / SETS / PLATES / DRINKS …",
+   "state": "",
+   "x": 55,
+   "y": 156,
+   "w": 396,
+   "h": 72
+  },
+  {
+   "kind": "tab",
+   "label": "GRILL",
+   "state": "lit/selected",
+   "x": 61,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SETS",
+   "state": "",
+   "x": 190,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "PLATES",
+   "state": "",
+   "x": 320,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DRINKS",
+   "state": "",
+   "x": 61,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DESSERTS",
+   "state": "",
+   "x": 190,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SIGNATURE",
+   "state": "",
+   "x": 320,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 331,
+   "y": 265,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 331,
+   "y": 317,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "2 / 10",
+   "state": "lit/selected",
+   "x": 331,
+   "y": 369,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "tag",
+   "label": "UNBROKEN",
+   "state": "",
+   "x": 218,
+   "y": 419,
+   "w": 94,
+   "h": 20
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 331,
+   "y": 421,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "ORDER 3 ITEMS",
+   "state": "lit/selected",
+   "x": 55,
+   "y": 538,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "",
+   "x": 55,
+   "y": 582,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 257,
+   "y": 582,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "MENU / TABLE 12 | SEAT 3 / SEND / GRILL …",
+   "state": "",
+   "x": 497,
+   "y": 82,
+   "w": 440,
+   "h": 558
+  },
+  {
+   "kind": "row-action-button",
+   "label": "SEND",
+   "state": "",
+   "x": 795,
+   "y": 104,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "tab-track",
+   "label": "GRILL / SETS / PLATES / DRINKS …",
+   "state": "",
+   "x": 519,
+   "y": 156,
+   "w": 396,
+   "h": 72
+  },
+  {
+   "kind": "tab",
+   "label": "GRILL",
+   "state": "",
+   "x": 525,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SETS",
+   "state": "",
+   "x": 654,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "PLATES",
+   "state": "",
+   "x": 784,
+   "y": 162,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DRINKS",
+   "state": "lit/selected",
+   "x": 525,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DESSERTS",
+   "state": "",
+   "x": 654,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SIGNATURE",
+   "state": "",
+   "x": 784,
+   "y": 194,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 795,
+   "y": 265,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 795,
+   "y": 317,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 795,
+   "y": 369,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 795,
+   "y": 421,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "ORDER 3 ITEMS",
+   "state": "lit/selected",
+   "x": 519,
+   "y": 538,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "",
+   "x": 519,
+   "y": 582,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 721,
+   "y": 582,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "GRILL / SETS / PLATES / DRINKS …",
+   "state": "",
+   "x": 961,
+   "y": 82,
+   "w": 440,
+   "h": 148
+  },
+  {
+   "kind": "tab-track",
+   "label": "GRILL / SETS / PLATES / DRINKS …",
+   "state": "",
+   "x": 983,
+   "y": 104,
+   "w": 396,
+   "h": 104
+  },
+  {
+   "kind": "tab",
+   "label": "GRILL",
+   "state": "lit/selected",
+   "x": 989,
+   "y": 110,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SETS",
+   "state": "",
+   "x": 1118,
+   "y": 110,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "PLATES",
+   "state": "",
+   "x": 1248,
+   "y": 110,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DRINKS",
+   "state": "",
+   "x": 989,
+   "y": 142,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "DESSERTS",
+   "state": "",
+   "x": 1118,
+   "y": 142,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "SIGNATURE",
+   "state": "",
+   "x": 1248,
+   "y": 142,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "AFTER DARK",
+   "state": "hidden-until-unlocked",
+   "x": 989,
+   "y": 174,
+   "w": 125,
+   "h": 28
+  },
+  {
+   "kind": "panel",
+   "label": "SETS / MOONLIGHT SET / PORK AND BEEF FOR THE TABLE / 0 / 10 …",
+   "state": "",
+   "x": 961,
+   "y": 275,
+   "w": 440,
+   "h": 366
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1259,
+   "y": 325,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1259,
+   "y": 426,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1259,
+   "y": 478,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "stepper",
+   "label": "0 / 10",
+   "state": "",
+   "x": 1259,
+   "y": 579,
+   "w": 120,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "GRILL",
+    "DRINKS",
+    "SEVENTH CATEGORY | ONLY ONCE U",
+    "SETS, PLATES AND DESSERTS SAMP"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 6,
+   "examples": [
+    "MENU",
+    "YOU",
+    "4 / 24"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 9,
+   "examples": [
+    "TABLE 12 | SEAT 3",
+    "TABLE",
+    "9 / 144",
+    "SETS",
+    "PLATES",
+    "DESSERTS"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 6,
+   "examples": [
+    "SEND",
+    "CHECK",
+    "JOIN"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgb(18, 18, 18)",
+   "count": 3,
+   "examples": [
+    "GRILL",
+    "DRINKS"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 27,
+   "examples": [
+    "SETS",
+    "PLATES",
+    "DRINKS",
+    "DESSERTS",
+    "SIGNATURE",
+    "PORK BELLY"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 14,
+   "examples": [
+    "SAMGYEOPSAL",
+    "MOKSAL",
+    "HANWOO RIBEYE",
+    "MOONRISE CUT",
+    "ORDER 3 ITEMS",
+    "SOJU"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgba(222, 228, 236, 0.5)",
+   "count": 12,
+   "examples": [
+    "0 / 10",
+    "UNBROKEN"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "2 / 10"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.2)",
+   "count": 1,
+   "examples": [
+    "AFTER DARK"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "MENU"
+   ]
+  }
+ ]
+}

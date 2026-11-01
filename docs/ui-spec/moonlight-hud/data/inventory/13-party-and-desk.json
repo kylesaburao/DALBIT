@@ -1,0 +1,249 @@
+{
+ "size": {
+  "w": 1242,
+  "h": 650
+ },
+ "items": [
+  {
+   "kind": "key-cap",
+   "label": "E",
+   "state": "",
+   "x": 51,
+   "y": 96,
+   "w": 29,
+   "h": 28
+  },
+  {
+   "kind": "in-world-label",
+   "label": "YOUR TABLE",
+   "state": "",
+   "x": 41,
+   "y": 179,
+   "w": 158,
+   "h": 38
+  },
+  {
+   "kind": "panel",
+   "label": "INVITE TO YOUR TABLE / MINJI / HARU / JUNO …",
+   "state": "",
+   "x": 321,
+   "y": 86,
+   "w": 420,
+   "h": 164
+  },
+  {
+   "kind": "action-button",
+   "label": "MINJI",
+   "state": "",
+   "x": 343,
+   "y": 140,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "HARU",
+   "state": "",
+   "x": 471,
+   "y": 140,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JUNO",
+   "state": "",
+   "x": 599,
+   "y": 140,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 343,
+   "y": 192,
+   "w": 376,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "INVITE TO YOUR TABLE / NO ONE ELSE HERE / CANCEL …",
+   "state": "",
+   "x": 321,
+   "y": 295,
+   "w": 420,
+   "h": 146
+  },
+  {
+   "kind": "cancel-button",
+   "label": "CANCEL",
+   "state": "",
+   "x": 343,
+   "y": 383,
+   "w": 376,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "MINJI INVITES YOU TO TABLE 12 / JOIN / NOT NOW …",
+   "state": "",
+   "x": 321,
+   "y": 487,
+   "w": 420,
+   "h": 118
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "lit/selected",
+   "x": 343,
+   "y": 547,
+   "w": 184,
+   "h": 36
+  },
+  {
+   "kind": "cancel-button",
+   "label": "NOT NOW",
+   "state": "",
+   "x": 535,
+   "y": 547,
+   "w": 184,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "PRIVATE ROOMS / ROOM 1 / FREE / BOOK …",
+   "state": "",
+   "x": 781,
+   "y": 86,
+   "w": 420,
+   "h": 293
+  },
+  {
+   "kind": "row-action-button",
+   "label": "BOOK",
+   "state": "",
+   "x": 1059,
+   "y": 161,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "RELEASE",
+   "state": "lit/selected",
+   "x": 1059,
+   "y": 213,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "BOOK",
+   "state": "unavailable",
+   "x": 1059,
+   "y": 265,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "row-action-button",
+   "label": "BOOK",
+   "state": "",
+   "x": 1059,
+   "y": 317,
+   "w": 120,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 6,
+   "examples": [
+    "PROXIMITY PROMPT",
+    "WORLD MARKER",
+    "INVITE | BOTTOM CENTRE",
+    "EMPTY STATE",
+    "INVITEE CARD",
+    "HOST DESK"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "E"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 11,
+   "examples": [
+    "TABLE FOR 4",
+    "YOUR TABLE",
+    "CANCEL",
+    "JOIN",
+    "NOT NOW",
+    "ROOM 1"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 3,
+   "examples": [
+    "INVITE TO YOUR TABLE",
+    "PRIVATE ROOMS"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 6,
+   "examples": [
+    "MINJI",
+    "HARU",
+    "JUNO",
+    "NO ONE ELSE HERE",
+    "BOOK"
+   ]
+  },
+  {
+   "style": "18px | 1.44px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "MINJI INVITES YOU TO TABLE 12"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 3,
+   "examples": [
+    "FREE",
+    "BOOKED"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "BOOKED | YOU"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.2)",
+   "count": 1,
+   "examples": [
+    "BOOK"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "PARTY AND DESK"
+   ]
+  }
+ ]
+}

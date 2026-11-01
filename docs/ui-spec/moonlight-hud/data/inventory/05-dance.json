@@ -1,0 +1,480 @@
+{
+ "size": {
+  "w": 1082,
+  "h": 842
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "CLUB / HARD / MORE / RANDOM …",
+   "state": "",
+   "x": 77,
+   "y": 201,
+   "w": 400,
+   "h": 465
+  },
+  {
+   "kind": "tab-track",
+   "label": "CLUB / HARD / MORE …",
+   "state": "",
+   "x": 99,
+   "y": 223,
+   "w": 348,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "CLUB",
+   "state": "violet active",
+   "x": 105,
+   "y": 229,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "HARD",
+   "state": "",
+   "x": 218,
+   "y": 229,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "MORE",
+   "state": "",
+   "x": 332,
+   "y": 229,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "row-action-button",
+   "label": "RANDOM",
+   "state": "",
+   "x": 99,
+   "y": 279,
+   "w": 120,
+   "h": 36
+  },
+  {
+   "kind": "switch",
+   "label": "Glowsticks",
+   "state": "violet active, on",
+   "x": 403,
+   "y": 285,
+   "w": 44,
+   "h": 24
+  },
+  {
+   "kind": "slider",
+   "label": "Speed 1X",
+   "state": "",
+   "x": 99,
+   "y": 355,
+   "w": 348,
+   "h": 12
+  },
+  {
+   "kind": "slider",
+   "label": "Shake 40%",
+   "state": "",
+   "x": 99,
+   "y": 431,
+   "w": 348,
+   "h": 12
+  },
+  {
+   "kind": "chip",
+   "label": "JACKING",
+   "state": "",
+   "x": 99,
+   "y": 476,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "CUTTING SHAPES",
+   "state": "violet active",
+   "x": 277,
+   "y": 476,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "BERLIN SWAY",
+   "state": "",
+   "x": 99,
+   "y": 520,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "LIQUID",
+   "state": "",
+   "x": 277,
+   "y": 520,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "TUTTING MOON MOON 300",
+   "state": "unavailable",
+   "x": 99,
+   "y": 564,
+   "w": 348,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "ECLIPSE SPIN MOON 450",
+   "state": "unavailable",
+   "x": 99,
+   "y": 608,
+   "w": 348,
+   "h": 36
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "violet active",
+   "x": 493,
+   "y": 401,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "panel",
+   "label": "CLUB / HARD / MORE / HAKKEN …",
+   "state": "",
+   "x": 605,
+   "y": 135,
+   "w": 400,
+   "h": 224
+  },
+  {
+   "kind": "tab-track",
+   "label": "CLUB / HARD / MORE …",
+   "state": "",
+   "x": 627,
+   "y": 157,
+   "w": 348,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "CLUB",
+   "state": "",
+   "x": 633,
+   "y": 163,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "HARD",
+   "state": "violet active",
+   "x": 746,
+   "y": 163,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "MORE",
+   "state": "",
+   "x": 860,
+   "y": 163,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "chip",
+   "label": "HAKKEN",
+   "state": "",
+   "x": 627,
+   "y": 213,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "JUMPSTYLE",
+   "state": "",
+   "x": 805,
+   "y": 213,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "JUMPSTYLE PAIR",
+   "state": "",
+   "x": 627,
+   "y": 257,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "RUNNING MAN",
+   "state": "",
+   "x": 805,
+   "y": 257,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "T-STEP",
+   "state": "",
+   "x": 627,
+   "y": 301,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "STOMP",
+   "state": "",
+   "x": 805,
+   "y": 301,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "CLUB / HARD / MORE / BOUNCE …",
+   "state": "",
+   "x": 605,
+   "y": 396,
+   "w": 400,
+   "h": 356
+  },
+  {
+   "kind": "tab-track",
+   "label": "CLUB / HARD / MORE …",
+   "state": "",
+   "x": 627,
+   "y": 418,
+   "w": 348,
+   "h": 40
+  },
+  {
+   "kind": "tab",
+   "label": "CLUB",
+   "state": "",
+   "x": 633,
+   "y": 424,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "HARD",
+   "state": "",
+   "x": 746,
+   "y": 424,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "tab",
+   "label": "MORE",
+   "state": "violet active",
+   "x": 860,
+   "y": 424,
+   "w": 109,
+   "h": 28
+  },
+  {
+   "kind": "chip",
+   "label": "BOUNCE",
+   "state": "",
+   "x": 627,
+   "y": 474,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "TWO-STEP",
+   "state": "",
+   "x": 805,
+   "y": 474,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "ARM SWAY",
+   "state": "",
+   "x": 627,
+   "y": 518,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "FIST PUMP",
+   "state": "",
+   "x": 805,
+   "y": 518,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "SHUFFLE",
+   "state": "",
+   "x": 627,
+   "y": 562,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "JUMP",
+   "state": "",
+   "x": 805,
+   "y": 562,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "SPIN",
+   "state": "",
+   "x": 627,
+   "y": 606,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "HANDS-UP WAVE",
+   "state": "",
+   "x": 805,
+   "y": 606,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "CLASSIC 1",
+   "state": "",
+   "x": 627,
+   "y": 650,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "CLASSIC 2",
+   "state": "",
+   "x": 805,
+   "y": 650,
+   "w": 170,
+   "h": 36
+  },
+  {
+   "kind": "chip",
+   "label": "CLASSIC 3",
+   "state": "",
+   "x": 627,
+   "y": 694,
+   "w": 170,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 0.48px | rgb(222, 228, 236)",
+   "count": 3,
+   "examples": [
+    "CLUB",
+    "HARD",
+    "MORE"
+   ]
+  },
+  {
+   "style": "12px | 0.48px | rgba(222, 228, 236, 0.5)",
+   "count": 6,
+   "examples": [
+    "HARD",
+    "MORE",
+    "CLUB"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 21,
+   "examples": [
+    "RANDOM",
+    "JACKING",
+    "BERLIN SWAY",
+    "LIQUID",
+    "HAKKEN",
+    "JUMPSTYLE"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 5,
+   "examples": [
+    "GLOWSTICKS",
+    "SPEED",
+    "1X",
+    "SHAKE",
+    "40%"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "0.5X",
+    "1X",
+    "1.5X",
+    "2X"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "CUTTING SHAPES"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.2)",
+   "count": 4,
+   "examples": [
+    "TUTTING MOON",
+    "MOON 300",
+    "ECLIPSE SPIN",
+    "MOON 450"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 2,
+   "examples": [
+    "HARD TAB",
+    "MORE TAB"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "DANCE"
+   ]
+  }
+ ]
+}

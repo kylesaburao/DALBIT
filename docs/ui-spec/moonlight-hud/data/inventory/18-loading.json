@@ -1,0 +1,30 @@
+{
+ "size": {
+  "w": 922,
+  "h": 520
+ },
+ "items": [],
+ "textStyles": [
+  {
+   "style": "112px | normal | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "달빛"
+   ]
+  },
+  {
+   "style": "48px | 7.68px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "MOONLIGHT"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "LOADING"
+   ]
+  }
+ ]
+}

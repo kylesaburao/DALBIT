@@ -1,0 +1,70 @@
+{
+ "size": {
+  "w": 1042,
+  "h": 562
+ },
+ "items": [
+  {
+   "kind": "pill",
+   "label": "LEVEL 1",
+   "state": "",
+   "x": 288,
+   "y": 227,
+   "w": 83,
+   "h": 28
+  },
+  {
+   "kind": "pill",
+   "label": "LEVEL 2",
+   "state": "",
+   "x": 672,
+   "y": 227,
+   "w": 83,
+   "h": 28
+  },
+  {
+   "kind": "pill",
+   "label": "LEVEL 3",
+   "state": "",
+   "x": 288,
+   "y": 450,
+   "w": 83,
+   "h": 28
+  },
+  {
+   "kind": "pill",
+   "label": "LEVEL 4",
+   "state": "",
+   "x": 672,
+   "y": 450,
+   "w": 83,
+   "h": 28
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 4,
+   "examples": [
+    "LEVEL 1",
+    "LEVEL 2",
+    "LEVEL 3",
+    "LEVEL 4"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "DARK GLASS CREEPS IN FROM ALL "
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "TIPSY EDGE"
+   ]
+  }
+ ]
+}

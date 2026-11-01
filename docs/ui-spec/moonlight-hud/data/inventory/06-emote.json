@@ -1,0 +1,171 @@
+{
+ "size": {
+  "w": 562,
+  "h": 842
+ },
+ "items": [
+  {
+   "kind": "chip",
+   "label": "TOAST",
+   "state": "lit/selected",
+   "x": 243,
+   "y": 93,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "BOW",
+   "state": "",
+   "x": 338,
+   "y": 132,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "WAVE",
+   "state": "",
+   "x": 377,
+   "y": 227,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "POINT",
+   "state": "",
+   "x": 338,
+   "y": 322,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "CHEER",
+   "state": "",
+   "x": 243,
+   "y": 361,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "LAUGH",
+   "state": "",
+   "x": 148,
+   "y": 322,
+   "w": 80,
+   "h": 80
+  },
+  {
+   "kind": "chip",
+   "label": "HEART",
+   "state": "",
+   "x": 143,
+   "y": 499,
+   "w": 72,
+   "h": 72
+  },
+  {
+   "kind": "chip",
+   "label": "SHINE",
+   "state": "",
+   "x": 225,
+   "y": 533,
+   "w": 72,
+   "h": 72
+  },
+  {
+   "kind": "chip",
+   "label": "200",
+   "state": "unavailable",
+   "x": 259,
+   "y": 615,
+   "w": 72,
+   "h": 72
+  },
+  {
+   "kind": "chip",
+   "label": "300",
+   "state": "unavailable",
+   "x": 225,
+   "y": 697,
+   "w": 72,
+   "h": 72
+  },
+  {
+   "kind": "chip",
+   "label": "450",
+   "state": "unavailable",
+   "x": 143,
+   "y": 731,
+   "w": 72,
+   "h": 72
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 0.96px | rgb(222, 228, 236)",
+   "count": 1,
+   "examples": [
+    "TOAST"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgba(222, 228, 236, 0.5)",
+   "count": 7,
+   "examples": [
+    "BOW",
+    "WAVE",
+    "POINT",
+    "CHEER",
+    "LAUGH",
+    "HEART"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 3,
+   "examples": [
+    "GESTURES",
+    "MOON",
+    "MOON PAGE"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 2,
+   "examples": [
+    "1 / 2",
+    "2 / 2"
+   ]
+  },
+  {
+   "style": "12px | 0.96px | rgba(222, 228, 236, 0.2)",
+   "count": 3,
+   "examples": [
+    "200",
+    "300",
+    "450"
+   ]
+  },
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "BOUGHT EMOTES",
+    "LOCKED ONES",
+    "SHOW THEIR PRICE",
+    "Q E TURNS THE PAGE"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "EMOTE"
+   ]
+  }
+ ]
+}

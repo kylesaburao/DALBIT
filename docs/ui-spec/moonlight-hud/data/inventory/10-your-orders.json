@@ -1,0 +1,223 @@
+{
+ "size": {
+  "w": 510,
+  "h": 1290
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "YOU / 4 / 24 / TABLE / 9 / 144 …",
+   "state": "",
+   "x": 35,
+   "y": 78,
+   "w": 440,
+   "h": 301
+  },
+  {
+   "kind": "action-button",
+   "label": "ORDER 3 ITEMS",
+   "state": "lit/selected",
+   "x": 57,
+   "y": 144,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "",
+   "x": 57,
+   "y": 188,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 259,
+   "y": 188,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "highlighted-row",
+   "label": "2 X SAMGYEOPSAL, +1 MORE / COOKING …",
+   "state": "",
+   "x": 45,
+   "y": 289,
+   "w": 420,
+   "h": 34
+  },
+  {
+   "kind": "panel",
+   "label": "YOU / 4 / 24 / TABLE / 9 / 144 …",
+   "state": "",
+   "x": 35,
+   "y": 424,
+   "w": 440,
+   "h": 369
+  },
+  {
+   "kind": "action-button",
+   "label": "WAIT FOR DELIVERY",
+   "state": "unavailable",
+   "x": 57,
+   "y": 490,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "",
+   "x": 57,
+   "y": 534,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 259,
+   "y": 534,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "TABLE FULL …",
+   "state": "",
+   "x": 35,
+   "y": 839,
+   "w": 440,
+   "h": 80
+  },
+  {
+   "kind": "action-button",
+   "label": "TABLE FULL",
+   "state": "unavailable",
+   "x": 57,
+   "y": 861,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "panel",
+   "label": "YOU / 4 / 24 / TABLE / 9 / 144 …",
+   "state": "",
+   "x": 35,
+   "y": 964,
+   "w": 440,
+   "h": 281
+  },
+  {
+   "kind": "action-button",
+   "label": "ORDER",
+   "state": "",
+   "x": 57,
+   "y": 1030,
+   "w": 396,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "CHECK",
+   "state": "unavailable",
+   "x": 57,
+   "y": 1074,
+   "w": 194,
+   "h": 36
+  },
+  {
+   "kind": "action-button",
+   "label": "JOIN",
+   "state": "",
+   "x": 259,
+   "y": 1074,
+   "w": 194,
+   "h": 36
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "11px | 1.76px | rgba(222, 228, 236, 0.5)",
+   "count": 4,
+   "examples": [
+    "ORDERING",
+    "WAITING | ONE CHECK AND ONE JO",
+    "ORDER BUTTON VARIANT | TABLE F",
+    "AFTER THE CHECK"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 10,
+   "examples": [
+    "YOU",
+    "4 / 24",
+    "YOUR ORDERS",
+    "COOKING"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 11,
+   "examples": [
+    "TABLE",
+    "9 / 144",
+    "POURING",
+    "SENT",
+    "PREPARING",
+    "CHEF'S PLATE"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgb(222, 228, 236)",
+   "count": 7,
+   "examples": [
+    "ORDER 3 ITEMS",
+    "2 X SAMGYEOPSAL, +1 MORE",
+    "1 X SOJU",
+    "2 X HANWOO RIBEYE",
+    "1 X DOENJANG JJIGAE",
+    "1 X MOONRISE CUT"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.5)",
+   "count": 7,
+   "examples": [
+    "CHECK",
+    "JOIN",
+    "ORDER",
+    "NO OPEN ORDERS"
+   ]
+  },
+  {
+   "style": "14px | 1.12px | rgba(222, 228, 236, 0.2)",
+   "count": 3,
+   "examples": [
+    "WAIT FOR DELIVERY",
+    "TABLE FULL",
+    "CHECK"
+   ]
+  },
+  {
+   "style": "18px | 1.44px | rgb(222, 228, 236)",
+   "count": 2,
+   "examples": [
+    "THANK YOU",
+    "0 WON"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "YOUR ORDERS"
+   ]
+  }
+ ]
+}

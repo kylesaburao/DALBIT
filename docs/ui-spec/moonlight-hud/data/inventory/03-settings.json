@@ -1,0 +1,135 @@
+{
+ "size": {
+  "w": 682,
+  "h": 767
+ },
+ "items": [
+  {
+   "kind": "panel",
+   "label": "SETTINGS / MUSIC / 80% / AMBIENCE …",
+   "state": "",
+   "x": 181,
+   "y": 259,
+   "w": 240,
+   "h": 273
+  },
+  {
+   "kind": "slider",
+   "label": "Music 80%",
+   "state": "",
+   "x": 203,
+   "y": 337,
+   "w": 196,
+   "h": 12
+  },
+  {
+   "kind": "slider",
+   "label": "Ambience 100%",
+   "state": "",
+   "x": 203,
+   "y": 389,
+   "w": 196,
+   "h": 12
+  },
+  {
+   "kind": "slider",
+   "label": "Effects 60%",
+   "state": "",
+   "x": 203,
+   "y": 441,
+   "w": 196,
+   "h": 12
+  },
+  {
+   "kind": "switch",
+   "label": "Reduce motion",
+   "state": "",
+   "x": 355,
+   "y": 486,
+   "w": 44,
+   "h": 24
+  },
+  {
+   "kind": "disc",
+   "label": "Photo",
+   "state": "",
+   "x": 437,
+   "y": 164,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Moon",
+   "state": "breathing ring",
+   "x": 437,
+   "y": 244,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Emote",
+   "state": "",
+   "x": 437,
+   "y": 324,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Dance",
+   "state": "",
+   "x": 437,
+   "y": 404,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Staff",
+   "state": "",
+   "x": 437,
+   "y": 484,
+   "w": 64,
+   "h": 64
+  },
+  {
+   "kind": "disc",
+   "label": "Settings",
+   "state": "lit/selected",
+   "x": 437,
+   "y": 564,
+   "w": 64,
+   "h": 64
+  }
+ ],
+ "textStyles": [
+  {
+   "style": "12px | 1.92px | rgb(222, 228, 236)",
+   "count": 7,
+   "examples": [
+    "SETTINGS",
+    "MUSIC",
+    "80%",
+    "AMBIENCE",
+    "100%",
+    "EFFECTS"
+   ]
+  },
+  {
+   "style": "12px | 1.92px | rgba(222, 228, 236, 0.5)",
+   "count": 1,
+   "examples": [
+    "REDUCE MOTION"
+   ]
+  },
+  {
+   "style": "11px | 2.42px | rgba(222, 228, 236, 0.72)",
+   "count": 1,
+   "examples": [
+    "SETTINGS"
+   ]
+  }
+ ]
+}
