@@ -89,7 +89,6 @@ local function newBuilding(b: any)
 	table.clear(S.visitOpen)
 	table.clear(S.visitGroup)
 	table.clear(S.tableJobs)
-	table.clear(S.wallaSent)
 	local ok, err = pcall(scan, b)
 	if not ok then
 		warn("Life: the new Building's seat groups: " .. tostring(err))
