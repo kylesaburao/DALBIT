@@ -86,6 +86,20 @@ export type Deps = { food: EatFood.Deps?, hand: EatHand.Rules? }
 
 -- the API's values (EatHold.Diner, EatHold.Entry): Instances, typed as any so the offline luau-analyze, which has no
 -- Roblox type definitions, reports only real problems
+-- the modules Eat.connect wires, by type (each found at run time where the server keeps it)
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
+type InteractT = typeof(require(game.ReplicatedStorage.DalbitFood.Interact))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
+type FoodModelsT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModels))
+type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
+type TableDetailT = typeof(require(game.ReplicatedStorage.DalbitFood.TableDetail))
+type FoodRecipesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodRecipes))
+type HandT = typeof(require(game.ReplicatedStorage.DalbitFood.Hand))
+type HandRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.HandRules))
+type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
+type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -257,12 +271,22 @@ local function foodWiring(here: any, shared: any, Kit: any, world: any, modules:
 	local FoodNames = require("./FoodNames")
 	local npcs = here.Parent:FindFirstChild(FoodNames.MODULE.Npcs) -- ServerScriptService.DalbitNpcs
 	local busModule = if npcs ~= nil then npcs:FindFirstChild(FoodNames.MODULE.FoodBus) else nil
-	local bus = if busModule ~= nil then require(busModule) :: any else nil
+	local bus = if busModule ~= nil then require(busModule) :: FoodBusT else nil
 	if bus == nil then
 		say("Eat: no FoodBus: the scrap dish and the stew pot post no jobs")
 	end
+	-- the SHARED modules EatFood.deps loads, by its names
+	local loaded: { [string]: any } = {
+		[EatFood.SHARED.Hand] = modules.Hand,
+		[EatFood.SHARED.FoodModels] = modules.FoodModels,
+		[EatFood.SHARED.Spots] = require(shared:WaitForChild(EatFood.SHARED.Spots)) :: SpotsT,
+		[EatFood.SHARED.Stew] = require(shared:WaitForChild(EatFood.SHARED.Stew)) :: StewT,
+		[EatFood.SHARED.Rules] = require(shared:WaitForChild(EatFood.SHARED.Rules)) :: FoodActRulesT,
+	}
 	local foodDeps = EatFood.deps(function(name: string): any
-		return require(shared:WaitForChild(name)) :: any
+		local m = loaded[name]
+		assert(m ~= nil, "Eat: EatFood.deps loads " .. name .. ", which Eat does not wire")
+		return m
 	end, Kit, bus, say)
 	local EatFoodWorld = require("./EatFoodWorld")
 	EatFoodWorld.install(world, modules, foodDeps)
@@ -275,17 +299,17 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	local Players = game:GetService("Players")
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local ServerStorage = game:GetService("ServerStorage")
-	local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
+	local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: KitT
 	local V = Kit.Food.Eat
 	local shared = ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder) -- ReplicatedStorage.DalbitFood, Menu's
-	local Interact = require(shared:WaitForChild(MODULE.Interact)) :: any
-	local Grill = require(shared:WaitForChild(MODULE.Grill)) :: any
-	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any
-	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any
-	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: any
-	local Toast = require(here:WaitForChild(MODULE.Toast)) :: any
+	local Interact = require(shared:WaitForChild(MODULE.Interact)) :: InteractT
+	local Grill = require(shared:WaitForChild(MODULE.Grill)) :: GrillT
+	local FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: FoodModelsT
+	local TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: TableItemsT
+	local TableDetail = require(shared:WaitForChild(MODULE.TableDetail)) :: TableDetailT
+	local Toast = require("./Toast")
 	-- the held copies are built from the food's full recipes
-	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: any
+	local FoodRecipes = require(shared:WaitForChild(MODULE.FoodRecipes)) :: FoodRecipesT
 	FoodRecipes.register(TableDetail)
 
 	Eat.publish(shared, Kit)
@@ -331,12 +355,12 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 		TableItems = TableItems,
 		TableDetail = TableDetail,
 	}
-	modules.Hand = require(shared:WaitForChild(MODULE.Hand)) :: any
-	local EatWorld = require(here:WaitForChild(MODULE.EatWorld)) :: any
-	local EatHeldModel = require(here:WaitForChild(MODULE.EatHeldModel)) :: any
+	modules.Hand = require(shared:WaitForChild(MODULE.Hand)) :: HandT
+	local EatWorld = require("./EatWorld")
+	local EatHeldModel = require("./EatHeldModel")
 	local world = EatWorld.new(modules)
 	EatHeldModel.install(world, modules)
-	local EatDrinkWorld = require("./EatDrinkWorld") :: any
+	local EatDrinkWorld = require("./EatDrinkWorld")
 	EatDrinkWorld.install(
 		world,
 		{ A = modules.A, Kit = Kit, Tables = Tables, Grill = Grill, TableItems = TableItems, shared = shared },
@@ -347,10 +371,10 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	-- the hand (6b3): its world, rules and remotes
 	local handModules = {
 		Hand = modules.Hand,
-		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: any,
-		Spots = require(shared:WaitForChild(MODULE.Spots)) :: any,
+		HandRules = require(shared:WaitForChild(MODULE.HandRules)) :: HandRulesT,
+		Spots = require(shared:WaitForChild(MODULE.Spots)) :: SpotsT,
 	}
-	local EatHandWorld = require(here:WaitForChild(MODULE.EatHandWorld)) :: any
+	local EatHandWorld = require("./EatHandWorld")
 	EatHandWorld.install(world, {
 		V = V,
 		A = modules.A,
@@ -394,7 +418,9 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	for _, a in Interact.ACTS do
 		acts[a] = true
 	end
-	local calls = api :: any -- the acts by name, as the remote names them
+	-- the acts by name, as the remote and the command-bar bridge name them: a lookup by a run-time name, which Api's
+	-- intersection type cannot index
+	local calls = api :: any
 	remotes[V.RemoteAct].OnServerEvent:Connect(function(player: any, act: unknown, key: unknown, id: unknown)
 		local char = player.Character
 		if char == nil or type(act) ~= "string" or acts[act] ~= true then
@@ -414,7 +440,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	-- the held item goes back when the character does (death, respawn, leaving); an NPC's when its model leaves the
 	-- place (the NPC runtime may also call Eat.drop as a party leaves)
 	-- standing up: held food goes back to its spot, a drink stays (api.stand); one connection per character, gone with it
-	local seated: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+	local seated: { [any]: any } = {}
+	setmetatable(seated, { __mode = "k" })
 	local function watchSeat(char: Diner, h: any)
 		if seated[char] ~= nil then
 			return
@@ -454,7 +481,8 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 	for _, p in Players:GetPlayers() do
 		watch(p)
 	end
-	local watched: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local watched: { [any]: boolean } = {}
+	setmetatable(watched, { __mode = "k" })
 	api.onAct(function(char, act)
 		if act == ACT.pick and not world.isPlayer(char) and watched[char] ~= true then
 			watched[char] = true
@@ -481,7 +509,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any): Api
 
 	-- the hand's remotes (C2): Hand, HandResult, HandAim and Tablet, their checks, HandOn and HandKey
 	if typeof(remotes) == "Instance" then
-		local HandServer = require(here:WaitForChild(MODULE.HandServer)) :: any
+		local HandServer = require("./HandServer")
 		hand = HandServer.connect(remotes, api, {
 			Kit = Kit,
 			Tables = Tables,
