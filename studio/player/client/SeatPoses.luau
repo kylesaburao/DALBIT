@@ -2,8 +2,8 @@
 -- The seated poses' Config (brief 34, b3-features-design section 1; the director's ruling: the pose ids live here, not
 -- in Kit.Npc.Anim). Read by the emote wheel's pose page (SeatPosePlayer) and, from the server, by b1's NPC diners.
 -- Pure Luau, no Roblox API: offline tests require it too.
---   SeatPoses.Ids[pose]       -- each pose's uploaded animation id; 0 until the user's upload comes back (the wheel shows
---                                it dimmed and doesn't play it)
+--   SeatPoses.Ids[pose]       -- each pose's uploaded animation id (the user's uploads of SeatPoseNames.Upload[pose]);
+--                                a pose whose id is 0 shows dimmed and doesn't play
 --   SeatPoses.Order           -- the poses in the wheel's order (SeatPoseNames.Pose keys)
 --   SeatPoses.Labels[pose]    -- each pose's word on the wheel (upper case, Kit.Display's screen text)
 --   SeatPoses.PageLabel       -- the pose page's name on the wheel's hub
@@ -25,10 +25,10 @@ export type Config = {
 
 local SeatPoses: Config = table.freeze({
 	Ids = table.freeze({
-		[P.LeanBack] = 0,
-		[P.CrossLegs] = 0,
-		[P.ChinRest] = 0,
-		[P.ArmOverBack] = 0,
+		[P.LeanBack] = 125056385163316,
+		[P.CrossLegs] = 79664252472524,
+		[P.ChinRest] = 95661740797183,
+		[P.ArmOverBack] = 124760329345704,
 	}),
 	Order = table.freeze({ P.LeanBack, P.CrossLegs, P.ChinRest, P.ArmOverBack }),
 	Labels = table.freeze({
