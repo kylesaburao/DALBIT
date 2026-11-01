@@ -14,7 +14,8 @@
 --   LifeController.newBuilding(b) -- take a new Building (the Building counts as taken only once its scan and warm
 --                                -- start succeed, so a failure is tried again next pass)
 --   LifeController.isParty(owner) -- whether a Claims owner is one of the house's parties
---   LifeController.teardown()    -- Life.server destroyed: the house stops (S.alive), its connections go, the doors it
+--   LifeController.teardown()    -- Life.server destroyed: the house stops (S.alive), FoodBus.postJob is cleared
+--                                -- (LifeJobs.teardown), its connections go, the doors it
 --                                -- holds open are let go, its parties' claims freed, their lift tickets handed back and
 --                                -- a visit's place freed (Celeb.gone), its folders destroyed, the event dancers' count 0
 -- Kit values: Kit.Npc (CrowdFolder, Event).
@@ -38,6 +39,7 @@ local LifeWarm = require(DalbitNpcs.LifeWarm) :: any
 local LifeStaff = require(DalbitNpcs.LifeStaff) :: any
 local LifeHost = require(DalbitNpcs.LifeHost) :: any
 local LifeVisits = require(DalbitNpcs.LifeVisits) :: any
+local LifeJobs = require(DalbitNpcs.LifeJobs) :: any
 
 local Kit, Machine, Service, Seating, Population = D.Kit, D.Machine, D.Service, D.Seating, D.Population
 local Claims, SeatGroups = D.Claims, D.SeatGroups
@@ -83,6 +85,7 @@ local function newBuilding(b: any)
 	table.clear(S.ticketGroup)
 	table.clear(S.visitOpen)
 	table.clear(S.visitGroup)
+	table.clear(S.tableJobs)
 	table.clear(S.wallaSent)
 	local ok, err = pcall(scan, b)
 	if not ok then
@@ -262,6 +265,7 @@ end
 -- Life.server destroyed: the house stops, lets go of what it holds and takes its folders with it
 function LifeController.teardown()
 	S.alive = false
+	LifeJobs.teardown()
 	for _, connection in S.connections do
 		connection:Disconnect()
 	end
