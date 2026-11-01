@@ -2814,17 +2814,24 @@ like ECLIPSE LIFE's, not building geometry.
         Seed under Workspace.DalbitFood/Tables/<key> (a folder with no
         Centre, so each entry is judged near or far by its own Pivot)
         naming their seat, spaced by FoodModels.footprint on the top in
-        front of the seat (a downward cast past non-colliding parts and
-        bodies: the highest surface above the seat's top within a
-        table's depth); the pieces with no place there go to
-        builder2's ServerScriptService.DalbitFood.SeatServe.lay (the
+        front of the seat (downward casts past non-colliding parts and
+        bodies along a way from the seat, out to half a booth: the
+        highest surface of the first thing above the seat's top, each
+        piece wholly on it; the facing where its top takes the widest
+        piece, else a way turned up to Fan either side, the seat's own
+        furniture's table first: a booth's corner seat, a banquette's
+        seat between two tables; Kit.Bars.Lay); the pieces with no place
+        there go to builder2's ServerScriptService.DalbitFood.SeatServe
+        .lay (the
         nearest top within reach, the first glass handed to the diner,
         the rest at the place's tablet); an NPC party's tray (no seat)
         is not laid. A CHECK at a tablet place is brought by a Server
         covering its area (the seat group's zone, else its place):
         ServerFloater covers the cart's places (Kit.Cart.Place) and
         ServerLowerD covers ECLIPSE (Lower.Eclipse). The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
-        booth's table (the TowerAt Attachment): thirty coupes in four
+        booth's table (the TowerAt Attachment, toward the booth's open
+        end; the table's bottle service stands toward the back, off the
+        tower's Footprint, Props.offFootprint): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage
         .DalbitBars.TowerClient), on an Attachment in the tray a seat
@@ -2841,7 +2848,8 @@ like ECLIPSE LIFE's, not building geometry.
         (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars;
         offline tests studio/services/ServerScriptService/DalbitBars/
         tests/run.sh and studio/club/tests/glasshold.luau, the places and
-        their seats in build_mock_test.
+        their seats, the towers' clearance and where a drink lays at
+        the bars' booth and banquette seats in build_mock_test.
   Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
         A player hold: a table held for players is claimed in Claims by an
         owner HostRules marks as one; NPC parties (and celebrities,
