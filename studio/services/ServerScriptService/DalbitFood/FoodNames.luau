@@ -44,9 +44,10 @@ FoodNames.MODULE = table.freeze({
 	Npcs = "DalbitNpcs",
 	FoodBus = "FoodBus",
 	Kitchen = "Kitchen",
-	-- ServerStorage.DalbitBuild.Kit
+	-- ServerStorage.DalbitBuild.Kit and .BuildNames
 	Build = "DalbitBuild",
 	Kit = "Kit",
+	BuildNames = "BuildNames",
 	-- Workspace.Dalbit.Building
 	Dalbit = "Dalbit",
 	Building = "Building",
