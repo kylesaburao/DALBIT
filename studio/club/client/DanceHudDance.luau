@@ -38,10 +38,10 @@
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudConfig = require(script.Parent.DanceHudConfig)
-local DanceHudRules = require(script.Parent.DanceHudRules)
-local GlassHold = require(script.Parent.GlassHold) :: any
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
+local DanceHudRules = require("./DanceHudRules")
+local GlassHold = require("./GlassHold") :: any
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState) :: any
 
 local DanceHudDance = {}

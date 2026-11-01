@@ -27,12 +27,12 @@
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudConfig = require(script.Parent.DanceHudConfig)
-local DanceHudLayout = require(script.Parent.DanceHudLayout)
-local DanceHudRules = require(script.Parent.DanceHudRules)
-local DanceHudWidgets = require(script.Parent.DanceHudWidgets)
-local DanceHudSlider = require(script.Parent.DanceHudSlider)
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
+local DanceHudLayout = require("./DanceHudLayout")
+local DanceHudRules = require("./DanceHudRules")
+local DanceHudWidgets = require("./DanceHudWidgets")
+local DanceHudSlider = require("./DanceHudSlider")
 local playerFolder = ReplicatedStorage.DalbitPlayer
 local HudText = require(playerFolder.HudText) :: any
 local EdgeSlot = require(playerFolder.EdgeSlot) :: any
@@ -169,10 +169,9 @@ end
 
 -- the tabs: one pill each, side by side across the content's width, RowGap apart
 local function tabRow(w: Widgets, c: Config, head: Frame, tabs: { DanceHudRules.Tab }, contentW: number): { Chip }
-	local box = w.section(head)
+	local box, list = w.section(head)
 	box.AutomaticSize = Enum.AutomaticSize.None
 	box.Size = UDim2.new(1, 0, 0, c.chipH)
-	local list = box:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	list.FillDirection = Enum.FillDirection.Horizontal
 	local width = DanceHudLayout.tabWidth(contentW, #tabs, c.rowGap)
 	local chips = {}
@@ -237,9 +236,8 @@ end
 
 -- in ECLIPSE: the camera-shake slider's section (the gap and the slider as the head's are, SectionGap apart)
 local function shakeSection(w: Widgets, c: Config, body: ScrollingFrame, spec: Spec): (Frame, DanceHudSlider.Slider)
-	local box = w.section(body)
+	local box, list = w.section(body)
 	box.Visible = false
-	local list = box:FindFirstChildOfClass("UIListLayout") :: UIListLayout
 	list.Padding = UDim.new()
 	w.gapBetween(box, true)
 	local slider = DanceHudSlider.new(w, c, {

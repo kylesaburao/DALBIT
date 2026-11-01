@@ -21,11 +21,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudConfig = require(script.Parent.DanceHudConfig)
-local DanceHudRules = require(script.Parent.DanceHudRules)
-local DanceHudView = require(script.Parent.DanceHudView)
-local DanceHudDance = require(script.Parent.DanceHudDance)
+local N = require("./DanceHudNames")
+local DanceHudConfig = require("./DanceHudConfig")
+local DanceHudRules = require("./DanceHudRules")
+local DanceHudView = require("./DanceHudView")
+local DanceHudDance = require("./DanceHudDance")
 local HudText = require(ReplicatedStorage.DalbitPlayer.HudText) :: any
 local ProfileState = require(ReplicatedStorage.DalbitPlayer.ProfileState) :: any
 

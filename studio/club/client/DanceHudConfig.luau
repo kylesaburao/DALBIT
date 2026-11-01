@@ -14,8 +14,8 @@
 -- project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local N = require(script.Parent.DanceHudNames)
-local DanceHudLayout = require(script.Parent.DanceHudLayout)
+local N = require("./DanceHudNames")
+local DanceHudLayout = require("./DanceHudLayout")
 
 local DanceHudConfig = {}
 
