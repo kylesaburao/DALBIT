@@ -818,6 +818,43 @@ test("seatSpots: a top found where no piece fits is no top, so the glass goes to
 	truthy(spots[1] ~= nil and spots[2] == nil, "the small piece laid, the big one not")
 end)
 
+test("seatSpots: a wind-portal lounger lays on its own side table, never on the next one along", function()
+	local cfg, plan = Kit.Food.Table.SeatTop, modules.Plan
+	-- the first lounger of the first row, its side tables (Plan's) each side of the next loungers, the floor at 0
+	local row, half, h = plan.LOUNGER_ROWS[1], plan.LOUNGER_TABLE_HALF, plan.LOUNGE_TABLE_H
+	local sx, sy = plan.LOUNGER_X[1], (row[1] + row[2]) / 2
+	local tops = {}
+	for i, tx in plan.LOUNGER_TABLE_X do
+		tops[i] = { tx - half, sy - half, tx + half, sy + half, h }
+	end
+	-- the nearest side table: the one that is the top
+	local own = tops[1]
+	for _, t in tops do
+		if math.abs((t[1] + t[3]) / 2 - sx) < math.abs((own[1] + own[3]) / 2 - sx) then
+			own = t
+		end
+	end
+	-- more pieces than one side table holds
+	local radii = {}
+	for i = 1, 20 do
+		radii[i] = 0.3
+	end
+	local spots, top = FoodRules.seatSpots({ x = sx, y = sy, floor = 0, lx = 1, ly = 0 }, radii, world(tops), {}, cfg)
+	eq(top, h, "the side table's top")
+	local laid = 0
+	for i, at in spots do
+		laid += 1
+		truthy(
+			at.x - radii[i] >= own[1]
+				and at.x + radii[i] <= own[3]
+				and at.y - radii[i] >= own[2]
+				and at.y + radii[i] <= own[4],
+			"piece " .. i .. " wholly on the lounger's own side table (at x " .. at.x .. ")"
+		)
+	end
+	truthy(laid > 0 and laid < #radii, "the side table holds some, the rest have no spot (" .. laid .. ")")
+end)
+
 test("seatSpots and SeatTop: a foot rail is no top, a counter, a table and a low lounge table are", function()
 	local cfg, plan = Kit.Food.Table.SeatTop, modules.Plan
 	local rail = world({ { 1, -3, 1.5, 3, plan.FOOTREST_Z } })
