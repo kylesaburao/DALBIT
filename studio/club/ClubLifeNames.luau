@@ -3,8 +3,10 @@
 -- find or make, attributes, the guest set's phases, a trip's wants, the modules found by name), so no ClubLife module
 -- writes one as a literal. Pure Luau: no Roblox API, so the offline tests read it (studio/club/tests/clubliferules.luau).
 --
--- The club's own names (the Configuration's geometry attributes, the guest phases, the wants) are defined here. The
--- rest are names other systems own, written here once with their owner:
+-- The club's own names (the guest phases, the wants) are defined here. Attr and Inst.ClubLife copy ClubNames'
+-- (studio/club/client/ClubNames.luau, in ReplicatedStorage), which the offline test (studio/club/tests/clubnames.luau)
+-- checks are spelled the same; at run time the ClubLife modules read those names from ClubNames itself (ClubLifeDeps,
+-- or a wait on ReplicatedStorage.DalbitClub). The rest are names other systems own, written here once with their owner:
 --   ClubLifeNames.Attr.<a>    -- the attributes ClubLife publishes on ReplicatedStorage.ClubLife besides Kit.ClubLife.Client's
 --                             -- (ClubMin, ClubMax, VestibuleMin, VestibuleMax, PitCenter, PitRadii) and AnimPrefix, the
 --                             -- prefix of one Anim_<Name> per Kit.ClubLife.Anim id
@@ -18,7 +20,8 @@
 --                             -- the Building's Sound folder, the sky's DalbitSky and SkySync, a character's Head
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
 --   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
---                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubZone and
+--                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop); ClubNames (the club's
+--                             -- shared names, ClubLifeDeps, ClubLights and ClubThrow wait for it); ClubZone and
 --                             -- ClubThrowNames, which ClubThrow waits for; the LIGHTS cues' names and values,
 --                             -- which ClubLights waits for
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
@@ -80,6 +83,7 @@ ClubLifeNames.Module = keyed({
 	"Plan",
 	-- the club's shared ones (ReplicatedStorage.DalbitClub)
 	"DalbitClub",
+	"ClubNames",
 	"ClubCues",
 	"DanceTempo",
 	"GlassHold",
