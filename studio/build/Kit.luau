@@ -9530,12 +9530,12 @@ do
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
 	Kit.Atmosphere.Banner.DisplayOrder = Kit.House.HudDisplayOrder
 end
--- The loading screen (phase 5q; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau, run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark
--- in LED on a full-screen sheet of black glass, in Kit.Display's look, until the world has streamed in round the
--- spawn. ServerScriptService.DalbitDisplay.Display publishes these as the attributes of
--- ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a number or a string. Sizes are shares
--- of the screen, which is the viewport, so the wordmark scales with it on every device as the house HUDs' UIScale
--- does.
+-- The loading screen (phase 5q; the HUD spec's panel 18; ReplicatedFirst.Loading, studio/first/LoadingScreen.luau,
+-- run by the LocalScript Loading): the 달빛 MOONLIGHT wordmark in LED on a full-screen sheet of black glass, in
+-- Kit.Display's look, until the world has streamed in round the spawn. ServerScriptService.DalbitDisplay.Display
+-- publishes these as the attributes of ReplicatedStorage.DalbitDisplay.Loading (a Configuration), so every value is a
+-- number or a string. Sizes are px at Kit.Display.ReferenceHeight, scaled by the viewport's height over it (unclamped:
+-- the wordmark is the screen's one subject on every device).
 Kit.Loading = {
 	Korean = "달빛",   -- the wordmark's top line: the house's wordmark (README section 15), Korean over Latin
 	Latin = "MOONLIGHT",   -- its line below
@@ -9544,11 +9544,18 @@ Kit.Loading = {
 	FadeTime = 1,       -- seconds of the wordmark's fade in and of the screen's fade out: a calm dissolve into the room
 	HoldTime = 2,       -- seconds the wordmark stays at full after its fade in, however soon the world is in: long enough
 	                    -- to read, so the screen never flashes past
-	MarkHeight = 0.3,   -- the wordmark's box, a share of the screen's height: the screen's one subject, centred
-	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the box to this
-	MarkAspect = 2,     -- the box's width over its height: room for both lines at their heights below
-	KoreanShare = 0.58, -- 달빛's line, a share of the box's height: the larger line, as on the house's signs
-	LatinShare = 0.3,   -- MOONLIGHT's line under it; the rest of the box is the gap between them
+	KoreanTextSize = 112, -- 달빛's line (the spec's), px at ReferenceHeight: the larger line, as on the house's signs
+	LatinTextSize = 48, -- MOONLIGHT's line under it
+	LineGap = 12,       -- px between the two lines
+	MarkAspect = 2,     -- the wordmark's box, its width over its height (the two lines and the gap): room for MOONLIGHT
+	MarkWidth = 0.8,    -- the box's widest, a share of the screen's width: a narrow screen shrinks the wordmark to it
+	-- the glow (answer 14: a faint second layer, no blur): behind each line the same words in the Disabled text role,
+	-- this many px taller (at ReferenceHeight) and centred on it; MOONLIGHT's softer than 달빛's
+	KoreanGlow = 8,
+	LatinGlow = 4,
+	-- the wordmark is drawn at this share of its size and its UIScale makes up the rest: Roblox caps a text's size at
+	-- 100 px, under 달빛's size on most screens
+	DrawScale = 0.5,
 }
 -- Above every house GUI: the HUDs (the dance HUD's and the lift HUD's DisplayOrder) and the teleport's fade sheet one
 -- above them (SkyPanel), so nothing the house draws shows over the loading screen.
@@ -11307,13 +11314,13 @@ Kit.Food.Tipsy = {
 		SwirlRollPeriod = 13,
 		Grow = 0.35,
 		Ease = 1.5,
-		-- the edge: four bands fading from the screen's edges toward its centre, EdgeShare of the screen deep, in the
-		-- panels' dark glass, at EdgeTransparency at the Blur gate and EdgeStep darker each level above; the centre
-		-- stays clear and sharp
-		EdgeShare = 0.2,
+		-- the edge (the HUD spec's panel 17): four bands in the panels' dark glass fading from the screen's edges to
+		-- clear toward its centre, which stays clear and sharp. Per level (1 to #Steps, whenever Tipsy.effects shows
+		-- the Blur): EdgeDepth, a band's depth in px at Kit.Display.ReferenceHeight under the HUD scale, and EdgePeak,
+		-- its opacity at the screen's edge; both step with the level, so each level reads apart from the one before
+		EdgeDepth = { 24, 48, 72, 96 },
+		EdgePeak = { 0.6, 0.75, 0.85, 0.95 },
 		EdgeColor = Kit.Display.Glass,
-		EdgeTransparency = 0.6,
-		EdgeStep = 0.15,
 		DisplayOrder = -1, -- under every house GUI (the default GUIs are at 0)
 		GuiName = "TipsyEdge",
 		-- the camera offset's two render steps: taken off this far before Enum.RenderPriority.Camera and laid on this
@@ -11388,7 +11395,11 @@ end
 do
 	local T = Kit.Food.Tipsy
 	local over = #T.Steps
-	assert(T.Fx.EdgeTransparency - T.Fx.EdgeStep * (over - T.Effects.Blur) >= 0, "Kit.Food.Tipsy.Fx: edge past opaque")
+	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
+	for i = 1, over do
+		assert(T.Fx.EdgeDepth[i] > 0, "Kit.Food.Tipsy.Fx.EdgeDepth: not positive at level " .. i)
+		assert(T.Fx.EdgePeak[i] > 0 and T.Fx.EdgePeak[i] <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
+	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
 
