@@ -229,11 +229,28 @@ sound (`studio/sound`, the mixer). Levels are Kit.Food.Tipsy's: TIPSY, MERRY, WO
 115. **The muffle breathes with the tipsy edge:** it swells and eases slightly in time with the screen edge's sway
      (off with reduce motion, answer 109).
 
+## Tipsy indicator (the user, 2026-11-01: "There should also be a subtle minor indicator for the tipsy/drunk state")
+
+Area: player features (`studio/player`, the HUD beside the tipsy edge of brief 36 panel 17), reading the tipsy
+level from the tipsy area. In the HUD spec's look (brief 36 components, Kit.Display values).
+
+116. **A tiny glass glyph with 4 dots:** a drawn glass from the HUD icon set with four dots under it; one dot
+     lights per level.
+117. **Bottom-left corner,** at the screen margin, clear of the disc column, the hotbar and the order bar.
+118. **Only while tipsy:** it appears at TIPSY (level 1) and fades out when the last level wears off.
+119. **A thin draining ring** round the glyph drains over the decay period (Kit.Food.Tipsy.DecayPeriod) until the
+     level drops, then refills for the next.
+120. **Small and quiet:** an 18 px glyph at resting strength (55% white), 4 px dots, no glass panel behind it; lit
+     dots full white.
+121. **A brief brighten** to full for a second as a dot lights or goes out; no sound; off with reduce motion.
+122. **Not interactive:** no hover or tap label.
+123. **Hidden in photo mode** like every HUD.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 115 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 123 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
