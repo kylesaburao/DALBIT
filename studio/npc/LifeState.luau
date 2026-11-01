@@ -44,6 +44,8 @@
 --                             -- ride) and each floor's landing (LifePlaces.landing)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
 --   staffBook                 -- the NPCs players stand in for (StaffBus)
+--   menuItems                 -- the menu's items by key (ReplicatedStorage.DalbitFood.MenuData's), LifeLinks.menuItem's
+--                             -- cache: nil until looked for, false where absent
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
 --                             -- (LifeJobs; its table is S.visitGroup[party])
 --   jobWarned                 -- LifeJobs' rate-limited warnings: reason -> when last warned (TableJobs.warnDue)
@@ -108,6 +110,7 @@ export type State = {
 	landings: { [any]: any },
 	ticketGroup: { [number]: any },
 	staffBook: any,
+	menuItems: any,
 	tableJobs: { [string]: { key: string, spot: string? } },
 	jobWarned: { [string]: number },
 	connections: { any },
@@ -169,6 +172,7 @@ local S: State = {
 	landings = {},
 	ticketGroup = {},
 	staffBook = nil,
+	menuItems = nil,
 	tableJobs = {},
 	jobWarned = {},
 	connections = {},

@@ -6,7 +6,8 @@
 --
 --   LifeDeps.Kit, .Plan, .Circulation          -- the build's data and the lift hall's pieces (Build.Circulation)
 --   LifeDeps.Machine, .Service, .Seating, .Population, .Staff, .Claims, .SeatGroups, .NpcBody, .NpcWalk, .NpcLooks,
---   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus  -- ServerScriptService.DalbitNpcs'
+--   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus, .StaffLines
+--                                              -- ServerScriptService.DalbitNpcs'
 --   LifeDeps.Lifts                             -- ServerScriptService.DalbitLifts.Lifts
 --   LifeDeps.DalbitNpcs                        -- the folder (ServerScriptService.DalbitNpcs) the Life modules live in
 -- Mirror of studio/npc/LifeDeps.luau in the project folder.
@@ -41,5 +42,6 @@ LifeDeps.Lifts = require(ServerScriptService:WaitForChild(M.DalbitLifts):WaitFor
 LifeDeps.Kitchen = require(DalbitNpcs:WaitForChild(M.Kitchen)) :: any
 LifeDeps.FoodBus = require(DalbitNpcs:WaitForChild(M.FoodBus)) :: any
 LifeDeps.StaffBus = require(DalbitNpcs:WaitForChild(M.StaffBus)) :: any
+LifeDeps.StaffLines = require(DalbitNpcs:WaitForChild(M.StaffLines)) :: any
 
 return table.freeze(LifeDeps)

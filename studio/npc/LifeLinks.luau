@@ -1,7 +1,7 @@
 --!strict
 -- The other systems the house life finds on first use (6b3-L, the Life split), each nil or empty where it is absent so
 -- the house runs on without it. The caches are LifeState's (eventLooks, clubberLooks, clubberBuild, nightCount,
--- nightCountLooked, celebLooked, celebModule, liftModule).
+-- nightCountLooked, celebLooked, celebModule, liftModule, menuItems).
 --
 --   LifeLinks.eventLookList()   -- the event dancers' looks (ServerScriptService.DalbitClub.EventLooks' LOOKS); {} where
 --                               -- absent, and its dancers are then built plain
@@ -19,6 +19,9 @@
 --   LifeLinks.streetGuests()    -- the street's hand-off (ServerScriptService.<Kit.Npc.StreetScripts>.StreetGuests), or nil
 --   LifeLinks.eatDrop(m)        -- a diner's held glass or food goes back to the table
 --                               -- (ServerScriptService.DalbitFood.Eat.drop, where it runs)
+--   LifeLinks.menuItem(key)     -- the menu's item of that key (ReplicatedStorage.DalbitFood.MenuData's items), or nil:
+--                               -- where the menu is absent (warned about once) a delivery's line names the kitchen's
+--                               -- classes
 --   LifeLinks.liftCar()         -- the working service lift (ServerScriptService.DalbitLifts.ServiceLift), or nil: its car
 --                               -- takes a loaded tray and reports it arrived (its Arrived, a signal or a BindableEvent,
 --                               -- calls Kitchen.arrive); until then Kitchen's ride timer stands in
@@ -153,6 +156,30 @@ function LifeLinks.eatDrop(m: Member)
 			require(module).drop(m.npc.model)
 		end)
 	end
+end
+
+-- the menu's item of key (ReplicatedStorage.DalbitFood.MenuData's items by key), found on first use (S.menuItems,
+-- false where absent)
+function LifeLinks.menuItem(key: string): any
+	if S.menuItems == nil then
+		local food = ReplicatedStorage:FindFirstChild(N.Module.DalbitFood)
+		local module = food and food:FindFirstChild(N.Module.MenuData)
+		local ok, menu = false, nil
+		if module then
+			ok, menu = pcall(require, module)
+		end
+		S.menuItems = false
+		if ok and type(menu) == "table" and type(menu.items) == "table" then
+			local byKey = {}
+			for _, item in menu.items do
+				byKey[item.key] = item
+			end
+			S.menuItems = byKey
+		else
+			warn("Life: no menu (ReplicatedStorage.DalbitFood.MenuData): deliveries name kitchen classes")
+		end
+	end
+	return if S.menuItems then S.menuItems[key] else nil
 end
 
 -- builder3's working service lift (ServerScriptService.DalbitLifts.ServiceLift), once it exists: its car takes a
