@@ -96,11 +96,15 @@ test("no players: no rows", function()
 	eq(g.columns, 0, "columns")
 end)
 
-test("the picker card stacks to the spec's 164 with its edge line", function()
-	local h = PartyLayout.frame(PartyLayout.stack({ 16, 36, 36 }, 16), PAD)
-	eq(h + 2 * RING, 164, "picker")
-	eq(PartyLayout.stack({}, 16), 0, "empty stack")
-end)
+test(
+	"the picker card stacks to 168 with its edge line: the spec's 164 and its buttons' rings over and under",
+	function()
+		local h = PartyLayout.frame(PartyLayout.stack({ 16, 36, 36 }, 16), PAD + RING)
+		eq(h + 2 * RING, 168, "picker")
+		eq(h + 2 * RING - 2 * RING, 164, "less the rings: the spec's")
+		eq(PartyLayout.stack({}, 16), 0, "empty stack")
+	end
+)
 
 test("JOIN and NOT NOW are 184 px halves", function()
 	eq(PartyLayout.halves(376, GAP), 184, "half")
