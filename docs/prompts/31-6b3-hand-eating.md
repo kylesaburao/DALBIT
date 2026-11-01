@@ -667,3 +667,11 @@ freeTables, assign); C8 must stay consistent with it.
 
 Every task's offline tests pass, 6b3-A's and 6b3-E's Play runs and the combined run in "Outcome and acceptance" has passed, 6b3-F's
 MOONLIGHT turn is saved, and the director reports GO to the user for publish.
+
+## The user's call (2026-10-31 night): publish-ready, then the user plays it
+
+"MOONLIGHT is an internal game - please get brief 31 to publish ready, then start play test. I will do my own
+playtest." So the agent Play runs for 6b3 (the TestPlace2 run, 6b3-A's and 6b3-E's runs and the combined run) are
+dropped. b2 takes 6b3-b2 to main after one full suite and a passing gate. Rojo syncs the scripts into MOONLIGHT, and
+6b3-F's MOONLIGHT turn follows, run by a `moonlight-writer` the director releases. Then the director tells the user it
+is ready, and the user plays it in MOONLIGHT.
