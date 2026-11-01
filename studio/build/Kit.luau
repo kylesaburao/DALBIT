@@ -12296,8 +12296,15 @@ Kit.Celeb = {
 		-- rather than pressed into the hand; down: the share of the card's height from the pinch down to its centre
 		-- (its upper edge just inside the pinch); tilt: degrees its top leans back toward the holder, the front
 		-- turned up to a standing viewer's eyes
-		grip = { part = "RightHand", r6 = "Right Arm", lower = "RightLowerArm", attachment = "RightGripAttachment",
-			gap = 0.05, down = 0.4, tilt = 15 },
+		grip = {
+			part = "RightHand",
+			r6 = "Right Arm",
+			lower = "RightLowerArm",
+			attachment = "RightGripAttachment",
+			gap = 0.05,
+			down = 0.4,
+			tilt = 15,
+		},
 		-- the arm held out while a card is in the hand (brief 23 item 14): the holder's own client plays anim (the
 		-- uploaded HoldFoodChest, studio/anim/out/tools: the right forearm level in front of the chest; 0 until its
 		-- upload, when the arm hangs and the card hangs at the side) looped at priority (an Enum.AnimationPriority
@@ -12306,8 +12313,13 @@ Kit.Celeb = {
 		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
 		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
 		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
-		hold = { anim = 0, priority = "Action2", fade = Kit.Emotes.FadeTime, hand = { 104.39, 12.93, -40.14 },
-			wrist = -10 },
+		hold = {
+			anim = 0,
+			priority = "Action2",
+			fade = Kit.Emotes.FadeTime,
+			hand = { 104.39, 12.93, -40.14 },
+			wrist = -10,
+		},
 		portrait = { 0.62, 0.48 },      -- the screen's usual box on the front (the living portrait's; each motif lays
 		                                -- its own round it, CelebCardFaces.screen), a share of the face (width,
 		                                -- height): the card's subject, room under it for the name and the signature
