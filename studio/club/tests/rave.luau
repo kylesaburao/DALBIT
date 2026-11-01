@@ -2,7 +2,9 @@
 -- levels, the ownership, the beat clock, the sections, the laser patterns), the values Kit publishes for it
 -- (Kit.ClubLife.Rave), and the scripts on a mock rig: ClubRig (studio/build/Build/ClubRig.client.luau, with its rave
 -- hook) and RaveRig (studio/club/client/RaveRig.client.luau, with ClubRave, HaloShow and ClubCues) run frame by frame
--- against today's ClubRig (the template before the hook, at BASE), every property and attribute write logged. Run
+-- against today's ClubRig (the template: ClubRig at BASE without its hook lines), every property and attribute write
+-- logged. The mock's ReplicatedStorage holds the modules ClubRig requires: DalbitClub (ClubNames and the club's) and
+-- DalbitShared.BuildNames, as in the place. Run
 -- from the repo root:
 --     sh studio/club/tests/rave.sh
 -- (it passes the sources of Plan, Kit, both ClubRigs and RaveRig in, as the luau CLI has no file IO). It prints one line
@@ -19,9 +21,25 @@ local RaveRigNames = require("../client/RaveRigNames")
 local ClubFixtures = require("../client/ClubFixtures")
 local ClubLightsNames = require("../client/ClubLightsNames")
 local SoundNames = require("../../sound/client/SoundNames")
+local ClubNames = require("../client/ClubNames")
+local BuildNames = require("../../build/BuildNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
 assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc, "run through studio/club/tests/rave.sh (see the header)")
+
+-- ClubRig without its rave hook lines: the (begin)...(end) blocks and the lines ending "-- rave hook" or "-- stick wash".
+-- The template (baseSrc) is ClubRig at BASE through this, and the hook pin checks today's ClubRig through it matches.
+local function withoutHook(src: string): string
+	local stripped = string.gsub(src, "\t%-%- %-%-%-%- rave hook %(begin%) %-%-%-%-\n.-\t%-%- %-%-%-%- rave hook %(end%) %-%-%-%-\n", "")
+	local lines = {}
+	for line in string.gmatch(stripped .. "\n", "(.-)\n") do
+		if not (string.find(line, "%-%- rave hook$") or string.find(line, "%-%- stick wash$")) then
+			table.insert(lines, line)
+		end
+	end
+	return table.concat(lines, "\n")
+end
+baseSrc = withoutHook(baseSrc)
 
 local passed, failed = 0, {}
 
@@ -1877,12 +1895,15 @@ local function world(opts)
 		RaveRigNames = RaveRigNames,
 		ClubFixtures = ClubFixtures,
 		ClubLightsNames = ClubLightsNames,
+		ClubNames = ClubNames,
 	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
 	-- the sound system's names (RaveRig reads the set's Track by them)
 	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
+	-- the build's names (ClubRig reads the rig's parts and attributes by BuildNames.Rig)
+	data[new("ModuleScript", "BuildNames", new("Folder", "DalbitShared", rs))].module = BuildNames
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
@@ -2160,12 +2181,9 @@ local function sameLogs(a: { string }, b: { string }, what: string)
 end
 
 test("the hook: ClubRig without its rave hook lines is today's ClubRig, byte for byte", function()
-	local stripped = string.gsub(rigSrc, "\t%-%- %-%-%-%- rave hook %(begin%) %-%-%-%-\n.-\t%-%- %-%-%-%- rave hook %(end%) %-%-%-%-\n", "")
 	local lines = {}
-	for line in string.gmatch(stripped .. "\n", "(.-)\n") do
-		if not (string.find(line, "%-%- rave hook$") or string.find(line, "%-%- stick wash$")) then
-			table.insert(lines, line)
-		end
+	for line in string.gmatch(withoutHook(rigSrc) .. "\n", "(.-)\n") do
+		table.insert(lines, line)
 	end
 	local base = {}
 	for line in string.gmatch(baseSrc .. "\n", "(.-)\n") do
