@@ -32,6 +32,10 @@ user asks the director to stop, or before the session ends or compacts.
   canopy on the main floor's outdoor terrace, the bingsu on a white plate at the table's centre beside two copper
   canisters and the tablet, with no outline. Find the table in the Plan first. Possibly the same family as brief 22
   item 48 (Sky Garden hotteok arriving as empty plates).
+  The same in ECLIPSE (the user, 2026-11-01): "I saw the same issue in ECLIPSE club where I ordered a drink, but I
+  can't pick it up". So it isn't one table: check every serving spot outside the grill tables (terrace, club, bars,
+  lounges, carts, Sky Garden) against the hand's targets, likely since brief 35's cursor targeting (main 62b54e60)
+  or the seat-serve path (DalbitBars SeatServe).
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
