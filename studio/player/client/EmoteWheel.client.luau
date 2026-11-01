@@ -38,16 +38,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local NAMES_MODULE = "EmoteNames" -- the names module's own name, beside this script
+
 local player = Players.LocalPlayer
 local folder = script.Parent
-local emotes = folder:WaitForChild("Emotes")
+local N = require(folder:WaitForChild(NAMES_MODULE))
+local MODULE, CHARACTER, GUI = N.Module, N.Character, N.Gui
+local emotes = folder:WaitForChild(N.Config)
 local display = ReplicatedStorage:WaitForChild("DalbitDisplay")
-local Wheel = require(folder:WaitForChild("Wheel"))
-local EdgeSlot = require(folder:WaitForChild("EdgeSlot"))
-local HudText = require(folder:WaitForChild("HudText"))
-local EmotePages = require(folder:WaitForChild("EmotePages"))
-local ProfileState = require(folder:WaitForChild("ProfileState"))
-local DancePlay = require(folder:WaitForChild("DancePlay"))
+local Wheel = require(folder:WaitForChild(MODULE.Wheel))
+local EdgeSlot = require(folder:WaitForChild(MODULE.EdgeSlot))
+local HudText = require(folder:WaitForChild(MODULE.HudText))
+local EmotePages = require(folder:WaitForChild(MODULE.EmotePages))
+local ProfileState = require(folder:WaitForChild(MODULE.ProfileState))
+local DancePlay = require(folder:WaitForChild(MODULE.DancePlay))
+
+-- a warning naming the module, once per reason
+local warned: { [string]: boolean } = {}
+local function warnOnce(reason: string)
+	if warned[reason] == nil then
+		warned[reason] = true
+		warn("EmoteWheel: " .. reason)
+	end
+end
 
 local function cfg(name: string): any
 	return emotes:GetAttribute(name)
@@ -59,12 +72,14 @@ end
 -- ---------------------------------------------------------------- the pages
 -- one page per group that has slices, in the Groups' order (the DANCE panel's tabs are not pages: EmotePages)
 local pages = {}
-for _, page in EmotePages.split(HttpService:JSONDecode(cfg("List")), HttpService:JSONDecode(cfg("Groups"))) do
+local published = EmotePages.split(HttpService:JSONDecode(cfg(N.Attr.List)), HttpService:JSONDecode(cfg(N.Attr.Groups)))
+for _, page in published do
 	if #page.slices > 0 then
 		table.insert(pages, page)
 	end
 end
 if #pages == 0 then
+	warnOnce("no page of the published emotes has a slice, so no wheel")
 	return
 end
 
@@ -119,14 +134,14 @@ end
 
 -- ---------------------------------------------------------------- the GUI
 local gui = Instance.new("ScreenGui")
-gui.Name = "EmoteWheel"
+gui.Name = GUI.Screen
 gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg("DisplayOrder")
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 -- a full-screen sheet under the wheel: it takes the pointer's hover, press and tap, and a press outside the wheel
 local sheet = HudText.new("TextButton")
-sheet.Name = "Sheet"
+sheet.Name = GUI.Sheet
 sheet.Size = UDim2.fromScale(1, 1)
 sheet.BackgroundTransparency = 1
 sheet.Visible = false
@@ -135,7 +150,7 @@ sheet.Parent = gui
 
 -- the wheel's disc: square, WheelHeight of the screen's height each way
 local disc = Instance.new("Frame")
-disc.Name = "Wheel"
+disc.Name = GUI.Wheel
 disc.AnchorPoint = Vector2.new(0.5, 0.5)
 disc.Position = UDim2.fromScale(0.5, 0.5)
 disc.SizeConstraint = Enum.SizeConstraint.RelativeYY
@@ -174,22 +189,16 @@ end
 
 -- the hub: the group's name over its place in the order, the two lines centred together
 local hub = chip("TextButton", look("Button"), look("ButtonTransparency"), hubTop)
-hub.disc.Name = "Hub"
+hub.disc.Name = GUI.Hub
 hub.disc.ZIndex = 3
-local hubPage = text(
-	hub.disc,
-	SECOND_TOP,
-	cfg("HubPageShare"),
-	cfg("HubPagePad"),
-	1 - 2 * cfg("HubPagePad"),
-	{ scaled = true }
-)
+local hubPage =
+	text(hub.disc, SECOND_TOP, cfg("HubPageShare"), cfg("HubPagePad"), 1 - 2 * cfg("HubPagePad"), { scaled = true })
 place(hub, cfg("HubShare"), 0, 0, 0)
 lit(hub, false)
 
 -- the on-screen button
 local button = chip("TextButton", look("Glass"), look("GlassTransparency"), CENTRED, "Label")
-button.disc.Name = "Button"
+button.disc.Name = GUI.Button
 button.disc.AnchorPoint = Vector2.new(1, 0.5)
 button.disc.ZIndex = 3
 setName(button, cfg("ButtonLabel"))
@@ -234,7 +243,7 @@ local function rescale()
 	end
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
 	button.disc.Visible = slot ~= nil
-	if slot then
+	if slot ~= nil then
 		button.disc.Size = UDim2.fromOffset(slot.size, slot.size)
 		button.disc.Position = UDim2.new(1, -slot.inset, 0.5, -slot.rise)
 	end
@@ -242,11 +251,12 @@ local function rescale()
 end
 EdgeSlot.watch(player, PRESENCE, rescale)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+local startCamera = workspace.CurrentCamera
+if startCamera ~= nil then
+	startCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 end
 
-gui.Parent = player:WaitForChild("PlayerGui")
+gui.Parent = player:WaitForChild(CHARACTER.PlayerGui)
 rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing
@@ -278,7 +288,7 @@ end
 local function refresh()
 	for i, c in chips do
 		local slice = page.slices[i]
-		if slice and not playable(slice) then
+		if slice ~= nil and not playable(slice) then
 			chipLook(c, "Disabled")
 		else
 			lit(c, slice ~= nil and (i == hovered or slice == playing))
@@ -290,7 +300,7 @@ end
 local function stopEmote()
 	local track = current
 	current, playing = nil, nil
-	if track then
+	if track ~= nil then
 		track:Stop(FADE)
 	end
 	refresh()
@@ -299,20 +309,24 @@ end
 -- the Animation a slice plays: a custom emote's (a Kit.Npc.Anim id), or a default emote's, one of the Animation
 -- children of the StringValue named for it in the character's Animate script (none, or no Animate script: nil)
 local function animationOf(slice, character: Model): Animation?
-	if slice.id then
+	if slice.id ~= nil then
 		local animation = Instance.new("Animation")
 		animation.AnimationId = "rbxassetid://" .. slice.id
 		return animation
 	end
-	local animate = character:FindFirstChild("Animate")
-	local entry = animate and animate:FindFirstChild(slice.emote)
+	local animate = character:FindFirstChild(CHARACTER.Animate)
+	local entry = if animate ~= nil then animate:FindFirstChild(slice.emote) else nil
 	local options = {}
-	if entry then
+	if entry ~= nil then
 		for _, child in entry:GetChildren() do
 			if child:IsA("Animation") then
 				table.insert(options, child)
 			end
 		end
+	end
+	if #options == 0 then
+		warnOnce("the character's Animate script has no " .. tostring(slice.emote) .. " animation, so it doesn't play")
+		return nil
 	end
 	return options[math.random(#options)]
 end
@@ -320,11 +334,11 @@ end
 -- the track a slice plays on, loaded on first use (once per animation id) and looped as the List says
 local function trackOf(slice, character: Model, loader: Animator): AnimationTrack?
 	local animation = animationOf(slice, character)
-	if not animation then
+	if animation == nil then
 		return nil
 	end
 	local track = tracks[animation.AnimationId]
-	if not track then
+	if track == nil then
 		track = loader:LoadAnimation(animation)
 		track.Priority = PRIORITY
 		tracks[animation.AnimationId] = track
@@ -342,13 +356,13 @@ local function play(slice)
 	local who, loader = humanoid, animator
 	local character = who and who.Parent
 	-- no emote while seated, jumping, falling or dead: the states that end one
-	if not who or not loader or not character or STOP_STATES[who:GetState()] then
+	if who == nil or loader == nil or character == nil or STOP_STATES[who:GetState()] then
 		return
 	end
 	local token = {}
 	latest = token
 	local track = trackOf(slice, character, loader)
-	if not track or latest ~= token or humanoid ~= who then
+	if track == nil or latest ~= token or humanoid ~= who then
 		return
 	end
 	DancePlay.loaded(track, LOAD_WAIT)
@@ -378,24 +392,30 @@ end
 
 local function bind(character: Model)
 	unbind()
-	local who = character:WaitForChild("Humanoid") :: Humanoid
-	animator = who:WaitForChild("Animator") :: Animator
-	root = character:WaitForChild("HumanoidRootPart") :: BasePart
+	local who = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
+	animator = who:WaitForChild(CHARACTER.Animator) :: Animator
+	root = character:WaitForChild(CHARACTER.RootPart) :: BasePart
 	humanoid = who
-	table.insert(connections, who.StateChanged:Connect(function(_, state)
-		if STOP_STATES[state] then
-			stopEmote()
-		end
-	end))
-	table.insert(connections, RunService.Heartbeat:Connect(function()
-		local part = root
-		if current and part then
-			local v = part.AssemblyLinearVelocity
-			if Vector2.new(v.X, v.Z).Magnitude > STOP_SPEED then
+	table.insert(
+		connections,
+		who.StateChanged:Connect(function(_, state)
+			if STOP_STATES[state] then
 				stopEmote()
 			end
-		end
-	end))
+		end)
+	)
+	table.insert(
+		connections,
+		RunService.Heartbeat:Connect(function()
+			local part = root
+			if current ~= nil and part ~= nil then
+				local v = part.AssemblyLinearVelocity
+				if Vector2.new(v.X, v.Z).Magnitude > STOP_SPEED then
+					stopEmote()
+				end
+			end
+		end)
+	)
 end
 
 -- ---------------------------------------------------------------- the wheel
@@ -407,7 +427,7 @@ local function showPage()
 	for i, c in chips do
 		local slice = page.slices[i]
 		c.disc.Visible = slice ~= nil
-		if slice then
+		if slice ~= nil then
 			local dx, dy = Wheel.direction(i, n)
 			place(c, cfg("ChipShare"), dx, dy, cfg("RingShare"))
 			setName(c, slice.name)
@@ -476,9 +496,9 @@ sheet.InputBegan:Connect(function(input)
 		return
 	end
 	local i = sliceAt(input.Position)
-	local slice = i and page.slices[i]
+	local slice = if i ~= nil then page.slices[i] else nil
 	edge.close()
-	if slice then
+	if slice ~= nil then
 		if not playable(slice) then
 			ProfileState.openShop(slice.item)
 		elseif slice == playing then
@@ -514,7 +534,7 @@ end)
 
 -- each State: an emote the player can no longer use stops; the open wheel redraws its page
 ProfileState.changed:Connect(function()
-	if playing and not playable(playing) then
+	if playing ~= nil and not playable(playing) then
 		stopEmote()
 	end
 	if disc.Visible then
@@ -527,6 +547,6 @@ player.CharacterRemoving:Connect(function()
 	unbind()
 	edge.close()
 end)
-if player.Character then
+if player.Character ~= nil then
 	task.spawn(bind, player.Character)
 end

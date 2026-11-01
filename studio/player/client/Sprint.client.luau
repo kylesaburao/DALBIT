@@ -22,33 +22,28 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
-local NAMES = table.freeze({
-	Config = "Config", -- Sprint.server's Configuration
+-- the names other systems own (the shared Kit's folder and module, the house UI kit's folder), and the names module
+-- beside this script by its own name; the rest are SprintNames'
+local OTHERS = table.freeze({
 	Shared = "DalbitShared",
 	Kit = "Kit",
-	Tipsy = "Tipsy",
-	Rules = "SprintRules",
-	HudText = "HudText",
 	Display = "DalbitDisplay",
-	Humanoid = "Humanoid",
-	PlayerGui = "PlayerGui",
-	TouchGui = "TouchGui",
-	JumpButton = "JumpButton",
-	Gui = "SprintTouch",
-	Disc = "Sprint",
 })
+local NAMES_MODULE = "SprintNames"
 
 local this = script
 local folder = this.Parent
 local player = Players.LocalPlayer
+local NAMES = require(folder:WaitForChild(NAMES_MODULE))
+local MODULE, CHARACTER = NAMES.Module, NAMES.Character
 local config = folder:WaitForChild(NAMES.Config)
 local function cfg(name: string): any
 	return config:GetAttribute(name)
 end
 local scale: number = cfg("SprintScale")
-local Kit = require(ReplicatedStorage:WaitForChild(NAMES.Shared):WaitForChild(NAMES.Kit)) :: any
-local Tipsy = require(folder:WaitForChild(NAMES.Tipsy)) :: any
-local SprintRules = require(folder:WaitForChild(NAMES.Rules)) :: any
+local Kit = require(ReplicatedStorage:WaitForChild(OTHERS.Shared):WaitForChild(OTHERS.Kit)) :: any
+local Tipsy = require(folder:WaitForChild(MODULE.Tipsy)) :: any
+local SprintRules = require(folder:WaitForChild(MODULE.Rules)) :: any
 local TIPSY = Kit.Food.Tipsy
 local LEVEL: string = TIPSY.LevelAttribute
 
@@ -78,7 +73,7 @@ end
 
 local function bind(character: Model)
 	unbind()
-	local humanoid = character:WaitForChild(NAMES.Humanoid) :: Humanoid
+	local humanoid = character:WaitForChild(CHARACTER.Humanoid) :: Humanoid
 	local spawnBase = humanoid.WalkSpeed
 	local lastSet = spawnBase -- the WalkSpeed sprint last set, as the Humanoid reads it back
 	local down: { [any]: boolean } = {}
@@ -134,19 +129,19 @@ local function bind(character: Model)
 end
 
 -- ---------------------------------------------------------------- the touch disc
-local look = ReplicatedStorage:WaitForChild(NAMES.Display) -- Kit.Display, the house UI kit
-local HudText = require(folder:WaitForChild(NAMES.HudText)) :: any
+local look = ReplicatedStorage:WaitForChild(OTHERS.Display) -- Kit.Display, the house UI kit
+local HudText = require(folder:WaitForChild(MODULE.HudText)) :: any
 local function kit(name: string): any
 	return look:GetAttribute(name)
 end
 local gui = Instance.new("ScreenGui")
-gui.Name = NAMES.Gui
+gui.Name = NAMES.Gui.Screen
 gui.ResetOnSpawn = false
 gui.ScreenInsets = Enum.ScreenInsets.None -- screen px; the jump button is placed from AbsolutePositions
 gui.Enabled = false
 -- its word through HudText, scaled to the disc (sized from the jump button in screen px, not the spacing system)
 local disc = HudText.new("TextButton", nil, { text = cfg("SprintLabel"), scaled = true })
-disc.Name = NAMES.Disc
+disc.Name = NAMES.Gui.Disc
 disc.AnchorPoint = Vector2.new(1, 0.5)
 disc.BackgroundColor3 = kit("Glass")
 disc.BackgroundTransparency = kit("GlassTransparency")
@@ -183,9 +178,9 @@ table.insert(
 
 -- the jump button, once the touch controls have made it
 local function jumpButton(): GuiObject?
-	local playerGui = player:FindFirstChildOfClass(NAMES.PlayerGui)
-	local touch = if playerGui ~= nil then playerGui:FindFirstChild(NAMES.TouchGui) else nil
-	local button = if touch ~= nil then touch:FindFirstChild(NAMES.JumpButton, true) else nil
+	local playerGui = player:FindFirstChildOfClass(CHARACTER.PlayerGui)
+	local touch = if playerGui ~= nil then playerGui:FindFirstChild(CHARACTER.TouchGui) else nil
+	local button = if touch ~= nil then touch:FindFirstChild(CHARACTER.JumpButton, true) else nil
 	return if button ~= nil and button:IsA("GuiObject") then button else nil
 end
 
@@ -227,14 +222,14 @@ local function visible()
 	end
 	gui.Enabled = touching
 end
-local playerGui = player:WaitForChild(NAMES.PlayerGui)
+local playerGui = player:WaitForChild(CHARACTER.PlayerGui)
 gui.Parent = playerGui
 table.insert(scriptConnections, UserInputService.LastInputTypeChanged:Connect(visible))
 table.insert(scriptConnections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(visible))
 table.insert(
 	scriptConnections,
 	playerGui.DescendantAdded:Connect(function(inst)
-		if inst.Name == NAMES.JumpButton then
+		if inst.Name == CHARACTER.JumpButton then
 			visible()
 		end
 	end)

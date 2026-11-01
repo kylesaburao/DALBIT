@@ -56,12 +56,12 @@ function DancePlay.plan(
 	seconds: number?,
 	downbeat: number?
 ): (number, number?, number?)
-	if not inClub or not tempo.base(name) then
-		return slider or default, nil, nil
+	if not inClub or tempo.base(name) == nil then
+		return if slider ~= nil then slider else default, nil, nil
 	end
 	local scale = tempo.scale(name, bpm, slider, hyped)
 	local speed = tempo.rate(name, bpm, hyped, scale)
-	if not bpm or not seconds or not downbeat then
+	if bpm == nil or seconds == nil or downbeat == nil then
 		return speed, nil, scale
 	end
 	return speed, tempo.position(name, bpm, seconds, downbeat, hyped, scale), scale
@@ -128,15 +128,15 @@ function DancePlay.musicOf(): () -> Instance?
 	local watching = false
 	local function take(d: Instance)
 		local m = d.Parent
-		if d.Name == "ClubRig" and m and m:IsA("Model") and m.Name == "Rig" then
+		if d.Name == "ClubRig" and m ~= nil and m:IsA("Model") and m.Name == "Rig" then
 			rig = d
 		end
 	end
 	return function()
 		if not watching then
 			local dalbit = workspace:FindFirstChild("Dalbit")
-			local building = dalbit and dalbit:FindFirstChild("Building")
-			if not building then
+			local building = if dalbit ~= nil then dalbit:FindFirstChild("Building") else nil
+			if building == nil then
 				return nil
 			end
 			watching = true
@@ -145,11 +145,11 @@ function DancePlay.musicOf(): () -> Instance?
 			end
 			building.DescendantAdded:Connect(take)
 		end
-		if rig and not rig:IsDescendantOf(workspace) then
+		if rig ~= nil and not rig:IsDescendantOf(workspace) then
 			rig = nil
 		end
-		local value = rig and rig:FindFirstChild("Music")
-		return value and (value :: ObjectValue).Value
+		local value = if rig ~= nil then rig:FindFirstChild("Music") else nil
+		return if value ~= nil then (value :: ObjectValue).Value else nil
 	end
 end
 
@@ -160,11 +160,11 @@ function DancePlay.new(env: any)
 	-- the playing track's key, bpm, time and first downbeat; nil each when unknown
 	local function context(): (string?, number?, number?, number?)
 		local audio = env.music()
-		if not audio then
+		if audio == nil then
 			return nil, nil, nil, nil
 		end
 		local key, seconds = env.tempo.track(audio)
-		if not key then
+		if key == nil then
 			return nil, nil, nil, nil
 		end
 		local bpm = env.life:GetAttribute(env.tempoPrefix .. key)
@@ -175,7 +175,7 @@ function DancePlay.new(env: any)
 
 	-- the slider's value, nil while untouched and for a pair's dance (its default)
 	local function slider(sync: Sync?): number?
-		return if sync and sync.startedAt then nil else env.player:GetAttribute(env.speedAttribute)
+		return if sync ~= nil and sync.startedAt ~= nil then nil else env.player:GetAttribute(env.speedAttribute)
 	end
 
 	-- Sets the track's speed for the dance `name` and, with `place`, its position (the beat's, else sync's)
@@ -189,25 +189,25 @@ function DancePlay.new(env: any)
 		if not place then
 			return
 		end
-		if offset == nil and sync then
-			if sync.position then
+		if offset == nil and sync ~= nil then
+			if sync.position ~= nil then
 				offset = sync.position
-			elseif sync.startedAt then
+			elseif sync.startedAt ~= nil then
 				offset = DancePlay.position(sync.startedAt, env.now(), speed, track.Length)
 			end
 		end
-		if offset then
+		if offset ~= nil then
 			track.TimePosition = offset
 		end
 	end
 
 	-- the phase lock: in the club while hyped, a dance with a beat has its speed nudged back onto the beat at its step
 	local function lock(track: AnimationTrack, name: string, sync: Sync?)
-		if not env.inClub() or not env.tempo.base(name) then
+		if not env.inClub() or env.tempo.base(name) == nil then
 			return
 		end
 		local key, bpm, seconds, downbeat = context()
-		if downbeat and env.tempo.hyped(env.eventOn(), key) then
+		if downbeat ~= nil and env.tempo.hyped(env.eventOn(), key) then
 			local scale = env.tempo.scale(name, bpm, slider(sync), true)
 			env.tempo.steer(track, name, bpm, seconds, downbeat, true, scale)
 		end
@@ -228,21 +228,33 @@ function DancePlay.new(env: any)
 			end)
 		end
 		local connections = {}
-		table.insert(connections, env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
-			apply(track, name, env.inClub(), sync)
-		end))
-		table.insert(connections, env.clubChanged:Connect(function()
-			apply(track, name, false, sync)
-		end))
-		table.insert(connections, env.eventChanged:Connect(function()
-			apply(track, name, true, sync)
-		end))
+		table.insert(
+			connections,
+			env.player:GetAttributeChangedSignal(env.speedAttribute):Connect(function()
+				apply(track, name, env.inClub(), sync)
+			end)
+		)
+		table.insert(
+			connections,
+			env.clubChanged:Connect(function()
+				apply(track, name, false, sync)
+			end)
+		)
+		table.insert(
+			connections,
+			env.eventChanged:Connect(function()
+				apply(track, name, true, sync)
+			end)
+		)
 		local audio = env.music()
-		if audio then
+		if audio ~= nil then
 			for _, attribute in { "Track", "TrackStart" } do
-				table.insert(connections, audio:GetAttributeChangedSignal(attribute):Connect(function()
-					apply(track, name, true, sync)
-				end))
+				table.insert(
+					connections,
+					audio:GetAttributeChangedSignal(attribute):Connect(function()
+						apply(track, name, true, sync)
+					end)
+				)
 			end
 		end
 		local stopLock = (env.every or DancePlay.every)(env.life:GetAttribute("LockTick"), function()
@@ -263,12 +275,14 @@ function DancePlay.new(env: any)
 	-- what the speed slider shows at `value` (the slider's attribute when nil) for move name: the step and the steps in
 	-- ECLIPSE for a move with a beat, else the value (SpeedDefault when unset) and no steps
 	local function reading(name: string?, value: number?): (number, { number }?)
-		value = value or slider(nil)
+		if value == nil then
+			value = slider(nil)
+		end
 		local key, bpm = context()
-		if name and env.inClub() and env.tempo.base(name) then
+		if name ~= nil and env.inClub() and env.tempo.base(name) ~= nil then
 			return env.tempo.scale(name, bpm, value, env.tempo.hyped(env.eventOn(), key)), env.tempo.scales(name, bpm)
 		end
-		return value or env.speedDefault, nil
+		return if value ~= nil then value else env.speedDefault, nil
 	end
 
 	return { follow = follow, reading = reading }
