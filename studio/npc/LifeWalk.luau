@@ -355,7 +355,8 @@ end
 -- a route with scripted steps (FoodBus.route's hops, 6b2's stepping stones): its walked runs as one NpcWalk path each
 -- (go, along the run's points), each hop a scripted leg: the body's pivot moved every Heartbeat along the straight
 -- line from where it stands to the hop point, height included (a riser or a stone is climbed, never jumped), over the
--- time a stroll takes there (its length / C.WalkSpeed), facing the way it goes, its velocity the stroll's, then set
+-- time its walk takes there (its length over NpcBody.walkSpeed, the body's own pace: a tipsy one's slower, else
+-- C.WalkSpeed), facing the way it goes, its velocity the walk's, then set
 -- exactly onto the hop point (NpcWalk.setOnto); true at its end, else false and why as go's (a walk that failed, or
 -- "Halted" once keep(), asked every frame of a leg, says no: the body stays where it is)
 local function followRoute(
@@ -387,7 +388,7 @@ local function followRoute(
 			local turn = if (flat(p) - flat(feet)).Magnitude > 1e-3
 				then facing(feet, p).Rotation
 				else npc.root.CFrame.Rotation
-			local span = leg.Magnitude / C.WalkSpeed
+			local span = leg.Magnitude / NpcBody.walkSpeed(npc, C.WalkSpeed)
 			local heartbeat = game:GetService("RunService").Heartbeat
 			local still = Vector3.zero
 			NpcBody.unseat(npc)
