@@ -3,7 +3,9 @@
 -- studio/lifts/client/LiftGui.luau), and of the house spacing system it is drawn on, on Kit's own values (Kit.Lifts.Hud,
 -- Kit.Lifts.Display and Kit.Display): the px at a landscape phone (844 x 390) and a desktop (1920 x 1080), every box
 -- clear of its parent's edges, every spacing value on the grid; every display row and LED line, for every live floor,
--- every figure a ride passes and every car number, clear of the frame, the rule and every other text by the base unit. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- every figure a ride passes and every car number, clear of the frame, the rule and every other text by the base unit;
+-- the HUD's texts to measure (LiftHudLayout.texts: every chip and figure any list needs) and a list's widths from them
+-- (LiftHudLayout.widths, incomplete while one is unmeasured), on the test's own floors. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- architecture_test.luau's). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/lifts/tests/hud.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
