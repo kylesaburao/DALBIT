@@ -17,7 +17,7 @@
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
 -- Kit.Food.Detail.Attr, Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
-local EatNames = (require(script.Parent.EatNames) :: any) :: typeof(require("./EatNames"))
+local EatNames = require("./EatNames")
 
 local KIND, PART = EatNames.KIND, EatNames.PART
 
@@ -28,6 +28,9 @@ type Entry = any -- a TableItems entry (or a held model)
 type Inst = any -- any other Instance (a part, a folder, a Humanoid)
 
 local EatHeldModel = {}
+
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
 
 local function weld(a: Inst, b: Inst, name: string)
 	local w = Instance.new("WeldConstraint")
@@ -64,8 +67,10 @@ function EatHeldModel.install(world: any, m: any)
 		m.V, m.A, m.Kit, m.FoodModels, m.Grill, m.TableItems, m.TableDetail
 
 	-- [entry] = its held copy (a Model under the holder); [entry] = the character holding it
-	local copies: { [Entry]: Inst } = setmetatable({}, { __mode = "k" }) :: any
-	local holders: { [Entry]: Diner } = setmetatable({}, { __mode = "k" }) :: any
+	local copies: { [Entry]: Inst } = {}
+	local holders: { [Entry]: Diner } = {}
+	setmetatable(copies, WEAK)
+	setmetatable(holders, WEAK)
 	world.copies, world.holders = copies, holders
 
 	function world.holderOf(entry: Entry): Diner?
@@ -168,6 +173,15 @@ function EatHeldModel.install(world: any, m: any)
 		return world.hold(holder, entry) ~= nil
 	end
 
+	-- a warning, once per reason for this world's life
+	local warned: { [string]: boolean } = {}
+	local function warnOnce(reason: string, message: string)
+		if warned[reason] == nil then
+			warned[reason] = true
+			warn("EatHeldModel: " .. message)
+		end
+	end
+
 	-- the colour and material of the food a dish holds, for the morsel: a banchan's food, the stew, a taken piece's down
 	-- side as it was taken; the chopsticks' own for anything else
 	local function morselLook(source: Entry): (any, any)
@@ -187,7 +201,14 @@ function EatHeldModel.install(world: any, m: any)
 			if piece ~= nil and cutKind ~= nil then
 				local stage, fraction = Grill.stage(piece, piece.down, piece.downAt, Kit.Food.Grill)
 				local color, material = FoodModels.tone(cutKind, stage, fraction, source:GetAttribute(A.MeatClass))
-				return Enum.Material[material], color
+				local enum = Enum.Material:FromName(material)
+				if enum ~= nil then
+					return enum, color
+				end
+				warnOnce(
+					tostring(material),
+					"no Enum.Material " .. tostring(material) .. "; the morsel keeps the chopsticks' look"
+				)
 			end
 		end
 		food = food or C.Finish
@@ -266,7 +287,8 @@ function EatHeldModel.install(world: any, m: any)
 	end
 
 	-- each trimmed part's full size and its place on the held part, as first trimmed, so every bite scales from full
-	local fullSize: { [Inst]: { size: any, at: any } } = setmetatable({}, { __mode = "k" }) :: any
+	local fullSize: { [Inst]: { size: any, at: any } } = {}
+	setmetatable(fullSize, WEAK)
 	local function fullOf(p: Inst, primary: Inst): { size: any, at: any }
 		local full = fullSize[p]
 		if full == nil then

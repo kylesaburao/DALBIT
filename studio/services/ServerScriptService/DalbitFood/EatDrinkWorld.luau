@@ -17,9 +17,16 @@
 --                                 (ReplicatedStorage.DalbitPlayer.Tipsy, Kit.Food.Tipsy) and fired only when alcoholic
 -- postJob, noteSpill and stewWater are other owners' (Eat.drinkHooks). Without the Tipsy module or Kit.Food.Tipsy.Shots
 -- the drink hook stays unset, and EatDrinks warns.
+local EatDrinks = require("./EatDrinks")
 local PourRules = require("./PourRules")
 
 local MODULE = PourRules.MODULE
+
+-- the modules found by MODULE's names, typed from their files (types only, never run from here)
+type Tipsy = typeof(require("../../ReplicatedStorage/DalbitPlayer/Tipsy"))
+type Hand = typeof(require("../../ReplicatedStorage/DalbitFood/Hand"))
+type Spots = typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
+type DrinkInfo = EatDrinks.DrinkInfo
 
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
@@ -53,8 +60,8 @@ local function installTipsy(world: any, m: any, serverFolder: Inst)
 		warn("EatDrinkWorld: no Tipsy module or Kit.Food.Tipsy.Shots: drinks do not reach the tipsy tracker")
 		return
 	end
-	local Tipsy = require(module) :: any
-	function world.drink(char: Diner, info: any): boolean
+	local Tipsy = require(module) :: Tipsy
+	function world.drink(char: Diner, info: DrinkInfo): boolean
 		local shots = Tipsy.shotsFor(rules, info.item, info.servings)
 		if shots <= 0 then
 			return false
@@ -67,8 +74,8 @@ end
 function EatDrinkWorld.install(world: any, m: any, serverFolder: Inst)
 	local A, Kit, Tables, Grill, TableItems = m.A, m.Kit, m.Tables, m.Grill, m.TableItems
 	local P = Kit.Food.Pour
-	local Hand = require(m.shared:WaitForChild(MODULE.Hand)) :: any
-	local Spots = require(m.shared:WaitForChild(MODULE.Spots)) :: any
+	local Hand = require(m.shared:WaitForChild(MODULE.Hand)) :: Hand
+	local Spots = require(m.shared:WaitForChild(MODULE.Spots)) :: Spots
 
 	world.delay = function(seconds: number, fn: () -> ())
 		task.delay(seconds, fn)
