@@ -1,9 +1,11 @@
 --!strict
 -- The modules the club life uses (ClubLife, the club's crowd), required once here in the order ClubLife has always
--- required them (Kit and Plan from ServerStorage.DalbitBuild, the club's own, ReplicatedStorage.DalbitClub's shared
--- ones, the sound's Transport, ServerScriptService.DalbitNpcs' shared NPC modules), each waited for by name
--- (ClubLifeNames.Module), so the ClubLife modules share one copy and no module name is written twice. Owns nothing
--- else: no state, no instances. The first require of this module yields until each is there.
+-- required them, so the ClubLife modules share one copy, and the types of theirs the ClubLife modules name. Owns
+-- nothing else: no state, no instances. The club's own modules (siblings in ServerScriptService.DalbitClub) are
+-- required by string; the rest (Kit and Plan from ServerStorage.DalbitBuild, ReplicatedStorage.DalbitClub's shared
+-- ones, the sound's Transport, ServerScriptService.DalbitNpcs' shared NPC modules) are each waited for by name
+-- (ClubLifeNames.Module) and typed from their fixed location (a type only, never run). The first require of this
+-- module yields until each is there.
 --
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
 --   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
@@ -12,41 +14,112 @@
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
+-- Types:
+--   ClubLifeDeps.ClubCfg     -- Kit.ClubLife's
+--   ClubLifeDeps.Clock       -- CueClock.Clock, a cue clock
+--   ClubLifeDeps.EarlyState, .EarlyRng -- EarlyDjs.State and EarlyDjs.Rng
+--   ClubLifeDeps.Request     -- GuestSet.Request, a guest set's request
+--   ClubLifeDeps.Cues        -- a track's parsed cues (ClubCues.parse's)
+--   ClubLifeDeps.Leg, .Point -- B2B.Leg (a leg under way) and B2B.Point (a route's point)
+--   ClubLifeDeps.DjPlanCfg   -- DjPlan.Cfg's shape
 -- Mirror of studio/club/ClubLifeDeps.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitClub = script.Parent
 local M = require("./ClubLifeNames").Module
 
-local ClubLifeDeps = {}
+-- the other folders' modules: each one's type from its fixed location (never run)
+type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
+type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
+type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
+type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
+type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
+type GlassHold = typeof(require(ReplicatedStorage.DalbitClub.GlassHold))
+type DjPlan = typeof(require(ReplicatedStorage.DalbitClub.DjPlan))
+type DjGearTimes = typeof(require(ReplicatedStorage.DalbitClub.DjGearTimes))
+type NpcBody = typeof(require(ServerScriptService.DalbitNpcs.NpcBody))
+type NpcWalk = typeof(require(ServerScriptService.DalbitNpcs.NpcWalk))
+type Claims = typeof(require(ServerScriptService.DalbitNpcs.Claims))
+type HouseRules = typeof(require(ServerScriptService.DalbitNpcs.HouseRules))
+type ClubSpots = typeof(require(ServerScriptService.DalbitNpcs.ClubSpots))
+type SeatGroups = typeof(require(ServerScriptService.DalbitNpcs.SeatGroups))
+type Clubbers = typeof(require(ServerScriptService.DalbitNpcs.Clubbers))
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
-ClubLifeDeps.Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: any
-ClubLifeDeps.Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: any
-ClubLifeDeps.ClubLooks = require(DalbitClub:WaitForChild(M.ClubLooks)) :: any
-ClubLifeDeps.EventLooks = require(DalbitClub:WaitForChild(M.EventLooks)) :: any
-ClubLifeDeps.B2B = require(DalbitClub:WaitForChild(M.B2B)) :: any
-ClubLifeDeps.CueClock = require(DalbitClub:WaitForChild(M.CueClock)) :: any
-ClubLifeDeps.EarlyDjs = require(DalbitClub:WaitForChild(M.EarlyDjs)) :: any
-ClubLifeDeps.GuestSet = require(DalbitClub:WaitForChild(M.GuestSet)) :: any
+local Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: Kit
+local Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: Plan
+local ClubLooks = require("./ClubLooks")
+local EventLooks = require("./EventLooks")
+local B2B = require("./B2B")
+local CueClock = require("./CueClock")
+local EarlyDjs = require("./EarlyDjs")
+local GuestSet = require("./GuestSet")
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
-ClubLifeDeps.ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: any
-ClubLifeDeps.Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: any
-ClubLifeDeps.ClubDance = require(DalbitClub:WaitForChild(M.ClubDance)) :: any
-ClubLifeDeps.DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: any
-ClubLifeDeps.GlassHold = require(Shared:WaitForChild(M.GlassHold)) :: any
-ClubLifeDeps.DjPlan = require(Shared:WaitForChild(M.DjPlan)) :: any
-ClubLifeDeps.DjGearTimes = require(Shared:WaitForChild(M.DjGearTimes)) :: any
-ClubLifeDeps.ClubberLookData = require(DalbitClub:WaitForChild(M.ClubberLookData)) :: any
+local ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: ClubCues
+local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
+local ClubDance = require("./ClubDance")
+local DanceTempo = require(Shared:WaitForChild(M.DanceTempo)) :: DanceTempo
+local GlassHold = require(Shared:WaitForChild(M.GlassHold)) :: GlassHold
+local DjPlan = require(Shared:WaitForChild(M.DjPlan)) :: DjPlan
+local DjGearTimes = require(Shared:WaitForChild(M.DjGearTimes)) :: DjGearTimes
+local ClubberLookData = require("./ClubberLookData")
 local DalbitNpcs = ServerScriptService:WaitForChild(M.DalbitNpcs)
-ClubLifeDeps.NpcBody = require(DalbitNpcs:WaitForChild(M.NpcBody)) :: any
-ClubLifeDeps.NpcWalk = require(DalbitNpcs:WaitForChild(M.NpcWalk)) :: any
-ClubLifeDeps.Claims = require(DalbitNpcs:WaitForChild(M.Claims)) :: any
-ClubLifeDeps.HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: any
-ClubLifeDeps.ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: any
-ClubLifeDeps.SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: any
-ClubLifeDeps.Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: any
+local NpcBody = require(DalbitNpcs:WaitForChild(M.NpcBody)) :: NpcBody
+local NpcWalk = require(DalbitNpcs:WaitForChild(M.NpcWalk)) :: NpcWalk
+local Claims = require(DalbitNpcs:WaitForChild(M.Claims)) :: Claims
+local HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: HouseRules
+local ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: ClubSpots
+local SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: SeatGroups
+local Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: Clubbers
 
-return table.freeze(ClubLifeDeps)
+export type ClubCfg = typeof(Kit.ClubLife)
+export type Clock = CueClock.Clock
+export type EarlyState = EarlyDjs.State
+export type EarlyRng = EarlyDjs.Rng
+export type Request = GuestSet.Request
+-- a track's parsed cues, as ClubCues.parse returns them (its types are not reachable through the cast require)
+export type Cues = typeof((ClubCues.parse()))
+export type Leg = B2B.Leg
+export type Point = B2B.Point
+-- DjPlan.Cfg's shape (its types are not reachable through the cast require): DjPlan.aside checks it at each call
+export type DjPlanCfg = {
+	stepGap: number,
+	phonesHold: number,
+	mixPhrases: number,
+	peakDrop: string,
+	dropWeights: { [string]: number },
+	idle: { [string]: { club: number, hyped: number, beats: { number } } },
+	dropClear: number,
+	phraseBeats: number,
+	barBeats: number,
+	prepYield: number,
+	hypeBeats: number,
+	lateShare: number,
+}
+
+return table.freeze({
+	Kit = Kit,
+	Plan = Plan,
+	ClubLooks = ClubLooks,
+	EventLooks = EventLooks,
+	B2B = B2B,
+	CueClock = CueClock,
+	EarlyDjs = EarlyDjs,
+	GuestSet = GuestSet,
+	ClubCues = ClubCues,
+	Transport = Transport,
+	ClubDance = ClubDance,
+	DanceTempo = DanceTempo,
+	GlassHold = GlassHold,
+	DjPlan = DjPlan,
+	DjGearTimes = DjGearTimes,
+	ClubberLookData = ClubberLookData,
+	NpcBody = NpcBody,
+	NpcWalk = NpcWalk,
+	Claims = Claims,
+	HouseRules = HouseRules,
+	ClubSpots = ClubSpots,
+	SeatGroups = SeatGroups,
+	Clubbers = Clubbers,
+})

@@ -25,6 +25,7 @@ local N = require("./ClubLifeNames")
 local S = require("./ClubLifeState")
 local Rules = require("./ClubLifeRules")
 local Geo = require("./ClubLifeGeo")
+local Cast = require("./ClubLifeCast")
 
 local Kit, NpcBody, NpcWalk, Claims, Clubbers, ClubLooks =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.Clubbers, D.ClubLooks
@@ -32,7 +33,7 @@ local C = Kit.ClubLife
 
 local ClubLifeSpots = {}
 
-function ClubLifeSpots.spawnNpc(look: any): S.Npc?
+function ClubLifeSpots.spawnNpc(look: Cast.Look): S.Npc?
 	local npc, err = NpcBody.spawn(look, ClubLooks.build, S.cfg)
 	if npc == nil then
 		warn("ClubLifeSpots: skipping " .. tostring(look.name) .. ": " .. tostring(err))

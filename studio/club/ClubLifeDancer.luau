@@ -36,9 +36,15 @@ local C = Kit.ClubLife
 local ACTION = Stint.Action
 local flat = Geo.flat
 
+-- the glass arm's priority: the Enum.AnimationPriority item Kit.Bars.GlassHold.Priority names
+local GLASS_PRIORITY = Enum.AnimationPriority:FromName(Kit.Bars.GlassHold.Priority)
+if GLASS_PRIORITY == nil then
+	warn("ClubLifeDancer: Kit.Bars.GlassHold.Priority names no AnimationPriority: the dancers hold no glass up")
+end
+
 local ClubLifeDancer = {}
 
-function ClubLifeDancer.danceTrack(npc: S.Npc): (any, string?)
+function ClubLifeDancer.danceTrack(npc: S.Npc): (AnimationTrack?, string?)
 	S.clubDance:play(npc)
 	return npc.action, if npc.club ~= nil then npc.club.name else nil
 end
@@ -51,7 +57,10 @@ local function glassArm(npc: S.Npc, dancing: boolean)
 	local G = Kit.Bars.GlassHold
 	if npc.glass == nil then
 		npc.glass = GlassHold.new(function()
-			return NpcBody.loadTrack(npc.animator, G.Anim, (Enum.AnimationPriority :: any)[G.Priority], true)
+			if GLASS_PRIORITY == nil then
+				return nil -- warned once, as this module loads
+			end
+			return NpcBody.loadTrack(npc.animator, G.Anim, GLASS_PRIORITY, true)
 		end)
 	end
 	local held = npc.model:GetAttribute(Kit.Food.Eat.HeldKindAttribute)

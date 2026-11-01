@@ -74,7 +74,7 @@ function ClubLifeSetup.publish(owner: Script)
 end
 
 function ClubLifeSetup.floorExclude()
-	local cfg = table.clone(C)
+	local cfg: S.Cfg = table.clone(C)
 	cfg.FloorExclude = { S.crowd }
 	S.cfg = cfg
 	local function excludeHouse(child: Instance)

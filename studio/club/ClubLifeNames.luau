@@ -1,6 +1,6 @@
 --!strict
 -- The club life's names (ClubLife, the club's crowd): every string the ClubLife modules use as a name (instances they
--- find or make, attributes, the guest set's phases, a trip's wants, the modules they require), so no ClubLife module
+-- find or make, attributes, the guest set's phases, a trip's wants, the modules found by name), so no ClubLife module
 -- writes one as a literal. Pure Luau: no Roblox API, so the offline tests read it (studio/club/tests/clubliferules.luau).
 --
 -- The club's own names (the Configuration's geometry attributes, the guest phases, the wants) are defined here. The
@@ -17,7 +17,8 @@
 --                             -- house's NPC folder (Life's DalbitHouse), Workspace.Dalbit, its Building, Lower and Eclipse,
 --                             -- the Building's Sound folder, the sky's DalbitSky and SkySync, a character's Head
 --   ClubLifeNames.Class.<c>   -- class names made or checked (IsA)
---   ClubLifeNames.Module.<m>  -- the modules ClubLife requires or finds by name, and their folders
+--   ClubLifeNames.Module.<m>  -- the other folders' modules ClubLifeDeps waits for by name, and their folders; the
+--                             -- sky's NightCount, found by name on first use (ClubLifeB2BLoop)
 --   ClubLifeNames.Phase.<p>   -- the guest set's phases: Wait, In, Deck, Out (ClubLifeGuest)
 --   ClubLifeNames.Want.<w>    -- where a trip's body is wanted: Booth, Lounge, Gone (ClubLifeRules.wanted)
 --   ClubLifeNames.TripKind.Guest -- a trip key's kind for the guest set's lent body
@@ -75,15 +76,6 @@ ClubLifeNames.Module = keyed({
 	"DalbitBuild",
 	"Kit",
 	"Plan",
-	-- the club's own (ServerScriptService.DalbitClub)
-	"ClubLooks",
-	"EventLooks",
-	"B2B",
-	"CueClock",
-	"EarlyDjs",
-	"GuestSet",
-	"ClubDance",
-	"ClubberLookData",
 	-- the club's shared ones (ReplicatedStorage.DalbitClub)
 	"DalbitClub",
 	"ClubCues",

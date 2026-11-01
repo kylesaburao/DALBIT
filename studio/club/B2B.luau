@@ -88,7 +88,8 @@
 -- ModuleScript at ServerScriptService.DalbitClub.B2B. Mirror of studio/club/B2B.luau in the project folder.
 local B2B = {}
 
-export type Cue = { t: number, kind: string }
+-- a parsed cue (ClubCues.Cue's shape, so ClubCues.parse's list passes as it is): B2B reads its t and kind, never peak
+export type Cue = { t: number, kind: string, peak: boolean }
 export type Track = { start: number, length: number, cues: { Cue }?, beat: number? }
 -- Kit.ClubLife.B2B's phrasing values (tempo, phrase, handovers, swapAt, trackHandovers, schedule)
 export type PhraseCfg = { PhraseBeats: number, HandoverPhrases: number, TempoRange: { number }, NominalBpm: number }

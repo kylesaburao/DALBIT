@@ -21,15 +21,24 @@
 
 local ClubLifeCast = {}
 
-export type Look = { [string]: any }
+-- the looks the cast deals, ClubLooks' (ClubLookData's dancers and DJs) and ClubberLookData's (the clubbers), and the
+-- rules modules passed in: type-only requires (inside typeof nothing loads), so the offline tests load none of them
+export type DancerLook = typeof(require("./ClubLookData").LOOKS[1])
+export type ClubberLook = typeof(require("./ClubberLookData").LOOKS[1])
+export type Look = DancerLook | ClubberLook
 export type Entry = { look: Look, clubber: boolean }
-export type Rules = { HouseRules: any, Clubbers: any }
+export type Rules = {
+	HouseRules: typeof(require("../DalbitNpcs/HouseRules")),
+	Clubbers: typeof(require("../DalbitNpcs/Clubbers")),
+}
+-- Kit.ClubLife's values dancers reads
+export type Cfg = { Dancers: number, ClubberShare: number, ClubberDancerLooks: number }
 
-function ClubLifeCast.presentation(look: Look): any
+function ClubLifeCast.presentation(look: Look)
 	return look.head
 end
 
-function ClubLifeCast.split(looks: { Look }, djRole: any, dancerRole: any): ({ Look }, Look?)
+function ClubLifeCast.split(looks: { DancerLook }, djRole: string, dancerRole: string): ({ DancerLook }, DancerLook?)
 	local pool, hina = {}, nil
 	for _, look in looks do
 		if look.role == djRole then
@@ -41,7 +50,13 @@ function ClubLifeCast.split(looks: { Look }, djRole: any, dancerRole: any): ({ L
 	return pool, hina
 end
 
-function ClubLifeCast.dancers(dancerPool: { Look }, clubberLooks: { Look }, cfg: any, rules: Rules, rng: any): { Entry }
+function ClubLifeCast.dancers(
+	dancerPool: { DancerLook },
+	clubberLooks: { ClubberLook },
+	cfg: Cfg,
+	rules: Rules,
+	rng: Random
+): { Entry }
 	local HouseRules, Clubbers = rules.HouseRules, rules.Clubbers
 	local clubberPool = Clubbers.partition(clubberLooks, cfg.ClubberDancerLooks)
 	local clubberSlots = if #clubberPool > 0 then Clubbers.count(cfg.Dancers, cfg.ClubberShare) else 0
@@ -58,7 +73,7 @@ function ClubLifeCast.dancers(dancerPool: { Look }, clubberLooks: { Look }, cfg:
 	return out
 end
 
-function ClubLifeCast.shuffle(list: { any }, draw: (number, number) -> number)
+function ClubLifeCast.shuffle<T>(list: { T }, draw: (number, number) -> number)
 	for i = #list, 2, -1 do
 		local j = draw(1, i)
 		list[i], list[j] = list[j], list[i]

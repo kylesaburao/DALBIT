@@ -33,6 +33,7 @@ local Geo = require("./ClubLifeGeo")
 local Spots = require("./ClubLifeSpots")
 local Dj = require("./ClubLifeDj")
 local Booth = require("./ClubLifeBooth")
+local Cast = require("./ClubLifeCast")
 
 local Kit, Plan, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
 	D.Kit, D.Plan, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet
@@ -48,11 +49,11 @@ local L = table.freeze({ area = Geo.loungeArea, moves = B.LoungeMoves, gap = B.L
 
 -- a trip under way: its body, route and place on it, and its lounge spot
 type Trip = {
-	key: any,
+	key: S.TripKey,
 	side: number,
 	body: S.Npc?,
 	npc: S.Npc,
-	route: { any },
+	route: { D.Point },
 	pos: number,
 	start: Vector3,
 	looping: boolean,
@@ -63,7 +64,7 @@ type Trip = {
 
 local ClubLifeTrip = {}
 
-function ClubLifeTrip.wantedFor(key: any): string
+function ClubLifeTrip.wantedFor(key: S.TripKey): string
 	local g = S.guest
 	local guestInBooth = g ~= nil and g.key == key and (g.phase == PHASE.In or g.phase == PHASE.Deck)
 	return Rules.wanted(S.kinds[key] ~= nil, guestInBooth, S.benched[key] == true, S.eventOn, S.early[key] == true)
@@ -96,33 +97,39 @@ local function unseen(feet: Vector3): boolean
 	return true
 end
 
--- one leg of the route: walked on the navmesh (set onto its end only when truly stuck, the reason warned), or
--- scripted on the anchored root (djWalk), facing the plan direction face when given
-local function goLeg(npc: S.Npc, from: any, to: any, walk: boolean, face: { number }?)
+-- a walked leg to goal on the navmesh (set onto it only when truly stuck, the reason warned)
+local function walkLeg(npc: S.Npc, goal: Vector3)
 	npc.moving = true
 	NpcBody.setAction(npc, nil)
+	local ok, why = NpcWalk.walkTo(npc, goal, C.SpotReach)
+	if not ok then
+		warn(
+			"ClubLifeTrip: "
+				.. tostring(npc.name)
+				.. " stuck on the way to the booth ("
+				.. tostring(why)
+				.. "); set onto its goal"
+		)
+		NpcWalk.setOnto(npc, goal)
+	end
+	npc.moving = false
+end
+
+-- one leg of the route: walked (walkLeg), or scripted on the anchored root (djWalk), facing the plan direction face
+-- when given
+local function goLeg(npc: S.Npc, from: D.Point, to: D.Point, walk: boolean?, face: { number }?)
 	if walk then
-		local goal = routeFeet(to)
-		local ok, why = NpcWalk.walkTo(npc, goal, C.SpotReach)
-		if not ok then
-			warn(
-				"ClubLifeTrip: "
-					.. tostring(npc.name)
-					.. " stuck on the way to the booth ("
-					.. tostring(why)
-					.. "); set onto its goal"
-			)
-			NpcWalk.setOnto(npc, goal)
-		end
-		npc.moving = false
+		walkLeg(npc, routeFeet(to))
 	else
+		npc.moving = true
+		NpcBody.setAction(npc, nil)
 		NpcBody.hold(npc, true)
 		Dj.djWalk(npc, { routeFeet(from), routeFeet(to) }, if face ~= nil then Geo.worldDir(face) else nil)
 	end
 end
 
 -- the other trips' legs (B2B.gapBusy: one in the gap at a time)
-local function gapLegsBut(npc: S.Npc): { any }
+local function gapLegsBut(npc: S.Npc): { D.Leg }
 	local out = {}
 	for other, leg in S.gapLegs do
 		if other ~= npc then
@@ -142,7 +149,7 @@ end
 
 -- the trip's body: a lent one moved into the crowd folder, or a B2B DJ's spawned unseen at the lift; nil when it is no
 -- longer wanted before it could appear, or could not be built (warned by ClubLifeSpots)
-local function bodyFor(key: any, route: { any }, start: Vector3, body: S.Npc?): S.Npc?
+local function bodyFor(key: S.TripKey, route: { D.Point }, start: Vector3, body: S.Npc?): S.Npc?
 	if body ~= nil then
 		-- the house's body, lent: in the crowd folder while the club has it (the clients' DjGear finds DJs there)
 		body.cfg = S.cfg
@@ -152,7 +159,8 @@ local function bodyFor(key: any, route: { any }, start: Vector3, body: S.Npc?): 
 	while wantedFor(key) ~= WANT.Gone and not unseen(start) do
 		task.wait(C.Tick)
 	end
-	local npc = if wantedFor(key) ~= WANT.Gone then Spots.spawnNpc(key) else nil
+	-- with no body lent the key is a B2B DJ's look (a guest's star key always comes with its body)
+	local npc = if wantedFor(key) ~= WANT.Gone then Spots.spawnNpc(key :: Cast.DancerLook) else nil
 	if npc ~= nil then
 		Spots.enter(npc, NpcBody.facing(start, routeFeet(route[2])))
 	end
@@ -191,7 +199,7 @@ local function leaveLounge(t: Trip, want: string)
 	t.loungeSpot = nil
 	S.lounging -= 1
 	t.pos = if want == WANT.Booth then ROUTE.Front else ROUTE.Vestibule
-	goLeg(t.npc, nil, t.route[t.pos], true, nil)
+	walkLeg(t.npc, routeFeet(t.route[t.pos]))
 end
 
 -- at the route's end for the booth: in among the booth's DJs as a hype DJ, once
@@ -224,7 +232,7 @@ local function tryLounge(t: Trip)
 	-- counted before the walk's yield, so two DJs at the vestibule together take turns
 	t.loungeSpot, S.lounging = spot, S.lounging + 1
 	local feet = L.area.spots[spot]
-	goLeg(npc, nil, { x = 0, y = 0, walk = true, feet = feet }, true, nil)
+	walkLeg(npc, feet)
 	npc.root.CFrame = NpcBody.facing(feet, L.face) + Vector3.new(0, NpcBody.rootHeight(npc), 0)
 	t.nextGesture = os.clock() + S.rng:NextNumber(L.gap[1], L.gap[2])
 end
@@ -298,7 +306,7 @@ local function tripStep(t: Trip): boolean
 end
 
 -- a lent body given back as the house lent it: its own folder and values, unanchored, nothing of the club's on it
-local function giveBack(npc: S.Npc, home: Instance?, homeCfg: any)
+local function giveBack(npc: S.Npc, home: Instance?, homeCfg: unknown)
 	npc.djStop = true
 	Dj.cancelWalk(npc)
 	NpcBody.setAction(npc, nil)
@@ -319,7 +327,7 @@ local function giveBack(npc: S.Npc, home: Instance?, homeCfg: any)
 end
 
 -- the trip is over: out of the booth and the club's books, the body given back or removed
-local function endTrip(t: Trip, home: Instance?, homeCfg: any)
+local function endTrip(t: Trip, home: Instance?, homeCfg: unknown)
 	local npc = t.npc
 	local booth = table.find(S.djs, npc)
 	if booth ~= nil then
@@ -343,7 +351,7 @@ local function endTrip(t: Trip, home: Instance?, homeCfg: any)
 end
 
 -- the trip's books cleared; a lent body's star (its kind, as the trip began) shown as the house's again
-local function done(key: any, kind: S.TripKind?)
+local function done(key: S.TripKey, kind: S.TripKind?)
 	S.trips[key], S.bodies[key], S.tripSide[key] = nil, nil, nil
 	if kind ~= nil then
 		GuestSet.show(kind.star, false)
@@ -351,7 +359,7 @@ local function done(key: any, kind: S.TripKind?)
 	end
 end
 
-function ClubLifeTrip.trip(key: any, side: number, body: S.Npc?)
+function ClubLifeTrip.trip(key: S.TripKey, side: number, body: S.Npc?)
 	local route = B2B.route(Geo.liftFront, side, Plan, B)
 	local start = routeFeet(route[1])
 	local kind = S.kinds[key]

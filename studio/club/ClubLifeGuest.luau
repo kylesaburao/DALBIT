@@ -80,7 +80,7 @@ local function begin(): S.Guest?
 		changes = 0,
 		side = nil,
 		npc = nil,
-		clock = nil,
+		clock = CueClock.new(), -- counted from once its body has the deck (toDeck)
 	}
 	S.guest = g
 	if g.tracks == nil then
@@ -155,11 +155,12 @@ end
 -- Deck: its tracks counted on its own clock; the hand-back at the last one's swap (or once stopped), when its taker
 -- stands on its spot (not walking, not aside for a laptop load)
 local function stepDeck(g: S.Guest)
+	local tracks = g.tracks :: number -- a set without tracks ends as it begins (begin), so never reaches Deck
 	local body = g.npc
 	local i = if body ~= nil then table.find(S.djs, body) else nil
 	if i == nil or S.djs[S.primary] ~= body then
 		-- off the deck another way (the event ended mid-hand-back: Hina took it; or its body gone)
-		endGuest(g, g.changes >= (g.tracks :: number) and not g.req.stopped)
+		endGuest(g, g.changes >= tracks and not g.req.stopped)
 		return
 	end
 	local p = Music.playing()
@@ -172,7 +173,7 @@ local function stepDeck(g: S.Guest)
 	local over = g.req.stopped
 	if not over and p ~= nil and p.length > 0 then
 		local swap = B2B.swapAt(p.length, Music.cuesOf(p.key), Music.beatOf(p.key), B, C.Gear.MixPhrases)
-		over = GuestSet.handBack(g.changes, g.tracks, p.pos, swap)
+		over = GuestSet.handBack(g.changes, tracks, p.pos, swap)
 	end
 	local taker = S.djs[if S.eventOn then B2B.nextPrimary(i, #S.djs) else 1]
 	if over and taker ~= nil and not taker.moving and not taker.aside then

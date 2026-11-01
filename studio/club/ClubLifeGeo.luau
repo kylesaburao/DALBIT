@@ -24,8 +24,8 @@
 --   ClubLifeGeo.planOf(v) -> (x, y)        -- a world point's plan x and y (Kit.world's axes)
 --   ClubLifeGeo.flat(p) -> Vector3         -- p on the world's y = 0 plane
 --   ClubLifeGeo.point(p) -> { x, z }       -- p's floor point, for ClubLifeRules
---   ClubLifeGeo.routeFeet(p) -> Vector3    -- a route point's floor: its own feet when given (a lounge spot), else the
---                                          -- plinth's for a scripted (booth) point and the lower floor's for a walked one
+--   ClubLifeGeo.routeFeet(p) -> Vector3    -- a route point's floor (B2B.Point): the plinth's for a scripted (booth)
+--                                          -- point and the lower floor's for a walked one
 -- Mirror of studio/club/ClubLifeGeo.luau in the project folder.
 local D = require("./ClubLifeDeps")
 local N = require("./ClubLifeNames")
@@ -38,7 +38,7 @@ local B = C.B2B
 export type Area = {
 	spots: { Vector3 },
 	points: { Rules.Point },
-	key: (number) -> any,
+	key: (number) -> string,
 	first: { number }?,
 	near: { [number]: boolean }?,
 }
@@ -55,7 +55,7 @@ local function box(x0: number, y0: number, z0: number, x1: number, y1: number, z
 	return a:Min(b), a:Max(b)
 end
 
-local function area(spots: { Vector3 }, key: (number) -> any, first: { number }?, near: { [number]: boolean }?): Area
+local function area(spots: { Vector3 }, key: (number) -> string, first: { number }?, near: { [number]: boolean }?): Area
 	local points = {}
 	for i, p in spots do
 		points[i] = point(p)
@@ -95,10 +95,7 @@ function ClubLifeGeo.flat(p: Vector3): Vector3
 	return Vector3.new(p.X, 0, p.Z)
 end
 
-function ClubLifeGeo.routeFeet(p: any): Vector3
-	if p.feet ~= nil then
-		return p.feet
-	end
+function ClubLifeGeo.routeFeet(p: D.Point): Vector3
 	return Kit.world(p.x, p.y, if p.walk then zL else zDj)
 end
 
