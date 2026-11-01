@@ -6,7 +6,8 @@
 -- list box (HudTracks.list, 3 rows, track titles kept in their own case with HudText.Keep.Track) of the zone's list in
 -- force (ReplicatedStorage.SoundSync's List_<zone>, its items replaced as it changes: the event mode swaps it), each
 -- by its title (the Panel's TrackTitles), the playing one (Track_<zone>) selected with PLAYING, or PAUSED, on its right
--- and kept in view on every refresh (PanelLayout.music; PanelLayout.keepInView: a scroll that leaves it in the box
+-- and scrolled into view when it changes (a new track or new items; PanelLayout.scrollNow), never on another refresh,
+-- so a list being scrolled stays put (PanelLayout.music; PanelLayout.keepInView: a scroll that leaves it in the box
 -- stays, else the box scrolls the least that brings it in; before the box is laid out HudTracks.scrollTo places it
 -- the same way). Each asks the sky server on SkySync's Request for ("Music", "<zone> <verb>"), a row ("Music",
 -- "<zone> Pick <key>"); the sky server hands it to the sound's playlists. A rule stands between two zones' sections.
@@ -14,7 +15,7 @@
 --   PanelMusic.new(ui, parent, titles, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; titles: the Panel's TrackTitles Configuration (each track's title by
 --     key); changed: the panel's refresh, called when SoundSync arrives, on each change of its attributes and after a
---     tap. Its connections are in ui.scope.
+--     tap. Its connections and its wait for SoundSync are in ui.scope.
 -- ModuleScript at ReplicatedStorage.DalbitSky.PanelMusic. Mirror of studio/sky/client/PanelMusic.luau in the project
 -- folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +37,7 @@ type Zone = {
 	list: PanelUi.List,
 	keys: { string },
 	paused: boolean,
+	scrolled: number?, -- the row last scrolled into view (nil after the items change)
 }
 
 -- the zone's section: its heading, SKIP and PAUSE, its list box
@@ -68,7 +70,7 @@ local function zoneOf(ui: PanelUi.Ui, parent: Instance, zone: string, label: str
 		end,
 	})
 	ui.place(list.root)
-	z = { now = now, hold = hold, list = list, keys = {}, paused = false }
+	z = { now = now, hold = hold, list = list, keys = {}, paused = false, scrolled = nil }
 	return z
 end
 
@@ -107,13 +109,14 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 		local z = rows[zone]
 		local keys = if soundSync ~= nil then soundSync:GetAttribute(LIST .. zone) else nil
 		z.keys = if type(keys) == "string" and keys ~= "" then string.split(keys, SoundNames.ListSeparator) else {}
+		z.scrolled = nil
 		tracks.items(
 			z.list,
 			PanelLayout.music(z.keys, titleOf, nil, false, PanelUi.WORDS, v.MusicPause, v.MusicResume).items
 		)
 	end
 
-	task.spawn(function()
+	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
 		soundSync = found
 		for _, zone in zones do
@@ -152,9 +155,11 @@ function PanelMusic.new(ui: PanelUi.Ui, parent: Instance, titles: Instance, chan
 			local track = if soundSync ~= nil then soundSync:GetAttribute(TRACK .. zone) else nil
 			local view = PanelLayout.music(z.keys, titleOf, track, z.paused, PanelUi.WORDS, v.MusicPause, v.MusicResume)
 			tracks.choose(z.list, view.selected, view.rowState)
-			if view.selected ~= nil then
-				keepInView(z, view.selected)
+			local selected = view.selected
+			if selected ~= nil and PanelLayout.scrollNow(z.scrolled, selected) then
+				keepInView(z, selected)
 			end
+			z.scrolled = selected
 			ui.hudChips.text(z.hold, view.hold)
 			ui.hudChips.state(z.hold, if view.holdLit then ui.names.State.Lit else ui.names.State.Rest, ui.fade)
 			local h = view.heading

@@ -1371,8 +1371,11 @@ Kit.Atmosphere.Staff = {
 	                                                 -- shows the sky panel; unset on anyone else
 	remote = "Request",                              -- the RemoteEvent under SkySync the panel fires; the server
 	                                                 -- fires it back at a teleporting player for the fade
-	gap = 0.5,                                       -- seconds: a request closer than this to the same player's last
-	                                                 -- is dropped, so a spammed chip can't thrash the cycle
+	gap = 0.5,                                       -- seconds: each control's own limit (a request's attribute, and
+	                                                 -- for MUSIC its zone): a repeat closer than this to the last
+	                                                 -- applied waits and is applied when the gap ends, a newer repeat
+	                                                 -- replacing the waiting one, so a spammed chip can't thrash the
+	                                                 -- cycle; different controls never wait on each other
 	retry = 30,                                      -- seconds between a joining player's group checks while the
 	                                                 -- group service fails
 }
@@ -1391,6 +1394,7 @@ Kit.Atmosphere.Panel = {
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	TeleportFadeColor = rgb(0, 0, 0), -- the full-screen sheet the teleport fades through: black
 	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
 	             -- PanelPadding each side and ScrollPadding round its content
 	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
@@ -8749,6 +8753,10 @@ Kit.Npc = {
 		SwigL = 99823929163811,
 		FeedTablemate = 127220326653335,
 		SpoonStew = 76536132034789,
+		-- the tools set (studio/anim/out/tools): the held food or drink's relaxed chest hold (brief 37 answer 94), the
+		-- Left one for LEFT-HANDED; both loop while a tool is out (Kit.Food.Tools.Anims)
+		HoldFoodChest = 107351782225926,
+		HoldFoodChestLeft = 89440505933468,
 	},
 	-- the once-off animations (studio/anim/README.md): played once per pick, from and back to the rest pose; the others
 	-- loop until the next pick
@@ -10923,11 +10931,15 @@ Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
 -- studs from a toaster's root to the diners who join a toast beside its table's seats (brief 37 answer 96): a pick's reach
 Kit.Food.Eat.ToastRange = Kit.Food.Eat.Reach
 -- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
--- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
--- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
--- spoonfuls are Kit.Food.Stew's
+-- plate is 6 bites"; brief 37 answer 142: "A pick takes one portion and the plate visibly shrinks a step every pick (6
+-- picks empty it); the stew pot gets a portion count"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by
+-- its FoodKind before it is empty (a garlic dish, FoodKind Side, as a banchan dish), the stew pot's its full pot's
+-- spoonfuls (its live count is the Stew model's, Kit.Food.Stew: boiling and water move it). LeftAttribute: the share
+-- (0..1) of a dish's portions left, beside its Level, which the client's look steps by within the Level
+-- (FoodActRules.stepAt). The bites each held morsel gives are Kit.Food.Eat.Bites
 Kit.Food.Eat.Portions = {
-	Dish = { Banchan = 6, Plate = 6, Side = 6 },
+	Dish = { Banchan = 6, Plate = 6, Side = 6, Stew = Kit.Food.Stew.Spoonfuls },
+	LeftAttribute = "DishLeft",
 }
 -- A tablet place (Kit.Food.Table's TabletPlace names, docs/detail-notes/6b2/interfaces.md item 16) on `part`: an
 -- Attachment whose WorldCFrame is `cf` (the tablet's foot, turned as its diners face: a grill's TabletAt), carrying its
@@ -11361,7 +11373,7 @@ do
 		FlairId = "FlairId", -- the flair the piece wears (TableDetail.flairFor)
 		Cut = "Cut", Class = "Class",
 		Level = E.LevelAttribute, Fill = E.FillAttribute, FoodKind = E.KindAttribute, FoodItem = E.ItemAttribute,
-		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute,
+		MeatClass = E.MeatClassAttribute, Pieces = T.PiecesAttribute, DishLeft = E.Portions.LeftAttribute,
 		GiftFrom = T.GiftFromAttribute, GiftName = T.GiftNameAttribute,
 		Centre = "Centre",     -- a table folder's centre (Vector3, world), its distance's point; a table whose folders
 		                       -- carry none (a tablet place's) is judged per entry, each by its own Pivot and floor
@@ -11439,12 +11451,15 @@ do
 	-- casts start Clear over its foot. A top stands at least Min over the floor under the seat (half way from a foot
 	-- rail's top, FOOTREST_Z, to the hall lounge's low table, the lowest a tray is laid on, so the floor, a rug, a base
 	-- or a foot rail is none), and a piece's footprint lies on it where every cast is within Tol of the top's height
-	-- (one flat face; an edge is off it). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
+	-- (one flat face; an edge is off it). A piece's spot on the found face is a point of a finer lattice, Fine apart
+	-- (a quarter of Step, so a plate finds room on a lounger's side table round the umbrella's pole in its middle,
+	-- beside the drinks). A spot is in sight of the seat by NpcWalk's sight rule (NpcWalk.sees), the
 	-- module Sight names: ServerScriptService.<Folder>.<Module>
 	local reach = Kit.Food.Eat.Reach
 	local highest = math.max(Plan.COUNTER_Z, Plan.TABLE_TOP_Z + Plan.TABLE_TOP_T, Plan.LOUNGE_TABLE_H, Plan.SOBAN_Z)
 	local clear = Plan.TABLE_TOP_T
-	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = 1,
+	local step = 1
+	T.SeatTop = { Reach = reach, Over = highest + clear, Clear = clear, Step = step, Fine = step / 4,
 		Min = (Plan.FOOTREST_Z + Plan.LOUNGE_TABLE_H) / 2, Tol = 0.05, Sight = { Folder = "DalbitNpcs", Module = "NpcWalk" } }
 end
 do
@@ -12093,7 +12108,8 @@ do
 		TopT = 0.02,
 	}
 	-- a plated dish (item 48: a Plate or Dessert item laid as a Plate entry): the house plate with the item's food piled
-	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); an item not listed takes
+	-- on its well (FoodDishes.pile), by the menu item's key (Kit.Food.Detail.Attr.FoodItem); a morsel or spoonful of any
+	-- item (FoodSides.morsel: on a utensil or laid on a plate) is one piece of the same look; an item not listed takes
 	-- Default. Food: its finish; Kind: its pieces (Kit.Food.Models.Pieces). Each look is for the user to judge
 	Mo.Plated = {
 		Default = { Food = { Base = P.Ceramic, Toward = P.Oak, Mix = 0.5 }, Kind = "cube" },
@@ -12108,6 +12124,10 @@ do
 		Hotteok = { Food = { Base = P.Brass, Toward = P.Bark, Mix = 0.45 }, Kind = "round" },
 		BlackoutChocolate = { Food = { Base = P.Bark, Toward = P.Hood, Mix = 0.5 }, Kind = "round" },
 		PineCloudTeaSet = { Food = { Base = P.Oak, Toward = P.Bark, Mix = 0.4 }, Kind = "round" }, -- yakgwa
+		-- the stews (a spoonful carried or laid, brief 37 answer 145): the pot's own stew, chunks of tofu and potato in it
+		DoenjangJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		KimchiJjigae = { Food = Kit.Finish.Stew, Kind = "cube" },
+		GyeranJjim = { Food = { Base = P.Ceramic, Toward = P.Brass, Mix = 0.5 }, Kind = "round" }, -- soft steamed egg
 	}
 	-- the far looks (TableDetail's simple recipes)
 	local scrap = Mo.ScrapDish
