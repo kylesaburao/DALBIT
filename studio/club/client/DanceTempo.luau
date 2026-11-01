@@ -1,3 +1,4 @@
+--!strict
 -- The dances' tempo (brief 18 items 16 and 33): every dance plays at the playing ECLIPSE track's tempo, its beat 0 on
 -- the track's beat grid. On a normal night's club track a move plays at the track's tempo (speed); while hyped (a hard
 -- track, or the event) its loop runs in a whole number of the track's beats, Kit.ClubLife.HardCycle's, phase-locked so
@@ -40,19 +41,22 @@
 --                                  -- DJs' deck loops), no dance or no bpm
 --   DanceTempo.track(player)       -- the playing track's key (the AudioPlayer's Track) and its seconds (Transport.at:
 --                                  -- from TrackStart on the server clock, or PausedAt); nil with no track, the key
---                                  -- alone with no start
+--                                  -- alone with no start. The attributes' names are SoundNames.Attr's (Deps.music)
 --   DanceTempo.downbeat(cueMap)    -- the map's first cue time (ClubCues.parse; cues land on downbeats), 0 (the
 --                                  -- track's start) for an empty map
 --   DanceTempo.hyped(eventOn, key) -- whether the club is at its hype: the event on, or track key in the club's hard
 --                                  -- set (the rate's rule, the lock's, the bounce's and the drop lift's)
 --   DanceTempo.use(deps)           -- offline only (the tests): Deps below, from Kit.ClubLife and DanceBeats
 -- In the place its values come from the modules beside it (DanceBeats, ClubCues), ReplicatedStorage.DalbitSound's
--- Transport and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife, read on first
--- use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats, SliderSteps
--- (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay and BounceSkip
--- (comma-joined).
+-- Transport and SoundNames, and ReplicatedStorage.ClubLife's attributes (Kit.ClubLife.Client, published by ClubLife,
+-- read on first use): TempoFoldMin, TempoFoldMax, HardTracks, HardCycle (name=beats, comma-joined), MaxRate, BarBeats,
+-- SliderSteps (comma-joined), DoubleStep, LockGain, LockClamp, LockTolerance, BounceDepth, BounceAttack, BounceDecay
+-- and BounceSkip (comma-joined). Every name it reads is ClubClientNames'.
 -- ModuleScript at ReplicatedStorage.DalbitClub.DanceTempo. Mirror of studio/club/client/DanceTempo.luau in the project
 -- folder.
+local N = require("./ClubClientNames")
+local ClubCues = require("./ClubCues")
+
 local DanceTempo = {}
 
 local SECONDS_A_MINUTE = 60 -- a BPM's minute
@@ -61,8 +65,9 @@ local TIE = 1e-9 -- two values this close are equal (float rounding): a tie betw
 export type Beat = { period: number, beats: number, phase: number, airborne: boolean }
 export type Deps = {
 	beats: { [string]: Beat },
-	cues: { parse: (string?) -> ({ { t: number, kind: string } }, { string }) },
+	cues: { parse: (string?) -> ({ ClubCues.Cue }, { string }) },
 	transport: { at: (number, number?, number) -> number },
+	music: { Track: string, TrackStart: string, PausedAt: string },
 	fold: { number },
 	hard: { string },
 	cycles: { [string]: number },
@@ -77,6 +82,7 @@ export type Deps = {
 	now: () -> number,
 }
 
+-- the module's one piece of state: its values, set by use() offline or read from the place on first use (get)
 local deps: Deps? = nil
 
 function DanceTempo.use(d: Deps)
@@ -85,8 +91,8 @@ end
 
 local function cyclesOf(joined: string): { [string]: number }
 	local out = {}
-	for _, pair in string.split(joined, ",") do
-		local parts = string.split(pair, "=")
+	for _, pair in string.split(joined, N.ListSep) do
+		local parts = string.split(pair, N.PairSep)
 		out[parts[1]] = tonumber(parts[2]) :: number
 	end
 	return out
@@ -94,55 +100,68 @@ end
 
 local function numbersOf(joined: string): { number }
 	local out = {}
-	for _, n in string.split(joined, ",") do
+	for _, n in string.split(joined, N.ListSep) do
 		table.insert(out, tonumber(n) :: number)
 	end
 	return out
 end
 
-local function get(): Deps
-	if not deps then
-		local ReplicatedStorage = game:GetService("ReplicatedStorage")
-		local life = ReplicatedStorage:WaitForChild("ClubLife")
-		local function a(name: string): any
-			return life:GetAttribute(name)
-		end
-		deps = {
-			beats = require(script.Parent:WaitForChild("DanceBeats")),
-			cues = require(script.Parent:WaitForChild("ClubCues")),
-			transport = require(ReplicatedStorage:WaitForChild("DalbitSound"):WaitForChild("Transport")),
-			fold = { a("TempoFoldMin"), a("TempoFoldMax") },
-			hard = string.split(a("HardTracks") or "", ","),
-			cycles = cyclesOf(a("HardCycle") or ""),
-			maxRate = a("MaxRate"),
-			bar = a("BarBeats"),
-			steps = numbersOf(a("SliderSteps") or ""),
-			double = a("DoubleStep"),
-			gain = a("LockGain"),
-			clamp = a("LockClamp"),
-			tolerance = a("LockTolerance"),
-			bounce = {
-				depth = a("BounceDepth"),
-				attack = a("BounceAttack"),
-				decay = a("BounceDecay"),
-				skip = string.split(a("BounceSkip") or "", ","),
-			},
-			now = function()
-				return workspace:GetServerTimeNow()
-			end,
-		}
+-- a published list's entries ("" when unpublished: one empty entry, as string.split gives)
+local function listOf(joined: string?): { string }
+	return string.split(if joined ~= nil then joined else "", N.ListSep)
+end
+
+-- the values from the place: the modules beside it and DalbitSound's, and ReplicatedStorage.ClubLife's attributes
+local function fromPlace(): Deps
+	local life = game:GetService("ReplicatedStorage"):WaitForChild(N.Inst.ClubLife)
+	local C = N.Config
+	-- an attribute of ReplicatedStorage.ClubLife: any, as attributes are (numbers and strings by name)
+	local function a(name: string): any
+		return life:GetAttribute(name)
 	end
-	return deps :: Deps
+	-- the generated beats table (studio/anim/build_anims.py), typed as this module reads it
+	local beats: { [string]: Beat } = require("./DanceBeats")
+	return {
+		beats = beats,
+		cues = ClubCues,
+		transport = require("../DalbitSound/Transport"),
+		music = require("../DalbitSound/SoundNames").Attr,
+		fold = { a(C.TempoFoldMin), a(C.TempoFoldMax) },
+		hard = listOf(a(C.HardTracks)),
+		cycles = cyclesOf(if a(C.HardCycle) ~= nil then a(C.HardCycle) else ""),
+		maxRate = a(C.MaxRate),
+		bar = a(C.BarBeats),
+		steps = numbersOf(if a(C.SliderSteps) ~= nil then a(C.SliderSteps) else ""),
+		double = a(C.DoubleStep),
+		gain = a(C.LockGain),
+		clamp = a(C.LockClamp),
+		tolerance = a(C.LockTolerance),
+		bounce = {
+			depth = a(C.BounceDepth),
+			attack = a(C.BounceAttack),
+			decay = a(C.BounceDecay),
+			skip = listOf(a(C.BounceSkip)),
+		},
+		now = function()
+			return workspace:GetServerTimeNow()
+		end,
+	}
+end
+
+local function get(): Deps
+	local d: Deps = if deps ~= nil then deps else fromPlace()
+	deps = d
+	return d
 end
 
 function DanceTempo.base(name: string): number?
 	local b = get().beats[name]
-	return if b then SECONDS_A_MINUTE * b.beats / b.period else nil
+	return if b ~= nil then SECONDS_A_MINUTE * b.beats / b.period else nil
 end
 
 function DanceTempo.speed(name: string, bpm: number?): number
 	local base = DanceTempo.base(name)
-	if not (bpm and base) then
+	if bpm == nil or base == nil then
 		return 1
 	end
 	local fold = get().fold
@@ -156,6 +175,12 @@ function DanceTempo.speed(name: string, bpm: number?): number
 	return s
 end
 
+-- a move's hyped cycle: its HardCycle, else its own beats
+local function cycleOf(d: Deps, name: string, b: Beat): number
+	local cycle = d.cycles[name]
+	return if cycle ~= nil then cycle else b.beats
+end
+
 -- the playback speed that runs a loop of b in `cycle` track beats at bpm
 local function cycleRate(b: Beat, bpm: number, cycle: number): number
 	return b.period / (cycle * SECONDS_A_MINUTE / bpm)
@@ -164,13 +189,13 @@ end
 function DanceTempo.cycle(name: string, bpm: number?, hyped: boolean): number?
 	local d = get()
 	local b = d.beats[name]
-	if not (b and bpm) then
+	if b == nil or bpm == nil then
 		return nil
 	end
 	if not hyped then
 		return b.period * bpm / (SECONDS_A_MINUTE * DanceTempo.speed(name, bpm))
 	end
-	local cycle = d.cycles[name] or b.beats
+	local cycle = cycleOf(d, name, b)
 	while cycleRate(b, bpm, cycle) > d.maxRate do
 		cycle *= 2
 	end
@@ -179,10 +204,10 @@ end
 
 function DanceTempo.rate(name: string, bpm: number?, hyped: boolean, scale: number?): number
 	local b = get().beats[name]
-	if not (b and bpm) then
+	if b == nil or bpm == nil then
 		return 1
 	end
-	if scale then
+	if scale ~= nil then
 		return DanceTempo.speed(name, bpm) * scale
 	end
 	if not hyped then
@@ -208,16 +233,16 @@ end
 
 -- a double-time move: its HardCycle is under its own beats
 local function isDouble(d: Deps, name: string, b: Beat): boolean
-	return (d.cycles[name] or b.beats) < b.beats
+	return cycleOf(d, name, b) < b.beats
 end
 
 function DanceTempo.scales(name: string, bpm: number?): { number }
 	local d = get()
 	local cycle = DanceTempo.cycle(name, bpm, false) -- the loop's track beats at step 1
-	if not (cycle and bpm) then
+	local b = d.beats[name]
+	if cycle == nil or bpm == nil or b == nil then
 		return { 1 }
 	end
-	local b = d.beats[name]
 	local slowest = math.huge
 	for _, s in d.steps do
 		slowest = math.min(slowest, s)
@@ -225,7 +250,11 @@ function DanceTempo.scales(name: string, bpm: number?): { number }
 	local out = {}
 	for _, s in d.steps do
 		local offered = s ~= d.double or isDouble(d, name, b)
-		if offered and DanceTempo.rate(name, bpm, false, s) <= d.maxRate and onBeat(cycle / s, cycle / slowest, d.bar) then
+		if
+			offered
+			and DanceTempo.rate(name, bpm, false, s) <= d.maxRate
+			and onBeat(cycle / s, cycle / slowest, d.bar)
+		then
 			table.insert(out, s)
 		end
 	end
@@ -260,7 +289,7 @@ function DanceTempo.position(
 	scale: number?
 ): number?
 	local b = get().beats[name]
-	if not (b and bpm) then
+	if b == nil or bpm == nil then
 		return nil
 	end
 	return ((seconds - downbeat) * DanceTempo.rate(name, bpm, hyped, scale) + b.phase) % b.period
@@ -276,7 +305,7 @@ function DanceTempo.correct(current: number, target: number, rate: number, lengt
 end
 
 function DanceTempo.steer(
-	track: any,
+	track: any, -- an AnimationTrack in the place, a stand-in table offline: only Looped, TimePosition, Speed, AdjustSpeed
 	name: string,
 	bpm: number?,
 	seconds: number?,
@@ -286,9 +315,9 @@ function DanceTempo.steer(
 )
 	local rate = DanceTempo.rate(name, bpm, hyped, scale)
 	local b = get().beats[name]
-	if hyped and b and seconds and track.Looped ~= false then
+	if hyped and b ~= nil and seconds ~= nil and track.Looped ~= false then
 		local target = DanceTempo.position(name, bpm, seconds, downbeat, true, scale)
-		if target then
+		if target ~= nil then
 			rate = DanceTempo.correct(track.TimePosition, target, rate, b.period)
 		end
 	end
@@ -300,7 +329,7 @@ end
 function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: number): number
 	local d = get()
 	local b = d.beats[name]
-	if not (b and bpm) or b.airborne or table.find(d.bounce.skip, name) then
+	if b == nil or bpm == nil or b.airborne or table.find(d.bounce.skip, name) ~= nil then
 		return 0
 	end
 	local x = ((seconds - downbeat) * bpm / SECONDS_A_MINUTE) % 1 -- the share of a beat since the last one
@@ -315,24 +344,22 @@ function DanceTempo.dip(name: string, bpm: number?, seconds: number, downbeat: n
 end
 
 function DanceTempo.track(player: Instance): (string?, number?)
-	local key = player:GetAttribute("Track")
+	local d = get()
+	local key = player:GetAttribute(d.music.Track)
 	if type(key) ~= "string" then
 		return nil, nil
 	end
-	local start, paused = player:GetAttribute("TrackStart"), player:GetAttribute("PausedAt")
-	if type(paused) ~= "number" then
-		paused = nil
-	end
-	if type(start) ~= "number" and not paused then
+	local start, pausedAt = player:GetAttribute(d.music.TrackStart), player:GetAttribute(d.music.PausedAt)
+	local paused: number? = if type(pausedAt) == "number" then pausedAt else nil
+	if type(start) ~= "number" and paused == nil then
 		return key, nil
 	end
-	local d = get()
 	return key, d.transport.at(if type(start) == "number" then start else 0, paused, d.now())
 end
 
 function DanceTempo.downbeat(cueMap: string?): number
 	local cues = get().cues.parse(cueMap)
-	return if cues[1] then cues[1].t else 0
+	return if cues[1] ~= nil then cues[1].t else 0
 end
 
 function DanceTempo.hyped(eventOn: boolean, key: string?): boolean

@@ -14,6 +14,7 @@ local ClubDance = require("../ClubDance")
 local DanceBeats = require("../client/DanceBeats")
 local ClubCues = require("../client/ClubCues")
 local Transport = require("../../sound/client/Transport")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local passed, failed = 0, {}
 
@@ -56,6 +57,7 @@ local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 		beats = beats,
 		cues = ClubCues,
 		transport = Transport,
+		music = SoundNames.Attr,
 		fold = fold,
 		hard = Kit.Sound.Party[CL.SoundZone],
 		cycles = cycles,
