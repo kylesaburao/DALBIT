@@ -2984,12 +2984,6 @@ do
 	d.UMBRELLA_CROWN = 1.2     -- the crown's side over the canopy
 	d.UMBRELLA_CROWN_H = 0.6   -- its height
 	d.UMBRELLA_FINIAL = 0.25   -- the finial's height
-	-- a lounger side table (Plan.LOUNGER_TABLE_X, Fitout.loungeTable on legs): its legs' sabots stand clear of an
-	-- umbrella's stone base round the pole through its middle, and the table inside its gap between two loungers
-	assert(Plan.LOUNGER_TABLE_HALF - d.TABLE_BASE_INSET - (d.STOOL_LEG_FOOT / 2 + d.COLLAR_D) > d.UMBRELLA_BASE / 2,
-		"Plan.LOUNGER_TABLE_HALF: the side table's legs stand on an umbrella's base")
-	assert(Plan.LOUNGER_TABLE_HALF < (Plan.LOUNGER_X[2] - Plan.LOUNGER_X[1]) / 2 - Plan.LOUNGER_HALF,
-		"Plan.LOUNGER_TABLE_HALF: the side table is wider than the gap between loungers")
 	d.VALANCE_T = d.FABRIC_T   -- the valance: the fabric's thickness
 	d.VALANCE_H = 0.5          -- its drop
 	d.PINE_H = 14              -- a pine's height over the grass (the angular trees' PLANTER_TREE_H, less)
@@ -3059,6 +3053,16 @@ do
 	-- the edge of the widest channel (the lotus pads float on this)
 	d.RIPPLE_REACH = d.RIPPLE_T
 		+ 2 * (Kit.Motion.RippleAmplitude + half * math.sin(math.rad(Kit.Motion.RippleTilt)))
+	-- a lounger side table (Plan.LOUNGER_TABLE_X, Fitout.loungeTable on legs): its legs' sabots stand clear of an
+	-- umbrella's stone base round the pole through its middle, and the table inside its gap between two loungers
+	assert(
+		Plan.LOUNGER_TABLE_HALF - d.TABLE_BASE_INSET - (d.STOOL_LEG_FOOT / 2 + d.COLLAR_D) > d.UMBRELLA_BASE / 2,
+		"Plan.LOUNGER_TABLE_HALF: the side table's legs stand on an umbrella's base"
+	)
+	assert(
+		Plan.LOUNGER_TABLE_HALF < (Plan.LOUNGER_X[2] - Plan.LOUNGER_X[1]) / 2 - Plan.LOUNGER_HALF,
+		"Plan.LOUNGER_TABLE_HALF: the side table is wider than the gap between loungers"
+	)
 end
 -- the terrace's and the kitchen's lights: none casts shadows (small, many, or behind fabric and grilles)
 -- a heat lamp over the pass: a small warm pool on the plates (on its cylinder lens, whose local -X faces down)
