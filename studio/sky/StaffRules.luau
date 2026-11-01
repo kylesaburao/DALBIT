@@ -52,6 +52,22 @@
 --                                           -- kept but the sky, which stays as it is. Returns what to put in force (or
 --                                           -- nil), the new mode, and true at the dusk (the banner's time). A STAFF
 --                                           -- event started on another night is never ended here.
+--   StaffRules.press(control, now, gap, value) -> (string?, number?, Control)
+--                                           -- one press of a control (a request kind, or an independent action
+--                                           -- inside it; never a setting's value, so a newer value takes the
+--                                           -- place of an older one). Controls by kind: CUE, RAINCUE, TELEPORT,
+--                                           -- CROWD, BANNER, EVENT and DRONES one each (one setting); LIGHTS the
+--                                           -- cue kinds together, FOG and CONFETTI each (own channels); MUSIC
+--                                           -- zone and verb; VISIT each chip's key. Control is { free, pending }: free the time the
+--                                           -- control's gap ends, pending the one value waiting (nil: none). Returns
+--                                           -- the value to apply now (nil: none), the seconds to wait before
+--                                           -- StaffRules.release (nil: no new wait; a wait is already set or none is
+--                                           -- needed) and the control's new state. A press outside the gap applies
+--                                           -- at once and starts the gap; one inside it becomes the pending value,
+--                                           -- replacing any pending one (latest wins). At most one value waits per
+--                                           -- control, and none is dropped but by being replaced. control nil: free
+--   StaffRules.release(control, now, gap)  -- the gap's end: the pending value to apply (nil: none) and the control's
+--                                           -- new state (the gap restarts when a value is applied)
 -- ModuleScript at ServerScriptService.DalbitSky.StaffRules. Mirror of studio/sky/StaffRules.luau in the project folder.
 local StaffRules = {}
 
@@ -317,6 +333,24 @@ function StaffRules.nightEvent(
 			true
 	end
 	return nil, mode, false
+end
+
+export type Control = { free: number, pending: string? }
+
+function StaffRules.press(control: Control?, now: number, gap: number, value: string): (string?, number?, Control)
+	if control == nil or control.free <= now then
+		return value, nil, { free = now + gap, pending = nil }
+	end
+	local wait = if control.pending == nil then control.free - now else nil
+	return nil, wait, { free = control.free, pending = value }
+end
+
+function StaffRules.release(control: Control, now: number, gap: number): (string?, Control)
+	local value = control.pending
+	if value == nil then
+		return nil, control
+	end
+	return value, { free = now + gap, pending = nil }
 end
 
 return table.freeze(StaffRules)

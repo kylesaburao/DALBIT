@@ -82,11 +82,15 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   ink text. Width is yours (`root.Size` X); height follows the rows.
   - `HudTracks.select(tabs, index)`, `HudTracks.ghost(tabs, label, ghosted)`,
     `HudTracks.available(tabs, label, available)`.
-- `HudTracks.list(parent, opts) -> List`: `items: {{ name: string, state: string? }}`, `selected: number?`,
-  `rows: number?` (default 3), `keep?` (HudText.Keep.Track for track titles), `onSelect(index)`. 32 px options 4
+- `HudTracks.list(parent, opts) -> List`: `items: {{ name: string, state: string?, key: string? }}`, `selected: number?`,
+  `rows: number?` (default 3), `keep?` (HudText.Keep.Track for track titles), `repress?` (default false: a press on the
+  selected option reaches onSelect too, for a list whose selected option is a live action, as VISIT's act on stage;
+  HudLayout.listPress), `onSelect(index)`. 32 px options 4
   apart, two-digit number and name, the selected one LED-filled with ink and its state on the right (PLAYING),
   a thin scrollbar; radius 18; no count. Height = rows x 32 + (rows - 1) x 4 + 12.
   - `HudTracks.items(list, items)`, `HudTracks.choose(list, index, state?)`, `HudTracks.scrollTo(list, index)`.
+    `items` keeps each option's row by its key (`key`, default its name; HudLayout.rowPlan), so a hover or press on a
+    row survives a refresh; only rows of options gone are destroyed and only new options get rows.
 
 ### HudInputs: stepper, switch, slider, field
 - `HudInputs.stepper(parent, opts) -> Stepper`: `value`, `max`, `min?` (0), `onChange(value)`. 120 px capsule, 30 px
@@ -132,7 +136,8 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudLook`: the components' Kit.Display values by name (`HudLook.Name`, `number`, `color`, `text`), and
   `HudLook.textLook(role) -> (Color3, number)`: a HudText role's colour and transparency.
 - `HudLayout`: pure geometry the offline tests drive (`studio/player/tests/hud_layout.luau`): knob position,
-  list height and scrollbar thumb, stepper parts, tab rows, hover label place.
+  list height and scrollbar thumb, stepper parts, tab rows, hover label place, and the list box's press and row rules
+  (listPress, rowPlan).
 
 ## The house prompt look (answer 15, panel 16)
 One client script, `studio/player/client/HousePrompts.client.luau`, sets `Style = Custom` on every

@@ -40,7 +40,7 @@ export type Staff = {
 	stop: () -> (),
 }
 
-local LIST_SEPARATOR = "," -- between the entries of a list Kit publishes as one string
+local LIST_SEPARATOR = N.ListSeparator -- between the entries of a list Kit publishes as one string
 
 -- the place's owner: the creating user, or the creating group's owner (none if the read fails)
 local function readOwner(): number?

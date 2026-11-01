@@ -17,10 +17,11 @@
 -- Kit.Atmosphere.Staff.remote) with (request, value); each section's module names its requests.
 -- Every section's selections and heading states follow the state, never the tap: any change one section watches calls
 -- the panel's refresh, which refreshes every section and the disc. This script owns Request's one client connection
--- and hands the server's ("VisitAnswer", text) to VISIT and ("Fade", way) to TELEPORT. Every word is English
+-- and hands the server's ("VisitAnswer", text) to VISIT, ("BannerAnswer", verdict) to BANNER and ("Fade", way) to
+-- TELEPORT. Every word is English
 -- (docs/ops/rules.md, "Screen UI") and goes through ReplicatedStorage.DalbitPlayer.HudText.
--- The one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it; it fades in
--- over the Panel's FadeTime. The GUI is shown while the player is staff and closed if they stop being; everything the
+-- The one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it; it shows at
+-- once (a plain Frame, no fade, so its controls take the pointer at once). The GUI is shown while the player is staff and closed if they stop being; everything the
 -- panel makes is in the kit's scope, cleaned when this script goes.
 -- The GUI is built in code (ResetOnSpawn false). Mirror of studio/sky/client/SkyPanel.client.luau in the project folder;
 -- Rojo maps it to ReplicatedStorage.DalbitSky.SkyPanel (a Script, RunContext Client).
@@ -87,6 +88,7 @@ local function refresh()
 	frame.refreshDisc()
 end
 local visit: PanelVisit.Visit? = nil
+local banner: PanelBanner.Banner? = nil
 local teleport: PanelTeleport.Teleport? = nil
 local builders: { [string]: () -> PanelUi.Section } = {
 	[S.Time] = function()
@@ -108,7 +110,9 @@ local builders: { [string]: () -> PanelUi.Section } = {
 		return PanelLights.new(ui, list, club, refresh)
 	end,
 	[S.Banner] = function()
-		return PanelBanner.new(ui, list, sync, refresh)
+		local made = PanelBanner.new(ui, list, sync, refresh)
+		banner = made
+		return made
 	end,
 	[S.Visit] = function()
 		local made = PanelVisit.new(ui, list, refresh)
@@ -136,18 +140,14 @@ ui.scope:add(remote.OnClientEvent:Connect(function(verb: unknown, value: unknown
 		visit.answer(value)
 	elseif verb == R.Fade and teleport ~= nil then
 		teleport.fade(value)
+	elseif verb == R.BannerAnswer and banner ~= nil then
+		banner.answer(value)
 	end
 end))
 
 local panel = frame.panel
 local function showPanel(show: boolean)
-	if show then
-		panel.GroupTransparency = 1
-		panel.Visible = true
-		ui.tween(panel, { GroupTransparency = 0 })
-	else
-		panel.Visible = false
-	end
+	panel.Visible = show
 	refresh()
 end
 -- the one edge panel open at a time (EdgeSlot.panel): the disc toggles it, another disc's panel closes it
