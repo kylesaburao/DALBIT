@@ -1,3 +1,4 @@
+--!strict
 -- The staff tools' rules (phase 5q, brief 18 §1 item 3; README section 15): pure Luau, plain strings and tables, so
 -- ServerScriptService.DalbitSky.Sky reads every request through them and the offline tests
 -- (studio/sky/tests/staff.luau) drive them. Nothing here trusts the client: each returns nil for anything it can't read.
@@ -49,10 +50,16 @@
 -- ModuleScript at ServerScriptService.DalbitSky.StaffRules. Mirror of studio/sky/StaffRules.luau in the project folder.
 local StaffRules = {}
 
+-- the music verb (a key of Kit.Sound.Staff.verbs) whose request names a track
+local PICK = "pick"
+
+-- a zone's list in force, nil where the playlists aren't running
+export type ListOf = (string) -> { string }?
+
 export type State = { sky: string?, crowd: string?, lists: { [string]: { string } }, club: boolean? }
 
 function StaffRules.cue(cues: { string }, value: any): string?
-	if type(value) == "string" and table.find(cues, value) then
+	if type(value) == "string" and table.find(cues, value) ~= nil then
 		return value
 	end
 	return nil
@@ -60,12 +67,12 @@ end
 
 -- the entry of `list` whose lower case is `word`'s
 local function match(list: { string }, word: string?): string?
-	if not word then
+	if word == nil then
 		return nil
 	end
-	word = string.lower(word)
+	local lower = string.lower(word)
 	for _, entry in list do
-		if string.lower(entry) == word then
+		if string.lower(entry) == lower then
 			return entry
 		end
 	end
@@ -86,19 +93,23 @@ local function verbOf(verbs: { [string]: string }, word: string?): string?
 	return nil
 end
 
-function StaffRules.music(value: any, zones: { string }, verbs: { [string]: string },
-	listOf: (string) -> { string }?): (string?, string?, string?)
+function StaffRules.music(
+	value: any,
+	zones: { string },
+	verbs: { [string]: string },
+	listOf: ListOf
+): (string?, string?, string?)
 	if type(value) ~= "string" then
 		return nil
 	end
 	local words = string.split(value, " ")
 	local zone, verb, key = words[1], verbOf(verbs, words[2]), words[3]
-	if not (table.find(zones, zone) and verb) then
+	if table.find(zones, zone) == nil or verb == nil then
 		return nil
 	end
-	if verb == "pick" then
+	if verb == PICK then
 		local list = listOf(zone)
-		if #words ~= 3 or not (list and table.find(list, key)) then
+		if #words ~= 3 or list == nil or table.find(list, key) == nil then
 			return nil
 		end
 		return zone, verb, key
@@ -114,12 +125,19 @@ local function squash(text: string): string
 	return string.lower((string.gsub(text, "%s+", "")))
 end
 
-function StaffRules.chatMusic(rest: string, zones: { string }, labels: { [string]: string }, verbs: { [string]: string },
-	listOf: (string) -> { string }?, titles: { [string]: string }): string?
-	local zoneWord, verbWord, track = string.match(rest, "^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
-	if not zoneWord then
+function StaffRules.chatMusic(
+	rest: string,
+	zones: { string },
+	labels: { [string]: string },
+	verbs: { [string]: string },
+	listOf: ListOf,
+	titles: { [string]: string }
+): string?
+	local zoneWord, verbWord, trackWord = string.match(rest, "^%s*(%S+)%s+(%S+)%s*(.-)%s*$")
+	if zoneWord == nil or trackWord == nil then
 		return nil
 	end
+	local track: string = trackWord
 	local zone = match(zones, zoneWord)
 	for z, label in labels do
 		if string.lower(label) == string.lower(zoneWord) then
@@ -131,15 +149,19 @@ function StaffRules.chatMusic(rest: string, zones: { string }, labels: { [string
 		table.insert(words, w)
 	end
 	local verb = match(words, verbWord)
-	if not (zone and verb) then
+	if zone == nil or verb == nil then
 		return nil
 	end
-	if verb ~= verbs.pick then
+	if verb ~= verbs[PICK] then
 		return if track == "" then zone .. " " .. verb else nil
 	end
 	local list = listOf(zone)
-	for _, key in list or {} do
-		if squash(key) == squash(track) or (titles[key] and squash(titles[key]) == squash(track)) then
+	if list == nil then
+		return nil
+	end
+	for _, key in list do
+		local title = titles[key]
+		if squash(key) == squash(track) or (title ~= nil and squash(title) == squash(track)) then
 			return zone .. " " .. verb .. " " .. key
 		end
 	end
@@ -157,7 +179,8 @@ function StaffRules.chatVisit(rest: string, keys: { string }, labels: { string }
 		return nil
 	end
 	for i, key in keys do
-		if squashKey(key) == typed or (labels[i] and squashKey(labels[i]) == typed) then
+		local label = labels[i]
+		if squashKey(key) == typed or (label ~= nil and squashKey(label) == typed) then
 			return key
 		end
 	end
@@ -169,8 +192,11 @@ function StaffRules.banner(text: any, max: number): string?
 		return nil
 	end
 	local line = string.match(string.gsub(text, "%s+", " "), "^ ?(.-) ?$")
+	if line == nil then
+		return nil
+	end
 	local length = utf8.len(line)
-	if line == "" or not length or length > max then
+	if line == "" or length == nil or length > max then
 		return nil
 	end
 	return line
@@ -184,8 +210,13 @@ local function copy(state: State): State
 	return { sky = state.sky, crowd = state.crowd, lists = lists, club = state.club }
 end
 
-function StaffRules.event(want: boolean, state: State, kept: State?, E: { sky: string, crowd: string },
-	party: { [string]: { string } }): (State?, State?)
+function StaffRules.event(
+	want: boolean,
+	state: State,
+	kept: State?,
+	E: { sky: string, crowd: string },
+	party: { [string]: { string } }
+): (State?, State?)
 	if want == (kept ~= nil) then
 		return nil, kept
 	end
@@ -203,7 +234,7 @@ end
 -- saved), it ends it first, so the state to put in force is what it kept with the crowd at `level`, and nothing stays
 -- kept; while it is off, nil (only the crowd changes) and kept as it is.
 function StaffRules.crowd(level: string, kept: State?): (State?, State?)
-	if not kept then
+	if kept == nil then
 		return nil, nil
 	end
 	local restore = copy(kept)
@@ -219,22 +250,27 @@ export type Night = { number: number, event: boolean, dark: boolean }
 export type Mode = { kept: State?, source: string?, night: number? }
 
 function StaffRules.refused(attribute: string, mode: Mode, N: { Locks: { string }, LockReason: string }): string?
-	if mode.source == AUTO and table.find(N.Locks, attribute) then
+	if mode.source == AUTO and table.find(N.Locks, attribute) ~= nil then
 		return N.LockReason
 	end
 	return nil
 end
 
-function StaffRules.staffEvent(want: boolean, mode: Mode, state: State, E: { sky: string, crowd: string },
-	party: { [string]: { string } }): (State?, Mode)
+function StaffRules.staffEvent(
+	want: boolean,
+	mode: Mode,
+	state: State,
+	E: { sky: string, crowd: string },
+	party: { [string]: { string } }
+): (State?, Mode)
 	if mode.source == AUTO then
 		return nil, mode -- locked
 	end
 	local target, kept = StaffRules.event(want, state, mode.kept, E, party)
-	if not target then
+	if target == nil then
 		return nil, mode
 	end
-	return target, { kept = kept, source = if kept then STAFF else nil, night = mode.night }
+	return target, { kept = kept, source = if kept ~= nil then STAFF else nil, night = mode.night }
 end
 
 function StaffRules.staffCrowd(level: string, mode: Mode): (boolean, State?, Mode)
@@ -242,14 +278,19 @@ function StaffRules.staffCrowd(level: string, mode: Mode): (boolean, State?, Mod
 		return false, nil, mode -- locked
 	end
 	local restore, kept = StaffRules.crowd(level, mode.kept)
-	if not restore then
+	if restore == nil then
 		return true, nil, mode
 	end
 	return true, restore, { kept = kept, source = nil, night = mode.night }
 end
 
-function StaffRules.nightEvent(night: Night, mode: Mode, state: State, E: { sky: string, crowd: string },
-	party: { [string]: { string } }): (State?, Mode, boolean)
+function StaffRules.nightEvent(
+	night: Night,
+	mode: Mode,
+	state: State,
+	E: { sky: string, crowd: string },
+	party: { [string]: { string } }
+): (State?, Mode, boolean)
 	if mode.source == AUTO and not (night.dark and night.number == mode.night) then
 		-- the dawn: what was kept, but the sky as it is (the sky's own move ended the night)
 		local back = copy(mode.kept :: State)
@@ -259,9 +300,11 @@ function StaffRules.nightEvent(night: Night, mode: Mode, state: State, E: { sky:
 	if night.dark and night.event and night.number ~= mode.night then
 		-- the dusk: the event's state with the sky as it is; a staff event's kept state carries on
 		local target, kept = StaffRules.event(true, state, nil, { sky = state.sky :: string, crowd = E.crowd }, party)
-		return target, { kept = mode.kept or kept, source = AUTO, night = night.number }, true
+		return target,
+			{ kept = if mode.kept ~= nil then mode.kept else kept, source = AUTO, night = night.number },
+			true
 	end
 	return nil, mode, false
 end
 
-return StaffRules
+return table.freeze(StaffRules)
