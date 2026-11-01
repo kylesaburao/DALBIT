@@ -197,7 +197,8 @@ do
 	end)
 end
 
--- each animator's gear tracks by name, loaded once at Action3 (false for an id of 0 or no id)
+-- each animator's gear tracks by name, loaded once at Action3 (false for an id of 0 or no id); weak keys, as nothing
+-- stops a track through it (showing holds the playing one): a dropped entry only loads the tracks again
 local loaded: { [Animator]: { [string]: AnimationTrack | false } } = {}
 setmetatable(loaded, { __mode = "k" })
 local function trackFor(model: Model, name: string): AnimationTrack?
@@ -226,7 +227,8 @@ local function trackFor(model: Model, name: string): AnimationTrack?
 	return track
 end
 
--- every track loaded on a DJ's Animator up front, as the scan first finds it
+-- every track loaded on a DJ's Animator up front, as the scan first finds it (weak keys: a dropped entry only warms
+-- the model again from loaded)
 local warmed: { [Model]: boolean } = {}
 setmetatable(warmed, { __mode = "k" })
 local function warm(model: Model)
@@ -242,8 +244,10 @@ end
 -- what a DJ model shows: the step's key (its name and start, or the loop's name), its track and name; a one-shot,
 -- whether its track has been placed at its seconds in (not while its asset is loading: Length 0)
 type Showing = { key: string?, track: AnimationTrack?, name: string?, loop: boolean, placed: boolean? }
+-- strong keys: an entry holds the playing track that stop() fades out, so it must last as long as the model shows it.
+-- Only the deck DJ and the upcoming one (deckDj, nextDj) ever have an entry, and scan stops (and so forgets) every
+-- other model, a retired or removed one at the next GearScan, so it holds at most two
 local showing: { [Model]: Showing } = {}
-setmetatable(showing, { __mode = "k" })
 local skipped: { [string]: boolean } = {} -- the one-shots this client came to too late
 
 local function stop(model: Model)
