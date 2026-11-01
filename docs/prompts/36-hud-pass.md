@@ -59,9 +59,21 @@ copied per area. Shared components live in one place, b3's (below); others use t
     (`Style = Custom`); the systems that make prompts don't change.
 16. **SHAKE (DANCE panel):** under SPEED as the spec draws it, shown only while the player is in ECLIPSE (the user,
     2026-11-01, recommended). Its readout reads like speed's ("0.8X") with tick labels 0X, 1X, 2X under the rail, as
-    speed's (the director, from answer-free item "shown as its real 0 to 2X range, like speed").
+    speed's (the director, from the brief's item "shown as its real 0 to 2X range, like speed").
+17. **Menu and MOON shop keep today's 3D cards** (the user, 2026-11-01): the 2-column cards with turning 3D previews
+    stay, restyled in the spec's look (glass, rings, type, row actions, steppers); not the spec's glyph rows.
+18. **The table tablet stays sideways** (the user, 2026-11-01): the spec's content laid out to fit the existing
+    landscape screen, the brass frame drawn on its SurfaceGui. Runtime only, no build turn.
+20. **Drone STOP is built** (the user, 2026-11-01): the staff panel's STOP ends a running drone show early (b5).
+21. **Notes taken by builders, kept unless the user objects:** the shop's staff row reads FOR STAFF (b2); SPEED's
+    notches sit only at the slider's stops 0.5X, 1X, 1.5X, 2X, not the spec's seven (b4).
 
 ## Order of work
+
+**Expedite (the user, 2026-11-01: "expedite on work, split a budget of 20 subagents among builders"):** at most 20
+subagents running at once across all builders, split by workload: b2 6, b3 6, b5 4, b1 2, b4 2. Use the share to
+run sub-tasks in parallel (one implementer per worktree); a builder with spare share when its work is done tells
+the director, who may move it.
 
 1. **b5 first, small:** the Kit.Display additions every panel needs, named in Kit.Display (or a list beside it,
    like Kit.DisplaySpacing): the spec's strengths (rule 18%, track fill 6% and border 10%, cancel fill 16%,

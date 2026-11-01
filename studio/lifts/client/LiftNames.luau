@@ -304,6 +304,7 @@ LiftNames.Look = table.freeze({
 	CarPulseDim = "CarPulseDim",
 	TextPrimary = "TextPrimary",
 	TextPrimaryTransparency = "TextPrimaryTransparency",
+	TitleTextSize = "TitleTextSize",
 })
 
 LiftNames.Role = table.freeze({
