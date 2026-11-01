@@ -1,0 +1,278 @@
+--!strict
+-- ECLIPSE's LIGHTS cues (README "ECLIPSE LIGHTS", b4 features design item 1), on each client: shows the cue the server's
+-- ClubLights publishes on ReplicatedStorage.ClubLife (ClubLightsNames.Attr: Kind, At, Until). It is the only runtime
+-- writer of the rig's Cue attribute on the client (Build sets Music; ClubRig reads it each frame), and it writes it only
+-- while a LIGHTS cue runs, handing the rig back to Music when the cue ends. What each kind shows (ClubLightsRules
+-- decides when, on server time and the set's track time):
+--   BLACKOUT DROP  Off until the next mapped drop's lead (CueLead and ClubLightsConfig.DropMargin before it), then Music,
+--                  so ClubRig's drop fires everything at once; Music at its Until with no drop (the give-up);
+--   STROBE BURST   Strobe for its span (ClubRig keeps the 3-a-second flash cap and reduce motion's steady glow);
+--   LASER SWEEP    the local player's ClubLightsNames.Player.Sweep true for 8 bars at the track's tempo: RaveRig then
+--                  runs at Rave at least with every laser group in unison (reduce motion keeps RaveRig's Normal);
+--   FOG BLAST      each haze machine's nozzle emitter (ClubFixtures.machineOf) blows ClubLightsConfig.FogRate at
+--                  FogSpeed for its span, then its own rate and speed again; a machine streaming in meanwhile joins;
+--   CONFETTI       the confetti burst, once per cue, through the hook below;
+--   AUTO           nothing: the cue is cleared and the show is the music's.
+-- While a cue runs it steps each Heartbeat and writes only what changed, so a rig streaming back in (with Build's
+-- Music) takes the cue again on the next frame; with no cue it is idle. The set's track (its key, TimePosition, cue
+-- map, tempo) is ClubRig's ObjectValue Music's player, its cue map and tempo ClubLife's CueMap_ and Tempo_ attributes.
+-- Destroyed (a script sync), it hands everything back. Nothing it sets replicates.
+-- Script (RunContext Client) at ReplicatedStorage.DalbitClub.ClubLightsRig. Mirror of
+-- studio/club/client/ClubLightsRig.client.luau in the project folder.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local ClubCues = require("./ClubCues")
+local ClubFixtures = require("./ClubFixtures")
+local ClubClientNames = require("./ClubClientNames")
+local Names = require("./ClubLightsNames")
+local Config = require("./ClubLightsConfig")
+local Rules = require("./ClubLightsRules")
+local RN = require("./RaveRigNames")
+-- the sound system's names, once its folder has replicated
+ReplicatedStorage:WaitForChild(RN.Module.SoundFolder):WaitForChild(RN.Module.SoundNames)
+local SoundNames = require("../DalbitSound/SoundNames")
+
+local K, A, CUE = Names.Kind, Names.Attr, Names.RigCue
+local WARN_PREFIX = "ClubLightsRig: "
+
+-- CONFETTI's burst: ClubBlasts.confetti() (ReplicatedStorage.DalbitClub, ClubLightsNames.Module.ClubBlasts; no
+-- arguments, it handles reduce motion and the wash colour itself), set here as require("./ClubBlasts").confetti once
+-- that module is on this branch; until then a CONFETTI cue warns once
+type Burst = () -> ()
+local confettiBurst: Burst? = nil
+
+local player = Players.LocalPlayer
+local building = workspace:WaitForChild(RN.Place.Root):WaitForChild(RN.Place.Building)
+local connections: { RBXScriptConnection } = {} -- the script's own, disconnected as it is destroyed
+
+-- one warning per reason
+local warned: { [string]: boolean } = {}
+local function warnOnce(key: string, message: string)
+	if not warned[key] then
+		warned[key] = true
+		warn(WARN_PREFIX .. message)
+	end
+end
+
+-- what this client shows: the published cue as read, the rules' latch, the track record (filled each frame), the rig,
+-- the haze machines and those a FOG BLAST holds (with their own rate and speed), the sweep flag
+type Held = { rate: number, speed: NumberRange }
+local published: Rules.Published = { kind = nil, at = nil, untilAt = nil }
+local latch = Rules.newLatch()
+local track: Rules.Track = { key = nil, pos = 0, cues = {}, lead = 0, bpm = nil, barBeats = 0 }
+local names = { key = nil :: string?, map = "", tempo = "" } -- the track key's CueMap_ and Tempo_ attribute names
+local mapText: string? = nil -- the cue map track.cues was parsed from
+local rig: Model? = nil
+local machines: { [ParticleEmitter]: true } = {}
+local fogged: { [ParticleEmitter]: Held } = {}
+local show = { fog = false, sweep = false, cue = false } -- cue: whether this script has set the rig's Cue
+local life: Instance? = nil
+local lifeConn: RBXScriptConnection? = nil
+local stepping: RBXScriptConnection? = nil
+
+-- a haze machine's emitter blowing hard, its own rate and speed kept
+local function blow(e: ParticleEmitter)
+	if fogged[e] == nil then
+		fogged[e] = { rate = e.Rate, speed = e.Speed }
+		e.Rate, e.Speed = Config.FogRate, NumberRange.new(Config.FogSpeed)
+	end
+end
+
+-- FOG BLAST on or off: every machine streamed in blows hard, or takes its own rate and speed again
+local function fog(on: boolean)
+	if on == show.fog then
+		return
+	end
+	show.fog = on
+	if on then
+		for e in machines do
+			blow(e)
+		end
+		return
+	end
+	for e, held in fogged do
+		e.Rate, e.Speed = held.rate, held.speed
+	end
+	table.clear(fogged)
+end
+
+-- LASER SWEEP on or off, for RaveRig
+local function sweep(on: boolean)
+	if on ~= show.sweep then
+		show.sweep = on
+		player:SetAttribute(Names.Player.Sweep, if on then true else nil)
+	end
+end
+
+-- the rig's Cue, written when it differs (a rig streamed back in carries Build's Music)
+local function cue(value: string)
+	local r = rig
+	if r ~= nil and r.Parent ~= nil and r:GetAttribute(RN.Live.Cue) ~= value then
+		r:SetAttribute(RN.Live.Cue, value)
+		show.cue = true
+	end
+end
+
+local function take(inst: Instance)
+	local found = ClubFixtures.rigOf(inst)
+	local machine = if found == nil then ClubFixtures.machineOf(inst) else nil
+	if found ~= nil then
+		rig = found
+	elseif machine ~= nil then
+		machines[machine] = true
+		if show.fog then
+			blow(machine)
+		end
+	end
+end
+
+-- a machine streamed out: forgotten
+local function drop(inst: Instance)
+	if inst:IsA(ClubClientNames.Class.ParticleEmitter) then
+		local e = inst :: ParticleEmitter
+		machines[e], fogged[e] = nil, nil
+	end
+end
+
+-- the set's player (ClubRig's ObjectValue Music)
+local function music(r: Model): AudioPlayer?
+	local cs = r:FindFirstChild(RN.Rig.Script)
+	local ref = if cs ~= nil then cs:FindFirstChild(RN.Rig.Music) else nil
+	local value = if ref ~= nil and ref:IsA(ClubClientNames.Class.ObjectValue) then (ref :: ObjectValue).Value else nil
+	return if value ~= nil and value:IsA(ClubClientNames.Class.AudioPlayer) then value :: AudioPlayer else nil
+end
+
+-- the track's cue map and tempo now (its attribute names made once per key)
+local function trackValues(lf: Instance, key: string?)
+	if key ~= names.key then
+		names.key = key
+		names.map = if key ~= nil then RN.Life.CueMapPrefix .. key else ""
+		names.tempo = if key ~= nil then RN.Life.TempoPrefix .. key else ""
+	end
+	local map = if key ~= nil then lf:GetAttribute(names.map) else nil
+	local text = if type(map) == "string" then map else nil
+	if text ~= mapText then
+		mapText = text
+		track.cues = (ClubCues.parse(text))
+	end
+	local tempo = if key ~= nil then lf:GetAttribute(names.tempo) else nil
+	track.bpm = if type(tempo) == "number" then tempo else nil
+end
+
+-- the set's track now, or nil (no rig streamed in, no player, ClubLife's values not here yet)
+local function trackNow(): Rules.Track?
+	local r, lf = rig, life
+	local audio = if r ~= nil and r.Parent ~= nil then music(r) else nil
+	if audio == nil or lf == nil then
+		return nil
+	end
+	local lead, bar = lf:GetAttribute(Names.Life.CueLead), lf:GetAttribute(ClubClientNames.Config.BarBeats)
+	if type(lead) ~= "number" or type(bar) ~= "number" then
+		warnOnce(
+			"values",
+			"ClubLife's CueLead or BarBeats missing: BLACKOUT DROP gives up at its end, LASER SWEEP "
+				.. "runs its set span"
+		)
+		return nil
+	end
+	local key = audio:GetAttribute(SoundNames.Attr.Track)
+	track.key = if type(key) == "string" then key else nil
+	track.pos, track.lead, track.barBeats = audio.TimePosition, lead, bar
+	trackValues(lf, track.key)
+	return track
+end
+
+local function burst()
+	local fire = confettiBurst
+	if fire ~= nil then
+		fire()
+	else
+		warnOnce("confetti", "CONFETTI not shown: no confetti burst wired yet (ClubBlasts)")
+	end
+end
+
+-- hands the rig back and goes idle
+local function stop()
+	fog(false)
+	sweep(false)
+	if show.cue then
+		cue(CUE.Music)
+		show.cue = false
+	end
+	if stepping ~= nil then
+		stepping:Disconnect()
+		stepping = nil
+	end
+end
+
+-- one frame of the running cue
+local function step()
+	local shown, kind, fresh = Rules.step(latch, published, workspace:GetServerTimeNow(), trackNow(), Config)
+	cue(shown)
+	sweep(kind == K.Sweep)
+	fog(kind == K.Fog)
+	if fresh and kind == K.Confetti then
+		burst()
+	end
+	if kind == nil then
+		stop()
+	end
+end
+
+-- the published cue read again; a cue that may run starts the frame steps
+local function read()
+	local lf = life
+	local kind = if lf ~= nil then lf:GetAttribute(A.Kind) else nil
+	local at = if lf ~= nil then lf:GetAttribute(A.At) else nil
+	local untilAt = if lf ~= nil then lf:GetAttribute(A.Until) else nil
+	published.kind = if type(kind) == "string" then kind else nil
+	published.at = if type(at) == "number" then at else nil
+	published.untilAt = if type(untilAt) == "number" then untilAt else nil
+	if stepping == nil and published.kind ~= nil then
+		stepping = RunService.Heartbeat:Connect(step)
+	end
+	step()
+end
+
+-- ClubLife (made again when ClubLife.server restarts): its cue attributes followed
+local function hookLife(inst: Instance)
+	if inst.Name ~= ClubClientNames.Inst.ClubLife or inst == life then
+		return
+	end
+	life = inst
+	if lifeConn ~= nil then
+		lifeConn:Disconnect()
+	end
+	lifeConn = inst.AttributeChanged:Connect(function(name: string)
+		if name == A.Kind or name == A.At or name == A.Until then
+			read()
+		end
+	end)
+	read()
+end
+
+for _, d in building:GetDescendants() do
+	take(d)
+end
+table.insert(connections, building.DescendantAdded:Connect(take))
+table.insert(connections, building.DescendantRemoving:Connect(drop))
+table.insert(connections, ReplicatedStorage.ChildAdded:Connect(hookLife))
+local found = ReplicatedStorage:FindFirstChild(ClubClientNames.Inst.ClubLife)
+if found ~= nil then
+	hookLife(found)
+end
+
+-- destroyed (a script sync): its connections off and the rig, the machines and the sweep handed back
+local stopping: RBXScriptConnection
+stopping = script.Destroying:Connect(function()
+	stopping:Disconnect()
+	for _, conn in connections do
+		conn:Disconnect()
+	end
+	if lifeConn ~= nil then
+		lifeConn:Disconnect()
+	end
+	stop()
+end)

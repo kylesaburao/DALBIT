@@ -125,6 +125,9 @@ ClubClientNames.Class = table.freeze({
 	AnimationConstraint = "AnimationConstraint",
 	BasePart = "BasePart",
 	PointLight = "PointLight",
+	ParticleEmitter = "ParticleEmitter",
+	ObjectValue = "ObjectValue",
+	AudioPlayer = "AudioPlayer",
 })
 
 ClubClientNames.Bind = table.freeze({
