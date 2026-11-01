@@ -17,13 +17,18 @@
 -- UIScale (LiftHudLayout.scale), re-laid whenever the viewport, the usable screen or the served floors change; centred in
 -- the usable height, or under Kit.Lifts.Hud.SmallBelow the small layout (SmallColumns columns, its bottom SmallBottom of
 -- the height up). Buttons take touch, mouse and gamepad (Activated).
+-- The chips' and figures' widths (HudText.width, a yielding TextService call) are measured once at build, outside the
+-- frame and each under pcall, for every text any served list can need (LiftHudLayout.texts); the frame step reads the
+-- cached widths only (LiftHudLayout.widths) and never yields. A text whose measure fails is warned once (SayOnce) and
+-- measured again off the frame (task.spawn, one try at a time, started by the frame step while a list waits for it);
+-- until every width a new list needs is in, the chips keep the last list's floors, with a warning once per list.
 --
 --   LiftHud.new(world) -> Hud   builds the HUD (ResetOnSpawn off) into the player's PlayerGui
 --   hud.step(current, s, t, still)   each frame: current, the car PlayerAttribute names (the buttons' car); s, its
 --       state (nil hides the HUD); server time t; still, reduce motion on
--- State: the car the buttons send for, the floors served and the last layout's key, held in the Hud it was made for and
---   written only here. The door discs' connections are the session's (world.own); the chips' are on their own
---   instances (HudChips), which live as long as the HUD's ScreenGui.
+-- State: the car the buttons send for, the floors served, the measured widths and the last layout's key, held in the
+--   Hud it was made for and written only here. The door discs' connections are the session's (world.own); the chips'
+--   are on their own instances (HudChips), which live as long as the HUD's ScreenGui.
 -- Types: Hud.
 -- ModuleScript at ReplicatedStorage.DalbitLifts.LiftHud. Mirror of studio/lifts/client/LiftHud.luau in the project
 -- folder.
@@ -41,6 +46,9 @@ type HudChipsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
 type HudLinesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudLines))
 type HudIconsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudIcons))
 type HudNamesApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudNames))
+type SayOnceApi = typeof(require(ReplicatedStorage.DalbitShared.SayOnce))
+-- SayOnce's Say: warns a reason's first message only
+type Say = (reason: string, message: string) -> ()
 
 local ATTR, CONFIG, ACTION, LOOK, M = N.Attr, N.Config, N.Action, N.Look, N.Module
 
@@ -58,7 +66,9 @@ type FloorButton = { cell: Frame, setLit: (boolean) -> (), lit: boolean, slot: n
 type Arrow = { holder: Frame, trail: { Frame } }
 -- the HUD's instances and its state: the car the buttons send for (current), the floors served (served: the list as
 -- given; shownCount, labelW and figureW of its floors), the last layout's key (laidFor), the title's arrows (1 up, -1
--- down) and their transparency at full (lit)
+-- down) and their transparency at full (lit); the texts to measure (chipTexts at ChipTextSize, titleTexts at
+-- TitleTextSize), their measured widths (chipW, titleW), whether a measure runs off the frame (measuring), the floors'
+-- numbers and English names (numberOf, enOf) and the warnings (say)
 type Parts = {
 	w: World,
 	ui: Shared,
@@ -85,6 +95,14 @@ type Parts = {
 	labelW: number,
 	figureW: number,
 	laidFor: string?,
+	chipTexts: { string },
+	titleTexts: { string },
+	chipW: { [string]: number },
+	titleW: { [string]: number },
+	measuring: boolean,
+	numberOf: (string) -> number,
+	enOf: (string) -> string,
+	say: Say,
 }
 
 local NO_TEXT = ""
@@ -92,6 +110,10 @@ local ROUND = UDim.new(0.5, 0) -- a full round: the door discs
 local CENTRE = Vector2.new(0.5, 0.5)
 -- the layout's key format: the viewport's height, the usable height and width, the served floors
 local FIT_KEY = "%g %g %g %s"
+-- the warnings: a text's measure failed (its words and the error), a list held back (the list); their SayOnce reasons
+local WARN_MEASURE = "LiftHud: measuring %q failed (%s); it is measured again off the frame"
+local WARN_HELD = "LiftHud: the floor chips keep the last floors until every width of the list %q is measured"
+local REASON_MEASURE, REASON_HELD = "measure %s %s", "held %s"
 
 local function shared(): Shared
 	local folder = ReplicatedStorage:WaitForChild(M.Player)
@@ -102,6 +124,12 @@ local function shared(): Shared
 		icons = require(folder:WaitForChild(M.HudIcons)) :: HudIconsApi,
 		names = require(folder:WaitForChild(M.HudNames)) :: HudNamesApi,
 	}
+end
+
+-- the warnings, once per reason (DalbitShared.SayOnce)
+local function sayOf(): Say
+	local SayOnce = require(ReplicatedStorage:WaitForChild(M.Shared):WaitForChild(M.SayOnce)) :: SayOnceApi
+	return SayOnce.new(warn)
 end
 
 -- Kit.Lifts.Hud's values (read from Config by name) and the Kit.Display values LiftGui.Look lacks, for LiftHudLayout
@@ -267,33 +295,65 @@ local function doorButtonsOf(p: Parts)
 	end
 end
 
+-- words' width at size into cache, under pcall, unless it is there; a failure warned once and left for the next try
+local function measureOne(p: Parts, cache: { [string]: number }, words: string, size: string)
+	if cache[words] ~= nil then
+		return
+	end
+	local ok, result = pcall(p.ui.text.width, words, size)
+	if ok then
+		cache[words] = result
+	else
+		p.say(string.format(REASON_MEASURE, size, words), string.format(WARN_MEASURE, words, tostring(result)))
+	end
+end
+
+-- every text the HUD can need, measured unless cached (it yields: never from the frame step)
+local function measure(p: Parts)
+	local size = p.ui.text.Size
+	for _, words in p.chipTexts do
+		measureOne(p, p.chipW, words, size.Chip)
+	end
+	for _, figure in p.titleTexts do
+		measureOne(p, p.titleW, figure, size.Title)
+	end
+end
+
+-- the missing widths measured again in their own thread, one try at a time
+local function remeasure(p: Parts)
+	if p.measuring then
+		return
+	end
+	p.measuring = true
+	task.spawn(function()
+		measure(p)
+		p.measuring = false
+	end)
+end
+
 -- the floors list serves (its keys shown, highest first: slot 1 is the highest, as on a lift's panel; the others
 -- hidden), the widest chip words among them at ChipTextSize and the widest figure a ride among them shows at
--- TitleTextSize (LiftGui.figures), which size the chips and place the arrow
+-- TitleTextSize (LiftGui.figures), which size the chips and place the arrow; read from the measured widths only, and
+-- served only once every one of them is in (else the last list stays and the missing ones are measured off the frame)
 local function serve(p: Parts, list: string)
 	if list == p.served then
 		return
 	end
-	p.served = list
-	local w, text = p.w, p.ui.text
+	local w = p.w
 	local keys = {}
 	for _, key in w.floors do
 		if w.listed(list, key) then
 			table.insert(keys, key)
 		end
 	end
-	p.labelW, p.figureW = 0, 0
-	for _, key in keys do
-		local _, en = w.names(key)
-		p.labelW = math.max(p.labelW, text.width(LiftHudLayout.label(key, en), text.Size.Chip))
+	local labelW, figureW, complete = LiftHudLayout.widths(keys, p.numberOf, p.enOf, p.chipW, p.titleW)
+	if not complete then
+		p.say(string.format(REASON_HELD, list), string.format(WARN_HELD, list))
+		remeasure(p)
+		return
 	end
-	for _, figure in
-		LiftGui.figures(keys, function(key: string): number
-			return w.number[key]
-		end)
-	do
-		p.figureW = math.max(p.figureW, text.width(figure, text.Size.Title))
-	end
+	p.served = list
+	p.labelW, p.figureW = labelW, figureW
 	for key, entry in p.floorButtons do
 		local at = table.find(keys, key)
 		entry.slot = if at ~= nil then #keys - at + 1 else 0
@@ -416,6 +476,14 @@ function LiftHud.new(w: World): Hud
 	local gui, uiScale, panel = screen(w, ui.text)
 	local title, titleFloor, titleLoading, arrowCell = titleOf(w, ui.text, panel)
 	local spec = specOf(w)
+	local function numberOf(key: string): number
+		return w.number[key]
+	end
+	local function enOf(key: string): string
+		local _, en = w.names(key)
+		return en -- screen UI is English only (docs/ops/rules.md "Screen UI")
+	end
+	local chipTexts, titleTexts = LiftHudLayout.texts(w.floors, numberOf, enOf)
 	local p: Parts = {
 		w = w,
 		ui = ui,
@@ -442,9 +510,18 @@ function LiftHud.new(w: World): Hud
 		labelW = 0,
 		figureW = 0,
 		laidFor = nil,
+		chipTexts = chipTexts,
+		titleTexts = titleTexts,
+		chipW = {},
+		titleW = {},
+		measuring = false,
+		numberOf = numberOf,
+		enOf = enOf,
+		say = sayOf(),
 	}
 	arrowsOf(p)
 	floorButtonsOf(p)
+	measure(p) -- at build, outside the frame
 	serve(p, w.cfg(CONFIG.Floors))
 	doorButtonsOf(p)
 	gui.Parent = w.player:WaitForChild(N.Inst.PlayerGui)

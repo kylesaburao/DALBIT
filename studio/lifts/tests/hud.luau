@@ -270,6 +270,64 @@ test("the floor chip's words: its number and its English name", function()
 	eq(LiftHudLayout.label("G", ""), "G", "no name")
 end)
 
+-- the measured widths (LiftHud measures LiftHudLayout.texts once, off the frame): the test's own floors, numbers and
+-- names, and a width per text of its length, so each expectation is exact
+local TEST_FLOORS = { "G", "3", "5" }
+local TEST_NUMBER = { G = 1, ["3"] = 3, ["5"] = 5 }
+local TEST_EN = { G = "Ground", ["3"] = "", ["5"] = "Roof" }
+local function testNumber(key: string): number
+	return TEST_NUMBER[key]
+end
+local function testEn(key: string): string
+	return TEST_EN[key]
+end
+local function lengths(texts: { string }): { [string]: number }
+	local out = {}
+	for _, text in texts do
+		out[text] = #text
+	end
+	return out
+end
+
+test("the texts to measure: each floor's chip words once, every figure any list can show once", function()
+	local chips, figures = LiftHudLayout.texts(TEST_FLOORS, testNumber, testEn)
+	eq(table.concat(chips, "|"), "G Ground|3|5 Roof", "the chips' words")
+	eq(table.concat(figures, "|"), "G|3|5|1|2|4", "the keys, then the numbers between not yet listed")
+	-- every list of these floors needs only texts among them (LiftGui.figures shows a number for a floor not listed)
+	local chipW, titleW = lengths(chips), lengths(figures)
+	for mask = 1, 7 do
+		local keys = {}
+		for i, key in TEST_FLOORS do
+			if bit32.btest(mask, bit32.lshift(1, i - 1)) then
+				table.insert(keys, key)
+			end
+		end
+		local _, _, complete = LiftHudLayout.widths(keys, testNumber, testEn, chipW, titleW)
+		truthy(complete, "every width of " .. table.concat(keys, ",") .. " among the texts")
+	end
+end)
+
+test("the widths a list takes: its widest chip words and figure; incomplete while one is unmeasured", function()
+	local chips, figures = LiftHudLayout.texts(TEST_FLOORS, testNumber, testEn)
+	local chipW, titleW = lengths(chips), lengths(figures)
+	local labelW, figureW, complete = LiftHudLayout.widths({ "3", "5" }, testNumber, testEn, chipW, titleW)
+	eq(labelW, #"5 Roof", "the widest chip words")
+	eq(figureW, 1, "the widest figure (3, 4, 5)")
+	eq(complete, true, "complete")
+	labelW, figureW, complete = LiftHudLayout.widths({ "G", "5" }, testNumber, testEn, chipW, titleW)
+	eq(labelW, #"G Ground", "G's words the widest")
+	eq(complete, true, "complete with G")
+	titleW["4"] = nil
+	labelW, figureW, complete = LiftHudLayout.widths({ "3", "5" }, testNumber, testEn, chipW, titleW)
+	eq(complete, false, "4 unmeasured: incomplete")
+	eq(labelW, #"5 Roof", "the measured ones still read")
+	chipW["5 Roof"] = nil
+	_, _, complete = LiftHudLayout.widths({ "3" }, testNumber, testEn, chipW, titleW)
+	eq(complete, true, "a list that needs neither: complete")
+	local _, _, none = LiftHudLayout.widths({}, testNumber, testEn, {}, {})
+	eq(none, true, "no floors: nothing to measure")
+end)
+
 -- ---------------------------------------------------------------- the title arrow
 test("the HUD arrow: ArrowInk of ArrowSize tall, its glide inside the title row, its cell ArrowSize wide", function()
 	local l = at(DESKTOP).layout
