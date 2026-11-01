@@ -197,7 +197,9 @@ end)
 
 test("bad events are ignored", function()
 	local s = Tipsy.new()
-	for _, e in { { shots = 0 / 0, at = 0 }, { shots = -1, at = 0 }, { shots = math.huge, at = 0 }, { shots = 1, at = 0 / 0 } } do
+	for _, e in
+		{ { shots = 0 / 0, at = 0 }, { shots = -1, at = 0 }, { shots = math.huge, at = 0 }, { shots = 1, at = 0 / 0 } }
+	do
 		local level, counted = Tipsy.drink(s, R, { kind = KIND, shots = e.shots, at = e.at })
 		eq(level, 0, "level")
 		eq(counted, 0, "counted")
@@ -219,25 +221,28 @@ test("decay: one level per 3 min, the shots left near the top of the new level, 
 	eq(drink(s, "Soju", t + PERIOD + 1), 2, "one more shot: straight back to MERRY")
 end)
 
-test("the drop from TIPSY to sober leaves shots under TIPSY; one drink is back up, one more period clears them", function()
-	local s = Tipsy.new()
-	local t = shotsSlow(s, 3, 0)
-	eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
-	near(s.shots, Tipsy.threshold(R, 1) - R.DropMargin, "the shots just under TIPSY's threshold")
-	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "a drop still to come")
-	local back = Tipsy.new()
-	local tb = shotsSlow(back, 3, 0)
-	Tipsy.settle(back, R, tb + PERIOD)
-	eq(drink(back, "Soju", tb + PERIOD + 1), 1, "one shot after the drop: TIPSY again")
-	eq(Tipsy.settle(s, R, t + 2 * PERIOD), 0, "another period sober")
-	near(s.shots, 0, "cleared")
-	eq(Tipsy.nextDrop(s, R, t + 2 * PERIOD), nil, "nothing left to drop")
-	local u = Tipsy.new()
-	shotsSlow(u, 2, 0)
-	Tipsy.settle(u, R, SLOW + PERIOD)
-	near(u.shots, 0, "shots below TIPSY clear after a period")
-	eq(Tipsy.nextDrop(u, R, SLOW + PERIOD), nil, "sober again")
-end)
+test(
+	"the drop from TIPSY to sober leaves shots under TIPSY; one drink is back up, one more period clears them",
+	function()
+		local s = Tipsy.new()
+		local t = shotsSlow(s, 3, 0)
+		eq(Tipsy.settle(s, R, t + PERIOD), 0, "one period: sober")
+		near(s.shots, Tipsy.threshold(R, 1) - R.DropMargin, "the shots just under TIPSY's threshold")
+		eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD, "a drop still to come")
+		local back = Tipsy.new()
+		local tb = shotsSlow(back, 3, 0)
+		Tipsy.settle(back, R, tb + PERIOD)
+		eq(drink(back, "Soju", tb + PERIOD + 1), 1, "one shot after the drop: TIPSY again")
+		eq(Tipsy.settle(s, R, t + 2 * PERIOD), 0, "another period sober")
+		near(s.shots, 0, "cleared")
+		eq(Tipsy.nextDrop(s, R, t + 2 * PERIOD), nil, "nothing left to drop")
+		local u = Tipsy.new()
+		shotsSlow(u, 2, 0)
+		Tipsy.settle(u, R, SLOW + PERIOD)
+		near(u.shots, 0, "shots below TIPSY clear after a period")
+		eq(Tipsy.nextDrop(u, R, SLOW + PERIOD), nil, "sober again")
+	end
+)
 
 test("reaching SPINNING and decaying all the way down, stepwise and in one late settle", function()
 	local s = Tipsy.new()
@@ -271,6 +276,34 @@ test("a drink restarts the decay period", function()
 	drink(s, "Soju", t + PERIOD - 1)
 	eq(Tipsy.settle(s, R, t + PERIOD), 1, "the clock restarted at the shot")
 	eq(Tipsy.nextDrop(s, R, t + PERIOD), t + 2 * PERIOD - 1, "from the last shot")
+end)
+
+-- A glass the sender never empties (each sip still a counted share of a beer glass under one drink id) holds the level
+-- for as long as the sips come under a period apart: each counted sip restarts the decay clock (the user's rule, a
+-- period "without a counted drink"). Once the sips stop, the level walks to sober one level per period from the last.
+test("sips of one glass under a period apart hold the level; after the last, one level per period to sober", function()
+	local s = Tipsy.new()
+	local share = 1 / Kit.Food.Eat.Sips.BeerGlass -- one sip's share of a full beer glass
+	local gap = PERIOD / 2 -- sips well inside a period, well outside the quick window
+	local sips = 4 * #R.Steps * Kit.Food.Eat.Sips.BeerGlass -- far more sips than any glass gives
+	local at = 0
+	for i = 1, sips do
+		at = (i - 1) * gap
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", at, share, "glass"))
+		eq(Tipsy.nextDrop(s, R, at), at + PERIOD, "sip " .. i .. " restarts the period")
+	end
+	local top = Tipsy.maxLevel(R)
+	eq(s.level, top, "held at the top while the sips come")
+	local last = at
+	for level = top - 1, 0, -1 do
+		local due = last + (top - level) * PERIOD
+		eq(Tipsy.tick(s, R, due - 0.001), level + 1, "no drop before " .. due)
+		eq(Tipsy.tick(s, R, due), level, "one level down at " .. due)
+	end
+	local cleared = last + (top + 1) * PERIOD
+	eq(Tipsy.nextDrop(s, R, last + top * PERIOD), cleared, "the sober remainder clears a period later")
+	Tipsy.tick(s, R, cleared)
+	eq(Tipsy.nextDrop(s, R, cleared), nil, "nothing left to drop")
 end)
 
 test("effects: each at its level gate", function()
@@ -321,32 +354,35 @@ test("feed reports a change only when the level moves, and an ignored event chan
 	eq(counted, 0, "ignored")
 end)
 
-test("the tracker's drop timer: tick at each nextDrop walks WOBBLY down to sober, a margin under each next level", function()
-	local s = Tipsy.new()
-	local t = 0
-	for i = 1, Tipsy.threshold(R, 3) do
-		t = (i - 1) * SLOW
-		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+test(
+	"the tracker's drop timer: tick at each nextDrop walks WOBBLY down to sober, a margin under each next level",
+	function()
+		local s = Tipsy.new()
+		local t = 0
+		for i = 1, Tipsy.threshold(R, 3) do
+			t = (i - 1) * SLOW
+			Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+		end
+		eq(s.level, 3, "WOBBLY")
+		local at = Tipsy.nextDrop(s, R, t)
+		for expected = 2, 0, -1 do
+			assert(at ~= nil, "a drop to come at level " .. (expected + 1))
+			local level, changed = Tipsy.tick(s, R, at - 0.001)
+			eq(changed, false, "nothing before the drop")
+			eq(level, expected + 1, "the level before the drop")
+			level, changed = Tipsy.tick(s, R, at)
+			eq(changed, true, "the drop is a change")
+			eq(level, expected, "one level down")
+			near(s.shots, Tipsy.threshold(R, expected + 1) - R.DropMargin, "DropMargin under the next level")
+			at = Tipsy.nextDrop(s, R, at)
+		end
+		assert(at ~= nil, "the sober remainder still clears")
+		local level, changed = Tipsy.tick(s, R, at)
+		eq(level, 0, "sober")
+		eq(changed, false, "clearing the remainder is no change of level")
+		eq(Tipsy.nextDrop(s, R, at), nil, "no timer left")
 	end
-	eq(s.level, 3, "WOBBLY")
-	local at = Tipsy.nextDrop(s, R, t)
-	for expected = 2, 0, -1 do
-		assert(at ~= nil, "a drop to come at level " .. (expected + 1))
-		local level, changed = Tipsy.tick(s, R, at - 0.001)
-		eq(changed, false, "nothing before the drop")
-		eq(level, expected + 1, "the level before the drop")
-		level, changed = Tipsy.tick(s, R, at)
-		eq(changed, true, "the drop is a change")
-		eq(level, expected, "one level down")
-		near(s.shots, Tipsy.threshold(R, expected + 1) - R.DropMargin, "DropMargin under the next level")
-		at = Tipsy.nextDrop(s, R, at)
-	end
-	assert(at ~= nil, "the sober remainder still clears")
-	local level, changed = Tipsy.tick(s, R, at)
-	eq(level, 0, "sober")
-	eq(changed, false, "clearing the remainder is no change of level")
-	eq(Tipsy.nextDrop(s, R, at), nil, "no timer left")
-end)
+)
 
 test("a drink between drops restarts the timer and is reported once", function()
 	local s = Tipsy.new()
@@ -377,21 +413,24 @@ test("a late event: tick at now reports the drops already due before the next dr
 	eq(Tipsy.nextDrop(s, R, now), now + PERIOD, "the next drop a period on")
 end)
 
-test("the wobbly walk's speed is its stride over its cycle, the default walk's stride speed, scaled by the rig", function()
-	local W = R.Walk
-	near(W.Stride, Kit.ClubLife.WalkStride * W.Cycle, "Stride is WalkStride x Cycle (build_anims' WALK_STRIDE)")
-	near(Tipsy.walkSpeed(R), W.Stride / W.Cycle, "stride / cycle")
-	near(Tipsy.walkSpeed(R), Kit.ClubLife.WalkStride, "the default walk's stride speed at rate 1")
-	near(Tipsy.walkSpeed(R, 2), 2 * W.Stride / W.Cycle, "a rig twice as tall walks twice as fast")
-	near(Tipsy.walkSpeed(R, 0), Tipsy.walkSpeed(R), "a bad scale is 1")
-	near(Tipsy.walkSpeed(R, 0 / 0), Tipsy.walkSpeed(R), "a NaN scale is 1")
-	eq(Tipsy.heightScale(R, W.Hip), 1, "a rig of Hip is scale 1")
-	near(Tipsy.heightScale(R, 2 * W.Hip), 2, "twice the hip height")
-	eq(Tipsy.heightScale(R, 0), 1, "no hip height: 1")
-	near(Tipsy.walkRate(R, Tipsy.walkSpeed(R, 1.5), 1.5), 1, "rate 1 at the tipsy speed")
-	near(Tipsy.walkRate(R, Tipsy.walkSpeed(R) * Kit.Player.SprintScale), Kit.Player.SprintScale, "sprint's rate")
-	eq(Tipsy.walkRate(R, 0), 0, "standing still: rate 0")
-end)
+test(
+	"the wobbly walk's speed is its stride over its cycle, the default walk's stride speed, scaled by the rig",
+	function()
+		local W = R.Walk
+		near(W.Stride, Kit.ClubLife.WalkStride * W.Cycle, "Stride is WalkStride x Cycle (build_anims' WALK_STRIDE)")
+		near(Tipsy.walkSpeed(R), W.Stride / W.Cycle, "stride / cycle")
+		near(Tipsy.walkSpeed(R), Kit.ClubLife.WalkStride, "the default walk's stride speed at rate 1")
+		near(Tipsy.walkSpeed(R, 2), 2 * W.Stride / W.Cycle, "a rig twice as tall walks twice as fast")
+		near(Tipsy.walkSpeed(R, 0), Tipsy.walkSpeed(R), "a bad scale is 1")
+		near(Tipsy.walkSpeed(R, 0 / 0), Tipsy.walkSpeed(R), "a NaN scale is 1")
+		eq(Tipsy.heightScale(R, W.Hip), 1, "a rig of Hip is scale 1")
+		near(Tipsy.heightScale(R, 2 * W.Hip), 2, "twice the hip height")
+		eq(Tipsy.heightScale(R, 0), 1, "no hip height: 1")
+		near(Tipsy.walkRate(R, Tipsy.walkSpeed(R, 1.5), 1.5), 1, "rate 1 at the tipsy speed")
+		near(Tipsy.walkRate(R, Tipsy.walkSpeed(R) * Kit.Player.SprintScale), Kit.Player.SprintScale, "sprint's rate")
+		eq(Tipsy.walkRate(R, 0), 0, "standing still: rate 0")
+	end
+)
 
 test("hiccups come every MinGap to MaxGap seconds", function()
 	local H = R.Hiccup
