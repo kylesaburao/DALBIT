@@ -49,8 +49,9 @@ user asks the director to stop, or before the session ends or compacts.
 - **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
   playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
   user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
-- **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
-  Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
+- **b5: FINAL.** On main: b5-34 (8e9f773c), b5-s4 (767cacea), b5-s5 (b1060a1a: Streets on SkyClock, StreetSharedNames,
+  StreetGuests functions only, LiftRequest limiter with Kit.Lifts.RequestGap). Steps 7/8 unmerged in worktrees.
+  b5.md lists the next steps. Nothing running. TestPlace5 at d845644a.
 - **b2 (brief 31):** 6b3-b2 on main at c305a18e (hand and IK arm, pick-up at tables, trays, grill clock, tablets,
   per-table isolation; second TestPlace2 Play run passed; full suite 162/0; mock 5 same). **6b3-F MOONLIGHT turn
   DONE** (writer a1fb8b80; F3 on main fa122310; +352 Shot parts exactly as expected; Building 55,476, sums bbc80eb4;
