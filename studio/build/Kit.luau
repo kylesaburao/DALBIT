@@ -9233,6 +9233,52 @@ Kit.Npc.FedEat = { "Eat", "SsamWrap", "ChopsticksPick" }
 Kit.Npc.FirstBite = "FirstBiteNod"
 Kit.Npc.StaffAct = { Order = "Tablet", Visit = "Tablet", Bill = "CheckPresent", Carry = "TraySetDown", Lift = "LiftLoad",
 	Unload = "LiftUnload" }
+-- the table's own jobs (6b3 contract C6; Service.TABLE_KINDS, posted through FoodBus.postJob): servers take them at the
+-- party tier. Seconds acting at the spot: a spill wiped, a grate swapped on the grill, a water bottle set down, the
+-- scrap dish emptied, a scorched pot lifted off, a left Open table cleared of everything on it
+Kit.Npc.ActTime.WipeSpill = 4
+Kit.Npc.ActTime.SwapGrate = 5
+Kit.Npc.ActTime.ReplaceWater = 3
+Kit.Npc.ActTime.EmptyScrap = 4
+Kit.Npc.ActTime.ClearPot = 4
+Kit.Npc.ActTime.ClearOpenTable = 6
+Kit.Npc.JobRoles.WipeSpill = { Server = true }
+Kit.Npc.JobRoles.SwapGrate = { Server = true }
+Kit.Npc.JobRoles.ReplaceWater = { Server = true }
+Kit.Npc.JobRoles.EmptyScrap = { Server = true }
+Kit.Npc.JobRoles.ClearPot = { Server = true }
+Kit.Npc.JobRoles.ClearOpenTable = { Server = true }
+Kit.Npc.StaffAct.WipeSpill = "PlateClear"
+Kit.Npc.StaffAct.SwapGrate = "GrateSwap"
+Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
+Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
+Kit.Npc.StaffAct.ClearPot = "PlateClear"
+Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
+-- what a server holds on a table job (Staff.held; LifeJobs builds it in the grip hand, Kit.Food.Eat.GripPart): Fresh,
+-- from its pickup to the table (the clean grate, the full steel bottle); Used, back to its post (the sooty grate, the
+-- empty bottle, the scrap dish, the scorched pot). Each piece is a block: size and at (its centre in the hand's frame:
+-- +x the hand's right, +y up, -z ahead) in studs, look a Kit.Palette entry
+Kit.Npc.JobProps = {
+	SwapGrate = {
+		Fresh = { { size = { 1.3, 0.08, 1.3 }, at = { 0, -0.15, -0.75 }, look = Kit.Palette.Stainless } },
+		Used = { { size = { 1.3, 0.08, 1.3 }, at = { 0, -0.15, -0.75 }, look = Kit.Palette.Grate } },
+	},
+	ReplaceWater = {
+		Fresh = { { size = { 0.32, 0.95, 0.32 }, at = { 0, 0.1, -0.2 }, look = Kit.Palette.Stainless } },
+		Used = { { size = { 0.32, 0.95, 0.32 }, at = { 0, 0.1, -0.2 }, look = Kit.Palette.Stainless } },
+	},
+	EmptyScrap = {
+		Used = {
+			{ size = { 0.8, 0.12, 0.8 }, at = { 0, -0.15, -0.5 }, look = Kit.Palette.Ceramic },
+			{ size = { 0.6, 0.08, 0.6 }, at = { 0, -0.05, -0.5 }, look = Kit.Palette.Hood },
+		},
+	},
+	ClearPot = {
+		Used = { { size = { 0.85, 0.55, 0.85 }, at = { 0, -0.1, -0.5 }, look = Kit.Palette.Hood } },
+	},
+}
+-- seconds between two warnings of one kind about one table job (LifeJobs: a table with no seat, a spot not found)
+Kit.Npc.JobWarnGap = 30
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their
