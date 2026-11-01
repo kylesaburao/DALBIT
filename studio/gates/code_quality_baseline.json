@@ -128,7 +128,7 @@
   "studio/npc/Kitchen.luau": {"strict": false, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 10, "any_casts": 0},
   "studio/npc/Life.server.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 11},
   "studio/npc/LifeArrive.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 9},
-  "studio/npc/LifeBodies.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 2},
+  "studio/npc/LifeBodies.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 0},
   "studio/npc/LifeBuilding.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 3},
   "studio/npc/LifeCelebParty.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 13},
   "studio/npc/LifeClub.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0, "any_casts": 6},
