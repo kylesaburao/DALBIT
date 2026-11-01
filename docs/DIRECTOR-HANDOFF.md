@@ -8,7 +8,7 @@ user asks the director to stop, or before the session ends or compacts.
 
 ## Live state (2026-10-31 night): read this first
 
-- **All builders and their helpers were stopped by the user (2026-10-31 night), mid-step.** Rojo and the auto-pull
+- **All builders and their helpers were stopped by the user (2026-10-31 night), mid-step; the user then said "RESUME" and chose "Compact first, then start": after compaction the director starts six new `builder` subagents b1 to b6 (stopped agents can't be resumed, so the ids below are dead; tell each new builder the others' new ids).** Rojo and the auto-pull
   still run in the director's session. A resuming director restarts each builder (same name and area) from its
   `docs/builders/<name>.md` plus the in-flight list below. A builder's file may be behind its last report, so check
   each named branch and worktree for commits and uncommitted work before redoing anything. b2's
