@@ -35,17 +35,19 @@
 --       its pieces; Life walks it back), the tray is not one trayFor filled (or was set down already), or laying fails
 -- A tray's record lasts until its set-down returns true or the tray is destroyed (its Destroying connection).
 -- Values: Kit.Food.Tray, Kit.Food.Models.Tray, Kit.Food.Detail.Attr, Kit.Food.Pour.WaterBottle, Kit.Npc.JobProps.
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local TrayRules = (require(if script then script.Parent.TrayRules else "./TrayRules") :: any) :: typeof(require(
-	"./TrayRules"
-))
+local FoodNames = require("./FoodNames")
+local TrayRules = require("./TrayRules")
 
 local TARGET = TrayRules.TARGET
 
 -- Instances, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only real problems
 type Inst = any
+
+-- the modules found by name in m.shared and m.npcs, typed from their fixed places (a type only, never run)
+type TableDetail = typeof(require(game.ReplicatedStorage.DalbitFood.TableDetail))
+type Spots = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type FoodModelKit = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModelKit))
+type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
 export type Deps = { TableDetail: any, Spots: any, FoodModelKit: any?, JobKinds: any? }
 
@@ -108,11 +110,11 @@ function FoodTrayModule.new(m: any, lay: any, deps: Deps?): FoodTray
 	if deps ~= nil then
 		d = deps
 	else
-		local service = if m.npcs ~= nil then require(m.npcs:WaitForChild(NAME.Service)) :: any else nil
+		local service = if m.npcs ~= nil then require(m.npcs:WaitForChild(NAME.Service)) :: Service else nil
 		d = {
-			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: any,
-			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: any,
-			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: any,
+			TableDetail = require(m.shared:WaitForChild(NAME.TableDetail)) :: TableDetail,
+			Spots = require(m.shared:WaitForChild(NAME.Spots)) :: Spots,
+			FoodModelKit = require(m.shared:WaitForChild(NAME.FoodModelKit)) :: FoodModelKit,
 			JobKinds = if service ~= nil then service.KIND else nil,
 		}
 	end

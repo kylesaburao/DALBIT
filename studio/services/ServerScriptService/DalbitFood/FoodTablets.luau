@@ -34,25 +34,13 @@
 -- Values: Kit.Food.Table (PromptName, ActionText, ObjectText, HoldDuration, Distance, Reach, SeatPromptTag,
 -- TabletInset, ClassAttribute), Kit.Food.Menu (DefaultPlace, PlaceAttribute), Kit.Grills (Key, Tag, TabletAt),
 -- Kit.Detail.GRATE_DROP, Kit.Food.Open.ClearAfter, Kit.Food.Detail.Attr.Held.
--- this module's folder (nil offline, where the requires are relative paths)
-local thisScript = script
-local here = if thisScript then thisScript.Parent else nil
-local FoodNames = (require(if here ~= nil then here.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
-local FoodState = (require(if here ~= nil then here.FoodState else "./FoodState") :: any) :: typeof(require(
-	"./FoodState"
-))
-local TableWatch = (require(if here ~= nil then here.TableWatch else "./TableWatch") :: any) :: typeof(require(
-	"./TableWatch"
-))
-local SettingSpots = (require(if here ~= nil then here.SettingSpots else "./SettingSpots") :: any) :: typeof(require(
-	"./SettingSpots"
-))
+local FoodNames = require("./FoodNames")
+local FoodState = require("./FoodState")
+local TableWatch = require("./TableWatch")
+local SettingSpots = require("./SettingSpots")
 
--- the shared state's types (FoodState's; a module's exported types reach only a plain require, which the place's
--- sibling require is not)
-type State = typeof(FoodState.new())
+-- the shared state's types (FoodState's)
+type State = FoodState.State
 type Clear = typeof(TableWatch.newClear())
 
 local RIG, PREFIX, MODULE = FoodNames.RIG, FoodNames.PREFIX, FoodNames.MODULE
@@ -60,6 +48,9 @@ local RIG, PREFIX, MODULE = FoodNames.RIG, FoodNames.PREFIX, FoodNames.MODULE
 -- the modules found here that FoodNames does not name: the tablet's screen names (ReplicatedStorage.DalbitFood) and the
 -- NPC runtime's job kinds (ServerScriptService.DalbitNpcs)
 local NAMES = table.freeze({ TabletScreen = "TabletScreen", Service = "Service" })
+-- their types, from their fixed places (a type only, never run)
+type TabletScreen = typeof(require(game.ReplicatedStorage.DalbitFood.TabletScreen))
+type Service = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
 
 -- Instances and CFrames, typed as any so the offline luau-analyze, which has no Roblox type definitions, reports only
 -- real problems
@@ -82,7 +73,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 		m.Kit, m.Tables, m.Setting, m.FoodRules, m.FoodModels, m.MenuServer
 	local FoodBus, Kitchen, TableItems = m.FoodBus, m.Kitchen, m.TableItems
 	local T, N, A = Kit.Food.Table, Kit.Grills, Kit.Food.Detail.Attr
-	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: any
+	local TabletScreen = require(m.shared:WaitForChild(NAMES.TabletScreen)) :: TabletScreen
 	local SCREEN, SCREEN_ATTR = TabletScreen.SCREEN, TabletScreen.ATTR
 	local DataModel = game
 	local Players, ServerScriptService = DataModel:GetService("Players"), DataModel:GetService("ServerScriptService")
@@ -262,10 +253,9 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 				placeTablets[key] = { anchor = anchor, place = place, tablet = tablet, class = class }
 				syncExtent(key, class, had ~= nil and had.class == Tables.CLASS.Open)
 				if tablet then
-					local ok, err = pcall(buildTablet, key, anchor.WorldCFrame, place)
-					if not ok then
+					xpcall(buildTablet, function(err: any)
 						report("the tablet at " .. key .. ": " .. tostring(err))
-					end
+					end, key, anchor.WorldCFrame, place)
 				end
 			end
 		end
@@ -337,7 +327,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	local function clearKind(): string?
 		local npcs = ServerScriptService:FindFirstChild(MODULE.Npcs)
 		local module = if npcs ~= nil then npcs:FindFirstChild(NAMES.Service) else nil
-		local Service = if module ~= nil then require(module) :: any else nil
+		local Service = if module ~= nil then require(module) :: Service else nil
 		local kinds = if Service ~= nil then Service.KIND else nil
 		return if kinds ~= nil then kinds.ClearOpenTable else nil
 	end
@@ -377,7 +367,7 @@ function FoodTabletsModule.new(m: any, world: any, st: State): FoodTablets
 	end
 
 	local function post(kind: string, key: string, rec: Clear, now: number)
-		local id = (FoodBus.postJob :: any)(kind, key, nil, nil)
+		local id = FoodBus.postJob(kind, key, nil, nil)
 		if id == nil then
 			TableWatch.retry(rec, now)
 			warnOnce(

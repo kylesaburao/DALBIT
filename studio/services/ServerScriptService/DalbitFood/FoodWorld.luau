@@ -22,9 +22,7 @@
 --   World.clearRoots()           empties Grills, Tables and Tablets (a new Building)
 -- Values: Kit.Food.Eat (WorkspaceFolder, GrillsFolder, TablesFolder, RemoteGrill, ServerFolder), Kit.Food.Table
 -- (TabletsFolder, SettingsFolder, MealEvent, GiftEvent), Kit.Food.Menu.RemotesName, Kit.Y0.
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
+local FoodNames = require("./FoodNames")
 
 local RIG = FoodNames.RIG
 

@@ -17,10 +17,10 @@
 -- studio/services/ServerScriptService/DalbitFood/TableWatch.luau in the project folder.
 local TableWatch = {}
 
-export type Screens = { Menu: string, OnItsWay: string, ThankYou: string }
+export type Screens<S = string> = { Menu: S, OnItsWay: S, ThankYou: S }
 export type Clear = { since: number?, posted: boolean }
 
-function TableWatch.screenFor(coming: boolean, checked: boolean, SCREEN: Screens): string
+function TableWatch.screenFor<S>(coming: boolean, checked: boolean, SCREEN: Screens<S>): S
 	if checked then
 		return SCREEN.ThankYou
 	elseif coming then
