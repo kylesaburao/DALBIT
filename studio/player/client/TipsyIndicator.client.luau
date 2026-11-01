@@ -20,7 +20,7 @@
 -- ring is sampled each frame only while the indicator shows. As a dot lights or goes out the glass and ring brighten to
 -- full (Primary) over Indicator.BrightenEase, hold Indicator.Brighten and settle back, off under REDUCE MOTION (the
 -- player attribute Kit.Food.Tipsy.ReduceMotion). Not interactive: nothing in it takes input, and it has no label.
--- Hidden in photo mode like every HUD: photo mode turns its ScreenGui off with the rest (PhotoRules.hold), so this script
+-- Hidden in photo mode like every HUD: photo mode turns its ScreenGui off with the rest (PhotoHold), so this script
 -- never sets the gui's Enabled; it pauses its frame step while Kit.PhotoMode.Attribute is set on the LocalPlayer.
 -- Data: ReplicatedStorage.DalbitPlayer.TipsyClient (the tipsy area's): level() and changed() for the dots, amount()
 -- (the meter, 0 sober to 1 at SPINNING) for the ring and activeChanged() for its showing.
