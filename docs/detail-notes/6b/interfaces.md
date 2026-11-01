@@ -112,7 +112,7 @@ Tests in a tests/ subfolder (ignored by Rojo), run with luau (/opt/homebrew/bin/
   its share of its order's basket (FoodRules.basketOf), and a delivered ticket frees its items. `player` is the
   player's own open items at that table key; `table` is the sum over every player whose meal is at that key (the
   player included); `seated` is the key's occupied seats now (a grill's or a TabletPlace's, Tables.seatsOf).
-  Food.server's openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
+  FoodMeals.openAt counts them; hooks.openOf counts them at the order, so the last order is in them. Gifts are
   neither counted (a gift ticket's owner is "Gift:...", not a Player) nor held to the caps; NPC parties are not
   counted. Caps: Kit.Food.Menu.MaxOpenPerPlayer (24) for `player`, MaxOpenPerDiner (24) times `seated` for `table`
   (144 at a full 6-top). MenuData.full(n, open, V): PlayerFull when open.player + n passes the player's cap, else
@@ -482,3 +482,291 @@ Jeongja_1 (SKY GARDEN), each with a tablet. The bar lane, bill, toast and detail
 - Kit.TabletPlaces (builder4's copy of these names) is the duplicate to drop at the merge: its KeyAttribute is
   TabletPlaceKeyAttribute here, its Seats TabletPlaceSeats, and its SeatList the Folder's name, which the runtime does
   not read.
+
+## 6b3 (brief 31; b2 owns this section, b1 drafts C5 and the keyed-parts list)
+
+The spec is brief 22 items 42 to 46. Names below are the constants a module exports (written `Module.TABLE.Name`)
+or Kit's by key; no call site writes the string. Stubs: `ReplicatedStorage.DalbitFood.Hand` (the protocol's names
+and types, C1 to C4) and `ReplicatedStorage.DalbitFood.Spots` (the pure spot rules, C1), both `--!strict`.
+Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the rest.
+
+### C1 Spots
+- A spot is where a held thing can go. Spots are data the server publishes and every client reads: one
+  Configuration per spot under `Workspace.DalbitFood/<Kit.Food.Hand.SpotsFolder>/<key>/<spotId>` (TableItems owns the
+  folder: `TableItems.spot(key, spotId, attrs)`, `TableItems.unspot(key, spotId?)`), written when a table's setting is
+  laid and gone as it clears (SettingSpots, called from Setting) and for Open surfaces and ledges from their anchors
+  (C8). The `Spots/<key>` folder carries the table top's extent, `Pivot` (its centre, Y up) and `Size` (its width and
+  depth), and `Class`, the table's `Tables.classOf` (`TableItems.spotsExtent(key, pivot, size, class)`).
+  - A grill table's extent is written as Setting lays it (`SettingSpots.table`): Pivot at the grill's centre on the
+    top, Size the square its seats reach across.
+  - An Open table is never laid by Setting (it has no plane), so the food server writes its extent alone
+    (`SettingSpots.open`, from FoodTablets as the place is registered or changes):
+    - Pivot at the centre of `Tables.boxOf(key)`, turned as the surface, at the top face of the anchor's parent Part
+      (else the anchor's height);
+    - Size the surface's width and depth (0 by 0 for an anchor with no Part);
+    - Class Open.
+    The folder goes when the place goes or stops being Open. Readers with no Seat to stand at (the NPC routine's
+    job at an Open table) read the folder's Pivot, Size and Class.
+- Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest` and `Lettuce` (the tool
+  rest and the basket, the centre's), and per place `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's
+  plate entry id; each names its Seat; the place glass stands on its Drink spot). Still to write, by their owners'
+  callers through `TableItems.spot`: `Bowl` (with the rice and stew entries, the tray's FoodLay), `Scrap`, `Bottle`
+  (6b3-F's scrap dish and water bottle, once laid), `Stand` and `Ledge` (B4's and F's anchors).
+- An entry carries its hand kind as `Hand.ENTRY.Item` (a `Hand.ITEM` value) where FoodKind doesn't say it (a laid
+  morsel, side or leaf); the client reads it before FoodKind.
+- A wrap's contents (`FoodActRules.wrapContents`) are every wrappable entry (`FoodActRules.WRAPPABLE`: a Piece, a
+  Side, a Morsel) standing on the same Plate spot as the leaf (its `Spots.ATTR.Spot`), not held or hidden, the leaf
+  aside, in id order. No entry records "on the leaf"; the spot is the link.
+  The client glows them; the server checks a place against them. Nothing in Build carries a spot except the
+  anchors C8 names.
+- Attributes (`Spots.ATTR`): `SpotKind` (one of `Spots.KIND`), `Pivot` (CFrame: the spot's centre, Y up), `Size`
+  (Vector3: the area a landing may use; a point spot is its item's footprint), `Capacity` (whole number), `Seat`
+  (ObjectValue child, a diner's spot only), `Class` (Assigned or Open, the table's, C8).
+- Kinds and what each accepts (`Spots.ACCEPTS[kind]`, a set of `Hand.ITEM` kinds; capacities in
+  `Kit.Food.Spot.Capacity[kind]`):
+  - `Plate` (a diner's plate; also "another diner's plate"): Piece, Side, Wrap, Morsel (a banchan piece, a spoonful
+    stays on the spoon), Leaf. Capacity 6.
+  - `Grill` (one per grill, the grill's plane as its Size): Strip (raw), Piece, Side. Capacity is the grill record's
+    slots (C4: a strip takes 4, a piece or side 1); the client counts each slab once per `Grill.ATTR.Slots`; the
+    landing point is the hand's, clamped into Size.
+  - `Drink` (one per place, plus 2 guest spots per table): Glass, Bottle, Cup. Capacity 1.
+  - `Bowl` (the rice bowl's and the stew burner's, by the dish they were laid with): the dish it came from
+    (Rice, Stew), Capacity 1. Bottles and the water bottle return to `Drink` spots or their own `Bottle` spot.
+  - `Bottle` (the table's bottle row and the steel water bottle's): Bottle, Water. Capacity per table size.
+  - `Dip` (the dipping dishes): no landing; a held Piece or Wrap touched to it is a dip act (C2).
+  - `Lettuce` (the basket): Leaf returns here.
+  - `Scrap` (one per table): Piece (burnt or not), Stem, Side. Capacity 12; full posts EmptyScrap (C6).
+  - `Rest` (the tool rest at each place): the utensils (C3); the hand swaps here, a player never places onto it.
+  - `Stand` (an Open table's top, its whole top as Size): Glass, Bottle, Cup, Dish (a carried plate or dish).
+  - `Ledge` (a bare ledge or rail, C8): Glass, Bottle, Cup, Dish. Set-down only.
+- Not spots, but targets the same acts take: a diner's head (`eat` on yourself, `feed` on another, C2), another
+  diner's held glass and a glass entry (`pourBegin`), a grill strip (`cut`).
+- Occupancy is counted, not stored: an entry standing on a spot carries `Spots.ATTR.Spot = spotId`; a spot is full
+  when `Spots.count(entries, spotId) >= Capacity`. Full spots stop glowing.
+- Occupancy counts only entries not `Held` (a lifted glass frees its Drink spot), on the server and the client alike.
+- Server lookups for the NPC routine (TableItems, so nobody walks the folders): `TableItems.spotsOf(key) ->
+  { [spotId]: SpotInfo }` (a `Spots.Spot` in world studs, centre the Pivot's X and Z, plus `pivot`, `size3`, `class`
+  and `seat`) and `TableItems.seatSpot(seat, kind) -> spotId?, key?` (a diner's Plate, Drink and Rest).
+- `Spots.CLASS` (Assigned, Open) is the Class attribute's values on spots and folders; `Tables.CLASS` re-exports it.
+- Pure (`Spots`, on plan-frame records): `Spots.accepts(kind, itemKind) -> boolean`, `Spots.count(entries, spotId)`,
+  `Spots.room(spot, entries) -> number`, `Spots.landing(spot, at: Point?) -> Point` (a point spot lands at its centre,
+  an area spot at `at` clamped into its size; the caller converts to and from the world), and
+  `Spots.nearest(spots, at, itemKind, entries) -> Spot?` (the ghost's spot: the accepting spot with room whose landing
+  is nearest, ties to the lower id). The server lands a world point with the same rule in the spot's Pivot frame
+  (EatHandWorld.landing).
+
+### C2 Hand acts and replication
+- The remotes are named in `Hand.REMOTE`, their classes in `Hand.REMOTE_CLASS`; `HandServer` (server) makes them and
+  owns their checks. One reliable RemoteEvent `Remotes.Hand` (client -> server) replaces `Act`'s arguments (Act stays
+  for NPC-free legacy callers until B removes it): `(seq: number, act: Hand.ACT, ...)`. One RemoteEvent
+  `Remotes.HandResult` (server -> that client): `(seq, ok: boolean, reason: Hand.REASON?)`, for every act, a missed
+  grab included. seq is the client's own counter. The dispatch is `Eat.HAND`: each act's Eat api call and its
+  arguments' shapes (`EatNames.ARG`), which HandServer type- and range-checks before the call.
+  - `Pick, key, id, pieceId?`: id a TableItems entry's name (a dish, glass, bottle, leaf, the tool rest for the
+    scissors) or, for the grill, the slab's name with pieceId (the piece's id as a string). The server picks the
+    utensil (C3, `HandRules.lift` and `grillLift`) and, from a shared dish, takes one Morsel, Spoonful, Strip or Side
+    (the dish stays); a rice bowl, drinks, a taken piece and a leaf on a plate lift whole. A grill piece leaves the
+    grill as a frozen Piece entry in the hand (HeldFrom its grill ref); placing it back on the grill turns it over
+    (item 43's flip), Return lays it back unturned. A target someone else holds snaps to the nearest free one like it
+    within `Kit.Food.Hand.SnapRadius`, else `Missed`.
+  - `Place, key, spotId, at?: Vector3`: at (a world point) only for area spots (Grill, Stand, Ledge); the server clamps
+    it into the spot.
+  - `Return`: back to where it came from (C3's HeldFrom); right-click.
+  - `Eat`: the held food or drink, to your own mouth. `Feed, diner: Model`: to another diner within the table.
+  - `PourBegin, key, glassId` and `PourEnd`: the held bottle into a glass (a glass entry, or a diner's held glass:
+    glassId is then that diner's character name and `Hand.TARGET.Held`); the fill runs on the server between them.
+  - `Cut, key, pieceId, at: number`: scissors held; at is 0..1 along the strip (C4), measured along the slab's longer
+    side.
+  - `Dip, key, dishId`: the held Piece or Wrap gets Dipped.
+  - `Swig`: from the held soju bottle (one shot).
+  - `Toast`: as today, raising what you hold.
+  - `Wrap, key, leafEntryId`: click a leaf on your plate holding nothing; the leaf and what lies on it fold into a
+    held Wrap.
+- Checks on every act (server; the pure rules `HandRules`, ReplicatedStorage): alive; the act's rate
+  (`Kit.Food.Hand.Gaps[act]`, per player, HandServer); access for the table acts (`HandRules.TABLE_ACTS`: Pick,
+  Place, Cut, Dip, Wrap, PourBegin, Feed; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
+  at an Open table `Tables.inReach`; then `HandRules.check`: one thing in hand (Pick, Wrap and Cut need an empty hand,
+  Cut the scissors), the target exists (`Gone`) and isn't held (`Missed`), the spot accepts the item and has room
+  (`Spot`). A drink is held anywhere, so `Eat`, `Swig` and `Toast` with a drink need no table.
+- Reasons (`Hand.REASON`): `Missed` (someone took it first: the chopsticks snap on air, a click), `Spot` (not a valid
+  spot or full: the soft tick), `Reach`, `Member`, `Rate`, `Busy` (hand full), `Gone`. Only `Missed` and `Spot` make a
+  sound; none shows text.
+- Replication: the client sends its smoothed hand target over the unreliable `Remotes.HandAim` (client -> server)
+  at `Kit.Food.Hand.SendRate` per second, `(target: Vector3, lean: number)`, only while the hand is on and the
+  target has moved. The server drops a target farther than `Kit.Food.Hand.ArmReach` from the root, or sooner than
+  1/SendRate after the last, and rebroadcasts `(character, target, lean, serverTime)` on `HandAim` to clients within
+  `Kit.Food.Hand.ShowRadius`; they interpolate by serverTime with a `Kit.Food.Hand.Delay` buffer. Never per frame.
+  Hand on or off: the character attributes `Hand.ATTR.HandOn` and `Hand.ATTR.HandKey` (the table it is on), set by
+  HandServer every `Kit.Food.Hand.PresenceTick` from the seat (a table with spots) or standing reach of an Open table;
+  the client stops sending when HandOn is false and reads HandKey for its table.
+- `Remotes.Tablet (key)` (client -> server): a string key, `Gaps.Tablet` apart per player, handed to the functions
+  registered with `Eat.onTablet(fn)` (B4's FoodTablets).
+- Keyed parts (b1, 6b3-G; the list per animation: `6b3-g-keyed-parts.md`): while HandOn, the IK arm owns the hand
+  side's UpperArm, LowerArm and Hand.
+  - HiccupHop, ChaserRelief and TipsySway key no arm, so they play with the hand active.
+  - ToastRaise and Swig (ToastRaiseL and SwigL for LEFT-HANDED) key the hand-side arm. The hand client pauses the IK
+    for their length (the character attribute `Hand.ATTR.HandPause`, a server time it pauses until, set by Eat when
+    it plays them).
+  - Every food-set move, FeedTablemate, SpoonStew and the 6a set (CarryTray aside) key both arms: NPC-only, or with
+    HandOn false.
+  - Today's player gestures in Kit.Food.Eat.Anims (TongsPlace, TongsFlip, Eat, Drink, PourTwoHanded, Toast) key the
+    hand-side arm. Eat v2 doesn't play them on a player while HandOn; the IK hand is the motion.
+  - CarryTray keys the left arm, and GlassHold the right. Neither plays on a player's hand side while HandOn.
+    WobblyWalk keys the whole body and plays only while walking, when the hand is off.
+
+### C3 Held state (one model: the pour, 6c2's bartender and a drink on the dance floor)
+- Eat (its hold module) is the one writer. Character attributes (`Hand.ATTR`): `HeldItem` and `HeldKind` (as today;
+  kinds `Hand.ITEM`: Strip, Piece, Side, Morsel, Spoonful, Wrap, Leaf, Rice, Glass, Cup, Bottle, Water, Dish, Card),
+  `Utensil` (`Hand.UTENSIL`: Chopsticks, Tongs, Spoon, Scissors, None; the resting default is Chopsticks), `HeldFrom`
+  (`Hand.ref(key, id)`, the return target, or the spot it was lifted from), `HeldFill` (0..1, a held glass or bottle),
+  `HeldBitesLeft` (`Hand.ATTR.BitesLeft`: the bites a held food has left, `Kit.Food.Eat.Bites` by its kind at the pick,
+  one less per bite; unset for a drink and once the hand is empty), `Dipped` (boolean), `Wrap` (the wrapped item keys joined by `Hand.SEP`), `Pouring` (the target glass's ref while a pour
+  runs, else unset), `SipAt` (as today). The welded Model `Held` shows it.
+- Bites: every food is several bites (brief 31, the user: "I want all food to support multi bite"; no single-bite path).
+  Each bite is one Act bite (the Hand remote's Eat or Feed, or the Act remote's bite): one `SipAt` on the eater (so one
+  MealComplete bite), `HeldBitesLeft` one lower, and the `Held` model trimmed to left / total of its full size (a rice
+  bowl shows its Level instead). The last bite empties the hand: a piece, a side or leaf held whole, and a wrap with all
+  it holds, are eaten; a morsel's portion leaves its shared dish on its first bite (or as it is laid on a plate
+  unbitten). Feeding another diner is the same bite, its SipAt on the diner fed.
+- Half-eaten: food put back with bites left (Place, Return, drop, standing) keeps them on the entry it lands as, the
+  TableItems attribute `EntryBitesLeft` (`Hand.ATTR.EntryBitesLeft`; unset when whole): a laid morsel, side or leaf, or
+  the item's own entry when it was held whole. The next pick resumes from it and trims `Held` to match. A morsel off a
+  dish returned to the dish keeps nothing. A morsel laid on a plate (FoodKind Morsel) is lifted again whole on the
+  chopsticks (`HandRules.lift`'s carried). A Place clears `Dipped` and `Wrap`, as a drop and a Return do.
+- The utensil follows the item (`Hand.UTENSIL_FOR[itemKind]`): Strip -> Tongs, Piece, Side, Morsel, Rice, Wrap ->
+  Chopsticks, Spoonful (stew, bingsu, soups, rice dishes) -> Spoon, drinks -> None (the glass itself). Picking up the
+  scissors from the rest makes Utensil Scissors with nothing held; a swap happens at the rest with no extra act.
+- Standing: food goes back to HeldFrom (Return); a drink stays held anywhere, so ECLIPSE's dance reads `HeldKind` in
+  {Glass, Cup, Bottle}. 6c2's player bartender hands a drink through `Eat.give(model, recipe, attrs)` (B adds it),
+  never by writing the attributes.
+
+### C4 Grill v2 piece record (6b3-C; the full contract is `6b3-c4-grill.md` beside this file)
+- `Grill` is the facade over GrillPiece, GrillCuts, GrillFlare, GrillGrate and GrillChef, with Stew beside it, all pure
+  and taking cfg (Kit.Food.Grill, Kit.Food.Stew).
+- Strips: an order lays 2 strips, each taking 4 grate slots, and its cuts share them. `Grill.cut(grill, id, at, now,
+  actor?)` cuts at `at`, a 0..1 fraction along the piece. A piece is pickable at most 0.4 of a strip long
+  (`Grill.pickable`).
+- Actors: place, flip and adopt take an optional actor (a UserId or NPC key); `chefTally(pieces, now, cfg)` gives
+  `{ [actor] = { grilled, burnt } }`, and sides don't count.
+- Flare-ups and grate: `Grill.step(grill, now, rng)` returns events FlareStart, FlareOut and SwapGrate. Also
+  `douse(grill, now)`, `needsSwap` and `swapGrate(grill, now)`.
+- Look: `Grill.look(piece, now, cfg)` gives the top, edge, wisp and sizzle. `encodeGrill` and `decodeGrill` replicate
+  the grill's state.
+- Stew: `Stew.new`, `spoon`, `water`, `state` (Simmering, Off, Empty, Scorched), and `step`, which returns ClearPot
+  once.
+
+### C5 Tipsy (b1's, 6b3-D; draft `6b3-c5-tipsy.md` on 31-b1-tipsy a8fd702d)
+- The pure machine is `ReplicatedStorage.DalbitPlayer.Tipsy` (studio/player/client/Tipsy.luau; its header is the full
+  contract), with values in `Kit.Food.Tipsy`.
+- The drink source (B): Eat fires `ServerStorage.DalbitFood.Drink` (BindableEvent) on every alcoholic sip or swig:
+  `(model, { kind, shots, at, drink? })`. `shots` is weighed by the sender with `Tipsy.shotsFor(Kit.Food.Tipsy, item,
+  servings)` and split over the glass's sips (Tipsy trusts it as sent). A sip's servings are measured first
+  (`PourRules.measure`): straight soju counts by volume (the user, brief 31 6b3-D), so a straight glass of an item in
+  `Kit.Food.Pour.Volume.ByVolume` is the glass's `Kit.Food.Pour.GlassShots` over the shot glass's
+  (`Kit.Food.Pour.Volume.ShotGlass`) servings: a shot glass of soju is 1 shot, a beer glass of it the beer glass's GlassShots. Beer and somaek count
+  a full glass as one serving, and so does a mixed glass: one that took any other drink on top of its own
+  (`PourRules.isStraight`) until it empties. Soju and beer make somaek whichever went in first (`PourRules.mix`). `at` is server time. `drink` is the id the
+  sips of one fill share: `Hand.ref(key, id)` plus the glass's pour count, so the quick factor is decided at a drink's
+  first sip and kept for its others, and the level climbs sip by sip. A swig sends no id; it is a whole drink of its
+  own. Non-alcoholic drinks and water never fire it.
+- The chaser (water within `Kit.Food.Eat.ChaserWindow` s of a shot) fires `ServerStorage.DalbitFood.Chaser (model)`:
+  the relief animation only, with no change to the level or the decay.
+- The tracker (b1's, server) is the one writer of `TipsyLevel` (`Kit.Food.Tipsy.LevelAttribute`, 0 to 4) on any
+  character or NPC model. Levels are cumulative, at 3, 5, 7 and 8 shots. A drink within 30 s of the last counts 1.5.
+  Each 180 s without a drink drops a level.
+- Readers: `Tipsy.effects(rules, level, reduceMotion)`; REDUCE MOTION turns off the sway, blur and swirl only. NPC
+  drinks fire the same `Drink` event (`Tipsy.event(...)`).
+
+### C6 Job kinds (b1's Service; posted by the food server)
+- New kinds, `Service.KIND.*` with `Kit.Npc.JobRoles`, `ActTime` and `Priority` entries (b1): `WipeSpill`,
+  `SwapGrate`, `ReplaceWater`, `EmptyScrap`, `ClearPot`, `ClearOpenTable`. Item 42's tray is the existing `Carry`,
+  made visible, with a payload kind (`Order`, `Refill`): no item reaches a table except carried. SwapGrate and
+  ReplaceWater are each one self-contained job whose taker carries the clean grate or the full bottle itself (b1).
+- Post: `FoodBus.postJob(kind, key, spotId?, opts?) -> id?` (nil: nobody covers that area; the food side warns); one
+  open job per (kind, key, spotId), and a repost replaces it. End: `FoodBus.JobDone` fires `{ kind, key, spot, id }`
+  when the taker finishes; the food side then acts (below). Each kind's trigger, place and end:
+  - WipeSpill: a spill entry laid (B); at the spill's spot; the entry removed.
+  - SwapGrate: `Grill.needsSwap` turns true (C4); at the grill; the taker fetches a clean grate at the pickup (held
+    visibly), swaps it and walks back with the dirty one. JobDone fires after the swap; the food side calls
+    `Grill.swapGrate` and the grate look cleans. Wiring (Food.server): `FoodGrill.onSwapGrate` hands the due key to
+    `FoodWire.grateSwap`'s `due` (once per dirty grate), which posts at the table's `Spots.KIND.Grill` spot and keeps
+    the last id per grill until its JobDone; its `done` (on `FoodBus.JobDone`) swaps only a SwapGrate whose key and
+    id it posted (`FoodGrill.swapGrate(key)`: Grill.swapGrate at server time, the grill Part re-encoded) and warns
+    once for one it did not post. A post that returns nil warns once and leaves the grate dirty.
+  - ReplaceWater: the water bottle's Fill reaches 0; at its Bottle spot; the taker brings a full bottle (held
+    visibly), sets it on the spot and takes the empty back. JobDone fires once it's set down; the food side resets Fill.
+  - EmptyScrap: the scrap dish full, or at a visit with any scrap; at the Scrap spot; its entries removed.
+  - ClearPot: `Stew.state` is Scorched; at the Bowl spot; the pot entry removed (reorderable).
+  - ClearOpenTable: an Open table with food and nobody within reach for `Kit.Food.Open.ClearAfter` s; the whole
+    table (spotId nil); every entry there removed.
+- Empties (finished dishes and glasses) go back to their spots and are taken by the next visit's Carry or Bill, as
+  item 43 has it; they need no kind.
+- The visible tray (item 42; agreed b1 and b2, 2026-10-31). The food side fills, Life calls:
+  - `FoodBus.trayFor(ticket) -> { Model }`: one or two trays for the ticket record (items, key, seat, place). The
+    food side decides the split. Each tray is one hand-held board the size of the CarryTray prop, with PrimaryPart
+    `Board` (Life welds it at the hand), and carries the order's actual FoodModels pieces, each tagged with the
+    TableItems spot (C1) it goes to.
+  - `FoodBus.setDown(ticket, tray) -> boolean`: at TraySetDown, once per tray. The food side moves each piece from the
+    tray to its spot and does the delivery bookkeeping. It returns false, and warns, when the table is gone; Life
+    then keeps that tray and walks back with it.
+  - After the last setDown that returned true, Life fires `Delivered` with `carried = true`, and the food side lays
+    nothing more for that ticket. If none returned true, Life fires nothing. Gifts and anything not carried still lay
+    on `Delivered` as before.
+  - Refills go through the same pair, keyed by their ticket.
+  - SwapGrate and ReplaceWater have no ticket: `FoodBus.trayForJob(kind, key, spotId?) -> { Model }` (b1 and b2,
+    2026-10-31) gives one tray as `trayFor`'s (PrimaryPart `Board`, welded, unanchored, massless) carrying the job's
+    load at the board's centre, tagged with the spot kind it lands on: SwapGrate the clean grate (built from
+    `Kit.Npc.JobProps.SwapGrate.Fresh`, as the server holds it) for `Grill`, ReplaceWater the full steel water bottle
+    (its recipe's full model, filled) for `Bottle`. Any other kind gets `{}` and a warning. The pure part is
+    `TrayRules.jobLoad`.
+  - `FoodBus.setDown(job, tray)` takes the job record for such a tray: JobDone's `{ kind, key, spot, id }`, or
+    Service's job (it carries only its kind, so the tray's own key is used; `TrayRules.jobMatches`). The load leaves
+    the tray and nothing on the table changes at the set-down: the job's end is JobDone's (SwapGrate's
+    `Grill.swapGrate`; ReplaceWater's Fill reset is `EatDrinks.jobDone` on the table's existing bottle entry). It
+    returns false, and warns, when the record is another job's or the table is gone.
+
+### C7 MOON hooks (6c1's profile; the Profile edit needs its owner, see below)
+- CHEF: `MealComplete`'s payload gains `chef = { grilled = n, burnt = n }` for that player's meal: the grill
+  (FoodGrill, through `grill.setChef`) calls `FoodMeals.noteChef(actor, grilled, burnt)` once per piece as its outcome
+  settles (a Done piece taken off counts grilled, a Burn counts burnt; the actor a piece's last placer or flipper, C4).
+  The profile grants `Kit.Profile.Earn.Chef` (10) once per meal when `checked` and grilled >=
+  `Kit.Profile.Chef.MinPieces` (3) and burnt == 0.
+- SPILL: FoodMeals fires `ServerStorage.DalbitFood.Spill (player, mealId, count)` from `noteSpill(player)` on each
+  spill in a meal. Eat's pour calls its `noteSpill(char)` hook on a spill; the food server wires it
+  (`Eat.drinkHooks`, FoodWire) to `FoodMeals.noteSpill` for a player's character, and an NPC's spill is skipped.
+  The profile debits `Kit.Profile.Spend.Spill` (5) once per meal at count == `Kit.Profile.Spill.Free + 1` (the 3rd),
+  never below 0: a ledger entry like a Buy, with the toast `-5 MOON SPILL`. ProfileRules has no debit today; it needs
+  a `spill` rule beside `meal` and `toast`.
+
+### C8 Table classes, access and devices
+- `Tables.classOf(key) -> Tables.CLASS.Assigned | Tables.CLASS.Open`: grill keys and the bar lounge's horseshoe booths
+  are Assigned; every TabletPlace key whose anchor says `Class = Open`, and every standing or side surface (below),
+  is Open. The table folders `Tables/<key>`, `Settings/<key>` and `Spots/<key>` carry `Class`.
+- `Tables.isMember(player, key) -> boolean`: Assigned: `Setting.assigned(player, key)` (a held place, or the party's
+  lead) or seated at one of its seats. Open: true. HostDesk's `assign` and `freeTables` stay as agreed; they read
+  membership through this.
+- `Tables.boxOf(key) -> Box?`: the surface's flat footprint `{ cx, cz, ax, az, hx, hz }` (centre, the X axis's flat
+  direction, half extents): a grill's Part; a tablet place's anchor's parent Part, else the anchor as a point.
+- `Tables.near(character, key) -> boolean`: Assigned: seated at key. Open: the root within `Kit.Food.Open.Reach` (4)
+  studs of `boxOf`'s edge, moving or not (who keeps an Open table from clearing).
+- `Tables.inReach(character, key) -> boolean`: `near`, and at an Open table standing still (speed under
+  `Kit.Food.Open.StillSpeed`); the hand's HandOn follows it.
+- `Tables.mayOrder(player, key) -> boolean`: Assigned: `isMember`. Open: `near` (an order is a press on the MENU, not
+  the hand's). MenuServer's `mayOrderAt` hook is `Tables.mayOrder` (FoodHooks).
+- The ordering device is the tablet at every table (C1's Stand or the grill's), clicked or tapped. No prompts: the
+  TABLET prompt and the seat MENU prompts go (F). Its Model `Tablet_<key>` carries `GrillKey`, `Place`, `Class`,
+  `TableNumber` (the table's number, or none), and `Screen` (`Tables.SCREEN`: Menu, OnItsWay, ThankYou), written by
+  the food server from the table's orders; the client draws TABLE n over MENU, ON ITS WAY, THANK YOU in
+  Kit.Display spacing. The client glows its screen only for a player `isMember` (Assigned) or `inReach` (Open);
+  a click is the remote `OpenMenu`'s request: `Remotes.Tablet (key)` (client -> server), checked like a Pick, and at a
+  free Assigned table it first takes the player a place (as sitting does).
+- Anchors (F builds them at its turn): every Open surface gets a TabletPlace Attachment with `Class = Open` and the
+  device on a brass stand (`FoodModels.tabletStand`); a surface with no seats has no Seats child. Each bare ledge or
+  rail gets an Attachment `SetDown`, tagged `DalbitSetDown`, with `Size` (Vector3) for its Ledge spot and no device.
+  Coverage per item 44's list: grill tables (their TabletAt), the 7 horseshoe booths (Assigned), the 3 bar counters
+  (one per 2 stools), the window ledges with stools, all of UMBRA and ECLIPSE's tables, the cabanas, the lawn game
+  table, the tea soban, the hall's 4 standing tables, the waiting lounge, the main lounge, the nook, HWA's side and low
+  tables, the loungers, the cart and the pavilion.
+- Open table menu: everything except GRILL and SETS; limits YOU 24, TABLE 24 (`Kit.Food.Open.Menu`).
+- Item 46 (B): the limits count what the table holds: an item counts from its order until it's eaten, emptied or
+  cleared. Delivery doesn't free it. An emptied plate or glass frees it before a server takes it.

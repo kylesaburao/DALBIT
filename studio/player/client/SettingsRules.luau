@@ -22,6 +22,8 @@
 --   SettingsRules.saveFailed(s)                   -- a save failed: unsaved again, for the next
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
 -- studio/player/client/SettingsRules.luau in the project folder.
+local SettingsNames = require("./SettingsNames")
+
 local SettingsRules = {}
 
 -- a setting's kind: the type of its value (KIND.Slider a volume, KIND.Toggle a switch)
@@ -37,6 +39,7 @@ export type Rules = {
 	min: number, -- a volume's range and step
 	max: number,
 	step: number,
+	labels: { [string]: string }, -- a setting's own label where its name's words are not its words (LEFT-HANDED)
 }
 
 -- the HUD sizes scale and panel read by name (Kit.Settings.Client's spacing system)
@@ -61,10 +64,11 @@ export type Scheduler = {
 export type Bar = { x: number, y: number, length: number, width: number, rotation: number }
 export type Gear = { ring: number, bars: { Bar } }
 
--- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, Default_<name>, Min, Max,
--- Step).
+-- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, Default_<name>,
+-- Label_<name> where a setting has one, Min, Max, Step).
 function SettingsRules.fromConfig(get: (string) -> any): Rules
 	local kinds: { [string]: string }, order: { string }, defaults: { [string]: any } = {}, {}, {}
+	local labels: { [string]: string } = {}
 	for _, set in
 		{
 			{ list = get("Sliders"), kind = SettingsRules.KIND.Slider },
@@ -75,9 +79,21 @@ function SettingsRules.fromConfig(get: (string) -> any): Rules
 			kinds[name] = set.kind
 			table.insert(order, name)
 			defaults[name] = get("Default_" .. name)
+			local label = get(SettingsNames.LabelPrefix .. name)
+			if type(label) == "string" then
+				labels[name] = label
+			end
 		end
 	end
-	return { kinds = kinds, order = order, defaults = defaults, min = get("Min"), max = get("Max"), step = get("Step") }
+	return {
+		kinds = kinds,
+		order = order,
+		defaults = defaults,
+		min = get("Min"),
+		max = get("Max"),
+		step = get("Step"),
+		labels = labels,
+	}
 end
 
 -- v on the nearest step from min, inside min..max
@@ -137,6 +153,15 @@ end
 -- a setting's label: its name's words in capitals (ReduceMotion -> REDUCE MOTION)
 function SettingsRules.label(name: string): string
 	return string.upper((string.gsub(name, "(%l)(%u)", "%1 %2")))
+end
+
+-- a setting's label on the panel: its own (Label_<name>, as given: LEFT-HANDED) where it has one, else label(name)
+function SettingsRules.labelOf(r: Rules, name: string): string
+	local own = r.labels[name]
+	if own ~= nil then
+		return own
+	end
+	return SettingsRules.label(name)
 end
 
 -- a volume's share of its range (0 at min, 1 at max): a slider's fill

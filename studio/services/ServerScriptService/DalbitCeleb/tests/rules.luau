@@ -264,6 +264,19 @@ test("press: RANDOM draws an act not already in, and never sends anyone home", f
 	eq(r.who.act, "solo_a", "the first act not in")
 end)
 
+test("press: an act sent home and still on its way out starts again (bug 8: a sent-home visit frees its slot)", function()
+	local leaving = { act = "BAND", stars = { "band_x", "band_y", "band_z" }, home = true }
+	local r = CelebRules.press({ label = "BAND", group = "BAND" }, { leaving }, CFG, fixed(0))
+	eq(r.action, CelebRules.ACTION.Start, "its chip starts a new visit, not a second send-home")
+	eq(r.who.act, "BAND", "of that act")
+	local back = { act = "BAND", stars = { "band_x" } }
+	r = CelebRules.press({ label = "BAND", group = "BAND" }, { leaving, back }, CFG, fixed(0))
+	eq(r.action, CelebRules.ACTION.Home, "a press with the new visit in sends that one home")
+	eq(r.party, back, "the visit in, not the one already leaving")
+	r = CelebRules.press({ label = "RANDOM" }, { leaving }, CFG, fixed(0))
+	eq(r.who.act, "BAND", "RANDOM may draw an act whose only visit was sent home")
+end)
+
 -- ---------------------------------------------------------------- the party
 test("party: a star with 2-3 guards, a manager and a stylist; fans and a photographer outside the size", function()
 	local who = { kind = "Star", act = "solo_a", stars = { "solo_a" }, whole = false }
