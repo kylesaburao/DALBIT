@@ -1,2698 +1,340 @@
 {
-  "studio/anim/gear_points.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 3
-  },
-  "studio/build/Build/Ambient.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 38,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 4
-  },
-  "studio/build/Build/Architecture.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/build/Build/Circulation.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 39,
-    "selene_errors": 0,
-    "selene_warnings": 6,
-    "stylua_hunks": 10
-  },
-  "studio/build/Build/Club.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 71,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 48
-  },
-  "studio/build/Build/ClubRig.client.luau": {
-    "strict": false,
-    "literals": 105,
-    "analyze": 59,
-    "selene_errors": 0,
-    "selene_warnings": 31,
-    "stylua_hunks": 36
-  },
-  "studio/build/Build/Core.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 13,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 12
-  },
-  "studio/build/Build/Dining.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/build/Build/DoorSwing.server.luau": {
-    "strict": false,
-    "literals": 16,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/build/Build/Facade.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/build/Build/Fitout.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": "too-complex",
-    "selene_errors": 0,
-    "selene_warnings": 7,
-    "stylua_hunks": 96
-  },
-  "studio/build/Build/Furniture.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 4,
-    "stylua_hunks": 46
-  },
-  "studio/build/Build/Hall.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 23,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/build/Build/Ink.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 5
-  },
-  "studio/build/Build/Moon.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/build/Build/MusicRooms.client.luau": {
-    "strict": false,
-    "literals": 17,
-    "analyze": 16,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/build/Build/Props.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 16
-  },
-  "studio/build/Build/Raft.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 4
-  },
-  "studio/build/Build/SeatResponse.server.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 9,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/build/Build/Service.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 10
-  },
-  "studio/build/Build/Stair.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 5
-  },
-  "studio/build/Build/Structure.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/build/Build/Surfaces.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/build/Build/Walls.luau": {
-    "strict": false,
-    "literals": 7,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/build/Build/init.luau": {
-    "strict": false,
-    "literals": 28,
-    "analyze": 90,
-    "selene_errors": 0,
-    "selene_warnings": 8,
-    "stylua_hunks": 193
-  },
-  "studio/build/Catalogue.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 4,
-    "stylua_hunks": 56
-  },
-  "studio/build/Kit.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": "too-complex",
-    "selene_errors": 0,
-    "selene_warnings": 17,
-    "stylua_hunks": 993
-  },
-  "studio/build/MoonPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 10
-  },
-  "studio/build/Plan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 130
-  },
-  "studio/build/Snapshot.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/club/B2B.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/ClubDance.luau": {
-    "strict": false,
-    "literals": 7,
-    "analyze": 16,
-    "selene_errors": 1,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/club/ClubLife.server.luau": {
-    "strict": false,
-    "literals": 61,
-    "analyze": 97,
-    "selene_errors": 1,
-    "selene_warnings": 2,
-    "stylua_hunks": 15
-  },
-  "studio/club/ClubLookData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/ClubLooks.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/ClubberLookData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/CueClock.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/club/EarlyDjs.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/EventLooks.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/GuestSet.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/club/client/ClubCues.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/club/client/ClubRave.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 1,
-    "selene_warnings": 1,
-    "stylua_hunks": 18
-  },
-  "studio/club/client/ClubShake.client.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 19,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/DanceBeats.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/DanceBounce.client.luau": {
-    "strict": false,
-    "literals": 12,
-    "analyze": 18,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/DanceHud.client.luau": {
-    "strict": false,
-    "literals": 42,
-    "analyze": 204,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 15
-  },
-  "studio/club/client/DanceTempo.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/club/client/DjGear.client.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 35,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/club/client/DjGearTimes.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/DjPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/club/client/GlassHold.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/HaloShow.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/club/client/RaveRig.client.luau": {
-    "strict": false,
-    "literals": 41,
-    "analyze": 32,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 13
-  },
-  "studio/club/client/StickColor.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/club/client/StickTone.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/context/Build5o.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 15,
-    "selene_errors": 0,
-    "selene_warnings": 4,
-    "stylua_hunks": 5
-  },
-  "studio/context/BuildRoot.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/context/CarModel.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/context/CarMotion.client.luau": {
-    "strict": false,
-    "literals": 10,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/context/Context.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 72,
-    "selene_errors": 0,
-    "selene_warnings": 14,
-    "stylua_hunks": 76
-  },
-  "studio/context/ContextPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 36
-  },
-  "studio/context/District.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 50,
-    "selene_errors": 0,
-    "selene_warnings": 3,
-    "stylua_hunks": 50
-  },
-  "studio/context/DistrictPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": "too-complex",
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 222
-  },
-  "studio/context/DistrictSound.luau": {
-    "strict": false,
-    "literals": 10,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/context/JeongjaRoute.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/context/Shophouse.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 32,
-    "selene_errors": 0,
-    "selene_warnings": 6,
-    "stylua_hunks": 52
-  },
-  "studio/context/Shops.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 46,
-    "selene_errors": 0,
-    "selene_warnings": 3,
-    "stylua_hunks": 63
-  },
-  "studio/context/SkyCeiling.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/context/SkyCeilingGlow.client.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 13,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/context/SkyCeilingPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/context/SkyGarden.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 27,
-    "selene_errors": 0,
-    "selene_warnings": 3,
-    "stylua_hunks": 22
-  },
-  "studio/context/SkyGardenPlan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 29
-  },
-  "studio/context/SkyGardenSound.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/context/StreetKit.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 20,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 14
-  },
-  "studio/context/StreetSound.client.luau": {
-    "strict": false,
-    "literals": 16,
-    "analyze": 19,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/context/TaxiMotion.client.luau": {
-    "strict": false,
-    "literals": 15,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/context/Traffic.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 27,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 12
-  },
-  "studio/display/Display.server.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/first/LoadingScreen.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 31,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/gates/clearances.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 5,
-    "stylua_hunks": 54
-  },
-  "studio/gates/joints.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 15
-  },
-  "studio/gates/locks.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 0
-  },
-  "studio/gates/pathfinding.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 1
-  },
-  "studio/lifts/Dispatch.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 8
-  },
-  "studio/lifts/LiftBuild.luau": {
-    "strict": false,
-    "literals": 19,
-    "analyze": 93,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 38
-  },
-  "studio/lifts/LiftServer.server.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/lifts/Lifts.luau": {
-    "strict": false,
-    "literals": 31,
-    "analyze": 79,
-    "selene_errors": 2,
-    "selene_warnings": 2,
-    "stylua_hunks": 13
-  },
-  "studio/lifts/ServiceLift.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/lifts/client/LiftClient.client.luau": {
-    "strict": false,
-    "literals": 75,
-    "analyze": 100,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 2
-  },
-  "studio/lifts/client/LiftGui.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 7
-  },
-  "studio/lifts/client/Rumble.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/Claims.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/ClubSpots.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/Clubbers.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/FoodBus.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 9,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/Garments.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 226,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 41
-  },
-  "studio/npc/HostDesk.luau": {
-    "strict": false,
-    "literals": 15,
-    "analyze": 134,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 10
-  },
-  "studio/npc/HostDeskRun.server.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/HostRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/npc/HouseLookData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/npc/HouseLooks.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/HouseRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 5
-  },
-  "studio/npc/Kitchen.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 10
-  },
-  "studio/npc/Life.server.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeArrive.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeBodies.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeBuilding.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeCelebParty.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeClub.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeController.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 16,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeDeps.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeFood.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeGeo.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeHost.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeJobs.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 20,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeLeave.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeLinks.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeNames.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeParties.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifePartyStep.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifePlaces.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeSeek.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeSetup.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 13,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeStaff.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeState.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeVisits.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeWalk.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 17,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeWalkers.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/LifeWarm.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/Machine.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/npc/NpcBody.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 25,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 5
-  },
-  "studio/npc/NpcFormation.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/npc/NpcLooks.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 42,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/NpcManners.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/npc/NpcWalk.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 67,
-    "selene_errors": 0,
-    "selene_warnings": 3,
-    "stylua_hunks": 17
-  },
-  "studio/npc/Population.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/npc/SeatGroups.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/npc/SeatMemo.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/SeatPrompt.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/npc/SeatPrompts.server.luau": {
-    "strict": false,
-    "literals": 12,
-    "analyze": 28,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/npc/Seating.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/npc/Service.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/Staff.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 0
-  },
-  "studio/npc/StaffBus.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/TableJobs.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/client/DeskPanel.client.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 60,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 1
-  },
-  "studio/npc/client/HouseClient.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/npc/client/PartyHud.client.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 73,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/npc/client/SeatClient.client.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/DanceSession.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/EmoteList.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/player/Emotes.server.luau": {
-    "strict": false,
-    "literals": 15,
-    "analyze": 36,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/Events.server.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/Moon.server.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/PhotoMode.server.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/Settings.server.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 18,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/player/Sprint.server.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/TipsyTracker.server.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 32,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/Updraft.server.luau": {
-    "strict": false,
-    "literals": 10,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/DancePlay.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 16,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/player/client/EdgeSlot.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/client/EmotePages.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/EmoteWheel.client.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 70,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/player/client/EventsRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/HudText.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 29,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/Mixer.client.luau": {
-    "strict": false,
-    "literals": 7,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/MixerGraph.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/MoonHud.client.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 170,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 11
-  },
-  "studio/player/client/MoonRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/client/PhotoCamera.client.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 119,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/client/PhotoRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/player/client/ProfileState.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 9,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/Settings.client.luau": {
-    "strict": false,
-    "literals": 7,
-    "analyze": 93,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 4
-  },
-  "studio/player/client/SettingsRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/client/Sprint.client.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 23,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/SprintRules.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/Tipsy.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/TipsyFx.client.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 42,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/TipsyFxRules.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/TipsyLook.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 18,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/TipsyWalk.client.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 17,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/player/client/Updraft.client.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 45,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/player/client/UpdraftRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 13
-  },
-  "studio/player/client/Wheel.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitBars/TowerClient.client.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/AwayRing.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/AwayRingGui.luau": {
-    "strict": true,
-    "literals": 1,
-    "analyze": 26,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/AwayTimer.luau": {
-    "strict": true,
-    "literals": 8,
-    "analyze": 40,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodClient.client.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 70,
-    "selene_errors": 1,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 41,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodDishes.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 26,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodMeat.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 25,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodModelKit.luau": {
-    "strict": true,
-    "literals": 4,
-    "analyze": 38,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 14,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodPot.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodRecipes.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 32,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 4
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodSides.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 21,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodTone.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Grill.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/GrillChef.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/GrillCuts.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/GrillFlare.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/GrillGrate.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/GrillPiece.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Hand.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandAim.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandArm.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau": {
-    "strict": true,
-    "literals": 2,
-    "analyze": 78,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandIntent.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 16,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandInterp.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandOutline.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 35,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandRig.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 19,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandScene.luau": {
-    "strict": true,
-    "literals": 2,
-    "analyze": 110,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandTap.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/HandTarget.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Interact.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuBasket.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuCard.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 79,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuCardFood.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuCardLayout.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuCardModel.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuChrome.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 71,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 7,
-    "stylua_hunks": 14
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuGlyphs.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 91,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuLayout.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuOrders.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 81,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuPanel.client.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuRemotes.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuRows.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 135,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuShell.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 144,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/MenuState.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/PartyClient.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/PlaceClient.client.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 118,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 5
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Scope.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/SeatMenuClient.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/SettingModels.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 75,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 10
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/SettingRecipes.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 15,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Spots.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/Stew.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/TableDetailClient.client.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 34,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/TableItems.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 25,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/TabletScreen.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/TabletScreenClient.client.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 16,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/DisplayRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/ProfileFlair.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/ProfileFlairClient.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 106,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 9
-  },
-  "studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 10,
-    "stylua_hunks": 8
-  },
-  "studio/services/ReplicatedStorage/DalbitShared/Build/Props.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 16
-  },
-  "studio/services/ReplicatedStorage/DalbitShared/Catalogue.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 4,
-    "stylua_hunks": 56
-  },
-  "studio/services/ReplicatedStorage/DalbitShared/Kit.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": "too-complex",
-    "selene_errors": 0,
-    "selene_warnings": 17,
-    "stylua_hunks": 993
-  },
-  "studio/services/ReplicatedStorage/DalbitShared/Plan.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 130
-  },
-  "studio/services/ServerScriptService/DalbitBars/BarModels.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitBars/BarRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitBars/Bars.server.luau": {
-    "strict": false,
-    "literals": 19,
-    "analyze": 55,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitBars/Tower.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/Celeb.luau": {
-    "strict": false,
-    "literals": 10,
-    "analyze": 29,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 2
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebCard.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 11
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebHeld.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebLookData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebPass.server.luau": {
-    "strict": false,
-    "literals": 7,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebPrompts.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/services/ServerScriptService/DalbitCeleb/CelebRuntime.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 1,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitFood/Eat.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 20,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatDrinkWorld.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatDrinks.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatFood.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 12,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatHold.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatNames.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatWorld.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/Food.server.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 13,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodGrill.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodHooks.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodLay.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodMeals.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodMoves.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 6,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodNames.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 7
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodSittings.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 3,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodState.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodTablets.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodTray.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 8,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/FoodWorld.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/MealMoon.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/Menu.server.luau": {
-    "strict": false,
-    "literals": 1,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/MenuRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/services/ServerScriptService/DalbitFood/MenuServer.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 29,
-    "selene_errors": 0,
-    "selene_warnings": 19,
-    "stylua_hunks": 3
-  },
-  "studio/services/ServerScriptService/DalbitFood/PlaceRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitFood/PourRules.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/SeatServe.luau": {
-    "strict": false,
-    "literals": 8,
-    "analyze": 31,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 4
-  },
-  "studio/services/ServerScriptService/DalbitFood/Setting.luau": {
-    "strict": false,
-    "literals": 14,
-    "analyze": 115,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 6
-  },
-  "studio/services/ServerScriptService/DalbitFood/SettingLayout.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 2
-  },
-  "studio/services/ServerScriptService/DalbitFood/SettingPieces.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/services/ServerScriptService/DalbitFood/TableHolds.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/TableWatch.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/Tables.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 24,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/Toast.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/TrayRules.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitProfile/Displays.server.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 19,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitProfile/Profile.server.luau": {
-    "strict": false,
-    "literals": 13,
-    "analyze": 65,
-    "selene_errors": 0,
-    "selene_warnings": 2,
-    "stylua_hunks": 9
-  },
-  "studio/services/ServerScriptService/DoorWords.server.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/Sky.server.luau": {
-    "strict": false,
-    "literals": 23,
-    "analyze": 54,
-    "selene_errors": 1,
-    "selene_warnings": 1,
-    "stylua_hunks": 15
-  },
-  "studio/sky/StaffRules.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 5
-  },
-  "studio/sky/client/Banner.client.luau": {
-    "strict": false,
-    "literals": 9,
-    "analyze": 40,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/CityLights.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/CrowdRow.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/DayNight.client.luau": {
-    "strict": false,
-    "literals": 3,
-    "analyze": 10,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/Interior.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/sky/client/NightCount.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/sky/client/RainLevel.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/SkyCycle.client.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 11,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/sky/client/SkyLit.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/SkyPanel.client.luau": {
-    "strict": false,
-    "literals": 30,
-    "analyze": 113,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 5
-  },
-  "studio/sky/client/SkyRead.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sky/client/Weather.client.luau": {
-    "strict": false,
-    "literals": 4,
-    "analyze": 45,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/sound/Ambience.luau": {
-    "strict": false,
-    "literals": 19,
-    "analyze": 19,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sound/Playlists.luau": {
-    "strict": false,
-    "literals": 27,
-    "analyze": 28,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 3
-  },
-  "studio/sound/Shuffle.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 1,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/sound/Sound.server.luau": {
-    "strict": false,
-    "literals": 5,
-    "analyze": 4,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sound/client/Footsteps.client.luau": {
-    "strict": false,
-    "literals": 18,
-    "analyze": 15,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sound/client/MusicSync.client.luau": {
-    "strict": false,
-    "literals": 10,
-    "analyze": 7,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/sound/client/Transport.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/streets/StreetGuests.luau": {
-    "strict": false,
-    "literals": 2,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/streets/StreetLookData.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/streets/StreetLooks.luau": {
-    "strict": false,
-    "literals": 6,
-    "analyze": 5,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/streets/StreetRoute.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 2,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/streets/StreetSignal.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/streets/StreetStream.luau": {
-    "strict": false,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 1
-  },
-  "studio/streets/Streets.server.luau": {
-    "strict": false,
-    "literals": 19,
-    "analyze": 51,
-    "selene_errors": 0,
-    "selene_warnings": 1,
-    "stylua_hunks": 8
-  },
-  "studio/services/ReplicatedStorage/DalbitFood/FoodActRules.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 0,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  },
-  "studio/services/ServerScriptService/DalbitFood/EatFoodWorld.luau": {
-    "strict": true,
-    "literals": 0,
-    "analyze": 1,
-    "selene_errors": 0,
-    "selene_warnings": 0,
-    "stylua_hunks": 0
-  }
+  "studio/anim/gear_points.luau": {"strict": false, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 3},
+  "studio/build/Build/Ambient.client.luau": {"strict": false, "literals": 3, "analyze": 38, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
+  "studio/build/Build/Architecture.luau": {"strict": false, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/build/Build/Circulation.luau": {"strict": false, "literals": 0, "analyze": 39, "selene_errors": 0, "selene_warnings": 6, "stylua_hunks": 10},
+  "studio/build/Build/Club.luau": {"strict": false, "literals": 8, "analyze": 71, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 48},
+  "studio/build/Build/ClubRig.client.luau": {"strict": false, "literals": 105, "analyze": 59, "selene_errors": 0, "selene_warnings": 31, "stylua_hunks": 36},
+  "studio/build/Build/Core.luau": {"strict": false, "literals": 0, "analyze": 13, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 12},
+  "studio/build/Build/Dining.luau": {"strict": false, "literals": 1, "analyze": 11, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/build/Build/DoorSwing.server.luau": {"strict": false, "literals": 16, "analyze": 11, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/build/Build/Facade.luau": {"strict": false, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/build/Build/Fitout.luau": {"strict": false, "literals": 2, "analyze": "too-complex", "selene_errors": 0, "selene_warnings": 7, "stylua_hunks": 96},
+  "studio/build/Build/Furniture.luau": {"strict": false, "literals": 1, "analyze": 11, "selene_errors": 0, "selene_warnings": 4, "stylua_hunks": 46},
+  "studio/build/Build/Hall.luau": {"strict": false, "literals": 1, "analyze": 23, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/build/Build/Ink.luau": {"strict": false, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/build/Build/Moon.luau": {"strict": false, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/build/Build/MusicRooms.client.luau": {"strict": false, "literals": 17, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/build/Build/Props.luau": {"strict": false, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 16},
+  "studio/build/Build/Raft.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
+  "studio/build/Build/SeatResponse.server.luau": {"strict": false, "literals": 6, "analyze": 9, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/build/Build/Service.luau": {"strict": false, "literals": 1, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 10},
+  "studio/build/Build/Stair.luau": {"strict": false, "literals": 0, "analyze": 11, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 5},
+  "studio/build/Build/Structure.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/build/Build/Surfaces.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/build/Build/Walls.luau": {"strict": false, "literals": 7, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/build/Build/init.luau": {"strict": false, "literals": 28, "analyze": 90, "selene_errors": 0, "selene_warnings": 8, "stylua_hunks": 193},
+  "studio/build/Catalogue.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 4, "stylua_hunks": 56},
+  "studio/build/Kit.luau": {"strict": false, "literals": 2, "analyze": "too-complex", "selene_errors": 0, "selene_warnings": 17, "stylua_hunks": 993},
+  "studio/build/MoonPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 10},
+  "studio/build/Plan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 130},
+  "studio/build/Snapshot.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/club/B2B.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/ClubDance.luau": {"strict": false, "literals": 7, "analyze": 16, "selene_errors": 1, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/club/ClubLife.server.luau": {"strict": false, "literals": 61, "analyze": 97, "selene_errors": 1, "selene_warnings": 2, "stylua_hunks": 15},
+  "studio/club/ClubLookData.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/ClubLooks.luau": {"strict": false, "literals": 6, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/ClubberLookData.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/CueClock.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/club/EarlyDjs.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/EventLooks.luau": {"strict": false, "literals": 2, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/GuestSet.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/club/client/ClubCues.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/club/client/ClubRave.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 1, "selene_warnings": 1, "stylua_hunks": 18},
+  "studio/club/client/ClubShake.client.luau": {"strict": false, "literals": 13, "analyze": 19, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/DanceBeats.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/DanceBounce.client.luau": {"strict": false, "literals": 12, "analyze": 18, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/DanceHud.client.luau": {"strict": false, "literals": 42, "analyze": 204, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 15},
+  "studio/club/client/DanceTempo.luau": {"strict": false, "literals": 8, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/club/client/DjGear.client.luau": {"strict": false, "literals": 13, "analyze": 35, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/club/client/DjGearTimes.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/DjPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/club/client/GlassHold.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/HaloShow.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/club/client/RaveRig.client.luau": {"strict": false, "literals": 41, "analyze": 32, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 13},
+  "studio/club/client/StickColor.client.luau": {"strict": false, "literals": 3, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/club/client/StickTone.luau": {"strict": false, "literals": 0, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/context/Build5o.luau": {"strict": false, "literals": 0, "analyze": 15, "selene_errors": 0, "selene_warnings": 4, "stylua_hunks": 5},
+  "studio/context/BuildRoot.luau": {"strict": false, "literals": 1, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/context/CarModel.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/context/CarMotion.client.luau": {"strict": false, "literals": 10, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/context/Context.luau": {"strict": false, "literals": 9, "analyze": 72, "selene_errors": 0, "selene_warnings": 14, "stylua_hunks": 76},
+  "studio/context/ContextPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 36},
+  "studio/context/District.luau": {"strict": false, "literals": 5, "analyze": 50, "selene_errors": 0, "selene_warnings": 3, "stylua_hunks": 50},
+  "studio/context/DistrictPlan.luau": {"strict": false, "literals": 0, "analyze": "too-complex", "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 222},
+  "studio/context/DistrictSound.luau": {"strict": false, "literals": 10, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/context/JeongjaRoute.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/context/Shophouse.luau": {"strict": false, "literals": 3, "analyze": 32, "selene_errors": 0, "selene_warnings": 6, "stylua_hunks": 52},
+  "studio/context/Shops.luau": {"strict": false, "literals": 0, "analyze": 46, "selene_errors": 0, "selene_warnings": 3, "stylua_hunks": 63},
+  "studio/context/SkyCeiling.luau": {"strict": false, "literals": 4, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/context/SkyCeilingGlow.client.luau": {"strict": false, "literals": 5, "analyze": 13, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/context/SkyCeilingPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/context/SkyGarden.luau": {"strict": false, "literals": 2, "analyze": 27, "selene_errors": 0, "selene_warnings": 3, "stylua_hunks": 22},
+  "studio/context/SkyGardenPlan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 29},
+  "studio/context/SkyGardenSound.luau": {"strict": false, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/context/StreetKit.luau": {"strict": false, "literals": 0, "analyze": 20, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 14},
+  "studio/context/StreetSound.client.luau": {"strict": false, "literals": 16, "analyze": 19, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/context/TaxiMotion.client.luau": {"strict": false, "literals": 15, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/context/Traffic.luau": {"strict": false, "literals": 3, "analyze": 27, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 12},
+  "studio/display/Display.server.luau": {"strict": false, "literals": 2, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/first/LoadingScreen.luau": {"strict": false, "literals": 2, "analyze": 31, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/gates/clearances.luau": {"strict": false, "literals": 0, "analyze": 11, "selene_errors": 0, "selene_warnings": 5, "stylua_hunks": 54},
+  "studio/gates/joints.luau": {"strict": false, "literals": 1, "analyze": 4, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 15},
+  "studio/gates/locks.luau": {"strict": false, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 0},
+  "studio/gates/pathfinding.luau": {"strict": false, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 1},
+  "studio/lifts/Dispatch.luau": {"strict": false, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 8},
+  "studio/lifts/LiftBuild.luau": {"strict": false, "literals": 19, "analyze": 93, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 38},
+  "studio/lifts/LiftServer.server.luau": {"strict": false, "literals": 1, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/lifts/Lifts.luau": {"strict": false, "literals": 31, "analyze": 79, "selene_errors": 2, "selene_warnings": 2, "stylua_hunks": 13},
+  "studio/lifts/ServiceLift.luau": {"strict": false, "literals": 3, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/lifts/client/LiftClient.client.luau": {"strict": false, "literals": 75, "analyze": 100, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 2},
+  "studio/lifts/client/LiftGui.luau": {"strict": false, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 7},
+  "studio/lifts/client/Rumble.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/Claims.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/ClubSpots.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/Clubbers.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/FoodBus.luau": {"strict": true, "literals": 0, "analyze": 9, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/Garments.luau": {"strict": false, "literals": 0, "analyze": 226, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 41},
+  "studio/npc/HostDesk.luau": {"strict": false, "literals": 15, "analyze": 134, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 10},
+  "studio/npc/HostDeskRun.server.luau": {"strict": false, "literals": 1, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/HostRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/npc/HouseLookData.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/npc/HouseLooks.luau": {"strict": false, "literals": 6, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/HouseRules.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/npc/Kitchen.luau": {"strict": false, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 10},
+  "studio/npc/Life.server.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeArrive.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeBodies.luau": {"strict": true, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeBuilding.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeCelebParty.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeClub.luau": {"strict": true, "literals": 0, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeController.luau": {"strict": true, "literals": 0, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeDeps.luau": {"strict": true, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeFood.luau": {"strict": true, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeGeo.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeHost.luau": {"strict": true, "literals": 0, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeJobs.luau": {"strict": true, "literals": 0, "analyze": 18, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeLeave.luau": {"strict": true, "literals": 0, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeLinks.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeNames.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeParties.luau": {"strict": true, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifePartyStep.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifePlaces.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeSeek.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeSetup.luau": {"strict": true, "literals": 0, "analyze": 13, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeStaff.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeState.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeVisits.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeWalk.luau": {"strict": true, "literals": 0, "analyze": 17, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeWalkers.luau": {"strict": true, "literals": 0, "analyze": 11, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/LifeWarm.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/Machine.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/npc/NpcBody.luau": {"strict": false, "literals": 4, "analyze": 25, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/npc/NpcFormation.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/npc/NpcLooks.luau": {"strict": false, "literals": 1, "analyze": 42, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/NpcManners.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/npc/NpcWalk.luau": {"strict": false, "literals": 9, "analyze": 67, "selene_errors": 0, "selene_warnings": 3, "stylua_hunks": 17},
+  "studio/npc/Population.luau": {"strict": false, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/npc/SeatGroups.luau": {"strict": false, "literals": 1, "analyze": 11, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/npc/SeatMemo.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/SeatPrompt.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/npc/SeatPrompts.server.luau": {"strict": false, "literals": 12, "analyze": 28, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/npc/Seating.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/npc/Service.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/Staff.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0},
+  "studio/npc/StaffBus.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/TableJobs.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/TrayCarry.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/client/DeskPanel.client.luau": {"strict": false, "literals": 9, "analyze": 60, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 1},
+  "studio/npc/client/HouseClient.client.luau": {"strict": false, "literals": 3, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/npc/client/PartyHud.client.luau": {"strict": false, "literals": 9, "analyze": 73, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/npc/client/SeatClient.client.luau": {"strict": false, "literals": 1, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/DanceSession.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/EmoteList.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/player/Emotes.server.luau": {"strict": false, "literals": 15, "analyze": 36, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/Events.server.luau": {"strict": false, "literals": 4, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/Moon.server.luau": {"strict": false, "literals": 4, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/PhotoMode.server.luau": {"strict": false, "literals": 4, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/Settings.server.luau": {"strict": false, "literals": 4, "analyze": 18, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/player/Sprint.server.luau": {"strict": false, "literals": 5, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/TipsyTracker.server.luau": {"strict": true, "literals": 0, "analyze": 32, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/Updraft.server.luau": {"strict": false, "literals": 10, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/DancePlay.luau": {"strict": false, "literals": 8, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/player/client/EdgeSlot.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/client/EmotePages.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/EmoteWheel.client.luau": {"strict": false, "literals": 13, "analyze": 70, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/player/client/EventsRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/HudText.luau": {"strict": false, "literals": 1, "analyze": 29, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/Mixer.client.luau": {"strict": false, "literals": 7, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/MixerGraph.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/MoonHud.client.luau": {"strict": false, "literals": 13, "analyze": 170, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 11},
+  "studio/player/client/MoonRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/client/PhotoCamera.client.luau": {"strict": false, "literals": 8, "analyze": 119, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/client/PhotoRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/player/client/ProfileState.luau": {"strict": false, "literals": 2, "analyze": 9, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/Settings.client.luau": {"strict": false, "literals": 7, "analyze": 93, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
+  "studio/player/client/SettingsRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/client/Sprint.client.luau": {"strict": false, "literals": 0, "analyze": 23, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/SprintRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/Tipsy.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/TipsyFx.client.luau": {"strict": true, "literals": 0, "analyze": 42, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/TipsyFxRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/TipsyLook.luau": {"strict": true, "literals": 0, "analyze": 18, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/TipsyWalk.client.luau": {"strict": true, "literals": 0, "analyze": 17, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/player/client/Updraft.client.luau": {"strict": false, "literals": 6, "analyze": 45, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/player/client/UpdraftRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 13},
+  "studio/player/client/Wheel.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitBars/TowerClient.client.luau": {"strict": false, "literals": 2, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/AwayRing.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/AwayRingGui.luau": {"strict": true, "literals": 1, "analyze": 26, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/AwayTimer.luau": {"strict": true, "literals": 8, "analyze": 40, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodActRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodClient.client.luau": {"strict": false, "literals": 13, "analyze": 70, "selene_errors": 1, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodDevices.luau": {"strict": true, "literals": 0, "analyze": 41, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodDishes.luau": {"strict": true, "literals": 0, "analyze": 26, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodDrinks.luau": {"strict": true, "literals": 0, "analyze": 11, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodMeat.luau": {"strict": true, "literals": 0, "analyze": 25, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodModelKit.luau": {"strict": true, "literals": 4, "analyze": 38, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodModels.luau": {"strict": true, "literals": 0, "analyze": 14, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodPot.luau": {"strict": true, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodRecipes.luau": {"strict": false, "literals": 6, "analyze": 32, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodSides.luau": {"strict": true, "literals": 0, "analyze": 21, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/FoodTone.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/services/ReplicatedStorage/DalbitFood/Grill.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/GrillChef.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/GrillCuts.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/GrillFlare.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/GrillGrate.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/GrillPiece.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/Hand.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandAim.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandArm.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandClient.client.luau": {"strict": true, "literals": 2, "analyze": 78, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandIntent.luau": {"strict": true, "literals": 0, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandInterp.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandOutline.luau": {"strict": true, "literals": 0, "analyze": 35, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandRig.luau": {"strict": true, "literals": 0, "analyze": 19, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandScene.luau": {"strict": true, "literals": 2, "analyze": 110, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandTap.luau": {"strict": true, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/HandTarget.luau": {"strict": true, "literals": 0, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/Interact.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuBasket.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuCard.luau": {"strict": true, "literals": 0, "analyze": 79, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuCardFood.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuCardLayout.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuCardModel.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuChrome.luau": {"strict": true, "literals": 0, "analyze": 71, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuData.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 7, "stylua_hunks": 14},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuGlyphs.luau": {"strict": true, "literals": 0, "analyze": 91, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuLayout.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuOrders.luau": {"strict": true, "literals": 0, "analyze": 81, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuPanel.client.luau": {"strict": true, "literals": 0, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuRemotes.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuRows.luau": {"strict": true, "literals": 0, "analyze": 135, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuShell.luau": {"strict": true, "literals": 0, "analyze": 144, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/MenuState.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/PartyClient.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/PlaceClient.client.luau": {"strict": false, "literals": 9, "analyze": 118, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 5},
+  "studio/services/ReplicatedStorage/DalbitFood/Scope.luau": {"strict": true, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/SeatMenuClient.client.luau": {"strict": false, "literals": 3, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/SettingModels.luau": {"strict": false, "literals": 2, "analyze": 75, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 10},
+  "studio/services/ReplicatedStorage/DalbitFood/SettingRecipes.luau": {"strict": false, "literals": 4, "analyze": 15, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ReplicatedStorage/DalbitFood/Spots.luau": {"strict": true, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/Stew.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/TableDetail.luau": {"strict": false, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/services/ReplicatedStorage/DalbitFood/TableDetailClient.client.luau": {"strict": false, "literals": 8, "analyze": 34, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ReplicatedStorage/DalbitFood/TableItems.luau": {"strict": false, "literals": 2, "analyze": 25, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/TabletScreen.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitFood/TabletScreenClient.client.luau": {"strict": true, "literals": 0, "analyze": 16, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitProfile/DisplayRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitProfile/ProfileAreas.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitProfile/ProfileFlair.luau": {"strict": false, "literals": 4, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitProfile/ProfileFlairClient.client.luau": {"strict": false, "literals": 3, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ReplicatedStorage/DalbitProfile/ProfileParts.luau": {"strict": false, "literals": 2, "analyze": 106, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 9},
+  "studio/services/ReplicatedStorage/DalbitProfile/ProfileRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 10, "stylua_hunks": 8},
+  "studio/services/ReplicatedStorage/DalbitShared/Build/Props.luau": {"strict": false, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 16},
+  "studio/services/ReplicatedStorage/DalbitShared/Catalogue.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 4, "stylua_hunks": 56},
+  "studio/services/ReplicatedStorage/DalbitShared/Kit.luau": {"strict": false, "literals": 2, "analyze": "too-complex", "selene_errors": 0, "selene_warnings": 17, "stylua_hunks": 993},
+  "studio/services/ReplicatedStorage/DalbitShared/Plan.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 130},
+  "studio/services/ServerScriptService/DalbitBars/BarModels.luau": {"strict": false, "literals": 5, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitBars/BarRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitBars/Bars.server.luau": {"strict": false, "literals": 19, "analyze": 55, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitBars/Tower.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitCeleb/Celeb.luau": {"strict": false, "literals": 10, "analyze": 29, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 2},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebCard.luau": {"strict": false, "literals": 0, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 11},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebHeld.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebLookData.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebPass.server.luau": {"strict": false, "literals": 7, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebPrompts.luau": {"strict": false, "literals": 3, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebRules.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/services/ServerScriptService/DalbitCeleb/CelebRuntime.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 1, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitFood/Eat.luau": {"strict": true, "literals": 0, "analyze": 20, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatDrinkWorld.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatDrinks.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatFood.luau": {"strict": true, "literals": 0, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatFoodWorld.luau": {"strict": true, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau": {"strict": true, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatHold.luau": {"strict": true, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/EatWorld.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/Food.server.luau": {"strict": true, "literals": 0, "analyze": 13, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodGrill.luau": {"strict": true, "literals": 0, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodHooks.luau": {"strict": true, "literals": 0, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodLay.luau": {"strict": true, "literals": 0, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodMeals.luau": {"strict": true, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodMoves.luau": {"strict": true, "literals": 0, "analyze": 6, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 7},
+  "studio/services/ServerScriptService/DalbitFood/FoodSittings.luau": {"strict": true, "literals": 0, "analyze": 3, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodState.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodTablets.luau": {"strict": true, "literals": 0, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodTray.luau": {"strict": true, "literals": 0, "analyze": 8, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/FoodWorld.luau": {"strict": true, "literals": 0, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/MealMoon.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/Menu.server.luau": {"strict": false, "literals": 1, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/MenuRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/services/ServerScriptService/DalbitFood/MenuServer.luau": {"strict": false, "literals": 4, "analyze": 29, "selene_errors": 0, "selene_warnings": 19, "stylua_hunks": 3},
+  "studio/services/ServerScriptService/DalbitFood/PlaceRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitFood/PourRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/SeatServe.luau": {"strict": false, "literals": 8, "analyze": 31, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 4},
+  "studio/services/ServerScriptService/DalbitFood/Setting.luau": {"strict": false, "literals": 14, "analyze": 115, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 6},
+  "studio/services/ServerScriptService/DalbitFood/SettingLayout.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
+  "studio/services/ServerScriptService/DalbitFood/SettingPieces.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/services/ServerScriptService/DalbitFood/TableHolds.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/TableWatch.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/Tables.luau": {"strict": true, "literals": 0, "analyze": 24, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/Toast.luau": {"strict": true, "literals": 0, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/TrayRules.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitProfile/Displays.server.luau": {"strict": false, "literals": 6, "analyze": 19, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitProfile/Profile.server.luau": {"strict": false, "literals": 13, "analyze": 65, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 9},
+  "studio/services/ServerScriptService/DoorWords.server.luau": {"strict": false, "literals": 2, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/Sky.server.luau": {"strict": false, "literals": 23, "analyze": 54, "selene_errors": 1, "selene_warnings": 1, "stylua_hunks": 15},
+  "studio/sky/StaffRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/sky/client/Banner.client.luau": {"strict": false, "literals": 9, "analyze": 40, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/CityLights.client.luau": {"strict": false, "literals": 3, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/CrowdRow.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/DayNight.client.luau": {"strict": false, "literals": 3, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/Interior.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/sky/client/NightCount.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/sky/client/RainLevel.luau": {"strict": false, "literals": 5, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/SkyCycle.client.luau": {"strict": false, "literals": 4, "analyze": 11, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/sky/client/SkyLit.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/SkyPanel.client.luau": {"strict": false, "literals": 30, "analyze": 113, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 5},
+  "studio/sky/client/SkyRead.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/Weather.client.luau": {"strict": false, "literals": 4, "analyze": 45, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/sound/Ambience.luau": {"strict": false, "literals": 19, "analyze": 19, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sound/Playlists.luau": {"strict": false, "literals": 27, "analyze": 28, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 3},
+  "studio/sound/Shuffle.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 1, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/sound/Sound.server.luau": {"strict": false, "literals": 5, "analyze": 4, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sound/client/Footsteps.client.luau": {"strict": false, "literals": 18, "analyze": 15, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sound/client/MusicSync.client.luau": {"strict": false, "literals": 10, "analyze": 7, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sound/client/Transport.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetGuests.luau": {"strict": false, "literals": 2, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetLookData.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetLooks.luau": {"strict": false, "literals": 6, "analyze": 5, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetRoute.luau": {"strict": false, "literals": 0, "analyze": 2, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/streets/StreetSignal.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/streets/StreetStream.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
+  "studio/streets/Streets.server.luau": {"strict": false, "literals": 19, "analyze": 51, "selene_errors": 0, "selene_warnings": 1, "stylua_hunks": 8}
 }

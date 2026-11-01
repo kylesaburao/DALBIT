@@ -40,8 +40,10 @@
 --   hostPost, photoPost       -- the host's place and a visit photographer's (LifePlaces.place, at start)
 --   eventLooks, clubberLooks, clubberBuild, nightCount, nightCountLooked, celebLooked, celebModule, liftModule
 --                             -- LifeLinks' first-use finders' caches
---   toLoad, aboard, toUnload, trays, rideLoad, landings -- the service lift's trays (LifeFood.kitchenStep, LifeWalkers'
+--   toLoad, aboard, toUnload, rideLoad, landings -- the service lift's trays (LifeFood.kitchenStep, LifeWalkers'
 --                             -- ride) and each floor's landing (LifePlaces.landing)
+--   trays                     -- the visible trays' book: a Kitchen ticket id -> its TrayCarry set
+--   trayOps                   -- TrayCarry's Ops (LifeJobs.trayOps, filled by LifeJobs.init)
 --   ticketGroup               -- a player's ticket id -> its table's seat group (a bar ticket's: its seat's)
 --   staffBook                 -- the NPCs players stand in for (StaffBus)
 --   tableJobs                 -- a table job's party (TableJobs.party) -> { key, spot } while it is on the queue
@@ -104,6 +106,7 @@ export type State = {
 	aboard: { [number]: boolean },
 	toUnload: { [number]: boolean },
 	trays: { [number]: any },
+	trayOps: any,
 	rideLoad: { [number]: boolean },
 	landings: { [any]: any },
 	ticketGroup: { [number]: any },
@@ -165,6 +168,7 @@ local S: State = {
 	aboard = {},
 	toUnload = {},
 	trays = {},
+	trayOps = nil,
 	rideLoad = {},
 	landings = {},
 	ticketGroup = {},

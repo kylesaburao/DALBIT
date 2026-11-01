@@ -9307,6 +9307,11 @@ Kit.Npc.JobProps = {
 }
 -- seconds between two warnings of one kind about one table job (LifeJobs: a table with no seat, a spot not found)
 Kit.Npc.JobWarnGap = 30
+-- the visible tray a server carries (item 42; LifeJobs, TrayCarry): its bottom board's centre in the grip hand's frame
+-- (+x the hand's right, +y up, -z ahead) in studs, under the one-handed CarryTray animation; and the gap between a
+-- stacked tray's board and the top of the tray below it (its tallest piece)
+Kit.Npc.TrayHold = { 0, 0.2, -0.3 }
+Kit.Npc.TrayStackGap = 0.05
 
 -- The ground pedestrians (phase 5o, b4's; studio/streets; brief 15 §1d): values only. Their routes, crossings, levels,
 -- signal schedule, walking speed and count are DistrictPlan's (studio/context/district_plan.py), read as they are; their

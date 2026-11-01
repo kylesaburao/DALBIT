@@ -23,9 +23,19 @@
 --   LifeJobs.NAME.Prop             -- the held prop's Model name
 --   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob
 --   LifeJobs.spotAt(job) -> Vector3?  -- a table job's spot position, or nil (no spot, or not a table job)
---   LifeJobs.holdStep(s)           -- a server's held prop, after its machine's update
+--   LifeJobs.holdStep(s, acted)    -- a server's held prop and its trays, after its machine's update (acted: the job it
+--                                  -- was acting on before that update; a Carry's that ended sets its trays down)
+--   LifeJobs.holdsTrays(s)         -- whether a server's hand holds any tray
+--   LifeJobs.trayOps               -- TrayCarry's Ops (S.trayOps from init): FoodBus.trayFor and setDown in a pcall,
+--                                  -- the stack, the rack's holder (a Model named LifeJobs.NAME.TrayStack), the grip
 --   LifeJobs.init(), LifeJobs.teardown() -- FoodBus.postJob filled, and cleared
--- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap), Kit.Food.Eat (WorkspaceFolder, GripPart),
+-- Trays (item 42, the visible tray; TrayCarry has the rules): a server carries each Carry's trays (FoodBus.trayFor's)
+-- from its pickup to the table and a Lift's from the pass to the service car, the bottom board welded at the grip hand
+-- at Kit.Npc.TrayHold by the same weld as a prop's blocks (weldAt), every further tray stacked on the one below on that
+-- one weld point (Kit.Npc.TrayStackGap clear of its pieces), held by the one-handed CarryTray animation. As a Carry's act
+-- (TraySetDown) ends, FoodBus.setDown runs once per tray of that ticket; the trays go back with it to its post and are
+-- destroyed there.
+-- Kit values: Kit.Npc (JobProps, Priority.Party, JobWarnGap, TrayHold, TrayStackGap), Kit.Food.Eat (WorkspaceFolder, GripPart),
 -- Kit.Food.Kitchen.RideZone.
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
 
@@ -34,10 +44,12 @@ local D = require(DalbitNpcs.LifeDeps) :: any
 local S = require(DalbitNpcs.LifeState) :: any
 local Food = require(DalbitNpcs.LifeFood) :: any
 local TableJobs = require(DalbitNpcs.TableJobs) :: any
+local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
 
-local Kit, Service, Staff, FoodBus = D.Kit, D.Service, D.Staff, D.FoodBus
+local Kit, Service, Staff, FoodBus, Kitchen = D.Kit, D.Service, D.Staff, D.FoodBus, D.Kitchen
 local C = Kit.Npc
 local EAT = Kit.Food.Eat
+local KIND, STATE = Service.KIND, Staff.STATE
 
 type Staffer = any
 
@@ -45,12 +57,15 @@ local LifeJobs = {}
 
 -- C1's names for the spots the food side publishes (Spots.ATTR, TableItems' folder); read here until its modules land
 LifeJobs.SPOT = table.freeze({ Folder = "Spots", Pivot = "Pivot", Seat = "Seat" })
-LifeJobs.NAME = table.freeze({ Prop = "JobProp" })
+LifeJobs.NAME = table.freeze({ Prop = "JobProp", TrayStack = "TrayStack" })
 -- Staff.held's phases, by Kit.Npc.JobProps' keys
 local PHASE = table.freeze({ Fresh = "Fresh", Used = "Used" })
 
-local function warnDue(reason: string): boolean
-	return TableJobs.warnDue(S.jobWarned, reason, os.clock(), C.JobWarnGap)
+-- a rate-limited warning (TableJobs.warnDue over S.jobWarned, Kit.Npc.JobWarnGap apart per reason)
+local function warnOnce(reason: string, message: string)
+	if TableJobs.warnDue(S.jobWarned, reason, os.clock(), C.JobWarnGap) then
+		warn(message)
+	end
 end
 
 -- the folder of a table's spots, or nil
@@ -112,9 +127,10 @@ local function postJob(kind: string, key: string, spotId: string?, opts: { prior
 	end
 	local seat = seatAt(key, spotId)
 	if seat == nil then
-		if warnDue("NoSeat:" .. key) then
-			warn("LifeJobs: no seat found for table " .. key .. ", so its " .. kind .. " has no area to go to")
-		end
+		warnOnce(
+			"NoSeat:" .. key,
+			"LifeJobs: no seat found for table " .. key .. ", so its " .. kind .. " has no area to go to"
+		)
 		return nil
 	end
 	local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
@@ -157,32 +173,46 @@ function LifeJobs.spotAt(job: any): Vector3?
 	local spot = folder and folder:FindFirstChild(at.spot)
 	local pivot = spot and spot:GetAttribute(LifeJobs.SPOT.Pivot)
 	if typeof(pivot) ~= "CFrame" then
-		if warnDue("NoSpot:" .. at.key .. TableJobs.SEP .. at.spot) then
-			warn(
-				"LifeJobs: no spot "
-					.. at.spot
-					.. " at table "
-					.. at.key
-					.. ": its "
-					.. job.kind
-					.. " walks to the table"
-			)
-		end
+		warnOnce(
+			"NoSpot:" .. at.key .. TableJobs.SEP .. at.spot,
+			"LifeJobs: no spot " .. at.spot .. " at table " .. at.key .. ": its " .. job.kind .. " walks to the table"
+		)
 		return nil
 	end
 	return (pivot :: CFrame).Position
 end
 
+-- the npc's grip hand (Kit.Food.Eat.GripPart), or nil
+local function gripOf(npc: any): any
+	local hand = npc.model:FindFirstChild(EAT.GripPart)
+	return if hand ~= nil and hand:IsA("BasePart") then hand else nil
+end
+
+-- part1 held in part0's frame at at ({ x, y, z } studs): a Weld under part1, the one way LifeJobs fixes a held thing (a
+-- prop's block at the hand, a tray's board at the hand or on the board below)
+local function weldAt(part0: any, part1: any, at: { number }): any
+	local weld = Instance.new("Weld")
+	weld.Part0 = part0
+	weld.Part1 = part1
+	weld.C0 = CFrame.new(at[1], at[2], at[3])
+	weld.Parent = part1
+	return weld
+end
+
+local function newModel(name: string): any
+	local model = Instance.new("Model")
+	model.Name = name
+	return model
+end
+
 -- the prop's blocks, welded to the hand (massless, no collision, query or touch), in a Model under the body
 local function buildProp(npc: any, pieces: { any }): Model?
-	local hand = npc.model:FindFirstChild(EAT.GripPart)
-	if hand == nil or not hand:IsA("BasePart") then
+	local hand = gripOf(npc)
+	if hand == nil then
 		return nil
 	end
-	local model = Instance.new("Model")
-	model.Name = LifeJobs.NAME.Prop
+	local model = newModel(LifeJobs.NAME.Prop)
 	for _, piece in pieces do
-		local at = CFrame.new(piece.at[1], piece.at[2], piece.at[3])
 		local p = Instance.new("Part")
 		p.Size = Vector3.new(piece.size[1], piece.size[2], piece.size[3])
 		p.Material = piece.look[1]
@@ -194,19 +224,132 @@ local function buildProp(npc: any, pieces: { any }): Model?
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.CFrame = hand.CFrame * at
-		local weld = Instance.new("Weld")
-		weld.Part0 = hand
-		weld.Part1 = p
-		weld.C0 = at
-		weld.Parent = p
+		p.CFrame = hand.CFrame * weldAt(hand, p, piece.at).C0
 		p.Parent = model
 	end
 	model.Parent = npc.model
 	return model
 end
 
-function LifeJobs.holdStep(s: Staffer)
+-- the trays' acts for TrayCarry (its Ops): FoodBus.trayFor and setDown in a pcall, the stack and the grip by weldAt
+local trayOps = {
+	fill = function(ticket: any): any
+		local fn = FoodBus.trayFor
+		if fn == nil then
+			return nil
+		end
+		local ok, got = pcall(fn, ticket)
+		if not ok then
+			warnOnce(TrayCarry.WHY.NoFood, "LifeJobs: FoodBus.trayFor failed: " .. tostring(got))
+			return nil
+		end
+		return got
+	end,
+	setDown = function(ticket: any, tray: any): boolean
+		local fn = FoodBus.setDown
+		if fn == nil then
+			warnOnce(TrayCarry.WARN.NotLaid, "LifeJobs: FoodBus.setDown is not filled: the tray keeps its pieces")
+			return false
+		end
+		local ok, laid = pcall(fn, ticket, tray)
+		if not ok then
+			warnOnce(TrayCarry.WARN.NotLaid, "LifeJobs: FoodBus.setDown failed: " .. tostring(laid))
+			return false
+		end
+		return laid == true
+	end,
+	stack = function(trays: { any }): { any }
+		local welds = {}
+		for i = 2, #trays do
+			local lower, upper = trays[i - 1], trays[i]
+			local base, board = lower.PrimaryPart, upper.PrimaryPart
+			if base ~= nil and board ~= nil then
+				local box, size = lower:GetBoundingBox()
+				local top = base.CFrame:PointToObjectSpace(box.Position).Y + size.Y / 2
+				local rise = TrayCarry.rise(top, C.TrayStackGap, board.Size.Y / 2)
+				table.insert(welds, weldAt(base, board, { 0, rise, 0 }))
+			end
+		end
+		return welds
+	end,
+	unweld = function(welds: { any })
+		for _, weld in welds do
+			weld:Destroy()
+		end
+	end,
+	bundle = function(trays: { any }): any
+		local holder = newModel(LifeJobs.NAME.TrayStack)
+		for _, tray in trays do
+			tray.Parent = holder
+		end
+		holder.PrimaryPart = trays[1].PrimaryPart
+		return holder
+	end,
+	unbundle = function(holder: any, trays: { any })
+		for _, tray in trays do
+			tray.Parent = nil
+		end
+		holder:Destroy()
+	end,
+	grip = function(s: any, trays: { any }): any
+		local hand = gripOf(s.npc)
+		local board = trays[1].PrimaryPart
+		if hand == nil or board == nil then
+			return nil
+		end
+		local weld = weldAt(hand, board, C.TrayHold)
+		for _, tray in trays do
+			tray.Parent = s.npc.model
+		end
+		return weld
+	end,
+	loose = function(trays: { any })
+		for _, tray in trays do
+			tray.Parent = nil
+		end
+	end,
+	destroy = function(tray: any)
+		tray:Destroy()
+	end,
+	warn = warnOnce,
+}
+LifeJobs.trayOps = trayOps
+
+-- what a server carries now for TrayCarry.handStep: a Carry's tickets from its pickup to the table and while it sets
+-- them down, a Lift's from the pass to the service car and while it loads
+local function trayStepOf(m: any): any
+	local state, job = m.state, m.job
+	local lift = job ~= nil and job.kind == KIND.Lift and (state == STATE.ToLift or state == STATE.Acting)
+	local carry = state == STATE.ToTable or (state == STATE.Acting and job ~= nil and job.kind == KIND.Carry)
+	local jobs = if lift then { job } elseif carry then m.carry else {}
+	local tickets = {}
+	for _, j in jobs do
+		local t = if j.ticket ~= nil then Kitchen.get(S.kitchen, j.ticket) else nil
+		if t ~= nil then
+			table.insert(tickets, t)
+		end
+	end
+	return { tickets = tickets, lift = lift, atPost = state == STATE.AtPost }
+end
+
+-- a server's trays: set down as its Carry's act ends (acted, the job it was acting on before its machine's update),
+-- then the hand's step
+local function trayStep(s: Staffer, acted: any?)
+	if s.trayHand == nil then
+		s.trayHand = TrayCarry.newHand()
+	end
+	if acted ~= nil and acted.kind == KIND.Carry and acted.done and acted.ticket ~= nil then
+		TrayCarry.setDown(s.trayHand, acted.ticket, trayOps)
+	end
+	TrayCarry.handStep(s.trayHand, s, trayStepOf(s.m), S.trays, trayOps)
+end
+
+function LifeJobs.holdsTrays(s: Staffer): boolean
+	return TrayCarry.holds(s.trayHand)
+end
+
+function LifeJobs.holdStep(s: Staffer, acted: any?)
+	trayStep(s, acted)
 	local kind, used = Staff.held(s.m)
 	local pieces = nil
 	if kind ~= nil then
@@ -222,18 +365,24 @@ function LifeJobs.holdStep(s: Staffer)
 	s.prop, s.propPieces = nil, pieces
 	if pieces ~= nil then
 		s.prop = buildProp(s.npc, pieces)
-		if s.prop == nil and warnDue("NoHand:" .. tostring(s.name)) then
-			warn("LifeJobs: " .. tostring(s.name) .. " has no " .. EAT.GripPart .. " to hold its " .. kind .. " in")
+		if s.prop == nil then
+			warnOnce(
+				"NoHand:" .. tostring(s.name),
+				"LifeJobs: " .. tostring(s.name) .. " has no " .. EAT.GripPart .. " to hold its " .. kind .. " in"
+			)
 		end
 	end
 end
 
 function LifeJobs.init()
 	FoodBus.postJob = postJob
+	S.trayOps = trayOps
 end
 
+-- FoodBus.postJob cleared, and every tray still in the book destroyed
 function LifeJobs.teardown()
 	FoodBus.postJob = nil
+	TrayCarry.clear(S.trays, trayOps)
 end
 
 LifeJobs.postJob = postJob
