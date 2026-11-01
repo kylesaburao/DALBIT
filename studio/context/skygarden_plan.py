@@ -22,10 +22,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "gates"))
+from kit_source import kit_text  # noqa: E402
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 MP = runpy.run_path(str(HERE / "maple_plan.py"), run_name="notmain")   # the house's maple, shared with the district
 PLAN_TEXT = (HERE.parent / "build" / "Plan.luau").read_text()
-KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
+KIT_TEXT = kit_text()
 P = CP["P"]                               # Plan.luau's scalars
 
 

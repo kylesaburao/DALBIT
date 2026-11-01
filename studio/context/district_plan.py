@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "gates"))
+from kit_source import kit_text  # noqa: E402
 CP = runpy.run_path(str(HERE / "context_plan.py"), run_name="notmain")
 GROUND_Z = CP["GROUND_Z"]
 FLOOR = CP["OWN_TOWER_FLOOR"]            # the building floor module (Plan Z_MAIN - Z_LOWER)
@@ -678,13 +680,11 @@ STOREYS = {2: (4, 6), 1: (3, 5), 0: (3, 4), "edge": (3, 4)}
 # The walkers' clearance (5g, shared): a leg of WALK.routes is walked straight (MoveTo, no pathfinding), so
 # every solid footprint keeps this clear of each leg and of the G hall door's exit line: the walkers' path
 # agent radius, Kit.ClubLife.AgentRadius.
-WALK_CLEAR = float(re.search(r"^\tAgentRadius = (-?[\d.]+),", (HERE.parent / "build" / "Kit.luau").read_text(),
-                             re.M).group(1))
+WALK_CLEAR = float(re.search(r"^\tAgentRadius = (-?[\d.]+),", kit_text(), re.M).group(1))
 # The room a solid street piece (street furniture, trees, shop-front pieces) aims to keep off a walker's leg: a
 # standing body's clearance box, Kit.ClubLife.StandRoom across, is centred on the line the walker is set back onto,
 # so half of it adds to the agent radius. A piece that can't reach it within its paving keeps WALK_CLEAR.
-STAND_ROOM = float(re.search(r"^\tStandRoom = (-?[\d.]+),", (HERE.parent / "build" / "Kit.luau").read_text(),
-                             re.M).group(1))
+STAND_ROOM = float(re.search(r"^\tStandRoom = (-?[\d.]+),", kit_text(), re.M).group(1))
 WALK_ROOM = WALK_CLEAR + STAND_ROOM / 2
 
 
@@ -1794,11 +1794,11 @@ _BOUTIQUE_CASE["slot_layout"] = {
                      "the furled umbrella, about 0.55 m long, shows near life size, where a 0.45 m level would scale "
                      "it to half, small and spindly"),
 }
-_KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
+_KIT_TEXT = kit_text()
 
 
 def kit_scalar(name):
-    """A plain number of Kit.Detail in studio/build/Kit.luau."""
+    """A plain number of Kit.Detail in Kit's text (kit_source.kit_text)."""
     return float(re.search(r"^\t" + name + r" = (-?[\d.]+),", _KIT_TEXT, re.M).group(1))
 
 
