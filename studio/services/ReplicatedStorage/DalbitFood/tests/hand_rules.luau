@@ -1,6 +1,7 @@
 --!strict
 -- Offline tests for the hand's server rules (ReplicatedStorage/DalbitFood/HandRules.luau): access, the order of an act's
--- checks, what a pick lifts and the utensil it takes, and a grill piece's held kind. Run from the repo root:
+-- checks, what a pick lifts and the utensil it takes, a grill piece's held kind and a kind by its name (Hand.itemKind).
+-- Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand_rules.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Hand = require("../Hand")
@@ -168,6 +169,13 @@ test("grillLift: sides, strips needing the scissors, raw pieces with the tongs, 
 	eq(HandRules.grillLift({ side = false, needsCut = false, done = false }), I.Strip, "a raw piece")
 	eq(HandRules.grillLift({ side = false, needsCut = false, done = true }), I.Piece)
 	eq(Hand.utensilFor(I.Strip :: Hand.ItemKind), U.Tongs)
+end)
+
+test("itemKind: a Hand.ITEM kind by its name, nil for any other string", function()
+	for name, kind in I do
+		eq(Hand.itemKind(name), kind, name)
+	end
+	eq(Hand.itemKind(I.Glass .. Hand.SEP), nil, "not a kind")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

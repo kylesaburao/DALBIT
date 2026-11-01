@@ -15,7 +15,7 @@
 -- t is Kit.Food.Hand (GlowDim, GlowBright, GlowFade).
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandGlow. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau.
 
-local Spots = require(if script then script.Parent.Spots else "./Spots")
+local Spots = require("./Spots")
 
 local HandGlow = {}
 
