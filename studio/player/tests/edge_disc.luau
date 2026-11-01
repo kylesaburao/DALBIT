@@ -1,9 +1,9 @@
 --!strict
 -- Offline tests for the right-edge disc's look rules (studio/player/client/EdgeDiscRules.luau): which ring, icon and
--- motion a disc shows for its state (Rest, Lit, Unavailable), hovered, its motion and reduce motion, a motion's glow period,
--- and an outside level's glow (when it drives, and the ring and glow strengths it maps to). The periods passed in
--- stand for Kit.Display's BreathePeriod and PulsePeriod, and the strengths for its ring and glow transparencies: any
--- distinct values, read by the disc from Kit. Run from
+-- motion a disc shows for its state (Rest, Lit, Unavailable), hovered, its motion and reduce motion, a motion's glow
+-- period, and an outside level's glow (when it drives, at rest or lit, and the ring and glow strengths it maps to). The
+-- periods passed in stand for Kit.Display's BreathePeriod and PulsePeriod, and the strengths for its ring and glow
+-- transparencies: any distinct values, read by the disc from Kit. Run from
 -- the repo root:
 --     luau studio/player/tests/edge_disc.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
@@ -12,7 +12,7 @@ local HudNames = require("../client/HudNames")
 
 local Motion, Ring, State = HudNames.Motion, EdgeDiscRules.Ring, HudNames.State
 local BREATHE, PULSE = 2, 1 -- stand-ins: any two distinct periods
-local REST, LIT, CLEAR, PEAK = 0.5, 0, 1, 0.75 -- stand-ins: any ring and glow strengths (exact in binary)
+local REST, DIM, LIT, CLEAR, PEAK = 0.5, 0.25, 0, 1, 0.75 -- stand-ins: any ring and glow strengths (exact in binary)
 
 local passed, failed = 0, {}
 
@@ -99,12 +99,31 @@ test("period: breathe and pulse take theirs, still none", function()
 	eq(EdgeDiscRules.period(Motion.Still, BREATHE, PULSE), nil, "still")
 end)
 
-test("driven: an outside level drives only at rest, unhovered, reduce off", function()
+test("driven: an outside level drives at rest or lit, unhovered, reduce off", function()
 	eq(EdgeDiscRules.driven(State.Rest, false, false), true, "at rest")
 	eq(EdgeDiscRules.driven(State.Rest, true, false), false, "hovered")
 	eq(EdgeDiscRules.driven(State.Rest, false, true), false, "reduce motion")
-	eq(EdgeDiscRules.driven(State.Lit, false, false), false, "lit")
+	eq(EdgeDiscRules.driven(State.Lit, false, false), true, "lit")
+	eq(EdgeDiscRules.driven(State.Lit, true, false), false, "lit hovered")
+	eq(EdgeDiscRules.driven(State.Lit, false, true), false, "lit under reduce motion")
 	eq(EdgeDiscRules.driven(State.Unavailable, false, false), false, "unavailable")
+end)
+
+test("ringFloor: the resting ring at rest, the dim end while lit", function()
+	eq(EdgeDiscRules.ringFloor(State.Rest, REST, DIM), REST, "at rest")
+	eq(EdgeDiscRules.ringFloor(State.Lit, REST, DIM), DIM, "lit")
+end)
+
+test("lit level: the ring from the dim end (0) to fully lit (1), the glow clear to peak", function()
+	local floor = EdgeDiscRules.ringFloor(State.Lit, REST, DIM)
+	local ring, glow = EdgeDiscRules.glowAt(0, floor, LIT, CLEAR, PEAK)
+	eq(ring, DIM, "ring at 0")
+	eq(glow, CLEAR, "glow at 0")
+	ring, glow = EdgeDiscRules.glowAt(1, floor, LIT, CLEAR, PEAK)
+	eq(ring, LIT, "ring at 1")
+	eq(glow, PEAK, "glow at 1")
+	ring = EdgeDiscRules.glowAt(0.5, floor, LIT, CLEAR, PEAK)
+	eq(ring, (DIM + LIT) / 2, "ring at half")
 end)
 
 test("glowAt: level 0 rests, 1 lights, between mixes, outside held", function()
