@@ -9573,7 +9573,8 @@ Kit.Events = {
 	SourceLabel = "STARTED BY",
 	Automatic = "AUTOMATIC",        -- the event night's own (SkySync's EventLocked)
 	Staff = "STAFF",                -- a staff event (Event without the lock)
-	EndsAutomatic = "ENDS AT DAWN", -- the event night's own ends at its dawn (Kit.Atmosphere.Night's `to`)
+	EndsLabel = "ENDS",             -- the row under STARTED BY: when the event ends, as its value
+	EndsAutomatic = "AT DAWN",      -- the event night's own ends at its dawn (Kit.Atmosphere.Night's `to`)
 	EndsStaff = "UNTIL STAFF END IT", -- a staff event runs until staff end it, past dawn
 	-- SCHEDULE: its heading names the cadence on its right; one row per event night, its number and when
 	ScheduleHeading = "SCHEDULE",
@@ -9666,6 +9667,9 @@ Kit.MoonPanel = {
 	Missing = "?",                  -- a silhouette's one glyph
 	AlbumColumns = 3,               -- cards across the panel
 	CardAspect = 4 / 3,             -- a card's height over its width: a portrait photocard
+	-- STATS' and EVENTS' label-and-value rows (a heading row is LabelHeight): the spec's fact row, a little taller than
+	-- its one line of LabelTextSize so a long group of them reads as a list
+	FactHeight = 6 * Kit.Display.Unit,
 	-- STATS (decision 21): State's statRows as plain rows in Kit.Profile.StatGroups' order; a yes-or-no stat reads YES
 	-- or NO
 	Yes = "YES",
@@ -9720,6 +9724,8 @@ do
 	-- the card in hand: the character's attributes (Kit.Profile.Held) and HeldKind's value for a photocard
 	local H = Kit.Profile.Held
 	V.HeldItemAttribute, V.HeldKindAttribute, V.HeldCard = H.item, H.kind, H.card
+	-- the EVENTS tab's fact rows are STATS' (MoonEventsTab reads Kit.Events)
+	Kit.Events.FactHeight = V.FactHeight
 	-- STATS' words: each group's heading and each stat's label (Kit.Profile.Stats)
 	local groups = { Table = "AT THE TABLE", Work = "ON SHIFT", Night = "OUT AND ABOUT" }
 	local stats = {

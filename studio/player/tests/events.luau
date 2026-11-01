@@ -165,6 +165,7 @@ test("every count, dark and not: the rows are exactly the next event nights", fu
 				for i, r in rows do
 					eq(tonumber(r.night), want[i], "row " .. i .. " at " .. where)
 					eq(ahead(r.when), want[i] - tonight, "row " .. i .. "'s when at " .. where)
+					eq(r.ahead, want[i] - tonight, "row " .. i .. "'s ahead at " .. where)
 				end
 				-- TONIGHT exactly when tonight's night is an event night
 				eq(rows[1].when == W.Tonight, tonight > 0 and tonight % cadence == 0, "TONIGHT at " .. where)
@@ -262,6 +263,8 @@ test("Kit: the words are upper-case English, no middle dot, and read through the
 	eq(rows[2].when, string.format(V.InNights, V.Cadence), "Kit's IN n NIGHTS")
 	eq(EventsRules.schedule(V.Cadence - 2, false, V.Cadence, 1, V)[1].when, V.Tomorrow, "Kit's TOMORROW")
 	eq(EventsRules.status(true, true, V).ends, V.EndsAutomatic, "Kit's ends at dawn")
+	truthy(type(V.EndsLabel) == "string" and V.EndsLabel ~= "", "Kit's ENDS label")
+	truthy(string.find(V.EndsAutomatic, V.EndsLabel, 1, true) == nil, "the ENDS value doesn't repeat its label")
 	eq(EventsRules.clock(21.25, V), "21:15", "Kit's clock")
 end)
 
