@@ -3421,29 +3421,39 @@ hold freezes the count. The server follows the sky at each
 cue and every EventNights.tick (1 s), when it takes StaffRules.nightEvent's
 step; the lock is StaffRules.staffEvent, staffCrowd and refused (offline
 tests studio/sky/tests/nights.luau).
-Emote wheel (phase 5q, DECISIONS 5q-b4-3): a black glass disc of slice chips
-in the lift HUD's look (every colour, transparency, font and line width read
-from ReplicatedStorage.DalbitDisplay, Kit.Display), opened by a small glass
-disc EMOTE on the right edge (its place in Kit.Display.EdgeButtons,
-over the gear, STAFF for staff and DANCE; placed by EdgeSlot, section 29) or by
-the key B (Kit.Emotes.Key); a tap works on touch. It holds the non-dance emotes
-only (brief 18 item 34: every dance is the DANCE panel's): the List's entries on
-its one page, Gestures (Kit.Emotes.Groups), the 6a gestures Toast and Bow (by
-Kit.Npc.Anim key; an anim not uploaded yet, id 0, is left out) and Roblox's
-default wave, point, cheer and laugh (the Animation under the Animate script's
-StringValue of that name, played like the others). A
-press anywhere in a slice's wedge plays it on the player's own Animator (Action
-priority); the same slice again stops it; one emote at a time. It ends on
-walking (flat root speed over Kit.Emotes.StopSpeed), jumping, falling, sitting,
-death or respawn. A second page, MOON, holds the shop's four emotes (section
-30's "Shop dances and emotes"); the hub steps between the pages. Client scripts:
-ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slice geometry) and
-EmotePages (the List split into the wheel's pages and the DANCE panel's tabs);
-ServerScriptService.DalbitPlayer.Emotes publishes the values on
-ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and DanceTabs as JSON, the
-shop's slices, tab and page after Kit.Emotes' own: EmoteList.shop).
+Emote wheel (phase 5q, DECISIONS 5q-b4-3; brief 36, the HUD spec's panel 06): a
+round glass disc in the HUD spec's look (every colour, transparency, font and
+line width read from ReplicatedStorage.DalbitDisplay, Kit.Display), drawn in px
+at ReferenceHeight under the HUD scale, opened by a small glass disc EMOTE on
+the right edge (its place in Kit.Display.EdgeButtons, over the gear, STAFF for
+staff and DANCE; placed by EdgeSlot, section 29) or by the key B
+(Kit.Emotes.Key); a tap works on touch. Eight slots stand round a hub, the first
+straight up and the rest clockwise, with hairline spokes between them
+(Kit.Emotes.Wheel's disc, hub, chip and ring sizes; the MOON page's smaller
+Kit.Emotes.ShopWheel). A page's emotes fill its
+first slots, each a round chip with a line icon over its name
+(Kit.Emotes.Icons); the other slots are dashed empty rings. The hub reads the
+page's name over its counter ("1 / 2"); a press on it steps the page (no key
+turns the page). It holds the non-dance emotes only (brief 18 item 34: every
+dance is the DANCE panel's): the List's entries on its first page, Gestures
+(Kit.Emotes.Groups), the 6a gestures Toast and Bow (by Kit.Npc.Anim key; an anim
+not uploaded yet, id 0, is left out) and Roblox's default wave, point, cheer and
+laugh (the Animation under the Animate script's StringValue of that name, played
+like the others). A press anywhere in a slot's wedge plays it on the player's
+own Animator (Action priority); the same slot again stops it; one emote at a
+time. It ends on walking (flat root speed over Kit.Emotes.StopSpeed), jumping,
+falling, sitting, death or respawn. A second page, MOON, holds the shop's
+uploaded emotes (section 30's "Shop dances and emotes"): one the player may not
+use shows dimmed, a lock over its price, and a press opens the MOON shop at it.
+Client scripts: ReplicatedStorage.DalbitPlayer.EmoteWheel, Wheel (the slots',
+spokes' and dashes' geometry) and EmotePages (the List split into the wheel's
+pages and the DANCE panel's tabs); ServerScriptService.DalbitPlayer.Emotes
+publishes the values on ReplicatedStorage.DalbitPlayer.Emotes (List, Groups and
+DanceTabs as JSON, the shop's slices, tab and page after Kit.Emotes' own:
+EmoteList.shop).
 Seated poses (brief 34): while seated on any seat, B or the EMOTE disc opens the
-wheel on the POSES page instead (the hub names it and doesn't step): LEAN BACK,
+wheel on the POSES page instead (the hub names it, reads 1 / 1 and doesn't step;
+each chip the seat icon over its name): LEAN BACK,
 CROSS LEGS, CHIN ON HAND and ARM OVER BACK, played on the player's Animator
 (client modules SeatPoses, SeatPoseNames, SeatPoseRules, SeatPosePlayer). A pose
 holds until the player stands, picks another (picking the playing one stops it)
