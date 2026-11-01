@@ -238,6 +238,9 @@ Kit.Display.InvertFade = 0.25 -- seconds of the fade: quick enough to read as a 
 -- Roblox's built-in family, at the spec's weight
 Kit.Display.HudFont = "rbxasset://fonts/families/Montserrat.json"
 Kit.Display.HudFontWeight = "Medium"
+-- HudFont's line foot under its baseline, a share of TextSize (Montserrat hhea: descent 251 of 1219, ascent + descent;
+-- about 0.206): a text bottom-aligned in a box has its baseline this share of its size over the box's foot
+Kit.Display.HudFontDescent = 251 / 1219
 -- A button's face over a panel (brief 36 answer 13): the HUD spec's 85% glass, the panel's own, so a chip reads as
 -- glass by its ring, not by a darker fill
 Kit.Display.ButtonTransparency = Kit.Display.GlassTransparency
