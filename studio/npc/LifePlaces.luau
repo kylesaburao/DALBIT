@@ -172,10 +172,11 @@ for _, bar in Kit.Bars.Places do
 end
 
 -- the nearest spot along spec's side (spec.rect, length long) to slot base, in steps of StandRoom, whose place is clear
--- for room (NpcWalk.clear: a box room across) and at least room (StandRoom at least) from every place in given; nil
--- when none is
-local function clearSlot(spec: PostSpec, base: number, length: number, room: number, given: { { number } }): any?
-	local r, step, apart = spec.rect, C.StandRoom / length, math.max(room, C.StandRoom)
+-- for room (NpcWalk.clear: a box room across; nil: not checked, by spacing alone) and at least room (StandRoom at
+-- least) from every place in given; nil when none is
+local function clearSlot(spec: PostSpec, base: number, length: number, room: number?, given: { { number } }): any?
+	local r, step = spec.rect, C.StandRoom / length
+	local apart = if room ~= nil then math.max(room, C.StandRoom) else C.StandRoom
 	local function free(q: { number }): boolean
 		for _, t in given do
 			if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < apart then
@@ -191,7 +192,7 @@ local function clearSlot(spec: PostSpec, base: number, length: number, room: num
 				local q = HouseRules.post(r, spec.side, spec.gap, t)
 				if free(q.at) then
 					local qa = floorPoint(q.at, spec.floor)
-					if NpcWalk.clear(qa, S.cfg, room) then
+					if room == nil or NpcWalk.clear(qa, S.cfg, room) then
 						return { p = q, at = qa }
 					end
 				end
@@ -227,25 +228,30 @@ end
 -- shares). On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for
 -- the path agent (a 2 * AgentRadius box clear and that far from the places given out before, so a walk from it finds a
 -- path; for a post at least AgentRadius off its side), else with room for a body alone (StandRoom), else the slot as it
--- is, unchecked: warned once per who (the NPC it is for, when given) and slot. Never within StandRoom of a place given
--- out before on the same post key (taken: their plan points, the new one added)
+-- is, unchecked: warned once per who (the NPC it is for, when given) and slot. A work top's stand (HouseRules.postRooms:
+-- gap below half a StandRoom, its body touching its counter by design) is placed by spacing alone, unchecked and not
+-- warned unless no spaced spot is left. Never within StandRoom of a place given out before on the same post key (taken:
+-- their plan points, the new one added)
 local function place(spec: PostSpec, k: number, n: number, taken: { { number } }?, who: string?): Place
 	local p: { at: { number }, toward: { number } } = { at = spec.at, toward = spec.toward }
 	local at = nil
 	if spec.rect then
 		local r = spec.rect
 		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
-		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
-		local rooms: { number } = if spec.gap >= C.AgentRadius
-			then { 2 * C.AgentRadius, C.StandRoom }
-			else { C.StandRoom }
-		local base = HouseRules.slotApart(k, n, length, rooms[1])
+		local rooms: { number } = HouseRules.postRooms(spec.gap, C.AgentRadius, C.StandRoom)
+		local base = HouseRules.slotApart(k, n, length, if #rooms > 0 then rooms[1] else C.StandRoom)
 		local given: { { number } } = if taken ~= nil then taken else {}
 		for _, room in rooms do
 			local found = clearSlot(spec, base, length, room, given)
 			if found ~= nil then
 				p, at = found.p, found.at
 				break
+			end
+		end
+		if #rooms == 0 then
+			local found = clearSlot(spec, base, length, nil, given)
+			if found ~= nil then
+				p, at = found.p, found.at
 			end
 		end
 		if at == nil then
@@ -283,14 +289,14 @@ local greetFace = Kit.world(greetAt[1], greetAt[2], FLOORS[lobbyFloor].z)
 
 -- the places found on the floor at start (after LifeSetup.init): the host's post, a visit photographer's
 function LifePlaces.init()
-	S.hostPost = place(POSTS.HostDesk, 1, 1)
+	S.hostPost = place(POSTS.HostDesk, 1, 1, nil, N.Role.Host)
 	S.photoPost = place({
 		rect = CELEB.PhotoPost.rect,
 		side = CELEB.PhotoPost.side,
 		gap = CELEB.PhotoPost.gap,
 		toward = greetAt,
 		floor = lobbyFloor,
-	}, 1, 1)
+	}, 1, 1, nil, N.Post.Photo)
 end
 
 -- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
@@ -320,7 +326,7 @@ local function landing(floor: string): any
 		local own = STAND[floor]
 		S.landings[floor] = if ok and at
 			then at.Position
-			elseif own then place(own, 1, 1).at
+			elseif own then place(own, 1, 1, nil, floor).at
 			else FLOORS[floor] and FLOORS[floor].teleport
 	end
 	return S.landings[floor]

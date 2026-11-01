@@ -15,6 +15,10 @@
 --   HouseRules.slot(k, n)              -- the k-th of n evenly spaced places along a side: k / (n + 1)
 --   HouseRules.slotApart(k, n, length, room) -- slot's place along a side length long, where its places stand at least
 --       room apart; else the middle of the k-th of n equal shares of the side, (k - 0.5) / n, its places length / n apart
+--   HouseRules.postRooms(gap, agentRadius, standRoom) -- the clear rooms a post gap off its side tries, widest first:
+--       the path agent's (2 * agentRadius) then a body's (standRoom) at gap agentRadius or more; a body's alone below
+--       it; none (placed by spacing alone, no clear check) below standRoom / 2, a work top's stand whose body touches
+--       its counter by design
 --   HouseRules.greetSpot(plan, host, gap) -- where an arriving party stops for the host's bow, and the way its rows
 --       step: midway between the core door's middle (CORE_DOOR, in the core's south face) and the host's post (host),
 --       gap south of that face, rows stepping on south, away from the core
@@ -184,6 +188,15 @@ function HouseRules.slotApart(k: number, n: number, length: number, room: number
 		return HouseRules.slot(k, n)
 	end
 	return (k - 0.5) / n
+end
+
+function HouseRules.postRooms(gap: number, agentRadius: number, standRoom: number): { number }
+	if gap >= agentRadius then
+		return { 2 * agentRadius, standRoom }
+	elseif gap >= standRoom / 2 then
+		return { standRoom }
+	end
+	return {}
 end
 
 function HouseRules.greetSpot(plan, host: { number }, gap: number): ({ number }, { number })
