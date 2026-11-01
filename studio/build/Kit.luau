@@ -12584,11 +12584,20 @@ Kit.Party = {
 	MarkerLift = Kit.Food.Place.LabelLift,
 	MarkerWidth = Kit.Food.Place.LabelWidth,
 	MarkerHeight = Kit.Food.Place.LabelHeight,
+	-- the brass chevron under the marker's label, pointing down at the table (the HUD spec's world marker): design px
+	-- of the label's (a chip's height tall) across, down and its line
+	ChevronWidth = 14,
+	ChevronHeight = 9,
+	ChevronStroke = 1.4,
 	-- JOIN MY TABLE: the picker (PartyClient.openJoin, from the MENU panel's JOIN chip) and the invitee's card
 	JoinTitle = "INVITE TO YOUR TABLE",
 	CancelText = "CANCEL",
-	NoPlayersText = "NO ONE ELSE IS HERE",
-	PickerRows = 5,             -- player rows shown before the list scrolls
+	NoPlayersText = "NO ONE ELSE HERE",
+	PickerRows = 5,             -- rows of player buttons shown before the grid scrolls
+	PickerColumns = 3,          -- player buttons per row, equal widths across the card's content width
+	-- px at ReferenceHeight: the picker's, the invitee's card's and the DESK panel's width, edge line included (the HUD
+	-- spec's party and desk panels)
+	PanelWidth = 105 * Kit.Display.Unit,
 	InviteFormat = "%s INVITES YOU TO %s",
 	InviteTable = "THEIR TABLE", -- the table's words when it carries no number
 	JoinText = "JOIN",
@@ -12603,6 +12612,17 @@ Kit.Party = {
 	-- ("book", room), ("release"), ("invite", userId), ("join", id), ("decline", id); server to client ("desk"),
 	-- ("lead", key, point, words) or ("lead"), ("invite", id, words)
 	Remote = "Party",
+	-- the remote's verbs (the first argument), each named once here
+	Verbs = {
+		Table = "table",
+		Book = "book",
+		Release = "release",
+		Invite = "invite",
+		Join = "join",
+		Decline = "decline",
+		Desk = "desk",
+		Lead = "lead",
+	},
 	-- the command bar's bridge (a command-bar require is not the game's HostDesk): a BindableFunction in
 	-- ServerStorage.<ServerFolder>, Invoke(name, ...) runs HostDesk.CALLS[name]
 	ServerFolder = "DalbitHost",
@@ -12616,6 +12636,9 @@ Kit.Party = {
 	DeskTitle = "PRIVATE ROOMS",
 	FreeText = "FREE",
 	BookedText = "BOOKED",
+	BookedYouText = "BOOKED | YOU", -- the local player's own booking
+	-- px at ReferenceHeight: a room's row, its name over its status beside its action
+	RoomRowHeight = 11 * Kit.Display.Unit,
 	BookText = "BOOK",
 	ReleaseText = "RELEASE",
 	EdgeSelf = "Desk",          -- the DESK panel's name among the edge panels (EdgeSlot.panel: one open at a time)
