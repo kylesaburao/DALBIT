@@ -1,6 +1,9 @@
 -- Offline tests for where the house's walkers are sent: a post's stand along its side (PostSlots), an arriving party's
--- lift cars and spots (ArriveSpots), a stand moved off a spot with no room (StandSearch), and the lift door passage a
--- guard walks out through (the lifts' pure door formulas, studio/lifts/Lifts.luau). Run from the repo root:
+-- lift cars and spots (ArriveSpots), a stand moved off a spot with no room (StandSearch), the lift door passage a
+-- guard walks out through (the lifts' pure door formulas, studio/lifts/Lifts.luau) and its exit point in the hall
+-- (GuardExits), the order a party takes its greeting places in and when a visit's star walks to its own (FillOrder),
+-- when a leaving party starts its gather (WaitHold), and the line a walk that gives up warns (WalkFail). Run from the
+-- repo root:
 --     luau studio/npc/tests/walkplaces.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The plan numbers are
 -- Plan's, typed here as the tests' own, and every expected value is worked out by hand from them.
@@ -8,6 +11,11 @@ local PostSlots = require("../PostSlots")
 local ArriveSpots = require("../ArriveSpots")
 local StandSearch = require("../StandSearch")
 local Lifts = require("../../lifts/Lifts")
+local GuardExits = require("../GuardExits")
+local FillOrder = require("../FillOrder")
+local WaitHold = require("../WaitHold")
+local WalkFail = require("../WalkFail")
+local HouseRules = require("../HouseRules")
 
 -- ---------------------------------------------------------------- harness
 local passed, failed = 0, {}
@@ -255,7 +263,7 @@ test("lift exit: a leader just out of its cab still stands in the door passage (
 	eq(root[1] > door.face and root[1] < s.frontIn, true, "between the hall face and the door line")
 end)
 
-test("lift exit: each guard's exit point stands in the hall, a body clear of the passage, none shared", function()
+test("lift exit: Lifts.front's points stand in the hall, a body clear of the passage, none shared", function()
 	local door = Lifts.doors(PLAN)[5]
 	local pts = Lifts.front(door, 4, FRONT)
 	local want = { { 74.5, 136.5 }, { 74.5, 133.5 }, { 74.5, 130.5 }, { 71.5, 133.5 } }
@@ -315,6 +323,303 @@ test("StandSearch.near: nearest first, never back toward the table, never the sp
 		eq(p[1] == 0 and p[2] == 0, false, "never the spot itself")
 	end
 	eq(#StandSearch.near({ 0, 0 }, { 0, 0 }, 1, 1), 0, "no direction")
+end)
+
+-- ---------------------------------------------------------------- GuardExits: a guard's exit point in the lift hall
+-- The lift halls' pieces as HouseRules.liftHall gives them (Circulation.lobbyPieces' layouts Kit.LiftHall.Console 150
+-- and 151, the main floor's spawn pad Plan.LOBBY_SPAWN 68, 138 with Kit.Detail.SPAWN 6, and the staff teleport's
+-- landing Kit.Lifts.Teleport 61.5, 134 as a point; printed by tests/waiting.luau's plot mode): the benches on the last
+-- pier of each lift wall, a console and planters on 150, a console and the vitrine on 151. The hall's floor is
+-- Plan.LOBBY less Kit.LiftHall.CLAD_D (0.1) each side. Clear is Kit.Npc.Waiting.Clear (Kit.House.AgentRadius, 2);
+-- ExitLines 2; FrontStep 3.5.
+local BENCHES = { { 58, 136.5, 59.6, 141 }, { 76.4, 136.5, 78, 141 } }
+local TELEPORT = { 61.5, 134, 61.5, 134 }
+local HALL_PIECES: { [string]: { { number } } } = {
+	["150"] = {
+		BENCHES[1],
+		BENCHES[2],
+		{ 64, 148.5, 72, 150 },
+		{ 76, 148, 78, 150 },
+		{ 58, 148, 60, 150 },
+		TELEPORT,
+	},
+	["151"] = {
+		BENCHES[1],
+		BENCHES[2],
+		{ 59, 148.5, 66, 150 },
+		{ 76, 147, 78, 150 },
+		{ 65, 135, 71, 141 },
+		TELEPORT,
+	},
+}
+local HALL_RECT = { 58.1, 118.1, 77.9, 149.9 }
+local CLEAR, EXIT_LINES = 2, 2
+
+local function exitsFor(door: any, floor: string, n: number): { { number } }
+	local step = FRONT.FrontStep
+	local out = Lifts.outward(door)
+	local rows =
+		GuardExits.rows(GuardExits.depth(HALL_RECT, out, Lifts.at(door, door.face, door.mid)), step, step, CLEAR)
+	return GuardExits.points(Lifts.front(door, EXIT_LINES, FRONT), out, step, rows, n, function(q)
+		return GuardExits.clearOf(q, HALL_PIECES[floor], HALL_RECT, CLEAR)
+	end)
+end
+
+test("GuardExits: the old exits (Lifts.front for every guard) put a third guard by the east bench on 151", function()
+	-- door 5's third front point (74.5, 136.5) is 1.9 from the east bench's face (x 76.4), under Clear
+	local pts = Lifts.front(Lifts.doors(PLAN)[5], 3, FRONT)
+	near(pts[1][1], 74.5, "the third guard's x")
+	near(pts[1][2], 136.5, "the third guard's y")
+	eq(GuardExits.clearOf(pts[1], HALL_PIECES["151"], HALL_RECT, CLEAR), false, "clear of the bench")
+end)
+
+test("GuardExits: the first two front points of every door clear every lobby piece but the teleport landing", function()
+	for _, floor in { "150", "151" } do
+		for i, door in Lifts.doors(PLAN) do
+			local clear = 0
+			for _, p in Lifts.front(door, EXIT_LINES, FRONT) do
+				if GuardExits.clearOf(p, HALL_PIECES[floor], HALL_RECT, CLEAR) then
+					clear += 1
+				end
+			end
+			-- door 2's second point (61.5, 135) stands a stud from the staff teleport's landing (61.5, 134)
+			eq(clear, if i == 2 then 1 else 2, floor .. " door " .. i .. "'s clear front points")
+		end
+	end
+end)
+
+test("GuardExits: four guards on every door of 150 and 151 each find a clear point, a body apart", function()
+	for _, floor in { "150", "151" } do
+		for i, door in Lifts.doors(PLAN) do
+			local pts = exitsFor(door, floor, 4)
+			eq(#pts, 4, floor .. " door " .. i .. "'s exits")
+			for k, p in pts do
+				eq(GuardExits.clearOf(p, HALL_PIECES[floor], HALL_RECT, CLEAR), true, "exit " .. k .. " clear")
+				-- in the hall, a body clear of the door passage
+				eq((door.face - p[1]) * door.inward < -STAND_ROOM / 2, true, "exit " .. k .. " off the passage")
+				for j = 1, k - 1 do
+					eq(dist(p, pts[j]) >= STAND_ROOM, true, "exits " .. j .. " and " .. k .. " apart")
+				end
+			end
+		end
+	end
+end)
+
+test("GuardExits: door 5 on 151 by hand: its two lines, then a FrontStep out on each", function()
+	-- the front points (74.5, 135) and (74.5, 132), then x 71 on the same lines: (71, 135) meets the spawn pad's
+	-- corner (65 to 71, 135 to 141), so the second row's second line (71, 132) is next, then the third row's (67.5, 132)
+	local pts = exitsFor(Lifts.doors(PLAN)[5], "151", 4)
+	local want = { { 74.5, 135 }, { 74.5, 132 }, { 71, 132 }, { 67.5, 132 } }
+	for k, w in want do
+		near(pts[k][1], w[1], "exit " .. k .. "'s x")
+		near(pts[k][2], w[2], "exit " .. k .. "'s y")
+	end
+	-- on 150 (no spawn pad) the second row takes both lines
+	local lower = exitsFor(Lifts.doors(PLAN)[5], "150", 4)
+	near(lower[3][1], 71, "150 exit 3's x")
+	near(lower[3][2], 135, "150 exit 3's y")
+	near(lower[4][1], 71, "150 exit 4's x")
+	near(lower[4][2], 132, "150 exit 4's y")
+end)
+
+test("GuardExits.rows and depth: the hall's 19.9 from the west wall holds five rows a FrontStep apart", function()
+	local door = Lifts.doors(PLAN)[1]
+	local depth = GuardExits.depth(HALL_RECT, Lifts.outward(door), Lifts.at(door, door.face, door.mid))
+	near(depth, 19.9, "the hall's depth from the west wall's face (58) to the floor's east edge (77.9)")
+	-- rows at 3.5, 7, 10.5, 14, 17.5 from the wall: the last 2.4 short of the far edge, over Clear
+	eq(GuardExits.rows(depth, 3.5, 3.5, CLEAR), 5, "rows")
+	eq(GuardExits.rows(4, 3.5, 3.5, CLEAR), 0, "no room for one")
+end)
+
+-- ---------------------------------------------------------------- FillOrder: the greeting's rows by the host desk
+-- HouseRules.greetSpot: the core door's middle (Plan.CORE_DOOR 62 to 74: 68) and the host's post (Plan.HOST_DESK's
+-- south side, x 79), halved: x 73.5, Kit.Npc.GreetGap (5) south of the core's south face (Plan.CORE[2], 116): y 111,
+-- rows stepping south (0, -1). Kit.Npc.PartyGap (Kit.Lifts.SpotGap, 3) apart, PartyRow 3 to a row. The guests come out
+-- of the core door at (68, 116), about in member order.
+local GREET_AT, GREET_DIR, GREET_FROM = { 73.5, 111 }, { 0, -1 }, { 68, 116 }
+local PARTY_GAP, PARTY_ROW = 3, 3
+
+-- the distance from p to the segment a..b
+local function segDist(p: { number }, a: { number }, b: { number }): number
+	local dx, dy = b[1] - a[1], b[2] - a[2]
+	local len2 = dx * dx + dy * dy
+	local t = if len2 > 0 then math.clamp(((p[1] - a[1]) * dx + (p[2] - a[2]) * dy) / len2, 0, 1) else 0
+	return dist(p, { a[1] + dx * t, a[2] + dy * t })
+end
+
+-- the members (in arrival order) whose straight way in from the door passes within a body (StandRoom, centre to
+-- centre) of a place taken before theirs
+local function walledIn(places: { { number } }, arrival: { number }): { number }
+	local out = {}
+	for i, k in arrival do
+		for j = 1, i - 1 do
+			if segDist(places[arrival[j]], GREET_FROM, places[k]) < STAND_ROOM then
+				table.insert(out, k)
+				break
+			end
+		end
+	end
+	return out
+end
+
+test(
+	"FillOrder: a party of six in member order walks its second row in through its first (the stuck greeting)",
+	function()
+		local guards = { false, false, false, false, false, false }
+		local places = HouseRules.guardsBehind(guards, GREET_AT, GREET_DIR, PARTY_GAP, PARTY_ROW)
+		near(places[5][1], 73.5, "member 5's x")
+		near(places[5][2], 108, "member 5 in the second row")
+		-- member 5's way from (68, 116) to (73.5, 108) passes 0.77 from member 1's (70.5, 111)
+		eq(#walledIn(places, { 1, 2, 3, 4, 5, 6 }) > 0, true, "someone walks into a standing row")
+	end
+)
+
+test("FillOrder.byGroup: the farthest places first, nobody walks through a standing body", function()
+	local guards = { false, false, false, false, false, false }
+	local places = FillOrder.byGroup(
+		HouseRules.guardsBehind(guards, GREET_AT, GREET_DIR, PARTY_GAP, PARTY_ROW),
+		guards,
+		GREET_FROM
+	)
+	eq(#walledIn(places, { 1, 2, 3, 4, 5, 6 }), 0, "walled in")
+	-- the leader takes the farthest place, (76.5, 108)
+	near(places[1][1], 76.5, "the leader's x")
+	near(places[1][2], 108, "the leader's y")
+end)
+
+-- a visit's places with its star (member 1) at the front centre, and every member's way in clear of the places taken
+-- before it, the star walking last (its guards first: their rows are farthest, then its guests, farthest first)
+local function visitPlaces(guards: { boolean }): { { number } }
+	return FillOrder.byGroup(
+		HouseRules.guardsBehind(guards, GREET_AT, GREET_DIR, PARTY_GAP, PARTY_ROW),
+		guards,
+		GREET_FROM,
+		1,
+		GREET_AT
+	)
+end
+
+-- the members in arrival order: the guards, then the guests, then the star (member 1)
+local function starLast(guards: { boolean }): { number }
+	local out = {}
+	for _, which in { true, false } do
+		for k = 2, #guards do
+			if guards[k] == which then
+				table.insert(out, k)
+			end
+		end
+	end
+	table.insert(out, 1)
+	return out
+end
+
+test("FillOrder.byGroup: a visit's star at the front centre, walking last; no way in meets a standing body", function()
+	-- a star, two bodyguards and three guests: the guards' rows stand behind the guests'
+	local guards = { false, true, true, false, false, false }
+	local places = visitPlaces(guards)
+	near(places[1][1], 73.5, "the star's x (the front centre)")
+	near(places[1][2], 111, "the star's y (the front row)")
+	eq(#walledIn(places, starLast(guards)), 0, "walled in (the star included)")
+	for _, k in { 2, 3 } do
+		eq(places[k][2] < 108 + EPS, true, "guard " .. k .. " behind the guests' row")
+	end
+	-- the star's way from the door (68, 116) to (73.5, 111) passes the front row's door-side place (70.5, 111) 2.02
+	-- off, past StandRoom (2)
+	eq(segDist({ 70.5, 111 }, GREET_FROM, places[1]) >= STAND_ROOM, true, "the star clears (70.5, 111)")
+end)
+
+test("FillOrder.byGroup: smaller visits: the star at the front centre, last, nobody walled in", function()
+	-- a star, one guard and two guests; a star and two guards; a star and one guest (an even row: the centre's tie goes
+	-- to the place nearer the door)
+	for _, case in
+		{
+			{ guards = { false, true, false, false }, at = { 73.5, 111 } },
+			{ guards = { false, true, true }, at = { 73.5, 111 } },
+			{ guards = { false, false }, at = { 72, 111 } },
+		}
+	do
+		local places = visitPlaces(case.guards)
+		local what = #case.guards .. " members"
+		near(places[1][1], case.at[1], what .. ": the star's x")
+		near(places[1][2], case.at[2], what .. ": the star's y")
+		eq(#walledIn(places, starLast(case.guards)), 0, what .. ": walled in")
+	end
+end)
+
+test("FillOrder.starGoes: a held star goes once the rest stand, or at its limit", function()
+	eq(FillOrder.starGoes({ true, true, true }, 0, 12), true, "all done")
+	eq(FillOrder.starGoes({ true, false, true }, 3, 12), false, "one still walking")
+	eq(FillOrder.starGoes({ true, false, true }, 12, 12), true, "the limit")
+	eq(FillOrder.starGoes({}, 0, 12), true, "nobody else")
+end)
+
+test("FillOrder.farFirst: ties keep the lower index first", function()
+	local order = FillOrder.farFirst({ { 1, 0 }, { -1, 0 }, { 2, 0 } }, { 0, 0 })
+	eq(table.concat(order, ","), "3,1,2", "order")
+end)
+
+-- ---------------------------------------------------------------- WaitHold: a leaving party's gather
+-- The main floor's lift hall has ten waiting spots (tests/waiting.luau's SPOTS 151); the largest party is six
+-- (Kit.Npc.PartySizes); Kit.Npc.Waiting.Hold is Kit.Npc.LiftWait (30).
+test(
+	"WaitHold.ready: a party of six with four spots free stays put until there are six, or the hold runs out",
+	function()
+		eq(WaitHold.ready(4, 6, 10, 0, 30), false, "four free")
+		eq(WaitHold.ready(6, 6, 10, 5, 30), true, "six free")
+		eq(WaitHold.ready(4, 6, 10, 30, 30), true, "the hold over: it gathers on what is free")
+		eq(WaitHold.ready(10, 12, 10, 0, 30), true, "a party larger than the hall: every spot free")
+		eq(WaitHold.ready(9, 12, 10, 0, 30), false, "a party larger than the hall: one spot held")
+	end
+)
+
+-- ---------------------------------------------------------------- WalkFail: the line a walk that gave up warns
+test("WalkFail.near: bodies within reach of a point, its edge included", function()
+	eq(WalkFail.near({ { 0, 0 }, { 4, 0 }, { 4.01, 0 }, { 3, 3 } }, { 0, 0 }, 4), 2, "within 4")
+end)
+
+test("WalkFail.line: a Stuck walk names its waypoint, a NoPath walk the goal", function()
+	local stuck = WalkFail.line({
+		name = "ServerLowerB",
+		why = "Stuck",
+		at = { 45.9, 211.3 },
+		goal = { 63.1, 167.0 },
+		index = 3,
+		count = 9,
+		waypoint = { 41, 205 },
+		bodies = 2,
+		reach = 4,
+		formation = WalkFail.Formation.Alone,
+	})
+	eq(
+		stuck,
+		"NpcWalk: ServerLowerB Stuck at plan 45.9,211.3 to 63.1,167.0: waypoint 3 of 9 at plan 41.0,205.0, "
+			.. "2 bodies within 4.0 of it, formation Alone",
+		"Stuck"
+	)
+	local noPath = WalkFail.line({
+		name = "Ara",
+		why = "NoPath",
+		at = { 177.8, 163.6 },
+		goal = { 152, 171.5 },
+		bodies = 0,
+		reach = 4,
+		formation = WalkFail.Formation.Released,
+	})
+	eq(
+		noPath,
+		"NpcWalk: Ara NoPath at plan 177.8,163.6 to 152.0,171.5: no waypoint (no path), 0 bodies within 4.0 of the "
+			.. "goal, formation Released",
+		"NoPath"
+	)
+end)
+
+test("WalkFail.limiter: once a gap per key", function()
+	local limit = WalkFail.limiter()
+	local a, b = {}, {}
+	eq(limit.allow(a, 0, 8), true, "a's first")
+	eq(limit.allow(a, 7.9, 8), false, "a again inside the gap")
+	eq(limit.allow(b, 7.9, 8), true, "b's own")
+	eq(limit.allow(a, 8, 8), true, "a after the gap")
 end)
 
 -- ---------------------------------------------------------------- totals

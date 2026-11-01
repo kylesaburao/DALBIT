@@ -3,9 +3,10 @@
 -- ticket's ready and open; as many cars as its guests need, ArriveSpots, joined into one ticket), each guest set on
 -- its own spot in a car and entering (never two on one spot), the doors opened once everyone is in;
 -- then out of the lift to the host desk's greeting spot for the bow (or straight on where its venue has no host, its
--- fans to their places). A visit's bodyguards follow its leader there and stand in rows of their own behind the rest
--- (HouseRules.guardsBehind), so none stands on another member's place. The party carries arrival (its ticket),
--- entered, greetWalk.
+-- fans to their places). A visit's bodyguards stand in rows of their own behind the rest (HouseRules.guardsBehind), so
+-- none stands on another member's place; its star (Visit.leaderOf) takes the front row's centre and walks there last,
+-- holding where it stands in its car until the rest stand (or StarHold at most), so nobody walks past it. The party
+-- carries arrival (its ticket), entered, greetWalk.
 --
 --   LifeArrive.arriveThread(p)    -- the lift up (arrive) in a pcall: if it errors, every guest not yet in the house
 --                                 -- fails and the party goes on with the rest
@@ -13,7 +14,7 @@
 --                                 -- greeting walk and its verdict (RegroupWait)
 --   LifeArrive.inArrivalCar(p)    -- whether any of its guests still stands in its arrival's cars (the ticket's aboard)
 -- Kit values: Kit.Npc (Venues, LiftWait, StreetFloor, ArriveEntryWait, Tick, ArriveLimit, SpotReach, RegroupWait,
--- PartyGap, PartyRow).
+-- PartyGap, PartyRow, StarHold).
 -- Mirror of studio/npc/LifeArrive.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -27,6 +28,7 @@ local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local Visit = require(DalbitNpcs.LifeCelebParty) :: any
 local LifeWalkers = require(DalbitNpcs.LifeWalkers) :: any
 local ArriveSpots = require("./ArriveSpots")
+local FillOrder = require("./FillOrder")
 
 local Kit, Machine = D.Kit, D.Machine
 local NpcWalk = D.NpcWalk
@@ -36,7 +38,8 @@ local C = Kit.Npc
 local Want, What, Event = N.Want, N.What, N.Event
 local SNAP_ABOVE, floorPoint = LifeGeo.SNAP_ABOVE, LifeGeo.floorPoint
 local celeb = LifeLinks.celeb
-local greetAt, greetDir, POSTS = LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.POSTS
+local greetAt, greetDir, greetFrom, POSTS =
+	LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.greetFrom, LifePlaces.POSTS
 local finishArrival = LifeParties.finishArrival
 local setWants, verdict = LifeParties.setWants, LifeParties.verdict
 local guestThread = LifeWalkers.guestThread
@@ -208,14 +211,50 @@ local function arriveThread(p: Party)
 	end
 end
 
--- the greeting walk: each member onto its place round the greeting spot, the bodyguards (following the leader there)
--- on theirs behind the rest; places by member, so a guest removed from the party never shifts another's
+-- a visit's star's hold at its greeting (want.hold, LifeWalk.walkWant): it goes once every other member's greeting
+-- walk is done, or after StarHold (FillOrder.starGoes; warned once, as the star then walks with the rest not all
+-- in place)
+local function starHold(p: Party, star: Member): { ready: (number) -> boolean }
+	local warned = false
+	return {
+		ready = function(waited: number): boolean
+			local done: { boolean } = {}
+			for _, m in p.members do
+				if m ~= star then
+					local w = m.want
+					table.insert(done, w ~= nil and w.epoch == p.epoch and w.done == true)
+				end
+			end
+			if FillOrder.starGoes(done, 0, C.StarHold) then
+				return true
+			end
+			local go = FillOrder.starGoes(done, waited, C.StarHold)
+			if go and not warned then
+				warned = true
+				warn("Life: party " .. p.id .. "'s star walks to its greeting place before the rest stand (StarHold)")
+			end
+			return go
+		end,
+	}
+end
+
+-- the greeting walk: each member onto its place round the greeting spot, the bodyguards on theirs behind the rest;
+-- places by member, so a guest removed from the party never shifts another's. The members take their places farthest
+-- from the core door first (FillOrder.byGroup, the guards among theirs), as they arrive about in order, so none walks
+-- into a row already standing; a visit's star takes the front row's centre (the place nearest greetAt) and holds until
+-- the rest stand (starHold), walking alone, out of the others' formation
 local function greetWants(p: Party): (Member, number) -> WantRecord
+	local star = if p.visit then Visit.leaderOf(p) else nil
 	local guards: { boolean } = {}
+	local starAt: number? = nil
 	for k, m in p.members do
 		guards[k] = m.guard == true
+		if m == star then
+			starAt = k
+		end
 	end
-	local places = HouseRules.guardsBehind(guards, greetAt, greetDir, C.PartyGap, C.PartyRow)
+	local rows = HouseRules.guardsBehind(guards, greetAt, greetDir, C.PartyGap, C.PartyRow)
+	local places = FillOrder.byGroup(rows, guards, greetFrom, starAt, greetAt)
 	local at: { [Member]: any } = {}
 	for k, m in p.members do
 		at[m] = floorPoint(places[k], POSTS.HostDesk.floor)
@@ -228,9 +267,10 @@ local function greetWants(p: Party): (Member, number) -> WantRecord
 			reset = true,
 			face = S.hostPost.at,
 			what = What.Greet,
+			hold = if m == star and #p.members > 1 then starHold(p, m) else nil,
 		}
 	end
-	return Visit.withGuards(p, greetWant, greetWant)
+	return greetWant
 end
 
 local function arriveStep(p: Party, now: number)
@@ -272,6 +312,12 @@ local function arriveStep(p: Party, now: number)
 	if not p.greetWalk then
 		p.greetWalk = true
 		setWants(p, greetWants(p), true)
+		return
+	end
+	-- a visit's star walks to its place last (its hold): no verdict before its greeting walk is done
+	local star = if p.visit then Visit.leaderOf(p) else nil
+	local sw = if star then star.want else nil
+	if sw and sw.hold ~= nil and sw.epoch == p.epoch and not sw.done then
 		return
 	end
 	local v = verdict(p, now, C.RegroupWait)

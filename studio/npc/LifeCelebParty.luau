@@ -11,7 +11,8 @@
 --   Visit.leaderOf(p)          -- the first member still in it who is no bodyguard (a star, or a VIP)
 --   Visit.followWant(r, want)  -- run a Follow want: { leader, slot, final (a Walk want, or nil) }; true at its end. A
 --                              -- guard still in its party's arrival car walks out on a path first (LifeWalk.go), to its
---                              -- own point in the hall in front of the car's door (Lifts.front)
+--                              -- own point in the hall in front of the car's door (Lifts.front's first
+--                              -- Kit.Npc.Waiting.ExitLines, then rows further out: GuardExits)
 --   Visit.guardStep(m, w)      -- a guard at its post (w, a done stand want) steps into a nearing player's way and back
 --                              -- (Kit.Celeb.Sidestep); true while it is stepping or back from it
 --   Visit.withGuards(p, make, final) -- a visit's walk: its guards follow the leader, each ending at final(m, k)
@@ -49,6 +50,7 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeClub = require(DalbitNpcs.LifeClub) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local StandSearch = require("./StandSearch")
+local GuardExits = require("./GuardExits")
 
 local Kit, Machine, Claims, NpcBody, HouseRules = D.Kit, D.Machine, D.Claims, D.NpcBody, D.HouseRules
 local NpcWalk, Lifts = D.NpcWalk, D.Lifts
@@ -82,23 +84,32 @@ for i, door in Lifts.doors(D.Plan) do
 end
 
 -- where a guard (its slot among the party's guards) walks out of its arrival car to: its own point in the hall in front
--- of the car's door (Lifts.front, one per guard, a body clear of the door passage), on the ticket's floor; nil when the
--- ticket cannot say which car it is in
-local function carExit(p: Party, ticket: any, at: any, slot: number): any?
+-- of the car's door, on the ticket's floor (GuardExits: the door's first Kit.Npc.Waiting.ExitLines front points,
+-- Lifts.front, then rows a Kit.Lifts.FrontStep further out on the same lines, each Waiting.Clear clear of the hall's
+-- pieces and walls, LifePlaces.lobbyHalls); nil and why when the ticket cannot say which car it is in, its floor has
+-- no lift hall, or the hall has no clear point left for the slot
+local function carExit(ticket: any, at: any, slot: number): (any?, string?)
 	local carAt = ticket.carAt
 	local car = if carAt ~= nil then carAt(at) else ticket.car
 	local door = if car ~= nil then CAR_DOORS[car] else nil
 	if door == nil then
-		return nil
+		return nil, "no door known"
 	end
-	local guards = 0
-	for _, m in p.members do
-		if m.guard then
-			guards += 1
-		end
+	local hall = LifePlaces.lobbyHalls[ticket.floor]
+	if hall == nil then
+		return nil, "no lift hall on its floor"
 	end
-	local pts = Lifts.front(door, math.max(guards, slot), Kit.Lifts)
-	return floorPoint(pts[slot], ticket.floor)
+	local W, step = C.Waiting, Kit.Lifts.FrontStep
+	local out = Lifts.outward(door)
+	local rows =
+		GuardExits.rows(GuardExits.depth(hall.rect, out, Lifts.at(door, door.face, door.mid)), step, step, W.Clear)
+	local pts = GuardExits.points(Lifts.front(door, W.ExitLines, Kit.Lifts), out, step, rows, slot, function(q)
+		return GuardExits.clearOf(q, hall.pieces, hall.rect, W.Clear)
+	end)
+	if pts[slot] == nil then
+		return nil, "no clear point left in front of its door"
+	end
+	return floorPoint(pts[slot], ticket.floor), nil
 end
 
 -- a guard of a Follow want (want) still in its party's arrival car once its leader is out of it: one walk on a path to
@@ -115,16 +126,22 @@ local function leaveCar(r: Member, want: WantRecord): boolean
 	if ticket.aboard(lnpc.root.Position) then
 		return false
 	end
-	local goal = carExit(r.party, ticket, r.npc.root.Position, want.slot)
+	local goal, why = carExit(ticket, r.npc.root.Position, want.slot)
 	if goal == nil then
-		warn("LifeCelebParty: " .. tostring(r.name) .. "'s lift car has no door known; it walks out to its leader")
+		warn(
+			"LifeCelebParty: "
+				.. tostring(r.name)
+				.. "'s lift car exit: "
+				.. tostring(why)
+				.. "; it walks out to its leader"
+		)
 		goal = lnpc.root.Position - Vector3.new(0, rootHeight(lnpc), 0)
 	end
-	local ok, why = go(r, goal, C.SpotReach, nil, function()
+	local ok, walked = go(r, goal, C.SpotReach, nil, function()
 		return r.want == want
 	end)
-	if not ok and why ~= N.Why.Halted then
-		warn("LifeCelebParty: " .. tostring(r.name) .. " did not walk out of its lift car: " .. tostring(why))
+	if not ok and walked ~= N.Why.Halted then
+		warn("LifeCelebParty: " .. tostring(r.name) .. " did not walk out of its lift car: " .. tostring(walked))
 	end
 	return true
 end
