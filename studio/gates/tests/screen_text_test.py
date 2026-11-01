@@ -4,13 +4,14 @@
 Every screen UI client (studio/*/client/*.luau and studio/first/*.luau) makes its TextLabels, TextButtons and
 TextBoxes with HudText.new and sets their words, font, colour, transparency, size and line height only through
 HudText, which sets every
-word in Kit.Display.LabelFont, in capitals unless the text is marked with one of HudText.Keep's reasons, and in one of
+word in Kit.Display's HUD face (HudFont at HudFontWeight), in capitals unless the text is marked with one of HudText.Keep's reasons, and in one of
 Kit.Display's text roles. So a Kit string reaches a screen label only through HudText.text or HudText.new's text, in
 capitals. This fails on, outside HudText.luau:
   - Instance.new of a TextLabel, TextButton or TextBox;
   - a set of Text, Font, FontFace, TextColor3, TextTransparency, TextSize, LineHeight, TextStrokeColor3,
     TextStrokeTransparency, PlaceholderText or PlaceholderColor3 (an assignment, or a key of a tween's goal table);
-  - Enum.Font: no screen text in any face but Kit.Display's LabelFont;
+  - Enum.Font: no screen text in any face but Kit.Display's HudFont (an in-world SurfaceGui text drawn through
+    HudText takes LabelFont by HudText.Face.World, never by a face of its own);
   - a UIStroke that could draw round text: every file makes no more UIStrokes than it sets ApplyStrokeMode.Border,
     and none sets ApplyStrokeMode.Contextual;
   - a keep in a HudText call's arguments that isn't HudText.Keep.Typed or HudText.Keep.Track (or a helper's own
@@ -18,7 +19,8 @@ capitals. This fails on, outside HudText.luau:
 The 3D displays (the lifts' landing and car displays, SurfaceGuis that LiftClient drives) are not screen UI: a line
 that touches them carries the marker comment "-- 3D display" and is skipped, and the marker is allowed only in the
 files of SURFACE_FILES (which drive SurfaceGuis). A client in PENDING (its owner converting it) is reported, not
-failed. Run from the repo root:
+failed. HudText.luau itself must read its faces from Kit.Display by name (HudLook.Name.HudFont, and LabelFont only for
+its World face) with no Enum.Font and no font asset written out. Run from the repo root:
     python3 studio/gates/tests/screen_text_test.py
 """
 import glob
@@ -45,6 +47,9 @@ HUDTEXT_CALL = re.compile(r"\bHudText\.\w+\s*\(")
 # a keep is one of HudText.Keep's reasons, or `keep` itself: a helper's parameter passed on (HudText.new asserts its
 # value is one of the reasons when it is made)
 KEEP_OK = {"HudText.Keep.Typed", "HudText.Keep.Track", "keep"}
+# HudText's faces: the HUD face read by name from Kit.Display (through HudLook), never written out
+FACE_READ = "HudLook.Name.HudFont"
+FACE_LITERAL = re.compile(r"Enum\.Font\b|rbxasset://fonts")
 
 
 def code_of(line):
@@ -112,7 +117,7 @@ def check(path, rel, failures):
         for m in PROPERTY.finditer(code):
             failures.append(where + "%s set outside HudText" % m.group(1))
         if ENUM_FONT.search(code):
-            failures.append(where + "a face other than LabelFont")
+            failures.append(where + "a face other than Kit.Display's HudFont (through HudText)")
         strokes += len(re.findall(r'Instance\.new\(\s*"UIStroke"\s*\)', code))
         borders += len(re.findall(r"ApplyStrokeMode\.Border", code))
         if "ApplyStrokeMode.Contextual" in code:
@@ -128,12 +133,24 @@ def check(path, rel, failures):
     return marked
 
 
+def check_helper(failures):
+    """HudText.luau reads its HUD face from Kit.Display by name and writes no face out."""
+    with open(os.path.join(REPO, HELPER), encoding="utf-8") as f:
+        codes = [code_of(line) for line in f.read().split("\n")]
+    if not any(FACE_READ in code for code in codes):
+        failures.append("%s: the HUD face is not read as %s" % (HELPER, FACE_READ))
+    for n, code in enumerate(codes, 1):
+        if FACE_LITERAL.search(code):
+            failures.append("%s:%d: a face written out instead of read from Kit.Display" % (HELPER, n))
+
+
 def main():
     os.chdir(REPO)
     paths = sorted(glob.glob(os.path.join("studio", "*", "client", "*.luau"))
                    + glob.glob(os.path.join("studio", "first", "*.luau"))
                    + glob.glob(os.path.join("studio", "services", "*", "*", "*.client.luau")))
     failures = []
+    check_helper(failures)
     pending = []
     marked = 0
     for rel in paths:

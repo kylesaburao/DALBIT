@@ -64,7 +64,8 @@ copied per area. Shared components live in one place, b3's (below); others use t
     stay, restyled in the spec's look (glass, rings, type, row actions, steppers); not the spec's glyph rows.
 18. **The table tablet stays sideways** (the user, 2026-11-01): the spec's content laid out to fit the existing
     landscape screen, the brass frame drawn on its SurfaceGui. Runtime only, no build turn.
-19. **Notes taken by builders, kept unless the user objects:** the shop's staff row reads FOR STAFF (b2); SPEED's
+20. **Drone STOP is built** (the user, 2026-11-01): the staff panel's STOP ends a running drone show early (b5).
+21. **Notes taken by builders, kept unless the user objects:** the shop's staff row reads FOR STAFF (b2); SPEED's
     notches sit only at the slider's stops 0.5X, 1X, 1.5X, 2X, not the spec's seven (b4).
 
 ## Order of work
