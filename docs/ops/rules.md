@@ -310,22 +310,26 @@ filter rejected "TipsySway" (the user uploaded it as "CannotWalk"), so:
 ## Screen UI
 
 Every screen UI (HUDs, panels, menus, banners, the loading screen) follows the
-lift HUD's design language: black glass, cool-white LED type, flush buttons
-with thin rings and the active option lit, all from the shared `Kit.Display`
-values (the user, 2026-10-30: "The HUD UI design language remains consistent
-with the elevator HUD UI design. That is the standing design"). Club-specific
-UI (ECLIPSE's dance HUD) asks the director before departing from it.
+HUD spec `docs/ui-spec/moonlight-hud/` (the user, 2026-11-01: a required
+refinement; brief 36): black glass, cool-white LED type, all from the shared
+`Kit.Display` values and the shared components (`docs/detail-notes/36/hud-components.md`).
+Items and actions are ringed chips with the active one lit; tabs that own content
+sit ringless in one filled track with the selected tab a solid fill; cancel and
+dismiss are a solid grey fill, never an outline (brief 36 answer 13: the spec wins
+over the earlier "every button is a flush key with a ring"). Violet is the DANCE
+panel's and its disc's only.
 Screen UI text is English only (the user, 2026-10-30: "remove all korean text
 from the HUD UI, english only"); the one exception is the loading screen's
 달빛 MOONLIGHT wordmark. Signs and displays in the 3D world stay bilingual.
 
 - Screen UI has no pixel or dot-matrix icons or digital fonts (the user, 2026-10-30): icons are clean vector-style shapes (rotated Frames with UICorner, or LabelFont glyphs). Spacing comes from one base unit in Kit.Display: panel padding, row and button gaps, screen margins and text insets all derive from it, and nothing touches an edge.
 - World displays and signs (lift door and car displays, call LEDs, directory boards, tablets, fascias) follow the same spacing (the user, 2026-10-31, on the lift door display: "Text should be on 1 row ... There should be margin and padding between sections and within sections"): one line of text per display unless the design says otherwise, a margin inside the frame, padding inside each section and a gap between sections, all from the Kit.Display base unit, and no text touching an edge, a divider or another text.
-- Screen UI text is UPPER CASE in LabelFont only (the user, 2026-10-30: "Emote is \"Emote\", but Staff is \"STAFF\". Switch everything to upper case"), through Kit.Display's text helper; user-typed text and track names keep their own case. ProximityPrompt ActionText and ObjectText are upper case too (brief 22 item 39); gate `studio/gates/tests/prompt_text_test.py` checks Kit's prompt words and literals in studio/.
+- Screen UI text is UPPER CASE in Kit.Display's HUD face only (Montserrat Medium, brief 36 answer 3; in-world displays keep LabelFont) (the user, 2026-10-30: "Emote is \"Emote\", but Staff is \"STAFF\". Switch everything to upper case"), through Kit.Display's text helper; user-typed text and track names keep their own case. ProximityPrompt ActionText and ObjectText are upper case too (brief 22 item 39); gate `studio/gates/tests/prompt_text_test.py` checks Kit's prompt words and literals in studio/.
 - Screen UI text colour and transparency come from a few fixed text roles in Kit.Display (the user, 2026-10-30: "The font color and transparency is inconsistent too"); no client sets TextColor3, TextTransparency or a stroke directly.
 - A panel opened from a right-edge disc has no CLOSE button; its disc toggles it (the user, 2026-10-30: "It doesn't need a close button because you can just toggle the right UI").
-- Every screen text is made and set through `ReplicatedStorage.DalbitPlayer.HudText`, in Kit.Display's one face
-  (LabelFont); `studio/gates/tests/screen_text_test.py` fails any other text instance, face or text property set.
+- Every screen text is made and set through `ReplicatedStorage.DalbitPlayer.HudText`, in Kit.Display's HUD face
+  (brief 36 answer 3); `studio/gates/tests/screen_text_test.py` fails any other text instance, face or text property
+  set, and reads the face from Kit.Display (its owner points it at the HUD face value as part of brief 36).
 - The right-edge discs stand in one column centred on the screen's vertical middle, from the bottom SETTINGS,
   STAFF, DANCE, EMOTE, MOON, PHOTO (`Kit.Display.EdgeButtons`; the user, 2026-10-31, brief 25 Answers 1: EVENTS is
   the MOON panel's tab), placed by `EdgeSlot`; a disc the player lacks takes no place. One disc's panel is open at a
