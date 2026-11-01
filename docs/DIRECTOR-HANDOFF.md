@@ -29,8 +29,8 @@ user asks the director to stop, or before the session ends or compacts.
     one Play run, full suite, main. Bug 6 (31-b1-release) and step 2 wait on 6b3-b2 reaching main.
   - b3: brief 34 and section-4 steps 1, 2, 3, 7 and 8 on main (21e9d27e); idle. Rest of section 4 waits on b2 and b5.
   - b4: TestPlace4 is at 13c19c35 (wave 2 plus brief 34; suite 108/0, gate pass); its Play run is the next step, then
-    main. Pit NoPath likely the VIP ledge's one gap: if Play confirms, a layout fix and a user question (may pit
-    dancers take VIP ledge seats?).
+    main. Pit NoPath likely the VIP ledge's one gap: if Play confirms, a layout fix; the user said pit
+    dancers may take VIP ledge seats.
   - b5: lifts/sky/streets on main (83f12362); brief 34 and bug 8's panel on b5-34 a7eda1f6 (gated); next: TestPlace5
     move, Play, main.
   - b6: on main: the lock, kit_source, the any-cast count, BuildNames, DalbitShared helpers, the mirror gate fix,
