@@ -18,14 +18,19 @@
 --                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
+--   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice): sent on
+--                 the MOON toast (ReplicatedStorage.<Kit.Profile.Client.Folder>.<Toast>, found at each send, as the
+--                 profile server makes it afresh)
+--   FoodFollow    whether a meal at a tablet place follows its player (FoodMeals.setFollow, FoodMoves.followFromTablet)
 --
 -- At start: the meat's tones published as a Configuration under ReplicatedStorage.DalbitFood (FoodModels.publishTones;
 -- Eat publishes Kit.Food.Grill as its GrillJson), FoodWorld's folders, remote and events, Eat connected (Eat.connect),
 -- Setting started and connected; at each new Workspace.Dalbit.Building the settings are cleared, the folders emptied,
 -- the state reset, the registry started (Tables.start) and the empty settings matched.
--- Every Table.Tick: FoodSittings.sittings, FoodTablets.syncPlaceTablets (with the Open tables' extents), then
--- FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then Eat.stewStep on every Stew entry
--- under Tables (each pot's ClearPot once it has boiled dry).
+-- Every Table.Tick: FoodSittings.sittings, then FoodGrill.step (Grill v2's clock: flare-ups, the grate's dirt and its
+-- SwapGrate, each grill Part's Grill.encodeGrill attributes, a burn's CHEF), FoodTablets.syncPlaceTablets (with the Open
+-- tables' extents), then FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then
+-- Eat.stewStep on every Stew entry under Tables (each pot's ClearPot once it has boiled dry).
 -- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
 -- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
 -- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
@@ -39,7 +44,7 @@
 -- as this script; each player's and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
 -- in the project folder.
-local FoodNames = (require(script.Parent.FoodNames) :: any) :: typeof(require("./FoodNames"))
+local FoodNames = require("./FoodNames")
 
 local MODULE = FoodNames.MODULE
 
@@ -48,52 +53,100 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
+-- the siblings' types (a type only, never run): sibling() finds each by name
+type FoodStateT = typeof(require("./FoodState"))
+type FoodWorldT = typeof(require("./FoodWorld"))
+type FoodLayT = typeof(require("./FoodLay"))
+type FoodGrillT = typeof(require("./FoodGrill"))
+type FoodTabletsT = typeof(require("./FoodTablets"))
+type FoodSittingsT = typeof(require("./FoodSittings"))
+type FoodMealsT = typeof(require("./FoodMeals"))
+type FoodHooksT = typeof(require("./FoodHooks"))
+type FoodMovesT = typeof(require("./FoodMoves"))
+type KitT = typeof(require(game.ServerStorage.DalbitBuild.Kit))
+type BuildNamesT = typeof(require(game.ServerStorage.DalbitBuild.BuildNames))
+type GrillT = typeof(require(game.ReplicatedStorage.DalbitFood.Grill))
+type FoodModelsT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodModels))
+type TableItemsT = typeof(require(game.ReplicatedStorage.DalbitFood.TableItems))
+type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
+type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
+type KitchenT = typeof(require(game.ServerScriptService.DalbitNpcs.Kitchen))
+type FoodBusT = typeof(require(game.ServerScriptService.DalbitNpcs.FoodBus))
+type EatT = typeof(require("./Eat"))
+type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
+type ServiceT = typeof(require(game.ServerScriptService.DalbitNpcs.Service))
+
 local here = script.Parent
 local function sibling(name: string): any
 	return require(here:WaitForChild(name))
 end
 
-local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE.Kit)) :: any
+local build = ServerStorage:WaitForChild(MODULE.Build)
+local Kit = require(build:WaitForChild(MODULE.Kit)) :: KitT
+local BuildNames = require(build:WaitForChild(MODULE.BuildNames)) :: BuildNamesT
 local T = Kit.Food.Table
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
+local FoodWire = require("./FoodWire")
+local FoodNotice = require("./FoodNotice")
+
+-- every warning of this script goes out here, once per reason (the loop's errors by their message)
+local report = FoodWire.sayOnce(warn)
+
+-- the player's toast: the MOON toast's RemoteEvent, looked up at each send (the profile server makes it afresh)
+local profileNames = Kit.Profile.Client
+local function sendToast(player: Player, words: string): boolean
+	local profile = ReplicatedStorage:FindFirstChild(profileNames.Folder)
+	local remote = if profile ~= nil then profile:FindFirstChild(profileNames.Toast) else nil
+	if remote == nil or not remote:IsA(FoodNames.CLASS.RemoteEvent) then
+		return false
+	end
+	remote:FireClient(player, words)
+	return true
+end
+local notice = FoodNotice.new({
+	words = Kit.Food.Menu.Notice,
+	gap = Kit.Food.Menu.NoticeGap,
+	now = os.clock,
+	send = sendToast,
+	say = report,
+})
+
 local m = {
 	Kit = Kit,
+	BuildNames = BuildNames,
 	Tables = sibling(MODULE.Tables),
 	Setting = sibling(MODULE.Setting),
 	FoodRules = sibling(MODULE.FoodRules),
 	MenuServer = sibling(MODULE.MenuServer),
-	Grill = require(shared:WaitForChild(MODULE.Grill)) :: any,
-	FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: any,
-	TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: any,
-	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: any,
-	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: any,
+	Grill = require(shared:WaitForChild(MODULE.Grill)) :: GrillT,
+	FoodModels = require(shared:WaitForChild(MODULE.FoodModels)) :: FoodModelsT,
+	TableItems = require(shared:WaitForChild(MODULE.TableItems)) :: TableItemsT,
+	FoodBus = require(npcs:WaitForChild(MODULE.FoodBus)) :: FoodBusT,
+	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: KitchenT,
 	shared = shared,
 	npcs = npcs,
+	notice = notice,
 }
 local Tables, Setting, FoodBus = m.Tables, m.Setting, m.FoodBus
 
-local FoodState = sibling(MODULE.FoodState) :: typeof(require("./FoodState"))
-local FoodWorld = sibling(MODULE.FoodWorld) :: typeof(require("./FoodWorld"))
-local FoodLay = sibling(MODULE.FoodLay) :: typeof(require("./FoodLay"))
-local FoodGrill = sibling(MODULE.FoodGrill) :: typeof(require("./FoodGrill"))
-local FoodTablets = sibling(MODULE.FoodTablets) :: typeof(require("./FoodTablets"))
-local FoodSittings = sibling(MODULE.FoodSittings) :: typeof(require("./FoodSittings"))
-local FoodMeals = sibling(MODULE.FoodMeals) :: typeof(require("./FoodMeals"))
-local FoodHooks = sibling(MODULE.FoodHooks) :: typeof(require("./FoodHooks"))
-local FoodMoves = sibling(MODULE.FoodMoves) :: typeof(require("./FoodMoves"))
-local FoodWire = require("./FoodWire")
+local FoodState = sibling(MODULE.FoodState) :: FoodStateT
+local FoodWorld = sibling(MODULE.FoodWorld) :: FoodWorldT
+local FoodLay = sibling(MODULE.FoodLay) :: FoodLayT
+local FoodGrill = sibling(MODULE.FoodGrill) :: FoodGrillT
+local FoodTablets = sibling(MODULE.FoodTablets) :: FoodTabletsT
+local FoodSittings = sibling(MODULE.FoodSittings) :: FoodSittingsT
+local FoodMeals = sibling(MODULE.FoodMeals) :: FoodMealsT
+local FoodHooks = sibling(MODULE.FoodHooks) :: FoodHooksT
+local FoodMoves = sibling(MODULE.FoodMoves) :: FoodMovesT
 local EatNames = require("./EatNames")
-
--- every warning of this script goes out here, once per reason (the loop's errors by their message)
-local report = FoodWire.sayOnce(warn)
 
 -- ---------------------------------------------------------------- published values
 -- the meat's tones (FoodModels.publishTones: FoodTone.publish over its ramp, the Configuration the clients read)
 do
 	local publishTones = m.FoodModels.publishTones
 	local ok, err = pcall(function()
-		local publish = assert(publishTones, "FoodModels has no publishTones") :: any
+		local publish = assert(publishTones, "FoodModels has no publishTones")
 		publish(shared)
 	end)
 	if not ok then
@@ -112,6 +165,7 @@ local sittings = FoodSittings.new(m, world, st, grill, tablets)
 local meals = FoodMeals.new(m, world, st)
 local hooks = FoodHooks.new(m, world, st, lay, meals, tablets)
 local moves = FoodMoves.new(m, world, st, lay, grill, tablets)
+meals.setFollow(moves.followFromTablet)
 
 world.grillRemote.OnServerEvent:Connect(grill.onRemote)
 
@@ -120,12 +174,12 @@ for _, p in Players:GetPlayers() do
 end
 Players.PlayerAdded:Connect(meals.joined)
 Players.PlayerRemoving:Connect(function(player: any)
-	local ok, err = pcall(meals.endMeal, player)
-	if not ok then
+	xpcall(meals.endMeal, function(err: any)
 		local why = "Food: " .. player.Name .. "'s meal: " .. tostring(err)
 		report(why, why)
-	end
+	end, player)
 	grill.forgetPlayer(player)
+	notice.forget(player)
 	Setting.equip(player, nil)
 	Setting.leave(player)
 end)
@@ -137,7 +191,7 @@ moves.connect()
 
 -- ---------------------------------------------------------------- start and the loop
 -- eating, pouring and the toast (the client slice's Eat): its Configuration, the Act and ToastCue remotes, its bridge
-local Eat = sibling(MODULE.Eat) :: typeof(require("./Eat"))
+local Eat = sibling(MODULE.Eat) :: EatT
 local eatConnected = false
 do
 	local ok, err = pcall(function()
@@ -153,8 +207,8 @@ end
 -- the 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally into the meals, and the drinks' jobs, spills and stew
 local A = Kit.Food.Detail.Attr
 local STEW = EatNames.KIND.Stew
-local Stew = require(shared:WaitForChild(MODULE.Stew)) :: any
-local FoodActRules = require(shared:WaitForChild(MODULE.FoodActRules)) :: any
+local Stew = require(shared:WaitForChild(MODULE.Stew)) :: StewT
+local FoodActRules = require(shared:WaitForChild(MODULE.FoodActRules)) :: FoodActRulesT
 -- the stew pots on a table (its Tables folder's Stew entries)
 local function potsAt(key: string): { any }
 	local out = {}
@@ -212,7 +266,7 @@ FoodBus.placeOf = function(seat: any): (string?, string?)
 	return key, tablets.placeOf(key)
 end
 -- the visible tray (interfaces.md C6): a ticket's pieces on one or two trays, laid at the set-down
-local FoodTray = (require(here.FoodTray) :: any) :: typeof(require("./FoodTray"))
+local FoodTray = require("./FoodTray")
 local foodTray = FoodTray.new(m, lay)
 FoodBus.trayFor = foodTray.trayFor
 FoodBus.trayForJob = foodTray.trayForJob
@@ -223,9 +277,8 @@ FoodBus.help = grill.help
 -- the grate's job (C6 SwapGrate): posted at the table's Grill spot when Grill.needsSwap turns true, its JobDone swaps
 -- the grate (FoodWire.grateSwap)
 do
-	local Spots =
-		require(shared:WaitForChild(FoodTray.NAME.Spots)) :: typeof(require("../../ReplicatedStorage/DalbitFood/Spots"))
-	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: typeof(require("../../../npc/Service"))
+	local Spots = require(shared:WaitForChild(FoodTray.NAME.Spots)) :: SpotsT
+	local Service = require(npcs:WaitForChild(FoodTray.NAME.Service)) :: ServiceT
 	local grateSwap = FoodWire.grateSwap({
 		post = FoodWire.poster(FoodBus, report),
 		kind = Service.KIND.SwapGrate,
@@ -263,6 +316,7 @@ while true do
 		if building then
 			local t = world.now()
 			sittings.sittings(t)
+			grill.step(t)
 			tablets.syncPlaceTablets()
 			tablets.notes(meals.step(t))
 			if eatConnected then

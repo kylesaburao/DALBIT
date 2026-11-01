@@ -1,14 +1,5 @@
 #!/bin/sh
-# Runs studio/npc/tests/garments.luau against the repo's current Kit: copies studio/build/Kit.luau with the Roblox
-# stubs of studio/npc/tests/kit.luau (their one source, between its BEGIN STUBS and END STUBS markers) in front, and
-# Plan beside it, into studio/npc/tests/.kitcheck/garments/ (generated, ignored; garments' own, so it never waits on
-# kit.sh or races it), then runs the test. Each copy is written under a name of its own and moved into place, so a
-# run reading it never sees a part-written file. Run from the repo root: sh studio/npc/tests/garments.sh
+# Runs studio/npc/tests/garments.luau, which loads its own Kit in memory (its header names the command and the suite
+# runner runs that, not this script). Run from the repo root.
 set -e
-dir=studio/npc/tests/.kitcheck/garments
-mkdir -p "$dir"
-{ sed -n '/^-- BEGIN STUBS/,/^-- END STUBS/p' studio/npc/tests/kit.luau; cat studio/build/Kit.luau; } > "$dir/Kit.luau.$$"
-cp studio/build/Plan.luau "$dir/Plan.luau.$$"
-mv -f "$dir/Plan.luau.$$" "$dir/Plan.luau"
-mv -f "$dir/Kit.luau.$$" "$dir/Kit.luau"
-luau studio/npc/tests/garments.luau
+python3 studio/gates/luau_bundle.py studio/npc/tests/garments.luau kit studio/npc/tests/kit.luau

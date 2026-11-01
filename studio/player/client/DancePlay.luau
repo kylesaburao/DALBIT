@@ -37,9 +37,35 @@
 --   every           (seconds, fn) -> stop: runs fn every `seconds` until stop() (DancePlay.every when nil)
 --   speedAttribute, speedDefault, tempoPrefix, cuePrefix, loadWait   Kit.Emotes'
 --   wait, spawn     task.wait's and task.spawn's contracts (task.wait and task.spawn when nil)
+--   names           the attribute names follow() reads (DancePlay.Names; DancePlay.names() when nil)
+-- Names, each from its owner, required only inside the functions that run in the place, so the offline test loads this
+-- module alone: DancePlay.names() gives a playlist player's Track and TrackStart (ReplicatedStorage.DalbitSound's
+-- SoundNames.Attr) and ClubLife's LockTick (ReplicatedStorage.DalbitClub's ClubNames.Config); eventOf reads SkySync
+-- (ReplicatedStorage.DalbitSky's SkyNames.Inst) and ClubLife's EventAttribute (ClubNames.Config); musicOf finds the rig
+-- by BuildNames' (ReplicatedStorage.DalbitShared.BuildNames: Templates.ClubRig, Rig.Model, Rig.Music) and the Building
+-- (Root, Building) by PlaceNames', which it waits for in ReplicatedStorage.DalbitShared (PlayerNames.Shared).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.DancePlay. Mirror of studio/player/client/DancePlay.luau in the
 -- project folder.
+local PlayerNames = require("./PlayerNames")
+
+-- the shared PlaceNames' type from its static path; musicOf waits for it by name at run time
+type PlaceNamesT = typeof(require(game:GetService("ReplicatedStorage").DalbitShared.PlaceNames))
+
 local DancePlay = {}
+
+-- the attribute names follow() reads: a playlist player's Track and TrackStart, and ClubLife's LockTick
+export type Names = { Track: string, TrackStart: string, LockTick: string }
+
+-- follow()'s attribute names from their owners (SoundNames.Attr, ClubNames.Config), required when called
+function DancePlay.names(): Names
+	local SoundNames = require("../DalbitSound/SoundNames")
+	local ClubNames = require("../DalbitClub/ClubNames")
+	return table.freeze({
+		Track = SoundNames.Attr.Track,
+		TrackStart = SoundNames.Attr.TrackStart,
+		LockTick = ClubNames.Config.LockTick,
+	})
+end
 
 -- the speed, start position (the animation's own seconds, or nil to start where it is) and step (nil outside ECLIPSE
 -- or for a name with no beat) of a dance called name, with the slider at `slider` (nil when untouched: `default`
@@ -105,10 +131,12 @@ function DancePlay.loaded(track: AnimationTrack | { Length: number }, bound: num
 end
 
 -- the event's state for DancePlay.new: eventOn() and eventChanged from ReplicatedStorage.SkySync's attribute named by
--- life's EventAttribute (Kit.ClubLife.Client)
+-- life's EventAttribute (Kit.ClubLife.Client; SkyNames.Inst.SkySync, ClubNames.Config.EventAttribute)
 function DancePlay.eventOf(life: Instance): (() -> boolean, RBXScriptSignal)
-	local sync = game:GetService("ReplicatedStorage"):WaitForChild("SkySync")
-	local attribute = life:GetAttribute("EventAttribute")
+	local SkyNames = require("../DalbitSky/SkyNames")
+	local ClubNames = require("../DalbitClub/ClubNames")
+	local sync = game:GetService("ReplicatedStorage"):WaitForChild(SkyNames.Inst.SkySync)
+	local attribute = life:GetAttribute(ClubNames.Config.EventAttribute)
 	assert(
 		type(attribute) == "string",
 		"DancePlay: ReplicatedStorage.ClubLife has no EventAttribute, so no event state"
@@ -126,17 +154,23 @@ function DancePlay.position(startedAt: number, now: number, speed: number, lengt
 	return math.max(0, now - startedAt) * speed % length
 end
 
--- The ECLIPSE set's AudioPlayer: the Music value of the ClubRig script in the Model named Rig under
--- Workspace.Dalbit.Building (it streams in and out whole), found on the first call and kept; nil while it is not there.
--- The Building it watches is kept with its DescendantAdded connection, which is disconnected when that Building leaves
--- the workspace (the next call finds the Building there then)
+-- The ECLIPSE set's AudioPlayer: the Music value (BuildNames.Rig.Music) of the ClubRig script
+-- (BuildNames.Templates.ClubRig) in the rig's Model (BuildNames.Rig.Model) under Workspace.Dalbit.Building (it streams
+-- in and out whole), found on the first call and kept; nil while it is not there, warned once when the script is there
+-- without its value. The Building it watches is kept with its DescendantAdded connection, which is disconnected when
+-- that Building leaves the workspace (the next call finds the Building there then)
 function DancePlay.musicOf(): () -> Instance?
+	local SHARED = PlayerNames.Shared
+	local shared = game:GetService("ReplicatedStorage"):WaitForChild(SHARED.Folder)
+	local P = require(shared:WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+	local B = require("../DalbitShared/BuildNames")
 	local rig: Instance? = nil
 	local watched: Instance? = nil
 	local added: RBXScriptConnection? = nil
+	local warned = false
 	local function take(d: Instance)
 		local m = d.Parent
-		if d.Name == "ClubRig" and m ~= nil and m:IsA("Model") and m.Name == "Rig" then
+		if d.Name == B.Templates.ClubRig and m ~= nil and m:IsA("Model") and m.Name == B.Rig.Model then
 			rig = d
 		end
 	end
@@ -149,8 +183,8 @@ function DancePlay.musicOf(): () -> Instance?
 			end
 		end
 		if watched == nil then
-			local dalbit = workspace:FindFirstChild("Dalbit")
-			local building = if dalbit ~= nil then dalbit:FindFirstChild("Building") else nil
+			local dalbit = workspace:FindFirstChild(P.Root)
+			local building = if dalbit ~= nil then dalbit:FindFirstChild(P.Building) else nil
 			if building == nil then
 				return nil
 			end
@@ -163,7 +197,11 @@ function DancePlay.musicOf(): () -> Instance?
 		if rig ~= nil and not rig:IsDescendantOf(workspace) then
 			rig = nil
 		end
-		local value = if rig ~= nil then rig:FindFirstChild("Music") else nil
+		local value = if rig ~= nil then rig:FindFirstChild(B.Rig.Music) else nil
+		if rig ~= nil and value == nil and not warned then
+			warned = true
+			warn("DancePlay: the rig's ClubRig script has no Music value, so dances do not follow the set's music")
+		end
 		return if value ~= nil then (value :: ObjectValue).Value else nil
 	end
 end
@@ -189,6 +227,7 @@ export type Env = {
 	loadWait: number,
 	wait: (() -> number)?,
 	spawn: ((fn: () -> ()) -> any)?,
+	names: Names?,
 }
 export type Dance = {
 	follow: (track: AnimationTrack, name: string, sync: Sync?) -> Handle,
@@ -196,6 +235,7 @@ export type Dance = {
 }
 
 function DancePlay.new(env: Env): Dance
+	local names: Names = if env.names ~= nil then env.names else DancePlay.names()
 	-- a warning naming the module, once per reason
 	local warned: { [string]: boolean } = {}
 	local function warnOnce(reason: string)
@@ -305,7 +345,7 @@ function DancePlay.new(env: Env): Dance
 		)
 		local audio = env.music()
 		if audio ~= nil then
-			for _, attribute in { "Track", "TrackStart" } do
+			for _, attribute in { names.Track, names.TrackStart } do
 				table.insert(
 					connections,
 					audio:GetAttributeChangedSignal(attribute):Connect(function()
@@ -315,13 +355,21 @@ function DancePlay.new(env: Env): Dance
 			end
 		end
 		local every: (number, () -> ()) -> () -> () = if env.every ~= nil then env.every else DancePlay.every
-		local stopLock = every(env.life:GetAttribute("LockTick") :: number, function()
-			lock(track, name, sync)
-		end)
+		local tick = env.life:GetAttribute(names.LockTick)
+		local stopLock: (() -> ())? = nil
+		if type(tick) == "number" then
+			stopLock = every(tick, function()
+				lock(track, name, sync)
+			end)
+		else
+			warnOnce("ClubLife has no LockTick, so dances are not phase-locked to the beat")
+		end
 		return {
 			stop = function()
 				held = false
-				stopLock()
+				if stopLock ~= nil then
+					stopLock()
+				end
 				for _, c in connections do
 					c:Disconnect()
 				end

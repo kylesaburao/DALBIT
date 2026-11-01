@@ -22,9 +22,7 @@
 --                               (FoodRules.footprintOf), its Pivot there; one with no footprint stays, with a warning
 --   Lay.clearFinished(key)      the finished dishes, glasses and plates on a table go (FoodRules.finished)
 -- Values: Kit.Food.Table, Kit.Food.Detail.Attr, Kit.Food.Models.Levels.
-local FoodNames = (require(if script then script.Parent.FoodNames else "./FoodNames") :: any) :: typeof(require(
-	"./FoodNames"
-))
+local FoodNames = require("./FoodNames")
 
 local KIND, RECIPE = FoodNames.KIND, FoodNames.RECIPE
 

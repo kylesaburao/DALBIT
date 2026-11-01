@@ -4,11 +4,14 @@
 -- build would only show: every piece a positive, finite size, welded to a rig part where it stands (Part0's CFrame
 -- times C0), near that part, massless and without collision, in a colour Kit.Npc.Garments names; and the wedge
 -- triangles (HEXA's facets, the hoodie's pocket sides) landing on their corners. How a garment looks is the outfit
--- look-check's (captures in Studio). Run from the repo root through its script, which makes the stubbed Kit copy this
--- file loads (its own, in .kitcheck/garments/) and then runs it:
---     sh studio/npc/tests/garments.sh
+-- look-check's (captures in Studio). Kit comes in as source text with the stubs' host (kitload.luau loads it), Plan
+-- straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/npc/tests/garments.luau kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("./.kitcheck/garments/Kit")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("./kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../build/Plan"))
 local Garments = require("../Garments")
 
 -- ---------------------------------------------------------------- harness

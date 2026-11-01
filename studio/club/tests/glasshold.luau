@@ -1,10 +1,11 @@
 -- Offline tests for a drink in hand while dancing (the pure module studio/club/client/GlassHold.luau, phase 6b2,
 -- decision 22) with the real Kit.Bars and stub tracks: when the arm override is wanted, that it loads once, plays and
--- stops only on a change, and loads again after a reset. Run from the repo root (after sh studio/npc/tests/kit.sh, which
--- makes the stubbed Kit copy):
---     luau studio/club/tests/glasshold.luau
--- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../npc/tests/.kitcheck/Kit")
+-- stops only on a change, and loads again after a reset. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/club/tests/glasshold.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs. It
+-- prints one line per test and ends with the totals; it exits with an error when a test fails.
+local kitSrc, stubsHostSrc = ...
+local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local GlassHold = require("../client/GlassHold")
 
 local B = Kit.Bars

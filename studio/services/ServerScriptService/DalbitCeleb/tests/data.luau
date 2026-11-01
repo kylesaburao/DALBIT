@@ -1,16 +1,21 @@
 -- Offline cross-reference tests for the celebrity visits' data (phase 6b2): Kit.Celeb in the real Kit against
 -- CelebLookData, CelebRules, Kit.Npc, Kit.Palette and Plan (the photographer's post); CelebLookData against
 -- HouseLookData's catalogue items and skins, Garments' kinds and every other look pool (no twins); and no U+00B7 in
--- either. Run from the repo root with
--- studio/services/ServerScriptService/DalbitCeleb/tests/run.sh, which first makes the stubbed Kit copy this file loads
--- (studio/npc/tests/kit.sh's step one; studio/npc/tests/kit.luau's header says why Kit needs it offline).
+-- either. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it; kit.luau's header
+-- says why Kit needs them offline), Plan straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/data.luau \
+--       kit studio/npc/tests/kit.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
-local Plan = require("../../../../npc/tests/.kitcheck/Plan")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Plan = require("../../../../build/Plan")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, Plan)
 local CelebLookData = require("../CelebLookData")
 local HouseRules = require("../../../../npc/HouseRules")
 local CelebRules = require("../CelebRules")
 local CelebPrompts = require("../CelebPrompts")
+local Machine = require("../../../../npc/Machine")
 local HouseLookData = require("../../../../npc/HouseLookData")
 local Garments = require("../../../../npc/Garments")
 local LookRules = require("../../../../npc/tests/lookrules")
@@ -505,6 +510,34 @@ test("no twins: no celebrity look shares face picture, hair and skin with anothe
 		seen[k] = e.where
 	end
 end)
+
+-- ---------------------------------------------------------------- the whole group's party
+test("the whole group: its members and sitRoles sit past Kit.Npc.PartyMax, and its party is made at its own size",
+	function()
+		local g = C.Groups.UNBROKEN
+		local rng = CelebRules.rng(71, 1)
+		local who = { kind = "Star", act = "UNBROKEN", stars = table.clone(g.members), whole = true }
+		local party = CelebRules.party(who, C, rng)
+		local cast = CelebRules.cast(who, party, CelebLookData, C, Kit.Npc.PartyMax)
+		local sitting = #g.members
+		for role in g.sitRoles do
+			sitting += g.entourage[role][1]
+			check(g.entourage[role][1] == g.entourage[role][2], role .. ": a fixed count, so the sum is exact")
+		end
+		check(cast.seated == sitting, "seated " .. cast.seated .. ", expected " .. sitting)
+		check(cast.seated > Kit.Npc.PartyMax, "the whole group sits past one table's PartyMax")
+		check(party.size > Kit.Npc.PartyMax, "the whole group's party is past PartyMax")
+		-- LifeParties.newFixedParty's call (runtime glue, not loadable offline): the visit's size its own ceiling
+		local itinerary = CelebRules.route(who, C, rng).itinerary
+		local ok, made = pcall(Machine.new, 1, party.size, itinerary, 0, Kit.Npc, party.size)
+		check(ok, "the visit's party is made: " .. tostring(made))
+		check(made.size == party.size, "it counts its whole size")
+		-- a drawn party keeps Kit.Npc.PartyMax as its ceiling
+		check(not pcall(Machine.new, 1, party.size, itinerary, 0, Kit.Npc), "a drawn party past PartyMax asserts")
+		-- its fans' party: the lobby's people, their own count the ceiling
+		check(pcall(Machine.new, 2, #cast.lobby, itinerary, 0, Kit.Npc, #cast.lobby), "the fans' party is made")
+	end
+)
 
 -- ---------------------------------------------------------------- no middle dot
 test("no string in Kit.Celeb or CelebLookData contains U+00B7", function()

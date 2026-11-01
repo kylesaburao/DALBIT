@@ -63,8 +63,11 @@
 --   Setting.ordered(player, key)    -- the player ordered at that table: their checked place, or the one they take
 --                                   -- next there, holds as usual again (Food calls it with each order)
 --   Setting.leave(player)           -- a player leaving the server: their place is no longer theirs
---   Setting.unassign(key, player) -> boolean -- the host desk's RELEASE: the player's place and the desk's hold at
---                                   -- that one table end, with no CHECK mark; true when either was theirs
+--   Setting.unassign(key, player) -> boolean -- the host desk's RELEASE: the player's place, the desk's hold and
+--                                   -- their move offer at that one table end, with no CHECK mark; true when the
+--                                   -- place or the hold was theirs
+--   Setting.forgetAt(key, player, offers, published) -> boolean -- unassign's pure part: the player's move offer to
+--                                   -- that table and their published Seats folder for it go; true when an offer ended
 --   Setting.held(key)               -- whether a player's place is held there (the runtime keeps the sitting while it is)
 --   Setting.assigned(player, key)   -- whether the player's place is at that table (its tablet is theirs, item 32), or
 --                                   -- the host desk holds that table for them (Setting.lead)
@@ -111,6 +114,7 @@
 -- Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
 local Setting = {}
+local CounterSeats = require("./CounterSeats")
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
 type Place = { [string]: any } -- slot or piece -> its entry
@@ -880,9 +884,33 @@ local function numberPlate(s: State): (BasePart?, number?)
 	return nil, nil
 end
 
+-- a communal counter section's seat numbers: its seats' numbers across the whole counter (CounterSeats.number over
+-- every section's seats, bug 5), worked out on each call so a section registered later is counted
+local function counterNumbersOf(key: string): { [any]: number }
+	local m = M()
+	local prefix = m.Kit.Grills.Communal.Key
+	local seats = {}
+	for _, k in m.Tables.all() do
+		if CounterSeats.isCounter(k, prefix) then
+			for _, seat in m.Tables.seatsOf(k) do
+				table.insert(seats, { seat = seat, x = seat.Position.X, y = -seat.Position.Z })
+			end
+		end
+	end
+	local across = CounterSeats.number(seats)
+	local out = {}
+	for _, seat in m.Tables.seatsOf(key) do
+		out[seat] = across[seat]
+	end
+	return out
+end
+
 -- the table's seat numbers (PlaceRules.number, in plan): from the seat nearest the number plate, else from the seat
--- furthest plan north
+-- furthest plan north; a communal counter section's from counterNumbersOf
 local function numbersOf(s: State, key: string): { [any]: number }
+	if CounterSeats.isCounter(key, M().Kit.Grills.Communal.Key) then
+		return counterNumbersOf(key)
+	end
 	if s.numbers then
 		return s.numbers
 	end
@@ -1291,14 +1319,37 @@ function Setting.leave(player: any)
 	offers[player] = nil
 end
 
--- the host desk's RELEASE (bug 6): the player's place and the desk's hold at that table end, as if they had never sat
--- there, with no CHECK mark (still seated, they claim a new place at the next pass). True when either was theirs.
-function Setting.unassign(key: string, player: Player): boolean
+-- the player's client records for one table (Setting.unassign's, pure: the tables passed in): their move offer to a
+-- seat there ends, and the Seats folder published for it is no longer theirs. True when an offer ended.
+function Setting.forgetAt(
+	key: string,
+	player: any,
+	offerOf: { [any]: { key: string, seat: any } },
+	published: { [any]: string }
+): boolean
+	if published[player] == key then
+		published[player] = nil
+	end
+	local offer = offerOf[player]
+	if offer ~= nil and offer.key == key then
+		offerOf[player] = nil
+		return true
+	end
+	return false
+end
+
+-- the host desk's RELEASE (bug 6): the player's place, the desk's hold and their move offer at that table end, as if
+-- they had never sat there, with no CHECK mark (still seated, they claim a new place at the next pass). True when the
+-- place or the hold was theirs.
+function Setting.unassign(key: string, player: any): boolean
 	local released = false
+	local offerEnded = Setting.forgetAt(key, player, offers, publishedKey)
 	local s = states[key]
 	if s ~= nil and unplace(s, key, player) then
 		released = true
 		publishAll(s, { player })
+	elseif offerEnded and isPlayer(player) then
+		publish(player)
 	end
 	if leads[player] == key then
 		leads[player] = nil

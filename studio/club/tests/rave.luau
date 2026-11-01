@@ -13,6 +13,12 @@
 local ClubRave = require("../client/ClubRave")
 local ClubCues = require("../client/ClubCues")
 local HaloShow = require("../client/HaloShow")
+local ConePlaces = require("../client/ConePlaces")
+local RigCache = require("../client/RigCache")
+local RaveRigNames = require("../client/RaveRigNames")
+local ClubFixtures = require("../client/ClubFixtures")
+local ClubLightsNames = require("../client/ClubLightsNames")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local planSrc, kitSrc, rigSrc, baseSrc, raveSrc = ...
 assert(planSrc and kitSrc and rigSrc and baseSrc and raveSrc, "run through studio/club/tests/rave.sh (see the header)")
@@ -166,6 +172,16 @@ test("levels: club tracks Club, hard tracks Rave, the event Event; other cues an
 	truthy(L("HardA", P.hard, true, nil, true) == "Normal", "reduce motion, event")
 end)
 
+test("levels: the staff's LASER SWEEP forces Rave at least; reduce motion and other cues keep Normal", function()
+	local L = ClubRave.level
+	truthy(L("ClubA", P.hard, false, nil, false, true) == "Rave", "club track, sweep")
+	truthy(L(nil, P.hard, false, "Music", false, true) == "Rave", "no track, sweep")
+	truthy(L("ClubA", P.hard, true, nil, false, true) == "Event", "event, sweep")
+	truthy(L("ClubA", P.hard, false, nil, true, true) == "Normal", "reduce motion, sweep")
+	truthy(L("ClubA", P.hard, false, "Off", false, true) == "Normal", "cue Off, sweep")
+	truthy(L("ClubA", P.hard, false, nil, false, false) == "Club", "no sweep")
+end)
+
 test("ownership: the scope by level; written only once ClubRig answers it; over it only for the lasers", function()
 	truthy(ClubRave.scope("Normal", P) == nil, "Normal asks nothing")
 	truthy(ClubRave.scope("Club", P) == "Loop", "Club asks the loop")
@@ -288,6 +304,34 @@ test("lasers: the second unit mirrors the first, beam for beam", function()
 				truthy(g1 == g2 and y1 == -y2 and t1 == t2, level .. ": beam " .. k .. " not mirrored")
 			end
 		end)
+	end
+end)
+
+test("lasers in unison (the staff's LASER SWEEP): every beam lit, one swing and tilt for every group, in a break too", function()
+	for _, level in { "Rave", "Event" } do
+		for _, pos in { 12.3, 33.1, 41.7, 47.9 } do
+			local s = stateAt(pos, level, nil, { unison = true })
+			local G = s.groups
+			local swing: number? = nil
+			for k = 1, N do
+				truthy(s.beamG[k] == 1, level .. " at " .. pos .. ": beam " .. k .. " dark in unison")
+				near(s.beamTilt[k], s.beamTilt[1], level .. " at " .. pos .. ": tilt in unison")
+			end
+			for gi = 1, s.groupCount do
+				local start, size = G.start[gi], G.size[gi]
+				local place = 2 * (start + (size - 1) / 2 - 1) / (N - 1) - 1
+				local first, last = s.beamYaw[start], s.beamYaw[start + size - 1]
+				if math.abs(first) < 1 and math.abs(last) < 1 then
+					local angle = first + (size - 1) / 2 * P.GroupSpacing
+					local own = (angle - place / 4) * 4 / 3
+					if swing == nil then
+						swing = own
+					else
+						near(own, swing, level .. " at " .. pos .. ": group " .. gi .. "'s swing")
+					end
+				end
+			end
+		end
 	end
 end)
 
@@ -1488,6 +1532,7 @@ local function new(class: string, name: string, parent: any?, props: { [string]:
 	data[o] = { class = class, name = name, parent = nil, children = {}, attrs = {}, props = props or {} }
 	data[o].AttributeChanged = signal()
 	data[o].DescendantAdded = signal()
+	data[o].Destroying = signal()
 	if parent then
 		o.Parent = parent
 	end
@@ -1512,7 +1557,7 @@ Inst.__index = function(o, k)
 		return d.class
 	elseif k == "Parent" then
 		return d.parent
-	elseif k == "AttributeChanged" or k == "DescendantAdded" then
+	elseif k == "AttributeChanged" or k == "DescendantAdded" or k == "Destroying" then
 		return d[k]
 	elseif d.props[k] ~= nil then
 		return d.props[k]
@@ -1815,6 +1860,7 @@ local function world(opts)
 	local haloModule = HaloShow
 	if opts.violet then
 		haloModule = {
+			RINGS = HaloShow.RINGS,
 			params = HaloShow.params,
 			glow = function(...)
 				local g, v = HaloShow.glow(...)
@@ -1822,10 +1868,21 @@ local function world(opts)
 			end,
 		}
 	end
-	for name, m in { ClubCues = ClubCues, ClubRave = ClubRave, HaloShow = haloModule } do
+	for name, m in {
+		ClubCues = ClubCues,
+		ClubRave = ClubRave,
+		HaloShow = haloModule,
+		ConePlaces = ConePlaces,
+		RigCache = RigCache,
+		RaveRigNames = RaveRigNames,
+		ClubFixtures = ClubFixtures,
+		ClubLightsNames = ClubLightsNames,
+	} do
 		local ms = new("ModuleScript", name, club)
 		data[ms].module = m
 	end
+	-- the sound system's names (RaveRig reads the set's Track by them)
+	data[new("ModuleScript", "SoundNames", new("Folder", "DalbitSound", rs))].module = SoundNames
 	-- the rig
 	local building = new("Folder", "Building", new("Folder", "Dalbit", ws))
 	local rig = new("Model", "Rig", new("Folder", "Eclipse", building))
@@ -1933,6 +1990,18 @@ local function run(w, name: string, src: string)
 	local env = setmetatable({
 		game = w.game, workspace = w.ws, script = s,
 		require = function(m)
+			-- a string require ("./Name" a sibling, "../Folder/Name" one in the parent's folder), as Roblox's
+			if type(m) == "string" then
+				local at = s.Parent
+				for part in string.gmatch(m, "[^/]+") do
+					if part == ".." then
+						at = data[at].parent
+					elseif part ~= "." then
+						at = methods.FindFirstChild(at, part)
+					end
+				end
+				m = at
+			end
 			return assert(data[m] and data[m].module, "require " .. tostring(m))
 		end,
 		Instance = {

@@ -3,9 +3,14 @@
 -- decision says (UNBROKEN's wordmark, the member's name and role and a signature; ODA RYU's name, brush signature and
 -- seal), names no Moonlight, has no middle dot, keeps its shapes on the card and its type inside the margin, clear of
 -- other type and of the motif's shapes; in the hand it hangs from the pinch in front of the hand with its front
--- ahead. Run from the repo root with studio/services/ServerScriptService/DalbitCeleb/tests/run.sh (it makes the
--- stubbed Kit copy first).
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+-- ahead. Kit comes in as source text with the stubs' host (studio/npc/tests/kitload.luau loads it), Plan straight
+-- from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitCeleb/tests/card.luau \
+--       kit studio/npc/tests/kit.luau
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../../../npc/tests/kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../../../build/Plan"))
 local CelebCard = require("../CelebCard")
 
 local C = Kit.Celeb

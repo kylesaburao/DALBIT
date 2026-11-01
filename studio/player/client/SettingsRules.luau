@@ -6,7 +6,20 @@
 -- and driven by the offline tests (studio/player/tests/settings.luau). A Rules table is read from Kit.Settings.Client's
 -- names (fromConfig): an attribute reader of ReplicatedStorage.DalbitPlayer.Config.Settings on a client, the table
 -- itself on the server. Exports: KIND (a setting's kind, the type of its value: Slider, Toggle), the types Rules,
--- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer).
+-- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer), and Scheduler.
+-- The server's change and save scheduler, one Scheduler per player, its verbs taking the clock (os.clock) as `now` so
+-- the server keeps only the timers and the store: queue a change (applied at once, or after the change gap with each
+-- setting's latest), flush the queued changes, and whether a save is due and may run.
+--   SettingsRules.scheduler()                     -- a new Scheduler: nothing queued, never applied, nothing unsaved
+--   SettingsRules.queue(s, name, v, now, gap)     -- queues v for name; nil when a flush already waits for the gap's
+--                                                 -- end, 0 to flush now, else the seconds to wait (the flush is due)
+--   SettingsRules.gapEnded(s)                     -- the gap's wait is over (the caller flushes next)
+--   SettingsRules.flush(s, now, apply)            -- apply(name, v) for each setting's latest queued value, then a save
+--                                                 -- is due: the save's token, or nil when nothing was queued
+--   SettingsRules.isLatest(s, token)              -- whether the save of token is still the latest one due
+--   SettingsRules.takeSave(s, canSave)            -- true (and saved) when there is something unsaved that may be
+--                                                 -- saved; false otherwise
+--   SettingsRules.saveFailed(s)                   -- a save failed: unsaved again, for the next
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
 -- studio/player/client/SettingsRules.luau in the project folder.
 local SettingsNames = require("./SettingsNames")
@@ -36,6 +49,15 @@ export type Sizes = {
 	MaxScale: number,
 	ScreenMargin: number,
 	ButtonGap: number,
+}
+
+-- a player's change and save schedule on the server (the scheduler's verbs below write it)
+export type Scheduler = {
+	pending: { [string]: any }, -- changes waiting for the gap: each setting's latest
+	waiting: boolean, -- a flush is due at the gap's end
+	last: number, -- the clock of the last applied change
+	dirty: boolean, -- unsaved
+	token: number, -- the latest save due
 }
 
 -- the gear's teeth (gear): a radial bar each
@@ -162,6 +184,60 @@ end
 -- seconds until a change may apply: none once `gap` has passed since the last applied at `last`
 function SettingsRules.wait(last: number, now: number, gap: number): number
 	return math.max(0, last + gap - now)
+end
+
+function SettingsRules.scheduler(): Scheduler
+	return { pending = {}, waiting = false, last = -math.huge, dirty = false, token = 0 }
+end
+
+-- queues v for name; the seconds to wait before flushing (0: now), or nil when a flush already waits
+function SettingsRules.queue(s: Scheduler, name: string, v: any, now: number, gap: number): number?
+	s.pending[name] = v
+	if s.waiting then
+		return nil
+	end
+	local delay = SettingsRules.wait(s.last, now, gap)
+	if delay > 0 then
+		s.waiting = true
+	end
+	return delay
+end
+
+function SettingsRules.gapEnded(s: Scheduler)
+	s.waiting = false
+end
+
+-- applies each setting's latest queued value through apply, clears the queue and makes a save due: its token, or nil
+-- when nothing was queued
+function SettingsRules.flush(s: Scheduler, now: number, apply: (name: string, v: any) -> ()): number?
+	if next(s.pending) == nil then
+		return nil
+	end
+	for name, v in s.pending do
+		apply(name, v)
+	end
+	table.clear(s.pending)
+	s.last = now
+	s.dirty = true
+	s.token += 1
+	return s.token
+end
+
+function SettingsRules.isLatest(s: Scheduler, token: number): boolean
+	return s.token == token
+end
+
+-- whether a save may run now (something unsaved, and allowed); taking it marks everything saved
+function SettingsRules.takeSave(s: Scheduler, canSave: boolean): boolean
+	if not (canSave and s.dirty) then
+		return false
+	end
+	s.dirty = false
+	return true
+end
+
+function SettingsRules.saveFailed(s: Scheduler)
+	s.dirty = true
 end
 
 -- the HUDs' scale for a viewport `viewH` px tall: its share of ReferenceHeight, within MinScale..MaxScale

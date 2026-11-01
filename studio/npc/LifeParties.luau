@@ -13,17 +13,19 @@
 --                             -- (HouseRules.takeLook); a party with its people given (a.members) is a fixed party:
 --                             -- a visit's counts a.size, sits a.seated in a.zones, is kept; its fans' counts nowhere
 --   LifeParties.removeParty(p, keepGuests) -- out of the books: claims, jobs, the host's queue, its lift tickets, its
---                             -- visit (Celeb.gone); its guests go too unless a lift takes them
+--                             -- visit (Celeb.gone); its guests go too unless a lift takes them, and always the guests
+--                             -- its walk out went on without (p.lateGuests, LifeLeave)
 --   LifeParties.finishArrival(p) -- hand an arrival's lift ticket back (ticket.done)
 --   LifeParties.despawn(m), handOver(m, guests) -- a guest gone (its claims, held food and look freed), or handed to
 --                             -- the street (StreetGuests.hand)
 --   LifeParties.setWants(p, make, together) -- a new walk for every guest (make(m, k) its want); together: in formation
 --                             -- (NpcWalk.party, the party's id the seed)
+--   LifeParties.results(p)    -- each guest's end of the party's walk: index -> { ok, at } once done (HouseRules.regroup's)
 --   LifeParties.verdict(p, now, wait) -- the walk's verdict (HouseRules.regroup), wait seconds after the first got there
 --   LifeParties.prune(p)      -- guests whose build failed, whose body is gone, lost or off every floor leave
 --   LifeParties.loss(p, why)  -- a celebrity visit's party losing members or leaving other than by its walk out: warned
 --   LifeParties.standing(at, dir, n, floor) -- standing places for n guests round a plan point (HouseRules.spread)
---   LifeParties.lobbyPoints(p, n) -- n waiting spots in its floor's lift hall, claimed for it (HouseRules.waitSpots)
+--   LifeParties.lobbyPoints(p, n) -- up to n waiting spots in its floor's lift hall, claimed for it (HouseRules.waitSpots)
 --   LifeParties.floorOf(p)    -- the floor the party stands on now: its first guest's, else its venue's arrival floor
 --   LifeParties.offFloors(m), vipWorn() -- whether a guest's body is off every floor (FloorBand); the event looks
 --                             -- ClubLife's VIP dancers wear now (Kit.Npc.VipLookAttribute)
@@ -127,15 +129,18 @@ end
 -- they go with, HouseRules.fansOf), each member from a.members' { look, role, star, guard, work, walkAnim, post }. A
 -- visit's party (a, the visit's record itself) counts a.size toward the ceiling, sits its first a.seated in a.zones,
 -- is kept (never a leaver) and dances in ECLIPSE on the VIP floor first (Visit.clubSeek); its fans' party counts nowhere (lobby) and goes
--- with its star party
+-- with its star party. Either is as big as its people (Machine.new's ceiling its own size), never drawn under
+-- Kit.Npc.PartyMax
 local function newFixedParty(a: any, now: number): Party
 	local star = HouseRules.fansOf(a)
-	local p = Machine.new(S.nextId, if star then #a.members else a.seated, a.itinerary, now, C)
+	-- its people are given, not drawn, so its own count is its ceiling (a whole group's visit is past Kit.Npc.PartyMax)
+	local size: number = if star ~= nil then #a.members else a.size
+	local p = Machine.new(S.nextId, size, a.itinerary, now, C, size)
 	p.members, p.epoch, p.event, p.vip = {}, 0, false, star == nil
-	if star then
+	if star ~= nil then
 		p.lobby, p.starParty = true, star
 	else
-		p.size, p.seated, p.zones, p.keep, p.visit = a.size, a.seated, a.zones, true, a
+		p.seated, p.zones, p.keep, p.visit = a.seated, a.zones, true, a
 	end
 	for k, c in a.members do
 		table.insert(p.members, {
@@ -275,6 +280,11 @@ local function removeParty(p: Party, keepGuests: boolean?)
 			despawn(m)
 		end
 	end
+	if p.lateGuests ~= nil then
+		for _, m in p.lateGuests do
+			despawn(m)
+		end
+	end
 end
 
 -- a new walk for every guest: make(m, k) gives guest k's want. together: the party walks it together, in formation
@@ -300,16 +310,21 @@ local function setWants(p: Party, make: (Member, number) -> WantRecord, together
 	end
 end
 
--- the party's walk verdict (HouseRules.regroup), wait seconds after the first guest got there
-local function verdict(p: Party, now: number, wait: number): string?
-	local results = {}
+-- each guest's end of the party's walk (its want of this epoch, once done): index -> { ok, at }
+local function results(p: Party): { [number]: { ok: boolean, at: number } }
+	local out = {}
 	for i, m in p.members do
 		local w = m.want
 		if w and w.epoch == p.epoch and w.done then
-			results[i] = { ok = w.ok, at = w.at }
+			out[i] = { ok = w.ok, at = w.at }
 		end
 	end
-	return HouseRules.regroup(results, #p.members, now, wait)
+	return out
+end
+
+-- the party's walk verdict (HouseRules.regroup), wait seconds after the first guest got there
+local function verdict(p: Party, now: number, wait: number): string?
+	return HouseRules.regroup(results(p), #p.members, now, wait)
 end
 
 -- whether an entered guest's body is off every floor (further than FloorBand from each: fallen out of the house)
@@ -352,10 +367,11 @@ local function standing(at: { number }, dir: { number }, n: number, floor: strin
 	return out
 end
 
--- the waiting spots a leaving party gathers on, n of them in its floor's lift hall (p.leaveFloor), together by the door
--- of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with room
--- (HouseRules.waitSpots): free ones, claimed for the party (Claims) till its lift comes, so two parties never head for
--- one spot; with too few free, the rest shared. Each { at, face } (world points)
+-- the waiting spots a leaving party gathers on, up to n of them in its floor's lift hall (p.leaveFloor), together by
+-- the door of the car assigned to its call (assignedCar; p.waitCar, nil before one is), else by the nearest door with
+-- room (HouseRules.waitSpots): free ones, never shared, claimed for the party (Claims) till
+-- its lift comes, so two parties never head for one spot. Each { at, face } (world points); fewer than n when the hall
+-- has too few free (warned): the guests past the last stand where they are
 local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 	local byDoor = lobbySpots[p.leaveFloor]
 	local function key(door: number, k: number): string
@@ -379,6 +395,17 @@ local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 		local s = byDoor[pick.door].spots[pick.k]
 		table.insert(out, { at = floorPoint(s.at, p.leaveFloor), face = floorPoint(s.toward, p.leaveFloor) })
 		table.insert(trace, string.format("door %d at %.1f,%.1f", pick.door, s.at[1], s.at[2]))
+	end
+	if #out < n then
+		warn(
+			string.format(
+				"Life: party %s: %d of %d have no free waiting spot on %s; they stand where they are",
+				tostring(p.id),
+				n - #out,
+				n,
+				tostring(p.leaveFloor)
+			)
+		)
 	end
 	if tracing() then
 		print(
@@ -417,6 +444,7 @@ LifeParties.newFixedParty = newFixedParty
 LifeParties.newParty = newParty
 LifeParties.removeParty = removeParty
 LifeParties.setWants = setWants
+LifeParties.results = results
 LifeParties.verdict = verdict
 LifeParties.offFloors = offFloors
 LifeParties.prune = prune

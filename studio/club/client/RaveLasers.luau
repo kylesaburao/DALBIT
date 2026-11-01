@@ -1,6 +1,8 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): the lasers' looks (RaveNames' LOOK, described there).
---   RaveLasers.lasers(s, P, n)  -- this frame's lasers (fills s's beam arrays for a unit of n beams)
+--   RaveLasers.lasers(s, P, n)  -- this frame's lasers (fills s's beam arrays for a unit of n beams); while s.unison
+--                               -- (the staff's LASER SWEEP, set by RaveRig) every group is lit and sweeps together:
+--                               -- one swing, tilt and period for all, each group keeping its place, past the level's Cap
 --   RaveLasers.beam(s, i, k, n) -- laser unit i's beam k of n in state s: how lit (0..1), its yaw (-1..1 of the span
 --                               -- either side of the unit's aim), its tilt (0..1, from LaserRise to LaserTilt) and
 --                               -- whether it takes the accent (else white)
@@ -29,8 +31,16 @@ local function arrays(s: State)
 	end
 end
 
--- a group's motion this look period: its swing (-1..1), its tilt (0..1) and its sweep's phase and period in beats
-local function motion(s: State, L: { [string]: any }, gi: number, n: number, period: number, doublings: number)
+-- a group's motion this look period: its swing (-1..1), its tilt (0..1) and its sweep's phase and period in beats, by
+-- the level's values L (of which it reads SpeedSteps, SweepBeats and TiltBeats)
+local function motion(
+	s: State,
+	L: { SpeedSteps: number, SweepBeats: number, TiltBeats: number },
+	gi: number,
+	n: number,
+	period: number,
+	doublings: number
+)
 	local b = s.b
 	-- the group's own phase (on the half-beat grid), sweep period (whole beats) and direction
 	local r = hash(gi, period + 1) % (2 * L.SpeedSteps + 1) - L.SpeedSteps
@@ -110,12 +120,16 @@ function RaveLasers.lasers(s: State, P: Params, n: number)
 		else 0
 	local env = 1 / 2 + pulse(L, b - beat) / 2
 	local lit = 0
+	local unison = s.unison == true
 	for gi = 1, count do
 		local start, size = G.start[gi], G.size[gi]
 		local place = if n > 1 then 2 * (start + (size - 1) / 2 - 1) / (n - 1) - 1 else 0
-		local swing, tilt, off, P2 = motion(s, L, gi, n, period, doublings)
+		-- in unison every group moves as the first does
+		local swing, tilt, off, P2 = motion(s, L, if unison then 1 else gi, n, period, doublings)
 		local on, g, angle = false, 1, place
-		if s.lsection == N.DROP then
+		if unison then
+			on, g, angle = true, 1, place / 4 + swing * 3 / 4
+		elseif s.lsection == N.DROP then
 			local all
 			on, g, angle, all = inDrop(s, P, gi, count, G.look[gi], place, swing, env, off, P2, period)
 			peakAll = peakAll or all
@@ -136,8 +150,9 @@ function RaveLasers.lasers(s: State, P: Params, n: number)
 			s.beamTilt[k] = tilt
 		end
 	end
-	-- the cap: the lit groups the beat ranks first, while they fit (all of them only on a peak drop's first beats)
-	local cap = if peakAll then n else math.max(math.round(L.Cap * n), P.GroupMax)
+	-- the cap: the lit groups the beat ranks first, while they fit (all of them only on a peak drop's first beats and in
+	-- unison)
+	local cap = if peakAll or unison then n else math.max(math.round(L.Cap * n), P.GroupMax)
 	lit = RaveShared.capGroups(G, count, lit, cap, beat + n * n)
 	s.litShare = lit / n
 	for k = 1, n do

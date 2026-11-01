@@ -1,9 +1,11 @@
 --!strict
 -- ECLIPSE's rave (README "ECLIPSE rave"): the names the rave's pure modules share, every level, section, accent, look,
 -- shape and attribute key the rave reads or compares, in one frozen table. ClubRave re-exports each under the same
--- name (ClubRave.NORMAL, ClubRave.LASER_LOOKS, ...).
+-- name (ClubRave.NORMAL, ClubRave.LASER_LOOKS, ...). LIST_SEP is ClubNames.ListSep, re-exported.
 -- ModuleScript at ReplicatedStorage.DalbitClub.RaveNames. Mirror of studio/club/client/RaveNames.luau in the project
 -- folder.
+local ClubNames = require("./ClubNames")
+
 local RaveNames = {}
 
 -- a set of names
@@ -17,7 +19,7 @@ RaveNames.PREFIX = "Rave_"
 -- between a level and a value's name in a level's attribute (Rave_<Level>_<Name>, RaveCone_<Level>_<Name>)
 RaveNames.LEVEL_SEP = "_"
 -- between the entries of a published list (Hard, Looks, ClubAccents, AccentFixtures, ClubFixtures, MomentShapes)
-RaveNames.LIST_SEP = ","
+RaveNames.LIST_SEP = ClubNames.ListSep
 -- the values every level carries (Kit.ClubLife.Rave.Levels) and the shared ones (Kit.ClubLife.Rave)
 RaveNames.LEVEL_KEYS = table.freeze({
 	"LaserWidth",

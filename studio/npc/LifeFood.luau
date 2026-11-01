@@ -364,7 +364,7 @@ end
 
 function Food.doorOf(r: Staffer): any
 	return if POSTS[r.entry.post].floor == LOWER
-		then LifePlaces.place(PICKUPS.ServiceLift, 1, 1).at
+		then LifePlaces.place(PICKUPS.ServiceLift, 1, 1, nil, r.name).at
 		else LifePlaces.liftLoad()
 end
 

@@ -1,6 +1,6 @@
 -- Offline tests for the players' dances (Kit.Emotes): the wheel's and the DANCE panel's entries resolved against uploaded
 -- ids (studio/player/EmoteList.luau), the panel's tabs CLUB, HARD and MORE (studio/player/client/EmotePages.luau), the
--- server's dance session with the paired Jumpstyle and the glowsticks toggle
+-- server's dance session with the paired Jumpstyle, the glowsticks toggle and the pair's placement
 -- (studio/player/DanceSession.luau), and the tempo plan (studio/player/client/DancePlay.luau). Run from the repo root:
 --     luau studio/player/tests/dance.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Players are plain
@@ -10,6 +10,9 @@ local EmoteList = require("../EmoteList")
 local DanceSession = require("../DanceSession")
 local DancePlay = require("../client/DancePlay")
 local EmotePages = require("../client/EmotePages")
+-- the owners of the names follow() reads (DancePlay.Names), both pure Luau
+local ClubNames = require("../../club/client/ClubNames")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local passed, failed = 0, {}
 
@@ -387,6 +390,38 @@ test("paired into a buffer clears it, fills it and returns it", function()
 	eq(#w.session:paired(buffer), 0, "empty once both have left")
 end)
 
+-- the pair's placement: stand-in numbers (a gap, a reach), not Kit.Emotes'
+local GAP, RANGE, SLACK = 3, 10, 2
+
+test("a join is in reach up to PairRange + PairSlack, in three dimensions", function()
+	eq(DanceSession.inReach(0, 0, 0, RANGE, SLACK), true, "on the spot")
+	eq(DanceSession.inReach(RANGE + SLACK, 0, 0, RANGE, SLACK), true, "at the edge")
+	eq(DanceSession.inReach(0, 0, -(RANGE + SLACK + 0.01), RANGE, SLACK), false, "just beyond")
+	eq(DanceSession.inReach(8, 8, 0, RANGE, SLACK), true, "diagonal, inside")
+	eq(DanceSession.inReach(8, 8, 8, RANGE, SLACK), false, "diagonal with height, beyond")
+end)
+
+test("the joiner stands PairGap along the picker's flat look, at their own height, facing the picker", function()
+	local sx, sy, sz, fx, fy, fz = DanceSession.pairStand(10, 20, 1, 0, 2, GAP)
+	eq(sx, 10 + GAP, "stand x along +X")
+	eq(sy, 2, "stand at the joiner's height")
+	eq(sz, 20, "stand z")
+	eq(fx, 10, "face the picker's x")
+	eq(fy, 2, "face at the joiner's height")
+	eq(fz, 20, "face the picker's z")
+	-- a look with a slope: its flat part, normalised
+	sx, sy, sz = DanceSession.pairStand(0, 0, 3, -4, 0, GAP)
+	eq(math.abs(sx - 3 / 5 * GAP) < 1e-9, true, "stand x on the flat unit look")
+	eq(math.abs(sz + 4 / 5 * GAP) < 1e-9, true, "stand z on the flat unit look")
+	eq(sy, 0, "stand y")
+end)
+
+test("a picker looking straight up or down sets the joiner along +Z", function()
+	local sx, _, sz = DanceSession.pairStand(1, 2, 0, 0, 0, GAP)
+	eq(sx, 1, "x unchanged")
+	eq(sz, 2 + GAP, "+Z")
+end)
+
 -- ---------------------------------------------------------------- the tempo plan
 -- DanceTempo's contract, with stand-in numbers: base is 100, nil for NO_BEAT (a name DanceBeats lacks, as Roblox's
 -- default dance); a normal night's rate is bpm over the base (1 with no bpm); hyped it is HYPED times that; with a
@@ -519,7 +554,10 @@ local function signal()
 	}
 end
 
+local LOCK_TICK = 0.5 -- the stand-in ClubLife's LockTick (the stand-in every() ignores it)
+
 local function stage(inClub: boolean, attributes: { [string]: any })
+	attributes[ClubNames.Config.LockTick] = LOCK_TICK
 	local speedChanged, clubChanged, eventChanged = signal(), signal(), signal()
 	local slider = 1
 	local e = { inClub = inClub, now = 205, event = false, key = "Key", steered = {}, ticks = {} }
@@ -583,6 +621,11 @@ local function stage(inClub: boolean, attributes: { [string]: any })
 		speedDefault = 1,
 		tempoPrefix = "Tempo_",
 		cuePrefix = "CueMap_",
+		names = {
+			Track = SoundNames.Attr.Track,
+			TrackStart = SoundNames.Attr.TrackStart,
+			LockTick = ClubNames.Config.LockTick,
+		},
 	}
 	e.track = {
 		Length = 2,

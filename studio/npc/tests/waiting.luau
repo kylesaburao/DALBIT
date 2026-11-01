@@ -12,8 +12,8 @@
 -- takes the spots near it away, each door keeping what it can. Plan, Kit, Circulation and Stair
 -- are passed in as source text and loaded in a shim environment (as studio/gates/tests/circulation_joints_test.luau's).
 -- Run from the repo root:
---   luau studio/npc/tests/waiting.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
---     "$(cat studio/build/Build/Circulation.luau)" "$(cat studio/build/Build/Stair.luau)"
+--   python3 studio/gates/luau_bundle.py studio/npc/tests/waiting.luau studio/build/Plan.luau kit \
+--     studio/build/Build/Circulation.luau studio/build/Build/Stair.luau
 -- A fifth argument "plot" also prints each spot as a SPOT line (floor, door, x, y, toward x, toward y), each door's
 -- lane as a LANE line (floor, door, width) and each obstacle as PIECE and PANEL lines, for a plot; SPOTS lines (floor,
 -- count) always print. Prints one line per check and "ALL PASS" or the failures; errors on a

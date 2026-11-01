@@ -7,8 +7,9 @@
 --   SoundNames.Inst.<i>    -- instances the system makes or finds by name: ReplicatedStorage.SoundSync and its
 --                          -- Footsteps Configuration (Materials, Groups), a character's Running sound (the engine's
 --                          -- RbxCharacterSounds name, which an NPC's own copies) and an NPC's RunningEmitter
---   SoundNames.Class.<c>   -- Roblox class names the scripts find children by (FindFirstChildOfClass)
---   SoundNames.Attr.<a>    -- attributes: a playlist player's (Track, TrackStart, NextStart, PausedAt, NextAsset),
+--   SoundNames.Class.<c>   -- Roblox class names the scripts find children by (FindFirstChildOfClass) or check (IsA)
+--   SoundNames.Attr.<a>    -- attributes: a playlist player's (Track, TrackStart, NextStart, PausedAt, NextAsset, and
+--                          -- Zone: its Kit.Sound.Playlists zone, set with the tag),
 --                          -- SoundSync's (Tag, Tolerance), SoundSync.Footsteps' (Interval, Probe, NpcTag, the Npc
 --                          -- values) and a footstep group's (Volume, Speed)
 --   SoundNames.Prefix.<p>  -- the prefixes of names built per zone or per key: SoundSync's Track_, Paused_ and List_
@@ -27,6 +28,8 @@ SoundNames.Module = table.freeze({
 	Ambience = "Ambience",
 	Shuffle = "Shuffle",
 	Transport = "Transport",
+	MusicState = "MusicState",
+	PlaylistRules = "PlaylistRules",
 })
 
 SoundNames.Inst = table.freeze({
@@ -40,6 +43,7 @@ SoundNames.Inst = table.freeze({
 
 SoundNames.Class = table.freeze({
 	Humanoid = "Humanoid",
+	AudioPlayer = "AudioPlayer",
 })
 
 SoundNames.Prefix = table.freeze({
@@ -69,6 +73,7 @@ SoundNames.Attr = table.freeze({
 	NpcMoving = "NpcMoving",
 	Volume = "Volume",
 	Speed = "Speed",
+	Zone = "Zone",
 })
 
 SoundNames.ListSeparator = ","

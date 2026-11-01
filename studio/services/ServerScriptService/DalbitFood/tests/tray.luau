@@ -1,7 +1,8 @@
 -- Offline tests for the visible tray (brief 22 item 42; interfaces.md C6): TrayRules' split of a ticket's pieces over
 -- one or two boards (a small order on one, a big order on two, the overflow past two, a piece wider than the board, an
--- empty plan), the C1 spot kind of a piece, the set-down's target, FoodTray.setDown refusing a ticket whose table is
--- gone or a tray it did not fill, a table job's load and record match (TrayRules.jobLoad, jobMatches), and
+-- empty plan, meat plates as rectangles lying along the board, a piece turned to fit and plates past two boards), the C1 spot kind of a piece, the set-down's target, a seat group's holder path, FoodTray.setDown
+-- refusing a ticket whose table is gone or a tray it did not fill and emptying a tray at an NPC party's seat group (by
+-- FoodBus.groupFor or the holder's path), a table job's load and record match (TrayRules.jobLoad, jobMatches), and
 -- FoodTray.trayForJob with its set-down (plain stand-ins for the tray, the grate's builder and the tables; no Instance
 -- is made). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/tray.luau
@@ -44,7 +45,8 @@ end
 -- a meat plate's radius 0.8 (1.6 across: the board's width), a soju bottle's 0.12, a shot glass's 0.09
 local BOARD = { l = 2.6, w = 1.6 }
 local GAP, TRAYS = 0.04, 2
-local MEAT, BOTTLE, GLASS = 0.8, 0.12, 0.09
+local R = TrayRules.round
+local MEAT, BOTTLE, GLASS = R(0.8), R(0.12), R(0.09)
 
 test("a small order rides on one tray, largest first along the board", function()
 	local split = TrayRules.split({ GLASS, MEAT, BOTTLE }, BOARD, GAP, TRAYS)
@@ -83,7 +85,7 @@ test("past two trays the rest overflows, laid with the last", function()
 end)
 
 test("a piece wider than the board overflows, and there is still one tray", function()
-	local split = TrayRules.split({ 1.0 }, BOARD, GAP, TRAYS)
+	local split = TrayRules.split({ R(1.0) }, BOARD, GAP, TRAYS)
 	eq(#split.trays, 1, "trays")
 	eq(#split.trays[1], 0, "an empty board")
 	eq(split.overflow[1], 1, "overflow")
@@ -97,9 +99,66 @@ test("an empty plan (a refill only) is one empty tray", function()
 end)
 
 test("a piece fitting the board exactly is held", function()
-	local split = TrayRules.split({ 0.8, 0.8 }, { l = 1.6, w = 1.6 }, 0, 1)
+	local split = TrayRules.split({ R(0.8), R(0.8) }, { l = 1.6, w = 1.6 }, 0, 1)
 	eq(#split.trays[1], 1, "one plate on the board")
 	eq(split.overflow[1], 2, "the other overflows on one tray")
+end)
+
+-- stand-ins for the stone plates (FoodModels.plateSize): a thick cut's 1.74 along by 0.975 across, a thin cut's 1.59 by
+-- 0.99; their diagonals (about 2.0 and 1.87) are wider than the board, their sides are not
+local THICK, THIN = { l = 1.74, w = 0.975 }, { l = 1.59, w = 0.99 }
+
+test("meat plates lie along the board as rectangles, with no overflow", function()
+	-- by the extent across: the thin plate (0.99) first, then the thick (0.975), the bottle, the glass. The thin plate
+	-- starts row one (0.99 high, 1.63 used); the thick has no room after it (1.63 + 1.74) nor in a second row
+	-- (1.03 + 0.975 > 1.6), so it starts the second tray; the bottle (1.63 to 1.87) and the glass (1.91 to 2.09) join
+	-- row one
+	local split = TrayRules.split({ THICK, GLASS, THIN, BOTTLE }, BOARD, GAP, TRAYS)
+	eq(#split.overflow, 0, "overflow")
+	eq(#split.trays, 2, "trays")
+	eq(indices(split.trays[1]), "2,3,4", "first tray")
+	eq(indices(split.trays[2]), "1", "second tray")
+	local byIndex = {}
+	for _, s in split.trays[1] do
+		byIndex[s.index] = s
+	end
+	near(byIndex[3].x, -1.3 + 0.795, "thin plate x")
+	near(byIndex[3].y, -0.8 + 0.495, "thin plate y")
+	eq(byIndex[3].turned, false, "the thin plate lies as built")
+	near(byIndex[4].x, -1.3 + 1.63 + 0.12, "bottle x")
+	near(byIndex[2].x, -1.3 + 1.91 + 0.09, "glass x")
+	local thick = split.trays[2][1]
+	near(thick.x, -1.3 + 0.87, "thick plate x")
+	near(thick.y, -0.8 + 0.4875, "thick plate y")
+	eq(thick.turned, false, "the thick plate lies as built")
+end)
+
+test("a piece longer across than along turns a quarter to lie along the board", function()
+	local split = TrayRules.split({ { l = 0.975, w = 1.74 } }, BOARD, GAP, TRAYS)
+	eq(#split.overflow, 0, "overflow")
+	local s = split.trays[1][1]
+	eq(s.turned, true, "turned")
+	near(s.x, -1.3 + 0.87, "x along its length")
+	near(s.y, -0.8 + 0.4875, "y across its width")
+end)
+
+test("a piece that fits only across the board lies across", function()
+	-- 1.5 by 0.8 on a 1.0 by 1.6 board: too long to lie along it, so it lies across, turned a quarter
+	local split = TrayRules.split({ { l = 1.5, w = 0.8 } }, { l = 1.0, w = 1.6 }, 0, 1)
+	eq(#split.overflow, 0, "overflow")
+	eq(split.trays[1][1].turned, true, "turned to fit")
+	near(split.trays[1][1].y, -0.8 + 0.75, "y across its length")
+end)
+
+test("plates past two boards still overflow", function()
+	-- one plate a board (two rows: 0.975 + 0.04 + 0.975 > 1.6), so the third and fourth have no room
+	local split = TrayRules.split({ THICK, THICK, THIN, THICK }, BOARD, GAP, TRAYS)
+	eq(#split.trays, 2, "trays")
+	eq(#split.overflow, 2, "overflow count")
+	eq(indices(split.trays[1]), "3", "the thin plate first")
+	eq(indices(split.trays[2]), "1", "then the first thick")
+	eq(split.overflow[1], 2, "the second thick")
+	eq(split.overflow[2], 4, "the third thick")
 end)
 
 test("each piece's C1 spot kind", function()
@@ -117,6 +176,32 @@ test("a set-down's target", function()
 	eq(TrayRules.target(true, false), T.Lay, "a grill table")
 	eq(TrayRules.target(false, true), T.Seat, "a tablet place")
 	eq(TrayRules.target(false, false), T.Gone, "no table")
+	eq(TrayRules.target(false, false, true), T.Table, "a seat group")
+	eq(TrayRules.target(true, false, true), T.Lay, "a grill before a seat group")
+	eq(TrayRules.target(false, true, true), T.Seat, "a tablet place before a seat group")
+	eq(TrayRules.target(false, false, false), T.Gone, "no seat group")
+end)
+
+test("a seat group's holder path", function()
+	local function path(key: string): string
+		return table.concat(TrayRules.holderPath(key), "|")
+	end
+	eq(
+		path("Workspace.Dalbit.Building.Lower.Bar.BarStools#4"),
+		"Workspace|Dalbit|Building|Lower|Bar|BarStools",
+		"a chunk"
+	)
+	eq(
+		path("Workspace.Dalbit.Building.Lower.Communal.Rows#12"),
+		"Workspace|Dalbit|Building|Lower|Communal|Rows",
+		"two digits"
+	)
+	eq(path("Workspace.Dalbit.Building.Lower.Cluster_1"), "Workspace|Dalbit|Building|Lower|Cluster_1", "a whole holder")
+	eq(path("Workspace.Dalbit.Bar#Top"), "Workspace|Dalbit|Bar#Top", "a # not before digits at the end")
+	eq(path("Workspace.Dalbit.Bar#4.Seat"), "Workspace|Dalbit|Bar#4|Seat", "a # inside the path")
+	eq(path("Booth#"), "Booth#", "a # with no digits")
+	eq(#TrayRules.holderPath(""), 0, "an empty key")
+	eq(#TrayRules.holderPath("#3"), 0, "a suffix alone")
 end)
 
 -- FoodTray with stand-ins: Tables knows one grill key "G1"; lay.place counts its calls
@@ -286,6 +371,65 @@ test("ReplaceWater's set-down at a table that is gone keeps the tray", function(
 	eq(#trays, 1, "one tray")
 	eq(jobTray.setDown({ kind = "ReplaceWater", key = "Gone1", id = 2 }, trays[1]), false, "the table is gone")
 	eq(jobTray.setDown({ kind = "ReplaceWater", id = 2 }, trays[1]), false, "still gone")
+end)
+
+-- ---------------------------------------------------------------- seat groups (an NPC party's table with no grill)
+-- a stand-in instance tree: each node's children by name
+local function node(children: { [string]: any }): any
+	return {
+		FindFirstChild = function(_, name: string)
+			return children[name]
+		end,
+	}
+end
+local holderRoot = node({ Workspace = node({ Bar = node({ BarStools = node({}) }) }) })
+local emptyPlan = {
+	plan = function()
+		return { pieces = {} }
+	end,
+	place = lay.place,
+}
+local function groupTray(bus: any): any
+	local mg = table.clone(m2)
+	mg.FoodBus = bus
+	mg.root = holderRoot
+	return FoodTray.new(mg, emptyPlan, { TableDetail = noRecipes, Spots = jobSpots })
+end
+
+test("setDown at a seat group found by its holder path empties the tray and lays nothing", function()
+	local t = groupTray({})
+	local before = placed
+	local trays = t.trayFor({ id = 20, key = "Workspace.Bar.BarStools#4" })
+	eq(#trays, 1, "one tray")
+	eq(t.setDown({ id = 20, key = "Workspace.Bar.BarStools#4" }, trays[1]), true, "a chunk of a standing holder")
+	eq(placed, before, "nothing laid")
+	local whole = t.trayFor({ id = 21, key = "Workspace.Bar.BarStools" })
+	eq(t.setDown({ id = 21, key = "Workspace.Bar.BarStools" }, whole[1]), true, "a whole holder")
+	local gone = t.trayFor({ id = 22, key = "Workspace.Bar.Booth#2" })
+	eq(t.setDown({ id = 22, key = "Workspace.Bar.Booth#2" }, gone[1]), false, "a holder that is gone")
+	eq(t.setDown({ id = 22, key = "Workspace.Bar.Booth#2" }, gone[1]), false, "the tray kept for its server")
+end)
+
+test("setDown at a seat group asks FoodBus.groupFor when Life filled it", function()
+	local asked = {}
+	local t = groupTray({
+		groupFor = function(key: string)
+			table.insert(asked, key)
+			if key == "Workspace.Bar.Booth#2" then
+				return { key = key, seats = { {} }, centre = 0 }
+			elseif key == "Workspace.Bar.Empty#1" then
+				return { key = key, seats = {}, centre = 0 }
+			end
+			return nil
+		end,
+	})
+	local booth = t.trayFor({ id = 30, key = "Workspace.Bar.Booth#2" })
+	eq(t.setDown({ id = 30, key = "Workspace.Bar.Booth#2" }, booth[1]), true, "a group groupFor gives")
+	eq(asked[1], "Workspace.Bar.Booth#2", "asked by the whole key")
+	local stools = t.trayFor({ id = 31, key = "Workspace.Bar.BarStools#4" })
+	eq(t.setDown({ id = 31, key = "Workspace.Bar.BarStools#4" }, stools[1]), false, "groupFor's nil is final")
+	local empty = t.trayFor({ id = 32, key = "Workspace.Bar.Empty#1" })
+	eq(t.setDown({ id = 32, key = "Workspace.Bar.Empty#1" }, empty[1]), false, "a group with no seats")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

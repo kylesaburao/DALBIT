@@ -33,6 +33,10 @@
 --                                   -- food side warns). One open job per (kind, key, spotId): a repost replaces one
 --                                   -- not yet taken, and returns the id of one a taker is already on. opts.priority
 --                                   -- (default Kit.Npc.Priority.Party). LifeJobs fills it
+--   FoodBus.groupFor(key)           -- the seat group (SeatGroups' Group) a table key names, or nil: the tables an NPC
+--                                   -- party orders at with no grill and no tablet place (Food.foodSpec's g.key, a holder's
+--                                   -- full name, "#<k>" after it for one of several tables carved from it). Nil until Life
+--                                   -- fills it; the food side then resolves the holder by the key's path (FoodTray)
 -- and fires:
 --   FoodBus.JobDone                 -- (BindableEvent) a table job's taker finished it (an NPC or a clocked-in player):
 --                                   -- { kind, key, spot, id }, spot the spotId or nil
@@ -151,6 +155,13 @@ FoodBus.hasFood = nil :: ((key: string) -> boolean)?
 FoodBus.npcGrill = nil :: ((key: string, rng: any) -> { any })?
 FoodBus.help = nil :: ((key: string) -> any?)?
 FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { priority: number? }?) -> number?)?
+FoodBus.trayFor = nil :: ((ticket: any) -> { any })?
+FoodBus.trayForJob = nil :: ((kind: string, key: string, spotId: string?) -> { any })?
+FoodBus.setDown = nil :: ((ticket: any, tray: any) -> boolean)?
+
+-- a seat group as FoodBus.groupFor gives it: the part of SeatGroups' Group the food side reads
+export type Group = { key: string, seats: { Seat }, centre: Vector3 }
+FoodBus.groupFor = nil :: ((key: string) -> Group?)?
 
 -- the events' names (each BindableEvent's Name)
 FoodBus.EVENT = table.freeze({ Delivered = "Delivered", JobDone = "JobDone" })
@@ -162,7 +173,7 @@ local function event(name: string): any
 		e.Name = name
 		return e
 	end
-	local handlers = {}
+	local handlers: { (...any) -> () } = {}
 	return {
 		Fire = function(_, ...)
 			for _, h in handlers do
