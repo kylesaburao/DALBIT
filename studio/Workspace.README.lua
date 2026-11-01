@@ -4738,36 +4738,35 @@ Void net        Every Scan, a player whose root is in a shaft's footprint
 HUD             A panel ScreenMargin in from the screen's left
                 (Kit.Lifts.Hud.Side), centred in the usable height
                 (under the topbar's inset), shown only while the
-                player's attribute LiftCar names a car, in the house UI
-                kit's look, spacing and text (Kit.Display, section 15):
-                black glass with a faint LED edge and rounded corners;
-                the title, the current floor at TitleTextSize and the
-                lift arrow (the rounded triangle, Landings above; faded
-                by a CanvasGroup), which glides ArrowGlide of its height
-                in the car's direction each ArrowPeriod while it rides,
+                player's attribute LiftCar names a car, in the HUD spec's
+                look (brief 36 panel 14; Kit.Display and the shared HUD
+                components, section 15): a glass panel Hud.Width (232)
+                wide; the title row TitleTextSize (56) tall: the current
+                floor, then the lift arrow (the rounded triangle,
+                Landings above; Hud.ArrowInk of a 36 px box, faded by a
+                CanvasGroup), which glides ArrowGlide of its height in
+                the car's direction each ArrowPeriod while it rides,
                 fading in and out, every arrow in step on the shared
-                clock, and rests full otherwise or with reduce motion on; a pill per floor (its number and its English
-                name; one column, the highest first), lit while called
-                (its ring RingLit, its labels Primary; the rest a dim
-                ring and Secondary labels); door open and close (a bar
-                with a chevron each side pointing out or in), Secondary.
-                While the car is Loading the title reads LOADING
-                (Hud.LoadingText, at ChipTextSize) in the floor's place.
-                Every floor button is ChipHeight tall and as wide as the
-                widest number and name with ChipPaddingX each side, RowGap
-                between buttons, SectionGap between the title, the floors
-                and the door row, PanelPadding round them. Under
-                Hud.SmallBelow (420 px of usable height: a phone) the small
-                layout: the floors in 2 columns (the door buttons then as
-                wide as a floor button), its bottom 0.35 of the height up
-                (clear of the thumbstick's ring). Computed offline (hud
-                .luau, measured widths estimated): at 844 x 390 (scale
-                0.7) a panel 246 x 157 px with 5.6-px gaps and an 11.2-px
-                margin; at 1920 x 1080 (scale 1.4) 269 x 437 px with
-                11.2-px gaps; not yet captured in Studio. Buttons fire
-                LiftRequest; the server honours it only from inside that
-                car. The client's Loaded (The ride, above) goes on the
-                same remote with the ride's number (the car state's
+                clock, with a two-step trail behind it (TrailNear and
+                TrailFar, at 30% and 12%); it rests full with no trail
+                otherwise or with reduce motion on. While the car is
+                Loading the row reads LOADING (Hud.LoadingText, at
+                ControlTextSize) in the floor's place. Then a rule, a
+                chip per floor (its number and its English name,
+                centred; full width, RowGap apart, the highest first),
+                lit while called, a rule, and two door discs (door open,
+                door close: ButtonSize, the drawn dooropen and doorclose
+                icons), SectionGap between the sections, PanelPadding
+                round them. Under Hud.SmallBelow (420 px of usable
+                height: a phone) the small layout: the floors in 2
+                columns (the panel widens to fit them), its bottom 0.35
+                of the height up, or ScreenMargin under the top where
+                the screen is too short for both. Laid out by
+                LiftHudLayout and computed offline (hud.luau, measured
+                widths estimated); not yet captured in Studio. Buttons
+                fire LiftRequest; the server honours it only from inside
+                that car. The client's Loaded (The ride, above) goes on
+                the same remote with the ride's number (the car state's
                 Ride); the server takes it only for the car's current
                 ride from a player it waits on.
 Staff teleport  Staff also reach every floor's lift lobby, just outside

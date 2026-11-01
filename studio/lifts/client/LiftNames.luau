@@ -5,7 +5,7 @@
 -- (LiftClient) and the offline tests (studio/lifts/tests/liftnames.luau) read one table. Kit.Lifts keeps the names it
 -- already owns (Folder, CarName, DoorName, the tags, PlayerAttribute, HeldAttribute, HallsName, Ways).
 --   LiftNames.Module.<m>   -- the modules and the folders they are found in (another system's where the lifts read it:
---                          -- DalbitBuild.Kit, DalbitPlayer.HudText, DalbitDisplay, DalbitShared.Scope, Limiter and
+--                          -- DalbitBuild.Kit, DalbitPlayer's HudText, HudChips, HudLines, HudIcons and HudNames, DalbitDisplay, DalbitShared.Scope, Limiter and
 --                          -- SayOnce), and the client's parts beside LiftClient
 --   LiftNames.Inst.<i>     -- instances found or made by name: ReplicatedStorage.DalbitLifts' Config, Cars and
 --                          -- LiftRequest, Workspace.Dalbit.Building, a core's Doors model, the HUD's frames
@@ -35,6 +35,10 @@ LiftNames.Module = table.freeze({
 	Kit = "Kit",
 	Player = "DalbitPlayer",
 	HudText = "HudText",
+	HudChips = "HudChips",
+	HudLines = "HudLines",
+	HudIcons = "HudIcons",
+	HudNames = "HudNames",
 	Display = "DalbitDisplay",
 	Shared = "DalbitShared",
 	Scope = "Scope",
@@ -46,6 +50,7 @@ LiftNames.Module = table.freeze({
 	Doors = "LiftDoors",
 	Displays = "LiftDisplays",
 	Hud = "LiftHud",
+	HudLayout = "LiftHudLayout",
 	Ride = "LiftRide",
 	Prompts = "LiftPrompts",
 	Load = "LiftLoad",
@@ -72,6 +77,11 @@ LiftNames.Inst = table.freeze({
 	Up = "Up",
 	Down = "Down",
 	Symbol = "Symbol",
+	RuleTop = "RuleTop",
+	RuleBottom = "RuleBottom",
+	TrailFar = "TrailFar",
+	TrailNear = "TrailNear",
+	Head = "Head",
 	Number = "Number",
 	En = "En",
 })
@@ -146,6 +156,13 @@ LiftNames.Config = table.freeze({
 	FloorColumns = "FloorColumns",
 	SmallBottom = "SmallBottom",
 	Side = "Side",
+	Width = "Width",
+	ArrowSize = "ArrowSize",
+	ArrowInk = "ArrowInk",
+	TrailNear = "TrailNear",
+	TrailFar = "TrailFar",
+	TrailNearStrength = "TrailNearStrength",
+	TrailFarStrength = "TrailFarStrength",
 	JoltTime = "JoltTime",
 	JoltCycles = "JoltCycles",
 	JoltMove = "JoltMove",
@@ -305,6 +322,8 @@ LiftNames.Look = table.freeze({
 	TextPrimary = "TextPrimary",
 	TextPrimaryTransparency = "TextPrimaryTransparency",
 	TitleTextSize = "TitleTextSize",
+	ButtonSize = "ButtonSize",
+	Hairline = "Hairline",
 })
 
 LiftNames.Role = table.freeze({
