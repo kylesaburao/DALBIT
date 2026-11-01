@@ -57,6 +57,9 @@ Then open a topic doc only when your task needs it:
   task touches it. The code-quality gate enforces it.
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
+- Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
+  images, meshes) gets a plain name that no safety classifier could flag. Roblox rejected "TipsySway". Name the
+  motion or the object, never intoxication, alcohol, drugs, violence, bodies or slang.
 - Rojo quirks (the user, `docs/ops/rojo.md` "Rojo quirks"):
   - A Studio console line `Rojo Disconnected from an error: WebSocket error: 400` is transient: the plugin stays
     connected. Don't act on it, restart a serve or ask the user to reconnect.
