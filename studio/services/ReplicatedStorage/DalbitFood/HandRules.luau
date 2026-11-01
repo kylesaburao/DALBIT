@@ -11,6 +11,11 @@
 --   HandRules.handKey(seated, open) -> key?    the table the hand is on (C2's HandOn and HandKey): the table you sit at
 --                                      (a grill's or a tablet place's key, spots or none), else an Open table you stand
 --                                      still within reach of, else none
+--   HandRules.mayPick(group, class, member) -> ok, reason?   what a diner may pick (the user, 2026-11-01: everything
+--                                      except items not part of your table group): an item in no group (group nil), an
+--                                      Open table's (class Open), or one at a table you are a member of (member:
+--                                      Tables.isMember on the server; your HandKey or your Dine place's key on the
+--                                      client); any other is Member. A class of nil counts as Assigned
 --   HandRules.reaches(distance, reach) -> boolean   whether a picked entry is within reach (Kit.Food.Eat.Reach) of the
 --                                      diner: a table key can span a zone (Eclipse_1, a lounge), so its access alone
 --                                      doesn't bound the pick; an unknown distance does not reach
@@ -105,6 +110,13 @@ function HandRules.handKey(seated: string?, open: string?): string?
 		return seated
 	end
 	return open
+end
+
+function HandRules.mayPick(group: string?, class: string?, member: boolean): (boolean, string?)
+	if group == nil or class == Spots.CLASS.Open or member then
+		return true, nil
+	end
+	return false, R.Member
 end
 
 function HandRules.reaches(distance: number?, reach: number): boolean

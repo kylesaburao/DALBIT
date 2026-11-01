@@ -13,8 +13,12 @@
 --   HandScene.keyFor(root, seat, t) -> key?
 --   HandScene.new(key, seat, t) -> Scene?    nil when the table has no spots, no extent and you have no seat (a warning
 --                                            names it)
---   scene:refresh(character, seat)           the frame, pickables, standing entries and spots again (at ScanRate, and
---                                            on a click)
+--   scene:refresh(character, seat, placeKey) the frame, pickables, standing entries and spots again (at ScanRate, and
+--                                            on a click); placeKey: your Dine place's table (Kit.Food.Place.KeyAttribute)
+--   Pickables: the hand's own table's grill pieces, and the entries at any table HandRules.mayPick lets you take (the
+-- user, 2026-11-01: everything except items not part of your table group; yours are the hand's table and your place's),
+-- within Kit.Food.Eat.Reach of your root as the server holds a Pick (HandRules.reaches); each carries its own table's
+-- key, so its Pick names it.
 --   scene:toLocal(position) -> x, y, z       a world point in the table's frame
 --   scene:toWorld(x, y, z) -> Vector3
 --   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor
@@ -30,6 +34,7 @@ local Hand = require("./Hand")
 local Spots = require("./Spots")
 local HandAim = require("./HandAim")
 local HandTarget = require("./HandTarget")
+local HandRules = require("./HandRules")
 local Grill = require("./Grill")
 local TableDetail = require("./TableDetail")
 -- the clients' copy of Kit (ReplicatedStorage.DalbitShared.Kit; the names are PlaceNames' Shared and Kit)
@@ -209,7 +214,7 @@ function HandScene.new(key: string, seat: Instance?, t: Tuning): Scene?
 		spotsFolder = t.SpotsFolder,
 	}
 	local scene = setmetatable(self, HandScene)
-	scene:refresh(nil, seat)
+	scene:refresh(nil, seat, nil)
 	return scene
 end
 
@@ -299,10 +304,18 @@ local function onOwnPlate(self: Scene, entry: Instance, seat: Instance?): boolea
 	return ref ~= nil and ref:IsA(OBJECT_VALUE) and (ref :: ObjectValue).Value == seat
 end
 
-local function addPickable(self: Scene, from: Instance, cf: CFrame, size: Vector3, id: string, pieceId: string?)
+local function addPickable(
+	self: Scene,
+	from: Instance,
+	cf: CFrame,
+	size: Vector3,
+	key: string,
+	id: string,
+	pieceId: string?
+): HandTarget.Pickable
 	local x, y, z = self:toLocal(cf.Position)
 	local p: HandTarget.Pickable = {
-		key = self.key,
+		key = key,
 		id = id,
 		pieceId = pieceId,
 		kind = nil,
@@ -318,28 +331,51 @@ local function addPickable(self: Scene, from: Instance, cf: CFrame, size: Vector
 	return p
 end
 
-local function readPickables(self: Scene, character: Model?, seat: Instance?)
-	table.clear(self.pickables)
-	table.clear(self.modelOf)
-	table.clear(self.pickableAt)
-	table.clear(self.entryOf)
+-- a table's class as the client reads it: its Spots folder's Class (a laid grill table's, an Open table's extent), else
+-- nil (HandRules.mayPick counts it Assigned, as Tables does an unmarked place)
+local function classOf(self: Scene, key: string): string?
+	local f = tableFolder(self.spotsFolder, key)
+	local class = if f ~= nil then f:GetAttribute(SA.Class) else nil
+	return if type(class) == "string" then class else nil
+end
+
+-- whether the hand may take an entry lying at key: HandRules.mayPick (yours: the hand's table or your place's), within
+-- Kit.Food.Eat.Reach of your root, as the server judges a Pick
+local function mayTake(self: Scene, entry: Instance, key: string, rootAt: Vector3?, placeKey: string?): boolean
+	if not HandRules.mayPick(key, classOf(self, key), key == self.key or key == placeKey) then
+		return false
+	end
+	local pivot = entry:GetAttribute(D.Attr.Pivot)
+	local d = if rootAt ~= nil and typeof(pivot) == "CFrame" then (pivot.Position - rootAt).Magnitude else nil
+	return HandRules.reaches(d, E.Reach)
+end
+
+-- the entries' models TableDetail built, at any table: every one HandRules.mayPick lets you take, within reach
+local function readEntries(self: Scene, character: Model?, seat: Instance?, placeKey: string?)
+	local primary = if character ~= nil then character.PrimaryPart else nil
+	local rootAt = if primary ~= nil then primary.Position else nil
 	for model, entry in live.entryOf do
-		local m = model :: Instance
-		if m:IsA(MODEL) and m.Name ~= E.HeldName and m:GetAttribute(D.Attr.TableKey) == self.key then
-			local id = m:GetAttribute(D.Attr.ItemId)
-			if type(id) == "string" and (character == nil or not m:IsDescendantOf(character)) then
+		local m, e = model :: Instance, entry :: Instance
+		local key, id = m:GetAttribute(D.Attr.TableKey), m:GetAttribute(D.Attr.ItemId)
+		local mine = character ~= nil and m:IsDescendantOf(character)
+		if m:IsA(MODEL) and m.Name ~= E.HeldName and type(key) == "string" and type(id) == "string" and not mine then
+			if mayTake(self, e, key, rootAt, placeKey) then
 				local cf, size = (m :: Model):GetBoundingBox()
-				local p = addPickable(self, m, cf, size, id, nil)
+				local p = addPickable(self, m, cf, size, key, id, nil)
 				-- the entry's own Hand.ITEM kind (Hand.ENTRY.Item) where the server wrote one, else its FoodKind's
-				local e = entry :: Instance
 				local item, foodKind = e:GetAttribute(Hand.ENTRY.Item), e:GetAttribute(D.Attr.FoodKind)
 				local kind = if type(item) == "string" then item else foodKind
 				p.kind = if type(kind) == "string" then Hand.itemKind(kind) else nil
-				p.ownPlate = onOwnPlate(self, entry :: Instance, seat)
-				self.entryOf[p] = entry :: Instance
+				-- the plate spots are this table's (spot ids repeat across tables)
+				p.ownPlate = key == self.key and onOwnPlate(self, e, seat)
+				self.entryOf[p] = e
 			end
 		end
 	end
+end
+
+-- the hand's own table's grill pieces
+local function readGrill(self: Scene)
 	local grill = tableFolder(E.GrillsFolder, self.key)
 	if grill == nil then
 		return
@@ -348,15 +384,20 @@ local function readPickables(self: Scene, character: Model?, seat: Instance?)
 		local pieceId = slab:GetAttribute(Grill.ATTR.Id)
 		if slab:IsA(BASE_PART) and pieceId ~= nil then
 			local part = slab :: BasePart
-			addPickable(self, part, part.CFrame, part.Size, part.Name, tostring(pieceId))
+			addPickable(self, part, part.CFrame, part.Size, self.key, part.Name, tostring(pieceId))
 		end
 	end
 end
 
-function HandScene.refresh(self: Scene, character: Model?, seat: Instance?)
+function HandScene.refresh(self: Scene, character: Model?, seat: Instance?, placeKey: string?)
 	readSpots(self, seat)
 	readStanding(self)
-	readPickables(self, character, seat)
+	table.clear(self.pickables)
+	table.clear(self.modelOf)
+	table.clear(self.pickableAt)
+	table.clear(self.entryOf)
+	readEntries(self, character, seat, placeKey)
+	readGrill(self)
 end
 
 return HandScene

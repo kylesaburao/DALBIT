@@ -6,7 +6,8 @@
 -- table read from the place), HandRig (the IK arm) and HandOutline (the glows and the ghost). Every value is
 -- Kit.Food.Hand's; every name Hand's, Spots' or Kit's.
 --   On while the character's Hand.ATTR.HandOn is true (the server sets it from the seat at any table, spots or none, or
--- an Open table's reach), on the table Hand.ATTR.HandKey names (started again when it changes). Then:
+-- an Open table's reach), on the table Hand.ATTR.HandKey names (started again when it changes). It may take any item
+-- HandScene lets it (HandRules.mayPick: everything but another table group's, within reach). Then:
 -- the cursor decides what is hovered and clicked: the item its ray is on (HandTarget.under: the ray's hit, else the
 -- topmost footprint at its point on the table, else nothing), or holding something (HandTarget.heldUnder) the glass
 -- under it while the held kind pours (outlined, and a click pours into it), else the spot under its point, and your
@@ -286,10 +287,17 @@ local function targetCursor(l: Life, kind: string?, sx: number, sz: number)
 	targetHeld(l, kind, x, z, inside, sx, sz)
 end
 
+-- your place's table (Setting's Dine folder, Kit.Food.Place.KeyAttribute), or nil with no place
+local function placeKey(): string?
+	local dine = player:FindFirstChild(Kit.Food.Place.DineFolder)
+	local key = if dine ~= nil then dine:GetAttribute(Kit.Food.Place.KeyAttribute) else nil
+	return if type(key) == "string" then key else nil
+end
+
 -- what the hand would take or touch now, and the glows' levels for it
 local function scan(l: Life)
 	local seat = l.humanoid.SeatPart
-	l.scene:refresh(l.character, seat)
+	l.scene:refresh(l.character, seat, placeKey())
 	if not touchOnly then
 		aimAt(l, UserInputService:GetMouseLocation()) -- a phone keeps its last tap's ray
 	end

@@ -222,6 +222,42 @@ test("reaches: a pick within reach of the diner; beyond it, or with no distance,
 	eq(HandRules.reaches(nil, 10), false, "no root or no place")
 end)
 
+-- ---------------------------------------------------------------- what a diner may pick (the user, 2026-11-01)
+-- "you can pick up everything EXCEPT for items not part of your table group": an item's group is the table key it
+-- lies at; a diner's are the tables Tables.isMember says (an Open table: everyone's; an Assigned one: the place you
+-- hold or the seat you sit on). The server feeds mayPick Tables.isMember; the client its HandKey and its Dine key.
+test("mayPick: your own grill table's items", function()
+	eq(HandRules.mayPick("GrillTable_3", C.Assigned, true), true)
+end)
+
+test("mayPick: your own tablet place or seat group (a bar stool, ECLIPSE, the cart, a lounger, the jeongja)", function()
+	for _, key in { "GlassBar_1", "Eclipse_1", "Umbra_1", "Cart_1", "Cart_Lounge", "GlassBar_Lounge", "Jeongja_1" } do
+		eq(HandRules.mayPick(key, C.Assigned, true), true, key)
+	end
+end)
+
+test("mayPick: an Open table's items, member or not", function()
+	eq(HandRules.mayPick("Hall_2", C.Open, false), true, "anyone's")
+	eq(HandRules.mayPick("Hall_2", C.Open, true), true)
+end)
+
+test("mayPick: another party's table is not yours: refused as Member", function()
+	local ok, why = HandRules.mayPick("GrillTable_4", C.Assigned, false)
+	eq(ok, false, "another party's grill table")
+	eq(why, R.Member, "not your table group")
+	eq((HandRules.mayPick("Umbra_1", C.Assigned, false)), false, "another group's tablet place")
+	eq((HandRules.mayPick("Mystery_1", nil, false)), false, "a table of no known class counts as Assigned")
+end)
+
+test("mayPick: an item in no table group is anyone's", function()
+	eq(HandRules.mayPick(nil, nil, false), true)
+end)
+
+test("mayPick then reaches: a zone key's other booth is yours by group but out of reach", function()
+	eq(HandRules.mayPick("Eclipse_1", C.Assigned, true), true, "your group")
+	eq(HandRules.reaches(15, 10), false, "the other booth")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("hand_rules: " .. table.concat(failed, ", "))
