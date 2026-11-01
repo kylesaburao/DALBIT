@@ -144,7 +144,7 @@ function AwayTimer.new(deps: Deps): Timer
 		local words = HudText.new(
 			"TextLabel",
 			plate,
-			{ text = tostring(n), size = HudText.Size.Title, role = HudText.Role.Primary }
+			{ text = tostring(n), size = HudText.Size.Chip, role = HudText.Role.Primary }
 		)
 		words.Size = UDim2.fromScale(1, 1)
 		words.TextXAlignment = Enum.TextXAlignment.Center

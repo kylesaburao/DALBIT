@@ -15,6 +15,17 @@
 --   look.chip(parent?, words, w, keep?), look.chipState(chip, ring, state), look.rightChip(f, words, w, state, x?)
 --                                the house's flush key; its state ("Lit", "Rest" or "Disabled"); one at a row's right end
 --   look.sections(b)             a tab's sections: the first, then an edge line before each next one
+-- The seam: the spec's shared components the panel draws (brief 36; b3's HudChips, HudLines, HudIcons), one function
+-- each, so the panel's modules never draw them themselves. Today each stands in with the house chips and labels:
+--   look.action(b, f, a, w, onTap)
+--                                a MoonRules.Action as a row action w wide at row f's right end (the row actions'
+--                                one column): a button in its look (Lit, Rest, Unavailable: no tap), or Status as plain
+--                                Secondary words centred in the column; onTap on a tap of an available button, held
+--                                for tab box b (look.connect)
+--   look.tag(parent, words)      a tag (GIFT FROM MINJI) as parent's next row, its words in their own case (a
+--                                player's DisplayName among them)
+--   look.highlight(parent)       the highlight row as parent's next row: a frame its rows go in, RowGap apart
+--   look.warn(f, name)           the warn mark at row f's right end, `name` its name (SAVING OFF)
 --   look.connect(b, connection)  a row's connection, held for tab box b until look.clear(b)
 --   look.clear(b)                tab box b emptied: its rows destroyed, its connections disconnected, its counter reset
 --   MoonLook.Draw (a type)       what a tab's module draws with: the Look, the panel's state (MoonHudState), Kit.MoonPanel
@@ -24,6 +35,7 @@
 -- folder.
 local HudText = require("./HudText")
 local MoonHudState = require("./MoonHudState")
+local MoonRules = require("./MoonRules")
 
 local MoonLook = {}
 
@@ -58,6 +70,10 @@ export type Look = {
 	chipState: (c: TextButton, ring: UIStroke, state: string) -> (),
 	rightChip: (f: Frame, words: string, w: number, state: string, x: number?) -> TextButton,
 	sections: (b: Frame) -> () -> Frame,
+	action: (b: Instance, f: Frame, a: MoonRules.Action, w: number, onTap: (() -> ())?) -> GuiObject,
+	tag: (parent: Instance, words: string) -> GuiObject,
+	highlight: (parent: Instance) -> Frame,
+	warn: (f: Frame, name: string) -> GuiObject,
 	connect: (b: Instance, connection: RBXScriptConnection) -> (),
 	clear: (b: Frame) -> (),
 }
@@ -239,6 +255,61 @@ local function words(look: Look, D: any)
 	end
 end
 
+-- the seam's stand-ins (see the header)
+local ROLE, RING, LOOK = HudText.Role, HudText.RingRole, MoonRules.Look
+local CENTRE = Enum.TextXAlignment.Center
+
+-- a frame w wide at row f's right end, as tall as f
+local function rightEnd(inst: GuiObject, f: Frame, w: number)
+	inst.AnchorPoint = Vector2.new(1, 0.5)
+	inst.Position = UDim2.fromScale(1, 0.5)
+	inst.Size = UDim2.new(0, w, 1, 0)
+	inst.Parent = f
+end
+
+local function parts(look: Look, D: any)
+	function look.action(b: Instance, f: Frame, a: MoonRules.Action, w: number, onTap: (() -> ())?): GuiObject
+		if a.look == LOOK.Status then
+			local t = HudText.new("TextLabel", nil, { text = a.text, size = HudText.Size.Label, role = ROLE.Secondary })
+			t.TextXAlignment = CENTRE
+			rightEnd(t, f, w)
+			return t
+		end
+		local available = a.look ~= LOOK.Unavailable
+		local c = look.rightChip(
+			f,
+			a.text,
+			w,
+			if a.look == LOOK.Lit then RING.Lit elseif available then RING.Rest else RING.Disabled
+		)
+		if available and onTap ~= nil then
+			local tap: () -> () = onTap
+			look.connect(b, c.Activated:Connect(tap))
+		end
+		return c
+	end
+	function look.tag(parent: Instance, text: string): GuiObject
+		return look.note(parent, ROLE.Secondary, text, HudText.Keep.Typed)
+	end
+	function look.highlight(parent: Instance): Frame
+		local f = look.box(parent, look.rowGap)
+		f.BackgroundColor3 = D.Button
+		f.BackgroundTransparency = D.ButtonTransparency
+		look.corner(f, look.cardCorner)
+		look.padAll(f, look.rowGap)
+		return f
+	end
+	function look.warn(f: Frame, name: string): GuiObject
+		local t = HudText.new("TextLabel", nil, { text = name, size = HudText.Size.Label, role = ROLE.Secondary })
+		t.AutomaticSize = Enum.AutomaticSize.X
+		t.AnchorPoint = Vector2.new(1, 0.5)
+		t.Position = UDim2.fromScale(1, 0.5)
+		t.Size = UDim2.fromScale(0, 1)
+		t.Parent = f
+		return t
+	end
+end
+
 function MoonLook.new(V: any, D: any): Look
 	local look = {
 		panelPad = V.PanelPadding,
@@ -252,6 +323,7 @@ function MoonLook.new(V: any, D: any): Look
 	} :: Look
 	frames(look, D)
 	words(look, D)
+	parts(look, D)
 	return look
 end
 

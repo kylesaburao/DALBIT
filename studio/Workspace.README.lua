@@ -2093,8 +2093,8 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig and DroneShow
                   (no lights) over the city, the south one seen from the
                   portal's south end and the Sky Garden, the north one from
                   the portal's north end (DroneConfig.Swarms). A show rises
-                  as scattered stars, forms the full moon, the 달빛 DALBIT
-                  wordmark, a grill table with rising wisps and a heart,
+                  as scattered stars, forms the full moon, the 달빛
+                  MOONLIGHT wordmark, a grill table with rising wisps and a heart,
                   then scatters into stars and sinks away
                   (DroneConfig.Sequence): LED white, warm gold in the moon
                   and the embers, fading in as it rises and out as it
@@ -2940,7 +2940,7 @@ like ECLIPSE LIFE's, not building geometry.
         Kit.Lifts (the floors, slide time, open and board holds, spots);
         posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
-        (SitPrompt, the default look, a press) in every Seat of the
+        (SitPrompt, the house look of section 29, a press) in every Seat of the
         Building, the ground district and the Sky Garden (Kit.Seats.Roots;
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
@@ -3262,9 +3262,9 @@ through ReplicatedStorage.DalbitPlayer.HudText (studio/player/client/
 HudText.luau): the label font (the sign type's family, GothamSSm Medium),
 in capitals (only a player's typed words and a track's title keep their
 case, marked HudText.Keep.Typed or Track), at one of Kit.Display's text
-sizes (Chip 14, Label 12, Title 28, Message 18), in one of its text
+sizes (Chip 14, Label 12, Title 56, Message 18), in one of its text
 roles, each a colour and a TextTransparency: Primary (lit, active, a
-value: Led at 0), Secondary (at rest: Led at LedDim), Disabled (Led at
+value: Led at 0), Secondary (at rest: Led at 0.45), Disabled (Led at
 0.8) and Inverted (InvertInk on InvertField). A state change switches the
 role. HudText also scales an edge disc's word to the HUD scale
 (HudText.scale) and sets a label of several lines (its `lines` option:
@@ -3499,9 +3499,13 @@ a black sheet over the whole screen replaces Roblox's default loading
 screen; once ReplicatedStorage.DalbitDisplay and its child Configuration
 Loading arrive (ServerScriptService.DalbitDisplay.Display publishes
 Kit.Display and Kit.Loading there), Kit.Display's black glass lies over it
-and the wordmark fades in: 달빛 over MOONLIGHT, both in Kit.Display's
-LabelFont in LED white, in a centred box MarkHeight (0.3) of the screen's
-height, shrunk to MarkWidth (0.8) of its width on a narrow screen. It sits
+and the wordmark fades in (the HUD spec's panel 18): 달빛 over MOONLIGHT,
+both through HudText in the HUD face (the Hangul in Roblox's built-in
+Korean fallback), in LED white, 달빛 at KoreanTextSize (112) over MOONLIGHT
+at LatinTextSize (48), LineGap (12) apart, px at Kit.Display's
+ReferenceHeight scaled by the viewport's height and shrunk to MarkWidth
+(0.8) of its width on a narrow screen; behind each line a faint glow, the
+same words in the Disabled text role a few px taller. It sits
 above every house GUI (DisplayOrder) and over the topbar's inset. It holds
 until the game is loaded and the local character stands on a floor (the
 floor round the spawn has streamed in) and the wordmark has held at full
@@ -5494,9 +5498,31 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               MOON disc's ring holds lit instead of breathing. The
               updraft draws no streaks (its gust still sounds; section 32).
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
-              left of Roblox's jump button (0.7 of its size, 0.2 of it
-              apart; Roblox's small-screen spot when there is no jump
-              button) toggles sprint as Shift does; a respawn turns it off.
+              (the house icon disc, EdgeDisc: the run icon, no word, lit
+              while on, Kit.Display.ButtonSize at the HUD scale) left of
+              Roblox's jump button (0.2 of its size apart; Roblox's
+              small-screen spot when there is no jump button) toggles sprint
+              as Shift does; a respawn turns it off. Roblox's jump button
+              stays as it is (brief 36 answer 11).
+Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
+              icon disc for any client: glass, a ring, a drawn icon; lit
+              while its panel is open (an accent colour for DANCE); on mouse
+              hover its label as a small pill left of it and a brighter
+              ring; at rest a faint second ring breathing (BreathePeriod)
+              or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
+              EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
+House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
+              sets every ProximityPrompt in the Workspace that is in Roblox's
+              default style to Style Custom on this client (at start and as
+              each is added) and draws it in the HUD spec's look when shown:
+              a glass pill on the prompt's part with a key cap (the key, or
+              the gamepad button; TAP as a word on touch), the ActionText and
+              the ObjectText under it, a fill across it while a hold runs. On
+              touch or click the pill holds the prompt. A prompt already
+              Custom when found, or with the attribute PromptOff true, is left
+              to its maker. Prompt makers change nothing. Rules in
+              HousePromptRules; offline test
+              studio/player/tests/house_prompts.luau.
 
 30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1)
 -------------------------------------------------------------

@@ -1,11 +1,13 @@
 --!strict
--- The MOON panel's shell (README section 30): the ScreenGui, the MOON disc, the panel beside it with its header (the
--- total or PROFILE UNAVAILABLE, SAVING OFF, the tab chips), the edge line and the scrolling body with one box per tab;
--- and their layout on the screen. MoonHud makes it once with new() and draws the tabs into its boxes.
+-- The MOON panel's shell (README section 30): the ScreenGui, the MOON disc, the panel beside it with its header (MOON
+-- and the big figure at TitleTextSize on one baseline, or PROFILE UNAVAILABLE in the figure's place: MoonRules.header;
+-- the warn mark at the row's right end while saving is off: look.warn; the tab track), the edge line and the scrolling
+-- body with one box per tab; and their layout on the screen. MoonHud makes it once with new() and draws the tabs into
+-- its boxes.
 --   MoonPanel.new(V, D, look, tabs) -> Panel     V Kit.MoonPanel and D Kit.Display read by name; tabs Kit.MoonPanel.Tabs
---   panel.drawHeader(state, always)              the header from the state (MoonHudState): the total, SAVING OFF, the
---                                                tab shown (MoonRules.tab, written to state.shown) and each tab chip
---                                                lit, resting or Disabled, each tab's box visible while shown
+--   panel.drawHeader(state, always)              the header from the state (MoonHudState): the figure, the warn mark,
+--                                                the tab track (MoonRules.track; the tab shown written to state.shown)
+--                                                each tab lit, resting or Disabled, each tab's box visible while shown
 --   panel.layout(player, s) -> boolean           the disc at its edge slot (EdgeSlot.place among the discs present)
 --                                                and the panel beside it at HUD scale s (SettingsRules.panel), the
 --                                                body's scroll bar only while the screen cuts it short; false when
@@ -49,6 +51,7 @@ export type Panel = {
 }
 
 local LEFT = Enum.TextXAlignment.Left
+local ROLE, SIZE, RING = HudText.Role, HudText.Size, HudText.RingRole
 local GUI = MoonNames.Gui
 
 local function makeGui(V: any): ScreenGui
@@ -70,9 +73,9 @@ local function makeDisc(V: any, D: any, look: Look, gui: ScreenGui): (TextButton
 	disc.BorderSizePixel = 0
 	look.corner(disc, look.round)
 	local word =
-		HudText.new("TextLabel", disc, { text = V.ButtonText, role = "Secondary", size = "Label" }) :: TextLabel
+		HudText.new("TextLabel", disc, { text = V.ButtonText, role = ROLE.Secondary, size = SIZE.Label }) :: TextLabel
 	word.Size = UDim2.fromScale(1, 1)
-	local ring = HudText.ring(disc, "Rest")
+	local ring = HudText.ring(disc, RING.Rest)
 	disc.Parent = gui
 	return disc, word, ring
 end
@@ -84,7 +87,7 @@ local function makeFrame(V: any, look: Look, gui: ScreenGui): (Frame, UIScale)
 	frame.Size = UDim2.fromOffset(V.PanelWidth, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.Visible = false
-	HudText.plate(frame, "Panel")
+	HudText.plate(frame, HudText.PlateRole.Panel)
 	look.corner(frame, look.cardCorner)
 	look.padTwo(frame, look.panelPad) -- its sides' PanelPadding is the header's, the edge line's and the body's own
 	look.list(frame, 0)
@@ -129,19 +132,29 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
 	local disc, discWord, discRing = makeDisc(V, D, look, gui)
 	local frame, scale = makeFrame(V, look, gui)
 
-	-- the header: the total (or PROFILE UNAVAILABLE), SAVING OFF and the tab chips
+	-- the header: MOON and the big figure (or PROFILE UNAVAILABLE) on one baseline, the warn mark, the tab track
 	local header = look.box(frame, look.rowGap)
-	local totalRow = look.row(header, look.chipH)
-	local totalWord = HudText.new("TextLabel", totalRow, { text = "", size = "Title", role = "Primary" }) :: TextLabel
-	totalWord.Size = UDim2.fromScale(1, 1)
-	totalWord.TextXAlignment = LEFT
-	totalRow.Visible = false
-	-- PROFILE UNAVAILABLE stands in the total's row, as tall, so the header keeps its height when State arrives
-	local unavailableRow = look.row(header, look.chipH)
-	look.label(unavailableRow, LEFT, "Disabled", V.Unavailable)
-	local savingOffRow = look.row(header, look.labelH)
-	look.label(savingOffRow, LEFT, "Secondary", V.SavingOff)
-	savingOffRow.Visible = false
+	local totalRow = look.row(header, V.TitleTextSize)
+	local words = Instance.new("Frame")
+	words.BackgroundTransparency = 1
+	words.Size = UDim2.fromScale(1, 1)
+	look.list(words, look.sectionGap, true).VerticalAlignment = Enum.VerticalAlignment.Bottom
+	words.Parent = totalRow
+	local function word(size: string, role: string): TextLabel
+		local t = HudText.new("TextLabel", nil, { text = "", size = size, role = role }) :: TextLabel
+		t.AutomaticSize = Enum.AutomaticSize.X
+		t.Size = UDim2.fromScale(0, 1)
+		t.TextXAlignment = LEFT
+		t.TextYAlignment = Enum.TextYAlignment.Bottom
+		look.place(t, words)
+		return t
+	end
+	local labelWord = word(SIZE.Label, ROLE.Primary)
+	local figureWord = word(SIZE.Title, ROLE.Primary)
+	-- PROFILE UNAVAILABLE stands in the figure's place, so the header keeps its height when State arrives
+	local unavailableWord = word(SIZE.Label, ROLE.Disabled)
+	local warnMark = look.warn(totalRow, V.SavingOff)
+	warnMark.Visible = false
 	local tabRow = look.row(header, look.chipH)
 	look.list(tabRow, look.rowGap, true)
 	local tabChips: { [string]: TabChip } = {}
@@ -168,19 +181,24 @@ function MoonPanel.new(V: any, D: any, look: Look, tabs: { string }): Panel
 	} :: Panel
 
 	function p.drawHeader(state: State, always: string)
-		local view = state.view
-		totalRow.Visible = view ~= nil
-		unavailableRow.Visible = view == nil
-		savingOffRow.Visible = view ~= nil and not view.saving
-		if view ~= nil then
-			HudText.text(totalWord, MoonRules.total(view.balance, V))
+		local h = MoonRules.header(state.view, V)
+		HudText.text(labelWord, h.label)
+		figureWord.Visible = h.figure ~= nil
+		unavailableWord.Visible = h.unavailable ~= nil
+		if h.figure ~= nil then
+			HudText.text(figureWord, h.figure)
 		end
-		local shown = MoonRules.tab(state.chosen, tabs, view ~= nil, always)
-		state.shown = shown
-		for _, t in MoonRules.tabs(tabs, view ~= nil, always) do
-			local c = tabChips[t.name]
-			look.chipState(c.chip, c.ring, if t.name == shown then "Lit" elseif t.enabled then "Rest" else "Disabled")
-			tabBoxes[t.name].Visible = t.name == shown
+		if h.unavailable ~= nil then
+			HudText.text(unavailableWord, h.unavailable)
+		end
+		warnMark.Visible = h.warn
+		local track = MoonRules.track(state.chosen, tabs, state.view ~= nil, always, V)
+		state.shown = if track.selected ~= nil then track.names[track.selected] else nil
+		for i, name in track.names do
+			local c = tabChips[name]
+			local lit = if i == track.selected then RING.Lit elseif track.enabled[i] then RING.Rest else RING.Disabled
+			look.chipState(c.chip, c.ring, lit)
+			tabBoxes[name].Visible = i == track.selected
 		end
 	end
 

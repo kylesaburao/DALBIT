@@ -2,9 +2,10 @@
 -- The MOON disc, its panel and the points toast (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 21, 22,
 -- 26, 28 and 29; brief 25 Answers 1; README section 30), on each client, for every player. This script wires the
 -- panel's modules together; each module's header is the contract for its part:
---   MoonPanel     the ScreenGui, the disc, the panel's header (the total or PROFILE UNAVAILABLE, SAVING OFF, the tab
---                 chips) and body, and their layout at the disc's edge slot (EdgeSlot) at the HUD scale
---   MoonLook      the drawing kit the panel and its tabs are made of
+--   MoonPanel     the ScreenGui, the disc, the panel's header (MOON and the big figure or PROFILE UNAVAILABLE, the
+--                 warn mark while saving is off, the tab track) and body, and their layout at the disc's edge slot
+--                 (EdgeSlot) at the HUD scale
+--   MoonLook      the drawing kit the panel and its tabs are made of, with the seam to the spec's shared components
 --   MoonShopTab, MoonOwnedTab, MoonAlbumTab, MoonStatsTab, MoonEventsTab
 --                 the tabs (Kit.MoonPanel.Tabs; MoonNames.Tab)
 --   MoonRing      the disc's ring; MoonToast the points toast; MoonScroll a shop request's scroll; MoonRequests the
@@ -32,7 +33,7 @@
 -- attribute that doesn't decode is warned once per attribute and reads as empty (SHOP and OWNED show PROFILE
 -- UNAVAILABLE, the ALBUM nothing).
 -- The measured widths (HudText.width yields): the tab chips (the panel as wide as they need: MoonRules.panelWidth), the
--- action chips (BUY, GIFT, EQUIP, HOLD), then the price chips once the catalogue is here (the catalogue's widest).
+-- row actions (BUY, GIFT, EQUIP, WORN, SEND, OWNED, HOLD), then the price chips once the catalogue is here (the catalogue's widest).
 -- Sizes are px at ReferenceHeight under a UIScale of the HUD scale (the viewport's height over ReferenceHeight, clamped
 -- to MinScale..MaxScale: SettingsRules.scale).
 -- Connections: the ones this script makes for its own lifetime are held in `connections`, the camera's and the
@@ -222,7 +223,7 @@ task.spawn(function()
 		tabW = math.max(tabW, MoonRules.chipWidth(HudText.width(V["Tab_" .. name], "Chip"), V))
 	end
 	local actionW = 0
-	for _, words in { V.Buy, V.Gift, V.Equip, V.Hold } do
+	for _, words in { V.Buy, V.Gift, V.Equip, V.Worn, V.Send, V.Owned, V.Hold } do
 		actionW = math.max(actionW, MoonRules.chipWidth(HudText.width(words, "Chip"), V))
 	end
 	state.actionW = actionW
