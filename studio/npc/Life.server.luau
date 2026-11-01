@@ -153,7 +153,6 @@
 -- Walla: each walla zone's Building.Sound.Sound_<zone> gets WallaLevel (0..1) from its seat zones' seated count (5d's
 -- beds read it); a missing model is skipped. Every NPC here carries the CollectionService tag Kit.Npc.Tag.
 -- Mirror of studio/npc/Life.server.luau in the project folder.
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
@@ -165,10 +164,9 @@ local N = require(DalbitNpcs.LifeNames)
 local LifeGeo = require(DalbitNpcs.LifeGeo)
 local LifeSetup = require(DalbitNpcs.LifeSetup)
 local LifeLinks = require(DalbitNpcs.LifeLinks)
-local Kit, Plan, Circulation, Machine, Service, Seating, Population, Staff, Claims, SeatGroups, NpcBody, NpcWalk =
+local Kit, Plan, Machine, Service, Seating, Population, Staff, Claims, SeatGroups, NpcBody, NpcWalk =
 	D.Kit,
 	D.Plan,
-	D.Circulation,
 	D.Machine,
 	D.Service,
 	D.Seating,
@@ -178,8 +176,8 @@ local Kit, Plan, Circulation, Machine, Service, Seating, Population, Staff, Clai
 	D.SeatGroups,
 	D.NpcBody,
 	D.NpcWalk
-local NpcLooks, HouseLooks, ClubSpots, HouseRules, Clubbers, Lifts, Kitchen, FoodBus, StaffBus =
-	D.NpcLooks, D.HouseLooks, D.ClubSpots, D.HouseRules, D.Clubbers, D.Lifts, D.Kitchen, D.FoodBus, D.StaffBus
+local HouseLooks, ClubSpots, HouseRules, Clubbers, Lifts, Kitchen, FoodBus, StaffBus =
+	D.HouseLooks, D.ClubSpots, D.HouseRules, D.Clubbers, D.Lifts, D.Kitchen, D.FoodBus, D.StaffBus
 -- the food loop's helpers (phase 6b1), one table: Life's main chunk stays inside Luau's 200 locals
 local Food = {}
 Food.FOOD = Kit.Food.Kitchen
@@ -194,7 +192,7 @@ local hold, facing, unseat, sitDown, rootHeight = NpcBody.hold, NpcBody.facing, 
 local animate, setAction = NpcBody.animate, NpcBody.setAction
 
 local EAST, NORTH = LifeGeo.EAST, LifeGeo.NORTH
-local planOf, flat, box, within, find = LifeGeo.planOf, LifeGeo.flat, LifeGeo.box, LifeGeo.within, LifeGeo.find
+local planOf, flat, within, find = LifeGeo.planOf, LifeGeo.flat, LifeGeo.within, LifeGeo.find
 local SNAP_ABOVE, snap, floorPoint = LifeGeo.SNAP_ABOVE, LifeGeo.snap, LifeGeo.floorPoint
 local tracing = LifeSetup.tracing
 local eventLookList, clubberLookList, clubberStay, celeb =
@@ -245,301 +243,21 @@ script.Destroying:Connect(function()
 	S.clubState:SetAttribute(CLUB_EVENT.count, 0)
 end)
 
--- ---------------------------------------------------------------- the Building's tables and doors
-local doorVenue = {} -- venue -> true when it has swing doors
-for _, venue in C.Doors do
-	doorVenue[venue] = true
-end
+-- ---------------------------------------------------------------- the Building's tables, places, bodies
+local LifeBuilding = require(DalbitNpcs.LifeBuilding)
+local LifePlaces = require(DalbitNpcs.LifePlaces)
+local LifeBodies = require(DalbitNpcs.LifeBodies)
+local isClub, scan = LifeBuilding.isClub, LifeBuilding.scan
+local spots, PIT, VIP, spotSet, djAt =
+	LifePlaces.spots, LifePlaces.PIT, LifePlaces.VIP, LifePlaces.spotSet, LifePlaces.djAt
+local regroupAt, regroupDir, lobbySpots = LifePlaces.regroupAt, LifePlaces.regroupDir, LifePlaces.lobbySpots
+local assignedCar, leaveDir, CLUB_FLOOR = LifePlaces.assignedCar, LifePlaces.leaveDir, LifePlaces.CLUB_FLOOR
+local greetAt, greetDir, POSTS, PICKUPS, place =
+	LifePlaces.greetAt, LifePlaces.greetDir, LifePlaces.POSTS, LifePlaces.PICKUPS, LifePlaces.place
+local makeBody, overlay, wholeTrack = LifeBodies.makeBody, LifeBodies.overlay, LifeBodies.wholeTrack
 
-local function isClub(venue)
-	local v = venue and C.Venues[venue]
-	return v ~= nil and v.club == true
-end
-
-local function scan(b)
-	S.groups = SeatGroups.scan(b, C)
-	S.seatsByZone, S.seatsTotal, S.clubSeats, S.doors = {}, 0, {}, {}
-	for _, g in S.groups do
-		-- the private room a table stands in (Kit.Npc.PrivateRooms), for a whole celebrity group's room pair
-		if g.zone == C.PrivateRooms.zone then
-			local x, y = planOf(g.centre)
-			g.room = HouseRules.roomAt({ x, y }, C.PrivateRooms.rooms)
-		end
-		S.seatsByZone[g.zone] = (S.seatsByZone[g.zone] or 0) + g.capacity
-		S.seatsTotal += g.capacity
-		if isClub(g.venue) then
-			for _, s in g.seats do
-				table.insert(S.clubSeats, s)
-			end
-		end
-	end
-	for name, venue in C.Doors do
-		local d = b:FindFirstChild(name, true)
-		if d then
-			S.doors[d] = venue
-		end
-	end
-end
-
--- ---------------------------------------------------------------- places from Plan
--- the club: its pit spots (shared with ClubLife), the DJ console the dancers face, and where a leaving party regroups:
--- inside the club's flush door, half an aisle into the vestibule (HouseRules.regroupSpot)
-local spots = ClubSpots.spots(Plan, Kit.world, C)
--- the dancing spot sets, each { spots, key (a spot's key in Claims) }: the pit's, and the VIP floor's (ClubSpots.vipSpots,
--- the dance inlay's tile centres, shared with ClubLife's VIP dancers) for a VIP party (the club event's, a visit's);
--- and the VIP ledge's standing places beside the inlay for a visit's party (Kit.Celeb.ClubStands, Visit.clubSeek)
-local PIT = { spots = spots, key = ClubSpots.key }
-local VIP = { spots = ClubSpots.vipSpots(Plan, Kit.world), key = ClubSpots.vipKey }
-Visit.STANDS = { spots = ClubSpots.vipSpots(Plan, Kit.world, CELEB.ClubStands.at), key = function(i)
-	return CELEB.ClubStands.key .. i
-end }
--- a guest's spot set: its own where its party gave it one (a visit's, Visit.clubSeek), else its party's
-local function spotSet(p, r)
-	return if r and r.spotSet then r.spotSet elseif p.vip then VIP else PIT
-end
-local dj = Plan.DJ_CLUB
-local djAt = Kit.world((dj[1] + dj[3]) / 2, (dj[2] + dj[4]) / 2, Plan.Z_LOWER)
-local regroupAt, regroupDir = HouseRules.regroupSpot(Plan, C.AisleGap)
--- where leaving parties wait in each floor's lift hall: spots per lift door (door i is car i's) from the hall's built
--- geometry (HouseRules.liftHall, the pieces Circulation.lobbyPieces lays out; HouseRules.lobbySpots, Kit.Npc.Waiting)
-local lobbySpots = {}
-for key in FLOORS do
-	lobbySpots[key] = HouseRules.lobbySpots(HouseRules.liftHall(Plan, key, Kit, Lifts.doors(Plan), Lifts.at,
-		Circulation.lobbyPieces), C.Waiting)
-end
--- The car assigned to the parties' call at floor in dir (1 up, -1 down): its number (Kit.Lifts.Numbers, "1" to "6",
--- its door's index in Lifts.doors), or nil while none is. Lifts.assignedCar (brief 26) where the lifts have it.
-local function assignedCar(floor: string, dir: number): string?
-	return if Lifts.assignedCar then Lifts.assignedCar(floor, dir) else nil
-end
--- the way a leaving party's call goes from floor (Lifts.depart's): toward the street where there is one, else down,
--- or up from the lowest floor
-local function leaveDir(floor: string): number
-	local to = C.StreetFloor
-	if to and FLOORS[to] and to ~= floor then
-		return if FLOORS[to].z > FLOORS[floor].z then 1 else -1
-	end
-	for _, f in FLOORS do
-		if f.z < FLOORS[floor].z then
-			return -1
-		end
-	end
-	return 1
-end
-local CLUB_FLOOR = LOWER
-
--- the host's post (south of the desk, which stands against the core) and where an arriving party stops for its bow,
--- between the post and the core door the guests come out of (HouseRules.greetSpot); the host faces it
-local hostPlan = HouseRules.post(Plan.HOST_DESK, N.Side.S, C.CounterGap).at
-local greetAt, greetDir = HouseRules.greetSpot(Plan, hostPlan, C.GreetGap)
-
--- staff posts (Kit.Npc.Staff's post keys): beside a counter or desk (rect, side, gap), staff sharing one spread along
--- it, facing it unless toward says otherwise; floor: a key of Kit.Lifts.Floors
--- the core's north face east of the service lift's lower door, to half an aisle short of the fire stair's door (the
--- core's blank wall between them): the servers' stations there stand off the pickup in front of the service door
-local serviceLift = { Plan.SVC_DOOR_LOWER[2], Plan.CORE[4], Plan.FIRE_DOOR_LOWER[1] - C.AisleGap, Plan.CORE[4] }
-local serviceDoor = { Plan.SVC_DOOR_LOWER[1], Plan.CORE[4], Plan.SVC_DOOR_LOWER[2], Plan.CORE[4] }
-local POSTS = {
-	HostDesk = { rect = Plan.HOST_DESK, side = N.Side.S, gap = C.CounterGap, toward = greetAt, floor = MAIN },
-	KitchenLine = { rect = Plan.KITCHEN_WEST, side = N.Side.E, gap = C.CounterGap, floor = MAIN },
-	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.S, gap = C.CounterGap, floor = MAIN },
-	GlassBar = { rect = Plan.BAR_COUNTER, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
-	UmbraBar = { rect = Plan.UMBRA_BAR, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
-	ServiceBar = { rect = Plan.SERVICE_BAR, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
-	HallDj = { at = Plan.DJ_SPOT, toward = Plan.DJ_FRONT, floor = MAIN },
-	CoatCheck = { rect = Plan.COAT_CHECK, side = N.Side.N, gap = C.CounterGap, floor = LOWER },
-	Podium = { rect = Plan.SECURITY_PODIUM, side = N.Side.W, gap = C.CounterGap, floor = LOWER },
-	VipStand = { rect = Plan.VIP_HOST_STAND, side = N.Side.S, gap = C.CounterGap, floor = LOWER },
-	-- the servers' stations: the pass's dining side upstairs, along the service lift east of its door downstairs
-	Station = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
-	ServiceLift = { rect = serviceLift, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
-}
--- the servers' pickups: the kitchen pass's dining side, in front of the lower service lift door
-local PICKUPS = {
-	Pass = { rect = Plan.KITCHEN_PASS, side = N.Side.N, gap = C.AisleGap, floor = MAIN },
-	ServiceLift = { rect = serviceDoor, side = N.Side.N, gap = C.AisleGap, floor = LOWER },
-	-- where a Lift job loads the service lift on 151: in front of its door on the core's west face, the kitchen side
-	LiftLoad = {
-		rect = { Plan.CORE[1], Plan.SVC_DOOR_MAIN[1], Plan.CORE[1], Plan.SVC_DOOR_MAIN[2] },
-		side = N.Side.W,
-		gap = C.AisleGap,
-		floor = MAIN,
-	},
-}
--- the terrace drinks cart (6b2), where Plan has it: its bartender's post behind the counter ({ x, y, yaw }), facing the
--- way its yaw turns (HouseRules.ahead), and its pickup, facing the post; without them the Cart post is missing
--- and a roster entry on it is skipped
-if Plan.CART_BAR_POST and Plan.CART_BAR_PICKUP then
-	local post = Plan.CART_BAR_POST
-	POSTS.Cart = { at = post, toward = HouseRules.ahead(post), floor = MAIN }
-	PICKUPS.Cart = { at = Plan.CART_BAR_PICKUP, toward = post, floor = MAIN }
-end
--- the lower bars' pickups (6b2, Kit.Bars.Places): at the counter's end, facing the counter, on its post's floor
-for _, bar in Kit.Bars.Places do
-	local r = POSTS[bar.post].rect
-	PICKUPS[bar.post] = { at = bar.pickup, toward = { (r[1] + r[3]) / 2, (r[2] + r[4]) / 2 }, floor = POSTS[bar.post].floor }
-end
-
--- a post's place: { at (on the floor), face (the world point it faces), plan (its plan point) }; slot k of n along it.
--- On a side (spec.rect) it is the nearest spot along that side, StandRoom steps from the slot, with room for the path
--- agent (a 2 * AgentRadius box clear, so a walk from it finds a path; for a post at least AgentRadius off its side),
--- else with room for a body alone (StandRoom), else the slot as it is; never within StandRoom of a place given out
--- before on the same post key (taken: their plan points, the new one added)
-local function place(spec, k, n, taken)
-	local p = if spec.rect then HouseRules.post(spec.rect, spec.side, spec.gap, HouseRules.slot(k, n))
-		else { at = spec.at, toward = spec.toward }
-	local at = floorPoint(p.at, spec.floor)
-	if spec.rect then
-		local r = spec.rect
-		local length = if spec.side == N.Side.N or spec.side == N.Side.S then r[3] - r[1] else r[4] - r[2]
-		local step, base = C.StandRoom / length, HouseRules.slot(k, n)
-		local function free(q)
-			for _, t in taken or {} do
-				if Vector2.new(q[1] - t[1], q[2] - t[2]).Magnitude < C.StandRoom then
-					return false
-				end
-			end
-			return true
-		end
-		-- a post nearer its side than the agent's radius (a work top's stand) never has the agent's room
-		local rooms = if spec.gap >= C.AgentRadius then { 2 * C.AgentRadius, C.StandRoom } else { C.StandRoom }
-		local found = false
-		for _, room in rooms do
-			for i = 0, math.floor(length / C.StandRoom) do
-				for _, t in if i == 0 then { base } else { base + i * step, base - i * step } do
-					if t >= 0 and t <= 1 then
-						local q = HouseRules.post(r, spec.side, spec.gap, t)
-						if free(q.at) then
-							local qa = floorPoint(q.at, spec.floor)
-							if NpcWalk.clear(qa, S.cfg, room) then
-								p, at, found = q, qa, true
-								break
-							end
-						end
-					end
-				end
-				if found then
-					break
-				end
-			end
-			if found then
-				break
-			end
-		end
-	end
-	if taken then
-		table.insert(taken, p.at)
-	end
-	local toward = spec.toward or p.toward
-	return { at = at, face = Kit.world(toward[1], toward[2], FLOORS[spec.floor].z), plan = p.at }
-end
-
-local hostPost = place(POSTS.HostDesk, 1, 1)
-
--- a visit's fans and photographer (49): their floor, the venue whose guests come up there (their itinerary), the
--- photographer's post beside the host desk and the way they all face: toward where the star stops for the host's bow
-Visit.lobbyFloor = CELEB.LobbyFloor
-Visit.lobbyVenue = nil
-do
-	local names = {}
-	for name in C.Venues do
-		table.insert(names, name)
-	end
-	table.sort(names)
-	for _, name in names do
-		if not Visit.lobbyVenue and C.Venues[name].arrive == Visit.lobbyFloor then
-			Visit.lobbyVenue = name
-		end
-	end
-end
-Visit.photoPost = place({ rect = CELEB.PhotoPost.rect, side = CELEB.PhotoPost.side, gap = CELEB.PhotoPost.gap,
-	toward = greetAt, floor = Visit.lobbyFloor }, 1, 1)
--- where a server stands at the service lift's door on floor (ServiceLift.stand): the 151 load point, the 150 pickup, the
--- 181 landing; without the car, the floor's own pickup (LiftLoad, ServiceLift), else its lift lobby's teleport spot
--- (Kit.Lifts.Floors), else nil
-Food.STAND = { [MAIN] = PICKUPS.LiftLoad, [LOWER] = PICKUPS.ServiceLift }
-function Food.landing(floor)
-	if not S.landings[floor] then
-		local lift = LifeLinks.liftCar()
-		local ok, at = false, nil
-		if lift then
-			ok, at = pcall(lift.stand, floor)
-		end
-		local own = Food.STAND[floor]
-		S.landings[floor] = if ok and at
-			then at.Position
-			elseif own then place(own, 1, 1).at
-			else FLOORS[floor] and FLOORS[floor].teleport
-	end
-	return S.landings[floor]
-end
-function Food.liftLoad()
-	return Food.landing(MAIN)
-end
-
--- the main lift core (the lobby and its door passage), where a player who steps out onto the hall gets a greeting
-local coreMin, coreMax = box(Plan.CORE[1], Plan.CORE[2], FLOORS[MAIN].z, Plan.CORE[3], Plan.CORE[4],
-	FLOORS[MAIN].z + Plan.LOBBY_H)
-
--- ---------------------------------------------------------------- bodies and animation
--- a body for look (a plain one named name when nil; built by build, HouseLooks.build when nil), counted in
--- NpcWalk.stats under group ("house" or "staff")
-local function makeBody(look, name, group, build)
-	local npc, err
-	if look then
-		npc, err = NpcBody.spawn(look, build or HouseLooks.build, S.cfg)
-	else
-		npc, err = NpcBody.spawn({ name = name }, function(l)
-			return NpcLooks.plain(l.name)
-		end, S.cfg)
-	end
-	if not npc then
-		warn("Life: skipping " .. tostring(name) .. ": " .. tostring(err))
-		return nil
-	end
-	CollectionService:AddTag(npc.model, C.Tag)
-	npc.group = group
-	npc.overlays = {}
-	npc.wholeTracks = {}
-	return npc
-end
-
--- an upper-body animation over the base track (walk, idle or sit), loaded on first use; false when it has no id
-local function overlayTrack(npc, name)
-	local t = npc.overlays[name]
-	if t == nil then
-		t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, not C.Once[name]) or false
-		npc.overlays[name] = t
-	end
-	return t or nil
-end
-
--- plays name over the base (nil: none) at weight (0..1, whole where nil); a looping one already playing goes on, a
--- once-off one plays again
-local function overlay(npc, name, weight)
-	if npc.overlayName == name and not (name and C.Once[name]) then
-		return
-	end
-	if npc.overlay then
-		npc.overlay:Stop(C.Fade)
-	end
-	npc.overlay, npc.overlayName = nil, name
-	local t = name and overlayTrack(npc, name)
-	if t then
-		t:Play(C.Fade, weight or 1)
-		npc.overlay = t
-	end
-end
-
--- a whole-body loop played as the action (the hall DJ's, as Hina's)
-local function wholeTrack(npc, name)
-	local t = npc.wholeTracks[name]
-	if t == nil then
-		t = NpcBody.loadTrack(npc.animator, C.Anim[name], Enum.AnimationPriority.Action, true) or false
-		npc.wholeTracks[name] = t
-	end
-	return t or nil
-end
+-- the host's post and a visit photographer's, found on the floor
+LifePlaces.init()
 
 -- ---------------------------------------------------------------- doors and walking
 -- the venues whose swing doors a walk from `from` to `to` passes (none within one venue)
@@ -548,11 +266,11 @@ local function doorVenues(from, to)
 		return nil
 	end
 	local out = nil
-	if from and doorVenue[from] then
+	if from and LifeBuilding.doorVenue[from] then
 		out = out or {}
 		out[from] = true
 	end
-	if to and doorVenue[to] then
+	if to and LifeBuilding.doorVenue[to] then
 		out = out or {}
 		out[to] = true
 	end
@@ -1166,7 +884,7 @@ function Food.ride(r, want)
 		return S.alive and r.want == want and r.npc.model.Parent ~= nil
 	end
 	if (want.home or want.landing) and from then
-		local landing = Food.landing(from)
+		local landing = LifePlaces.landing(from)
 		local path, hops = FoodBus.route(from, r.npc, r.npc.root.Position, landing)
 		walkWant(
 			r,
@@ -1187,7 +905,7 @@ function Food.ride(r, want)
 		return false
 	end
 	local ticket, rode = nil, false
-	if from and from ~= to and Food.SERVICE[from] and Food.SERVICE[to] then
+	if from and from ~= to and LifePlaces.SERVICE[from] and LifePlaces.SERVICE[to] then
 		local ok, res = pcall(Lifts.depart, from, 1, C.LiftWait, to, Kit.Lifts.Service.Bank)
 		if not ok then
 			warn("Life: " .. tostring(r.name) .. " could not call the service lift: " .. tostring(res))
@@ -1241,7 +959,7 @@ function Food.ride(r, want)
 		-- the fallback only (no rider ticket, or no landing at to): set onto the landing's pickup in front of the service
 		-- door (ServiceLift.stand), never inside the car, which lands shut and opens after the riders it carries are
 		-- moved (Kit.Lifts.SettleHold); the rider waits there in Riding till the car's Arrived (or the ride timer)
-		local landing = Food.landing(to)
+		local landing = LifePlaces.landing(to)
 		if not landing then
 			warn("Life: " .. tostring(r.name) .. " has no landing on " .. tostring(to))
 			return false
@@ -1612,19 +1330,6 @@ local function newParty(a, now, event)
 	return p
 end
 
--- the service lift's floors (Kit.Lifts.Service.Floors) that Kit.Lifts.Floors knows, by key
-Food.SERVICE = {}
-for _, key in Kit.Lifts.Service.Floors do
-	Food.SERVICE[key] = FLOORS[key]
-end
--- the floor a seat group's food rides the service lift to, the service floor nearest its height (Kitchen's floor: nil
--- on the main floor, the kitchen's)
-function Food.foodFloor(g)
-	local _, _, z = planOf(g.centre)
-	local key = HouseRules.floorAt(z, Food.SERVICE)
-	return if key ~= MAIN then key else nil
-end
-
 -- a seated party's order (Kitchen.partyOrder), keyed by its grill (FoodBus.keyOf), its tablet's place
 -- (FoodBus.placeOf) or its table; no raw meat where there is no grill (decision 30), a drink each instead when that
 -- leaves nothing; at a place with a bar its drinks are the bar's (Food.barPlace). Nil when it is not seated in an area
@@ -1645,8 +1350,14 @@ function Food.foodSpec(p)
 			items.Drink = math.ceil(Food.FOOD.PartyOrder.Drink.perGuest * p.size)
 		end
 	end
-	return { owner = p, key = p.grillKey or placeKey or g.key, zone = p.area, floor = Food.foodFloor(g), items = items,
-		place = Food.barPlace(place) }
+	return {
+		owner = p,
+		key = p.grillKey or placeKey or g.key,
+		zone = p.area,
+		floor = LifePlaces.foodFloor(g),
+		items = items,
+		place = Food.barPlace(place),
+	}
 end
 
 -- a seated party's order to the kitchen
@@ -2178,13 +1889,12 @@ end
 -- the fans and the photographer once in (49): the fans on the main lift lobby's gathering spots (claimed for the
 -- party, as a leaving party's; it leaves from them), the photographer at its post beside the host desk, all facing
 -- where the star stopped for its bow, then each in its role's Work till the star party goes
-Visit.greetFace = Kit.world(greetAt[1], greetAt[2], FLOORS[Visit.lobbyFloor].z)
 function Visit.lobbyStep(p)
 	if p.standing then
 		return
 	end
 	p.standing = true
-	p.leaveFloor = Visit.lobbyFloor
+	p.leaveFloor = LifePlaces.lobbyFloor
 	local posts, fans = {}, 0
 	for k, m in p.members do
 		posts[k] = m.post
@@ -2192,14 +1902,14 @@ function Visit.lobbyStep(p)
 			fans += 1
 		end
 	end
-	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), Visit.photoPost.at)
+	local places = HouseRules.lobbyPlaces(posts, lobbyPoints(p, fans), S.photoPost.at)
 	setWants(p, function(m, k)
 		return {
 			kind = Want.Walk,
 			points = { places[k] },
 			reach = C.SpotReach,
 			reset = true,
-			face = Visit.greetFace,
+			face = LifePlaces.greetFace,
 			stand = true,
 			what = m.post,
 		}
@@ -2353,7 +2063,7 @@ local function arriveStep(p, now)
 					points = { pts[k] },
 					reach = C.SpotReach,
 					reset = true,
-					face = hostPost.at,
+					face = S.hostPost.at,
 					what = What.Greet,
 				}
 			end),
@@ -2399,7 +2109,7 @@ end
 -- a celebrity visit's places in the club (HouseRules.clubRoom, in members' order: each { guard, star }): the set
 -- each takes, the free spots of each set by name, and the shortfall where even the pit has too few
 function Visit.clubRoom(members)
-	local sets = { Vip = VIP, Stand = Visit.STANDS, Pit = PIT }
+	local sets = { Vip = VIP, Stand = LifePlaces.STANDS, Pit = PIT }
 	local free, counts = {}, {}
 	for name, set in sets do
 		free[name] = freeSpots(set)
@@ -3079,7 +2789,13 @@ local function serverWant(s, goal)
 			halt = true,
 		}
 	elseif goal == N.Goal.Lift then
-		return { kind = Want.Walk, points = { Food.liftLoad() }, reach = C.SpotReach, what = What.Lift, halt = true }
+		return {
+			kind = Want.Walk,
+			points = { LifePlaces.liftLoad() },
+			reach = C.SpotReach,
+			what = What.Lift,
+			halt = true,
+		}
 	end
 	-- the table, the job's party's or the visited one: behind its seats (ServeGap past each back edge, where a body
 	-- fits: NpcWalk.floorBy and clear), by turns with the seats' own approaches (a wall-backed booth or bench has no
@@ -3465,12 +3181,12 @@ local function hostStep(now)
 	for _, player in Players:GetPlayers() do
 		local root = player.Character and player.Character:FindFirstChild(N.Inst.HumanoidRootPart)
 		if root then
-			local inside = within(root.Position, coreMin, coreMax)
+			local inside = within(root.Position, LifePlaces.coreMin, LifePlaces.coreMax)
 			if S.inCore[player] and not inside then
 				Staff.arrive(S.host.m, player, nil)
 			end
 			S.inCore[player] = inside
-			if (flat(root.Position) - flat(hostPost.at)).Magnitude > C.GreetReach then
+			if (flat(root.Position) - flat(S.hostPost.at)).Magnitude > C.GreetReach then
 				Staff.leave(S.host.m, player)
 			end
 		end
@@ -3518,10 +3234,10 @@ xpcall(function()
 					end
 				end
 				task.wait(Kit.Party.LeadPause)
-				if not go(r, hostPost.at, C.SpotReach) then
-					setOnto(r, hostPost.at, hostPost.face, "no walk back", What.Post)
+				if not go(r, S.hostPost.at, C.SpotReach) then
+					setOnto(r, S.hostPost.at, S.hostPost.face, "no walk back", What.Post)
 				end
-				face(r, hostPost.face)
+				face(r, S.hostPost.face)
 			end)
 			if not fine then
 				warn("Life: the host's lead: " .. tostring(err))
@@ -3576,7 +3292,7 @@ function Food.orderAt(seat, specPlace)
 		g = Food.seatGroup(seat, nil)
 		area = specPlace
 	end
-	local floor = g and Food.foodFloor(g)
+	local floor = g and LifePlaces.foodFloor(g)
 	local rides = select(2, Kitchen.ride(Food.FOOD, floor)) and served[Food.FOOD.RideZone]
 	local place = if seat then Food.barPlace(specPlace) else nil
 	return g, area, floor, rides, place
@@ -3791,7 +3507,7 @@ script.Destroying:Connect(function()
 	Food.parked:Destroy()
 end)
 function Food.doorOf(r)
-	return if POSTS[r.entry.post].floor == LOWER then place(PICKUPS.ServiceLift, 1, 1).at else Food.liftLoad()
+	return if POSTS[r.entry.post].floor == LOWER then place(PICKUPS.ServiceLift, 1, 1).at else LifePlaces.liftLoad()
 end
 function Food.freshMachine(r)
 	r.m = Staff.new(r, r.m.role, r.m.zones, os.clock(), r.m.slots, r.m.trays)
@@ -4055,7 +3771,7 @@ local function pass()
 		if p.visit and not going and p.visit.home then
 			Machine.handle(p, Event.Leave, now, C, S.rng)
 		elseif p.visit and not going and not p.fans and #p.visit.lobby > 0 and cm and cm.fansDue(p.visit, now) then
-			p.fans = newParty({ members = p.visit.lobby, starParty = p, itinerary = { Visit.lobbyVenue } }, now)
+			p.fans = newParty({ members = p.visit.lobby, starParty = p, itinerary = { LifePlaces.lobbyVenue } }, now)
 			task.spawn(arriveThread, p.fans)
 		elseif p.lobby and not going then
 			local star = p.starParty
