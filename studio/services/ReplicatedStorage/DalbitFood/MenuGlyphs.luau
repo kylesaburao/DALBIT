@@ -120,8 +120,9 @@ function MenuGlyphs.new(deps: Deps): Glyphs
 		local box = chrome.frame(parent, UDim2.fromOffset(glyphSize, glyphSize), GLYPH_NAME)
 		box.AnchorPoint = Vector2.new(0, 0.5)
 		box.Position = UDim2.fromScale(0, 0.5)
-		local shape = SHAPES[name]
-		for _, p in if shape ~= nil then shape else SQUARE do
+		local found = SHAPES[name]
+		local shape: { Part } = if found ~= nil then found else SQUARE
+		for _, p in shape do
 			part(box, p)
 		end
 	end

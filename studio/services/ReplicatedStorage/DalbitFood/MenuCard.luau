@@ -118,7 +118,8 @@ function MenuCard.new(deps: Deps): Cards
 	local ringWidth: number = look("RingWidth")
 	local reduceMotion: string = Kit.Motion.ReduceMotion
 	local scope = Scope.new() -- the list's: hovers, watchers, pending pictures
-	local templates: { [string]: Model | false } = {} -- key -> its model, false when it has none
+	local templates: { [string]: Model } = {} -- key -> its model
+	local modelless: { [string]: boolean } = {} -- the keys whose builder made none
 	local warned: { [string]: boolean } = {}
 	local pending: { Pending } = {}
 	local watching, queued = false, false
@@ -144,20 +145,23 @@ function MenuCard.new(deps: Deps): Cards
 
 	-- the template for a key: built once (in pcall: a builder that errors warns once and has none)
 	local function template(spec: Spec): Model?
-		local t = templates[spec.key]
-		if t == nil then
-			local ok, model = pcall(spec.build)
-			if not ok and not warned[spec.key] then
-				warned[spec.key] = true
-				warn("MenuCard: the model of " .. spec.key .. " failed to build: " .. tostring(model))
-			end
-			t = if ok and model ~= nil then model else false
-			if t then
-				t.Parent = nil
-			end
-			templates[spec.key] = t
+		local t: Model? = templates[spec.key]
+		if t ~= nil or modelless[spec.key] == true then
+			return t
 		end
-		return if t then t else nil
+		local ok, built = pcall(spec.build)
+		local model: Model? = if ok then built else nil
+		if not ok and not warned[spec.key] then
+			warned[spec.key] = true
+			warn("MenuCard: the model of " .. spec.key .. " failed to build: " .. tostring(built))
+		end
+		if model ~= nil then
+			model.Parent = nil
+			templates[spec.key] = model
+		else
+			modelless[spec.key] = true
+		end
+		return model
 	end
 
 	-- the camera at `yaw` round the model

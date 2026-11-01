@@ -93,7 +93,8 @@ function MenuOrders.new(deps: Deps): Orders
 			lines += 1
 			HudText.role(say(lines, V.CheckThanks, V.CheckTotal), Role.Primary)
 		end
-		for _, entry in if entries ~= nil then entries else {} do
+		local shown: { MenuState.Entry } = if entries ~= nil then entries else {}
+		for _, entry in shown do
 			lines += 1
 			local words = say(lines, lineOf(entry), wordOf(entry))
 			if lastState[entry.id] ~= nil and lastState[entry.id] ~= entry.state then
