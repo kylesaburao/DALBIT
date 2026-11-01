@@ -12,7 +12,7 @@
 -- State (ProfileState.changed), and a dance the player can no longer use stops. Under the tabs, whatever the tab: a
 -- RANDOM chip for random mode, a GLOWSTICKS switch (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
--- Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
+-- Kit.Emotes.SticksAttribute is true, and is set back to it Kit.Emotes.SticksSettle seconds after a press the server ignored; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
 -- on a THROW chip under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
 -- system's EmoteNames.Sticks.Throw, and the camera's
 -- look, and the chip dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
@@ -234,10 +234,11 @@ local view = DanceHudView.build(c, {
 			look.showTab(i)
 		end
 	end,
-	-- the glowsticks switch asks the server; the switch flips at once (HudInputs) and refresh sets it back to the
-	-- server's attribute whenever the two differ
+	-- the glowsticks switch asks the server; the switch flips at once (HudInputs). refresh sets it back to the
+	-- server's attribute on a change, and once more after sticksSettle for a request the server ignored
 	onSticks = function(on: boolean)
 		c.remotes.sticks:FireServer(on)
+		task.delay(c.sticksSettle, refresh)
 	end,
 	onRandom = function()
 		dancer.toggleRandom(#dancer.randomChoices() > 0)

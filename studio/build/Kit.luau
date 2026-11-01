@@ -6462,6 +6462,9 @@ Kit.Emotes = {
 	-- stay till toggled off, death or leaving. The server sets the boolean Player attribute SticksAttribute while they
 	-- are held, which lights the toggle
 	SticksAttribute = "Glowsticks",
+	-- seconds the DANCE panel waits after a GLOWSTICKS press before it sets the switch back to the attribute, for a
+	-- request the server ignores without changing it (no living character, no Tool to equip)
+	SticksSettle = 0.5,
 	-- the tempo's inputs, on ReplicatedStorage.ClubLife: a track's bpm is the number attribute TempoPrefix .. key and its
 	-- cue map the string CueMapPrefix .. key (the cue map's first cue is the track's first downbeat): Kit.ClubLife's
 	-- TempoAttribute and CueMapAttribute, for the clients
@@ -6488,6 +6491,16 @@ Kit.Emotes = {
 	RemoteSolo = "Solo",
 	RemoteStop = "Stop",
 	RemoteSticks = "Sticks",
+	-- the wheel's emotes and the food hand (brief 37 answers 22, 87, 88): Emote (client to server: the emote now playing,
+	-- a List slice's key or default emote, or nil when none), so the server sets Kit.Food.Tools.StowFoodAttribute while
+	-- an emote or a dance plays; Cheers (client to server: the wheel picked CheersEmote, the Kit.Profile.Emotes key of
+	-- CHEERS TO ALL; server to client: EmoteNames.Cheers' Glass, the real glass raised through the food's toast, or
+	-- Empty, the client plays the emote as it is). ReportGap: seconds a player's Emote starts, and their Cheers asks,
+	-- are apart at least
+	RemoteEmote = "Emote",
+	RemoteCheers = "Cheers",
+	CheersEmote = "CheersToAll",
+	ReportGap = 0.25,
 	-- the emote wheel's pages, in the hub's order: key and name. A page holds at most MaxSlices of the List. No dance is
 	-- on a wheel page
 	Groups = {
