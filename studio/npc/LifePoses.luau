@@ -2,15 +2,21 @@
 -- A seated NPC diner's poses between bites (brief 34, b3-features-design item 1.2), the wiring of DinerPoses: b3's four
 -- seated poses (ReplicatedStorage.DalbitPlayer.SeatPoses, the players' same uploads) played over the sit as the
 -- diner's overlay (LifeBodies.overlayAsset). Because a pose is the overlay, any bite, toast, grill gesture or stand-up
--- (each an overlay) ends it; and LifeWalkers.guestIdle asks here first at each activity pick, so a pose ends by its own
--- hold (Leave: the next pick waits its fade) before the next bite.
+-- (each an overlay) ends it, and LifeBodies ends it when any other action starts on the body outside the overlay
+-- (DalbitFood's sips, bites and toasts, a hiccup); LifeWalkers.guestIdle asks here first at each activity pick, so a
+-- pose ends by its own hold (Leave: the next pick waits its fade) before the next bite, and a pose no pick ended by
+-- DinerPoses.backstop seconds stops then (warned). However it ends, the guest's next pick is an activity, at the time
+-- it was (so an action that cut the pose plays out). A guest is busy (no pose) while any action plays on its body (LifeBodies.busy). Its tablemates are everyone
+-- seated at its seat group or its table (DinerPoses.sameTable), of any party, and their poses count until their fade
+-- ends (LifeBodies.fading).
 --
 --   LifePoses.between(m) -> boolean -- at a seated guest's activity pick: true when it fell into a pose or left one
 --                                   -- (m.nextActivity set), false for the usual activity
 --   LifePoses.isPose(name) -> boolean -- whether an overlay name is a seated pose
 -- A pose whose id is 0 (not uploaded yet) is skipped; one warning at load lists them. On the member record a guest's
--- last pose is m.lastPose, and m.leftPose is true when its last pick left a pose (the next is then an activity).
--- Kit values: Kit.Npc (SeatPose, Once), Kit.Emotes.Priority; SeatPoses (Ids, Order, FadeSeconds).
+-- last pose is m.lastPose, m.poses counts its poses (the backstop's check), and m.leftPose is true when its pose ended
+-- since its last pick (the next is then an activity).
+-- Kit values: Kit.Npc (SeatPose, Tick), Kit.Emotes.Priority; SeatPoses (Ids, Order, FadeSeconds).
 -- Mirror of studio/npc/LifePoses.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,6 +37,7 @@ local SeatPoses = require(DalbitPlayer:WaitForChild(SeatPoseNames.Module.SeatPos
 type Member = { [string]: any }
 
 local C = D.Kit.Npc
+local FoodBus = D.FoodBus
 local CFG: DinerPoses.Cfg = C.SeatPose
 local PRIORITY_NAME: string = D.Kit.Emotes.Priority
 local PRIORITY = Enum.AnimationPriority:FromName(PRIORITY_NAME)
@@ -61,26 +68,66 @@ function LifePoses.isPose(name: string?): boolean
 	return name ~= nil and POSE_SET[name] == true
 end
 
--- the poses the guest's tablemates hold now
+-- a party's place: its seat group and its table's key (FoodBus.placeOf's, else keyOf's)
+local function placeOf(p: Member): DinerPoses.Place
+	local seat = if p.group ~= nil then p.group.seats[1] else nil
+	local key: string? = nil
+	if seat ~= nil and FoodBus.placeOf ~= nil then
+		key = FoodBus.placeOf(seat)
+	end
+	if key == nil and seat ~= nil and FoodBus.keyOf ~= nil then
+		key = FoodBus.keyOf(seat)
+	end
+	return { group = p.group, key = key }
+end
+
+-- the poses the guest's tablemates (any party at its seat group or table) hold or are fading out of now
 local function taken(m: Member): { [string]: boolean }
-	local out: { [string]: boolean } = {}
-	for _, o in m.party.members do
-		local name = if o ~= m and o.npc ~= nil then o.npc.overlayName else nil
-		if LifePoses.isPose(name) then
-			out[name] = true
+	local mine = placeOf(m.party)
+	local mates: { DinerPoses.Mate } = {}
+	for _, p in S.parties do
+		if p == m.party or DinerPoses.sameTable(mine, placeOf(p)) then
+			for _, o in p.members do
+				if o ~= m and o.npc ~= nil then
+					local name: string? = o.npc.overlayName
+					local fadingName, fadeUntil = LifeBodies.fading(o.npc)
+					table.insert(mates, {
+						pose = if LifePoses.isPose(name) then name else nil,
+						fading = if LifePoses.isPose(fadingName) then fadingName else nil,
+						fadeUntil = fadeUntil,
+					})
+				end
+			end
 		end
 	end
-	return out
+	return DinerPoses.taken(mates, os.clock())
+end
+
+-- the guest's pose started as its count-th: one no pick ended stops after DinerPoses.backstop seconds (warned)
+local function started(m: Member, pose: string, hold: number)
+	local npc = m.npc
+	m.poses = (m.poses or 0) + 1
+	local count = m.poses
+	task.delay(DinerPoses.backstop(hold, SeatPoses.FadeSeconds, C.Tick), function()
+		if m.poses == count and m.npc == npc and npc.overlayName == pose and npc.model.Parent ~= nil then
+			warn("LifePoses: " .. tostring(m.name) .. "'s " .. pose .. " outlived its hold unpicked; stopped")
+			LifeBodies.overlay(npc, nil)
+		end
+	end)
+end
+
+-- the guest's pose ended, by any path (LifeBodies.overlayAsset's ended): its next pick is an activity
+local function ended(m: Member)
+	m.leftPose = true
 end
 
 function LifePoses.between(m: Member): boolean
 	local npc = m.npc
 	local name: string? = npc.overlayName
-	local playing = npc.overlay ~= nil and npc.overlay.IsPlaying
 	local result = DinerPoses.decide({
 		ready = READY,
 		posing = if LifePoses.isPose(name) then name else nil,
-		busy = name ~= nil and C.Once[name] == true and playing,
+		busy = LifeBodies.busy(npc),
 		left = m.leftPose == true,
 		taken = taken(m),
 		last = m.lastPose,
@@ -90,10 +137,14 @@ function LifePoses.between(m: Member): boolean
 	if kind == DinerPoses.Decision.Leave then
 		LifeBodies.overlay(npc, nil)
 	elseif kind == DinerPoses.Decision.Pose and pose ~= nil and PRIORITY ~= nil then
-		if not LifeBodies.overlayAsset(npc, pose, SeatPoses.Ids[pose], PRIORITY, SeatPoses.FadeSeconds) then
+		local function onEnd()
+			ended(m)
+		end
+		if not LifeBodies.overlayAsset(npc, pose, SeatPoses.Ids[pose], PRIORITY, SeatPoses.FadeSeconds, onEnd) then
 			return false
 		end
 		m.lastPose = pose
+		started(m, pose, result.seconds)
 	else
 		return false
 	end

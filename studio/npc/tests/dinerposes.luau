@@ -184,6 +184,106 @@ test("ids: ALL's four are ready", function()
 	eq(#(DinerPoses.ready(ORDER, ALL)), 4)
 end)
 
+-- ---------------------------------------------------------------- one pose track (Play run: up to 3 at once, 449 s)
+local T, R = DinerPoses.Track, DinerPoses.Reaction
+
+test("played: a second pose track started outside the slot stops at once, posing or not", function()
+	eq(DinerPoses.played(T.Pose, true, true), R.StopTrack, "posing")
+	eq(DinerPoses.played(T.Pose, false, true), R.StopTrack, "not posing")
+end)
+
+test("played: the slot's own start, a base track and a track no longer playing do nothing", function()
+	for _, posing in { true, false } do
+		eq(DinerPoses.played(T.Own, posing, true), R.None, "own")
+		eq(DinerPoses.played(T.Base, posing, true), R.None, "base")
+		for _, kind in { T.Own, T.Base, T.Pose, T.Action } do
+			eq(DinerPoses.played(kind, posing, false), R.None, kind .. " stopped")
+		end
+	end
+end)
+
+test("backstop: a pose no pick ended stops after its hold, its fade and one tick, never before its hold", function()
+	eq(DinerPoses.backstop(12, FADE, 0.2), 12 + FADE + 0.2)
+	for _, hold in CFG.Hold do
+		assert(DinerPoses.backstop(hold, FADE, 0.2) > hold, "backstop after hold " .. hold)
+		assert(DinerPoses.backstop(hold, FADE, 0.2) < CFG.Hold[2] * 2, "backstop bounded for hold " .. hold)
+	end
+end)
+
+test("decide: a pose ended outside a pick (left) is followed by an activity, with no draw", function()
+	local rng = scripted({ 0 }, { 1 })
+	eq(DinerPoses.decide(input({ left = true }), CFG, FADE, rng).kind, D.Skip)
+	eq(rng.draws, 0, "draws")
+end)
+
+-- ---------------------------------------------------------------- other actions (Play run: 21 overlaps)
+test("played: any other action started while posing stops the pose (a sip, a toast, a hand action)", function()
+	eq(DinerPoses.played(T.Action, true, true), R.StopPose)
+end)
+
+test("played: an action started with no pose held does nothing", function()
+	eq(DinerPoses.played(T.Action, false, true), R.None)
+end)
+
+test("busy: the slot's once-off, or any action outside the slot, is busy", function()
+	eq(DinerPoses.busy(true, {}), true, "slot once-off")
+	eq(DinerPoses.busy(false, { T.Base, T.Action }), true, "an outside sip")
+end)
+
+test("busy: base tracks, the slot's own loop and a fading pose are not busy", function()
+	eq(DinerPoses.busy(false, {}), false, "nothing")
+	eq(DinerPoses.busy(false, { T.Base, T.Own, T.Pose }), false, "base, own, pose")
+end)
+
+test("decide: busy with an outside action never draws a pose", function()
+	local rng = scripted({ 0, 0 }, { 1 })
+	local busy = DinerPoses.busy(false, { T.Base, T.Action })
+	eq(DinerPoses.decide(input({ busy = busy }), CFG, FADE, rng).kind, D.Skip)
+	eq(rng.draws, 0, "draws")
+end)
+
+-- ---------------------------------------------------------------- tablemates (Play run: 7 of 155 pairs alike)
+local groupA, groupB = {}, {}
+
+test("sameTable: one seat group is one table, whatever the party", function()
+	eq(DinerPoses.sameTable({ group = groupA, key = nil }, { group = groupA, key = nil }), true)
+end)
+
+test("sameTable: two seat groups at one table key (a booth's two sides, a pair) are one table", function()
+	eq(DinerPoses.sameTable({ group = groupA, key = "G1" }, { group = groupB, key = "G1" }), true)
+end)
+
+test("sameTable: different groups and keys, or none known, are not one table", function()
+	eq(DinerPoses.sameTable({ group = groupA, key = "G1" }, { group = groupB, key = "G2" }), false, "two tables")
+	eq(DinerPoses.sameTable({ group = groupA, key = nil }, { group = groupB, key = nil }), false, "no keys")
+	eq(DinerPoses.sameTable({ group = nil, key = nil }, { group = nil, key = nil }), false, "nothing known")
+end)
+
+test("taken: mates' held poses and poses still fading count; a finished fade does not", function()
+	local mates: { DinerPoses.Mate } = {
+		{ pose = P.LeanBack, fading = nil, fadeUntil = 0 },
+		{ pose = nil, fading = P.ChinRest, fadeUntil = 10.4 },
+		{ pose = nil, fading = P.CrossLegs, fadeUntil = 9 },
+	}
+	local taken = DinerPoses.taken(mates, 10)
+	eq(taken[P.LeanBack], true, "held")
+	eq(taken[P.ChinRest], true, "fading")
+	eq(taken[P.CrossLegs], nil, "faded")
+end)
+
+test("taken + decide: a diner never picks a pose another party at its table holds or is fading out of", function()
+	local mates: { DinerPoses.Mate } = {
+		{ pose = P.LeanBack, fading = nil, fadeUntil = 0 },
+		{ pose = nil, fading = P.CrossLegs, fadeUntil = 10.4 },
+		{ pose = P.ChinRest, fading = nil, fadeUntil = 0 },
+	}
+	local taken = DinerPoses.taken(mates, 10)
+	for i = 1, 4 do
+		local res = DinerPoses.decide(input({ taken = taken }), CFG, FADE, scripted({ 0, 0 }, { i }))
+		eq(res.pose, P.ArmOverBack, "draw " .. i)
+	end
+end)
+
 -- ---------------------------------------------------------------- totals
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
