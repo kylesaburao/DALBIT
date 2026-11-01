@@ -48,16 +48,16 @@
 -- Mirror of studio/npc/LifeJobs.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DalbitNpcs = script.Parent
-local D = require(DalbitNpcs.LifeDeps) :: any
-local S = require(DalbitNpcs.LifeState) :: any
-local Food = require(DalbitNpcs.LifeFood) :: any
-local TableJobs = require(DalbitNpcs.TableJobs) :: any
-local TrayCarry = require(DalbitNpcs.TrayCarry) :: any
-local LifeGeo = require(DalbitNpcs.LifeGeo) :: any
-local LifePlaces = require(DalbitNpcs.LifePlaces) :: any
+local D = require("./LifeDeps")
+local S = require("./LifeState")
+local Food = require("./LifeFood")
+local TableJobs = require("./TableJobs")
+local TrayCarry = require("./TrayCarry")
+local LifeGeo = require("./LifeGeo")
+local LifePlaces = require("./LifePlaces")
+local FoodBus = require("./FoodBus")
 
-local Kit, Service, Staff, FoodBus, Kitchen, HouseRules = D.Kit, D.Service, D.Staff, D.FoodBus, D.Kitchen, D.HouseRules
+local Kit, Service, Staff, Kitchen, HouseRules = D.Kit, D.Service, D.Staff, D.Kitchen, D.HouseRules
 local C = Kit.Npc
 local EAT = Kit.Food.Eat
 local KIND, STATE = Service.KIND, Staff.STATE
@@ -67,7 +67,9 @@ type Staffer = any
 local LifeJobs = {}
 
 LifeJobs.MODULE = table.freeze({ Spots = "Spots" })
-local Spots = require(ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder):WaitForChild(LifeJobs.MODULE.Spots)) :: any
+type SpotsT = typeof(require(ReplicatedStorage.DalbitFood.Spots)) -- a type only, never run
+local Spots =
+	require(ReplicatedStorage:WaitForChild(Kit.Food.Menu.Folder):WaitForChild(LifeJobs.MODULE.Spots)) :: SpotsT
 -- C1's names for the spots the food side publishes (Spots.ATTR, TableItems' folder)
 LifeJobs.SPOT = table.freeze({
 	Folder = Kit.Food.Hand.SpotsFolder,
@@ -107,9 +109,10 @@ local function groupSeat(key: string): Instance?
 	for _, g in S.groups do
 		local seat = g.seats[1]
 		if seat ~= nil then
-			local at = if FoodBus.placeOf then (FoodBus.placeOf :: any)(seat) else nil
-			if at == nil and FoodBus.keyOf then
-				at = (FoodBus.keyOf :: any)(seat)
+			local placeOf, keyOf = FoodBus.placeOf, FoodBus.keyOf
+			local at = if placeOf ~= nil then placeOf(seat) else nil
+			if at == nil and keyOf ~= nil then
+				at = keyOf(seat)
 			end
 			if at == key then
 				return seat
@@ -193,7 +196,8 @@ end
 local function tableOf(key: string, spotId: string?): (any, string?, string?, any, string?)
 	local seat = seatAt(key, spotId)
 	if seat ~= nil then
-		local specPlace = if FoodBus.placeOf then select(2, (FoodBus.placeOf :: any)(seat)) else nil
+		local placeOf = FoodBus.placeOf
+		local specPlace = if placeOf ~= nil then select(2, placeOf(seat)) else nil
 		local g, area, floor, rides = Food.orderAt(seat, specPlace)
 		return g, area, floor, rides, nil
 	end
