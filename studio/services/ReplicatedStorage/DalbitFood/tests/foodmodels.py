@@ -21,9 +21,10 @@ from build_mock_test import entries, long_string  # noqa: E402
 
 # the recipes' and the laying's sources beside the mock's (keyed by their paths under studio/build, as entries' are): what
 # a delivered item lays (FoodRules.layPieces) for every menu item (MenuData), built by its recipe (FoodRecipes on
-# TableDetail, TableItems and Grill)
+# TableDetail, TableItems and Grill, with the Grill* modules Grill requires)
 EXTRA = [("services", "ReplicatedStorage", "DalbitFood", name + ".luau")
-         for name in ("MenuData", "FoodRecipes", "TableItems", "TableDetail", "Grill")] + [
+         for name in ("MenuData", "FoodRecipes", "TableItems", "TableDetail", "Grill", "GrillPiece", "GrillCuts",
+                      "GrillFlare", "GrillGrate", "GrillChef")] + [
     ("services", "ServerScriptService", "DalbitFood", "FoodRules.luau")]
 
 
