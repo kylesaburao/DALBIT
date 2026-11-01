@@ -265,6 +265,9 @@ Second round (the user, 2026-11-01, all recommended):
 132. **Taken food:** bites of another player's dropped food count toward the eater's MOON meal.
 133. **Puddles** from drinks dropped away from any serving spot clear on the same 2-minute timer as dropped food.
 134. **The tipsy indicator on touch screens** sits just above the thumbstick area; on desktop it stays bottom-left.
+135. **One thing in hand** (the user, 2026-11-01): glowsticks or a drink, not both; taking out the glowstick tool
+     puts a held drink back in the hotbar and the reverse, so answer 22's glass in hand while dancing holds only
+     with glowsticks off.
 
 ## Tipsy timing (the user, 2026-11-01: "Explain the tipsy level durations I think it's too long right now")
 
