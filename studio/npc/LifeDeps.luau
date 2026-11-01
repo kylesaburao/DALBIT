@@ -1,0 +1,45 @@
+--!strict
+-- The modules the house life uses (6b3-L, the Life split), required once here in the order Life.server always required
+-- them (Kit and Plan from ServerStorage.DalbitBuild, DalbitNpcs' own, the lifts' contract, the kitchen's), each waited
+-- for by name (LifeNames.Module), so the Life modules share one copy and no module name is written twice. Owns
+-- nothing else: no state, no instances.
+--
+--   LifeDeps.Kit, .Plan, .Circulation          -- the build's data and the lift hall's pieces (Build.Circulation)
+--   LifeDeps.Machine, .Service, .Seating, .Population, .Staff, .Claims, .SeatGroups, .NpcBody, .NpcWalk, .NpcLooks,
+--   .HouseLooks, .ClubSpots, .HouseRules, .Clubbers, .Kitchen, .FoodBus, .StaffBus  -- ServerScriptService.DalbitNpcs'
+--   LifeDeps.Lifts                             -- ServerScriptService.DalbitLifts.Lifts
+--   LifeDeps.DalbitNpcs                        -- the folder (ServerScriptService.DalbitNpcs) the Life modules live in
+-- Mirror of studio/npc/LifeDeps.luau in the project folder.
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local DalbitNpcs = script.Parent
+local M = (require(DalbitNpcs.LifeNames) :: any).Module
+
+local LifeDeps = {}
+
+local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
+LifeDeps.Kit = require(DalbitBuild:WaitForChild(M.Kit)) :: any
+LifeDeps.Plan = require(DalbitBuild:WaitForChild(M.Plan)) :: any
+LifeDeps.Circulation = require(DalbitBuild:WaitForChild(M.Build):WaitForChild(M.Circulation)) :: any
+LifeDeps.DalbitNpcs = DalbitNpcs
+LifeDeps.Machine = require(DalbitNpcs:WaitForChild(M.Machine)) :: any
+LifeDeps.Service = require(DalbitNpcs:WaitForChild(M.Service)) :: any
+LifeDeps.Seating = require(DalbitNpcs:WaitForChild(M.Seating)) :: any
+LifeDeps.Population = require(DalbitNpcs:WaitForChild(M.Population)) :: any
+LifeDeps.Staff = require(DalbitNpcs:WaitForChild(M.Staff)) :: any
+LifeDeps.Claims = require(DalbitNpcs:WaitForChild(M.Claims)) :: any
+LifeDeps.SeatGroups = require(DalbitNpcs:WaitForChild(M.SeatGroups)) :: any
+LifeDeps.NpcBody = require(DalbitNpcs:WaitForChild(M.NpcBody)) :: any
+LifeDeps.NpcWalk = require(DalbitNpcs:WaitForChild(M.NpcWalk)) :: any
+LifeDeps.NpcLooks = require(DalbitNpcs:WaitForChild(M.NpcLooks)) :: any
+LifeDeps.HouseLooks = require(DalbitNpcs:WaitForChild(M.HouseLooks)) :: any
+LifeDeps.ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: any
+LifeDeps.HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: any
+LifeDeps.Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: any
+LifeDeps.Lifts = require(ServerScriptService:WaitForChild(M.DalbitLifts):WaitForChild(M.Lifts)) :: any
+LifeDeps.Kitchen = require(DalbitNpcs:WaitForChild(M.Kitchen)) :: any
+LifeDeps.FoodBus = require(DalbitNpcs:WaitForChild(M.FoodBus)) :: any
+LifeDeps.StaffBus = require(DalbitNpcs:WaitForChild(M.StaffBus)) :: any
+
+return table.freeze(LifeDeps)
