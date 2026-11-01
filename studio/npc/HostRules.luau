@@ -61,6 +61,11 @@
 --   HostRules.book(bookings, who, room, rooms) -- true, or false and why: "NoRoom" (not a room), "Booked" (someone has
 --                                       -- it), "HaveOne" (one booking per player); books it on true
 --   HostRules.release(bookings, who)    -- frees who's booking (RELEASE, or leaving the server); its room, or nil
+--   HostRules.clearRoom(keys, booker, holds, holdOf, endHold, unassign) -- RELEASE clears the room (bug 6, the user's
+--                                       -- "Release clears it"): at each of its table keys, every hold (holdOf(hold):
+--                                       -- its key and members) the booker is a member of ends (endHold(hold), which
+--                                       -- removes it from holds) and the booker's place there goes
+--                                       -- (unassign(key, booker)), as if they had never sat there
 --   HostRules.plateLine(wide, room, line, minLine) -- a door plate's name (DECISIONS b29-plates-4): wide, its width at
 --                                       -- line high; room, the width the plate gives it: the line it is set at (line
 --                                       -- when it fits, else shrunk to fit, not under minLine; whole px, floored) and whether it
@@ -304,6 +309,25 @@ function HostRules.release(bookings: { [string]: any }, who: any): string?
 		bookings[room] = nil
 	end
 	return room
+end
+
+function HostRules.clearRoom<H>(
+	keys: { string },
+	booker: any,
+	holds: { H },
+	holdOf: (H) -> (string, { any }),
+	endHold: (H) -> (),
+	unassign: (string, any) -> boolean
+)
+	for _, key in keys do
+		for _, h in table.clone(holds) do
+			local at, members = holdOf(h)
+			if at == key and table.find(members, booker) ~= nil then
+				endHold(h)
+			end
+		end
+		unassign(key, booker)
+	end
 end
 
 function HostRules.plateLine(wide: number, room: number, line: number, minLine: number): (number, boolean)
