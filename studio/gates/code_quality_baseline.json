@@ -90,7 +90,7 @@
   "studio/context/StreetSound.client.luau": {"strict": false, "literals": 16, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/context/TaxiMotion.client.luau": {"strict": false, "literals": 15, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 1},
   "studio/context/Traffic.luau": {"strict": false, "literals": 3, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 12},
-  "studio/display/Display.server.luau": {"strict": true, "literals": 2, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/display/Display.server.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/first/LoadingScreen.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/gates/clearances.luau": {"strict": false, "literals": 0, "analyze": 1, "selene_errors": 0, "selene_warnings": 5, "stylua_hunks": 54},
   "studio/gates/joints.luau": {"strict": false, "literals": 1, "analyze": 0, "selene_errors": 0, "selene_warnings": 2, "stylua_hunks": 15},
