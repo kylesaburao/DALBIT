@@ -16,13 +16,19 @@
 --   FoodHooks     MenuServer.hooks, FoodBus.sendGift and the delivered trays (FoodBus.Delivered)
 --   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
+--   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
 --
 -- At start: the meat's tones published as a Configuration under ReplicatedStorage.DalbitFood (FoodModels.publishTones;
 -- Eat publishes Kit.Food.Grill as its GrillJson), FoodWorld's folders, remote and events, Eat connected (Eat.connect),
 -- Setting started and connected; at each new Workspace.Dalbit.Building the settings are cleared, the folders emptied,
 -- the state reset, the registry started (Tables.start) and the empty settings matched.
--- Every Table.Tick: FoodSittings.sittings, FoodTablets.syncPlaceTablets, then FoodMeals.step, whose seated meals set the
--- tablets' notes (FoodTablets.notes).
+-- Every Table.Tick: FoodSittings.sittings, FoodTablets.syncPlaceTablets (with the Open tables' extents), then
+-- FoodMeals.step, whose seated meals set the tablets' notes (FoodTablets.notes), then Eat.stewStep on every Stew entry
+-- under Tables (each pot's ClearPot once it has boiled dry).
+-- The 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally goes to FoodMeals.noteChef (grill.setChef); once Eat has
+-- connected, Eat.drinkHooks gets FoodWire's postJob (FoodBus.postJob read at each call), noteSpill (FoodMeals.noteSpill
+-- for a player's character; an NPC's is skipped) and stewWater (Stew.water on the table's pot). MenuServer's mayOrderAt
+-- is Tables.mayOrder (FoodHooks). Every warning goes out once per reason (FoodWire.sayOnce).
 -- FoodBus gets keyOf (Tables.grillKeyOf: a seat's grill key only; a party with none orders no raw meat), placeOf (a
 -- Seat's table key and menu place, a grill's or a tablet place's), trayFor and setDown (FoodTray's), hasFood, npcGrill,
 -- help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
@@ -72,6 +78,11 @@ local FoodSittings = sibling(MODULE.FoodSittings) :: typeof(require("./FoodSitti
 local FoodMeals = sibling(MODULE.FoodMeals) :: typeof(require("./FoodMeals"))
 local FoodHooks = sibling(MODULE.FoodHooks) :: typeof(require("./FoodHooks"))
 local FoodMoves = sibling(MODULE.FoodMoves) :: typeof(require("./FoodMoves"))
+local FoodWire = require("./FoodWire")
+local EatNames = require("./EatNames")
+
+-- every warning of this script goes out here, once per reason (the loop's errors by their message)
+local report = FoodWire.sayOnce(warn)
 
 -- ---------------------------------------------------------------- published values
 -- the meat's tones (FoodModels.publishTones: FoodTone.publish over its ramp, the Configuration the clients read)
@@ -82,7 +93,8 @@ do
 		publish(shared)
 	end)
 	if not ok then
-		warn("Food: the meat's tones were not published: " .. tostring(err))
+		local why = "Food: the meat's tones were not published: " .. tostring(err)
+		report(why, why)
 	end
 end
 
@@ -106,7 +118,8 @@ Players.PlayerAdded:Connect(meals.joined)
 Players.PlayerRemoving:Connect(function(player: any)
 	local ok, err = pcall(meals.endMeal, player)
 	if not ok then
-		warn("Food: " .. player.Name .. "'s meal: " .. tostring(err))
+		local why = "Food: " .. player.Name .. "'s meal: " .. tostring(err)
+		report(why, why)
 	end
 	grill.forgetPlayer(player)
 	Setting.equip(player, nil)
@@ -120,12 +133,69 @@ moves.connect()
 
 -- ---------------------------------------------------------------- start and the loop
 -- eating, pouring and the toast (the client slice's Eat): its Configuration, the Act and ToastCue remotes, its bridge
+local Eat = sibling(MODULE.Eat) :: typeof(require("./Eat"))
+local eatConnected = false
 do
 	local ok, err = pcall(function()
-		sibling(MODULE.Eat).connect(world.remotes, Tables, Setting)
+		Eat.connect(world.remotes, Tables, Setting)
 	end)
+	eatConnected = ok
 	if not ok then
-		warn("Food: Eat did not connect: " .. tostring(err))
+		local why = "Food: Eat did not connect: " .. tostring(err)
+		report(why, why)
+	end
+end
+
+-- the 6b3 hooks (interfaces.md C6, C7): the grill's CHEF tally into the meals, and the drinks' jobs, spills and stew
+local A = Kit.Food.Detail.Attr
+local STEW = EatNames.KIND.Stew
+local Stew = require(shared:WaitForChild(MODULE.Stew)) :: any
+local FoodActRules = require(shared:WaitForChild(MODULE.FoodActRules)) :: any
+-- the stew pots on a table (its Tables folder's Stew entries)
+local function potsAt(key: string): { any }
+	local out = {}
+	for _, entry in m.TableItems.entries(world.tablesRoot:FindFirstChild(key)) do
+		if entry:GetAttribute(A.FoodKind) == STEW then
+			table.insert(out, entry)
+		end
+	end
+	return out
+end
+if meals.noteChef ~= nil then
+	grill.setChef(meals.noteChef)
+else
+	report(MODULE.FoodMeals, "Food: FoodMeals has no noteChef: CHEF is not counted")
+end
+if eatConnected then
+	local stewWater = FoodWire.stewWater({
+		potsAt = potsAt,
+		read = m.TableItems.read,
+		write = m.TableItems.set,
+		Stew = Stew,
+		cfg = Kit.Food.Stew,
+		levels = Kit.Food.Models.Levels,
+		levelFor = FoodActRules.levelFor,
+		levelAttr = A.Level,
+		now = world.now,
+	})
+	Eat.drinkHooks(FoodWire.drinkHooks({
+		bus = FoodBus,
+		playerOf = function(char: any): any
+			return Players:GetPlayerFromCharacter(char)
+		end,
+		noteSpill = meals.noteSpill,
+		stewWater = stewWater,
+		say = report,
+	}))
+else
+	report(MODULE.Eat, "Food: Eat is not connected: no drink hooks and no stew beat")
+end
+-- each live stew pot's beat (Eat.stewStep: its ClearPot once it has boiled dry), on the loop's tick
+local function stewBeat()
+	for _, folder in world.tablesRoot:GetChildren() do
+		for _, pot in potsAt(folder.Name) do
+			Eat.stewStep(pot)
+		end
 	end
 end
 FoodBus.keyOf = Tables.grillKeyOf
@@ -174,10 +244,14 @@ while true do
 			sittings.sittings(t)
 			tablets.syncPlaceTablets()
 			tablets.notes(meals.step(t))
+			if eatConnected then
+				stewBeat()
+			end
 		end
 	end)
 	if not ok then
-		warn("Food: " .. tostring(err))
+		local why = "Food: " .. tostring(err)
+		report(why, why)
 	end
 	task.wait(T.Tick)
 end
