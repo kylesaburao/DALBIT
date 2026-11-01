@@ -1260,7 +1260,7 @@ Kit.Atmosphere.Cues = { cycle = "Cycle" }
 -- The attributes the server writes on SkySync besides the tables above, and what each holds. SkyCycle reads them
 -- by these names (it can't require Kit, so it names them too, as ClubShake names Kit.ClubLife.Client's).
 Kit.Atmosphere.Attributes = {
-	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; fixed from the server's start",
+	CycleStart = "the server time (GetServerTimeNow) at which the cycle was at Golden; re-based when Cycle resumes a jump",
 	Cue = "the staff cue in force, a jump's key or Cycle; the server turns it into the clock attributes below",
 	HoldAt = "seconds into the cycle of the key a jump holds; unset while it cycles",
 	CueAt = "the server time of the last cue; clients ease Ease seconds from it",
