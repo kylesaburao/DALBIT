@@ -17,6 +17,11 @@
 --                                           -- group's key or a star's id) or its chip's label (labels, in keys'
 --                                           -- order), in any case, spaces and underscores optional ("seoah", "oda
 --                                           -- ryu", "han_seoah", "random")
+--   StaffRules.visitAnswer(ok, reason, texts)
+--                                           -- the STAFF panel's answer to a VISIT press (the celebrity runtime's
+--                                           -- visit: ok, and reason a CelebRules.REASON): "" for a press it took,
+--                                           -- texts[reason] (Kit.Celeb.ReasonText) for one it refused, nil for a
+--                                           -- refusal whose reason texts lacks
 --   StaffRules.banner(text, max)            -- the banner's text on one line (each run of white space one space, none
 --                                           -- at the ends), if any is left and it is at most max characters
 --   StaffRules.crowd(level, kept)           -- a crowd level asked for: ends the event mode first while it is on
@@ -185,6 +190,13 @@ function StaffRules.chatVisit(rest: string, keys: { string }, labels: { string }
 		end
 	end
 	return nil
+end
+
+function StaffRules.visitAnswer(ok: boolean, reason: string, texts: { [string]: string }): string?
+	if ok then
+		return ""
+	end
+	return texts[reason]
 end
 
 function StaffRules.banner(text: any, max: number): string?
