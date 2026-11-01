@@ -38,6 +38,14 @@ user asks the director to stop, or before the session ends or compacts.
   tables (TableItems entries, DalbitBars SeatServe), and brief 22 item 48 (Sky Garden hotteok arriving as empty
   plates). The fix comes with an offline test per serving path that fails before it.
 
+- **Bug deferred to next session (the user, 2026-11-01), NPCs and staff area (`studio/npc`) with food
+  (DalbitFood):** "I'm seeing a server's tray flying around the map \"spazzing out\"". A server's tray moves wildly
+  across the map instead of riding in the server's hands. Code to start from: `studio/npc/TrayCarry.luau` (open
+  item in the NPCs builder file: TrayCarry checks), `FoodBus.trayFor`, `LifeJobs`, and DalbitFood's `FoodTray`.
+  Suspects: the tray's weld or attachment to the server breaking (a physics-simulated tray left unanchored and
+  unowned), the tray outliving its server or job, or network ownership of the tray. The fix comes with an offline
+  test of the carry and hand-off states.
+
 ## Previous live state (2026-11-01, end of the unattended session)
 
 - **Closed out.** All six builders sent FINAL; nothing of theirs is running. Each `docs/builders/<name>.md` is the
