@@ -263,6 +263,10 @@ do
 	-- a slider's rail: its fill at 8% and its border at 22%, a quiet track under the lit fill and knob
 	D.RailFillTransparency = 0.92
 	D.RailBorderTransparency = 0.78
+	-- a chip's accent fill at 20% (the DANCE panel's playing dance): marks the chip as active under its lit ring
+	D.AccentFillTransparency = 0.8
+	-- an LED strip's glow line at 10% (brief 36 answer 14): fainter than RuleTransparency, a glow, never a divider
+	D.StripGlowTransparency = 0.9
 	-- a list box's scrollbar thumb: its smallest share of the track (the spec's calculations, section 3), so a long
 	-- list's thumb stays a grabbable size
 	D.ScrollThumbMin = 0.12
@@ -324,7 +328,6 @@ do
 	D.TabHeight = 7 * U -- a tab in its track: shorter than a chip, so the track and its padding stay a chip's height
 	D.TrackPadding = U -- inside a tab track or list box, and between its tabs: one step
 	D.OptionHeight = 8 * U -- a list box's option row: a usable touch target, tighter than a chip
-	D.ScrollBarWidth = U -- a list box's scrollbar: one step, thin beside the rows
 	D.RowActionWidth = 30 * U -- a row's action button and a stepper: room for the longest action word
 	D.PillSmallHeight = 7 * U -- a small pill (a tag-sized action): a tab's height
 	D.KeyCapSize = 7 * U -- a key cap's side: a tab's height, so a key hint sits in a row of tabs
@@ -334,8 +337,13 @@ do
 	D.StripHeight = 7 * U -- an LED strip (a one-line readout): a tab's height
 	D.RailHeight = 3 * U -- a progress or slider rail: a bar that reads at a glance
 	D.TrackRadius = 5 * U -- a tab track's corners: fully round at TabHeight plus its padding
+	D.TagPaddingX = 2 * U -- a tag's text inset from its round ends: tighter than a chip's, as a tag is shorter
+	D.KeyPaddingX = 2 * U -- a key cap's text inset from its sides, for a key wider than KeyCapSize
+	D.PillLargePaddingX = 4 * U -- a large pill's (a toast's) text inset from its round ends: a step past a chip's
+	D.StripPaddingX = 6 * U -- an LED strip's side padding: its readout well in from the strip's ends
 	-- the HUD spec's components, off the grid: a count, the spec's own px and its radii and icons
 	D.OptionRows = 3 -- the rows a list box shows before it scrolls
+	D.ScrollBarWidth = 2 -- px of a list box's scrollbar: the spec's hairline, thin beside the rows
 	D.StepperButtonWidth = 30 -- px of a stepper's minus and plus: the spec's, a touch target inside RowActionWidth
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
@@ -367,13 +375,13 @@ Kit.DisplaySpacing = {
 	"TabHeight", "TrackPadding", "OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize",
 	"TagHeight", "SwitchWidth", "SwitchHeight", "StripHeight", "RailHeight", "TrackRadius", "OptionRows",
 	"StepperButtonWidth", "KeyCapRadius", "SwitchThumb", "ListRadius", "IconSmall", "IconMedium", "IconRegular",
-	"IconLarge", "IconStroke",
+	"IconLarge", "IconStroke", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 Kit.DisplayGrid = {
 	"ScreenMargin", "ButtonSize", "ButtonGap", "PanelPadding", "SectionGap", "RowGap", "ChipHeight", "ChipPaddingX",
 	"LabelHeight", "SliderHitHeight", "KnobSize", "CornerRadius", "GlyphWeight", "TabHeight", "TrackPadding",
-	"OptionHeight", "ScrollBarWidth", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth",
-	"SwitchHeight", "StripHeight", "RailHeight", "TrackRadius",
+	"OptionHeight", "RowActionWidth", "PillSmallHeight", "KeyCapSize", "TagHeight", "SwitchWidth", "SwitchHeight",
+	"StripHeight", "RailHeight", "TrackRadius", "TagPaddingX", "KeyPaddingX", "PillLargePaddingX", "StripPaddingX",
 }
 -- copies the spacing system into a client's Kit block `t`; returns t
 function Kit.displaySpacing(t)
