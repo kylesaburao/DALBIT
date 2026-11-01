@@ -26,6 +26,7 @@
 --   LifeParties.loss(p, why)  -- a celebrity visit's party losing members or leaving other than by its walk out: warned
 --   LifeParties.standing(at, dir, n, floor) -- standing places for n guests round a plan point (HouseRules.spread)
 --   LifeParties.lobbyPoints(p, n) -- up to n waiting spots in its floor's lift hall, claimed for it (HouseRules.waitSpots)
+--   LifeParties.lobbyRoom(floor) -> (free, total) -- the floor's lift hall's waiting spots nobody holds, and all of them
 --   LifeParties.floorOf(p)    -- the floor the party stands on now: its first guest's, else its venue's arrival floor
 --   LifeParties.offFloors(m), vipWorn() -- whether a guest's body is off every floor (FloorBand); the event looks
 --                             -- ClubLife's VIP dancers wear now (Kit.Npc.VipLookAttribute)
@@ -372,10 +373,28 @@ end
 -- room (HouseRules.waitSpots): free ones, never shared, claimed for the party (Claims) till
 -- its lift comes, so two parties never head for one spot. Each { at, face } (world points); fewer than n when the hall
 -- has too few free (warned): the guests past the last stand where they are
+local function lobbyKey(floor: string, door: number, k: number): string
+	return N.Key.Lobby .. floor .. N.Key.Sep .. door .. N.Key.Sep .. k
+end
+
+-- the floor's lift hall's waiting spots nobody holds (Claims), and all of them
+local function lobbyRoom(floor: string): (number, number)
+	local free, total = 0, 0
+	for door, d in lobbySpots[floor] do
+		for k in d.spots do
+			total += 1
+			if Claims.isFree(lobbyKey(floor, door, k)) then
+				free += 1
+			end
+		end
+	end
+	return free, total
+end
+
 local function lobbyPoints(p: Party, n: number): { { at: any, face: any } }
 	local byDoor = lobbySpots[p.leaveFloor]
 	local function key(door: number, k: number): string
-		return N.Key.Lobby .. p.leaveFloor .. N.Key.Sep .. door .. N.Key.Sep .. k
+		return lobbyKey(p.leaveFloor, door, k)
 	end
 	local from = nil
 	for _, m in p.members do
@@ -450,6 +469,7 @@ LifeParties.offFloors = offFloors
 LifeParties.prune = prune
 LifeParties.standing = standing
 LifeParties.lobbyPoints = lobbyPoints
+LifeParties.lobbyRoom = lobbyRoom
 LifeParties.floorOf = floorOf
 
 return LifeParties

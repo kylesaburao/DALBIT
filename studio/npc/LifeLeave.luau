@@ -5,8 +5,10 @@
 -- guests still on their way (HouseRules.lateGuests: warned by name, they stay where they are and are removed with the
 -- party, LifeParties.removeParty); each guest with a spot steps in while the ticket holds the doors; then whoever is
 -- aboard rides (handed to the street at the street floor, StreetGuests, else removed in the shut car) and the
--- stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). The party carries
--- leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), missed, missedAt, liftCalls, boarding.
+-- stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). Before the gather, while the
+-- hall has too few free spots for it, the party stays where it is (WaitHold, Kit.Npc.Waiting.Hold at most). The party
+-- carries holdFrom, leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), missed, missedAt, liftCalls,
+-- boarding.
 --
 --   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep); each pass
 --                                -- the party may hear its goodbye (LifeSpeech.farewellStep)
@@ -15,7 +17,7 @@
 --   LifeLeave.dropLate(p, now)   -- the gather cut at LeaveGatherLimit: the guests still walking leave the party's walk
 --   LifeLeave.callLift(p), board(p, ticket, now), ride(p, leaving, ticket), setOut(handed, ticket) -- the call, the
 --                                -- doors' end of waiting, the ride down, and the set out of the car at the street
--- Kit values: Kit.Npc (LiftWait, LiftTries, LeaveGatherLimit, StreetFloor, SpotReach, Tick).
+-- Kit values: Kit.Npc (LiftWait, LiftTries, LeaveGatherLimit, StreetFloor, SpotReach, Tick, Waiting.Hold).
 -- Mirror of studio/npc/LifeLeave.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -29,6 +31,7 @@ local LifeWalk = require(DalbitNpcs.LifeWalk) :: any
 local LifeParties = require(DalbitNpcs.LifeParties) :: any
 local LifeSeek = require(DalbitNpcs.LifeSeek) :: any
 local LifeSpeech = require(DalbitNpcs.LifeSpeech) :: any
+local WaitHold = require("./WaitHold")
 
 local Kit, Machine = D.Kit, D.Machine
 local Claims, NpcWalk, HouseRules = D.Claims, D.NpcWalk, D.HouseRules
@@ -41,7 +44,7 @@ local assignedCar, leaveDir = LifePlaces.assignedCar, LifePlaces.leaveDir
 local setOnto = LifeWalk.setOnto
 local handOver, despawn = LifeParties.handOver, LifeParties.despawn
 local setWants, verdict, results = LifeParties.setWants, LifeParties.verdict, LifeParties.results
-local lobbyPoints, floorOf = LifeParties.lobbyPoints, LifeParties.floorOf
+local lobbyPoints, lobbyRoom, floorOf = LifeParties.lobbyPoints, LifeParties.lobbyRoom, LifeParties.floorOf
 local regroupStep = LifeSeek.regroupStep
 
 -- a party (Machine's record), a guest, a server and a want: loose records many Life modules add fields to
@@ -335,9 +338,17 @@ local function leaveStep(p: Party, now: number)
 			return
 		end
 		if not p.leaveFloor then
+			-- too few free waiting spots in its floor's lift hall (another party gathering, a visit's fans): it stays
+			-- where it is, at its table, until there are, Kit.Npc.Waiting.Hold at most (WaitHold)
+			local floor = floorOf(p)
+			p.holdFrom = p.holdFrom or now
+			local free, total = lobbyRoom(floor)
+			if not WaitHold.ready(free, #p.members, total, now - p.holdFrom, C.Waiting.Hold) then
+				return
+			end
 			Claims.releaseAll(p)
 			p.group, p.area = nil, nil
-			p.leaveFloor = floorOf(p)
+			p.leaveFloor = floor
 			gather(p)
 			return
 		end

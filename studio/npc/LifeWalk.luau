@@ -4,7 +4,8 @@
 -- pocket, follows a route's scripted hops, is set onto its place only after a walk gave up, sits down and stands up
 -- (bench slides included), and carries out a Walk want. A walker is a record { name, npc (LifeBodies'), at (the venue it
 -- last walked into), want, party?, seat?, ... } that the party, staff and host modules make; this module sets walking,
--- doorVenues, at, approach, bench, seat, clubSeat and lost on it. The doors it holds are S.held.
+-- doorVenues, at, mayBeIn (a venue a walk headed into and ended short of: go holds its doors too), approach, bench,
+-- seat, clubSeat and lost on it. The doors it holds are S.held.
 --
 --   LifeWalk.holdDoors(venues)   -- hold those venues' doors open now (their HoldOpen), and wait for any that was shut to
 --                                -- swing open (its SwingTime) and settle (Kit.Npc.DoorSettle)
@@ -121,11 +122,20 @@ local function go(
 		end
 	end
 	local venues = doorVenues(r.at, to)
+	-- a walk that ended short of the venue it headed into may have left the body inside it (r.mayBeIn, walkWant): that
+	-- venue's doors are held and its narrow agent used too, so a walk out of it never meets its doors shut
+	local maybe: string? = r.mayBeIn
+	if maybe ~= nil and maybe ~= to and LifeBuilding.doorVenue[maybe] then
+		local held: { [string]: boolean } = if venues ~= nil then venues else {}
+		held[maybe] = true
+		venues = held
+	end
 	r.doorVenues, r.walking = venues, true
 	if venues then
 		holdDoors(venues)
 	end
-	npc.cfg = if C.NarrowVenues[r.at] or C.NarrowVenues[to] then S.narrowCfg else S.cfg
+	local narrow = C.NarrowVenues[r.at] or C.NarrowVenues[to] or (maybe ~= nil and C.NarrowVenues[maybe])
+	npc.cfg = if narrow then S.narrowCfg else S.cfg
 	local waypoints = nil
 	if path then
 		waypoints = { { Position = npc.root.Position - Vector3.new(0, rootHeight(npc), 0) } }
@@ -309,7 +319,7 @@ local function takeSeat(r: Walker, seat: any, force: boolean?, to: string?, opts
 		setOnto(r, at, first.Position)
 	end
 	r.approach = at
-	r.at = to
+	r.at, r.mayBeIn = to, nil
 	-- sat from where it stands: within SitReach of the approach it got to
 	if (flat(npc.root.Position) - flat(at)).Magnitude > C.SitReach then
 		return false
@@ -411,6 +421,15 @@ local function followRoute(
 	return walkRun()
 end
 
+-- a walk toward venue to that ended short (halted by a newer want, or given up and not set onto its place) may have left
+-- the body inside to while r.at still names the venue before: r.mayBeIn keeps to until a walk arrives somewhere (go
+-- holds its doors and uses its agent too)
+local function endedShort(r: Walker, to: string?)
+	if to ~= nil and to ~= r.at then
+		r.mayBeIn = to
+	end
+end
+
 local function walkWant(r: Walker, want: WantRecord): boolean
 	local ok, why = false, nil
 	local keep = if want.halt
@@ -447,16 +466,19 @@ local function walkWant(r: Walker, want: WantRecord): boolean
 				)
 			)
 		end
+		endedShort(r, want.to)
 		return false
 	end
 	if not ok and want.reset and want.points[1] then
 		ok = setOnto(r, want.points[1], want.face, why, want.what)
 	end
 	if ok then
-		r.at = want.to
+		r.at, r.mayBeIn = want.to, nil
 		if want.face then
 			face(r, want.face)
 		end
+	else
+		endedShort(r, want.to)
 	end
 	return ok
 end
