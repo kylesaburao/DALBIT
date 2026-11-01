@@ -34,6 +34,14 @@ The spec is the user's interview of 2026-10-31, recorded in `docs/prompts/22-6b1
     pot" / "Let me clear the pot". ClearOpenTable: "I'll clear the table" / "Let me tidy up here". Goodbye (host):
     "Thank you, come again" / "Thanks for coming, take care" / "Goodbye, see you soon". The host's greeting is
     unchanged and also shows as a bubble.
+  - b1's follow-up questions, the user's answers (2026-10-31):
+    1. The host's greeting stays bilingual, "어서 오세요 / Welcome to MOONLIGHT" ("Keep it bilingual").
+    2. The bubble cap is per floor (main floor, lower floor), not house-wide ("Cap per floor").
+    3. Every leaving party gets a goodbye: the host if the party passes its post, otherwise a nearby server, for
+       example on the lower floor ("Every party, nearest staff"). There are two floors, main and lower; there is no
+       upper floor.
+    4. Club staff (ECLIPSE) and posted workers such as the coat check get lines too ("Give them lines too"): b1
+       drafts the lines for the user's approval; b4 wires the club staff through b1's bubble route.
 - **Item 44:** ordering by tapping a device on the table, with no prompts; the table classes Assigned
   and Open, and every surface's class.
 
