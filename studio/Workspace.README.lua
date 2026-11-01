@@ -2940,7 +2940,7 @@ like ECLIPSE LIFE's, not building geometry.
         Kit.Lifts (the floors, slide time, open and board holds, spots);
         posts and lift doors from Plan.
   Sit on any seat (phase 5q)   SeatPrompts puts a "Sit" ProximityPrompt
-        (SitPrompt, the default look, a press) in every Seat of the
+        (SitPrompt, the house look of section 29, a press) in every Seat of the
         Building, the ground district and the Sky Garden (Kit.Seats.Roots;
         650, 78 and 16 seats by the last counts), at runtime only, so the
         snapshots are unchanged. A prompt shows only while its seat is free:
@@ -5493,9 +5493,31 @@ Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
               MOON disc's ring holds lit instead of breathing. The
               updraft draws no streaks (its gust still sounds; section 32).
 Touch sprint  On a touch screen whose last input was a touch, a RUN disc
-              left of Roblox's jump button (0.7 of its size, 0.2 of it
-              apart; Roblox's small-screen spot when there is no jump
-              button) toggles sprint as Shift does; a respawn turns it off.
+              (the house icon disc, EdgeDisc: the run icon, no word, lit
+              while on, Kit.Display.ButtonSize at the HUD scale) left of
+              Roblox's jump button (0.2 of its size apart; Roblox's
+              small-screen spot when there is no jump button) toggles sprint
+              as Shift does; a respawn turns it off. Roblox's jump button
+              stays as it is (brief 36 answer 11).
+Edge discs    EdgeDisc (ReplicatedStorage.DalbitPlayer) draws the HUD spec's
+              icon disc for any client: glass, a ring, a drawn icon; lit
+              while its panel is open (an accent colour for DANCE); on mouse
+              hover its label as a small pill left of it and a brighter
+              ring; at rest a faint second ring breathing (BreathePeriod)
+              or pulsing (PulsePeriod), still with REDUCE MOTION on. Rules in
+              EdgeDiscRules; offline test studio/player/tests/edge_disc.luau.
+House prompts HousePrompts (RunContext Client, ReplicatedStorage.DalbitPlayer)
+              sets every ProximityPrompt in the Workspace that is in Roblox's
+              default style to Style Custom on this client (at start and as
+              each is added) and draws it in the HUD spec's look when shown:
+              a glass pill on the prompt's part with a key cap (the key, or
+              the gamepad button; TAP as a word on touch), the ActionText and
+              the ObjectText under it, a fill across it while a hold runs. On
+              touch or click the pill holds the prompt. A prompt already
+              Custom when found, or with the attribute PromptOff true, is left
+              to its maker. Prompt makers change nothing. Rules in
+              HousePromptRules; offline test
+              studio/player/tests/house_prompts.luau.
 
 30. THE MOON PANEL (phase 6c1; brief 25 item 2 and Answers 1)
 -------------------------------------------------------------
