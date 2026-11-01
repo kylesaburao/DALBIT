@@ -5731,6 +5731,12 @@ Kit.ClubLife.WalkBackReach = Kit.ClubLife.DriftReach[2] + Kit.ClubLife.SpotReach
 -- rather than the walk: midway between their strides, so neither plays at over half again or under three quarters of
 -- its authored rate. Every NPC's walking pace is under it.
 Kit.ClubLife.RunSpeed = (Kit.ClubLife.WalkStride + Kit.ClubLife.RunStride) / 2
+-- an NPC body's drive writes (NpcDrive): a walk or run's rate, a WalkSpeed and a MoveTo target are written only when
+-- they change by more than these, so a walker does not send a near-equal write to every client every Tick. Rate: a
+-- track's playback rate; Speed: studs a second of WalkSpeed; Move: studs a MoveTo target moves. Refresh: seconds after
+-- which an unchanged MoveTo is issued again, well inside the Humanoid's own MoveTo timeout, so a long straight leg
+-- never stops short
+Kit.ClubLife.Drive = table.freeze({ Rate = 0.05, Speed = 0.1, Move = 0.25, Refresh = 2 })
 -- the dance disc's place on the right edge (Kit.Display.EdgeButtons, placed by EdgeSlot): EdgeName is its name there.
 -- The disc shows everywhere (brief 18 item 34). The HUD's look beyond ECLIPSE's own colours is the house UI kit's
 -- (Kit.Display: its LabelFont for every word, RingWidth for the disc's rim).
@@ -9345,6 +9351,7 @@ Kit.Npc.WalkStride = Kit.ClubLife.WalkStride
 Kit.Npc.RunStride = Kit.ClubLife.RunStride
 Kit.Npc.StrideHipHeight = Kit.ClubLife.StrideHipHeight
 Kit.Npc.RunSpeed = Kit.ClubLife.RunSpeed
+Kit.Npc.Drive = Kit.ClubLife.Drive
 Kit.Npc.Tick = Kit.ClubLife.Tick
 Kit.Npc.WaypointReach = Kit.ClubLife.WaypointReach
 Kit.Npc.WaypointSpacing = Kit.ClubLife.WaypointSpacing
@@ -9738,9 +9745,13 @@ Kit.Seats = {
 	-- seconds between SeatPrompts' looks at the roots for a swap, and the least between one player's presses (a press
 	-- sooner is ignored)
 	Tick = 0.5,
-	-- unread by the runtime: SeatPrompts' BODY_FOLDERS, with the house's from NpcNames.Inst.DalbitHouse
+	-- the Workspace folders of every NPC body: SeatPrompts' BODY_FOLDERS mirrors it (the house's from
+	-- NpcNames.Inst.DalbitHouse); the walkers' casts read it as Kit.Npc.BodyFolders and Kit.ClubLife.BodyFolders
 	BodyFolders = { "DalbitHouse", Kit.ClubLife.CrowdFolder, Kit.Streets.Folder },
 }
+-- every NPC body's folder, which the walkers' raycasts see past up front (NpcCast.castFixed, CastFilter)
+Kit.Npc.BodyFolders = Kit.Seats.BodyFolders
+Kit.ClubLife.BodyFolders = Kit.Seats.BodyFolders
 -- studs from a lift call panel's prompt (the panels tagged Kit.Lifts.CallTag) within which a seat's prompt point gets no
 -- sit prompt (SeatPrompt.nearCall): the call prompt's own reach, so a seat a player can stand at while in reach of the
 -- call is never offered and the lift call wins its key (E); a seat further off keeps its prompt, the nearer prompt

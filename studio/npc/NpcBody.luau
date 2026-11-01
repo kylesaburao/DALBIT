@@ -29,10 +29,11 @@
 -- FaceResponsiveness (the facing AlignOrientation), Default (Walk, Run, Idle and Sit animation ids), Anim (name -> id),
 -- Fade (seconds a track fades), MovingSpeed (above it the walk plays), WalkStride and RunStride (the speeds the
 -- walk's and run's strides match at rate 1 on a rig of StrideHipHeight), StrideHipHeight (a rig's height scale is its
--- HipHeight over it), RunSpeed (above it, times the height scale, the run plays).
+-- HipHeight over it), RunSpeed (above it, times the height scale, the run plays), Drive (NpcDrive's tolerances).
 --
 -- Walking: the walk or run plays by the root's actual flat speed, at the rate its stride matches that speed on this
--- rig (speed / (stride * height scale)), set on every animate call, so the feet keep pace whatever moves the body. A
+-- rig (speed / (stride * height scale)), set on an animate call when it differs from the track's speed by more than
+-- Drive.Rate (NpcDrive.rate), so the feet keep pace whatever moves the body. A
 -- walk loop setWalk swaps in is authored at the default walk's stride (WalkStride), so the same rate fits it.
 --
 -- The record: name, model, humanoid, root, animator, baseTracks, align (an AlignOrientation on the root, off until
@@ -40,6 +41,8 @@
 -- setWalkSpeed walkSpeed (NpcWalk.walkTo walks at it and puts it back after a walk); the animator adds base, action
 -- and acting.
 -- Mirror of studio/npc/NpcBody.luau in the project folder.
+local NpcDrive = require("./NpcDrive")
+
 local NpcBody = {}
 
 -- the values a body runs by (the header's cfg); a caller's cfg may carry more
@@ -56,6 +59,7 @@ export type Cfg = {
 	RunStride: number,
 	StrideHipHeight: number,
 	RunSpeed: number,
+	Drive: NpcDrive.Drive,
 	[string]: any,
 }
 
@@ -235,7 +239,7 @@ function NpcBody.animate(npc: Npc)
 		NpcBody.setBase(npc, name)
 		local t = npc.baseTracks[name]
 		if t ~= nil then
-			t:AdjustSpeed(rate)
+			NpcDrive.rate(t, rate, cfg.Drive)
 		end
 	end
 end
