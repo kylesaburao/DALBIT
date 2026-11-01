@@ -5,8 +5,8 @@
 --   the head: the title row (the check glyph at its left, hidden until a gift is sent; the title; the title's row action
 --     at its right, SEND or the grey CANCEL, one shown at a time (MenuSend.title); where the player sits right-aligned,
 --     left of it; MenuParts draws the actions and the glyph), RowGap, then the category tab track's box (the panel
---     draws the track in chipScroll: ChipColumns a row, or on a short screen one row that scrolls across,
---     MenuLayout.fit), its scroller reaching RingWidth past the box all round, padded by as much, so it never clips the
+--     draws the track in chipScroll: ChipColumns a row, or one row that scrolls across on a short screen and whenever
+--     the grid would pass its gridRows, MenuLayout.fit), its scroller reaching RingWidth past the box all round, padded by as much, so it never clips the
 --     tabs' rings;
 --   the item list (a MenuChrome scroller; MenuRows fills it);
 --   the ORDER bar (OrderBar, drawn through OrderBarDraw): the counters with their rails, then ORDER across the bar and

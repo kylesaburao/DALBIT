@@ -9,9 +9,10 @@
 --                                    Kit.Display's RailFillTransparency over Led with a Hairline border in
 --                                    RailBorderTransparency, and a lit Led fill (TextPrimaryTransparency) from its
 --                                    left (rail.set(fraction))
---   rows.row(parent, height) -> Row  an open order's line, `height` tall across `parent`: HudLines.highlight's row (its
---                                    padding and side margin built in, so its text keeps the panel's text edge), clear
---                                    until row.lit(true) gives it the 8% fill (HudLines.lit)
+--   rows.row(parent, height) -> Row  an open order's line, `height` tall across `parent`'s content: HudLines.highlight's
+--                                    row (its ChipPaddingX padding built in) with its side margin taken off, so the
+--                                    whole row and its state word stay inside a clipping scroller (MenuLayout's
+--                                    orderRow); clear until row.lit(true) gives it the 8% fill (HudLines.lit)
 --   OrderBarDraw.bar(deps) -> Bar    deps: chrome (MenuChrome), V (Kit.Food.Menu), look (a Kit.Display value by name)
 --   OrderBarDraw.rows(chrome) -> Rows
 -- ModuleScript at ReplicatedStorage.DalbitFood.OrderBarDraw. Mirror of
@@ -100,7 +101,8 @@ function OrderBarDraw.rows(_chrome: MenuChrome.Chrome): Rows
 	local function row(parent: Instance, height: number): Row
 		local frame = HudLines.highlight(parent)
 		frame.AutomaticSize = Enum.AutomaticSize.None
-		frame.Size = UDim2.new(frame.Size.X, UDim.new(0, height))
+		frame.Position = UDim2.new()
+		frame.Size = UDim2.new(1, 0, 0, height)
 		HudLines.lit(frame, false)
 		local function lit(on: boolean)
 			HudLines.lit(frame, on)

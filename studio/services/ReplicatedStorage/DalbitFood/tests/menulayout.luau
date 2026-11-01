@@ -302,7 +302,7 @@ test("the fit shrinks YOUR ORDERS before it folds the rails, and stops at its ai
 	eq(big.folded, false, "and the rails")
 	eq(big.rows, V.ListRows, "and ListRows rows")
 	-- a screen with just room for a card row at one line fewer: the orders give that line, the rails stay
-	local _, headH = L.head(MOST_TABS)
+	local _, headH = L.head(MOST_TABS, L.scrolls(MOST_TABS))
 	local oneFewer = L.fixed(headH, V.OrdersLines - 1, false)
 	local cardRows = math.ceil((L.cardH + gap) / (V.RowHeight + gap))
 	local f = MenuLayout.fit(L, V, MOST_TABS, oneFewer + L.list(cardRows))
@@ -322,7 +322,9 @@ test("the fit shrinks YOUR ORDERS before it folds the rails, and stops at its ai
 	eq(L.orders(0), V.LabelHeight, "the heading alone")
 	eq(L.window(0), 0, "no window")
 	f = MenuLayout.fit(L, V, MOST_TABS, heading + L.list(cardRows), true)
-	eq(f.lines, 1, "opened by a tap: one line")
+	-- opened by a tap: never folded to its heading; with no card row in reach the fit stops at MinListRows rows
+	truthy(f.lines >= 1, "opened by a tap: at least one line")
+	truthy(f.listH < L.cardH and f.rows >= V.MinListRows, "opened: MinListRows rows, no card row in reach")
 	truthy(L.bar(true) < L.bar(false), "folding saves the rails' room")
 end)
 
@@ -331,6 +333,31 @@ test("844 x 390: the tabs' one scrolling row is the grid's cells, RowGap apart; 
 	eq(L.chipsW(MOST_TABS), MOST_TABS * L.cellW + (MOST_TABS - 1) * gap, "the row's width: the grid's cells RowGap apart")
 	truthy(L.chipsW(MOST_TABS) > L.innerW, "it runs past the panel: it scrolls")
 	eq(MenuLayout.fit(L, V, V.ChipColumns, PHONE.view).scroll, false, "one row of tabs keeps the grid")
+end)
+
+-- the user's look round (brief 36): the track never wraps past the rows of the categories every player has (the gated
+-- AFTER DARK adds no row); a track with more tabs than that grid holds stands in one scrolling row on every screen
+test("the tab track: never more rows than the ungated categories' grid; more tabs scroll in one row", function()
+	local ungated = 0
+	for _, name in MenuData.categories(V) do
+		if MenuData.tabs[name] == nil then
+			ungated += 1
+		end
+	end
+	eq(L.gridRows, math.ceil(ungated / V.ChipColumns), "the grid's rows: the ungated categories' at ChipColumns")
+	truthy(MOST_TABS > ungated, "a gated tab adds to the most tabs a track shows")
+	eq(L.scrolls(ungated), false, "the ungated categories keep the grid")
+	eq(L.scrolls(MOST_TABS), true, "the most tabs scroll")
+	eq(MenuLayout.fit(L, V, ungated, math.huge).scroll, false, "a tall screen: the ungated tabs in their grid")
+	eq(MenuLayout.fit(L, V, MOST_TABS, math.huge).scroll, true, "a tall screen: the most tabs in one scrolling row")
+	for _, screen in SCREENS do
+		for tabs = 1, MOST_TABS do
+			local a = at(screen, tabs)
+			local rows = L.head(tabs, a.scroll)
+			truthy(rows <= L.gridRows, string.format("%s, %d tabs: %d rows, over the grid's %d", screen.name, tabs,
+				rows, L.gridRows))
+		end
+	end
 end)
 
 -- the sections down the panel (GUI units): each SectionGap from the next, PanelPadding from the panel's edges
@@ -408,7 +435,8 @@ if D.RowActionWidth ~= nil and D.IconRegular ~= nil then
 		local name = string.sub(string.rep(seed, math.ceil(V.WhereNameMax / #seed)), 1, V.WhereNameMax)
 		local where = if PLACE then MenuLayout.where(PLACE, name, tonumber(widest(2, "Label"))) :: string else name
 		for _, case in titles(longest) do
-			local b = MenuSend.titleBox(L.innerW, actionW, gap, D.Unit, case.t, measure(where, "Label"), checkW)
+			local b =
+				MenuSend.titleBox(L.innerW, actionW, gap, V.SectionGap, D.Unit, case.t, measure(where, "Label"), checkW)
 			for _, text in case.words do
 				truthy(measure(text, "Label") <= b.titleW + EPS, string.format("%s (%.1f) in the title (%.1f)", text,
 					measure(text, "Label"), b.titleW))
@@ -423,7 +451,7 @@ if D.RowActionWidth ~= nil and D.IconRegular ~= nil then
 			end
 			if case.t.actionShown then
 				local right = math.max(b.titleX + b.titleW, b.whereX + b.whereW)
-				apart(0, right, L.innerW - actionW, L.innerW, gap, case.words[1] .. ": the words and the action")
+				apart(0, right, L.innerW - actionW, L.innerW, V.SectionGap, case.words[1] .. ": the words and the action")
 			end
 		end
 	end)
@@ -453,8 +481,13 @@ test("the MENU cards: every name one row, shrunk to fit down to NameMinTextSize;
 	local shrunk, over = {}, {}
 	for _, item in MenuData.items do
 		-- the tag stands on the picture's corner (answer 25), RowGap in from its edges: the name has the card's width
-		local n = MenuCardText.name(measure(item.name, "Chip"), 0, cardInnerW, gap, D.ChipTextSize, V.NameMinTextSize)
+		local tagged = item.tag ~= nil
+		local n = MenuCardText.name(measure(item.name, "Chip"), 0, cardInnerW, gap, D.ChipTextSize, V.NameMinTextSize,
+			tagged)
 		truthy(n.px <= D.ChipTextSize and n.px >= V.NameMinTextSize, item.name .. ": its size between floor and Chip")
+		if tagged then
+			eq(n.px, V.NameMinTextSize, item.name .. ": a name beside its tag at NameMinTextSize")
+		end
 		if item.tag ~= nil then
 			truthy(L.tagW(item.tag) + 2 * gap <= cardInnerW + EPS, item.name .. ": its tag inside the picture")
 			truthy(D.TagHeight + 2 * gap <= Kit.Food.Menu.Card.PictureHeight, item.name .. ": its tag inside the picture")
@@ -488,6 +521,10 @@ test("a name shrinks just enough, never below its floor; its tag a gap after it"
 	eq(n.px, 12, "never below the floor")
 	eq(n.fits, false, "and still too wide")
 	eq(n.width, 160, "cut to the room")
+	n = MenuCardText.name(100, 0, 200, 8, 14, 12, true)
+	eq(n.px, 12, "a tagged card's name at the floor, though it fits at the Chip size")
+	eq(n.width, 100 * 12 / 14, "its width at the floor")
+	truthy(n.fits, "and it fits")
 	local b = MenuCardText.block(V)
 	eq(b.nameRows + b.englishRows, 2, "one row each")
 end)
@@ -586,6 +623,17 @@ test("YOUR ORDERS: the heading, the words and the state one row each, the state 
 		measure(line, "Chip"), wordsW))
 	apart(0, wordsW, L.rowW - L.stateW, L.rowW, gap, "the words and the state")
 	eq(L.orders(V.OrdersLines), V.LabelHeight + gap + V.OrdersHeight, "the heading over OrdersLines whole rows")
+	-- the row (HudLines.highlight's, ChipPaddingX inside each side) as wide as the scroller's content (rowW: innerW less
+	-- the scroll bar's RowGap lane), so its state never passes the scroller's edge (the Play check found a row 2
+	-- ChipPaddingX wider than the content, the state cut at its right)
+	local R = L.orderRow
+	eq(R.width, L.rowW, "the row: the scroller's content width")
+	eq(R.inset, chipPad, "its text ChipPaddingX inside each side")
+	within(R.stateX, R.stateX + L.stateW, 0, R.width, chipPad, "the state inside the row, ChipPaddingX from its edge")
+	apart(R.wordsX, R.wordsX + R.wordsW, R.stateX, R.stateX + L.stateW, gap, "the row's words and its state")
+	truthy(measure(line, "Chip") <= R.wordsW + EPS, string.format("%s (%.1f) in the row's words %.1f", line,
+		measure(line, "Chip"), R.wordsW))
+	truthy(measure(V.CheckThanks, "Label") <= R.wordsW, "THANK YOU in the row's words")
 	eq(L.window(1), V.OrderRowHeight, "one scrolling line")
 end)
 
