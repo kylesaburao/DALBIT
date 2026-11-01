@@ -3281,6 +3281,21 @@ like ECLIPSE LIFE's, not building geometry.
         booker from every hold at the room's tables (a hold nobody is
         left in ends) and ends their place there (Setting.unassign).
         No lock: anyone may sit.
+        The booking trail (brief 38; HostTrail, TrailRules, TrailClient,
+        Kit.Party.Trail): the booker and the members of a hold at the
+        room's tables each see their own trail of small brass chevrons on
+        the floor, about 2 studs apart, from their feet to the room,
+        flowing toward it in a slow wave (still under REDUCE MOTION) and
+        hidden in photo mode; nobody else sees it. The server computes
+        each member's path (PathfindingService, to the approach of the
+        room's seat nearest them; Workspace streams, so a client's navmesh
+        may lack the way) and sends it to that player alone on the remote
+        ReplicatedStorage.DalbitFood.Remotes.PartyTrail; their client
+        draws it in a Workspace folder of its own (DalbitTrail). It is
+        redrawn from the feet as they walk on or stray, hides off the two
+        dining floors (or with no path) and comes back on return, and
+        ends when they sit in the room, on RELEASE, on their CHECK or when
+        they leave.
         ReplicatedStorage.DalbitFood.Rooms carries each room's booker
         (name, and <id>By their UserId). The command bar's bridge:
         ServerStorage.DalbitHost.HostCall (Invoke(name, ...), HostDesk.

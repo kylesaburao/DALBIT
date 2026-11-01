@@ -13292,6 +13292,64 @@ do
 		screens = "WestRoom" .. w .. "_Screens", out = { 1, 0 } })
 	P.RoomFloor = { Plan.Z_LOWER, Plan.Z_MAIN } -- plan z: a room's grill stands at or over the lower floor, under the main
 end
+-- The booking trail (brief 38, the user's answers 1-3): brass chevrons on the floor from each booking party member's
+-- feet to their booked room, flowing toward it in a slow wave (held still under REDUCE MOTION), redrawn as they walk or
+-- stray, ended when they sit in the room, on RELEASE, CHECK or leaving, hidden off the floors it runs over and in photo
+-- mode. The server computes each member's path (HostTrail) and sends it to that player alone; their client draws it
+-- (TrailClient); the rules are TrailRules'. Runtime values only: no Build constructor reads them.
+Kit.Party.Trail = {
+	-- the remote, beside Kit.Party.Remote: server to client only, (Verbs.Path, { Vector3 }) the path's waypoints from
+	-- the feet, (Verbs.Hide) off the floors or with no path, (Verbs.End) the trail is over
+	Remote = "PartyTrail",
+	Verbs = { Path = "path", Hide = "hide", End = "end" },
+	-- the client's own Folder in Workspace holding its chevrons' parts, and each chevron's two strokes' name
+	Folder = "DalbitTrail",
+	BarName = "TrailBar",
+	-- the chevrons: about 2 studs apart (the user), the first a step ahead of the feet; a longer path draws its first
+	-- MaxChevrons (a warning says so), so the parts stay few
+	Spacing = 2,
+	First = 2,
+	MaxChevrons = 200,
+	-- studs: across a chevron's open end, and from its open end to its point, which leads toward the room
+	ChevronWidth = 1.2,
+	ChevronDepth = 0.6,
+	-- studs: a stroke's width and thickness, thin brass lines on the floor; Lift, how far over the floor the strokes'
+	-- undersides float, clear of it and never z-fighting
+	Stroke = 0.15,
+	Thickness = 0.05,
+	Lift = 0.06,
+	-- studs over a chevron's path point its client looks down from for the floor, and how far down (a stair's step
+	-- under the straight line between two waypoints)
+	ProbeUp = 2,
+	ProbeDown = 4,
+	-- the look: the house brass (Kit.Display's brass label frame) in Neon (an Enum.Material name) so it glows softly;
+	-- the wave between the two transparencies, steady at StillTransparency under REDUCE MOTION
+	Color = Kit.Display.LabelFrame,
+	Material = "Neon",
+	RestTransparency = 0.7,
+	PeakTransparency = 0.25,
+	StillTransparency = 0.45,
+	-- studs between the wave's crests, and studs a second they move toward the room: a slow wave, under a walk's speed
+	Wavelength = 10,
+	FlowSpeed = 4,
+	-- the redraw: from the feet, at most once per RedrawInterval seconds, when they are RedrawDistance from where the
+	-- trail last started or StrayDistance off it (flat)
+	RedrawDistance = 6,
+	RedrawInterval = 1,
+	StrayDistance = 4,
+	-- path computations tried per redraw (the room's seats' approaches, nearest seat first), and seconds between one
+	-- player's warnings that no path reached their room
+	GoalTries = 6,
+	WarnGap = 30,
+	-- the floors it shows on: the room's floor to the host desk's (plan z), with a body's height of slack (a player on
+	-- a table, a jump); off them it hides and comes back on return
+	Floors = { Plan.Z_LOWER, Plan.Z_MAIN },
+	FloorSlack = Plan.AVATAR_H,
+	-- the LocalPlayer's attributes: the viewer's reduce motion (Kit.House, set with Kit.Settings), and photo mode, while
+	-- which the trail is hidden
+	ReduceMotion = Kit.House.ReduceMotion,
+	PhotoMode = Kit.PhotoMode.Attribute,
+}
 
 -- The updraft (brief 30, README section 32; DECISIONS b30): the wind that carries a player back from every fall edge,
 -- the one jump-prevention measure in the building. ServerScriptService.DalbitPlayer.Updraft derives the edges from
