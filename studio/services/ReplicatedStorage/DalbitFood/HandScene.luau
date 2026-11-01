@@ -5,9 +5,19 @@
 -- pure helpers take, in the table's frame (the surface's axes, y up from its top: HandAim's).
 --   The frame, read again on every refresh: the Spots/<key> folder's own Pivot where it has one; otherwise the first
 -- spot's turn, at the spots' centre and lowest top; otherwise (a table with no spots and no extent: a tablet place's
--- seat, or a grill table not laid yet) your seat's turn at its top. The area: HandAim.area over the folder's own Size,
--- the spots and Kit.Food.Hand's EdgeMargin and ArmReach (the arm's reach round the seat where there is nothing else).
--- So the hand works at every table you sit at, spots or none: the items lying there are its pickables either way.
+-- seat, or a grill table not laid yet) your seat's turn over the seat, at the height of the top found in front of it
+-- (below), else at the seat's top. The area: HandAim.area over the folder's own Size, the spots and Kit.Food.Hand's
+-- EdgeMargin and ArmReach (the arm's reach round the seat where there is nothing else). So the hand works at every table
+-- you sit at, spots or none: the items lying there are its pickables either way.
+--   The top (scene.top, HandAim.Top: what a tool's click counts as the table and the top's glow covers): the area itself
+-- at a table with an extent or spots; at a tablet place the top found once per seat in front of it, else none (every
+-- tool click there eats, with a warning once per table). The found top, as SeatServe finds a top to lay on
+-- (Kit.Food.Table.SeatTop): casts straight down from Over above the floor under the seat, Step apart round it within
+-- Reach, nearest first, past the characters, the house NPCs, Workspace.DalbitFood, the bars' folder, every Seat, any
+-- other seat's furniture and the seat's own seat and back; the first hit at least Min over the floor is the top, widened
+-- to the widest part beside it in its Model whose top lies within Tol of it (a layered top's rim). Its extent in the
+-- frame, EdgeMargin wider, cut to the area (HandAim.clip), and a round top's circle; scene.topPart is that part, for the
+-- glow (HandTools).
 --   The key the hand is on: the table whose spot names your seat (Spots.ATTR.Seat), else the table nearest your root.
 --   On foot (key nil: HandOn with no HandKey; the user, 2026-11-01) the scene has no table: its frame is the world's
 -- (HandStand's), its spots every table's you may use (HandRules.mayUse: Open, or your place's) whose Pivot lies within
@@ -28,17 +38,22 @@
 -- key, so its Pick names it.
 --   scene:toLocal(position) -> x, y, z       a world point in the table's frame
 --   scene:toWorld(x, y, z) -> Vector3
---   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor
+--   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor,
+--                                            or a near grill piece's meat model through its slab (HandRules.pickableOf)
 --   scene:landingWorld(spot, at) -> Vector3  a landing in the world: on the table top, or (on foot) at the spot's height;
 --                                            on a Plate or a Scrap spot raised over its Pivot by Spots.raise, as the
 --                                            server lays it (the ghost stands where the item will)
 --   scene fields: key (nil on foot), spotKey [listed id] = table key and spotId [listed id] = its own spot id (on
---   foot), frame, rect, spots { Spots.Spot }, spotConfig [spotId] = Configuration, standing, pickables,
---   modelOf [Pickable] = the Model or slab it was read from, entryOf [Pickable] = its entry (nil for a grill piece),
---   pickableAt [Instance] = the Pickable read from that Model or slab (modelOf's inverse)
+--   foot), frame, rect, top (HandAim.Top?), topPart (the found top's part, nil but at a tablet place), spots
+--   { Spots.Spot }, spotConfig [spotId] = Configuration, standing, pickables, modelOf [Pickable] = the Model or slab it
+--   was read from (a grill piece's slab: its cuts read it), shownOf [Pickable] = what the player sees of it (a near grill
+--   piece's meat model, which hides its slab; else modelOf's), entryOf [Pickable] = its entry (nil for a grill piece),
+--   pickableAt [Instance] = the Pickable read from that Model or slab, or a near grill piece's meat model
 -- t is Kit.Food.Hand. ModuleScript at ReplicatedStorage.DalbitFood.HandScene. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandScene.luau.
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Hand = require("./Hand")
@@ -55,7 +70,7 @@ local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
 type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
 local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.Kit)) :: Kit
 
-local E, D = Kit.Food.Eat, Kit.Food.Detail
+local E, D, ST = Kit.Food.Eat, Kit.Food.Detail, Kit.Food.Table.SeatTop
 local SA = Spots.ATTR
 local live = TableDetail.live
 -- how far over a Plate's or a Scrap's Pivot a point landing stands (Spots.raise), the server's lay's
@@ -66,19 +81,27 @@ HandScene.__index = HandScene
 
 export type Tuning = { SpotsFolder: string, EdgeMargin: number, ArmReach: number }
 
+-- the top found in front of a tablet place's seat: its part and the height its casts met
+type Found = { part: BasePart, y: number }
+
 type Fields = {
 	key: string?,
 	spotKey: { [string]: string },
 	spotId: { [string]: string },
 	frame: CFrame,
 	rect: HandAim.Rect,
+	top: HandAim.Top?,
+	topPart: BasePart?,
+	found: Found?,
 	spots: { Spots.Spot },
 	spotConfig: { [string]: Configuration },
 	standing: { Spots.Standing },
 	pickables: { HandTarget.Pickable },
 	modelOf: { [HandTarget.Pickable]: Instance },
+	shownOf: { [HandTarget.Pickable]: Instance },
 	pickableAt: { [Instance]: HandTarget.Pickable },
 	entryOf: { [HandTarget.Pickable]: Instance },
+	chain: { Instance },
 	margin: number,
 	reach: number,
 	spotsFolder: string,
@@ -86,6 +109,7 @@ type Fields = {
 export type Scene = typeof(setmetatable({} :: Fields, HandScene))
 
 local CONFIGURATION, OBJECT_VALUE, MODEL, BASE_PART = "Configuration", "ObjectValue", "Model", "BasePart"
+local SEAT, PART = "Seat", "Part"
 
 local function root(): Instance?
 	return workspace:FindFirstChild(E.WorkspaceFolder)
@@ -159,9 +183,201 @@ local function yawFrame(at: Vector3, turn: CFrame): CFrame
 	return CFrame.fromMatrix(at, across.Unit, Vector3.yAxis)
 end
 
+-- ---------------------------------------------------------------- the top in front of a tablet place's seat
+
+-- the top of a part's world bounding box
+local function boxTop(part: BasePart): number
+	local c, sz = part.CFrame, part.Size
+	return c.Position.Y
+		+ (math.abs(c.RightVector.Y) * sz.X + math.abs(c.UpVector.Y) * sz.Y + math.abs(c.LookVector.Y) * sz.Z) / 2
+end
+
+-- the offsets round a seat its casts try, Step apart within Reach, nearest first
+local LATTICE: { Vector2 } = (function()
+	local out: { Vector2 } = {}
+	local n = math.floor(ST.Reach / ST.Step)
+	for i = -n, n do
+		for j = -n, n do
+			local o = Vector2.new(i * ST.Step, j * ST.Step)
+			if o.Magnitude <= ST.Reach then
+				table.insert(out, o)
+			end
+		end
+	end
+	table.sort(out, function(a: Vector2, b: Vector2): boolean
+		return a.Magnitude < b.Magnitude
+	end)
+	return table.freeze(out)
+end)()
+
+-- what every top cast skips: Workspace.DalbitFood, the bars' folder, the characters and the house NPCs
+local function castSkips(): { Instance }
+	local skip: { Instance } = {}
+	for _, name in { E.WorkspaceFolder, Kit.Bars.Folder } do
+		local f = workspace:FindFirstChild(name)
+		if f ~= nil then
+			table.insert(skip, f)
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		local c = p.Character
+		if c ~= nil then
+			table.insert(skip, c)
+		end
+	end
+	for _, npc in CollectionService:GetTagged(Kit.Npc.Tag) do
+		table.insert(skip, npc)
+	end
+	return skip
+end
+
+-- the Model a part belongs to, nearest first
+local function modelAbove(inst: Instance): Model?
+	local m = inst:FindFirstAncestorWhichIsA(MODEL)
+	return if m ~= nil then m :: Model else nil
+end
+
+-- the parts a top cast passes for seat: every Seat, any other seat's furniture (a Model some Seat has as its nearest),
+-- the seat's own furniture whole when it holds no other seat (a lounger, a stool: added to skip), else its parts no
+-- higher than the seat's top or not in front of its front edge (its seat and back: the table a booth holds is a top)
+local function passer(seat: BasePart, skip: { Instance }): (BasePart) -> boolean
+	local seats: { [Model]: number } = {}
+	local function seatsOf(m: Model): number
+		local n = seats[m]
+		if n == nil then
+			n = 0
+			for _, d in m:GetDescendants() do
+				if d:IsA(SEAT) and modelAbove(d) == m then
+					n += 1
+				end
+			end
+			seats[m] = n
+		end
+		return n
+	end
+	local seatTop, own = boxTop(seat), modelAbove(seat)
+	if own == nil or seatsOf(own) == 1 then
+		table.insert(skip, if own ~= nil then own else seat)
+	end
+	return function(part: BasePart): boolean
+		if part:IsA(SEAT) then
+			return true
+		end
+		local m = modelAbove(part)
+		if m == nil or seatsOf(m) == 0 then
+			return false
+		elseif not seat:IsDescendantOf(m) then
+			return true -- another seat's furniture
+		end
+		return boxTop(part) <= seatTop + ST.Tol or -seat.CFrame:PointToObjectSpace(part.Position).Z <= seat.Size.Z / 2
+	end
+end
+
+-- a cast straight down `length` from `from`, past every part `passes` says is no hit (skipped for the rest of the find)
+local function castDown(
+	params: RaycastParams,
+	skip: { Instance },
+	from: Vector3,
+	length: number,
+	passes: (BasePart) -> boolean
+): RaycastResult?
+	while true do
+		local hit = workspace:Raycast(from, Vector3.new(0, -length, 0), params)
+		if hit == nil or not passes(hit.Instance) then
+			return hit
+		end
+		table.insert(skip, hit.Instance)
+		params.FilterDescendantsInstances = skip
+	end
+end
+
+-- a part's footprint (x, z) in the world
+local function footprint(part: BasePart): Vector2
+	local c, sz = part.CFrame, part.Size
+	local function across(axis: Vector3): number
+		return math.abs(c.RightVector:Dot(axis)) * sz.X
+			+ math.abs(c.UpVector:Dot(axis)) * sz.Y
+			+ math.abs(c.LookVector:Dot(axis)) * sz.Z
+	end
+	return Vector2.new(across(Vector3.xAxis), across(Vector3.zAxis))
+end
+
+-- the widest part beside hit in its parent whose top lies within Tol of y and whose centre lies on hit's footprint (a
+-- layered top's rim round its field)
+local function widest(hit: BasePart, y: number, passes: (BasePart) -> boolean): BasePart
+	local parent = hit.Parent
+	if parent == nil then
+		return hit
+	end
+	local own = footprint(hit)
+	local best, area, half = hit, own.X * own.Y, own / 2
+	for _, c in parent:GetChildren() do
+		if c:IsA(BASE_PART) and c ~= hit then
+			local part = c :: BasePart
+			local d, f = part.Position - hit.Position, footprint(part)
+			local onHit = math.abs(d.X) <= half.X and math.abs(d.Z) <= half.Y
+			if onHit and math.abs(boxTop(part) - y) <= ST.Tol and f.X * f.Y > area and not passes(part) then
+				best, area = part, f.X * f.Y
+			end
+		end
+	end
+	return best
+end
+
+-- the nearest top round a tablet place's seat (the header's), or nil
+local function findTop(seat: Instance?): Found?
+	if seat == nil or not seat:IsA(BASE_PART) then
+		return nil
+	end
+	local s = seat :: BasePart
+	local skip = castSkips()
+	local passes = passer(s, skip)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.RespectCanCollide = true
+	params.FilterDescendantsInstances = skip
+	local under = castDown(params, skip, s.Position, ST.Reach, passes)
+	local floor = if under ~= nil then under.Position.Y else s.Position.Y - s.Size.Y / 2
+	local turn = yawFrame(s.Position, s.CFrame)
+	for _, o in LATTICE do
+		local at = turn:PointToWorldSpace(Vector3.new(o.X, 0, o.Y))
+		local hit = castDown(params, skip, Vector3.new(at.X, floor + ST.Over, at.Z), ST.Over, passes)
+		if hit ~= nil and hit.Position.Y >= floor + ST.Min and hit.Instance:IsA(BASE_PART) then
+			return { part = widest(hit.Instance :: BasePart, hit.Position.Y, passes), y = hit.Position.Y }
+		end
+	end
+	return nil
+end
+
+-- the found top in the frame: its extent EdgeMargin wider, cut to the area, and a round top's circle (a Cylinder part
+-- standing on its axis); nil when it lies wholly beyond the area
+local function foundTop(frame: CFrame, part: BasePart, margin: number, area: HandAim.Rect): HandAim.Top?
+	local c, sz = part.CFrame, part.Size
+	local function across(axis: Vector3): number
+		return (
+			math.abs(c.RightVector:Dot(axis)) * sz.X
+			+ math.abs(c.UpVector:Dot(axis)) * sz.Y
+			+ math.abs(c.LookVector:Dot(axis)) * sz.Z
+		) / 2
+	end
+	local at = frame:PointToObjectSpace(c.Position)
+	local own = { cx = at.X, cz = at.Z, hx = across(frame.XVector) + margin, hz = across(frame.ZVector) + margin }
+	local rect = HandAim.clip(own, area)
+	if rect == nil then
+		return nil
+	end
+	local axisY = math.abs(c.RightVector.Y)
+	local standing = axisY >= math.abs(c.UpVector.Y) and axisY >= math.abs(c.LookVector.Y)
+	local round = part:IsA(PART) and (part :: Part).Shape == Enum.PartType.Cylinder and standing
+	return {
+		rect = rect,
+		round = if round then { cx = at.X, cz = at.Z, r = math.min(sz.Y, sz.Z) / 2 + margin } else nil,
+	}
+end
+
 -- the frame from the folder's own Pivot, else the first spot's turn at the spots' centre and lowest, else the seat's
--- turn at its top; nil with none of them
-local function frameOf(spotsFolder: Instance?, configs: { Configuration }, seat: Instance?): CFrame?
+-- turn over it at the found top's height, else at its top; nil with none of them
+local function frameOf(spotsFolder: Instance?, configs: { Configuration }, seat: Instance?, found: Found?): CFrame?
 	local own = if spotsFolder ~= nil then spotsFolder:GetAttribute(SA.Pivot) else nil
 	if typeof(own) == "CFrame" then
 		return own
@@ -178,7 +394,8 @@ local function frameOf(spotsFolder: Instance?, configs: { Configuration }, seat:
 	end
 	if seat ~= nil and seat:IsA(BASE_PART) then
 		local part = seat :: BasePart
-		return yawFrame(part.Position + Vector3.yAxis * (part.Size.Y / 2), part.CFrame)
+		local y = if found ~= nil then found.y else part.Position.Y + part.Size.Y / 2
+		return yawFrame(Vector3.new(part.Position.X, y, part.Position.Z), part.CFrame)
 	end
 	return nil
 end
@@ -212,22 +429,28 @@ local function ownSize(spotsFolder: Instance?): HandAim.Size2?
 end
 
 local warnedEmpty: { [string]: boolean } = {}
+local warnedTop: { [string]: boolean } = {}
 
 -- the scene's record on a frame, read once
-local function build(key: string?, frame: CFrame, seat: Instance?, t: Tuning): Scene
+local function build(key: string?, frame: CFrame, seat: Instance?, found: Found?, t: Tuning): Scene
 	local self: Fields = {
 		key = key,
 		spotKey = {},
 		spotId = {},
 		frame = frame,
 		rect = { cx = 0, cz = 0, hx = 0, hz = 0 },
+		top = nil,
+		topPart = nil,
+		found = found,
 		spots = {},
 		spotConfig = {},
 		standing = {},
 		pickables = {},
 		modelOf = {},
+		shownOf = {},
 		pickableAt = {},
 		entryOf = {},
+		chain = {},
 		margin = t.EdgeMargin,
 		reach = t.ArmReach,
 		spotsFolder = t.SpotsFolder,
@@ -239,10 +462,16 @@ end
 
 function HandScene.new(key: string?, seat: Instance?, t: Tuning): Scene?
 	if key == nil then
-		return build(nil, CFrame.identity, seat, t) -- on foot: the world's frame
+		return build(nil, CFrame.identity, seat, nil, t) -- on foot: the world's frame
 	end
 	local spotsFolder = tableFolder(t.SpotsFolder, key)
-	local frame = frameOf(spotsFolder, spotConfigs(spotsFolder), seat)
+	-- a tablet place (no extent, no spots): the top in front of your seat, found once for this seat
+	local found = if HandScene.hasFrame(key, t) then nil else findTop(seat)
+	if found == nil and seat ~= nil and not HandScene.hasFrame(key, t) and not warnedTop[key] then
+		warnedTop[key] = true
+		warn("HandScene: no table top found in front of your seat at " .. key .. ": every tool click there eats")
+	end
+	local frame = frameOf(spotsFolder, spotConfigs(spotsFolder), seat, found)
 	if frame == nil then
 		if not warnedEmpty[key] then
 			warnedEmpty[key] = true
@@ -250,7 +479,7 @@ function HandScene.new(key: string?, seat: Instance?, t: Tuning): Scene?
 		end
 		return nil
 	end
-	return build(key, frame, seat, t)
+	return build(key, frame, seat, found, t)
 end
 
 function HandScene.toLocal(self: Scene, position: Vector3): (number, number, number)
@@ -262,23 +491,28 @@ function HandScene.toWorld(self: Scene, x: number, y: number, z: number): Vector
 	return self.frame:PointToWorldSpace(Vector3.new(x, y, z))
 end
 
+-- a near grill piece's meat model's slab (TableDetail.live.slabOf), or nil
+local function slabOf(node: Instance): Instance?
+	local slab = live.slabOf[node]
+	return if typeof(slab) == "Instance" then slab else nil
+end
+
 function HandScene.pickableOf(self: Scene, instance: Instance): HandTarget.Pickable?
+	local chain = self.chain
+	table.clear(chain)
 	local node: Instance? = instance
 	while node ~= nil and node ~= workspace do
-		local p = self.pickableAt[node]
-		if p ~= nil then
-			return p
-		end
+		table.insert(chain, node)
 		node = node.Parent
 	end
-	return nil
+	return HandRules.pickableOf(chain, self.pickableAt, slabOf)
 end
 
 -- the frame again (a grill table laid after you sat gets its own Pivot), then the spots in it and the area
 local function readSpots(self: Scene, key: string, seat: Instance?)
 	local spotsFolder = tableFolder(self.spotsFolder, key)
 	local configs = spotConfigs(spotsFolder)
-	local frame = frameOf(spotsFolder, configs, seat)
+	local frame = frameOf(spotsFolder, configs, seat, self.found)
 	if frame ~= nil then
 		self.frame = frame
 	end
@@ -289,7 +523,15 @@ local function readSpots(self: Scene, key: string, seat: Instance?)
 			self.spotConfig[record.id] = c
 		end
 	end
-	self.rect = HandAim.area(ownSize(spotsFolder), self.spots, self.margin, self.reach)
+	local own = ownSize(spotsFolder)
+	self.rect = HandAim.area(own, self.spots, self.margin, self.reach)
+	-- the top: the area at a table with an extent or spots; else the found top's, cut to the area
+	local found = if own == nil and #self.spots == 0 then self.found else nil
+	if found ~= nil then
+		self.top, self.topPart = foundTop(self.frame, found.part, self.margin, self.rect), found.part
+	else
+		self.top, self.topPart = if own ~= nil or #self.spots > 0 then { rect = self.rect } else nil, nil
+	end
 end
 
 -- whether a table's Spots folder may hold a spot within reach of rootAt: its extent's (HandRules.extentNear), else true
@@ -406,7 +648,7 @@ local function addPickable(
 		ownPlate = false,
 	}
 	table.insert(self.pickables, p)
-	self.modelOf[p] = from
+	self.modelOf[p], self.shownOf[p] = from, from
 	self.pickableAt[from] = p
 	return p
 end
@@ -466,7 +708,12 @@ local function readGrill(self: Scene, key: string, rootAt: Vector3?)
 			local part = slab :: BasePart
 			local d = if rootAt ~= nil then (part.Position - rootAt).Magnitude else nil
 			if self.key ~= nil or HandRules.reaches(d, E.Reach) then
-				addPickable(self, part, part.CFrame, part.Size, key, part.Name, tostring(pieceId))
+				local p = addPickable(self, part, part.CFrame, part.Size, key, part.Name, tostring(pieceId))
+				-- near, TableDetail's meat model stands for the hidden slab: the ray meets it, the outline shows it
+				local meat = live.pieces[part]
+				if typeof(meat) == "Instance" then
+					self.pickableAt[meat], self.shownOf[p] = p, meat
+				end
 			end
 		end
 	end
@@ -480,6 +727,7 @@ function HandScene.refresh(self: Scene, character: Model?, seat: Instance?, plac
 	table.clear(self.standing)
 	table.clear(self.pickables)
 	table.clear(self.modelOf)
+	table.clear(self.shownOf)
 	table.clear(self.pickableAt)
 	table.clear(self.entryOf)
 	local primary = if character ~= nil then character.PrimaryPart else nil

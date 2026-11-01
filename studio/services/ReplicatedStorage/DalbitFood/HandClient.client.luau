@@ -367,7 +367,7 @@ end
 local function fadeGlows(l: Life, dt: number)
 	local kind = l.character:GetAttribute(ATTR.HeldKind)
 	local p = l.pick
-	local glowing = if p ~= nil then l.scene.modelOf[p] else l.pourTo
+	local glowing = if p ~= nil then l.scene.shownOf[p] else l.pourTo -- a near grill piece's meat, not its hidden slab
 	local pickTarget =
 		HandGlow.pickLevel(if type(kind) == "string" then kind else nil, glowing ~= nil and not touchOnly, T)
 	l.pickShown = HandGlow.fade(l.pickShown, pickTarget, dt, T)

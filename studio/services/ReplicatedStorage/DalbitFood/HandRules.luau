@@ -51,6 +51,10 @@
 --                                      target.laid); nil: not pickable
 --   HandRules.grillLift(piece) -> ItemKind      a grill piece in the hand: a side is a Side; a piece that still needs the
 --                                      scissors, or is not done, is a Strip (tongs); a done, pickable piece is a Piece
+--   HandRules.pickableOf(chain, at, slabOf) -> P?   the hand client's pickable under a ray's hit (HandScene.pickableOf):
+--                                      chain is the hit and its ancestors, nearest first; each is looked up in `at` (the
+--                                      scene's read pickables by Model or slab), else through slabOf (a near grill piece's
+--                                      meat model to its slab, TableDetail.live.slabOf) in `at`; nil when none is
 -- Types: Facts, Target, Lift, LiftCfg, GrillFacts.
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandRules. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/HandRules.luau.
@@ -264,6 +268,21 @@ function HandRules.grillLift(p: GrillFacts): string
 		return I.Strip
 	end
 	return I.Piece
+end
+
+function HandRules.pickableOf<K, P>(chain: { K }, at: { [K]: P }, slabOf: (K) -> K?): P?
+	for _, node in chain do
+		local p = at[node]
+		if p ~= nil then
+			return p
+		end
+		local slab = slabOf(node)
+		local viaSlab = if slab ~= nil then at[slab] else nil
+		if viaSlab ~= nil then
+			return viaSlab
+		end
+	end
+	return nil
 end
 
 return table.freeze(HandRules)
