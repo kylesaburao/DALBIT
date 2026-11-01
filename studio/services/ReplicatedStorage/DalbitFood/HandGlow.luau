@@ -4,11 +4,12 @@
 -- none.
 --   With an empty hand only the pick target glows (GlowBright): the table never lights up at once. With something held,
 -- every spot that accepts it and has room glows GlowDim (a full spot stops glowing), the spot under the hand GlowBright
--- (its ghost at the landing), and your head GlowBright while the hand is at your mouth. An outline's opacity moves
+-- (its ghost at the landing), the glass under the cursor GlowBright while a pourer (HandTarget.POURS) is held, and your
+-- head GlowBright while the hand is at your mouth. An outline's opacity moves
 -- toward its level at GlowBright per GlowFade seconds (fading in over about GlowFade), then holds: no pulse.
 --
 --   HandGlow.spots(out, heldKind, spots, hovered, entries, t)   fills out[spotId] = level (cleared first; none empty-handed)
---   HandGlow.pickLevel(held, hasPick, t) -> number              the pick target's level (0 while holding)
+--   HandGlow.pickLevel(heldKind, hasPick, t) -> number          the pick target's level (0 holding a non-pourer)
 --   HandGlow.mouthLevel(held, atMouth, t) -> number             your head's level
 --   HandGlow.fade(current, target, dt, t) -> number             one step of an outline's opacity toward its level
 --   HandGlow.transparency(level) -> number                      an outline's Transparency for a level
@@ -16,6 +17,7 @@
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandGlow. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandGlow.luau.
 
 local Spots = require("./Spots")
+local HandTarget = require("./HandTarget")
 
 local HandGlow = {}
 
@@ -45,8 +47,14 @@ function HandGlow.spots(
 	end
 end
 
-function HandGlow.pickLevel(held: boolean, hasPick: boolean, t: Tuning): number
-	return if not held and hasPick then t.GlowBright else 0
+function HandGlow.pickLevel(heldKind: string?, hasPick: boolean, t: Tuning): number
+	if not hasPick then
+		return 0
+	end
+	if heldKind ~= nil and HandTarget.POURS[heldKind] ~= true then
+		return 0
+	end
+	return t.GlowBright
 end
 
 function HandGlow.mouthLevel(held: boolean, atMouth: boolean, t: Tuning): number
