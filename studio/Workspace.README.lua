@@ -6083,11 +6083,12 @@ Ordering     Each grill has a tablet (TabletAt, else beside the grill); its
              ride timer stands in when no car reports). A player's ticket is
              always ahead of the NPCs'. The panel lists the table's open
              orders (SENT; then POURING, PREPARING or COOKING, the slowest
-             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered,
-             not yet delivered) are capped at 24 a player and 24 a seated
-             diner a table (MaxOpenPerPlayer, MaxOpenPerDiner); the order
+             item's step; CHEF'S PLATE; ON ITS WAY). Open items (ordered and
+             not yet finished or cleared: what the table holds) are
+             capped at 24 a player and 24 a seated diner a table
+             (MaxOpenPerPlayer, MaxOpenPerDiner); the order
              row shows YOU and TABLE against them, and ORDER says why it
-             is held (WAIT FOR DELIVERY, TABLE FULL). Its title row shows
+             is held (YOUR SHARE IS FULL, TABLE FULL). Its title row shows
              where the player sits (TABLE 12 | SEAT 3, or a place's name
              and seat); JOIN beside CHECK opens builder1's JOIN MY TABLE
              at a grill table. Leaving the seat closes the panel; the

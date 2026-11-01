@@ -13,29 +13,30 @@ DALBIT group, and send the director each animation's name and id.
 
 Living photocards (2026-11-01, for b1, celebrity visits): 11 looped portrait poses in
 `ServerStorage.DalbitAnims.portraits` (repo `studio/anim/out/portraits`). Save each to Roblox under its own name and
-send the director the 11 ids by name. Until then the living cards show a still rest pose.
+send the director the 11 ids by name. Uploaded by the user 2026-11-01 (ids below); b1 wires them.
 
 | Animation | Id |
 |---|---|
-| PortraitFingerHeart | |
-| PortraitCheekV | |
-| PortraitChinRest | |
-| PortraitHeartOverhead | |
-| PortraitHeldWave | |
-| PortraitLookBack | |
-| PortraitHeadsetFist | |
-| PortraitHelmetCarry | |
-| PortraitHandOnHip | |
-| PortraitArmsCrossed | |
-| PortraitHeadphoneHand | |
+| PortraitFingerHeart | 87968332893596 |
+| PortraitCheekV | 113807122993736 |
+| PortraitChinRest | 118336009420592 |
+| PortraitHeartOverhead | 122251989721768 |
+| PortraitHeldWave | 90015877192352 |
+| PortraitLookBack | 90449761131320 |
+| PortraitHeadsetFist | 121668557408038 |
+| PortraitHelmetCarry | 107482390827504 |
+| PortraitHandOnHip | 98966701139667 |
+| PortraitArmsCrossed | 112364690208796 |
+| PortraitHeadphoneHand | 117356499470768 |
 
 Food-tool hold (2026-11-01, brief 37 answer 130, for b2, food and ordering): `ServerStorage.DalbitAnims.tools` (repo
-`studio/anim/out/tools`). Save each to Roblox under its own name and send the director both ids by name.
+`studio/anim/out/tools`). Save each to Roblox under its own name and send the director both ids by name. Uploaded by the user
+2026-11-01 (ids below); b2 wires them.
 
 | Animation | Id |
 |---|---|
-| HoldFoodChest | |
-| HoldFoodChestLeft | |
+| HoldFoodChest | 107351782225926 |
+| HoldFoodChestLeft | 89440505933468 |
 
 ## Coming (not ready yet)
 

@@ -25,6 +25,17 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      all count; `:: anything`, `:: AnyThing` and a cast to a type built around any, such as
                      `:: {any}`, don't); comments and string contents don't count.
 
+The analyze step runs luau-lsp on batches of files: "I want the lock to compass a batch for parallelism rather than
+waste trying to pipeline one script at a time" (the user, 2026-11-01). Each distinct file (a mirror and its real file
+are one) goes in one of up to ANALYZE_BATCHES batches (the pool's size times ANALYZE_BATCHES_PER_SLOT, largest files
+dealt first), and one luau-lsp process runs each batch, holding one slot, with a timeout of ANALYZE_TIMEOUT_S per file.
+Attribution is as for a file analyzed alone: luau-lsp prints one block per file on its command line, so a sentinel
+file after each file (BATCH_SENTINEL_STEM) ends its block, and each file's count is analyze_count over its own block
+only; a required module's lines in another file's block are never charged to it. A batch that times out, whose
+sentinels are missing or out of order, or that writes a diagnostic to stderr is analyzed again file by file (a NOTE
+line says so). --per-file runs every file alone; --dump-analyze <out.json> writes each file's analyze record and
+too-complex flag and exits, writing nothing else, so the two paths can be compared on one commit.
+
 The analyze step draws on the machine-wide pool of thread slots FULL_RUN_LOCK (studio/gates/machine_lock.py), the CPU
 cores minus ANALYZE_FREE_CORES, shared with every worktree's gates and run_suites.py suites: the one-shot sourcemap and
 each luau-lsp process hold one slot while they run, with up to ANALYZE_WORKERS (the pool's size) at once, so two gates
@@ -40,6 +51,7 @@ task that migrates a file runs --rebaseline in the same commit.
     python3 studio/gates/tests/code_quality_test.py
     python3 studio/gates/tests/code_quality_test.py --rebaseline   [--allow-raise]
     python3 studio/gates/tests/code_quality_test.py --self-test
+    python3 studio/gates/tests/code_quality_test.py --dump-analyze <out.json> [--per-file]
 
 --rebaseline only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing and
 fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0: recording its
@@ -55,6 +67,7 @@ WARNING to stdout and stderr at the start, beside each raise and at the end. Run
 """
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
 import re
@@ -97,9 +110,25 @@ SOURCEMAP_TOOL = "rojo"
 SOURCEMAP_PROJECT = "default.project.json"
 SOURCEMAP_SUFFIX = ".json"
 ANALYZE_WORKERS = pool_size()  # luau-lsp worker threads: the machine pool's size, cores minus ANALYZE_FREE_CORES
-ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
+ANALYZE_TIMEOUT_S = 120  # per file (a batch gets this times its file count); the largest file (Fitout) takes seconds
+# Batches per slot: more batches than workers, so a worker that finishes a light batch takes another while the heavy
+# ones run (load balance); few enough that each process's load of the definitions and sourcemap is shared by many files.
+ANALYZE_BATCHES_PER_SLOT = 4
+ANALYZE_BATCHES = ANALYZE_WORKERS * ANALYZE_BATCHES_PER_SLOT
 ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
 ANALYZE_TOO_COMPLEX = "too complex to typecheck"
+# luau-lsp prints one block per file on its command line, in order, each with the diagnostics of the modules that file
+# requires. A sentinel file after each file ends its block: its unused local is always reported, as
+# `<its path>:1:7-<n>: (W0) LocalUnused: ...`, so its line marks where the block ends.
+BATCH_SENTINEL_STEM = "MoonlightAnalyzeEnd"
+BATCH_SENTINEL_SOURCE = "local moonlightAnalyzeEnd{index} = 1\n"
+BATCH_SENTINEL_LINE = re.compile(r"(?:^|/)" + BATCH_SENTINEL_STEM + r"(\d+)" + re.escape(SCOPE_EXT) + r":\d+:\d+")
+BATCH_FALLBACK = "NOTE analyze batch of {count} files from {first} analyzed file by file: {why}"
+BATCH_TIMED_OUT = "the batch timed out after {seconds} s"
+BATCH_STDERR_DIAGNOSTIC = "luau-lsp wrote a diagnostic to stderr, which has no sentinels to place it by file"
+BATCH_SENTINELS_MISSING = "its output's sentinels are missing or out of order"
+DUMP_ANALYZE = "analyze"
+DUMP_TOO_COMPLEX = "too_complex"
 
 SELENE_TOOL = "selene"
 SELENE_CONFIG = "selene.toml"
@@ -324,17 +353,105 @@ def analyze_target(path, absolute, real, repo):
     return os.path.relpath(real, repo), real
 
 
-def analyze_one(path, sourcemap, slots):
+def target_of(path):
+    """analyze_target for a repo-relative path in the working tree."""
     absolute = os.path.abspath(path)
-    target, target_absolute = analyze_target(path, absolute, os.path.realpath(path) if os.path.islink(path) else absolute, REPO)
-    cmd = [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap,
-           target_absolute]
+    return analyze_target(path, absolute, os.path.realpath(path) if os.path.islink(path) else absolute, REPO)
+
+
+def analyze_command(sourcemap, files):
+    return [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap, *files]
+
+
+def analyze_file(target, sourcemap, slots, runner=subprocess.run):
+    """One luau-lsp process on one file, holding one slot: the analyze record of target ((path, absolute path), as
+    analyze_target gives it), or None when it times out."""
     try:
         with slots.slot():
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=ANALYZE_TIMEOUT_S)
+            r = runner(analyze_command(sourcemap, [target[1]]), capture_output=True, text=True,
+                       timeout=ANALYZE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
-        return path, None
-    return path, analyze_count((r.stdout + r.stderr).splitlines(), target, target_absolute)
+        return None
+    return analyze_count((r.stdout + r.stderr).splitlines(), *target)
+
+
+def analyze_one(path, sourcemap, slots):
+    return path, analyze_file(target_of(path), sourcemap, slots)
+
+
+def write_sentinels(directory, count):
+    """count end-of-block sentinels in directory, each a one-line file whose unused local luau-lsp always reports."""
+    paths = []
+    for i in range(count):
+        path = os.path.join(directory, f"{BATCH_SENTINEL_STEM}{i}{SCOPE_EXT}")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(BATCH_SENTINEL_SOURCE.format(index=i))
+        paths.append(path)
+    return paths
+
+
+def batch_command(sourcemap, files, sentinels):
+    """One luau-lsp command over files, each followed by its own sentinel (sentinels[i] after files[i])."""
+    return analyze_command(sourcemap, [part for pair in zip(files, sentinels) for part in pair])
+
+
+def split_blocks(lines, count):
+    """luau-lsp's stdout lines for a batch of count files cut into one block per file: the lines before sentinel 0,
+    then those between each sentinel and the next. None when the sentinels aren't 0 to count - 1 in order, each once,
+    with nothing after the last (the output then can't be split by file)."""
+    blocks, block = [], []
+    for line in lines:
+        m = BATCH_SENTINEL_LINE.search(line)
+        if m is None:
+            block.append(line)
+            continue
+        if int(m.group(1)) != len(blocks):
+            return None
+        blocks.append(block)
+        block = []
+    if len(blocks) != count or any(line.strip() for line in block):
+        return None
+    return blocks
+
+
+def batch_records(stdout, stderr, targets):
+    """({absolute path: analyze record}, None) for a batch run over targets ((path, absolute path) pairs, in command
+    order), each file's record from its own block alone, exactly as analyze_count reads a run on that file alone; or
+    (None, why) when the output can't be charged file by file: a diagnostic on stderr (stderr has no sentinels to place
+    it in a block) or sentinels missing or out of order."""
+    if any(ANALYZE_LINE.match(line) or ANALYZE_TOO_COMPLEX in line for line in stderr.splitlines()):
+        return None, BATCH_STDERR_DIAGNOSTIC
+    blocks = split_blocks(stdout.splitlines(), len(targets))
+    if blocks is None:
+        return None, BATCH_SENTINELS_MISSING
+    return {t[1]: analyze_count(block, *t) for t, block in zip(targets, blocks)}, None
+
+
+def analyze_batch(targets, sourcemap, slots, sentinels, runner=subprocess.run):
+    """{absolute path: analyze record} for targets ((path, absolute path) pairs) from one luau-lsp process holding one
+    slot, each file charged from its own block (batch_records). When the batch times out or can't be split, it says so
+    and analyzes each of its files alone (analyze_file), after freeing its slot."""
+    cmd = batch_command(sourcemap, [t[1] for t in targets], sentinels)
+    timeout = ANALYZE_TIMEOUT_S * len(targets)
+    try:
+        with slots.slot():
+            r = runner(cmd, capture_output=True, text=True, timeout=timeout)
+        records, why = batch_records(r.stdout, r.stderr, targets)
+    except subprocess.TimeoutExpired:
+        records, why = None, BATCH_TIMED_OUT.format(seconds=timeout)
+    if records is not None:
+        return records
+    print(BATCH_FALLBACK.format(count=len(targets), why=why, first=targets[0][0]), flush=True)
+    return {t[1]: analyze_file(t, sourcemap, slots, runner) for t in targets}
+
+
+def plan_batches(targets, count, size_of):
+    """targets split into at most count batches: largest first, dealt in turn, so each batch gets a similar share of
+    the large files. Each target lands in exactly one batch."""
+    batches = [[] for _ in range(max(1, min(count, len(targets))))]
+    for i, t in enumerate(sorted(targets, key=lambda t: (-size_of(t), t[1]))):
+        batches[i % len(batches)].append(t)
+    return [b for b in batches if b]
 
 
 def write_sourcemap(target):
@@ -347,19 +464,30 @@ def write_sourcemap(target):
         sys.exit(1)
 
 
-def analyze(paths):
+def analyze(paths, per_file=False):
     """Writes the sourcemap and runs luau-lsp on paths, each process holding one slot of the machine pool
-    (machine_lock) while it runs."""
+    (machine_lock) while it runs: one process per batch of files (plan_batches, up to ANALYZE_BATCHES), each distinct
+    target analyzed once and charged to every path that maps to it; or with per_file one process per path."""
     slots = Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ))
     fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
     os.close(fd)
+    sentinel_dir = tempfile.mkdtemp()
     try:
         with slots.slot():
             write_sourcemap(sourcemap)
         with concurrent.futures.ThreadPoolExecutor(max_workers=ANALYZE_WORKERS) as pool:
-            return dict(pool.map(lambda p: analyze_one(p, sourcemap, slots), paths))
+            if per_file:
+                return dict(pool.map(lambda p: analyze_one(p, sourcemap, slots), paths))
+            targets = {p: target_of(p) for p in paths}
+            batches = plan_batches(sorted(set(targets.values())), ANALYZE_BATCHES, lambda t: os.path.getsize(t[1]))
+            sentinels = write_sentinels(sentinel_dir, max(len(b) for b in batches)) if batches else []
+            records = {}
+            for done in pool.map(lambda b: analyze_batch(b, sourcemap, slots, sentinels), batches):
+                records.update(done)
+            return {p: records[t[1]] for p, t in targets.items()}
     finally:
         os.remove(sourcemap)
+        shutil.rmtree(sentinel_dir, ignore_errors=True)
 
 
 def selene(paths):
@@ -411,10 +539,10 @@ def stylua(paths):
     return out, unparsed, errors
 
 
-def measure(paths):
+def measure(paths, per_file=False):
     """{path: record} for the tree as it is, {path: why it doesn't parse} (its counts are then partial) and the
-    tools' other errors."""
-    analyzed = analyze(paths)
+    tools' other errors. per_file: analyze each file in its own luau-lsp process (analyze)."""
+    analyzed = analyze(paths, per_file)
     linted, unparsed = selene(paths)
     formatted, unformatted, stylua_errors = stylua(paths)
     unparsed.update(unformatted)
@@ -530,7 +658,8 @@ def tamper_warning(what):
     print(line, file=sys.stderr, flush=True)
 
 
-def run(rebaseline, allow_raise):
+def in_scope():
+    """The files in scope, from the repo root, after checking the tools are installed (exits if one is missing)."""
     os.chdir(REPO)
     missing = missing_tools()
     if missing:
@@ -538,8 +667,29 @@ def run(rebaseline, allow_raise):
         sys.exit(1)
     paths = scope()
     print(f"{len(paths)} files in scope")
+    return paths
+
+
+def dump_analyze(out, per_file):
+    """Writes {path: {DUMP_ANALYZE: record, DUMP_TOO_COMPLEX: flag}} for every file in scope to out (a path outside the
+    repo, or relative to the caller's directory) and exits: the analyze step only, read-only on the tree and the
+    baseline, so the batched and per-file paths can be compared on one commit."""
+    out = os.path.abspath(out)
+    paths = in_scope()
+    analyzed = analyze(paths, per_file)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump({p: {DUMP_ANALYZE: analyzed[p], DUMP_TOO_COMPLEX: analyzed[p] == TOO_COMPLEX} for p in paths}, f,
+                  indent=1, sort_keys=True)
+        f.write("\n")
+    print(f"wrote {out}: {len(paths)} files analyzed {'file by file' if per_file else 'in batches'}")
+    print("DONE")
+    sys.exit(0)
+
+
+def run(rebaseline, allow_raise, per_file=False):
+    paths = in_scope()
     base = load_baseline()
-    now, unparsed, tool_errors = measure(paths)
+    now, unparsed, tool_errors = measure(paths, per_file)
     failures = [f"FAIL stylua {e}" for e in tool_errors]
     new_keys = keys_absent_everywhere(base, paths)
     notes = []
@@ -748,6 +898,152 @@ SELF_TEST_LOCK_HELD = (
     ({LOCK_HELD_ENV: "yes"}, False),
 )
 
+# Batch attribution, on luau-lsp's output shape for a batch (each file's block repeats the diagnostics of the modules it
+# requires, mapped with " [instance]"; its own lines come last, unmapped): A requires B, so B's cyclic-dependency line
+# shows in A's block and again in B's. A is charged its own line only; B its two own lines and the mapped line in its
+# own block, as a run on B alone would give, never the copy in A's block.
+SELF_TEST_BATCH_A = ("studio/a/A.luau", "/repo/studio/a/A.luau")
+SELF_TEST_BATCH_B = ("studio/a/B.luau", "/repo/studio/a/B.luau")
+SELF_TEST_BATCH_SENTINEL = "../../tmp/x/" + BATCH_SENTINEL_STEM + "{i}" + SCOPE_EXT + ":1:7-24: (W0) LocalUnused: v"
+SELF_TEST_BATCH_DEPENDENCY = "/repo/studio/a/B.luau [game/S/B]:5:1-4: (W0) TypeError: Cyclic dependencies"
+SELF_TEST_BATCH_STDOUT = [
+    SELF_TEST_BATCH_DEPENDENCY,
+    "  {any} | {|  |}",
+    "studio/a/A.luau:3:1-4: (W0) LocalUnused: x",
+    SELF_TEST_BATCH_SENTINEL.format(i=0),
+    SELF_TEST_BATCH_DEPENDENCY,
+    "studio/a/B.luau:7:1-4: (W0) LocalShadow: y",
+    "studio/a/B.luau:8:1-4: (W0) LocalShadow: z",
+    SELF_TEST_BATCH_SENTINEL.format(i=1),
+]
+SELF_TEST_BATCH_ALONE = {  # each file's output when analyzed alone, for the fallback
+    SELF_TEST_BATCH_A[1]: ["studio/a/A.luau:3:1-4: (W0) LocalUnused: x"],
+    SELF_TEST_BATCH_B[1]: [SELF_TEST_BATCH_DEPENDENCY, "studio/a/B.luau:7:1-4: (W0) LocalShadow: y",
+                           "studio/a/B.luau:8:1-4: (W0) LocalShadow: z"],
+}
+SELF_TEST_BATCH_WANT = {SELF_TEST_BATCH_A[1]: 1, SELF_TEST_BATCH_B[1]: 3}
+SELF_TEST_LOG = "[INFO] Loading definitions file: @roblox"
+# The live check: two files with known diagnostics in one real luau-lsp batch. A has one type error and two unused
+# locals (3); B parses badly (two syntax errors and two lints, 4). An empty sourcemap: the files require nothing.
+SELF_TEST_LIVE = (("A", "--!strict\nlocal x: number = \"a\"\nlocal y = 1\n", 3), ("B", "local = \n", 4))
+SELF_TEST_LIVE_SOURCEMAP = '{"name": "Game", "className": "DataModel", "children": []}'
+
+
+class SelfTestSlots:
+    """Stands in for a machine_lock.Pool: every slot is free at once."""
+
+    def slot(self):
+        return contextlib.nullcontext()
+
+
+class SelfTestRun:
+    """Stands in for subprocess.run on luau-lsp: a batch (a command with sentinels) gives batch_stdout or times out,
+    a single file gives its SELF_TEST_BATCH_ALONE lines. Counts the single-file runs."""
+
+    def __init__(self, batch_stdout=None, batch_stderr=""):
+        self.batch_stdout, self.batch_stderr, self.singles = batch_stdout, batch_stderr, 0
+
+    def __call__(self, cmd, **kwargs):
+        if any(BATCH_SENTINEL_STEM in part for part in cmd):
+            if self.batch_stdout is None:
+                raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+            return subprocess.CompletedProcess(cmd, 0, "\n".join(self.batch_stdout), self.batch_stderr)
+        self.singles += 1
+        return subprocess.CompletedProcess(cmd, 0, "\n".join(SELF_TEST_BATCH_ALONE[cmd[-1]]), SELF_TEST_LOG)
+
+
+def self_test_batch_fallbacks(pair, sentinels):
+    """The batch's fallbacks: each case's analyze_batch result and how many files it analyzed alone."""
+    def batch_of(runner):
+        return analyze_batch(pair, "sm.json", SelfTestSlots(), sentinels, runner), runner.singles
+    swapped = [SELF_TEST_BATCH_STDOUT[i] for i in (0, 1, 2, 7, 4, 5, 6, 3)]
+    return [
+        ("a batch charges each file from its own block", batch_of(SelfTestRun(SELF_TEST_BATCH_STDOUT)),
+         (SELF_TEST_BATCH_WANT, 0)),
+        ("a timed-out batch falls back to per-file", batch_of(SelfTestRun()), (SELF_TEST_BATCH_WANT, 2)),
+        ("a batch missing a sentinel falls back to per-file", batch_of(SelfTestRun(SELF_TEST_BATCH_STDOUT[:-1])),
+         (SELF_TEST_BATCH_WANT, 2)),
+        ("a batch with sentinels out of order falls back to per-file", batch_of(SelfTestRun(swapped)),
+         (SELF_TEST_BATCH_WANT, 2)),
+        ("a batch with a diagnostic on stderr falls back to per-file",
+         batch_of(SelfTestRun(SELF_TEST_BATCH_STDOUT, SELF_TEST_BATCH_ALONE[SELF_TEST_BATCH_A[1]][0])),
+         (SELF_TEST_BATCH_WANT, 2)),
+        ("a batch with only log lines on stderr stands", batch_of(SelfTestRun(SELF_TEST_BATCH_STDOUT, SELF_TEST_LOG)),
+         (SELF_TEST_BATCH_WANT, 0)),
+    ]
+
+
+def self_test_batch_live():
+    """One real luau-lsp batch over two temp files: (each file's record, the records of each analyzed alone, wanted),
+    or None when luau-lsp isn't installed."""
+    if shutil.which(ANALYZE_TOOL) is None:
+        return None
+    directory = os.path.realpath(tempfile.mkdtemp())
+    try:
+        sourcemap = os.path.join(directory, "sourcemap" + SOURCEMAP_SUFFIX)
+        with open(sourcemap, "w", encoding="utf-8") as f:
+            f.write(SELF_TEST_LIVE_SOURCEMAP)
+        targets = []
+        for name, source, _ in SELF_TEST_LIVE:
+            path = os.path.join(directory, name + SCOPE_EXT)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(source)
+            targets.append((os.path.relpath(path), path))
+        sentinels = write_sentinels(directory, len(targets))
+        batched = analyze_batch(targets, sourcemap, SelfTestSlots(), sentinels)
+        alone = {t[1]: analyze_file(t, sourcemap, SelfTestSlots()) for t in targets}
+        return batched, alone, {t[1]: want for t, (_, _, want) in zip(targets, SELF_TEST_LIVE)}
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+def self_test_batch():
+    """Batch attribution, its fallbacks, the batch plan and one live batch; returns (cases, failures)."""
+    pair = [SELF_TEST_BATCH_A, SELF_TEST_BATCH_B]
+    sentinels = [f"/tmp/x/{BATCH_SENTINEL_STEM}{i}{SCOPE_EXT}" for i in range(len(pair))]
+    stdout = "\n".join(SELF_TEST_BATCH_STDOUT)
+    empty_first = [SELF_TEST_BATCH_SENTINEL.format(i=0)] + SELF_TEST_BATCH_STDOUT[4:]
+    complex_b = SELF_TEST_BATCH_STDOUT[:4] + ["/repo/studio/a/B.luau: code is too complex to typecheck",
+                                              SELF_TEST_BATCH_SENTINEL.format(i=1)]
+    targets = [(f"studio/a/F{i}.luau", f"/repo/studio/a/F{i}.luau") for i in range(10)]
+    plan = plan_batches(targets, 3, lambda t: int(t[0][len("studio/a/F"):-len(SCOPE_EXT)]))
+    cases = [
+        ("the command puts each file's sentinel after it",
+         batch_command("sm.json", [t[1] for t in pair], sentinels)[-4:],
+         [pair[0][1], sentinels[0], pair[1][1], sentinels[1]]),
+        ("each file is charged from its own block", batch_records(stdout, SELF_TEST_LOG, pair),
+         (SELF_TEST_BATCH_WANT, None)),
+        ("a file with no lines gets an empty block, not the next file's",
+         batch_records("\n".join(empty_first), "", pair), ({pair[0][1]: 0, pair[1][1]: 3}, None)),
+        ("too complex is charged to its own file only", batch_records("\n".join(complex_b), "", pair),
+         ({pair[0][1]: 1, pair[1][1]: TOO_COMPLEX}, None)),
+        ("a sentinel's line is in no block", split_blocks(SELF_TEST_BATCH_STDOUT, 2)[1][-1],
+         "studio/a/B.luau:8:1-4: (W0) LocalShadow: z"),
+        ("sentinel 1 is not sentinel 10",
+         split_blocks([SELF_TEST_BATCH_SENTINEL.format(i=0), SELF_TEST_BATCH_SENTINEL.format(i=10)], 2), None),
+        ("the plan puts every target in one batch",
+         sorted(t for b in plan for t in b) == sorted(targets) and len(plan) == 3, True),
+        ("the plan deals the largest first, in turn", [b[0][0] for b in plan],
+         ["studio/a/F9.luau", "studio/a/F8.luau", "studio/a/F7.luau"]),
+        ("the plan makes no more batches than targets", len(plan_batches(targets[:2], 5, lambda t: 0)), 2),
+    ]
+    cases += self_test_batch_fallbacks(pair, sentinels)
+    failed = 0
+    for name, got, want in cases:
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} batch {name}" + ("" if ok else f" (got {got!r}, want {want!r})"))
+    live = self_test_batch_live()
+    if live is None:
+        print(f"SKIP batch live: {ANALYZE_TOOL} is not installed ({INSTALL[ANALYZE_TOOL]})")
+        return len(cases), failed
+    batched, alone, want = live
+    ok = batched == alone == want
+    failed += not ok
+    print(f"{'PASS' if ok else 'FAIL'} batch live: two files in one luau-lsp batch get their own counts, as alone"
+          + ("" if ok else f" (batch {batched}, alone {alone}, want {want})"))
+    return len(cases) + 1, failed
+
 
 def self_test():
     failed = 0
@@ -789,8 +1085,10 @@ def self_test():
     ok = analyze_count(mirror_lines, *mirror) == 2
     failed += not ok
     print(f"{'PASS' if ok else 'FAIL'} analyze a mirror counts its real file's lines, mapped and unmapped")
+    batch_total, batch_failed = self_test_batch()
+    failed += batch_failed
     total = (len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT)
-             + len(SELF_TEST_ANALYZE) + len(SELF_TEST_TARGET) + 1 + len(SELF_TEST_LOCK_HELD))
+             + len(SELF_TEST_ANALYZE) + len(SELF_TEST_TARGET) + 1 + len(SELF_TEST_LOCK_HELD) + batch_total)
     print(f"{total - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
@@ -800,14 +1098,23 @@ def main():
     ap.add_argument("--rebaseline", action="store_true", help="write the baseline from the tree (counts only go down)")
     ap.add_argument("--allow-raise", action="store_true", help="with --rebaseline: record raises and non-strict new files")
     ap.add_argument("--self-test", action="store_true", help="test the counters, the ratchet and the strict check on fixtures")
+    ap.add_argument("--per-file", action="store_true",
+                    help="analyze each file in its own luau-lsp process instead of in batches (same counts, slower)")
+    ap.add_argument("--dump-analyze", metavar="OUT_JSON",
+                    help="write each file's analyze record and too-complex flag to OUT_JSON and exit; writes nothing "
+                         "else (no baseline, no ratchet)")
     args = ap.parse_args()
     if args.allow_raise and not args.rebaseline:
         ap.error("--allow-raise is allowed only with --rebaseline")
+    if args.dump_analyze is not None and (args.rebaseline or args.allow_raise):
+        ap.error("--dump-analyze runs only the analyze step: not with --rebaseline or --allow-raise")
     if args.self_test:
         self_test()
+    if args.dump_analyze is not None:
+        dump_analyze(args.dump_analyze, args.per_file)
     if args.allow_raise:
         tamper_warning("--allow-raise was passed: this run records raised counts and non-strict new files")
-    run(args.rebaseline, args.allow_raise)
+    run(args.rebaseline, args.allow_raise, args.per_file)
 
 
 if __name__ == "__main__":
