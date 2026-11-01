@@ -1,7 +1,8 @@
 --!strict
 -- The lift car HUD on each client (a part of LiftClient, over LiftWorld; brief 36 panel 14,
 -- docs/ui-spec/moonlight-hud/docs/panels/14-lift.md). While the player's attribute PlayerAttribute names a car: a
--- glass panel (HudText.plate, Panel) ScreenMargin in from the screen edge Kit.Lifts.Hud.Side names, laid out by
+-- glass panel ScreenMargin in from the screen edge Kit.Lifts.Hud.Side names, its edge line included (a sheet with
+-- HudText.plate's Panel look, inset by the plate's RingWidth line, which is drawn outside it), laid out by
 -- LiftHudLayout (its header has the geometry): the title row (the current floor at TitleTextSize, then the arrow; while
 -- the car's Loading, LoadingText at ControlTextSize in the floor's place); a rule (HudLines.rule); a chip per floor the
 -- car serves (HudChips, ChipKind.Footer: its number and English name, centred; its state's Floors, the service car's
@@ -118,6 +119,7 @@ local function specOf(w: World): LiftHudLayout.Spec
 		FloorColumns = w.cfg(CONFIG.FloorColumns),
 		SmallBottom = w.cfg(CONFIG.SmallBottom),
 		Side = w.cfg(CONFIG.Side),
+		RingWidth = w.kit(LOOK.RingWidth),
 		ButtonSize = w.kit(LOOK.ButtonSize),
 		TitleTextSize = w.kit(LOOK.TitleTextSize),
 		Hairline = w.kit(LOOK.Hairline),
@@ -348,9 +350,11 @@ local function fit(p: Parts)
 	p.laidFor = key
 	local at = LiftHudLayout.place(viewH, size.Y, size.X, p.shownCount, p.labelW, p.figureW, p.spec, D)
 	p.uiScale.Scale = at.scale
-	p.panel.Position = UDim2.fromOffset(at.left, at.top)
-	p.panel.Size = UDim2.fromOffset(at.layout.panelW, at.layout.panelH)
-	placeParts(p, at.layout)
+	local l = at.layout
+	-- the glass sheet, its edge line's width in from the panel's box: the line, drawn outside it, fills the inset
+	p.panel.Position = UDim2.fromOffset(at.left + l.ring, at.top + l.ring)
+	p.panel.Size = UDim2.fromOffset(l.sheetW, l.sheetH)
+	placeParts(p, l)
 end
 
 -- the title's arrow for car state s at server time t: its direction's, gliding with its trail while the car rides
