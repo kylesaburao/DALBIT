@@ -113,7 +113,7 @@ end
 
 local N, L, CL = Kit.Npc, Kit.Lifts, Kit.ClubLife
 
--- the posts Life.server.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
+-- the posts LifePlaces.luau resolves (its POSTS table) and the pickups (its PICKUPS), by hand
 local LIFE_POSTS = {
 	HostDesk = true, KitchenLine = true, Pass = true, GlassBar = true, UmbraBar = true, ServiceBar = true,
 	HallDj = true, CoatCheck = true, Podium = true, VipStand = true, Station = true, ServiceLift = true, Cart = true,
@@ -357,7 +357,7 @@ test("every staff look key is in HouseLookData.STAFF with a look (worn again pas
 	end
 end)
 
--- the shared posts' sides, as Life.server.luau's POSTS lays them (by hand): the length along which its staff spread
+-- the shared posts' sides, as LifePlaces.luau's POSTS lays them (by hand): the length along which its staff spread
 local SHARED_POSTS = {
 	Station = function(P)
 		return P.KITCHEN_PASS[3] - P.KITCHEN_PASS[1]

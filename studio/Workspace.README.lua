@@ -2579,7 +2579,18 @@ like ECLIPSE LIFE's, not building geometry.
         arrivals and early leavers (Population), the tables (SeatGroups,
         Seating), each party (Machine), the servers and the host (Staff,
         Service), visits, walla and doors; HouseRules holds its pure
-        rules. HouseLooks (ModuleScript): the customers' pool (56
+        rules. Life is the wiring only (6b3-L): the house lives in
+        strict ModuleScripts beside it, one per part, each calling only
+        those below it: LifeNames (every name), LifeDeps (the modules,
+        required once), LifeState (the one shared state), LifeGeo,
+        LifeSetup (folders, crowd level, club event), LifeLinks (the
+        other systems, found on first use), LifeBuilding, LifePlaces,
+        LifeBodies, LifeWalk (doors and walking), LifeClub,
+        LifeParties, LifeCelebParty (a visit's party), LifeWalkers,
+        LifeFood, LifeArrive, LifeSeek, LifeLeave, LifePartyStep,
+        LifeWarm, LifeStaff, LifeHost, LifeVisits and LifeController
+        (the pass and the teardown). HouseLooks (ModuleScript): the
+        customers' pool (56
         polished evening looks, no sneakers or daytime pieces: the house's
         parties go on to ECLIPSE too) and the staff's uniforms, NpcLooks'
         shape; a missing look is built plain. Clubber parties

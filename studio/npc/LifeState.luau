@@ -6,9 +6,12 @@
 --
 -- The rule: every reader reads a field through the table (S.q, S.groups, S.alive), never a local copy of it, since
 -- fields are replaced while the house runs (S.q and S.kitchen on a new Building, S.groups and S.doors at each scan,
--- S.crowdScale and S.eventOn on their attributes' changes, the first-use finders' caches). The Life modules call one
--- another only downward (LifeController -> the party steps -> LifeCelebParty -> LifeParties -> LifeWalk -> LifeGeo),
--- so no function slots are needed here: a module that would call up the chain has that function moved down into it.
+-- S.crowdScale and S.eventOn on their attributes' changes, the first-use finders' caches). Cycles: none. The Life
+-- modules call one another only downward (LifeController -> LifePartyStep -> LifeArrive, LifeSeek, LifeLeave ->
+-- LifeWalkers -> LifeCelebParty -> LifeClub, LifeParties -> LifeWalk -> LifeGeo -> LifeState), so no late-bound
+-- function slots are needed here: where two sections of the old script called each other, the function the lower one
+-- needed moved down into it (clubRoom into LifeClub, loss and newFixedParty into LifeParties, a guest's thread into
+-- LifeWalkers).
 --
 -- Fields (the record types below are loose on purpose: a party, guest or server is a Machine or Staff record that
 -- many modules add fields to):
