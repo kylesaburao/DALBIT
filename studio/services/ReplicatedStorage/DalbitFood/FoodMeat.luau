@@ -24,6 +24,15 @@ local newModel, seal, boxIn, discIn, with = K.newModel, K.seal, K.boxIn, K.discI
 
 local FoodMeat = {}
 
+-- the Enum.Material a ramp's material name names; a name that names none is a broken Kit.Food.Models ramp, an error
+local function materialOf(name: string): Enum.Material
+	local material = Enum.Material:FromName(name)
+	if material == nil then
+		error("FoodMeat: no Enum.Material named " .. name)
+	end
+	return material
+end
+
 -- a side's parts by role ("tone", "fat", "sear", "glaze")
 export type Side = { [string]: { BasePart } }
 -- a built meat piece: its model, cut and class, each side's parts, and its top
@@ -88,7 +97,7 @@ function FoodMeat.recolour(meat: any, side: string, stage: string, fraction: num
 	local tones = FoodMeat.tones()
 	for role, parts in meat[side] do
 		local color, material, transparency = FoodTone.part(tones, meat.class, role, stage, fraction)
-		local enum = Enum.Material[material]
+		local enum = materialOf(material)
 		for _, p in parts do
 			p.Color = color
 			p.Material = enum
@@ -363,7 +372,8 @@ function FoodMeat.slab(parent: Instance, name: string, cutKind: string, class: s
 	p.Name = name
 	p.Size = Vector3.new(cut.L, Kit.Food.Detail.SlabT[cutKind], cut.W)
 	p.CFrame = cf
-	Kit.finish(p, { Enum.Material[material], color }, PROP)
+	local finish: { Enum.Material | Color3 } = { materialOf(material), color }
+	Kit.finish(p, finish, PROP)
 	p.Parent = parent
 	return p
 end
