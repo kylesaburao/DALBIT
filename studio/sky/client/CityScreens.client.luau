@@ -6,12 +6,12 @@
 -- a self-lit SurfaceGui (Face Front, LightInfluence 0, ScreenConfig.Brightness; PixelsPerStud ScreenConfig.ShortSide
 -- over the face's short side, by orientation), and destroys it as the part streams out.
 -- Look: a black-glass field (Kit.Display's Glass at PlateSolidTransparency), a section MarginUnits of Kit.Display.Unit in
--- from its edge with PadUnits inside it, and the text inside the section through HudText (LabelFont, the Primary role,
--- capitals), so no text touches an edge. A landscape face (Width over Height) shows one row, never wrapped: each new
--- row is measured once (HudText.width at the Label size, in a pcall: a failed measure warns and is tried again at the
--- next redraw) and sized to the section's width and height, at most the engine's largest TextSize
--- (Kit.Lifts.Display.textMax). The portrait face (the Lotus Star's, the user's choice) shows one short word, its letters
--- stacked one a line like a Korean vertical sign, scaled to the section.
+-- from its edge with PadUnits inside it, and the text inside the section through HudText (its World face, LabelFont;
+-- the Primary role, capitals), so no text touches an edge. A landscape face (Width over Height) shows one row, never
+-- wrapped: each new row is measured once (HudText.width at the Label size in the World face, in a pcall: a failed
+-- measure warns and is tried again at the next redraw) and sized to the section's width and height, at most the
+-- engine's largest TextSize (Kit.Lifts.Display.textMax). The portrait face (the Lotus Star's, the user's choice) shows
+-- one short word, its letters stacked one a line like a Korean vertical sign, scaled to the section.
 -- Content: every screen shows the same slot at once, ScreenConfig.Period seconds each on the server's clock
 -- (ScreenContent): the time and the weather (the EVENTS tab's words: EventsRules on Kit.Events, Lighting.ClockTime and
 -- RainLevel), the next event night counting down (SkyClock.read's untilEvent on SkySync: the count's place, on the
@@ -89,7 +89,7 @@ local function measure(line: string): boolean
 	if line == measured then
 		return true
 	end
-	local ok, width = pcall(HudText.width, line, HudText.Size.Label)
+	local ok, width = pcall(HudText.width, line, HudText.Size.Label, nil, HudText.Face.World)
 	if not ok or type(width) ~= "number" or width <= 0 then
 		if not warnedMeasure then
 			warnedMeasure = true
@@ -174,8 +174,8 @@ local function build(part: BasePart, width: number, height: number, portrait: bo
 	inside.Parent = section
 	-- the portrait's stacked letters scale to the section; the landscape row is sized by fit, never wrapped
 	local opts = if portrait
-		then { scaled = true, role = HudText.Role.Primary }
-		else { size = HudText.Size.Label, role = HudText.Role.Primary }
+		then { scaled = true, role = HudText.Role.Primary, face = HudText.Face.World }
+		else { size = HudText.Size.Label, role = HudText.Role.Primary, face = HudText.Face.World }
 	local text = HudText.new(N.Class.TextLabel, nil, opts) :: TextLabel
 	text.Size = UDim2.fromScale(1, 1)
 	text.TextXAlignment = Enum.TextXAlignment.Center

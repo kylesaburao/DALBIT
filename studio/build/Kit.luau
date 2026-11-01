@@ -348,13 +348,13 @@ do
 	D.KeyCapRadius = 6 -- px of a key cap's corners: a key, not a pill
 	D.SwitchThumb = 14 -- px of a switch's thumb: the spec's, inset inside SwitchHeight
 	D.ListRadius = 18 -- px of a list box's corners: the spec's, a step softer than a panel's
-	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on a 24 px grid, answer 4), small to
-	-- large, and its line
+	-- an icon's box, px (brief 36 answer 13: line icons drawn from GUI shapes on HudIconShapes.Grid, answer 4), small
+	-- to large, and its line
 	D.IconSmall = 18
 	D.IconMedium = 22
 	D.IconRegular = 26
 	D.IconLarge = 34
-	D.IconStroke = 1.6 -- px of an icon's line on its 24 px grid (brief 36 answer 13)
+	D.IconStroke = 1.6 -- px of an icon's line on its HudIconShapes.Grid (brief 36 answer 13)
 	-- the text sizes, px at ReferenceHeight
 	D.ChipTextSize = 14       -- a button's or chip's label: "HANDS-UP WAVE" fits one dance chip
 	D.LabelTextSize = 12      -- headings, readouts and the edge discs' labels
@@ -1436,15 +1436,16 @@ end
 -- The staff's announcement banner (phase 5q, brief 18 §1 item 3): text sent from the STAFF panel or /banner, filtered
 -- by the server through TextService for broadcast, shown to every player as an LED strip at the top centre (the
 -- Banner client, ReplicatedStorage.DalbitSky.Banner), published on SkySync as the Banner Configuration. Its look is
--- the house UI kit's (Kit.Display); its sizes are px at the dance HUD's ReferenceHeight, scaled as the panel is
+-- the HUD spec's LED strip (HudLines.strip, Kit.Display's); its sizes are px at the dance HUD's ReferenceHeight, scaled
+-- as the panel is
 Kit.Atmosphere.Banner = {
-	Max = 100,          -- characters at most: a sentence, two lines of the strip on a phone
+	Max = 100,          -- characters at most: a sentence on the strip's one line
 	Hold = 8,           -- seconds shown at full: time to read the longest at an unhurried pace
 	Fade = 1,           -- seconds it takes to fade in, and again to fade out after Hold
 	Top = Kit.Display.ScreenMargin,     -- from the top of the screen under the core UI's top bar
-	PaddingX = 6 * Kit.Display.Unit,    -- between its words and its ends: a pill's round end and ChipPaddingX more
-	PaddingY = 3 * Kit.Display.Unit,    -- above and below its words
-	MaxWidth = 0.8,     -- its width at most, a share of the screen's: wraps onto a second line past that
+	PaddingX = 6 * Kit.Display.Unit,    -- a MOON toast's words from its ends (Kit.MoonPanel's ToastPaddingX): a pill's
+	                                    -- round end and ChipPaddingX more
+	MaxWidth = 0.8,     -- the strip's width at most, a share of the screen's: one line, never wrapped
 }
 -- The staff's event mode (phase 5q, brief 18 §1 item 3, §5 items 1 and 3): one button or /event. On, the server keeps
 -- what is in force (the sky cue, the Party zones' playlists, the crowd level, the club's Event attribute) and sets
