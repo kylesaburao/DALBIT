@@ -1,7 +1,7 @@
 --!strict
 -- The other systems the house life finds on first use (6b3-L, the Life split), each nil or empty where it is absent so
--- the house runs on without it. The caches are LifeState's (eventLooks, clubberLooks, clubberBuild, nightCount,
--- nightCountLooked, celebLooked, celebModule, liftModule, menuItems).
+-- the house runs on without it. The caches are LifeState's (eventLooks, clubberLooks, clubberBuild, celebLooked,
+-- celebModule, liftModule, menuItems).
 --
 --   LifeLinks.eventLookList()   -- the event dancers' looks (ServerScriptService.DalbitClub.EventLooks' LOOKS); {} where
 --                               -- absent, and its dancers are then built plain
@@ -9,9 +9,8 @@
 --                               -- ServerScriptService.DalbitClub.ClubberLookData's (Clubbers.partition, past the
 --                               -- Kit.Npc.ClubberDancerLooks ClubLife's clubber dancers wear), built by its ClubLooks.build
 --                               -- (S.clubberBuild); {} where absent, and the guests then wear the customers' looks
---   LifeLinks.nightRule()       -- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount), or nil: never night
---   LifeLinks.nightLeft()       -- the seconds left of the sky's night now (Clubbers.nightLeft, by
---                               -- ReplicatedStorage.SkySync's clock attributes); nil by day, or with no sky running
+--   LifeLinks.nightLeft()       -- the seconds left of the sky's night now (ReplicatedStorage.DalbitSky.SkyClock's
+--                               -- untilDawn over ReplicatedStorage.SkySync); nil by day, or with no sky running
 --   LifeLinks.clubberStay(p, now) -- a clubber party in the club stays through the night: its stay's deadline at least
 --                               -- the night's end (Clubbers.stay)
 --   LifeLinks.celeb()           -- the celebrity visits' runtime (ServerScriptService.DalbitCeleb.Celeb), or nil: then no
@@ -29,6 +28,9 @@
 -- Mirror of studio/npc/LifeLinks.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+
+local SkyClock = require(ReplicatedStorage.DalbitSky.SkyClock)
+local SkyNames = require(ReplicatedStorage.DalbitSky.SkyNames)
 
 local DalbitNpcs = script.Parent
 local D = require(DalbitNpcs.LifeDeps) :: any
@@ -85,29 +87,15 @@ function LifeLinks.clubberLookList(): { any }
 	return S.clubberLooks :: { any }
 end
 
--- the sky's own night rule (ReplicatedStorage.DalbitSky.NightCount, b2's), found on first use; nil where it is absent,
--- and then it is never night
-function LifeLinks.nightRule(): any
-	if not S.nightCountLooked then
-		local sky = ReplicatedStorage:FindFirstChild(N.Module.DalbitSky)
-		local module = sky and sky:FindFirstChild(N.Module.NightCount)
-		if module then
-			S.nightCountLooked = true
-			local ok, m = pcall(require, module)
-			S.nightCount = if ok then m else nil
-		end
-	end
-	return S.nightCount
-end
-
--- the seconds left of the sky's night now (Clubbers.nightLeft, by ReplicatedStorage.SkySync's clock attributes); nil
--- by day, or with no sky running
+-- the seconds left of the sky's night now (SkyClock.read's untilDawn over ReplicatedStorage.SkySync); nil by day, or
+-- with no sky running
 function LifeLinks.nightLeft(): number?
-	local sync = ReplicatedStorage:FindFirstChild(N.Inst.SkySync)
-	if not sync then
+	local sync = ReplicatedStorage:FindFirstChild(SkyNames.Inst.SkySync)
+	if sync == nil then
 		return nil
 	end
-	return Clubbers.nightLeft(LifeLinks.nightRule(), sync:GetAttributes(), workspace:GetServerTimeNow(), Kit.Atmosphere)
+	local clock = SkyClock.read(sync:GetAttributes(), Kit.Atmosphere, workspace:GetServerTimeNow())
+	return if clock ~= nil then clock.untilDawn else nil
 end
 
 -- a clubber party in the club stays through the night: its stay's deadline at least the night's end (Clubbers.stay)

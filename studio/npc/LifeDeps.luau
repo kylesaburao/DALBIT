@@ -20,6 +20,9 @@ local ServerStorage = game:GetService("ServerStorage")
 local DalbitNpcs = script.Parent
 local M = (require(DalbitNpcs.LifeNames) :: any).Module
 
+-- the lifts' contract, its type from its fixed location (never run)
+type LiftsApi = typeof(require(ServerScriptService.DalbitLifts.Lifts))
+
 local LifeDeps = {}
 
 local DalbitBuild = ServerStorage:WaitForChild(M.DalbitBuild)
@@ -41,7 +44,7 @@ LifeDeps.HouseLooks = require(DalbitNpcs:WaitForChild(M.HouseLooks)) :: any
 LifeDeps.ClubSpots = require(DalbitNpcs:WaitForChild(M.ClubSpots)) :: any
 LifeDeps.HouseRules = require(DalbitNpcs:WaitForChild(M.HouseRules)) :: any
 LifeDeps.Clubbers = require(DalbitNpcs:WaitForChild(M.Clubbers)) :: any
-LifeDeps.Lifts = require(ServerScriptService:WaitForChild(M.DalbitLifts):WaitForChild(M.Lifts)) :: any
+LifeDeps.Lifts = require(ServerScriptService:WaitForChild(M.DalbitLifts):WaitForChild(M.Lifts)) :: LiftsApi
 LifeDeps.Kitchen = require(DalbitNpcs:WaitForChild(M.Kitchen)) :: any
 LifeDeps.FoodBus = require(DalbitNpcs:WaitForChild(M.FoodBus)) :: any
 LifeDeps.StaffBus = require(DalbitNpcs:WaitForChild(M.StaffBus)) :: any

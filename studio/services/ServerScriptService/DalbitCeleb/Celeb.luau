@@ -34,6 +34,7 @@
 --          dropped the ticket); nil where any of them is absent or fails, so the chef finds no plate and nods
 --   guestSet: the club's guest set (56, 72; 6b2 interfaces 15), ServerScriptService.DalbitClub.GuestSet's start, stop
 --          and showing, found on each call; nil where it is absent or fails (showing nil: no club to lend a body to)
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -44,6 +45,7 @@ local CelebRuntime = require(script.Parent:WaitForChild("CelebRuntime"))
 local CelebCard = require(script.Parent:WaitForChild("CelebCard"))
 local CelebPrompts = require(script.Parent:WaitForChild("CelebPrompts"))
 local CelebHeld = require(script.Parent:WaitForChild("CelebHeld"))
+local ClubNames = require(ReplicatedStorage.DalbitClub.ClubNames)
 
 local C = Kit.Celeb
 
@@ -194,7 +196,7 @@ local kitchen = {
 -- the club's GuestSet (ClubLife's), found on each call
 local function clubGuest(name: string)
 	return function(...)
-		local club = ServerScriptService:FindFirstChild("DalbitClub")
+		local club = ServerScriptService:FindFirstChild(ClubNames.Inst.DalbitClub)
 		local module = club and club:FindFirstChild("GuestSet")
 		if not module then
 			return nil

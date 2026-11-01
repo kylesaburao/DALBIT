@@ -561,16 +561,6 @@ test("tableStands: the guards on tableGuards' posts; the seatless followers beyo
 	eq(#CelebRules.tableStands({ 0, 0, 8, 4 }, 3, 0, CFG).extras, 0, "none without extras")
 end)
 
-test("nightFraction: 0 at dusk to 1 at dawn, across the cycle's end; nil by day", function()
-	-- a 100 s cycle, dark from 60 to 20 (across the wrap): 60 s of night
-	near(CelebRules.nightFraction(60, 100, 60, 20) :: number, 0, "dusk")
-	near(CelebRules.nightFraction(90, 100, 60, 20) :: number, 0.5, "half way")
-	near(CelebRules.nightFraction(10, 100, 60, 20) :: number, 50 / 60, "past the wrap")
-	eq(CelebRules.nightFraction(20, 100, 60, 20), nil, "dawn is day")
-	eq(CelebRules.nightFraction(40, 100, 60, 20), nil, "day")
-	near(CelebRules.nightFraction(30, 100, 20, 60) :: number, 0.25, "a night inside the cycle")
-end)
-
 test("due: each visit once its time in the night has come, never twice", function()
 	local plan = { { at = 0.1, who = "a" }, { at = 0.4, who = "b" } }
 	local fired = {}
