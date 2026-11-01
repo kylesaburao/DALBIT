@@ -18,6 +18,10 @@
 --                 SwapGrate's or ReplaceWater's load on one) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --   FoodWire      the 6b3 hooks' pure side: the drinks' hooks (Eat.drinkHooks) and the stew's water
+--   FoodNotice    the player's toast when an order is refused, can't be delivered or follows them (m.notice): sent on
+--                 the MOON toast (ReplicatedStorage.<Kit.Profile.Client.Folder>.<Toast>, found at each send, as the
+--                 profile server makes it afresh)
+--   FoodFollow    whether a meal at a tablet place follows its player (FoodMeals.setFollow, FoodMoves.followFromTablet)
 --
 -- At start: the meat's tones published as a Configuration under ReplicatedStorage.DalbitFood (FoodModels.publishTones;
 -- Eat publishes Kit.Food.Grill as its GrillJson), FoodWorld's folders, remote and events, Eat connected (Eat.connect),
@@ -84,6 +88,31 @@ local Kit = require(ServerStorage:WaitForChild(MODULE.Build):WaitForChild(MODULE
 local T = Kit.Food.Table
 local shared = ReplicatedStorage:WaitForChild(MODULE.Shared)
 local npcs = ServerScriptService:WaitForChild(MODULE.Npcs)
+local FoodWire = require("./FoodWire")
+local FoodNotice = require("./FoodNotice")
+
+-- every warning of this script goes out here, once per reason (the loop's errors by their message)
+local report = FoodWire.sayOnce(warn)
+
+-- the player's toast: the MOON toast's RemoteEvent, looked up at each send (the profile server makes it afresh)
+local profileNames = Kit.Profile.Client
+local function sendToast(player: Player, words: string): boolean
+	local profile = ReplicatedStorage:FindFirstChild(profileNames.Folder)
+	local remote = if profile ~= nil then profile:FindFirstChild(profileNames.Toast) else nil
+	if remote == nil or not remote:IsA(FoodNames.CLASS.RemoteEvent) then
+		return false
+	end
+	remote:FireClient(player, words)
+	return true
+end
+local notice = FoodNotice.new({
+	words = Kit.Food.Menu.Notice,
+	gap = Kit.Food.Menu.NoticeGap,
+	now = os.clock,
+	send = sendToast,
+	say = report,
+})
+
 local m = {
 	Kit = Kit,
 	Tables = sibling(MODULE.Tables),
@@ -97,6 +126,7 @@ local m = {
 	Kitchen = require(npcs:WaitForChild(MODULE.Kitchen)) :: KitchenT,
 	shared = shared,
 	npcs = npcs,
+	notice = notice,
 }
 local Tables, Setting, FoodBus = m.Tables, m.Setting, m.FoodBus
 
@@ -109,11 +139,7 @@ local FoodSittings = sibling(MODULE.FoodSittings) :: FoodSittingsT
 local FoodMeals = sibling(MODULE.FoodMeals) :: FoodMealsT
 local FoodHooks = sibling(MODULE.FoodHooks) :: FoodHooksT
 local FoodMoves = sibling(MODULE.FoodMoves) :: FoodMovesT
-local FoodWire = require("./FoodWire")
 local EatNames = require("./EatNames")
-
--- every warning of this script goes out here, once per reason (the loop's errors by their message)
-local report = FoodWire.sayOnce(warn)
 
 -- ---------------------------------------------------------------- published values
 -- the meat's tones (FoodModels.publishTones: FoodTone.publish over its ramp, the Configuration the clients read)
@@ -139,6 +165,7 @@ local sittings = FoodSittings.new(m, world, st, grill, tablets)
 local meals = FoodMeals.new(m, world, st)
 local hooks = FoodHooks.new(m, world, st, lay, meals, tablets)
 local moves = FoodMoves.new(m, world, st, lay, grill, tablets)
+meals.setFollow(moves.followFromTablet)
 
 world.grillRemote.OnServerEvent:Connect(grill.onRemote)
 
@@ -152,6 +179,7 @@ Players.PlayerRemoving:Connect(function(player: any)
 		report(why, why)
 	end, player)
 	grill.forgetPlayer(player)
+	notice.forget(player)
 	Setting.equip(player, nil)
 	Setting.leave(player)
 end)

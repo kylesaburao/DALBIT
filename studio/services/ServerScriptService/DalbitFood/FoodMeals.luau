@@ -1,9 +1,12 @@
 --!strict
 -- The players' meals and open orders (part of the food loop, Food.server). A meal is a player's sitting at a grill
 -- table, from their first sit there to Kit.Food.Place.Hold after they last sat there (their place's hold;
--- Table.SittingGrace at a tablet place, which holds no place); seated at any grill, the meal is their place's table
+-- Table.SittingGrace at a tablet place, which holds no place, or the place's hold while orders are open there:
+-- FoodFollow.holdFor); seated at any grill, the meal is their place's table
 -- (Setting.placeOf), so it stays there while they sit in another table's chair on an offer or after KEEP, and follows a
--- SWITCH (brief 22 item 38). When it ends it fires MealComplete (player, mealId, { items, bites, checked, chef }) if it
+-- SWITCH (brief 22 item 38). A meal at a tablet place (no place) with orders open there follows the player to the
+-- table they sit at next (FoodFollow.follows; the move is the follow hook's, FoodMoves.followFromTablet) instead of
+-- ending. When it ends it fires MealComplete (player, mealId, { items, bites, checked, chef }) if it
 -- had a served ticket and a bite or sip (FoodRules.mealComplete; a bite or sip is a change of the character's SipAt),
 -- drops the player's open tickets at its table and closes their panel. Each seated player's tickets at their table go
 -- to the panel (MenuServer.showOrders) when a state changes (FoodRules.stateWord), with whether the check was asked for
@@ -29,6 +32,9 @@
 --       the piece's outcome is settled (grilled 1 when a Done piece is taken off the grill, burnt 1 on its Burn). An
 --       NPC's key or nobody counts for no meal (false, quietly); a player with no meal, or counts that are not whole
 --       numbers, warns once until their next meal. MealComplete's `chef` is the meal's { grilled, burnt } (MealMoon)
+--   setFollow(fn)               the follow from a tablet place: fn(player, fromKey, toKey, toSeat?) moves the meal to
+--       toKey (FoodMoves.followFromTablet); unset, such a meal ends as any other. An error in it warns, and the meal
+--       ends unless it had moved
 --   noteSpill(player) -> number?   SPILL (item 43, C7): one more spill in the player's meal; fires the Spill event
 --       ServerStorage.<Eat.ServerFolder>.<Table.SpillEvent> (player, mealId, count) and returns the count, or nil with
 --       a warning (once until their next meal) when they have no meal. The profile decides the debit
@@ -37,6 +43,7 @@
 -- and dropped with it.
 -- Values: Kit.Food.Table (SittingGrace, SpillEvent), Kit.Food.Place.Hold, Kit.Food.Eat.SipAtAttribute, Kit.Food.Menu.
 local FoodState = require("./FoodState")
+local FoodFollow = require("./FoodFollow")
 local MealMoon = require("./MealMoon")
 local TableHolds = require("./TableHolds")
 local FoodNames = require("./FoodNames")
@@ -51,6 +58,7 @@ type Meal = FoodState.Meal
 type Inst = any
 
 export type Open = { player: number, table: number, seated: number }
+export type Follow = (player: Inst, fromKey: string, toKey: string, toSeat: Inst?) -> ()
 
 export type FoodMeals = {
 	step: (t: number) -> { [string]: { onItsWay: boolean, checked: boolean } },
@@ -60,6 +68,7 @@ export type FoodMeals = {
 	served: (tray: any) -> (),
 	noteChef: (actor: any, grilled: number, burnt: number) -> boolean,
 	noteSpill: (player: Inst) -> number?,
+	setFollow: (fn: Follow) -> (),
 }
 
 local FoodMealsModule = {}
@@ -75,6 +84,8 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 	-- a CHEF or spill note with no meal, cleared when their next meal begins
 	local moon: { [Inst]: MealMoon.Record } = {}
 	local warned: { [Inst]: boolean } = {}
+	-- the follow from a tablet place (setFollow), nil until the runtime sets it
+	local follow: Follow? = nil
 
 	-- the Spill event (C7), made fresh beside MealComplete
 	local spillEvent: Inst
@@ -243,16 +254,42 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		return rows
 	end
 
+	-- a meal at a tablet place with orders open there follows the player to `key` (FoodFollow.follows) through the
+	-- follow hook; true when the meal is at `key` now. toSeat: the seat they sit on there, else their place's seat
+	local function followed(player: Inst, meal: Meal, key: string, seatKey: string?, seat: Inst?): boolean
+		local fromKey = meal.key
+		if
+			follow == nil
+			or not FoodFollow.follows(fromKey, key, Tables.placeOf(fromKey) ~= nil, openItems(player, fromKey))
+		then
+			return false
+		end
+		local toSeat = if seatKey == key then seat else select(2, Setting.placeOf(player))
+		xpcall(follow :: Follow, function(err: any)
+			warn(
+				"FoodMeals: "
+					.. player.Name
+					.. "'s meal at "
+					.. fromKey
+					.. " did not follow to "
+					.. key
+					.. ": "
+					.. tostring(err)
+			)
+		end, player, fromKey, key, toSeat)
+		return meal.key == key
+	end
+
 	local function step(t: number): { [string]: { onItsWay: boolean, checked: boolean } }
 		local says, rows, tables = {}, nil, {}
 		for _, player in Players:GetPlayers() do
 			-- at a grill the meal is the player's place's (Setting.placeOf), so it follows a SWITCH and stays at their
 			-- table while they sit in another's chair on an offer or after KEEP (item 38); a tablet place keeps the
 			-- seated rule
-			local seatKey = world.seatOf(player)
+			local seatKey, seat = world.seatOf(player)
 			local key = if seatKey and not Tables.placeOf(seatKey) then Setting.placeOf(player) or seatKey else seatKey
 			local meal: Meal? = meals[player]
-			if key and meal and meal.key ~= key then
+			if key and meal and meal.key ~= key and not followed(player, meal, key, seatKey, seat) then
 				endMeal(player)
 				meal = nil
 			end
@@ -271,11 +308,14 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 					local say = says[key] or { onItsWay = false, checked = false }
 					say.onItsWay, say.checked = say.onItsWay or onItsWay, say.checked or meal.checked
 					says[key] = say
-				elseif
-					t - meal.lastAt >= (if Tables.placeOf(meal.key) then T.SittingGrace else Kit.Food.Place.Hold)
-				then
-					-- the meal lasts while their place holds (a tablet place holds none)
-					endMeal(player)
+				else
+					-- the meal lasts while their place holds; a tablet place holds none, but its open orders hold the
+					-- meal as a place would, so it can follow the player to the table they walk to (FoodFollow.holdFor)
+					local isPlace = Tables.placeOf(meal.key) ~= nil
+					local open = if isPlace then openItems(player, meal.key) else 0
+					if t - meal.lastAt >= FoodFollow.holdFor(isPlace, open, T.SittingGrace, Kit.Food.Place.Hold) then
+						endMeal(player)
+					end
 				end
 			end
 		end
@@ -362,6 +402,9 @@ function FoodMealsModule.new(m: any, world: any, st: State): FoodMeals
 		served = served,
 		noteChef = noteChef,
 		noteSpill = noteSpill,
+		setFollow = function(fn: Follow)
+			follow = fn
+		end,
 	}
 end
 
