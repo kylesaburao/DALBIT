@@ -18,10 +18,21 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      standard library with the rule's deprecated globals);
   - stylua_hunks:    the hunks StyLua's check mode would change with the repo's stylua.toml (hunks, not lines: one
                      reflowed call is one hunk however many lines it becomes). StyLua never runs in write mode here.
+  - any_casts:       `:: any` type casts: a `::` followed directly by the type name `any` as a whole word, with or
+                     without whitespace between (`x :: any`, `x::any`, `(x :: any)`, `x :: any?`, `x :: any | nil`
+                     all count; `:: anything`, `:: AnyThing` and a cast to a type built around any, such as
+                     `:: {any}`, don't); comments and string contents don't count.
+
+The analyze step (the sourcemap and the luau-lsp workers) runs under the machine-wide lock FULL_RUN_LOCK
+(studio/gates/machine_lock.py), so one analyze step or full run_suites.py run goes at a time on the machine. A waiting
+gate prints `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then `lock taken`. The lock is
+freed as soon as analysis ends, before selene, StyLua and the counters, and skipped when a full run_suites.py run that
+holds it runs the gate as a suite. Counts don't depend on it.
 
 A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
 strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
-missing tool. Baselines only go down: a task that migrates a file runs --rebaseline in the same commit.
+missing tool; a file whose baseline entry lacks a count key (record it with --rebaseline). Baselines only go down: a
+task that migrates a file runs --rebaseline in the same commit.
 
     python3 studio/gates/tests/code_quality_test.py
     python3 studio/gates/tests/code_quality_test.py --rebaseline   [--allow-raise]
@@ -30,7 +41,11 @@ missing tool. Baselines only go down: a task that migrates a file runs --rebasel
 --rebaseline only ever lowers the baseline: counts go down and strict goes from false to true. It writes nothing and
 fails if any count rose, if a new file isn't strict or has any non-zero count (a new file starts at 0: recording its
 debt would make the debt the baseline), or if any file failed to measure. On success it prints a RATCHET DOWN ONLY
-line listing what went down. Deleted files are removed.
+line listing what went down. Deleted files are removed. A count key an entry lacks is filled from
+the measured count and printed as a FILLED line, never changing a key the entry has: when the key is absent from every
+entry in scope (a count newly added to the gate), each entry is filled whatever its count, the one case where
+--rebaseline records a non-zero count the baseline did not hold; when other entries have the key, an entry is filled
+only at 0, and a non-zero count fails as a new file's debt does (a new file starts at 0).
 --allow-raise (only with --rebaseline) records the tree as it is, raises and non-strict new files included. Only the
 user may accept a raise (CLAUDE.md "Gate tampering is forbidden"), so every run with it prints a GATE TAMPERING
 WARNING to stdout and stderr at the start, beside each raise and at the end. Run from the repo root.
@@ -47,6 +62,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, os.path.dirname(HERE))  # studio/gates, for machine_lock
+from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, held_by_ancestor, release_lock, take_lock  # noqa: E402
 
 SCOPE_ROOT = "studio"
 SCOPE_EXT = ".luau"
@@ -60,7 +77,8 @@ ANALYZE = "analyze"
 SELENE_ERRORS = "selene_errors"
 SELENE_WARNINGS = "selene_warnings"
 STYLUA_HUNKS = "stylua_hunks"
-COUNTS = (LITERALS, ANALYZE, SELENE_ERRORS, SELENE_WARNINGS, STYLUA_HUNKS)
+ANY_CASTS = "any_casts"
+COUNTS = (LITERALS, ANALYZE, SELENE_ERRORS, SELENE_WARNINGS, STYLUA_HUNKS, ANY_CASTS)
 TOO_COMPLEX = "too-complex"
 
 ANALYZE_TOOL = "luau-lsp"
@@ -107,6 +125,8 @@ NAME_METHODS = {
 TAG_METHODS = {"HasTag", "AddTag", "RemoveTag"}
 NAME_FIELD = "Name"
 COMPARISONS = {"==", "~="}
+CAST = "::"
+ANY_TYPE = "any"
 
 # token kinds
 NAME, STRING, LONG, OTHER = "name", "string", "long", "other"
@@ -260,6 +280,12 @@ def count_literals(src):
     return count
 
 
+def count_any_casts(src):
+    """The file's `:: any` casts (the module docstring says which count); comments and strings are dropped by tokens."""
+    toks = tokens(src)
+    return sum(1 for i in range(len(toks) - 1) if toks[i] == (OTHER, CAST) and toks[i + 1] == (NAME, ANY_TYPE))
+
+
 def is_strict(raw):
     """Whether the file's first line is the strict directive (bytes as read; a BOM in front means it isn't)."""
     first = raw.split(b"\n", 1)[0].rstrip()
@@ -307,6 +333,9 @@ def write_sourcemap(target):
 
 
 def analyze(paths):
+    """Writes the sourcemap and runs luau-lsp on paths while holding the machine-wide lock (machine_lock), released
+    as soon as analysis ends."""
+    lock_fd = take_lock(FULL_RUN_LOCK)
     fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
     os.close(fd)
     try:
@@ -315,6 +344,7 @@ def analyze(paths):
             return dict(pool.map(lambda p: analyze_one(p, sourcemap), paths))
     finally:
         os.remove(sourcemap)
+        release_lock(lock_fd)
 
 
 def selene(paths):
@@ -377,15 +407,35 @@ def measure(paths):
     for p in paths:
         with open(p, "rb") as f:
             raw = f.read()
+        src = raw.decode("utf-8", errors="replace")
         out[p] = {
             STRICT: is_strict(raw),
-            LITERALS: count_literals(raw.decode("utf-8", errors="replace")),
+            LITERALS: count_literals(src),
             ANALYZE: analyzed[p],
             SELENE_ERRORS: linted[p][0],
             SELENE_WARNINGS: linted[p][1],
             STYLUA_HUNKS: formatted[p],
+            ANY_CASTS: count_any_casts(src),
         }
     return out, unparsed, stylua_errors
+
+
+def keys_absent_everywhere(base, paths):
+    """The count keys absent from every baseline entry still in scope (a count newly added to the gate)."""
+    entries = [base[p] for p in paths if p in base]
+    return {key for key in COUNTS if entries and all(key not in rec for rec in entries)}
+
+
+def missing_key_outcome(path, key, measured, rebaseline, absent_everywhere):
+    """(note, failure) for a baseline entry that lacks a count key; one of the two is None.
+
+    A normal run fails it. --rebaseline fills it from the measured count when the key is absent from every entry;
+    when other entries have the key, it fills it only at 0 and otherwise fails as a new file's debt does."""
+    if not rebaseline:
+        return None, f"FAIL {key} {path}: not in the baseline entry (record it with --rebaseline)"
+    if absent_everywhere or measured == 0:
+        return f"FILLED {path} {key} {measured} (the entry lacked the key; filled from the measured count)", None
+    return None, f"FAIL new-debt {path}: {NEW_FILE_DEBT} {key} {measured} (the entry lacks the key)"
 
 
 def worse(key, now, old):
@@ -410,6 +460,9 @@ def better(key, now, old):
     return now < old
 
 
+NEW_FILE_DEBT = "a new file starts at 0, it has"
+
+
 def new_file_debt(rec):
     """What a new file carries above zero, as text, or an empty string."""
     debt = [f"{key} {rec[key]}" for key in COUNTS if rec[key] != 0]
@@ -422,7 +475,7 @@ def totals(records):
     return (f"{sum(v[STRICT] for v in vals)} of {len(vals)} files strict, {sum(v[LITERALS] for v in vals)} literal "
             f"accesses, {sum(numeric)} analyze diagnostics, {sum(v[ANALYZE] == TOO_COMPLEX for v in vals)} too-complex "
             f"files, {sum(v[SELENE_ERRORS] for v in vals)} selene errors, {sum(v[SELENE_WARNINGS] for v in vals)} "
-            f"selene warnings, {sum(v[STYLUA_HUNKS] for v in vals)} stylua hunks")
+            f"selene warnings, {sum(v[STYLUA_HUNKS] for v in vals)} stylua hunks, {sum(v[ANY_CASTS] for v in vals)} any casts")
 
 
 def load_baseline():
@@ -473,6 +526,7 @@ def run(rebaseline, allow_raise):
     base = load_baseline()
     now, unparsed, tool_errors = measure(paths)
     failures = [f"FAIL stylua {e}" for e in tool_errors]
+    new_keys = keys_absent_everywhere(base, paths)
     notes = []
     written = {}
     lowered = []
@@ -489,7 +543,7 @@ def run(rebaseline, allow_raise):
             elif rebaseline:
                 debt = new_file_debt(rec)
                 if debt and not allow_raise:
-                    failures.append(f"FAIL new-debt {p}: a new file starts at 0, it has {debt}")
+                    failures.append(f"FAIL new-debt {p}: {NEW_FILE_DEBT} {debt}")
                     continue
                 written[p] = rec
                 notes.append(f"ADDED {p}")
@@ -502,12 +556,20 @@ def run(rebaseline, allow_raise):
             continue
         old = base[p]
         kept = dict(rec)
+        missing = [key for key in COUNTS if key not in old]
+        for key in missing:
+            note, failure = missing_key_outcome(p, key, rec[key], rebaseline, key in new_keys)
+            if note is not None:
+                notes.append(note)
+            if failure is not None:
+                failures.append(failure)
+        present = [key for key in (STRICT, *COUNTS) if key not in missing]
         lowered.extend(
             f"{p} {key} {old.get(key)} -> {rec[key]}"
-            for key in (STRICT, *COUNTS)
+            for key in present
             if better(key, rec[key], old.get(key))
         )
-        for key in (STRICT, *COUNTS):
+        for key in present:
             why = worse(key, rec[key], old.get(key))
             if why is None:
                 continue
@@ -573,6 +635,26 @@ SELF_TEST_COUNTS = [
     ('if "A" == x.Name:lower() then end', 0),
     ('local v = (y :: any):GetAttribute("A") -- and a comment x:GetAttribute("B")', 1),
 ]
+SELF_TEST_ANY = [
+    ("local v = x :: any", 1),
+    ("local v = x::any", 1),
+    ("local v = (x :: any).y", 1),
+    ("local v = x :: any?", 1),
+    ("local v = x :: any | nil", 1),
+    ("local v = (a :: any) + (b ::any)", 2),
+    ("local v = x :: anything", 0),
+    ("local v = x :: AnyThing", 0),
+    ("local v = x :: {any}", 0),
+    ("local v: any = x", 0),
+    ("-- local v = x :: any", 0),
+    ("--[[ local v = x :: any ]]", 0),
+    ("--[==[ x :: any ]] x :: any ]==]", 0),
+    ('local s = "x :: any"', 0),
+    ("local s = 'x::any'", 0),
+    ("local s = [[x :: any]]", 0),
+    ("local s = `x :: any`", 0),
+    ('local v = x :: any -- y :: any "z :: any"', 1),
+]
 SELF_TEST_ANALYZE_PATH = "studio/a/M.luau"
 SELF_TEST_ANALYZE_ABS = "/repo/studio/a/M.luau"
 SELF_TEST_ANALYZE = [
@@ -596,6 +678,54 @@ SELF_TEST_STRICT = [
 ]
 
 
+def self_test_ratchet():
+    """The any_casts ratchet (a rise fails, an equal or lower count passes, a new file with a cast carries debt) and
+    how an entry that lacks a count key is filled or refused."""
+    zero = {key: 0 for key in COUNTS}
+    lacking = {k: v for k, v in zero.items() if k != ANY_CASTS}
+
+    def filled(path, measured, rebaseline, absent_everywhere):
+        note, failure = missing_key_outcome(path, ANY_CASTS, measured, rebaseline, absent_everywhere)
+        return failure is None and note is not None and note.startswith(f"FILLED {path} {ANY_CASTS} {measured} ")
+
+    def refused(path, measured, rebaseline, absent_everywhere):
+        note, failure = missing_key_outcome(path, ANY_CASTS, measured, rebaseline, absent_everywhere)
+        want = f"FAIL {ANY_CASTS} {path}: not in the baseline entry (record it with --rebaseline)"
+        return note is None and failure == want
+    cases = [
+        ("any_casts rise fails", worse(ANY_CASTS, 2, 1) is not None),
+        ("any_casts equal passes", worse(ANY_CASTS, 1, 1) is None),
+        ("any_casts drop is better", better(ANY_CASTS, 0, 1)),
+        ("new file with a cast carries debt", new_file_debt({**zero, ANY_CASTS: 1}) == f"{ANY_CASTS} 1"),
+        ("new file at zero carries none", new_file_debt(zero) == ""),
+        ("a key absent from every entry in scope is new",
+         keys_absent_everywhere({"a": {LITERALS: 0}, "b": {LITERALS: 1}}, ["a", "b"]) == set(COUNTS) - {LITERALS}),
+        ("a key missing from some entries is not new",
+         keys_absent_everywhere({"a": {**zero}, "b": lacking}, ["a", "b"]) == set()),
+        ("an out-of-scope entry doesn't decide",
+         keys_absent_everywhere({"a": {**zero}, "b": lacking}, ["b"]) == {ANY_CASTS}),
+        ("a full baseline has no new keys", keys_absent_everywhere({"a": {**zero}}, ["a"]) == set()),
+        ("a key absent everywhere is filled with its count", filled("b", 3, True, True)),
+        ("a partial key at 0 is filled", filled("b", 0, True, False)),
+        ("a partial key above 0 is refused as new-file debt",
+         missing_key_outcome("b", ANY_CASTS, 2, True, False)
+         == (None, f"FAIL new-debt b: {NEW_FILE_DEBT} {ANY_CASTS} 2 (the entry lacks the key)")),
+        ("a normal run refuses a missing key", refused("b", 0, False, False) and refused("b", 3, False, True)),
+    ]
+    for name, ok in cases:
+        print(f"{'PASS' if ok else 'FAIL'} ratchet {name}")
+    return len(cases), sum(not ok for _, ok in cases)
+
+
+# held_by_ancestor: the analyze step skips the lock only under an ancestor's pid export (no deadlock under run_suites).
+SELF_TEST_LOCK_HELD = (
+    ({}, False),
+    ({LOCK_HELD_ENV: "4242"}, True),
+    ({LOCK_HELD_ENV: ""}, False),
+    ({LOCK_HELD_ENV: "yes"}, False),
+)
+
+
 def self_test():
     failed = 0
     for src, want in SELF_TEST_COUNTS:
@@ -603,6 +733,13 @@ def self_test():
         ok = got == want
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} count {want} {src!r}" + ("" if ok else f" (counted {got})"))
+    for src, want in SELF_TEST_ANY:
+        got = count_any_casts(src)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} any_casts {want} {src!r}" + ("" if ok else f" (counted {got})"))
+    ratchet_total, ratchet_failed = self_test_ratchet()
+    failed += ratchet_failed
     for raw, want in SELF_TEST_STRICT:
         got = is_strict(raw)
         ok = got == want
@@ -613,7 +750,13 @@ def self_test():
         ok = got == want
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} analyze {want} {lines!r}" + ("" if ok else f" (counted {got})"))
-    total = len(SELF_TEST_COUNTS) + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
+    for environ, want in SELF_TEST_LOCK_HELD:
+        got = held_by_ancestor(environ)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} lock held by ancestor {want} {environ!r}")
+    total = (len(SELF_TEST_COUNTS) + len(SELF_TEST_ANY) + ratchet_total + len(SELF_TEST_STRICT) + len(SELF_TEST_ANALYZE)
+             + len(SELF_TEST_LOCK_HELD))
     print(f"{total - failed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
@@ -622,7 +765,7 @@ def main():
     ap = argparse.ArgumentParser(description="The code-quality ratchet (see the module docstring).")
     ap.add_argument("--rebaseline", action="store_true", help="write the baseline from the tree (counts only go down)")
     ap.add_argument("--allow-raise", action="store_true", help="with --rebaseline: record raises and non-strict new files")
-    ap.add_argument("--self-test", action="store_true", help="test the counter and the strict check on fixtures")
+    ap.add_argument("--self-test", action="store_true", help="test the counters, the ratchet and the strict check on fixtures")
     args = ap.parse_args()
     if args.allow_raise and not args.rebaseline:
         ap.error("--allow-raise is allowed only with --rebaseline")
