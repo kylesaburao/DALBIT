@@ -116,7 +116,7 @@ local function vipWorn(): { [number]: number }
 end
 
 -- a celebrity visit's party losing members or leaving the house other than by its walk out: warned, with why (its
--- slot under Kit.Celeb.Overlap is freed where the party is removed: removeParty's Celeb.gone)
+-- slot under Kit.Celeb.Overlap frees once it is sent home or starts to leave; removeParty's Celeb.gone forgets it)
 local function loss(p: Party, why: string)
 	if p.visit then
 		warn("Life: celebrity visit " .. tostring(p.visit.act) .. " (party " .. p.id .. "): " .. why)

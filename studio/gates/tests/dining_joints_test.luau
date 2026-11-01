@@ -3,7 +3,7 @@
 -- gate's geometry (Kit.Joint.audit), on plain numbers: no Roblox runtime. Plan.luau, Kit.luau and Build/Dining.luau
 -- are passed in as source text and loaded in a shim environment (plain stand-ins for script, require, Color3, Enum,
 -- Vector3; no part is built). Run from the repo root:
---   luau studio/gates/tests/dining_joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
+--   luau studio/gates/tests/dining_joints_test.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" \
 --     "$(cat studio/build/Build/Dining.luau)"
 -- Prints one line per check and "ALL PASS" or the failures; errors on a failure.
 local planSrc, kitSrc, diningSrc = ...

@@ -35,6 +35,14 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
+-- a STAFF press: its reason, and ok true exactly for a start or a send-home
+local REASON = CelebRules.REASON
+local function visited(R, key: string, reason: string, what: string?)
+	local ok, got = R.visit(key)
+	eq(got, reason, what or key)
+	eq(ok, reason == REASON.Started or reason == REASON.SentHome, (what or key) .. ": ok")
+end
+
 local function truthy(v, what: string)
 	if not v then
 		error(what, 2)
@@ -182,7 +190,7 @@ local function chefVisit(opts)
 		end,
 		kitchen = if opts.noKitchen then nil else k,
 	})
-	eq(R.visit(CHEF), "Start", "his visit")
+	visited(R, CHEF, REASON.Started, "his visit")
 	local v = R.waiting()[1]
 	local h = handle(log, opts.floor or K.floor)
 	if opts.noAway then
@@ -312,7 +320,7 @@ test("chef: sent home or gone mid-plate gives the plate back", function()
 	local R, _, h, k, at, log = chefVisit()
 	k.plate = 8
 	local t = toPass(h, at)
-	eq(R.visit(CHEF), "Home", "his chip again")
+	visited(R, CHEF, REASON.SentHome, "his chip again")
 	at(t + 1)
 	eq(count(log, "unclaim"), 1, "sent home: unclaimed")
 	local R2, v2, h2, k2, at2, log2 = chefVisit()

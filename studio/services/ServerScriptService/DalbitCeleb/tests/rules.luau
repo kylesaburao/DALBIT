@@ -93,7 +93,7 @@ local CFG = {
 	PerNight = { [1] = 1, [2] = 1 },
 	Window = { 0.1, 0.5 },
 	Who = { Star = 2, Vip = 1 },
-	Overlap = 2,
+	Overlap = 3,
 	StarZones = { Rooms = 1, Terrace = 1 },
 	StarItineraries = { Hwa = 1, ["Hwa>Eclipse"] = 1 },
 	VipItineraries = { Hwa = 1, Umbra = 1 },
@@ -225,12 +225,36 @@ test("press: the group's chip sends home whichever members are in", function()
 end)
 
 test("press: at the overlap cap a new visit is refused, but home still works", function()
-	local active = { { act = "solo_a", stars = { "solo_a" } }, { act = "Vip", stars = {} } }
-	truthy(not CelebRules.canStart(active, CFG), "two in: full")
-	truthy(CelebRules.canStart({ active[1] }, CFG), "one in: room")
+	local active = { { act = "solo_a", stars = { "solo_a" } }, { act = "Vip", stars = {} }, { act = "BAND", stars = {} } }
+	truthy(not CelebRules.canStart(active, CFG), "three in: full")
+	truthy(CelebRules.canStart({ active[1], active[2] }, CFG), "two in: room")
 	eq(CelebRules.press({ label = "B", star = "solo_b" }, active, CFG, fixed(0)).action, "Full", "a new star")
 	eq(CelebRules.press({ label = "RANDOM" }, active, CFG, fixed(0)).action, "Full", "random")
 	eq(CelebRules.press({ label = "A", star = "solo_a" }, active, CFG, fixed(0)).action, "Home", "the one in")
+end)
+
+test("canStart: a visit sent home or on its way out holds no slot; one in the house with no leaving() still does", function()
+	local function leavingHandle(on: boolean)
+		return { leaving = function()
+			return on
+		end }
+	end
+	local three = {
+		{ act = "solo_a", stars = { "solo_a" }, handle = {} },
+		{ act = "Vip", stars = {}, handle = leavingHandle(false) },
+		{ act = "BAND", stars = {} },
+	}
+	truthy(not CelebRules.canStart(three, CFG), "three holding slots: full")
+	local sent = table.clone(three)
+	sent[3] = { act = "BAND", stars = {}, home = true }
+	truthy(CelebRules.canStart(sent, CFG), "one sent home: room")
+	local out = table.clone(three)
+	out[2] = { act = "Vip", stars = {}, handle = leavingHandle(true) }
+	truthy(CelebRules.canStart(out, CFG), "one leaving: room")
+	eq(CelebRules.press({ label = "B", star = "solo_b" }, out, CFG, fixed(0)).action, CelebRules.ACTION.Start,
+		"a press starts while one is leaving")
+	eq(CelebRules.press({ label = "B", star = "solo_b" }, three, CFG, fixed(0)).action, CelebRules.ACTION.Full,
+		"and is refused while all three hold theirs")
 end)
 
 test("press: RANDOM draws an act not already in, and never sends anyone home", function()

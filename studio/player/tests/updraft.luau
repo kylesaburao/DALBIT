@@ -441,9 +441,9 @@ test("a streak fades in and out, faint at its most", function()
 	near(tl, 1, "gone at the end", 1e-9)
 end)
 
-test("names: UpdraftNames' and UpdraftRules' tables frozen; the owners Kit.Updraft's keys", function()
+test("names: UpdraftNames' (Attr, Class, Instance) and UpdraftRules' tables frozen; the owners Kit.Updraft's keys", function()
 	truthy(table.isfrozen(Names), "UpdraftNames frozen")
-	for what, t in { Attr = Names.Attr, Class = Names.Class, Kind = Rules.Kind } do
+	for what, t in { Attr = Names.Attr, Class = Names.Class, Instance = Names.Instance, Kind = Rules.Kind } do
 		truthy(table.isfrozen(t), what .. " frozen")
 		for k, v in t do
 			truthy(v == k, what .. "." .. k .. " is its key")

@@ -1,3 +1,4 @@
+--!strict
 -- The MOON panel's values for the clients (Kit.MoonPanel): ReplicatedStorage.DalbitPlayer.Moon (a Configuration,
 -- MoonNames.Config.Moon) carries one attribute per Kit.MoonPanel entry; MoonHud, the client script, reads it, so the
 -- MOON disc and its EVENTS tab stand without the profile server.

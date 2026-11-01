@@ -3,7 +3,7 @@
 -- bookkeeping that puts the camera, the ScreenGuis and the core UI back as they were) on stand-ins, and Kit.PhotoMode
 -- as published. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
 -- studio/player/tests/edge.luau's). Run from the repo root:
---     luau studio/player/tests/photo.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)"
+--     luau studio/player/tests/photo.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local PhotoRules = require("../client/PhotoRules")
 local EdgeSlot = require("../client/EdgeSlot")
