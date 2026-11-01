@@ -1,6 +1,6 @@
 --!strict
--- HandRules: the server's rules for the hand's acts (phase 6b3-B2, brief 31; contract C2 and C3 in
--- docs/detail-notes/6b/interfaces.md "6b3"). Pure Luau with no Roblox API: facts are passed in, so the offline tests
+-- HandRules: the server's rules for the hand's acts, and the client's pickable resolver (phase 6b3-B2, brief 31;
+-- contract C2 and C3 in docs/detail-notes/6b/interfaces.md "6b3"). Pure Luau with no Roblox API: facts are passed in, so the offline tests
 -- (tests/hand_rules.luau) drive every rule, two diners at one table included. The server (HandServer, EatHand) builds
 -- the facts from the world; nothing here trusts a client value.
 --
