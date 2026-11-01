@@ -2110,6 +2110,12 @@ Drones            ReplicatedStorage.DalbitSky's DroneConfig, DroneShow and
                   up to 1,440 studs across and 800 tall (DroneConfig.Scale
                   times the base box): LED white, warm gold in the moon and
                   the embers, fading in as it rises and out as it sinks.
+                  The wordmark is one line: 달빛 stands taller than the
+                  MOONLIGHT cap height (centred on its middle) in plain
+                  jamo with open sky between strokes, and its strokes
+                  carry more drones per stud than the Latin's
+                  (DroneConfig.Wordmark's styles), so the Hangul reads
+                  as lines.
                   Each sphere is 8 studs with a soft self-lit glow facing
                   the camera (a BillboardGui with the engine's smoke puff,
                   DroneConfig.Glow). Each drone flies its own way
