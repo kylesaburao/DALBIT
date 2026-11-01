@@ -1,3 +1,4 @@
+--!strict
 -- The city's lights through the day (phase 5d; DECISIONS 5d-5, 5d-28; docs/detail-notes/5d/time-of-day.md section
 -- 3), on each client: from ReplicatedStorage.SkySync's City (ContextPlan.CITY, published by
 -- ServerScriptService.DalbitSky.Sky) it switches the context's lit window panels, their people and the feature
@@ -26,16 +27,18 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local read = require(script.Parent:WaitForChild("SkyRead"))
-local SkyLit = require(script.Parent:WaitForChild("SkyLit"))
+local N = require("./SkyNames")
+local read = require("./SkyRead")
+local SkyLit = require("./SkyLit")
 
-local v = read(ReplicatedStorage:WaitForChild("SkySync"))
+local v = read(ReplicatedStorage:WaitForChild(N.Inst.SkySync))
 local city = v.City
 local hours = SkyLit(v.Sun)
 local mirror, lit, noon = hours.mirror, hours.lit, hours.noon
 local root = workspace:WaitForChild(v.ContextRoot)
 local OWN = "own" -- the own tower's window in City.windows (ContextPlan.CITY)
 local OFF = 1 -- an off part's Transparency: fully transparent
+local LINE_SEPARATOR = "|" -- between a tower's name and its line's bucket in a line key
 
 -- ---------------------------------------------------------------- the hash
 local FNV_BASIS = 2166136261 -- the 32-bit FNV-1a offset basis (the hash's definition)
@@ -53,31 +56,35 @@ local function hash(s: string): number
 end
 
 -- ---------------------------------------------------------------- the parts
-local items = {} -- {at = the ClockTime it is on from (to its mirror), parts = {part}, on = whether it is shown on}
-local lines = {} -- tower name .. "|" .. a City.key_step bucket of the bottom -> {{bottom, item}} of its floor lines
-local rest = setmetatable({}, { __mode = "k" }) -- part -> its own Transparency
+-- a feature or a floor line: the ClockTime it is on from (to its mirror), its parts, whether it is shown on
+type Item = { at: number, parts: { BasePart }, on: boolean }
+type Line = { bottom: number, item: Item }
+local items: { Item } = {}
+local lines: { [string]: { Line } } = {} -- a tower's name, LINE_SEPARATOR and a City.key_step bucket of the bottom
+local rest: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any -- part -> its own Transparency
 local glow = city.Glow
-local own = setmetatable({}, { __mode = "k" }) -- lit panel -> its own Color
-local glowStep = nil -- the night glow's step last applied, 0..glow.steps
+local own: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any -- lit panel -> its own Color
+local glowStep: number? = nil -- the night glow's step last applied, 0..glow.steps
 
 -- the night glow's step at ClockTime t (a morning hour by its dusk mirror)
-local function stepAt(t)
+local function stepAt(t: number): number
 	local dusk = if t < noon then mirror(t) else t
 	return math.round(math.clamp((dusk - glow.from) / (glow.to - glow.from), 0, 1) * glow.steps)
 end
 
-local function tint(part, step)
+local function tint(part: BasePart, step: number)
 	part.Color = own[part]:Lerp(glow.Color, step / glow.steps)
 end
 
-local function show(part, on)
+local function show(part: BasePart, on: boolean)
 	part.Transparency = if on then rest[part] else OFF
 end
 
 -- the tower a part belongs to: the outermost model under the context folder
-local function towerOf(part)
-	local tower, node = nil, part.Parent
-	while node and node ~= root do
+local function towerOf(part: BasePart): Model?
+	local tower: Model? = nil
+	local node = part.Parent
+	while node ~= nil and node ~= root do
 		if node:IsA("Model") then
 			tower = node
 		end
@@ -87,52 +94,74 @@ local function towerOf(part)
 end
 
 -- the ClockTime a floor line comes on from
-local function lineAt(key, tower)
+local function lineAt(key: string, tower: Model): number
 	local h = hash(key)
 	if h < city.on_at_start then
 		return -math.huge -- lit from golden hour
 	end
 	local towerTier = city.Towers[tower.Name]
-	local w = city.windows[if towerTier then towerTier.tier else OWN]
-	if not w then
+	local w = city.windows[if towerTier ~= nil then towerTier.tier else OWN]
+	if w == nil then
 		return -math.huge -- a tier with no window has no lit floors (context_plan.py checks it)
 	end
 	return w.first + (h - city.on_at_start) / (1 - city.on_at_start) * (w.last - w.first)
 end
 
-local function add(part)
-	if not part:IsA("BasePart") then
-		return
-	end
-	local item
-	local feature = city.features[part.Name]
-	if feature then
-		item = { at = feature, parts = {}, on = lit(feature, Lighting.ClockTime) }
-		table.insert(items, item)
-	elseif part.Name == city.panel or part.Name == city.person then
-		local tower = towerOf(part)
-		if not tower then
-			return
-		end
-		local bottom = part.Position.Y - part.Size.Y / 2
-		local bucket = math.floor(bottom / city.key_step)
-		-- a line within key_step is in this bucket or a neighbour
-		for b = bucket - 1, bucket + 1 do
-			for _, line in lines[tower.Name .. "|" .. b] or {} do
+-- the floor line a panel or a person of `tower` with its bottom at `bottom` belongs to, made if it is the first
+local function lineItem(tower: Model, bottom: number): Item
+	local bucket = math.floor(bottom / city.key_step)
+	-- a line within key_step is in this bucket or a neighbour
+	local found: Item? = nil
+	for b = bucket - 1, bucket + 1 do
+		local near = lines[tower.Name .. LINE_SEPARATOR .. b]
+		if near ~= nil then
+			for _, line in near do
 				if math.abs(line.bottom - bottom) <= city.key_step then
-					item = line.item
+					found = line.item
 				end
 			end
 		end
-		if not item then
-			local at = lineAt(tower.Name .. "|" .. math.round(bottom / city.key_step), tower)
-			item = { at = at, parts = {}, on = lit(at, Lighting.ClockTime) }
-			table.insert(items, item)
-			local here = tower.Name .. "|" .. bucket
-			lines[here] = lines[here] or {}
-			table.insert(lines[here], { bottom = bottom, item = item })
+	end
+	if found ~= nil then
+		return found
+	end
+	local at = lineAt(tower.Name .. LINE_SEPARATOR .. math.round(bottom / city.key_step), tower)
+	local item: Item = { at = at, parts = {}, on = lit(at, Lighting.ClockTime) }
+	table.insert(items, item)
+	local here = tower.Name .. LINE_SEPARATOR .. bucket
+	local list = lines[here]
+	if list == nil then
+		list = {}
+		lines[here] = list
+	end
+	table.insert(list, { bottom = bottom, item = item })
+	return item
+end
+
+-- the item a part belongs to, nil for a part that is neither a feature, a panel nor a person
+local function itemOf(part: BasePart): Item?
+	local feature = city.features[part.Name]
+	if feature ~= nil then
+		local item: Item = { at = feature, parts = {}, on = lit(feature, Lighting.ClockTime) }
+		table.insert(items, item)
+		return item
+	elseif part.Name == city.panel or part.Name == city.person then
+		local tower = towerOf(part)
+		if tower == nil then
+			return nil
 		end
-	else
+		return lineItem(tower, part.Position.Y - part.Size.Y / 2)
+	end
+	return nil
+end
+
+local function add(inst: Instance)
+	if not inst:IsA("BasePart") then
+		return
+	end
+	local part = inst :: BasePart
+	local item = itemOf(part)
+	if item == nil then
 		return
 	end
 	rest[part] = part.Transparency
@@ -140,7 +169,7 @@ local function add(part)
 	show(part, item.on)
 	if part.Name == city.panel then
 		own[part] = part.Color
-		tint(part, glowStep or stepAt(Lighting.ClockTime))
+		tint(part, if glowStep ~= nil then glowStep else stepAt(Lighting.ClockTime))
 	end
 end
 
@@ -167,5 +196,16 @@ end
 for _, d in root:GetDescendants() do
 	add(d)
 end
-root.DescendantAdded:Connect(add)
-Lighting:GetPropertyChangedSignal("ClockTime"):Connect(update)
+local connections: { RBXScriptConnection } = {
+	root.DescendantAdded:Connect(add),
+	Lighting:GetPropertyChangedSignal("ClockTime"):Connect(update),
+}
+-- this script's connections end with it
+table.insert(
+	connections,
+	script.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+)

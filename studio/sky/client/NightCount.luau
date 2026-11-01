@@ -1,3 +1,4 @@
+--!strict
 -- The night count (phase 5q, brief 18 §5 items 12, 15 and 22, brief 19 item 11; README section 15): pure Luau, so the
 -- server (ServerScriptService.DalbitSky.Sky), the clients (the MOON panel's EVENTS tab), the club's DJs and the offline
 -- tests (studio/sky/tests/nights.luau) share one rule. Nights follow the sky, not the time: a night is counted when the sky
@@ -46,7 +47,7 @@ export type Night = { number: number, event: boolean, dark: boolean }
 export type Count = { count: number, seen: number, clock: boolean }
 
 function NightCount.cycle(atmosphere: any): (number, number, number)
-	local startOf, period = {}, 0
+	local startOf: { [string]: number }, period = {}, 0
 	for _, seg in atmosphere.Segments do
 		startOf[seg.from] = period
 		period += seg.seconds
@@ -55,7 +56,7 @@ function NightCount.cycle(atmosphere: any): (number, number, number)
 end
 
 function NightCount.at(holdAt: number?, cycleStart: number, now: number, period: number): number
-	return holdAt or (now - cycleStart) % period
+	return if holdAt ~= nil then holdAt else (now - cycleStart) % period
 end
 
 function NightCount.dark(at: number, period: number, dusk: number, dawn: number): boolean
@@ -75,8 +76,15 @@ function NightCount.new(at: number): Count
 	return { count = 0, seen = at, clock = false }
 end
 
-function NightCount.follow(count: Count, sky: number, clock: number, onClock: boolean, period: number, dusk: number,
-	dawn: number): number
+function NightCount.follow(
+	count: Count,
+	sky: number,
+	clock: number,
+	onClock: boolean,
+	period: number,
+	dusk: number,
+	dawn: number
+): number
 	if onClock ~= count.clock then
 		if count.clock then
 			count.count += NightCount.dusks(count.seen, clock, period, dusk, dawn)
@@ -94,8 +102,7 @@ local function isEvent(number: number, cadence: number): boolean
 	return number > 0 and number % cadence == 0
 end
 
-function NightCount.night(count: number, at: number, period: number, dusk: number, dawn: number,
-	cadence: number): Night
+function NightCount.night(count: number, at: number, period: number, dusk: number, dawn: number, cadence: number): Night
 	return { number = count, event = isEvent(count, cadence), dark = NightCount.dark(at, period, dusk, dawn) }
 end
 
@@ -104,8 +111,14 @@ function NightCount.ahead(count: number, dark: boolean, cadence: number): number
 	return -coming % cadence
 end
 
-function NightCount.untilEvent(count: number, at: number, period: number, dusk: number, dawn: number,
-	cadence: number): number
+function NightCount.untilEvent(
+	count: number,
+	at: number,
+	period: number,
+	dusk: number,
+	dawn: number,
+	cadence: number
+): number
 	local dark = NightCount.dark(at, period, dusk, dawn)
 	if dark and isEvent(count, cadence) then
 		return 0
@@ -114,4 +127,4 @@ function NightCount.untilEvent(count: number, at: number, period: number, dusk: 
 	return (dusk - at) % period + NightCount.ahead(count, false, cadence) * period
 end
 
-return NightCount
+return table.freeze(NightCount)

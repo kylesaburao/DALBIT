@@ -1,0 +1,187 @@
+--!strict
+-- Who is staff, and the staff teleport (phase 5d, brief 13 section 5 item 6; Kit.Atmosphere.Staff), for
+-- ServerScriptService.DalbitSky.Sky's requests.
+--   SkyStaff.start(Kit, remote, running) -> Staff
+--     staff.mark(player): the one check, passing the place's owner (game.CreatorId when a user created it; the
+--       group's owner when a group did, read once at start) and any member of the community Staff.group
+--       (Player:IsInGroupAsync, kept per player for the session once it answers; a failed call passes no one, warns once
+--       per player and is asked again next time). On a pass it sets the player's Staff.attribute true, for their
+--       client's sky panel. Yields while the group service answers; nil when it couldn't. Each joining player (and
+--       those already in) is checked at start, again every Staff.retry seconds while the service fails, while they
+--       stay and running() holds.
+--     staff.teleport(floor, player): to Kit.Lifts.Floors[floor].teleport, on that floor's lift lobby floor just
+--       outside the west bank's doors, facing into the lobby. Refused (nothing fired) while the player's
+--       Kit.Lifts.PlayerAttribute (LiftCar) is set, while their Humanoid is seated (SeatPart), without a living
+--       character, or while their last teleport is still under way. Otherwise it fires `remote` back at the player
+--       with (Fade, Out) and their SkyPanel fades the screen to black over Panel.TeleportFadeOut; it waits that long,
+--       checks again, streams the spot in (RequestStreamAroundAsync; a failure warns and goes on), stands the
+--       character's root on it (PivotTo) and fires (Fade, In) whatever happened. Yields.
+--     staff.floors: the floor keys a teleport may name (Kit.Atmosphere.Panel.Teleports).
+--     staff.stop(): ends its connections.
+-- ModuleScript at ServerScriptService.DalbitSky.SkyStaff. Mirror of studio/sky/SkyStaff.luau in the project folder.
+local GroupService = game:GetService("GroupService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local N = require(ReplicatedStorage.DalbitSky.SkyNames)
+
+local SkyStaff = {}
+
+export type Staff = {
+	mark: (Player) -> boolean?,
+	teleport: (string, Player) -> (),
+	floors: { string },
+	stop: () -> (),
+}
+
+local LIST_SEPARATOR = "," -- between the entries of a list Kit publishes as one string
+
+-- the place's owner: the creating user, or the creating group's owner (none if the read fails)
+local function readOwner(): number?
+	if game.CreatorType == Enum.CreatorType.User then
+		return game.CreatorId
+	end
+	local ok, info = pcall(function(): any
+		return GroupService:GetGroupInfoAsync(game.CreatorId)
+	end)
+	if ok and info ~= nil and info.Owner ~= nil then
+		return info.Owner.Id
+	end
+	warn("DalbitSky: the creating group's owner couldn't be read; staff is the members of Kit.Atmosphere.Staff.group")
+	return nil
+end
+
+-- the player's Humanoid and root while they may teleport: alive, not seated and not in a lift car; else nil
+local function free(player: Player, liftAttribute: string): (Humanoid?, BasePart?)
+	local character = player.Character
+	if character == nil then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass(N.Class.Humanoid) :: Humanoid?
+	if humanoid == nil then
+		return nil, nil
+	end
+	local root = humanoid.RootPart
+	if root == nil or humanoid.Health <= 0 or humanoid.SeatPart ~= nil then
+		return nil, nil
+	end
+	if player:GetAttribute(liftAttribute) ~= nil then
+		return nil, nil
+	end
+	return humanoid, root
+end
+
+function SkyStaff.start(Kit: any, remote: RemoteEvent, running: () -> boolean): Staff
+	local A, L = Kit.Atmosphere, Kit.Lifts
+	local ownerId = readOwner()
+	local into: Vector3 = Kit.world(L.Teleport.toward, 0, 0) - Kit.world(0, 0, 0) -- the way a landed teleporter faces
+	-- each player's answer from the group service (true or false), kept for the session; none until it answers
+	local member: { [Player]: boolean } = {}
+	-- the players whose teleport is under way (from the fade out to the fade in)
+	local moving: { [Player]: true } = {}
+	-- the players whose group check has failed and been warned of (once each, though it is retried)
+	local warned: { [Player]: true } = {}
+	local connections: { RBXScriptConnection } = {}
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function(player: Player)
+			member[player] = nil
+			moving[player] = nil
+			warned[player] = nil
+		end)
+	)
+
+	-- the owner, or a member of Staff.group; nil when the group service couldn't answer
+	local function isStaff(player: Player): boolean?
+		if player.UserId == ownerId then
+			return true
+		end
+		local answer = member[player]
+		if answer ~= nil then
+			return answer
+		end
+		local ok, inGroup = pcall(function(): boolean
+			return player:IsInGroupAsync(A.Staff.group)
+		end)
+		if not ok then
+			if warned[player] == nil and player.Parent ~= nil then
+				warned[player] = true
+				warn("DalbitSky: the group check for " .. player.Name .. " failed (retrying): " .. tostring(inGroup))
+			end
+			return nil
+		end
+		if player.Parent == nil then
+			return inGroup -- left while it was asked: nothing to keep
+		end
+		member[player] = inGroup
+		return inGroup
+	end
+
+	local function mark(player: Player): boolean?
+		local staff = isStaff(player)
+		if staff == true then
+			player:SetAttribute(A.Staff.attribute, true)
+		end
+		return staff
+	end
+
+	local function joined(player: Player)
+		while player.Parent ~= nil and running() and mark(player) == nil do
+			task.wait(A.Staff.retry)
+		end
+	end
+	table.insert(connections, Players.PlayerAdded:Connect(joined))
+	for _, p in Players:GetPlayers() do
+		task.spawn(joined, p)
+	end
+
+	-- fire the fade at the player's screen while they are still here
+	local function fade(player: Player, way: string)
+		if player.Parent ~= nil then
+			remote:FireClient(player, N.Request.Fade, way)
+		end
+	end
+
+	local function teleport(floor: string, player: Player)
+		if moving[player] ~= nil or free(player, L.PlayerAttribute) == nil then
+			return -- refused: already moving, or not free to move (dead, seated or riding a lift)
+		end
+		moving[player] = true
+		fade(player, N.Fade.Out)
+		task.wait(A.Panel.TeleportFadeOut)
+		local spot: Vector3 = L.Floors[floor].teleport
+		local streamed, why = pcall(function()
+			player:RequestStreamAroundAsync(spot)
+		end)
+		if not streamed then
+			warn(
+				"DalbitSky: streaming in " .. floor .. " for " .. player.Name .. "'s teleport failed: " .. tostring(why)
+			)
+		end
+		local humanoid, root = free(player, L.PlayerAttribute)
+		local character = player.Character
+		if humanoid ~= nil and root ~= nil and character ~= nil and player.Parent ~= nil then
+			-- the root stands HipHeight and half its height over the floor; the model pivots so the root lands there
+			local at = CFrame.lookAt(spot, spot + into) + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+			character:PivotTo(at * root.CFrame:ToObjectSpace(character:GetPivot()))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		fade(player, N.Fade.In)
+		moving[player] = nil
+	end
+
+	local function stop()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end
+
+	return {
+		mark = mark,
+		teleport = teleport,
+		floors = string.split(A.Panel.Teleports, LIST_SEPARATOR),
+		stop = stop,
+	}
+end
+
+return table.freeze(SkyStaff)

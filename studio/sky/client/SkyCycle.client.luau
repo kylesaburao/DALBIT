@@ -1,3 +1,4 @@
+--!strict
 -- The day (phase 5d, a 24 h day in 20 minutes; docs/detail-notes/5d/time-of-day.md), on each client: from
 -- ReplicatedStorage.SkySync (ServerScriptService.DalbitSky.Sky publishes it from Kit.Atmosphere) it works out where
 -- the day stands and sets Lighting, its Atmosphere, Sky and SunRaysEffect locally, so nothing replicates and the
@@ -35,20 +36,25 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local read = require(script.Parent:WaitForChild("SkyRead"))
-local rainLevel = require(script.Parent:WaitForChild("RainLevel"))
-local Interior = require(script.Parent:WaitForChild("Interior"))
+local N = require("./SkyNames")
+local read = require("./SkyRead")
+local rainLevel = require("./RainLevel")
+local Interior = require("./Interior")
 
-local sync = ReplicatedStorage:WaitForChild("SkySync")
+local sync = ReplicatedStorage:WaitForChild(N.Inst.SkySync)
+local connections: { RBXScriptConnection } = {}
 
 -- ---------------------------------------------------------------- the published values
-local v -- SkySync's values
-local segments, period, DAY
+-- a look: ClockTime and, per group (a class name), its properties' values
+type Look = { [string]: any }
+type Segment = { from: string, to: string, seconds: number }
+local v: { [string]: any } -- SkySync's values
+local segments: { Segment }, period: number, DAY: number
 local function load()
 	v = read(sync)
 	-- the Segments in order (their Configurations are named by index), and the period, their whole length
 	segments, period = {}, 0
-	while v.Segments[tostring(#segments + 1)] do
+	while v.Segments[tostring(#segments + 1)] ~= nil do
 		local seg = v.Segments[tostring(#segments + 1)]
 		table.insert(segments, seg)
 		period += seg.seconds
@@ -61,21 +67,21 @@ local dirty = false
 local function mark()
 	dirty = true
 end
-sync.AttributeChanged:Connect(mark)
+table.insert(connections, sync.AttributeChanged:Connect(mark))
 for _, d in sync:GetDescendants() do
 	if d:IsA("Configuration") then
-		d.AttributeChanged:Connect(mark)
+		table.insert(connections, d.AttributeChanged:Connect(mark))
 	end
 end
 
 -- ---------------------------------------------------------------- looks
-local function smooth(x)
+local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
 end
 
 -- a and b blended by k: tables entry by entry, colours by Lerp, numbers linearly
-local function mix(a, b, k)
+local function mix(a: any, b: any, k: number): any
 	if type(a) == "table" then
 		local out = {}
 		for name, x in a do
@@ -89,10 +95,10 @@ local function mix(a, b, k)
 end
 
 -- ClockTime a carried by k toward b: forward through midnight, or (nearer) the shorter way round; in 0..DAY
-local function forward(a, b, k)
+local function forward(a: number, b: number, k: number): number
 	return (a + (b - a) % DAY * k) % DAY
 end
-local function nearer(a, b, k)
+local function nearer(a: number, b: number, k: number): number
 	local d = (b - a) % DAY
 	if d > DAY / 2 then
 		d -= DAY
@@ -101,14 +107,14 @@ local function nearer(a, b, k)
 end
 
 -- the look t seconds into the cycle: a key's ClockTime and groups
-local function lookAt(t)
+local function lookAt(t: number): Look
 	local keys = v.Keys
 	local into = t
 	for _, seg in segments do
 		if into < seg.seconds then
 			local a, b = keys[seg.from], keys[seg.to]
 			local k = into / seg.seconds
-			local look = mix(a, b, k)
+			local look: Look = mix(a, b, k)
 			look.ClockTime = forward(a.ClockTime, b.ClockTime, k)
 			return look
 		end
@@ -118,7 +124,7 @@ local function lookAt(t)
 end
 
 -- ---------------------------------------------------------------- applying a look
-local function target(group)
+local function target(group: string): Instance?
 	if group == Lighting.ClassName then
 		return Lighting
 	end
@@ -126,25 +132,25 @@ local function target(group)
 end
 
 -- instance -> property -> its own value, read before this script first writes it
-local rest = setmetatable({}, { __mode = "k" })
-local function restOf(inst, prop)
+local rest: { [Instance]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any
+local function restOf(inst: Instance, prop: string): any
 	local r = rest[inst]
-	if not r then
+	if r == nil then
 		r = {}
 		rest[inst] = r
 	end
 	if r[prop] == nil then
-		r[prop] = inst[prop]
+		r[prop] = (inst :: any)[prop]
 	end
 	return r[prop]
 end
 
 -- take out's values (group -> property -> value) by `changes` (group -> property -> change) with how(value,
 -- change), from the instance's rest value where the look has none
-local function each(out, changes, how)
+local function each(out: Look, changes: { [string]: { [string]: any } }, how: (any, any) -> any)
 	for group, props in changes do
 		local inst = target(group)
-		if inst then
+		if inst ~= nil then
 			local values = out[group] or {}
 			out[group] = values
 			for prop, change in props do
@@ -159,29 +165,32 @@ local function each(out, changes, how)
 end
 
 -- base multiplied by f: a number, or a Color3 channel by channel (Color3 has no arithmetic)
-local function scaled(base, f)
+local function scaled(base: any, f: number): any
 	if type(base) == "number" then
 		return base * f
 	end
-	return Color3.new(base.R * f, base.G * f, base.B * f)
+	local color = base :: Color3
+	return Color3.new(color.R * f, color.G * f, color.B * f)
 end
 
+local WHOLE_STARS = "StarCount" -- Sky's integer property: whole stars
+
 -- the look shown with the floor's weight w, the rain level r and the interior's ambient scale and exposure step
-local function apply(look, w, r, scale, exposure)
+local function apply(look: Look, w: number, r: number, scale: number, exposure: number)
 	-- the look's groups, copied so the published tables are never written
-	local out = {}
+	local out: Look = {}
 	for group, props in look do
 		if type(props) == "table" then
 			out[group] = table.clone(props)
 		end
 	end
 	local rain = v.Rain
-	if rain and r * w > 0 then
+	if rain ~= nil and r * w > 0 then
 		local k = r * w
-		each(out, rain.Shift, function(base, d)
+		each(out, rain.Shift, function(base: any, d: any): any
 			return base + d * k
 		end)
-		each(out, rain.Scale, function(base, s)
+		each(out, rain.Scale, function(base: any, s: any): any
 			return scaled(base, 1 + (s - 1) * k)
 		end)
 	end
@@ -190,28 +199,28 @@ local function apply(look, w, r, scale, exposure)
 	local l = out[Lighting.ClassName]
 	l.ExposureCompensation = mix(v.LowerExposure, l.ExposureCompensation, w) + exposure
 	-- the moonrise and the moonset: the light's strength 0 across each switch, eased to and from it over `fade`
-	local c = look.ClockTime
+	local c: number = look.ClockTime
 	for _, moon in { v.Moonrise, v.Moonset } do
 		l.Brightness *= smooth(math.max(moon.early - c, c - moon.late, 0) / moon.fade)
 	end
-	Lighting.ClockTime = look.ClockTime
+	Lighting.ClockTime = c
 	for group, props in out do
 		local inst = target(group)
-		if inst then
+		if inst ~= nil then
 			for prop, value in props do
-				if prop == "StarCount" then
-					value = math.round(value) -- an integer property: whole stars
+				if prop == WHOLE_STARS then
+					value = math.round(value)
 				end
-				inst[prop] = value
+				(inst :: any)[prop] = value
 			end
 		end
 	end
 end
 
 -- 0 on the lower floor to 1 on the main floor and outside, by the camera's height
-local function floorWeight()
+local function floorWeight(): number
 	local camera = workspace.CurrentCamera
-	if not camera then
+	if camera == nil then
 		return 1 -- no camera: the main floor's look
 	end
 	local lo, hi = v.LowerTop, v.MainEye
@@ -219,45 +228,72 @@ local function floorWeight()
 end
 
 -- ---------------------------------------------------------------- the interior zones
-local zones = {} -- the tagged zone parts, as a set
-local function addZone(part)
-	if part:IsA("BasePart") then
-		zones[part] = true
+local zones: { [BasePart]: true } = {} -- the tagged zone parts, as a set
+local function addZone(inst: Instance)
+	if inst:IsA("BasePart") then
+		zones[inst] = true
 	end
 end
-local zoneTag = v.Interiors.Tag
+local function removeZone(inst: Instance)
+	if inst:IsA("BasePart") then
+		zones[inst] = nil
+	end
+end
+local zoneTag: string = v.Interiors.Tag
 for _, part in CollectionService:GetTagged(zoneTag) do
 	addZone(part)
 end
-CollectionService:GetInstanceAddedSignal(zoneTag):Connect(addZone)
-CollectionService:GetInstanceRemovedSignal(zoneTag):Connect(function(part)
-	zones[part] = nil
-end)
+table.insert(connections, CollectionService:GetInstanceAddedSignal(zoneTag):Connect(addZone))
+table.insert(connections, CollectionService:GetInstanceRemovedSignal(zoneTag):Connect(removeZone))
 
 -- the entry of the darkest zone holding the camera, or nil
-local function interiorEntry()
+local function interiorEntry(): typeof(Interior.OUTSIDE)?
 	local camera = workspace.CurrentCamera
-	if not camera then
+	if camera == nil then
 		return nil
 	end
 	local I = v.Interiors
-	local list = {}
+	local list: { any } = {} -- Interior.Zone records
 	for part in zones do
 		local cf = part.CFrame
-		table.insert(list, { pos = cf.Position, x = cf.XVector, y = cf.YVector, z = cf.ZVector, size = part.Size,
-			name = part:GetAttribute(I.Attribute) })
+		local name = part:GetAttribute(I.Attribute)
+		-- a Vector3 has the X, Y and Z an Interior.Vec reads
+		local zone: any = {
+			pos = cf.Position,
+			x = cf.XVector,
+			y = cf.YVector,
+			z = cf.ZVector,
+			size = part.Size,
+			name = if type(name) == "string" then name else nil,
+		}
+		table.insert(list, zone)
 	end
-	return Interior.pick(camera.CFrame.Position, list, I.Entries)
+	local eye: any = camera.CFrame.Position
+	return Interior.pick(eye, list, I.Entries)
 end
 local inside = Interior.new()
 
 -- ---------------------------------------------------------------- the update
-local shown = nil -- the look last applied, before the floor's weight
-local easeAt, easeFrom = nil, nil -- the CueAt being eased from, and the look the ease starts at
-local lastAt, lastW = -math.huge, nil
-local lastScale, lastExposure = nil, nil
+local shown: Look? = nil -- the look last applied, before the floor's weight
+local easeAt: number?, easeFrom: Look? = nil, nil -- the CueAt being eased from, and the look the ease starts at
+local lastAt, lastW = -math.huge, nil :: number?
+local lastScale: number?, lastExposure: number? = nil, nil
 
-RunService.Heartbeat:Connect(function(dt)
+-- the ease toward the latest cue's look at `now`: its weight while it runs (nil once it is done or with no cue)
+local function easeWeight(now: number): number?
+	local cueAt = v.CueAt
+	if type(cueAt) ~= "number" then
+		return nil
+	end
+	if cueAt ~= easeAt then
+		easeAt = cueAt
+		easeFrom = if shown ~= nil then shown else lookAt(v.CueFrom)
+	end
+	local f = (now - cueAt) / v.Ease
+	return if f < 1 then smooth(f) else nil
+end
+
+local function update(dt: number)
 	if dirty then
 		dirty = false
 		load()
@@ -265,24 +301,13 @@ RunService.Heartbeat:Connect(function(dt)
 	local now = workspace:GetServerTimeNow()
 	local hold = v.HoldAt
 	local t = if type(hold) == "number" then hold else (now - v.CycleStart) % period
-	-- an ease toward the look of the latest cue
-	local k = nil
-	local cueAt = v.CueAt
-	if type(cueAt) == "number" then
-		if cueAt ~= easeAt then
-			easeAt = cueAt
-			easeFrom = shown or lookAt(v.CueFrom)
-		end
-		local f = (now - cueAt) / v.Ease
-		if f < 1 then
-			k = smooth(f)
-		end
-	end
+	local k = easeWeight(now)
 	local w = floorWeight()
 	local scale, exposure = Interior.step(inside, interiorEntry(), dt, v.Interiors.EaseS)
-	if k or w ~= lastW or scale ~= lastScale or exposure ~= lastExposure or os.clock() - lastAt >= v.UpdateInterval then
+	local moved = w ~= lastW or scale ~= lastScale or exposure ~= lastExposure
+	if k ~= nil or moved or os.clock() - lastAt >= v.UpdateInterval then
 		local look = lookAt(t)
-		if k then
+		if k ~= nil and easeFrom ~= nil then
 			local clock = nearer(easeFrom.ClockTime, look.ClockTime, k)
 			look = mix(easeFrom, look, k)
 			look.ClockTime = clock
@@ -291,4 +316,15 @@ RunService.Heartbeat:Connect(function(dt)
 		shown, lastW, lastAt = look, w, os.clock()
 		lastScale, lastExposure = scale, exposure
 	end
-end)
+end
+table.insert(connections, RunService.Heartbeat:Connect(update))
+
+-- this script's connections end with it
+table.insert(
+	connections,
+	script.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+)
