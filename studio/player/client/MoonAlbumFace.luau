@@ -14,6 +14,10 @@
 --       a collected card's living photocard (LivingCard, the user's answers 7 and 15): { back, live }, its painted back
 --       shown while flipped (else its front) and live (the person moves) for the tapped card alone; nil for a missing
 --       card or a star LivingCard doesn't know (`known` false), which keep the face's words
+--   MoonAlbumFace.kept(sections, known) -> { [string]: true }
+--       the star ids whose living cards the album keeps: its collected cards whose star is in `known` (Kit.Celeb.Stars)
+--   MoonAlbumFace.dropped(cached, kept) -> { string }
+--       the ids in `cached` (the album's living cards by star id) no longer kept, sorted
 -- A card's and HOLD's states are HudNames.State's. Names (frozen): MoonAlbumFace.Kind (Missing, Front, Back) and the
 -- HudText text role names a face uses (.Role), written here so the module stays free of the Roblox API.
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonAlbumFace. Mirror of studio/player/client/MoonAlbumFace.luau in
@@ -100,6 +104,29 @@ function MoonAlbumFace.living(card: Card, flipped: boolean, pickedId: string?, k
 		return nil
 	end
 	return { back = flipped, live = card.id == pickedId }
+end
+
+function MoonAlbumFace.kept(sections: { MoonRules.AlbumSection }, known: { [string]: any }): { [string]: true }
+	local ids: { [string]: true } = {}
+	for _, s in sections do
+		for _, c in s.cards do
+			if c.collected and known[c.id] ~= nil then
+				ids[c.id] = true
+			end
+		end
+	end
+	return ids
+end
+
+function MoonAlbumFace.dropped<V>(cached: { [string]: V }, kept: { [string]: true }): { string }
+	local ids: { string } = {}
+	for id in cached do
+		if kept[id] == nil then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
 end
 
 return table.freeze(MoonAlbumFace)
