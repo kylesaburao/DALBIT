@@ -6,6 +6,7 @@
 --   FoodNames.MODULE   the ModuleScripts, folders and Instances Food.server finds: its own modules, the shared ones
 --                      under ReplicatedStorage.DalbitFood, the NPC runtime's, Kit's folder, Workspace.Dalbit's Building
 --   FoodNames.RIG      the character's root part and Humanoid (a class name)
+--   FoodNames.CLASS    the classes Food checks a found Instance against
 --   FoodNames.KIND     the FoodKind values (Kit.Food.Detail.Attr.FoodKind) Food tells apart, and the GiftCard footprint
 --   FoodNames.RECIPE   the TableItems recipes Food lays itself (a gift's card, a taken piece)
 --   FoodNames.PREFIX   the name prefixes of a grill piece's slab (Piece_<id>) and a table's tablet (Tablet_<key>)
@@ -38,6 +39,7 @@ FoodNames.MODULE = table.freeze({
 	TableItems = "TableItems",
 	Stew = "Stew",
 	FoodActRules = "FoodActRules",
+	MenuData = "MenuData",
 	-- ServerScriptService.DalbitNpcs and its modules
 	Npcs = "DalbitNpcs",
 	FoodBus = "FoodBus",
@@ -53,6 +55,11 @@ FoodNames.MODULE = table.freeze({
 FoodNames.RIG = table.freeze({
 	Root = "HumanoidRootPart",
 	Humanoid = "Humanoid",
+})
+
+-- the classes Food checks a found Instance against (the MOON toast's RemoteEvent)
+FoodNames.CLASS = table.freeze({
+	RemoteEvent = "RemoteEvent",
 })
 
 FoodNames.KIND = table.freeze({
