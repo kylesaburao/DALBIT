@@ -7,8 +7,8 @@ through these modules and never re-draws one. All are ModuleScripts in `studio/p
 
 ## Rules every module keeps
 - Sizes are the spec's px at Kit.Display.ReferenceHeight: put components under your panel's UIScale (as today).
-- Every look value comes from Kit.Display (ReplicatedStorage.DalbitDisplay attributes) through `HudLook`; the
-  names are b5's (provisional until b5 confirms them; `HudLook` is the only place that names them).
+- Every look value comes from Kit.Display (ReplicatedStorage.DalbitDisplay attributes) through `HudLook`, the only
+  place that names them (b5's settled names, listed at the end).
 - Every text inside a component is a `HudText` text (the screen-text gate).
 - `X.new(parent, opts) -> handle`: `handle.root` is the top GuiObject (you set Position, AnchorPoint, LayoutOrder,
   and Size where the doc says the width is yours). Handles hold only connections on their own instances, so
@@ -47,13 +47,17 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudIcons.new(parent, name, opts?) -> Frame`: opts `size` (an `IconSize` name or px; default `Default`),
   `role` (a HudText role; default Primary) or `color` + `transparency`. A square Frame of that size, the glyph's
   strokes (1.6 on the 24 grid, scaled; round caps) as child Frames.
-- `HudIcons.tint(icon, role | (color, transparency), tween?)`.
+- `HudIcons.tint(icon, role, tween?)` or `HudIcons.tint(icon, color, transparency, tween?)`.
 - Shapes are data in `HudIconShapes` (generated from the spec by `tools/hud/icon_shapes.py`, never hand-edited).
 
 ### HudChips: chips, actions, cancel, pills, tags, key caps
 - `HudChips.chip(parent, opts) -> Chip`: opts `text?`, `icon?` (HudIcons name, `IconSize.S`), `kind` (ChipKind,
   default Chip), `state` (default Rest), `accent?`, `fill?` (true: the accent at 20% inside, b4's playing dance),
-  `ink?` (true: an ink #121212 face instead of the 85% glass), `onActivated?`. `root` is a TextButton.
+  `ink?` (true: an ink #121212 face instead of the 85% glass), `height?` (px, default ChipHeight; photo's 48),
+  `size?` (the label's HudText.Size, default Chip; photo's Control), `key?` (a key cap after the label, RowGap apart:
+  photo's UP [E]), `onActivated?`. `root` is a TextButton; `icon` and `key` are the drawn icon and cap (or nil).
+  Corners stay fully round. The cap's ring follows the chip's state (Rest its own key ring, Lit the lit ring or
+  accent, Unavailable the disabled ring); its label stays Primary.
   - `HudChips.state(chip, state, tween?)`, `HudChips.text(chip, text)`, `HudChips.fill(chip, on)`.
   - Lit = ring and text 100% (or the accent); Rest = ring 40%, text 55%; Unavailable = 20%, not clickable.
 - `HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame)`: two Footer or Cancel chips in equal halves, 8 apart
@@ -67,10 +71,12 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 ### HudTracks: tab track and list box
 - `HudTracks.tabs(parent, opts) -> Tabs`: `labels: {string}`, `selected: number?`, `columns: number?` (default all
   in one row; more labels than columns wrap, radius 20), `ghost: {[string]: boolean}?` (20% with the crescent,
-  not selectable), `accent?` (the selected fill; ink text stays), `onSelect(index, label)`. Track 6% fill, 2 px
+  not selectable), `unavailable: {[string]: boolean}?` (20%, no crescent, not selectable), `accent?` (the selected
+  fill; ink text stays), `onSelect(index, label)`. Track 6% fill, 2 px
   border 10%, padding and gap 4, tabs 28 tall, no outline, 12 px label 55%; selected = solid LED (or accent) with
   ink text. Width is yours (`root.Size` X); height follows the rows.
-  - `HudTracks.select(tabs, index)`, `HudTracks.ghost(tabs, label, ghosted)`.
+  - `HudTracks.select(tabs, index)`, `HudTracks.ghost(tabs, label, ghosted)`,
+    `HudTracks.available(tabs, label, available)`.
 - `HudTracks.list(parent, opts) -> List`: `items: {{ name: string, state: string? }}`, `selected: number?`,
   `rows: number?` (default 3), `keep?` (HudText.Keep.Track for track titles), `onSelect(index)`. 32 px options 4
   apart, two-digit number and name, the selected one LED-filled with ink and its state on the right (PLAYING),
@@ -86,7 +92,7 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudInputs.slider(parent, opts) -> Slider`: `label`, `value` (0..1), `readout: (value) -> string`,
   `snaps: {number}?` (values it snaps to while dragged), `notches: {number}?` (0..1, drawn under the rail),
   `ticks: {{ text: string, at: number }}?` (first pinned left, last pinned right, the rest centred on their
-  notch), `accent?`, `onChange(value, final: boolean)` (final on release). Label row with the readout right,
+  notch), `accent?`, `onChange(value, final: boolean)` (final on release). Label row (label left, readout right, both Primary),
   12 px rail with 1 px border, LED fill, 20 px knob; knob and fill end at 10 + (width - 20) x value. Width is yours.
   `HudInputs.setValue(slider, value)`.
 - `HudInputs.field(parent, opts) -> Field`: `text?`, `placeholder?`, `keep?` (default HudText.Keep.Typed),
@@ -97,8 +103,8 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
 - `HudLines.highlight(parent) -> Frame`: the 8% row, radius 12, padding 8 x 12, its -12 side margin built in; put
   the row's content inside it. `HudLines.lit(row, on)`.
 - `HudLines.strip(parent, opts) -> Strip`: the LED announcement strip, 28 px, 85% glass, no ring, 1 px full bottom
-  line, a faint second line as its glow (answer 14), 12 px text, `keep?` (Typed for the staff banner).
-  `HudLines.text(strip, text)`.
+  line, a faint second line as its glow (answer 14), 12 px text, `keep?` (Typed for the staff banner); `strip.label`
+  is its TextLabel, one line truncated at its end. `HudLines.text(strip, text)`.
 
 ### EdgeDisc: the right-edge disc (01, 02)
 - `EdgeDisc.new(parent, opts) -> Disc`: `name` (its Kit.Display.EdgeButtons name), `icon` (HudIcons name), `label`
@@ -107,10 +113,12 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   `root` is the disc; place it with `EdgeSlot.place` as today.
   - `EdgeDisc.lit(disc, on)` (panel open: full ring and icon), `EdgeDisc.motion(disc, motion)` (HudNames.Motion:
     MOON breathes at rest and pulses when something is new; still under reduce motion).
+  - `EdgeDisc.state(disc, state)` (a HudNames.State: ring, icon and label at that state's strength).
   - The "something new" signal is b2's (MoonRing / MoonHudState): b2 calls `EdgeDisc.motion(disc, Pulse)`.
 
 ### HudLook and HudLayout (internal; usable)
-- `HudLook`: the components' Kit.Display values by name, read once (colour, transparency, px).
+- `HudLook`: the components' Kit.Display values by name (`HudLook.Name`, `number`, `color`, `text`), and
+  `HudLook.textLook(role) -> (Color3, number)`: a HudText role's colour and transparency.
 - `HudLayout`: pure geometry the offline tests drive (`studio/player/tests/hud_layout.luau`): knob position,
   list height and scrollbar thumb, stepper parts, tab rows, hover label place.
 
@@ -121,10 +129,24 @@ cap E + action, sub-line from ObjectText) on PromptShown. Prompt makers change n
 `HudNames.Attr.PromptOff` true is left alone (b4's own-character JOIN prompt sets it instead of drawing nothing by
 Style alone).
 
-## Kit.Display names the components read (b5's; provisional)
-Strengths: rule 18%, track fill 6% and border 10%, cancel fill 16%, highlight row 8%, hover ring 75%, key-cap ring
-50%, field ring 30%, rail fill 8% and border 22%, tag ring 40%, resting text 55%, chip and disc fill the 85% glass.
-Sizes: tab 28, list option 32 and 3 rows, row action and stepper 120, stepper button 30, small pill 28, key cap 28
-radius 6, tag 20, switch 44 x 24 thumb 14, LED strip 28, rail 12, big figure 56, hover gap 8. Radii 20 and 18.
-Icon sizes 18, 22, 26, 34 and stroke 1.6. Breathe 3.2 s, pulse 1.6 s. The HUD face (Montserrat Medium; HudText
-switches to it). The photo plate near-black #0A0B0C at 95%.
+## HudText faces
+- `HudText.Face.Hud | World`: Hud (HudFont at HudFontWeight) for every screen text; World (LabelFont at
+  LabelFontWeight) for an in-world SurfaceGui's text. `HudText.new` takes `face?` (default Hud).
+- `HudText.width(text, size, keep?, face?)`: the px width of a text as shown, for sizing a chip or a display's row.
+
+## Kit.Display names the components read (b5's, settled)
+`HudLook.Name` lists them; the values live only in Kit.Display.
+- Faces and colours: HudFont, HudFontWeight, LabelFont, LabelFontWeight; Led, Glass, Button, InvertInk, PlatePanel,
+  PlateSolid.
+- Strengths: GlassTransparency, ButtonTransparency, RingLitTransparency, RingTransparency, RingDisabledTransparency,
+  TextSecondaryTransparency, TextDisabledTransparency, PlateSolidTransparency, RuleTransparency,
+  TrackFillTransparency, TrackBorderTransparency, CancelFillTransparency, HighlightTransparency,
+  HoverRingTransparency, KeyRingTransparency, FieldRingTransparency, RailFillTransparency, RailBorderTransparency,
+  AccentFillTransparency, StripGlowTransparency.
+- Lines and padding: RingWidth, Hairline, IconStroke; TagPaddingX, KeyPaddingX, PillLargePaddingX, StripPaddingX.
+- Sizes: Unit, RowGap, SectionGap, PanelPadding, LabelHeight, CornerRadius, ButtonSize, KnobSize, ChipHeight,
+  ChipPaddingX, RowActionWidth, PillSmallHeight, KeyCapSize, KeyCapRadius, TagHeight, StripHeight, TabHeight,
+  TrackPadding, TrackRadius, ListRadius, OptionHeight, OptionRows, ScrollBarWidth, ScrollThumbMin,
+  StepperButtonWidth, SwitchWidth, SwitchHeight, SwitchThumb, RailHeight, SliderHitHeight, IconSmall, IconMedium,
+  IconRegular, IconLarge, TitleTextSize.
+- Motion: BreathePeriod, PulsePeriod.

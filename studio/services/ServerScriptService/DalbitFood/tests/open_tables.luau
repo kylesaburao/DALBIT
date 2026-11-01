@@ -121,16 +121,19 @@ test("holds: a drink's bottle is no item; its glasses are, one an item; banchan 
 	eq(all, 4, "the same: all the player's")
 end)
 
-test("holds: entries with no item (a gift card, the setting) and no owner (a gift, a party's) count only at TABLE", function()
-	local held = {
-		{ item = nil, kind = nil, owner = nil, finished = false },
-		{ item = "Hotteok", kind = "Plate", owner = nil, finished = false },
-	}
-	local mine, all = TableHolds.count(held, 7, HOLDS)
-	eq(mine, 0, "nothing of the player's")
-	eq(all, 1, "the gift's plate")
-	eq((TableHolds.count(held, nil, HOLDS)), 0, "no player: nothing is theirs")
-end)
+test(
+	"holds: entries with no item (a gift card, the setting) and no owner (a gift, a party's) count only at TABLE",
+	function()
+		local held = {
+			{ item = nil, kind = nil, owner = nil, finished = false },
+			{ item = "Hotteok", kind = "Plate", owner = nil, finished = false },
+		}
+		local mine, all = TableHolds.count(held, 7, HOLDS)
+		eq(mine, 0, "nothing of the player's")
+		eq(all, 1, "the gift's plate")
+		eq((TableHolds.count(held, nil, HOLDS)), 0, "no player: nothing is theirs")
+	end
+)
 
 -- ---------------------------------------------------------------- TableWatch: the tablet's screen
 test("screen: MENU, ON ITS WAY once ordered, MENU again once delivered, THANK YOU after the check", function()
@@ -164,6 +167,17 @@ test("clear: a post that went nowhere tries again a full wait later", function()
 	TableWatch.retry(rec, 180)
 	eq(TableWatch.clearStep(rec, true, false, 359, 180), false, "not yet")
 	eq(TableWatch.clearStep(rec, true, false, 360, 180), true, "again")
+end)
+
+test("orderLines: the coming baskets summed, in the menu's order, unknown items left out", function()
+	local items = { { key = "A", name = "ALPHA" }, { key = "B", name = "BETA" }, { key = "C", name = "GAMMA" } }
+	local lines = TableWatch.orderLines({ { B = 1, Z = 4 }, { A = 2, B = 2 } }, items)
+	eq(#lines, 2, "two known items")
+	eq(lines[1].name, "ALPHA", "menu order first")
+	eq(lines[1].count, 2, "alpha's count")
+	eq(lines[2].name, "BETA", "then beta")
+	eq(lines[2].count, 3, "beta summed over both baskets")
+	eq(#TableWatch.orderLines({}, items), 0, "nothing coming")
 end)
 
 print(string.format("\n%d passed, %d failed", passed, #failed))
