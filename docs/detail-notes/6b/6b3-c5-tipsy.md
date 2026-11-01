@@ -20,7 +20,10 @@ brief 31 6b3-D. Values: `Kit.Food.Tipsy`. Pure machine: `ReplicatedStorage.Dalbi
   shot) fires `ServerStorage.DalbitFood.Chaser (model)`: the tracker plays the chaser relief on that model. It
   never lowers the level and doesn't touch the decay clock.
 
-## The tracker (D4, b1; server, `ServerScriptService.DalbitPlayer`)
+## The tracker (D4, b1; server, `ServerScriptService.DalbitPlayer.TipsyTracker`, `studio/player/TipsyTracker.server.luau`)
+- The names are Kit's: `ServerStorage.<Kit.Food.Tipsy.Folder>` (= `Kit.Food.Eat.ServerFolder`) holds the BindableEvents
+  `<Kit.Food.Tipsy.DrinkEvent>` and `<Kit.Food.Tipsy.ChaserEvent>`; the food runtime makes them, and the tracker binds them
+  as they appear (no wait, no polling).
 - Listens to `Drink` and `Chaser`. Keeps one `Tipsy.State` per character Model, a player's character and an NPC's
   model alike, dropped when the model goes.
 - On `Drink`: `Tipsy.drink(state, Kit.Food.Tipsy, event)` -> `(level, counted)`; counted 0 means the event was bad

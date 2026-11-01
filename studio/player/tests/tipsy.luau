@@ -299,6 +299,94 @@ test("REDUCE MOTION turns off the sway, blur and swirl; the cheeks, hiccups and 
 	eq(two.Hiccups, true, "MERRY's hiccups stay")
 end)
 
+test("feed reports a change only when the level moves, and an ignored event changes nothing", function()
+	local s = Tipsy.new()
+	local changes = 0
+	for i = 1, Tipsy.threshold(R, 1) do
+		local level, changed, counted = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", (i - 1) * SLOW))
+		eq(counted, 1, "a slow soju shot counts 1")
+		if changed then
+			changes += 1
+			eq(level, 1, "the change is to TIPSY")
+		end
+	end
+	eq(changes, 1, "one change on the way to TIPSY")
+	eq(s.level, 1, "the reported level")
+	local level, changed, counted = Tipsy.feed(s, R, { kind = KIND, shots = -1, at = 3 * SLOW })
+	eq(level, 1, "still TIPSY")
+	eq(changed, false, "no change")
+	eq(counted, 0, "ignored")
+end)
+
+test("the tracker's drop timer: tick at each nextDrop walks WOBBLY down to sober, a margin under each next level", function()
+	local s = Tipsy.new()
+	local t = 0
+	for i = 1, Tipsy.threshold(R, 3) do
+		t = (i - 1) * SLOW
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+	end
+	eq(s.level, 3, "WOBBLY")
+	local at = Tipsy.nextDrop(s, R, t)
+	for expected = 2, 0, -1 do
+		assert(at ~= nil, "a drop to come at level " .. (expected + 1))
+		local level, changed = Tipsy.tick(s, R, at - 0.001)
+		eq(changed, false, "nothing before the drop")
+		eq(level, expected + 1, "the level before the drop")
+		level, changed = Tipsy.tick(s, R, at)
+		eq(changed, true, "the drop is a change")
+		eq(level, expected, "one level down")
+		near(s.shots, Tipsy.threshold(R, expected + 1) - R.DropMargin, "DropMargin under the next level")
+		at = Tipsy.nextDrop(s, R, at)
+	end
+	assert(at ~= nil, "the sober remainder still clears")
+	local level, changed = Tipsy.tick(s, R, at)
+	eq(level, 0, "sober")
+	eq(changed, false, "clearing the remainder is no change of level")
+	eq(Tipsy.nextDrop(s, R, at), nil, "no timer left")
+end)
+
+test("a drink between drops restarts the timer and is reported once", function()
+	local s = Tipsy.new()
+	local t = 0
+	for i = 1, Tipsy.threshold(R, 2) do
+		t = (i - 1) * SLOW
+		Tipsy.feed(s, R, Tipsy.event(R, KIND, "Soju", t))
+	end
+	local half = t + PERIOD / 2
+	local level, changed = Tipsy.feed(s, R, Tipsy.event(R, KIND, "Beer", half))
+	eq(level, 3, "a beer on MERRY reaches WOBBLY")
+	eq(changed, true, "reported")
+	eq(Tipsy.nextDrop(s, R, half), half + PERIOD, "the period starts at the drink")
+	level, changed = Tipsy.tick(s, R, t + PERIOD)
+	eq(changed, false, "the old drop time passes with no drop")
+end)
+
+test("the wobbly walk's speed is its stride over its cycle, the default walk's stride speed, scaled by the rig", function()
+	local W = R.Walk
+	near(W.Stride, Kit.ClubLife.WalkStride * W.Cycle, "Stride is WalkStride x Cycle (build_anims' WALK_STRIDE)")
+	near(Tipsy.walkSpeed(R), W.Stride / W.Cycle, "stride / cycle")
+	near(Tipsy.walkSpeed(R), Kit.ClubLife.WalkStride, "the default walk's stride speed at rate 1")
+	near(Tipsy.walkSpeed(R, 2), 2 * W.Stride / W.Cycle, "a rig twice as tall walks twice as fast")
+	near(Tipsy.walkSpeed(R, 0), Tipsy.walkSpeed(R), "a bad scale is 1")
+	near(Tipsy.walkSpeed(R, 0 / 0), Tipsy.walkSpeed(R), "a NaN scale is 1")
+	eq(Tipsy.heightScale(R, W.Hip), 1, "a rig of Hip is scale 1")
+	near(Tipsy.heightScale(R, 2 * W.Hip), 2, "twice the hip height")
+	eq(Tipsy.heightScale(R, 0), 1, "no hip height: 1")
+	near(Tipsy.walkRate(R, Tipsy.walkSpeed(R, 1.5), 1.5), 1, "rate 1 at the tipsy speed")
+	near(Tipsy.walkRate(R, Tipsy.walkSpeed(R) * Kit.Player.SprintScale), Kit.Player.SprintScale, "sprint's rate")
+	eq(Tipsy.walkRate(R, 0), 0, "standing still: rate 0")
+end)
+
+test("hiccups come every MinGap to MaxGap seconds", function()
+	local H = R.Hiccup
+	assert(H.MinGap > 0 and H.MinGap <= H.MaxGap, "Kit: 0 < MinGap <= MaxGap")
+	near(Tipsy.hiccupGap(R, 0), H.MinGap, "u 0")
+	near(Tipsy.hiccupGap(R, 1), H.MaxGap, "u 1")
+	near(Tipsy.hiccupGap(R, 0.5), (H.MinGap + H.MaxGap) / 2, "u 0.5")
+	near(Tipsy.hiccupGap(R, 2), H.MaxGap, "clamped above")
+	near(Tipsy.hiccupGap(R, 0 / 0), H.MinGap, "NaN is the shortest gap")
+end)
+
 print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("tipsy tests failed: " .. table.concat(failed, "; "))

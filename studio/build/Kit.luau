@@ -10803,7 +10803,45 @@ Kit.Food.Tipsy = {
 		Transparency = 0.82,
 		Step = 0.04,
 	},
+	-- the drink source (C5, docs/detail-notes/6b/6b3-c5-tipsy.md): BindableEvents in ServerStorage.<Folder> that the
+	-- food runtime makes and fires and the server tracker (ServerScriptService.DalbitPlayer.TipsyTracker) listens to:
+	-- DrinkEvent (model, Tipsy.Drink) on every alcoholic sip or swig, ChaserEvent (model) on a water chaser
+	Folder = Kit.Food.Eat.ServerFolder,
+	DrinkEvent = "Drink",
+	ChaserEvent = "Chaser",
+	-- seconds between two warnings of one kind from the tracker and the walk (a bad event, a missing animation)
+	WarnGap = 30,
+	-- the wobbly walk (levels from Effects.Walk; ReplicatedStorage.DalbitPlayer.TipsyWalk on the drinker's client): the
+	-- uploaded loop WobblyWalk at Action priority over the walk while moving faster than Moving, blended over Fade.
+	-- Cycle and Stride come from studio/anim/build_anims.py's wobbly_walk() keys: one stride (a step of each foot) lasts
+	-- WOBBLY_CYCLE seconds at rate 1, and the planted foot slides back at WALK_STRIDE, which is Kit.ClubLife.WalkStride
+	-- on that file's rig (STAND_HIP, equal to StrideHipHeight), so a stride covers WalkStride x Cycle studs (Stride, set
+	-- below). Tipsy.walkSpeed is Stride / Cycle times the rig's height scale (its HipHeight over Hip): the WalkSpeed
+	-- (Sprint.client sets it) at which rate 1 keeps the feet planted, a clear stagger
+	Walk = {
+		Anim = Kit.Npc.Anim.WobblyWalk,
+		Cycle = 0.6,
+		Hip = Kit.ClubLife.StrideHipHeight,
+		Moving = Kit.ClubLife.MovingSpeed,
+		Fade = Kit.Emotes.FadeTime,
+	},
+	-- the hiccups (levels from Effects.Hiccups; played by the server tracker on any tipsy model, a player's or an NPC's):
+	-- the uploaded once-off HiccupHop at Action priority and the hiccup sound from the head (Sound: a stand-in id of 0,
+	-- skipped with a warning, until the user's upload), one every MinGap to MaxGap seconds at random
+	Hiccup = {
+		Anim = Kit.Npc.Anim.HiccupHop,
+		Sound = 0,
+		Volume = 0.5,
+		SoundName = "TipsyHiccup",
+		MinGap = 8,
+		MaxGap = 20,
+	},
+	-- the chaser relief: the uploaded once-off ChaserRelief at Action priority, played by the tracker on ChaserEvent
+	Chaser = {
+		Anim = Kit.Npc.Anim.ChaserRelief,
+	},
 }
+Kit.Food.Tipsy.Walk.Stride = Kit.ClubLife.WalkStride * Kit.Food.Tipsy.Walk.Cycle
 for item, shots in Kit.Food.Tipsy.Shots do
 	assert(Kit.Food.Tipsy.DropMargin < shots, "Kit.Food.Tipsy.DropMargin: not under " .. item .. "'s shots")
 end

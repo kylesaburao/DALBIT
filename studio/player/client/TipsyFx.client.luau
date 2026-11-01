@@ -14,10 +14,9 @@
 -- runs per frame. The frame builds no tables or closures: the level's targets are upvalues the signals set.
 -- The level is watched per character (its attribute signal, stored and disconnected when the character goes); a new
 -- character starts from its own attribute.
--- Not drawn here: the hiccups (level 2 up; an uploaded hop animation and a sound, played on effects.Hiccups as an
--- Action track on the character's Animator, with the hiccup sound in the Mixer's Effects group) and the wobbly walk
--- (level 3 up; an uploaded walk animation swapped for the base walk on effects.Walk, for players here and for NPCs by
--- NpcBody's base track). Both hook into `refresh` below once their animation ids are in Kit.
+-- Not drawn here: the hiccups (level 2 up; the server tracker, ServerScriptService.DalbitPlayer.TipsyTracker, plays
+-- them on every tipsy model so everyone sees them) and the wobbly walk (level 3 up; ReplicatedStorage.DalbitPlayer.
+-- TipsyWalk for the local player, the NPC side for NPCs).
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.TipsyFx. Mirror of studio/player/client/TipsyFx.client.luau
 -- in the project folder.
 local Players = game:GetService("Players")
@@ -172,7 +171,6 @@ local function refresh()
 		shownEdge = edge
 		showEdge(edge)
 	end
-	-- the hiccups (effects.Hiccups) and the wobbly walk (effects.Walk) start and stop here once their animations exist
 end
 
 local function readLevel(character: Model?)
