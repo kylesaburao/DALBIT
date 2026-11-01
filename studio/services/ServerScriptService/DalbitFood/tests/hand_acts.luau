@@ -4,6 +4,9 @@
 --     luau studio/services/ServerScriptService/DalbitFood/tests/hand_acts.luau
 -- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local Eat = require("../Eat")
+local EatFood = require("../EatFood")
+local Stew = require("../../../ReplicatedStorage/DalbitFood/Stew")
+local Rules = require("../../../ReplicatedStorage/DalbitFood/FoodActRules")
 local Interact = require("../../../ReplicatedStorage/DalbitFood/Interact")
 local Hand = require("../../../ReplicatedStorage/DalbitFood/Hand")
 local HandRules = require("../../../ReplicatedStorage/DalbitFood/HandRules")
@@ -31,7 +34,6 @@ local CFG = {
 	Reach = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5, grill = 0.3 },
-	Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
 	Sips = { SojuGlass = 2, BeerGlass = 5, Default = 3 },
 	PourShots = 7,
 	Levels = { "full", "half", "little", "empty" },
@@ -55,6 +57,20 @@ local CFG = {
 	},
 }
 local KEY = "G1"
+-- the food acts' Kit values (EatFood.deps), the tests' own
+local KIT = {
+	Food = {
+		Eat = {
+			Piece = "Piece",
+			Bites = { Default = 2, Wrap = 3, Rice = 5 },
+			Portions = { Dish = { Banchan = 6, Plate = 6, Side = 6 } },
+		},
+		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
+		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
+	},
+}
+local SHARED =
+	{ Hand = Hand, Spots = Spots, Stew = Stew, FoodActRules = Rules, FoodModels = { NAME = { Leaf = "Leaf" } } }
 
 -- the stand-in world: an entry { attrs, key, pos, holder, Name }; a spot { id, kind, capacity }; the grill a record of
 -- pieces { id, cut, slots, side, done, needsCut, down } with a slot count
@@ -121,6 +137,7 @@ local function newWorld()
 	function world.consume(e)
 		e.gone = true
 		e.holder = nil
+		e.Parent = nil
 	end
 	function world.setHeld(c, item, kind)
 		c.HeldItem, c.HeldKind = item, kind
@@ -130,6 +147,30 @@ local function newWorld()
 	end
 	function world.play() end
 	function world.seatInfo() end
+	-- the bites' (EatFood's)
+	function world.setSipAt(c, t)
+		c.SipAt = t
+		c.mealBites = (c.mealBites or 0) + 1
+	end
+	function world.setLevel(e, level)
+		e.attrs.Level = level
+	end
+	function world.setBitesLeft(c, left)
+		c.BitesLeft = left
+	end
+	function world.trimHeld(c, scale)
+		c.scale = scale
+		return true
+	end
+	function world.heldLevel(e, level)
+		e.heldLevel = level
+	end
+	function world.setDipped(c, on)
+		c.Dipped = if on then true else nil
+	end
+	function world.setWrap(c, wrap)
+		c.Wrap = wrap
+	end
 	-- the hand's
 	function world.actor(c)
 		return c.name
@@ -156,7 +197,13 @@ local function newWorld()
 	end
 	function world.nearestFree(e, radius)
 		for _, o in w.entries do
-			if o ~= e and not o.holder and not o.gone and o.attrs.Recipe == e.attrs.Recipe and math.abs(o.pos - e.pos) <= radius then
+			if
+				o ~= e
+				and not o.holder
+				and not o.gone
+				and o.attrs.Recipe == e.attrs.Recipe
+				and math.abs(o.pos - e.pos) <= radius
+			then
 				return o
 			end
 		end
@@ -201,7 +248,7 @@ local function newWorld()
 		return at
 	end
 	function w.entry(recipe, kind, attrs, pos)
-		local e = { attrs = attrs or {}, key = KEY, pos = pos or 0, Name = tostring(w.nextId) }
+		local e = { attrs = attrs or {}, key = KEY, pos = pos or 0, Name = tostring(w.nextId), Parent = true }
 		w.nextId += 1
 		e.attrs.Recipe, e.attrs.FoodKind = recipe, kind
 		table.insert(w.entries, e)
@@ -265,32 +312,67 @@ local function newWorld()
 		w.used += p.slots
 		return p
 	end
-	w.api = Eat.core(world, CFG, Interact, { start = function() end, busy = function()
-		return false
-	end }, { hand = {
-		Hand = Hand,
-		HandRules = HandRules,
-		Spots = Spots,
-		cfg = {
-			lift = {
-				Piece = "Piece",
-				SpoonItems = {},
-				Kind = { Glass = "Glass", Bottle = "Bottle", Meat = "Meat", Banchan = "Banchan", Stew = "Stew",
-					Plate = "Plate", Side = "Side", Rice = "Rice" },
-				Recipe = { ToolRest = "ToolRest", Basket = "Basket", LettuceLeaf = "Leaf", WaterBottle = "WaterBottle" },
-			},
-			snap = 0.6,
-			sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
-		},
-		grill = function()
-			return grill
+	local food = EatFood.deps(function(name)
+		return SHARED[name]
+	end, KIT, nil, function() end)
+	w.api = Eat.core(world, CFG, Interact, {
+		start = function() end,
+		busy = function()
+			return false
 		end,
-	} })
+	}, {
+		food = food,
+		hand = {
+			Hand = Hand,
+			HandRules = HandRules,
+			Spots = Spots,
+			cfg = {
+				lift = {
+					Piece = "Piece",
+					SpoonItems = {},
+					Kind = {
+						Glass = "Glass",
+						Bottle = "Bottle",
+						Meat = "Meat",
+						Banchan = "Banchan",
+						Stew = "Stew",
+						Plate = "Plate",
+						Side = "Side",
+						Rice = "Rice",
+					},
+					Recipe = {
+						ToolRest = "ToolRest",
+						Basket = "Basket",
+						LettuceLeaf = "Leaf",
+						WaterBottle = "WaterBottle",
+					},
+				},
+				snap = 0.6,
+				sideClass = { GarlicDish = "Garlic", Banchan = "Kimchi" },
+			},
+			grill = function()
+				return grill
+			end,
+		},
+	})
 	return w
 end
 
 local function diner(name)
 	return { name = name, player = true, seat = KEY }
+end
+
+local BITES = KIT.Food.Eat.Bites
+-- eats a second apart until the hand is empty; the bites it took
+local function eatUp(w, c)
+	local n = 0
+	while c.HeldKind ~= nil do
+		n += 1
+		assert(n <= 10, "the hand never empties")
+		eq(w.api.eatHeld(c), true, "bite " .. n)
+		w.clock += 1
+	end
+	return n
 end
 
 test("pick a glass whole and place it on a free drink spot; the spot then counts it", function()
@@ -489,21 +571,87 @@ test("each Eat.HAND row calls a function of the API Eat.core builds with its han
 	end
 end)
 
-test("Wrap takes an entry: HandServer.entryArg finds it, and refuses a held glass, a bad name or a gone one Gone", function()
-	local HandServer = require("../HandServer")
-	eq(Eat.HAND[A.Wrap].args[1], require("../EatNames").ARG.Entry)
-	eq(#Eat.HAND[A.Wrap].args, 1)
-	local leaf = { Name = "L1" }
-	local function find(key, id)
-		return if key == KEY and id == leaf.Name then leaf else nil
+test(
+	"Wrap takes an entry: HandServer.entryArg finds it, and refuses a held glass, a bad name or a gone one Gone",
+	function()
+		local HandServer = require("../HandServer")
+		eq(Eat.HAND[A.Wrap].args[1], require("../EatNames").ARG.Entry)
+		eq(#Eat.HAND[A.Wrap].args, 1)
+		local leaf = { Name = "L1" }
+		local function find(key, id)
+			return if key == KEY and id == leaf.Name then leaf else nil
+		end
+		local got, why = HandServer.entryArg(KEY, leaf.Name, Hand, find)
+		eq(got, leaf)
+		eq(why, nil)
+		eq(select(2, HandServer.entryArg(Hand.TARGET.Held, "someone", Hand, find)), R.Gone, "a diner's held glass")
+		eq(select(2, HandServer.entryArg(KEY, "nope", Hand, find)), R.Gone, "not there")
+		eq(select(2, HandServer.entryArg(KEY, 5, Hand, find)), R.Gone, "not a name")
+		eq(select(2, HandServer.entryArg("", leaf.Name, Hand, find)), R.Gone, "an empty key")
 	end
-	local got, why = HandServer.entryArg(KEY, leaf.Name, Hand, find)
-	eq(got, leaf)
-	eq(why, nil)
-	eq(select(2, HandServer.entryArg(Hand.TARGET.Held, "someone", Hand, find)), R.Gone, "a diner's held glass")
-	eq(select(2, HandServer.entryArg(KEY, "nope", Hand, find)), R.Gone, "not there")
-	eq(select(2, HandServer.entryArg(KEY, 5, Hand, find)), R.Gone, "not a name")
-	eq(select(2, HandServer.entryArg("", leaf.Name, Hand, find)), R.Gone, "an empty key")
+)
+
+-- ---------------------------------------------------------------- the bites of what the hand lifts
+test("a kimchi side lifted with the hand is several bites; the banchan dish loses one portion and stays", function()
+	local w = newWorld()
+	local me = diner("a")
+	local dish = w.entry("Banchan", "Banchan", { FoodItem = "KIMCHI", Kimchi = true, Level = "full" })
+	eq(w.api.handPick(me, KEY, dish.Name), true)
+	eq(me.HeldKind, I.Side)
+	eq(me.BitesLeft, Rules.bitesFor(I.Side, BITES), "the side's own kind")
+	w.clock += 1
+	eq(eatUp(w, me), Rules.bitesFor(I.Side, BITES))
+	eq(dish.gone, nil, "the dish stays")
+	eq(dish.attrs.Level, "full", "one of six portions")
+	eq(me.mealBites, Rules.bitesFor(I.Side, BITES))
+	eq(me.BitesLeft, nil)
+end)
+
+test("a grill piece lifted with chopsticks goes in its bites, shrinking, and is gone", function()
+	local w = newWorld()
+	local me = diner("a")
+	w.piece(5, { done = true })
+	eq(w.api.handPick(me, KEY, "x", "5"), true)
+	local held = w.entries[#w.entries]
+	local total = Rules.bitesFor(I.Piece, BITES)
+	w.clock += 1
+	eq(w.api.eatHeld(me), true)
+	eq(me.BitesLeft, total - 1)
+	eq(me.scale, (total - 1) / total)
+	eq(held.gone, nil, "a bite left")
+	w.clock += 1
+	eatUp(w, me)
+	eq(held.gone, true, "eaten")
+	eq(me.Utensil, U.Chopsticks, "the chopsticks back at rest")
+end)
+
+test("a rice bowl lifted whole shows each bite on its Level and in hand, then goes back empty", function()
+	local w = newWorld()
+	local me = diner("a")
+	local bowl = w.entry("Plate", "Rice", { FoodItem = "RICE", Level = "full" })
+	eq(w.api.handPick(me, KEY, bowl.Name), true)
+	eq(me.HeldKind, I.Rice)
+	eq(me.BitesLeft, Rules.bitesFor(I.Rice, BITES))
+	w.clock += 1
+	eq(w.api.eatHeld(me), true)
+	eq(bowl.attrs.Level, bowl.heldLevel, "the held copy shows the table's level")
+	eq(me.scale, nil, "the bowl is not shrunk")
+	w.clock += 1
+	eatUp(w, me)
+	eq(bowl.attrs.Level, "empty")
+	eq(bowl.gone, nil, "the empty bowl goes back")
+	eq(bowl.holder, nil)
+end)
+
+test("a leaf off the basket is eaten in its bites; the basket stays", function()
+	local w = newWorld()
+	local me = diner("a")
+	local basket = w.entry("Basket", nil, {})
+	eq(w.api.handPick(me, KEY, basket.Name), true)
+	eq(me.HeldKind, I.Leaf)
+	w.clock += 1
+	eq(eatUp(w, me), Rules.bitesFor(I.Leaf, BITES))
+	eq(basket.gone, nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

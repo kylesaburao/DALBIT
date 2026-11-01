@@ -1,6 +1,6 @@
 --!strict
 -- Offline tests for the food acts' rules (ReplicatedStorage/DalbitFood/FoodActRules.luau): eat and feed, dip, wrap,
--- spoon, standing and the portions. Run from the repo root:
+-- spoon, standing, the bites and the portions. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/foodactrules.luau
 -- The values are the tests' own (not Kit's). It prints one line per test and ends with the totals; it exits with an
 -- error when a test fails.
@@ -26,7 +26,8 @@ end
 
 local I, R = Hand.ITEM, Hand.REASON
 local LEVELS = { "full", "half", "little", "empty" }
-local PORTIONS = { Bites = { Piece = 1, Wrap = 1, Rice = 5 }, Dish = { Banchan = 6, Plate = 6 } }
+local BITES = { Default = 2, Wrap = 3, Rice = 5 }
+local PORTIONS = { Dish = { Banchan = 6, Plate = 6 } }
 local NAMES = {
 	Piece = "Piece",
 	Food = "Food",
@@ -55,13 +56,75 @@ test("entryKind: a leaf by recipe, a piece, drinks; a shared dish is none", func
 	eq(Rules.entryKind({ foodKind = "Banchan", recipe = "Banchan" }, NAMES), nil)
 end)
 
-test("portions: bites by kind, 1 when unnamed; morsels by dish", function()
-	eq(Rules.bitesFor(I.Rice, PORTIONS), 5)
-	eq(Rules.bitesFor(I.Piece, PORTIONS), 1)
-	eq(Rules.bitesFor(I.Morsel, PORTIONS), 1, "unnamed")
+test("bites: by kind, Default when unnamed, every food more than one; morsels by dish", function()
+	eq(Rules.bitesFor(I.Rice, BITES), 5)
+	eq(Rules.bitesFor(I.Wrap, BITES), 3, "the wrap")
+	eq(Rules.bitesFor(I.Piece, BITES), 2, "Default")
+	for kind in Rules.FOOD do
+		eq(Rules.bitesFor(kind, BITES) >= 2, true, kind .. " is several bites")
+	end
 	eq(Rules.dishPortions("Banchan", PORTIONS), 6)
 	eq(Rules.dishPortions("Stew", PORTIONS), nil)
 	eq(Rules.dishPortions(nil, PORTIONS), nil)
+end)
+
+test("checkBites: a Default and whole counts of at least 1", function()
+	eq(Rules.checkBites(BITES), true)
+	eq(Rules.checkBites({ Wrap = 3 }), false, "no Default")
+	eq(Rules.checkBites({ Default = 2, Wrap = 0 }), false, "none")
+	eq(Rules.checkBites({ Default = 2.5 }), false, "a fraction")
+end)
+
+-- every bite of a held food, through biteStep, as EatFood takes them
+local function bitesOf(kind: string, whole: boolean): { Rules.BiteStep }
+	local total = Rules.bitesFor(kind, BITES)
+	local steps = {}
+	for taken = 1, total do
+		table.insert(steps, Rules.biteStep({ kind = kind, whole = whole, taken = taken, total = total }))
+	end
+	return steps
+end
+
+test("biteStep: a morsel off a dish takes its portion on the first bite, shrinks, and empties the hand", function()
+	local steps = bitesOf(I.Morsel, false)
+	eq(#steps, 2)
+	eq(steps[1].portion, true, "the portion leaves the dish")
+	eq(steps[1].done, false)
+	eq(steps[1].left, 1)
+	eq(steps[1].scale, 0.5, "half left")
+	eq(steps[1].consume, false)
+	eq(steps[2].portion, false, "one portion a morsel")
+	eq(steps[2].done, true)
+	eq(steps[2].consume, false, "the dish stays")
+	eq(steps[2].scale, nil)
+end)
+
+test("biteStep: a wrap goes in three steps and is eaten up on the last", function()
+	local steps = bitesOf(I.Wrap, false)
+	eq(#steps, 3)
+	eq(steps[1].portion, false, "a wrap is whole")
+	eq(steps[1].scale, 2 / 3)
+	eq(steps[2].scale, 1 / 3)
+	eq(steps[2].done, false)
+	eq(steps[3].done, true)
+	eq(steps[3].consume, true)
+end)
+
+test("biteStep: a piece and a leaf held whole are eaten up; a rice bowl shows its share and goes back", function()
+	local piece = bitesOf(I.Piece, false)
+	eq(piece[#piece].consume, true, "a piece is always whole")
+	local leaf = bitesOf(I.Leaf, true)
+	eq(leaf[1].portion, false)
+	eq(leaf[#leaf].consume, true)
+	local basket = bitesOf(I.Leaf, false)
+	eq(basket[#basket].consume, false, "a leaf off the basket leaves the basket")
+	local rice = bitesOf(I.Rice, true)
+	eq(#rice, 5)
+	eq(rice[1].scale, nil, "the bowl is not shrunk")
+	eq(rice[1].eaten, 1 / 5)
+	eq(rice[5].eaten, 1)
+	eq(rice[5].done, true)
+	eq(rice[5].consume, false, "the empty bowl goes back")
 end)
 
 test("levelFor shows empty only when all is gone; eatenAt reads a level back", function()

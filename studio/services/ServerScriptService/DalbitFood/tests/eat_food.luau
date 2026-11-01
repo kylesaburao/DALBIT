@@ -1,4 +1,4 @@
--- Offline tests for the hand's food acts (brief 31 B3): EatFood's eat, feed, dip, wrap, spoon, stand, the scrap dish
+-- Offline tests for the hand's food acts (brief 31 B3): EatFood's eat, feed, the bites, dip, wrap, spoon, stand, the scrap dish
 -- and the jobs, through Eat.core on a stand-in world of plain tables, and the toast's pause (Toast.new), with two diners
 -- where the act is shared (feed, the toast). Run from the repo root:
 --     luau studio/services/ServerScriptService/DalbitFood/tests/eat_food.luau
@@ -36,7 +36,6 @@ local CFG = {
 	Reach = 10,
 	Piece = "Piece",
 	Gaps = { pick = 0.5, bite = 1, sip = 1, pour = 1, toast = 5, drop = 0.5 },
-	Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
 	Sips = { Default = 3 },
 	PourShots = 7,
 	Levels = { "full", "half", "little", "empty" },
@@ -63,7 +62,8 @@ local KIT = {
 	Food = {
 		Eat = {
 			Piece = "Piece",
-			Portions = { Bites = { Piece = 1, Wrap = 1, Spoonful = 1, Rice = 5 }, Dish = { Banchan = 6, Plate = 6 } },
+			Bites = { Default = 2, Wrap = 3, Rice = 5 },
+			Portions = { Dish = { Banchan = 6, Plate = 6 } },
 		},
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
@@ -133,7 +133,8 @@ local function newWorld(withBus: boolean?)
 	function world.holdFood(c, source)
 		return { chopsticks = true, attrs = {}, source = source }
 	end
-	function world.release(_, rec)
+	function world.release(c, rec)
+		c.scale = nil
 		local m = rec.model
 		if m.chopsticks then
 			m.destroyed = true
@@ -147,8 +148,21 @@ local function newWorld(withBus: boolean?)
 	function world.setHeld(c, item, kind)
 		c.HeldItem, c.HeldKind = item, kind
 	end
+	-- every SipAt is one MEAL bite (FoodMeals counts its changes)
 	function world.setSipAt(c, t)
 		c.SipAt = t
+		c.mealBites = (c.mealBites or 0) + 1
+	end
+	-- the bites (EatHeldModel's in the game): BitesLeft, the held food's scale, a held dish's copy level
+	function world.setBitesLeft(c, left)
+		c.BitesLeft = left
+	end
+	function world.trimHeld(c, scale)
+		c.scale = scale
+		return true
+	end
+	function world.heldLevel(m, level)
+		m.heldLevel = level
 	end
 	function world.play() end
 	function world.seats()
@@ -264,22 +278,45 @@ local function newWorld(withBus: boolean?)
 		local a = w.acts[#w.acts]
 		return if a then a[2] else nil
 	end
+	-- bites (act: eat by default) a second apart until the diner's hand is empty; the bites it took
+	function w.eatUp(c, act)
+		local n = 0
+		while c.HeldKind ~= nil do
+			n += 1
+			assert(n <= 10, "the hand never empties")
+			eq((act or w.api.eat)(c), true, "bite " .. n)
+			w.advance(1)
+		end
+		return n
+	end
 	return w
 end
 
+local BITES = KIT.Food.Eat.Bites
+local function bitesOf(kind: string): number
+	return Rules.bitesFor(kind, BITES)
+end
+
 -- ---------------------------------------------------------------- eat
-test("eat: a banchan morsel is one bite; the dish loses one of its 6 portions", function()
+test("eat: a banchan morsel is several bites; the dish loses one of its 6 portions a morsel", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1")
 	local dish = w.item("Banchan", "Banchan", "T1", 1, { Level = "full", FoodItem = "KIMCHI" })
+	local total = bitesOf(I.Morsel)
 	for n = 1, 6 do
 		eq(w.api.pick(me, dish), true, "pick " .. n)
+		eq(me.BitesLeft, total, "the morsel's bites as it is picked")
 		eq(w.api.eat(me), true, "eat " .. n)
-		eq(me.HeldKind, nil, "the chopsticks are empty after one bite")
 		eq(me.SipAt, w.clock)
 		eq(w.lastAct(), ACT.Eat)
+		eq(me.HeldKind, "Food", "a bite left on the chopsticks")
+		eq(me.BitesLeft, total - 1)
+		eq(me.scale, (total - 1) / total, "the morsel shows the bite")
 		w.advance(1)
+		eq(w.eatUp(me), total - 1)
+		eq(me.BitesLeft, nil, "cleared with the hand")
 	end
+	eq(me.mealBites, 6 * total, "every bite is one MEAL bite")
 	eq(dish.attrs.Level, "empty", "six morsels empty it")
 	eq(dish.Parent, true, "the empty stays for the next visit")
 end)
@@ -290,25 +327,27 @@ test("eat: a refilled dish counts its portions from full again", function()
 	local dish = w.item("Banchan", "Banchan", "T1", 1, { Level = "full" })
 	for _ = 1, 3 do
 		w.api.pick(me, dish)
-		w.api.eat(me)
-		w.advance(1)
+		w.eatUp(me)
 	end
 	eq(dish.attrs.Level, "half")
 	dish.attrs.Level = "full"
 	w.api.pick(me, dish)
-	w.api.eat(me)
+	w.eatUp(me)
 	eq(dish.attrs.Level, "full", "one of six from full")
 end)
 
-test("eat: a taken piece is one bite and is gone; a drink is a sip's; nothing held is Gone", function()
+test("eat: a taken piece goes in its bites and is gone; a drink is a sip's; nothing held is Gone", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1")
 	local piece = w.piece("T1", nil, "SAMGYEOPSAL")
 	eq(w.api.pick(me, piece), true)
 	eq(w.api.eat(me), true)
+	eq(piece.Parent, true, "a bite left")
+	w.advance(1)
+	eq(w.eatUp(me), bitesOf(I.Piece) - 1)
 	eq(piece.Parent, nil, "eaten")
 	eq(me.HeldKind, nil)
-	w.advance(1)
+	eq(me.mealBites, bitesOf(I.Piece))
 	eq(select(2, w.api.eat(me)), R.Gone)
 	local glass = w.item("SojuGlass", "Glass", "T1", 1)
 	eq(w.api.pick(me, glass), true)
@@ -329,8 +368,22 @@ test("eatHeld (the Hand remote's Eat): a held glass is a sip, held food a bite",
 	w.advance(1)
 	local piece = w.piece("T1", nil, "SAMGYEOPSAL")
 	eq(w.api.pick(me, piece), true)
-	eq(w.api.eatHeld(me), true)
+	eq(w.eatUp(me, w.api.eatHeld), bitesOf(I.Piece), "a bite an Eat")
 	eq(piece.Parent, nil, "eaten")
+end)
+
+test("bite (the Act remote's): the same bites as eat, the dish's portion once", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local dish = w.item("Plate", "Plate", "T1", 1, { Level = "full", FoodItem = "JAPCHAE" })
+	eq(w.api.pick(me, dish), true)
+	eq(w.eatUp(me, w.api.bite), bitesOf(I.Morsel))
+	eq(w.lastAct(), "bite")
+	eq(me.mealBites, bitesOf(I.Morsel))
+	eq(dish.attrs.Level, "full", "one of six portions")
+	eq(w.api.pick(me, dish), true)
+	w.eatUp(me, w.api.bite)
+	eq(dish.attrs.Level, "half", "two of six")
 end)
 
 test("eat: a second bite inside the gap is refused", function()
@@ -340,8 +393,8 @@ test("eat: a second bite inside the gap is refused", function()
 	w.api.pick(me, dish)
 	eq(w.api.eat(me), true)
 	w.advance(0.6)
-	w.api.pick(me, dish)
 	eq(select(2, w.api.eat(me)), R.Rate)
+	eq(me.BitesLeft, bitesOf(I.Morsel) - 1, "the refused bite takes none")
 end)
 
 -- ---------------------------------------------------------------- feed (two diners)
@@ -354,8 +407,20 @@ test("feed: A's piece goes into B's mouth at the same table; B's hand is untouch
 	local piece = w.piece("T1", nil, "GALBI")
 	w.api.pick(a, piece)
 	eq(w.api.feed(a, b), true)
+	eq(piece.Parent, true, "a bite left in A's hand")
+	eq(a.BitesLeft, bitesOf(I.Piece) - 1, "the bite is off A's held piece")
+	eq(a.scale, (bitesOf(I.Piece) - 1) / bitesOf(I.Piece))
+	eq(b.BitesLeft, nil, "B holds a glass")
+	w.advance(1)
+	eq(
+		w.eatUp(a, function(c)
+			return w.api.feed(c, b)
+		end),
+		bitesOf(I.Piece) - 1
+	)
 	eq(piece.Parent, nil, "B ate it")
-	eq(b.SipAt, w.clock, "B's bite")
+	eq(b.SipAt, w.clock - 1, "B's last bite")
+	eq(b.mealBites, bitesOf(I.Piece), "every bite fed is one of B's MEAL bites")
 	eq(a.SipAt, nil, "A did not eat")
 	eq(a.HeldKind, nil, "A's chopsticks are empty")
 	eq(b.HeldKind, "Glass", "B still holds the glass")
@@ -387,6 +452,9 @@ test("dip: a held piece on a Dip spot is Dipped until it is eaten", function()
 	eq(me.Dipped, true)
 	eq(w.lastAct(), ACT.Dip)
 	eq(w.api.eat(me), true)
+	eq(me.Dipped, true, "still dipped with a bite left")
+	w.advance(1)
+	w.eatUp(me)
 	eq(me.Dipped, nil, "eaten")
 end)
 
@@ -414,7 +482,7 @@ local function wrapTable(w)
 	return leaf, p1, p2, other
 end
 
-test("wrap: the leaf and what is on its plate fold into a held wrap, eaten as one bite", function()
+test("wrap: the leaf and what is on its plate fold into a held wrap, eaten in its bites", function()
 	local w = newWorld()
 	local me = w.diner("me", true, "T1")
 	local leaf, p1, p2, other = wrapTable(w)
@@ -425,9 +493,20 @@ test("wrap: the leaf and what is on its plate fold into a held wrap, eaten as on
 	eq(p1.attrs.Held, true)
 	eq(other.attrs.Held, nil, "another plate's piece stays")
 	eq(w.lastAct(), ACT.Wrap)
+	eq(me.BitesLeft, bitesOf(I.Wrap))
 	w.spot("T1", "D1", Spots.KIND.Dip)
 	eq(w.api.dip(me, "T1", "D1"), true, "a wrap dips")
-	eq(w.api.eat(me), true)
+	for n = 1, bitesOf(I.Wrap) - 1 do
+		w.advance(1)
+		eq(w.api.eat(me), true, "bite " .. n)
+		eq(me.BitesLeft, bitesOf(I.Wrap) - n)
+		eq(me.scale, (bitesOf(I.Wrap) - n) / bitesOf(I.Wrap), "the wrap shrinks a step")
+		eq(leaf.Parent, true, "the wrap is still in hand")
+		eq(p1.attrs.Held, true, "its contents with it")
+	end
+	w.advance(1)
+	eq(w.api.eat(me), true, "the last bite")
+	eq(me.mealBites, bitesOf(I.Wrap))
 	eq(leaf.Parent, nil)
 	eq(p1.Parent, nil)
 	eq(p2.Parent, nil)
@@ -518,7 +597,7 @@ test("stand: a wrap goes back unwrapped", function()
 end)
 
 -- ---------------------------------------------------------------- the stew
-test("spoon: a spoonful off the pot, one bite; the pot shows its level", function()
+test("spoon: a spoonful off the pot, in its bites; the pot shows its level", function()
 	local w = newWorld(true)
 	local me = w.diner("me", true, "T1")
 	local pot = w.item("StewPot", "Stew", "T1", 1, { Level = "full", FoodItem = "KIMCHI_JJIGAE" })
@@ -527,7 +606,9 @@ test("spoon: a spoonful off the pot, one bite; the pot shows its level", functio
 	eq(pot.attrs[Stew.ATTR.Level], 7, "8 less one")
 	eq(w.lastAct(), ACT.Pick)
 	eq(select(2, w.api.spoon(me, pot)), R.Busy)
-	eq(w.api.eat(me), true)
+	eq(me.BitesLeft, bitesOf(I.Spoonful))
+	eq(w.eatUp(me), bitesOf(I.Spoonful))
+	eq(pot.attrs[Stew.ATTR.Level], 7, "one spoonful however many bites")
 	eq(me.HeldKind, nil)
 	eq(pot.Parent, true, "the pot stays")
 end)
@@ -538,8 +619,7 @@ test("spoon: the last spoonful scorches the pot and posts ClearPot once; JobDone
 	local pot = w.item("StewPot", "Stew", "T1", 1, { Level = "full", Spot = "B1" })
 	for n = 1, 8 do
 		eq(w.api.spoon(me, pot), true, "spoon " .. n)
-		w.api.eat(me)
-		w.advance(1)
+		w.eatUp(me)
 	end
 	eq(pot.attrs.Level, "empty")
 	eq(#w.posted, 1)

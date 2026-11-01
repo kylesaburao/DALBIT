@@ -1,11 +1,17 @@
 --!strict
 -- Eating (part of Eat; phase 6b1, brief 31 B0 and B3; brief 22 item 43; docs/detail-notes/6b/interfaces.md "6b3" C2,
 -- C3 and C6): pure Luau on EatHold's act context, no Roblox API. The legacy bite of the Act remote, and the hand's food
--- acts, each with the rules of FoodActRules and the rate of Kit.Food.Hand.Gaps by Hand.ACT:
--- - eat: the held food to your own mouth, one bite (Kit.Food.Eat.Portions). A piece, a side, a spoonful or a wrap is
---   one bite and is gone (a wrap with all it holds); a morsel takes one portion of its shared dish, which shows it by
---   its Level; a rice bowl is lifted whole and gives its bites, then goes back to its spot empty (an empty stays on the
---   table for the next visit to take). A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
+-- acts, each with the rules of FoodActRules and the rate of Kit.Food.Hand.Gaps by Hand.ACT (the legacy bite's is
+-- Interact's):
+-- - every food is several bites (brief 31, the user: "I want all food to support multi bite"): a held food gives
+--   Kit.Food.Eat.Bites by its Hand.ITEM kind, set as it goes into the hand (EatHold's ctx.hold) and shown as
+--   Hand.ATTR.BitesLeft. Each bite (FoodActRules.biteStep) is one SipAt on the eater, so one MEAL bite, lowers BitesLeft
+--   and trims the held food (EatHeldModel's trimHeld) until the last empties the hand. A piece, a side or a leaf held
+--   whole, and a wrap with all it holds, are gone on the last bite; a morsel off a shared dish takes one portion of it on
+--   its first bite, which the dish shows by its Level; a rice bowl is lifted whole, shows its bites by its Level, then
+--   goes back to its spot empty (an empty stays on the table for the next visit to take).
+-- - bite: the legacy Act remote's bite (Interact's check and rate), the same bite as eat.
+-- - eat: the held food to your own mouth, one bite. A drink is refused with FoodActRules.WHY.Drink: its Eat is a sip.
 -- - feed: the same bite into another diner's mouth, at your table or within Kit.Food.Eat.Reach; it just happens.
 -- - dip: the held piece or wrap touched to a Dip spot is Dipped (Hand.ATTR.Dipped) until it is eaten or goes back.
 -- - wrap: a leaf on a Plate spot clicked with an empty hand folds with what stands on that spot (FoodActRules
@@ -20,19 +26,21 @@
 --   EatFood.SHARED                       the ReplicatedStorage.DalbitFood modules EatFood.deps loads
 --   EatFood.deps(load, Kit, bus?, warn) -> Deps   load(name) requires a SHARED module; bus is FoodBus (postJob, C6)
 --   EatFood.acts(ctx, world, deps?) -> FoodActs   world is the FoodWorld (Eat.core's world); deps is EatFood.deps'
---       (the legacy bite needs none; the hand's acts assert them)
+--       (every bite needs them and asserts them; without them nothing held gets bites)
 --   FoodActs: bite(char), eat(char), feed(char, diner), dip(char, key, spotId), wrap(char, leaf), spoon(char, pot),
 --       stand(char), restore(char), scrapped(key, spotId) -> posted, stewStep(pot) -> posted, jobDone(job) -> removed;
 --       the acts return ok, why? (why a Hand.REASON, FoodActRules.WHY or EatNames.WHY)
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
--- Values: cfg (Kit.Food.Eat) Piece, Bites, Reach and Portions, and Levels (Kit.Food.Models.Levels); Kit.Food.Hand.Gaps;
--- Kit.Food.Stew.
+-- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions;
+-- Kit.Food.Hand.Gaps; Kit.Food.Stew.
 local EatHold = (require(if script then script.Parent.EatHold else "./EatHold") :: any) :: typeof(require("./EatHold"))
 local EatNames = (require(if script then script.Parent.EatNames else "./EatNames") :: any) :: typeof(require(
 	"./EatNames"
 ))
 
 local ACT, HELD, KIND, WHY = EatNames.ACT, EatNames.HELD, EatNames.KIND, EatNames.WHY
+-- the warnOnce key of a bite with no held model to trim (once a server: it is the world's fault, not a diner's)
+local TRIM_WARNING = "trimHeld"
 
 -- EatHold's types, by these names (a module's exported types reach only a plain require, which the place's sibling
 -- require is not)
@@ -46,13 +54,16 @@ type HeldRecord = {
 	model: Entry,
 	source: Entry,
 	bites: number,
+	bitesTotal: number?,
+	hand: string?,
+	whole: boolean?,
 }
 
 -- the shared modules (ReplicatedStorage.DalbitFood), typed from their files
 type Rules = typeof(require("../../ReplicatedStorage/DalbitFood/FoodActRules"))
 type HandNames = typeof(require("../../ReplicatedStorage/DalbitFood/Hand"))
 type StewModel = typeof(require("../../ReplicatedStorage/DalbitFood/Stew"))
-type Portions = { Bites: { [string]: number }, Dish: { [string]: number } }
+type Portions = { Dish: { [string]: number } }
 type Names = {
 	Piece: string,
 	Food: string,
@@ -82,6 +93,7 @@ export type Deps = {
 	Spots: any, -- Spots (KIND, room); any: its typeof pulls its own analyze diagnostics in
 	Stew: StewModel,
 	gaps: { [string]: number },
+	bites: { [string]: number },
 	portions: Portions,
 	stew: { Spoonfuls: number, LossEvery: number, WaterAdds: number },
 	names: Names,
@@ -105,6 +117,11 @@ export type FoodWorld = {
 	consume: (entry: Entry) -> (),
 	holdFood: (char: Diner, source: Entry) -> Entry?,
 	setHeld: (char: Diner, item: string?, kind: string?) -> (),
+	-- the bites (EatHeldModel's in the game): C3's BitesLeft, the held food trimmed to a scale of its full size, a held
+	-- dish's copy at a level
+	setBitesLeft: (char: Diner, left: number?) -> (),
+	trimHeld: (char: Diner, scale: number) -> boolean,
+	heldLevel: (entry: Entry, level: string) -> (),
 	-- the hand's (EatFoodWorld's in the game)
 	apart: (a: Diner, b: Diner) -> number?,
 	atTable: (char: Diner, key: string) -> boolean,
@@ -133,8 +150,6 @@ export type FoodActs = {
 	jobDone: (job: Job) -> number,
 }
 
--- the bites taken of a dish (by any diner) at the level it shows (the legacy bite's)
-type DishBites = { level: string, n: number }
 -- the portions taken of a shared dish through morsels, and the level that left it showing
 type DishTaken = { level: string, taken: number }
 -- what the wrap adds to a held record: its hidden contents
@@ -154,6 +169,7 @@ type Shared = {
 	restore: (char: Diner) -> (),
 	clearHand: (char: Diner) -> (),
 	post: (kind: string, key: string, spotId: string?) -> boolean,
+	warnOnce: (key: string, message: string) -> (),
 }
 
 local EatFood = {}
@@ -168,16 +184,20 @@ EatFood.SHARED = table.freeze({
 
 function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: (message: string) -> ()): Deps
 	local E = Kit.Food.Eat
+	local Rules = load(EatFood.SHARED.Rules)
+	local bitesOk, bitesWhy = Rules.checkBites(E.Bites)
+	assert(bitesOk, "EatFood: Kit.Food.Eat.Bites: " .. tostring(bitesWhy))
 	local dish: { [string]: boolean } = {}
 	for kind in E.Portions.Dish do
 		dish[kind] = true
 	end
 	return {
 		Hand = load(EatFood.SHARED.Hand),
-		Rules = load(EatFood.SHARED.Rules),
+		Rules = Rules,
 		Spots = load(EatFood.SHARED.Spots),
 		Stew = load(EatFood.SHARED.Stew),
 		gaps = Kit.Food.Hand.Gaps,
+		bites = E.Bites,
 		portions = E.Portions,
 		stew = Kit.Food.Stew,
 		names = {
@@ -192,61 +212,6 @@ function EatFood.deps(load: (name: string) -> any, Kit: any, bus: Bus?, warnFn: 
 		bus = bus,
 		warn = warnFn,
 	}
-end
-
--- ---------------------------------------------------------------- the legacy bite (the Act remote's)
-
--- a taken piece goes in its Piece bites; a dish empties a level every Bites[kind] bites, counted per dish at its level
--- (a refilled dish counts from full again), and at empty the chopsticks go
-local function legacyBite(
-	ctx: Ctx,
-	world: FoodWorld,
-	dishBites: { [Entry]: DishBites },
-	char: Diner
-): (boolean, string?)
-	local cfg, Interact, held = ctx.cfg, ctx.Interact, ctx.held
-	local ok, why = ctx.allowed(char, ACT.bite, nil)
-	if not ok then
-		return false, why
-	end
-	local rec = held[char]
-	local source = rec.source
-	ctx.gesture(char, ACT.bite)
-	world.setSipAt(char, world.now())
-	ctx.emit(char, ACT.bite, rec.item)
-	local kind = if source ~= nil and source.Parent ~= nil then world.kindOf(source) else nil
-	if kind == cfg.Piece then
-		rec.bites += 1
-		if rec.bites >= cfg.Bites[cfg.Piece] then
-			world.consume(source)
-			ctx.finish(char)
-		end
-		return true, nil
-	end
-	local perStep = if kind ~= nil then cfg.Bites[kind] else nil
-	local levels = cfg.Levels
-	local level = if perStep ~= nil then world.level(source) else nil
-	local index = if level ~= nil then table.find(levels, level) else nil
-	if perStep == nil or level == nil or index == nil or index == #levels then
-		-- the dish is gone or was emptied by another diner: this was the last morsel
-		ctx.finish(char)
-		return true, nil
-	end
-	local mine = dishBites[source]
-	if mine == nil or mine.level ~= level then
-		mine = { level = level, n = 0 }
-	end
-	mine.n += 1
-	local after = Interact.bite(levels, perStep, (index - 1) * perStep + mine.n)
-	if after ~= level then
-		world.setLevel(source, after)
-		mine = { level = after, n = 0 }
-	end
-	dishBites[source] = mine
-	if after == levels[#levels] then
-		ctx.finish(char)
-	end
-	return true, nil
 end
 
 -- ---------------------------------------------------------------- eat and feed
@@ -273,9 +238,35 @@ local function takePortion(s: Shared, d: Deps, source: Entry)
 	end
 end
 
--- one bite of the holder's food, into the eater's mouth (the holder's own for eat, another diner's for feed)
+-- the bites the held food gives in all: set as it went into the hand (the hold hook), else from its kind now
+local function totalOf(d: Deps, rec: HeldRecord, kind: string): number
+	local set = rec.bitesTotal
+	if set ~= nil then
+		return set
+	end
+	local total = d.Rules.bitesFor(kind, d.bites)
+	rec.bitesTotal = total
+	return total
+end
+
+-- the last bite: a wrap's hidden contents go with its leaf; a whole item's entry goes
+local function eatenUp(s: Shared, d: Deps, holder: Diner, kind: string, source: Entry, live: boolean)
+	if kind == d.Hand.ITEM.Wrap then
+		local x = s.extraOf(holder)
+		if x ~= nil then
+			for _, e in x.wrap do
+				s.world.consume(e)
+			end
+		end
+	end
+	if live then
+		s.world.consume(source)
+	end
+end
+
+-- one bite of the holder's food, into the eater's mouth (the holder's own for eat and bite, another diner's for feed)
 local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: string)
-	local ctx, world, I = s.ctx, s.world, d.Hand.ITEM
+	local ctx, world = s.ctx, s.world
 	local rec = ctx.held[holder]
 	local kind = s.kindOf(rec) :: string
 	local source = rec.source
@@ -283,30 +274,31 @@ local function biteInto(s: Shared, d: Deps, holder: Diner, eater: Diner, act: st
 	ctx.gesture(eater, ACT.bite)
 	world.setSipAt(eater, world.now())
 	rec.bites += 1
-	local bites = d.Rules.bitesFor(kind, d.portions)
-	if kind == I.Morsel and live then
+	local step =
+		d.Rules.biteStep({ kind = kind, whole = rec.whole == true, taken = rec.bites, total = totalOf(d, rec, kind) })
+	if step.portion and live then
 		takePortion(s, d, source)
-	elseif kind == I.Rice and live then
-		world.setLevel(source, d.Rules.levelFor(s.cfg.Levels, rec.bites / bites))
+	end
+	local eaten = step.eaten
+	if eaten ~= nil and live then
+		local level = d.Rules.levelFor(s.cfg.Levels, eaten)
+		world.setLevel(source, level)
+		world.heldLevel(source, level)
 	end
 	local item = rec.item
-	if rec.bites >= bites then
-		if (kind == I.Piece or kind == I.Side or kind == I.Leaf) and live then
-			world.consume(source)
-		elseif kind == I.Wrap then
-			local x = s.extraOf(holder)
-			if x ~= nil then
-				for _, e in x.wrap do
-					world.consume(e)
-				end
-			end
-			if live then
-				world.consume(source)
-			end
+	if step.done then
+		if step.consume then
+			eatenUp(s, d, holder, kind, source, live)
 		end
 		-- a rice bowl goes back to its spot, empty; the chopsticks or the spoon go
 		s.clearHand(holder)
 		s.extras[holder] = nil
+	else
+		world.setBitesLeft(holder, step.left)
+		local scale = step.scale
+		if scale ~= nil and not world.trimHeld(holder, scale) then
+			s.warnOnce(TRIM_WARNING, "a bite of " .. tostring(item) .. " has no held model to show on")
+		end
 	end
 	ctx.emit(holder, act, item)
 end
@@ -348,6 +340,26 @@ local function eatActs(s: Shared): (Act, (char: Diner, diner: Diner) -> (boolean
 	end
 
 	return eat, feed
+end
+
+-- the Act remote's bite: Interact's check and rate (held Food), then the same bite as eat
+local function legacyBiteAct(s: Shared): Act
+	local ctx, world = s.ctx, s.world
+	return function(char: Diner): (boolean, string?)
+		local ok, why = ctx.allowed(char, ACT.bite, nil)
+		if not ok then
+			return false, why
+		end
+		local d = s.need()
+		local rec = ctx.held[char]
+		ok, why = d.Rules.checkEat({ alive = world.alive(char), held = s.kindOf(rec) })
+		if not ok then
+			d.warn("EatFood: bite: held food " .. tostring(rec.item) .. " is not a food kind (" .. tostring(why) .. ")")
+			return false, why
+		end
+		biteInto(s, d, char, char, ACT.bite)
+		return true, nil
+	end
 end
 
 -- ---------------------------------------------------------------- dip and wrap
@@ -445,8 +457,8 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 		local item = world.item(leaf) or W
 		local rec: HeldRecord =
 			{ kind = W, item = item, recipe = world.recipeOf(leaf), model = inHand, source = leaf, bites = 0 }
-		ctx.held[char] = rec :: any
 		s.extras[char] = { rec = rec, wrap = contents }
+		ctx.hold(char, rec :: any)
 		world.setHeld(char, item, W)
 		world.setWrap(char, d.Rules.joinWrap(keys))
 		ctx.emit(char, d.Hand.ACT.Wrap, item)
@@ -514,7 +526,7 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		local item = world.item(pot)
 		local rec: HeldRecord =
 			{ kind = S, item = item, recipe = world.recipeOf(pot), model = inHand, source = pot, bites = 0 }
-		ctx.held[char] = rec :: any
+		ctx.hold(char, rec :: any)
 		world.setHeld(char, item, S)
 		ctx.emit(char, d.Hand.ACT.Pick, item)
 		return true, nil
@@ -657,15 +669,18 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 			if rec == nil then
 				return nil
 			end
+			-- the hand's own Hand.ITEM kind first (EatHand's lifts), else the legacy hold read with its dish
 			local source = rec.source
 			local sourceKind = if source ~= nil then world.kindOf(source) else nil
-			return need().Rules.heldKind(rec.kind, sourceKind, need().names)
+			local recordKind = if rec.hand ~= nil then rec.hand else rec.kind
+			return need().Rules.heldKind(recordKind, sourceKind, need().names)
 		end,
 		extraOf = function(char: Diner): Extra?
 			local x = extras[char]
 			return if x ~= nil and x.rec == held[char] then x else nil
 		end,
 		restore = restore,
+		warnOnce = warnOnce,
 		-- the held item goes (Eat's finish), with the hand's attributes; a wrap's extra stays for restore to read
 		clearHand = function(char: Diner)
 			ctx.finish(char)
@@ -695,7 +710,16 @@ end
 
 function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 	local s = shared(ctx, world, deps)
-	local dishBites: { [Entry]: DishBites } = setmetatable({}, { __mode = "k" }) :: any
+	-- held food gets its bites as it goes into the hand (a drink none); without deps (a drinks-only core) nothing does
+	table.insert(ctx.onHold, function(char: Diner, rec: any)
+		if deps == nil then
+			return
+		end
+		local kind = s.kindOf(rec)
+		if kind ~= nil and deps.Rules.FOOD[kind] == true then
+			world.setBitesLeft(char, totalOf(deps, rec, kind))
+		end
+	end)
 	-- Eat's own put-backs (drop, a Return through the hold) end a wrap too: its leaf and contents show again
 	table.insert(ctx.listeners, function(char: Diner, act: string)
 		if deps ~= nil and (act == ACT.drop or act == deps.Hand.ACT.Return) and ctx.held[char] == nil then
@@ -707,9 +731,7 @@ function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 	local eat, feed = eatActs(s)
 	local spoon, stewStep = stewActs(s)
 	return {
-		bite = function(char: Diner): (boolean, string?)
-			return legacyBite(ctx, world, dishBites, char)
-		end,
+		bite = legacyBiteAct(s),
 		eat = eat,
 		feed = feed,
 		dip = dipAct(s),
