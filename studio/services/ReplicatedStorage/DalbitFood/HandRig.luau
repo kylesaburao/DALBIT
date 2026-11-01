@@ -11,7 +11,7 @@
 --   rig:destroy()                               the IKControl and target go, the waist is put back
 -- ModuleScript at ReplicatedStorage.DalbitFood.HandRig. Mirror of studio/services/ReplicatedStorage/DalbitFood/HandRig.luau.
 
-local HandArm = require(script.Parent.HandArm)
+local HandArm = require("./HandArm")
 
 local HandRig = {}
 HandRig.__index = HandRig
