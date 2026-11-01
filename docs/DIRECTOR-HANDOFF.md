@@ -46,6 +46,10 @@ user asks the director to stop, or before the session ends or compacts.
   sums). Was released (b6-cq with kit5 KitPalette, clubrig, the Shot port; full suite 164/0): Building
   Portal/Garden +264 lounger tables and five Source-only script refreshes; Context +15 city-screen parts; District
   StreetSound Source only. Three DalbitFood tests moved onto the kit_source chunk (b2's OK). Now: b2's combined Play run on MOONLIGHT, then the publish-ready notification.
+- **b6: FINAL.** Turn done (above); gate tools on main today: d4b18ee2 (2 cores free), 4be464e0 (slot pool),
+  5615998e (no serial chain), d0fbe44b (placeholder-suite fix), c4ed8aae. b6.md at 1e163fa8: next is section-4 step 4
+  part 2, then step 5's siblings (client copies as real files in DalbitShared, never symlinks). Spent b6 worktrees can
+  go only with the user's yes.
 - **b3: FINAL.** On main: b3-debt (1bd3df13), throwtypes, the kit fix and kit_arg over kitload, b3-skyclock (sky clock
   and owner names; Play 5/5 on TestPlace5). b3.md at aa8c3b42 lists the next steps. Nothing running.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
