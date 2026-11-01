@@ -120,10 +120,12 @@ local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForC
   - `EdgeDisc.lit(disc, on)` (panel open: full ring and icon), `EdgeDisc.motion(disc, motion)` (HudNames.Motion:
     MOON breathes at rest and pulses when something is new; still under reduce motion).
   - `EdgeDisc.state(disc, state)` (a HudNames.State: ring, icon and label at that state's strength).
-  - `EdgeDisc.level(disc, level?)`: an outside level 0..1 drives the glow at rest each call instead of the motion
-    (DANCE breathing with the club's Swell): the faint second ring clear to RuleTransparency, the ring RingTransparency
-    to RingLitTransparency. Lit, hovered, unavailable or under reduce motion it holds that look still; nil hands the
-    glow back to `EdgeDisc.motion`.
+  - `EdgeDisc.level(disc, level?)`: an outside level 0..1 drives the ring and glow each call instead of the motion
+    (DANCE breathing with the club's Swell, brief 27), the faint second ring clear to RuleTransparency. At rest the
+    ring goes RingTransparency to RingLitTransparency in its resting colour; lit, it keeps the lit colour (the accent
+    when given, else RingLit) and goes HoverRingTransparency to RingLitTransparency, the glow ring in that colour too.
+    Hovered, unavailable or under reduce motion it holds that look still; nil hands back to `EdgeDisc.motion` at rest
+    and the still lit look while lit.
   - The "something new" signal is b2's (MoonRing / MoonHudState): b2 calls `EdgeDisc.motion(disc, Pulse)`.
 
 ### HudLook and HudLayout (internal; usable)
