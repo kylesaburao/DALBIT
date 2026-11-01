@@ -82,9 +82,12 @@ and NPCs, with no ordering prompts left. It's accepted when:
    water on a flare-up, tipsy to level 3, CHECK with CHEF or no CHEF. It covers one Open table (the hall
    standing table) with a scripted second diner, and an NPC party's routine at the next table. No capture set (the user, 2026-10-31: captures waste tokens; one only where the user must judge a look).
 3. The console has no errors from DalbitFood, DalbitNpcs, the hand client or Tipsy.
-4. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
+4. Code quality (`docs/ops/rules.md` "Code quality"): every new 6b3 module is `--!strict` with typed APIs and no
+   magic strings, and the code-quality gate passes with no baseline raised. 6b3-L's split modules are
+   `--!strict` from the start.
+5. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
    plus build_mock, joints and screen_text.
-5. The MOONLIGHT turn for 6b3-F is saved, and the console is clean in live.
+6. The MOONLIGHT turn for 6b3-F is saved, and the console is clean in live.
 
 Non-goals:
 - player staff shifts (6c2);
@@ -310,6 +313,49 @@ every studio/build change on main since the last live build.
 No Play run: build_mock checks every surface class has its device, and an offline test checks access
 (member or anyone) and the screen states. The combined run uses the tablet.
 
+### 6b3-L LIFE SPLIT (wave 0, first; blocks every NPC change)
+
+Owner: the NPC code's owner at dispatch.
+
+`studio/npc/Life.server.luau` is the house's NPC controller, and it has grown into one super file:
+- about 4,200 lines at 2026-10-31, up from 3,395 earlier that day;
+- about 190 top-level locals, with only 6 of Luau's 200 local registers left (builder4, 2026-10-31);
+- 134 top-level functions in 17 sections, each marked by a `-- ---- <name>` comment.
+
+Every 6b3 NPC sub-task (E2, E3, E4), 6c2's shifts and builder2's route fixes need to edit it. As it
+stands, each edit risks the register limit and a merge conflict.
+
+The split:
+- **Modules** under `studio/npc/`, one per section by responsibility, with the server script left as thin
+  wiring (requires, the controller tick, start):
+  - geometry, places from Plan;
+  - client values and folders, state;
+  - the crowd level and club event;
+  - the Building's tables and doors, doors and walking;
+  - bodies and animation;
+  - the club;
+  - walkers;
+  - guests and parties;
+  - a celebrity visit's party;
+  - warm start;
+  - staff;
+  - the host;
+  - visits and walla;
+  - the food;
+  - the controller.
+
+  Group them as the code's own seams suggest. Shared state moves into one explicit state module that the
+  others require, not into globals (no `_G` or `shared`).
+- **No behaviour change.** Every existing test passes unchanged: npc, food, celeb, lifts and the rest.
+  Tests that loaded Life's internals through the script switch to the new modules. Name the module APIs in
+  each module's header comment, per the project convention.
+- **Pure logic** that turns up while splitting (route maths, party rules) goes into pure modules with
+  offline tests where it's cheap. Don't add new features.
+- **Check:** the offline suites, plus one Play smoke run, because Life is mostly runtime glue: an evening's
+  parties arrive, seat, eat, pay and leave by lift; staff loops run; a celebrity visit; the club walk-back;
+  a clean console. No captures.
+- It lands on main before any other task edits NPC code, so other owners rebase onto it once.
+
 ### 6b3-G ANIMATIONS (wave 0; needs nothing else)
 
 Owner: whoever owns `studio/anim/build_anims.py` at dispatch.
@@ -391,9 +437,8 @@ Two refactors come first, because file ownership is itself a chokepoint:
 - **B0 (W0): split Eat.luau** (874 lines; one owner today) into thin Eat glue plus separate modules for
   drinks, placing and food acts, with no behaviour change and every existing test passing. B1 to B4 can
   then run in parallel files.
-- **E0 (W0): move the seated activity out of Life.server.luau** (3,395 lines; builder4 reported only 6 local
-  registers of headroom on 2026-10-31) into a new NpcDining module. E3 and E4 then don't fight Life.server's
-  register limit or each other.
+- **E0 (W0): split Life.server.luau** (the user, 2026-10-31: "there should be a task to split up that super
+  file"). See task 6b3-L above. It runs first, before any 6b3 or 6c2 work touches NPC code.
 
 | Sub-task | Scope | Wave | Waits on |
 |---|---|---|---|
@@ -420,7 +465,7 @@ Two refactors come first, because file ownership is itself a chokepoint:
 | D2 | Screen effects: sway, edge blur, swirl, REDUCE MOTION; driven by a test level attribute | W0 | nothing |
 | D3 | Avatar look: rosy cheeks | W0 | nothing |
 | D4 | Server tracker fed by drink events | W1 | C5, B1 |
-| E0 | NpcDining split out of Life.server (above) | W0 | nothing |
+| E0 | 6b3-L LIFE SPLIT: Life.server split into modules (above) | W0, first | nothing |
 | E1 | Item 42: a tray model in a carrying server's hand (CarryTray exists), with two trays and the ride-along | W0 | nothing (the existing Carry job) |
 | E2 | The new job kinds and their triggers | W1 | C6 |
 | E3 | The dining routine through the B and C APIs, with burns | W1 | E0, B2, B3, Ca |
@@ -438,14 +483,14 @@ Two refactors come first, because file ownership is itself a chokepoint:
 | T | 6c2 test-place check with stubbed seams | W0 | a free test place |
 
 Counting it up:
-- **Start on day one:** 24 sub-tasks (0b to 0d, A1, A5, B0, Ca to Cc, D1 to D3, E0, E1, F1 to F4, F6,
+- **Start on day one:** 24 sub-tasks (0b to 0d, A1, A5, B0, Ca to Cc, D1 to D3, E0 (6b3-L, first), E1, F1 to F4, F6,
   G1 to G3, S1 to S3, T).
 - **Start on day one against a draft:** 3 more (A2 to A4).
 - **Truly wait for sign-off:** 11 (B1 to B5, D4, E2 to E4, F5 and 0e's piece).
 
 The real serial spine is short:
 
-  contract drafts -> sign-off -> B0 then B1/B2/B3 -> E3 -> combined run
+  contract drafts -> sign-off -> B0 then B1/B2/B3 -> E3 (after 6b3-L) -> combined run
 
 Everything else hangs off it in parallel.
 

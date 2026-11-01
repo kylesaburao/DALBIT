@@ -7,11 +7,12 @@
 -- run from the repo root:
 --   python3 studio/gates/tests/build_mock_test.py
 -- (the driver passes the sources of studio/build/*.luau, studio/build/Build/*.luau, studio/npc/ClubSpots.luau,
--- SeatGroups.luau, Claims.luau and HostRules.luau, ReplicatedStorage.DalbitFood's FoodModels and FoodTone and
--- studio/context/*.luau, keyed by their paths under studio/build, as this chunk's argument). Prints the
--- totals (parts, lights, shadowed lights), the parts per system folder and per zone and Props folder, the audio
--- instances by class, the lights and shadowed lights per light name, the communal counter's grill sections, the
--- tablet places' seats, their tablets' facing and clearance, and Build.slice's; errors on any constructor failure.
+-- SeatGroups.luau, Claims.luau and HostRules.luau, ReplicatedStorage.DalbitFood's FoodModels and FoodTone,
+-- ServerScriptService.DalbitBars' BarRules and BarModels and studio/context/*.luau, keyed by their paths under
+-- studio/build, as this chunk's argument). Prints the totals (parts, lights, shadowed lights), the parts per system
+-- folder and per zone and Props folder, the audio instances by class, the lights and shadowed lights per light name,
+-- the communal counter's grill sections, the tablet places' seats, their tablets' facing and clearance, the champagne
+-- towers' clearance and where a drink lays at the bars' seats, and Build.slice's; errors on any constructor failure.
 -- A second chunk argument, EXTRA = { harness = <Luau source>, gate = <Luau source> }, makes the run stop once the
 -- Building is built and hand the mock to the harness instead (joints_mock_test.py's): the harness chunk gets the mock's
 -- context table (root, methods, env, requireModule, kit, BASEPART, Enum) and the gate source, and its return value is
@@ -1201,6 +1202,192 @@ do
 	end
 	table.sort(clear)
 	print(string.format("Tablets clear: %d of %d places (%s)", #clear, #places, table.concat(clear, ", ")))
+
+	-- 6b2's bars (ServerScriptService.DalbitBars, its BarRules and BarModels here): the champagne tower stands clear on
+	-- every VIP booth's table (the runtime's BarModels.tower built at its TowerAt, as Bars builds it: no part of the
+	-- bars' floor (Kit.Bars.System) that shows reaches into a box of the tower's parts, past `touch`; the booth's
+	-- bottle service kept beside it, Props.offFootprint), and a drink delivered to a seat of a U booth or a banquette
+	-- run (its Booth_, VipBooth_ or Banquette_ chunk) stands wholly on that chunk's own table (BarRules.spots over a
+	-- cast straight down through the built parts as Bars' seatOf casts: past non-colliding parts and the seat itself)
+	local B = Kit.Bars
+	local function barFail(what)
+		table.insert(failures, "bars: " .. what)
+	end
+	local sss = methods.GetService(game, "ServerScriptService")
+	local barsFolder = new("Folder")
+	barsFolder.Name = "DalbitBars"
+	barsFolder.Parent = sss
+	local BarRules = requireModule(module("BarRules", "../services/ServerScriptService/DalbitBars/BarRules.luau",
+		barsFolder))
+	local BarModels = requireModule(module("BarModels", "../services/ServerScriptService/DalbitBars/BarModels.luau",
+		barsFolder))
+	local eclipse = methods.FindFirstChild(methods.FindFirstChild(root, B.System), "Eclipse")
+	local towersClear = 0
+	for _, x0 in Plan.VIP_BOOTH_X do
+		local m = methods.FindFirstChild(eclipse, "VipBooth_" .. x0)
+		local at = m and methods.FindFirstChild(m, B.Tower.PlaceName, true)
+		local service = methods.FindFirstChild(methods.FindFirstChild(eclipse, "Props"), "BottleService_" .. x0)
+		if not (service and #methods.GetChildren(service) > 0) then
+			barFail("VipBooth_" .. x0 .. "'s bottle service was dropped off the tower's footprint")
+		end
+		if at then
+			local p = (at.Parent.CFrame * at.CFrame).Position
+			local tower = BarModels.tower(new("Folder"), p.X, -p.Z, p.Y - Kit.Y0)
+			local boxes = {}
+			for _, d in methods.GetDescendants(tower) do
+				if BASEPART[d.ClassName] then
+					local lo, hi = box(d.CFrame, d.Size)
+					table.insert(boxes, { lo = lo, hi = hi })
+				end
+			end
+			local before = #failures
+			for _, d in methods.GetDescendants(methods.FindFirstChild(root, B.System)) do
+				if BASEPART[d.ClassName] and d.Transparency < 1 then
+					local lo, hi = box(d.CFrame, d.Size)
+					for _, t in boxes do
+						if lo.X < t.hi.X - touch and hi.X > t.lo.X + touch and lo.Y < t.hi.Y - touch
+							and hi.Y > t.lo.Y + touch and lo.Z < t.hi.Z - touch and hi.Z > t.lo.Z + touch then
+							barFail(string.format("VipBooth_%s's tower clashes with %s", x0, methods.GetFullName(d)))
+							break
+						end
+					end
+				end
+			end
+			if #failures == before then
+				towersClear += 1
+			end
+		end
+	end
+	print(string.format("Towers clear: %d of %d VIP booths", towersClear, #Plan.VIP_BOOTH_X))
+
+	-- the cast: the colliding parts of the bars' floor (Kit.Bars.System), by the plan cells (half a seat pitch: a cast
+	-- tests a handful of parts) their boxes cover
+	local CELL = Plan.SEAT_PITCH / 2
+	local cells = {}
+	for _, d in methods.GetDescendants(methods.FindFirstChild(root, B.System)) do
+		if BASEPART[d.ClassName] and d.CanCollide then
+			local lo, hi = box(d.CFrame, d.Size)
+			for i = math.floor(lo.X / CELL), math.floor(hi.X / CELL) do
+				for j = math.floor(-hi.Z / CELL), math.floor(-lo.Z / CELL) do
+					local k = i .. "," .. j
+					cells[k] = cells[k] or {}
+					table.insert(cells[k], d)
+				end
+			end
+		end
+	end
+	-- the first part straight down from world point `from` within len, skipping `seat`, and the distance to it: a ray
+	-- starting inside a part does not meet it (as Roblox's); a Part's Cylinder shape by its round section
+	local function down(from, len: number, seat)
+		local best, bestT
+		for _, d in cells[math.floor(from.X / CELL) .. "," .. math.floor(-from.Z / CELL)] or {} do
+			if d ~= seat then
+				local inv = d.CFrame:Inverse()
+				local o = inv * from
+				local dir = (inv * (from - Vector3.yAxis)) - o
+				local h = d.Size / 2
+				local cyl = d.ClassName == "Part" and tostring(d.Shape) == "Enum.PartType.Cylinder"
+				local t0, t1, ok = -math.huge, math.huge, true
+				for _, a in (if cyl then { "X" } else { "X", "Y", "Z" }) do
+					if math.abs(dir[a]) < 1e-9 then
+						ok = ok and o[a] >= -h[a] and o[a] <= h[a]
+					else
+						local ta, tb = (-h[a] - o[a]) / dir[a], (h[a] - o[a]) / dir[a]
+						t0, t1 = math.max(t0, math.min(ta, tb)), math.min(t1, math.max(ta, tb))
+					end
+				end
+				if ok and cyl then
+					-- the round section in the part's own y and z
+					local r = math.min(h.Y, h.Z)
+					local qa = dir.Y ^ 2 + dir.Z ^ 2
+					local qb = 2 * (o.Y * dir.Y + o.Z * dir.Z)
+					local qc = o.Y ^ 2 + o.Z ^ 2 - r * r
+					if qa < 1e-12 then
+						ok = qc <= 0
+					else
+						local disc = qb * qb - 4 * qa * qc
+						ok = disc >= 0
+						if ok then
+							local sq = math.sqrt(disc)
+							t0, t1 = math.max(t0, (-qb - sq) / (2 * qa)), math.min(t1, (-qb + sq) / (2 * qa))
+						end
+					end
+				end
+				if ok and t0 <= t1 and t0 >= 0 and t0 <= len and (bestT == nil or t0 < bestT) then
+					best, bestT = d, t0
+				end
+			end
+		end
+		return best, bestT
+	end
+	local radii = { FoodModels.footprint("SojuBottle"), FoodModels.footprint("SojuGlass") }
+	local OWN = { "^Booth_", "^VipBooth_", "^Banquette_" }
+	local laid, total, own, owned = 0, 0, 0, 0
+	for _, bar in B.Places do
+		for _, g in bar.groups do
+			for _, seat in (tabletPlaces[g.key] or { seats = {} }).seats do
+				total += 1
+				-- the seat as Bars' seatOf takes it
+				local cf = seat.CFrame
+				local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
+				local top = cf.Position.Y + seat.Size.Y / 2 - Kit.Y0
+				local s = { x = cf.Position.X, y = -cf.Position.Z, z = top, lx = look.X, ly = -look.Z }
+				-- its furniture, as Bars' holderOf: its outermost Model (a chunk under its zone's folder)
+				local chunk, node = nil, seat.Parent
+				while node and node ~= root do
+					if node.ClassName == "Model" then
+						chunk = node
+					end
+					node = node.Parent
+				end
+				local function within(part): boolean
+					local q = part
+					while q and q ~= chunk do
+						q = q.Parent
+					end
+					return q ~= nil and chunk ~= nil
+				end
+				local from = top + B.Lay.Over
+				local function cast(x: number, y: number): (number?, boolean?)
+					local part, t = down(Kit.world(x, y, from), from, seat)
+					if not part then
+						return nil, nil
+					end
+					return from - t, within(part)
+				end
+				local spots = BarRules.spots(s, radii, cast, {}, B.Lay)
+				local all = true
+				for i in radii do
+					all = all and spots[i] ~= false
+				end
+				if all then
+					laid += 1
+				end
+				local mine = false
+				for _, pattern in OWN do
+					mine = mine or (chunk ~= nil and string.match(chunk.Name, pattern) ~= nil)
+				end
+				if mine then
+					own += 1
+					local ok, where = all, {}
+					for _, sp in spots do
+						local part = sp and down(Kit.world(sp.x, sp.y, from), from, seat)
+						ok = ok and part ~= nil and within(part)
+						table.insert(where, if sp then string.format("(%.2f, %.2f) on %s", sp.x, sp.y,
+							part and methods.GetFullName(part) or "nothing") else "no place")
+					end
+					if ok then
+						owned += 1
+					else
+						barFail(string.format("%s at plan (%.2f, %.2f): a drink not wholly on its own table: %s",
+							methods.GetFullName(seat), s.x, s.y, table.concat(where, ", ")))
+					end
+				end
+			end
+		end
+	end
+	print(string.format("Bar seats: %d of %d lay a drink in front; %d of %d booth and banquette seats on their own table",
+		laid, total, owned, own))
 end
 
 -- the door plates (brief 29; Kit.Party.Plate, HostDesk's): one DoorPlate part per Plan.NORTH_DOOR_PLATES and

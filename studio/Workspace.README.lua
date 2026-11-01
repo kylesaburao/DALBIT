@@ -511,7 +511,7 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   balustrade, nothing over it: the updraft carries a
                   player who jumps it back inside (section 32).
                   The terrace drinks cart (phase 6b2, decisions 25, 29,
-                  59; Plan CART_*, x 179.9-191, y 36-46): just north of
+                  59; Plan CART_*, x 178.4-191, y 36-46): just north of
                   the south bench, an aisle off it, its back to the
                   planters, facing west to the loungers and the view; a
                   2100 pojangmacha stall in brass and black. A black
@@ -535,7 +535,7 @@ Wind portal       Open-air passage x 144-200, open at the north and south
                   charcoal wool on the guest side, standing off the
                   counter (CART_STOOL_X), the players' (the NPC parties
                   leave them: Kit.Npc.Unseated). Behind the counter, in
-                  the 3-wide strip against the planters (CART_STRIP), the
+                  the 4.5-wide strip against the planters (CART_STRIP), the
                   cart's bartender (HOUSE LIFE).
 East wing         Glass dining pavilion x 200-240, entered from the portal
                   through a 14-wide sliding opening (y 104-118), under one
@@ -2771,8 +2771,14 @@ like ECLIPSE LIFE's, not building geometry.
         leader and stand at the table's ends and sides facing out, and
         step playfully into a nearing player's way (half a body, GuardScan,
         two seconds, back; never nearer than a body's room: Kit.Celeb
-        .Sidestep); the stars wave at the host desk; an ECLIPSE leg dances
-        on the VIP floor. A minute after the star leaves its lift its 2-4
+        .Sidestep); the stars wave at the host desk; an ECLIPSE leg always
+        lands while the club has room anywhere: the dancers on the VIP
+        dance inlay's free tiles, the bodyguards and the dancers left on
+        the VIP ledge's standing places beside it (a column each side,
+        clear of the tiles, the rail spots and the aisles: Kit.Celeb
+        .ClubStands), whoever is left in the pit (HouseRules.clubRoom);
+        with too few even there the party moves on, warned. A minute
+        after the star leaves its lift its 2-4
         fans (UNBROKEN's with signal-red lightsticks) and a photographer
         come up the main lift, outside the ceiling, and wait on the main
         lift lobby's gathering spots and beside the host desk till the
@@ -2809,11 +2815,12 @@ like ECLIPSE LIFE's, not building geometry.
         .Kitchen (the stand points from Plan's KITCHEN, KITCHEN_DOOR,
         KITCHEN_ISLAND, KITCHEN_PASS and CORE).
         Prompts (52): each star in the house carries four ProximityPrompts
-        on its own keys (never the seats' E): WAVE (F, gamepad X: it
-        waves back), PHOTO (R, Y: it holds its pose 8 s for photo mode),
+        on its own keys (never the seats' E, nor the held item's R and T):
+        WAVE (F, gamepad X: it waves back), PHOTO (V, Y: it holds its pose
+        8 s for photo mode),
         AUTOGRAPH (G, B: it signs; the player's card is granted, firing
         CardGranted once per player and star a session, and put in the
-        hand) and TOAST (T, R1; shown while its party is seated, taken
+        hand) and TOAST (H, R1; shown while its party is seated, taken
         only from a player seated at its table or the next: builder2's
         Toast at the table's GrillKey, ToastedWith per star). A player's
         presses on one star are 2 s apart at least. The four share one
@@ -2832,7 +2839,10 @@ like ECLIPSE LIFE's, not building geometry.
         across the plate's foot and a vermilion hanko. Every line of type
         keeps the card's margin and stands clear of the other type and the
         motif's shapes (tests/card.luau). No Moonlight branding. Celeb.hold welds it
-        in the right hand as the Model "Held" (HeldItem the star id,
+        in the right hand, shown the way a photocard is: pinched at the
+        grip attachment's point, turned with the hand, standing up from
+        the fingers with its front ahead and leaning back a little
+        (Kit.Celeb.Card.grip, CelebCard.grip), as the Model "Held" (HeldItem the star id,
         HeldKind Card), known by its own reference since builder2's Eat
         names its held model Held too; what the hand held first goes (a
         glass, bottle or food back through builder2's Eat.drop), and the
@@ -2870,20 +2880,26 @@ like ECLIPSE LIFE's, not building geometry.
         Seed under Workspace.DalbitFood/Tables/<key> (a folder with no
         Centre, so each entry is judged near or far by its own Pivot)
         naming their seat, spaced by FoodModels.footprint on the top in
-        front of the seat (a downward cast past non-colliding parts and
-        bodies: the highest surface above the seat's top within a
-        table's depth); the pieces with no place there go to
-        builder2's ServerScriptService.DalbitFood.SeatServe.lay (the
-        nearest top within reach and in sight, the seat's own booth or
-        banquette table included; the rest at its place's tablet within
-        reach; with no top or no such tablet the first glass handed to
-        the diner; what is left on the open floor beside the seat); an
-        NPC party's tray (no seat)
+        front of the seat (downward casts past non-colliding parts and
+        bodies along a way from the seat, out to half a booth: the
+        highest surface of the first thing above the seat's top, each
+        piece wholly on it; the facing where its top takes the widest
+        piece, else a way turned up to Fan either side, the seat's own
+        furniture's table first: a booth's corner seat, a banquette's
+        seat between two tables; Kit.Bars.Lay); the pieces with no place
+        there go to builder2's ServerScriptService.DalbitFood.SeatServe
+        .lay (the nearest top within reach and in sight, the seat's own
+        booth or banquette table included; the rest at its place's
+        tablet within reach; with no top or no such tablet the first
+        glass handed to the diner; what is left on the open floor beside
+        the seat); an NPC party's tray (no seat)
         is not laid. A CHECK at a tablet place is brought by a Server
         covering its area (the seat group's zone, else its place):
         ServerFloater covers the cart's places (Kit.Cart.Place) and
         ServerLowerD covers ECLIPSE (Lower.Eclipse). The DALBIT CHAMPAGNE TOWER (ECLIPSE only) stands on its VIP
-        booth's table (the TowerAt Attachment): thirty coupes in four
+        booth's table (the TowerAt Attachment, toward the booth's open
+        end; the table's bottle service stands toward the back, off the
+        tower's Footprint, Props.offFootprint): thirty coupes in four
         square tiers on a black tray with a brass rim (BarModels), with
         a POUR prompt its orderer alone sees (ReplicatedStorage
         .DalbitBars.TowerClient), on an Attachment in the tray a seat
@@ -2900,7 +2916,8 @@ like ECLIPSE LIFE's, not building geometry.
         (ReplicatedStorage.DalbitClub.GlassHold). Values in Kit.Bars;
         offline tests studio/services/ServerScriptService/DalbitBars/
         tests/run.sh and studio/club/tests/glasshold.luau, the places and
-        their seats in build_mock_test.
+        their seats, the towers' clearance and where a drink lays at
+        the bars' booth and banquette seats in build_mock_test.
   Host desk (brief 29; 6c-design 32-33; HostDesk, HostRules, Kit.Party)
         A player hold: a table held for players is claimed in Claims by an
         owner HostRules marks as one; NPC parties (and celebrities,

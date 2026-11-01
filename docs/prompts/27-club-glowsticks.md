@@ -32,4 +32,4 @@ and ClubRig's wash before starting.
    the same Kit source the other edge discs read (EdgeSlot), not new literals.
    Also seen in the capture, for the owner to check: STAFF's text rests bright (Primary) while the others
    are grey. It may mean "available to you"; if not, it rests Secondary too.
-   Scripts only. Owner when assigned: the club HUD's owner.
+   Scripts only. Assigned 2026-10-31 to builder1, to fix before this session closes (the user: "Yes, fix now").

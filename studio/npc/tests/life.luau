@@ -927,6 +927,47 @@ test("Clubbers.stay: a clubber stays through the night, never less than the usua
 	eq(Clubbers.stay(400, 30), 400, "near dawn: the usual stay still")
 end)
 
+test("clubRoom: a visit's dancers on the VIP tiles, stars first; its guards on the standing places; the pit last",
+	function()
+	local S, G, F = { star = "s", guard = false }, { guard = true }, { guard = false }
+	local function joined(room)
+		return if room then table.concat(room, ",") else "nil"
+	end
+	-- HEXA's party outside the club event: two tiles free of eight (ClubLife's VIP dancers and a lounging DJ)
+	local hexa = { G, S, F, G, F }
+	eq(joined(HouseRules.clubRoom(hexa, { Vip = 2, Stand = 5, Pit = 20 })), "Stand,Vip,Vip,Stand,Stand",
+		"the star and a follower dance on the tiles, the guards and the other follower stand beside")
+	-- in the event every tile is taken: the whole party on the standing places
+	eq(joined(HouseRules.clubRoom(hexa, { Vip = 0, Stand = 5, Pit = 20 })), "Stand,Stand,Stand,Stand,Stand",
+		"the ledge's standing places")
+	-- UNBROKEN with HEXA's party already on the ledge: the pit for whoever has no place there
+	local unbroken = { S, S, G, S, G, F, F }
+	eq(joined(HouseRules.clubRoom(unbroken, { Vip = 1, Stand = 1, Pit = 20 })), "Vip,Pit,Stand,Pit,Pit,Pit,Pit",
+		"a tile for the first star, a standing place for the first guard, the pit for the rest")
+	-- guards left once the standing places are gone take tiles before the pit
+	eq(joined(HouseRules.clubRoom({ S, G, G }, { Vip = 4, Stand = 1, Pit = 0 })), "Vip,Stand,Vip", "a guard on a tile")
+	-- too few anywhere: nil and the shortfall
+	local room, short = HouseRules.clubRoom(unbroken, { Vip = 0, Stand = 2, Pit = 3 })
+	eq(room, nil, "no room")
+	eq(short, 2, "two short")
+	eq(joined(HouseRules.clubRoom({}, { Vip = 0, Stand = 0, Pit = 0 })), "", "nobody needs nothing")
+end)
+
+test("lobbyPlaces: each fan at its lobby spot's point (not the { at, face } record), the photographer at its post",
+	function()
+	-- the points stand for world points (Life passes Vector3s): planOf is given one of these, never a record
+	local a, b, c, photo = { "A" }, { "B" }, { "C" }, { "Photo post" }
+	local spots = { { at = a, face = {} }, { at = b, face = {} }, { at = c, face = {} } }
+	local places = HouseRules.lobbyPlaces({ "Lobby", "Photo", "Lobby", "Lobby" }, spots, photo)
+	eq(places[1], a, "the first fan")
+	eq(places[2], photo, "the photographer, wherever it stands in the party")
+	eq(places[3], b, "the second fan")
+	eq(places[4], c, "the third fan")
+	eq(#places, 4, "a place each")
+	local ok = pcall(HouseRules.lobbyPlaces, { "Lobby", "Lobby" }, { spots[1] }, photo)
+	eq(ok, false, "a fan with no spot is an error, not a nil place")
+end)
+
 -- ---------------------------------------------------------------- totals
 test("roomAt: the private room whose rect holds the point, edges included; nil outside every room", function()
 	local rooms = { { key = "N4", rect = { 94, 204, 144, 240 } }, { key = "W3", rect = { 0, 136, 36, 166 } } }

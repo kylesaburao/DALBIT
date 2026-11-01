@@ -117,3 +117,6 @@ Branch `6c-builder5`, pushed as `origin/6c1-builder5` (don't force-push the old 
   Main.Lobby and the whole district were swapped, and the locks, sums, slice, part cap (196,262) and Play check pass.
   The backups are deleted. Waiting for the user's save (they reconnect Rojo first). Next: 6c2 stays offline until the
   user starts it.
+- 6c1 is saved and published (the user). Before 6c2 merges, its offline code must meet docs/ops/rules.md "Code
+  quality": no magic strings (names from a constant table), `--!strict` with typed APIs in new modules, small composed
+  modules, no globals, and migrate what it touches. builder3's ratchet gate will enforce it.

@@ -12,7 +12,7 @@ Lower/BarLounge/Props count 84 checksum 823953028
 Lower/Communal count 1615 checksum 973015652
 Lower/Communal/Props count 336 checksum 271649291
 Lower/Eclipse count 5247 checksum 76021511
-Lower/Eclipse/Props count 686 checksum 479163240
+Lower/Eclipse/Props count 686 checksum 888871161
 Lower/GlassBar count 35 checksum 93953869
 Lower/HwaCeiling count 326 checksum 747263209
 Lower/HwaCoves count 20 checksum 660468352
@@ -47,10 +47,10 @@ Main/Water count 2 checksum 605814579
 Portal count 804 checksum 530115704
 Portal/Garden count 600 checksum 541459888
 Portal/Lawn count 342 checksum 956185345
-Portal/Terrace count 2194 checksum 66657232
-Portal/Terrace/Props count 430 checksum 510113644
+Portal/Terrace count 2194 checksum 376875482
+Portal/Terrace/Props count 430 checksum 627748591
 Sound count 696 checksum 157493988
 Spawn count 1 checksum 928018657
 Stair count 56 checksum 230857394
 Structure count 443 checksum 967227558
-(total) count 55124 checksum 978740474
+(total) count 55124 checksum 659046827
