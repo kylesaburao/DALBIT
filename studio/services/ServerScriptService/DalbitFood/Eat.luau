@@ -17,8 +17,9 @@
 --       where it makes Act and ToastCue if they are missing (or a table of them).
 --   After connect, for the NPC runtime (each returns true, or false and Interact's reason; an item is an entry):
 --   Eat.pick(model, item)        picks up a dish's food with chopsticks (HeldKind Food), a glass or a bottle
---   Eat.bite(model) / Eat.sip(model)   a bite of the held food, a sip of the held glass; the dish or glass empties in
---                                visible stages (FoodModels.setLevel, setFill)
+--   Eat.bite(model) / Eat.sip(model)   a bite of the held food (EatFood's, as Eat.eat: every food is several bites,
+--                                Kit.Food.Eat.Bites, shown as Hand.ATTR.BitesLeft and on the held model), a sip of the
+--                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast: everyone seated at the model's table holding a glass, NPC
@@ -186,7 +187,7 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 		restore = food.restore,
 		scrapped = food.scrapped,
 		stewStep = food.stewStep,
-		-- the Hand remote's Eat: a held glass is a sip, anything else EatFood's eat (which refuses a drink)
+		-- the Hand remote's Eat: a held glass is a sip, anything else one bite of EatFood's eat (which refuses a drink)
 		eatHeld = function(char: EatHold.Diner): (boolean, string?)
 			if hold.heldOf(char) == HELD.Glass then
 				return drinks.sip(char)

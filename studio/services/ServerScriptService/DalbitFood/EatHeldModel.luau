@@ -8,8 +8,12 @@
 --   EatHeldModel.install(world, m)   adds to EatWorld's world: copies ([entry] = its held copy), holders ([entry] = the
 --       character), holderOf(entry), setFill(entry, f) (the entry's Fill, shown on its copy), hold(char, entry) ->
 --       entry?, holdFood(char, source, tool?) -> chopsticks (or tool's pair) Model?, release(char, record),
---       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); m is EatWorld.new's, with
---       Hand (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
+--       consume(entry), rebuild(entry) -> boolean (the held copy built again from its entry); the bites (EatFood's):
+--       setBitesLeft(char, left?) (Hand.ATTR.BitesLeft, C3), trimHeld(char, scale) -> shown (the held food at that
+--       fraction of its full size: the chopsticks' morsel, or a whole copy about its held part) and heldLevel(entry,
+--       level) (a held dish's copy at that Level, FoodModels.setLevel), keepBites(entry, left?) and keptBites(entry) ->
+--       number? (Hand.ATTR.EntryBitesLeft: a half-eaten food's bites left on its entry); m is EatWorld.new's, with Hand
+--       (ReplicatedStorage.DalbitFood.Hand) when the hand is wired: a held glass's or bottle's Fill is also the
 --       holder's Hand.ATTR.Fill (HeldFill, C3)
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
 -- Kit.Food.Detail.Attr, Kit.Finish (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
@@ -174,6 +178,9 @@ function EatHeldModel.install(world: any, m: any)
 			food = Kit.Finish.Banchan[source:GetAttribute(A.Food) or 1]
 		elseif kind == KIND.Stew then
 			food = Kit.Finish.Stew
+		elseif kind == KIND.Morsel and source:GetAttribute(A.Food) ~= nil then
+			-- a morsel laid on a plate keeps its banchan's food
+			food = Kit.Finish.Banchan[source:GetAttribute(A.Food)]
 		elseif kind == V.Piece then
 			local piece = Grill.decode(source:GetAttributes())
 			local cutKind = if piece ~= nil then Kit.Food.Table.CutKind[piece.cls] else nil
@@ -225,8 +232,15 @@ function EatHeldModel.install(world: any, m: any)
 	end
 
 	-- the item goes back: a held entry's copy goes and the entry shows on its table again (its Fill is already
-	-- written); the chopsticks just go (the food stays in the dish)
-	function world.release(_char: Diner, rec: { model: Entry? })
+	-- written); the chopsticks just go (the food stays in the dish), and an entry they carried shows again
+	function world.release(char: Diner, rec: { model: Entry?, source: Entry?, whole: boolean? })
+		local source = rec.source
+		if rec.whole == true and source ~= nil and copies[source] == nil and holders[source] == char then
+			holders[source] = nil
+			if source.Parent ~= nil then
+				TableItems.set(source, { [A.Held] = TableItems.NONE })
+			end
+		end
 		local model = rec.model
 		if model == nil then
 			return
@@ -244,6 +258,77 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		model:Destroy()
 	end
+	-- C3's BitesLeft on the holder (nil clears it)
+	function world.setBitesLeft(char: Diner, left: number?)
+		if m.Hand ~= nil then
+			char:SetAttribute(m.Hand.ATTR.BitesLeft, left)
+		end
+	end
+
+	-- each trimmed part's full size and its place on the held part, as first trimmed, so every bite scales from full
+	local fullSize: { [Inst]: { size: any, at: any } } = setmetatable({}, { __mode = "k" }) :: any
+	local function fullOf(p: Inst, primary: Inst): { size: any, at: any }
+		local full = fullSize[p]
+		if full == nil then
+			full = { size = p.Size, at = primary.CFrame:ToObjectSpace(p.CFrame) }
+			fullSize[p] = full
+		end
+		return full
+	end
+
+	-- a whole held copy at `scale` of its full size about its PrimaryPart (welded to the hand, so it stays): the other
+	-- parts come off their welds to move, and back on, as setFill's liquid does
+	local function shrink(copy: Inst, primary: Inst, scale: number)
+		for _, p in parts(copy) do
+			local full = fullOf(p, primary)
+			p.Size = full.size * scale
+			if p ~= primary then
+				local w = p:FindFirstChild(PART.HeldWeld)
+				if w ~= nil then
+					w:Destroy()
+				end
+				p.CFrame = primary.CFrame * (full.at.Rotation + full.at.Position * scale)
+				weld(primary, p, PART.HeldWeld)
+			end
+		end
+	end
+
+	-- the held food at `scale` of its full size: the morsel on the chopsticks or spoon, else the held copy; false when
+	-- the character has no held model to show it on (EatFood warns)
+	function world.trimHeld(char: Diner, scale: number): boolean
+		local held = char:FindFirstChild(V.HeldName)
+		local primary = if held ~= nil then held.PrimaryPart else nil
+		if held == nil or primary == nil then
+			return false
+		end
+		local morsel = held:FindFirstChild(PART.Morsel)
+		if morsel ~= nil then
+			morsel.Size = fullOf(morsel, primary).size * scale
+			return true
+		end
+		shrink(held, primary, scale)
+		return true
+	end
+
+	-- a half-eaten food's bites left on its entry (nil clears it: whole, or eaten up); an entry already gone keeps none
+	function world.keepBites(entry: Entry, left: number?)
+		if m.Hand ~= nil and entry.Parent ~= nil then
+			TableItems.set(entry, { [m.Hand.ATTR.EntryBitesLeft] = if left ~= nil then left else TableItems.NONE })
+		end
+	end
+	function world.keptBites(entry: Entry): number?
+		local left = if m.Hand ~= nil then entry:GetAttribute(m.Hand.ATTR.EntryBitesLeft) else nil
+		return if type(left) == "number" then left else nil
+	end
+
+	-- a held dish's copy (a rice bowl) at a level, as its entry is
+	function world.heldLevel(entry: Entry, level: string)
+		local copy = copies[entry]
+		if copy ~= nil then
+			FoodModels.setLevel(copy, level)
+		end
+	end
+
 	function world.consume(entry: Entry)
 		local copy = copies[entry]
 		if copy ~= nil then

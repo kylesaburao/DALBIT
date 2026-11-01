@@ -10590,9 +10590,10 @@ Kit.Food = {
 		-- seconds between one diner's acts of a kind (Interact.limiter): a double click never sends twice, and a bite or
 		-- sip waits about the length of its gesture; toast is set below (a toast's lead and settle)
 		Gaps = { pick = 0.4, bite = 1.2, sip = 1.2, pour = 2, drop = 0.4, grill = 0.3 },
-		-- bites a dish gives per level step (Kit.Food.Models.Levels: full, half, little, empty), by kind; a taken piece
-		-- gives its Piece bites in all: a plate or a stew lasts, a banchan dish is a few bites, a piece of meat two
-		Bites = { Plate = 3, Stew = 3, Banchan = 2, Piece = 2 },
+		-- bites a held food gives before the hand is empty, by its Hand.ITEM kind (FoodActRules.FOOD; brief 31, the
+		-- user: "I want all food to support multi bite"): Default for every kind not named. A wrap is a mouthful more than
+		-- a piece; a rice bowl keeps brief 22 item 43's count. Each bite is one Act bite: one SipAt, one MEAL bite
+		Bites = { Default = 2, Wrap = 3, Rice = 5 },
 		-- sips a full glass gives, by its model's name (FoodModels: SojuGlass, BeerGlass); Default for any other glass:
 		-- item 43's portions, a shot in one sip and a beer glass (beer or somaek) in three
 		Sips = { SojuGlass = 1, BeerGlass = 3, Default = 3 },
@@ -10640,12 +10641,11 @@ Kit.Food = {
 	},
 }
 Kit.Food.Eat.Gaps.toast = Kit.Food.Eat.ToastLead + Kit.Food.Eat.ToastSettle
--- the hand's portions (brief 22 item 43: "Rice bowl 5 bites, stew pot 8 spoonfuls for the table, a banchan dish 6
--- pieces. A grill piece or a wrap is 1 bite"; "A plate is 6 bites"; FoodActRules, EatFood): Bites, the bites a held item
--- gives by its Hand.ITEM kind (any other food is 1); Dish, the morsels a shared dish gives by its FoodKind before it is
--- empty (a garlic dish, FoodKind Side, as a banchan dish). The stew's spoonfuls are Kit.Food.Stew's
+-- the shared dishes' portions (brief 22 item 43: "stew pot 8 spoonfuls for the table, a banchan dish 6 pieces"; "A
+-- plate is 6 bites"; FoodActRules, EatFood): Dish, the morsels a shared dish gives by its FoodKind before it is empty (a
+-- garlic dish, FoodKind Side, as a banchan dish). The bites each held morsel gives are Kit.Food.Eat.Bites; the stew's
+-- spoonfuls are Kit.Food.Stew's
 Kit.Food.Eat.Portions = {
-	Bites = { Piece = 1, Side = 1, Morsel = 1, Spoonful = 1, Wrap = 1, Leaf = 1, Rice = 5 },
 	Dish = { Banchan = 6, Plate = 6, Side = 6 },
 }
 -- The hand (phase 6b3-A, brief 22 item 43's hand round; docs/detail-notes/6b/interfaces.md "6b3" C2): the client's IK

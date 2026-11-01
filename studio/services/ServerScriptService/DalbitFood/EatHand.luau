@@ -3,14 +3,16 @@
 -- EatHold's act context and a world of functions, no Roblox API, so the offline tests (tests/hand.luau) drive every rule,
 -- a contested grab between two diners included. One thing in hand (C3): the held record is EatHold's, with the hand's
 -- fields (hand, utensil, from, grill); the utensil follows the item (Hand.UTENSIL_FOR: the auto-swap at the tool rest
--- needs no act), and the scissors are a utensil held with nothing in hand.
+-- needs no act), and the scissors are a utensil held with nothing in hand. A lift goes into the hand through ctx.hold, so
+-- EatFood's hook gives held food its bites (Kit.Food.Eat.Bites); a morsel's portion leaves its dish on the first bite.
 --   Pick: an entry (HandRules.lift: whole, or one morsel, spoonful, strip, side or leaf off a dish that stays) or a grill
---     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref). A
+--     piece (HandRules.grillLift; it leaves the grill as a frozen Piece entry in the hand, HeldFrom its grill ref); a
+--     carried lift (a morsel laid on a plate) is the entry itself on the utensil (holdCarried), Held while in hand. A
 --     target someone else holds snaps to the nearest free one like it within Kit.Food.Hand.SnapRadius of it, else the
 --     grab misses (Missed).
 --   Place: onto a spot that accepts the held kind and has room (Spots.room over the entries standing there; the grill's
 --     room is its slots, C4): a whole item moves there (its Pivot the spot's landing, its Spot the spot); a morsel, side
---     or leaf is laid there as a new entry; onto the Grill spot a strip off a platter goes on as a strip, a side as a
+--     or leaf is laid there as a new entry (the record's laid, where EatFood keeps its bites left); onto the Grill spot a strip off a platter goes on as a strip, a side as a
 --     side, and a held grill piece back on turned over (a pick and place is the flip, item 43).
 --   Return (right-click): back where it came from: a whole item's entry shows again where it stood, a dish's morsel goes
 --     back to the dish, a grill piece back on the grill where it lay, unturned; the scissors back on the rest.
@@ -50,6 +52,7 @@ export type HandWorld = {
 	landing: (spot: SpotInfo, at: any) -> any,
 	hold: (char: Diner, entry: Entry) -> Entry?,
 	holdTool: (char: Diner, source: Entry, utensil: string) -> Entry?,
+	holdCarried: (char: Diner, entry: Entry, utensil: string) -> Entry?,
 	mintPiece: (char: Diner, key: string, piece: any) -> Entry?,
 	pieceOf: (entry: Entry) -> any,
 	moveEntry: (entry: Entry, at: any, spotId: string) -> (),
@@ -125,7 +128,7 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 
 	local function take(char: Diner, rec: Rec)
 		scissors[char] = nil
-		held[char] = rec
+		ctx.hold(char, rec)
 		world.setHeld(char, rec.item, rec.hand)
 		world.setHand(char, rec.utensil, rec.from)
 		ctx.emit(char, A.Pick, rec.item)
@@ -191,7 +194,14 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 			ctx.emit(char, A.Pick, nil)
 			return true, nil
 		end
-		local inHand = if lift.whole then world.hold(char, entry) else world.holdTool(char, entry, lift.utensil)
+		local inHand
+		if lift.carried then
+			inHand = world.holdCarried(char, entry, lift.utensil)
+		elseif lift.whole then
+			inHand = world.hold(char, entry)
+		else
+			inHand = world.holdTool(char, entry, lift.utensil)
+		end
 		if inHand == nil then
 			return false, R.Gone
 		end
@@ -275,8 +285,12 @@ function EatHand.acts(ctx: Ctx, world: HandWorld, rules: Rules): HandActs
 		end
 		if rec.whole == true then
 			world.moveEntry(rec.source, landing, spot.id)
-		elseif world.layEntry(key, rec.hand :: string, rec.source, landing, spot.id) == nil then
-			return false, R.Gone
+		else
+			local laid = world.layEntry(key, rec.hand :: string, rec.source, landing, spot.id)
+			if laid == nil then
+				return false, R.Gone
+			end
+			rec.laid = laid
 		end
 		rec.grill = nil
 		done(char, A.Place, rec.item)
