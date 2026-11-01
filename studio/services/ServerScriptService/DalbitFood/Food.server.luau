@@ -14,6 +14,7 @@
 --   FoodSittings  the grill tables' empty settings (matched at a new Building) and each tick's sittings
 --   FoodMeals     the players' meals, their open orders and gift state on the panel, MealComplete
 --   FoodHooks     MenuServer.hooks, FoodBus.sendGift and the delivered trays (FoodBus.Delivered)
+--   FoodTray      the visible tray: FoodBus.trayFor (a ticket's pieces on one or two trays) and FoodBus.setDown
 --   FoodMoves     a place moved to another table (Setting.onMoved) or ended (Setting.onEnded)
 --
 -- At start: the meat's tones published as a Configuration under ReplicatedStorage.DalbitFood (FoodModels.publishTones;
@@ -23,8 +24,8 @@
 -- Every Table.Tick: FoodSittings.sittings, FoodTablets.syncPlaceTablets, then FoodMeals.step, whose seated meals set the
 -- tablets' notes (FoodTablets.notes).
 -- FoodBus gets keyOf (Tables.grillKeyOf: a seat's grill key only; a party with none orders no raw meat), placeOf (a
--- Seat's table key and menu place, a grill's or a tablet place's), trayFor (a tray for the service car's rack), hasFood,
--- npcGrill, help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
+-- Seat's table key and menu place, a grill's or a tablet place's), trayFor and setDown (FoodTray's), hasFood, npcGrill,
+-- help and sendGift. The kitchen's time is Life's os.clock(); grill time is FoodWorld.now.
 -- Connections: the Grill remote, FoodBus.Delivered and the Players events last as long as this script; each player's
 -- and character's last as long as that Instance; each prompt's as long as the prompt.
 -- Script at ServerScriptService.DalbitFood.Food. Mirror of studio/services/ServerScriptService/DalbitFood/Food.server.luau
@@ -136,12 +137,11 @@ FoodBus.placeOf = function(seat: any): (string?, string?)
 	end
 	return key, tablets.placeOf(key)
 end
--- a tray for the service car's rack (ServiceLift.load wants a Model with a PrimaryPart): the board is its base
-FoodBus.trayFor = function(ticketId: number): any
-	local built = m.FoodModels.tray(nil, 0, 0, 0, 0, { seed = ticketId })
-	built.model.PrimaryPart = built.model:FindFirstChild(FoodNames.TRAY.Base)
-	return built.model
-end
+-- the visible tray (interfaces.md C6): a ticket's pieces on one or two trays, laid at the set-down
+local FoodTray = (require(here.FoodTray) :: any) :: typeof(require("./FoodTray"))
+local foodTray = FoodTray.new(m, lay)
+FoodBus.trayFor = foodTray.trayFor
+FoodBus.setDown = foodTray.setDown
 FoodBus.hasFood = world.hasFood
 FoodBus.npcGrill = grill.npcGrill
 FoodBus.help = grill.help
