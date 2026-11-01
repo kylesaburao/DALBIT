@@ -66,8 +66,8 @@ export type Scheduler = {
 export type Bar = { x: number, y: number, length: number, width: number, rotation: number }
 export type Gear = { ring: number, bars: { Bar } }
 
--- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, Default_<name>,
--- Label_<name> where a setting has one, Min, Max, Step).
+-- The rules from `get`, which reads Kit.Settings.Client's values by name (Sliders, Toggles, SettingsNames.DefaultPrefix
+-- .. <name>, SettingsNames.LabelPrefix .. <name> where a setting has one, Min, Max, Step).
 function SettingsRules.fromConfig(get: (string) -> any): Rules
 	local kinds: { [string]: string }, order: { string }, defaults: { [string]: any } = {}, {}, {}
 	local labels: { [string]: string } = {}
@@ -80,7 +80,7 @@ function SettingsRules.fromConfig(get: (string) -> any): Rules
 		for _, name in string.split(set.list, ",") do
 			kinds[name] = set.kind
 			table.insert(order, name)
-			defaults[name] = get("Default_" .. name)
+			defaults[name] = get(SettingsNames.DefaultPrefix .. name)
 			local label = get(SettingsNames.LabelPrefix .. name)
 			if type(label) == "string" then
 				labels[name] = label
