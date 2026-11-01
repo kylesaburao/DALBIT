@@ -1374,20 +1374,22 @@ Kit.Atmosphere.Staff = {
 }
 
 -- The sky panel (SkyPanel, staff only), published on SkySync as the Panel Configuration. Its look is the house UI
--- kit's (Kit.Display); its spacing is the dance HUD's (set from Kit.ClubLife.Client below it); its chips are the cues
--- themselves, in these orders (each comma-joined). The jumps fill KeyColumns to a
--- row; the other sky cues (Cycle alone) share the next row and the rain cues one row, each set across the panel's
--- full width. The teleports (Teleports and TeleportLabels, set with Kit.Lifts below) fill KeyColumns to a row too.
--- TIME, RAIN and TELEPORT scroll in one list under the heading, so the panel stands at most MaxHeight of the screen.
+-- kit's (Kit.Display) through the shared HUD components; its spacing is the dance HUD's (set from Kit.ClubLife.Client
+-- below it); its tabs are the cues themselves, in these orders (each comma-joined). TIME's track holds the jumps then
+-- the other sky cues (Cycle), KeyColumns to a row; the rain cues share one row. The teleports (Teleports and
+-- TeleportLabels, set with Kit.Lifts below) stand two to a row. Every section scrolls in one list under the heading,
+-- so the panel stands at most MaxHeight of the screen.
 Kit.Atmosphere.Panel = {
-	KeyColumns = 3, -- the jumps' and the teleports' chips per row: the six jumps in two rows, as many columns as the
-	                -- rain cues' one row
+	KeyColumns = 3, -- TIME's tabs per row: the six jumps in two rows, Cycle on the third
 	Title = "Staff", -- the disc's label and the panel's first heading (alone on its row), in capitals
 	EdgeName = "Staff", -- the disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs
 	MaxHeight = 0.65, -- the panel's height at most, a share of the screen's (and never past the screen's top or bottom,
 	                 -- ScreenMargin clear): the whole panel on a desktop, its list scrolling on a phone
 	TeleportFadeOut = 0.5, -- seconds a staff teleport takes to fade the teleporter's screen to black before the move
 	TeleportFadeIn = 0.5,  -- seconds it takes to fade back in once they stand on the new floor
+	Width = 460, -- px at ReferenceHeight: the panel's fixed width (the HUD spec's 04 Staff), its hairline, its
+	             -- PanelPadding each side and ScrollPadding round its content
+	ScrollPadding = 2 * Kit.Display.Unit, -- px: the extra right padding the list's scroll bar stands in
 	-- an automatic event night's lock (brief 18 item 15): while SkySync's LockAttribute is true the server refuses crowd
 	-- and event changes, and the CROWD row shows EVENT lit, the levels disabled, and LockReason under its heading.
 	-- LockAttribute and LockReason are Kit.Atmosphere.EventNights' own, set below it
@@ -9681,6 +9683,8 @@ do
 	assert(table.find(Kit.Atmosphere.Jumps, E.sky), "Kit.Atmosphere.Event.sky: not a jump")
 	P.EventOn, P.EventOff = E.on, E.off
 	P.BannerMax = Kit.Atmosphere.Banner.Max
+	-- BANNER's SHOWING: a banner is up for Fade, Hold and Fade from its send
+	P.BannerHold, P.BannerFade = Kit.Atmosphere.Banner.Hold, Kit.Atmosphere.Banner.Fade
 	-- the banner's scale by the viewport's height and its text size: the spacing system's; its draw order the panel's
 	Kit.displaySpacing(Kit.Atmosphere.Banner)
 	Kit.Atmosphere.Banner.DisplayOrder = Kit.House.HudDisplayOrder
@@ -12422,6 +12426,7 @@ do
 		table.insert(labels, chip.label)
 	end
 	P.VisitKeys, P.VisitLabels = table.concat(keys, ","), table.concat(labels, ",")
+	P.VisitRandom = Kit.Celeb.Random -- RANDOM's key: the full-width action above the acts' list
 	local S = Kit.Celeb.State
 	P.VisitFolder, P.VisitName, P.VisitAttribute, P.WaitingAttribute = S.folder, S.name, S.visiting, S.waiting
 end

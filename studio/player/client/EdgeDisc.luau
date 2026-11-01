@@ -5,7 +5,8 @@
 -- EdgeDiscRules.look:
 --   - unavailable (its client says so: the photo disc in a lift car, the settings disc until the server's values
 --     arrive): the ring Disabled and the icon Disabled, no hover, no motion, not Active or Interactable;
---   - lit (its panel open): the ring Lit (or the accent colour passed in: DANCE's violet) and the icon Primary;
+--   - lit (its panel open): the ring Lit (or the accent colour passed in: DANCE's violet) and the icon Primary, still
+--     unless EdgeDisc.level drives it;
 --   - hovered by the mouse (MouseEnter while a mouse is the last input; a touch never hovers): the ring at
 --     HoverRingTransparency, the icon Primary, and the label shown as a Small HudChips pill RowGap left of the disc,
 --     centred on it (HudLayout.hoverLabel), fading in and out over the HUDs' fade (Kit.Settings.Client.FadeTime);
@@ -28,12 +29,16 @@
 --   EdgeDisc.lit(disc, on): lit (its panel open) or not: state Lit or Rest.
 --   EdgeDisc.state(disc, state): its HudNames.State (Rest, Lit as lit; Unavailable dimmed and not pressable).
 --   EdgeDisc.motion(disc, motion): its glow at rest (HudNames.Motion).
---   EdgeDisc.level(disc, level?): an outside level 0..1 drives the glow at rest instead of the motion, set at once on
---     each call (DANCE's disc with the club's swell): the glow ring from clear (0) to RuleTransparency (1) and the ring
---     from RingTransparency (its rest look, 0) to RingLitTransparency (its lit look, 1), in the resting ring's colour
---     (EdgeDiscRules.glowAt). Only where a motion would run (EdgeDiscRules.driven): lit, hovered, unavailable or under
---     reduce motion the disc shows that look and holds still. nil hands the glow back to EdgeDisc.motion. A call while
---     the level already drives writes the two transparencies only (no tween, nothing allocated).
+--   EdgeDisc.level(disc, level?): an outside level 0..1 drives the ring and glow instead of the motion, set at once on
+--     each call (DANCE's disc with the club's swell, brief 27), the glow ring from clear (0) to RuleTransparency (1)
+--     (EdgeDiscRules.glowAt):
+--       - at rest, in the resting ring's colour with the glow Led: the ring from RingTransparency (its rest look, 0) to
+--         RingLitTransparency (its lit look, 1);
+--       - lit, in the lit ring's colour (the accent when given, else RingLit) with the glow in that colour too: the ring
+--         from HoverRingTransparency (0) to RingLitTransparency (fully lit, 1) (EdgeDiscRules.ringFloor).
+--     Hovered, unavailable or under reduce motion (EdgeDiscRules.driven) the disc shows that look and holds still. nil
+--     hands the disc back to EdgeDisc.motion at rest and the still lit look while lit. A call while the level already
+--     drives writes the two transparencies only (no tween, nothing allocated).
 --   EdgeDisc.destroy(disc).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.EdgeDisc. Mirror of studio/player/client/EdgeDisc.luau in the project
 -- folder.
@@ -130,9 +135,11 @@ local function paintLevel(disc: Disc): boolean
 	if level == nil or not EdgeDiscRules.driven(disc.state, disc.hovered, disc.reduce) then
 		return false
 	end
+	local floor =
+		EdgeDiscRules.ringFloor(disc.state, HudLook.number(N.RingTransparency), HudLook.number(N.HoverRingTransparency))
 	local ring, glow = EdgeDiscRules.glowAt(
 		level,
-		HudLook.number(N.RingTransparency),
+		floor,
 		HudLook.number(N.RingLitTransparency),
 		CLEAR,
 		HudLook.number(N.RuleTransparency)
@@ -160,6 +167,8 @@ local function apply(disc: Disc, tween: TweenInfo?)
 		end
 	end
 	HudIcons.tint(disc.icon, ICON_ROLE[look.icon], tween)
+	-- the glow in the lit ring's colour while lit (a level drives it there), else Led
+	disc.glow.Color = if look.ring == Ring.Lit then disc.ring.Color else HudLook.color(N.Led)
 	disc.glow.Transparency = CLEAR
 	if paintLevel(disc) then
 		return

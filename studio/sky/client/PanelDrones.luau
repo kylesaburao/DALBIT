@@ -1,7 +1,9 @@
 --!strict
--- The STAFF panel's DRONES section (README section 15; brief 34): START across the row asks for ("Drones", On), a
--- drone light show from now. While one is live (SkySync's DronesStart and DronesEnd, DroneShow.live) the chip is lit
--- and the heading shows LIVE; a show's start lights it, and a wake at DronesEnd puts it out.
+-- The STAFF panel's DRONES section (README section 15; brief 34; brief 36 answer 20; the HUD spec's 04 Staff): one
+-- card-footer action across the row (HudChips, Footer), at rest. With no show live it reads START and asks for
+-- ("Drones", On), a drone light show from now; while one is live (SkySync's DronesStart and DronesEnd, DroneShow.live)
+-- the heading shows LIVE and it reads STOP and asks for ("Drones", Off), which ends the show now (PanelLayout.drones).
+-- A show's start, its end (a stop moves DronesEnd) and a wake at DronesEnd refresh it.
 --   PanelDrones.new(ui, parent, sync, changed) -> PanelUi.Section
 --     ui: PanelUi's kit; parent: the panel's list; sync: ReplicatedStorage.SkySync; changed: the panel's refresh, called
 --     when DronesStart or DronesEnd changes and at the show's end (its connections and its wake in ui.scope).
@@ -9,6 +11,7 @@
 -- folder.
 local N = require("./SkyNames")
 local PanelUi = require("./PanelUi")
+local PanelLayout = require("./PanelLayout")
 local DroneConfig = require("./DroneConfig")
 local DroneShow = require("./DroneShow")
 
@@ -17,8 +20,16 @@ local PanelDrones = {}
 function PanelDrones.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, changed: () -> ()): PanelUi.Section
 	local W = PanelUi.WORDS
 	local box = ui.section(parent)
-	local now = ui.row(box, W.Drones, "") :: TextLabel
-	local chips = ui.chips(box, { DroneConfig.On }, 1, N.Request.Drones, { W.Start })
+	local now = ui.row(box, W.Drones)
+	local value = DroneConfig.On -- what the action asks for now: On, or Off while a show is live
+	local action = ui.hudChips.chip(box, {
+		text = W.Start,
+		kind = ui.names.ChipKind.Footer,
+		onActivated = function()
+			ui.ask(N.Request.Drones, value)
+		end,
+	})
+	ui.place(action.root)
 
 	local wake: thread? = nil -- the refresh at the live show's end
 	local function stopWake()
@@ -50,10 +61,10 @@ function PanelDrones.new(ui: PanelUi.Ui, parent: Instance, sync: Instance, chang
 			sync:GetAttribute(N.Attr.DronesStart),
 			sync:GetAttribute(N.Attr.DronesEnd)
 		)
-		for _, chip in chips do
-			ui.pillState(chip, live)
-		end
-		ui.hud.text(now, if live then W.Live else "")
+		local view = PanelLayout.drones(live, W, DroneConfig.On, DroneConfig.Off)
+		value = view.value
+		ui.hudChips.text(action, view.text)
+		ui.state(now, view.heading, false)
 	end
 	return { refresh = refresh }
 end
