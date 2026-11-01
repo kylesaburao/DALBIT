@@ -4,13 +4,15 @@ brief 18 item 16), the 32 DJ gear animations (brief 18 item 52, DJ_ANIMATIONS), 
 restaurant NPC animations (phase 6a, "the 6a set" below), the 15 food animations (phase 6b1,
 FOOD_ANIMATIONS), the 10 Celeb set animations (phase 6b2, CELEB_ANIMATIONS), the 10 shop moves and
 emotes (phase 6c, SHOP: six dances in ANIMATIONS and four once-off emotes, SHOP_EMOTES), the 10 Dining set
-animations (phase 6b3, DINING_ANIMATIONS) and the 9 features34 animations (brief 34, FEATURES34_ANIMATIONS).
+animations (phase 6b3, DINING_ANIMATIONS), the 9 features34 animations (brief 34, FEATURES34_ANIMATIONS) and the 11
+living photocard portraits (PORTRAIT_ANIMATIONS).
 
 Run:  python3 studio/anim/build_anims.py
 It checks every animation (see `check`) and writes studio/anim/out/<Name>.rbxmx (the brief 18
 item 16 dances, HARDSTYLE, in out/Hardstyle: Rojo maps that folder to ServerStorage.DalbitAnims.Hardstyle;
 the DJ gear set in out/DJ; the 6b1 food set in out/Food; the 6b2 Celeb set in out/Celeb; the 6c shop set in
-out/Shop; the 6b3 Dining set in out/Dining; the brief 34 set in out/features34; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
+out/Shop; the 6b3 Dining set in out/Dining; the brief 34 set in out/features34; the photocard portraits in
+out/portraits; a FILE_NAMES animation under its uploaded name), each file one KeyframeSequence for an
 R15 rig; studio/club/client/DanceBeats.luau, each club animation's (and DJ gear loop's) loop length, beats and beat
 phase (see BEATS, DJ_BEATS); and studio/club/client/DjGearTimes.luau, each DJ gear animation's length and hit. Generated files are
 never hand-edited; change the data in the anims package and re-run.
@@ -21,7 +23,7 @@ The data and code live in the anims package beside this file (not Rojo-mapped; o
   anims/emit.py     the rbxmx writer and the out/ folders and file names
   anims/sources.py  the plan and Kit values the data reads (Kit through studio/gates/kit_source.py)
   anims/sets/*.py   one module per set: eclipse, hardstyle, shop and dances (the club tables), restaurant, food,
-                    dj, celeb, dining, features34
+                    dj, celeb, dining, features34, portraits
 This file runs them in order and keeps the cross-set checks. render_sheets.py imports it for the names it re-exports.
 """
 
@@ -39,6 +41,7 @@ from anims.sets.dining import build_dining
 from anims.sets.dj import DJ_ANIMATIONS, DJ_BEATS, GEAR_BOX, build_dj
 from anims.sets.features34 import build_features34
 from anims.sets.food import FOOD_ANIMATIONS
+from anims.sets.portraits import build_portraits
 from anims.sets.restaurant import NPC_ANIMATIONS
 from anims.sets.shop import SHOP, SHOP_EMOTES, build_shop_emotes
 from anims.sources import REPO
@@ -95,6 +98,7 @@ def main():
     failed |= build_celeb()
     failed |= build_dining()
     failed |= build_features34()
+    failed |= build_portraits()
     if failed:
         sys.exit(1)
 
