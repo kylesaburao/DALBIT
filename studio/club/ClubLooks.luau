@@ -33,7 +33,8 @@ export type Item = NpcLooks.Item
 export type Scales = NpcLooks.Scales
 export type Body = NpcLooks.Body
 export type Shoes = NpcLooks.Shoes
-export type Skin = ClubLookData.Skin
+-- A look's skin colour: a Color3 in Roblox, ClubLookData's Rgb channels offline (both have R, G and B).
+export type Skin = Color3 | ClubLookData.Rgb
 -- A look: NpcLooks' Look shape with the looks' data skin (a Color3 in Roblox). Its role: ClubLooks.DANCER or
 -- ClubLooks.DJ (EventLooks' EVENT, ClubberLookData's CLUBBER).
 export type Look = {
