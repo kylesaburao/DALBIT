@@ -196,7 +196,9 @@ I checked this with the gate's invocation (luau-lsp 1.70.1, `tools/luau/globalTy
 `Key 'thisDoesNotExist' not found in table 'NpcWalk'`. The cast typed `Night.at` and caught a wrong return type.
 The same `require(folder:WaitForChild(...))` without the cast reports `Unknown require: unsupported path`, which is
 why migrations reached for `:: any`. b1's `LifeCelebParty.luau:64` already uses the `typeof` form. A direct
-`require` of the fixed location is not used (Q5).
+`require` of the fixed location is not used (Q5). Always declare the `type` alias first: the inline form
+`require(...) :: typeof(require(<path>))` types the module as `any` under luau-lsp, so a probe `local _g: number = X`
+raises no error (b2's implementer, 2026-10-31 night), and the gate's `:: any` count can't see it.
 
 **P6. Shared state with a named owner.** One `State` module per system, made once by the script and handed to its
 modules; the header lists each field and its one writer module. No module-level mutable tables elsewhere.
