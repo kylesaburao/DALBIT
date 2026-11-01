@@ -1,14 +1,14 @@
 --!strict
 -- Offline tests for the DANCE HUD's pure modules: DanceHudNames (studio/club/client/DanceHudNames.luau: its attribute
 -- names against the real Kit), DanceHudLayout (the geometry) and DanceHudRules (the rules). Run from the repo root:
---     python3 studio/gates/luau_bundle.py studio/club/tests/dancehud.luau kit
--- The runner passes Kit's source in as `...`, and KitShim (beside this test) loads it with its Roblox stand-ins.
+--     python3 studio/gates/luau_bundle.py studio/club/tests/dancehud.luau kit studio/npc/tests/kit.luau
+-- The runner passes Kit's source and studio/npc/tests/kit.luau (the Roblox stubs' host) in as `...`, and KitShim (beside this test) loads Kit behind those stubs.
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The geometry's
 -- answers are hand-worked from the test's own numbers, not Kit's, so a Kit tune doesn't move them.
 -- Not covered: the runtime modules (DanceHudConfig, DanceHudWidgets, DanceHudSlider, DanceHudView, DanceHudDance,
 -- DanceHudLook) and DanceHud's wiring, which need the place.
-local kitSrc = ...
-local Kit = require("./KitShim")(kitSrc)
+local kitSrc, stubsHostSrc = ...
+local Kit = require("./KitShim")(kitSrc, stubsHostSrc)
 local N = require("../client/DanceHudNames")
 local Layout = require("../client/DanceHudLayout")
 local Rules = require("../client/DanceHudRules")
