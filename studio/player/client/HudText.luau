@@ -23,7 +23,10 @@
 --   HudText.show(inst, shown, tween?): its role's transparency or fully clear (a text fading in or out whole).
 --   HudText.placeholder(box, text): a TextBox's hint, in capitals, in the Secondary role over the glass.
 --   HudText.width(text, size, keep?, face?): the px width of `text` as shown at a size name (in capitals, or in its own
---     case with a Keep reason) in a Face (default Hud), for sizing a chip or a display's row.
+--     case with a Keep reason) in a Face (default Hud), for sizing a chip or a display's row. It yields (TextService's
+--     measure, in a pcall tried Kit.Display.MeasureTries times) and never raises for a failed measure: past the tries
+--     it warns once per text and returns HudLayout.estimateWidth at Kit.Display.TextAdvanceEstimate. A size or face
+--     that isn't one of the names is a caller's error and raises.
 --   HudText.upper(text): the capitals a text is shown in.
 --   HudText.ring(parent, role) -> a UIStroke round parent's border, RingWidth wide, in a ring role (Rest, Lit, Strong,
 --     Disabled: Kit.Display's Ring<Role> colour and Ring<Role>Transparency).
@@ -46,6 +49,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
 
+local HudLayout = require("./HudLayout")
 local HudLook = require("./HudLook")
 local PlayerNames = require("./PlayerNames")
 
@@ -134,7 +138,6 @@ local FACES: { [Face]: Font } = table.freeze({
 	[HudText.Face.Hud :: Face] = fontOf(HudLook.Name.HudFont, HudLook.Name.HudFontWeight),
 	[HudText.Face.World :: Face] = fontOf(HudLook.Name.LabelFont, HudLook.Name.LabelFontWeight),
 })
-local FACE = FACES[HudText.Face.Hud]
 -- the instance attributes holding its role, its keep reason and its size's name
 local ROLE, KEEP, SIZE = "HudTextRole", "HudTextKeep", "HudTextSize"
 -- the text role and size a text takes when its caller names none, and a TextBox hint's role
@@ -360,16 +363,34 @@ function HudText.plate(frame: Frame, role: string): UIStroke
 	return edge
 end
 
-local bounds = Instance.new("GetTextBoundsParams")
-bounds.Font = FACE
+-- the texts whose width was estimated, warned once each
+local estimated: { [string]: boolean } = {}
 
 function HudText.width(text: string, size: string, keep: string?, face: Face?): number
 	local font: Font? = FACES[if face ~= nil then face else HudText.Face.Hud]
 	assert(font ~= nil, "HudText.width: face needs one of HudText.Face's names")
+	local px = sizeOf(size)
+	local shown = if keep ~= nil then text else HudText.upper(text)
+	-- its own params: a measure yields, so two callers never share one
+	local bounds = Instance.new("GetTextBoundsParams")
 	bounds.Font = font
-	bounds.Size = sizeOf(size)
-	bounds.Text = if keep ~= nil then text else HudText.upper(text)
-	return TextService:GetTextBoundsAsync(bounds).X
+	bounds.Size = px
+	bounds.Text = shown
+	local why: unknown = nil
+	for _ = 1, HudLook.number(HudLook.Name.MeasureTries) do
+		local ok, result = pcall(TextService.GetTextBoundsAsync, TextService, bounds)
+		if ok then
+			return result.X
+		end
+		why = result
+	end
+	if estimated[shown] == nil then
+		estimated[shown] = true
+		warn(
+			"HudText.width: " .. shown .. " could not be measured (" .. tostring(why) .. "), so its width is estimated"
+		)
+	end
+	return HudLayout.estimateWidth(shown, px, HudLook.number(HudLook.Name.TextAdvanceEstimate))
 end
 
 return HudText

@@ -167,6 +167,8 @@ test("Kit.Food.Stew: item 43's values", function()
 	eq(K.WaterAdds, 2, "water adds 2")
 	local pot = Stew.new(0, K)
 	eq(Stew.spoons(pot, 0, K), K.Spoonfuls, "a new pot is full")
+	-- the pot's portion count (brief 37 answer 142) is its spoonfuls, so a spoonful lifted off it runs out
+	eq(Kit.Food.Eat.Portions.Dish.Stew, K.Spoonfuls, "the pot's portions are its spoonfuls")
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))

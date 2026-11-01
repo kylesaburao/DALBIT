@@ -20,6 +20,14 @@ YOU with RELEASE lit).
 3. **Behaviour: follows you, ends on sitting.** It redraws from your feet as you walk or stray. It ends when you sit
    at a seat in your booked room, or on RELEASE, CHECK or leaving. If you leave the room's floor, it hides and comes
    back when you return.
+4. **Once ended, it stays ended** for that booking (the user, 2026-11-01): standing up after sitting in the room
+   doesn't bring it back.
+5. **Desk to room** (the user, 2026-11-01): it shows on every floor between the host desk and the room, so it starts
+   at the desk; anywhere else (outside, the club, the street), or with no path, it hides and returns when you come back.
+6. **The party is the joined players** (the user, 2026-11-01): the booker plus every player who has joined that
+   booking's room or table group, from HostDesk's existing state.
+7. CHECK ends it on the meal-complete event with checked set (director's call: a CHECK with nothing eaten comes after
+   sitting, which has already ended it).
 
 ## Items
 

@@ -18,6 +18,8 @@
 --   hold.putAway(char) -> Carried?          the tool out put away now (an act that takes it, StowFood, a bottle's pick);
 --                                           the Tool's own Unequipped then finds nothing to do
 --   hold.out(char) -> Carried?              the carried item whose tool is out
+--   hold.release(char) -> boolean           a tool record out of the hand with no carried item to keep (its Tool gone):
+--                                           off the hand and the pose; false when no tool record is held
 --   hold.sync(carried)                      its Tool's attributes from its entry and the hand (world.syncTool): a
 --                                           food's bites, a drink's fill and its sips left and in all (answer 35)
 --   hold.isDrink(kind), hold.utensilFor(kind)   ToolRules', on a kind's name
@@ -88,6 +90,7 @@ export type Hold = {
 	unequip: (char: Diner, carried: Carried) -> (),
 	putAway: (char: Diner) -> Carried?,
 	out: (char: Diner) -> Carried?,
+	release: (char: Diner) -> boolean,
 	sync: (carried: Carried) -> (),
 	isDrink: (kind: string) -> boolean,
 	utensilFor: (kind: string) -> string,
@@ -237,11 +240,23 @@ function ToolHold.new(ctx: Ctx, world: World, deps: Deps): Hold
 		sync(carried)
 	end
 
+	local function release(char: Diner): boolean
+		local rec = held[char]
+		if rec == nil or rec.tool ~= true then
+			return false
+		end
+		stow(char)
+		world.letGo(char, rec.source)
+		world.holdPose(char, false)
+		return true
+	end
+
 	return {
 		equip = equip,
 		unequip = unequip,
 		putAway = putAway,
 		out = out,
+		release = release,
 		sync = sync,
 		isDrink = isDrink,
 		utensilFor = utensilFor,

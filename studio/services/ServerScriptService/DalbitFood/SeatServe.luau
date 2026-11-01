@@ -9,8 +9,8 @@
 --     1. The nearest top within the diner's reach (FoodRules.seatSpots on Kit.Food.Table.SeatTop: casts straight down
 --        round the seat from SeatTop.Over over the floor under it, any height Min over that floor, a low lounge table
 --        included), in sight of the seat: each piece at its spot on that top's own face (seatSpots' own-face rule, so
---        never on another top at its height, such as the next lounger's side table). A top where no piece fits is no
---        top.
+--        never on another top at its height, such as the next lounger's side table), the biggest footprint first (a
+--        plate before the drinks), each nearest the seat of what is left. A top where no piece fits is no top.
 --     2. The tablet of Tables.tabletKeyOf(key, the seat, SeatTop.Reach) (the key's own, else the nearest of its place
 --        with one, within reach of the seat): every other piece on its top round the tablet's foot (the Attachment's
 --        height, the casts from SeatTop.Clear over it, clear of the tablet), in sight of the seat.
@@ -20,8 +20,9 @@
 --        Kit.Food.Tools.Max, brief 37), an NPC's through Eat.pick; when the pick is refused (HANDS FULL, a full hand) it
 --        stays there for them, with a warning naming the reason (once a server per occupant kind and reason, as NPC
 --        rounds at the loungers repeat it).
---     4. Every piece nothing above took, the glass of 3 first: on the open floor beside the seat (FoodRules.seatSpots
---        at the floor's height: nothing standing there), in sight of the seat, nearest first.
+--     4. Every piece nothing above took, with the glass of 3: on the open floor beside the seat (FoodRules.seatSpots
+--        at the floor's height: nothing standing there), in sight of the seat, the biggest footprint first, each
+--        nearest the seat of what is left.
 --     left: the pieces with no room even on the floor, not laid.
 -- The top casts skip the characters, the house NPCs, Workspace.DalbitFood (and 6b2's Kit.Bars.Folder when there), every
 -- Seat, the furniture of any other seat (a Model holding a Seat whose nearest Model it is: a lounger, a sofa, a stool,

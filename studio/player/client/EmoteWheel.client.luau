@@ -11,8 +11,8 @@
 -- (ProfileState.openShop); the wheel redraws on each State (ProfileState.changed), and an emote the player can no
 -- longer use stops.
 -- Wheel. A round glass disc (HudText's Panel plate), centred, drawn in px at Kit.Display.ReferenceHeight under a
--- UIScale at the HUD scale, its geometry Kit.Emotes' (Wheel for the gestures and POSES pages, ShopWheel for the MOON
--- page; studio/player/client/Wheel.luau works out every place): MaxSlices slots round the hub, slot 1 straight up and
+-- UIScale at the HUD scale (SettingsRules.scale), its geometry Kit.Emotes' (Wheel for the gestures and POSES pages,
+-- ShopWheel for the MOON page; studio/player/client/Wheel.luau works out every place): MaxSlices slots round the hub, slot 1 straight up and
 -- the rest clockwise, a hairline spoke (HudLines' rule) between neighbours. A page's slices fill its first slots, each a
 -- round chip (Kit.Display's Button face at ButtonTransparency, a ring in HudText's ring roles) holding its line icon
 -- (HudIcons, Kit.Emotes.Icons by its anim key or default emote, PoseIcon for a pose, LockIcon over the price for a
@@ -22,11 +22,19 @@
 -- dashed ring of short rules. A chip is Rest (ring Rest, icon and name Secondary), Lit (the slot the pointer is on and
 -- the emote or pose playing: ring Lit, Primary) or Unavailable (a locked emote or an unready pose: ring and text
 -- Disabled). One group shows at a time; the hub (Kit.Display's PlateSolid face, its own ring) shows the group's name over
--- its page counter (Kit.Emotes.PageFormat, "1 / 2"), and a press on it steps to the next page: no key turns the page,
--- so the wheel shows no key hint. A press or tap anywhere in a slot's wedge (Wheel.index by angle) plays that slot's
--- emote and closes the wheel; pressing the one playing stops it; a press on an empty slot or outside the wheel, the
--- disc or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
+-- its page counter (Kit.Emotes.PageFormat, "1 / 2"), and a press on it steps to the next page (EmotePages.step). While
+-- the wheel is open, Kit.Emotes.PageBackKey and PageNextKey (Q, E) turn its page back and on, bound through
+-- ContextActionService one step over Roblox's High priority and sunk, ahead of any action bound to them at a lower
+-- priority; on a keyboard, with more than one page, their hint stands SectionGap under the wheel: the two keys' caps
+-- (HudChips.key) and PageHint (Secondary, the Label size), RowGap apart. A press or tap anywhere in a slot's wedge
+-- (Wheel.index by angle) plays that slot's emote and closes the wheel; pressing the one playing stops it; a press on an
+-- empty slot or outside the wheel, the disc or the key again closes it. Hover lights a slot under the mouse and lifts the hub's ring
 -- (HoverRingTransparency). Gamepads reach the disc and the hub through Roblox's GUI selection.
+-- Layers. The open wheel and its sheet stand in a ScreenGui of their own (EmoteNames.Gui.SheetScreen) at
+-- Kit.Emotes.SheetDisplayOrder, one step under the house HUDs, and the EMOTE disc in the HUDs' (Kit.Emotes.DisplayOrder):
+-- every other HUD stands over the sheet and takes its own press (another disc's panel opening closes the wheel), and a
+-- press on empty screen reaches the sheet and closes it. While the wheel shows it publishes the wheel's disc's box
+-- (EdgeBox; not the full-screen sheet's), so the tools' hotbar keeps clear of it.
 -- Disc. An EdgeDisc (Kit.Emotes.ButtonIcon, its hover label ButtonLabel) at the right edge, at its place in
 -- Kit.Display.EdgeButtons among the discs the player has (EdgeSlot: above SETTINGS, STAFF when present, and DANCE),
 -- sized in screen px with the viewport as the dance HUD's; lit while the wheel is open.
@@ -37,6 +45,10 @@
 -- runs whole), so every emote ends the same way (Humanoid:PlayEmote only knows the HumanoidDescription's emotes, so the
 -- default ones are not played by it). One emote at a time. It ends when the character's flat root speed is over
 -- StopSpeed, when its Humanoid enters a StopStates state, when it finishes, or at respawn.
+-- The server is told the emote playing (DanceClient's Emote remote: its anim key or default emote, nil when none, once
+-- per change; a pick over a playing emote reports the new one only), so it puts food away meanwhile (brief 37 answer
+-- 87). CHEERS TO ALL (the published CheersEmote) asks the server first (Cheers): reply Glass, a drink is out and the
+-- food's toast raises the real glass, so nothing plays here; Empty, the emote plays as above (answer 88).
 -- Seated poses (brief 34). While the character sits on any seat the wheel shows the pose page instead of the emote
 -- pages (the hub names it, reads "1 / 1" and doesn't step): ReplicatedStorage.DalbitPlayer.SeatPosePlayer's page, its
 -- poses played and ended by it (SeatPoseRules), apart from the emotes; a pose not uploaded yet (id 0) or picked while
@@ -47,6 +59,7 @@
 -- the Configuration doesn't carry), and every look value Kit.Display's through HudLook and HudText.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitPlayer.EmoteWheel. Mirror of
 -- studio/player/client/EmoteWheel.client.luau in the project folder.
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -68,6 +81,7 @@ local Kit = require(ReplicatedStorage:WaitForChild(P.Shared):WaitForChild(P.Kit)
 local display = ReplicatedStorage:WaitForChild(P.Display)
 local Wheel = require("./Wheel")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local HudText = require("./HudText")
 local HudLook = require("./HudLook")
@@ -75,6 +89,8 @@ local HudLayout = require("./HudLayout")
 local HudNames = require("./HudNames")
 local HudIcons = require("./HudIcons")
 local HudLines = require("./HudLines")
+local HudChips = require("./HudChips")
+local SettingsRules = require("./SettingsRules")
 local EmotePages = require("./EmotePages")
 local ProfileState = require("./ProfileState")
 local DancePlay = require("./DancePlay")
@@ -184,35 +200,23 @@ local function chipState(c: Chip, state: HudNames.State)
 	end
 end
 
--- a chip name's width at the Label size (HudText.width, which yields: measured once per name, in a pcall tried at most
--- MEASURE_TRIES times), or nil when it can't be measured (also asked once: it doesn't yield again)
-local MEASURE_TRIES = 2
+-- a chip name's width at the Label size (HudText.width, which yields and never raises: past its tries it estimates and
+-- warns), measured once per name
 local nameWidths: { [string]: number } = {}
-local unmeasured: { [string]: boolean } = {}
-local function nameWidth(words: string): number?
+local function nameWidth(words: string): number
 	local known = nameWidths[words]
-	if known ~= nil or unmeasured[words] == true then
+	if known ~= nil then
 		return known
 	end
-	for _ = 1, MEASURE_TRIES do
-		local ok, width = pcall(HudText.width, words, HudText.Size.Label)
-		if ok then
-			nameWidths[words] = width
-			return width
-		end
-	end
-	unmeasured[words] = true
-	return nil
+	local width = HudText.width(words, HudText.Size.Label)
+	nameWidths[words] = width
+	return width
 end
 
 -- the name's text size on one row inside its box `room` px wide (HudLayout.fitText from the Label size `px`, never
--- below ChipNameMinTextSize); an unmeasured name takes that floor, so it is never cut
+-- below ChipNameMinTextSize)
 local function nameSize(words: string, room: number, px: number): number
 	local width = nameWidth(words)
-	if width == nil then
-		warnOnce("a chip name could not be measured, so it shows at ChipNameMinTextSize: " .. words)
-		return E.ChipNameMinTextSize
-	end
 	local size, fits = HudLayout.fitText(width, room, px, E.ChipNameMinTextSize)
 	if not fits then
 		warnOnce("a chip name is wider than its chip at ChipNameMinTextSize, so it overhangs its box: " .. words)
@@ -264,6 +268,14 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = cfg(N.Attr.DisplayOrder)
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+-- the open wheel's own ScreenGui, one step under the house HUDs (Kit.Emotes.SheetDisplayOrder), so every other HUD's
+-- disc and panel stands over its sheet and takes its own press
+local sheetGui = Instance.new("ScreenGui")
+sheetGui.Name = GUI.SheetScreen
+sheetGui.ResetOnSpawn = false
+sheetGui.DisplayOrder = E.SheetDisplayOrder
+sheetGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
 -- a full-screen sheet under the wheel: it takes the pointer's hover, press and tap, and a press outside the wheel
 local sheet = HudText.new("TextButton")
 sheet.Name = GUI.Sheet
@@ -271,7 +283,7 @@ sheet.Size = UDim2.fromScale(1, 1)
 sheet.BackgroundTransparency = 1
 sheet.Visible = false
 sheet.ZIndex = 1
-sheet.Parent = gui
+sheet.Parent = sheetGui
 
 -- the wheel's disc, its px under the HUD scale (rescale sets it)
 local disc = Instance.new("Frame")
@@ -284,7 +296,7 @@ disc.Visible = false
 disc.ZIndex = 2
 local wheelScale = Instance.new("UIScale")
 wheelScale.Parent = disc
-disc.Parent = gui
+disc.Parent = sheetGui
 
 -- the hub: the page's name over its counter, on the PlateSolid face with its own ring; a press steps the page
 local hubButton = HudText.new("TextButton") :: TextButton
@@ -308,7 +320,38 @@ for order, line in { hubName, hubPage } do
 end
 hubButton.Parent = disc
 
-local EDGE, PRESENCE, SELF = look("EdgeButtons"), look("EdgePresence"), cfg(N.Attr.EdgeSelf)
+-- the page keys' hint under the wheel, SectionGap below its rim: their key caps (HudChips.key), then PageHint in the
+-- Secondary role at the Label size, RowGap apart on one row; shown by showPage
+local PAGE_BACK, PAGE_NEXT = Enum.KeyCode:FromName(E.PageBackKey), Enum.KeyCode:FromName(E.PageNextKey)
+local pageHint = Instance.new("Frame")
+pageHint.Name = GUI.PageHint
+pageHint.AnchorPoint = Vector2.new(0.5, 0)
+pageHint.Position = UDim2.new(0.5, 0, 1, HudLook.number(LOOK.SectionGap))
+pageHint.Size = UDim2.new()
+pageHint.AutomaticSize = Enum.AutomaticSize.XY
+pageHint.BackgroundTransparency = 1
+pageHint.Visible = false
+local hintRow = Instance.new("UIListLayout")
+hintRow.FillDirection = Enum.FillDirection.Horizontal
+hintRow.VerticalAlignment = Enum.VerticalAlignment.Center
+hintRow.SortOrder = Enum.SortOrder.LayoutOrder
+hintRow.Padding = UDim.new(0, HudLook.number(LOOK.RowGap))
+hintRow.Parent = pageHint
+for order, key in { E.PageBackKey, E.PageNextKey } do
+	HudChips.key(pageHint, key).root.LayoutOrder = order
+end
+local hintWords =
+	HudText.new("TextLabel", nil, { text = E.PageHint, size = HudText.Size.Label, role = ROLE.Secondary }) :: TextLabel
+hintWords.Size = UDim2.fromOffset(0, HudLook.number(LOOK.LabelHeight))
+hintWords.AutomaticSize = Enum.AutomaticSize.X
+hintWords.LayoutOrder = 3
+hintWords.Parent = pageHint
+pageHint.Parent = disc
+if PAGE_BACK == nil or PAGE_NEXT == nil then
+	warnOnce("Kit.Emotes' PageBackKey or PageNextKey is no KeyCode, so no key turns the page")
+end
+
+local EDGE, PRESENCE, SELF = look(LOOK.EdgeButtons), look(LOOK.EdgePresence), cfg(N.Attr.EdgeSelf)
 -- the one edge panel open at a time (EdgeSlot.panel, set below): the EMOTE disc and the key toggle the wheel
 local edge: EdgeSlot.Panel
 -- the EMOTE disc (EdgeDisc: Kit.Emotes.ButtonIcon, its hover label ButtonLabel), lit while the wheel is open, sized in
@@ -327,20 +370,22 @@ edgeDisc.root.ZIndex = 3
 -- the disc's place among the right-edge discs: EdgeSlot puts it at its position in Kit.Display.EdgeButtons among the
 -- discs present (Kit.Display.EdgePresence), on the screen under the topbar's inset at the HUD scale; re-placed when a
 -- disc comes or goes and when the viewport does. The wheel takes the same scale.
-local SPACING = {
+local SPACING: SettingsRules.Sizes & EdgeSlot.Spacing = table.freeze({
+	ReferenceHeight = cfg(N.Attr.ReferenceHeight),
+	MinScale = cfg(N.Attr.MinScale),
+	MaxScale = cfg(N.Attr.MaxScale),
 	ScreenMargin = cfg(N.Attr.ScreenMargin),
 	ButtonSize = cfg(N.Attr.ButtonSize),
 	ButtonGap = cfg(N.Attr.ButtonGap),
 	RowGap = cfg(N.Attr.RowGap),
-}
+})
 
 local function rescale()
 	local camera = workspace.CurrentCamera
 	if camera == nil then
 		warnOnce("no camera, so the wheel and its disc are scaled for ReferenceHeight")
 	end
-	local viewH = if camera ~= nil then camera.ViewportSize.Y else cfg(N.Attr.ReferenceHeight)
-	local s = math.clamp(viewH / cfg(N.Attr.ReferenceHeight), cfg(N.Attr.MinScale), cfg(N.Attr.MaxScale))
+	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else SPACING.ReferenceHeight, SPACING)
 	wheelScale.Scale = s
 	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), gui.AbsoluteSize.Y, s, SPACING)
 	edgeDisc.root.Visible = slot ~= nil
@@ -360,7 +405,9 @@ else
 	warnOnce("no camera at start, so the wheel's disc follows the screen's size but not the viewport's")
 end
 
-gui.Parent = player:WaitForChild(ROBLOX.PlayerGui)
+local playerGui = player:WaitForChild(ROBLOX.PlayerGui)
+sheetGui.Parent = playerGui
+gui.Parent = playerGui
 rescale() -- the screen height is known once the gui is parented
 
 -- ---------------------------------------------------------------- playing
@@ -401,6 +448,20 @@ local function playable(slice: Slice): boolean
 	return ProfileState.playable(slice)
 end
 
+-- the server's Emote and Cheers remotes (Kit.Emotes.RemoteEmote, RemoteCheers) and CHEERS TO ALL's key (CheersEmote)
+local remotes = dance.remotes()
+local CHEERS_EMOTE = dance.protocol.cheersEmote
+local reported: string? = nil -- the emote last reported playing, nil when none
+
+-- tells the server (Emote) the emote now playing, its anim key or default emote, or nil when none, on each change: it
+-- puts food away while one plays
+local function report(key: string?)
+	if key ~= reported then
+		reported = key
+		remotes.emote:FireServer(key)
+	end
+end
+
 -- the page's chips, by slot (a slot with no slice has none), and the wheel the page is drawn on
 local chips: { [number]: Chip } = {}
 local geometry: Wheel.Geometry = E.Wheel
@@ -417,13 +478,20 @@ local function refresh()
 	end
 end
 
--- ends the emote
-local function stopEmote()
+-- stops the emote's track without telling the server: a new pick reports what follows it, so food stays put away
+-- from one emote to the next
+local function stopTrack()
 	local track = current
 	current, playing = nil, nil
 	if track ~= nil then
 		track:Stop(FADE)
 	end
+end
+
+-- ends the emote
+local function stopEmote()
+	stopTrack()
+	report(nil)
 	refresh()
 end
 
@@ -473,26 +541,35 @@ end
 
 local latest: {}? = nil -- the newest play call's token: an older call that yielded (LoadAnimation, the load's wait) in
 -- between gives up
+local asked: Slice? = nil -- CHEERS TO ALL waiting on the server's Cheers reply; a newer pick or a respawn clears it
 
--- plays a slice
+-- plays a slice; the one before it stops. One that doesn't play (warned) reports no emote; one a newer pick or a
+-- respawn took over reports nothing, as the newer one does
 local function play(slice: Slice)
-	stopEmote()
+	asked = nil
+	stopTrack()
+	refresh()
 	local who, loader = humanoid, animator
 	local character = if who ~= nil then who.Parent else nil
 	if who == nil or loader == nil or character == nil then
 		warnOnce("an emote picked with no character bound doesn't play")
+		report(nil)
 		return
 	end
 	-- no emote while seated, jumping, falling or dead: the states that end one
 	if STOP_STATES[who:GetState()] == true then
 		warnOnce("an emote picked while seated, jumping, falling or dead doesn't play")
+		report(nil)
 		return
 	end
 	local token = {}
 	latest = token
 	local track = trackOf(slice, character, loader)
 	-- a newer pick or a respawn while it loaded takes over: this one is no longer wanted
-	if track == nil or latest ~= token or humanoid ~= who then
+	if latest ~= token or humanoid ~= who then
+		return
+	elseif track == nil then
+		report(nil) -- no animation for it (animationOf warned)
 		return
 	end
 	if not DancePlay.loaded(track, LOAD_WAIT) then
@@ -503,10 +580,12 @@ local function play(slice: Slice)
 	end
 	if STOP_STATES[who:GetState()] == true then
 		warnOnce("an emote whose character sat, jumped, fell or died while it loaded doesn't play")
+		report(nil)
 		return
 	end
 	track:Play(FADE)
 	current, playing = track, slice
+	report(if slice.key ~= nil then slice.key else slice.emote)
 	-- fires once, when this track stops (stopEmote, its end or the character's Animator going)
 	track.Stopped:Once(function()
 		if current == track then
@@ -517,7 +596,7 @@ local function play(slice: Slice)
 end
 
 local function unbind()
-	latest = nil
+	latest, asked = nil, nil
 	stopEmote()
 	poses.unbind()
 	for _, c in connections do
@@ -561,6 +640,30 @@ end
 -- ---------------------------------------------------------------- the wheel
 -- a slice's icon: a locked shop emote's lock, a pose's, or Kit.Emotes.Icons' by its anim key or default emote (nil,
 -- warned, when Kit names none)
+-- CHEERS TO ALL asks the server first (Cheers): with a drink out the real glass is raised through the food's toast
+-- (reply Glass: nothing plays here, the toast plays the raise), else the emote plays as it is (Empty), the empty-hand
+-- version. Only the newest ask's reply plays
+local function askCheers(slice: Slice)
+	latest = nil
+	stopTrack()
+	refresh()
+	asked = slice
+	remotes.cheers:FireServer()
+end
+keep(remotes.cheers.OnClientEvent:Connect(function(reply: unknown)
+	local slice = asked
+	asked = nil
+	if slice == nil then
+		return -- a newer pick or a respawn took over since the ask: nothing of this one is wanted
+	elseif reply == N.Cheers.Empty then
+		task.spawn(play, slice)
+		return
+	elseif reply ~= N.Cheers.Glass then
+		warnOnce("a Cheers reply that is neither Glass nor Empty plays nothing")
+	end
+	report(nil) -- the toast raises the glass, no emote: a drink stays in hand anyway
+end))
+
 local function iconOf(slice: Slice, locked: boolean): string?
 	if locked then
 		return E.LockIcon
@@ -634,9 +737,30 @@ local function showPage()
 	HudText.text(hubName, page.group.name)
 	local at, count = if seated then 1 else pageIndex, if seated then 1 else #pages
 	HudText.text(hubPage, string.format(E.PageFormat, at, count))
+	-- the page keys' hint on a keyboard, while there is a page to turn to
+	local keys = PAGE_BACK ~= nil and PAGE_NEXT ~= nil and UserInputService.KeyboardEnabled
+	pageHint.Visible = keys and not seated and #pages > 1
 	drawSlots()
 	hovered = nil
 	refresh()
+end
+
+-- turns the page `by` pages (the hub and the page keys); the pose page is the only one while seated, so it stays
+local function turn(by: number)
+	if not poses.seated() then
+		pageIndex = EmotePages.step(pageIndex, #pages, by)
+	end
+	showPage()
+end
+
+-- the page keys, bound while the wheel is open one step over Roblox's High actions, and sunk: while it is open, Q and E
+-- turn its page, ahead of any action bound to them at a lower priority
+local PAGE_PRIORITY = Enum.ContextActionPriority.High.Value + 1
+local function pageKey(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
+	if state == Enum.UserInputState.Begin then
+		turn(if input.KeyCode == PAGE_BACK then -1 else 1)
+	end
+	return Enum.ContextActionResult.Sink
 end
 
 local function setOpen(open: boolean)
@@ -646,10 +770,19 @@ local function setOpen(open: boolean)
 	if open then
 		showPage()
 	end
+	if open and PAGE_BACK ~= nil and PAGE_NEXT ~= nil then
+		ContextActionService:BindActionAtPriority(N.Action.Page, pageKey, false, PAGE_PRIORITY, PAGE_BACK, PAGE_NEXT)
+	else
+		ContextActionService:UnbindAction(N.Action.Page)
+	end
 end
 -- another disc's panel opening closes the wheel
-edge = EdgeSlot.panel(player, look("EdgeOpenAttribute"), PRESENCE, SELF, setOpen)
+edge = EdgeSlot.panel(player, look(LOOK.EdgeOpenAttribute), PRESENCE, SELF, setOpen)
 for _, c in edge.connections do
+	keep(c)
+end
+-- the wheel's box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar)
+for _, c in EdgeBox.publish(player, disc, EdgeBox.name(Kit.Display.EdgeBoxAttribute, SELF)) do
 	keep(c)
 end
 
@@ -706,6 +839,8 @@ keep(sheet.InputBegan:Connect(function(input)
 			ProfileState.openShop(slice.item)
 		elseif slice == playing then
 			stopEmote()
+		elseif slice.key == CHEERS_EMOTE then
+			askCheers(slice)
 		else
 			task.spawn(play, slice)
 		end
@@ -713,11 +848,7 @@ keep(sheet.InputBegan:Connect(function(input)
 end))
 
 keep(hubButton.Activated:Connect(function()
-	-- the pose page is the only one while seated: the hub doesn't step it
-	if not poses.seated() then
-		pageIndex = pageIndex % #pages + 1
-	end
-	showPage()
+	turn(1)
 end))
 -- over the hub the sheet gets no hover, so the hub clears the slot and lifts its own ring
 keep(hubButton.MouseEnter:Connect(function()
@@ -765,6 +896,7 @@ keep(script.Destroying:Connect(function()
 		c:Disconnect()
 	end
 	table.clear(scriptConnections)
+	ContextActionService:UnbindAction(N.Action.Page)
 	unbind()
 	poses.destroy()
 end))

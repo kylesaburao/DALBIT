@@ -15,8 +15,9 @@
 --                                        -- it moved ProgressMin (since when it never did)
 --   NpcParty.mayRejoin(npc, party, goal) -- whether a released member may rejoin (pure arithmetic, no rays)
 --
--- The leader walks in its keep-right lane at the party's pace (the slowest member's WalkSpeed when the handle was made)
--- times LeaderPace (LeaderWait while a member lags), leaving a trail of its feet every TrailStep, and lays the slots out
+-- The leader walks in its keep-right lane at the party's pace (the slowest member's own walking speed when the handle was
+-- made: NpcBody.walkSpeed, its cfg WalkSpeed when none was set, never the Humanoid's live WalkSpeed, which a walk's
+-- slow-down may still hold, so paces never compound from one walk to the next) times LeaderPace (LeaderWait while a member lags), leaving a trail of its feet every TrailStep, and lays the slots out
 -- at each sense from the free width it measures (the open width when no wall is seen; less a Pass when a walker comes
 -- the other way, so the party narrows rather than overlaps; counted as narrowed when it narrows). A member waits its
 -- lag (and for the leader to start, StartWait at most), then walks to its slot: the trail's point its slot's back behind
@@ -89,7 +90,8 @@ function NpcParty.party(members: { Npc }, opts: { seed: number?, formation: bool
 	local index, pace = {}, math.huge
 	for i, npc in members do
 		index[npc] = i
-		pace = math.min(pace, npc.humanoid.WalkSpeed)
+		-- the body's own speed, never its Humanoid's live WalkSpeed, which a walk's LeaderPace or LeaderWait may still hold
+		pace = math.min(pace, NpcBody.walkSpeed(npc, npc.cfg.WalkSpeed))
 	end
 	local M = if members[1] ~= nil then members[1].cfg.Manners else nil
 	local party: Party = {

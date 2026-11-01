@@ -4,8 +4,8 @@
 -- the player) calls request with a kind; this module publishes it on ReplicatedStorage.ClubLife and owns nothing else.
 --   ClubLights.request(kind) -> boolean
 --       kind one of ClubLightsNames.KINDS. AUTO clears the cue (the show is the music's again); CONFETTI writes only
---       ConfettiAt (workspace:GetServerTimeNow()), its own channel, so a burst never ends the cue running; any other
---       kind replaces the cue now running: ClubLightsNames.Attr's Until (At + ClubLightsConfig.Span[kind]), Kind and At
+--       ConfettiAt and FOG BLAST only FogAt (workspace:GetServerTimeNow()), each its own channel, so a burst or a puff
+--       runs beside the cue running and never ends it; any other kind replaces the cue now running: ClubLightsNames.Attr's Until (At + ClubLightsConfig.Span[kind]), Kind and At
 --       (workspace:GetServerTimeNow(), written last, so a client that sees a new At reads the cue whole). Works on
 --       event nights too. Returns false, with no warning, for a kind that isn't one (the panel shows its own refusal);
 --       false, with a warning, while ReplicatedStorage.ClubLife isn't there (ClubLife.server makes it).
@@ -38,6 +38,12 @@ for _, kind in Names.KINDS do
 end
 table.freeze(isKind)
 
+-- the kinds with their own channel (a time stamp beside the running cue), by kind
+local CHANNEL: { [string]: string } = table.freeze({
+	[Names.Kind.Confetti] = A.ConfettiAt,
+	[Names.Kind.Fog] = A.FogAt,
+})
+
 local ClubLights = {}
 
 -- whether the missing ClubLife has been warned of since it was last there (one warning per absence)
@@ -63,8 +69,9 @@ function ClubLights.request(kind: string): boolean
 		return true
 	end
 	local at = workspace:GetServerTimeNow()
-	if kind == Names.Kind.Confetti then
-		life:SetAttribute(A.ConfettiAt, at)
+	local channel = CHANNEL[kind]
+	if channel ~= nil then
+		life:SetAttribute(channel, at)
 		return true
 	end
 	life:SetAttribute(A.Until, at + Config.Span[kind])
