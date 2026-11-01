@@ -14,9 +14,9 @@ user asks the director to stop, or before the session ends or compacts.
   old serves and the auto-pull, then started six serves from its session: 34872 main → MOONLIGHT, 34874
   `../k-bbq-roblox-testplace` (still at 5bd48f71, b1's 6b3-L test commit), 34873 `../k-bbq-roblox-testplace2`
   (still at fcfd84dd, b2's), 34875/34876/34877 TestPlace3/4/5 checkouts, moved to main 060fb73b before their
-  serves started. The user answered "All six connected". Those serves ran in the director session's
-  background and likely ended with it: a new director checks `curl :PORT/api/rojo` for each, restarts any
-  that are down, and asks the user to reconnect those places.
+  serves started. The user answered "All six connected". Then, at the user's word ("shutdown the rojo
+  to[o]"), the director stopped all six serves and the auto-pull: nothing is serving. A new director starts
+  all six serves and the auto-pull (`docs/ops/rojo.md`), and asks the user to reconnect every place.
 - **Builder split for five test places (the user's answer, the recommended option):** b1 TestPlace (34874)
   NPCs, staff, animation, tipsy, celebrities; b2 TestPlace2 (34873) food, ordering, MOON shop, bars;
   b3 TestPlace3 (34875) player features (sprint, emotes, settings, photo mode, events, updraft, HUD helpers)
