@@ -12,7 +12,7 @@
 -- stands the middle of each side of the box Kit.Npc.ServeGap past the edge (TableJobs.standPoints; a point extent
 -- gives four points ServeGap round it), each on the floor below (LifeGeo.snap), and the zone and venue of the seat
 -- group nearest it on its floor; with neither a seat nor an extent, or no seat group on its floor, it is warned
--- (rate-limited) and not posted. LifeStaff.serverWant's walk reads a group's seats, not its stands.
+-- (rate-limited) and not posted. LifeStaff.serverWant walks to the stands as to a seat's approaches.
 -- Posted in the area where some server covers it (Food.served),
 -- else, for a job that does not fetch, on a ride-along floor whose ride-along area some server covers, in
 -- Kit.Food.Kitchen.RideZone with the floor to ride to (as a CHECK); else nil (the food side warns). The job's table is
@@ -24,8 +24,9 @@
 -- Fresh or Used), blocks welded to its grip hand (Kit.Food.Eat.GripPart) in a Model named LifeJobs.NAME.Prop under its
 -- body, so it goes with the body; the prop is replaced when what it holds changes and removed when it holds nothing.
 --
---   LifeJobs.SPOT                  -- C1's spot names, read from their owners: Folder (Kit.Food.Hand.SpotsFolder, under
---                                  -- Workspace.<Kit.Food.Eat.WorkspaceFolder>), Pivot, Seat, Size and Class (Spots.ATTR)
+--   LifeJobs.SPOT                  -- C1's spot names, read from their owners: Folder (Kit.Food.Hand.SpotsFolder,
+--                                  -- under Workspace.<Kit.Food.Eat.WorkspaceFolder>), Pivot, Seat, Size and Class
+--                                  -- (Spots.ATTR)
 --   LifeJobs.MODULE.Spots          -- the name of ReplicatedStorage.<Kit.Food.Menu.Folder>.Spots, C1's names
 --   LifeJobs.NAME.Prop             -- the held prop's Model name
 --   LifeJobs.postJob(kind, key, spotId?, opts?) -> id?  -- FoodBus.postJob

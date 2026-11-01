@@ -16,8 +16,8 @@
 --                                 -- count as carrying)
 --   LifeStaff.jobGroup(job)       -- the seat group a job is at: its party's, a player's ticket's or the visited one's
 --   LifeStaff.serverWant(s, goal), serverAnim(s) -- a server's walk for its state's goal (a table job's: nearest its
---                                 -- spot first, LifeJobs.spotAt), and its animation (CarryTray with a table job's thing
---                                 -- in hand, StaffAct[kind] acting)
+--                                 -- spot first, LifeJobs.spotAt; a seatless group's stands), and its animation
+--                                 -- (CarryTray with a table job's thing in hand, StaffAct[kind] acting)
 --   LifeStaff.workLoop(r), staffMain(r, look), zoneSet(list) -- a posted worker's loop, a staff member's thread, a set
 -- Kit values: Kit.Npc (Staff, Work, Errands, JobRoles, StaffAct, ActTime, CarryAttribute, BusyAttribute, Once,
 -- ServeGap, StandStep, NarrowVenues, SpotReach, SitReach, SpawnGap), Kit.Food.Kitchen (Bar.Role, Zone, Slots,
@@ -121,7 +121,8 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 	-- the walk on from there finds a path) before those with room for a body alone. Every point is on the diners' own
 	-- level: none more than StandStep below the highest of the seat's approaches (behind a raised platform's seats, the
 	-- jeongja's maru, the floor below its railing is not a place to serve from). A table job at a spot (C6) takes the
-	-- points nearest its spot first and faces it (LifeJobs.spotAt)
+	-- points nearest its spot first and faces it (LifeJobs.spotAt). A table with no seats (an Open table's group from
+	-- LifeJobs) brings its stands, the floor points round its extent, taken as approaches
 	local job = s.m.job
 	local group = job and jobGroup(job)
 	local spot = job and LifeJobs.spotAt(job)
@@ -147,6 +148,11 @@ local function serverWant(s: Staffer, goal: string): WantRecord
 						table.insert(beside, a)
 					end
 				end
+			end
+		end
+		if group.stands ~= nil then
+			for _, p in group.stands do
+				table.insert(beside, p)
 			end
 		end
 		local from = spot or s.npc.root.Position
