@@ -701,6 +701,8 @@ local function walkGuest(wk: Walker, gen: number)
 				arrived, why = false, tostring(arrived)
 			end
 			if not live() then
+				-- a try that gave up just before the body went is its last: its failure line, then where it stood
+				NpcWalk.reportFail(npc, goal, arrived, why, fail, tries, stepped)
 				if not arrived and why ~= nil and why ~= N.Why.Halted then
 					local stood = npc.root.Position
 					warn(
