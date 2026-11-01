@@ -4148,7 +4148,9 @@ def _vitrine_report():
     call panels (Kit.Lifts.CallPanel: on each lift wall between its first two doors), so the lift call keeps its key."""
     import re
     from pathlib import Path
-    kit = (Path(__file__).resolve().parent.parent / "studio" / "build" / "Kit.luau").read_text()
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "studio" / "gates"))
+    from kit_source import kit_text
+    kit = kit_text()
     reach = float(re.search(r"^\tCallDistance = (-?[\d.]+),", kit, re.M).group(1))
     r = [r for (n, r, f) in _lobby_pieces("main") if n == "lobby vitrine"][0]
     west, _ = lift_shafts()

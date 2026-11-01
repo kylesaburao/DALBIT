@@ -2,7 +2,7 @@
 """Offline check that every ProximityPrompt's words are upper case (brief 22 item 39, the user: screen text is UPPER CASE,
 and a prompt's ActionText and ObjectText show on screen).
 
-A prompt's words live in Kit (studio/build/Kit.luau), under a key ending in ActionText, ObjectText or PromptText, and the
+A prompt's words live in Kit (kit_source.KIT_MODULES), under a key ending in ActionText, ObjectText or PromptText, and the
 script that makes the prompt reads them. This fails on:
   - a Kit key ending in ActionText, ObjectText or PromptText whose string is not upper case;
   - outside Kit, an ActionText or ObjectText set to a string literal that is not upper case.
@@ -19,7 +19,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-KIT = os.path.join("studio", "build", "Kit.luau")
+sys.path.insert(0, os.path.dirname(HERE))
+import kit_source  # noqa: E402
+
+KIT = tuple(os.path.normpath(p) for p in kit_source.KIT_MODULES)
 # Sites outside this branch's owner's files, each passed to its owner (brief 22 item 39).
 PENDING = {
 }
@@ -56,14 +59,14 @@ def code_of(line):
 def main():
     os.chdir(REPO)
     failures, pending, covered, words = [], [], [], 0
-    with open(KIT, encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
+    for kit, kit_text in kit_source.kit_files(REPO):
+        for n, line in enumerate(kit_text.split("\n"), 1):
             for key, text in KIT_WORD.findall(code_of(line)):
                 words += 1
                 if text != text.upper():
-                    failures.append(f"{KIT}:{n}: {key} = \"{text}\" is not upper case")
+                    failures.append(f"{kit}:{n}: {key} = \"{text}\" is not upper case")
     paths = sorted(p for p in glob.glob(os.path.join("studio", "**", "*.luau"), recursive=True)
-                   if p != KIT and os.sep + "tests" + os.sep not in p and ".kitcheck" not in p)
+                   if p not in KIT and os.sep + "tests" + os.sep not in p and ".kitcheck" not in p)
     for path in paths:
         with open(path, encoding="utf-8") as f:
             for n, line in enumerate(f, 1):

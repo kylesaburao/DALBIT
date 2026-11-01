@@ -36,8 +36,10 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "gates"))
+from kit_source import kit_text  # noqa: E402
 PLAN_TEXT = (HERE.parent / "build" / "Plan.luau").read_text()
-KIT_TEXT = (HERE.parent / "build" / "Kit.luau").read_text()
+KIT_TEXT = kit_text()
 SG_TEXT = (HERE / "SkyGardenPlan.luau").read_text()
 CP_TEXT = (HERE / "context_plan.py").read_text()
 
