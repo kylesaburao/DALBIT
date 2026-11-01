@@ -221,6 +221,8 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
 
 - **Published (the user, 2026-11-01):** MOONLIGHT saved and published at main 8be08f6d (items 0 to 4 except the work
   still on branches: the tidy, glowstick tool, stow, food bug (a)/(b), npcwalk3, brief 38, gate batching).
+- **Published again (the user, 2026-11-01: "Just get the changes deployed"):** saved and published at main 34800eaa
+  (BUILD 3607): everything above except brief 38 (the booking trail, still on nx-b1-trail).
 - **Look round, brief 36 (the user, 2026-11-01):** fix "Clear defects", "Loading screen" and "Drone 달빛 legibility";
   the menu, shop and send keep their tile grids (not picked). Captures in `docs/hud-captures/`. Defects: the picker over
   the open MENU, the desk and TABLE FOR prompts overlapping, the SETTINGS hover label over a slider, the YOUR ORDERS
