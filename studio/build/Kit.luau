@@ -11203,6 +11203,8 @@ end
 -- takes (a row of the stone plate); the Kit.Finish.Banchan index that is kimchi (a grill side, item 43); the plates
 -- and desserts eaten with the spoon (item 43: bingsu, rice dishes and soups; the stew pot always is), by MenuData key
 Kit.Food.Hand.PresenceTick = 0.25
+-- studs past Kit.Food.Eat.Reach an on-foot hand stays on once on (HandRules.standingReach): no flicker at the edge
+Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a

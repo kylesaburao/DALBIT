@@ -16,6 +16,9 @@
 --   HandRules.standingOn(itemsInReach, holding) -> boolean   on foot (the user, 2026-11-01): on while at least one item
 --                                      you may pick lies within Kit.Food.Eat.Reach, or while you hold something (an item
 --                                      or the scissors); no button and no standing still
+--   HandRules.standingReach(wasOn, reach, offMargin) -> number   the reach an on-foot presence pass counts items within:
+--                                      reach to turn on, reach + offMargin (Kit.Food.Hand.StandOffMargin) to stay on, so
+--                                      the hand doesn't flicker at the reach's edge
 --   HandRules.mayUse(class, member) -> ok, reason?   a table whose spots you may place on standing: an Open one, or one
 --                                      you are a member of (your group); any other is Member. A class of nil counts as
 --                                      Assigned
@@ -118,6 +121,10 @@ end
 
 function HandRules.standingOn(itemsInReach: number, holding: boolean): boolean
 	return holding or itemsInReach > 0
+end
+
+function HandRules.standingReach(wasOn: boolean, reach: number, offMargin: number): number
+	return if wasOn then reach + offMargin else reach
 end
 
 function HandRules.presence(seated: string?, itemsInReach: number, holding: boolean): (boolean, string?)

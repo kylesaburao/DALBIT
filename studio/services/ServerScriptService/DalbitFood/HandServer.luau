@@ -19,7 +19,8 @@
 --   HandOn and HandKey (Hand.ATTR) on each player's character, every Kit.Food.Hand.PresenceTick, by HandRules.presence:
 --     on, with the table's key, while seated at any table (a grill's or a tablet place's, spots or none: the hand is the
 --     one way to pick what is served there); on foot, on with no key while an item you may pick (pickAccess) lies within
---     Kit.Food.Eat.Reach (HandPresence.count, stopping at the first) or while you hold something (Hand.ATTR.HeldKind, or
+--     Kit.Food.Eat.Reach (HandPresence.count, stopping at the first; once on, out to Kit.Food.Hand.StandOffMargin more,
+--     HandRules.standingReach, so it doesn't flicker at the edge) or while you hold something (Hand.ATTR.HeldKind, or
 --     the scissors as Hand.ATTR.Utensil), else off. A timer, not seat events: what lies in reach is sampled.
 --
 --   HandServer.connect(remotes, api, m) -> Server   remotes: ReplicatedStorage.DalbitFood.Remotes (the four made here
@@ -29,7 +30,7 @@
 --   HandServer.entryArg(key, id, Hand, find) -> (entry?, reason?)   the pure decode of an entry argument: find is
 --       TableItems.find; Hand.TARGET.Held, a bad name or an entry not there gives nil and Hand.REASON.Gone
 -- Connections: the remotes', Players' and each player's last as long as the server (this module is wired once).
--- Values: Kit.Food.Hand (Gaps, SendRate, ArmReach, ShowRadius, PresenceTick, SpotsFolder), Kit.Food.Eat (Reach,
+-- Values: Kit.Food.Hand (Gaps, SendRate, ArmReach, ShowRadius, PresenceTick, StandOffMargin, SpotsFolder), Kit.Food.Eat (Reach,
 -- WorkspaceFolder, TablesFolder), Kit.Food.Table.SettingsFolder, Kit.Food.Detail.Attr (Pivot, Held).
 -- ModuleScript at ServerScriptService.DalbitFood.HandServer. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/HandServer.luau.
@@ -390,7 +391,8 @@ function HandServer.connect(remotes: Inst, api: any, m: any): Server
 		local function mayPick(key: string): boolean
 			return (pickAccess(player, char, key))
 		end
-		return HandPresence.count(root.Position, mayPick, 1, presenceCfg, presenceRules)
+		local reach = HandRules.standingReach(char:GetAttribute(ATTR.HandOn) == true, E.Reach, H.StandOffMargin)
+		return HandPresence.count(root.Position, mayPick, 1, presenceCfg, presenceRules, reach)
 	end
 	local function presence(player: Inst, char: Inst)
 		local seated = m.seatKey(char)
