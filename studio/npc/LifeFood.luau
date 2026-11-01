@@ -3,8 +3,9 @@
 -- on the one service queue), a player's order, ticket move and CHECK (FoodBus.order, move, bill, filled at start), where
 -- an order from a seat goes (its seat group, area, floor, ride-along and bar lane), the pass's delivered trays
 -- (FoodBus.Delivered; an order's last sends its party Served), the service car's loads and unloads, the seated parties'
--- grilling (FoodBus.npcGrill), and clocking in (StaffBus.clockIn and clockOut, filled at start: the NPC walks to its
--- floor's service door and is parked in ServerStorage.DalbitHouseParked till clock-out).
+-- grilling (FoodBus.npcGrill), and clocking in (StaffBus.clockIn and clockOut, filled at start: the NPC's jobs go back
+-- open and its trays are destroyed, it walks to its floor's service door and is parked in
+-- ServerStorage.DalbitHouseParked till clock-out).
 --
 -- Its functions sit on the module's table, read as Food.x by the Life modules that require it:
 --   Food.FOOD                     -- Kit.Food.Kitchen
@@ -465,6 +466,11 @@ local function clockIn(taker: any, role: string): string?
 	r.retired = true
 	Service.giveBack(S.q, r)
 	Food.freshMachine(r)
+	-- its jobs went back open and a retired server is not stepped: its trays go now, as at its post, so the next taker
+	-- of the ticket is the only hand that holds it
+	if r.trayHand ~= nil then
+		TrayCarry.handStep(r.trayHand, r, { tickets = {}, lift = false, atPost = true }, S.trays, S.trayOps)
+	end
 	overlay(r.npc, nil)
 	local want: any = { kind = Want.Walk, points = { Food.doorOf(r) }, reach = C.SpotReach, reset = true }
 	r.want = want
