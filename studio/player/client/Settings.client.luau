@@ -391,7 +391,7 @@ local function place()
 	local camera = workspace.CurrentCamera
 	local screen = gui.AbsoluteSize
 	local s = SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else cfg("ReferenceHeight"), P)
-	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P) :: EdgeSlot.Slot
+	local slot = EdgeSlot.place(EDGE, SELF, EdgeSlot.shown(player, PRESENCE), screen.Y, s, P)
 	local right, centre, size = screen.X - slot.inset, screen.Y / 2 - slot.rise, slot.size
 	gear.Position = UDim2.fromOffset(right, centre)
 	gear.Size = UDim2.fromOffset(size, size)
