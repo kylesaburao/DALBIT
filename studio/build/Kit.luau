@@ -11204,14 +11204,14 @@ do
 	-- the category chips fill whole rows of whole-Unit cells
 	local cells = V.PanelWidth - 2 * V.PanelPadding - (V.ChipColumns - 1) * V.RowGap
 	assert(cells % (V.ChipColumns * D.Unit) == 0, "Kit.Food.Menu: the chips don't fill the panel in whole Units")
-	-- the open orders' window: OrdersLines lines of LabelHeight, RowGap apart, so it never cuts a line at rest
-	V.OrdersHeight = V.OrdersLines * D.LabelHeight + (V.OrdersLines - 1) * D.RowGap
 	-- the order bar and YOUR ORDERS (OrderBarRules): a counter's progress rail one Unit tall under its words; an open
 	-- order's line a name's line with RowGap over and under (the highlight row's padding); the check's message one line
 	-- of MessageTextSize with room above and below, as NameHeight is for ChipTextSize
 	V.OrderRailHeight = D.Unit
 	V.OrderRowHeight = V.NameHeight + 2 * D.RowGap
 	V.OrderMessageHeight = 6 * D.Unit
+	-- the open orders' window: OrdersLines order rows, RowGap apart, so it never cuts a row at rest
+	V.OrdersHeight = V.OrdersLines * V.OrderRowHeight + (V.OrdersLines - 1) * D.RowGap
 	assert(V.MinListRows >= 1 and V.MinListRows <= V.ListRows, "Kit.Food.Menu: MinListRows is not within 1..ListRows")
 	-- JOIN's places are places, the default one (a grill table's) among them
 	for _, place in string.split(V.JoinPlaces, ",") do

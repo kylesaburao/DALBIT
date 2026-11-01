@@ -2,10 +2,12 @@
 -- The MENU panel's frame (README section 15 "House UI kit"; ReplicatedStorage.DalbitFood.MenuPanel fills and wires it):
 -- the ScreenGui and the one glass plate in the Panel plate role (HudText.plate; Kit.Food.Menu's CornerRadius),
 -- PanelPadding inside, its four sections SectionGap apart, every box from MenuLayout's arithmetic:
---   the head: the title row (the title at its left; the SEND chip at its right, hidden until gift orders are on; where
---     the player sits right-aligned, left of SEND), RowGap, then the category chips' box: a grid of ChipColumns, or on a
---     short screen one row that scrolls across (MenuLayout.fit), its scroller reaching RingWidth past the box all round,
---     padded by as much, so it never clips the chips' rings;
+--   the head: the title row (the check glyph at its left, hidden until a gift is sent; the title; the title's row action
+--     at its right, SEND or the grey CANCEL, one shown at a time (MenuSend.title); where the player sits right-aligned,
+--     left of it; MenuParts draws the actions and the glyph), RowGap, then the category tab track's box (the panel
+--     draws the track in chipScroll: ChipColumns a row, or on a short screen one row that scrolls across,
+--     MenuLayout.fit), its scroller reaching RingWidth past the box all round, padded by as much, so it never clips the
+--     tabs' rings;
 --   the item list (a MenuChrome scroller; MenuRows fills it);
 --   the ORDER bar (OrderBar, drawn through OrderBarDraw): the counters with their rails, then ORDER across the bar and
 --     CHECK and JOIN in equal halves under it (JOIN hidden until the panel shows it);
@@ -14,15 +16,18 @@
 -- edge discs (SettingsRules.panel, as if a disc stood in the column's place), within the screen's margins and the
 -- topbar's inset (IgnoreGuiInset false), under a UIScale of the HUD scale (SettingsRules.scale).
 --
---   MenuShell.new(deps) -> Shell     deps: chrome (MenuChrome), HudText, V (Kit.Food.Menu), L (MenuLayout's boxes), look
---                                    (Kit.Display by name), SettingsRules (ReplicatedStorage.DalbitPlayer.SettingsRules)
---   shell.place(shown)               the panel's size and place on the screen now, with `shown` category chips: the
---                                    list as many whole rows as fit inside the screen's margins (MenuLayout.fit)
+--   MenuShell.new(deps) -> Shell     deps: chrome (MenuChrome), parts (MenuParts), HudText, V (Kit.Food.Menu), L
+--                                    (MenuLayout's boxes), look (Kit.Display by name), SettingsRules
+--                                    (ReplicatedStorage.DalbitPlayer.SettingsRules), checkW (the check glyph's size)
+--   shell.place(shown) -> boolean    the panel's size and place on the screen now, with `shown` tabs: the list as many
+--                                    whole rows as fit inside the screen's margins (MenuLayout.fit); whether the tabs
+--                                    stand in one scrolling row
 --   shell's fields                   the boxes, texts and chips the panel fills (Shell's type); shell.bar the ORDER bar
 -- ModuleScript at ReplicatedStorage.DalbitFood.MenuShell. Mirror of
 -- studio/services/ReplicatedStorage/DalbitFood/MenuShell.luau in the project folder.
 local MenuChrome = require("./MenuChrome")
 local MenuLayout = require("./MenuLayout")
+local MenuParts = require("./MenuParts")
 local OrderBar = require("./OrderBar")
 local OrderBarDraw = require("./OrderBarDraw")
 
@@ -61,6 +66,8 @@ export type SettingsRules = {
 
 export type Deps = {
 	chrome: MenuChrome.Chrome,
+	parts: MenuParts.Parts,
+	checkW: number,
 	HudText: MenuChrome.HudText,
 	V: any,
 	L: MenuLayout.Layout,
@@ -73,7 +80,9 @@ export type Shell = {
 	panel: Frame,
 	titleText: TextLabel,
 	dineText: TextLabel,
-	sendChip: MenuChrome.Chip,
+	sendAction: MenuParts.Chip,
+	cancelAction: MenuParts.Chip,
+	check: Frame,
 	chipScroll: ScrollingFrame,
 	list: ScrollingFrame,
 	youText: TextLabel,
@@ -83,7 +92,7 @@ export type Shell = {
 	joinChip: MenuChrome.Chip,
 	bar: OrderBar.Bar,
 	orderList: ScrollingFrame,
-	place: (shown: number) -> (),
+	place: (shown: number) -> boolean,
 }
 
 -- the ScreenGui and its plate, with its UIScale and its padded body
@@ -112,9 +121,9 @@ local function plate(deps: Deps): (ScreenGui, Frame, UIScale, Frame)
 	return gui, panel, scale, body
 end
 
--- the category chips' box under the title row, its scroller and its grid
-local function categories(deps: Deps, head: Frame, ringWidth: number): (Frame, ScrollingFrame, UIGridLayout)
-	local chrome, V, L = deps.chrome, deps.V, deps.L
+-- the tab track's box under the title row, and its scroller (the panel draws the track in it)
+local function categories(deps: Deps, head: Frame, ringWidth: number): (Frame, ScrollingFrame)
+	local chrome, V = deps.chrome, deps.V
 	local grid = chrome.frame(head, UDim2.new(1, 0, 0, V.ChipHeight), NAMES.Categories)
 	grid.LayoutOrder = 2
 	local chipScroll = Instance.new("ScrollingFrame")
@@ -128,13 +137,7 @@ local function categories(deps: Deps, head: Frame, ringWidth: number): (Frame, S
 	chipScroll.ScrollBarThickness = 0
 	chipScroll.Parent = grid
 	chrome.padding(chipScroll, ringWidth, ringWidth, ringWidth, ringWidth)
-	local cells = Instance.new("UIGridLayout")
-	cells.SortOrder = Enum.SortOrder.LayoutOrder
-	cells.FillDirectionMaxCells = V.ChipColumns
-	cells.CellPadding = UDim2.fromOffset(V.RowGap, V.RowGap)
-	cells.CellSize = UDim2.fromOffset(L.cellW, V.ChipHeight)
-	cells.Parent = chipScroll
-	return grid, chipScroll, cells
+	return grid, chipScroll
 end
 
 -- the ORDER bar (OrderBar), third of the body's sections
@@ -178,14 +181,20 @@ function MenuShell.new(deps: Deps): Shell
 	local titleRow = chrome.frame(head, UDim2.new(1, 0, 0, chipH), NAMES.Title)
 	titleRow.LayoutOrder = 1
 	local titleText = chrome.label(titleRow, V.Title, Size.Label, Role.Primary)
-	local sendChip = chrome.chip(titleRow, V.SendText, UDim2.fromOffset(L.sendW, chipH))
-	sendChip.button.AnchorPoint = Vector2.new(1, 0)
-	sendChip.button.Position = UDim2.fromScale(1, 0)
-	sendChip.button.Visible = false
+	local check = deps.parts.icon(titleRow, MenuParts.Icon.Check, deps.checkW)
+	check.AnchorPoint, check.Position = Vector2.new(0, 0.5), UDim2.fromScale(0, 0.5)
+	check.Visible = false
+	-- the title's row action: SEND (a row action) or CANCEL (the cancel style), one shown at a time
+	local sendAction = deps.parts.chip(titleRow, { text = V.SendText, kind = MenuParts.Kind.RowAction })
+	local cancelAction = deps.parts.chip(titleRow, { text = V.CancelText, kind = MenuParts.Kind.Cancel })
+	for _, action in { sendAction, cancelAction } do
+		action.root.AnchorPoint, action.root.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+		action.root.Visible = false
+	end
 	-- where the player sits (brief 22 item 28, brief 23 answer 11), right-aligned
 	local dineText = chrome.label(titleRow, "", Size.Label, Role.Secondary, Enum.TextXAlignment.Right)
 	dineText.AnchorPoint = Vector2.new(1, 0)
-	local grid, chipScroll, cells = categories(deps, head, ringWidth)
+	local grid, chipScroll = categories(deps, head, ringWidth)
 
 	local list = chrome.scroller(body, NAMES.Items)
 	list.LayoutOrder = 2
@@ -193,14 +202,13 @@ function MenuShell.new(deps: Deps): Shell
 	local orderList = orders(deps, body)
 
 	local referenceH: number, screenMargin: number = V.ReferenceHeight, V.ScreenMargin
-	local function place(shown: number)
+	local function place(shown: number): boolean
 		local camera = workspace.CurrentCamera
 		local screen = gui.AbsoluteSize
 		local s = deps.SettingsRules.scale(if camera ~= nil then camera.ViewportSize.Y else referenceH, V)
 		-- the panel's height: the list as many whole rows as fit inside the screen's margins, the chips in their grid or
 		-- one scrolling row (MenuLayout.fit)
 		local contentH, listH, _, scroll, headH = MenuLayout.fit(L, V, shown, screen.Y / s - 2 * screenMargin)
-		cells.FillDirectionMaxCells = if scroll then math.max(1, shown) else chipCols
 		grid.Size = UDim2.new(1, 0, 0, headH - chipH - rowGap) -- under the title row and a RowGap
 		chipScroll.CanvasSize = if scroll
 			then UDim2.fromOffset(L.chipsW(shown) + 2 * ringWidth, chipH + 2 * ringWidth)
@@ -221,6 +229,7 @@ function MenuShell.new(deps: Deps): Shell
 		panel.Size = UDim2.fromOffset(V.PanelWidth, h / s)
 		scale.Scale = s
 		list.Size = UDim2.new(1, 0, 0, listH)
+		return scroll
 	end
 
 	return {
@@ -228,7 +237,9 @@ function MenuShell.new(deps: Deps): Shell
 		panel = panel,
 		titleText = titleText,
 		dineText = dineText,
-		sendChip = sendChip,
+		sendAction = sendAction,
+		cancelAction = cancelAction,
+		check = check,
 		chipScroll = chipScroll,
 		list = list,
 		youText = orderBar.youText,
