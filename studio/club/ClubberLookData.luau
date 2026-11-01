@@ -269,7 +269,7 @@ local function scales(height: number, width: number, head: number, proportion: n
 	}) :: Scales
 end
 
-local function wears(list: { any }, x: any): boolean
+local function wears<T>(list: { T }, x: T): boolean
 	return table.find(list, x) ~= nil
 end
 

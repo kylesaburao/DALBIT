@@ -14,6 +14,7 @@ local ClubDance = require("../ClubDance")
 local DanceBeats = require("../client/DanceBeats")
 local ClubCues = require("../client/ClubCues")
 local Transport = require("../../sound/client/Transport")
+local SoundNames = require("../../sound/client/SoundNames")
 
 local passed, failed = 0, {}
 
@@ -50,12 +51,14 @@ end
 local now = 0
 local CL = Kit.ClubLife
 -- DanceTempo over beats, a fold and hyped cycles (Kit's shape); MaxRate, the slider's steps and the lock's and
--- bounce's values Kit's unless given in `over`
+-- bounce's values Kit's unless given in `over` (any: an override replaces any of DanceTempo's mixed values; the test's
+-- table stands in for the place's DanceTempo config)
 local function useTempo(beats, fold, cycles, over: { [string]: any }?)
-	local d = {
+	local d: DanceTempo.Deps = {
 		beats = beats,
-		cues = ClubCues,
+		cues = { parse = ClubCues.parse },
 		transport = Transport,
+		music = SoundNames.Attr,
 		fold = fold,
 		hard = Kit.Sound.Party[CL.SoundZone],
 		cycles = cycles,
@@ -74,7 +77,7 @@ local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 	for k, v in over or {} do
 		d[k] = v
 	end
-	DanceTempo.use(d :: any)
+	DanceTempo.use(d)
 end
 
 -- ---------------------------------------------------------------- DanceTempo
@@ -182,24 +185,25 @@ end)
 
 test("track: key and seconds from Track, TrackStart and PausedAt", function()
 	useTempo(HIT, FOLD, CYCLES)
-	local attrs = {}
-	local player = {
-		GetAttribute = function(_, name)
+	local attrs: { [string]: unknown } = {}
+	-- a stand-in for the AudioPlayer: it has only GetAttribute (DanceTempo.Attributed)
+	local player: DanceTempo.Attributed = {
+		GetAttribute = function(_: DanceTempo.Attributed, name: string): unknown?
 			return attrs[name]
 		end,
 	}
 	now = 112.5
-	local key, seconds = DanceTempo.track(player :: any)
+	local key, seconds = DanceTempo.track(player)
 	truthy(key == nil and seconds == nil, "no track")
-	attrs.Track = "A"
-	key, seconds = DanceTempo.track(player :: any)
+	attrs[SoundNames.Attr.Track] = "A"
+	key, seconds = DanceTempo.track(player)
 	truthy(key == "A" and seconds == nil, "a track with no start")
-	attrs.TrackStart = 100
-	key, seconds = DanceTempo.track(player :: any)
+	attrs[SoundNames.Attr.TrackStart] = 100
+	key, seconds = DanceTempo.track(player)
 	truthy(key == "A", "the key")
 	near(seconds :: number, 12.5, "playing: now - TrackStart")
-	attrs.PausedAt = 30
-	key, seconds = DanceTempo.track(player :: any)
+	attrs[SoundNames.Attr.PausedAt] = 30
+	key, seconds = DanceTempo.track(player)
 	near(seconds :: number, 30, "paused: PausedAt")
 end)
 
@@ -609,11 +613,14 @@ local function world()
 			end
 		end,
 		random = newRandom,
+		drop = ClubCues.KIND.drop,
+		warn = function(_message: string) end,
 	})
 	return w
 end
 
--- an npc with every move loaded (the pair's partner too, once asked for), at x on a line
+-- an npc with every move loaded (the pair's partner too, once asked for), at x on a line; extra (any: its fields are
+-- any of the npc's) is set on it
 local function npc(x: number, extra: { [string]: any }?)
 	local n = { name = "Dancer" .. x, x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
 	for _, name in CL.Dances do
@@ -984,7 +991,7 @@ test("stickChance: StickShare's, the event's over a normal night's, a clubber's 
 	truthy(ClubDance.stickChance(CL, true, true) <= 1, "a clubber's event chance over 1")
 end)
 
--- the share of n fresh dancers (extra on each) who pick the sticks up as their stint starts
+-- the share of n fresh dancers (extra on each, npc's) who pick the sticks up as their stint starts
 local function stickShare(w, n: number, extra: { [string]: any }?): number
 	for _ = 1, n do
 		local d = npc(0, extra)

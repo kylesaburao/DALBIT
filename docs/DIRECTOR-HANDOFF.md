@@ -11,7 +11,7 @@ user asks the director to stop, or before the session ends or compacts.
 - **Session resumed 2026-11-01 in unattended mode** (`docs/prompts/director-resume-unattended.md`). All six places
   are open in the MCP (MOONLIGHT, TestPlace, TestPlace2 to 5); none missing.
 - **Rojo is running and connected (the user confirmed all six):** 34872 main → MOONLIGHT, 34874 TestPlace
-  `../k-bbq-roblox-testplace` at 37f9c947 (b1 wave2 + leave + main, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 21e9d27e, 34876 TestPlace4
+  `../k-bbq-roblox-testplace` at e233f3f2 (b1 wave3, moved this session), 34873 TestPlace2 e77093e5 (6b3-b2 integration pass, moved this session), 34875 TestPlace3 21e9d27e, 34876 TestPlace4
   13c19c35, 34877 TestPlace5 93f07f75 (b5-34 + main, moved this session); plus the main auto-pull. Each test checkout serves its untracked
   `testplace.project.json` (placeId pinned). If the session ends, these background shells stop with it.
 - **Builders b1 to b6 running** as the director's background `builder` subagents, restarted from their
@@ -29,6 +29,9 @@ user asks the director to stop, or before the session ends or compacts.
   b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0); every
   running gate or suite is on it.
+- **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
+  playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
+  user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET
