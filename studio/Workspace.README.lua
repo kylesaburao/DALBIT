@@ -6025,8 +6025,7 @@ House        Service (one job queue) carries Order, Bill, Visit, Cook,
              back, never turned on the way. A seat in no seat group orders
              and asks for the check as a one-seat table whose area is its
              place.
-Hand         Seated, or standing still within Kit.Food.Open.Reach of an
-             Open table, the cursor decides what is hovered and clicked
+Hand         Seated, the cursor decides what is hovered and clicked
              (HandClient; HandOn and HandKey on the character, set by the
              server): the item it is directly on (its ray's hit, the side
              of a tall bottle included, else the topmost footprint at its
@@ -6046,7 +6045,15 @@ Hand         Seated, or standing still within Kit.Food.Open.Reach of an
              nothing empty-handed does nothing, a missed grab clicks
              (HandMissed). The remotes Hand, HandResult, HandAim
              and Tablet (Hand.REMOTE) are made and checked by HandServer;
-             the hand replicates to every client (HandInterp). LEFT-HANDED
+             the hand replicates to every client (HandInterp). On foot
+             the hand is on (no HandKey) while an item you may pick lies
+             within Kit.Food.Eat.Reach, or while you hold something: the
+             item under the cursor's ray outlines; holding, the free spots
+             of your group's or Open tables in reach glow and a click
+             places there; right-click puts it on the nearest such spot,
+             else back where it came from. The arm keeps its walk swing,
+             reaching only on a click, and carries a held item at the
+             chest (HandStand, HandPresence). LEFT-HANDED
              (Kit.Settings) reaches with the left arm. Contract:
              docs/detail-notes/6b/interfaces.md C1 to C8.
 Eating       Put the cursor on your own head or upper body (or the

@@ -595,8 +595,10 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - Checks on every act (server; the pure rules `HandRules`, ReplicatedStorage): alive; the act's rate
   (`Kit.Food.Hand.Gaps[act]`, per player, HandServer); access for the table acts (`HandRules.TABLE_ACTS`: Pick,
   Place, Cut, Dip, Wrap, PourBegin, Feed; `HandRules.access`): at an Assigned table `Tables.isMember` and seated at it,
-  at an Open table `Tables.inReach`; then `HandRules.check`: one thing in hand (Pick, Wrap and Cut need an empty hand,
-  Cut the scissors), the target exists (`Gone`) and isn't held (`Missed`), the spot accepts the item and has room
+  at an Open table `Tables.inReach`; on foot (seated nowhere) a Place or a PourBegin instead by `HandRules.mayUse`
+  (an Open table, or your group's: `Tables.isMember`), a Place's spot within `Kit.Food.Eat.Reach` of the root (else
+  `Reach`; a pour's glass is held to it by `Interact.check`); then `HandRules.check`: one thing in hand (Pick, Wrap
+  and Cut need an empty hand, Cut the scissors), the target exists (`Gone`) and isn't held (`Missed`), the spot accepts the item and has room
   (`Spot`). A drink is held anywhere, so `Eat`, `Swig` and `Toast` with a drink need no table.
 - Reasons (`Hand.REASON`): `Missed` (someone took it first: the chopsticks snap on air, a click), `Spot` (not a valid
   spot or full: the soft tick), `Reach`, `Member`, `Rate`, `Busy` (hand full), `Gone`. Only `Missed` and `Spot` make a
@@ -607,11 +609,19 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   1/SendRate after the last, and rebroadcasts `(character, target, lean, serverTime)` on `HandAim` to clients within
   `Kit.Food.Hand.ShowRadius`; they interpolate by serverTime with a `Kit.Food.Hand.Delay` buffer. Never per frame.
   Hand on or off: the character attributes `Hand.ATTR.HandOn` and `Hand.ATTR.HandKey` (the table it is on), set by
-  HandServer every `Kit.Food.Hand.PresenceTick` (`HandRules.handKey`): the hand is on from the seat at any table (a
-  grill's or a tablet place's key, with spots or none: the hand is the one way to pick), else standing still within
-  reach of an Open table. The client stops sending when HandOn is false, reads HandKey for its table and starts again
-  when HandKey changes; at a table with no spots and no extent its frame is the seat's and its area the arm's reach
-  (`HandScene`, `HandAim.area`).
+  HandServer every `Kit.Food.Hand.PresenceTick` (`HandRules.presence`): the hand is on from the seat at any table (a
+  grill's or a tablet place's key, with spots or none: the hand is the one way to pick), HandKey that key. On foot (the
+  user, 2026-11-01) HandKey is unset and the hand is on (`HandRules.standingOn`) while an item you may pick
+  (`HandRules.mayPick`) lies within `Kit.Food.Eat.Reach` (`HandPresence.count`; once on, out to
+  `Kit.Food.Hand.StandOffMargin` more, `HandRules.standingReach`) or while you hold something (HeldKind, or the
+  scissors), with no button and no standing still. The client stops sending when HandOn is false, reads HandKey for
+  its table and starts again when HandKey changes; at a table with no spots and no extent its frame is the seat's and
+  its area the arm's reach (`HandScene`, `HandAim.area`). On foot (`HandStand`) the scene is every table in reach in the
+  world's frame, its spots each a usable table's (`HandRules.mayUse`) within reach, listed by `Hand.ref(key, spotId)`;
+  the hover is the cursor's ray alone; a right click places on the nearest free spot that takes the item, else Return;
+  the arm keeps the walk's swing and reaches only on a click (`Kit.Food.Hand.StandReachTime`), carrying a held item at
+  the chest (`Kit.Food.Hand.Carry`). Its HandAim target is then the reach point and its lean the reach's share 0..1,
+  which others play from that character's chest (`HandStand.otherPulse`).
 - `Remotes.Tablet (key)` (client -> server): a string key, `Gaps.Tablet` apart per player, handed to the functions
   registered with `Eat.onTablet(fn)` (B4's FoodTablets).
 - Keyed parts (b1, 6b3-G; the list per animation: `6b3-g-keyed-parts.md`): while HandOn, the IK arm owns the hand
@@ -763,7 +773,8 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - `Tables.near(character, key) -> boolean`: Assigned: seated at key. Open: the root within `Kit.Food.Open.Reach` (4)
   studs of `boxOf`'s edge, moving or not (who keeps an Open table from clearing).
 - `Tables.inReach(character, key) -> boolean`: `near`, and at an Open table standing still (speed under
-  `Kit.Food.Open.StillSpeed`); the hand's HandOn follows it.
+  `Kit.Food.Open.StillSpeed`): an Open table's access for the seated table acts other than Pick (C2). An on-foot
+  Place or PourBegin is judged by `HandRules.mayUse` instead, and HandOn follows the items in reach (C2).
 - `Tables.mayOrder(player, key) -> boolean`: Assigned: `isMember`. Open: `near` (an order is a press on the MENU, not
   the hand's). MenuServer's `mayOrderAt` hook is `Tables.mayOrder` (FoodHooks).
 - The ordering device is the tablet at every table (C1's Stand or the grill's), clicked or tapped. No prompts: the
