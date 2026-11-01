@@ -36,32 +36,17 @@
 -- Types: FoodWorld, FoodActs, Deps, Bus, Job, Spot.
 -- Values: cfg (Kit.Food.Eat) Piece and Reach, and Levels (Kit.Food.Models.Levels); Kit.Food.Eat Bites and Portions;
 -- Kit.Food.Hand.Gaps; Kit.Food.Stew.
-local EatHold = (require(if script then script.Parent.EatHold else "./EatHold") :: any) :: typeof(require("./EatHold"))
-local EatNames = (require(if script then script.Parent.EatNames else "./EatNames") :: any) :: typeof(require(
-	"./EatNames"
-))
+local EatHold = require("./EatHold")
+local EatNames = require("./EatNames")
 
 local ACT, HELD, KIND, WHY = EatNames.ACT, EatNames.HELD, EatNames.KIND, EatNames.WHY
 -- the warnOnce key of a bite with no held model to trim (once a server: it is the world's fault, not a diner's)
 local TRIM_WARNING = "trimHeld"
 
--- EatHold's types, by these names (a module's exported types reach only a plain require, which the place's sibling
--- require is not)
-type Diner = any -- EatHold.Diner
-type Entry = any -- EatHold.Entry
-type Ctx = typeof(EatHold.new(nil :: any, nil :: any, nil :: any))
-type HeldRecord = {
-	kind: string?,
-	item: string?,
-	recipe: string?,
-	model: Entry,
-	source: Entry,
-	bites: number,
-	bitesTotal: number?,
-	hand: string?,
-	whole: boolean?,
-	laid: Entry?,
-}
+type Diner = EatHold.Diner
+type Entry = EatHold.Entry
+type Ctx = EatHold.Ctx
+type HeldRecord = EatHold.HeldRecord
 
 -- the shared modules (ReplicatedStorage.DalbitFood), typed from their files
 type Rules = typeof(require("../../ReplicatedStorage/DalbitFood/FoodActRules"))
@@ -165,7 +150,7 @@ type Shared = {
 	ctx: Ctx,
 	world: FoodWorld,
 	need: () -> Deps,
-	cfg: any,
+	cfg: EatHold.Cfg,
 	dishEaten: { [Entry]: DishTaken },
 	extras: { [Diner]: Extra },
 	potPosted: { [Entry]: boolean },
@@ -179,6 +164,9 @@ type Shared = {
 }
 
 local EatFood = {}
+
+-- the metatable of a weak-keyed table
+local WEAK = table.freeze({ __mode = "k" })
 
 EatFood.SHARED = table.freeze({
 	Hand = "Hand",
@@ -464,7 +452,7 @@ local function wrapAct(s: Shared): (char: Diner, leaf: Entry) -> (boolean, strin
 		local rec: HeldRecord =
 			{ kind = W, item = item, recipe = world.recipeOf(leaf), model = inHand, source = leaf, bites = 0 }
 		s.extras[char] = { rec = rec, wrap = contents }
-		ctx.hold(char, rec :: any)
+		ctx.hold(char, rec)
 		world.setHeld(char, item, W)
 		world.setWrap(char, d.Rules.joinWrap(keys))
 		ctx.emit(char, d.Hand.ACT.Wrap, item)
@@ -532,7 +520,7 @@ local function stewActs(s: Shared): ((char: Diner, pot: Entry) -> (boolean, stri
 		local item = world.item(pot)
 		local rec: HeldRecord =
 			{ kind = S, item = item, recipe = world.recipeOf(pot), model = inHand, source = pot, bites = 0 }
-		ctx.hold(char, rec :: any)
+		ctx.hold(char, rec)
 		world.setHeld(char, item, S)
 		ctx.emit(char, d.Hand.ACT.Pick, item)
 		return true, nil
@@ -676,9 +664,9 @@ end
 -- the shared state of one EatFood.acts: the rate limiter, the dish shares, the held extras, the job posting
 local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 	local held = ctx.held
-	local extras: { [Diner]: Extra } = setmetatable({}, { __mode = "k" }) :: any
+	local extras: { [Diner]: Extra } = {}
 	local warned: { [string]: boolean } = {}
-	local limiter: any = nil
+	local limiter: EatHold.Limiter? = nil
 
 	local function need(): Deps
 		assert(deps ~= nil, "EatFood: the hand's acts need EatFood.deps (Eat.connect passes them)")
@@ -707,14 +695,17 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 		world = world,
 		need = need,
 		cfg = ctx.cfg,
-		dishEaten = setmetatable({}, { __mode = "k" }) :: any,
+		dishEaten = {},
 		extras = extras,
-		potPosted = setmetatable({}, { __mode = "k" }) :: any,
+		potPosted = {},
 		rate = function(char: Diner, act: string): boolean
-			if limiter == nil then
-				limiter = ctx.Interact.limiter(need().gaps)
+			local l = limiter
+			if l == nil then
+				local made = ctx.Interact.limiter(need().gaps)
+				limiter = made
+				return made.allow(char, act, world.now())
 			end
-			return limiter.allow(char, act, world.now())
+			return l.allow(char, act, world.now())
 		end,
 		kindOf = function(rec: HeldRecord?): string?
 			if rec == nil then
@@ -756,6 +747,10 @@ local function shared(ctx: Ctx, world: FoodWorld, deps: Deps?): Shared
 			return true
 		end,
 	}
+	-- weak-keyed, so a gone diner or entry drops out
+	setmetatable(s.extras, WEAK)
+	setmetatable(s.dishEaten, WEAK)
+	setmetatable(s.potPosted, WEAK)
 	return s
 end
 
@@ -763,12 +758,12 @@ function EatFood.acts(ctx: Ctx, world: FoodWorld, deps: Deps?): FoodActs
 	local s = shared(ctx, world, deps)
 	-- held food gets its bites as it goes into the hand and keeps what is left as it goes back (a drink neither);
 	-- without deps (a drinks-only core) nothing does
-	table.insert(ctx.onHold, function(char: Diner, rec: any)
+	table.insert(ctx.onHold, function(char: Diner, rec: HeldRecord)
 		if deps ~= nil then
 			holdBites(s, deps, char, rec)
 		end
 	end)
-	table.insert(ctx.onRelease, function(_char: Diner, rec: any)
+	table.insert(ctx.onRelease, function(_char: Diner, rec: HeldRecord)
 		if deps ~= nil then
 			releaseBites(s, deps, rec)
 		end

@@ -44,7 +44,7 @@ function EatFoodWorld.install(world: any, m: any, deps: any)
 	function world.atTable(char: Diner, key: string): boolean
 		local inReach: any = Tables.inReach
 		if inReach ~= nil then
-			return (inReach :: any)(char, key) == true
+			return inReach(char, key) == true
 		end
 		-- Tables without C8's inReach: a seat at that table is the access
 		return world.seatKey(char) == key
