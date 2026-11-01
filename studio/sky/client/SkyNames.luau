@@ -18,7 +18,10 @@
 --                           -- DronesEnd, and its Drones Configuration's (DroneConfig.Attributes); and the weather's
 --                           -- own (WeatherConfig.Attributes: Storm, FlashStrength, FlashAt, MistNight)
 --   SkyNames.Request.<r>    -- the staff requests on SkySync's RemoteEvent (Kit.Atmosphere.Staff.remote): the first
---                           -- argument a client fires, and Fade and VisitAnswer, the ones the server fires back
+--                           -- argument a client fires, and Fade, VisitAnswer and BannerAnswer, the ones the server
+--                           -- fires back
+--   SkyNames.BannerAnswer.<b> -- BannerAnswer's second argument: Taken (the banner is up) or Refused (its filter failed)
+--   SkyNames.ListSeparator  -- what joins the entries of a list the sky publishes as one attribute (the Panel's)
 --   SkyNames.Fade.<f>       -- the teleport fade's ways (Out, In), Fade's second argument
 --   SkyNames.Kind.<k>       -- the rain carriers' kinds (Drop, Streak, Portal), also their parts' names
 --   SkyNames.Command.<c>    -- each staff chat command (a key of Kit.Atmosphere.Staff.commands, of
@@ -35,9 +38,9 @@
 --   SkyNames.Other.<o>      -- other systems' folders and modules the sky finds by name (the build data, the context,
 --                           -- the house UI kit and the shared HudLayout and Scope, the player's HUD helpers and the
 --                           -- shared HUD components the staff panel draws with (HudNames, HudChips, HudTracks,
---                           -- HudInputs, HudLines), and the
---                           -- EVENTS tab's words, the sound's playlists, the celebrity visits, the club's folder and
---                           -- its LIGHTS and client names, and the clients' copies of the build's data and names),
+--                           -- HudInputs, HudLines), and the EVENTS tab's words, the sound's playlists, the celebrity
+--                           -- visits, the club's folder with its LIGHTS names, client names, LIGHTS values and blasts'
+--                           -- values, and the clients' copies of the build's data and names),
 --                           -- until their owners export them
 -- A script finds this module by its own name, written once in that script.
 -- ModuleScript at ReplicatedStorage.DalbitSky.SkyNames. Mirror of studio/sky/client/SkyNames.luau in the project
@@ -151,7 +154,15 @@ SkyNames.Request = table.freeze({
 	Lights = "Lights",
 	Fade = "Fade",
 	VisitAnswer = "VisitAnswer",
+	BannerAnswer = "BannerAnswer",
 })
+
+SkyNames.BannerAnswer = table.freeze({
+	Taken = "Taken",
+	Refused = "Refused",
+})
+
+SkyNames.ListSeparator = ","
 
 SkyNames.Fade = table.freeze({
 	Out = "Out",
@@ -244,6 +255,8 @@ SkyNames.Other = table.freeze({
 	DalbitClub = "DalbitClub",
 	ClubLightsNames = "ClubLightsNames",
 	ClubClientNames = "ClubClientNames",
+	ClubLightsConfig = "ClubLightsConfig",
+	ClubBlastsConfig = "ClubBlastsConfig",
 	HudNames = "HudNames",
 	HudChips = "HudChips",
 	HudTracks = "HudTracks",

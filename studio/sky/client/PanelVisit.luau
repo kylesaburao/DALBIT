@@ -6,12 +6,13 @@
 -- ReplicatedStorage.DalbitCeleb.State (the Panel's VisitFolder, VisitName, VisitAttribute and WaitingAttribute;
 -- PanelLayout.visit over VisitRow.state): an act in shows ON STAGE on its row and one waiting for a table WAITING; the
 -- first act in (else the first waiting) is the selected row, and the heading names the act in on its right, or WAITING;
--- RANDOM is lit while a VIP's visit waits for a table. The server answers each press with ("VisitAnswer", text): a
+-- RANDOM is lit while a VIP's visit waits for a table. A press on the selected row reaches the server too (the list's
+-- repress), so pressing the act ON STAGE again sends it home, as the server's visit expects. The server answers each press with ("VisitAnswer", text): a
 -- refusal's reason (Kit.Celeb.ReasonText) stands on one line under the heading in the Disabled role until the next
 -- VISIT press or the next change of the visits' state; "" (a press it took) clears it.
 --   PanelVisit.new(ui, parent, changed) -> Visit
 --     ui: PanelUi's kit; parent: the panel's list; changed: the panel's refresh, called when the visits' state arrives,
---     on each change of it and after a press (its connections in ui.scope).
+--     on each change of it and after a press (its connections and its wait for the state in ui.scope).
 --   visit.refresh()                the list, RANDOM and the heading from the visits' state
 --   visit.answer(text)             the reason line: a refused press's reason, or hidden ("")
 -- Types: Visit.
@@ -64,6 +65,7 @@ function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Vi
 	local first = PanelLayout.visit(keys, labels, random, nil, nil, W)
 	local list = ui.hudTracks.list(box, {
 		items = first.items,
+		repress = true,
 		onSelect = function(index: number)
 			local key = first.keys[index]
 			if key ~= nil then
@@ -74,7 +76,7 @@ function PanelVisit.new(ui: PanelUi.Ui, parent: Instance, changed: () -> ()): Vi
 	ui.place(list.root)
 
 	local visitCfg: Instance? = nil -- the celebrity visits' state, once it is here
-	task.spawn(function()
+	ui.spawn(function()
 		local found = ReplicatedStorage:WaitForChild(v.VisitFolder):WaitForChild(v.VisitName)
 		visitCfg = found
 		-- a change of the visits' state shows in the list and clears the last answer's reason
