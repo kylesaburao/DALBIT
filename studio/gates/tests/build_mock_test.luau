@@ -526,14 +526,34 @@ end
 -- ---------------------------------------------------------------- module loading
 local env
 local cache = {}
-local function requireModule(ms)
+-- a string require resolves as Roblox's does, relative to the requiring ModuleScript: "./X" is a child X of its Parent,
+-- each ".." steps up one Parent, segments split on "/"
+local function resolvePath(path, from)
+	assert(from ~= nil, "mock: string require \"" .. path .. "\" needs a requiring module")
+	local node = from.Parent
+	for seg in string.gmatch(path, "[^/]+") do
+		if seg == ".." then
+			node = node.Parent
+		elseif seg ~= "." then
+			node = methods.FindFirstChild(node, seg)
+		end
+		assert(node ~= nil, "mock: require \"" .. path .. "\" from " .. from.Name .. ": no " .. seg)
+	end
+	return node
+end
+local function requireModule(ms, from)
+	if type(ms) == "string" then
+		ms = resolvePath(ms, from)
+	end
 	assert(getmetatable(ms) == Inst and ms.ClassName == "ModuleScript", "mock: require of a non-module " .. tostring(ms))
 	if cache[ms] ~= nil then
 		return cache[ms]
 	end
 	local src = assert(rawget(ms, "__source"), "mock: no source for " .. ms.Name)
 	local f = assert(loadstring(src, ms.Name))
-	local e = setmetatable({ script = ms }, { __index = env })
+	local e = setmetatable({ script = ms, require = function(target)
+		return requireModule(target, ms)
+	end }, { __index = env })
 	setfenv(f, e)
 	local r = f()
 	cache[ms] = r
