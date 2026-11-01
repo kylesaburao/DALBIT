@@ -42,8 +42,10 @@
 --   Tables.titleOf(key)         -- a tablet place's own title-row words (its T.TabletPlaceTitleAttribute), or nil
 --   Tables.hasTablet(key)       -- whether a tablet place builds a tablet (false for T.TabletPlaceTabletAttribute =
 --                               -- false; false for a grill's key or none)
---   Tables.tabletKeyOf(key)     -- the key whose tablet takes a tablet place's pieces with no top (FoodRules.tabletKey:
---                               -- its own, else another key of its place with a tablet), or nil
+--   Tables.tabletKeyOf(key, from?, reach?) -- the key whose tablet takes a tablet place's pieces with no top
+--                               -- (FoodRules.tabletKey: its own, else another key of its place with a tablet), or nil;
+--                               -- with from (a seat's position) and reach, only a tablet whose anchor is within reach
+--                               -- of from: its own, else the nearest
 --   Tables.configure(T, grillCfg, names, menu) / Tables.add(key, part, seats, size, model) / Tables.setPlaces(list) /
 --   Tables.reset()              -- the registry's pure core, which start and syncPlaces drive and the offline tests
 --                               -- call with stand-ins (T: Kit.Food.Table; grillCfg: Kit.Food.Grill; names: Kit.Grills;
@@ -170,12 +172,13 @@ function Tables.hasTablet(key: string): boolean
 	return e ~= nil and e.tablet
 end
 
-function Tables.tabletKeyOf(key: string): string?
+function Tables.tabletKeyOf(key: string, from: Vector3?, reach: number?): string?
 	local places = {}
 	for k, e in placeEntries do
-		places[k] = { place = e.place, tablet = e.tablet }
+		places[k] = { place = e.place, tablet = e.tablet,
+			d = if from then (e.anchor.WorldPosition - from).Magnitude else nil }
 	end
-	return FoodRules.tabletKey(key, places)
+	return FoodRules.tabletKey(key, places, if from then reach else nil)
 end
 
 function Tables.grillKeyOf(seat: any): string?

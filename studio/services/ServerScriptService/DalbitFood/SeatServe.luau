@@ -7,17 +7,26 @@
 --     FoodItem and FoodKind, Level or Fill) }. Every entry is a TableItems entry under Workspace.DalbitFood/Tables/<key>
 --     (made by TableItems.table with no Centre when missing), with a Seed and its seat (TableItems.seat).
 --     1. The nearest top within the diner's reach (FoodRules.seatSpots on Kit.Food.Table.SeatTop: casts straight down
---        round the seat, any height Min over the floor under the seat, a low lounge table included): each piece at its
---        spot there.
---     2. No top within reach (a lounger): the first glass (FoodRules.handFirst) is laid on the floor beside the seat (its
---        put-back place, within reach) and handed to the seat's occupant through Eat.pick, as if they picked it up; when
---        the pick is refused (a full hand) it stays there for them.
---     3. Every other piece with no spot: at the tablet of Tables.tabletKeyOf(key) (the key's own, else another key of
---        the same place with one), on its top round the tablet's foot (the Attachment's height, clear of the tablet).
---     left: the pieces nowhere could take (no top and no tablet of that place, or no room), not laid.
--- The casts skip the characters, the house NPCs, Workspace.DalbitFood (and 6b2's Kit.Bars.Folder when there), every
--- Seat, and the furniture of any seat (a Model holding a Seat whose nearest Model it is: a lounger, a sofa, a stool), so
--- a neighbour's lounger or a sofa's arm is no top; they respect CanCollide, as 6b2's own casts do.
+--        round the seat from SeatTop.Over over the floor under it, any height Min over that floor, a low lounge table
+--        included), in sight of the seat: each piece at its spot there. A top where no piece fits is no top.
+--     2. The tablet of Tables.tabletKeyOf(key, the seat, SeatTop.Reach) (the key's own, else the nearest of its place
+--        with one, within reach of the seat): every other piece on its top round the tablet's foot (the Attachment's
+--        height, the casts from SeatTop.Clear over it, clear of the tablet), in sight of the seat.
+--     3. With no top (1), or no tablet within reach (2): the first glass of the rest (FoodRules.handFirst) is laid on
+--        the floor beside the seat (its put-back place) and handed to the seat's occupant through Eat.pick, as if they
+--        picked it up; when the pick is refused (a full hand) it stays there for them.
+--     4. Every piece nothing above took, the glass of 3 first: on the open floor beside the seat (FoodRules.seatSpots
+--        at the floor's height: nothing standing there), in sight of the seat, nearest first.
+--     left: the pieces with no room even on the floor, not laid.
+-- The top casts skip the characters, the house NPCs, Workspace.DalbitFood (and 6b2's Kit.Bars.Folder when there), every
+-- Seat, the furniture of any other seat (a Model holding a Seat whose nearest Model it is: a lounger, a sofa, a stool,
+-- a booth), so a neighbour's lounger or a sofa's arm is no top, and the seat's own seat and back. Its own furniture is
+-- every such Model holding the seat: its nearest Model when that holds no other Seat (a lounger, a stool, a chair) is
+-- skipped whole; any other (a booth, a banquette run, a sofa, the banquette run round a chair's table: one Model for
+-- several seats and their table) only by each part standing no higher than the seat's top or with its centre not in
+-- front of the seat's front edge, so the table it holds is a top. The floor casts skip only the characters, the NPCs
+-- and those folders. A spot is in sight of the seat when NpcWalk.sees says so (no wall or glass between, at a
+-- standing body's middle height, Kit.Npc.AgentHeight / 2, over each). The casts respect CanCollide, as 6b2's own do.
 -- ModuleScript at ServerScriptService.DalbitFood.SeatServe. Mirror of
 -- studio/services/ServerScriptService/DalbitFood/SeatServe.luau in the project folder.
 local CollectionService = game:GetService("CollectionService")
@@ -36,8 +45,13 @@ local FoodModels = require(shared:WaitForChild("FoodModels"))
 
 local T, E, A = Kit.Food.Table, Kit.Food.Eat, Kit.Food.Detail.Attr
 local CFG = T.SeatTop
+-- ServerScriptService, which holds DalbitFood
+local NpcWalk = require(here.Parent:WaitForChild(CFG.Sight.Folder):WaitForChild(CFG.Sight.Module))
 
 local SeatServe = {}
+
+type Part = BasePart
+type Skip = { Instance }
 
 local function tablesRoot(): Instance
 	return workspace:WaitForChild(E.WorkspaceFolder):WaitForChild(E.TablesFolder)
@@ -55,26 +69,31 @@ local function modelOf(inst: Instance): Model?
 	return nil
 end
 
--- whether a Model is a seat's furniture: it holds a Seat whose nearest Model it is
-local furniture: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-local function isFurniture(m: Model): boolean
-	if furniture[m] == nil then
-		local yes = false
+-- how many Seats have a Model as their nearest Model: a seat's furniture has one or more
+local seatCounts: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local function seatsOf(m: Model): number
+	if seatCounts[m] == nil then
+		local n = 0
 		for _, d in m:GetDescendants() do
 			if d:IsA("Seat") and modelOf(d) == m then
-				yes = true
-				break
+				n += 1
 			end
 		end
-		furniture[m] = yes
+		seatCounts[m] = n
 	end
-	return furniture[m]
+	return seatCounts[m]
 end
 
--- a cast for one lay: straight down from `from` height (world Y), skipping what the header says; the hit's height over
--- Kit.Y0 (plan z), or nil
-local function caster(seat: Seat)
-	local skip: { Instance } = { workspace:FindFirstChild(E.WorkspaceFolder) :: Instance }
+-- the top of a part's world bounding box
+local function topOf(part: Part): number
+	local c, s = part.CFrame, part.Size
+	return c.Position.Y + (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y
+		+ math.abs(c.LookVector.Y) * s.Z) / 2
+end
+
+-- what every cast skips: the food and the bars' folders, the characters and the house NPCs
+local function bodies(): Skip
+	local skip: Skip = { workspace:FindFirstChild(E.WorkspaceFolder) :: Instance }
 	local bars = Kit.Bars and workspace:FindFirstChild(Kit.Bars.Folder)
 	if bars then
 		table.insert(skip, bars)
@@ -87,13 +106,16 @@ local function caster(seat: Seat)
 	for _, npc in CollectionService:GetTagged(Kit.Npc.Tag) do
 		table.insert(skip, npc)
 	end
-	local own = modelOf(seat)
-	table.insert(skip, own or seat)
+	return skip
+end
+
+-- a cast straight down from fromZ to toZ (plan z) at a plan point: the hit's height (plan z), or nil; a part met that
+-- passes(part) says is no hit is skipped for the rest of this lay
+local function caster(skip: Skip, passes: (Part) -> boolean)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.RespectCanCollide = true
 	params.FilterDescendantsInstances = skip
-	-- each rejected Seat or furniture joins the skip list for the rest of this lay
 	return function(x: number, y: number, fromZ: number, toZ: number): number?
 		local from = Kit.world(x, y, fromZ)
 		local down = Vector3.new(0, -(fromZ - toZ), 0)
@@ -102,18 +124,36 @@ local function caster(seat: Seat)
 			if not hit then
 				return nil
 			end
-			local part = hit.Instance
-			local m = modelOf(part)
-			if part:IsA("Seat") then
-				table.insert(skip, part)
-			elseif m and isFurniture(m) then
-				table.insert(skip, m)
-			else
+			if not passes(hit.Instance) then
 				return hit.Position.Y - Kit.Y0
 			end
+			table.insert(skip, hit.Instance)
 			params.FilterDescendantsInstances = skip
 		end
 	end
+end
+
+-- the top casts for one lay at seat (the header's skips)
+local function topCaster(seat: Seat)
+	local skip = bodies()
+	local own = modelOf(seat)
+	if not own or seatsOf(own) == 1 then
+		table.insert(skip, own or seat)
+	end
+	local seatTop = topOf(seat)
+	return caster(skip, function(part)
+		if part:IsA("Seat") then
+			return true
+		end
+		local m = modelOf(part)
+		if not m or seatsOf(m) == 0 then
+			return false
+		elseif not seat:IsDescendantOf(m) then
+			return true -- another seat's furniture
+		end
+		-- the seat's own furniture with others' seats and their table: only its seat and back are passed
+		return topOf(part) <= seatTop + CFG.Tol or -seat.CFrame:PointToObjectSpace(part.Position).Z <= seat.Size.Z / 2
+	end)
 end
 
 -- what already stands round a point as taken room ({ x, y, r }): every entry under Tables' folders within reach of it
@@ -134,8 +174,12 @@ local function takenNear(x: number, y: number): { any }
 	return out
 end
 
-local function radiusOf(piece): number
-	return FoodModels.footprint(piece.kind or piece.recipe, piece.cutKind, piece.count)
+local function radii(pieces: { any }): { number }
+	local out = {}
+	for i, piece in pieces do
+		out[i] = FoodModels.footprint(piece.kind or piece.recipe, piece.cutKind, piece.count)
+	end
+	return out
 end
 
 local function add(folder: Instance, seat: Seat, piece, x: number, y: number, z: number, yaw: number): Instance
@@ -155,72 +199,87 @@ function SeatServe.lay(key: string, seat: Seat, pieces: { any }): ({ Instance },
 	end
 	local root = tablesRoot()
 	local folder = root:FindFirstChild(key) or TableItems.table(root, key, nil)
-	local cast = caster(seat)
+	local cast = topCaster(seat)
 	local cf = seat.CFrame
 	local sx, sy, sz = cf.Position.X, -cf.Position.Z, cf.Position.Y - Kit.Y0
-	local seatTop = sz + seat.Size.Y / 2
 	local floor = cast(sx, sy, sz, sz - CFG.Reach) or (sz - seat.Size.Y / 2)
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
 	local s = { x = sx, y = sy, floor = floor, lx = look.X, ly = -look.Z }
-	local radii = {}
-	for i, piece in pieces do
-		radii[i] = radiusOf(piece)
+	-- a cast's height where the seat sees it, else nil
+	local sight = { AgentHeight = Kit.Npc.AgentHeight, FloorExclude = bodies() }
+	local function seen(c, fromZ: number, toZ: number): (number, number) -> number?
+		return function(x, y)
+			local z = c(x, y, fromZ, toZ)
+			if z and NpcWalk.sees(seat, Kit.world(x, y, z), sight) then
+				return z
+			end
+			return nil
+		end
 	end
-	local spots, top = FoodRules.seatSpots(s, radii, function(x, y)
-		return cast(x, y, seatTop + CFG.Over, floor)
-	end, takenNear(sx, sy), CFG)
+	-- 1. the nearest top in reach
+	local spots, top = FoodRules.seatSpots(s, radii(pieces), seen(cast, floor + CFG.Over, floor), takenNear(sx, sy),
+		CFG)
 	local rest = {}
-	local hand = if top == nil then FoodRules.handFirst(pieces, A) else nil
 	for i, piece in pieces do
 		local at = spots[i]
 		if at then
 			table.insert(laid, add(folder, seat, piece, at.x, at.y, at.z, at.yaw))
-		elseif i ~= hand then
+		else
 			table.insert(rest, piece)
 		end
 	end
-	local handed = nil
+	if #rest == 0 then
+		return laid, nil, left
+	end
+	-- 2. the tablet in reach; 3. else, or with no top, the first glass to the hand
+	local tabletKey = Tables.tabletKeyOf(key, cf.Position, CFG.Reach)
+	local anchor = tabletKey and Tables.anchorOf(tabletKey)
+	local hand = if top == nil or not anchor then FoodRules.handFirst(rest, A) else nil
+	local onFloor = {}
 	if hand then
-		-- on the floor beside the seat, off its right side by its half width and the glass's footprint
-		local right = cf.RightVector
-		local off = seat.Size.X / 2 + radii[hand]
-		local entry = add(folder, seat, pieces[hand], sx + right.X * off, sy - right.Z * off, floor,
-			math.deg(math.atan2(-look.X, -look.Z)))
+		table.insert(onFloor, table.remove(rest, hand))
+	end
+	if anchor then
+		local acf = anchor.WorldCFrame
+		local ax, ay, az = TableItems.planOf(acf)
+		local taken = takenNear(ax, ay)
+		table.insert(taken, { x = ax, y = ay, r = Kit.Food.Models.Tablet.W / 2 })
+		local tspots = FoodRules.seatSpots({ x = ax, y = ay, floor = az - CFG.Min, lx = acf.LookVector.X,
+			ly = -acf.LookVector.Z }, radii(rest), seen(topCaster(seat), az + CFG.Clear, az - CFG.Min), taken, CFG, az)
+		for i, piece in rest do
+			local at = tspots[i]
+			if at then
+				table.insert(laid, add(folder, seat, piece, at.x, at.y, at.z, at.yaw))
+			else
+				table.insert(onFloor, piece)
+			end
+		end
+	else
+		table.move(rest, 1, #rest, #onFloor + 1, onFloor)
+	end
+	if #onFloor == 0 then
+		return laid, nil, left
+	end
+	-- 4. the open floor beside the seat: every part met there is a hit, so the seat and its furniture are no room
+	local open = caster(bodies(), function()
+		return false
+	end)
+	local fspots = FoodRules.seatSpots(s, radii(onFloor), seen(open, floor + CFG.Over, floor - CFG.Min),
+		takenNear(sx, sy), CFG, floor)
+	local handed = nil
+	local occupant = seat.Occupant and seat.Occupant.Parent
+	for i, piece in onFloor do
+		local at = fspots[i]
+		if not at then
+			table.insert(left, piece)
+			continue
+		end
+		local entry = add(folder, seat, piece, at.x, at.y, at.z, at.yaw)
 		table.insert(laid, entry)
-		local occupant = seat.Occupant and seat.Occupant.Parent
-		if occupant then
+		if hand and i == 1 and occupant then
 			local ok, picked = pcall(Eat.pick, occupant, entry)
 			handed = if ok and picked then entry else nil
-		end
-	end
-	if #rest == 0 then
-		return laid, handed, left
-	end
-	local tabletKey = Tables.tabletKeyOf(key)
-	local anchor = tabletKey and Tables.anchorOf(tabletKey)
-	if not anchor then
-		return laid, handed, rest
-	end
-	local acf = anchor.WorldCFrame
-	local ax, ay, az = TableItems.planOf(acf)
-	local taken = takenNear(ax, ay)
-	table.insert(taken, { x = ax, y = ay, r = Kit.Food.Models.Tablet.W / 2 })
-	local restRadii = {}
-	for i, piece in rest do
-		restRadii[i] = radiusOf(piece)
-	end
-	local tcast = caster(seat)
-	local tspots = FoodRules.seatSpots({ x = ax, y = ay, floor = az - CFG.Min, lx = acf.LookVector.X,
-		ly = -acf.LookVector.Z }, restRadii, function(x, y)
-		return tcast(x, y, az + CFG.Over, az - CFG.Min)
-	end, taken, CFG, az)
-	for i, piece in rest do
-		local at = tspots[i]
-		if at then
-			table.insert(laid, add(folder, seat, piece, at.x, at.y, at.z, at.yaw))
-		else
-			table.insert(left, piece)
 		end
 	end
 	return laid, handed, left

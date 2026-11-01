@@ -54,6 +54,9 @@
 --   NpcWalk.clear(p, cfg, room, pastPlayers) -- whether a body can stand at p (a floor point): no collidable part but
 --                                    -- the caller's NPCs (and players' characters when pastPlayers) in a box room wide
 --                                    -- (StandRoom when nil) from StandStep over the floor to AgentHeight
+--   NpcWalk.sees(seat, p, cfg)       -- whether nothing tall (a wall, glass, a column) stands between seat and p, at a
+--                                    -- standing body's middle (cfg.AgentHeight / 2) over each, against the fixed
+--                                    -- geometry (cfg.FloorExclude, the players' characters and every body passed)
 --   NpcWalk.floorBy(seat, off, cfg)  -- the floor point off (a flat offset) from seat where a body could stand to reach
 --                                    -- it: below the seat's bottom, the way to the seat open; or nil. Found once per
 --                                    -- seat, offset and cfg against the fixed geometry alone (below)
@@ -323,6 +326,7 @@ local function sees(seat, p, cfg)
 	local from = seat.Position + up
 	return castFixed(from, p + up - from, cfg, true) == nil
 end
+NpcWalk.sees = sees
 
 -- the floor point off (a flat offset) from seat where a body could stand to reach it: the floor there, below the seat's
 -- bottom (a hit higher up is a table, counter or chair top, not a place to stand), with nothing tall between it and the
