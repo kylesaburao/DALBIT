@@ -16,6 +16,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 BUILD = os.path.join(REPO, "studio", "build")
+sys.path.insert(0, os.path.dirname(HERE))
+import kit_source  # noqa: E402
 
 
 def long_string(text):
@@ -26,32 +28,31 @@ def long_string(text):
     return "[" + "=" * level + "[\n" + text + "]" + "=" * level + "]"
 
 
-def duplicate_kit_names(path):
-    """Kit.Detail, Kit.Light and Kit.Motion names defined more than once in Kit.luau: a later section's value
-    silently overrides an earlier one. Forms: a key in the Kit.Detail = { ... } literal, Kit.<Table>.NAME = ...,
-    and d.NAME = ... where `local d = Kit.Detail`."""
+def duplicate_kit_names(text):
+    """Kit.Detail, Kit.Light and Kit.Motion names defined more than once in Kit's text (kit_source.kit_text): a later
+    section's value silently overrides an earlier one. Forms: a key in the Kit.Detail = { ... } literal,
+    Kit.<Table>.NAME = ..., and d.NAME = ... where `local d = Kit.Detail`."""
     defs = {}
     in_literal = False
-    with open(path, encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
-            if line.startswith("Kit.Detail = {"):
-                in_literal = True
-                continue
-            if in_literal and line.startswith("}"):
-                in_literal = False
-            m = in_literal and re.match(r"^\t([A-Z][A-Z_0-9]*)\s*=", line)
+    for n, line in enumerate(text.split("\n"), 1):
+        if line.startswith("Kit.Detail = {"):
+            in_literal = True
+            continue
+        if in_literal and line.startswith("}"):
+            in_literal = False
+        m = in_literal and re.match(r"^\t([A-Z][A-Z_0-9]*)\s*=", line)
+        if m:
+            key = "Detail." + m.group(1)
+        else:
+            m = re.match(r"^\s*Kit\.(Detail|Light|Motion)\.([A-Z][A-Za-z_0-9]*)\s*=", line)
             if m:
-                key = "Detail." + m.group(1)
+                key = m.group(1) + "." + m.group(2)
             else:
-                m = re.match(r"^\s*Kit\.(Detail|Light|Motion)\.([A-Z][A-Za-z_0-9]*)\s*=", line)
-                if m:
-                    key = m.group(1) + "." + m.group(2)
-                else:
-                    m = re.match(r"^\s*d\.([A-Z][A-Z_0-9]*)\s*=", line)
-                    if not m:
-                        continue
-                    key = "Detail." + m.group(1)
-            defs.setdefault(key, []).append(n)
+                m = re.match(r"^\s*d\.([A-Z][A-Z_0-9]*)\s*=", line)
+                if not m:
+                    continue
+                key = "Detail." + m.group(1)
+        defs.setdefault(key, []).append(n)
     return {k: v for k, v in defs.items() if len(v) > 1}
 
 
@@ -73,11 +74,19 @@ def entries(repo=REPO):
     for name in ("BarRules", "BarModels"):
         paths.append(os.path.join(repo, "studio", "services", "ServerScriptService", "DalbitBars", name + ".luau"))
     paths += sorted(glob.glob(os.path.join(repo, "studio", "context", "*.luau")))
+    # Kit is one entry, its entry module's key with kit_source's chunk; any sibling Kit module is inlined in that chunk
+    kit_paths = [os.path.normpath(os.path.join(repo, p)) for p in kit_source.KIT_MODULES]
     entries = []
     for path in paths:
         key = os.path.relpath(path, build).replace(os.sep, "/")
-        with open(path, encoding="utf-8") as f:
-            entries.append("[ %s ] = %s," % (long_string(key), long_string(f.read())))
+        if os.path.normpath(path) == kit_paths[0]:
+            text = kit_source.kit_chunk(repo)
+        elif os.path.normpath(path) in kit_paths:
+            continue
+        else:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        entries.append("[ %s ] = %s," % (long_string(key), long_string(text)))
     return entries
 
 
@@ -102,7 +111,7 @@ def run(chunk, flags=()):
 
 
 def main():
-    dups = duplicate_kit_names(os.path.join(BUILD, "Kit.luau"))
+    dups = duplicate_kit_names(kit_source.kit_text())
     for key, lines in sorted(dups.items()):
         print("FAIL duplicate Kit.%s at Kit.luau lines %s" % (key, ", ".join(map(str, lines))))
     if dups:
