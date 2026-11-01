@@ -11609,6 +11609,18 @@ do
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
 
+-- Tools (brief 37): the names shared by DalbitFood, the NPC servers and the dance and emote code for empty vessels and
+-- stowed food tools. Runtime only; no Build or context constructor reads them.
+Kit.Food.Tools = table.freeze({
+	-- CollectionService tag on every empty glass or cup laid at a serving spot; NPC servers collect them (answers 29, 81)
+	EmptyTag = "DalbitEmptyVessel",
+	-- string attribute on a laid vessel naming the table or place key it sits at
+	SpotKeyAttribute = "FoodKey",
+	-- boolean character attribute a dance or emote sets true while it plays; DalbitFood stows an equipped food tool to
+	-- the hotbar (drinks stay out) and restores it when the attribute clears (answers 22, 87)
+	StowFoodAttribute = "StowFood",
+})
+
 -- The live table setting (phase 6b1, decisions 7 and 43; brief 22 A5, builder1; ServerScriptService.DalbitFood:
 -- Setting, SettingLayout, SettingModels). While a party sits, each diner's place is laid (a plate, chopsticks and a
 -- spoon on a rest, the place glass, a two-well dipping dish of sesame oil and salt and of ssamjang) and the table's
