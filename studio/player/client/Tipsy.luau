@@ -35,8 +35,20 @@
 --   drink(state, rules, event) -> (level, counted)       settles to event.at, then adds; counted 0 = ignored
 --   settle(state, rules, now) -> level                   applies the decay due by `now`
 --   nextDrop(state, rules, now) -> number?               the time of the next drop; nil while sober
+--   feed(state, rules, event) -> (level, changed, counted)   drink, and whether the level differs from the one last
+--                                                        reported (state.level, which it updates): the tracker writes
+--                                                        the level when changed
+--   tick(state, rules, now) -> (level, changed)          settle, reported the same way: the tracker's drop timer
 --   name(rules, level) -> string?                        TIPSY, MERRY, WOBBLY, SPINNING; nil at 0
 --   effects(rules, level, reduceMotion) -> Effects       each effect from its gate; MotionEffects off under REDUCE MOTION
+--   heightScale(rules, hipHeight) -> number              a rig's height scale, its HipHeight over Walk.Hip (1 when the
+--                                                        HipHeight isn't a positive number)
+--   walkSpeed(rules, scale?) -> number                   the wobbly walk's speed at rate 1, Walk.Stride / Walk.Cycle
+--                                                        times the height scale (1 by default): the WalkSpeed that
+--                                                        keeps its feet planted
+--   walkRate(rules, speed, scale?) -> number             the rate that keeps the feet planted at `speed`
+--   hiccupGap(rules, u) -> number                        seconds to the next hiccup for a uniform u in [0, 1]:
+--                                                        Hiccup.MinGap to Hiccup.MaxGap
 local Tipsy = {}
 
 -- the lowest level each effect shows at (Kit.Food.Tipsy.Effects)
@@ -72,22 +84,31 @@ export type Rules = {
 	Effects: Gates,
 	MotionEffects: { [string]: boolean },
 	ReduceMotion: string,
+	Walk: Walk,
+	Hiccup: Hiccup,
 }
+
+-- the wobbly walk's stride (Kit.Food.Tipsy.Walk): Stride studs each Cycle seconds at rate 1 on a rig of HipHeight Hip
+export type Walk = { Stride: number, Cycle: number, Hip: number }
+
+-- the hiccups' timing (Kit.Food.Tipsy.Hiccup): seconds between two
+export type Hiccup = { MinGap: number, MaxGap: number }
 
 -- one alcoholic sip or swig (C5): the held kind (a Hand drink kind; not read here), its shots already weighed and
 -- before the quick factor, the server time, and the drink it belongs to (sips of one glass share it; nil: a whole drink)
 export type Drink = { kind: string, shots: number, at: number, drink: string? }
 
 -- one drinker's machine: the shots so far, the last counted event's time (the quick window's start), the drink it
--- belonged to and that drink's factor, and the decay clock (the last counted event or drop; nil while sober)
-export type State = { shots: number, lastAt: number?, drink: string?, factor: number, clock: number? }
+-- belonged to and that drink's factor, the decay clock (the last counted event or drop; nil while sober) and the level
+-- last reported by feed or tick
+export type State = { shots: number, lastAt: number?, drink: string?, factor: number, clock: number?, level: number }
 
 local function finite(x: number): boolean
 	return x == x and math.abs(x) ~= math.huge
 end
 
 function Tipsy.new(): State
-	return { shots = 0, lastAt = nil, drink = nil, factor = 1, clock = nil }
+	return { shots = 0, lastAt = nil, drink = nil, factor = 1, clock = nil, level = 0 }
 end
 
 function Tipsy.maxLevel(rules: Rules): number
@@ -166,6 +187,20 @@ function Tipsy.nextDrop(state: State, rules: Rules, now: number): number?
 	return clock + rules.DecayPeriod
 end
 
+function Tipsy.feed(state: State, rules: Rules, event: Drink): (number, boolean, number)
+	local level, counted = Tipsy.drink(state, rules, event)
+	local changed = level ~= state.level
+	state.level = level
+	return level, changed, counted
+end
+
+function Tipsy.tick(state: State, rules: Rules, now: number): (number, boolean)
+	local level = Tipsy.settle(state, rules, now)
+	local changed = level ~= state.level
+	state.level = level
+	return level, changed
+end
+
 function Tipsy.name(rules: Rules, level: number): string?
 	return rules.Names[level]
 end
@@ -183,6 +218,31 @@ function Tipsy.effects(rules: Rules, level: number, reduceMotion: boolean): Effe
 		Walk = shows(gates.Walk, motion.Walk),
 		Swirl = shows(gates.Swirl, motion.Swirl),
 	}
+end
+
+function Tipsy.heightScale(rules: Rules, hipHeight: number): number
+	if not finite(hipHeight) or hipHeight <= 0 then
+		return 1
+	end
+	return hipHeight / rules.Walk.Hip
+end
+
+function Tipsy.walkSpeed(rules: Rules, scale: number?): number
+	local s = if scale ~= nil and finite(scale) and scale > 0 then scale else 1
+	return rules.Walk.Stride / rules.Walk.Cycle * s
+end
+
+function Tipsy.walkRate(rules: Rules, speed: number, scale: number?): number
+	if not finite(speed) or speed <= 0 then
+		return 0
+	end
+	return speed / Tipsy.walkSpeed(rules, scale)
+end
+
+function Tipsy.hiccupGap(rules: Rules, u: number): number
+	local h = rules.Hiccup
+	local t = if finite(u) then math.clamp(u, 0, 1) else 0
+	return h.MinGap + (h.MaxGap - h.MinGap) * t
 end
 
 return Tipsy
