@@ -21,11 +21,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the names module's own name: the one name this script needs before it has the names
 local SOUND_NAMES = "SoundNames"
+type SoundNamesT = typeof(require(script.Parent.SoundNames))
+type TransportT = typeof(require(script.Parent.Transport))
 local folder = script.Parent :: Instance
-local N = require(folder:WaitForChild(SOUND_NAMES)) :: typeof(require(script.Parent.SoundNames))
+local N = require(folder:WaitForChild(SOUND_NAMES)) :: SoundNamesT
 
 local config = ReplicatedStorage:WaitForChild(N.Inst.SoundSync)
-local Transport = require(folder:WaitForChild(N.Module.Transport)) :: typeof(require(script.Parent.Transport))
+local Transport = require(folder:WaitForChild(N.Module.Transport)) :: TransportT
 
 -- Roblox's property names this script follows on a player (properties, not names the sound system owns)
 local ASSET, IS_READY, IS_PLAYING = "Asset", "IsReady", "IsPlaying"

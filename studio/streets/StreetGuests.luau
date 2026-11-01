@@ -13,21 +13,20 @@
 --   StreetGuests.count   -- guests handed over and not yet removed
 --   StreetGuests.ready   -- true while the Streets script runs (it sets it at start and clears it when destroyed)
 -- Mirror of studio/streets/StreetGuests.luau in the project folder.
+local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local N = require(script.Parent.StreetNames)
--- found by name, so untyped here (as LifeDeps reads it)
-local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: any
+-- Kit, found at run time by StreetNames' names and typed from its static path
+type KitApi = typeof(require(ServerStorage.DalbitBuild.Kit))
+local Kit = require(ServerStorage:WaitForChild(N.Module.Build):WaitForChild(N.Module.Kit)) :: KitApi
 
--- an NpcBody record (NpcBody.spawn's), as Life hands it over: the fields the Streets script reads and sets
-export type Guest = {
-	model: Model,
-	root: BasePart,
-	humanoid: Humanoid,
-	align: AlignOrientation,
-	cfg: any,
-	group: string?,
-}
+-- an NpcBody record (NpcBody's Npc), as Life hands it over: typed from what NpcBody.spawn returns, through the
+-- module's static path; the expression is a type only and never runs
+export type Guest = typeof(assert(
+	(require(ServerScriptService.DalbitNpcs.NpcBody).spawn(nil, print, Kit.Npc)),
+	N.Module.NpcBody
+))
 
 local StreetGuests = { pending = {} :: { Guest }, count = 0, ready = false }
 
