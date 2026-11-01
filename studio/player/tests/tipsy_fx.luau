@@ -113,6 +113,19 @@ test("angles: the sway alone repeats each SwayPeriod and rolls to SwayRoll at a 
 	near(r, math.rad(FX.SwayRoll), "roll at the quarter")
 end)
 
+test("swayPhase: -1 to 1 in step with the sway's roll, 1 at a quarter period, repeating each SwayPeriod", function()
+	near(Fx.swayPhase(R, 0), 0, "0 at the start")
+	near(Fx.swayPhase(R, FX.SwayPeriod / 4), 1, "1 at the quarter")
+	near(Fx.swayPhase(R, 3 * FX.SwayPeriod / 4), -1, "-1 at three quarters")
+	for i = 0, 11 do
+		local t = i * FX.SwayPeriod / 12
+		local phase = Fx.swayPhase(R, t)
+		near(phase, Fx.swayPhase(R, t + FX.SwayPeriod), "repeats at " .. t)
+		local _, _, roll = Fx.angles(R, 1, 0, t)
+		near(roll, math.rad(FX.SwayRoll) * phase, "the roll follows it at " .. t)
+	end
+end)
+
 test("angles: the swirl circles the gaze SwirlCircle off centre", function()
 	for i = 0, 7 do
 		local t = i * FX.SwirlPeriod / 8
@@ -134,33 +147,39 @@ test("approach: eases toward the target, never past it; no ease is instant", fun
 	eq(Fx.approach(0.3, 1, 1 / 60, 0), 1, "no ease")
 end)
 
-test("edge: nil below EdgeFrom; each level's EdgePeak as a transparency and its EdgeDepth, the top's past it", function()
-	for level = 0, FX.EdgeFrom - 1 do
-		eq(Fx.edge(R, level), nil, "edge at " .. level)
-		eq(Fx.edgeDepth(R, level), nil, "depth at " .. level)
+test(
+	"edge: nil below EdgeFrom; each level's EdgePeak as a transparency and its EdgeDepth, the top's past it",
+	function()
+		for level = 0, FX.EdgeFrom - 1 do
+			eq(Fx.edge(R, level), nil, "edge at " .. level)
+			eq(Fx.edgeDepth(R, level), nil, "depth at " .. level)
+		end
+		local lastT, lastD = math.huge, 0
+		for level = FX.EdgeFrom, TOP do
+			local t = Fx.edge(R, level) :: number
+			local d = Fx.edgeDepth(R, level) :: number
+			near(t, 1 - FX.EdgePeak[level], "transparency at " .. level)
+			eq(d, FX.EdgeDepth[level], "depth at " .. level)
+			assert(t >= 0 and t <= 1, "in range at " .. level)
+			assert(t < lastT and d > lastD, "darker and deeper than the level before at " .. level)
+			lastT, lastD = t, d
+		end
+		near(Fx.edge(R, TOP + 2) :: number, 1 - FX.EdgePeak[TOP], "past the top")
+		eq(Fx.edgeDepth(R, TOP + 2), FX.EdgeDepth[TOP], "depth past the top")
 	end
-	local lastT, lastD = math.huge, 0
-	for level = FX.EdgeFrom, TOP do
-		local t = Fx.edge(R, level) :: number
-		local d = Fx.edgeDepth(R, level) :: number
-		near(t, 1 - FX.EdgePeak[level], "transparency at " .. level)
-		eq(d, FX.EdgeDepth[level], "depth at " .. level)
-		assert(t >= 0 and t <= 1, "in range at " .. level)
-		assert(t < lastT and d > lastD, "darker and deeper than the level before at " .. level)
-		lastT, lastD = t, d
-	end
-	near(Fx.edge(R, TOP + 2) :: number, 1 - FX.EdgePeak[TOP], "past the top")
-	eq(Fx.edgeDepth(R, TOP + 2), FX.EdgeDepth[TOP], "depth past the top")
-end)
+)
 
-test("edge: shown at levels 1 to the top as the spec draws, and REDUCE MOTION's switch (Tipsy.effects at the top)", function()
-	eq(FX.EdgeFrom, 1, "the edge from level 1")
-	for level = 1, TOP do
-		assert(Fx.edge(R, level) ~= nil and Fx.edgeDepth(R, level) ~= nil, "a look at " .. level)
+test(
+	"edge: shown at levels 1 to the top as the spec draws, and REDUCE MOTION's switch (Tipsy.effects at the top)",
+	function()
+		eq(FX.EdgeFrom, 1, "the edge from level 1")
+		for level = 1, TOP do
+			assert(Fx.edge(R, level) ~= nil and Fx.edgeDepth(R, level) ~= nil, "a look at " .. level)
+		end
+		eq(Tipsy.effects(R, TOP, false).Blur, true, "allowed without reduce motion")
+		eq(Tipsy.effects(R, TOP, true).Blur, false, "off under reduce motion")
 	end
-	eq(Tipsy.effects(R, TOP, false).Blur, true, "allowed without reduce motion")
-	eq(Tipsy.effects(R, TOP, true).Blur, false, "off under reduce motion")
-end)
+)
 
 test("cheeks: nil while sober, Transparency at the gate, Step deeper each level, within 0..1", function()
 	for level = 0, E.Cheeks - 1 do

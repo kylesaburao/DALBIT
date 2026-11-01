@@ -4,8 +4,10 @@
 -- model (the pure machine, ReplicatedStorage.DalbitPlayer.Tipsy) and listens to the food runtime's BindableEvents in
 -- ServerStorage.<Kit.Food.Tipsy.Folder>, bound as they appear (that folder's and its children's arrival, no polling):
 --   - DrinkEvent (model, Tipsy.Drink) on every alcoholic sip or swig: Tipsy.feed, the level written when it changes,
---     and one task.delay per model to Tipsy.nextDrop, where Tipsy.tick lowers it and writes again. An event the
---     machine ignores (counted 0) or that isn't a model and a drink warns;
+--     and one task.delay per model to Tipsy.nextDrop, where Tipsy.tick lowers it and writes again. Each time the drop
+--     is timed or cleared, its time goes to the model's Kit.Food.Tipsy.DropAtAttribute (removed with no drop to
+--     come), which the drinker's indicator ring drains toward. An event the machine ignores (counted 0) or that isn't
+--     a model and a drink warns;
 --   - ChaserEvent (model): the ChaserRelief animation on the model (Kit.Food.Tipsy.Chaser); the level and the decay
 --     clock are untouched.
 -- Every write (0 included) also calls TipsyLook.apply, so the cheeks replicate to every client. While the level shows
@@ -45,6 +47,7 @@ local TipsyLook = require(playerFolder:WaitForChild(NAMES.Look)) :: TipsyLookT
 
 local RULES = Kit.Food.Tipsy
 local LEVEL: string = RULES.LevelAttribute
+local DROP_AT: string = RULES.DropAtAttribute
 local HICCUP = RULES.Hiccup
 
 type Entry = {
@@ -174,6 +177,13 @@ local function write(entry: Entry, level: number)
 	hiccups(entry)
 end
 
+-- the next drop's time on the model (nil removes it), written only when it moves
+local function writeDropAt(entry: Entry, at: number?)
+	if entry.model:GetAttribute(DROP_AT) ~= at then
+		entry.model:SetAttribute(DROP_AT, at)
+	end
+end
+
 local function scheduleDrop(entry: Entry)
 	local thread = entry.drop
 	if thread ~= nil then
@@ -186,6 +196,7 @@ local function scheduleDrop(entry: Entry)
 		write(entry, level)
 	end
 	local at = Tipsy.nextDrop(entry.state, RULES, now())
+	writeDropAt(entry, at)
 	if at == nil then
 		return
 	end
@@ -213,7 +224,8 @@ local function forget(model: Model)
 	if thread ~= nil then
 		task.cancel(thread)
 	end
-	-- a model that comes back (an NPC re-parented) starts sober, not at a level nothing tracks
+	-- a model that comes back (an NPC re-parented) starts sober, not at a level or a drop nothing tracks
+	writeDropAt(entry, nil)
 	if entry.state.level ~= 0 then
 		entry.state.level = 0
 		model:SetAttribute(LEVEL, 0)
