@@ -43,7 +43,7 @@ local V = {
 	OrderEmptyText = "ORDER",
 	OrderOneFormat = "ORDER %d ITEM",
 	OrderItemsFormat = "ORDER %d ITEMS",
-	HeldWordPlayerFull = "WAIT FOR DELIVERY",
+	HeldWordPlayerFull = "YOUR SHARE IS FULL",
 	HeldWordTableFull = "TABLE FULL",
 	PanelWidth = 440,
 	PanelPadding = 20,
@@ -102,7 +102,7 @@ test("ORDER's words: empty, one item, more, and held", function()
 	eq(OrderBarRules.orderWord(V, 0, nil), "ORDER", "an empty basket")
 	eq(OrderBarRules.orderWord(V, 1, nil), "ORDER 1 ITEM", "one item")
 	eq(OrderBarRules.orderWord(V, 3, nil), "ORDER 3 ITEMS", "three items")
-	eq(OrderBarRules.orderWord(V, 3, "PlayerFull"), "WAIT FOR DELIVERY", "held by the player's cap")
+	eq(OrderBarRules.orderWord(V, 3, "PlayerFull"), "YOUR SHARE IS FULL", "held by the player's cap")
 	eq(OrderBarRules.orderWord(V, 0, "TableFull"), "TABLE FULL", "held by the table's cap")
 end)
 
