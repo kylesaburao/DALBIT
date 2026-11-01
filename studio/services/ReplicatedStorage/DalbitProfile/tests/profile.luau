@@ -92,7 +92,11 @@ local K = {
 	Version = 1,
 	DaySeconds = 86400,
 	GrantMemory = 1000,
-	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100,
+		Chef = 10 },
+	Spend = { Spill = 5 },
+	Chef = { MinPieces = 3 },
+	Spill = { Free = 2 },
 	Meal = { MinBites = 3, AwaySeconds = 120 },
 	Shift = { MinMinutes = 15, MinJobs = 3 },
 	VisitAreas = { "HwaMain", "HwaLower", "Umbra", "Eclipse", "Terrace", "SkyGarden", "Street" },
@@ -420,6 +424,51 @@ test("meal: bites and the seating", function()
 	truthy(meal(s4, "a:1:330", "a", 4, T0 + 330, T0 + 900), "the same seating's first meal")
 	eq(view(s4).stats.meals, 1, "one meal")
 	refused("event", "no seat", ProfileRules.meal(s4, { id = "x" }, T0, R))
+end)
+
+local function chef(session, mealId, checked, grilled, burnt)
+	return ProfileRules.chef(session, { id = mealId, checked = checked, grilled = grilled, burnt = burnt }, T0, R)
+end
+local function spill(session, mealId, n)
+	return ProfileRules.spill(session, { id = mealId, count = n }, T0, R)
+end
+
+test("chef: checked, 3 grilled at least, none burnt, once per meal", function()
+	local s = loaded(stored({ balance = 50 }))
+	refused("checked", "no CHECK", chef(s, "a:1:0", false, 5, 0))
+	refused("pieces", "2 grilled", chef(s, "a:1:0", true, 2, 0))
+	refused("burnt", "one burnt", chef(s, "a:1:0", true, 6, 1))
+	local ok, e = chef(s, "a:1:0", true, 3, 0)
+	truthy(ok and e.points == 10 and e.kind == ProfileRules.KIND.Chef, "3 grilled, none burnt: CHEF 10")
+	refused("granted", "the same meal again", chef(s, "a:1:0", true, 4, 0))
+	truthy(chef(s, "a:1:900", true, 3, 0), "the next meal earns again")
+	eq(view(s).balance, 70, "50 and two CHEFs")
+	refused("event", "no meal id", ProfileRules.chef(s, { checked = true, grilled = 3, burnt = 0 }, T0, R))
+	refused("event", "no counts", ProfileRules.chef(s, { id = "b:1:0", checked = true }, T0, R))
+end)
+
+test("spill: the 3rd in a meal takes 5, once, never below 0", function()
+	local s = loaded(stored({ balance = 50 }))
+	refused("free", "the first spill", spill(s, "a:1:0", 1))
+	refused("free", "the second", spill(s, "a:1:0", 2))
+	local ok, e = spill(s, "a:1:0", 3)
+	truthy(ok and e.price == 5 and e.kind == ProfileRules.KIND.Spill, "the third: 5 taken")
+	refused("granted", "the fourth", spill(s, "a:1:0", 4))
+	refused("granted", "the third reported again", spill(s, "a:1:0", 3))
+	eq(view(s).balance, 45, "50 less 5")
+	truthy(spill(s, "a:1:900", 3), "the next meal's third")
+	eq(view(s).balance, 40, "less 5 again")
+	local poor = loaded(stored({ balance = 2 }))
+	local _, e2 = spill(poor, "a:1:0", 3)
+	eq(e2.price, 2, "only the 2 there are")
+	eq(view(poor).balance, 0, "down to 0, not below")
+	local _, gain = chef(poor, "b:1:0", true, 3, 0)
+	truthy(gain, "a CHEF after")
+	eq(view(poor).balance, 10, "the CHEF whole: the spill took only what there was")
+	local broke = loaded(stored({ balance = 0 }))
+	refused("balance", "nothing to take", spill(broke, "a:1:0", 3))
+	eq(view(broke).balance, 0, "still 0")
+	refused("event", "no count", ProfileRules.spill(s, { id = "c:1:0" }, T0, R))
 end)
 
 test("toast: the first of each sitting earns, every one counts", function()
@@ -755,6 +804,13 @@ test("Kit.Profile: the design's values", function()
 	local E = P.Earn
 	eq(table.concat({ E.Welcome, E.Meal, E.Toast, E.Job, E.Shift, E.Visit, E.Daily, E.Celeb, E.Umbra }, ","),
 		"100,20,5,5,50,25,10,15,100", "the earnings (decision 17)")
+	eq(E.Chef, 10, "CHEF (item 43)")
+	eq(P.Spend.Spill, 5, "SPILL (item 43)")
+	eq(P.Chef.MinPieces, 3, "CHEF pieces")
+	eq(P.Spill.Free, 2, "SPILL: the 3rd costs")
+	eq(P.ToastWords[ProfileRules.KIND.Chef], "CHEF", "CHEF's toast word")
+	eq(P.ToastWords[ProfileRules.KIND.Spill], "SPILL", "SPILL's toast word")
+	eq(string.format(P.DebitToast, P.Spend.Spill, P.ToastWords.Spill), "-5 MOON SPILL", "SPILL's toast (C7)")
 	eq(P.Meal.MinBites, 3, "MEAL bites")
 	eq(P.Meal.AwaySeconds, 120, "MEAL away")
 	eq(P.Shift.MinMinutes, 15, "SHIFT minutes")

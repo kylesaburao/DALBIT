@@ -273,6 +273,7 @@
   "studio/services/ServerScriptService/DalbitFood/FoodState.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ServerScriptService/DalbitFood/FoodTablets.luau": {"strict": true, "literals": 0, "analyze": 12, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ServerScriptService/DalbitFood/FoodWorld.luau": {"strict": true, "literals": 0, "analyze": 10, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/services/ServerScriptService/DalbitFood/MealMoon.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ServerScriptService/DalbitFood/Menu.server.luau": {"strict": false, "literals": 1, "analyze": 1, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/services/ServerScriptService/DalbitFood/MenuRules.luau": {"strict": false, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 2},
   "studio/services/ServerScriptService/DalbitFood/MenuServer.luau": {"strict": false, "literals": 4, "analyze": 29, "selene_errors": 0, "selene_warnings": 19, "stylua_hunks": 3},
