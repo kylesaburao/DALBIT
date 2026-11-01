@@ -74,7 +74,10 @@ local function near(a: number, b: number, what: string)
 end
 
 local P = Kit.Display
-local EDGE: string = Kit.Display.EdgeButtons
+local LISTED: string = Kit.Display.EdgeButtons
+local AWAY: string = Kit.Food.Place.EdgeName
+-- the six discs always on offer: the list less the away copy, which shows only while a player is away (its own test below)
+local EDGE: string = string.sub(LISTED, 1, #LISTED - #AWAY - 1)
 local PRESENCE: string = Kit.Display.EdgePresence
 local STAFF: string = Kit.Atmosphere.Panel.EdgeName
 local DANCE: string = Kit.ClubLife.Client.EdgeName
@@ -174,8 +177,9 @@ local function check(order: string, staff: boolean, w: number, viewH: number, s:
 	return discs
 end
 
-test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, each named by its own Kit block", function()
-	truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. EDGE)
+test("the list: bottom-up SETTINGS, STAFF, DANCE, EMOTE, MOON, PHOTO, then the away copy, each named by its own Kit block", function()
+	truthy(EDGE == "Settings,Staff,Dance,Emote,Moon,Photo", "EdgeButtons is " .. LISTED)
+	truthy(LISTED == EDGE .. "," .. AWAY, "the away copy last: " .. LISTED)
 	local order = string.split(EDGE, ",")
 	truthy(order[1] == Kit.Settings.Client.EdgeSelf, "the gear first")
 	truthy(order[2] == STAFF, "STAFF right on top of the gear")
@@ -198,7 +202,8 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 	for _ in map do
 		count += 1
 	end
-	truthy(count == 1, "only STAFF comes and goes")
+	truthy(count == 2, "only STAFF and the away copy come and go")
+	truthy(map[AWAY] == Kit.Food.Place.EdgeShownAttribute, "the away copy by its attribute")
 	-- a stand-in Player: its attributes, and a change signal per attribute that records its connections
 	local attributes, signals = {}, {}
 	local player = {
@@ -217,7 +222,8 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 		end,
 	}
 	local shown = EdgeSlot.shown(player, PRESENCE)
-	truthy(shown[STAFF] == false and shown[DANCE] == nil, "unset attribute: STAFF not shown, DANCE not in the map")
+	truthy(shown[STAFF] == false and shown[AWAY] == false and shown[DANCE] == nil,
+		"unset attribute: STAFF and the away copy not shown, DANCE not in the map")
 	attributes[map[STAFF]] = true
 	shown = EdgeSlot.shown(player, PRESENCE)
 	truthy(shown[STAFF] == true, "staff: STAFF shown")
@@ -226,13 +232,13 @@ test("presence: STAFF comes and goes by its attribute, every other disc stays, D
 	local connections = EdgeSlot.watch(player, PRESENCE, function()
 		calls += 1
 	end)
-	truthy(#connections == 1, "one connection per presence attribute")
+	truthy(#connections == 2, "one connection per presence attribute")
 	for attribute in signals do
 		for _, fn in signals[attribute].callbacks do
 			fn()
 		end
 	end
-	truthy(calls == 1, "the callback on the attribute's change")
+	truthy(calls == 2, "the callback on each attribute's change")
 	truthy(signals[map[STAFF]] ~= nil, "the attribute watched")
 end)
 
