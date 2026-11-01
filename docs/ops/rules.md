@@ -42,6 +42,41 @@ phase. The process rules at the top of [`BUILDER.md`](../BUILDER.md) and
   §9), and the context's `Context.Finish` (README §20). Ask the user before
   changing any of them.
 
+## Code quality (the user, 2026-10-31)
+
+The user's words: "I'm starting to suspect there's code debt, poor decisions and \"random shit\" thrown all
+across the place. No magic string accesses, use types, compose behaviours and modules where appropriate.
+New code should follow better practices, older code should be migrated over time."
+
+Every new or changed Luau file follows these rules. Older code is migrated when a task touches it (the
+touched function at least, the whole file when the task owns it). Any task may also take a migration as
+its own scope.
+- **No magic strings.** Attribute names, child and instance names, tags, remote names, event names, kinds
+  and states come from one named constant table: the owning module's exported names, or Kit where Kit
+  owns the value. Write `GetAttribute(ATTR.HeldItem)`, never `GetAttribute("HeldItem")`; the same goes for
+  `WaitForChild`, `FindFirstChild`, `CollectionService` tags, `SetAttribute` and string comparisons on
+  states. The exception is a string that appears exactly once and is that name's single definition.
+- **Types.** New modules start with `--!strict` and type their public API (exported types for records
+  like a party, a piece or a held item). Changed modules move to `--!strict` when the task owns the file.
+  `luau-analyze` on every new or changed file is clean, with no new warnings.
+- **Compose behaviours and modules.**
+  - one module, one responsibility;
+  - pure logic (no Roblox API, values passed in) apart from thin runtime glue, so tests drive it offline;
+  - behaviour built from small modules that a caller wires together, not from flags inside one large
+    function;
+  - no file grows past what one owner can hold. A file over about 1,000 lines, or close to Luau's 200
+    local registers, is split before more is added (as 6b3-L does for Life.server);
+  - no `_G` or `shared`, and no hidden module-level mutable state. Shared state lives in one explicit
+    module that names its owner.
+- **No duplicated helpers.** Before writing a helper, search for an existing one (HudText, EdgeSlot,
+  NpcWalk, Kit's builders) and reuse or extend it.
+- **Enforcement:** the code-quality gate (`studio/gates/tests/code_quality_test.py`) runs with every
+  suite. It fails a new file without `--!strict`. It fails any file whose count of literal-string accesses
+  rises above its recorded baseline. It fails any new `luau-analyze` error. Baselines only go down; a task
+  that migrates a file lowers its baseline in the same commit.
+- **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
+  findings feed migration tasks.
+
 ## Materials and geometry
 
 - **Built-in Roblox materials only, Parts and unions only** (no custom meshes,

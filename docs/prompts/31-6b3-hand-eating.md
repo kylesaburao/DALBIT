@@ -82,9 +82,12 @@ and NPCs, with no ordering prompts left. It's accepted when:
    water on a flare-up, tipsy to level 3, CHECK with CHEF or no CHEF. It covers one Open table (the hall
    standing table) with a scripted second diner, and an NPC party's routine at the next table. No capture set (the user, 2026-10-31: captures waste tokens; one only where the user must judge a look).
 3. The console has no errors from DalbitFood, DalbitNpcs, the hand client or Tipsy.
-4. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
+4. Code quality (`docs/ops/rules.md` "Code quality"): every new 6b3 module is `--!strict` with typed APIs and no
+   magic strings, and the code-quality gate passes with no baseline raised. 6b3-L's split modules are
+   `--!strict` from the start.
+5. Offline: every suite passes (`studio/services/.../tests`, `studio/npc/tests`, `studio/player/tests`),
    plus build_mock, joints and screen_text.
-5. The MOONLIGHT turn for 6b3-F is saved, and the console is clean in live.
+6. The MOONLIGHT turn for 6b3-F is saved, and the console is clean in live.
 
 Non-goals:
 - player staff shifts (6c2);
