@@ -8,7 +8,8 @@
 -- a player's basket by the menu's names (lower case mid-line), else the kitchen's classes by CLASS_WORDS.
 --
 --   StaffLines.ACTION.<a>       -- the actions that have lines: Order, Bill, Visit, Plate, Carry, CarryHot, CarryPlain,
---                               -- WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable, Goodbye;
+--                               -- WipeSpill, SwapGrate, ReplaceWater, EmptyScrap, ClearPot, ClearOpenTable,
+--                               -- CollectEmpties, Goodbye;
 --                               -- a posted worker's greeting to a guest at its post (CoatCheck, Security, VipHost,
 --                               -- HallDj, BarGreet: Kit.Npc.Speech.Greeters names the roles); ECLIPSE's DJs (DjHype,
 --                               -- DjSetEnd, said by DalbitClub)
@@ -64,6 +65,7 @@ local ACTION = keyed({
 	"EmptyScrap",
 	"ClearPot",
 	"ClearOpenTable",
+	"CollectEmpties",
 	"Goodbye",
 	"CoatCheck",
 	"Security",
@@ -134,6 +136,10 @@ StaffLines.LINES = table.freeze({
 	[ACTION.ClearOpenTable] = table.freeze({
 		"I'll clear the table",
 		"Let me tidy up here",
+	}),
+	[ACTION.CollectEmpties] = table.freeze({
+		"I'll take these empties",
+		"Let me clear those glasses",
 	}),
 	[ACTION.Goodbye] = table.freeze({
 		"Thank you, come again",

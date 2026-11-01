@@ -9444,6 +9444,14 @@ Kit.Npc.StaffAct.ReplaceWater = "TraySetDown"
 Kit.Npc.StaffAct.EmptyScrap = "PlateClear"
 Kit.Npc.StaffAct.ClearPot = "PlateClear"
 Kit.Npc.StaffAct.ClearOpenTable = "PlateClear"
+-- the servers' tidy (brief 37 answers 29 and 81; LifeTidy): an idle server posts a CollectEmpties job at the nearest
+-- table or place with empty glasses or cups on it (Kit.Food.Tools.EmptyTag) and collects them all there. Seconds acting
+-- (the same clearing gesture as a scrap dish's), and its tier: below a party's own jobs, so servers tidy only when no
+-- other job waits for them (Party stays 0, Service.post's default)
+Kit.Npc.ActTime.CollectEmpties = 3
+Kit.Npc.JobRoles.CollectEmpties = { Server = true }
+Kit.Npc.StaffAct.CollectEmpties = "PlateClear"
+Kit.Npc.Priority.Tidy = -1
 -- what a server holds on a table job (Staff.held; LifeJobs builds it in the grip hand, Kit.Food.Eat.GripPart): Fresh,
 -- from its pickup to the table (the clean grate, the full steel bottle); Used, back to its post (the sooty grate, the
 -- empty bottle, the scrap dish, the scorched pot). Each piece is a block: size and at (its centre in the hand's frame:
