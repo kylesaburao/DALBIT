@@ -172,8 +172,9 @@ Optional setup prompt with this session's places and ports: `docs/prompts/direct
   skip to go to the next song in the list, but it appears to jump around in some other order". Example (the user): in ECLIPSE, SKIP went from track 5 to 9 to 3. The staff panel's
   MUSIC list box shows the tracks in list order, but SKIP plays the next track of the room's shuffled order
   (`studio/sound/Shuffle.luau`), so it lands somewhere else in the list. Fix: SKIP goes to the track after the current
-  one in the list as the panel shows it (wrapping at the end). Decide with the user whether automatic play between
-  tracks also follows list order or keeps shuffling. Offline test: SKIP from track n plays track n + 1.
+  one in the list as the panel shows it (wrapping at the end). Automatic play between tracks keeps shuffling (the user,
+  2026-11-01: "Keep shuffling"); only SKIP follows the list, and after a SKIP the shuffle carries on from the track
+  SKIP chose. Offline test: SKIP from track n plays track n + 1.
 
 ## Previous live state (2026-11-01, end of the unattended session)
 
