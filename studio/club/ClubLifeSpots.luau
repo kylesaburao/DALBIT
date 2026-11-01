@@ -20,12 +20,11 @@
 -- The ECLIPSE zone's seats are Workspace.Dalbit.Building.Lower.Eclipse's (the VIP ledge included), found again whenever
 -- the Building is a new one (a rebuild or a swap), as the Life script finds its tables again.
 -- Mirror of studio/club/ClubLifeSpots.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Geo = require(DalbitClub.ClubLifeGeo)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Geo = require("./ClubLifeGeo")
 
 local Kit, NpcBody, NpcWalk, Claims, Clubbers, ClubLooks =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.Clubbers, D.ClubLooks

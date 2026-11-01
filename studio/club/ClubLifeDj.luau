@@ -30,15 +30,14 @@
 -- Mirror of studio/club/ClubLifeDj.luau in the project folder.
 local TweenService = game:GetService("TweenService")
 
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Spots = require(DalbitClub.ClubLifeSpots)
-local Dancer = require(DalbitClub.ClubLifeDancer)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Geo = require("./ClubLifeGeo")
+local Music = require("./ClubLifeMusic")
+local Spots = require("./ClubLifeSpots")
+local Dancer = require("./ClubLifeDancer")
 
 local Kit, NpcBody, B2B = D.Kit, D.NpcBody, D.B2B
 local C = Kit.ClubLife

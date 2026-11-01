@@ -34,7 +34,7 @@
 --                                                      -- said once, for one that would repeat every tick
 --   ClubLifeRules.Action.<a>  -- tripAction's answers: Lounge, LeaveLounge, Booth, Hold, GiveBack, Exit, TryLounge, Leg
 -- Mirror of studio/club/ClubLifeRules.luau in the project folder.
-local Names = require(if script then (script.Parent :: any).ClubLifeNames else "./ClubLifeNames") :: any
+local Names = require("./ClubLifeNames")
 
 local ClubLifeRules = {}
 
