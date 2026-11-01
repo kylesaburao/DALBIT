@@ -667,3 +667,17 @@ both rec; 6b2 goes to design1 in brief 23)
       (a named Kit value).
     - Lines live in a data table (Kit or the staff module's line table, one entry per action kind with an
       item placeholder), never as literals in code.
+
+46. **Bug: the order limits count only orders in progress (the user, 2026-10-31, in the published game, with a
+    capture of the MENU showing YOU 0 / 24 and TABLE 0 / 24 after delivery; logged at shutdown, not yet
+    assigned).** The user: "I thought the limit was for items on the table, but it looks like limits just for
+    in progress orders. That means, it's possible to just keep ordering more and more items."
+    Item 30 counts an item only while it's sent, cooking or on its way, and frees it on delivery (its "open
+    items" wording, which the user picked). As built, food piles up on the table without limit.
+    The user's intended rule: the limits count what the table holds. An item counts from when it's ordered
+    until it's eaten, finished or cleared, so delivered food still on the table counts. YOU counts the
+    player's own items; TABLE counts everything at the table. Delivery doesn't free a slot. Finishing,
+    clearing or a server taking empties away does.
+    Confirm at assignment that "finished" means emptied (an empty plate or glass) and frees the slot even
+    before a server clears it. Owner when assigned: builder2 (FoodRules, MenuRules, the MENU counters).
+    It fits 6b3, which reworks eating and empties.
