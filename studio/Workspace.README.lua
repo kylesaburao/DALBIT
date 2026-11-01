@@ -2536,6 +2536,29 @@ does not build them, so the Building snapshot is unchanged.
         ClubberHard times as much, always joins a moment and carries sticks
         StickClubber times as often. ClubDance never times a cue map: it
         hears the Drop signal. DECISIONS 16-1 to 16-17.
+  Glowstick throw   (b4 features item 6, club only) ClubThrow
+        (ServerScriptService.DalbitClub; values ClubThrowConfig, pure
+        rules ClubThrowRules, names ReplicatedStorage.DalbitClub's
+        ClubThrowNames; offline tests studio/club/tests/clubthrow.luau)
+        owns the thrown sticks. A player with GLOWSTICKS on in the club
+        (the club box less its vestibule) presses THROW in the DANCE
+        panel; the client sends the camera's look through the Sticks
+        remote (Kit.Emotes.RemoteSticks, the player system's, which checks
+        the verb, the aim and the player) to ClubThrow.throw, which refuses
+        outside the club or within Gap of that player's last throw.
+        The OverarmThrow animation plays on the thrower's Animator and the
+        stick leaves the right hand at its Release marker (ReleaseTime
+        without one); while AnimId is 0 (not uploaded) it leaves at once.
+        The stick is a ClubStick (the held sticks' Neon stick and light),
+        loose and collidable, server-owned, launched along the aim with an
+        upward Arc; it lands, lies loose (kickable, no pickup), glows Glow,
+        then fades over FadeTime and is gone. At most MaxOnFloor
+        glow at once, the oldest fading first. They lie in
+        Workspace.ClubFloorSticks (ClubThrowNames.Inst.Floor), whose
+        ThrowGap attribute the DANCE panel's cooldown reads, and StickColor
+        gives them the wash like every stick. On a peak drop NpcThrows of the
+        pit's dancers holding sticks throw one each toward the pit's centre,
+        within NpcSpread either way (ClubLifeDancer.throwOnDrop).
   Player dancing   DanceHud (brief 18 item 34: every dance lives there)
         plays the picked dance on the player's own character (it
         replicates); walking and jumping keep it playing. Every chip
@@ -2553,7 +2576,9 @@ does not build them, so the Building snapshot is unchanged.
         Heel turn and Steel stomp on CLUB, Shuffle kick and Hardstyle kick
         on HARD (section 30's "Shop dances and emotes"); under them,
         whatever the tab, RANDOM (random dances, changing as
-        often as the NPCs do), the GLOWSTICKS toggle and the speed slider
+        often as the NPCs do), the GLOWSTICKS toggle, in ECLIPSE with
+        GLOWSTICKS on a THROW pill under them (the glowstick throw, dimmed
+        for the throw gap after a press) and the speed slider
         (smooth; in ECLIPSE notched at the move's on-beat steps) stay put while the open tab's dances scroll below on a short
         screen. In ECLIPSE (the LocalPlayer attribute InEclipse,
         Kit.ClubLife.Client.InClubAttribute, which DanceHud keeps from the
