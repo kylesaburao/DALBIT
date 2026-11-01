@@ -5,7 +5,7 @@
 -- comes from Plan, Kit and Club as the place builds them; nothing is copied. No Roblox runtime: the sources are passed
 -- in and loaded under shims (as studio/gates/tests/joints_club_test.luau). Run from the repo root (build_anims.py
 -- does):
---   luau studio/anim/gear_points.luau -a "$(cat studio/build/Plan.luau)" "$(cat studio/build/Kit.luau)" \
+--   luau studio/anim/gear_points.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)" \
 --     "$(cat studio/build/Build/Props.luau)" "$(cat studio/build/Build/Club.luau)"
 -- The spots are Kit.ClubLife.B2B's, the ones ClubLife stands the DJs on: the Deck at the console's DJ edge
 -- (Plan.DJ_CLUB[3] + Kit.ClubLife.Gear.WorkGap), and Wait1 (south) and Wait2 (north) BodySpan either side of it.
