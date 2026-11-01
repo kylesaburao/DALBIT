@@ -156,6 +156,9 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - MenuPanel.client.luau and MenuLayout (the director, 2026-10-31): b2's for 6b3. Every ordering point opens
   this one MENU panel, so the cards are one change there, with one shared card component that the MOON
   shop also uses.
+- Contract sign-off (b1, 2026-10-31): b1 has signed C1 (as reader), C2's keyed parts, C4, C5 and C6. Note for
+  b2: Grill v2's relative string requires (`require("./GrillPiece")`) are unverified in the place; check them on
+  the first Rojo sync.
 - TableItems.luau (the director, 2026-10-31): owned by b2 with Setting and SettingLayout, since it carries
   C1's spots.
 - Each builder runs its own sub-tasks in parallel through subagents. Play runs: b1 on TestPlace, b2 on
