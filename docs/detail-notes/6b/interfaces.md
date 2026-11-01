@@ -496,7 +496,17 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   folder: `TableItems.spot(key, spotId, attrs)`, `TableItems.unspot(key, spotId?)`), written when a table's setting is
   laid and gone as it clears (SettingSpots, called from Setting) and for Open surfaces and ledges from their anchors
   (C8). The `Spots/<key>` folder carries the table top's extent, `Pivot` (its centre, Y up) and `Size` (its width and
-  depth), and `Class` (`TableItems.spotsExtent(key, pivot, size, class)`).
+  depth), and `Class`, the table's `Tables.classOf` (`TableItems.spotsExtent(key, pivot, size, class)`).
+  - A grill table's extent is written as Setting lays it (`SettingSpots.table`): Pivot at the grill's centre on the
+    top, Size the square its seats reach across.
+  - An Open table is never laid by Setting (it has no plane), so the food server writes its extent alone
+    (`SettingSpots.open`, from FoodTablets as the place is registered or changes):
+    - Pivot at the centre of `Tables.boxOf(key)`, turned as the surface, at the top face of the anchor's parent Part
+      (else the anchor's height);
+    - Size the surface's width and depth (0 by 0 for an anchor with no Part);
+    - Class Open.
+    The folder goes when the place goes or stops being Open. Readers with no Seat to stand at (the NPC routine's
+    job at an Open table) read the folder's Pivot, Size and Class.
 - Written today at a sat grill table: the extent, `Grill` (`Grill`, the cooking plane), `Rest` and `Lettuce` (the tool
   rest and the basket, the centre's), and per place `Plate_<n>`, `Drink_<n>`, `Rest_<n>` and `Dip_<n>` (n the place's
   plate entry id; each names its Seat; the place glass stands on its Drink spot). Still to write, by their owners'
@@ -504,6 +514,9 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   (6b3-F's scrap dish and water bottle, once laid), `Stand` and `Ledge` (B4's and F's anchors).
 - An entry carries its hand kind as `Hand.ENTRY.Item` (a `Hand.ITEM` value) where FoodKind doesn't say it (a laid
   morsel, side or leaf); the client reads it before FoodKind.
+- A wrap's contents (`FoodActRules.wrapContents`) are every wrappable entry (`FoodActRules.WRAPPABLE`: a Piece, a
+  Side, a Morsel) standing on the same Plate spot as the leaf (its `Spots.ATTR.Spot`), not held or hidden, the leaf
+  aside, in id order. No entry records "on the leaf"; the spot is the link.
   The client glows them; the server checks a place against them. Nothing in Build carries a spot except the
   anchors C8 names.
 - Attributes (`Spots.ATTR`): `SpotKind` (one of `Spots.KIND`), `Pivot` (CFrame: the spot's centre, Y up), `Size`
@@ -681,13 +694,17 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
   - Refills, a water bottle and a swapped grate go through the same pair, keyed by the job's ticket.
 
 ### C7 MOON hooks (6c1's profile; the Profile edit needs its owner, see below)
-- CHEF: `MealComplete`'s payload gains `chef = { grilled = n, burnt = n }` (from `Grill.chefTally`, C4, for that
-  player's meal). The profile grants `Kit.Profile.Earn.Chef` (10) once per meal when `checked` and grilled >=
+- CHEF: `MealComplete`'s payload gains `chef = { grilled = n, burnt = n }` for that player's meal: the grill
+  (FoodGrill, through `grill.setChef`) calls `FoodMeals.noteChef(actor, grilled, burnt)` once per piece as its outcome
+  settles (a Done piece taken off counts grilled, a Burn counts burnt; the actor a piece's last placer or flipper, C4).
+  The profile grants `Kit.Profile.Earn.Chef` (10) once per meal when `checked` and grilled >=
   `Kit.Profile.Chef.MinPieces` (3) and burnt == 0.
-- SPILL: Eat fires `ServerStorage.DalbitFood.Spill (player, mealId, count)` on each spill in a meal. The profile
-  debits `Kit.Profile.Spend.Spill` (5) once per meal at count == `Kit.Profile.Spill.Free + 1` (the 3rd), never below
-  0: a ledger entry like a Buy, with the toast `-5 MOON SPILL`. ProfileRules has no debit today; it needs a `spill`
-  rule beside `meal` and `toast`.
+- SPILL: FoodMeals fires `ServerStorage.DalbitFood.Spill (player, mealId, count)` from `noteSpill(player)` on each
+  spill in a meal. Eat's pour calls its `noteSpill(char)` hook on a spill; the food server wires it
+  (`Eat.drinkHooks`, FoodWire) to `FoodMeals.noteSpill` for a player's character, and an NPC's spill is skipped.
+  The profile debits `Kit.Profile.Spend.Spill` (5) once per meal at count == `Kit.Profile.Spill.Free + 1` (the 3rd),
+  never below 0: a ledger entry like a Buy, with the toast `-5 MOON SPILL`. ProfileRules has no debit today; it needs
+  a `spill` rule beside `meal` and `toast`.
 
 ### C8 Table classes, access and devices
 - `Tables.classOf(key) -> Tables.CLASS.Assigned | Tables.CLASS.Open`: grill keys and the bar lounge's horseshoe booths
@@ -696,9 +713,14 @@ Sign-off: b1 for C1 (as a reader), C4, C5, C6 and C2's keyed parts; b2 signs the
 - `Tables.isMember(player, key) -> boolean`: Assigned: `Setting.assigned(player, key)` (a held place, or the party's
   lead) or seated at one of its seats. Open: true. HostDesk's `assign` and `freeTables` stay as agreed; they read
   membership through this.
-- `Tables.inReach(character, key) -> boolean`: Assigned: seated at key. Open: the root within `Kit.Food.Open.Reach`
-  (4) studs of the surface's edge (its bounding box, flattened) and standing still (speed under
+- `Tables.boxOf(key) -> Box?`: the surface's flat footprint `{ cx, cz, ax, az, hx, hz }` (centre, the X axis's flat
+  direction, half extents): a grill's Part; a tablet place's anchor's parent Part, else the anchor as a point.
+- `Tables.near(character, key) -> boolean`: Assigned: seated at key. Open: the root within `Kit.Food.Open.Reach` (4)
+  studs of `boxOf`'s edge, moving or not (who keeps an Open table from clearing).
+- `Tables.inReach(character, key) -> boolean`: `near`, and at an Open table standing still (speed under
   `Kit.Food.Open.StillSpeed`); the hand's HandOn follows it.
+- `Tables.mayOrder(player, key) -> boolean`: Assigned: `isMember`. Open: `near` (an order is a press on the MENU, not
+  the hand's). MenuServer's `mayOrderAt` hook is `Tables.mayOrder` (FoodHooks).
 - The ordering device is the tablet at every table (C1's Stand or the grill's), clicked or tapped. No prompts: the
   TABLET prompt and the seat MENU prompts go (F). Its Model `Tablet_<key>` carries `GrillKey`, `Place`, `Class`,
   `TableNumber` (the table's number, or none), and `Screen` (`Tables.SCREEN`: Menu, OnItsWay, ThankYou), written by

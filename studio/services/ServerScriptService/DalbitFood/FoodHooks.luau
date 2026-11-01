@@ -11,7 +11,7 @@
 --   FoodHooks.new(m, world, st, lay, meals, tablets) -> FoodHooks   m: { Kit, Tables, Setting, FoodRules, MenuServer,
 --       FoodBus }; world: FoodWorld's; st: FoodState's (its meals); lay: FoodLay's; meals: FoodMeals'; tablets:
 --       FoodTablets'
---   install()                   sets MenuServer.hooks: mayOrderAt, mayCheckAt, onOrder, placeOf, whereOf, openOf,
+--   install()                   sets MenuServer.hooks: mayOrderAt (Tables.mayOrder, C8), mayCheckAt, onOrder, placeOf, whereOf, openOf,
 --       onOpen, onCheck, onGift
 --   sendGift(from, key, itemKey, payload) -> (ok, reason?)   FoodBus.sendGift: a ticket for a table with a seated party,
 --       at player priority, each gift its own ticket owner (FoodNames.GIFT)
@@ -50,11 +50,15 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 	local T = Kit.Food.Table
 	local seatOf, menuItems = world.seatOf, world.menuItems
 	local giftCount = 0 -- gifts sent: each its own ticket owner
+	-- every warning of this module goes out here
+	local function say(why: string)
+		warn("FoodHooks: " .. why)
+	end
 
 	local function toKitchen(player: Inst, key: string, items: any, payload: any)
 		local _, seat = seatOf(player)
 		if not FoodBus.order then
-			warn("FoodHooks: no kitchen running for " .. player.Name .. "'s order")
+			say("no kitchen running for " .. player.Name .. "'s order")
 			return
 		end
 		local tickets = (FoodBus.order :: any)({
@@ -66,14 +70,20 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			place = tablets.placeOf(key),
 		})
 		if not tickets then
-			warn("FoodHooks: " .. key .. " is at no table the house serves")
+			say(key .. " is at no table the house serves")
 		end
 	end
 
 	local function install()
 		local hooks = MenuServer.hooks
-		function hooks.mayOrderAt(player: Inst, key: string): boolean
-			return (seatOf(player)) == key
+		-- who may order at a table (C8): Tables.mayOrder (Assigned: a member; Open: near it); without it, seated there
+		if type(Tables.mayOrder) == "function" then
+			hooks.mayOrderAt = Tables.mayOrder
+		else
+			say("Tables has no mayOrder: only a diner seated at a table orders there (a standing table takes none)")
+			function hooks.mayOrderAt(player: Inst, key: string): boolean
+				return (seatOf(player)) == key
+			end
 		end
 		-- the check: seated there, or their place is there (a CHECK the server takes just after its diner stood still
 		-- reaches the meal, item 41)
@@ -178,7 +188,7 @@ function FoodHooksModule.new(m: any, world: any, st: State, lay: any, meals: any
 			local ok, err = pcall(lay.lay, tray)
 			if not ok then
 				laidOk = false
-				warn("FoodHooks: laying a tray at " .. tostring(tray.key) .. ": " .. tostring(err))
+				say("laying a tray at " .. tostring(tray.key) .. ": " .. tostring(err))
 			end
 		end
 		local payload = tray.payload
