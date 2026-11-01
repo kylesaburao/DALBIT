@@ -7,7 +7,8 @@
 -- forcedSeat, spot.
 --
 --   LifeSeek.regroupStep(p, now)  -- a club party gathers inside the club's door (LifePlaces.regroupAt), a visit's
---                                 -- bodyguards following its leader (Visit.withGuards); true while it is still gathering
+--                                 -- bodyguards following its leader (Visit.withGuards) and then on to their own points;
+--                                 -- true while it is still gathering
 --   LifeSeek.seek(p, view, now)   -- the Seek state's step (view: SeatGroups.view of this pass)
 --   LifeSeek.toSeatsStep(p, now)  -- the ToSeats state's step
 --   LifeSeek.seatStragglers(p)    -- a guest of a seated party not in its seat once its walk is over is set onto it, once
@@ -47,7 +48,8 @@ type WantRecord = any
 local LifeSeek = {}
 
 -- a club party gathers inside the club's door before it goes on; true while it is still gathering. A visit's
--- bodyguards follow its leader there (Visit.withGuards) rather than each walking to a point of their own
+-- bodyguards follow its leader there (Visit.withGuards), then each walks on to its own point (with no point of its own
+-- a guard would stop wherever its leader's walk ended, in the others' way)
 local function regroupStep(p: Party, now: number): boolean
 	if not p.regroup then
 		return false
@@ -56,19 +58,17 @@ local function regroupStep(p: Party, now: number): boolean
 		p.regrouping = true
 		local pts = standing(regroupAt, regroupDir, #p.members, CLUB_FLOOR)
 		local venue = p.clubVenue
-		setWants(
-			p,
-			Visit.withGuards(p, function(_, k)
-				return {
-					kind = Want.Walk,
-					points = { pts[k] },
-					reach = C.SpotReach,
-					reset = true,
-					to = venue,
-					what = What.Regroup,
-				}
-			end)
-		)
+		local function pointWant(_, k: number): WantRecord
+			return {
+				kind = Want.Walk,
+				points = { pts[k] },
+				reach = C.SpotReach,
+				reset = true,
+				to = venue,
+				what = What.Regroup,
+			}
+		end
+		setWants(p, Visit.withGuards(p, pointWant, pointWant))
 		return true
 	end
 	if verdict(p, now, C.RegroupWait) then
