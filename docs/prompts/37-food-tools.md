@@ -206,11 +206,24 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
      was laid; other items use today's reach.
 104. **The hand works standing** at a counter or cart within reach, as at an Open table.
 
+## Tipsy muffles audio (the user, 2026-11-01: "expand the drunk state to also start muffling the audio")
+
+Areas: tipsy (`Tipsy.luau` and its effects, the NPCs and animation area; `TipsyTracker` in `studio/player`) and
+sound (`studio/sound`, the mixer). Levels are Kit.Food.Tipsy's: TIPSY, MERRY, WOBBLY, SPINNING.
+
+105. **From MERRY, stronger each level:** TIPSY no muffle; MERRY a slight dulling; WOBBLY clearly muffled;
+     SPINNING heavily muffled, like hearing through a wall, still recognisable.
+106. **Everything muffles:** every sound the player hears, UI clicks, toasts and their own bite and sip sounds
+     included. Only the tipsy player hears it.
+107. **A soft echo at SPINNING** joins the muffle; nothing else changes.
+108. **Eases in and out** over a few seconds when the level changes; a chaser or water clears it as fast as it
+     clears the level.
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 104 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 108 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
