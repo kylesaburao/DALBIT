@@ -41,6 +41,8 @@ user asks the director to stop, or before the session ends or compacts.
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0). All
   four owners' parts are on main (b2 c78b8317, b4 b6b5ba0e and 87bba37c, b1 with b3 bfedc2a8; kit.sh writes no
   copy); one stub source, b1's `studio/npc/tests/kitload.luau` (b3 and b4 wrap it next). b6-nochain is on main (5615998e): no serial chain, every suite in parallel; full suite 134/0 in 235 s.
+- **b3: FINAL.** On main: b3-debt (1bd3df13), throwtypes, the kit fix and kit_arg over kitload, b3-skyclock (sky clock
+  and owner names; Play 5/5 on TestPlace5). b3.md at aa8c3b42 lists the next steps. Nothing running.
 - **b1:** wave3 on main at c3b3b657 (wave2, visit leave, pose runaway fix, celeb guard fixes, walla, StaffSpeech
   optional action; TestPlace Play run by playtest a34beb2d; full suite 137/0). Open from Play: long Greet walks from
   the lift get Stuck on a second visit; a 1.7 s pose/action overlap. Bug 6 and step 2 wait on 6b3-b2.
