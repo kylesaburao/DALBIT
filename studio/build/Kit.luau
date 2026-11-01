@@ -9624,8 +9624,9 @@ end
 -- The MOON disc and panel (phase 6c1; docs/detail-notes/6c-design.md decisions 17, 20, 22, 26, 28 and 29; brief 25
 -- Answers 1; README section 30; studio/player/client/MoonHud.client.luau), for every player: the MOON disc on the right
 -- edge (Kit.Display.EdgeButtons' Moon, between EMOTE and PHOTO, placed by EdgeSlot) opens one black-glass panel in the
--- lift HUD's look beside it, every text through HudText: the total large at the top ("MOON 1,240"), SAVING OFF while
--- the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED, ALBUM, STATS and EVENTS (Kit.Events).
+-- lift HUD's look beside it, every text through HudText: MOON and the balance's big figure at the top ("1,240" at
+-- TitleTextSize), the warn mark while the profile can't save, then the tabs (Kit.Profile.Client.Tabs): SHOP, OWNED,
+-- ALBUM, STATS and EVENTS (Kit.Events).
 -- The points toast is a small black-glass pill under the top bar. The profile's own values and the server's contract
 -- are Kit.Profile.Client's (copied here, so the disc, the panel and its EVENTS tab stand without the profile server);
 -- the catalogue and the star roster arrive from the server on ReplicatedStorage.<Folder>.<Config>, the player's view
@@ -9636,10 +9637,10 @@ end
 -- Its own name: Kit.Moon is the moon jar's (Build/Moon).
 Kit.MoonPanel = {
 	ButtonText = "MOON",            -- the edge disc's word
-	TotalFormat = "MOON %s",        -- the total at the top: string.format with the balance as MoonRules.number gives it
 	PriceFormat = "MOON %s",        -- a SHOP item's price chip, the same way
 	Thousands = ",",                -- between a number's groups of three digits ("1,240")
-	SavingOff = "SAVING OFF",       -- under the total while State says the profile isn't saving (decision 22)
+	SavingOff = "SAVING OFF",       -- the header's saving-off mark at its right end while State says the profile
+	                                -- isn't saving (decision 22): the warn icon's name (MoonLook.warn)
 	Unavailable = "PROFILE UNAVAILABLE", -- in place of the total until the first State arrives; the profile tabs
 	                                -- are Disabled until then
 	-- SHOP (decisions 26 and 28): the items by slot, each with its price chip; a tapped item shows BUY and GIFT
@@ -9649,6 +9650,12 @@ Kit.MoonPanel = {
 	Gift = "GIFT",
 	GiftHeading = "GIFT TO",        -- over the picker of the other players in this server
 	NoPlayers = "NO ONE ELSE HERE", -- the picker with nobody to pick
+	-- the opened item's rows (a highlight row under its slot's cards), each label beside its row action: BUY, GIFT,
+	-- and for STAFF EQUIP; under GIFT TO each other player's name beside SEND
+	ForYou = "FOR YOU",
+	ForSomeoneHere = "FOR SOMEONE HERE",
+	ForStaff = "FOR STAFF",
+	Send = "SEND",
 	-- a shop request's scroll (ProfileState.openShop) waits for the layout to read alike two frames running, at most
 	-- this many frames with its row drawn: the panel's automatic sizes settle within a few, and past it the scroll
 	-- still lands with the canvas as it stands
