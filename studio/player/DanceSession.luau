@@ -1,3 +1,4 @@
+--!strict
 -- The server's picture of who is dancing what and who holds the glowsticks (Kit.Emotes: the Playing report, the paired
 -- Jumpstyle, the Sticks toggle):
 -- pure Luau on plain tables, with every effect on the world passed in, so Emotes.server runs it and the offline tests
@@ -13,48 +14,64 @@
 --   offer(player, on)       shows or hides the player's JOIN prompt
 --   start(first, second)    the two begin the pair together (Emotes.server sets the joiner in place and tells both)
 --   solo(player)            the pair ended; the player carries on alone, as the picker
+-- A player's role (DanceSession.role) is one of DanceSession.ROLE's: Offer (alone, offering the pair), First or Second
+-- (in a pair).
 -- ModuleScript at ServerScriptService.DalbitPlayer.DanceSession. Mirror of studio/player/DanceSession.luau in the
 -- project folder.
 local DanceSession = {}
 DanceSession.__index = DanceSession
 
+-- a player's part in the pair, keyed by itself
+DanceSession.ROLE = table.freeze({
+	Offer = "offer",
+	First = "first",
+	Second = "second",
+})
+
+-- the effects on the world (the header lists them); a player is whatever the caller passes in
+export type Fx = {
+	sticks: (player: any) -> () -> (),
+	offer: (player: any, on: boolean) -> (),
+	start: (first: any, second: any) -> (),
+	solo: (player: any) -> (),
+}
 export type State = { key: string, offering: boolean, partner: any?, first: boolean? }
 export type Session = typeof(setmetatable(
-	{} :: { fx: any, states: { [any]: State }, held: { [any]: () -> () } },
+	{} :: { fx: Fx, states: { [any]: State }, held: { [any]: () -> () } },
 	DanceSession
 ))
 
-function DanceSession.new(fx: any): Session
+function DanceSession.new(fx: Fx): Session
 	return setmetatable({ fx = fx, states = {}, held = {} }, DanceSession)
 end
 
 -- the player's dance key, or nil when not dancing
 function DanceSession.key(self: Session, player: any): string?
 	local s = self.states[player]
-	return s and s.key
+	return if s ~= nil then s.key else nil
 end
 
--- "offer" (alone, offering the pair), "first" or "second" (in a pair), or nil
+-- the player's ROLE: Offer (alone, offering the pair), First or Second (in a pair), or nil
 function DanceSession.role(self: Session, player: any): string?
 	local s = self.states[player]
-	if not s then
+	if s == nil then
 		return nil
-	elseif s.partner then
-		return if s.first then "first" else "second"
+	elseif s.partner ~= nil then
+		return if s.first == true then DanceSession.ROLE.First else DanceSession.ROLE.Second
 	end
-	return if s.offering then "offer" else nil
+	return if s.offering then DanceSession.ROLE.Offer else nil
 end
 
 function DanceSession.partner(self: Session, player: any): any?
 	local s = self.states[player]
-	return s and s.partner
+	return if s ~= nil then s.partner else nil
 end
 
 -- the players with a pair to keep an eye on: offering or paired
 function DanceSession.paired(self: Session): { any }
 	local list = {}
 	for player, s in self.states do
-		if s.offering or s.partner then
+		if s.offering or s.partner ~= nil then
 			table.insert(list, player)
 		end
 	end
@@ -64,18 +81,19 @@ end
 -- the player's dance ends: prompt hidden; a partner carries on alone (the sticks stay)
 function DanceSession.leave(self: Session, player: any)
 	local s = self.states[player]
-	if not s then
+	if s == nil then
 		return
 	end
 	self.states[player] = nil
 	if s.offering then
 		self.fx.offer(player, false)
 	end
-	local other = s.partner and self.states[s.partner]
-	if other then
+	local partner = s.partner
+	local other = if partner ~= nil then self.states[partner] else nil
+	if other ~= nil then
 		other.partner, other.first, other.offering = nil, nil, true
-		self.fx.offer(s.partner, true)
-		self.fx.solo(s.partner)
+		self.fx.offer(partner, true)
+		self.fx.solo(partner)
 	end
 end
 
@@ -83,7 +101,7 @@ end
 -- the player was dancing
 function DanceSession.report(self: Session, player: any, key: string?, pair: boolean?)
 	self:leave(player)
-	if not key then
+	if key == nil then
 		return
 	end
 	local s: State = { key = key, offering = pair == true }
@@ -97,11 +115,11 @@ end
 -- the joiner is already in a pair. The joiner's own dance ends first
 function DanceSession.join(self: Session, joiner: any, owner: any): boolean
 	local o = self.states[owner]
-	if joiner == owner or not o or not o.offering or o.partner then
+	if joiner == owner or o == nil or not o.offering or o.partner ~= nil then
 		return false
 	end
 	local j = self.states[joiner]
-	if j and j.partner then
+	if j ~= nil and j.partner ~= nil then
 		return false
 	end
 	self:leave(joiner)
@@ -115,9 +133,9 @@ end
 -- the player's glowsticks on or off, whatever they dance; asking for the state they are in changes nothing
 function DanceSession.sticks(self: Session, player: any, on: boolean)
 	local off = self.held[player]
-	if on and not off then
+	if on and off == nil then
 		self.held[player] = self.fx.sticks(player)
-	elseif not on and off then
+	elseif not on and off ~= nil then
 		self.held[player] = nil
 		off()
 	end

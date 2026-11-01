@@ -1,3 +1,4 @@
+--!strict
 -- The emote wheel's slice geometry (phase 5q; studio/player/EmoteWheel.client.luau): pure Luau on plain numbers, so the
 -- client draws with it and the offline tests (studio/player/tests/wheel.luau) drive it. A wheel of n slices has slice 1
 -- centred straight up and the rest clockwise, 2 pi / n apart; each slice's wedge reaches half a step either side of its

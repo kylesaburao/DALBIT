@@ -30,18 +30,23 @@ local ServerStorage = game:GetService("ServerStorage")
 local build = ServerStorage:WaitForChild("DalbitBuild")
 local Kit = require(build:WaitForChild("Kit"))
 local Catalogue = require(build:WaitForChild("Catalogue"))
-local EmoteList = require(script.Parent:WaitForChild("EmoteList"))
-local DanceSession = require(script.Parent:WaitForChild("DanceSession"))
-local folder = ReplicatedStorage:WaitForChild("DalbitPlayer")
+-- the player system's folder in ReplicatedStorage and the names module in it, by their own names (written once here)
+local FOLDER, NAMES_MODULE = "DalbitPlayer", "EmoteNames"
+local folder = ReplicatedStorage:WaitForChild(FOLDER)
+local N = require(folder:WaitForChild(NAMES_MODULE))
+local here = script.Parent
+local EmoteList = require(here:WaitForChild(N.Module.EmoteList))
+local DanceSession = require(here:WaitForChild(N.Module.DanceSession))
 local E = Kit.Emotes
+local CHARACTER = N.Character
 
-local old = folder:FindFirstChild("Emotes")
-if old then
+local old = folder:FindFirstChild(N.Config)
+if old ~= nil then
 	old:Destroy()
 end
 
 local config = Instance.new("Configuration")
-config.Name = "Emotes"
+config.Name = N.Config
 for name, value in E do
 	if type(value) ~= "table" then
 		config:SetAttribute(name, value)
@@ -59,9 +64,9 @@ end
 assert(onPage <= E.MaxSlices, "Emotes: the shop's wheel page holds more than Kit.Emotes.MaxSlices")
 local groups = table.clone(E.Groups)
 table.insert(groups, { key = M.EmotePage, name = M.ButtonText })
-config:SetAttribute("List", HttpService:JSONEncode(list))
-config:SetAttribute("Groups", HttpService:JSONEncode(groups))
-config:SetAttribute("DanceTabs", HttpService:JSONEncode(E.DanceTabs))
+config:SetAttribute(N.Attr.List, HttpService:JSONEncode(list))
+config:SetAttribute(N.Attr.Groups, HttpService:JSONEncode(groups))
+config:SetAttribute(N.Attr.DanceTabs, HttpService:JSONEncode(E.DanceTabs))
 
 local function remote(name: string): RemoteEvent
 	local r = Instance.new("RemoteEvent")
@@ -69,7 +74,8 @@ local function remote(name: string): RemoteEvent
 	r.Parent = config
 	return r
 end
-local playing, start, solo, stop = remote(E.RemotePlaying), remote(E.RemoteStart), remote(E.RemoteSolo), remote(E.RemoteStop)
+local playing, start, solo, stop =
+	remote(E.RemotePlaying), remote(E.RemoteStart), remote(E.RemoteSolo), remote(E.RemoteStop)
 local sticksRemote = remote(E.RemoteSticks)
 
 -- the dances a client may report (the shop's among them: the profile is the panel's, so a report isn't checked against
@@ -86,12 +92,12 @@ end
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
-	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if character ~= nil then character:FindFirstChild(CHARACTER.RootPart) :: BasePart? else nil
 end
 
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
-	return character and character:FindFirstChildOfClass("Humanoid")
+	return if character ~= nil then character:FindFirstChildOfClass(CHARACTER.Humanoid) else nil
 end
 
 -- ---------------------------------------------------------------- the effects
@@ -103,11 +109,11 @@ local function noSticks() end
 local function sticks(player: Player): () -> ()
 	local character = player.Character
 	local club = ServerScriptService:FindFirstChild("DalbitClub")
-	local module = club and club:FindFirstChild("ClubDance")
+	local module = if club ~= nil then club:FindFirstChild("ClubDance") else nil
 	local remove = noSticks
-	if character and module then
+	if character ~= nil and module ~= nil then
 		remove = require(module).sticks(character)
-	elseif character and not warnedSticks then
+	elseif character ~= nil and not warnedSticks then
 		warnedSticks = true
 		warn("Emotes: no ServerScriptService.DalbitClub.ClubDance, so no glow sticks")
 	end
@@ -125,7 +131,7 @@ local prompts: { [Player]: ProximityPrompt } = {}
 local function tryJoin(joiner: Player, owner: Player)
 	local mine, theirs = rootOf(joiner), rootOf(owner)
 	local who = humanoidOf(joiner)
-	if not (mine and theirs and who) or who.Health <= 0 or who.SeatPart then
+	if mine == nil or theirs == nil or who == nil or who.Health <= 0 or who.SeatPart ~= nil then
 		return
 	end
 	if (mine.Position - theirs.Position).Magnitude > E.PairRange + E.PairSlack then
@@ -136,12 +142,12 @@ end
 
 local function offer(player: Player, on: boolean)
 	local prompt = prompts[player]
-	if prompt then
+	if prompt ~= nil then
 		prompts[player] = nil
 		prompt:Destroy()
 	end
 	local root = rootOf(player)
-	if not (on and root) then
+	if not on or root == nil then
 		return
 	end
 	prompt = Instance.new("ProximityPrompt")
@@ -162,7 +168,7 @@ end
 local function begin(first: Player, second: Player)
 	local a, b = rootOf(first), rootOf(second)
 	local character = second.Character
-	if a and b and character then
+	if a ~= nil and b ~= nil and character ~= nil then
 		local look = Vector3.new(a.CFrame.LookVector.X, 0, a.CFrame.LookVector.Z)
 		look = if look.Magnitude > 0 then look.Unit else Vector3.zAxis
 		local at = a.Position + look * E.PairGap
@@ -190,7 +196,7 @@ playing.OnServerEvent:Connect(function(player, key, pair)
 		return
 	end
 	local who = humanoidOf(player)
-	if key ~= nil and (not who or who.Health <= 0) then
+	if key ~= nil and (who == nil or who.Health <= 0) then
 		return
 	end
 	session:report(player, key, pair == true and key == pairKey)
@@ -202,7 +208,7 @@ sticksRemote.OnServerEvent:Connect(function(player, on)
 		return
 	end
 	local who = humanoidOf(player)
-	if on and (not who or who.Health <= 0) then
+	if on and (who == nil or who.Health <= 0) then
 		return
 	end
 	session:sticks(player, on)
@@ -210,8 +216,8 @@ end)
 
 local function watch(player: Player)
 	local function bind(character: Model)
-		local who = character:WaitForChild("Humanoid", 10)
-		if who then
+		local who = character:WaitForChild(CHARACTER.Humanoid, 10)
+		if who ~= nil then
 			(who :: Humanoid).Died:Once(function()
 				session:gone(player)
 			end)
@@ -221,7 +227,7 @@ local function watch(player: Player)
 	player.CharacterRemoving:Connect(function()
 		session:gone(player)
 	end)
-	if player.Character then
+	if player.Character ~= nil then
 		task.spawn(bind, player.Character)
 	end
 end
@@ -238,7 +244,7 @@ end)
 RunService.Heartbeat:Connect(function()
 	for _, player in session:paired() do
 		local who = humanoidOf(player)
-		if who and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
+		if who ~= nil and who.MoveDirection.Magnitude * who.WalkSpeed > E.StopSpeed then
 			session:leave(player)
 			stop:FireClient(player)
 		end
