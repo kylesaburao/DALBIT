@@ -116,6 +116,9 @@ its own scope.
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
   adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
   subagent pause); until then no new file's non-zero count is accepted as settled.
+  The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
+  non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
+  allowed and expected after a fix.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
