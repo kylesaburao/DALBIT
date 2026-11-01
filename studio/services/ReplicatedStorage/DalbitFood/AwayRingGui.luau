@@ -7,7 +7,7 @@
 --       a Frame `side` px across (the ring's outer diameter, in the parent's own units), centred in `parent`; the ring
 --       is `width` thick and lies inside it, so the circle it rings is side - 2 * width across. ring.apply(halves)
 --       turns the two gradients (AwayRing.halves); ring.destroy() removes it.
-local AwayRing = require(script.Parent:WaitForChild("AwayRing"))
+local AwayRing = require("./AwayRing")
 
 local AwayRingGui = {}
 
@@ -26,8 +26,8 @@ local function half(parent: any, width: number, colour: Color3, right: boolean):
 	clip.BackgroundTransparency = 1
 	clip.BorderSizePixel = 0
 	clip.ClipsDescendants = true
-	clip.Size = UDim2.new(CENTRE, 0, 1, 0)
-	clip.Position = UDim2.new(if right then CENTRE else 0, 0, 0, 0)
+	clip.Size = UDim2.fromScale(CENTRE, 1)
+	clip.Position = UDim2.fromScale(if right then CENTRE else 0, 0)
 	clip.Parent = parent
 	local circle = Instance.new("Frame")
 	circle.Name = "Circle"

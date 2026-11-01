@@ -21,11 +21,24 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local AwayRing = require(script.Parent:WaitForChild("AwayRing"))
-local AwayRingGui = require(script.Parent:WaitForChild("AwayRingGui"))
-local EdgeSlot = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("EdgeSlot"))
-local HudText = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("HudText"))
-local SettingsRules = require(ReplicatedStorage:WaitForChild("DalbitPlayer"):WaitForChild("SettingsRules"))
+local AwayRing = require("./AwayRing")
+local AwayRingGui = require("./AwayRingGui")
+
+-- the player system's folder and the modules this one requires from it, by name (their one definition here)
+local PLAYER = table.freeze({
+	Folder = "DalbitPlayer",
+	EdgeSlot = "EdgeSlot",
+	HudText = "HudText",
+	SettingsRules = "SettingsRules",
+})
+-- their types, from their fixed locations (types only, never run)
+type EdgeSlotT = typeof(require(ReplicatedStorage.DalbitPlayer.EdgeSlot))
+type HudTextT = typeof(require(ReplicatedStorage.DalbitPlayer.HudText))
+type SettingsRulesT = typeof(require(ReplicatedStorage.DalbitPlayer.SettingsRules))
+local playerFolder = ReplicatedStorage:WaitForChild(PLAYER.Folder)
+local EdgeSlot = require(playerFolder:WaitForChild(PLAYER.EdgeSlot)) :: EdgeSlotT
+local HudText = require(playerFolder:WaitForChild(PLAYER.HudText)) :: HudTextT
+local SettingsRules = require(playerFolder:WaitForChild(PLAYER.SettingsRules)) :: SettingsRulesT
 
 local AwayTimer = {}
 
@@ -128,7 +141,11 @@ function AwayTimer.new(deps: Deps): Timer
 		deps.brassGlass(plate)
 		deps.corner(plate, UDim.new(CENTRE, 0))
 		plate.Parent = cell
-		local words = HudText.new("TextLabel", plate, { text = tostring(n), size = "Title", role = "Primary" })
+		local words = HudText.new(
+			"TextLabel",
+			plate,
+			{ text = tostring(n), size = HudText.Size.Title, role = HudText.Role.Primary }
+		)
 		words.Size = UDim2.fromScale(1, 1)
 		words.TextXAlignment = Enum.TextXAlignment.Center
 		local screen = AwayRingGui.build(cell, P.AwayScreenSize, P.AwayRingWidth, P.FrameColor)
