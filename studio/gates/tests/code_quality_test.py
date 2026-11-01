@@ -25,11 +25,12 @@ those). The baseline, studio/gates/code_quality_baseline.json, records per file:
                      all count; `:: anything`, `:: AnyThing` and a cast to a type built around any, such as
                      `:: {any}`, don't); comments and string contents don't count.
 
-The analyze step (the sourcemap and the luau-lsp workers) runs under the machine-wide lock FULL_RUN_LOCK
-(studio/gates/machine_lock.py), so one analyze step or full run_suites.py run goes at a time on the machine. A waiting
-gate prints `waiting for lock <path> (held by pid <pid> in <worktree> since <start>)`, then `lock taken`. The lock is
-freed as soon as analysis ends, before selene, StyLua and the counters, and skipped when a full run_suites.py run that
-holds it runs the gate as a suite. Counts don't depend on it.
+The analyze step draws on the machine-wide pool of thread slots FULL_RUN_LOCK (studio/gates/machine_lock.py), the CPU
+cores minus ANALYZE_FREE_CORES, shared with every worktree's gates and run_suites.py suites: the one-shot sourcemap and
+each luau-lsp process hold one slot while they run, with up to ANALYZE_WORKERS (the pool's size) at once, so two gates
+share the pool. When no slot is free the gate prints `waiting for lock <path> (<free> of <size> slots free; held by
+<holders>)` once, then `lock taken`. Run as a suite under run_suites.py, the gate's first slot is the one its parent
+holds for it (machine_lock.LOCK_HELD_ENV), so it always progresses. Counts don't depend on it.
 
 A normal run fails on: a file not in the baseline (record it with --rebaseline; it must be strict); a file recorded
 strict that isn't; any count above its baseline; a file with a numeric analyze count that becomes too complex; a
@@ -65,7 +66,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))  # studio/gates, for machine_lock
-from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, held_by_ancestor, release_lock, take_lock  # noqa: E402
+from machine_lock import FULL_RUN_LOCK, LOCK_HELD_ENV, Pool, held_by_ancestor, inherited_slots, pool_size  # noqa: E402
 
 SCOPE_ROOT = "studio"
 SCOPE_EXT = ".luau"
@@ -95,9 +96,8 @@ ANALYZE_UNMAPPED_SUFFIX = ":"
 SOURCEMAP_TOOL = "rojo"
 SOURCEMAP_PROJECT = "default.project.json"
 SOURCEMAP_SUFFIX = ".json"
+ANALYZE_WORKERS = pool_size()  # luau-lsp worker threads: the machine pool's size, cores minus ANALYZE_FREE_CORES
 ANALYZE_TIMEOUT_S = 120  # per file; the largest file (Fitout) takes a few seconds
-ANALYZE_FREE_CORES = 2  # cores the analyze step leaves free for other work (the user, 2026-11-01)
-ANALYZE_WORKERS = max(1, (os.cpu_count() or 1) - ANALYZE_FREE_CORES)
 ANALYZE_LINE = re.compile(r"^.*?:\d+:\d+(?:-\d+)?: \([EW]\d+\) ")
 ANALYZE_TOO_COMPLEX = "too complex to typecheck"
 
@@ -324,13 +324,14 @@ def analyze_target(path, absolute, real, repo):
     return os.path.relpath(real, repo), real
 
 
-def analyze_one(path, sourcemap):
+def analyze_one(path, sourcemap, slots):
     absolute = os.path.abspath(path)
     target, target_absolute = analyze_target(path, absolute, os.path.realpath(path) if os.path.islink(path) else absolute, REPO)
     cmd = [ANALYZE_TOOL, *ANALYZE_ARGS, ANALYZE_DEFS_FLAG + ANALYZE_DEFS, ANALYZE_SOURCEMAP_FLAG + sourcemap,
            target_absolute]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=ANALYZE_TIMEOUT_S)
+        with slots.slot():
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=ANALYZE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return path, None
     return path, analyze_count((r.stdout + r.stderr).splitlines(), target, target_absolute)
@@ -347,18 +348,18 @@ def write_sourcemap(target):
 
 
 def analyze(paths):
-    """Writes the sourcemap and runs luau-lsp on paths while holding the machine-wide lock (machine_lock), released
-    as soon as analysis ends."""
-    lock_fd = take_lock(FULL_RUN_LOCK)
+    """Writes the sourcemap and runs luau-lsp on paths, each process holding one slot of the machine pool
+    (machine_lock) while it runs."""
+    slots = Pool(FULL_RUN_LOCK, inherited=inherited_slots(os.environ))
     fd, sourcemap = tempfile.mkstemp(suffix=SOURCEMAP_SUFFIX)
     os.close(fd)
     try:
-        write_sourcemap(sourcemap)
+        with slots.slot():
+            write_sourcemap(sourcemap)
         with concurrent.futures.ThreadPoolExecutor(max_workers=ANALYZE_WORKERS) as pool:
-            return dict(pool.map(lambda p: analyze_one(p, sourcemap), paths))
+            return dict(pool.map(lambda p: analyze_one(p, sourcemap, slots), paths))
     finally:
         os.remove(sourcemap)
-        release_lock(lock_fd)
 
 
 def selene(paths):

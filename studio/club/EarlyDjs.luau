@@ -27,7 +27,7 @@ local EarlyDjs = {}
 -- each DJ's lead (seconds before the dusk it comes in), or false when it isn't early that night
 export type Leads = { [number]: number | false }
 export type State = { leads: Leads? }
-export type Rng = { NextNumber: (any, number?, number?) -> number }
+export type Rng = { NextNumber: (self: Rng, min: number?, max: number?) -> number }
 -- Kit.ClubLife.B2B's early values: EarlyChance, EarlyWindow { least, most }
 export type Cfg = { EarlyChance: number, EarlyWindow: { number } }
 
