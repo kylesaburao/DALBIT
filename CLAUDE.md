@@ -74,6 +74,21 @@ Then open a topic doc only when your task needs it:
   The gate enforces the ratchet: `--rebaseline` writes nothing and fails if any count rose or a new file has any
   non-zero count, and on success prints `RATCHET DOWN ONLY` with what went down. A downward `--rebaseline` is
   allowed and expected after a fix.
+- **luau-lsp, the Roblox-aware type checker** (the user, 2026-10-31). `luau-lsp` 1.70.1 is installed at
+  `~/.local/bin/luau-lsp` (on PATH), downloaded from its official GitHub release
+  (`JohnnyMorganz/luau-lsp`, `luau-lsp-macos.zip`); there is no Homebrew formula. Run it as
+  `luau-lsp analyze --definitions=<globalTypes.None.d.luau> --sourcemap=<sourcemap.json> <files>`.
+  - The Roblox type definitions come from the same release tag. A copy for ad-hoc runs is at
+    `~/.local/share/luau-lsp/globalTypes.None.d.luau`; the gate uses its own pinned copy in the repo, outside
+    `studio/`.
+  - The sourcemap comes from a one-shot `rojo sourcemap` (not a serve). With it, requires such as
+    `require(script.Parent.X)` resolve.
+  - Plain `luau-analyze` (Homebrew `luau`) can't load definitions, so it reports every Roblox global and type
+    (`game`, `Instance`, `Vector3`, `BasePart`) as unknown. That noise was about 97% of its count (5,141
+    diagnostics with it, about 159 with luau-lsp and the definitions).
+  - The gate's analyze step moves from luau-analyze to luau-lsp when b5's gate-types switch merges. b5 merges it
+    once the files that rise under luau-lsp's stricter nil checks are fixed, so nothing rises (the user: "Owners
+    fix them first").
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
