@@ -16,9 +16,10 @@
 --   - the quick window: a drink whose first event comes at most QuickWindow seconds after the previous drink's last
 --     event counts QuickFactor times, all its sips alike. Events sharing a `drink` id are sips of one drink (the factor
 --     is decided at its first and kept); an event with no id is a whole drink of its own (a swig from the bottle);
---   - DecayPeriod seconds without a counted event lower one level, and each drop starts the next period. A drop sets
---     the shots to the new level's threshold (partial progress toward the next level is lost; below level 1 they go
---     to 0), so building back up takes the same steps as the first time;
+--   - DecayPeriod seconds without a counted event lower one level, and each drop starts the next period. A drop to
+--     level L leaves the shots DropMargin under level L + 1's threshold ("near the top of that level", the user), so
+--     one more drink is straight back up: a drop from 1 to 0 leaves threshold(1) - DropMargin (sober), and one more
+--     period sober clears them to 0;
 --   - decay is applied lazily: settle(state, rules, now) brings the state to `now` however long it sat, and drink
 --     settles to the event's time first. nextDrop says when the level next falls, for the tracker's timer.
 --
@@ -66,6 +67,7 @@ export type Rules = {
 	QuickWindow: number,
 	QuickFactor: number,
 	DecayPeriod: number,
+	DropMargin: number,
 	LevelAttribute: string,
 	Effects: Gates,
 	MotionEffects: { [string]: boolean },
@@ -128,7 +130,8 @@ end
 function Tipsy.settle(state: State, rules: Rules, now: number): number
 	local clock = state.clock
 	while clock ~= nil and state.shots > 0 and now - clock >= rules.DecayPeriod do
-		state.shots = Tipsy.threshold(rules, math.max(Tipsy.levelOf(rules, state.shots) - 1, 0))
+		local level = Tipsy.levelOf(rules, state.shots)
+		state.shots = if level > 0 then Tipsy.threshold(rules, level) - rules.DropMargin else 0
 		clock += rules.DecayPeriod
 	end
 	state.clock = if state.shots > 0 then clock else nil
