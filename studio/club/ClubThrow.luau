@@ -14,7 +14,8 @@
 --   ClubThrow.throwFrom(model, aim) -> boolean -- any body's throw (a character or a crowd NPC), no zone or gap check:
 --       -- false with a throw already in its hand. The OverarmThrow animation (AnimId) plays on its Animator and the
 --       -- stick leaves the right hand at the animation's Release marker, or ReleaseTime after the start if no marker
---       -- comes first; with AnimId 0 (not uploaded yet) or no Animator it leaves at once
+--       -- comes first; with no Animator, or an animation that does not load, it leaves at ReleaseTime (warned); with
+--       -- AnimId 0 it leaves at once
 --   ClubThrow.start() -> Folder               the floor folder Workspace.<ClubThrowNames.Inst.Floor> (its Gap attribute
 --       -- published for the DANCE HUD's cooldown) and the player-leave hook, made once; throw and throwFrom call it,
 --       -- and ClubLifeSetup at the club's start
@@ -202,7 +203,7 @@ local function playThrow(model: Model): AnimationTrack?
 	local humanoid = model:FindFirstChildOfClass(CLASS.Humanoid)
 	local animator = if humanoid ~= nil then humanoid:FindFirstChildOfClass(CLASS.Animator) else nil
 	if animator == nil then
-		say(WHY.Anim, model.Name .. " has no Animator: the stick leaves without the throw animation")
+		say(WHY.Anim, model.Name .. " has no Animator: the stick leaves at ReleaseTime, without the throw animation")
 		return nil
 	end
 	local anim = Instance.new(CLASS.Animation) :: Animation
@@ -212,7 +213,7 @@ local function playThrow(model: Model): AnimationTrack?
 	end)
 	if not ok then
 		anim:Destroy()
-		say(WHY.Anim, "the throw animation did not load (" .. tostring(loaded) .. "): the stick leaves at once")
+		say(WHY.Anim, "the throw animation did not load (" .. tostring(loaded) .. "): the stick leaves at ReleaseTime")
 		return nil
 	end
 	local track = loaded :: AnimationTrack
@@ -243,11 +244,11 @@ function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 		say(WHY.Busy, model.Name .. " already has a throw in hand: this one is refused")
 		return false
 	end
-	local track = if Config.AnimId ~= 0 then playThrow(model) else nil
-	if track == nil then
+	if Config.AnimId == 0 then
 		release(model, aim)
 		return true
 	end
+	local track = playThrow(model)
 	local p: Pending = { connections = {}, timer = nil }
 	state.pending[model] = p
 	local function done()
@@ -266,7 +267,9 @@ function ClubThrow.throwFrom(model: Model, aim: Vector3): boolean
 			release(model, aim)
 		end
 	end
-	table.insert(p.connections, track:GetMarkerReachedSignal(Names.Marker.Release):Connect(go))
+	if track ~= nil then
+		table.insert(p.connections, track:GetMarkerReachedSignal(Names.Marker.Release):Connect(go))
+	end
 	table.insert(
 		p.connections,
 		model.AncestryChanged:Connect(function()

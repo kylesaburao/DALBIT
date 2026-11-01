@@ -12,7 +12,8 @@
 -- RANDOM chip for random mode, a GLOWSTICKS toggle (gear, not a dance: a stick in each hand over whatever dance plays,
 -- or none; it asks the server through Kit.Emotes.RemoteSticks and is lit while the server's Player attribute
 -- Kit.Emotes.SticksAttribute is true; the sticks stay till toggled off, death or leaving), in ECLIPSE with glowsticks
--- on a THROW pill under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb and the camera's
+-- on a THROW pill under them (the glowstick throw: a press sends Kit.Emotes.RemoteSticks the throw verb, the player
+-- system's EmoteNames.Sticks.Throw, and the camera's
 -- look, and the pill dims for the throw gap, the ThrowGap attribute of ClubThrow's floor folder; display only, the
 -- server keeps the real gap) and a speed slider
 -- (SliderMin..SliderMax: smooth, or in ECLIPSE notched, below). Below them the tab's dances scroll, and in ECLIPSE a
@@ -66,6 +67,9 @@ local EdgeSlot = require(playerFolder.EdgeSlot)
 local DancePlay = require(playerFolder.DancePlay)
 local EmotePages = require(playerFolder.EmotePages)
 local ProfileState = require(playerFolder.ProfileState)
+-- the player system's names (the Sticks remote's verbs): its type from its fixed location (never run)
+type EmoteNamesT = typeof(require(ReplicatedStorage.DalbitPlayer.EmoteNames))
+local EmoteNames = require(playerFolder:WaitForChild(N.Inst.EmoteNames)) :: EmoteNamesT
 
 type Slice = DanceHudRules.Slice
 
@@ -221,8 +225,7 @@ local function throw()
 		warn("DanceHud: no camera to aim the throw with; it is not sent")
 		return
 	end
-	-- PENDING: b3's EmoteNames.Sticks.Throw (DanceHudNames.Pending)
-	c.remotes.sticks:FireServer(N.Pending.ThrowVerb, camera.CFrame.LookVector)
+	c.remotes.sticks:FireServer(EmoteNames.Sticks.Throw, camera.CFrame.LookVector)
 	lastThrow = os.clock()
 	refresh()
 	local gap = throwGap()
