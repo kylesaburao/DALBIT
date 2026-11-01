@@ -49,9 +49,10 @@ type WantRecord = any
 
 local LifeArrive = {}
 
--- the cars for n guests (Lifts.arrive's tickets), each called up from the street and standing ready, shut, at the
--- party's floor: one more while the spots so far leave guests out (ArriveSpots), so no two share a spot; it stops at a
--- car that does not come or has no room
+-- the cars for n guests (Lifts.arrive's tickets): one more while the spots so far leave guests out (ArriveSpots;
+-- a car's spots as its ticket first gives them), so no two share a spot; it stops at a car that does not come or has
+-- no room. Each call returns once its car is summoned; then every car is made ready (called up from the street, standing
+-- shut at the party's floor) at once, so a second car's ride never waits on the first's
 local function callCars(p: Party, n: number): { any }
 	local tickets = {}
 	local left = n
@@ -65,16 +66,26 @@ local function callCars(p: Party, n: number): { any }
 			break
 		end
 		table.insert(tickets, res)
-		-- the car at the floor with its doors shut (ticket.ready); a Lifts without it opens first
-		if res.ready then
-			pcall(res.ready)
-		else
-			pcall(res.open)
-		end
 		if #res.spots == 0 then
 			break
 		end
 		left -= #res.spots
+	end
+	-- the car at the floor with its doors shut (ticket.ready); a Lifts without it opens first. Each wait is bounded by
+	-- its own call's timeout (LiftWait)
+	local pending = #tickets
+	for _, t in tickets do
+		task.spawn(function()
+			if t.ready then
+				pcall(t.ready)
+			else
+				pcall(t.open)
+			end
+			pending -= 1
+		end)
+	end
+	while pending > 0 and S.alive do
+		task.wait(C.Tick)
 	end
 	return tickets
 end

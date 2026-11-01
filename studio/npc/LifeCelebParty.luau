@@ -133,8 +133,9 @@ end
 -- place among the guards), final (a Walk want, or nil) }. Each Tick it walks straight to its diamond point off the
 -- leader's feet and heading (Celeb.follow; the leader's own path leads it), until the leader's walk then is over (its
 -- want done or replaced, or the leader gone); then on to final (its stand at the table, a Walk want), else it stops
--- where it is. A guard still in its party's arrival car while the leader is out walks out to the leader on a path
--- first: a straight MoveTo from inside the car meets the car's walls
+-- where it is. A guard still in its party's arrival car stands on its spot while the leader is aboard, then walks out
+-- on a path to its own point in front of the car's door (leaveCar): a straight MoveTo from inside the car meets the
+-- car's walls
 function Visit.followWant(r: Member, want: WantRecord): boolean
 	local leader, npc = want.leader, r.npc
 	local cm, visit = celeb(), r.party.visit
@@ -155,6 +156,12 @@ function Visit.followWant(r: Member, want: WantRecord): boolean
 		end
 		if not outOfCar then
 			outOfCar = leaveCar(r, want)
+			if not outOfCar then
+				-- the leader still aboard: the guard stays on its car spot (a straight move from inside a car meets
+				-- its walls, and the leader may stand in another of the party's cars)
+				task.wait(C.Tick)
+				continue
+			end
 		end
 		local root = lnpc.root
 		local feet = root.Position - Vector3.new(0, rootHeight(lnpc), 0)
