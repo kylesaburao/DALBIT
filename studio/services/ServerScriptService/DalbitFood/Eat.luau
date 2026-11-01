@@ -24,9 +24,9 @@
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
 --   Eat.toast(model)             starts the group toast (brief 37 answers 32, 88, 96): the model raises the tool out, a
---                                drink or an empty hand; everyone seated at its table with a drink or a tool out joins
---                                (standing, everyone within Reach with one), NPC diners with a free hand picking their
---                                glass up (Toast.start)
+--                                drink or an empty hand; everyone seated at its table with a drink or a tool out joins,
+--                                and the standing players within ToastRange with one (standing, everyone within
+--                                ToastRange with one), NPC diners with a free hand picking their glass up (Toast.start)
 --   Eat.drop(model)              puts the held item back at its entry's Pivot as it is now: where it was picked up,
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
