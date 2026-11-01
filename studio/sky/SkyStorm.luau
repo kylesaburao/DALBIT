@@ -14,8 +14,9 @@
 --   SkyStorm.start(deps) -> Storm -- deps: SkySync (`config`), Sky's `put`, the storm plan's `seed` (CycleStart) and
 --                                 -- `level(now)`, the rain's level on SkySync. Then
 --     storm.follow(now, want, level) -- at each reconcile: `want` the shower that should be in force (nil for dry)
---                                 -- with whether it is a storm, `level` the level shown. SkySync's Storm follows the
---                                 -- wanted shower, and stays while a storm fades out until dry; while it rains in a
+--                                 -- (its start `s`) with whether it is a storm, `level` the level shown. SkySync's Storm
+--                                 -- follows the wanted shower once it has started (false before), and stays while a
+--                                 -- storm fades out until dry; while it rains in a
 --                                 -- dark night (NightDark) MistNight is set to the night count (NightCount), so that
 --                                 -- night's dawn rises misty; while Storm is true the flashes of StormPlan.flashes are
 --                                 -- scheduled Storm.lookahead seconds ahead
@@ -41,7 +42,7 @@ local S = WeatherConfig.Storm
 
 local SkyStorm = {}
 
-export type Want = { storm: boolean }
+export type Want = { s: number, storm: boolean }
 export type Deps = {
 	config: Configuration,
 	put: (name: string, value: any) -> (),
@@ -110,7 +111,7 @@ function SkyStorm.start(deps: Deps): Storm
 
 	local function follow(now: number, want: Want?, level: number)
 		local storm = config:GetAttribute(ATTR.Storm) == true
-		if want ~= nil then
+		if want ~= nil and want.s <= now then
 			storm = want.storm
 		elseif level <= 0 then
 			storm = false
