@@ -14,6 +14,10 @@ materials.
   `docs/BUILDER.md`, then your brief.
 - **Anyone else**: `docs/HANDOFF.md`.
 
+Each role has a repo skill that gives a fresh reminder of its rules: `/moonlight-director`,
+`/moonlight-builder`, `/moonlight-designer` and `/moonlight-reviewer`. Invoke it when you take the role,
+after compaction, or when asked.
+
 Then open a topic doc only when your task needs it:
 `docs/ops/README.md` lists each one with when to open it.
 
