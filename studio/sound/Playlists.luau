@@ -291,6 +291,10 @@ local function advance(z: Zone, key: string?)
 	z.cued, z.cuedToken = key, my
 	z.player:SetAttribute(N.Attr.NextStart, nil)
 	local nextKey, length, q = nextTrack(z, my, key)
+	if key ~= nil and z.token == my then
+		-- the track that loaded in place of one dropped, so a SKIP meanwhile goes on from it
+		z.cued = nextKey
+	end
 	local at: number? = nil
 	if z.token == my and nextKey ~= nil then
 		at = Transport.pressAt(workspace:GetServerTimeNow(), S.Sync.PressLead)
