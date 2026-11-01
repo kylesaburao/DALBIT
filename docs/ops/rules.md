@@ -113,6 +113,9 @@ its own scope.
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
   If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
   conflict takes the lower count per entry, then the code is fixed.
+  A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
+  adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
+  subagent pause); until then no new file's non-zero count is accepted as settled.
 - **Whole-codebase debt:** brief 32 (the read-only review) maps the debt when the user asks for it, and its
   findings feed migration tasks.
 
