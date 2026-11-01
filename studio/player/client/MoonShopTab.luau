@@ -43,6 +43,7 @@ local NAMES = table.freeze({
 local shared = ReplicatedStorage:WaitForChild(NAMES.Shared)
 local PlaceNames = require(shared:WaitForChild(NAMES.PlaceNames) :: ModuleScript) :: PlaceNamesT
 local Kit = require(shared:WaitForChild(PlaceNames.Kit) :: ModuleScript) :: KitT
+type Display = typeof(Kit.Display)
 local Catalogue = require(shared:WaitForChild(PlaceNames.Catalogue) :: ModuleScript) :: CatalogueT
 local profileFolder = ReplicatedStorage:WaitForChild(Kit.Profile.Client.Folder)
 local ProfileParts = require(profileFolder:WaitForChild(NAMES.ProfileParts) :: ModuleScript) :: ProfilePartsT
@@ -55,7 +56,7 @@ local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local COLUMNS: number = Kit.Food.Menu.Card.ShopColumns
 
 -- a card set scrolling in `body`, its looks read from Kit.Display by name (D)
-local function newCards(body: ScrollingFrame, D: any)
+local function newCards(body: ScrollingFrame, D: Display)
 	return MenuCard.new({
 		HudText = HudText,
 		look = function(name: string): any
@@ -66,8 +67,8 @@ local function newCards(body: ScrollingFrame, D: any)
 		player = Players.LocalPlayer,
 	})
 end
-type Cards = typeof(newCards(Instance.new("ScrollingFrame"), nil))
-type CardBox = typeof(newCards(Instance.new("ScrollingFrame"), nil).box(0, 0, 0))
+type Cards = typeof(newCards(Instance.new("ScrollingFrame"), Kit.Display))
+type CardBox = typeof(newCards(Instance.new("ScrollingFrame"), Kit.Display).box(0, 0, 0))
 
 -- each panel body's card set (see State in the header)
 local cardSets: { [ScrollingFrame]: Cards } = {}
