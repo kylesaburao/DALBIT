@@ -4783,10 +4783,16 @@ Dispatch        A hall call (the bank's panel, up or down) goes to the
                 is locked to that car (a second call the same way joins
                 it; no other car opening there clears it) until that car
                 opens there; with every car reserved or kept it waits
-                unassigned. Car calls (the HUD) add stops; each car
-                serves the stops ahead in its direction (a car or hall
-                call its way), then the farthest call against it, then
-                reverses; an idle empty car moves unseen.
+                unassigned. Players win: a player's call (a panel
+                prompt, not an NPC party's) that finds no car free
+                takes the cheapest car reserved for an arriving party
+                that is still shut, empty and not yet standing ready
+                for it; that party's ticket summons another car (the
+                ticket waits as before), and once its car stands ready
+                the reservation is firm. Car calls (the HUD) add stops;
+                each car serves the stops ahead in its direction (a car
+                or hall call its way), then the farthest call against
+                it, then reverses; an idle empty car moves unseen.
 The ride        Stationary and seamless (the user's short ride): the doors
                 shut, the car hums and its counter runs (RideNear 4 s
                 between 150 and 151, RideFar 9 s otherwise) while the
