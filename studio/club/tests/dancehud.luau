@@ -8,10 +8,13 @@
 -- answers are hand-worked from the test's own numbers, not Kit's, so a Kit tune doesn't move them.
 -- Not covered: the runtime modules (DanceHudConfig, DanceHudWidgets, DanceHudSlider, DanceHudView, DanceHudDance,
 -- DanceHudLook) and DanceHud's wiring, which need the place.
-local Kit = require("../../npc/tests/.kitcheck/Kit") :: any
+local Kit = require("../../npc/tests/.kitcheck/Kit")
 local N = require("../client/DanceHudNames")
 local Layout = require("../client/DanceHudLayout")
 local Rules = require("../client/DanceHudRules")
+
+-- a names table of DanceHudNames: each name keyed by itself
+type NameTable = { [string]: string }
 
 local passed, failed = 0, {}
 
@@ -48,7 +51,7 @@ test("names: Config are Kit.ClubLife.Client's keys", function()
 end)
 
 test("names: Geometry are ClubLife.server's own, not Kit's", function()
-	for key, name in N.Geometry :: any do
+	for key, name in (N.Geometry :: NameTable) do
 		eq(name, key, "Geometry name " .. key)
 		eq(Kit.ClubLife.Client[name], nil, "Kit.ClubLife.Client's " .. name)
 	end
@@ -64,21 +67,21 @@ end)
 
 test("names: HudText's roles and ring roles are Kit.Display's", function()
 	local roles = string.split(Kit.Display.TextRoles, ",")
-	for _, role in N.Role :: any do
+	for _, role in (N.Role :: NameTable) do
 		assert(table.find(roles, role) ~= nil, "Kit.Display.TextRoles has no " .. role)
 	end
 	local rings = string.split(Kit.Display.RingRoles, ",")
-	for _, role in N.Ring :: any do
+	for _, role in (N.Ring :: NameTable) do
 		assert(table.find(rings, role) ~= nil, "Kit.Display.RingRoles has no " .. role)
 	end
-	for _, size in N.Size :: any do
+	for _, size in (N.Size :: NameTable) do
 		assert(Kit.Display[size .. "TextSize"] ~= nil, "Kit.Display has no " .. size .. "TextSize")
 	end
 end)
 
 test("names: every table is frozen", function()
 	assert(table.isfrozen(N), "DanceHudNames is frozen")
-	for key, value in N :: any do
+	for key: string, value: NameTable | string in pairs(N) do
 		if type(value) == "table" then
 			assert(table.isfrozen(value), key .. " is frozen")
 		end
