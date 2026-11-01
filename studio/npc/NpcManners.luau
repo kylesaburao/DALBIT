@@ -85,10 +85,10 @@ function NpcManners.lane(s: number, left: number?, right: number?, M, crowd: boo
 		local lo, hi = NpcManners.band(s, left, right, M, false)
 		return clamp(0, lo, hi)
 	end
-	span = span or 0
+	local width: number = if span ~= nil then span else 0
 	local base = if left and right then s + (right - left) / 2 else 0
 	local lo, hi = NpcManners.band(s, left, right, M, true)
-	return clamp(base + M.KeepRight + span / 2, math.min(lo + span, hi), hi)
+	return clamp(base + M.KeepRight + width / 2, math.min(lo + width, hi), hi)
 end
 
 function NpcManners.avoid(me, others, M, crowd: boolean?)
