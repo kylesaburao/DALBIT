@@ -5607,8 +5607,12 @@ Tipsy muffle  The Mixer also starts TipsyMuffle (brief 37 answers 105 to
               the audio API) and chains wired straight to an output (the
               thunder). The legacy SoundGroup (the bite and sip, the
               hiccup, character sounds) carries an EqualizerSoundEffect
-              following the cutoff's slope and an EchoSoundEffect. Each change eases over Kit.Food.Tipsy.
-              Muffle.Ease and breathes with the screen sway; REDUCE MOTION
+              following the cutoff's slope and an EchoSoundEffect. Both
+              echoes are a short slap: Kit.Food.Tipsy.Muffle.EchoDelay
+              seconds between repeats and EchoFeedback fed back, set once
+              when made; each frame sets only the wet level. Each change
+              eases over Kit.Food.Tipsy.Muffle.Ease and breathes with the
+              screen sway; REDUCE MOTION
               and photo mode clear it. Sober and settled, nothing runs per
               frame. Offline tests: studio/player/tests/tipsy_muffle*.luau.
 Reduce motion LiftClient lays no ride rumble; ClubShake shakes nothing;
