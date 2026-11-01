@@ -19,8 +19,17 @@
 --                                    table's name until the server's GiftResult; back to ordering
 --   MenuState.giftResult(S, sent, words) -> number   the server's GiftResult: a note of kind Sent (the gift that went is
 --                                    `sent` until the note goes) or Refused, holding the title; returns its token
---   MenuState.gifts(S, on, targets)  the server's Gifts: whether gift orders are on and the tables a gift may go to; a
---                                    gift being picked ends when they go off
+--   MenuState.gifts(S, on, targets) -> string   the server's Gifts: whether gift orders are on and the tables a gift may
+--                                    go to; a gift being picked ends when they go off. Returns what the open panel draws
+--                                    again (one of MenuState.Redraw): None (nothing it shows changed), Title (SEND shows
+--                                    or goes), Targets (only the gift's table list, while it shows), Rows (a gift's item
+--                                    pick ended: the title and the cards' footers, the cards kept), All (a gift's table
+--                                    pick ended: the list goes back to the cards)
+--   MenuState.Redraw                 what a Gifts update draws again: None, Title, Targets, Rows, All
+--   MenuState.listTop(S, content, category?) -> boolean   the list is about to show `content` (one of MenuSend.List)
+--                                    of `category` (the chosen one for the menu's cards, nil for the other lists): whether
+--                                    it goes to its top, which it does when the panel has just opened or either changed;
+--                                    records what it shows
 --   MenuState.Note                   a note's kinds: Sent (GIFT SENT), Refused (a refusal's strip)
 --   MenuState.note(S, words, kind?) -> number   a note (Refused when no kind) holds the title; returns its token, so an
 --                                    older note's timer does not clear a newer one (MenuState.clearNote)
@@ -36,6 +45,14 @@ MenuState.Mode = table.freeze({
 	Order = "Order",
 	GiftItem = "GiftItem",
 	GiftTable = "GiftTable",
+})
+
+MenuState.Redraw = table.freeze({
+	None = "None",
+	Title = "Title",
+	Targets = "Targets",
+	Rows = "Rows",
+	All = "All",
 })
 
 MenuState.Note = table.freeze({
@@ -68,6 +85,8 @@ export type State = {
 	checkedAt: { [string]: boolean }, -- table key -> whether its check was asked for
 	openAt: { [string]: MenuData.Open? }, -- table key -> its open items as last sent
 	lastState: { [number]: string }, -- order id -> the state last shown, to light a change
+	shownContent: string?, -- what the list last showed (one of MenuSend.List), nil since the panel opened
+	shownCategory: string?, -- the category the list last showed the cards of (nil for the other lists)
 }
 
 function MenuState.new(place: string, category: string): State
@@ -89,6 +108,8 @@ function MenuState.new(place: string, category: string): State
 		checkedAt = {},
 		openAt = {},
 		lastState = {},
+		shownContent = nil,
+		shownCategory = nil,
 	}
 end
 
@@ -96,11 +117,13 @@ function MenuState.openAt(S: State, key: string, place: string, where: string?)
 	S.tableKey, S.mode, S.giftItem = key, MenuState.Mode.Order, nil
 	S.note, S.noteKind, S.sent = nil, nil, nil
 	S.place, S.where = place, where
+	S.shownContent, S.shownCategory = nil, nil
 end
 
 function MenuState.close(S: State)
 	S.tableKey, S.mode, S.giftItem = nil, MenuState.Mode.Order, nil
 	S.note, S.noteKind, S.sent = nil, nil, nil
+	S.shownContent, S.shownCategory = nil, nil
 end
 
 function MenuState.openHere(S: State): MenuData.Open?
@@ -141,12 +164,40 @@ function MenuState.sendGift(S: State, target: Target): string?
 	return item
 end
 
-function MenuState.gifts(S: State, on: boolean, targets: { Target })
+-- whether two target lists name the same tables, in the same order, with the same seated counts
+local function sameTargets(a: { Target }, b: { Target }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for i, t in a do
+		local u = b[i]
+		if t.key ~= u.key or t.name ~= u.name or t.seated ~= u.seated then
+			return false
+		end
+	end
+	return true
+end
+
+function MenuState.gifts(S: State, on: boolean, targets: { Target }): string
+	local wasOn, same = S.giftsOn, sameTargets(S.targets, targets)
 	S.giftsOn = on
 	S.targets = targets
 	if not on and S.mode ~= MenuState.Mode.Order then
+		local wasTable = S.mode == MenuState.Mode.GiftTable
 		MenuState.endGift(S)
+		return if wasTable then MenuState.Redraw.All else MenuState.Redraw.Rows
+	elseif on ~= wasOn then
+		return MenuState.Redraw.Title
+	elseif S.mode == MenuState.Mode.GiftTable and not same then
+		return MenuState.Redraw.Targets
 	end
+	return MenuState.Redraw.None
+end
+
+function MenuState.listTop(S: State, content: string, category: string?): boolean
+	local top = content ~= S.shownContent or category ~= S.shownCategory
+	S.shownContent, S.shownCategory = content, category
+	return top
 end
 
 function MenuState.note(S: State, words: string, kind: string?): number
