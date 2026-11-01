@@ -51,8 +51,8 @@ against. The builder who sent you decides scope; you don't widen it.
 - **Guidance:** functions of about 60 lines or fewer, nesting at most about 4 deep; PascalCase for modules and
   types, camelCase for functions and locals, UPPER_CASE for constants; constant tables `table.freeze`d; clients
   never require server-only modules.
-- **Migrate what you touch.** At least the function you change, and the whole file when you own it. Lower its gate
-  baseline in the same commit.
+- **Migrate what you touch.** At least the function you change, and the whole file when you own it. List the counts
+  you lowered in your report; your builder's one downward `--rebaseline` records them.
 
 **Tests and the gate**
 - Every new pure module ships with an offline test under its folder's `tests/`, whose header names its run command
