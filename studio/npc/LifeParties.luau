@@ -138,21 +138,18 @@ local function newFixedParty(a: any, now: number): Party
 		p.size, p.seated, p.zones, p.keep, p.visit = a.size, a.seated, a.zones, true, a
 	end
 	for k, c in a.members do
-		table.insert(
-			p.members,
-			{
-				party = p,
-				look = c.look,
-				name = c.look.name,
-				role = c.role,
-				star = c.star,
-				guard = c.guard == true,
-				work = c.work,
-				walkAnim = c.walkAnim,
-				post = c.post,
-				index = k,
-			}
-		)
+		table.insert(p.members, {
+			party = p,
+			look = c.look,
+			name = c.look.name,
+			role = c.role,
+			star = c.star,
+			guard = c.guard == true,
+			work = c.work,
+			walkAnim = c.walkAnim,
+			post = c.post,
+			index = k,
+		})
 	end
 	S.partySet[p] = true
 	table.insert(S.parties, p)
