@@ -13,14 +13,13 @@
 --   ClubLifeGuest.heldSides() -> { [number]: boolean }
 --       -- the waiting spots' sides held: by a DJ in the booth standing on one, or by a booth-bound trip not yet in it
 -- Mirror of studio/club/ClubLifeGuest.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Booth = require(DalbitClub.ClubLifeBooth)
-local Trip = require(DalbitClub.ClubLifeTrip)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Music = require("./ClubLifeMusic")
+local Booth = require("./ClubLifeBooth")
+local Trip = require("./ClubLifeTrip")
 
 local Kit, B2B, CueClock, GuestSet = D.Kit, D.B2B, D.CueClock, D.GuestSet
 local C = Kit.ClubLife

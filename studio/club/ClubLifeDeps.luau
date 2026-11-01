@@ -18,7 +18,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local DalbitClub = script.Parent
-local M = require(DalbitClub.ClubLifeNames).Module
+local M = require("./ClubLifeNames").Module
 
 local ClubLifeDeps = {}
 

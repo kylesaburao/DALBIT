@@ -36,11 +36,10 @@
 --   ClubLifeMusic.PLAYERS                    -- the two players (Kit.ClubLife.Client.DjPlayers): [1] the south's, A;
 --                                            -- [2] the north's, B
 -- Mirror of studio/club/ClubLifeMusic.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
 
 local Kit, CueClock, B2B, ClubCues, Transport, ClubDance, DanceTempo =
 	D.Kit, D.CueClock, D.B2B, D.ClubCues, D.Transport, D.ClubDance, D.DanceTempo

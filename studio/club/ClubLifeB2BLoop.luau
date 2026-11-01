@@ -31,17 +31,16 @@
 -- Mirror of studio/club/ClubLifeB2BLoop.luau in the project folder.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Dj = require(DalbitClub.ClubLifeDj)
-local Booth = require(DalbitClub.ClubLifeBooth)
-local Trip = require(DalbitClub.ClubLifeTrip)
-local Guest = require(DalbitClub.ClubLifeGuest)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Geo = require("./ClubLifeGeo")
+local Music = require("./ClubLifeMusic")
+local Dj = require("./ClubLifeDj")
+local Booth = require("./ClubLifeBooth")
+local Trip = require("./ClubLifeTrip")
+local Guest = require("./ClubLifeGuest")
 
 local Kit, B2B, CueClock, EarlyDjs, GuestSet, DjPlan, DjGearTimes =
 	D.Kit, D.B2B, D.CueClock, D.EarlyDjs, D.GuestSet, D.DjPlan, D.DjGearTimes

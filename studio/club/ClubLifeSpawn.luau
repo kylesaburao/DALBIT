@@ -17,15 +17,14 @@
 --       -- (VipPreferred first), carrying its look's place in EventLooks.LOOKS (Kit.ClubLife.VipLookAttribute) for
 --       -- Life's event dancers
 -- Mirror of studio/club/ClubLifeSpawn.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local S = require(DalbitClub.ClubLifeState)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Cast = require(DalbitClub.ClubLifeCast)
-local Spots = require(DalbitClub.ClubLifeSpots)
-local Dancer = require(DalbitClub.ClubLifeDancer)
-local Dj = require(DalbitClub.ClubLifeDj)
-local B2BLoop = require(DalbitClub.ClubLifeB2BLoop)
+local D = require("./ClubLifeDeps")
+local S = require("./ClubLifeState")
+local Geo = require("./ClubLifeGeo")
+local Cast = require("./ClubLifeCast")
+local Spots = require("./ClubLifeSpots")
+local Dancer = require("./ClubLifeDancer")
+local Dj = require("./ClubLifeDj")
+local B2BLoop = require("./ClubLifeB2BLoop")
 
 local Kit, NpcBody, NpcWalk, Claims, HouseRules, Clubbers, ClubLooks, EventLooks, ClubberLookData =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.HouseRules, D.Clubbers, D.ClubLooks, D.EventLooks, D.ClubberLookData

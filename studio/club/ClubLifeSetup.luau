@@ -25,13 +25,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Booth = require(DalbitClub.ClubLifeBooth)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Geo = require("./ClubLifeGeo")
+local Music = require("./ClubLifeMusic")
+local Booth = require("./ClubLifeBooth")
 
 local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
 local C = Kit.ClubLife

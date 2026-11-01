@@ -27,14 +27,13 @@
 --       -- and sidesteps along it to its waiting spot, facing the crowd, while the one taking the deck sidesteps to it
 --       -- once the deck's holder is clear of it; then the B2B DJs' trips take them out
 -- Mirror of studio/club/ClubLifeBooth.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Music = require(DalbitClub.ClubLifeMusic)
-local Dj = require(DalbitClub.ClubLifeDj)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Geo = require("./ClubLifeGeo")
+local Music = require("./ClubLifeMusic")
+local Dj = require("./ClubLifeDj")
 
 local Kit, NpcBody, B2B = D.Kit, D.NpcBody, D.B2B
 local C = Kit.ClubLife

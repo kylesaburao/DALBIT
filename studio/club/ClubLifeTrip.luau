@@ -25,15 +25,14 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Rules = require(DalbitClub.ClubLifeRules)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Spots = require(DalbitClub.ClubLifeSpots)
-local Dj = require(DalbitClub.ClubLifeDj)
-local Booth = require(DalbitClub.ClubLifeBooth)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Rules = require("./ClubLifeRules")
+local Geo = require("./ClubLifeGeo")
+local Spots = require("./ClubLifeSpots")
+local Dj = require("./ClubLifeDj")
+local Booth = require("./ClubLifeBooth")
 
 local Kit, Plan, NpcBody, NpcWalk, Claims, B2B, EarlyDjs, GuestSet =
 	D.Kit, D.Plan, D.NpcBody, D.NpcWalk, D.Claims, D.B2B, D.EarlyDjs, D.GuestSet

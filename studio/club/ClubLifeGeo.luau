@@ -27,10 +27,9 @@
 --   ClubLifeGeo.routeFeet(p) -> Vector3    -- a route point's floor: its own feet when given (a lounge spot), else the
 --                                          -- plinth's for a scripted (booth) point and the lower floor's for a walked one
 -- Mirror of studio/club/ClubLifeGeo.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local Rules = require(DalbitClub.ClubLifeRules)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local Rules = require("./ClubLifeRules")
 
 local Kit, Plan, ClubSpots, HouseRules, B2B = D.Kit, D.Plan, D.ClubSpots, D.HouseRules, D.B2B
 local C = Kit.ClubLife

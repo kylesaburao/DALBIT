@@ -23,13 +23,12 @@
 -- has not got there by DriftTimeout, or a dancer pushed further than WalkBackReach off its spot (off the floor's
 -- reach), walks back (NpcWalk.walkBack: on the navmesh, set onto the spot only when stuck, the reason warned).
 -- Mirror of studio/club/ClubLifeDancer.luau in the project folder.
-local DalbitClub = script.Parent
-local D = require(DalbitClub.ClubLifeDeps)
-local N = require(DalbitClub.ClubLifeNames)
-local S = require(DalbitClub.ClubLifeState)
-local Geo = require(DalbitClub.ClubLifeGeo)
-local Spots = require(DalbitClub.ClubLifeSpots)
-local Stint = require(DalbitClub.ClubLifeStint)
+local D = require("./ClubLifeDeps")
+local N = require("./ClubLifeNames")
+local S = require("./ClubLifeState")
+local Geo = require("./ClubLifeGeo")
+local Spots = require("./ClubLifeSpots")
+local Stint = require("./ClubLifeStint")
 
 local Kit, NpcBody, NpcWalk, Claims, SeatGroups, GlassHold =
 	D.Kit, D.NpcBody, D.NpcWalk, D.Claims, D.SeatGroups, D.GlassHold
