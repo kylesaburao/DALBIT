@@ -81,10 +81,10 @@
 --   FoodBus.sendGift(from, key, itemKey, payload) -- a gift's ticket for a table with a seated party (NPC parties
 --                                   -- count): true, or false and a reason
 --   FoodBus.collectEmpty(npc, vessel) -- a server collecting an empty glass or cup (brief 37 answers 29 and 81): vessel a
---                                   -- Model tagged Kit.Food.Tools.EmptyTag at the table or place its
---                                   -- Kit.Food.Tools.SpotKeyAttribute names, npc the server's Model; true when it was
---                                   -- removed and its spot freed, false when it is gone or already taken (skipped).
---                                   -- Nil until the food side fills it; Life's servers then skip tidying, warned
+--                                   -- TableItems entry (a Configuration) tagged Kit.Food.Tools.EmptyTag at the table or
+--                                   -- place its Kit.Food.Tools.SpotKeyAttribute names, npc the server's Model; true when
+--                                   -- it was removed and its spot freed, false when it is gone or already taken
+--                                   -- (skipped). Nil until the food side fills it; Life's servers then skip tidying
 -- Gifts (6c's, builder5): FoodBus.setGiftRule(fn) sets the rule fn(fromPlayer, toTableKey, itemKey) -> ok, reason?;
 -- FoodBus.gift(fromPlayer, toTableKey, itemKey) is refused ("NoRule") with no rule and when the rule says no, else it
 -- sends a normal ticket for that table at player priority with the payload FoodBus.giftPayload gives ({ giftFrom
@@ -163,7 +163,7 @@ FoodBus.postJob = nil :: ((kind: string, key: string, spotId: string?, opts: { p
 FoodBus.trayFor = nil :: ((ticket: any) -> { any })?
 FoodBus.trayForJob = nil :: ((kind: string, key: string, spotId: string?) -> { any })?
 FoodBus.setDown = nil :: ((ticket: any, tray: any) -> boolean)?
-FoodBus.collectEmpty = nil :: ((npc: Model, vessel: Model) -> boolean)?
+FoodBus.collectEmpty = nil :: ((npc: Model, vessel: Configuration) -> boolean)?
 
 -- a seat group as FoodBus.groupFor gives it: the part of SeatGroups' Group the food side reads
 export type Group = { key: string, seats: { Seat }, centre: Vector3 }
