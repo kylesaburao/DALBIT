@@ -224,11 +224,16 @@ sound (`studio/sound`, the mixer). Levels are Kit.Food.Tipsy's: TIPSY, MERRY, WO
 111. **Photo mode clears it:** sound is clear while in photo mode, and the muffle eases back on leaving it.
 112. **Staff are muffled** like everyone.
 
+113. **Voice chat muffles too,** still understandable at SPINNING.
+114. **The hiccup muffles** like the rest.
+115. **The muffle breathes with the tipsy edge:** it swells and eases slightly in time with the screen edge's sway
+     (off with reduce motion, answer 109).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 112 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 115 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
