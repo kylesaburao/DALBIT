@@ -20,8 +20,10 @@
 --     python3 studio/lifts/tests/runtime.py
 -- Then studio/lifts/client/LiftClient and its parts (LiftWorld, LiftDoors, LiftDisplays, LiftHud, ...) on the same world
 -- (the client below): the service doors rising where the
--- car stands open, the HUD's floor buttons from the car's Floors, the displays' car numbers, floor readout and arrow
--- (its glide and fade, still with reduce motion), the call LEDs from the Halls attributes, and a landing display's
+-- car stands open, the HUD's floor buttons from the car's Floors (after a failed first measure, measured again; re-laid
+-- from cached widths), the call panels' prompts (off while aboard, a prompt or panel arriving taking the state, one
+-- leaving no longer set), the displays' car numbers, floor readout and arrow (its glide and fade, still with reduce
+-- motion; a display's record dropped as it leaves), the call LEDs from the Halls attributes, and a landing display's
 -- car number pulsing while its car comes to a hall call there; and its Loaded: none till the car's landing at the
 -- destination is in, none while the stream arrives, once LoadQuiet after it (a background trickling on), once a ride.
 -- Prints one line per check and errors on the first failure. It does not cover real players (the void net, a lagging
