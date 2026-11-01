@@ -111,6 +111,7 @@
 -- Kit.Food.Setting.<Slot> (a Vector3).
 -- Mirror of studio/services/ServerScriptService/DalbitFood/Setting.luau in the project folder.
 local Setting = {}
+local CounterSeats = require("./CounterSeats")
 
 type Memo = { { part: any, Transparency: number, CanQuery: boolean } }
 type Place = { [string]: any } -- slot or piece -> its entry
@@ -880,9 +881,33 @@ local function numberPlate(s: State): (BasePart?, number?)
 	return nil, nil
 end
 
+-- a communal counter section's seat numbers: its seats' numbers across the whole counter (CounterSeats.number over
+-- every section's seats, bug 5), worked out on each call so a section registered later is counted
+local function counterNumbersOf(key: string): { [any]: number }
+	local m = M()
+	local prefix = m.Kit.Grills.Communal.Key
+	local seats = {}
+	for _, k in m.Tables.all() do
+		if CounterSeats.isCounter(k, prefix) then
+			for _, seat in m.Tables.seatsOf(k) do
+				table.insert(seats, { seat = seat, x = seat.Position.X, y = -seat.Position.Z })
+			end
+		end
+	end
+	local across = CounterSeats.number(seats)
+	local out = {}
+	for _, seat in m.Tables.seatsOf(key) do
+		out[seat] = across[seat]
+	end
+	return out
+end
+
 -- the table's seat numbers (PlaceRules.number, in plan): from the seat nearest the number plate, else from the seat
--- furthest plan north
+-- furthest plan north; a communal counter section's from counterNumbersOf
 local function numbersOf(s: State, key: string): { [any]: number }
+	if CounterSeats.isCounter(key, M().Kit.Grills.Communal.Key) then
+		return counterNumbersOf(key)
+	end
 	if s.numbers then
 		return s.numbers
 	end
