@@ -20,6 +20,11 @@
 --                                                    flattened onto the table top, which the caller converts)
 --   Spots.nearest(spots, at, itemKind, entries) -> spot?   the accepting spot with room whose landing is nearest `at`
 --                                                    (the ghost's), ties to the lower id
+--   Spots.raise(kind, heights) -> number?            how far over its spot's Pivot (the dish's foot) a point landing
+--                                                    stands: a Plate's on the plate's well, a Scrap's on the scrap
+--                                                    dish's floor; nil for every other kind. heights { well, scrap }:
+--                                                    FoodModels.wellTop() and scrapFloor(). The server's lay and the
+--                                                    hand's ghost both stand by it
 -- ModuleScript at ReplicatedStorage.DalbitFood.Spots. Mirror of studio/services/ReplicatedStorage/DalbitFood/Spots.luau.
 
 local Hand = require("./Hand")
@@ -144,6 +149,17 @@ function Spots.landing(spot: Spot, at: Point?): Point
 	end
 	local c, hx, hz = spot.centre, spot.size.x / 2, spot.size.z / 2
 	return { x = math.clamp(at.x, c.x - hx, c.x + hx), z = math.clamp(at.z, c.z - hz, c.z + hz) }
+end
+
+export type Heights = { well: number, scrap: number }
+
+function Spots.raise(kind: string, heights: Heights): number?
+	if kind == K.Plate then
+		return heights.well
+	elseif kind == K.Scrap then
+		return heights.scrap
+	end
+	return nil
 end
 
 local function distance(a: Point, b: Point): number

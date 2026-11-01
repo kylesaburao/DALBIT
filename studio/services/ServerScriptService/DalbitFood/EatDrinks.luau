@@ -5,7 +5,8 @@
 --
 --   EatDrinks.acts(ctx, world, toast) -> DrinkActs, each act -> ok, why?; world is the DrinkWorld (Eat.core's world);
 --       toast is a ToastRunner (Toast.luau):
---     sip(char)                 a sip of the held glass; an alcoholic sip fires world.drink with the glass's drink id
+--     sip(char)                 a sip of the held glass (its sips by PourRules.sipsKey: cfg.WaterSips while it holds
+--                               water); an alcoholic sip fires world.drink with the glass's drink id
 --                               (C5: world.ref(world.refOf(glass), its pour count)) and its servings measured by
 --                               PourRules.measure (straight soju counts by volume), a water sip within
 --                               cfg.ChaserWindow of an alcoholic one fires world.chaser
@@ -15,12 +16,24 @@
 --                               it is (the hand's dispatch passes the diner for Hand.TARGET.Held). The fill runs on the
 --                               server (world.delay every cfg.Pour.Tick) until pourEnd, the bottle running dry, or
 --                               cfg.Pour.SpillAfter past full, which spills: a spill entry (world.laySpill) where the
---                               glass stands, the WipeSpill job posted (world.postJob), and world.noteSpill(char)
+--                               glass stands (a carried glass's at its holder's feet), the WipeSpill job posted
+--                               (world.postJob) at the table laySpill names (none named: no job, the world clears it),
+--                               and world.noteSpill(char)
 --     pourEnd(char)             the running pour stops where it is
+--     mix(char, target)         the held full shot dropped into a glass of beer (a glass entry, or a diner whose held
+--                               glass it is) within cfg.Reach: the glass turns somaek (PourRules.dropsIn, mix), the shot
+--                               glass is left empty (brief 37 answer 63)
 --     swig(char)                a swig from the held bottle: cfg.Pour.SwigShots of its pours, one whole drink (no id)
 --     douse(char, key?)         a splash from the held water bottle on the grill's flare-up (world.douse(key))
 --     stewWater(char, key?)     a splash into the table's stew (world.stewWater(key))
---     toast(char)               the group toast (Toast runner), NPC diners with a free hand picking their glass up
+--     toast(char)               the group toast (Toast runner; brief 37 answers 32, 88, 96): the toaster raises the
+--                               tool out, a drink or an empty hand; at its table every seated diner with a drink or a
+--                               tool out joins (Interact.toastMembers), NPC diners with a free hand picking their glass
+--                               up, and the standing players within cfg.ToastRange with one; standing, every diner
+--                               within cfg.ToastRange with one
+--     spillAt(at) -> boolean    a dropped drink's spill (brief 37 answers 50, 91, 133): a spill entry where it lands
+--                               (world.spillAt), its WipeSpill posted at the table spillAt names (none: no job, the
+--                               world clears it); never on the meal's spill record
 --     jobDone(info)             FoodBus.JobDone's { kind, key, spot, id }: a WipeSpill done clears its spill entries, a
 --                               ReplaceWater done fills its water bottle again; true when the job was the drinks'
 --     setHooks(hooks)           sets the optional world functions named in PourRules.HOOK (Eat.drinkHooks)
@@ -31,7 +44,8 @@
 -- The optional world functions (PourRules.HOOK and the glue's) are nil-checked: an act that needs a missing one warns
 -- (world.warn, at most every cfg.Pour.WarnGap per reason) and does not stand, or goes on without that effect.
 -- Types: DrinkWorld, ToastRunner, DrinkActs, DrinkInfo, JobInfo, Hooks.
--- Values: cfg (Kit.Food.Eat) Sips (Interact.sipsFor), PourShots, Reach, ChaserWindow, and Pour (Kit.Food.Pour).
+-- Values: cfg (Kit.Food.Eat) Sips (Interact.sipsFor), PourShots, Reach, ToastRange, ChaserWindow, and Pour
+-- (Kit.Food.Pour).
 local EatHold = require("./EatHold")
 local EatNames = require("./EatNames")
 local PourRules = require("./PourRules")
@@ -55,7 +69,7 @@ type DrinkPour = PourRules.Cfg & {
 	WarnGap: number,
 }
 -- Kit.Food.Eat as the drinks read it: EatHold.Cfg with the chaser's window and Kit.Food.Pour
-type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour }
+type DrinkCfg = EatHold.Cfg & { ChaserWindow: number, Pour: DrinkPour, WaterSips: string?, ToastRange: number }
 
 -- C5's drink event, before the glue weighs it: the held kind, the drink's item, its servings (one serving weighs the
 -- item's Kit.Food.Tipsy.Shots: a sip's share of a full glass, by PourRules.measure, which counts a glass of straight
@@ -69,7 +83,9 @@ export type Hooks = {
 	noteSpill: ((char: Diner) -> ())?, -- the meal's spill record (FoodMeals' noteSpill, through the character's player)
 	douse: ((key: string) -> boolean)?, -- Grill.douse on that table's grill: true if a flare went out
 	stewWater: ((key: string) -> boolean)?, -- Stew.water on that table's pot: true if it took the splash
-	laySpill: ((glass: Entry) -> Entry?)?, -- a spill entry where the glass stands
+	-- a spill entry where the glass stands (a carried glass's at the holder's feet), and the table key it lies at (nil:
+	-- at no table, cleared by the world)
+	laySpill: ((glass: Entry, char: Diner) -> (Entry?, string?))?,
 	clearSpill: ((spill: Entry) -> ())?,
 	drink: ((char: Diner, info: DrinkInfo) -> boolean)?, -- fires C5's Drink when alcoholic; true if it did
 	chaser: ((char: Diner) -> ())?, -- fires C5's Chaser
@@ -91,6 +107,7 @@ export type DrinkWorld = {
 	glassFor: (key: string, char: Diner) -> Entry?,
 	bottleFor: (key: string, char: Diner) -> Entry?,
 	near: (char: Diner, radius: number) -> { Diner },
+	holderOf: (entry: Entry) -> Diner?, -- the character holding a glass (EatHold's)
 	-- the drinks' glue (EatDrinkWorld), each optional
 	delay: ((seconds: number, fn: () -> ()) -> ())?,
 	warn: ((message: string) -> ())?,
@@ -100,6 +117,8 @@ export type DrinkWorld = {
 	ref: ((a: string, b: string) -> string)?, -- Hand.ref
 	keyOf: ((entry: Entry) -> string?)?, -- the table folder it lies in, held or not
 	spotOf: ((entry: Entry) -> string?)?, -- the C1 spot it stands on
+	-- a spill entry at a world point, and the table key it lies at (nil: at no table, cleared by the world)
+	spillAt: ((at: any) -> (Entry?, string?))?,
 } & Hooks
 -- Toast.luau's runner (Toast.new, Toast.bind)
 export type ToastRunner = {
@@ -111,16 +130,18 @@ export type DrinkActs = {
 	pour: (char: Diner, glass: Entry, bottle: Entry?) -> (boolean, string?),
 	pourBegin: (char: Diner, target: Entry) -> (boolean, string?),
 	pourEnd: (char: Diner) -> (boolean, string?),
+	mix: (char: Diner, target: Entry) -> (boolean, string?),
 	swig: (char: Diner) -> (boolean, string?),
 	douse: (char: Diner, key: string?) -> (boolean, string?),
 	stewWater: (char: Diner, key: string?) -> (boolean, string?),
 	toast: (char: Diner) -> (boolean, string?),
+	spillAt: (at: any) -> boolean,
 	jobDone: (info: JobInfo) -> boolean,
 	setHooks: (hooks: Hooks) -> (),
 }
 
 -- a diner the toast considers (Interact.toastMembers)
-type ToastDiner = { model: Diner, held: string?, npc: boolean, glass: Entry? }
+type ToastDiner = { model: Diner, held: string?, npc: boolean, glass: Entry?, tool: boolean?, caller: boolean? }
 -- a pour that is running: its glass and bottle, what each holds, its rules record, the table, and a generation that
 -- retires stale ticks
 type Running = {
@@ -280,7 +301,8 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		local rec = held[char]
 		local glass = rec.model
 		local before = world.fill(glass)
-		local after = Interact.sip(before, Interact.sipsFor(rec.recipe, cfg))
+		local sipsKey = PourRules.sipsKey(rec.recipe, world.item(glass), P.WaterItem, cfg.WaterSips)
+		local after = Interact.sip(before, Interact.sipsFor(sipsKey, cfg))
 		world.setFill(glass, after)
 		ctx.gesture(char, ACT.sip)
 		world.setSipAt(char, world.now())
@@ -372,14 +394,19 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 
 	local function spill(char: Diner, r: Running)
 		local lay = world.laySpill
-		local entry = if lay ~= nil then lay(r.glass) else nil
+		local entry, key = nil, nil
+		if lay ~= nil then
+			-- a carried glass spills at its holder's feet: the holder, else the pourer
+			local holder = world.holderOf(r.glass)
+			entry, key = lay(r.glass, if holder ~= nil then holder else char)
+		end
 		if lay == nil then
 			say(HOOK.laySpill, "no laySpill hook: a spill shows nothing")
 		elseif entry == nil then
 			say(HOOK.laySpill, "a spill at " .. tostring(r.key) .. " was not laid")
 		end
-		if entry ~= nil then
-			post(JOB.WipeSpill, r.key, entry)
+		if entry ~= nil and key ~= nil then
+			post(JOB.WipeSpill, key, entry)
 		end
 		local note = world.noteSpill
 		if note ~= nil then
@@ -497,6 +524,36 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return true, nil
 	end
 
+	-- the held full shot into a glass of beer: somaek, the shot glass left empty
+	local function mix(char: Diner, target: Entry): (boolean, string?)
+		local rec = held[char]
+		local glass = if target ~= nil then glassOf(target) else nil
+		if rec == nil or rec.kind ~= HELD.Glass then
+			return false, PWHY.noGlass
+		elseif glass == nil then
+			return false, PWHY.noGlass
+		elseif glass == rec.model then
+			return false, PWHY.ownGlass
+		end
+		local shot = rec.model
+		local glassItem, glassFill = world.item(glass), world.fill(glass)
+		if not PourRules.dropsIn(world.item(shot), world.fill(shot), glassItem, glassFill, P) then
+			return false, PWHY.noMix
+		end
+		local far = ctx.facts(char, glass).distance
+		if far == nil or far > cfg.Reach then
+			return false, WHY.far
+		end
+		if not ctx.limiter.allow(char, PACT.pourBegin, world.now()) then
+			return false, WHY.rate
+		end
+		mixInto(glass, glassItem, glassFill, world.item(shot))
+		world.setFill(shot, 0)
+		pours[glass] = (pours[glass] or 0) + 1
+		ctx.emit(char, ACT.pour, world.item(glass))
+		return true, nil
+	end
+
 	-- ---------------------------------------------------------------- the bottle itself
 
 	-- the held bottle's record, or why there is none (Interact's drop check: alive and holding something)
@@ -593,6 +650,23 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		return splash(char, key, PACT.stewWater, world.stewWater, HOOK.stewWater, P.StewShots, PWHY.noStew)
 	end
 
+	local function spillAt(at: any): boolean
+		local lay = world.spillAt
+		if lay == nil then
+			say(HOOK.laySpill, "no spillAt in the world: a dropped drink's spill shows nothing")
+			return false
+		end
+		local entry, key = lay(at)
+		if entry == nil then
+			say(HOOK.laySpill, "a dropped drink's spill was not laid")
+			return false
+		end
+		if key ~= nil then
+			post(JOB.WipeSpill, key, entry)
+		end
+		return true
+	end
+
 	-- ---------------------------------------------------------------- jobs and hooks
 
 	local function jobDone(info: JobInfo): boolean
@@ -654,8 +728,13 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 			end
 			seen[c] = true
 			local rec = held[c]
-			local d: ToastDiner =
-				{ model = c, held = if rec ~= nil then rec.kind else nil, npc = not world.isPlayer(c) }
+			local d: ToastDiner = {
+				model = c,
+				held = if rec ~= nil then rec.kind else nil,
+				npc = not world.isPlayer(c),
+				tool = rec ~= nil and rec.tool == true,
+				caller = c == char,
+			}
 			if mayPick and d.npc and d.held == nil and key ~= nil then
 				d.glass = world.glassFor(key, c)
 			end
@@ -669,8 +748,10 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 					add(c, true)
 				end
 			end
-		else
-			for _, c in world.near(char, cfg.Reach) do
+		end
+		-- seated or not, the diners within ToastRange (answer 96): seated, the standing players near the table join too
+		for _, c in world.near(char, cfg.ToastRange) do
+			if key == nil or (world.isPlayer(c) and world.seatKey(c) == nil) then
 				add(c, false)
 			end
 		end
@@ -696,10 +777,12 @@ function EatDrinks.acts(ctx: Ctx, world: DrinkWorld, toast: ToastRunner): DrinkA
 		pour = pour,
 		pourBegin = pourBegin,
 		pourEnd = pourEnd,
+		mix = mix,
 		swig = swig,
 		douse = douse,
 		stewWater = stewWater,
 		toast = startToast,
+		spillAt = spillAt,
 		jobDone = jobDone,
 		setHooks = setHooks,
 	}

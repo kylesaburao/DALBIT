@@ -686,7 +686,7 @@ end
 local H = K.Hooks
 
 -- MEAL and CHEF (builder2): (player, mealId "<tableKey>:<userId>:<sitting start ms>", { items, bites, checked, chef =
--- { grilled, burnt } })
+-- { grilled, burnt }, left = when the player left the seat, the server clock's seconds })
 watch(H.MealComplete, function(e)
 	if not e:IsA("BindableEvent") then
 		return
@@ -702,7 +702,7 @@ watch(H.MealComplete, function(e)
 		end
 		local start = tonumber(startMs)
 		grant(player, s, ProfileRules.meal(s.session, { id = mealId, seat = tableKey, bites = info.bites,
-			start = start and start / 1000 }, now(), R)) -- the ms to the server clock's seconds
+			start = start and start / 1000, left = info.left }, now(), R)) -- the ms to the server clock's seconds
 		local chef = info.chef
 		if type(chef) == "table" then
 			local ev = { id = mealId, checked = info.checked == true, grilled = chef.grilled, burnt = chef.burnt }

@@ -23,8 +23,10 @@
 --                                held glass; the dish or glass empties in visible stages (FoodModels.setLevel, setFill)
 --   Eat.pour(fromModel, toGlass, bottle?)   fills toGlass from the held bottle, or (an NPC with a free hand) from
 --                                `bottle` or the fullest bottle at its table; the bottle drops a shot
---   Eat.toast(model)             starts the group toast: everyone seated at the model's table holding a glass, NPC
---                                diners with a free hand picking theirs up (Toast.start)
+--   Eat.toast(model)             starts the group toast (brief 37 answers 32, 88, 96): the model raises the tool out, a
+--                                drink or an empty hand; everyone seated at its table with a drink or a tool out joins,
+--                                and the standing players within ToastRange with one (standing, everyone within
+--                                ToastRange with one), NPC diners with a free hand picking their glass up (Toast.start)
 --   Eat.drop(model)              puts the held item back at its entry's Pivot as it is now: where it was picked up,
 --                                or where a move to another table re-laid it (brief 22 item 38; Food also sets the held
 --                                copy's TableKey to that table); food goes back to the dish
@@ -44,6 +46,12 @@
 --   The hand (6b3, C2 and C3): Eat.HAND is the dispatch (each Hand.ACT's api call and argument shapes) HandServer
 --   decodes Remotes.Hand by; Eat.handPick(model, key, id, pieceId?), handPlace(model, key, spotId, at?), handReturn(model)
 --   and handCut(model, key, pieceId, at) are EatHand's (the NPC routine calls them too); Eat.utensilOf(model);
+--   The tools (brief 37): with deps.tools, Eat.core composes ToolActs (api.tools): a player's hand pick or wrap that
+--   puts a tool kind in the hand passes its carry limit first (ctx.gates) and becomes a carried, equipped Tool after
+--   (tools.adopt); a pick with a tool out puts the tool away first (answer 61). Eating and feeding from the hand are
+--   gone (answers 7, 8): Eat.HAND has no Eat or Feed row, so Remotes.Hand refuses them; a bite or sip is the tool's
+--   Use on Remotes.Tools (ToolServer), and the NPC routine still calls Eat.eat and Eat.feed. Eat.give(model, recipe,
+--   attrs, build?) hands a player a full drink as a glass tool (C3; the tower's coupe, answer 65).
 --   Eat.onTablet(fn) takes Remotes.Tablet's requests (fn(player, key)). The grill's hand acts reach EatHand through
 --   EatGrill (FoodGrill.new sets them); the game's side is EatHandWorld's.
 -- An NPC's gesture plays here (Toast.gesture); a player plays their own on their Animator (FoodClient) as they click.
@@ -62,6 +70,8 @@ local FoodNotice = require("./FoodNotice")
 local EatHand = require("./EatHand")
 local EatGrill = require("./EatGrill")
 local PourRules = require("./PourRules")
+local ToolActs = require("./ToolActs")
+local ToolStore = require("./ToolStore")
 -- the drinks' job kinds (the rest are the food's): which module a FoodBus.JobDone goes to
 local DRINK_JOBS: { [string]: boolean } = table.freeze({
 	[PourRules.JOB.WipeSpill] = true,
@@ -80,11 +90,16 @@ local HUMANOID_WAIT = 10
 -- has deps.hand, as the live Eat always does), and eatHeld, the Hand remote's Eat
 export type Api = EatHold.HoldActs & EatFood.FoodActs & EatDrinks.DrinkActs & EatHand.HandActs & {
 	eatHeld: (char: EatHold.Diner) -> (boolean, string?),
+	tools: ToolActs.Tools?,
 }
 
+-- the tools' values (brief 37): Kit.Food.Tools.Max, and ToolRules (ReplicatedStorage.DalbitFood's, passed in)
+export type ToolCfg = { max: number, ToolRules: ToolRulesT }
+
 -- Eat.core's optional parts: food, EatFood.deps' (the hand's food acts need them); hand, EatHand's rules (without
--- them the API has no hand acts)
-export type Deps = { food: EatFood.Deps?, hand: EatHand.Rules? }
+-- them the API has no hand acts); tools, the tools' values (with food and hand, the API has the tools: its world then
+-- carries ToolActs.World's functions)
+export type Deps = { food: EatFood.Deps?, hand: EatHand.Rules?, tools: ToolCfg? }
 
 -- the API's values (EatHold.Diner, EatHold.Entry): Instances, typed as any so the offline luau-analyze, which has no
 -- Roblox type definitions, reports only real problems
@@ -102,6 +117,11 @@ type HandRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.HandRules))
 type SpotsT = typeof(require(game.ReplicatedStorage.DalbitFood.Spots))
 type StewT = typeof(require(game.ReplicatedStorage.DalbitFood.Stew))
 type FoodActRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.FoodActRules))
+type MenuDataT = typeof(require(game.ReplicatedStorage.DalbitFood.MenuData))
+type ToolRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolRules))
+type ToolNamesT = typeof(require(game.ReplicatedStorage.DalbitFood.ToolNames))
+type ScopeT = typeof(require(game.ReplicatedStorage.DalbitFood.Scope))
+type DropRulesT = typeof(require(game.ReplicatedStorage.DalbitFood.DropRules))
 type Diner = any -- a character Model
 type Entry = any -- a TableItems entry
 
@@ -142,8 +162,8 @@ Eat.CALLS = table.freeze({
 
 -- the hand's dispatch (6b3, C2): each Hand.ACT's api call and the shapes of its arguments (EatNames.ARG), which
 -- HandServer decodes from Remotes.Hand. Pick, Place, Return and Cut are EatHand's; PourBegin, PourEnd, Swig and Toast
--- EatDrinks'; Eat (eatHeld: a sip of a held glass, else EatFood's eat), Feed, Dip and Wrap EatFood's. A target is an
--- entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
+-- EatDrinks'; Dip and Wrap EatFood's. Eat and Feed have no row (brief 37 answers 7, 8): a bite is the tool's Use. A
+-- target is an entry by its table key and id, or a diner's held glass (Hand.TARGET.Held); Wrap's leaf is an entry only
 Eat.HAND = table.freeze({
 	Pick = EatHand.HAND.Pick,
 	Place = EatHand.HAND.Place,
@@ -152,14 +172,50 @@ Eat.HAND = table.freeze({
 	PourBegin = { call = "pourBegin", args = { ARG.Target } },
 	PourEnd = { call = "pourEnd", args = {} },
 	Swig = { call = "swig", args = {} },
-	Eat = { call = "eatHeld", args = {} },
-	Feed = { call = "feed", args = { ARG.Diner } },
 	Dip = { call = "dip", args = { ARG.Key, ARG.Name } },
 	Wrap = { call = "wrap", args = { ARG.Entry } },
 	Toast = { call = "toast", args = {} },
 } :: { [string]: { call: string, args: { string } } })
 
 -- ---------------------------------------------------------------- the logic
+
+-- the tools (brief 37), with the food's deps, the hand's rules and deps.tools; else nil
+local function toolsOf(
+	ctx: EatHold.Ctx,
+	world: any,
+	deps: Deps?,
+	h: any,
+	food: EatFood.FoodActs,
+	drinks: EatDrinks.DrinkActs
+): ToolActs.Tools?
+	local cfg = if deps ~= nil then deps.tools else nil
+	local foodDeps = if deps ~= nil then deps.food else nil
+	local handRules = if deps ~= nil then deps.hand else nil
+	if cfg == nil or foodDeps == nil or handRules == nil then
+		return nil
+	end
+	local Rules, bites = foodDeps.Rules, foodDeps.bites
+	return ToolActs.new(ctx, world, {
+		Hand = handRules.Hand,
+		Spots = handRules.Spots,
+		ToolRules = cfg.ToolRules,
+		store = ToolStore.new(),
+		max = cfg.max,
+		bitesFor = function(kind: string): number
+			return Rules.bitesFor(kind, bites)
+		end,
+		handReturn = h.handReturn,
+		food = {
+			eat = food.eat,
+			wrap = food.wrap,
+			takeWrap = food.takeWrap,
+			takePortion = food.takePortion,
+			scrapped = food.scrapped,
+		},
+		drinks = { sip = drinks.sip, mix = drinks.mix, spillAt = drinks.spillAt },
+		grill = handRules.grill,
+	})
+end
 
 -- world: EatHold.HoldWorld, EatFood.FoodWorld, EatDrinks.DrinkWorld and EatHand.HandWorld's functions, one table;
 -- cfg: EatHold.Cfg; Interact: EatHold.InteractRules; toast: a Toast runner (EatDrinks.ToastRunner); deps: Eat.Deps
@@ -172,6 +228,7 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 	local food = EatFood.acts(ctx, world, foodDeps)
 	local drinks = EatDrinks.acts(ctx, world, toast)
 	local h: any = if handRules ~= nil then EatHand.acts(ctx, world, handRules) else {}
+	local tools = toolsOf(ctx, world, deps, h, food, drinks)
 	local api: any = {
 		handPick = h.handPick,
 		handPlace = h.handPlace,
@@ -217,7 +274,49 @@ function Eat.core(world: any, cfg: any, Interact: any, toast: any, deps: Deps?):
 			end
 			return food.jobDone(job)
 		end,
+		tools = tools,
 	}
+	if tools ~= nil then
+		-- a pick puts a tool out away first (answer 61); a pick or a wrap that put a tool kind in a player's hand makes
+		-- it a carried tool
+		api.handPick = function(char: EatHold.Diner, key: string, id: string, pieceId: string?): (boolean, string?)
+			tools.putAway(char)
+			local ok, why = h.handPick(char, key, id, pieceId)
+			if ok then
+				tools.adopt(char)
+			end
+			return ok, why
+		end
+		api.wrap = function(char: EatHold.Diner, leaf: EatHold.Entry): (boolean, string?)
+			local ok, why = food.wrap(char, leaf)
+			if ok then
+				tools.adopt(char)
+			end
+			return ok, why
+		end
+		-- with a tool out, the hand's Place is its put back (onto the grill its Grill, the scrap dish its Scrap) and the
+		-- hand's Return puts it away
+		local SK = if handRules ~= nil then handRules.Spots.KIND else nil
+		api.handPlace = function(char: EatHold.Diner, key: string, spotId: string, at: any?): (boolean, string?)
+			if tools.hold.out(char) == nil or SK == nil then
+				return h.handPlace(char, key, spotId, at)
+			end
+			local spot = world.spotInfo(key, spotId)
+			local kind = if spot ~= nil then spot.kind else nil
+			if kind == SK.Grill then
+				return tools.grill(char, key, spotId, at)
+			elseif kind == SK.Scrap then
+				return tools.scrap(char, key, spotId, at)
+			end
+			return tools.putBack(char, key, spotId, at)
+		end
+		api.handReturn = function(char: EatHold.Diner): (boolean, string?)
+			if tools.putAway(char) then
+				return true, nil
+			end
+			return h.handReturn(char)
+		end
+	end
 	return api :: Api
 end
 
@@ -328,6 +427,7 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 	local cfg = table.clone(V)
 	cfg.Levels = Kit.Food.Models.Levels
 	cfg.Pour = Kit.Food.Pour
+	cfg.WaterSips = Kit.Food.Tools.WaterSips
 	-- ServerStorage.<ServerFolder>: the toast's done event (6c's) and, below, the command-bar bridge
 	local serverFolder = ServerStorage:FindFirstChild(V.ServerFolder)
 	if serverFolder == nil then
@@ -405,8 +505,30 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 		},
 		grill = EatGrill.get,
 	}
+	-- the tools (brief 37): their remotes, carried entries and world, before the core composes their acts
+	local ToolServer = require("./ToolServer")
+	local toolModules = {
+		ToolRules = require(shared:WaitForChild(MODULE.ToolRules)) :: ToolRulesT,
+		ToolNames = require(shared:WaitForChild(MODULE.ToolNames)) :: ToolNamesT,
+		Scope = require(shared:WaitForChild(MODULE.Scope)) :: ScopeT,
+	}
+	local toolPrep = if typeof(remotes) == "Instance"
+		then ToolServer.prepare(remotes, world, {
+			Kit = Kit,
+			TableItems = TableItems,
+			Spots = handModules.Spots,
+			Hand = handModules.Hand,
+			Grill = Grill,
+			MenuData = require(shared:WaitForChild(MODULE.MenuData)) :: MenuDataT,
+			ToolNames = toolModules.ToolNames,
+			ToolRules = toolModules.ToolRules,
+			Scope = toolModules.Scope,
+			DropRules = require(shared:WaitForChild(MODULE.DropRules)) :: DropRulesT,
+		})
+		else nil
+	local toolCfg = if toolPrep ~= nil then { max = Kit.Food.Tools.Max, ToolRules = toolModules.ToolRules } else nil
 	-- Setting is the contract's; the live setting's entries are found under Workspace.DalbitFood/Settings
-	local api = Eat.core(world, cfg, Interact, runner, { food = foodDeps, hand = handRules })
+	local api = Eat.core(world, cfg, Interact, runner, { food = foodDeps, hand = handRules, tools = toolCfg })
 	live = api
 	-- FoodBus.JobDone (C6): a scrap dish emptied, a pot taken away; it lasts as long as the server
 	if bus ~= nil and bus.JobDone ~= nil then
@@ -526,6 +648,20 @@ function Eat.connect(remotes: any, Tables: any, Setting: any, notice: FoodNotice
 			seatKey = world.seatKey,
 			notice = notice,
 		})
+		local tools = api.tools
+		if toolPrep ~= nil and tools ~= nil then
+			ToolServer.connect(toolPrep, tools, hand, {
+				Kit = Kit,
+				Hand = handModules.Hand,
+				TableItems = TableItems,
+				Interact = Interact,
+				ToolNames = toolModules.ToolNames,
+				Scope = toolModules.Scope,
+				notice = notice,
+			})
+		else
+			say("Eat: the tools are not wired: picked food and drinks stay hand-held")
+		end
 	end
 	return api
 end
@@ -640,6 +776,34 @@ function Eat.jobDone(job: any): any
 		return api.jobDone(job :: EatDrinks.JobInfo)
 	end
 	return api.jobDone(job :: EatFood.Job)
+end
+
+-- a full drink handed to a player as a glass tool (C3, brief 37: the tower's coupe, answer 65): recipe and attrs make
+-- its carried entry (FoodKind, FoodItem, Fill), build its look where no recipe makes one; false and a Hand.REASON when
+-- refused (HandsFull at the carry limit, the hotbar told)
+function Eat.give(model: Diner, recipe: string, attrs: { [string]: any }, build: (() -> any?)?): (boolean, string?)
+	local tools = connected().tools
+	if tools == nil then
+		warn("Eat: give before the tools are wired: " .. recipe .. " is not handed over")
+		return false, nil
+	end
+	return tools.give(model, recipe, attrs, build)
+end
+
+-- FoodBus.collectEmpty (brief 37 answers 29, 81; Food.server sets it once Eat has connected): an NPC server takes a
+-- laid-back empty vessel, a TableItems entry; false when it is gone or no longer tagged, and (warned once) while the
+-- tools are not wired
+local collectWarned = false -- the warning below is said once a server, as Life's servers ask on every round
+function Eat.collectEmpty(npc: Diner, vessel: Configuration): boolean
+	local tools = connected().tools
+	if tools == nil then
+		if not collectWarned then
+			collectWarned = true
+			warn("Eat: collectEmpty before the tools are wired: empty glasses and cups stay on the tables")
+		end
+		return false
+	end
+	return tools.collectEmpty(npc, vessel)
 end
 
 return Eat
