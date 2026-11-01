@@ -1,11 +1,14 @@
 -- Offline tests for the tipsy level machine (6b3-D: the pure module studio/player/client/Tipsy.luau on the repo's
--- Kit.Food.Tipsy; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md). Run from the repo root:
---     sh studio/player/tests/tipsy.sh
--- (it rebuilds the stubbed Kit copy this file requires, then runs it). It prints one line per test and the totals; it
--- exits with an error when a test fails. Time is driven exactly: every `at` is a number of seconds, the window and the
--- period Kit's. The shot counts the user gave (3, 2, 2, 1; a soju shot 1, a beer or somaek 2) are written out here on
+-- Kit.Food.Tipsy; contract C5, docs/detail-notes/6b/6b3-c5-tipsy.md). Kit comes in as source text with the stubs'
+-- host (studio/npc/tests/kitload.luau loads it), Plan straight from studio/build. Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/player/tests/tipsy.luau kit studio/npc/tests/kit.luau
+-- It prints one line per test and the totals; it exits with an error when a test fails. Time is driven exactly: every
+-- `at` is a number of seconds, the window and the period Kit's. The shot counts the user gave (3, 2, 2, 1; a soju shot 1, a beer or somaek 2) are written out here on
 -- purpose: they are the spec the Kit values must keep.
-local Kit = require("./.kitcheck/Kit")
+local kitSrc, stubsHostSrc = ...
+assert(kitSrc ~= nil and stubsHostSrc ~= nil, "pass Kit's source and studio/npc/tests/kit.luau's (see the header)")
+local KitLoad = require("../../npc/tests/kitload")
+local Kit = KitLoad.load(kitSrc, stubsHostSrc, require("../../build/Plan"))
 local Tipsy = require("../client/Tipsy")
 local MenuData = require("../../services/ReplicatedStorage/DalbitFood/MenuData")
 
