@@ -270,6 +270,7 @@ SkyNames.Other = table.freeze({
 	HudLines = "HudLines",
 	EdgeDisc = "EdgeDisc",
 	HudIcons = "HudIcons",
+	EdgeBox = "EdgeBox",
 })
 
 return table.freeze(SkyNames)

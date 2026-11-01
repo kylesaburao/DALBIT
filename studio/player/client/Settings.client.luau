@@ -4,7 +4,8 @@
 -- (docs/detail-notes/36/hud-components.md): the heading SETTINGS, a HudInputs.slider per volume (MUSIC, AMBIENCE,
 -- EFFECTS: drag or tap anywhere along it, by mouse or touch, snapping to Step; its readout the percent, as "80%"), a
 -- HudLines.rule, then a switch row per toggle (REDUCE MOTION, LEFT-HANDED: its label at the left, HudInputs.switch at
--- the right). The disc toggles the panel and is lit while it is open.
+-- the right). The disc toggles the panel and is lit while it is open. While the panel shows it publishes its box
+-- (EdgeBox), so the tools' hotbar keeps clear of it.
 -- Place: the edge discs' form (ButtonSize), at its step among the right-edge discs this player has (Kit.Display.
 -- EdgeButtons, the column centred on the edge's middle, the discs present by Kit.Display.EdgePresence; EdgeSlot.place):
 -- first in the list, so lowest in the column, clear of the lift HUD on the left. The panel (PanelWidth, a glass plate
@@ -31,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- the shared PlaceNames' type from its static path; the runtime require below waits for it by name
 type PlaceNamesT = typeof(require(ReplicatedStorage.DalbitShared.PlaceNames))
+type KitT = typeof(require(ReplicatedStorage.DalbitShared.Kit))
 
 local WARN = "DalbitPlayer.Settings: " -- this script's warnings start with its name
 
@@ -43,12 +45,14 @@ local HudLook = require("./HudLook")
 local HudInputs = require("./HudInputs")
 local HudLines = require("./HudLines")
 local EdgeSlot = require("./EdgeSlot")
+local EdgeBox = require("./EdgeBox")
 local EdgeDisc = require("./EdgeDisc")
 local HudIcons = require("./HudIcons")
 local HudNames = require("./HudNames")
 local CONFIG, SHARED = PlayerNames.Config, PlayerNames.Shared
 local A, LOOK = Names.Attr, HudLook.Name
 local PLACE = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(SHARED.PlaceNames)) :: PlaceNamesT
+local Kit = require(ReplicatedStorage:WaitForChild(PLACE.Shared):WaitForChild(PLACE.Kit)) :: KitT
 local settings = folder:WaitForChild(CONFIG.Player):WaitForChild(CONFIG.Settings)
 local look = ReplicatedStorage:WaitForChild(PLACE.Display) -- Kit.Display, the house UI kit
 local function cfg(name: string): any
@@ -282,6 +286,9 @@ local function show(open: boolean)
 	discState()
 end
 edge = EdgeSlot.panel(player, kit(LOOK.EdgeOpenAttribute), PRESENCE, SELF, show)
+-- its box while it shows, for the HUD that keeps clear of it (EdgeBox: the tools' hotbar); script-lifetime, as the
+-- panel's own GUI
+EdgeBox.publish(player, panel, EdgeBox.name(Kit.Display.EdgeBoxAttribute, SELF))
 
 -- ---------------------------------------------------------------- the layout
 

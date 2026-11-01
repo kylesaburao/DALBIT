@@ -9379,10 +9379,17 @@ Kit.Npc.WalkBackReach = Kit.ClubLife.WalkBackReach
 Kit.Npc.DriftTimeout = Kit.ClubLife.DriftTimeout
 Kit.Npc.SettleTime = Kit.ClubLife.SettleTime
 Kit.Npc.FaceJitter = Kit.ClubLife.FaceJitter
--- a walk that gives up Stuck or NoPath (NpcWalk.walkTo, WalkFail) warns one line for the Play run: the bodies counted
--- within Near of the waypoint it headed for (two standing bodies' widths), at most one line per walker a Gap (a walk
--- gives up no sooner than StuckTime), its points in plan through World (Kit.world)
-Kit.Npc.WalkFail = { Near = 2 * Kit.Npc.StandRoom, Gap = Kit.Npc.StuckTime, World = Kit.world }
+-- a walk that finally gives up Stuck or NoPath (NpcWalk.walkTo, or LifeWalk.go after its tries; WalkFail) warns one
+-- line for the Play run: the bodies counted within Near of the waypoint it headed for (two standing bodies' widths), at
+-- most one line per walker a Gap (a walk gives up no sooner than StuckTime), its points in plan through World
+-- (Kit.world), and the floor it stood on: the Floors key whose z lies within Band of its height (FloorBand)
+Kit.Npc.WalkFail = {
+	Near = 2 * Kit.Npc.StandRoom,
+	Gap = Kit.Npc.StuckTime,
+	World = Kit.world,
+	Floors = Kit.Lifts.Floors,
+	Band = Kit.Npc.FloorBand,
+}
 -- the house's club guests dance every move but the crowd's own (Kit.ClubLife.ClubOnly)
 Kit.Npc.Dances = {}
 for _, name in Kit.ClubLife.Dances do
@@ -12573,15 +12580,15 @@ Kit.Celeb = {
 			tilt = 15,
 		},
 		-- the arm held out while a card is in the hand (brief 23 item 14): the holder's own client plays anim (the
-		-- uploaded HoldFoodChest, studio/anim/out/tools: the right forearm level in front of the chest; 0 until its
-		-- upload, when the arm hangs and the card hangs at the side) looped at priority (an Enum.AnimationPriority
+		-- uploaded HoldFoodChest, Kit.Npc.Anim's, studio/anim/out/tools: the right forearm level in front of the chest;
+		-- a 0 id leaves the arm hanging and the card at the side) looped at priority (an Enum.AnimationPriority
 		-- name, above the emotes' and dances' Action, as the glass in hand's is), faded in and out over fade seconds.
 		-- hand: the R15 right hand's turn in the character's frame in that hold, degrees in CFrame.Angles order, and
 		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
 		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
 		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
 		hold = {
-			anim = 0,
+			anim = Kit.Npc.Anim.HoldFoodChest,
 			priority = "Action2",
 			fade = Kit.Emotes.FadeTime,
 			hand = { 104.39, 12.93, -40.14 },
@@ -12996,20 +13003,20 @@ Kit.Celeb.Living = {
 		oda_ryu = "PortraitArmsCrossed",
 		hexa = "PortraitHeadphoneHand",
 	},
-	-- each pose's uploaded id (USER_REQUIRED_ACTIONS.md once uploaded); 0 until then: the person stands at rest pose,
+	-- each pose's uploaded id (the user's uploads, USER_REQUIRED_ACTIONS.md); a 0 id leaves the person at rest pose,
 	-- still, and the client warns once
 	Anim = {
-		PortraitFingerHeart = 0,
-		PortraitCheekV = 0,
-		PortraitChinRest = 0,
-		PortraitHeartOverhead = 0,
-		PortraitHeldWave = 0,
-		PortraitLookBack = 0,
-		PortraitHeadsetFist = 0,
-		PortraitHelmetCarry = 0,
-		PortraitHandOnHip = 0,
-		PortraitArmsCrossed = 0,
-		PortraitHeadphoneHand = 0,
+		PortraitFingerHeart = 87968332893596,
+		PortraitCheekV = 113807122993736,
+		PortraitChinRest = 118336009420592,
+		PortraitHeartOverhead = 122251989721768,
+		PortraitHeldWave = 90015877192352,
+		PortraitLookBack = 90449761131320,
+		PortraitHeadsetFist = 121668557408038,
+		PortraitHelmetCarry = 107482390827504,
+		PortraitHandOnHip = 98966701139667,
+		PortraitArmsCrossed = 112364690208796,
+		PortraitHeadphoneHand = 117356499470768,
 	},
 	-- the server's portrait templates: the house's looks module (ServerScriptService.<folder>.<module>, its build);
 	-- `tries` builds of a star before it is skipped with a warning, `retry` seconds apart
