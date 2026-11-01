@@ -6,6 +6,9 @@
 --       results[i]: member i's walk, nil while walking, else { ok = boolean, at = when it ended }. Arrived when every
 --       member is done and one got there (or the party has no members), or wait seconds after the first got there;
 --       Failed when every member is done and none got there.
+--   HouseRules.lateGuests(results, n, since, now, limit) -- a leaving party's gather in the lift hall, cut at limit
+--       seconds after it began (since): the indices (in order) of the members whose walk (results, as regroup's) is
+--       not done once the limit is up, so the party goes on without them; none before it
 --   HouseRules.spread(centre, dir, n, gap, perRow) -- n plan points for a group standing together: rows of perRow
 --       across dir, gap apart, centred on the line through centre; the first row at centre, each next row gap further
 --       along dir (dir a plan vector, its length ignored)
@@ -139,6 +142,19 @@ function HouseRules.regroup(results: { any }, n: number, now: number, wait: numb
 		return "Arrived"
 	end
 	return nil
+end
+
+function HouseRules.lateGuests(results: { any }, n: number, since: number, now: number, limit: number): { number }
+	local out = {}
+	if now - since < limit then
+		return out
+	end
+	for i = 1, n do
+		if results[i] == nil then
+			table.insert(out, i)
+		end
+	end
+	return out
 end
 
 function HouseRules.spread(centre: { number }, dir: { number }, n: number, gap: number, perRow: number): { { number } }

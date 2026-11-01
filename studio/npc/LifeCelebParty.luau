@@ -22,6 +22,8 @@
 --                              -- (nil while walking), and its way back (its seat, its club dancing, or its newer walk)
 --   Visit.inClub(p), Visit.lend(p, starId), Visit.lent(p) -- the party in its ECLIPSE leg; a star's body lent to the
 --                              -- club (no wants started, no idle, the stay held) and whether any is
+--   Visit.takeBack(p)          -- the party leaving: each body lent to the club taken back (warned), each star's away
+--                              -- walk and its claim dropped, so none keeps its party from gathering in the lift hall
 --   Visit.handleFor(p)         -- the visit's party as the runtime sees it (CelebRuntime's handle)
 --   Visit.lobbyStep(p)         -- its fans and photographer go to their places in the lobby (HouseRules.lobbyPlaces)
 --   Visit.clubSeek(p, venue, now) -- its places in the club (LifeClub.clubRoom); too few even in the pit: moves on
@@ -445,6 +447,26 @@ function Visit.lent(p: Party): boolean
 		end
 	end
 	return false
+end
+
+-- the party leaving (LifePartyStep, on entering Leave): a body still lent to the club starts no want (LifeWalkers'
+-- loop), so it is taken back, warned; a star's away walk is no longer away (a late Visit.back leaves its gather walk
+-- alone) and its claim is given back
+function Visit.takeBack(p: Party)
+	for _, m in p.members do
+		if m.lent ~= nil then
+			m.lent = nil
+			warn("LifeCelebParty: " .. tostring(m.name) .. " taken back from the club as its party leaves")
+		end
+		local w = m.want
+		if w ~= nil and w.away == true then
+			w.away = nil
+		end
+		if m.claim ~= nil then
+			Claims.release(m.claim, p)
+			m.claim = nil
+		end
+	end
 end
 
 -- the visit's party as the runtime sees it (CelebRuntime's handle)

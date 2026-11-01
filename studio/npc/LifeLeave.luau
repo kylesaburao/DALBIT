@@ -1,17 +1,21 @@
 --!strict
 -- A party's walk out (brief 14 section 5 item 6; 6b3-L, the Life split): it gathers on waiting spots claimed for it in
--- its floor's lift hall (by the door of the car assigned to its call, LifePlaces.assignedCar), and only once everyone
--- is there calls a lift (Lifts.depart, toward the street); each guest with a spot steps in while the ticket holds the
--- doors; then whoever is aboard rides (handed to the street at the street floor, StreetGuests, else removed in the
--- shut car) and the stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). The
--- party carries leaveFloor, waitCar, calling, depart (its ticket), missed, missedAt, liftCalls, boarding.
+-- its floor's lift hall (by the door of the car assigned to its call, LifePlaces.assignedCar), and calls a lift
+-- (Lifts.depart, toward the street) once everyone is there, or at LeaveGatherLimit after the gather began without the
+-- guests still on their way (HouseRules.lateGuests: warned by name, they stay where they are and are removed with the
+-- party, LifeParties.removeParty); each guest with a spot steps in while the ticket holds the doors; then whoever is
+-- aboard rides (handed to the street at the street floor, StreetGuests, else removed in the shut car) and the
+-- stragglers let that car go and call the next (LiftWait at most, LiftTries calls in all). The party carries
+-- leaveFloor, waitCar, gatherAt, lateGuests, calling, depart (its ticket), missed, missedAt, liftCalls, boarding.
 --
 --   LifeLeave.leaveStep(p, now)  -- the Leave state's step (a club party regroups first: LifeSeek.regroupStep); each pass
 --                                -- the party may hear its goodbye (LifeSpeech.farewellStep)
---   LifeLeave.gather(p)          -- the party gathers on lobby spots claimed for it (LifeParties.lobbyPoints)
+--   LifeLeave.gather(p)          -- the party gathers on lobby spots claimed for it (LifeParties.lobbyPoints), from now
+--                                -- (gatherAt)
+--   LifeLeave.dropLate(p, now)   -- the gather cut at LeaveGatherLimit: the guests still walking leave the party's walk
 --   LifeLeave.callLift(p), board(p, ticket, now), ride(p, leaving, ticket), setOut(handed, ticket) -- the call, the
 --                                -- doors' end of waiting, the ride down, and the set out of the car at the street
--- Kit values: Kit.Npc (LiftWait, LiftTries, StreetFloor, SpotReach, Tick).
+-- Kit values: Kit.Npc (LiftWait, LiftTries, LeaveGatherLimit, StreetFloor, SpotReach, Tick).
 -- Mirror of studio/npc/LifeLeave.luau in the project folder.
 
 local DalbitNpcs = script.Parent
@@ -36,7 +40,7 @@ local SNAP_ABOVE = LifeGeo.SNAP_ABOVE
 local assignedCar, leaveDir = LifePlaces.assignedCar, LifePlaces.leaveDir
 local setOnto = LifeWalk.setOnto
 local handOver, despawn = LifeParties.handOver, LifeParties.despawn
-local setWants, verdict = LifeParties.setWants, LifeParties.verdict
+local setWants, verdict, results = LifeParties.setWants, LifeParties.verdict, LifeParties.results
 local lobbyPoints, floorOf = LifeParties.lobbyPoints, LifeParties.floorOf
 local regroupStep = LifeSeek.regroupStep
 
@@ -51,6 +55,7 @@ local LifeLeave = {}
 -- the party (or what is left of it) gathers on lobby spots claimed for it, each guest walking there under the stuck rule;
 -- a guest past the last free spot (lobbyPoints warns) stands where it is
 local function gather(p: Party)
+	p.gatherAt = os.clock()
 	p.waitCar = assignedCar(p.leaveFloor, leaveDir(p.leaveFloor))
 	local pts = lobbyPoints(p, #p.members)
 	setWants(p, function(_, k)
@@ -66,6 +71,62 @@ local function gather(p: Party)
 			what = What.Gather,
 		}
 	end, true)
+end
+
+-- a late guest seated with its gather walk never started: the Play run's clue to what held it (its want, whether the
+-- walker started it, the party's state, whether its body is lent to the club)
+local function diagnose(p: Party, m: Member)
+	local npc, w = m.npc, m.want
+	local seated = npc ~= nil and (npc.humanoid.SeatPart ~= nil or m.seat ~= nil)
+	if not seated or (w ~= nil and w.started == true) then
+		return
+	end
+	warn(
+		"LifeLeave: "
+			.. tostring(m.name)
+			.. " still seated, its gather walk not started: want "
+			.. (if w ~= nil then tostring(w.kind) .. " " .. tostring(w.what) else "none")
+			.. ", started "
+			.. tostring(if w ~= nil then w.started else nil)
+			.. ", epoch "
+			.. tostring(if w ~= nil then w.epoch else nil)
+			.. " of "
+			.. tostring(p.epoch)
+			.. ", party "
+			.. tostring(p.state)
+			.. ", lent "
+			.. tostring(m.lent ~= nil)
+	)
+end
+
+-- the gather cut at Kit.Npc.LeaveGatherLimit after it began (HouseRules.lateGuests): the guests still on their way
+-- leave the party's walk for p.lateGuests, warned once by name, and stand where they are till the party is removed
+-- (LifeParties.removeParty despawns them); the party goes on with the guests there
+local function dropLate(p: Party, now: number)
+	if p.gatherAt == nil then
+		return
+	end
+	local late = HouseRules.lateGuests(results(p), #p.members, p.gatherAt, now, C.LeaveGatherLimit)
+	if #late == 0 then
+		return
+	end
+	if p.lateGuests == nil then
+		p.lateGuests = {}
+	end
+	local names = {}
+	for i = #late, 1, -1 do
+		local m = table.remove(p.members, late[i])
+		diagnose(p, m)
+		table.insert(p.lateGuests, m)
+		table.insert(names, 1, tostring(m.name))
+	end
+	warn(
+		"LifeLeave: party "
+			.. p.id
+			.. " calls its lift without "
+			.. table.concat(names, ", ")
+			.. ": still on their way to the lift hall at the gather's limit; removed with the party"
+	)
 end
 
 -- call a lift on the party's floor (Lifts.depart yields until its doors are open); then the step in: guest k walks to
@@ -248,7 +309,8 @@ local function board(p: Party, ticket: any, now: number)
 end
 
 -- The walk out (brief 14 §5 item 6): the party gathers in its floor's lift lobby, each guest walking under the stuck
--- rule (reset onto its place only when stuck); only once everyone is there does it call a lift. The lift come, each
+-- rule (reset onto its place only when stuck); once everyone is there it calls a lift, or at the gather's limit
+-- without the guests still on their way (dropLate). The lift come, each
 -- guest with a spot steps in; the doors wait on the step while the ticket holds them (BoardHold at most, or till a
 -- rider's request), then close with whoever is aboard (board). Stragglers let that car go before they call the next
 -- (LiftWait at most), LiftTries calls in all
@@ -279,6 +341,12 @@ local function leaveStep(p: Party, now: number)
 			gather(p)
 			return
 		end
+		dropLate(p, now)
+		if #p.members == 0 then
+			-- nobody got there in time: no lift needed
+			Machine.handle(p, Event.Arrived, now, C, S.rng)
+			return
+		end
 		if not verdict(p, now, math.huge) then
 			return -- still gathering in the lobby
 		end
@@ -304,6 +372,7 @@ local function leaveStep(p: Party, now: number)
 end
 
 LifeLeave.gather = gather
+LifeLeave.dropLate = dropLate
 LifeLeave.callLift = callLift
 LifeLeave.setOut = setOut
 LifeLeave.ride = ride
