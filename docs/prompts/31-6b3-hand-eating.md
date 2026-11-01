@@ -361,6 +361,9 @@ order, under the picture. Essentialy each item is its own card." Answers:
 - Model view ("how should the model sit in its card?"): "Turn on hover only": still at a fixed three-quarter
   view from slightly above, and it turns while the hand or cursor is over the card.
 The picture is the item's real model from FoodModels in a ViewportFrame, so a new dish needs no image.
+- Scope added (the user, 2026-10-31): "this means food ordering, and moon menu shop". The MOON menu's
+  shop gets the same cards, each showing the shop item's own model (the item as equipped or held), with the
+  name, its MOON price and the same controls where an amount applies. b2 owns it with the C7 profile edits.
 Screen text stays upper case with Kit.Display spacing; card size, columns and the turn speed are Kit values.
 
 ### 6b3-L LIFE SPLIT (wave 0, first; blocks every NPC change)
