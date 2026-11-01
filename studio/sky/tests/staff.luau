@@ -9,6 +9,7 @@
 local StaffRules = require("../StaffRules")
 local CrowdRow = require("../client/CrowdRow")
 local SkyNames = require("../client/SkyNames")
+local DroneConfig = require("../client/DroneConfig")
 local Shuffle = require("../../sound/Shuffle")
 
 local planSrc, kitSrc = ...
@@ -450,7 +451,9 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq((SkyNames.Attr :: any)[name], name, "Attr." .. name)
 	end
 	for key, name in SkyNames.Attr do
-		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil, true, "Attr." .. key .. " on SkySync or Rain")
+		-- or the drone show's own (DroneConfig.Attributes: DronesStart, DronesEnd and its Drones Configuration's)
+		local own = (DroneConfig.Attributes :: any)[name] ~= nil
+		eq(A.Attributes[name] ~= nil or A.Rain[name] ~= nil or own, true, "Attr." .. key .. " on SkySync or Rain")
 	end
 	eq(SkyNames.Attr.NightCount, EN.CountAttribute, "EventNights.CountAttribute")
 	eq(SkyNames.Attr.NightDark, EN.DarkAttribute, "EventNights.DarkAttribute")
@@ -465,7 +468,8 @@ test("Kit: SkyNames names SkySync's attributes, the staff requests and the chat 
 		eq(type((SkyNames.Command :: any)[key]), "string", "Command." .. key)
 	end
 	for key, request in SkyNames.Command do
-		eq(A.Staff.commands[key] ~= nil, true, "Kit.Atmosphere.Staff.commands." .. key)
+		local own = (DroneConfig.Commands :: any)[key] ~= nil -- the drone show's own alias
+		eq(A.Staff.commands[key] ~= nil or own, true, "Kit.Atmosphere.Staff.commands." .. key .. " or DroneConfig")
 		eq((SkyNames.Request :: any)[request], request, "Command." .. key .. "'s request")
 	end
 end)

@@ -115,6 +115,9 @@
 -- that event runs SkySync's EventNights.LockAttribute is true and the requests named in EventNights.Locks (Crowd and
 -- Event) are refused (StaffRules.refused), dropped as any other refusal; the STAFF panel shows the lock from the
 -- attribute and LockReason on its Panel (EventNights' LockAttribute and LockReason). Sky cues are never locked.
+-- The drone light show (SkyDrones, brief 34): every EventNights.tick the server hands the night and the count's place
+-- to SkyDrones, which starts an event night's own show at the night's middle (SkyNames.Attr's DronesStart and
+-- DronesEnd); ("Drones", On), the panel's DRONES chip, and "/drones" (DroneConfig.Commands) start one now.
 -- Nothing the client sends is trusted. Setting Cue or RainCue in Studio's server view does the same for tests.
 -- Destroying this script removes SkySync (its RemoteEvent with it), the commands and the players' Staff.attribute.
 -- The checks and derived values are ServerScriptService.DalbitSky.SkyValues', the carriers SkyCarriers', the staff
@@ -134,6 +137,8 @@ local StaffRules = require("./StaffRules")
 local SkyValues = require("./SkyValues")
 local SkyCarriers = require("./SkyCarriers")
 local SkyStaff = require("./SkyStaff")
+local SkyDrones = require("./SkyDrones")
+local DroneConfig = require(ReplicatedStorage.DalbitSky.DroneConfig)
 local O, ATTR, REQ = N.Other, N.Attr, N.Request
 
 local DalbitBuild = ServerStorage:WaitForChild(O.DalbitBuild)
@@ -416,6 +421,9 @@ local remote = Instance.new("RemoteEvent")
 remote.Name = A.Staff.remote
 remote.Parent = config
 
+-- the drone light show (SkyDrones): its Drones Configuration, then the shows on DronesStart and DronesEnd
+local drones = SkyDrones.start(Kit, config, period, dusk, dawn)
+
 config.Parent = ReplicatedStorage
 
 task.spawn(function()
@@ -607,6 +615,9 @@ assert(
 local function nightStep()
 	local now = workspace:GetServerTimeNow()
 	follow(now)
+	-- an event night's drone show at its middle, on the count's place (the clock's while a staff event holds its sky)
+	local countAt = if onClock() then NightCount.at(nil, start, now, period) else position(now)
+	drones.tick(NightCount.night(nights.count, countAt, period, dusk, dawn, EN.Cadence), countAt, now)
 	if onClock() then
 		return
 	end
@@ -694,6 +705,7 @@ local function cues(list: { string }, set: (string, Player) -> ()): Target
 	}
 end
 local eventValues = { E.on, E.off }
+local droneValues = { DroneConfig.On }
 local targets: { [string]: Target } = {
 	[REQ.Cue] = cues(skyCues, setCue),
 	[REQ.RainCue] = cues(rainCues, setRainCue),
@@ -740,6 +752,19 @@ local targets: { [string]: Target } = {
 			return StaffRules.chatVisit(rest, visitKeys, visitLabels)
 		end,
 	},
+	[REQ.Drones] = {
+		set = function()
+			drones.begin(workspace:GetServerTimeNow())
+		end,
+		ok = function(value: string): string?
+			return StaffRules.cue(droneValues, value)
+		end,
+		-- "/drones" alone starts one
+		chat = function(rest: string): string?
+			local word = StaffRules.word(droneValues, rest)
+			return if word ~= nil then word else DroneConfig.On
+		end,
+	},
 }
 
 -- The one way a player's request is applied (the panel's remote and the chat commands): both values strings, the
@@ -775,10 +800,10 @@ end
 
 -- a chat command (server side, so Triggered carries the sender's TextSource): its words after the alias, read by
 -- `attribute`'s target's `chat`, requested as the sender
-local function command(name: string, attribute: string)
+local function command(name: string, attribute: string, alias: string)
 	local c = Instance.new("TextChatCommand")
 	c.Name = N.CommandPrefix .. name
-	c.PrimaryAlias = A.Staff.commands[name]
+	c.PrimaryAlias = alias
 	connect(c.Triggered:Connect(function(source: TextSource, text: string)
 		local player = Players:GetPlayerByUserId(source.UserId)
 		local rest = string.match(text, "^%S+%s*(.-)$")
@@ -790,7 +815,10 @@ local function command(name: string, attribute: string)
 	c.Parent = TextChatService
 	table.insert(commands, c)
 end
+-- each command's alias: Kit's (Kit.Atmosphere.Staff.commands), or the drone show's own (DroneConfig.Commands)
+local ownCommands: { [string]: string } = DroneConfig.Commands
 for name, attribute in N.Command :: { [string]: string } do
-	assert(A.Staff.commands[name] ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name)
-	command(name, attribute)
+	local alias = if A.Staff.commands[name] ~= nil then A.Staff.commands[name] else ownCommands[name]
+	assert(alias ~= nil, "SkyNames.Command: no Kit.Atmosphere.Staff.commands." .. name .. " or DroneConfig.Commands")
+	command(name, attribute, alias)
 end
