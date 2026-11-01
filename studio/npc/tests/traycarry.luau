@@ -1,7 +1,8 @@
 -- Offline tests for the visible tray's carry, Life's side (item 42: studio/npc/TrayCarry.luau): trayFor's list, the
 -- missing fill, a server's hand from the pickup to its post, the set-down and what Delivered does, the emptied trays let
 -- go as the server stops acting on their ticket, the stack's rise measured now and held at its most, the service car's
--- holder of two trays, and the book's pruning. Run from the repo root:
+-- holder of two trays, the book's pruning, and the order of the acts on a tray (each tray placed where its weld holds it
+-- before that weld is made, the grip's weld and the parenting last). Run from the repo root:
 --     luau studio/npc/tests/traycarry.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. Trays, welds and
 -- holders are plain tables here; the ops record what the runtime would do to them.
@@ -41,7 +42,8 @@ local HALF, FOOD, GAP, MAX = 0.125, 1, 0.25, 2
 
 -- fake ops: fills[id] is what trayFor gives the ticket with that id (a count of trays, or a raw value with raw = true);
 -- downs[name] what setDown answers for that tray (default true; true takes its pieces off). Each tray carries one piece
--- FOOD over its board; rises[name] is the last rise its board was welded at on the one below
+-- FOOD over its board; rises[name] is the last rise its board was welded at on the one below. log is every place, weld and
+-- grip in order: "held T", "on T r", "weld T r", "grip T" (T the bottom tray's name for a grip)
 local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
 	local w = {
 		warned = {},
@@ -52,6 +54,7 @@ local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
 		unbundled = 0,
 		laid = {},
 		rises = {},
+		log = {},
 	}
 	local function tray(id: number, i: number)
 		return { name = "T" .. id .. "." .. i, parent = nil, pieces = { FOOD } }
@@ -83,7 +86,16 @@ local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
 			end
 			return { half = HALF, tops = table.clone(t.pieces) }
 		end,
+		placeHeld = function(who, t)
+			if not who.noHand then
+				table.insert(w.log, "held " .. t.name)
+			end
+		end,
+		placeOn = function(_, upper, rise)
+			table.insert(w.log, "on " .. upper.name .. " " .. rise)
+		end,
 		weld = function(_, upper, rise)
+			table.insert(w.log, "weld " .. upper.name .. " " .. rise)
 			w.stacked += 1
 			w.rises[upper.name] = rise
 			return { weld = upper.name }
@@ -111,6 +123,7 @@ local function world(fills: { [number]: any }, downs: { [string]: boolean }?)
 				return nil
 			end
 			w.gripped = trays
+			table.insert(w.log, "grip " .. trays[1].name)
 			for _, t in trays do
 				t.parent = who
 			end
@@ -233,6 +246,7 @@ test("two tickets in one hand: the first set down and let go, the second carried
 	TrayCarry.handStep(hand, who, carryStep({ a, b }), sets, w.ops)
 	eq(#w.gripped, 3, "three trays on the grip")
 	TrayCarry.setDown(hand, 1, w.ops)
+	table.clear(w.log)
 	TrayCarry.handStep(hand, who, carryStep({ b }), sets, w.ops)
 	eq(#w.gripped, 2, "only the second's trays on the grip")
 	eq(w.gripped[1].name, "T2.1", "the second's bottom tray at the hand")
@@ -249,6 +263,7 @@ test("after a lay, the boards above an emptied tray rise its board and the gap, 
 	TrayCarry.handStep(hand, who, carryStep({ a, b }), sets, w.ops)
 	eq(w.rises["T2.1"], FOOD + GAP + HALF, "over the full tray")
 	TrayCarry.setDown(hand, 1, w.ops)
+	table.clear(w.log)
 	TrayCarry.handStep(hand, who, carryStep({ a, b }), sets, w.ops) -- still acting on the first
 	eq(TrayCarry.holds(hand), true, "both still held through the act")
 	eq(w.rises["T2.1"], 2 * HALF + GAP, "re-stacked over the emptied board")
@@ -259,6 +274,7 @@ test("a laid set is destroyed on a step whose tickets are a new job's, not at th
 	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
 	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
 	TrayCarry.setDown(hand, 1, w.ops)
+	table.clear(w.log)
 	TrayCarry.handStep(hand, who, carryStep({ ticket(3) }), sets, w.ops) -- a new Carry started that same step
 	eq(heldOf(hand, 1), 0, "the emptied set is out of the hand")
 	eq(w.destroyed[1], "T1.1", "and destroyed")
@@ -275,6 +291,7 @@ test("a held set not yet laid survives the step that lets the laid one go", func
 	TrayCarry.handStep(hand, who, carryStep({ a, b }), sets, w.ops)
 	local kept = sets[2]
 	TrayCarry.setDown(hand, 1, w.ops)
+	table.clear(w.log)
 	TrayCarry.handStep(hand, who, carryStep({ b }), sets, w.ops)
 	eq(heldOf(hand, 2), 1, "the unlaid set still held")
 	eq(hand.sets[1], kept, "the very set")
@@ -434,6 +451,62 @@ test("a missing set has nothing for the rack", function()
 	local set = TrayCarry.fill({}, ticket(1), w.ops)
 	eq(TrayCarry.rackModel(set, w.ops), nil, "nothing to load")
 	eq(set.missing, true, "missing")
+end)
+
+-- ---------------------------------------------------------------- where each tray is before its weld
+local function same(actual: { string }, expected: { string }, what: string)
+	eq(table.concat(actual, ", "), table.concat(expected, ", "), what)
+end
+
+test("a grip places the bottom tray at the hand before its weld and the parenting", function()
+	local w = world({ [1] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	same(w.log, { "held T1.1", "grip T1.1" }, "placed, then welded and parented")
+end)
+
+test("each stacked tray is placed at its rise before its weld, the bottom at the hand first", function()
+	local w = world({ [1] = 2, [2] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S" }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	local r = FOOD + GAP + HALF
+	same(w.log, {
+		"held T1.1",
+		"on T1.2 " .. r,
+		"weld T1.2 " .. r,
+		"on T2.1 " .. r,
+		"weld T2.1 " .. r,
+		"grip T1.1",
+	}, "every tray placed before its weld, the grip last")
+	-- a set-down re-stacks at the new rise, placing again before each weld
+	TrayCarry.setDown(hand, 1, w.ops)
+	table.clear(w.log)
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1), ticket(2) }), sets, w.ops)
+	local empty = HALF + GAP + HALF
+	same(w.log, {
+		"held T1.1",
+		"on T1.2 " .. empty,
+		"weld T1.2 " .. empty,
+		"on T2.1 " .. empty,
+		"weld T2.1 " .. empty,
+		"grip T1.1",
+	}, "the re-stack placed again before each weld")
+end)
+
+test("the rack's holder of two: the upper tray placed at its rise before its weld", function()
+	local w = world({ [1] = 2 })
+	local set = TrayCarry.fill({}, ticket(1), w.ops)
+	TrayCarry.rackModel(set, w.ops)
+	local r = FOOD + GAP + HALF
+	same(w.log, { "on T1.2 " .. r, "weld T1.2 " .. r }, "placed, then welded")
+end)
+
+test("a server with no grip hand places nothing and grips nothing", function()
+	local w = world({ [1] = 1 })
+	local sets, hand, who = {}, TrayCarry.newHand(), { name = "S", noHand = true }
+	TrayCarry.handStep(hand, who, carryStep({ ticket(1) }), sets, w.ops)
+	same(w.log, {}, "nothing placed or gripped")
+	eq(sets[1].trays[1].parent, nil, "loose")
 end)
 
 -- ---------------------------------------------------------------- the book
