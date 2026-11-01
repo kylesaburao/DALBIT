@@ -3,11 +3,11 @@
 -- numbers and colours are attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes them), the
 -- club box included, the house spacing system's sizes among them (Kit.displaySpacing copies the tab track's, the
 -- switch's, the row action's, the rail's, the scrollbar's and the small icon's into Kit.ClubLife.Client). The house
--- strengths and line are ReplicatedStorage.DalbitDisplay's (Kit.Display): the Hairline, the rule's, the tab track's
--- and the rail's transparencies, and the edge discs' order, presence and open attribute. The dances, the pair's names
--- and the remotes' names are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is
--- Kit.Bars.GlassHold and Kit.Bars.HeldKind from ReplicatedStorage.DalbitShared.Kit, the held-kind attribute
--- Kit.Food.Eat.HeldKindAttribute.
+-- strengths and line are ReplicatedStorage.DalbitDisplay's (Kit.Display): the Hairline, the rule's, the tab track's,
+-- the rail's and the playing dance's accent fill transparencies, and the edge discs' order, presence and open
+-- attribute. The dances, the pair's names and the remotes' names are ReplicatedStorage.DalbitPlayer.Emotes'
+-- (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from ReplicatedStorage.DalbitShared.Kit,
+-- the held-kind attribute Kit.Food.Eat.HeldKindAttribute.
 --
 --   DanceHudConfig.read() -> Config   waits for the instances and reads the values the HUD is built with, once
 --   config.live(name) -> any          a ReplicatedStorage.ClubLife attribute read now (DanceHudNames.Config's name): the
@@ -164,7 +164,7 @@ function DanceHudConfig.read(): Config
 		hitH = cfg(C.SliderHitHeight),
 		dimAlpha = cfg(C.DisabledTransparency),
 		hairAlpha = cfg(C.HairlineTransparency),
-		activeFill = cfg(C.ActiveFillTransparency),
+		activeFill = look(D.AccentFillTransparency),
 		panelAlpha = cfg(C.PanelTransparency),
 		cornerRadius = cfg(C.CornerRadius),
 		trackRadius = cfg(C.TrackRadius),

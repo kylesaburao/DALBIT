@@ -160,7 +160,12 @@ local function sheet(w: Widgets, c: Config): (CanvasGroup, Frame, Frame, Scrolli
 end
 
 -- the controls row: RANDOM at the left; GLOWSTICKS and its switch at the right, SectionGap apart
-local function controls(w: Widgets, c: Config, head: Frame, spec: Spec): (DanceHudControls.Chip, DanceHudControls.Switch)
+local function controls(
+	w: Widgets,
+	c: Config,
+	head: Frame,
+	spec: Spec
+): (DanceHudControls.Chip, DanceHudControls.Switch)
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
 	row.Size = UDim2.new(1, 0, 0, c.chipH)
@@ -226,7 +231,12 @@ local function shopChip(w: Widgets, c: Config, grid: Frame, slice: Slice): Chip
 end
 
 -- the body's grids: one per tab, only the first shown; their chips placed by placeChips
-local function grids(c: Config, w: Widgets, body: ScrollingFrame, tabs: { DanceHudRules.Tab }): ({ Frame }, { [Slice]: Chip })
+local function grids(
+	c: Config,
+	w: Widgets,
+	body: ScrollingFrame,
+	tabs: { DanceHudRules.Tab }
+): ({ Frame }, { [Slice]: Chip })
 	local tabGrids, chips = {}, {}
 	for i, tab in tabs do
 		local g = Instance.new("Frame")
