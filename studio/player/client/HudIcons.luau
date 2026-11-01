@@ -49,8 +49,6 @@ export type Options = {
 	transparency: number?,
 }
 
--- Kit.Display's text role attributes are Text<Role> (the colour) and Text<Role>Transparency, the naming HudText reads
-local ROLE_ATTR = table.freeze({ Prefix = "Text", Transparency = "Transparency" })
 local ROLES: { [string]: boolean } = {}
 for _, role in HudText.Role do
 	ROLES[role] = true
@@ -63,8 +61,7 @@ local function roleLook(role: string): (Color3, number)
 	if ROLES[role] ~= true then
 		error("HudIcons: no text role " .. tostring(role))
 	end
-	local name = ROLE_ATTR.Prefix .. role
-	return HudLook.color(name), HudLook.number(name .. ROLE_ATTR.Transparency)
+	return HudLook.textLook(role)
 end
 
 -- opts' look: its colour and transparency, or its role's (Primary when it names neither)
