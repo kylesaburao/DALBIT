@@ -1,0 +1,130 @@
+# Brief 36: the shared HUD components (b3's contract)
+
+Owner b3. Every screen HUD draws the spec's components (`docs/ui-spec/moonlight-hud/docs/design-system.md` section 5)
+through these modules and never re-draws one. All are ModuleScripts in `studio/player/client` →
+`ReplicatedStorage.DalbitPlayer.<Module>`, `--!strict`, beside `HudText` and `EdgeSlot`. Branch `b3-36-hud`
+(worktree `../k-bbq-roblox-b3-36`); this file is the contract, the code lands on main as it's done.
+
+## Rules every module keeps
+- Sizes are the spec's px at Kit.Display.ReferenceHeight: put components under your panel's UIScale (as today).
+- Every look value comes from Kit.Display (ReplicatedStorage.DalbitDisplay attributes) through `HudLook`; the
+  names are b5's (provisional until b5 confirms them; `HudLook` is the only place that names them).
+- Every text inside a component is a `HudText` text (the screen-text gate).
+- `X.new(parent, opts) -> handle`: `handle.root` is the top GuiObject (you set Position, AnchorPoint, LayoutOrder,
+  and Size where the doc says the width is yours). Handles hold only connections on their own instances, so
+  `handle.root:Destroy()` ends them; `X.destroy(handle)` does that.
+- Callbacks are opts fields (`onActivated`, `onChange`, `onSelect`); the handle never fires them for a value set
+  by code.
+- `accent: Color3?`: a colour that replaces the lit LED (b4 passes Kit.Palette's violet: tab fill, switch, chip
+  ring and fill, disc ring). Shared code never names Dance.
+- States are names from `HudNames` (frozen tables), never strings written out.
+
+## Requiring them (typed)
+```lua
+type HudChipsApi = typeof(require(ReplicatedStorage.DalbitPlayer.HudChips))
+local HudChips = require(ReplicatedStorage:WaitForChild(O.DalbitPlayer):WaitForChild(O.HudChips)) :: HudChipsApi
+```
+(add the module names to your area's names table, as `O.HudText` today).
+
+## The modules
+
+### HudNames: the shared names
+- `State.Rest | Lit | Unavailable`: a chip, row action, footer, key, disc ring and text.
+- `ChipKind.Chip` (36 px pill, 12 px padding, width from its label), `RowAction` (120 px, label centred),
+  `Footer` (fills its parent's width, label centred), `Cancel` (footer-shaped, the 16% grey fill, full label),
+  `Square` (36 x 36, an icon only).
+- `PillSize.Small` (28 px, 12 px text) | `Large` (36 px, 14 px text).
+- `Motion.Still | Breathe | Pulse` (the disc ring: still, 3.2 s at rest, 1.6 s when something is new).
+- `IconSize.S | M | Default | L` (18, 22, 26, 34 px).
+- `Attr.PromptOff`: a ProximityPrompt attribute; true = the house prompt renderer leaves it alone (b4's own-
+  character JOIN prompt sets it).
+
+### HudIcons: the drawn icon set (answer 4)
+- `HudIcons.Name.<glyph>`: all 40 of the spec's ICONS (`source/generator/kit.py`): gear, badge, note, wave, moon,
+  camera, minus, plus, meat, bottle, glass, bowl, cloche, bingsu, star, check, lock, toast, bow, point, cheer, laugh,
+  heart, sparkle, chopsticks, cup, gift, dooropen, doorclose, user, run, jump, door, table, seat, pin, shuffle, glow,
+  warn, eye. No chevron in the spec: draw it locally (b1).
+- `HudIcons.new(parent, name, opts?) -> Frame`: opts `size` (an `IconSize` name or px; default `Default`),
+  `role` (a HudText role; default Primary) or `color` + `transparency`. A square Frame of that size, the glyph's
+  strokes (1.6 on the 24 grid, scaled; round caps) as child Frames.
+- `HudIcons.tint(icon, role | (color, transparency), tween?)`.
+- Shapes are data in `HudIconShapes` (generated from the spec by `tools/hud/icon_shapes.py`, never hand-edited).
+
+### HudChips: chips, actions, cancel, pills, tags, key caps
+- `HudChips.chip(parent, opts) -> Chip`: opts `text?`, `icon?` (HudIcons name, `IconSize.S`), `kind` (ChipKind,
+  default Chip), `state` (default Rest), `accent?`, `fill?` (true: the accent at 20% inside, b4's playing dance),
+  `ink?` (true: an ink #121212 face instead of the 85% glass), `onActivated?`. `root` is a TextButton.
+  - `HudChips.state(chip, state, tween?)`, `HudChips.text(chip, text)`, `HudChips.fill(chip, on)`.
+  - Lit = ring and text 100% (or the accent); Rest = ring 40%, text 55%; Unavailable = 20%, not clickable.
+- `HudChips.pair(parent, optsA, optsB) -> (Chip, Chip, Frame)`: two Footer or Cancel chips in equal halves, 8 apart
+  (JOIN and NOT NOW, SWITCH and KEEP).
+- `HudChips.pill(parent, opts) -> Pill`: `text`, `size` (PillSize), `icon?`, `keep?` (HudText.Keep). Glass 85%,
+  ring at rest. `HudChips.show(pill, shown, tween?)`, `HudChips.text(pill, text)`.
+- `HudChips.tag(parent, text) -> Tag`: 20 px, 1 px ring 40%, 12 px text 55%.
+- `HudChips.key(parent, key, opts?) -> Key`: a key cap, 28 px minimum, radius 6, ring 50%, 12 px text; `strong?`
+  for over a busy scene. Real keys only (E, Q, WASD); gestures are words.
+
+### HudTracks: tab track and list box
+- `HudTracks.tabs(parent, opts) -> Tabs`: `labels: {string}`, `selected: number?`, `columns: number?` (default all
+  in one row; more labels than columns wrap, radius 20), `ghost: {[string]: boolean}?` (20% with the crescent,
+  not selectable), `accent?` (the selected fill; ink text stays), `onSelect(index, label)`. Track 6% fill, 2 px
+  border 10%, padding and gap 4, tabs 28 tall, no outline, 12 px label 55%; selected = solid LED (or accent) with
+  ink text. Width is yours (`root.Size` X); height follows the rows.
+  - `HudTracks.select(tabs, index)`, `HudTracks.ghost(tabs, label, ghosted)`.
+- `HudTracks.list(parent, opts) -> List`: `items: {{ name: string, state: string? }}`, `selected: number?`,
+  `rows: number?` (default 3), `keep?` (HudText.Keep.Track for track titles), `onSelect(index)`. 32 px options 4
+  apart, two-digit number and name, the selected one LED-filled with ink and its state on the right (PLAYING),
+  a thin scrollbar; radius 18; no count. Height = rows x 32 + (rows - 1) x 4 + 12.
+  - `HudTracks.items(list, items)`, `HudTracks.choose(list, index, state?)`, `HudTracks.scrollTo(list, index)`.
+
+### HudInputs: stepper, switch, slider, field
+- `HudInputs.stepper(parent, opts) -> Stepper`: `value`, `max`, `min?` (0), `onChange(value)`. 120 px capsule, 30 px
+  minus and plus (HudIcons), readout "2 / 10"; minus off at min, plus off at max, ring lit above 0.
+  `HudInputs.setValue(stepper, value)`, `HudInputs.setMax(stepper, max)`.
+- `HudInputs.switch(parent, opts) -> Switch`: `on`, `accent?`, `onChange(on)`. 44 x 24, thumb 14; off ring 40% thumb
+  50%, on full ring thumb right. `HudInputs.setOn(switch, on)`.
+- `HudInputs.slider(parent, opts) -> Slider`: `label`, `value` (0..1), `readout: (value) -> string`,
+  `snaps: {number}?` (values it snaps to while dragged), `notches: {number}?` (0..1, drawn under the rail),
+  `ticks: {{ text: string, at: number }}?` (first pinned left, last pinned right, the rest centred on their
+  notch), `accent?`, `onChange(value, final: boolean)` (final on release). Label row with the readout right,
+  12 px rail with 1 px border, LED fill, 20 px knob; knob and fill end at 10 + (width - 20) x value. Width is yours.
+  `HudInputs.setValue(slider, value)`.
+- `HudInputs.field(parent, opts) -> Field`: `text?`, `placeholder?`, `keep?` (default HudText.Keep.Typed),
+  `onSubmit(text)`. 36 px pill, ring 30%; `field.box` is the TextBox. Width is yours.
+
+### HudLines: rule, highlight row, LED strip
+- `HudLines.rule(parent, opts?) -> Frame`: 1 px at 18%; `vertical?` with `length?` (16 or 32). Width is yours.
+- `HudLines.highlight(parent) -> Frame`: the 8% row, radius 12, padding 8 x 12, its -12 side margin built in; put
+  the row's content inside it. `HudLines.lit(row, on)`.
+- `HudLines.strip(parent, opts) -> Strip`: the LED announcement strip, 28 px, 85% glass, no ring, 1 px full bottom
+  line, a faint second line as its glow (answer 14), 12 px text, `keep?` (Typed for the staff banner).
+  `HudLines.text(strip, text)`.
+
+### EdgeDisc: the right-edge disc (01, 02)
+- `EdgeDisc.new(parent, opts) -> Disc`: `name` (its Kit.Display.EdgeButtons name), `icon` (HudIcons name), `label`
+  (the hover label, e.g. "MOON"), `accent?` (DANCE: violet ring while lit), `onActivated`. 64 px, 2 px ring,
+  26 px icon; hover (mouse) shows the label as a Small pill 8 px left and lifts the ring to 75%.
+  `root` is the disc; place it with `EdgeSlot.place` as today.
+  - `EdgeDisc.lit(disc, on)` (panel open: full ring and icon), `EdgeDisc.motion(disc, motion)` (HudNames.Motion:
+    MOON breathes at rest and pulses when something is new; still under reduce motion).
+  - The "something new" signal is b2's (MoonRing / MoonHudState): b2 calls `EdgeDisc.motion(disc, Pulse)`.
+
+### HudLook and HudLayout (internal; usable)
+- `HudLook`: the components' Kit.Display values by name, read once (colour, transparency, px).
+- `HudLayout`: pure geometry the offline tests drive (`studio/player/tests/hud_layout.luau`): knob position,
+  list height and scrollbar thumb, stepper parts, tab rows, hover label place.
+
+## The house prompt look (answer 15, panel 16)
+One client script, `studio/player/client/HousePrompts.client.luau`, sets `Style = Custom` on every
+ProximityPrompt in the workspace (at start and on DescendantAdded, before it shows) and draws the spec's prompt (key
+cap E + action, sub-line from ObjectText) on PromptShown. Prompt makers change nothing: no tag needed. A prompt with
+`HudNames.Attr.PromptOff` true is left alone (b4's own-character JOIN prompt sets it instead of drawing nothing by
+Style alone).
+
+## Kit.Display names the components read (b5's; provisional)
+Strengths: rule 18%, track fill 6% and border 10%, cancel fill 16%, highlight row 8%, hover ring 75%, key-cap ring
+50%, field ring 30%, rail fill 8% and border 22%, tag ring 40%, resting text 55%, chip and disc fill the 85% glass.
+Sizes: tab 28, list option 32 and 3 rows, row action and stepper 120, stepper button 30, small pill 28, key cap 28
+radius 6, tag 20, switch 44 x 24 thumb 14, LED strip 28, rail 12, big figure 56, hover gap 8. Radii 20 and 18.
+Icon sizes 18, 22, 26, 34 and stroke 1.6. Breathe 3.2 s, pulse 1.6 s. The HUD face (Montserrat Medium; HudText
+switches to it). The photo plate near-black #0A0B0C at 95%.

@@ -86,6 +86,9 @@ local Palette: { [string]: Swatch } = {
 	PorkBrowning = { M.Marble, rgb(208, 156, 118) }, -- pork turning from pink to blond
 	PorkDone = { M.Concrete, rgb(168, 112, 70) }, -- pork done: golden brown, in Concrete as BeefDone
 	PorkBurnt = { M.Concrete, rgb(54, 40, 33) }, -- pork burnt: toward Hood's black
+	-- brief 36 answer 5 (the user's yes to the frozen Palette): the HUD spec's photo plate near-black, for photo
+	-- mode's plates only, in screen UI (Kit.Display.PlateSolid); never a part's finish
+	PlateBlack = { M.SmoothPlastic, rgb(10, 11, 12) },
 }
 
 return Palette
