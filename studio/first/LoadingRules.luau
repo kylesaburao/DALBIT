@@ -32,7 +32,7 @@
 --   LoadingRules.glowTransparency(peak, layers) -> number: each plate's transparency, so the stack is `peak` opaque
 --     where all of them overlap.
 -- ModuleScript at ReplicatedFirst.LoadingRules, beside LoadingScreen. Test (run from the repo root):
---     luau studio/first/tests/loading_rules.luau
+--     python3 studio/gates/luau_bundle.py studio/first/tests/loading_rules.luau kit studio/npc/tests/kit.luau
 
 -- What the loading screen reads each frame: game:IsLoaded(), whether the local character has a Humanoid, whether
 -- that Humanoid's FloorMaterial is not Air, and whether its SeatPart is set.
