@@ -2256,7 +2256,11 @@ length, library and title; the user's Play review is the audition.
 Staff music controls (phase 5q, DECISIONS 5q-b3-1): the hall DJ, HWA and
 ECLIPSE (Kit.Sound.Staff; not the dining rooms or UMBRA) take skip, pause
 and resume, and pick a track, server-wide, from the STAFF panel or /music
-(section 15). A pause sets the player's PausedAt (the seconds reached) and
+(section 15). A skip plays the track after the one playing in the zone's
+list as the STAFF panel shows it, wrapping at the end (presses in a row
+walk the list); between tracks the shuffle carries on from it, never
+replaying it straight after (Shuffle.after and Shuffle.played). A pause
+sets the player's PausedAt (the seconds reached) and
 stops it, and calls off the next track's preload; every client holds its
 copy there. A resume sets TrackStart that far before now and clears
 PausedAt, so every copy plays on in step, and the next track loads on time
