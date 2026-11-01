@@ -17,12 +17,21 @@
 --   TableJobs.payload(kind, key, spot?, id) -> Done -- the finished job's record, as FoodBus.JobDone fires it
 --   TableJobs.warnDue(book, reason, now, gap) -> boolean -- a rate-limited warning's gate: true (and booked) when reason
 --                                                   -- was last warned gap seconds ago or never
+--   TableJobs.standPoints(centre, right, look, hx, hz, reach) -> { Point } -- where a server stands at a table with no
+--                                                   -- seat (an Open table's extent, C1 and C8): the middle of each of
+--                                                   -- the box's four sides pushed reach out from its edge, at the
+--                                                   -- centre's height, in the order +right, -right, +look, -look; a
+--                                                   -- point extent (hx = hz = 0) gives the four points reach round it.
+--                                                   -- right and look are the box's flat unit axes (x and z), hx and hz
+--                                                   -- its half extents along them
 -- Mirror of studio/npc/TableJobs.luau in the project folder.
 local Service = require(if script then script.Parent.Service else "./Service") :: any
 
 local TableJobs = {}
 
 export type Done = { kind: string, key: string, spot: string?, id: number }
+export type Point = { x: number, y: number, z: number }
+export type Flat = { x: number, z: number }
 export type Spec = {
 	kind: string,
 	key: string,
@@ -74,6 +83,23 @@ function TableJobs.warnDue(book: { [string]: number }, reason: string, now: numb
 	end
 	book[reason] = now
 	return true
+end
+
+function TableJobs.standPoints(centre: Point, right: Flat, look: Flat, hx: number, hz: number, reach: number): { Point }
+	local sides: { { axis: Flat, off: number } } = {
+		{ axis = right, off = hx + reach },
+		{ axis = right, off = -(hx + reach) },
+		{ axis = look, off = hz + reach },
+		{ axis = look, off = -(hz + reach) },
+	}
+	local out: { Point } = {}
+	for _, side in sides do
+		table.insert(
+			out,
+			{ x = centre.x + side.axis.x * side.off, y = centre.y, z = centre.z + side.axis.z * side.off }
+		)
+	end
+	return out
 end
 
 return table.freeze(TableJobs)
