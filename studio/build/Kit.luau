@@ -11733,6 +11733,31 @@ Kit.Food.Tools = table.freeze({
 	-- LEFT-HANDED; an id not there yet is skipped (warned once). Played at HoldPriority, above the walk and the emotes
 	Anims = table.freeze({ Hold = "HoldFoodChest", HoldLeft = "HoldFoodChestLeft" }),
 	HoldPriority = "Action2",
+	-- a use's gesture on the player's own screen at once (answers 5, 28, 82, 84; ReplicatedStorage.DalbitFood.ToolAnim):
+	-- Kit.Npc.Anim keys, upper body only, so a seated player plays it as one on foot does (answers 59, 101): the bite
+	-- and the sip the diners' own (Kit.Food.Eat.Anims), a burnt piece the burnt-piece reaction, the bottle's swig and the
+	-- toast's raise with their LEFT-HANDED ones. Played at UsePriority, above the hold pose
+	UseAnims = table.freeze({
+		Bite = Kit.Food.Eat.Anims.bite,
+		Sip = Kit.Food.Eat.Anims.sip,
+		Grimace = Kit.Npc.GrillAnim.burn[1],
+		Swig = "Swig",
+		SwigLeft = "SwigL",
+		Toast = "ToastRaise",
+		ToastLeft = "ToastRaiseL",
+	}),
+	UsePriority = "Action3",
+	DropKey = "Backspace", -- the key (an Enum.KeyCode name) that drops the tool out, as Roblox's own drop (answer 11)
+	-- boolean attribute on a piece's Tool, true while the piece is burnt: its bite plays UseAnims.Grimace (answer 28)
+	BurntAttribute = "ToolBurnt",
+	-- the tools' sounds (answers 33, 54), Kit.Sound.Assets keys of the table's: a glass or cup's clink and food's tap on
+	-- pick-up and put-back, the bite's and the sip's own; nothing on a switch
+	Sounds = table.freeze({
+		Clink = Kit.Food.Sounds.GlassDown,
+		Tap = Kit.Food.Sounds.PlateDown,
+		Bite = Kit.Food.Sounds.Bite,
+		Sip = Kit.Food.Sounds.Sip,
+	}),
 	ReissueWait = 10, -- seconds a respawned player's Backpack is waited for before the carried items' Tools go in (warned)
 	-- the least seconds between two of a player's acts on Remotes.Tools, by ToolNames.ACT: a flood guard only, the pace
 	-- of bites and sips is Kit.Food.Eat.Gaps' (answer 25)

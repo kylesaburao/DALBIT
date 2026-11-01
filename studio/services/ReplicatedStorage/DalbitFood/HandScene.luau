@@ -29,7 +29,9 @@
 --   scene:toLocal(position) -> x, y, z       a world point in the table's frame
 --   scene:toWorld(x, y, z) -> Vector3
 --   scene:pickableOf(instance) -> Pickable?  the pickable a part belongs to (a ray's hit), by its nearest read ancestor
---   scene:landingWorld(spot, at) -> Vector3  a landing in the world: on the table top, or (on foot) at the spot's height
+--   scene:landingWorld(spot, at) -> Vector3  a landing in the world: on the table top, or (on foot) at the spot's height;
+--                                            on a Plate or a Scrap spot raised over its Pivot by Spots.raise, as the
+--                                            server lays it (the ghost stands where the item will)
 --   scene fields: key (nil on foot), spotKey [listed id] = table key and spotId [listed id] = its own spot id (on
 --   foot), frame, rect, spots { Spots.Spot }, spotConfig [spotId] = Configuration, standing, pickables,
 --   modelOf [Pickable] = the Model or slab it was read from, entryOf [Pickable] = its entry (nil for a grill piece),
@@ -47,6 +49,7 @@ local HandRules = require("./HandRules")
 local HandStand = require("./HandStand")
 local Grill = require("./Grill")
 local TableDetail = require("./TableDetail")
+local FoodModels = require("./FoodModels")
 -- the clients' copy of Kit (ReplicatedStorage.DalbitShared.Kit; the names are PlaceNames' Shared and Kit)
 local SHARED = table.freeze({ Folder = "DalbitShared", Kit = "Kit" })
 type Kit = typeof(require(ReplicatedStorage.DalbitShared.Kit)) -- a type only, never run
@@ -55,6 +58,8 @@ local Kit = require(ReplicatedStorage:WaitForChild(SHARED.Folder):WaitForChild(S
 local E, D = Kit.Food.Eat, Kit.Food.Detail
 local SA = Spots.ATTR
 local live = TableDetail.live
+-- how far over a Plate's or a Scrap's Pivot a point landing stands (Spots.raise), the server's lay's
+local HEIGHTS: Spots.Heights = { well = FoodModels.wellTop(), scrap = FoodModels.scrapFloor() }
 
 local HandScene = {}
 HandScene.__index = HandScene
@@ -494,12 +499,15 @@ function HandScene.refresh(self: Scene, character: Model?, seat: Instance?, plac
 end
 
 function HandScene.landingWorld(self: Scene, spot: Spots.Spot, at: Spots.Point): Vector3
-	local config = if self.key == nil then self.spotConfig[spot.id] else nil
+	local config: Configuration? = self.spotConfig[spot.id]
 	local pivot = if config ~= nil then pivotOf(config) else nil
-	if pivot ~= nil then
-		return Vector3.new(at.x, pivot.Position.Y, at.z)
+	local raise = Spots.raise(spot.kind, HEIGHTS)
+	if pivot == nil or (self.key ~= nil and raise == nil) then
+		return self:toWorld(at.x, 0, at.z)
 	end
-	return self:toWorld(at.x, 0, at.z)
+	local y = if raise ~= nil then pivot:PointToWorldSpace(Vector3.new(0, raise, 0)).Y else pivot.Position.Y
+	local flat = if self.key == nil then Vector3.new(at.x, 0, at.z) else self:toWorld(at.x, 0, at.z)
+	return Vector3.new(flat.X, y, flat.Z)
 end
 
 return HandScene
