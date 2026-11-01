@@ -8103,7 +8103,24 @@ Kit.Profile = {
 	GrantMemory = 1000,        -- one-time grant ids the stored value remembers, newest kept: far more than a long
 	                           -- session's grants merged at once after a failed load, about 60 KB of a key's 4 MB
 	-- MOON earned per grant (decision 17); Welcome once, on a first-ever profile
-	Earn = { Welcome = 100, Meal = 20, Toast = 5, Job = 5, Shift = 50, Visit = 25, Daily = 10, Celeb = 15, Umbra = 100 },
+	Earn = {
+		Welcome = 100,
+		Meal = 20,
+		Toast = 5,
+		Job = 5,
+		Shift = 50,
+		Visit = 25,
+		Daily = 10,
+		Celeb = 15,
+		Umbra = 100,
+		Chef = 10,
+	},
+	-- MOON a rule takes back (brief 22 item 43): Spill once per meal, never below 0
+	Spend = { Spill = 5 },
+	-- CHEF (brief 22 item 43): at CHECK, MinPieces pieces grilled at least and none burnt, once per meal
+	Chef = { MinPieces = 3 },
+	-- SPILL (brief 22 item 43): Free spills in a meal cost nothing; the next one costs Spend.Spill, once per meal
+	Spill = { Free = 2 },
 	-- MEAL (decision 18): MinBites bites or sips at least; one per seating, and a new seating at the same seat only
 	-- after AwaySeconds away from it
 	Meal = { MinBites = 3, AwaySeconds = 120 },
@@ -8171,8 +8188,9 @@ Kit.Profile = {
 	-- the points toast's words (decision 20, "+20 MOON MEAL"): PointsToast's %d the MOON, %s the grant's word below
 	-- by its ledger kind; a gift's toast is GiftToast's %s the giver's display name in its own case (user-typed text)
 	PointsToast = "+%d MOON %s",
+	DebitToast = "-%d MOON %s", -- a rule's debit (SPILL): %d the MOON taken, %s the rule's word
 	ToastWords = { Welcome = "WELCOME", Meal = "MEAL", Toast = "TOAST", Job = "JOB", Shift = "SHIFT", Visit = "VISIT",
-		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND" },
+		Daily = "DAILY", Celeb = "STAR MET", Umbra = "UMBRA FOUND", Chef = "CHEF", Spill = "SPILL" },
 	GiftToast = "GIFT FROM %s",
 	-- the table flair slots (Catalogue) by builder1's Setting.equip keys, which are TableDetail.flair's slots: the four
 	-- sent to the table setting
@@ -8190,7 +8208,8 @@ Kit.Profile = {
 	-- to appear and hooks it then, so none needs to be there. ReplicatedStorage.SkySync is the sky server's
 	-- Configuration (its night count, Kit.Atmosphere.EventNights)
 	Hooks = {
-		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked })
+		MealComplete = "ServerStorage.DalbitFood.MealComplete", -- (player, mealId, { items, bites, checked, chef })
+		Spill = "ServerStorage.DalbitFood.Spill",               -- (player, mealId, count): each spill in a meal
 		ToastDone = "ServerStorage.DalbitFood.ToastDone",       -- (tableKey or nil, players, count, kind)
 		FoodBus = "ServerScriptService.DalbitNpcs.FoodBus",     -- ModuleScript: setGiftRule
 		Setting = "ServerScriptService.DalbitFood.Setting",     -- ModuleScript: equip
@@ -10388,6 +10407,7 @@ Kit.Food = {
 		NumberPlate = "NumberPlate", -- the table number plate's part in its empty setting (Props.tableNumber): seat 1 is
 		                            -- the seat nearest it (Kit.Food.Place)
 		MealEvent = "MealComplete",
+		SpillEvent = "Spill",       -- each spill in a meal: the event in ServerStorage.<Eat.ServerFolder> (FoodMeals)
 		-- a gift (6c's): the event in ServerStorage.<Eat.ServerFolder> fired as it is delivered, and the attributes on
 		-- the delivered models naming its giver
 		GiftEvent = "GiftDelivered",
