@@ -11398,7 +11398,8 @@ do
 	assert(#T.Fx.EdgeDepth == over and #T.Fx.EdgePeak == over, "Kit.Food.Tipsy.Fx: an edge depth and peak per level")
 	for i = 1, over do
 		assert(T.Fx.EdgeDepth[i] > 0, "Kit.Food.Tipsy.Fx.EdgeDepth: not positive at level " .. i)
-		assert(T.Fx.EdgePeak[i] > 0 and T.Fx.EdgePeak[i] <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
+		local peak = T.Fx.EdgePeak[i]
+		assert(peak > 0 and peak <= 1, "Kit.Food.Tipsy.Fx.EdgePeak: not in (0, 1] at level " .. i)
 	end
 	assert(T.Look.Transparency - T.Look.Step * (over - T.Effects.Cheeks) >= 0, "Kit.Food.Tipsy.Look: past opaque")
 end
