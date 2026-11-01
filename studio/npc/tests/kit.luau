@@ -733,6 +733,17 @@ test("SeatPrompts' bench cfg (SeatPrompt.benchCfg(Kit.Npc)) carries every field 
 	eq(N.FloorExclude, nil, "benchCfg leaves Kit.Npc without a FloorExclude")
 end)
 
+test("NpcDrive's tolerances (Kit.ClubLife.Drive) are every body cfg's, and the casts see past every body folder", function()
+	eq(N.Drive, CL.Drive, "Kit.Npc.Drive is Kit.ClubLife.Drive")
+	for _, name in { "Rate", "Speed", "Move", "Refresh" } do
+		truthy(type(CL.Drive[name]) == "number" and CL.Drive[name] > 0, "Drive." .. name .. " is a positive number")
+	end
+	-- an unchanged MoveTo is refreshed, not sent every update: Refresh spans several Ticks
+	truthy(CL.Drive.Refresh > CL.Tick, "Drive.Refresh over Tick")
+	eq(N.BodyFolders, Kit.Seats.BodyFolders, "Kit.Npc.BodyFolders")
+	eq(CL.BodyFolders, Kit.Seats.BodyFolders, "Kit.ClubLife.BodyFolders")
+end)
+
 test("a seat in reach of a lift call prompt gets no sit prompt: Kit.Seats.CallClear is the call prompt's reach", function()
 	local SE = Kit.Seats
 	eq(type(L.CallDistance), "number", "Kit.Lifts.CallDistance")
