@@ -6350,10 +6350,10 @@ end
 -- table on ReplicatedStorage.DalbitPlayer.Emotes (every number and string as an attribute, List, Groups and DanceTabs
 -- as JSON, each anim key resolved to its id). The wheel's look is Kit.Display's.
 Kit.Emotes = {
-	Key = "B",                  -- the Enum.KeyCode that opens and closes the wheel
-	ButtonLabel = "Emote",      -- the EMOTE edge disc's hover label
-	EdgeSelf = "Emote",         -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
-	                            -- discs (EdgeSlot)
+	Key = "B", -- the Enum.KeyCode that opens and closes the wheel
+	ButtonLabel = "Emote", -- the EMOTE edge disc's hover label
+	EdgeSelf = "Emote", -- the button's name in Kit.Display.EdgeButtons, which places it among the right-edge
+	-- discs (EdgeSlot)
 	-- the button's spacing and the viewport scaling are the house spacing system's (Kit.Display, copied in below)
 	DisplayOrder = Kit.House.HudDisplayOrder,
 	-- the wheel (the HUD spec's panel 06 and its calculations section 5): a round glass disc, centred, under the HUD's
@@ -6363,27 +6363,35 @@ Kit.Emotes = {
 	-- ring. A pointer picks the slot by its angle, from the hub's edge to the disc's edge, so a slot's whole wedge takes
 	-- the tap, not just its chip. Each wheel: Diameter (the disc), Hub (the page button at the centre), Slot (a chip's
 	-- diameter) and Radius (the slots' centres from the disc's centre), px
-	Wheel = { Diameter = 400, Hub = 124, Slot = 80, Radius = 134 },     -- the gestures and the POSES pages
-	ShopWheel = { Diameter = 320, Hub = 96, Slot = 72, Radius = 116 },  -- the MOON page (Kit.MoonPanel.EmotePage)
-	MaxSlices = 8,              -- the slots on a wheel, so the most slices a page holds
-	SpokeInset = 2,             -- px between a spoke's ends and the hub's edge and the rim
-	EmptyDashes = 28,           -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
-	EmptyDashShare = 0.6,       -- Kit.Display's RuleTransparency, each this share of its step round the ring
-	ChipIconGap = 6,            -- px between a chip's line icon and its name (or a locked emote's price) under it
-	ChipLabelInset = 8,         -- px from each side of a chip to its name's box, whose words wrap inside it
-	HubLineGap = 4,             -- px between the hub's page name and its page counter under it
-	HubFillTransparency = 0.5,  -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
-	HubRingTransparency = 0.7,  -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
-	PageFormat = "%d / %d",     -- the hub's page counter: the page and the pages (the POSES page: 1 / 1)
+	Wheel = { Diameter = 400, Hub = 124, Slot = 80, Radius = 134 }, -- the gestures and the POSES pages
+	ShopWheel = { Diameter = 320, Hub = 96, Slot = 72, Radius = 116 }, -- the MOON page (Kit.MoonPanel.EmotePage)
+	MaxSlices = 8, -- the slots on a wheel, so the most slices a page holds
+	SpokeInset = 2, -- px between a spoke's ends and the hub's edge and the rim
+	EmptyDashes = 28, -- an empty slot's dashed ring: this many short arcs, RingWidth thick, in Led at
+	EmptyDashShare = 0.6, -- Kit.Display's RuleTransparency, each this share of its step round the ring
+	ChipIconGap = 6, -- px between a chip's line icon and its name (or a locked emote's price) under it
+	ChipLabelInset = 8, -- px from each side of a chip to its name's box, whose words wrap inside it
+	HubLineGap = 4, -- px between the hub's page name and its page counter under it
+	HubFillTransparency = 0.5, -- the hub's face: Kit.Display's PlateSolid at this transparency, darker than the disc
+	HubRingTransparency = 0.7, -- its ring, RingWidth wide in Led (the hovered hub's: Kit.Display's HoverRingTransparency)
+	PageFormat = "%d / %d", -- the hub's page counter: the page and the pages (the POSES page: 1 / 1)
 	-- each wheel slice's line icon (a HUD icon name, HudIcons), by its anim key (a Kit.Npc.Anim or Kit.Profile.Emotes
 	-- key) or its default emote's name: the gestures and the shop's emotes
 	Icons = {
-		Toast = "toast", Bow = "bow", wave = "wave", point = "point", cheer = "cheer", laugh = "laugh",
-		FingerHeart = "heart", CapFlick = "sparkle", DeepBow = "bow", CheersToAll = "toast",
+		Toast = "toast",
+		Bow = "bow",
+		wave = "wave",
+		point = "point",
+		cheer = "cheer",
+		laugh = "laugh",
+		FingerHeart = "heart",
+		CapFlick = "sparkle",
+		DeepBow = "bow",
+		CheersToAll = "toast",
 	},
-	PoseIcon = "seat",          -- every seated pose's icon (the POSES page)
-	LockIcon = "lock",          -- a shop emote the player may not use: this icon over its price
-	ButtonIcon = "wave",        -- the EMOTE edge disc's icon
+	PoseIcon = "seat", -- every seated pose's icon (the POSES page)
+	LockIcon = "lock", -- a shop emote the player may not use: this icon over its price
+	ButtonIcon = "wave", -- the EMOTE edge disc's icon
 	-- shares of a wheel's diameter, read only by studio/npc/tests/kit.luau's wheel test (the wheel draws from Wheel and
 	-- ShopWheel); they go with that test
 	HubShare = 0.28,
@@ -6392,9 +6400,9 @@ Kit.Emotes = {
 	LabelShare = 0.34,
 	HubPageGap = 0.02,
 	HubPageShare = 0.12,
-	FadeTime = 0.2,             -- seconds an emote's animation takes to blend in and out
-	Priority = "Action",        -- the AnimationPriority a custom emote plays at: above the walk and idle
-	StopSpeed = 1,              -- studs/s of flat root speed above which an emote ends: walking or running away
+	FadeTime = 0.2, -- seconds an emote's animation takes to blend in and out
+	Priority = "Action", -- the AnimationPriority a custom emote plays at: above the walk and idle
+	StopSpeed = 1, -- studs/s of flat root speed above which an emote ends: walking or running away
 	StopStates = "Jumping,Freefall,Seated,Dead", -- the Humanoid states that end an emote, comma-joined
 	-- seconds an emote waits for its animation to arrive (its track's Length) before it plays, and a dance before it
 	-- is placed on its beat again (DancePlay.loaded): a first download on a slow connection; past it, it plays as it
@@ -7371,7 +7379,7 @@ Kit.Lifts = {
 		                        -- right edge's discs. The desktop panel is centred in the usable height
 		DisplayOrder = 5,       -- above the default GUIs, as the dance HUD
 		LoadingText = "Loading", -- shown in the title's floor place (at ChipTextSize, in capitals) while the car waits,
-		                        -- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
+		-- doors shut, for the riders' destination to stream in (ArrivalLoadMax)
 	},
 	-- the ride's camera rumble (LiftClient, studio/lifts/client/Rumble.luau): the local player's view only, while their root
 	-- is in a riding car; a few hundredths of a stud and a fraction of a degree, felt more than seen. The rumble's
@@ -7634,13 +7642,13 @@ Kit.PhotoMode = {
 	Attribute = "PhotoMode",    -- true on the LocalPlayer (set locally) while photo mode is on; the dance HUD leaves its
 	                            -- ScreenGui as photo mode set it
 	Keep = "TeleportFade,TouchGui", -- ScreenGuis never hidden: the staff teleport's fade (clear but for a fade) and
-	                            -- Roblox's touch controls, whose thumbstick flies the camera on a phone
-	EdgeSelf = "Photo",         -- this disc's name in Kit.Display.EdgeButtons
-	ButtonText = "PHOTO",       -- the edge disc's hover label
+	-- Roblox's touch controls, whose thumbstick flies the camera on a phone
+	EdgeSelf = "Photo", -- this disc's name in Kit.Display.EdgeButtons
+	ButtonText = "PHOTO", -- the edge disc's hover label
 	ExitText = "EXIT",
 	SpeedText = "SPEED",
 	FovText = "FOV",
-	ValueFormat = "%g",         -- a group's value (the speed in studs/s, the FieldOfView in whole degrees)
+	ValueFormat = "%g", -- a group's value (the speed in studs/s, the FieldOfView in whole degrees)
 	UpText = "UP",
 	DownText = "DOWN",
 	-- a hint's text (PhotoRules.hints): lines split at HintLine, units split at HintUnit (drawn with a vertical rule
@@ -7659,9 +7667,9 @@ Kit.PhotoMode = {
 	-- wide, each with its key cap) on a plate at the bottom right, over the touch hint's plate. Controls are KeyHeight
 	-- tall with their words at HudText's Control size; hints are at its Label size
 	KeyHeight = 12 * Kit.Display.Unit, -- every control: Control text with room above and below (ChipHeight is for Chip
-	                            -- text); a minus or plus button is square at it; a thumb's target at MinScale
+	-- text); a minus or plus button is square at it; a thumb's target at MinScale
 	GroupPaddingX = Kit.Display.PanelPadding, -- a group's label in from its round left end, and EXIT's word from its
-	                            -- sides
+	-- sides
 	ControlRuleLength = 8 * Kit.Display.Unit, -- the vertical rules between the controls row's groups
 	FlyKeyWidth = 42 * Kit.Display.Unit, -- UP and DOWN: room for the word and its key cap at Control size
 }
@@ -7672,20 +7680,28 @@ Kit.PhotoMode.DisplayOrder = Kit.House.HudDisplayOrder
 Kit.PhotoMode.LiftAttribute = Kit.Lifts.PlayerAttribute -- set while the character is in a car: no photo mode there
 -- the hints, from the keys above (W, A, S and D are Roblox's own walk keys), written in the hint marks
 do
-	local M = Kit.PhotoMode
+	local photo = Kit.PhotoMode
 	local function caps(...)
 		local out = {}
 		for _, k in { ... } do
-			table.insert(out, M.KeyOpen .. k .. M.KeyClose)
+			table.insert(out, photo.KeyOpen .. k .. photo.KeyClose)
 		end
 		return table.concat(out)
 	end
 	local function line(units)
-		return table.concat(units, M.HintUnit)
+		return table.concat(units, photo.HintUnit)
 	end
-	M.KeysHint = line({ caps("WASD") .. " FLY", caps(M.Up, M.Down) .. " UP DOWN", "DRAG TO LOOK", "WHEEL FOV" })
-		.. M.HintLine .. line({ caps(M.Slower, M.Faster) .. " SPEED", "CLICK TO HIDE", caps(M.Key) .. " EXIT" })
-	M.TouchHint = line({ "TOUCH", "DRAG TO LOOK", "STICK TO FLY", "TAP TO HIDE" })
+	photo.KeysHint = line({
+		caps("WASD") .. " FLY",
+		caps(photo.Up, photo.Down) .. " UP DOWN",
+		"DRAG TO LOOK",
+		"WHEEL FOV",
+	}) .. photo.HintLine .. line({
+		caps(photo.Slower, photo.Faster) .. " SPEED",
+		"CLICK TO HIDE",
+		caps(photo.Key) .. " EXIT",
+	})
+	photo.TouchHint = line({ "TOUCH", "DRAG TO LOOK", "STICK TO FLY", "TAP TO HIDE" })
 end
 
 -- The lift halls (G, 150, 151 and 181; brief 13 items 23 and 24, brief 15 item 27): dramatic and dim, Korean modern. A
@@ -8065,15 +8081,15 @@ Kit.Settings = {
 	Client = {
 		Prefix = "Setting_",       -- a setting's player attribute: Prefix .. its name
 		Remote = "SettingsChange", -- the RemoteEvent under ReplicatedStorage.DalbitPlayer
-		Min = 0,                   -- a volume's range: silent
-		Max = 1,                   -- up to the group as built (the mix's own levels)
-		Step = 0.05,               -- a volume's step: twenty steps, fine enough to set by ear and landing on round
-		                           -- percentages
-		ChangeGap = 0.25,          -- seconds between a player's applied changes at least: the server holds a faster
-		                           -- one and applies the latest at the gap's end, and the panel sends no faster, so a
-		                           -- drag reaches the server in a few steps and always ends on its last value
-		Title = "Settings",        -- the panel's heading and the disc's hover label (in capitals, as every screen word)
-		ReadoutFormat = "%d%%",    -- a slider's readout from its whole percent (SettingsRules.readout): "80%"
+		Min = 0, -- a volume's range: silent
+		Max = 1, -- up to the group as built (the mix's own levels)
+		Step = 0.05, -- a volume's step: twenty steps, fine enough to set by ear and landing on round
+		-- percentages
+		ChangeGap = 0.25, -- seconds between a player's applied changes at least: the server holds a faster
+		-- one and applies the latest at the gap's end, and the panel sends no faster, so a
+		-- drag reaches the server in a few steps and always ends on its last value
+		Title = "Settings", -- the panel's heading and the disc's hover label (in capitals, as every screen word)
+		ReadoutFormat = "%d%%", -- a slider's readout from its whole percent (SettingsRules.readout): "80%"
 		-- the gear disc's name in Kit.Display.EdgeButtons, which places it among the right-edge discs (EdgeSlot)
 		EdgeSelf = "Settings",
 		-- the panel (docs/ui-spec/moonlight-hud/docs/panels/03-settings.md): PanelWidth of glass, PanelPadding inside,
