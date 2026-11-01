@@ -6,6 +6,12 @@ local Plan, P, D = Kit.Plan, Kit.Palette, Kit.Detail
 
 local Furniture = {}
 
+-- BuildNames (the grill table's part names, the Ember and the template's), required when first used, so the offline
+-- gates load this module with Kit alone
+local function buildNames()
+	return require(script.Parent.Parent.BuildNames)
+end
+
 local TURN = 2 * math.pi -- a full turn, in radians
 
 local function model(parent, name)
@@ -529,20 +535,21 @@ end
 -- all in the HoodAssembly (they move with the hood; only the Rod stretches); and a ceiling canopy at zRaft in
 -- `parent` (it stays put).
 local function hood(parent, cx, cy, r, zFloor, zRaft, detailed)
-	local m = model(parent, "HoodAssembly")
+	local G = buildNames().GrillTables
+	local m = model(parent, G.Hood)
 	local z0, z1 = zFloor + Plan.HOOD_Z[1], zFloor + Plan.HOOD_Z[2]
 	local o, rIn = D.CSG_OVERRUN, r - D.HOOD_WALL
 	local zCavity = z0 + D.HOOD_CAVITY
-	local body = Kit.subtract(m, "Hood",
-		Kit.cylinder(nil, "Hood", cx, cy, z0 + Plan.HOOD_RING_T, z1, r, P.Hood),
+	local body = Kit.subtract(m, G.HoodBody,
+		Kit.cylinder(nil, G.HoodBody, cx, cy, z0 + Plan.HOOD_RING_T, z1, r, P.Hood),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, zCavity, rIn, P.Hood) }, P.Hood)
-	Kit.light(body, "HoodLight")
+	Kit.light(body, G.HoodLight)
 	Kit.subtract(m, "HoodRing",
 		Kit.cylinder(nil, "HoodRing", cx, cy, z0, z0 + Plan.HOOD_RING_T, r + D.RECESS, P.Brass),
 		{ Kit.cylinder(nil, "Cut", cx, cy, z0 - o, z0 + Plan.HOOD_RING_T + o, rIn, P.Brass) }, P.Brass, { decor = true })
 	Kit.cylinder(m, "GlowDiffuser", cx, cy, zCavity - D.DIFFUSER_T, zCavity, rIn, P.Glow, { decor = true, CastShadow = false })
 	local h = D.ROD / 2
-	Kit.box(m, "Rod", cx - h, cy - h, z1, cx + h, cy + h, zRaft, P.Hood, { decor = true })
+	Kit.box(m, G.Rod, cx - h, cy - h, z1, cx + h, cy + h, zRaft, P.Hood, { decor = true })
 	m.PrimaryPart = body
 	if detailed then
 		local zb = zCavity - D.DIFFUSER_T
@@ -578,7 +585,8 @@ Furniture.hood = hood
 -- Terrace vent along the long axis of the table with geometry g (Furniture.tableGeometry) on
 -- two posts standing on its top.
 local function vent(parent, g, zFloor, ends)
-	local m = model(parent, "VentAssembly")
+	local G = buildNames().GrillTables
+	local m = model(parent, G.Vent)
 	local cx, cy, ux, uy = g.cx, g.cy, g.along[1], g.along[2]
 	local ventLen, zTop, size = g.ventLen, g.zTop, g.size
 	local zv = zFloor + Plan.VENT_Z
@@ -588,7 +596,7 @@ local function vent(parent, g, zFloor, ends)
 	Kit.boxAt(m, "VentBrass", cx, cy, zv + D.VENT_BRASS / 2, sx, sy, D.VENT_BRASS, 0, P.Brass, { decor = true })
 	local at = g.postAt
 	for i, s in { -1, 1 } do
-		Kit.boxAt(m, "Post_" .. ends[i], cx + ux * s * at, cy + uy * s * at, (zTop + zv) / 2, Plan.VENT_W, Plan.VENT_W,
+		Kit.boxAt(m, G.PostPrefix .. ends[i], cx + ux * s * at, cy + uy * s * at, (zTop + zv) / 2, Plan.VENT_W, Plan.VENT_W,
 			zv - zTop, 0, P.Hood)
 	end
 	return m
@@ -680,7 +688,7 @@ local function grill(m, g, motion)
 	local emberTop = zTop - D.EMBER_PIT
 	local emberBot = emberTop - D.EMBER_T
 	Kit.cylinder(m, "GrillPan", cx, cy, emberBot - D.PAN_T, emberBot, rIn, P.Grate, { decor = true })
-	local ember = Kit.cylinder(m, "Ember", cx, cy, emberBot, emberTop, rIn, P.Ember, { decor = true, CastShadow = false })
+	local ember = Kit.cylinder(m, buildNames().Motion.Ember, cx, cy, emberBot, emberTop, rIn, P.Ember, { decor = true, CastShadow = false })
 	local light = Kit.light(ember, "EmberLight")
 	if motion then
 		ember:AddTag(Kit.Motion.FlickerTag)
@@ -868,8 +876,9 @@ end
 -- is occupied (a grill table's, or the soban's with its floor cushions), and raises the grill's sizzle. The grill's
 -- geometry g (Furniture.tableGeometry) gives its top's centre, which m carries as SizzleAt for Build.sizzle.
 function Furniture.seatResponse(m, g)
-	m:SetAttribute("SizzleAt", Kit.world(g.cx, g.cy, g.zTop))
-	local s = script.Parent.SeatResponse:Clone()
+	local N = buildNames()
+	m:SetAttribute(N.GrillTables.SizzleAt, Kit.world(g.cx, g.cy, g.zTop))
+	local s = script.Parent[N.Templates.SeatResponse]:Clone()
 	s.Enabled = true
 	s.Parent = m
 	return s
