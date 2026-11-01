@@ -60,13 +60,12 @@ function DanceHudLook.new(env: Env): Look
 	-- a chip's state by whether it is active and ready; filled with the accent exactly while Lit (the fill is set first,
 	-- so the state's fade ends on the face it gives)
 	local function chipLook(chip: HudChips.Chip, active: boolean, ready: boolean)
-		local state = DanceHudRules.chipState(active, ready, STATE)
+		local state = STATE[DanceHudRules.chipState(active, ready)]
 		local lit = state == STATE.Lit
-		if chip.state == state and chip.filled == lit then
-			return
+		if chip.state ~= state or chip.filled ~= lit then
+			HudChips.fill(chip, lit)
+			HudChips.state(chip, state, c.fade)
 		end
-		HudChips.fill(chip, lit)
-		HudChips.state(chip, state, c.fade)
 	end
 
 	local function sticksOn(): boolean
