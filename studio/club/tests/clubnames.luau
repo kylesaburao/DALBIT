@@ -1,8 +1,8 @@
 -- Offline tests for ECLIPSE's names table (studio/club/client/ClubNames.luau): its Config names are Kit.ClubLife.Client's
 -- keys, every table in it is frozen, it copies none of BuildNames.Rig's names (the rig model, its Cue attribute and the
--- default cue are BuildNames'), and the per-file club tables on this branch spell its shared names the same, so their
--- later re-export from ClubNames changes no name. Plan.luau and Kit's source are passed in as text and loaded in a shim
--- environment (as halo.luau's). Run from the repo root:
+-- default cue are BuildNames'), and the per-file club tables spell its shared names the same (the client ones
+-- re-export them; ClubLifeNames, in ServerScriptService, keeps its own copies). Plan.luau and Kit's source are passed
+-- in as text and loaded in a shim environment (as halo.luau's). Run from the repo root:
 --     luau studio/club/tests/clubnames.luau -a "$(cat studio/build/Plan.luau)" "$(python3 studio/gates/kit_source.py)"
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local N = require("../client/ClubNames")

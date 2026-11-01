@@ -10,7 +10,8 @@
 --   ClubLifeDeps.Kit, .Plan                          -- the build's data
 --   ClubLifeDeps.ClubLooks, .EventLooks, .B2B, .CueClock, .EarlyDjs, .GuestSet, .ClubDance, .ClubberLookData
 --                                                    -- ServerScriptService.DalbitClub's
---   ClubLifeDeps.ClubCues, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes -- ReplicatedStorage.DalbitClub's
+--   ClubLifeDeps.ClubNames, .ClubCues, .DanceTempo, .GlassHold, .DjPlan, .DjGearTimes -- ReplicatedStorage.DalbitClub's
+--                                                    -- (ClubNames: the club's shared names)
 --   ClubLifeDeps.Transport                           -- ReplicatedStorage.DalbitSound.Transport
 --   ClubLifeDeps.NpcBody, .NpcWalk, .Claims, .HouseRules, .ClubSpots, .SeatGroups, .Clubbers
 --                                                    -- ServerScriptService.DalbitNpcs'
@@ -32,6 +33,7 @@ local M = require("./ClubLifeNames").Module
 -- the other folders' modules: each one's type from its fixed location (never run)
 type Kit = typeof(require(ServerStorage.DalbitBuild.Kit))
 type Plan = typeof(require(ServerStorage.DalbitBuild.Plan))
+type ClubNames = typeof(require(ReplicatedStorage.DalbitClub.ClubNames))
 type ClubCues = typeof(require(ReplicatedStorage.DalbitClub.ClubCues))
 type Transport = typeof(require(ReplicatedStorage.DalbitSound.Transport))
 type DanceTempo = typeof(require(ReplicatedStorage.DalbitClub.DanceTempo))
@@ -56,6 +58,7 @@ local CueClock = require("./CueClock")
 local EarlyDjs = require("./EarlyDjs")
 local GuestSet = require("./GuestSet")
 local Shared = ReplicatedStorage:WaitForChild(M.DalbitClub)
+local ClubNames = require(Shared:WaitForChild(M.ClubNames)) :: ClubNames
 local ClubCues = require(Shared:WaitForChild(M.ClubCues)) :: ClubCues
 local Transport = require(ReplicatedStorage:WaitForChild(M.DalbitSound):WaitForChild(M.Transport)) :: Transport
 local ClubDance = require("./ClubDance")
@@ -107,6 +110,7 @@ return table.freeze({
 	CueClock = CueClock,
 	EarlyDjs = EarlyDjs,
 	GuestSet = GuestSet,
+	ClubNames = ClubNames,
 	ClubCues = ClubCues,
 	Transport = Transport,
 	ClubDance = ClubDance,
