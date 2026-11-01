@@ -8,6 +8,7 @@
 --   FoodGrillHand.new(m, world, mirrors) -> Hand   m: FoodGrill's modules; world: FoodWorld's (now, rng); mirrors:
 --       { mirrorPlace, mirrorUpdate, forget, log } (FoodGrill's)
 --   hand.facts(key, pieceId) -> GrillFacts?         HandRules.grillLift's facts of a piece on the grill
+--   hand.at(key, pieceId) -> Vector3?                where a piece on the grill lies (its pos on the plane), or nil
 --   hand.lift(key, pieceId, actor) -> Piece?         the piece off the grill (Grill.take, frozen), its slab gone; a Done
 --                                                    meat piece counts its CHEF grilled (noteChef)
 --   hand.land(key, piece, at?, flip, actor) -> ok, full?   the held piece back on (Grill.adopt) at `at`, else where it
@@ -168,6 +169,16 @@ function FoodGrillHand.new(m: any, world: any, mirrors: Mirrors): { [string]: an
 			needsCut = Grill.needsCut(piece, G),
 			done = state == Grill.STATE.Done or state == Grill.STATE.Burnt,
 		}
+	end
+
+	function hand.at(key: string, pieceId: number): any
+		local rec, plane = Tables.grillOf(key), Tables.plane(key)
+		local piece = if rec ~= nil then Grill.find(rec, pieceId) else nil
+		local pos = if piece ~= nil then piece.pos else nil
+		if pos == nil or plane == nil then
+			return nil
+		end
+		return FoodGrillHand.onPlane(plane, pos)
 	end
 
 	function hand.lift(key: string, pieceId: number, _actor: any): Piece?
