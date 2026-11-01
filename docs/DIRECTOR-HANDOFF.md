@@ -29,6 +29,9 @@ user asks the director to stop, or before the session ends or compacts.
   b1 (npc, tipsy, celeb tests), b2 (grill, bars), b3 (sprint, updraft), b4 (club), b6 (prompt_text_test, then
   removes the serial chain from run_suites.py and runs one full suite). The pool lock is on main (4be464e0); every
   running gate or suite is on it.
+- **b4:** b4-stack34 (wave 2, brief 34) on main at 7c18f417 after its TestPlace4 Play run (7/7 pass, a new Sonnet
+  playtest agent) and a full suite on the pool (124/0). Pit NoPath didn't reproduce, so no ledge-seat change (the
+  user's yes was conditional on that cause). Now on the Kit test fix and ClubNames callers.
 - **b5:** b5-34 (brief 34, bug 8's panel) on main at 8e9f773c after its TestPlace5 Play run (7/7 pass, a new
   Sonnet playtest agent), full suite 114/114, gate pass. Now on section-4 branches.
 - **b2 (brief 31):** 6b3-b2 at e77093e5 (jobsany, main, Soban fix, FoodMeat 2→0; targeted suites 68/0; gate RATCHET
