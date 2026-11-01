@@ -319,8 +319,8 @@ function MenuCard.new(deps: Deps): Cards
 		name.Size = if spec.nameWidth ~= nil then UDim2.new(0, spec.nameWidth, 1, 0) else UDim2.fromScale(1, 1)
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		name.TextTruncate = Enum.TextTruncate.AtEnd
-		if spec.namePx ~= nil then
-			name.TextSize = spec.namePx -- shrunk to fit one row (MenuCardText.name)
+		if spec.namePx ~= nil and spec.namePx ~= name.TextSize then
+			HudText.scale(name, spec.namePx / name.TextSize) -- shrunk to fit one row (MenuCardText.name)
 		end
 		local english = spec.english
 		if english ~= nil and box.englishH > 0 then
