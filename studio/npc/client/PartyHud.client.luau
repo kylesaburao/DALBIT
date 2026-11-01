@@ -306,21 +306,6 @@ local function others(): { Player }
 	return list
 end
 
--- a player's name cut to the px a Footer chip's words may take beside the user glyph (HudChips' words take their own
--- width), so a long name stays inside its chip
-local function fitName(name: string, room: number): string
-	local cut = name
-	while #cut > 0 and HudText.width(cut, HudText.Size.Chip) > room do
-		local last = utf8.offset(cut, -1)
-		if last == nil then
-			warn("PartyHud: a player's name is not UTF-8; its chip shows it uncut")
-			return name
-		end
-		cut = string.sub(cut, 1, last - 1)
-	end
-	return cut
-end
-
 -- the picker's grid of player buttons in a scrolling frame; returns its height
 local function playerGrid(list: { Player }): number
 	local grid = PartyLayout.grid(#list, P.PickerColumns, P.PickerRows, INNER, D.RowGap, D.RowGap)
@@ -343,11 +328,10 @@ local function playerGrid(list: { Player }): number
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = scroller
 	scroller.Parent = card
-	local room = grid.cellWidth - 2 * D.ChipPaddingX - D.IconSmall - D.RowGap
 	for i, p in list do
 		local userId = p.UserId
 		local chip = HudChips.chip(scroller, {
-			text = fitName(p.DisplayName, room),
+			text = p.DisplayName,
 			icon = ICON.user,
 			kind = KIND.Footer,
 			onActivated = function()
