@@ -13,8 +13,10 @@
 --     over the held table at point: PartyLook's brass label with the table glyph before the words, and the brass
 --     chevron under it pointing down, MarkerWidth studs wide, the label MarkerHeight tall (the chevron adds its share
 --     below, the two centred on the point); the brass frame and the chevron's line draw at least RingWidth screen px
---     at any distance (PartyLook.weigh, on every change of the board's size); it goes on (Verbs.Lead) with nothing, or
---     once the player's place is at that table (their Dine folder's Key, watched by its attribute signal);
+--     at any distance (PartyLook.weigh, on every change of the board's size); it is hidden while photo mode is on (the
+--     LocalPlayer's Kit.PhotoMode.Attribute, watched by its attribute signal), so a photo never shows it; it goes on
+--     (Verbs.Lead) with nothing, or once the player's place is at that table (their Dine folder's Key, watched by its
+--     attribute signal);
 --   the JOIN picker (PartyClient.openJoin, the MENU panel's JOIN chip): a card PanelWidth wide (its edge line
 --     included), PanelPadding inside it plus RingWidth for its buttons' rings drawn outside their boxes (the spec's
 --     PanelPadding to a button's outer edge), at the bottom centre (the switch card's place), moved left while the MENU
@@ -32,8 +34,9 @@
 --     never overlap; across, it stands where the picker does, clear of an open MENU panel.
 -- Lifetimes: the script's connections are in `session`, ended when its card GUI goes; a card's instances in
 -- `cardScope`, destroyed when the card is cleared (a chip's press connection is on its own button and goes with it); the
--- marker's in `markerScope`, ended when it goes.
--- Values: Kit.Party, Kit.Food.Place, Kit.Food.Menu (the MENU panel's width, spacing and EdgeSelf), Kit.Display. Names:
+-- marker's (its photo mode watch included) in `markerScope`, ended when it goes.
+-- Values: Kit.Party, Kit.Food.Place, Kit.Food.Menu (the MENU panel's width, spacing and EdgeSelf), Kit.Display,
+-- Kit.PhotoMode (its Attribute). Names:
 -- PartyNames, HudNames, HudIcons.Name.
 -- Script (RunContext Client) at ReplicatedStorage.DalbitNpcs.PartyHud. Mirror of studio/npc/client/PartyHud.client.luau
 -- in the project folder.
@@ -62,6 +65,7 @@ local PartyLook = require("./PartyLook")
 local player = Players.LocalPlayer
 local P, PL, MV, D = Kit.Party, Kit.Food.Place, Kit.Food.Menu, Kit.Display
 local V, INST, STATE, KIND, ICON = P.Verbs, PartyNames.Inst, HudNames.State, HudNames.ChipKind, HudIcons.Name
+local PHOTO = Kit.PhotoMode.Attribute -- true on the LocalPlayer while photo mode is on
 local remotes = ReplicatedStorage.DalbitFood:WaitForChild(Kit.Food.Eat.RemotesName)
 local remote = remotes:WaitForChild(P.Remote) :: RemoteEvent
 local playerGui = player:WaitForChild(INST.PlayerGui)
@@ -202,6 +206,12 @@ local function showMarker(key: string, at: Vector3, words: string)
 	board.LightInfluence = 0
 	board.AlwaysOnTop = true
 	board.ResetOnSpawn = false
+	-- hidden while photo mode is on
+	local function photo()
+		board.Enabled = player:GetAttribute(PHOTO) ~= true
+	end
+	photo()
+	markerScope:add(player:GetAttributeChangedSignal(PHOTO):Connect(photo))
 	board.Parent = playerGui
 	local holder = Instance.new("Frame")
 	holder.Name = INST.Canvas
