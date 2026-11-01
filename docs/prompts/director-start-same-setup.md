@@ -34,6 +34,8 @@ Setup, in this order:
 
 Then start one builder per open test place (and at least one), owning the areas the scope needs
 (docs/builders/README.md; route by area, not by last session's builder names), and carry out the scope:
+0. CRITICAL first: the lift halls' call prompts are gone (handoff scope item 0; suspect this session's
+   HousePrompts restyling every prompt). Fix and Play-check a lift call before anything else.
 1. The deferred Play checks, each on a fresh playtest subagent (brief 35's hand, every brief 36 HUD panel against
    its spec screenshot, the drone wordmark and STOP), then one look-review round with captures for me.
 2. The bugs, the pick-up bug first: served food or drink can't be picked up; a drink that never empties; tipsy
