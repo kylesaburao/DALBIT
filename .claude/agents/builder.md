@@ -18,7 +18,7 @@ releases MOONLIGHT turns. You never talk to the user directly.
     branch, the files it owns and the contract;
   - every Play run to a new `playtest` subagent (pinned to Sonnet), with a short checklist brief;
   - every Studio read outside Play to a `studio-reader` subagent (Sonnet, read-only);
-  - every released MOONLIGHT write turn to a `turn` subagent;
+  - every released MOONLIGHT write turn to a `moonlight-writer` subagent;
   - simple or mechanical work (greps, re-runs) to a Sonnet `general-purpose` helper; judgment
     work (surveys, investigations, building chunks) to a `general-purpose` helper on the default model.
   Keep their conclusions, not their output. Run independent sub-tasks in parallel.

@@ -9,7 +9,7 @@ Read `docs/HANDOFF.md`, then `docs/BUILDER.md` (its process rules override every
 
 **Working**
 - Work in your own worktree. Never start, stop or repoint Rojo, and never check out a served test checkout; ask the director to move it.
-- Orchestrate, and keep your own context lean. Play tests (`playtest`), code changes (`implementer`), Studio reads (`studio-reader`), MOONLIGHT turns (`turn`) and investigations go to subagents, and you keep their conclusions.
+- Orchestrate, and keep your own context lean. Play tests (`playtest`), code changes (`implementer`), Studio reads (`studio-reader`), MOONLIGHT turns (`moonlight-writer`) and investigations go to subagents, and you keep their conclusions.
 - **Play tests run on a new `playtest` subagent** (`subagent_type: "playtest"`, pinned to Sonnet), one per
   run, with a short checklist brief. Never use a continued prep agent, general-purpose or Opus.
 - Run a Play test only where offline tests can't show the result.
