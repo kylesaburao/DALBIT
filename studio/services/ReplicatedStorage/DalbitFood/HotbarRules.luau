@@ -33,7 +33,13 @@
 -- Layout (answers 26, 45, 49, 56), in HUD px (before the HUD's UIScale `scale`, HudLayout.scale): the bar's slots
 -- V.Gap apart, centred V.Margin up from the screen's bottom; as many slots as fit between the side margins show and the
 -- rest scroll sideways. It sits V.Gap above any open order bar or panel (`obstacles`, screen px from the top left)
--- that its box would touch, never over it; the HANDS FULL toast sits V.Gap above its top.
+-- that its box would touch, never over it. When that would lift its top past V.Margin from the screen's top (a panel
+-- as tall as the screen, as the MENU and MOON panels are on a phone or with long lists), it stays V.Margin up from the
+-- bottom and moves sideways instead: into the free stretch of the bottom row (between the side margins, V.Gap clear of
+-- every obstacle reaching into the row) that shows the most of its slots, nearest the centre on a tie, as near the
+-- centre as that stretch allows, scrolling when the stretch holds fewer slots than it has. With no stretch holding a
+-- slot it stays centred at the bottom, over the obstacle (Layout.covered, which the glue warns of). The HANDS FULL toast
+-- sits V.Gap above the bar's top.
 --   HotbarRules.layout(V, span, viewW, viewH, scale, obstacles) -> Layout
 --   HotbarRules.slotAt(V, layout, x, scroll) -> number?  the slot under HUD px `x`, the bar scrolled `scroll` px
 -- ModuleScript at ReplicatedStorage.DalbitFood.HotbarRules. Mirror of
@@ -70,6 +76,11 @@ export type Action = { kind: string, slot: number? }
 
 export type Rect = { x: number, y: number, w: number, h: number }
 
+-- a stretch of the bottom row, HUD px from `a` to `b` across
+type Stretch = { a: number, b: number }
+-- the bar moved sideways: the slots it shows and its left, HUD px
+type Side = { shown: number, x: number }
+
 export type Layout = {
 	shown: number, -- the slots in view
 	scrolls: boolean, -- more slots than fit: the bar scrolls sideways
@@ -78,6 +89,7 @@ export type Layout = {
 	width: number, -- the bar's width in view
 	height: number, -- a slot's side
 	contentWidth: number, -- every shown slot's width, scrolled through when wider than `width`
+	covered: boolean, -- no place clear of the obstacles: the bar stands over one
 }
 
 -- ---------------------------------------------------------------- slots
@@ -268,6 +280,60 @@ local function settle(V: Config, obstacles: { Rect }, x: number, w: number, bott
 	return bottom
 end
 
+-- the slots a stretch `length` HUD px wide holds
+local function fitIn(V: Config, length: number): number
+	return math.max(0, math.floor((length + V.Gap) / (V.Slot + V.Gap)))
+end
+
+-- the stretches of the bottom row (the bar's box with its bottom at `bottom`), HUD px across, between the side margins
+-- and V.Gap clear of every obstacle reaching into the row
+local function freeStretches(V: Config, obstacles: { Rect }, w: number, bottom: number): { Stretch }
+	local top = bottom - V.Slot
+	local blocked: { Stretch } = {}
+	for _, r in obstacles do
+		if r.y < bottom + V.Gap and r.y + r.h > top - V.Gap then
+			table.insert(blocked, { a = r.x - V.Gap, b = r.x + r.w + V.Gap })
+		end
+	end
+	table.sort(blocked, function(p: Stretch, q: Stretch): boolean
+		return p.a < q.a
+	end)
+	local free: { Stretch } = {}
+	local from, right = V.Margin, w - V.Margin
+	for _, k in blocked do
+		local to = math.min(k.a, right)
+		if to > from then
+			table.insert(free, { a = from, b = to })
+		end
+		from = math.max(from, k.b)
+	end
+	if right > from then
+		table.insert(free, { a = from, b = right })
+	end
+	return free
+end
+
+-- the bar moved sideways in the bottom row: the stretch showing the most slots, nearest the centre on a tie; the slots
+-- shown and the bar's left, or nil when no stretch holds a slot
+local function beside(V: Config, obstacles: { Rect }, span: number, w: number, bottom: number): Side?
+	local bestShown, bestX, bestOff = 0, 0, math.huge
+	for _, k in freeStretches(V, obstacles, w, bottom) do
+		local shown = math.min(span, fitIn(V, k.b - k.a))
+		if shown > 0 then
+			local width = rowWidth(V, shown)
+			local x = math.clamp((w - width) / 2, k.a, k.b - width)
+			local off = math.abs(x + width / 2 - w / 2)
+			if shown > bestShown or (shown == bestShown and off < bestOff) then
+				bestShown, bestX, bestOff = shown, x, off
+			end
+		end
+	end
+	if bestShown == 0 then
+		return nil
+	end
+	return { shown = bestShown, x = bestX }
+end
+
 function HotbarRules.layout(
 	V: Config,
 	span: number,
@@ -279,21 +345,33 @@ function HotbarRules.layout(
 	local w, h = viewW / scale, viewH / scale
 	local fit = math.max(1, math.floor((w - 2 * V.Margin + V.Gap) / (V.Slot + V.Gap)))
 	local shown = math.min(span, fit)
-	local width = rowWidth(V, shown)
-	local x = (w - width) / 2
+	local x = (w - rowWidth(V, shown)) / 2
 	local inHud: { Rect } = {}
 	for i, r in obstacles do
 		inHud[i] = { x = r.x / scale, y = r.y / scale, w = r.w / scale, h = r.h / scale }
 	end
-	local bottom = settle(V, inHud, x, width, h - V.Margin)
+	local lowest = h - V.Margin -- the bar's bottom at rest
+	local bottom = settle(V, inHud, x, rowWidth(V, shown), lowest)
+	local covered = false
+	if bottom - V.Slot < V.Margin then
+		-- lifted past the top margin: sideways along the bottom row instead
+		bottom = lowest
+		local side = beside(V, inHud, span, w, lowest)
+		if side ~= nil then
+			shown, x = side.shown, side.x
+		else
+			covered = true
+		end
+	end
 	return table.freeze({
 		shown = shown,
-		scrolls = span > fit,
+		scrolls = span > shown,
 		x = x,
 		y = bottom - V.Slot,
-		width = width,
+		width = rowWidth(V, shown),
 		height = V.Slot,
 		contentWidth = rowWidth(V, span),
+		covered = covered,
 	})
 end
 
