@@ -55,7 +55,7 @@ It has:
   - 6c1 (MOON, boutique, EVENTS in MOON);
   - fixA and fixB scripts, builder2's SeatServe fixes, the DANCE and STAFF rest look.
 - **Bug logged at shutdown, unassigned:** brief 23 item 13: drinks cart orders never arrive, and are lost when
-  the diner moves to another table (seen by the user in the published game). Read builder4's HEXA run cart
+  the diner moves to another table (seen by the user in the published game). The HEXA run (which had a cart order) was not run, so start from the cart
   result first.
 - **Bug logged at shutdown, unassigned:** brief 22 item 46: the YOU and TABLE limits count only in-progress
   orders, so food piles up without limit. The user meant items on the table, freed when finished or cleared.
