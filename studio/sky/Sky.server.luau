@@ -89,8 +89,8 @@
 -- screen comes back over Panel.TeleportFadeIn. A refusal fires nothing.
 -- The staff tools (phase 5q, README section 15), through the same `request` and its checks, each value read by
 -- ServerScriptService.DalbitSky.StaffRules (anything it can't read is dropped): ("Music", "<zone> Skip|Pause|Resume"
--- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' module
--- (ServerScriptService.DalbitSound.Playlists; nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
+-- or "<zone> Pick <key>", a Kit.Sound.Staff zone and a key on its list in force) calls the zone playlists' staff
+-- entry point (ServerScriptService.DalbitSound.Playlists.staff(verb, zone, key); nothing where it is absent); ("Crowd", Low|Normal|Busy) writes the
 -- crowd level's attribute on ReplicatedStorage.<Kit.Npc.Crowd folder>.<name>, which the NPCs' server makes and owns
 -- (nothing where it is absent), ending the event mode first while it is on (StaffRules.crowd: what it kept is put
 -- back, with the crowd at that level), so the levels and the event are one choice; ("Banner", text) folds the text onto one line of at most Banner.Max characters,
@@ -521,12 +521,13 @@ local function listOf(zone: string): { string }?
 	return if pl ~= nil then pl.list(zone) else nil
 end
 
--- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff)
+-- The music verbs (request's entry point for "Music"): skip, pause, resume or pick on a staff zone (Kit.Sound.Staff),
+-- through Playlists.staff, which warns of a call it can't make
 local function music(value: string)
 	local pl = playlists()
 	local zone, verb, key = StaffRules.music(value, M.zones, M.verbs, listOf)
 	if pl ~= nil and zone ~= nil and verb ~= nil then
-		pl[verb](zone, key)
+		pl.staff(verb, zone, key)
 	end
 end
 
