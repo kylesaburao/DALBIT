@@ -67,10 +67,10 @@ Then open a topic doc only when your task needs it:
   - reasoning that a raise "isn't really a raise", "only matches HEAD" or "is just noise".
   If the code can't meet the count, stop and report it up; only the user can accept a raise. A baseline merge
   conflict takes the lower count per entry, then the code is fixed. `docs/ops/rules.md` "No working around the
+  gate".
   A new file starts at 0 analyze diagnostics (the user, 2026-10-31: recording a new file's diagnostics counts as
   adding debt). The gate gets Roblox type definitions so runtime scripts can reach 0 (task pending, after the
   subagent pause); until then no new file's non-zero count is accepted as settled.
-  gate".
 - `studio/build` merges to main only at its owner's MOONLIGHT turn, except Kit values no Build or context
   constructor reads, which merge with their scripts (`docs/ops/rules.md` "When studio/build merges").
 - Asset names (the user, `docs/ops/rules.md` "Asset names"): anything the user uploads (animations, sounds,
