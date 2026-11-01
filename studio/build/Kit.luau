@@ -11632,6 +11632,10 @@ Kit.Food.Tipsy = {
 		Fade = 0.6, -- seconds the indicator takes to appear at the first counted drink and to fade out when sober
 		Brighten = 1, -- seconds the glass and ring hold at full when a dot lights or goes out (the user's "a second")
 		BrightenEase = 0.2, -- seconds of the brighten's rise and of its fall back to rest
+		-- screen px from the bottom to the top of Roblox's touch thumbstick, used on a touch screen only until its
+		-- controls exist to measure (PlayerGui.TouchGui is made after the player's scripts start): about where the small-
+		-- screen dynamic thumbstick's resting ring tops out in Roblox's own layout, so the indicator never starts under it
+		TouchClear = 128,
 	},
 }
 -- each level's low-pass cutoff in Hz, TIPSY to SPINNING (answer 105): TIPSY none; MERRY a slight dulling (the

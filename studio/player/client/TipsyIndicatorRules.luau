@@ -9,6 +9,9 @@
 --   TipsyIndicatorRules.layout(sizes) -> Layout: the indicator's box (its width and height), the ring's centre and
 --     radius (to the middle of its line) and each level dot's centre, px from the box's top left. The glass sits on the
 --     ring's centre; the dots stand in one row under the ring, centred on it.
+--   TipsyIndicatorRules.bottom(margin, scale, touch, clear?, touchClear) -> screen px from the screen's bottom to the
+--     indicator's bottom: margin at the HUD scale on a desktop; on a touch screen margin above the thumbstick's top
+--     (clear, screen px above the bottom; touchClear when the thumbstick isn't there to measure), never under margin.
 --   TipsyIndicatorRules.segment(i, n, radius, stroke) -> (x, y, length, rotation): the i-th of the ring's n bars from
 --     the top, clockwise: its centre px from the ring's centre, its length (the chord plus one stroke, so round ends
 --     overlap into one line) and its rotation in degrees.
@@ -67,6 +70,20 @@ function TipsyIndicatorRules.layout(s: Sizes): Layout
 		dotsY = ringOuter + s.dotsGap + s.dot / 2,
 		dotX = dotX,
 	}
+end
+
+function TipsyIndicatorRules.bottom(
+	margin: number,
+	scale: number,
+	touch: boolean,
+	clear: number?,
+	touchClear: number
+): number
+	local m = margin * scale
+	if not touch then
+		return m
+	end
+	return math.max(m, (if clear ~= nil then clear else touchClear) + m)
 end
 
 function TipsyIndicatorRules.segment(
