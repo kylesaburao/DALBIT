@@ -6,6 +6,27 @@ user asks the director to stop, or before the session ends or compacts.
 
 **Last updated:** 2026-11-01, hand and HUD session (in progress).
 
+## Next session's scope (the user, 2026-11-01): the whole job, no special prompt needed
+
+A director that takes the role with plain `/moonlight-director` does exactly this, in this order, then stops and
+reports (the user: "Scope next session to include points 1 - 4. Then stop."). Nothing outside it without the user's
+word. Start as DIRECTOR.md "Taking the role" says (confirm MOONLIGHT, ask how many test places, Rojo, reconnect),
+then start builders for the areas below from `docs/builders/README.md` and the area files.
+
+1. **The deferred Play checks**, each on a fresh `playtest` subagent: brief 35's hand (cursor-driven pick and
+   outline, pour onto a table glass, silent empty click; `docs/builders/b2.md`); every brief 36 HUD panel against
+   its spec screenshot (each area file's "Deferred Play checklist"); the drone wordmark reads MOONLIGHT in
+   MOONLIGHT, and drone STOP. Then the HUD look review: captures to the user, one round.
+2. **The bugs below, the pick-up bug first:** served food or drink can't be picked up anywhere; a drink that never
+   empties; tipsy never wears off; a server's tray flying around; a thrown glowstick starting purple. Each entry
+   below has the user's words, the area and where to start.
+3. **Brief 37** (`docs/prompts/37-food-tools.md`, answered, 125 answers): food and drinks as tools with the hotbar,
+   the plate bug, tipsy muffling audio, the tipsy indicator, tipsy wearing off in 30 s per level.
+4. **The two recorded features:** living photocards (11 answers below) and the bigger drone show with flying
+   drones (interview the user on drift and timing first, then brief it).
+
+Then stop: update this file, report to the user, and pause for compaction before anything new.
+
 ## Live state (2026-11-01, hand and HUD session): read this first
 
 - **Scope (the user):** only brief 35 (hand follows the mouse) and brief 36 (the HUD pass). **No Play runs this
@@ -24,8 +45,7 @@ user asks the director to stop, or before the session ends or compacts.
 - **Subagent budget (the user):** 20 at once: b2 7, b3 6, b5 4, b4 2, b1 1 (b1 lent one to b2).
 - **New rules this session:** heavy runs once per merge candidate, implementers run none (BUILDER.md "Heavy runs");
   builders are ephemeral, future briefs name areas (DIRECTOR.md); Screen UI rules follow the HUD spec (rules.md).
-- **Next session:** brief 37 (food and drinks as tools, the plate bug; 101 answers), every deferred Play check
-  (each builder file), and the HUD look review with captures for the user.
+- **Next session:** see "Next session's scope" above.
 - **Bug deferred to next session, first before brief 37 (the user, 2026-11-01: "No, defer for next session";
   "Generalize the cannot pick up bug"; fix it "First, on its own"), food and ordering area (DalbitFood):** served
   food or drink can't be picked up and shows no hover outline. Treat it as general, not one place: every item the
@@ -119,7 +139,7 @@ user asks the director to stop, or before the session ends or compacts.
      b2-handmouse at main d3445a6c, not pushed, clean worktree `../k-bbq-roblox-b2-handmouse`.
   2. **The combined Play run on MOONLIGHT** (checklist in b2.md, plus the MOON shop's GIFT, never Play-tested), then
      the one publish-ready push notification. MOONLIGHT was left in Edit mode.
-- **Next session's prompt:** `docs/prompts/director-resume-hand-and-ui.md` (the user, 2026-11-01): ONLY the hand
+- **Done (the hand and HUD session):** the prompt `docs/prompts/director-resume-hand-and-ui.md` (the user, 2026-11-01): ONLY the hand
   selection fix (confirm the meaning with the user first) and the HUD recreation pass from the required spec in
   `docs/ui-spec/moonlight-hud/` (zip beside it). The user published MOONLIGHT after this session's turns.
 - **Rojo is stopped (the user, 2026-11-01: "Kill all shells"):** all six serves and the auto-pull are stopped, so

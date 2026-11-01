@@ -71,7 +71,8 @@ context, or one resumed after compaction. To take it on, read this file and
 6. Don't change the place or the plan to orient. Studio reads are fine,
    through a Sonnet subagent, within the director's access
    ([`ops/place.md`](ops/place.md)).
-7. Pick up the live state's next actions. If the handoff has a pause
+7. Pick up the live state's next actions. When `DIRECTOR-HANDOFF.md` has a "Next session's scope" section, that
+   section is the session's whole scope, in its order, and needs no special prompt (the user, 2026-11-01). If the handoff has a pause
    section, read it first and resume per [`PAUSE.md`](PAUSE.md).
 
 ## The loop
