@@ -1,14 +1,18 @@
 --!strict
 -- The house life's bodies and their animations (6b3-L, the Life split): a body built for a look (NpcBody.spawn), tagged
 -- and counted, and the animations played over its base track. A body is NpcBody's record; this module adds overlays,
--- wholeTracks, overlay, overlayName and group to it.
+-- wholeTracks, overlay, overlayName, overlayFade and group to it.
 --
 --   LifeBodies.makeBody(look, name, group, build) -- a body for look (a plain one named name when nil; built by build,
 --                                      -- HouseLooks.build when nil), tagged Kit.Npc.Tag and counted in NpcWalk.stats
 --                                      -- under group (LifeNames.Group); nil when it could not be built (warned). Its
 --                                      -- walk follows its tipsy level from birth (tipsyWalk, below)
 --   LifeBodies.overlay(npc, name, weight) -- plays name over the base (nil: none) at weight (0..1, whole where nil); a
---                                      -- looping one already playing goes on, a once-off one (Kit.Npc.Once) plays again
+--                                      -- looping one already playing goes on, a once-off one (Kit.Npc.Once) plays again;
+--                                      -- the overlay playing stops at its own fade (overlayAsset's, else Kit.Npc.Fade)
+--   LifeBodies.overlayAsset(npc, name, id, priority, fade) -> boolean -- plays the looping animation id as the overlay
+--                                      -- named name (a seated pose, LifePoses), fading over fade seconds; false when it
+--                                      -- does not load
 --   LifeBodies.wholeTrack(npc, name)   -- a whole-body loop played as the action (the hall DJ's), loaded on first use
 --   LifeBodies.tipsyWalk(npc)          -- the body's walk for the Kit.Food.Tipsy.LevelAttribute on its model: at the
 --                                      -- wobbly walk's level (Tipsy.effects' Walk) the Walk base track is the loop
@@ -102,21 +106,49 @@ local function overlayTrack(npc: Npc, name: string): any
 	return t or nil
 end
 
+-- the overlay playing stops, at its own fade (overlayAsset's) or Kit.Npc.Fade
+local function stopOverlay(npc: Npc)
+	if npc.overlay then
+		npc.overlay:Stop(if npc.overlayFade ~= nil then npc.overlayFade else C.Fade)
+	end
+	npc.overlay, npc.overlayFade = nil, nil
+end
+
 -- plays name over the base (nil: none) at weight (0..1, whole where nil); a looping one already playing goes on, a
 -- once-off one plays again
 local function overlay(npc: Npc, name: string?, weight: number?)
 	if npc.overlayName == name and not (name and C.Once[name]) then
 		return
 	end
-	if npc.overlay then
-		npc.overlay:Stop(C.Fade)
-	end
-	npc.overlay, npc.overlayName = nil, name
+	stopOverlay(npc)
+	npc.overlayName = name
 	local t = name and overlayTrack(npc, name)
 	if t then
 		t:Play(C.Fade, weight or 1)
 		npc.overlay = t
 	end
+end
+
+-- plays the looping animation id over the base as the overlay named name (a seated pose: b3's SeatPoses key, none of
+-- Kit.Npc.Anim's names, so the two share the overlays cache), fading in and out over fade seconds at priority; one
+-- already playing goes on. False when its track does not load (NpcBody.loadTrack warns a failed load): no overlay then
+local function overlayAsset(npc: Npc, name: string, id: number, priority: Enum.AnimationPriority, fade: number): boolean
+	if npc.overlayName == name and npc.overlay then
+		return true
+	end
+	stopOverlay(npc)
+	npc.overlayName = nil
+	local t = npc.overlays[name]
+	if t == nil then
+		t = NpcBody.loadTrack(npc.animator, id, priority, true) or false
+		npc.overlays[name] = t
+	end
+	if not t then
+		return false
+	end
+	t:Play(fade)
+	npc.overlay, npc.overlayName, npc.overlayFade = t, name, fade
+	return true
 end
 
 -- a whole-body loop played as the action (the hall DJ's, as Hina's)
@@ -131,6 +163,7 @@ end
 
 LifeBodies.makeBody = makeBody
 LifeBodies.overlay = overlay
+LifeBodies.overlayAsset = overlayAsset
 LifeBodies.wholeTrack = wholeTrack
 LifeBodies.tipsyWalk = tipsyWalk
 
