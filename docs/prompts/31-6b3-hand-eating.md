@@ -169,6 +169,9 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
 - 6b3-D tipsy walk speed (the user, 2026-10-31): "Much slower". At levels 3 (WOBBLY) and 4 (SPINNING) the
   player's WalkSpeed drops far enough that the wobbly walk plays at its natural rate with planted feet: a
   clear stagger. The speed is derived from the animation's stride (a Kit value), restored when the level drops.
+- 6b3-F MOON shop cards (the user, 2026-10-31): "Tap card, actions below". A shop card shows the item's model
+  (turning on hover), its name, the MOON price, and an OWNED or WORN mark when true; no − count + (items are
+  owned once). Tapping a card opens the BUY / GIFT (EQUIP for staff) row under the card grid, as today.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
