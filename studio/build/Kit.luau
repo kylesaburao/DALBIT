@@ -10452,6 +10452,19 @@ Kit.Food = {
 		-- the way-back disc over the player's chair while they are away
 		DiscSize = 0.5,             -- studs across: marks the chair, small beside the grill
 		DiscLift = 0.4,             -- studs over the top of the chair's back, over its far side from the grill
+		-- the away timer: a thin ring round the disc (FrameColor, the brass) that starts a full circle and sweeps shut
+		-- clockwise from twelve o'clock to nothing over Hold, counted from the server's away start
+		-- on Dine while away: the server time (workspace:GetServerTimeNow()) their place's hold counts from; Setting
+		-- writes it with Away, the client reads it
+		AwaySinceAttribute = "AwaySince",
+		-- design px (at a disc's ButtonSize) of the ring, outside the disc's rim: a thin line
+		AwayRingWidth = 3,
+		-- px (at the HUD scale) across the screen copy, ring included; inside the edge disc's ButtonSize cell it stands in
+		AwayScreenSize = 12 * Kit.Display.Unit,
+		-- the copy's name in Kit.Display.EdgeButtons (the top disc, after PHOTO)
+		EdgeName = "Away",
+		-- LocalPlayer attribute true while the copy shows (Kit.Display.EdgePresence)
+		EdgeShownAttribute = "AwayRingShown",
 		-- the switch card (item 29): bottom centre, above the jump button's zone
 		CardTimeout = 10,           -- seconds before the card closes as KEEP (the user's 10 s)
 		-- px at ReferenceHeight from the screen's bottom edge to the card: the screen margin over one edge disc's
@@ -10559,6 +10572,18 @@ for _, e in Kit.Npc.Staff do
 end
 -- raw pieces on a delivered meat plate: two of the stone plate's rows
 Kit.Food.Table.PlatePieces = 2 * Kit.Food.Models.StonePlate.Cols
+-- the away timer's screen copy stands among the right-edge discs (EdgeSlot), the last one up the column, present only
+-- while its LocalPlayer attribute is true (Kit.Food.Place.EdgeShownAttribute)
+Kit.Display.EdgeButtons = Kit.Display.EdgeButtons .. "," .. Kit.Food.Place.EdgeName
+Kit.Display.EdgePresence = Kit.Display.EdgePresence
+	.. ","
+	.. Kit.Food.Place.EdgeName
+	.. "="
+	.. Kit.Food.Place.EdgeShownAttribute
+assert(
+	Kit.Food.Place.AwayScreenSize <= Kit.Display.ButtonSize,
+	"Kit.Food.Place.AwayScreenSize: wider than an edge disc"
+)
 -- Table detail near the player (brief 22 items 22 and 25; docs/detail-notes/6b/interfaces.md, "Item 22: TableDetail"):
 -- the server keeps each table's setting and food as TableItems entries (Configurations, no parts) and one slab Part per
 -- grill piece; each client builds an entry in full while its table (or, at a table judged per entry, the entry) is

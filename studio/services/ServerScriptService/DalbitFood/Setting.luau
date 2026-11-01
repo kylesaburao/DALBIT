@@ -1002,6 +1002,8 @@ local function publish(player: any)
 			away = false
 		end
 	end
+	-- the away ring's start: o.lastAt (the server time, frozen while they are off the table's seats) is when the hold counts from
+	dine:SetAttribute(P.AwaySinceAttribute, if away then o.lastAt else nil)
 	dine:SetAttribute(P.AwayAttribute, away)
 	dine:SetAttribute(P.SeatAttribute, numbers[o.seat]) -- the client reads the rest when it changes
 	-- the offer (item 38): the seat they settled in at another table, while they still sit there
