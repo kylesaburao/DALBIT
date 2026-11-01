@@ -4,7 +4,7 @@ Owner of this file: d2 (session started by the director k-bbq-roblox-51). Read-o
 evidence (file:line), the owning builder, the proposed fix and the user's ruling in their words. The director routes
 each ruled fix to its owner.
 
-Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between touch gates, tests and one type annotation); b2's integration branch `6b3-b2` `6862de3f` (bugs 1, 2, 4, 5).
+Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`, spot-checked at `c93f9684`; the commits between touch gates, tests and one type annotation); b2's integration branch `6b3-b2` `6862de3f` (bugs 1, 2, 4, 5).
 
 ## 1. Orders dropped; drinks cart orders never arrive and are lost on a move (brief 23 item 13, HEXA bug 1)
 
@@ -64,6 +64,10 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
 - **Proposed fix:** a small oak side table in each gap between loungers, at lounge-table height, so every lounger has
   one in reach; in the two umbrella gaps the umbrella pole stands through the table's centre (a patio umbrella table).
   Through `plans/render_plan.py` first (walkability checks). SeatServe then finds it as a top with no code change.
+  Build note: each table is its own chunk (Model), never inside a `Lounger_*` or `Umbrella_*` chunk, because SeatServe
+  skips the seat's own furniture Model whole; centred along the lounger's length, level with its Seat (the Seat spans
+  the whole lounger, `Fitout.luau:367`), so the top lies within `Kit.Seats.Reach` (4, the diner's reach,
+  `Kit.Food.Eat.Reach`) of the seat.
 - **Ruling (the user, 2026-10-31):** "Side table in each gap" (the recommended option): a small oak side table at lounge height in each gap between the wind portal's loungers, the umbrella pole through the table in the two umbrella gaps; through the plan's walkability checks first. Owner b6 (Plan and Build); no SeatServe change.
 
 ## 3. F9 NoPath or Stuck for NPCs (HEXA bug 3)
@@ -156,6 +160,9 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
 - **Owner:** b1 (DalbitCeleb).
 - **Proposed fix:** the card hangs from the fingers in front of the hand, face out, clear of the arm (flip the `up`
   term to point away from the arm and raise `out` past the hand's half depth); the arm stays as it is, no upload.
+- **Grip term checked:** `CelebCard.grip` (`CelebCard.luau:299-301`) turns `tilt` to radians and makes `up` the card's
+  height times 0.4, so the broken term is `CFrame.new(0, g.up, 0)`: Kit's comment means "standing up from the
+  fingers", but with the arm hanging the hand's +Y points to the elbow.
 - **Ruling (the user, 2026-10-31):** "Move it out of the arm" (the recommended option), no hold-out arm pose.
 
 ## 8. The STAFF panel's VISIT chips do nothing (brief 23 item 15)
@@ -174,7 +181,7 @@ Read at: main `33c2de3b` (bugs 3, 6, 7, 8 at `d90b9856`; the commits between tou
 - **Proposed fix:** a visit sent home or leaving frees its slot at once (`canStart` counts only visits not going
   home), and the panel shows a short reason when a press is refused or the visit waits for a table.
 - **Ruling (the user, 2026-10-31):** "Raise the limit to 3, show the reason, AND free slot on leave" (the user's own
-  answer, combining the options): `Kit.Celeb` `Overlap` 3; a visit sent home or leaving frees its slot at once; the
+  answer, combining the options): `Kit.Celeb.Overlap` 3 (`Kit.luau:11191`); a visit sent home or leaving frees its slot at once; the
   staff panel shows the reason for a refused press or a visit waiting for a table. Owners b1 (DalbitCeleb: the count
   and `Overlap`) and b5 (studio/sky: Sky.server passes the answer on, the panel shows it).
 
