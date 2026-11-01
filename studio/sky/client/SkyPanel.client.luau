@@ -7,7 +7,8 @@
 -- The heading STAFF (the Panel's Title) alone, then one list that scrolls when the screen is short: TIME, the jumps in
 -- the day's order (Kit.Atmosphere.Jumps: Sunrise, Noon, Golden, Sunset, Blue, Night, three to a row: go to that time
 -- and hold it), then Cycle across the full row (the automatic day on the shared clock); RAIN, On, Off and Auto in one
--- row; the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
+-- row; DRONES (brief 34), START across the row, lit while a drone light show is live (its heading LIVE), asking for
+-- ("Drones", On); the staff tools (phase 5q): MUSIC HALL, MUSIC HWA and MUSIC ECLIPSE (Kit.Sound.Staff), each SKIP and PAUSE
 -- (RESUME, lit, while paused) and a chip per track of the zone's list in force, the playing one lit; CROWD, one
 -- choice in one row: LOW, NORMAL, BUSY and EVENT, one lit (EVENT while the event mode is on, else the level in force;
 -- a level while the event is on ends it first, on the server); BANNER, a text box and SEND; VISIT (phase 6b2,
@@ -53,6 +54,8 @@ local TweenService = game:GetService("TweenService")
 
 local N = require("./SkyNames")
 local CrowdRow = require("./CrowdRow")
+local DroneConfig = require("./DroneConfig")
+local DroneShow = require("./DroneShow")
 local O, R, ROLE = N.Other, N.Request, N.Role
 
 local player = Players.LocalPlayer :: Player
@@ -181,6 +184,9 @@ local WORDS = table.freeze({
 	Send = "Send",
 	BannerHint = "Message for everyone",
 	Paused = "Paused",
+	Drones = "Drones",
+	Start = "Start",
+	Live = "Live",
 })
 local EVENT_CHIP, SEND_CHIP, BANNER_HINT, PAUSED = WORDS.Event, WORDS.Send, WORDS.BannerHint, WORDS.Paused
 local maxShare = P.MaxHeight
@@ -300,6 +306,7 @@ local chipSets: { ChipSet } = {
 	{ labels = titleList, columns = 1 },
 	{ labels = crowdSegments, columns = #crowdSegments },
 	{ labels = { SEND_CHIP, LOCK_REASON }, columns = 1 },
+	{ labels = { WORDS.Start }, columns = 1 },
 }
 for _, set in chipSets do
 	local labels, columns = set.labels, set.columns
@@ -498,6 +505,13 @@ rule(list)
 local rainBox = section(list)
 local rainNow = row(rainBox, WORDS.Rain, "") :: TextLabel
 local rainChips = chips(rainBox, RAIN_CUES, rainCols, R.RainCue)
+rule(list)
+
+-- DRONES (brief 34): START across the row asks for ("Drones", On), a drone light show from now; while one is live
+-- (SkySync's DronesStart and DronesEnd, DroneShow.live) the chip is lit and the heading shows LIVE
+local dronesBox = section(list)
+local dronesNow = row(dronesBox, WORDS.Drones, "") :: TextLabel
+local droneChips = chips(dronesBox, { DroneConfig.On }, 1, R.Drones, { WORDS.Start })
 rule(list)
 
 -- MUSIC: a section per staff zone (Kit.Sound.Staff), its heading the zone's label with PAUSED on the right while it
@@ -767,6 +781,15 @@ local function refresh()
 	end
 	HudText.text(timeNow, if cue ~= nil then tostring(cue) else "")
 	HudText.text(rainNow, if rainCue ~= nil then tostring(rainCue) else "")
+	local live = DroneShow.live(
+		workspace:GetServerTimeNow(),
+		sync:GetAttribute(N.Attr.DronesStart),
+		sync:GetAttribute(N.Attr.DronesEnd)
+	)
+	for _, chip in droneChips do
+		pillState(chip, live)
+	end
+	HudText.text(dronesNow, if live then WORDS.Live else "")
 	refreshMusic()
 	refreshCrowd()
 	local visitingNow = if visitCfg ~= nil then visitCfg:GetAttribute(VISIT_ATTRIBUTE) else nil
@@ -782,6 +805,26 @@ connect(sync:GetAttributeChangedSignal(N.Attr.Cue):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(N.Attr.RainCue):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(N.Attr.Event):Connect(refresh))
 connect(sync:GetAttributeChangedSignal(LOCK):Connect(refresh))
+-- a show's start lights DRONES, and its end (a wake at DronesEnd) puts it out
+local droneEnd: thread? = nil
+local function droneChanged()
+	if droneEnd ~= nil then
+		task.cancel(droneEnd)
+		droneEnd = nil
+	end
+	local finish = sync:GetAttribute(N.Attr.DronesEnd)
+	local left = if type(finish) == "number" then finish - workspace:GetServerTimeNow() else 0
+	if left > 0 then
+		droneEnd = task.delay(left, function()
+			droneEnd = nil
+			refresh()
+		end)
+	end
+	refresh()
+end
+connect(sync:GetAttributeChangedSignal(N.Attr.DronesStart):Connect(droneChanged))
+connect(sync:GetAttributeChangedSignal(N.Attr.DronesEnd):Connect(droneChanged))
+droneChanged()
 task.spawn(function()
 	local found = ReplicatedStorage:WaitForChild(SoundNames.Inst.SoundSync)
 	soundSync = found
@@ -853,6 +896,9 @@ connect(script.Destroying:Connect(function()
 	end
 	for _, c in pickClicks do
 		c:Disconnect()
+	end
+	if droneEnd ~= nil then
+		task.cancel(droneEnd)
 	end
 	gui:Destroy()
 	fadeGui:Destroy()
