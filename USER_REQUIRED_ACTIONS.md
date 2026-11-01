@@ -11,7 +11,20 @@ DALBIT group, and send the director each animation's name and id.
 
 ## Ready now
 
-Nothing right now.
+Brief 34 animations (2026-10-31), in MOONLIGHT's `ServerStorage.DalbitAnims.features34` (from
+`studio/anim/out/features34`). Save each to Roblox under the DALBIT group and send the director its id:
+
+| Animation | Used by |
+|---|---|
+| SeatLeanBack | seated poses (players and NPC diners) |
+| SeatCrossLegs | seated poses |
+| SeatChinRest | seated poses |
+| SeatArmOverBack | seated poses |
+| OverarmThrow | the glowstick throw |
+| UmbrellaWalk | street walkers in the rain |
+| HandOverHeadWalk | street walkers in the rain |
+| GuitarStrum | the busker |
+| GriddleFlip | the market vendor |
 
 ## Coming (not ready yet)
 
