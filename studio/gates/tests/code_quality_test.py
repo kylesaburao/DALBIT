@@ -25,8 +25,9 @@ missing tool. Baselines only go down: a task that migrates a file runs --rebasel
 
 --rebaseline writes the baseline from the tree: counts only go down and strict only goes from false to true; a count
 that rose keeps its old value and fails. New files are added (a new file must be strict); deleted files are removed.
---allow-raise (only with --rebaseline) records the tree as it is, raises and non-strict new files included. Run from
-the repo root.
+--allow-raise (only with --rebaseline) records the tree as it is, raises and non-strict new files included. Only the
+user may accept a raise (CLAUDE.md "Gate tampering is forbidden"), so every run with it prints a GATE TAMPERING
+WARNING to stdout and stderr at the start, beside each raise and at the end. Run from the repo root.
 """
 import argparse
 import concurrent.futures
@@ -384,6 +385,21 @@ def missing_tools():
             if shutil.which(tool) is None]
 
 
+TAMPER_RULE = (
+    "GATE TAMPERING WARNING: RULE VIOLATION. Circumventing, bypassing or working around the code-quality gate is "
+    'forbidden (CLAUDE.md "Gate tampering is forbidden", docs/ops/rules.md "No working around the gate"). '
+    "Raising a baseline count is an attempted workaround whatever the justification; only the user may accept a "
+    "raise. An agent that sees this must stop, revert the baseline change and report it to the director."
+)
+
+
+def tamper_warning(what):
+    """Prints the gate-tampering warning with what triggered it, on stdout and stderr, so it lands in any log."""
+    line = f"{TAMPER_RULE} Trigger: {what}."
+    print(line, flush=True)
+    print(line, file=sys.stderr, flush=True)
+
+
 def run(rebaseline, allow_raise):
     os.chdir(REPO)
     missing = missing_tools()
@@ -410,6 +426,8 @@ def run(rebaseline, allow_raise):
             elif rebaseline:
                 written[p] = rec
                 notes.append(f"ADDED {p}")
+                if not rec[STRICT]:
+                    tamper_warning(f"recorded non-strict new file {p}")
             else:
                 failures.append(f"FAIL new {p}: not in the baseline (record it with --rebaseline)")
             continue
@@ -421,6 +439,7 @@ def run(rebaseline, allow_raise):
                 continue
             if rebaseline and allow_raise:
                 notes.append(f"RAISED {p}: {why}")
+                tamper_warning(f"raised {key} in {p} ({why})")
             else:
                 failures.append(f"FAIL {key} {p}: {why}")
                 kept[key] = old.get(key)
@@ -432,6 +451,8 @@ def run(rebaseline, allow_raise):
     if rebaseline:
         write_baseline(written)
         print(f"wrote {BASELINE}")
+        if allow_raise:
+            tamper_warning(f"{BASELINE} was written with --allow-raise")
     print("totals: " + totals(now))
     if failures:
         print(f"{len(failures)} failures")
@@ -509,6 +530,8 @@ def main():
         ap.error("--allow-raise is allowed only with --rebaseline")
     if args.self_test:
         self_test()
+    if args.allow_raise:
+        tamper_warning("--allow-raise was passed: this run records raised counts and non-strict new files")
     run(args.rebaseline, args.allow_raise)
 
 
