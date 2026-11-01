@@ -1,11 +1,57 @@
--- Offline tests for the stew pot (ReplicatedStorage/DalbitFood/Stew.luau; 6b3-C). Run from the repo root:
---     luau studio/services/ReplicatedStorage/DalbitFood/tests/stew.luau
+-- Offline tests for the stew pot (ReplicatedStorage/DalbitFood/Stew.luau; 6b3-C). Plan.luau and Kit.luau are passed in
+-- as source text and loaded in a shim environment (as grill.luau's). Run from the repo root:
+--     python3 studio/gates/luau_bundle.py studio/services/ReplicatedStorage/DalbitFood/tests/stew.luau studio/build/Plan.luau kit
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The values below are
 -- the tests' own (item 43's shape), so the expectations don't move when Kit is tuned. The last test checks the real
--- Kit.Food.Stew (skipped without studio/npc/tests/kit.sh's generated copy).
+-- Kit.Food.Stew.
 local Stew = require("../Stew")
 
-local passed, failed, skipped = 0, {}, 0
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+-- a colour with the methods Kit's other sections call while loading
+local function colour(r, g, b)
+	return { R = r, G = g, B = b, Lerp = function(self)
+		return self
+	end }
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return colour(r / 255, g / 255, b / 255)
+			end,
+			new = colour,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
+
+local passed, failed = 0, {}
 
 local function test(name: string, fn: () -> ())
 	local ok, err = pcall(fn)
@@ -115,12 +161,6 @@ test("step: ClearPot once when the pot needs clearing; encode and decode", funct
 end)
 
 test("Kit.Food.Stew: item 43's values", function()
-	local ok, Kit = pcall(require, "../../../../npc/tests/.kitcheck/Kit")
-	if not ok then
-		skipped += 1
-		print("      (skipped: no generated Kit copy; run `sh studio/npc/tests/kit.sh` first)")
-		return
-	end
 	local K = Kit.Food.Stew
 	eq(K.Spoonfuls, 8, "8 spoonfuls for the table")
 	eq(K.LossEvery, 60, "a spoonful a minute")
@@ -129,7 +169,7 @@ test("Kit.Food.Stew: item 43's values", function()
 	eq(Stew.spoons(pot, 0, K), K.Spoonfuls, "a new pot is full")
 end)
 
-print(string.format("%d passed, %d failed, %d skipped for want of a generated Kit", passed, #failed, skipped))
+print(string.format("%d passed, %d failed", passed, #failed))
 if #failed > 0 then
 	error("failed: " .. table.concat(failed, ", "))
 end
