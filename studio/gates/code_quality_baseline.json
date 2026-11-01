@@ -279,6 +279,7 @@
   "studio/sky/client/SkyLit.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sky/client/SkyNames.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sky/client/SkyPanel.client.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
+  "studio/sky/client/SkyProps.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sky/client/SkyRead.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sky/client/Weather.client.luau": {"strict": true, "literals": 0, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
   "studio/sound/Ambience.luau": {"strict": true, "literals": 12, "analyze": 0, "selene_errors": 0, "selene_warnings": 0, "stylua_hunks": 0},
