@@ -1,9 +1,54 @@
 -- Offline tests for the champagne tower's runner (Tower, phase 6b2, decisions 34, 73) with the real Kit.Bars.Tower and
 -- a world of stand-ins: seats, their occupants, a clock, and logs of what is built, prompted, given, poured, toasted and
--- removed. Run from the repo root with studio/services/ServerScriptService/DalbitBars/tests/run.sh. It prints one line per
--- test and ends with the totals; it exits with an error when a test fails.
-local Kit = require("../../../../npc/tests/.kitcheck/Kit")
+-- removed. Plan.luau and Kit.luau are passed in as source text and loaded in a shim environment (as
+-- DalbitFood/tests/menu.luau's). Run from the repo root with studio/services/ServerScriptService/DalbitBars/tests/run.sh.
+-- It prints one line per test and ends with the totals; it exits with an error when a test fails.
 local Tower = require("../Tower")
+
+local planSrc, kitSrc = ...
+assert(planSrc and kitSrc, "pass Plan.luau and Kit.luau source (see the header)")
+
+-- ---------------------------------------------------------------- Kit, offline
+local function enumProxy(path)
+	return setmetatable({ Name = path }, {
+		__index = function(t, k)
+			local v = enumProxy(path .. "." .. tostring(k))
+			rawset(t, k, v)
+			return v
+		end,
+	})
+end
+-- a colour with the methods Kit's other sections call while loading
+local function colour(r, g, b)
+	return { R = r, G = g, B = b, Lerp = function(self)
+		return self
+	end }
+end
+local function vector(x, y, z)
+	return { X = x or 0, Y = y or 0, Z = z or 0 }
+end
+local modules = {}
+local function load(src, name)
+	local env = setmetatable({
+		script = { Parent = { Plan = "Plan" } },
+		require = function(m)
+			return assert(modules[m], "no module " .. tostring(m))
+		end,
+		Color3 = {
+			fromRGB = function(r, g, b)
+				return colour(r / 255, g / 255, b / 255)
+			end,
+			new = colour,
+		},
+		Enum = enumProxy("Enum"),
+		Vector3 = { new = vector },
+	}, { __index = _G })
+	local f = assert(loadstring(src, name))
+	setfenv(f, env)
+	return f()
+end
+modules.Plan = load(planSrc, "Plan")
+local Kit = load(kitSrc, "Kit")
 
 local TW = Kit.Bars.Tower
 
