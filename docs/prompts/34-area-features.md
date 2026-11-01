@@ -53,3 +53,13 @@ item to `USER_REQUIRED_ACTIONS.md` when its file is ready. Plain names (docs/ops
 - **THROW button:** b4 adds the button in its `DanceHud.client.luau`. b3 adds the server side of the throw on its
   glowstick remote in `Emotes.server`, validated and rate-limited, to b4's spec.
 - **Seated pose ids:** in b3's new `ReplicatedStorage.DalbitPlayer.SeatPoses` (the owner's Config), not in Kit.Npc.Anim.
+
+## City screens: placement (the user, 2026-10-31 night)
+
+The design note's screen spots were each tower's bounding square, not a real face (b6). Placement:
+- **Far south tower:** the NE slab's north face (about 50 wide), in the portal's line.
+- **Far north tower:** the west slab's south face (about 62 wide, nearer the portal's line), "West slab".
+- **Lotus Star:** "Tall narrow strip": a screen about 16 studs wide running up one face of the yaw-0 square, read as
+  a vertical ribbon. No new frame.
+Contract (b5 and b6): tag CityScreen, Screen/Width/Height attributes, Front face, no SurfaceGui; names in
+BuildNames.CityScreens.
