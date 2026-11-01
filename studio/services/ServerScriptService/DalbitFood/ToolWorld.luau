@@ -14,7 +14,8 @@
 -- connections go with the Tool.
 --   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
 -- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
--- uploaded yet is skipped, warned once.
+-- uploaded yet is skipped, warned once. Its track is found by its id among the Animator's playing tracks (no Luau table
+-- keyed by the character): a stow stops every hold pose playing, an equip with one playing loads no second.
 --   The servers' empties (answers 29, 81): a laid-back empty vessel's entry carries the CollectionService tag
 -- Kit.Food.Tools.EmptyTag and Kit.Food.Tools.SpotKeyAttribute (its table's key); one counts while it lies in a table
 -- folder still empty.
@@ -93,8 +94,6 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 	local Kit, items = m.Kit, m.items
 	local T, E, A = Kit.Food.Tools, Kit.Food.Eat, Kit.Food.Detail.Attr
 	local hooks: Hooks = {}
-	local poses: { [Model]: AnimationTrack } = {}
-	setmetatable(poses, WEAK)
 	local warned: { [string]: boolean } = {}
 	local function warnOnce(key: string, message: string)
 		if warned[key] ~= true then
@@ -126,47 +125,69 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return world.gripModel(char, carried.entry, model)
 	end
 
-	function world.holdPose(char: Model, on: boolean)
-		local track: AnimationTrack? = poses[char]
-		if not on then
-			if track ~= nil then
+	-- the hold pose's content ids (both hands'), its tracks found by them on the character's Animator: the Animator
+	-- outlives any Luau wrapper of the character, so a stow always finds the playing pose to stop
+	local function poseId(key: string): string?
+		local id = (Kit.Npc.Anim :: { [string]: number })[key]
+		return if id ~= nil and id ~= 0 then ASSET .. id else nil
+	end
+	local function animatorOf(char: Model): Animator?
+		local h = humanoid(char)
+		local found = if h ~= nil then h:FindFirstChildOfClass(ROBLOX.Animator) else nil
+		return if found ~= nil and found:IsA(ROBLOX.Animator) then found :: Animator else nil
+	end
+	-- the hold pose tracks playing on the animator: stopped (all but `keep`'s id), and whether one of `keep` plays
+	local function stopPoses(animator: Animator, keep: string?): boolean
+		local hold, holdLeft = poseId(T.Anims.Hold), poseId(T.Anims.HoldLeft)
+		local kept = false
+		for _, track in animator:GetPlayingAnimationTracks() do
+			local animation: Animation? = track.Animation
+			local id = if animation ~= nil then animation.AnimationId else nil
+			if id ~= nil and id == keep then
+				kept = true
+			elseif id ~= nil and (id == hold or id == holdLeft) then
 				track:Stop()
+			end
+		end
+		return kept
+	end
+
+	function world.holdPose(char: Model, on: boolean)
+		local animator = animatorOf(char)
+		if not on then
+			if animator ~= nil then
+				stopPoses(animator, nil)
 			end
 			return
 		end
 		local owner = world.ownerOf(char)
 		local left = owner ~= nil and owner:GetAttribute(Kit.Food.Hand.LeftHandedAttr) == true
 		local key = if left then T.Anims.HoldLeft else T.Anims.Hold
-		local id = (Kit.Npc.Anim :: { [string]: number })[key]
-		if id == nil or id == 0 then
+		local id = poseId(key)
+		if id == nil then
 			warnOnce(key, "no Kit.Npc.Anim." .. key .. " yet (an upload): the hold pose is skipped")
 			return
+		elseif animator == nil then
+			warnOnce("animator", "a character has no Animator: the hold pose is skipped")
+			return
+		elseif stopPoses(animator, id) then
+			return -- already playing: never a second track
 		end
-		if track == nil then
-			local h = humanoid(char)
-			local found = if h ~= nil then h:FindFirstChildOfClass(ROBLOX.Animator) else nil
-			if found == nil or not found:IsA(ROBLOX.Animator) then
-				return
-			end
-			local animator = found :: Animator
-			local animation = Instance.new("Animation")
-			animation.AnimationId = ASSET .. id
-			local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
-			if not ok then
-				warnOnce(key .. "load", "the hold pose did not load: " .. tostring(loaded))
-				return
-			end
-			track = loaded
-			local priority = Enum.AnimationPriority:FromName(T.HoldPriority)
-			if priority == nil then
-				warnOnce(T.HoldPriority, "no Enum.AnimationPriority." .. T.HoldPriority .. ": the hold pose is skipped")
-				return
-			end
-			loaded.Priority = priority
-			loaded.Looped = true
-			poses[char] = loaded
+		local priority = Enum.AnimationPriority:FromName(T.HoldPriority)
+		if priority == nil then
+			warnOnce(T.HoldPriority, "no Enum.AnimationPriority." .. T.HoldPriority .. ": the hold pose is skipped")
+			return
 		end
-		(track :: AnimationTrack):Play()
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		local ok, loaded = pcall(animator.LoadAnimation, animator, animation)
+		if not ok then
+			warnOnce(key .. "load", "the hold pose did not load: " .. tostring(loaded))
+			return
+		end
+		loaded.Priority = priority
+		loaded.Looped = true
+		loaded:Play()
 	end
 
 	function world.unequip(char: Model)

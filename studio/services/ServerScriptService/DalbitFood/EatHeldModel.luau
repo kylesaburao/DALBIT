@@ -25,8 +25,8 @@
 --       model the character holds, a Tool's or one under the character, is the one trimHeld trims (heldModel). A
 --       utensil's parts carry Kit.Food.Tools.UtensilAttribute, so the hotbar's picture leaves them out.
 -- Values: Kit.Food.Eat (GripPart, GripPartR6, GripDown, GripOut, HeldName, Piece, Chopsticks, Morsel),
--- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute), Kit.Finish (Banchan, Stew),
--- Kit.Food.Table.CutKind and Kit.Food.Grill.
+-- Kit.Food.Detail.Attr, Kit.Food.Tools (UtensilAttribute, GripAttribute, FullSizeAttribute, FullAtAttribute), Kit.Finish
+-- (Banchan, Stew), Kit.Food.Table.CutKind and Kit.Food.Grill.
 local EatNames = require("./EatNames")
 
 local KIND, PART = EatNames.KIND, EatNames.PART
@@ -419,30 +419,32 @@ function EatHeldModel.install(world: any, m: any)
 		end
 	end
 
-	-- each trimmed part's full size and its place on the held part, as first trimmed, so every bite scales from full
-	local fullSize: { [Inst]: { size: any, at: any } } = {}
-	setmetatable(fullSize, WEAK)
-	local function fullOf(p: Inst, primary: Inst): { size: any, at: any }
-		local full = fullSize[p]
-		if full == nil then
-			full = { size = p.Size, at = primary.CFrame:ToObjectSpace(p.CFrame) }
-			fullSize[p] = full
+	-- each trimmed part's full size and its place on the held part, as first trimmed, so every bite scales from full:
+	-- kept on the part itself (fullSizeAttr, fullAtAttr), which lasts as long as the part does
+	local fullSizeAttr, fullAtAttr = Kit.Food.Tools.FullSizeAttribute, Kit.Food.Tools.FullAtAttribute
+	local function fullOf(p: Inst, primary: Inst): (any, any)
+		local size, at = p:GetAttribute(fullSizeAttr), p:GetAttribute(fullAtAttr)
+		if typeof(size) == "Vector3" and typeof(at) == "CFrame" then
+			return size, at
 		end
-		return full
+		size, at = p.Size, primary.CFrame:ToObjectSpace(p.CFrame)
+		p:SetAttribute(fullSizeAttr, size)
+		p:SetAttribute(fullAtAttr, at)
+		return size, at
 	end
 
 	-- a whole held copy at `scale` of its full size about its PrimaryPart (welded to the hand, so it stays): the other
 	-- parts come off their welds to move, and back on, as setFill's liquid does
 	local function shrink(copy: Inst, primary: Inst, scale: number)
 		for _, p in parts(copy) do
-			local full = fullOf(p, primary)
-			p.Size = full.size * scale
+			local size, at = fullOf(p, primary)
+			p.Size = size * scale
 			if p ~= primary then
 				local w = p:FindFirstChild(PART.HeldWeld)
 				if w ~= nil then
 					w:Destroy()
 				end
-				p.CFrame = primary.CFrame * (full.at.Rotation + full.at.Position * scale)
+				p.CFrame = primary.CFrame * (at.Rotation + at.Position * scale)
 				weld(primary, p, PART.HeldWeld)
 			end
 		end
@@ -459,7 +461,8 @@ function EatHeldModel.install(world: any, m: any)
 		end
 		local morsel = held:FindFirstChild(PART.Morsel)
 		if morsel ~= nil then
-			morsel.Size = fullOf(morsel, primary).size * scale
+			local size = fullOf(morsel, primary)
+			morsel.Size = size * scale
 			return true
 		end
 		shrink(held, primary, scale)

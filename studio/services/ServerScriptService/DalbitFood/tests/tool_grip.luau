@@ -1,18 +1,17 @@
--- Offline tests for a carried Tool's copy going back into a hand (brief 37: EatHeldModel's toolLook, toolModel and
--- gripModel, ServerScriptService/DalbitFood/EatHeldModel.luau). Run from the repo root:
+-- Offline tests for a carried Tool's copy in the hand (brief 37: EatHeldModel's toolLook, toolModel, gripModel and
+-- trimHeld, ServerScriptService/DalbitFood/EatHeldModel.luau). Run from the repo root:
 --     python3 studio/gates/luau_bundle.py studio/services/ServerScriptService/DalbitFood/tests/tool_grip.luau studio/services/ServerScriptService/DalbitFood/EatHeldModel.luau
--- EatHeldModel's source is passed in and loaded on stand-ins for Instance, CFrame, Vector3 and typeof (the CLI has
--- none), as studio/club/tests/djgear.luau loads Club. Every stand-in Instance is one record behind any number of
--- wrappers: each read of an Instance (a child, a parent, a part) hands out a new wrapper, as Roblox does once the old
--- wrapper has been collected. So a copy fetched again from its Tool (tool:FindFirstChild) is a new wrapper, and the
--- copy's grip offset has to live on the copy itself, not in a Luau table keyed by its wrapper. The collection itself
--- can't happen offline (a test's stand-ins are plain tables, held for as long as the test holds them); the new wrapper
--- per read is what it leaves behind, and that is what these tests drive. The values are the tests' own (not Kit's).
--- Exits with an error when a test fails.
+-- EatHeldModel's source is passed in and loaded on the new-wrapper stand-ins (tests/wrap_stage.luau): each read of an
+-- Instance hands out a new wrapper, as Roblox does once the old one has been collected. So a copy fetched again from
+-- its Tool, or a part read again for the next bite, is a new wrapper, and what the copy needs later (its grip offset,
+-- each part's full size) has to live on the Instance itself, not in a Luau table keyed by its wrapper. The collection
+-- itself can't happen offline; the new wrapper per read is what it leaves behind, and that is what these tests drive.
+-- The values are the tests' own (not Kit's). Exits with an error when a test fails.
 local ehmSrc = ...
 assert(ehmSrc ~= nil, "pass EatHeldModel.luau's source (see the header)")
 
 local EatNames = require("../EatNames")
+local Stage = require("./wrap_stage")
 local PART = EatNames.PART
 
 local passed, failed = 0, {}
@@ -32,163 +31,10 @@ local function eq(actual, expected, what: string?)
 	end
 end
 
--- ---------------------------------------------------------------- stand-ins
--- CFrame: a translation only (the grip offsets under test have no rotation)
-local CF = {}
-CF.__index = CF
-CF.__eq = function(a, b)
-	return math.abs(a.x - b.x) < 1e-9 and math.abs(a.y - b.y) < 1e-9 and math.abs(a.z - b.z) < 1e-9
-end
-CF.__mul = function(a, b)
-	return setmetatable({ x = a.x + b.x, y = a.y + b.y, z = a.z + b.z }, CF)
-end
-CF.__tostring = function(a)
-	return string.format("CFrame(%g, %g, %g)", a.x, a.y, a.z)
-end
-function CF:ToObjectSpace(other)
-	return setmetatable({ x = other.x - self.x, y = other.y - self.y, z = other.z - self.z }, CF)
-end
-local CFrame = {
-	new = function(x, y, z)
-		return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, CF)
-	end,
-}
-CFrame.identity = CFrame.new(0, 0, 0)
-local Vector3 = {
-	new = function(x, y, z)
-		return { X = x, Y = y, Z = z }
-	end,
-}
-
--- an Instance: one record, a new wrapper at every read
-local REC = {} -- the wrapper's key to its record
-local wrap
-local function unwrap(v)
-	if type(v) == "table" and rawget(v, REC) ~= nil then
-		return rawget(v, REC)
-	end
-	return v
-end
-local function isRecord(v)
-	return type(v) == "table" and v.isRecord == true
-end
-local methods = {}
-function methods.FindFirstChild(self, name)
-	for _, c in unwrap(self).children do
-		if c.Name == name then
-			return wrap(c)
-		end
-	end
-	return nil
-end
-function methods.GetDescendants(self)
-	local out = {}
-	local function walk(r)
-		for _, c in r.children do
-			table.insert(out, wrap(c))
-			walk(c)
-		end
-	end
-	walk(unwrap(self))
-	return out
-end
-function methods.IsA(self, class)
-	local r = unwrap(self)
-	return r.ClassName == class or (class == "BasePart" and r.ClassName == "Part")
-end
-function methods.GetAttribute(self, name)
-	return unwrap(self).attrs[name]
-end
-function methods.SetAttribute(self, name, value)
-	unwrap(self).attrs[name] = value
-end
-function methods.GetPivot(self)
-	local r = unwrap(self)
-	if r.ClassName == "Model" then
-		local primary = r.PrimaryPart or r.children[1]
-		return if r.pivot ~= nil then r.pivot else primary.CFrame
-	end
-	return r.CFrame
-end
-function methods.PivotTo(self, cf)
-	unwrap(self).pivot = cf
-end
-function methods.GetExtentsSize(self)
-	return Vector3.new(1, unwrap(self).height or 1, 1)
-end
-function methods.Destroy(self)
-	wrap(unwrap(self)).Parent = nil
-end
-local Meta = {}
-Meta.__index = function(self, k)
-	if methods[k] ~= nil then
-		return methods[k]
-	end
-	local v = rawget(self, REC)[k]
-	return if isRecord(v) then wrap(v) else v
-end
-Meta.__newindex = function(self, k, v)
-	local r = rawget(self, REC)
-	v = unwrap(v)
-	if k == "Parent" then
-		local old = r.Parent
-		if old ~= nil then
-			local i = table.find(old.children, r)
-			if i ~= nil then
-				table.remove(old.children, i)
-			end
-		end
-		if v ~= nil then
-			table.insert(v.children, r)
-		end
-	end
-	r[k] = v
-end
-Meta.__eq = function(a, b)
-	return rawget(a, REC) == rawget(b, REC)
-end
-wrap = function(r)
-	return setmetatable({ [REC] = r }, Meta)
-end
-local function record(class, name)
-	return { isRecord = true, ClassName = class, Name = name or class, attrs = {}, children = {} }
-end
-local Instance = {
-	new = function(class)
-		return wrap(record(class))
-	end,
-}
-local function typeof(v)
-	if type(v) == "table" and rawget(v, REC) ~= nil then
-		return "Instance"
-	elseif getmetatable(v) == CF then
-		return "CFrame"
-	end
-	return type(v)
-end
-local warnings = {}
-local function warnStub(message)
-	table.insert(warnings, message)
-end
-
 -- ---------------------------------------------------------------- EatHeldModel, loaded on the stand-ins
-local function load()
-	local env = setmetatable({
-		require = function(path)
-			assert(path == "./EatNames", "tool_grip: no shim for require(" .. tostring(path) .. ")")
-			return EatNames
-		end,
-		CFrame = CFrame,
-		Vector3 = Vector3,
-		Instance = Instance,
-		typeof = typeof,
-		warn = warnStub,
-	}, { __index = _G })
-	local f = assert(loadstring(ehmSrc, "EatHeldModel"))
-	setfenv(f, env)
-	return f()
-end
-local EatHeldModel = load()
+local CFrame, Vector3, Instance, unwrap = Stage.CFrame, Stage.Vector3, Stage.Instance, Stage.unwrap
+local warnings = {}
+local EatHeldModel = Stage.load(ehmSrc, "EatHeldModel", { ["./EatNames"] = EatNames }, nil, warnings)
 
 local V = {
 	GripPart = "RightHand",
@@ -203,15 +49,24 @@ local V = {
 local A = { Held = "Held", TableKey = "TableKey", ItemId = "ItemId", Fill = "Fill", Recipe = "Recipe", Food = "Food" }
 local KIT = {
 	Food = {
-		Tools = { UtensilAttribute = "TestUtensil", GripAttribute = "TestGrip" },
+		Tools = {
+			UtensilAttribute = "TestUtensil",
+			GripAttribute = "TestGrip",
+			FullSizeAttribute = "TestFullSize",
+			FullAtAttribute = "TestFullAt",
+		},
 		Hand = { Tools = { Spoon = { L = 1.2, W = 0.15, Gap = 0, Finish = { "Metal", "Grey" } } } },
 	},
 }
 local NONE = table.freeze({}) -- TableItems.NONE: the attribute cleared
+local drinkLook -- below
 local function newWorld()
 	local world = {}
 	world.kindOf = function()
 		return "Other"
+	end
+	world.tableOf = function()
+		return "T1"
 	end
 	EatHeldModel.install(world, {
 		V = V,
@@ -219,9 +74,21 @@ local function newWorld()
 		Kit = KIT,
 		FoodModels = {},
 		Grill = {},
-		TableDetail = {},
+		-- every recipe builds a drink look 2 tall (hold's copy)
+		TableDetail = {
+			recipe = function()
+				return {
+					full = function()
+						return drinkLook(2)
+					end,
+				}
+			end,
+		},
 		TableItems = {
 			NONE = NONE,
+			read = function()
+				return {}
+			end,
 			set = function(entry, attrs)
 				for k, v in attrs do
 					entry:SetAttribute(k, if v == NONE then nil else v)
@@ -242,14 +109,14 @@ local function character(at)
 	return char
 end
 -- a drink's look built elsewhere: a glass and its liquid, `height` tall
-local function drinkLook(height)
+function drinkLook(height)
 	local model = Instance.new("Model")
 	model.height = height
-	for _, spec in { { "Glass", 1, height, 1 }, { PART.Liquid, 0.8, height * 0.5, 0.8 } } do
+	for _, spec in { { "Glass", 1, height, 1, 0 }, { PART.Liquid, 0.8, height * 0.5, 0.8, 0.4 } } do
 		local p = Instance.new("Part")
 		p.Name = spec[1]
 		p.Size = Vector3.new(spec[2], spec[3], spec[4])
-		p.CFrame = CFrame.new(1, 2, 3)
+		p.CFrame = CFrame.new(1, 2 + spec[5], 3)
 		p.Parent = model
 	end
 	return model
@@ -336,6 +203,40 @@ test("a copy no toolLook or toolModel made has no grip offset: refused and warne
 	eq(world.gripModel(character(CFrame.identity), Instance.new("Folder"), model), false, "refused")
 	eq(#warnings, before + 1, "warned")
 	assert(string.find(warnings[#warnings], KIT.Food.Tools.GripAttribute, 1, true) ~= nil, "names the attribute")
+end)
+
+test("each bite scales the held copy from its full size, its parts read again each bite", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	local entry = Instance.new("Folder")
+	entry.Parent = Instance.new("Folder")
+	assert(world.hold(char, entry) ~= nil, "held")
+	local copy = char:FindFirstChild(V.HeldName)
+	local glass, liquid = copy:FindFirstChild("Glass"), copy:FindFirstChild(PART.Liquid)
+	local fullGlass, fullLiquid = glass.Size, liquid.Size
+	local primary = copy.PrimaryPart
+	local fullAt = primary.CFrame:ToObjectSpace(liquid.CFrame)
+	for _, scale in { 0.75, 0.5, 0.25 } do
+		eq(world.trimHeld(Stage.again(char), scale), true, "trimmed to " .. scale)
+		eq(copy:FindFirstChild("Glass").Size, fullGlass * scale, "the glass at " .. scale .. " of full")
+		eq(copy:FindFirstChild(PART.Liquid).Size, fullLiquid * scale, "the liquid at " .. scale .. " of full")
+		eq(
+			copy.PrimaryPart.CFrame:ToObjectSpace(copy:FindFirstChild(PART.Liquid).CFrame),
+			CFrame.new(fullAt.x * scale, fullAt.y * scale, fullAt.z * scale),
+			"the liquid's place at " .. scale
+		)
+	end
+end)
+
+test("a morsel on its utensil scales from its full size each bite", function()
+	local world = newWorld()
+	local char = character(CFrame.new(0, 0, 0))
+	assert(world.holdFood(char, Instance.new("Folder"), nil) ~= nil, "held")
+	local full = char:FindFirstChild(V.HeldName):FindFirstChild(PART.Morsel).Size
+	for _, scale in { 0.5, 0.25 } do
+		eq(world.trimHeld(Stage.again(char), scale), true)
+		eq(char:FindFirstChild(V.HeldName):FindFirstChild(PART.Morsel).Size, full * scale, "the morsel at " .. scale)
+	end
 end)
 
 print(string.format("%d passed, %d failed", passed, #failed))
