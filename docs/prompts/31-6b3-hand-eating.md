@@ -178,6 +178,8 @@ until a builder frees up (its seams S1 to S3 and T are not dispatched). Owners:
   included, takes several bites and empties in visible steps, each bite one Act "bite" (one SipAt, one
   MealComplete bite). The count per item comes from Kit (Kit.Food.Eat.Bites, per item where they differ); no
   single-bite path remains. This replaces the user's earlier "Single bite" answer.
+- 6b3-B spot capacities (the user, 2026-10-31): b2's numbers accepted. Kit.Food.Spot.Capacity: Bottle 3,
+  Lettuce 6, Stand 8, Ledge 4, beside C1's Plate 6, Drink 1, Bowl 1, Scrap 12.
 
 1. Confirm with the user the split below and that tasks run in parallel. Assign an owner per task; this
    brief names no builders on purpose (the user). Give each builder the others' socket names and roles.
