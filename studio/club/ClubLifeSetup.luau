@@ -1,0 +1,178 @@
+--!strict
+-- The club life's instances and signals (ClubLife), made at start in the order ClubLife.server.luau calls them, and
+-- taken down when its Script goes. Owns: ReplicatedStorage.ClubLife (the client values), Workspace.<CrowdFolder> (the
+-- crowd), the club event's folder ServerStorage.<Kit.ClubLife.Event.folder> with its Event and EventDancers attributes
+-- (made when missing), its drop signal (Kit.ClubLife.DropSignal) and the guest set's end (Kit.ClubLife.GuestSet.Ended),
+-- BindableEvents made when missing, which their listeners keep across a restart of the Script. Fills ClubLifeState's
+-- instances and S.cfg.
+--
+--   ClubLifeSetup.publish(owner)      -- S.script = owner (the ClubLife Script); the old client values and crowd
+--       -- removed; ReplicatedStorage.ClubLife made with one attribute per Kit.ClubLife.Client entry (same name and
+--       -- value), the club's geometry (ClubMin and ClubMax: the club box; VestibuleMin and VestibuleMax; PitCenter;
+--       -- PitRadii) and one Anim_<Name> per Kit.ClubLife.Anim id; the crowd folder made
+--   ClubLifeSetup.floorExclude()      -- S.cfg: Kit.ClubLife's values, with the floor raycast ignoring the crowd and
+--       -- the house's NPCs (the Life script's Workspace.DalbitHouse, whenever it exists)
+--   ClubLifeSetup.event()             -- the club event's folder, S.eventOn and its changes (each counted in
+--       -- S.eventGen, each end in S.endGen, which starts ClubLifeBooth.eventEnded), the drop signal and the guest
+--       -- set's end
+--   ClubLifeSetup.teardown()          -- the Script is going: the crowd and the client values removed, its NPCs'
+--       -- seats and spots freed, its connections disconnected
+--   ClubLifeSetup.findBuilding()      -- waits for Workspace.Dalbit.Building.Lower.Eclipse; S.dalbit
+--   ClubLifeSetup.startDance()        -- S.clubDance (ClubDance.start: the moves, crowd moments, pairs and glowsticks;
+--       -- it hears the drop signal)
+--   ClubLifeSetup.listenDrops()       -- the DJs' drop moves on the drop signal (ClubLifeMusic.onDrop)
+-- Mirror of studio/club/ClubLifeSetup.luau in the project folder.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local DalbitClub = script.Parent
+local D = require(DalbitClub.ClubLifeDeps)
+local N = require(DalbitClub.ClubLifeNames)
+local S = require(DalbitClub.ClubLifeState)
+local Geo = require(DalbitClub.ClubLifeGeo)
+local Music = require(DalbitClub.ClubLifeMusic)
+local Booth = require(DalbitClub.ClubLifeBooth)
+
+local Kit, Claims, ClubDance, NpcBody = D.Kit, D.Claims, D.ClubDance, D.NpcBody
+local C = Kit.ClubLife
+local EVENT = C.Event
+local ATTR = N.Attr
+
+local ClubLifeSetup = {}
+
+local function cleanOld(parent: Instance, name: string)
+	local old = parent:FindFirstChild(name)
+	if old ~= nil then
+		old:Destroy()
+	end
+end
+
+function ClubLifeSetup.publish(owner: Script)
+	S.script = owner
+	S.onAir = Music.PLAYERS[1]
+	cleanOld(ReplicatedStorage, N.Inst.ClubLife)
+	cleanOld(workspace, C.CrowdFolder)
+	local config = Instance.new(N.Class.Configuration) :: Configuration
+	config.Name = N.Inst.ClubLife
+	for name, value in C.Client do
+		config:SetAttribute(name, value)
+	end
+	config:SetAttribute(ATTR.ClubMin, Geo.clubMin)
+	config:SetAttribute(ATTR.ClubMax, Geo.clubMax)
+	config:SetAttribute(ATTR.VestibuleMin, Geo.vestMin)
+	config:SetAttribute(ATTR.VestibuleMax, Geo.vestMax)
+	config:SetAttribute(ATTR.PitCenter, Geo.pitCenter)
+	config:SetAttribute(ATTR.PitRadii, Geo.pitRadii)
+	for name, id in C.Anim do
+		config:SetAttribute(ATTR.AnimPrefix .. name, id)
+	end
+	config.Parent = ReplicatedStorage
+	S.config = config
+	local crowd = Instance.new(N.Class.Folder) :: Folder
+	crowd.Name = C.CrowdFolder
+	crowd.Parent = workspace
+	S.crowd = crowd
+end
+
+function ClubLifeSetup.floorExclude()
+	local cfg = table.clone(C)
+	cfg.FloorExclude = { S.crowd }
+	S.cfg = cfg
+	local function excludeHouse(child: Instance)
+		if child.Name == N.Inst.DalbitHouse and child:IsA(N.Class.Folder) then
+			cfg.FloorExclude[2] = child
+		end
+	end
+	local houseFolder = workspace:FindFirstChild(N.Inst.DalbitHouse)
+	if houseFolder ~= nil then
+		excludeHouse(houseFolder)
+	end
+	table.insert(S.connections, workspace.ChildAdded:Connect(excludeHouse))
+end
+
+-- the folder's BindableEvent called name, made when missing
+local function signal(folder: Instance, name: string): BindableEvent
+	local found = folder:FindFirstChild(name)
+	if found ~= nil and found:IsA(N.Class.BindableEvent) then
+		return found :: BindableEvent
+	end
+	local made = Instance.new(N.Class.BindableEvent) :: BindableEvent
+	made.Name = name
+	made.Parent = folder
+	return made
+end
+
+-- the club event's folder, made when missing (false, and no event dancers: the Life script brings those and counts
+-- them)
+local function eventFolder(): Folder
+	local clubState = ServerStorage:FindFirstChild(EVENT.folder) :: Folder?
+	if clubState == nil then
+		local made = Instance.new(N.Class.Folder) :: Folder
+		made.Name = EVENT.folder
+		made.Parent = ServerStorage
+		clubState = made
+	end
+	local folder = clubState :: Folder
+	if folder:GetAttribute(EVENT.event) == nil then
+		folder:SetAttribute(EVENT.event, false)
+	end
+	if folder:GetAttribute(EVENT.count) == nil then
+		folder:SetAttribute(EVENT.count, 0)
+	end
+	return folder
+end
+
+function ClubLifeSetup.event()
+	local clubState = eventFolder()
+	S.clubState = clubState
+	S.eventOn = clubState:GetAttribute(EVENT.event) == true
+	table.insert(
+		S.connections,
+		clubState:GetAttributeChangedSignal(EVENT.event):Connect(function()
+			local was = S.eventOn
+			S.eventOn = clubState:GetAttribute(EVENT.event) == true
+			S.eventGen += 1
+			if was and not S.eventOn then
+				S.endGen += 1
+				task.spawn(Booth.eventEnded)
+			end
+		end)
+	)
+	S.dropSignal = signal(clubState, C.DropSignal)
+	S.guestEnded = signal(clubState, C.GuestSet.Ended)
+end
+
+function ClubLifeSetup.teardown()
+	S.crowd:Destroy()
+	S.config:Destroy()
+	for _, npc in S.npcs do
+		Claims.releaseAll(npc)
+	end
+	for _, c in S.connections do
+		c:Disconnect()
+	end
+	table.clear(S.connections)
+end
+
+function ClubLifeSetup.findBuilding()
+	local dalbit = workspace:WaitForChild(N.Inst.Dalbit)
+	dalbit:WaitForChild(N.Inst.Building):WaitForChild(N.Inst.Lower):WaitForChild(N.Inst.Eclipse)
+	S.dalbit = dalbit
+end
+
+function ClubLifeSetup.startDance()
+	S.clubDance = ClubDance.start({
+		Kit = Kit,
+		NpcBody = NpcBody,
+		clubState = S.clubState,
+		dalbit = S.dalbit,
+		rng = S.rng,
+		owner = S.script,
+	})
+end
+
+function ClubLifeSetup.listenDrops()
+	table.insert(S.connections, S.dropSignal.Event:Connect(Music.onDrop))
+end
+
+return table.freeze(ClubLifeSetup)
