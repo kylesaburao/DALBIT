@@ -9,6 +9,8 @@
 -- Sizes (the HUD sizes scale and panel read), Bar and Gear (gear's answer).
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.SettingsRules. Mirror of
 -- studio/player/client/SettingsRules.luau in the project folder.
+local SettingsNames = require("./SettingsNames")
+
 local SettingsRules = {}
 
 -- a setting's kind: the type of its value (KIND.Slider a volume, KIND.Toggle a switch)
@@ -55,7 +57,7 @@ function SettingsRules.fromConfig(get: (string) -> any): Rules
 			kinds[name] = set.kind
 			table.insert(order, name)
 			defaults[name] = get("Default_" .. name)
-			local label = get("Label_" .. name)
+			local label = get(SettingsNames.LabelPrefix .. name)
 			if type(label) == "string" then
 				labels[name] = label
 			end

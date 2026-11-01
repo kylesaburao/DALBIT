@@ -1,7 +1,7 @@
 --!strict
 -- The ordering card (brief 31 6b3-F "ordering cards"): one item as a card, shared by the MENU panel's item list
--- (MenuRows) and the MOON panel's SHOP (ReplicatedStorage.DalbitPlayer.MoonHud). It knows no item: the caller gives the
--- item's model builder, its name, what a tap does and fills the card's footer with its own controls or line. In the
+-- (MenuRows) and the MOON panel's SHOP (ReplicatedStorage.DalbitPlayer.MoonShopTab). It knows no item: the caller gives
+-- the item's model builder, its name, what a tap does and fills the card's footer with its own controls or line. In the
 -- lift HUD's language: a flush Button-glass card, CornerRadius round, with a ring in a ring role; RowGap inside it the
 -- picture (the item's model in a ViewportFrame), its name in one Label row (Primary, cut at its end), then the footer
 -- (MenuCardLayout.box). Every text through HudText.
