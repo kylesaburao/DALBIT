@@ -6,8 +6,8 @@
 --   FoodDishes.plateSize(cutKind, n), platePieceAt(cutKind, n, i), plateTop()   the stone plate's layout
 --   FoodDishes.meatPlate(parent, x, y, z, yaw, cutKind, n, opts?) .pieces (FoodMeat.meat), .length, .width
 --   FoodDishes.banchan(parent, x, y, z, yaw, food, opts?)         a dish of `food` (a Kit.Finish.Banchan entry), full
---   FoodDishes.setLevel(model, stage, at?)                        shows a model's contents at "full", "half", "little"
---                                                                 or "empty"; `at` (FoodActRules.stepAt: a shared
+--   FoodDishes.setLevel(model, stage, step?)                      shows a model's contents at "full", "half", "little"
+--                                                                 or "empty"; `step` (FoodActRules.stepAt: a shared
 --                                                                 dish's share left) steps it within the stage
 --   FoodDishes.piece(parent, x, y, z, yaw, food, kind, name, opts?)   one pile piece of `kind` on its own (a laid morsel)
 --   FoodDishes.wellTop()                                          the plate's well over its foot: where food on it stands
@@ -337,7 +337,7 @@ local function goesFirst(a: BasePart, b: BasePart): boolean
 end
 
 -- Show a model's contents at `stage` ("full", "half", "little" or "empty"): parts carrying Keep k form band k, shown
--- while the stage's index is at most k. `at` (the place on the stages' scale FoodActRules.stepAt gives a shared dish's
+-- while the stage's index is at most k. `step` (the place on the stages' scale FoodActRules.stepAt gives a shared dish's
 -- share left, from the stage's index to the next's) hides that much of the band being eaten, its top parts first.
 function FoodDishes.setLevel(model: Instance, stage: string, step: number?)
 	local idx = table.find(S.V.Levels, stage)
