@@ -371,16 +371,16 @@ test("the gap: its legs, and two DJs arriving together take it in turn", functio
 		if B2B.gapBusy(using) then
 			return false
 		end
-		table.insert(using, { route, from, from + 1 })
+		table.insert(using, { route = route, from = from, to = from + 1 })
 		return true
 	end
 	eq(try(south, 5), true, "the first goes in")
 	eq(try(north, 5), false, "the second holds")
-	using[1][2], using[1][3] = 6, 7
+	using[1].from, using[1].to = 6, 7
 	eq(try(north, 5), false, "still holding: the first is mid-gap")
-	using[1][2], using[1][3] = 7, 8
+	using[1].from, using[1].to = 7, 8
 	eq(try(north, 5), false, "still holding: the first is on its way to the east mouth")
-	using[1][2], using[1][3] = 8, 9
+	using[1].from, using[1].to = 8, 9
 	eq(try(north, 5), true, "the first is past the east mouth: the second goes in")
 end)
 
