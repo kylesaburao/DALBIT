@@ -79,11 +79,8 @@ function Interact.click(state, target, cfg)
 	elseif held == "Food" then
 		return { remote = "Act", args = { "bite" }, anim = "bite" }
 	end
-	-- an empty hand at the table picks up food (with chopsticks), a glass or a bottle; so does a hand holding another
-	-- system's item (6b2's photocard), which the pick replaces (its owner drops it as HeldKind changes)
-	if state.seated and state.near and (kind == "food" or kind == "glass" or kind == "bottle") then
-		return { remote = "Act", args = { "pick", target.key, target.id }, anim = nil }
-	end
+	-- an empty hand picks nothing by a click on the world: the hand picks (its target snaps to the nearest item, the
+	-- topmost first; Remotes.Hand), so a click on whatever the pointer lands on never takes an item
 	return nil
 end
 
