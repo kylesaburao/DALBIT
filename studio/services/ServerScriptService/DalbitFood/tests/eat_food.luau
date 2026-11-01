@@ -64,10 +64,11 @@ local KIT = {
 		Eat = {
 			Piece = "Piece",
 			Bites = { Default = 2, Wrap = 3, Rice = 5 },
-			Portions = { Dish = { Banchan = 6, Plate = 6 } },
+			Portions = { Dish = { Banchan = 6, Plate = 6, Stew = 8 }, LeftAttribute = "DishLeft" },
 		},
 		Hand = { Gaps = { Pick = 0.25, Eat = 1, Feed = 1, Dip = 0.4, Wrap = 0.5, Return = 0.25 } },
 		Stew = { Spoonfuls = 8, LossEvery = 60, WaterAdds = 2 },
+		Table = { PiecesAttribute = "Pieces" },
 	},
 }
 local SHARED =
@@ -326,6 +327,32 @@ test("eat: a banchan morsel is several bites; the dish loses one of its 6 portio
 	eq(me.mealBites, 6 * total, "every bite is one MEAL bite")
 	eq(dish.attrs.Level, "empty", "six morsels empty it")
 	eq(dish.Parent, true, "the empty stays for the next visit")
+end)
+
+test("eat: every morsel off a plate steps its look; the sixth empties it", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local dish = w.item("Plate", "Plate", "T1", 1, { Level = "full", FoodItem = "JAPCHAE" })
+	local shown: { [string]: boolean } = {}
+	for n = 1, 6 do
+		eq(w.api.pick(me, dish), true, "pick " .. n)
+		w.eatUp(me)
+		local step = tostring(dish.attrs.Level) .. "/" .. tostring(dish.attrs.DishLeft)
+		eq(shown[step], nil, "morsel " .. n .. " shows a step of its own")
+		shown[step] = true
+		w.advance(1)
+	end
+	eq(dish.attrs.Level, "empty")
+	eq(dish.attrs.DishLeft, 0)
+end)
+
+test("eat: a spoonful lifted off the pot by hand takes one spoonful on its first bite", function()
+	local w = newWorld()
+	local me = w.diner("me", true, "T1")
+	local pot = w.item("StewPot", "Stew", "T1", 1, { Level = "full", FoodItem = "KIMCHI_JJIGAE" })
+	eq(w.api.pick(me, pot), true)
+	w.eatUp(me)
+	eq(pot.attrs[Stew.ATTR.Level], 7, "8 less one")
 end)
 
 test("eat: a refilled dish counts its portions from full again", function()

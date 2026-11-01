@@ -27,7 +27,7 @@ end
 local I, R = Hand.ITEM, Hand.REASON
 local LEVELS = { "full", "half", "little", "empty" }
 local BITES = { Default = 2, Wrap = 3, Rice = 5 }
-local PORTIONS = { Dish = { Banchan = 6, Plate = 6 } }
+local PORTIONS = { Dish = { Banchan = 6, Plate = 6, Stew = 8 } }
 local NAMES = {
 	Piece = "Piece",
 	Food = "Food",
@@ -64,7 +64,8 @@ test("bites: by kind, Default when unnamed, every food more than one; morsels by
 		eq(Rules.bitesFor(kind, BITES) >= 2, true, kind .. " is several bites")
 	end
 	eq(Rules.dishPortions("Banchan", PORTIONS), 6)
-	eq(Rules.dishPortions("Stew", PORTIONS), nil)
+	eq(Rules.dishPortions("Stew", PORTIONS), 8, "the stew pot has its spoonfuls")
+	eq(Rules.dishPortions("Rice", PORTIONS), nil, "not a shared dish")
 	eq(Rules.dishPortions(nil, PORTIONS), nil)
 end)
 
@@ -147,6 +148,38 @@ test("levelFor shows empty only when all is gone; eatenAt reads a level back", f
 	eq(Rules.levelFor(LEVELS, 1), "empty")
 	eq(Rules.eatenAt(LEVELS, "half"), 1 / 3)
 	eq(Rules.eatenAt(LEVELS, "nope"), 0)
+end)
+
+test("portions: every pick of a 6-portion plate shows its own step, the sixth empty", function()
+	local portions = PORTIONS.Dish.Plate
+	local seen: { [string]: boolean } = {}
+	local first = Rules.stepAt(LEVELS, LEVELS[1], nil)
+	assert(first ~= nil, "full is a level")
+	eq(first, 1, "a full dish with no share")
+	local last: number = first
+	for left = portions - 1, 0, -1 do
+		local level, share = Rules.portionShown(LEVELS, portions, left)
+		local key = level .. "/" .. tostring(share)
+		eq(seen[key], nil, "a step of its own with " .. left .. " left")
+		seen[key] = true
+		local at = Rules.stepAt(LEVELS, level, share)
+		assert(at ~= nil and at > last, "the look steps down with " .. left .. " left")
+		last = at
+		eq(Rules.portionsLeft(LEVELS, portions, level, share), left, "read back with " .. left .. " left")
+	end
+	local level, share = Rules.portionShown(LEVELS, portions, 0)
+	eq(level, LEVELS[#LEVELS], "the sixth pick empties it")
+	eq(share, 0)
+	eq(last, #LEVELS, "the last step is empty's")
+end)
+
+test("portions: a share that disagrees with the Level (a refill, a dish seen first) counts from the Level", function()
+	eq(Rules.portionsLeft(LEVELS, 6, "full", 0.5), 6, "refilled to full")
+	eq(Rules.portionsLeft(LEVELS, 6, "half", nil), 4, "seen first at half")
+	eq(Rules.portionsLeft(LEVELS, 6, "half", 0.5), 3, "its own share")
+	eq(Rules.stepAt(LEVELS, "full", 0.5), 1, "a stale share shows the Level alone")
+	eq(Rules.stepAt(LEVELS, "half", nil), 2)
+	eq(Rules.stepAt(LEVELS, "nope", nil), nil, "no such level")
 end)
 
 test("checkEat: food to your mouth; a drink is a sip; nothing is gone", function()

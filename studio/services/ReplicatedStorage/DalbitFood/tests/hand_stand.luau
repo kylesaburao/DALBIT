@@ -1,7 +1,8 @@
 --!strict
 -- Offline tests for the hand on foot (ReplicatedStorage/DalbitFood/HandStand.luau): the hover by the cursor's ray alone,
 -- the spot under the ray's point when holding, the right click's put-back (the nearest free spot, else where it came
--- from), the arm's reach on a click only, and another diner's reach going spent. Run from the repo root:
+-- from; a bottle always where it came from), its Return after a refused place, the arm's reach on a click only, and
+-- another diner's reach going spent. Run from the repo root:
 --     luau studio/services/ReplicatedStorage/DalbitFood/tests/hand_stand.luau
 -- It prints one line per test and ends with the totals; it exits with an error when a test fails. The tuning below is
 -- the tests' own (Kit.Food.Hand's shape, not its numbers).
@@ -148,6 +149,32 @@ test("putBack: no free spot that takes it in reach goes back where it came from"
 		nil,
 		"nothing held"
 	)
+end)
+
+test("putBack: a bottle goes back where it came from, never onto a free drink spot", function()
+	local free = { spot("Grill_2/Drink_3", K.Drink, 1, 0) }
+	for _, kind in { I.Bottle, I.Water } do
+		local i = HandStand.putBack({ kind = kind, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF)
+		eq(i.act, A.Return, kind .. ": back where it came from")
+		eq(i.key, nil, kind .. ": no table key")
+	end
+	eq(
+		HandStand.putBack({ kind = I.Glass, utensil = U.None }, free, {}, { x = 0, z = 0 }, KEY_OF, ID_OF).act,
+		A.Place,
+		"a glass still goes on the free drink spot"
+	)
+end)
+
+-- ---------------------------------------------------------------- a refused put back goes back where it came from
+test("retry: the server refusing the put back's place sends the held item back", function()
+	local held = { kind = I.Glass, utensil = U.None }
+	local i = HandStand.retry(7, 7, false, held)
+	eq(i ~= nil and i.act, A.Return, "refused: Return")
+	eq(HandStand.retry(7, 7, true, held), nil, "placed: nothing more")
+	eq(HandStand.retry(7, 8, false, held), nil, "another act's answer")
+	eq(HandStand.retry(nil, 7, false, held), nil, "no put back waiting")
+	eq(HandStand.retry(7, "7", false, held), nil, "a seq that is no number")
+	eq(HandStand.retry(7, 7, false, { kind = nil, utensil = U.Chopsticks }), nil, "nothing held any more")
 end)
 
 -- ---------------------------------------------------------------- the arm: reach on a click only

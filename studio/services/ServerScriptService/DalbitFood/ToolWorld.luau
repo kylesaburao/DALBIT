@@ -10,8 +10,9 @@
 -- client); and its visible copy as a child Model named
 -- Kit.Food.Eat.HeldName (EatHeldModel.toolModel, or a given drink's own builder), utensil parts marked
 -- Kit.Food.Tools.UtensilAttribute. Equipped, the copy is welded at the hand where it is (EatHeldModel.gripModel), so
--- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets; their
--- connections go with the Tool.
+-- others see it in hand (answer 46). Each Tool's Equipped and Unequipped call the hooks ToolServer sets, an Unequipped
+-- with its owner's character; a Tool destroyed calls the Unequipped hook too, so a Tool gone while out (with no
+-- Unequipped reaching a Player) never leaves its item held; their connections go with the Tool.
 --   The hold pose (answers 94, 130, 82): Kit.Food.Tools.Anims' Hold (HoldLeft for a LEFT-HANDED player,
 -- Kit.Food.Hand.LeftHandedAttr) from Kit.Npc.Anim at Kit.Food.Tools.HoldPriority, looped while a tool is out; an id not
 -- uploaded yet is skipped, warned once. Its track is found by its id among the Animator's playing tracks (no Luau table
@@ -74,7 +75,6 @@ local ROBLOX = table.freeze({
 	Backpack = "Backpack",
 	Tool = "Tool",
 	Model = "Model",
-	Player = "Player",
 })
 local ASSET = "rbxassetid://" -- an animation id's content prefix
 
@@ -204,6 +204,12 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		h:EquipTool(tool)
 		return true
 	end
+	function world.toolOut(char: Model, tool: Tool): boolean
+		return tool.Parent == char
+	end
+	function world.toolAlive(tool: Tool): boolean
+		return tool.Parent ~= nil
+	end
 	function world.stowFood(char: Model): boolean
 		return char:GetAttribute(T.StowFoodAttribute) == true
 	end
@@ -326,8 +332,17 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 		return true
 	end
 
-	-- the Tool's Equipped and Unequipped, to ToolServer's hooks; gone with the Tool
-	local function watch(tool: Tool)
+	-- the Tool's Equipped and Unequipped, to ToolServer's hooks; gone with the Tool. Unequipped and Destroying reach the
+	-- unequipped hook with the owner's character (the Tool may have no Player ancestor by then); for a Tool the tools
+	-- let go of first (eaten, put back, dropped) the hook finds no carried item and does nothing
+	local function watch(tool: Tool, owner: Player)
+		local function unequipped()
+			local char = owner.Character
+			local fn = hooks.unequipped
+			if fn ~= nil and char ~= nil then
+				fn(char, tool)
+			end
+		end
 		local scope = m.Scope.new()
 		scope:add(tool.Equipped:Connect(function()
 			local char = tool.Parent
@@ -336,15 +351,9 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 				fn(char :: Model, tool)
 			end
 		end))
-		scope:add(tool.Unequipped:Connect(function()
-			local owner = tool:FindFirstAncestorOfClass(ROBLOX.Player)
-			local char = if owner ~= nil and owner:IsA(ROBLOX.Player) then (owner :: Player).Character else nil
-			local fn = hooks.unequipped
-			if fn ~= nil and char ~= nil then
-				fn(char, tool)
-			end
-		end))
+		scope:add(tool.Unequipped:Connect(unequipped))
 		scope:add(tool.Destroying:Connect(function()
+			unequipped()
 			local f: RBXScriptConnection? = follows[tool]
 			if f ~= nil then
 				f:Disconnect()
@@ -369,7 +378,7 @@ function ToolWorld.install(world: any, m: Deps): Hooks
 			tool:Destroy()
 			return nil
 		end
-		watch(tool)
+		watch(tool, owner)
 		tool.Parent = backpack
 		return tool
 	end

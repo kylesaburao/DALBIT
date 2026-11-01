@@ -152,6 +152,19 @@ for i, finish in KitM.Finish.Banchan do
 		local empty = shown()
 		FoodModels.setLevel(res.model, "full")
 		check(full > half and half > empty and shown() == full, "banchan " .. i .. ": levels hide its food and full brings it back")
+		-- a shared dish's portions step its look between the levels (FoodActRules.stepAt's halves for 6 portions over
+		-- 4 levels): every step hides more, and the last is empty's
+		local levels = KitM.Food.Models.Levels
+		local last = full
+		for twice = 3, 2 * #levels do
+			local at = twice / 2
+			FoodModels.setLevel(res.model, levels[math.floor(at)], at)
+			local now = shown()
+			check(now < last, "banchan " .. i .. ": the step at " .. at .. " hides more")
+			last = now
+		end
+		check(last == empty, "banchan " .. i .. ": the last step is empty")
+		FoodModels.setLevel(res.model, "full")
 	end
 end
 local function fills(label: string, res)
@@ -402,6 +415,98 @@ do
 			return if def ~= nil then def.full(new("Model"), attrs) else nil
 		end)
 		check(ok and laid ~= nil and visibleParts(laid) > 0, label .. " laid on a plate builds with parts")
+	end
+end
+
+-- ---------------------------------------------------------------- brief 37 answer 145: every portion is its dish
+-- For every menu item, each dish its delivery lays (FoodRules.layPieces) is lifted as the hand lifts it (HandRules.lift):
+-- a portion (not carried whole) becomes the entry a Tool carries (ToolRules.laysAs, EatHandWorld.laidAttrs, as
+-- CarriedItems.mint makes it), and that entry's recipe is the piece the utensil holds (EatHeldModel). It must build
+-- with a visible part in a finish that is not the utensil's (Kit.Palette.Stainless: the steel morsel a dish without a
+-- look gave), each part no larger than a plate; and a morsel or spoonful with no banchan Food has its item's own
+-- Kit.Food.Models.Plated row, not the Default.
+-- Fixed rows: a wrap, and each grill side's portion (Mushroom and Garlic), whose dish lays no FoodKind HandRules reads
+-- as a side by itself.
+do
+	local MenuData = requireModule(foodModules.MenuData)
+	local TableDetail = requireModule(foodModules.TableDetail)
+	requireModule(foodModules.FoodRecipes).register(TableDetail)
+	local HandRules = requireModule(foodModules.HandRules)
+	local ToolRules = requireModule(foodModules.ToolRules)
+	local SOURCE_DIR = "../services/ServerScriptService/DalbitFood/"
+	local function serverModule(name: string, requires: { [string]: any })
+		local f = assert(loadstring(SOURCES[SOURCE_DIR .. name .. ".luau"], name))
+		setfenv(f, setmetatable({ require = function(path)
+			return assert(requires[path], name .. ": no stand-in for require(" .. tostring(path) .. ")")
+		end }, { __index = env }))
+		return f()
+	end
+	local EatNames = serverModule("EatNames", {})
+	local FoodRules = serverModule("FoodRules", {})
+	local EatHandWorld = serverModule("EatHandWorld", { ["./EatNames"] = EatNames })
+	local Hand = requireModule(foodModules.Hand)
+	local A, H, T = KitM.Food.Detail.Attr, KitM.Food.Hand, KitM.Food.Table
+	local liftCfg = { Piece = KitM.Food.Eat.Piece, SpoonItems = H.SpoonItems, Kind = EatNames.KIND, Recipe = EatNames.RECIPE }
+	local layNames = { A = A, spot = requireModule(foodModules.Spots).ATTR.Spot, item = Hand.ENTRY.Item,
+		sideClass = T.SideGrillClass }
+	local steel = KitM.Palette.Stainless[2]:ToHex()
+	local largest = 2 * KitM.Detail.PLATE_R
+	-- the held piece of a portion of `kind` off a dish `source` ({ item, food, recipe }): why it fails, or nil
+	local function heldFails(kind: string, source): string?
+		local recipe, attrs = EatHandWorld.laidAttrs(ToolRules.laysAs(kind), source, "", layNames)
+		local def = if recipe ~= nil then TableDetail.recipe(recipe) else nil
+		if def == nil or attrs == nil then
+			return "no carried recipe for a " .. kind
+		end
+		attrs[A.Pivot], attrs[A.Seed] = CFrame.new(0, 0, 0), 3
+		local ok, built = pcall(def.full, new("Model"), attrs)
+		if not ok or built == nil then
+			return recipe .. " built nothing"
+		end
+		local food = false
+		for _, d in methods.GetDescendants(built) do
+			if BASEPART[d.ClassName] and d.Transparency < 1 then
+				local size = d.Size
+				if math.max(size.X, size.Y, size.Z) > largest or math.min(size.X, size.Y, size.Z) <= 0 then
+					return recipe .. " has a part of size " .. tostring(size)
+				end
+				food = food or d.Color:ToHex() ~= steel
+			end
+		end
+		return if food then nil else recipe .. " shows only the utensil's steel"
+	end
+	local bad, left, swept = {}, {}, 0
+	for _, it in MenuData.items do
+		local kitchen = T.KitchenClass[it.class]
+		if it.refill ~= true and kitchen ~= nil then
+			local tray = { payload = { basket = { [it.key] = 1 } }, items = { [kitchen] = 1 } }
+			for _, piece in FoodRules.layPieces(tray, MenuData.items, KitM, false, function() return "Thick" end) do
+				local at = piece.attrs
+				local fk = at[A.FoodKind]
+				local lift = HandRules.lift({ foodKind = fk, recipe = piece.recipe, item = at[A.FoodItem],
+					frozenPiece = false, kimchi = fk == EatNames.KIND.Banchan and at[A.Food] == H.KimchiBanchan }, liftCfg)
+				if lift ~= nil and not lift.whole and lift.kind ~= nil and ToolRules.isTool(lift.kind) then
+					swept += 1
+					local why = heldFails(lift.kind, { item = at[A.FoodItem], food = at[A.Food], recipe = piece.recipe })
+					if why ~= nil then
+						table.insert(bad, it.key .. " (" .. why .. ")")
+					elseif ToolRules.laysAs(lift.kind) == Hand.ITEM.Morsel and at[A.Food] == nil
+						and V.Plated[at[A.FoodItem]] == nil then
+						table.insert(left, it.key)
+					end
+				end
+			end
+		end
+	end
+	check(swept > 0 and #bad == 0, string.format("every portion of %d laid dishes is its dish, not the utensil", swept)
+		.. (if #bad > 0 then " (not: " .. table.concat(bad, "; ") .. ")" else ""))
+	check(#left == 0, "every morsel or spoonful has its item's own Kit.Food.Models.Plated look"
+		.. (if #left > 0 then " (Default: " .. table.concat(left, ", ") .. ")" else ""))
+	check(heldFails(Hand.ITEM.Wrap, {}) == nil, "a wrap's portion is its folded leaf")
+	for _, side in MenuData.GRILL_SIDE do
+		local recipe = T.SideRecipe[side]
+		local why = heldFails(Hand.ITEM.Side, { item = side, recipe = recipe })
+		check(why == nil, "a " .. side .. " side's portion is its slice" .. (if why ~= nil then " (" .. why .. ")" else ""))
 	end
 end
 
