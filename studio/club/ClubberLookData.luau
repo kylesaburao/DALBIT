@@ -32,8 +32,6 @@ ClubberLookData.CLUBBER = "Clubber"
 ClubberLookData.FEMALE = "Female"
 ClubberLookData.MALE = "Male"
 
--- A skin colour's channels (Color3's in Roblox, a plain stand-in off it).
-export type Rgb = { R: number, G: number, B: number }
 -- A Roblox-made catalogue item: its asset id, catalogue name and slot kind (KIND).
 export type Item = { id: number, name: string, kind: string }
 -- A layered shoe pair: its left and right assets.
@@ -62,7 +60,7 @@ export type Look = {
 	chain: boolean, -- wears the Chain Part garment
 	cap: boolean, -- wears the black baseball cap
 	longHair: boolean, -- its hair is one of LONG_HAIR
-	skin: Rgb,
+	skin: Color3,
 	scales: Scales,
 	head: Item,
 	body: Body,
@@ -78,7 +76,7 @@ export type Look = {
 -- A look as written below (look() adds its build's head and body, role, gender and accent flags).
 export type Spec = {
 	name: string,
-	skin: Rgb,
+	skin: Color3,
 	scales: Scales,
 	face: Item,
 	layered: { Item },
@@ -89,15 +87,14 @@ export type Spec = {
 	intent: string,
 }
 
--- a skin colour: Color3 in Roblox, its channels off it (the offline tests). Which one depends on where it runs, so
--- the cast names the shape both share (Rgb's channels).
-local rgb = (
-	if Color3 ~= nil
-		then Color3.fromRGB
-		else function(r: number, g: number, b: number): Rgb
-			return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: Rgb
-		end
-) :: (number, number, number) -> Rgb
+-- a skin colour: Color3.fromRGB in Roblox; in the offline luau CLI (no Color3, no type check) a frozen stand-in with
+-- Color3's R, G and B channels, which the offline tests read
+local rgb: (number, number, number) -> Color3 = if Color3 ~= nil
+	then Color3.fromRGB
+	else function(r: number, g: number, b: number): Color3
+		-- any: the offline stand-in is a plain table where a Color3 belongs, and it exists only off Roblox
+		return table.freeze({ R = r / 255, G = g / 255, B = b / 255 }) :: any
+	end
 
 -- The item kinds the looks use (NpcLooks' slot kinds: its classic head, face, pants and hair, the body parts' and
 -- the layered and rigid accessories' kinds).
@@ -269,7 +266,7 @@ local function scales(height: number, width: number, head: number, proportion: n
 	}) :: Scales
 end
 
-local function wears(list: { any }, x: any): boolean
+local function wears<T>(list: { T }, x: T): boolean
 	return table.find(list, x) ~= nil
 end
 

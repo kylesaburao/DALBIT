@@ -1,3 +1,4 @@
+--!strict
 -- The ECLIPSE crowd's looks (phases 6e and 5q) and the code that turns a look into a character. Server only. The looks
 -- are ClubLookData's (pure data, beside this module): the 16 pit dancers and Hina, the DJ, and the two B2B DJs
 -- (the DJs alone wear headphones); the club event's looks are EventLooks', and the experienced clubbers'
@@ -18,13 +19,13 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 local ServerStorage = game:GetService("ServerStorage")
 
-local DalbitNpcs = ServerScriptService:WaitForChild("DalbitNpcs")
-local NpcLooks = require(DalbitNpcs:WaitForChild("NpcLooks"))
-local Garments = require(DalbitNpcs:WaitForChild("Garments"))
-local Kit = require(ServerStorage:WaitForChild("DalbitBuild"):WaitForChild("Kit"))
--- found, not waited for: EventLooks requires this inside the Life script's controller pass, which must never hang
-local ClubLookData =
-	require(assert(script.Parent:FindFirstChild("ClubLookData"), "ClubLooks: no ClubLookData") :: ModuleScript)
+-- required by path, so the type checker resolves each module; on the server every one is in place before scripts run
+local NpcLooks = require(ServerScriptService.DalbitNpcs.NpcLooks)
+local Garments = require(ServerScriptService.DalbitNpcs.Garments)
+local Kit = require(ServerStorage.DalbitBuild.Kit)
+-- a string require never waits (a missing module errors at once): EventLooks requires this inside the Life script's
+-- controller pass, which must never hang
+local ClubLookData = require("./ClubLookData")
 
 local ClubLooks = {}
 
@@ -37,8 +38,11 @@ export type Look = NpcLooks.Look -- its role: ClubLooks.DANCER or ClubLooks.DJ (
 ClubLooks.DANCER = ClubLookData.DANCER
 ClubLooks.DJ = ClubLookData.DJ
 
-ClubLooks.LOOKS = ClubLookData.LOOKS :: { Look }
-ClubLooks.B2B = ClubLookData.B2B_LOOKS :: { Look }
+-- annotated, not cast: ClubLookData's looks are NpcLooks' Look shape
+local LOOKS: { Look } = ClubLookData.LOOKS
+local B2B: { Look } = ClubLookData.B2B_LOOKS
+ClubLooks.LOOKS = LOOKS
+ClubLooks.B2B = B2B
 
 -- The torso's body colour: NpcLooks' dark charcoal base layer under the layered clothes.
 local TORSO_COLOUR = NpcLooks.BASE_LAYER

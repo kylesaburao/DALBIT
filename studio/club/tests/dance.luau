@@ -50,7 +50,8 @@ end
 local now = 0
 local CL = Kit.ClubLife
 -- DanceTempo over beats, a fold and hyped cycles (Kit's shape); MaxRate, the slider's steps and the lock's and
--- bounce's values Kit's unless given in `over`
+-- bounce's values Kit's unless given in `over` (any: an override replaces any of DanceTempo's mixed values; the test's
+-- table stands in for the place's DanceTempo config)
 local function useTempo(beats, fold, cycles, over: { [string]: any }?)
 	local d = {
 		beats = beats,
@@ -183,6 +184,7 @@ end)
 test("track: key and seconds from Track, TrackStart and PausedAt", function()
 	useTempo(HIT, FOLD, CYCLES)
 	local attrs = {}
+	-- a stand-in for the AudioPlayer, passed as any: it has only GetAttribute
 	local player = {
 		GetAttribute = function(_, name)
 			return attrs[name]
@@ -609,11 +611,14 @@ local function world()
 			end
 		end,
 		random = newRandom,
+		drop = ClubCues.KIND.drop,
+		warn = function(_message: string) end,
 	})
 	return w
 end
 
--- an npc with every move loaded (the pair's partner too, once asked for), at x on a line
+-- an npc with every move loaded (the pair's partner too, once asked for), at x on a line; extra (any: its fields are
+-- any of the npc's) is set on it
 local function npc(x: number, extra: { [string]: any }?)
 	local n = { name = "Dancer" .. x, x = x, z = 0, rot = "dj", model = { Parent = true }, dances = {} }
 	for _, name in CL.Dances do
@@ -984,7 +989,7 @@ test("stickChance: StickShare's, the event's over a normal night's, a clubber's 
 	truthy(ClubDance.stickChance(CL, true, true) <= 1, "a clubber's event chance over 1")
 end)
 
--- the share of n fresh dancers (extra on each) who pick the sticks up as their stint starts
+-- the share of n fresh dancers (extra on each, npc's) who pick the sticks up as their stint starts
 local function stickShare(w, n: number, extra: { [string]: any }?): number
 	for _ = 1, n do
 		local d = npc(0, extra)
