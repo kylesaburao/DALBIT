@@ -30,8 +30,9 @@
 -- stays in place Unavailable (dimmed, EdgeDisc.state) and takes no press until they leave the car. While photo mode is
 -- on, one overlay: a plate in the Solid plate role (Kit.Display.PlateSolid, near opaque) ScreenMargin under the top
 -- middle, as tall as its content (PhotoRules.topHeight; every row a fixed height, growing only in width), SectionGap
--- inside and between its rows: the controls row (EXIT a HudChips cancel chip; SPEED and FOV each a group on the track
--- fill holding its label, a HudIcons minus chip, its value and a plus chip at PhotoRules.group's places; HudLines
+-- inside and between its rows: the controls row (EXIT a HudChips cancel chip, PhotoRules.exitKind(); SPEED and FOV
+-- each a group on the track fill holding its label, a HudIcons minus chip, its value (SpeedValueWidth or FovValueWidth
+-- wide, a warning when its widest value would not fit) and a plus chip at PhotoRules.group's places; HudLines
 -- vertical rules between), a rule as wide as that row, and the keyboard's hint (PhotoRules.hints: units of HudChips key
 -- caps, a gesture word in Primary and an action in Secondary, split by vertical rules). On a touch screen, UP over DOWN
 -- (HudChips, each with its key's cap, Up and Down; lit while held) on a plate at the bottom right; on one without a
@@ -314,20 +315,27 @@ local exitWidth = PhotoRules.valueWidth(HudText.width(cfg("ExitText"), CONTROL),
 table.insert(barWidths, exitWidth)
 control(bar, exitWidth, 1, {
 	text = cfg("ExitText"),
-	kind = HudNames.ChipKind.Cancel,
+	kind = PhotoRules.exitKind(),
 	onActivated = function()
 		leave(true)
 	end,
 })
 divider(2)
 
--- A SPEED or FOV group on the track fill: its label, a minus, its value (as wide as its widest value) and a plus, at
--- PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
--- Its width joins barWidths.
-local function group(name: string, label: string, least: number, most: number, order: number, step: (number) -> ())
+-- A group's words: its label, its least and most values, and its value's width (Kit.PhotoMode's SpeedValueWidth or
+-- FovValueWidth).
+type GroupSpec = { label: string, least: number, most: number, valueW: number }
+
+-- A SPEED or FOV group on the track fill: its label, a minus, its value (spec.valueW wide, its words centred) and a
+-- plus, at PhotoRules.group's places; the minus and plus call step(-1) and step(1). Returns the value's text.
+-- Its width joins barWidths. A widest value wider than valueW warns: its words would run into the buttons.
+local function group(name: string, spec: GroupSpec, order: number, step: (number) -> ())
+	local label, valueW = spec.label, spec.valueW
 	local labelW = HudText.width(label, CONTROL)
-	local widest = math.max(HudText.width(valueText(least), CONTROL), HudText.width(valueText(most), CONTROL))
-	local valueW = PhotoRules.valueWidth(widest, PAD_X, UNIT)
+	local widest = math.max(HudText.width(valueText(spec.least), CONTROL), HudText.width(valueText(spec.most), CONTROL))
+	if widest > valueW then
+		warn(WARN .. label .. "'s widest value is " .. widest .. " px, past its " .. valueW .. " px readout")
+	end
 	local at = PhotoRules.group(labelW, valueW, { padLeft = GROUP_PAD, gap = ROW_GAP, button = CONTROL_H })
 	local g = box(bar, name, UDim2.fromOffset(at.width, CONTROL_H), Enum.AutomaticSize.None)
 	table.insert(barWidths, at.width)
@@ -363,12 +371,16 @@ local function readouts()
 	HudText.text(speedText, valueText(speed))
 	HudText.text(fovText, valueText(fov))
 end
-speedText = group(Names.Inst.Speed, cfg("SpeedText"), cfg("SpeedMin"), cfg("SpeedMax"), 3, function(by: number)
+local SPEED_GROUP: GroupSpec =
+	{ label = cfg("SpeedText"), least = cfg("SpeedMin"), most = cfg("SpeedMax"), valueW = cfg("SpeedValueWidth") }
+local FOV_GROUP: GroupSpec =
+	{ label = cfg("FovText"), least = cfg("FovMin"), most = cfg("FovMax"), valueW = cfg("FovValueWidth") }
+speedText = group(Names.Inst.Speed, SPEED_GROUP, 3, function(by: number)
 	speed = PhotoRules.step(speed, by * cfg("SpeedStep"), cfg("SpeedMin"), cfg("SpeedMax"))
 	readouts()
 end)
 divider(4)
-fovText = group(Names.Inst.Fov, cfg("FovText"), cfg("FovMin"), cfg("FovMax"), 5, function(by: number)
+fovText = group(Names.Inst.Fov, FOV_GROUP, 5, function(by: number)
 	fov = PhotoRules.step(fov, by * cfg("FovStep"), cfg("FovMin"), cfg("FovMax"))
 	readouts()
 end)
