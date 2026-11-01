@@ -1,9 +1,10 @@
-# 6b3-F MOONLIGHT turn: expected diff (draft, the 6b3-F implementer, 2026-10-31)
+# 6b3-F MOONLIGHT turn: expected diff (the 6b3-F implementer, 2026-10-31; refreshed from git log by b2, 2026-11-01)
 
 Root rebuilt: **Workspace.Dalbit.Building only** (the fit-out zones and their props; "Build the fit-out and swap",
 docs/ops/build.md). No context, district or Sky Garden rebuild: 6b3-F changes no context constructor.
 
-Sources: origin/main at 83f12362, b2-6b3f at 155f4ce2 (6b3-b2 58c95c6c + P1 b9e424b8 + F3 155f4ce2).
+Sources: origin/main with 6b3-b2 merged (main at the 6b3-b2 fast-forward, 2026-11-01), b2-6b3f at 32f2c938 (F3 155f4ce2
+and its README line). mock_snapshot.py main vs 6b3-b2 485687b7: DONE 5 same, 0 diff.
 
 ## Last live builds
 
@@ -36,8 +37,12 @@ generator/test edit. Main's offline build equals 6b3-b2's (below), checksum incl
 | bb2454de | b1 | Kit Dining animation ids (stand-ins) | none (runtime) |
 | 7256f3fd | builder4 | Kit SeatServe and jeongja hops | none (runtime) |
 | df113d5a, fe4de9de | b3 | studio/context typed requires; street soundscape (StreetAmbience at server start) | none in the Building; District/StreetSound runtime only |
+| 2810adfc, a4f01ad5 | b6 | BuildNames.GrillTables.SobanSetting (names the chunk Build/init.luau already builds as "SobanSetting"), BuildNames.CityScreens; the build mock's Enum:FromName | none |
+| 6ab16731, c93f9684 | b6 | luau_bundle.py test runner; npc_approaches sectors, pyflakes cleanup in the plan generators | none |
+| 5d3bdab9, 52ca5cde | b4, b1 | Kit.ClubLife.B2B haze loops read the Plan value behind a nil check (values unchanged); Kit NPC tag lines kept | none |
+| dfd098de, a264ceac, 29bfc08a, b41f46ef | b1 | Kit.Npc.LeaveGatherLimit, NpcNames, seated poses, lift wait spots (runtime) | none (runtime) |
 
-### On b2-6b3f (6b3-b2 and this branch), not on main
+### 6b3-b2 (on main since c305a18e) and b2-6b3f (F3, not on main)
 
 All of 6b3-b2's studio/build edits are Kit.luau runtime values (the survey's 57-row table:
 scratchpad/b2-survey-kit.md; the only Kit.Food keys constructors read, TabletPlaceTag/KeyAttribute, TabletInset and
@@ -46,6 +51,8 @@ Kit.Food.Models.Tablet.W, are unchanged). 6b3-b2's offline Building equals main'
 | Commit | What | Built output |
 |---|---|---|
 | 6b3-b2 commits (497e1850 Grill v2 ... cc2b63c7 GrillGrate) | Kit.Food.* gameplay values, Kit.Settings LEFT-HANDED, Kit.Profile CHEF/SPILL, Kit.Npc.Tray*, Kit.Display.Edge* | none |
+| 1847bcec, 302cc6b0, fea16af1, 94fde6e2, 9a92e980, 45ad6c48, db82cf6e, 979f6edf, c9f93792, 6e58088e, e5ff8dc1, bdb1fdd8, 4000b11e, 88b0653c, 2b3bce9f, c9db4e2b, 9bed497b, 944419c8, 0af29e5d, 0fa2e79a | 6b3-b2's Kit.luau edits now on main (each touches only Kit.luau under studio/build): Kit.Food.Hand, LEFT-HANDED, Eat.Bites, Pour, Tray, Place.Hold, Menu.Notice, Kit.tabletPlace moved below Kit.Food (same values) | none (runtime; mock_snapshot SAME) |
+| 53ce5ccc .. 367575c3, c86c9488 | Runtime fixes after the TestPlace2 Play runs (grill clock, FoodTray, tablets, FoodSittings); Kit.Food.Menu.Notice words | none (runtime) |
 | b9e424b8 (P1) | Kit.Sound.Assets: 18 table sounds + HandMissed/HandTick; Kit.Food.Sounds; Kit.Food.Tipsy.Hiccup.Sound/Volume from Assets.Hiccup; Kit.Food.Models.BrownBottle, Spill, Finish.CrownCap/Spill; Kit.Food.Detail.Simple.BrownBottle; Kit.Food.Table.DrinkLay | none (no constructor iterates Kit.Sound.Assets; Context.luau:2004 and DistrictSound.luau:151 read by key) |
 | **155f4ce2 (F3)** | Props.places: one empty shot glass (`Shot`, a Props.disc of D.SHOT_R x D.SHOT_H in P.Glass) per place, beside the water cup toward the diner | **+352 parts**, below |
 
