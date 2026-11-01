@@ -42,6 +42,10 @@ local Kit, NpcBody, NpcWalk, Claims, SeatGroups, GlassHold =
 local C = Kit.ClubLife
 local ACTION = Stint.Action
 local flat = Geo.flat
+-- goDance's NpcWalk.walkTo opts: quiet, its walk-failure line warned once after its last try (NpcWalk.reportFail)
+local QUIET = table.freeze({ quiet = true })
+-- the part of a walk's Fail record (NpcWalk.walkTo's third return, WalkFail.Fail) goDance reads
+type WalkFail = { stepOut: boolean? }
 
 -- the glass arm's priority: the Enum.AnimationPriority item Kit.Bars.GlassHold.Priority names
 local GLASS_PRIORITY = Enum.AnimationPriority:FromName(Kit.Bars.GlassHold.Priority)
@@ -171,33 +175,21 @@ local function dance(npc: S.Npc, duration: number)
 	S.clubDance:rest(npc)
 end
 
--- no path from a pocket narrower than the path agent (a stool's side, where a dancer steps off its seat): step out of
--- it (NpcWalk.roomNear, stepOff). True when it walked out, false when stepOff set it out, nil when its feet had room
--- (no step)
-local function stepOut(npc: S.Npc): boolean?
-	local p = NpcWalk.roomNear(npc)
-	if p == nil then
-		return nil
-	end
-	NpcWalk.count(N.Stat.StepOuts, npc.group)
-	return NpcWalk.stepOff(npc, nil, p)
-end
-
--- how goDance's warning names the last stepOut: none tried, its feet had room, walked out, set out
+-- how goDance's warning names the last walk's step out of a pocket, which NpcWalk.walkTo takes before its first plan
+-- (its Fail record's stepOut): none when the walk left no record, stepped out, or no step out (room at its feet, or
+-- none near: NpcWalk.roomNear)
 local STEP_OUT_TEXT =
-	table.freeze({ none = "no step out", room = "room at its feet", walked = "walked out", set = "set out" })
-local function stepOutText(tried: boolean, stepped: boolean?): string
-	if not tried then
+	table.freeze({ none = "no step out", stepped = "stepped out", room = "room at its feet or none near" })
+local function stepOutText(fail: WalkFail?): string
+	if fail == nil then
 		return STEP_OUT_TEXT.none
-	elseif stepped == nil then
-		return STEP_OUT_TEXT.room
 	end
-	return if stepped then STEP_OUT_TEXT.walked else STEP_OUT_TEXT.set
+	return if fail.stepOut == true then STEP_OUT_TEXT.stepped else STEP_OUT_TEXT.room
 end
 
 -- the warning as goDance sets npc onto a spot: why, the last spot it walked to and where it stood before that walk,
--- and the last stepOut after a NoPath
-local function warnSetOnto(npc: S.Npc, why: string, from: Vector3, to: Vector3, tried: boolean, stepped: boolean?)
+-- and that walk's step out of a pocket
+local function warnSetOnto(npc: S.Npc, why: string, from: Vector3, to: Vector3, fail: WalkFail?)
 	warn(
 		string.format(
 			"ClubLifeDancer: %s set onto a dancing spot: %s (walked from %.0f,%.0f,%.0f to %.0f,%.0f,%.0f; %s)",
@@ -209,14 +201,16 @@ local function warnSetOnto(npc: S.Npc, why: string, from: Vector3, to: Vector3, 
 			to.X,
 			to.Y,
 			to.Z,
-			stepOutText(tried, stepped)
+			stepOutText(fail)
 		)
 	)
 end
 
 -- walk to a free spot in its area (TargetTries spots), else (stuck on every try) reset onto one, the reason warned
--- with the last spot tried and where that walk started; true when standing on a spot. A walk that finds no path from
--- a pocket steps out of it (stepOut) before the next try, and the last one before the reset.
+-- with the last spot tried and where that walk started; true when standing on a spot. Each try's walk steps out of a
+-- pocket before its first plan (NpcWalk.walkTo) and walks quiet: the walk-failure line is warned once, after the last
+-- try (NpcWalk.reportFail, with the tries made and whether any stepped out), so a walk a later try recovers warns
+-- nothing.
 local function goDance(npc: S.Npc): boolean
 	if npc.humanoid.SeatPart ~= nil then
 		Spots.standUp(npc)
@@ -224,7 +218,8 @@ local function goDance(npc: S.Npc): boolean
 	local spots = npc.area.spots
 	local why: string? = nil
 	local from: Vector3?, to: Vector3? = nil, nil -- the last walk's start and spot
-	local tried, stepped = false, nil :: boolean?
+	local fail = nil -- the last walk's Fail record (WalkFail.Fail, its type from NpcWalk.walkTo)
+	local tries, stepped = 0, false
 	for _ = 1, C.TargetTries do
 		local i = Spots.freeSpot(npc)
 		if i == nil then
@@ -232,16 +227,19 @@ local function goDance(npc: S.Npc): boolean
 		end
 		npc.spot = i
 		from, to = npc.root.Position, spots[i]
-		tried, stepped = false, nil
 		local arrived
-		arrived, why = NpcWalk.walkTo(npc, spots[i], C.SpotReach)
+		arrived, why, fail = NpcWalk.walkTo(npc, spots[i], C.SpotReach, nil, nil, nil, nil, QUIET)
+		tries += 1
+		if fail ~= nil and fail.stepOut == true then
+			stepped = true
+		end
 		if arrived then
 			return true
 		end
 		Spots.release(npc)
-		if why == N.Why.NoPath then
-			tried, stepped = true, stepOut(npc)
-		end
+	end
+	if to ~= nil then
+		NpcWalk.reportFail(npc, to, false, why, fail, tries, stepped)
 	end
 	local i = Spots.freeSpot(npc)
 	if i == nil then
@@ -249,7 +247,7 @@ local function goDance(npc: S.Npc): boolean
 	end
 	npc.spot = i
 	if why ~= nil and from ~= nil and to ~= nil then
-		warnSetOnto(npc, why, from, to, tried, stepped)
+		warnSetOnto(npc, why, from, to, fail)
 	end
 	NpcWalk.setOnto(npc, spots[i], Spots.danceFacing(spots[i]).Rotation)
 	return true

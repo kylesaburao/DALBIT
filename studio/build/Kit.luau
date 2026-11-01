@@ -228,6 +228,10 @@ Kit.Display = {
 	-- EdgeSlot.panel, names the disc whose panel is open (nil when none); opening one closes the other, and the disc
 	-- toggles its own (no close buttons).
 	EdgeOpenAttribute = "EdgeOpen",
+	-- An open edge panel's box on the screen, for the HUD that keeps clear of it (the tools' hotbar): the LocalPlayer
+	-- attribute this prefix and the panel's EdgeSlot.panel name make (EdgeBoxMenu), a Rect, set locally by the panel's
+	-- client while it shows (ReplicatedStorage.DalbitPlayer.EdgeBox, whose header is the contract)
+	EdgeBoxAttribute = "EdgeBox",
 }
 -- The inverted look, a display calling for attention (a lift standing open for its passengers): a solid Led field
 -- with black ink, faded between the two looks
@@ -10549,7 +10553,8 @@ Kit.Food = {
 		RemotesName = "Remotes",
 		RemoteOpen = "OpenMenu",     -- server to client: the table's key, its place and where, or nil to close; a fourth
 		                             -- value, the table a moved place left, re-points an open panel (MenuServer.follow)
-		RemoteOrder = "Order",       -- client to server: the table's key and the basket
+		RemoteOrder = "Order",       -- client to server: the table's key, the basket and the client's number for it (seq);
+		                             -- server to client, its answer: that seq and whether the order was taken
 		RemoteCheck = "Check",       -- client to server: the table's key
 		RemoteOrders = "Orders",     -- server to client: the table's key, its open orders, whether the check was asked for
 		                             -- and its open items ({ player, table, seated }: MenuData.held's counts)
@@ -11344,7 +11349,8 @@ Kit.Food.Hand.StandOffMargin = 1
 Kit.Food.Hand.StripPieces = Kit.Food.Models.StonePlate.Cols
 Kit.Food.Hand.KimchiBanchan = 1
 -- the utensils a held morsel rides on besides the chopsticks (Kit.Food.Eat.Chopsticks): the tongs a strip, the spoon a
--- spoonful, each as a pair of sticks L long and W thick, Gap apart (the spoon's two run together as one handle)
+-- spoonful: the tongs as a pair of sticks L long and W thick, Gap apart; the spoon as one handle L long and W thick with
+-- the table spoon's bowl (Kit.Food.Setting.Pieces.Spoon BowlR and BowlT) at its tip (HeldUtensil.shape)
 Kit.Food.Hand.Tools = {
 	Tongs = { L = 1, W = 0.04, Gap = 0.08, Finish = Kit.Palette.Stainless },
 	Spoon = { L = 0.7, W = 0.04, Gap = 0, Finish = Kit.Palette.Stainless },
@@ -12585,15 +12591,15 @@ Kit.Celeb = {
 			tilt = 15,
 		},
 		-- the arm held out while a card is in the hand (brief 23 item 14): the holder's own client plays anim (the
-		-- uploaded HoldFoodChest, studio/anim/out/tools: the right forearm level in front of the chest; 0 until its
-		-- upload, when the arm hangs and the card hangs at the side) looped at priority (an Enum.AnimationPriority
+		-- uploaded HoldFoodChest, Kit.Npc.Anim's, studio/anim/out/tools: the right forearm level in front of the chest;
+		-- a 0 id leaves the arm hanging and the card at the side) looped at priority (an Enum.AnimationPriority
 		-- name, above the emotes' and dances' Action, as the glass in hand's is), faded in and out over fade seconds.
 		-- hand: the R15 right hand's turn in the character's frame in that hold, degrees in CFrame.Angles order, and
 		-- wrist: its pitch at the wrist from the forearm, degrees; both HoldFoodChest's rest key (studio/anim/anims/
 		-- sets/tools.py HOLD_HAND and HOLD_WRIST, turned through anims.rig.fk; the breath moves the hand under 2
 		-- degrees), so the server's grip turns the card to face ahead once the hand is in the hold
 		hold = {
-			anim = 0,
+			anim = Kit.Npc.Anim.HoldFoodChest,
 			priority = "Action2",
 			fade = Kit.Emotes.FadeTime,
 			hand = { 104.39, 12.93, -40.14 },
@@ -13008,20 +13014,20 @@ Kit.Celeb.Living = {
 		oda_ryu = "PortraitArmsCrossed",
 		hexa = "PortraitHeadphoneHand",
 	},
-	-- each pose's uploaded id (USER_REQUIRED_ACTIONS.md once uploaded); 0 until then: the person stands at rest pose,
+	-- each pose's uploaded id (the user's uploads, USER_REQUIRED_ACTIONS.md); a 0 id leaves the person at rest pose,
 	-- still, and the client warns once
 	Anim = {
-		PortraitFingerHeart = 0,
-		PortraitCheekV = 0,
-		PortraitChinRest = 0,
-		PortraitHeartOverhead = 0,
-		PortraitHeldWave = 0,
-		PortraitLookBack = 0,
-		PortraitHeadsetFist = 0,
-		PortraitHelmetCarry = 0,
-		PortraitHandOnHip = 0,
-		PortraitArmsCrossed = 0,
-		PortraitHeadphoneHand = 0,
+		PortraitFingerHeart = 87968332893596,
+		PortraitCheekV = 113807122993736,
+		PortraitChinRest = 118336009420592,
+		PortraitHeartOverhead = 122251989721768,
+		PortraitHeldWave = 90015877192352,
+		PortraitLookBack = 90449761131320,
+		PortraitHeadsetFist = 121668557408038,
+		PortraitHelmetCarry = 107482390827504,
+		PortraitHandOnHip = 98966701139667,
+		PortraitArmsCrossed = 112364690208796,
+		PortraitHeadphoneHand = 117356499470768,
 	},
 	-- the server's portrait templates: the house's looks module (ServerScriptService.<folder>.<module>, its build);
 	-- `tries` builds of a star before it is skipped with a warning, `retry` seconds apart

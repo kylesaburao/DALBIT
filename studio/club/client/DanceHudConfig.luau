@@ -3,9 +3,9 @@
 -- numbers and colours are attributes of ReplicatedStorage.ClubLife (Kit.ClubLife.Client; ClubLife publishes them), the
 -- club box included, the house spacing system's sizes among them (Kit.displaySpacing). The shared HUD components
 -- (ReplicatedStorage.DalbitPlayer's HudChips, HudTracks, HudInputs, HudLines, EdgeDisc) read their own looks from
--- Kit.Display; this reads only the edge discs' order, presence and open attribute from
--- ReplicatedStorage.DalbitDisplay. The dances, the pair's names and the remotes' names are
--- ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from
+-- Kit.Display; this reads only the edge discs' order, presence and open attribute and the edge panels' box attribute
+-- prefix (EdgeBoxAttribute) from ReplicatedStorage.DalbitDisplay. The dances, the pair's names and the remotes' names
+-- are ReplicatedStorage.DalbitPlayer.Emotes' (Kit.Emotes); the glass hold is Kit.Bars.GlassHold and Kit.Bars.HeldKind from
 -- ReplicatedStorage.DalbitShared.Kit, the held-kind attribute Kit.Food.Eat.HeldKindAttribute. The club's Rig (its
 -- Swell, the disc's breath) is found under Workspace.Dalbit.Building.
 --
@@ -63,6 +63,7 @@ export type Config = {
 	edgeButtons: string,
 	edgePresence: string,
 	edgeOpenAttribute: string,
+	edgeBoxAttribute: string,
 	disc: string,
 	shake: { min: number, max: number, step: number, default: number },
 	speed: { min: number, max: number, default: number },
@@ -155,6 +156,7 @@ function DanceHudConfig.read(): Config
 		edgeButtons = look(D.EdgeButtons),
 		edgePresence = look(D.EdgePresence),
 		edgeOpenAttribute = look(D.EdgeOpenAttribute),
+		edgeBoxAttribute = look(D.EdgeBoxAttribute),
 		disc = cfg(C.EdgeName),
 		shake = {
 			min = cfg(C.ShakeSliderMin),
