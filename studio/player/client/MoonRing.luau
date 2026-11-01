@@ -1,22 +1,19 @@
 --!strict
--- The MOON disc's ring (README section 30; MoonRules.ring), in Kit.Display's ring roles: Lit while the panel is open;
--- while an event is on (ReplicatedStorage.DalbitSky.SkyEvent on SkySync) or the welcome runs (State's welcome, once a
--- session: PulseBreaths breaths), Lit and breathing, its transparency easing from RingLitTransparency to PulseDepth
--- (Kit.Events' own depth, between the Lit and Rest roles' transparencies) and back over PulsePeriod on a sine (a
--- looping tween, so it never flickers), or Lit and still with the player's reduce motion on (Kit.Settings' ReduceMotion
--- attribute); Rest otherwise.
---   MoonRing.new(ring, state, V, sync, player) -> Ring
---       ring the disc's UIStroke, state MoonHudState's (its open), V Kit.MoonPanel by name, sync ReplicatedStorage.SkySync
---       (SkyEvent reads whether an event is on from it), player the LocalPlayer
---   ring.update()       the ring's state now (on the panel's opening and closing)
---   ring.welcome()      the welcome's breaths, once a session
---   ring.connections    its signal connections (SkyEvent.changed, reduce motion), for the script's lifetime
+-- The MOON disc's look (README section 30; MoonRules.disc), on its EdgeDisc: lit while the panel is open; at rest it
+-- breathes (BreathePeriod), and pulses (PulsePeriod) while something is new: an event is on
+-- (ReplicatedStorage.DalbitSky.SkyEvent on SkySync) or the welcome runs (State's welcome, once a session:
+-- PulseBreaths breaths of Kit.MoonPanel's PulsePeriod). EdgeDisc holds it still while the player's reduce motion is on.
+--   MoonRing.new(disc, state, V, sync) -> Ring
+--       disc the panel's EdgeDisc, state MoonHudState's (its open), V Kit.MoonPanel by name, sync
+--       ReplicatedStorage.SkySync (SkyEvent reads whether an event is on from it)
+--   ring.update()       the disc's look now (on the panel's opening and closing)
+--   ring.welcome()      the welcome's pulse, once a session
+--   ring.connections    its signal connections (SkyEvent.changed), for the script's lifetime
 -- ModuleScript at ReplicatedStorage.DalbitPlayer.MoonRing. Mirror of studio/player/client/MoonRing.luau in the project
 -- folder.
-local TweenService = game:GetService("TweenService")
-
 local SkyEvent = require("../DalbitSky/SkyEvent")
-local HudText = require("./HudText")
+local EdgeDisc = require("./EdgeDisc")
+local HudNames = require("./HudNames")
 local MoonHudState = require("./MoonHudState")
 local MoonRules = require("./MoonRules")
 
@@ -28,37 +25,24 @@ export type Ring = {
 	connections: { RBXScriptConnection },
 }
 
-local RING = MoonRules.Ring
+local MOTION = MoonRules.Motion
+-- MoonRules.disc's motion as EdgeDisc's
+local DISC_MOTION: { [string]: HudNames.Motion } = {
+	[MOTION.Still] = HudNames.Motion.Still,
+	[MOTION.Breathe] = HudNames.Motion.Breathe,
+	[MOTION.Pulse] = HudNames.Motion.Pulse,
+}
+local STILL = false -- reduce motion: EdgeDisc follows the player's attribute itself
 
-function MoonRing.new(ring: UIStroke, state: MoonHudState.State, V: any, sync: Instance, player: Player): Ring
-	local breath = TweenInfo.new(V.PulsePeriod / 2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-	local pulse: Tween? = nil
-	local shown: string? = nil
+function MoonRing.new(disc: EdgeDisc.Disc, state: MoonHudState.State, V: any, sync: Instance): Ring
 	local welcomeEnds = -math.huge -- os.clock when the welcome pulse ends
 	local welcomed = false
 
 	local r = {} :: Ring
 	function r.update()
-		local now = MoonRules.ring(
-			state.open,
-			SkyEvent.on(sync),
-			os.clock() < welcomeEnds,
-			player:GetAttribute(V.ReduceMotion) == true
-		)
-		if now == shown then
-			return
-		end
-		shown = now
-		if pulse ~= nil then
-			pulse:Cancel()
-			pulse = nil
-		end
-		HudText.ringRole(ring, if now == RING.Rest then "Rest" else "Lit")
-		if now == RING.Pulse then
-			local t = TweenService:Create(ring, breath, { Transparency = V.PulseDepth })
-			t:Play()
-			pulse = t
-		end
+		local lit, motion = MoonRules.disc(state.open, SkyEvent.on(sync), os.clock() < welcomeEnds, STILL)
+		EdgeDisc.lit(disc, lit)
+		EdgeDisc.motion(disc, DISC_MOTION[motion])
 	end
 	function r.welcome()
 		if welcomed then
@@ -70,10 +54,7 @@ function MoonRing.new(ring: UIStroke, state: MoonHudState.State, V: any, sync: I
 		task.delay(welcomeEnds - now, r.update)
 		r.update()
 	end
-	r.connections = {
-		SkyEvent.changed(sync, r.update),
-		player:GetAttributeChangedSignal(V.ReduceMotion):Connect(r.update),
-	}
+	r.connections = { SkyEvent.changed(sync, r.update) }
 	r.update()
 	return r
 end

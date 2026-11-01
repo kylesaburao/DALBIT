@@ -4,7 +4,7 @@ Status: answered, for the NEXT director session (the user, 2026-11-01: "Document
 (the next session's director routes them to whichever builders own these areas then): food and ordering
 (DalbitFood: Hand, Eat, EatDrinks, TableItems, the hand client), the main part; NPCs and staff (`studio/npc`
 Service) for the servers' tidying (answer 29); the ECLIPSE club and dance sessions for the dance hand-off (answer
-22). Not started.
+22); player features (`studio/player`, emotes) for answers 87 and 88. Not started.
 
 ## The pivot (the user, 2026-11-01)
 
@@ -151,11 +151,47 @@ The hotbar of answers 9 and 26, in the HUD spec's look (brief 36's components an
 68. **NPC diners use tools too,** with the same animations, so the room reads alike (the NPCs area).
 69. **No staff spawning:** staff order and pick like everyone.
 
+70. **Wraps:** with a cooked meat tool out, a click on a lettuce leaf on the player's plate folds them into a wrap,
+    which becomes the equipped tool (3 bites) in the same slot.
+71. **The grill takes a piece back:** with a cooked piece out, a click on the grill puts it back on; it carries on
+    cooking and can burn.
+72. **The scrap dish takes any food tool** clicked on it, which leaves the hotbar.
+73. **The table glow:** with a tool out and the cursor over the table, the whole table top shows a faint outline and
+    the spot where it will land glows bright with its ghost, as the hand does now.
+74. **Sips:** a soju shot 1, a beer, somaek or champagne glass 3, a water cup 2.
+75. **After CHECK** the player keeps carried tools; CHECK only clears the table.
+76. **Standing up:** food left on the table's spots stays there; only picked tools come along.
+77. **Leaving the game:** carried tools are lost and nothing is saved (as answer 19).
+
+78. **Tipsy:** at tipsy 3 and 4 a held drink sways with the player; nothing spills on its own.
+79. **MOON meal:** bites of food that came from the player's seating count toward its meal wherever they're eaten.
+80. **Away timer:** runs as now; carried food doesn't hold the seat.
+81. **Servers tidy everywhere food is served:** grill tables, bars, carts, lounges and the Sky Garden (extends
+    answer 29).
+
+82. **LEFT-HANDED:** tools and their animations mirror to the left hand, as the reaching arm does now.
+83. **Reduce motion:** hotbar models don't turn on hover and the tipsy drink sway is off; bite animations still play.
+84. **Instant bites:** the click plays the bite at once on the player's screen; the server checks and corrects in
+    the rare case it refuses.
+85. **The plate bug is general:** treat it as any table and any food; the fix covers all.
+
+86. **Delivery stays on the table:** servers lay an order at its spots, as now; the player picks.
+87. **Emotes:** as dancing (answer 22): a drink stays in hand, food is put away until the emote ends (the player
+    features area).
+88. **CHEERS TO ALL** with a drink out raises the real glass; without one, the empty-hand version.
+89. **Bar seats:** the bartender's drink lands on the counter in front of the player, as now; the player picks it.
+
+90. **One slot per item:** identical items never stack; each has its own slot and bites.
+91. **Drops are free:** a dropped drink's puddle doesn't count toward the spill penalty; only pour overflows do.
+92. **No busy display:** the slot shows nothing during a bite; its segment drops when the bite lands.
+93. **Any matching pour refills a held vessel:** water into a cup, soju into a shot glass, beer into a beer glass,
+    as on the table (extends answer 13).
+
 ## Items
 
 1. Picking a tool item (answer 1) through the cursor hand gives the player a Tool for it and equips it; the
    hand is empty again.
-2. Answers 2 to 69 as written (a later answer replaces an earlier one where they differ).
+2. Answers 2 to 93 as written (a later answer replaces an earlier one where they differ).
 3. The plate bug: find why a held food clicked onto the table doesn't appear on the plate, fix it, and add an
    offline test that fails before the fix.
 4. Server owns the tools (create, count, bites, return to table); the client never makes one.
